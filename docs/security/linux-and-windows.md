@@ -520,6 +520,25 @@ A file opened without following a link must not reach the link's target.
   - The file is refused by the stat after the open rather than by the open, as on Unix.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
+### Proxies on Windows
+
+The daemon's own connections take the environment's proxies when it names one, else your proxy settings (Settings › Network › Proxy). With auto-detect on, whoever answers `wpad` on your network can name the daemon's proxy.
+
+- **Reads:**
+  - The environment's HTTPS_PROXY, HTTP_PROXY and NO_PROXY. ALL_PROXY isn't read.
+  - Else your settings, through WinHTTP's `WinHttpGetIEProxyConfigForCurrentUser`.
+- **Runs:** a setup script, or one auto-detect finds (WPAD, by DHCP then DNS, as Windows' "Automatically detect settings" does). WinHTTP fetches it directly and runs it in its own service.
+  - It is asked only `scheme://host:port/`.
+  - Your Windows logon is never offered to the server the script comes from.
+- **Limits:**
+  - WinHTTP gives the script's PROXY and HTTPS entries. A DIRECT after them is dropped, and SOCKS isn't read.
+  - When auto-detect finds no script, the static list stands for 5 minutes, for every host.
+  - A script that fails falls back to the static list for 30 seconds.
+  - The static list applies with its exceptions. Its `socks=` entry is used as SOCKS5.
+  - A loopback host goes direct unless the exceptions hold `<-loopback>`, as Windows does.
+- **Not covered:** a proxy named through WPAD sees only the hosts. The daemon's traffic to GitHub, Jira and the relay is TLS.
+- **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `internal/sysproxy`.
+
 ### Keeping the machine awake on Windows
 
 While remote access is on, a thread of the daemon keeps Windows from idle sleep. It ends with the daemon.
@@ -527,14 +546,6 @@ While remote access is on, a thread of the daemon keeps Windows from idle sleep.
 - **Runs:** no program. A thread of the daemon's own holds `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` until remote access is off.
 - **Not covered:** closing the lid or choosing Sleep still sleeps.
 - **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `cmd/nushid/keepawake_windows.go`.
-
-### What is off on Windows
-
-Some of the daemon's features are off on Windows.
-
-- **Limits:** everything else that reads proxies is off there.
-- **Writes:** tokens to Credential Manager ([The keychain on Windows](github-and-jira.md#the-keychain-on-windows)).
-- **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
 ### How the Windows app starts and stops the daemon
 

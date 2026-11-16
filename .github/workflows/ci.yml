@@ -400,8 +400,8 @@ jobs:
   windows:
     # The Windows-only tests run on Windows itself (ADR 0124): the processes' job objects and handles, the data
     # folder's DACL, the app's stop event (ADR 0134), batch-file shims, locks, logs, the shell's environment,
-    # Claude's history and the keychain (Credential Manager) there; every package's tests build there too, but the
-    # rest assume Unix. The daemon is built as the app runs it. Unmeasured yet: 20 until it has run.
+    # Claude's history, the keychain (Credential Manager) and proxies (WinHTTP's) there; every package's tests build
+    # there too, but the rest assume Unix. The daemon is built as the app runs it. Unmeasured yet: 20 until it has run.
     name: Go on Windows
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -426,7 +426,7 @@ jobs:
           # The keychain's round trip, in the runner's own Credential Manager.
           NUSHI_KEYCHAIN_TEST: "1"
         run: |
-          go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain
+          go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy
           go test -run '^TestPipe' ./internal/agentproc
           go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory
           go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid

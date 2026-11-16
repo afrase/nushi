@@ -10,14 +10,19 @@
 // the exceptions list (sysproxy_darwin.go, pac_darwin.go). On Linux it is
 // the environment alone: ALL_PROXY also serves a scheme whose own
 // variable is unset, as curl's all_proxy does; no gsettings or desktop
-// settings (sysproxy_linux.go). Another OS goes direct
-// (sysproxy_other.go, ADR 0097). A proxy URL is http, https or socks5
-// (socks5h is the same to Go: names resolved at the proxy); the relay's
-// websocket takes http, socks5 and socks5h, not https (relay.Dialer).
+// settings (sysproxy_linux.go). On Windows it is the user's proxy
+// settings through WinHTTP: a PAC file, from the setup script or found by
+// auto-detect (WPAD), fetched and run by WinHTTP, else the static proxy
+// list with its exceptions (sysproxy_windows.go, winhttp_windows.go; ADR
+// 0162). Another OS goes direct (sysproxy_other.go, ADR 0097). A proxy
+// URL is http, https or socks5 (socks5h is the same to Go: names resolved
+// at the proxy); the relay's websocket takes http, socks5 and socks5h, not
+// https (relay.Dialer).
 //
-// Not supported: proxy auto-discovery (WPAD), proxies that want a password
-// from the settings (the Keychain's), NTLM and Kerberos. A password in an
-// environment URL (http://user:pass@host:port) is sent as Basic auth.
+// Not supported: proxy auto-discovery (WPAD) but Windows', proxies that
+// want a password from the settings (the Keychain's), NTLM and Kerberos.
+// A password in an environment URL (http://user:pass@host:port) is sent
+// as Basic auth.
 package sysproxy
 
 import (
