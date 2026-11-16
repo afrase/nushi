@@ -3,10 +3,11 @@
 Status: accepted, 2026-12-08. Amends [0124](0124-the-daemon-builds-on-windows.md) (the daemon on Windows).
 
 ## Context
-The daemon built and started on Windows (ADR 0124) with several capabilities off: the keychain answered `ErrUnsupported`, so GitHub's and Jira's pasted tokens couldn't be kept. Each has a Windows API of its own; none needs cgo, and `golang.org/x/sys/windows` wraps few of them, so the rest are lazy procs of the system's DLLs.
+The daemon built and started on Windows (ADR 0124) with several capabilities off: the keychain answered `ErrUnsupported`, so GitHub's and Jira's pasted tokens couldn't be kept; nothing kept the machine awake, so a paired phone lost the daemon when Windows slept. Each has a Windows API of its own; none needs cgo, and `golang.org/x/sys/windows` wraps few of them, so the rest are lazy procs of the system's DLLs.
 
 ## Decision
 - **The keychain** is Credential Manager: a generic credential named `<service>:<account>` (the Mac's item is found by both), its comment the label, `CRED_PERSIST_LOCAL_MACHINE` (kept across logons, never roamed), through advapi32's `CredWriteW` (which replaces in place), `CredReadW` and `CredDeleteW`, in the process's memory. It never prompts, so `Get`'s prompt changes nothing; `ERROR_NOT_FOUND` is `ErrNotFound`, a logon session without a store `ErrNoKeychain`. A secret over 2,560 bytes (`CRED_MAX_CREDENTIAL_BLOB_SIZE`) is refused before the call.
+- **Keep-awake** is `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`. The state belongs to the calling thread, so a goroutine locked to its own OS thread sets it and holds it until stop, then clears it; it ends with the daemon, as caffeinate's `-w` and Linux's tail do.
 
 ## Consequences
 - GitHub's and Jira's tokens survive a daemon restart on Windows, readable by any program of the user's (as on Linux) and listed by `cmdkey /list`.
@@ -15,3 +16,4 @@ The daemon built and started on Windows (ADR 0124) with several capabilities off
 ## Alternatives considered
 - Credential Manager through `cmdkey` or PowerShell: the token on a command line or through another process.
 - `CRED_PERSIST_ENTERPRISE`: roams the token to other machines with the profile.
+- `PowerSetRequest` for keep-awake: a handle the daemon holds rather than a thread, but it needs a reason string and a request object for what the thread's state already does.

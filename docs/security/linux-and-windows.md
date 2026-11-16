@@ -520,11 +520,19 @@ A file opened without following a link must not reach the link's target.
   - The file is refused by the stat after the open rather than by the open, as on Unix.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
+### Keeping the machine awake on Windows
+
+While remote access is on, a thread of the daemon keeps Windows from idle sleep. It ends with the daemon.
+
+- **Runs:** no program. A thread of the daemon's own holds `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` until remote access is off.
+- **Not covered:** closing the lid or choosing Sleep still sleeps.
+- **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `cmd/nushid/keepawake_windows.go`.
+
 ### What is off on Windows
 
 Some of the daemon's features are off on Windows.
 
-- **Limits:** everything else that reads proxies or keep-awake is off there.
+- **Limits:** everything else that reads proxies is off there.
 - **Writes:** tokens to Credential Manager ([The keychain on Windows](github-and-jira.md#the-keychain-on-windows)).
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
