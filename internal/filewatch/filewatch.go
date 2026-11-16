@@ -29,7 +29,7 @@ type File struct {
 	Missing  bool   // not there, or not a regular file
 	Links    uint64 // its hard links, as the file read had them
 	Mode     fs.FileMode
-	Owner    uint32 // its owner's uid
+	Mine     bool // the daemon's user owns it
 }
 
 // Locate finds which of roots (absolute folders) holds path (absolute, or
@@ -148,8 +148,8 @@ func Read(root, rel string) (File, error) {
 		return f, err
 	}
 	f.Data, f.Size, f.Mode = b, int64(len(b)), fi.Mode()
-	if links, uid, ok := regularfile.Owner(fi); ok {
-		f.Links, f.Owner = links, uid
+	if links, mine, ok := regularfile.Owner(file, fi); ok {
+		f.Links, f.Mine = links, mine
 	}
 	return f, nil
 }

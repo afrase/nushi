@@ -4,17 +4,19 @@ package regularfile
 
 import (
 	"io/fs"
+	"os"
 	"syscall"
 )
 
-// Owner is the hard links of the file fi is a stat of, and its owner's
-// uid; ok is false for a stat without them.
-func Owner(fi fs.FileInfo) (links uint64, uid uint32, ok bool) {
+// Owner is the hard links of the file fi is a stat of (f, open, is that
+// file: Windows reads both from its handle), and whether the daemon's user
+// owns it; ok is false for a stat without them.
+func Owner(_ *os.File, fi fs.FileInfo) (links uint64, mine, ok bool) {
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok {
-		return 0, 0, false
+		return 0, false, false
 	}
-	return widen(st.Nlink), st.Uid, true
+	return widen(st.Nlink), int64(st.Uid) == int64(os.Getuid()), true
 }
 
 // widen widens a link count, whose type is the platform's (uint16 on

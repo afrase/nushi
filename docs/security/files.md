@@ -115,6 +115,7 @@ The Mac's app can write a file through the daemon. A bad path or a swapped link 
   - A link is followed only to a target inside the same folder. This is `filesave.resolve`; then everything goes through `os.Root`.
   - Only a regular file with one hard link.
   - The daemon's user must own the file and have the write bit on it.
+  - On Windows the links are `GetFileInformationByHandle`'s, the owner is the open file's security descriptor's (you, or an elevated administrator's Administrators), and the write bit is the read-only attribute.
   - Why: otherwise the rename would get past a read-only file's permissions, or swap another user's file for one of yours.
   - 1 MiB at most, before and after.
   - Only while its sha256 is the one the app last read.
@@ -122,7 +123,9 @@ The Mac's app can write a file through the daemon. A bad path or a swapped link 
   - Anything else is refused, or comes back Stale with the file's bytes, unwritten.
   - It writes a new file beside the old one and renames it over: `atomicfile.ReplaceIn`.
   - The permission bits are kept. A new file gets 0644.
-  - Extended attributes and the inode aren't kept.
+  - On Windows, which has no mode bits, the access list is kept. When a new file there wouldn't get the old one's list (a list of its own, or a file moved in), the new file is made with that list in its create, through the folder's handle, so it never holds another.
+  - Where that list can't be given, the save is refused, never made more open. An agent's settings that Nushi saves keep theirs the same way.
+  - Extended attributes and the inode aren't kept, nor alternate data streams on Windows.
   - Saves take turns under one lock for all. A path's spelling doesn't name one file on APFS.
   - A paired device can't make the call. It's in `macOnly`.
   - One guard in `api.serve` refuses `macOnly` calls on every server but the local socket's.
@@ -131,7 +134,7 @@ The Mac's app can write a file through the daemon. A bad path or a swapped link 
   - The app keeps no copy of unsaved text on disk.
 - **Not covered:**
   - A paired device can still run anything as the user through a terminal or an agent. See ADR 0034.
-- **See:** [ADR 0096](../adr/0096-editing-in-the-preview.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), [`internal/filewatch`](../../internal/filewatch/filewatch.go), [`internal/filesave`](../../internal/filesave/filesave.go), [`internal/atomicfile`](../../internal/atomicfile/atomicfile.go).
+- **See:** [ADR 0096](../adr/0096-editing-in-the-preview.md), [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), [`internal/filewatch`](../../internal/filewatch/filewatch.go), [`internal/filesave`](../../internal/filesave/filesave.go), [`internal/atomicfile`](../../internal/atomicfile/atomicfile.go).
 
 ### Empty scratch folders
 

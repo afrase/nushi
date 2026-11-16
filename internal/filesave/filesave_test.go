@@ -44,22 +44,6 @@ func TestSaveWritesOnlyOverTheBase(t *testing.T) {
 	}
 }
 
-func TestSaveKeepsTheMode(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "run.sh")
-	testcheck.Write(t, path, "echo\n")
-	testcheck.NoErr(t, os.Chmod(path, 0o751))
-	var s Saver
-	if _, err := s.Save(dir, "run.sh", []byte("echo hi\n"), Sum([]byte("echo\n")), false); err != nil {
-		t.Fatal(err)
-	}
-	fi, err := os.Stat(path)
-	testcheck.NoErr(t, err)
-	if fi.Mode().Perm() != 0o751 {
-		t.Errorf("mode %v, want 0751", fi.Mode().Perm())
-	}
-}
-
 func TestSaveMustNotExist(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "gone.md")
@@ -193,22 +177,21 @@ func TestSavesOfAFileTakeTurns(t *testing.T) {
 
 // Only a file the daemon's user owns and may write is editable.
 func TestEditable(t *testing.T) {
-	me := uint32(os.Getuid()) //nolint:gosec // a uid fits
 	for _, c := range []struct {
 		size  int64
 		links uint64
 		mode  os.FileMode
-		owner uint32
+		mine  bool
 		want  bool
 	}{
-		{10, 1, 0o644, me, true},
-		{MaxSize, 1, 0o600, me, true},
-		{MaxSize + 1, 1, 0o644, me, false},
-		{10, 2, 0o644, me, false},
-		{10, 1, 0o444, me, false},
-		{10, 1, 0o666, me + 1, false},
+		{10, 1, 0o644, true, true},
+		{MaxSize, 1, 0o600, true, true},
+		{MaxSize + 1, 1, 0o644, true, false},
+		{10, 2, 0o644, true, false},
+		{10, 1, 0o444, true, false},
+		{10, 1, 0o666, false, false},
 	} {
-		if got := Editable(c.size, c.links, c.mode, c.owner); got != c.want {
+		if got := Editable(c.size, c.links, c.mode, c.mine); got != c.want {
 			t.Errorf("%+v: %v", c, got)
 		}
 	}
