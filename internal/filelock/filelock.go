@@ -3,8 +3,10 @@
 // flock(2). fcntl's F_GETLK sees those on macOS, where flock and POSIX
 // locks are one kind; on Linux they are apart and F_GETLK never sees a
 // flock lock, so Held also reads /proc/locks, the kernel's list of every
-// lock held (held_linux.go). On Windows a lock is LockFileEx's, and none
-// is read without taking it (filelock_windows.go, ADR 0124).
+// lock held (held_linux.go). On Windows a lock is LockFileEx's, which no
+// call reads without taking it; but it refuses other handles' reads of
+// what it locks, so Held reads the file's first byte (held_windows.go,
+// ADR 0162).
 package filelock
 
 import (
@@ -18,15 +20,9 @@ import (
 var errBusy = errors.New("held by another process")
 
 // Held says whether some process holds a lock on the file at path; false
-// when there is no such file.
-func Held(path string) bool {
-	f, err := os.Open(path) //nolint:gosec // an agent's lock file, opened read-only
-	if err != nil {
-		return false
-	}
-	defer f.Close() //nolint:errcheck // read-only
-	return held(f)
-}
+// when there is no such file. On Windows only an exclusive lock is seen
+// (held_windows.go).
+func Held(path string) bool { return heldAt(path) }
 
 // Lock takes path's lock as an agent does (exclusive; the file made if
 // missing), trying for up to wait while another process holds it. unlock

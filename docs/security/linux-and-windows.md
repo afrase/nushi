@@ -504,11 +504,14 @@ To match a Claude record, the daemon asks only whether its process is alive and 
   - When it started (`GetProcessTimes`), to match the record's `procStartFt`.
   - Nothing else of the process.
   - The host's name (`os.Hostname`), matched against the record's `pidDomain`.
+  - Whether Codex's or omp's session is held (open in another app): the first byte of its `.lock` file, read through a handle opened sharing read, write and delete. Another handle's exclusive `LockFileEx` lock refuses the read.
 - **Limits:**
   - An open refused for access counts as alive, with no start time.
   - Ante's settings lock is `LockFileEx` on its `.lock` file.
-  - No other agent's lock is read.
-- **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md), [docs/facts/claude.md](../facts/claude.md).
+  - Looking never takes the lock. The agent can still lock, write or remove the file meanwhile.
+  - A shared lock isn't seen. A file another process holds open without sharing counts as held.
+  - Nothing else of those processes is read.
+- **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md), [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), [docs/facts/claude.md](../facts/claude.md).
 
 ### Opening files without following links on Windows
 

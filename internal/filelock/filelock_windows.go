@@ -8,12 +8,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// held is false: Windows tells whether a range is locked only to an
-// attempt to lock it, and taking the lock to let it go races an agent
-// starting at that moment (held_linux.go), so a session open elsewhere
-// isn't seen by its lock here (issue #56).
-func held(*os.File) bool { return false }
-
 // tryLock takes the whole of f with LockFileEx, exclusive, without
 // waiting, as Rust's File::try_lock does on Windows: errBusy while
 // another handle holds it, this process's own included.
