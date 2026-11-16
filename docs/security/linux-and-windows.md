@@ -524,7 +524,8 @@ A file opened without following a link must not reach the link's target.
 
 Some of the daemon's features are off on Windows.
 
-- **Limits:** everything else that reads the keychain, proxies or keep-awake is off there.
+- **Limits:** everything else that reads proxies or keep-awake is off there.
+- **Writes:** tokens to Credential Manager ([The keychain on Windows](github-and-jira.md#the-keychain-on-windows)).
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
 ### How the Windows app starts and stops the daemon

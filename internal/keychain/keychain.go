@@ -16,6 +16,13 @@
 // any program of the user's can read an unlocked item. No Secret Service is
 // ErrNoKeyring, never a file in its place.
 //
+// On Windows (keychain_windows.go) they are Credential Manager's generic
+// credentials, named "<service>:<account>" and kept on this machine (never
+// roamed), through advapi32's CredWriteW, CredReadW and CredDeleteW in
+// this process's memory (ADR 0162). Like the Secret Service, Credential
+// Manager has no access list per program: any program of the user's can
+// read them, and it never prompts.
+//
 // On another OS there is no keychain (keychain_other.go, ADR 0097).
 package keychain
 

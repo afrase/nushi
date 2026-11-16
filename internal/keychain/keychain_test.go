@@ -7,9 +7,10 @@ import (
 )
 
 // The test writes to the login keychain (on Linux, the Secret Service's
-// default collection), so it runs only when asked (NUSHI_KEYCHAIN_TEST=1),
-// never on CI, whose keychain may be locked. Its
-// items are under a test service, deleted at the end.
+// default collection; on Windows, Credential Manager), so it runs only when
+// asked (NUSHI_KEYCHAIN_TEST=1): never on the Mac's or Linux's CI, whose
+// keychain may be locked; on Windows's, whose Credential Manager is its
+// runner's own. Its items are under a test service, deleted at the end.
 func TestKeychain(t *testing.T) {
 	if os.Getenv("NUSHI_KEYCHAIN_TEST") != "1" {
 		t.Skip("NUSHI_KEYCHAIN_TEST=1 runs it against the login keychain")
