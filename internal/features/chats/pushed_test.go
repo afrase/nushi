@@ -1,8 +1,12 @@
 package chats
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -20,35 +24,45 @@ type branchWorktrees struct {
 
 func (w *branchWorktrees) Branch(context.Context, string) string { return w.branch }
 
+// pullCall is one of testdata/pull_calls.json's calls, which the app's
+// pull_link_test.dart and pull_live_card_test.dart read too: a tool call,
+// completed unless Status says otherwise, its output naming a pull
+// request; Opens says it links that pull request, Pushes that it pushed.
+type pullCall struct {
+	Title, Input, Tool, Status string
+	Opens, Pushes              bool
+}
+
+// item is c as the chat has it.
+func (c pullCall) item() model.Item {
+	return model.Item{Kind: model.ToolCall, Status: cmp.Or(c.Status, "completed"), Title: c.Title, Input: c.Input,
+		Tool: c.Tool, Text: "https://github.com/a/b/pull/7"}
+}
+
+// pullCalls reads testdata/pull_calls.json.
+func pullCalls(t *testing.T) []pullCall {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "pull_calls.json"))
+	testcheck.NoErr(t, err)
+	var file struct{ Calls []pullCall }
+	testcheck.NoErr(t, json.Unmarshal(b, &file))
+	if len(file.Calls) == 0 {
+		t.Fatal("no calls")
+	}
+	return file.Calls
+}
+
 // TestPushed: a completed tool call that ran git push or gh pr create, or
-// a create_pull_request tool, pushed; one that didn't, or didn't complete,
-// didn't.
+// a create_pull_request tool, pushed, by the calls the app reads too; one
+// that didn't, or didn't complete, didn't, nor did a message.
 func TestPushed(t *testing.T) {
-	call := func(input string) model.Item {
-		return model.Item{Kind: model.ToolCall, Status: "completed", Input: input}
-	}
-	for _, it := range []model.Item{
-		call(`{"command": "git push -u origin HEAD"}`),
-		call(`{"command": "git add . && git commit -m x && git -C /w push"}`),
-		call(`{"command": "gh pr create --fill"}`),
-		{Kind: model.ToolCall, Status: "completed", Title: "git push"},
-		{Kind: model.ToolCall, Status: "completed", Tool: "mcp__github__create_pull_request"},
-	} {
-		if !pushed(it) {
-			t.Errorf("not pushed: %+v", it)
+	for _, c := range pullCalls(t) {
+		if pushed(c.item()) != c.Pushes {
+			t.Errorf("pushed %+v: %v", c, !c.Pushes)
 		}
 	}
-	for _, it := range []model.Item{
-		call(`{"command": "git status"}`),
-		call(`{"command": "echo pushing"}`),
-		call(`{"command": "gh pr view 3"}`),
-		{Kind: model.ToolCall, Status: "failed", Input: `{"command": "git push"}`},
-		{Kind: model.ToolCall, Status: "in_progress", Input: `{"command": "git push"}`},
-		{Kind: model.AgentMessage, Status: "completed", Text: "Run git push next."},
-	} {
-		if pushed(it) {
-			t.Errorf("pushed: %+v", it)
-		}
+	if pushed(model.Item{Kind: model.AgentMessage, Status: "completed", Text: "Run git push next."}) {
+		t.Error("a message pushed")
 	}
 }
 
@@ -179,39 +193,14 @@ func TestFoundPullOthersStay(t *testing.T) {
 	}
 }
 
-// opensPullRows are tool calls that open a pull request and some that
-// don't, in any case and spacing; the app's pull_live_card_test.dart
-// and pull_link_test.dart keep the same rows for livePullOf and
-// pushedOrOpened.
-var opensPullRows = []struct {
-	title, input, tool string
-	opens              bool
-}{
-	{"", `{"command": "gh pr create --fill"}`, "", true},
-	{"", `{"command": "gh  pr create --fill"}`, "", true},
-	{"GH PR CREATE --fill", "", "", true},
-	{"", "", "mcp__github__create_pull_request", true},
-	{"Create_Pull_Request", "", "", true},
-	{"", `{"name": "create_pull_request"}`, "", true},
-	{"", `{"command": "gh pr view 3"}`, "", false},
-	{"", `{"command": "gh pr created"}`, "", false},
-	{"", `{"command": "gh pr merge 3"}`, "", false},
-	{"", `{"command": "echo gh pr"}`, "", false},
-}
-
 // TestOpensPull: a completed tool call that opens a pull request, by the
-// rows above, links the address in its output and counts as a push; one
-// that doesn't, doesn't link.
+// calls the app reads too, links the address in its output; one that
+// doesn't, doesn't.
 func TestOpensPull(t *testing.T) {
 	known := func(h string) bool { return h == "github.com" }
-	for _, r := range opensPullRows {
-		it := model.Item{Kind: model.ToolCall, Status: "completed", Title: r.title, Input: r.input, Tool: r.tool,
-			Text: "https://github.com/a/b/pull/7"}
-		if _, ok := openedPull(it, known); ok != r.opens {
-			t.Errorf("openedPull %+v: %v", r, ok)
-		}
-		if r.opens && !pushed(it) {
-			t.Errorf("not pushed: %+v", r)
+	for _, c := range pullCalls(t) {
+		if _, ok := openedPull(c.item(), known); ok != c.Opens {
+			t.Errorf("openedPull %+v: %v", c, ok)
 		}
 	}
 }

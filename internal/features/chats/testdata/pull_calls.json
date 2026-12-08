@@ -1,0 +1,25 @@
+{
+  "about": "Tool calls that push a branch or open a pull request, and some that don't, by the rules the daemon (pushed and openedPull, internal/features/chats/pushed.go and pulls.go) and the app (pushedOrOpened and livePullOf, app/lib/github/pulls/) both keep. Each call is a tool call, completed unless its status says otherwise, its output naming https://github.com/a/b/pull/7; opens says it links that pull request as one it opened, pushes that it may have pushed the chat's branch. Read by pushed_test.go and the app's pull_link_test.dart and pull_live_card_test.dart.",
+  "calls": [
+    {"input": "{\"command\": \"gh pr create --fill\"}", "opens": true, "pushes": true},
+    {"input": "{\"command\": \"gh  pr create --fill\"}", "opens": true, "pushes": true},
+    {"title": "GH PR CREATE --fill", "opens": true, "pushes": true},
+    {"tool": "mcp__github__create_pull_request", "opens": true, "pushes": true},
+    {"title": "Create_Pull_Request", "opens": true, "pushes": true},
+    {"input": "{\"name\": \"create_pull_request\"}", "opens": true, "pushes": true},
+    {"input": "{\"command\": \"gh pr view 3\"}", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"gh pr created\"}", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"gh pr merge 3\"}", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"echo gh pr\"}", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"git push -u origin HEAD\"}", "opens": false, "pushes": true},
+    {"input": "{\"command\": \"git add . && git commit -m x && git -C /w push\"}", "opens": false, "pushes": true},
+    {"title": "git push", "opens": false, "pushes": true},
+    {"title": "Bash", "input": "{\"command\": \"git -C x push\"}", "opens": false, "pushes": true},
+    {"input": "{\"command\": \"git status\"}", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"git pull\"}", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"echo pushing\"}", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"git push\"}", "status": "failed", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"git push\"}", "status": "in_progress", "opens": false, "pushes": false},
+    {"input": "{\"command\": \"gh pr create --fill\"}", "status": "in_progress", "opens": false, "pushes": false}
+  ]
+}

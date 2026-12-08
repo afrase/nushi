@@ -86,6 +86,7 @@ tool-body: what of a tool call's body shows is decided by the same rules in the 
 
 pull-calls: a tool call pushed a branch or opened a pull request by the same rules in the daemon and the app
   seen: 30f2304b4 put one opensPull rule on both sides after they drifted (2026-12-08 review, item 10)
+  seen: since 2026-12-09 both sides' tests read internal/features/chats/testdata/pull_calls.json, so a rule changed on one side fails the other's test; the rule is still written twice
   daemon: internal/features/chats/pushed.go gitPushRE prCreateRE callText opensPull pushed
   app: app/lib/github/pulls/pull_link.dart pushesBranch opensPull pushedOrOpened
 
