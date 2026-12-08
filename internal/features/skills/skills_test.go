@@ -164,7 +164,7 @@ func TestListSaysWhatTheAgentHas(t *testing.T) {
 func TestSetSkillOnGoesBySource(t *testing.T) {
 	svc, calls := fakes()
 	ctx := context.Background()
-	for _, c := range [][2]string{{"claude", "user"}, {"", "project"}, {"codex", "shared"}, {"claude", "builtin"}} {
+	for _, c := range [][2]string{{"claude", "user"}, {"claude", "project"}, {"codex", "shared"}, {"claude", "builtin"}} {
 		if err := svc.SetSkillOn(ctx, c[0], "/f", c[1], "x", false); err != nil {
 			t.Fatal(err)
 		}
@@ -204,24 +204,20 @@ func TestSetSkillOnListsNothing(t *testing.T) {
 	}
 }
 
-// An empty agent is the first agent listed, by place, not by name; with
-// none listed it is refused, not a panic.
-func TestAnEmptyAgentIsTheFirstListed(t *testing.T) {
+// An empty agent is no agent: the API names the default before a
+// request reaches the service, so it is refused, and List says it knows
+// no skills, never another agent's.
+func TestAnEmptyAgentIsNone(t *testing.T) {
 	svc, calls := fakes()
-	svc.order = []string{"codex", "claude"}
 	ctx := context.Background()
-	if err := svc.SetSkillOn(ctx, "", "/f", "user", "x", false); err != nil {
-		t.Fatal(err)
+	if err := svc.SetSkillOn(ctx, "", "/f", "user", "x", false); err == nil {
+		t.Error("an empty agent: not refused")
 	}
-	if want := []string{"codex skill user x false"}; !reflect.DeepEqual(*calls, want) {
+	if len(*calls) != 0 {
 		t.Errorf("calls = %q", *calls)
 	}
-	none := New(nil, svc.readers, svc.canTrash, svc.trash)
-	if err := none.SetSkillOn(ctx, "", "/f", "user", "x", false); err == nil {
-		t.Error("an empty agent with no agents listed: not refused")
-	}
-	if got, err := none.List(ctx, "", "/f"); err != nil || got.NoSkills == "" {
-		t.Errorf("List with no agents listed = %+v, %v", got, err)
+	if got, err := svc.List(ctx, "", "/f"); err != nil || got.NoSkills == "" {
+		t.Errorf("List with an empty agent = %+v, %v", got, err)
 	}
 }
 
