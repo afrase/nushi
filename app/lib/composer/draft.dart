@@ -20,7 +20,6 @@ class Draft extends ChangeNotifier {
       outputs,
       images,
       files,
-      quote,
       toSubagent,
     ]) {
       l.addListener(notifyListeners);
@@ -50,13 +49,39 @@ class Draft extends ChangeNotifier {
   /// the next message's text ([outputDone]); not saved.
   final outputs = ValueNotifier<List<RunOutput>>(const []);
 
-  /// Text to quote in the box (a side chat's start), taken by the box.
-  final quote = ValueNotifier<String?>(null);
+  /// Puts [more] in the box after what it holds, a blank line between,
+  /// the caret at its end, and takes the focus there, now or as the box is
+  /// built (a side chat's quote, the Servers menu's Add server); never
+  /// sent by itself. The box is [text], so it lands whether the box is
+  /// built or not.
+  void append(String more) {
+    final now = text.text;
+    final joined = now.trim().isEmpty ? more : '${now.trimRight()}\n\n$more';
+    text.value = TextEditingValue(
+      text: joined,
+      selection: TextSelection.collapsed(offset: joined.length),
+    );
+    if (focusBox case final focus?) {
+      focus();
+    } else {
+      _focusWhenBuilt = true;
+    }
+  }
 
-  /// Text to put in the box as written, after what's there (the Servers
-  /// menu's Add server), taken by the box, which takes the focus; never
-  /// sent by itself.
-  final put = ValueNotifier<String?>(null);
+  bool _focusWhenBuilt = false;
+
+  /// Whether text was appended while the box wasn't built, so the box
+  /// takes the focus as it's built; asked once.
+  bool takeFocusAsked() {
+    final asked = _focusWhenBuilt;
+    _focusWhenBuilt = false;
+    return asked;
+  }
+
+  /// [said] as a Markdown quote, a blank line after it: a side chat's
+  /// start, from what was selected.
+  static String quoted(String said) =>
+      '${said.trim().split('\n').map((l) => '> $l').join('\n')}\n\n';
 
   /// Takes a character typed with nothing that takes text focused (ADR
   /// 0121): the box's, while it's there, which puts it at its end and takes
@@ -77,8 +102,8 @@ class Draft extends ChangeNotifier {
   final _subagents = <String, TextEditingController>{};
 
   /// There's a message to send: text, an image, a file, a reply card or a
-  /// run's output in the box (a quote, a subagent's box or a command still
-  /// running isn't one).
+  /// run's output in the box (a subagent's box or a command still running
+  /// isn't one).
   bool get hasMessage =>
       text.text.trim().isNotEmpty ||
       images.value.isNotEmpty ||
@@ -141,20 +166,18 @@ class Draft extends ChangeNotifier {
     images.value = from.images.value;
     files.value = from.files.value;
     outputs.value = [...from.outputs.value.where(outputDone)];
-    quote.value = from.quote.value;
     toSubagent.value = from.toSubagent.value;
     for (final MapEntry(:key, :value) in from._subagents.entries) {
       subagentBox(key).text = value.text;
     }
   }
 
-  /// Nothing written: no text, card, image or quote in any box.
+  /// Nothing written: no text, card or image in any box.
   bool get isEmpty =>
       text.text.trim().isEmpty &&
       replies.value.isEmpty &&
       images.value.isEmpty &&
       files.value.isEmpty &&
-      quote.value == null &&
       _subagents.values.every((c) => c.text.trim().isEmpty);
 
   /// The draft as kept: [image] names each image as kept (null: it isn't),
@@ -189,7 +212,6 @@ class Draft extends ChangeNotifier {
         if (files.value.where((f) => f.data == null) case final kept
             when kept.isNotEmpty)
           'files': [for (final f in kept) f.path],
-        'quote': ?quote.value,
         // Under `relay`, its older name, so drafts on disk still load.
         if (toSubagent.value case (final call, final agent)?)
           'relay': [call, agent],
@@ -234,7 +256,8 @@ class Draft extends ChangeNotifier {
         for (final p in paths.whereType<String>()) AttachedFile.at(p),
       ];
     }
-    if (j['quote'] case final String q) quote.value = q;
+    // A quote kept before the box took it (drafts from before Draft.append).
+    if (j['quote'] case final String q) append(quoted(q));
     if (j['relay'] case [final String call, final String agent]) {
       toSubagent.value = (call, agent);
     }

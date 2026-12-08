@@ -153,7 +153,7 @@ List<MenuEntry> serverEntries(
           ? null
           : () {
               collapse?.call();
-              chat.draft.put.value = addServerDraft;
+              chat.draft.append(addServerDraft);
             },
     ),
   ];

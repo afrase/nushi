@@ -8,6 +8,7 @@ import 'package:nushi/chats/pane_order.dart';
 import 'package:nushi/chats/side_toast.dart';
 import 'package:nushi/chats/status.dart';
 import 'package:nushi/composer/composer.dart';
+import 'package:nushi/composer/draft.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -128,7 +129,9 @@ Future<void> askAside(
     if (context.mounted) showError(context, e);
   }
   showSide(chat);
-  if (selection.isNotEmpty) chat.side.value?.draft.quote.value = selection;
+  if (selection.isNotEmpty) {
+    chat.side.value?.draft.append(Draft.quoted(selection));
+  }
 }
 
 /// ⇧⌘B: opens [chat]'s side chat when it has none, else hides it or shows

@@ -114,10 +114,6 @@ class _ComposerState extends State<Composer> {
     _draft.addListener(_draftChanged);
     _replyCount = _draft.replies.value.length;
     _completions.addListener(_rebuild);
-    _draft.quote.addListener(_quote);
-    _quote(); // one given before the box was built
-    _draft.put.addListener(_put);
-    _put();
     widget.chat.rewinding.addListener(_rebuild);
     enterStartsLine.addListener(_rebuild); // the keys the hint names
     widget.chat.takeBack.addListener(_takeBack);
@@ -126,6 +122,8 @@ class _ComposerState extends State<Composer> {
     _draft
       ..typed = _typed
       ..focusBox = _takeFocus;
+    // Text appended before the box was built (a side chat's quote).
+    if (_draft.takeFocusAsked()) _focus.requestFocus();
   }
 
   void _takeFocus() {
@@ -148,11 +146,6 @@ class _ComposerState extends State<Composer> {
     );
     if (mounted) _focus.requestFocus();
   }
-
-  /// Puts [text] after what the box holds, a blank line between.
-  void _append(String text) => _setText(
-    _text.text.trim().isEmpty ? text : '${_text.text.trimRight()}\n\n$text',
-  );
 
   late final StreamSubscription<List<XFile>> _pasted;
 
@@ -181,8 +174,6 @@ class _ComposerState extends State<Composer> {
     if (_draft.typed == _typed) _draft.typed = null;
     if (_draft.focusBox == _takeFocus) _draft.focusBox = null;
     _draft.removeListener(_draftChanged);
-    _draft.quote.removeListener(_quote);
-    _draft.put.removeListener(_put);
     widget.chat.rewinding.removeListener(_rebuild);
     enterStartsLine.removeListener(_rebuild);
     widget.chat.takeBack.removeListener(_takeBack);
@@ -191,22 +182,6 @@ class _ComposerState extends State<Composer> {
     _completions.dispose();
     _focus.dispose();
     super.dispose();
-  }
-
-  void _quote() {
-    final q = _draft.quote.value;
-    if (q == null) return;
-    _draft.quote.value = null;
-    _append('${q.trim().split('\n').map((l) => '> $l').join('\n')}\n\n');
-  }
-
-  /// Puts the draft's [Draft.put] in the box, after a blank line when it
-  /// holds text, and takes the focus there.
-  void _put() {
-    final p = _draft.put.value;
-    if (p == null) return;
-    _draft.put.value = null;
-    _append(p);
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {

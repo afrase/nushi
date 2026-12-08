@@ -108,8 +108,38 @@ void main() {
     },
   );
 
+  group('append', () {
+    test('puts text after what the box holds, a blank line between, the '
+        'caret at its end, and takes the focus while the box is built', () {
+      var focused = 0;
+      final d = Draft()
+        ..text.text = 'First this.  \n'
+        ..append('Then that.');
+      expect(d.text.text, 'First this.\n\nThen that.');
+      expect(d.text.selection, const TextSelection.collapsed(offset: 23));
+      // No box built yet: it takes the focus as it's built, once.
+      expect(d.takeFocusAsked(), isTrue);
+      expect(d.takeFocusAsked(), isFalse);
+      d
+        ..focusBox = (() => focused++)
+        ..append('More.');
+      expect(focused, 1);
+      final empty = Draft()
+        ..text.text = '  '
+        ..append(Draft.quoted('a line\nanother'));
+      expect(empty.text.text, '> a line\n> another\n\n');
+      expect(empty.hasMessage, isTrue);
+    });
+
+    test('a quote kept before the box took it comes back in the box', () {
+      final back = Draft()..restore({'text': 'Hi', 'quote': 'said so'});
+      expect(back.text.text, 'Hi\n\n> said so\n\n');
+      expect(back.toJson().containsKey('quote'), isFalse);
+    });
+  });
+
   group("a draft's message", () {
-    test('is there with any one of its fields, not a quote or a '
+    test('is there with any one of its fields, not a '
         "subagent's box", () {
       expect(Draft().hasMessage, isFalse);
       expect((Draft()..text.text = '  \n').hasMessage, isFalse);
@@ -122,7 +152,6 @@ void main() {
         isTrue,
       );
       expect((Draft()..outputs.value = [_output('k', 'x')]).hasMessage, isTrue);
-      expect((Draft()..quote.value = 'quoted').hasMessage, isFalse);
       final sub = Draft()..subagentBox('call1').text = 'for it';
       expect(sub.hasMessage, isFalse);
       expect(sub.isEmpty, isFalse);

@@ -254,7 +254,7 @@ void main() {
   ) async {
     final (chat, d) = await _composer(tester);
     await _paste(tester, _notes(300));
-    chat.draft.put.value = 'And the herbs on the sill.';
+    chat.draft.append('And the herbs on the sill.');
     await tester.pumpAndSettle();
     expect(chat.draft.text.text, endsWith('\n\nAnd the herbs on the sill.'));
     _expectCaretShown(tester, _field, box: composerBox);

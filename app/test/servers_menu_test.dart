@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/browser/browser_pane.dart';
 import 'package:nushi/browser/servers_menu.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/composer/composer.dart';
 import 'package:nushi/controls/widgets.dart' show RunningHost, ToastHost;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -534,7 +535,7 @@ void main() {
     expect(find.text(noServers), findsOneWidget);
     await tester.tap(find.text('Add server'));
     await tester.pumpAndSettle();
-    expect(c.draft.put.value, addServerDraft);
+    expect(c.draft.text.text, addServerDraft);
     expect(addServerDraft, contains('.agents/launch.json'));
     // The shape launchfile reads, not a vendor's name for it.
     expect(addServerDraft, contains('"configurations" list'));
@@ -555,7 +556,7 @@ void main() {
     await _openMenu(tester);
     await tester.tap(find.text('Add server'));
     await tester.pumpAndSettle();
-    expect(c.draft.put.value, isNull);
+    expect(c.draft.text.text, isEmpty);
     expect(find.byTooltip('This chat has no folder'), findsOneWidget);
     await _close(tester);
   }, variant: onMac);
@@ -574,7 +575,7 @@ void main() {
     await tester.tap(find.text('Add server'));
     await tester.pumpAndSettle();
     expect(collapsed, 1);
-    expect(c.draft.put.value, addServerDraft);
+    expect(c.draft.text.text, addServerDraft);
     await _close(tester);
   }, variant: onMac);
 
@@ -583,10 +584,21 @@ void main() {
   ) async {
     final d = await browserApp(tester);
     final c = d.chats['c']!..draft.text.text = 'First this.';
-    c.draft.put.value = addServerDraft;
     await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    c.draft.append(addServerDraft);
+    await tester.pump();
     expect(c.draft.text.text, 'First this.\n\n$addServerDraft');
-    expect(c.draft.put.value, isNull);
+    expect(
+      c.draft.text.selection,
+      TextSelection.collapsed(offset: c.draft.text.text.length),
+    );
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<Composer>(),
+      isNotNull,
+    );
     await closeView(tester, d);
   }, variant: onMac);
 
