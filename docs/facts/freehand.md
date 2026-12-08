@@ -2,6 +2,8 @@
 
 What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`main`, read 2026-12-08: `src/freehand/acp.py`, `session.py`, `cli.py`, `control.py`, `mcp.py`, `runtime/auth.py`, `docs/acp.md`, `docs/config.md`, `docs/security.md`, `tests/test_acp.py`). Not run live against a real model here: everything below is **read** from source, but for a client's MCP servers, **seen** on 2026-12-08 with a fake model (that section says how), and for the MCP commands marked **Run**, which were run against the real CLI.
 
+- The `freehand-ai` 0.1.3 on PyPI (the only 0.1.3 there on 2026-12-08) has no `acp` command: `freehand acp` there is taken as a task and answers "The interactive session needs a terminal". `main` (commit 67dfee3, 2026-12-07) has it and also calls itself 0.1.3, so `freehand --version` doesn't tell them apart (seen).
+
 ## Agent facts (Freehand 0.1.3)
 
 **Start and version (read)**
