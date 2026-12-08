@@ -248,8 +248,6 @@ func (p *Program) run(text string) {
 	settle(false)
 }
 
-// steer waits for the run's next steer and takes it from the queue
-// (false once aborted first), with a queue_update of what is left.
 // ended says pi's input has ended: a run waiting then writes nothing
 // more, to the session's file or out, as pi's process would be gone.
 func (p *Program) ended() bool {
@@ -261,6 +259,8 @@ func (p *Program) ended() bool {
 	}
 }
 
+// steer waits for the run's next steer and takes it from the queue
+// (false once aborted first), with a queue_update of what is left.
 func (p *Program) steer(aborted chan struct{}) (string, bool) {
 	for {
 		select {
