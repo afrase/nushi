@@ -122,12 +122,23 @@ func (Harness) Gone(err error) bool {
 const fileTitle = "File "
 
 // ToolCall titles a file tool's call with the path as the chat shows it
-// (its location, relative to the chat's folder when inside it), in place
-// of agy's, which is relative to WorkDir ("File ../../x/notes.txt"). A
-// call with no one location keeps agy's title.
+// (fileTitled).
 func (Harness) ToolCall(it *model.Item, _ map[string]any, _ json.RawMessage) (ownText bool) {
-	if strings.HasPrefix(it.Title, fileTitle) && len(it.Paths) == 1 {
-		it.Title = fileTitle + it.Paths[0]
-	}
+	it.Title = fileTitled(it.Title, it.Paths)
 	return false
+}
+
+// AskTitle titles a permission prompt for a file tool's call as its call
+// is titled (fileTitled): agy's request has the same title as the call.
+func (Harness) AskTitle(title string, paths []string) string { return fileTitled(title, paths) }
+
+// fileTitled is title, a file tool's, with the path as the chat shows it
+// (its one location, relative to the chat's folder when inside it) in
+// place of agy's, which is relative to WorkDir ("File ../../x/notes.txt").
+// Any other title, or a call without one location, stays agy's.
+func fileTitled(title string, paths []string) string {
+	if strings.HasPrefix(title, fileTitle) && len(paths) == 1 {
+		return fileTitle + paths[0]
+	}
+	return title
 }

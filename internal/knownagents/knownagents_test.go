@@ -157,7 +157,7 @@ var capabilities = map[string]func(chats.Harness) bool{
 	"Forker": has[chats.Forker], "ToolReader": has[chats.ToolReader],
 	"DefaultReader": has[chats.DefaultReader], "Transcript": has[chats.Transcript],
 	"Subagents": has[chats.Subagents], "SubagentOutput": has[chats.SubagentOutput], "SubagentMessages": has[chats.SubagentMessages], "ChildSessions": has[chats.ChildSessions], "BackgroundTasks": has[chats.BackgroundTasks], "ReadOnly": has[chats.ReadOnly],
-	"ContextAsker": has[chats.ContextAsker], "TaskStopper": has[chats.TaskStopper], "GoneReader": has[chats.GoneReader],
+	"AskTitler": has[chats.AskTitler], "ContextAsker": has[chats.ContextAsker], "TaskStopper": has[chats.TaskStopper], "GoneReader": has[chats.GoneReader],
 	"OpenFinder": has[chats.OpenFinder], "ForkFinder": has[chats.ForkFinder], "HistoryChecker": has[chats.HistoryChecker], "MessageDater": has[chats.MessageDater], "SentReader": has[chats.SentReader],
 	"TitleMaker": has[chats.TitleMaker], "TerminalCommands": has[chats.TerminalCommands], "WorktreeFinder": has[chats.WorktreeFinder],
 	"SessionSearcher": has[chats.SessionSearcher], "CommandHider": has[chats.CommandHider], "WorkflowReader": has[chats.WorkflowReader],
@@ -207,7 +207,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, nil},
 		"pi":          {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
-		"antigravity": {[]string{"GoneReader", "ToolReader"}, nil},
+		"antigravity": {[]string{"AskTitler", "GoneReader", "ToolReader"}, nil},
 	}
 	for _, a := range All("") {
 		w := want[a.Agent.Name]

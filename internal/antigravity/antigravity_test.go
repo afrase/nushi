@@ -61,8 +61,9 @@ func TestEnviron(t *testing.T) {
 	}
 }
 
-// A file tool's title is the path as the chat shows it, not relative to
-// the folder agy runs in; other titles stay agy's.
+// A file tool's title, its call's and its permission prompt's, is the
+// path as the chat shows it, not relative to the folder agy runs in; other
+// titles stay agy's.
 func TestToolCallTitles(t *testing.T) {
 	for _, c := range []struct {
 		title string
@@ -79,6 +80,10 @@ func TestToolCallTitles(t *testing.T) {
 		it := model.Item{Kind: model.ToolCall, Title: c.title, Paths: c.paths}
 		if own := harness.ToolCall(&it, nil, nil); own || it.Title != c.want {
 			t.Errorf("%q %v: %q, own %v", c.title, c.paths, it.Title, own)
+		}
+		// Its permission prompt has agy's title too: titled the same.
+		if got := harness.AskTitle(c.title, c.paths); got != c.want {
+			t.Errorf("ask %q %v: %q", c.title, c.paths, got)
 		}
 	}
 }

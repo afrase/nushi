@@ -43,6 +43,19 @@ func TestAnAntigravityChat(t *testing.T) {
 	}
 	until(t, "agy's title", func() bool { return a.get(id).Chat.Title == "read the notes" })
 
+	// An edit's prompt is titled as its call is, though agy titles both
+	// relative to its own folder.
+	a.send(id, "edit the notes")
+	edit := a.waitFor("the edit's prompt", pendingPermission).GetItem().Item
+	if edit.Title != "File notes.txt" || len(edit.Diffs) != 1 || edit.Diffs[0].NewText != "ALPHA" {
+		t.Errorf("the edit's prompt: %q %v", edit.Title, edit.Diffs)
+	}
+	must(a.c.AnswerPermission(ctx, connect.NewRequest(&nushiv1.AnswerPermissionRequest{ChatId: id, ItemId: edit.Id, OptionId: "allow"})))
+	a.waitFor("the edit's end", turnEnded(id))
+	if c := a.get(id).Items; c[len(c)-3].Title != "File notes.txt" || c[len(c)-3].Status != "completed" {
+		t.Errorf("the edit: %v", c[len(c)-3])
+	}
+
 	a.send(id, "a question")
 	q := a.waitFor("the question", questionPending).GetItem().Item
 	var fields []string

@@ -37,6 +37,14 @@ type ToolReader interface {
 	ToolCall(it *model.Item, meta map[string]any, input json.RawMessage) (ownText bool)
 }
 
+// AskTitler titles a permission prompt's card where the agent's own title
+// for it isn't the one its call shows: agy titles both with a path
+// relative to its own folder, which its ToolReader retitles only on the
+// call. paths are the request's locations as the chat shows them.
+type AskTitler interface {
+	AskTitle(title string, paths []string) string
+}
+
 // DefaultReader says a config value is the agent's "use the default" choice.
 type DefaultReader interface {
 	Default(model.ConfigOption, model.ConfigValue) bool

@@ -45,6 +45,9 @@ func (c *chat) requestPermission(ctx context.Context, req *acp.RequestPermission
 	answer := make(chan string, 1)
 	c.mu.Lock()
 	c.setOutput(&item, req.ToolCall.Content) // under the lock: it reads the chat's folder
+	if t := c.kind.askTitler; t != nil {
+		item.Title = t.AskTitle(item.Title, c.paths(req.ToolCall.Locations))
+	}
 	call := c.itemLocked(string(req.ToolCall.ToolCallID))
 	if call != nil {
 		if item.Title == "" {

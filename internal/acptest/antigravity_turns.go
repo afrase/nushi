@@ -27,6 +27,8 @@ func (a *Agent) antigravityScript(session, text string) string {
 		a.agyPermission(session) // a denial ends the turn at once, as an answer does
 	case strings.Contains(text, "question"):
 		a.agyQuestion(session)
+	case strings.Contains(text, "edit"):
+		a.agyEdit(session)
 	case strings.Contains(text, "read"):
 		a.mu.Lock()
 		path := filepath.Join(a.cwds[session], "notes.txt")
@@ -132,6 +134,29 @@ func (a *Agent) agyPermission(session string) {
 	}
 	a.agyEnd(session, call, "completed", "Command exited with code 0.\n\nNo output from the command.", map[string]any{"output": "", "exit_code": 0})
 	a.say(session, "Permission: "+r.Outcome.OptionID)
+}
+
+// agyEdit plays edit_file asking first, its title and the request's
+// relative to the folder agy runs in (agyDir), its preview the hunk; an
+// allowed edit ends with the whole file's diff, as agy's does. Nothing is
+// written.
+func (a *Agent) agyEdit(session string) {
+	a.mu.Lock()
+	path := filepath.Join(a.cwds[session], "notes.txt")
+	a.mu.Unlock()
+	rel, _ := filepath.Rel(agyDir, path)
+	input := map[string]any{"Path": path, "Target": "alpha", "Replacement": "ALPHA"}
+	call := agyToolCall(a.agyID(), "edit_file", "edit", "File "+rel, input, path)
+	call["content"] = []map[string]any{{"type": "diff", "path": path, "oldText": "alpha", "newText": "ALPHA"}}
+	res := a.agyAsk(session, call, "session/request_permission", map[string]any{"options": []map[string]any{
+		{"optionId": "allow", "name": "Allow", "kind": "allow_once"}, {"optionId": "deny", "name": "Deny", "kind": "reject_once"}}})
+	if !strings.Contains(string(res), `"allow"`) {
+		a.agyEnd(session, call, "failed", "user denied permission", "user denied permission")
+		return
+	}
+	call["content"] = []map[string]any{{"type": "diff", "path": path, "oldText": "alpha\n", "newText": "ALPHA\n"}}
+	a.agyEnd(session, call, "completed", "", map[string]any{})
+	a.say(session, "Edited it.")
 }
 
 // agyQuestion plays ask_question with two questions, and says what agy's
