@@ -205,7 +205,7 @@ const fileTitle = "File "
 
 // ToolCall titles a file tool's call by what it does, with the path as
 // the chat shows it (fileTitled).
-func (Harness) ToolCall(it *model.Item, _ map[string]any, _ json.RawMessage) (ownText bool) {
+func (Harness) ToolCall(it *model.Item, _ model.Meta, _ json.RawMessage) (ownText bool) {
 	it.Title = fileTitled(it.Title, it.ToolKind, it.Paths)
 	return false
 }
