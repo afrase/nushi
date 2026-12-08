@@ -38,6 +38,7 @@ var fakeServer struct {
 func fakeServerBin(t *testing.T) string {
 	t.Helper()
 	fakeServer.once.Do(func() {
+		//nolint:usetesting // the package's tests share it past this test's end; TestMain removes it
 		if fakeServer.dir, fakeServer.err = os.MkdirTemp("", "nushi-e2e-fakeserver-"); fakeServer.err != nil {
 			return
 		}
