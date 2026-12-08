@@ -32,8 +32,12 @@ type Config struct {
 }
 
 type openSession struct {
-	mu             sync.Mutex
-	cwd            string
+	mu  sync.Mutex
+	cwd string
+	// mcp is the MCP servers the client gave the session on session/new or
+	// session/load, given again on the bridge's own reload: Freehand drops a
+	// client's servers a load leaves out (docs/facts/freehand.md).
+	mcp            []acp.MCPServer
 	nativeConfig   bool
 	busy           bool
 	configuring    bool
@@ -156,7 +160,7 @@ func (b *bridge) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*a
 		resp.ConfigOptions = b.buildOptions(ctx, sid)
 	}
 	b.mu.Lock()
-	b.sessions[sid] = &openSession{cwd: req.Cwd, nativeConfig: native}
+	b.sessions[sid] = &openSession{cwd: req.Cwd, mcp: req.MCPServers, nativeConfig: native}
 	b.mu.Unlock()
 	return resp, nil
 }
@@ -176,7 +180,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 		resp.ConfigOptions = b.buildOptions(ctx, sid)
 	}
 	b.mu.Lock()
-	b.sessions[sid] = &openSession{cwd: req.Cwd, nativeConfig: native}
+	b.sessions[sid] = &openSession{cwd: req.Cwd, mcp: req.MCPServers, nativeConfig: native}
 	b.mu.Unlock()
 	return resp, nil
 }
@@ -243,8 +247,11 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 		return nil, &acp.Error{Code: -32000, Message: "Cannot change model or effort while a prompt is running."}
 	}
 	s.configuring = true
-	cwd := s.cwd
+	cwd, servers := s.cwd, s.mcp
 	s.mu.Unlock()
+	if servers == nil {
+		servers = []acp.MCPServer{} // ACP requires the list
+	}
 	defer func() {
 		s.mu.Lock()
 		s.configuring = false
@@ -266,7 +273,7 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 	_, loadErr := child.LoadSession(ctx, &acp.LoadSessionRequest{
 		SessionID:  req.SessionID,
 		Cwd:        cwd,
-		MCPServers: []acp.MCPServer{},
+		MCPServers: servers,
 	})
 	s.mu.Lock()
 	s.suppressReplay = false

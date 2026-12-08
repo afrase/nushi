@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -36,6 +37,8 @@ type fakeFreehand struct {
 	answer *acp.CreateElicitationResponse
 	// cancelled gets each session a session/cancel names, when set.
 	cancelled chan acp.SessionID
+	// loadServers is the MCP servers each session/load gave, in order.
+	loadServers [][]acp.MCPServer
 }
 
 func (f *fakeFreehand) Cancel(_ context.Context, n *acp.CancelNotification) error {
@@ -114,6 +117,7 @@ func (f *fakeFreehand) LoadSession(ctx context.Context, req *acp.LoadSessionRequ
 	f.mu.Lock()
 	f.loaded[sid] = cfg
 	f.replays++
+	f.loadServers = append(f.loadServers, req.MCPServers)
 	f.mu.Unlock()
 	// Emit a replayed message chunk as real `freehand acp` does on session/load.
 	_ = f.client.SessionUpdate(ctx, &acp.SessionNotification{
@@ -306,6 +310,51 @@ func TestBridgeOffersAndSwitchesModelAndEffort(t *testing.T) {
 	}
 	if setResp.ConfigOptions[1].Select.CurrentValue != "low" {
 		t.Errorf("effort = %q, want low", setResp.ConfigOptions[1].Select.CurrentValue)
+	}
+}
+
+// A change of model reloads the session in Freehand with the MCP servers
+// the client gave it, opened or loaded: a load that left them out would
+// take Nushi's tools from the chat (docs/facts/freehand.md).
+func TestBridgeReloadKeepsTheSessionsMCPServers(t *testing.T) {
+	home := t.TempDir()
+	fake := newFakeFreehand(home)
+	conn, _ := startBridgeTest(t, home, fake, func(context.Context) ([]modelEntry, error) {
+		return []modelEntry{{ID: "meadow-1", Name: "Meadow 1"}, {ID: "meadow-2", Name: "Meadow 2"}}, nil
+	})
+	ctx := context.Background()
+	if _, err := conn.Initialize(ctx, &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
+		t.Fatal(err)
+	}
+	tools := []acp.MCPServer{{Stdio: &acp.MCPServerStdio{Name: "nushi", Command: "/bin/tools", Args: []string{"serve"},
+		Env: []acp.EnvVariable{{Name: "TOOLS_KEY", Value: "made-up-key"}}}}}
+	cwd := t.TempDir()
+	ns, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, MCPServers: tools})
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(model string) {
+		t.Helper()
+		if _, err := conn.SetSessionConfigOption(ctx, &acp.SetSessionConfigOptionRequest{SessionID: ns.SessionID, ConfigID: "model",
+			ValueID: &acp.SetSessionConfigOptionRequestValueID{Value: acp.SessionConfigValueID(model)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("meadow-2")
+	if _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: ns.SessionID, Cwd: cwd, MCPServers: tools}); err != nil {
+		t.Fatal(err)
+	}
+	set("meadow-1")
+	fake.mu.Lock()
+	got := slices.Clone(fake.loadServers)
+	fake.mu.Unlock()
+	if len(got) != 3 {
+		t.Fatalf("%d loads, want the reload, the client's load and a reload", len(got))
+	}
+	for i, servers := range got {
+		if !reflect.DeepEqual(servers, tools) {
+			t.Errorf("load %d gave %+v, want the client's servers", i, servers)
+		}
 	}
 }
 
