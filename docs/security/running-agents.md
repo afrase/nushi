@@ -441,11 +441,17 @@ Nushi runs your `agy acp`, 1.5.25 or newer, found as every agent is or in `~/.lo
 - **Runs:** agy listens on two random ports on localhost while it runs.
 - **Writes:** agy writes a SQLite file per conversation and a `bin/agentapi` script in `~/.gemini/antigravity-cli`.
 - **Not covered:** a command agy starts as a daemon leads a process group of its own and outlives the agent, a chat going to sleep included. Nushi doesn't record or stop it.
-- **Not covered:** a new `agy acp`, once signed in, picks up every conversation it takes as interrupted and calls the model for it with no client watching: another process's running turn, and one whose process was stopped mid-turn or right after it.
-  - A pickup also runs that conversation's folder's hooks and starts its MCP servers, with no trust card for that folder.
-  - Seen on the API-key route (1.5.25 and 1.5.26); with agy's browser login on 1.5.26 it wasn't seen in four tries.
-  - Nushi runs one agy per chat, so a second Antigravity chat opening or waking while another works can run the first's turn again.
-  - So can each chat's reopen after a daemon restart, and Nushi's sign-in process once agy is signed in.
+- **Runs:** a new `agy acp`, once signed in, picks up every conversation of its home it takes as unfinished and calls the model for it with no client watching: another process's running turn, and one whose process ended mid-turn or right after the turn's answer.
+  - A pickup also runs that conversation's folder's hooks in the new process, where they then run in its own chat's turns too, with no trust card for that folder.
+  - Seen on the API-key route (1.5.25 and 1.5.26); with agy's browser login on 1.5.26 it wasn't seen in four tries, nor in Nushi's own run.
+- **Limits:** every agy the daemon starts, for a chat, a reopen, the Sessions list or a sign-in, waits at one gate ([ADR 0164](../adr/0164-antigravity-chats-wait-before-agy-signs-in.md), `antigravity.Gate`):
+  - its first session request or `authenticate`, which signs it in, waits until no other agy of the daemon has a turn running or one that ended less than 10 s ago; after 2 minutes the start fails, saying so;
+  - another agy's prompt waits while a sign-in is under way and 2 s after it;
+  - a chat's agy stopped gently has its turns cancelled and waits until 10 s after the last ended (at most 20 s) before its input closes.
+  - Seen through a dev daemon on 1.5.26, signed in: a second chat's start waited while the first ran a command, went 12 s after the first was stopped, and each folder's hooks ran in its own chat's agy alone.
+- **Limits:** a turn whose agy died or was killed under it refuses every other sign-in, naming the session, until that chat reopens: its own agy then resumes it in its own folder.
+- **Not covered:** an agy the daemon didn't start (a terminal's, another daemon's) picks up a Nushi chat's running turn, and a Nushi chat signing in picks up one it left unfinished.
+- **Not covered:** a daemon that dies or quits mid-turn leaves the turn for the next agy; the gate keeps nothing on disk.
 - **Limits:** Nushi doesn't run several chats in one agy: agy runs every folder's hooks in every session of a process (seen on 1.5.26), so one folder's hooks would run in other folders' chats.
 - **Limits:** the Sessions list asks a running Antigravity chat's agy when one is up (`model.HarnessInfo.ListsFromAny`), and starts its own only when none is.
 - **Runs:** sign-in offers only agy's own browser logins: agy opens the browser and waits. Its Gemini API key and Agent Platform methods are not offered, and Nushi never handles a key.

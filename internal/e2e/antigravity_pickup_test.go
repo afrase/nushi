@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -43,30 +44,73 @@ func processes(runs []string) map[string]bool {
 // Two Antigravity chats in two folders with hooks, on the fake shaped
 // like agy, which as it signs in takes over every unfinished turn of
 // another process and runs a folder's hooks in every session of its
-// process (agy issue 1872, as seen on 1.5.25 and 1.5.26): the second
-// chat, started while the first's turn runs, takes that turn over and
-// runs the first folder's hooks.
-func TestAntigravityChatsTakeOverEachOther(t *testing.T) {
-	d := startDaemon(t, t.TempDir(), &acptest.History{})
-	a := open(t, d)
-	fa, fb := hooked(t), hooked(t)
-	ida := a.start(&nushiv1.StartChatRequest{Agent: "agyraw", Folder: fa})
-	a.send(ida, "sleep")
-	a.waitFor("the first chat's command", func(e *nushiv1.EventsResponse) bool {
-		it := e.GetItem().GetItem()
-		return e.ChatId == ida && it.GetKind() == nushiv1.ItemKind_ITEM_KIND_TOOL_CALL && it.GetStatus() == "in_progress"
-	})
-	idb := a.start(&nushiv1.StartChatRequest{Agent: "agyraw", Folder: fb})
-	must(a.c.CancelTurn(context.Background(), connect.NewRequest(&nushiv1.CancelTurnRequest{ChatId: ida})))
-	a.say(idb, "hello")
+// process (agy issue 1872, as seen on 1.5.25 and 1.5.26). The first
+// chat's turn runs as the second starts; it is then interrupted, by a
+// stop or by the chat going to sleep. Through the gate the second chat's
+// agy signs in only once that turn has ended and settled: no turn is
+// taken over, and each folder's hooks run in its own chat's agy alone.
+// Without it (agyraw) the second chat's agy takes the first's turn over
+// and runs that folder's hooks.
+func TestAntigravityChatsKeepToThemselves(t *testing.T) {
+	for _, c := range []struct {
+		agent     string
+		interrupt string
+	}{{"antigravity", "stop"}, {"antigravity", "sleep"}, {"agyraw", "stop"}} {
+		t.Run(c.agent+"-"+c.interrupt, func(t *testing.T) {
+			d := startDaemon(t, t.TempDir(), &acptest.History{})
+			a := open(t, d)
+			fa, fb := hooked(t), hooked(t)
+			ida := a.start(&nushiv1.StartChatRequest{Agent: c.agent, Folder: fa})
+			a.send(ida, "sleep")
+			a.waitFor("the first chat's command", func(e *nushiv1.EventsResponse) bool {
+				it := e.GetItem().GetItem()
+				return e.ChatId == ida && it.GetKind() == nushiv1.ItemKind_ITEM_KIND_TOOL_CALL && it.GetStatus() == "in_progress"
+			})
 
-	runsA, runsB := hookRuns(fa), hookRuns(fb)
-	inB := processes(runsB)
-	shared := false
-	for p := range processes(runsA) {
-		shared = shared || inB[p]
-	}
-	if !strings.Contains(strings.Join(runsA, " "), "/resumed/") || !shared {
-		t.Errorf("the second chat's agy didn't take the first's turn over:\n%v\n%v", runsA, runsB)
+			started := make(chan string, 1)
+			go func() { started <- a.start(&nushiv1.StartChatRequest{Agent: c.agent, Folder: fb}) }()
+			var idb string
+			select {
+			case idb = <-started:
+				if c.agent == "antigravity" {
+					t.Fatal("the second chat started while the first's turn ran")
+				}
+			case <-time.After(time.Second):
+				if c.agent == "agyraw" {
+					t.Fatal("without the gate the second chat waited")
+				}
+			}
+			switch c.interrupt {
+			case "stop":
+				must(a.c.CancelTurn(context.Background(), connect.NewRequest(&nushiv1.CancelTurnRequest{ChatId: ida})))
+			case "sleep":
+				must(a.c.SleepChat(context.Background(), connect.NewRequest(&nushiv1.SleepChatRequest{ChatId: ida})))
+			}
+			if idb == "" {
+				idb = <-started
+			}
+			a.say(idb, "hello")
+			if c.interrupt == "stop" {
+				until(t, "the first chat to be idle", func() bool { return !a.get(ida).Status.Busy })
+				a.say(ida, "again")
+			}
+
+			runsA, runsB := hookRuns(fa), hookRuns(fb)
+			resumed := strings.Contains(strings.Join(append(runsA, runsB...), " "), "/resumed/")
+			inA, inB := processes(runsA), processes(runsB)
+			shared := false
+			for p := range inA {
+				shared = shared || inB[p]
+			}
+			if c.agent == "agyraw" {
+				if !resumed || !shared {
+					t.Errorf("without the gate nothing was taken over (the fake doesn't play agy):\n%v\n%v", runsA, runsB)
+				}
+				return
+			}
+			if resumed || shared || len(runsA) == 0 || len(runsB) == 0 {
+				t.Errorf("a chat's agy ran the other's hooks or took its turn over:\nfirst's folder %v\nsecond's folder %v", runsA, runsB)
+			}
+		})
 	}
 }

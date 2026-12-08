@@ -70,6 +70,7 @@ Nushi's tests use a fake agent shaped like it (`internal/acptest`, `Agent.Antigr
 - **Signed in through the browser it was not seen** (run, signed in, 1.5.26): four tries, a second process while a first ran a command (with only `initialize`, and with a `session/list`), and a new process after a first was stopped mid-command by `SIGTERM` and by `SIGKILL`: no `Resuming` line, no hook run by the new process, no model call. In those logs the sign-in callback ran while agy still said it wasn't signed in, and the restart resume is guarded by a once-per-process flag (`resumeFromRestartOnce` in the binary); so the guess, not proven, is that its one try comes before the login is ready. Another version, or another timing, may pick up there too.
 - A conversation left with a running step (by `SIGKILL`) was marked cancelled by `session/load` then `session/cancel` in another process, with no model call and no hook run (run, signed in).
 - `agy conversations list` (a separate process) showed every conversation `idle`, one an `agy acp` held mid-turn included (run, fake model).
+- agy's own record, `conversation_summaries.db` in its folder (`status`, `not_fully_idle`): a turn running a command showed `CASCADE_RUN_STATUS_RUNNING` with `not_fully_idle` 1, `IDLE` with 1 while the command went on after the model's call, and `IDLE` with 0 half a second after the prompt's answer (run, signed in). On the fake model, a turn whose process got `SIGTERM` showed `IDLE` with 0 and was still picked up, and one whose process exited at once after `end_turn` was not that time (run, fake model, 1.5.26). So the record doesn't say what a sign-in resumes, and Nushi doesn't read it.
 
 ## One process for several sessions (run, signed in, 1.5.26)
 
@@ -94,6 +95,7 @@ A dev daemon of this branch (`NUSHI_DATA` a throwaway folder, the real `HOME`, `
 - A turn read a file (`Read notes.txt`), ran an allowed command and answered; a denied edit (`Edit notes.txt`) failed and ended the turn; a question card's pick and note reached the model; a stop during a command ended the turn "Stopped" with no command left.
 - After a daemon restart the chat woke on the same session, with its level and mode put back. With no Antigravity chat running, the Sessions list started an agy and listed the folder's sessions.
 - No conversation was picked up by any agy of the run.
+- The gate (ADR 0164; a later run, the same day): chat A's agy ran `sleep 45` (allowed) in a folder whose `.agents/hooks.json` logged each hook with agy's pid; chat B's start, in another such folder, began 4 s into it. B's agy was started and initialized but sent no session request (so never signed in) while A's turn ran; A was stopped 12 s later, its turn ended cancelled, and B's start returned 12 s after the stop. Then a turn in each: A's folder's hooks ran only in A's agy, B's only in B's, and no agy log had a `Resuming` line. On the daemon's stop both agy exited, both conversations `IDLE` in agy's record.
 
 ## Skills (docs; one place seen)
 
@@ -101,7 +103,7 @@ A dev daemon of this branch (`NUSHI_DATA` a throwaway folder, the real `HOME`, `
 
 ## Not built, and why
 
-- The shared process: one `agy acp` for all chats would stop one chat's start from running another's live turn on the API-key route, but agy runs every folder's hooks in every session of a process (above), so it would run one folder's hooks in other folders' chats. One process per folder keeps hooks where the card shows them; it is not built either. Until then each chat runs its own `agy acp`, and `docs/security/running-agents.md` says what that leaves open.
+- One `agy acp` for all chats: agy runs every folder's hooks in every session of a process (above), so it would run one folder's hooks in other folders' chats. One process per folder would still sign in once per folder, so it doesn't avoid the pickup. Each chat runs its own `agy acp` behind a gate instead (ADR 0164, `antigravity.Gate`): a sign-in waits for the daemon's other agy turns to end and settle, prompts wait for a sign-in, and a gentle stop settles first. What another agy on the home does, and a daemon that dies mid-turn, are out of its reach (`docs/security/running-agents.md`).
 - Settings › MCP for agy: a disabled entry's shape on disk wasn't seen. No MCP servers are sent to agy, though a client's servers now work (above).
 - Search of agy's sessions (`SessionSearcher` over `transcript.jsonl`) and open-elsewhere (`OpenFinder`): the transcript is usable but no reader was written; nothing marks a session open in another `agy acp`.
 - A daemon command's sweep at the agent's stop, and its call left `in_progress`.

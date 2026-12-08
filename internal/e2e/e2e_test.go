@@ -119,7 +119,18 @@ func (claudeOnFake) Info() model.HarnessInfo {
 // pipeAgent is a fake agent "process" over pipes.
 type pipeAgent struct{ *agentproc.Agent }
 
-// agyRaw is agy's harness under another name, for a kind of its own.
+// guarded is launch with each agent it starts wrapped by guard.
+func guarded(launch chats.Launch, guard func(chats.Agent) chats.Agent) chats.Launch {
+	return func(h acp.Client, log *slog.Logger) (chats.Agent, error) {
+		a, err := launch(h, log)
+		if err != nil {
+			return nil, err
+		}
+		return guard(a), nil
+	}
+}
+
+// agyRaw is agy's harness under another name, for a kind without the gate.
 type agyRaw struct{ antigravity.Harness }
 
 func (agyRaw) Info() model.HarnessInfo {
@@ -235,11 +246,14 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 			if a.Agent.Name == "claude" {
 				h = claudeSearch{projects: filepath.Join(dataDir, "claude", "projects")}
 			}
+			if a.Guard != nil { // agy's gate, with times as short as the fake's
+				l = guarded(l, knownagents.Gated(&antigravity.Gate{Settle: 300 * time.Millisecond, Hold: 50 * time.Millisecond, Wait: 4 * time.Second}))
+			}
 			kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil})
 		}
 	}
-	// "agyraw" is agy's harness on the fake shaped like it, for what agy
-	// does with several processes (agy issue 1872).
+	// "agyraw" is agy's harness on the fake shaped like it without the
+	// gate, for what the gate keeps from happening (agy issue 1872).
 	kinds = append(kinds, chats.Kind{Harness: claudeOnFake{projects: filepath.Join(dataDir, "claude", "projects"), history: history, runs: claudehistory.NewRuns()}, Launch: fake(""), MCP: true},
 		chats.Kind{Harness: agyRaw{}, Launch: fake("antigravity")})
 	// "signin" is the fake agent behind a login, offering Codex's ways to

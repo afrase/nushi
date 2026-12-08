@@ -76,6 +76,9 @@ type Agent struct {
 	// nil: none. run is how a chat would start it, for a check that runs
 	// the agent.
 	MCP func(run func() (model.AgentRun, error)) mcp.Config
+	// Guard wraps each agent a chat starts, for an agent whose processes
+	// must wait for each other (agy's, Gated); nil: none.
+	Guard func(chats.Agent) chats.Agent
 }
 
 // All is every agent, in the order they're listed, the default (Claude)
@@ -134,8 +137,10 @@ func All(projects string) []Agent {
 		},
 		{
 			// agy signs in through its own browser login, which it runs
-			// for an authenticate (ADR 0145), or in its terminal.
-			Harness: antigravity.Harness{}, Local: antigravity.Harness{},
+			// for an authenticate (ADR 0145), or in its terminal. Its
+			// processes wait for each other's turns before they sign in
+			// (ADR 0164).
+			Harness: antigravity.Harness{}, Local: antigravity.Harness{}, Guard: Gated(&antigravity.Gate{}),
 			Agent: agents.Agent{CLI: antigravity.CLI, Also: antigravity.Also(), Min: antigravity.Min, Tested: antigravity.Tested,
 				Version: antigravity.Version, SignIn: antigravity.CLI, NoSignIn: antigravity.NoSignIn},
 			Skills: antigravityskills.Antigravity{}, Trust: antigravitytrust.Trust{},
