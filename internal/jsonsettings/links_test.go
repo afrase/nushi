@@ -241,3 +241,67 @@ func TestEditRefusesWhatYouLocked(t *testing.T) {
 		t.Error("the link to nothing was replaced")
 	}
 }
+
+// EditText, which writes Codex's TOML, omp's YAML and opencode's JSONC,
+// refuses what Edit refuses, in the same words; a change that leaves the
+// text as it was writes nothing, not even to a file you locked; a link
+// to a file is followed, the link kept; a new file is yours alone.
+func TestEditTextRefusesWhatEditRefuses(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout(t, dir, map[string]string{"ro.toml": "k = 1\n", "link.toml": "-> ro.toml", "dangling.toml": "-> gone/x.toml",
+		"loop.toml": "-> loop.toml", "cfg": "-> gone/x", "real.yml": "k: 1\n", "followed.yml": "-> real.yml"})
+	if err := os.Chmod(filepath.Join(dir, "ro.toml"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	set := func(old []byte) ([]byte, error) { return append(old, "j = 2\n"...), nil }
+	for _, c := range []struct{ name, said string }{
+		{"ro.toml", filepath.Join(dir, "ro.toml") + " is read-only: Nushi leaves it as it is"},
+		{"link.toml", filepath.Join(dir, "ro.toml") + " is read-only: Nushi leaves it as it is"},
+		{"dangling.toml", filepath.Join(dir, "dangling.toml") + " is a link to a missing file: Nushi leaves it as it is"},
+		{"loop.toml", filepath.Join(dir, "loop.toml") + " is a loop of links: Nushi leaves it as it is"},
+		{filepath.Join("cfg", "config.toml"), filepath.Join(dir, "cfg") + " is a link to a missing folder: Nushi leaves it as it is"},
+	} {
+		if created, err := EditText(filepath.Join(dir, c.name), set); err == nil || err.Error() != c.said || created {
+			t.Errorf("%s: %v, created %v", c.name, err, created)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "ro.toml")); string(b) != "k = 1\n" {
+		t.Errorf("wrote %q", b)
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, "dangling.toml")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link to nothing was replaced")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "gone")); err == nil {
+		t.Error("made the missing target's folder")
+	}
+
+	same := func(old []byte) ([]byte, error) { return old, nil }
+	for _, name := range []string{"ro.toml", "none.toml"} {
+		if created, err := EditText(filepath.Join(dir, name), same); err != nil || created {
+			t.Errorf("%s unchanged: %v, created %v", name, err, created)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "none.toml")); err == nil {
+		t.Error("an unchanged missing file was made")
+	}
+
+	if _, err := EditText(filepath.Join(dir, "followed.yml"), func(old []byte) ([]byte, error) { return append(old, "j: 2\n"...), nil }); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "real.yml")); string(b) != "k: 1\nj: 2\n" {
+		t.Errorf("the link's target is %q", b)
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, "followed.yml")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link was replaced")
+	}
+	created, err := EditText(filepath.Join(dir, "new", "config.toml"), set)
+	if err != nil || !created {
+		t.Fatalf("a new file: %v, created %v", err, created)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "new", "config.toml")); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("a new file's mode: %v", err)
+	}
+}

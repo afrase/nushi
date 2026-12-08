@@ -50,14 +50,10 @@ func Read(path string, v any) error {
 
 // Edit reads the JSON settings file at path, changes it through change
 // (which gets its settings by key; none for a new file) and writes it
-// back through atomicfile.Rewrite: only the keys change changed are
-// written, every other byte kept (a change the text can't take that way
-// is refused, the file left as it was), the file replaced at
-// once with its mode, a new one made private with its folder; a link
-// (your dotfiles') followed, to change the file it points at. A file you
-// locked (read-only), a link to nothing, a loop of links and a folder
-// that can't be written are refused in plain words (writable, plain).
-// created says there was none and one was made.
+// back as EditText does: only the keys change changed are written,
+// every other byte kept (a change the text can't take that way is
+// refused, the file left as it was). created says there was none and
+// one was made.
 func Edit(path string, change func(map[string]json.RawMessage) error) (created bool, err error) {
 	return EditIndented(path, "  ", change)
 }
@@ -68,14 +64,42 @@ func Edit(path string, change func(map[string]json.RawMessage) error) (created b
 // around what Nushi wrote. A file that is there keeps its own
 // indentation either way (Unit).
 func EditIndented(path, indent string, change func(map[string]json.RawMessage) error) (created bool, err error) {
+	return edit(path, func(b []byte, missing bool) ([]byte, error) {
+		return apply(path, b, missing, indent, change)
+	})
+}
+
+// EditText changes the settings file at path, of any format (Codex's
+// TOML, omp's YAML, opencode's JSONC), through change, which gets its
+// text (nil for a missing file) and returns the new text, keeping every
+// byte it doesn't mean to change. The file is written only when the text
+// changed,
+// through atomicfile.Rewrite: replaced at once with its mode, a new one
+// made private with its folder; a link (your dotfiles') followed, to
+// change the file it points at. A file you locked (read-only), a link to
+// nothing, a loop of links and a folder that can't be written are
+// refused in plain words (writable, plain), the file left as it was; so
+// is a change that refuses. created says there was none and one was made.
+func EditText(path string, change func(old []byte) ([]byte, error)) (created bool, err error) {
+	return edit(path, func(b []byte, _ bool) ([]byte, error) { return change(b) })
+}
+
+// edit is EditText's work, change also told whether the file is missing,
+// under mu from the read to the write, so two of Nushi's changes can't
+// lose one another.
+func edit(path string, change func(b []byte, missing bool) ([]byte, error)) (created bool, err error) {
 	mu.Lock()
 	defer mu.Unlock()
 	b, err := ReadFile(path)
-	if loop(err) {
+	missing := os.IsNotExist(err)
+	switch {
+	case loop(err):
 		return false, plain(path, err)
+	case err != nil && !missing:
+		return false, fmt.Errorf("reading %s: %w", path, err)
 	}
-	out, created, err := apply(path, b, err, indent, change)
-	if err != nil || bytes.Equal(out, b) && !created {
+	out, err := change(b, missing)
+	if err != nil || bytes.Equal(out, b) {
 		return false, err // unchanged: not written
 	}
 	if err := writable(path); err != nil {
@@ -84,7 +108,7 @@ func EditIndented(path, indent string, change func(map[string]json.RawMessage) e
 	if err := atomicfile.Rewrite(path, out); err != nil {
 		return false, plain(path, err)
 	}
-	return created, nil
+	return missing, nil
 }
 
 // EditIn is Edit for the file name (a relative path) inside the folder
@@ -105,54 +129,55 @@ func EditIn(base, name string, change func(map[string]json.RawMessage) error) (c
 	if name, err = linked(base, name); err != nil {
 		return false, plain(full, err)
 	}
+	path := filepath.Join(base, name)
 	b, err := regularfile.ReadIn(root, name, maxFile)
-	out, created, err := apply(filepath.Join(base, name), b, err, "  ", change)
-	if err != nil || bytes.Equal(out, b) && !created {
+	created = os.IsNotExist(err)
+	if err != nil && !created {
+		return false, fmt.Errorf("reading %s: %w", path, err)
+	}
+	out, err := apply(path, b, created, "  ", change)
+	if err != nil || bytes.Equal(out, b) {
 		return false, err // unchanged: not written
 	}
-	if err := writeIn(root, filepath.Join(base, name), name, out); err != nil {
+	if err := writeIn(root, path, name, out); err != nil {
 		return false, plain(full, err)
 	}
 	return created, nil
 }
 
-// apply changes the settings file at path, b as read (readErr: a missing
-// file has none), through change, and returns its new text; created says
-// it was missing. Only what change changed is written into b (changed);
-// a missing file, or one holding null, is written whole, indented by
-// indent.
-func apply(path string, b []byte, readErr error, indent string, change func(map[string]json.RawMessage) error) (out []byte, created bool, err error) {
+// apply changes the JSON settings file at path, b as read (none when
+// missing), through change, and returns its new text. Only what change
+// changed is written into b (changed); a missing file, or one holding
+// null, is written whole, indented by indent.
+func apply(path string, b []byte, missing bool, indent string, change func(map[string]json.RawMessage) error) ([]byte, error) {
 	settings := map[string]json.RawMessage{}
-	created = os.IsNotExist(readErr)
-	err = readErr
-	if err == nil {
-		err = json.Unmarshal(b, &settings)
+	if !missing {
+		if err := json.Unmarshal(b, &settings); err != nil {
+			return nil, fmt.Errorf("reading %s: %w", path, err)
+		}
 	}
-	if err != nil && !created {
-		return nil, false, fmt.Errorf("reading %s: %w", path, err)
-	}
-	whole := created || settings == nil // nothing to keep
+	whole := missing || settings == nil // nothing to keep
 	if settings == nil {                // the file holds null
 		settings = map[string]json.RawMessage{}
 	}
 	if err := change(settings); err != nil {
-		return nil, false, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if !whole {
 		out, err := changed(b, settings)
 		if err != nil {
-			return nil, false, fmt.Errorf("%w: change it in %s", err, path)
+			return nil, fmt.Errorf("%w: change it in %s", err, path)
 		}
-		return out, false, nil
+		return out, nil
 	}
 	var w bytes.Buffer
 	enc := json.NewEncoder(&w)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", indent)
 	if err := enc.Encode(settings); err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	return []byte(unescapeHTML(w.String())), created, nil
+	return []byte(unescapeHTML(w.String())), nil
 }
 
 // SetKeyIn is EditIn for one top-level key: change gets its value (nil
