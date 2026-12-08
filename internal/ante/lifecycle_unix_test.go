@@ -3,28 +3,24 @@
 package ante
 
 import (
-	"context"
-	"errors"
 	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
 
-	acp "github.com/afrase/acp-go/unstable"
-
+	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/ante/antetest"
-	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // TestMain runs a copy of the test binary as a stubborn `ante serve
 // --stdio` when asked (NUSHI_FAKE_ANTE: its home): the fake host, which
-// writes its pid to NUSHI_FAKE_ANTE_PID and, once it has said goodbye,
-// neither exits nor heeds SIGTERM, as a host busy in a tool might not.
+// writes a file named for its pid in NUSHI_FAKE_ANTE_PIDS and, once it
+// has said goodbye, neither exits nor heeds SIGTERM, as a host busy in a
+// tool might not.
 func TestMain(m *testing.M) {
 	home := os.Getenv("NUSHI_FAKE_ANTE")
 	if home == "" {
@@ -32,61 +28,59 @@ func TestMain(m *testing.M) {
 		return
 	}
 	signal.Ignore(syscall.SIGTERM)
-	_ = os.WriteFile(os.Getenv("NUSHI_FAKE_ANTE_PID"), []byte(strconv.Itoa(os.Getpid())), 0o600)
+	_ = os.WriteFile(filepath.Join(os.Getenv("NUSHI_FAKE_ANTE_PIDS"), strconv.Itoa(os.Getpid())), nil, 0o600)
 	(&antetest.Store{Home: home}).Serve(os.Stdin, os.Stdout)
 	for {
 		time.Sleep(time.Hour) // until killed (a select{} would end it as a deadlock)
 	}
 }
 
-// When the bridge stops, so does its Ante host, though the host doesn't
-// end on Shutdown or SIGTERM: the bridge's spawn (bridged: agentproc, the
-// host in the bridge's process group) kills it after its grace.
-func TestHostDoesntOutliveTheBridge(t *testing.T) {
-	home, pidFile := t.TempDir(), filepath.Join(t.TempDir(), "pid")
-	t.Setenv("NUSHI_FAKE_ANTE", home)
-	t.Setenv("NUSHI_FAKE_ANTE_PID", pidFile)
+// The bridges' lifecycle (acptest.BridgeLifecycle) on stubborn hosts of
+// their own, each a process the bridge starts as it starts Ante's
+// (bridged: agentproc, in the bridge's process group): none outlives the
+// bridge, though none ends on Shutdown or SIGTERM, as the bridge kills
+// each after its grace.
+func TestBridgeLifecycleOnPrograms(t *testing.T) {
 	grace := stopGrace
 	t.Cleanup(func() { stopGrace = grace })
 	stopGrace = 200 * time.Millisecond
 	exe, err := os.Executable()
-	testcheck.NoErr(t, err)
-
-	toBridgeR, toBridgeW := io.Pipe()
-	fromBridgeR, fromBridgeW := io.Pipe()
-	done := make(chan struct{})
-	go func() {
-		Serve(toBridgeR, fromBridgeW, Config{Spawn: server(exe, nil, io.Discard, false), Home: home, Version: "0.2.14",
-			Catalog: func() ([]provider, error) { return nil, nil }})
-		_ = fromBridgeW.Close()
-		close(done)
-	}()
-	c := &peer{client: &client{}}
-	c.AgentConn = acp.NewAgentConn(fromBridgeR, toBridgeW, func(*acp.AgentConn) acp.Client { return c.client })
-	_, err = c.Initialize(context.Background(), &acp.InitializeRequest{ProtocolVersion: acp.LatestProtocolVersion})
-	testcheck.NoErr(t, err)
-	s, err := c.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: t.TempDir()})
-	testcheck.NoErr(t, err)
-	if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
-		t.Fatalf("the fake host: %+v", r)
+	if err != nil {
+		t.Fatal(err)
 	}
-	b, err := os.ReadFile(pidFile)
-	testcheck.NoErr(t, err)
-	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
-	testcheck.NoErr(t, err)
-	t.Cleanup(func() { // a failed test's host, still running (a passed one's pid may be another's by now)
-		if t.Failed() {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
+	acptest.BridgeLifecycle(t, func(t *testing.T) acptest.Bridge {
+		t.Helper()
+		home, pids := t.TempDir(), t.TempDir()
+		t.Setenv("NUSHI_FAKE_ANTE", home)
+		t.Setenv("NUSHI_FAKE_ANTE_PIDS", pids)
+		return acptest.Bridge{
+			Serve: func(in io.Reader, out, errOut io.Writer) {
+				Serve(in, out, Config{Spawn: bridged(exe, io.Discard), Home: home, Version: "0.2.14",
+					Catalog: func() ([]provider, error) { return nil, nil }, ErrOut: errOut})
+			},
+			Wait: "wait", Pids: func() []int { return hostPids(t, pids) },
+			Packages: []string{"github.com/afrase/nushi/internal/ante", "github.com/afrase/nushi/internal/agentproc"},
 		}
 	})
+}
 
-	_ = toBridgeW.Close() // as the daemon stopping the bridge closes its input
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the bridge never stopped")
+// hostPids are the pids the fake hosts wrote in dir.
+func hostPids(t *testing.T, dir string) []int {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !testcheck.Eventually(func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) }) {
-		t.Fatalf("the host (pid %d) outlived the bridge", pid)
+	var pids []int
+	for _, e := range entries {
+		if pid, err := strconv.Atoi(e.Name()); err == nil {
+			pids = append(pids, pid)
+			t.Cleanup(func() { // a failed test's host, still running (a passed one's pid may be another's by now)
+				if t.Failed() {
+					_ = syscall.Kill(pid, syscall.SIGKILL)
+				}
+			})
+		}
 	}
+	return pids
 }
