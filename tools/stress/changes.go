@@ -103,13 +103,13 @@ func (c *change) testsNamed(in input, p string) []string {
 	if err != nil {
 		return nil
 	}
-	real := testFuncs(src)
+	tests := testFuncs(src)
 	if in.untracked[p] {
-		return real
+		return tests
 	}
 	var named []string
 	for _, n := range in.names[p] {
-		if slices.Contains(real, n) {
+		if slices.Contains(tests, n) {
 			named = append(named, n)
 		}
 	}

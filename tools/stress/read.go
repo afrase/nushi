@@ -18,7 +18,7 @@ var diffFlags = []string{"diff", "--no-renames", "--no-color", "--no-ext-diff", 
 func readChange(r repo, base, head string) (input, string, error) {
 	in := input{untracked: map[string]bool{}}
 	to := "the working tree"
-	var t tree = diskTree{root: r.root}
+	var t tree = diskTree(r)
 	revs := []string{base}
 	if head != "" {
 		t, to = gitTree{repo: r, rev: head}, fmt.Sprintf("%.12s", head)
