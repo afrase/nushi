@@ -8,7 +8,7 @@ import 'package:nushi/theme/theme.dart';
 import 'fake_daemon.dart' show loadFonts;
 import 'harness.dart';
 
-const _shot = ValueKey('shot');
+const _shot = ValueKey<String>('shot');
 
 /// A menu field whose menu holds [entries], opened.
 Future<void> _open(
