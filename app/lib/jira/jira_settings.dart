@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fixnum/fixnum.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -190,7 +191,17 @@ class _JiraPageState extends State<JiraPage> {
           );
     final sites = _sites;
     if (sites == null) {
-      if (error == null) return const SizedBox(height: 40);
+      // Blank, then past a moment "Checking…" after a spinner, as each
+      // site's row says it next.
+      if (error == null) {
+        return const SizedBox(
+          height: 40,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: BusyWords.later('Checking…'),
+          ),
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -280,6 +291,9 @@ AccountRow _siteRow(
 }) {
   final who = checked?.who;
   final ok = who != null;
+  // Jira is being asked who the token is: the line under the email says
+  // so, after a spinner.
+  final asking = !s.needsOk && s.problem.isEmpty && checked == null;
   return AccountRow(
     icon: Icons.task_alt,
     title: s.id,
@@ -300,6 +314,7 @@ AccountRow _siteRow(
       if (warning case final w?)
         ('$w: make a new one and add the site again.', t.needs),
     ],
+    busyLine: asking ? 1 : null,
     state: switch (s) {
       _ when s.needsOk => null, // Allow… says it
       _ when ok => ('Connected', NoteTone.done),

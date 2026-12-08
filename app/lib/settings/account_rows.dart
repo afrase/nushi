@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -38,7 +39,8 @@ void sayTokenKept(Toasts? toasts, String kept) {
 
 /// A Jira site's or a GitHub host's row, both alike: the integration's
 /// [icon] in a small tile, its [title] and [lines] (each its words and
-/// their color: who, or what's wrong), then its [state] in a pill
+/// their color: who, or what's wrong; the one at [busyLine] after a
+/// spinner, what's still being asked), then its [state] in a pill
 /// ("Signed in", "Connected"), Allow… while the keychain needs the user's
 /// OK ([needsOk]), and a ⋯ of [more]: the details that are jargon in the
 /// main view (a token's kind and scopes), and Remove.
@@ -50,6 +52,7 @@ class AccountRow extends StatelessWidget {
     required this.onAllow,
     super.key,
     this.state,
+    this.busyLine,
     this.needsOk = false,
     this.more = const [],
   });
@@ -58,6 +61,10 @@ class AccountRow extends StatelessWidget {
   final String title;
   final List<(String, Color)> lines;
   final (String, NoteTone)? state;
+
+  /// The index in [lines] of the one saying what's still being asked
+  /// (Jira's "Checking…"): a spinner before it.
+  final int? busyLine;
   final bool needsOk;
   final FutureOr<void> Function() onAllow;
   final List<MenuEntry> more;
@@ -86,8 +93,11 @@ class AccountRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(title, style: theme.ui(t.text)),
-                for (final (words, color) in lines)
-                  Text(words, style: theme.ui(color, size: 12)),
+                for (final (i, (words, color)) in lines.indexed)
+                  if (i == busyLine)
+                    BusyWords(words, color: color)
+                  else
+                    Text(words, style: theme.ui(color, size: 12)),
               ],
             ),
           ),

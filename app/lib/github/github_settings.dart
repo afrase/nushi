@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -158,7 +159,17 @@ class _GitHubPageState extends State<GitHubPage> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final hosts = _hosts;
-    if (hosts == null) return const SizedBox(height: 40);
+    // Listing asks GitHub who each token is: blank, then past a moment
+    // "Checking…" after a spinner.
+    if (hosts == null) {
+      return const SizedBox(
+        height: 40,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: BusyWords.later('Checking…'),
+        ),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
