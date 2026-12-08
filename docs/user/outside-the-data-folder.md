@@ -4,7 +4,7 @@ Everything Nushi writes outside its data folder, and why.
 
 ## What Nushi changes outside its data folder
 
-Everything else Nushi writes is in its data folder (`~/Library/Application Support/Nushi`; on Linux `$XDG_DATA_HOME/nushi`, else `~/.local/share/nushi`; or `NUSHI_DATA`): chats, settings (`app.json`), trust answers (`trusted.json`), remote keys, the log, and scratch chats' folders. The adapters Set up installed went there (`agents/`) until Codex's went on 2026-12-07; the folder stays until a later release removes it (ADR 0142). Outside it, each change is one you ask for, or the agent's own doing while you use it:
+Everything else Nushi writes is in its data folder (`~/Library/Application Support/Nushi`; on Linux `$XDG_DATA_HOME/nushi`, else `~/.local/share/nushi`; or `NUSHI_DATA`): chats, settings (`app.json`), trust answers (`trusted.json`), remote keys, the log, and scratch chats' folders. The adapters Set up installed went there (`agents/`) until Codex's went on 2026-12-07; Nushi leaves the folder as it is, and it can be deleted by hand (ADR 0142). Outside it, each change is one you ask for, or the agent's own doing while you use it:
 
 | What | Where | Why |
 |---|---|---|

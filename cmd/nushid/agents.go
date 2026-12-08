@@ -69,10 +69,8 @@ func setEnviron(base []string) func(environ []string) {
 
 // newAgents is the agents feature: the agents Nushi knows, found on the
 // PATH of shellEnv, the environment they start with (ADR 0048). None has
-// anything to set up. The folder the adapters were set up in,
-// <data>/agents, is left as it is: v0.66.0 runs codex-acp from there, and
-// a beta's user may go back to it (ADR 0108). Remove it after the v0.67.0
-// tag.
+// anything to set up. <data>/agents, where adapters were set up until
+// v0.67.0, is never read, written or removed (ADR 0142).
 func newAgents(known []knownagents.Agent, shellEnv *shellenv.Env) *agents.Service {
 	var list []agents.Agent
 	for _, a := range known {

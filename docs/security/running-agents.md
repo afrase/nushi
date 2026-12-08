@@ -45,9 +45,9 @@ Claude's agent gets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your environment se
 
 Nushi installs no agent. The Node adapters it once set up with `npm ci` are gone.
 
-- **Writes:** nothing to `<data>/agents`, the folder the adapters were set up in. It is left as it is until the v0.67.0 release.
+- **Writes:** nothing to `<data>/agents`, the folder the adapters were set up in, and never removes it.
 - **Runs:** nothing from `<data>/agents`.
-- The folder stays so that going back from a beta to v0.66.0 still finds codex-acp ([ADR 0108](../adr/0108-beta-versions.md)).
+- The folder stays: going back to v0.66.0 still finds codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)), and a data folder `NUSHI_DATA` names may hold an `agents` folder that isn't Nushi's. Deleting it by hand is safe once no release before v0.67.0 will run.
 - **See:** [ADR 0066](../adr/0066-claude-through-nushis-go-agent.md) for Claude's adapter, used until 2026-11-04. [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md) for Codex's, used until 2026-12-07.
 
 ## What agents send
