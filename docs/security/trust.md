@@ -116,6 +116,7 @@ plugins.json    and the folders and files it names inside the repository
   - a chain of more than 32 `inherits` files;
   - a `plugins.json` over 256 KB;
   - an entry outside the repository (absolute, `../`, `~/`; agy didn't load those when tried), or an empty path.
+  - an entry or `inherits` path in an inherited file found at none of the places agy may take it from: the place's folder, the folder holding the inherited file's dot-folder, the inherited file's folder and the repository's root. Which agy takes wasn't seen, so the card shows each of them that exists.
 - **Limits:** a place or file reached through a link shows unread and asks every time.
 - **Limits:** instructions stay out: `AGENTS.md`, `GEMINI.md`, rules, skills, `skills.json`.
 - **Limits:** Nushi only reads, regular files only, a `plugins.json` at most 256 KB, through `internal/folderfiles`.

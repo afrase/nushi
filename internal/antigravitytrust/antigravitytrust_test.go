@@ -127,6 +127,29 @@ func TestPluginsAPluginsFileNames(t *testing.T) {
 	}
 }
 
+// Where agy takes a relative path in an inherited plugins file from wasn't
+// seen: the card shows it from every place agy may take it, and asks every
+// time for one found at none of them, never taking it as naming nothing.
+func TestPluginsAnInheritedFileNames(t *testing.T) {
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Git(t, repo, "init", "-q")
+	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"), `{"inherits":[{"path":"lib/.agents/plugins.json"}]}`)
+	testcheck.Write(t, filepath.Join(repo, "lib", ".agents", "plugins.json"), `{"entries":[{"path":"plugs"},{"path":"extra"}]}`)
+	testcheck.Write(t, filepath.Join(repo, "lib", "plugs", "p1", "hooks.json"), "{}")
+	testcheck.Write(t, filepath.Join(repo, "lib", ".agents", "extra", "p2", "hooks.json"), "{}")
+	got, key := shown(t, repo, repo)
+	want := "/.agents/plugins.json /lib/.agents/plugins.json /lib/plugs/p1/hooks.json /lib/.agents/extra/p2/hooks.json"
+	if got != want || key == "" {
+		t.Errorf("shown %v, key %q\nwant %s", got, key, want)
+	}
+
+	testcheck.Write(t, filepath.Join(repo, "lib", ".agents", "plugins.json"), `{"entries":[{"path":"gone"}]}`)
+	rows, kept := cantVouch(t, repo, repo)
+	if len(rows) != 1 || !strings.HasPrefix(rows[0], "/gone: named by an inherited plugins file, but not found") || kept {
+		t.Errorf("an entry found nowhere: %q, remembered %v", rows, kept)
+	}
+}
+
 // A folder a plugins.json names through a link can't be vouched for: it
 // shows unread, and the folder isn't remembered.
 func TestAPluginsEntryThroughALink(t *testing.T) {
