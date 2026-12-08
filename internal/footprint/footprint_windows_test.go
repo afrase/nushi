@@ -3,11 +3,16 @@ package footprint
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"runtime"
 	"slices"
+	"syscall"
 	"testing"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // Without GetProcessMemoryInfo (a system that lacks it, as here a name
@@ -40,10 +45,30 @@ func TestOfCountsPrivateBytes(t *testing.T) {
 	}
 }
 
-// A process the user can't open (the System process, pid 4) and one that
-// isn't there read 0.
+// A process the user can't open and ones that aren't there read 0. The
+// one that can't be opened is started here with a DACL that grants nobody
+// anything: the System process (pid 4) isn't one, since an elevated
+// administrator (CI's runner) may open it to query and read its memory.
 func TestOfUnreadable(t *testing.T) {
-	for _, pid := range []int{4, 0, -1, 1 << 30} {
+	sd, err := windows.SecurityDescriptorFromString("D:") // an empty DACL
+	testcheck.NoErr(t, err)
+	cmd := exec.Command("ping", "-n", "30", "127.0.0.1")
+	cmd.SysProcAttr = &syscall.SysProcAttr{ProcessAttributes: &syscall.SecurityAttributes{
+		Length:             uint32(unsafe.Sizeof(syscall.SecurityAttributes{})),
+		SecurityDescriptor: uintptr(unsafe.Pointer(sd)), //nolint:gosec // the descriptor CreateProcess reads, kept alive past Start
+	}}
+	testcheck.NoErr(t, cmd.Start())
+	runtime.KeepAlive(sd)
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+	locked := cmd.Process.Pid
+	if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(locked)); err == nil { //nolint:gosec // a Windows pid is 32-bit
+		_ = windows.CloseHandle(h)
+		t.Fatal("a process whose DACL grants nothing opened: this one has SeDebugPrivilege enabled")
+	}
+	for _, pid := range []int{locked, 0, -1, 1 << 30} {
 		if n := Of(pid); n != 0 {
 			t.Errorf("Of(%d) = %d", pid, n)
 		}
