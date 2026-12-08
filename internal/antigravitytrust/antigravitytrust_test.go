@@ -128,9 +128,11 @@ func TestPluginsAPluginsFileNames(t *testing.T) {
 	}
 }
 
-// Where agy takes a relative path in an inherited plugins file from wasn't
-// seen: the card shows it from every place agy may take it, and asks every
-// time for one found at none of them, never taking it as naming nothing.
+// agy 1.5.26 took a relative path in an inherited plugins file from the
+// place's own folder, then the repository's root (seen on a fake model). A
+// later agy may look elsewhere: the card shows it from every place agy may
+// take it, and asks every time for one found at none of them, never taking
+// it as naming nothing.
 func TestPluginsAnInheritedFileNames(t *testing.T) {
 	repo, _ := filepath.EvalSymlinks(t.TempDir())
 	testcheck.Git(t, repo, "init", "-q")
