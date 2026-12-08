@@ -119,35 +119,47 @@ func ServeBridge(in io.Reader, out, errOut io.Writer) {
 		err = errors.New("Freehand isn't installed: there's no freehand on PATH")
 	}
 	cfg := Config{Home: Home(), Problem: err, ErrOut: errOut}
-	var started atomic.Pointer[agentproc.Piped]
+	kill := func() {}
 	if err == nil {
-		cfg.StartChild = func(client acp.Client) (Child, error) {
-			p, err := agentproc.Pipe(bin, []string{"acp"}, "", nil, errOut, false) // lives until its connection ends; the freehand found on PATH
-			if err != nil {
-				return Child{}, err
-			}
-			started.Store(p)
-			conn := acp.NewAgentConn(
-				p.Out, p.In,
-				func(*acp.AgentConn) acp.Client { return client },
-				acp.WithWriteLimit(model.MaxAgentMessage),
-				acp.WithReadLimit(agentproc.MaxRead),
-			)
-			go func() {
-				<-conn.Done()
-				p.Kill()
-			}()
-			return Child{Conn: conn, Ended: func() (string, string) {
-				said := p.Said() // waits for the exit, a bounded time
-				return p.How(), said
-			}}, nil
-		}
+		cfg.StartChild, kill = startChild(bin, errOut)
 		cfg.ListModels = func(ctx context.Context) ([]modelEntry, error) {
 			return listModels(ctx, bin, modelsTimeout)
 		}
 	}
 	Serve(in, out, cfg)
-	if p := started.Load(); p != nil {
-		p.Kill()
+	kill()
+}
+
+// startChild is ServeBridge's StartChild: `bin acp`, its stderr to errOut,
+// killed once its connection ends; kill kills the last one started, as
+// ServeBridge does once Serve has returned.
+func startChild(bin string, errOut io.Writer) (start func(acp.Client) (Child, error), kill func()) {
+	var started atomic.Pointer[agentproc.Piped]
+	start = func(client acp.Client) (Child, error) {
+		p, err := agentproc.Pipe(bin, []string{"acp"}, "", nil, errOut, false) // lives until its connection ends; the freehand found on PATH
+		if err != nil {
+			return Child{}, err
+		}
+		started.Store(p)
+		conn := acp.NewAgentConn(
+			p.Out, p.In,
+			func(*acp.AgentConn) acp.Client { return client },
+			acp.WithWriteLimit(model.MaxAgentMessage),
+			acp.WithReadLimit(agentproc.MaxRead),
+		)
+		go func() {
+			<-conn.Done()
+			p.Kill()
+		}()
+		return Child{Conn: conn, Ended: func() (string, string) {
+			said := p.Said() // waits for the exit, a bounded time
+			return p.How(), said
+		}}, nil
 	}
+	kill = func() {
+		if p := started.Load(); p != nil {
+			p.Kill()
+		}
+	}
+	return start, kill
 }

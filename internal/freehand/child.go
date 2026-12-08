@@ -38,6 +38,12 @@ func (c *child) ended() (how, said string) {
 	return c.how, c.said
 }
 
+// stopGrace is how long `freehand acp` has to end once its connection
+// shuts down, before the bridge closes it and kills it: agentproc.StopGrace,
+// under the daemon's own wait for the bridge. A variable only so a test
+// can shorten it.
+var stopGrace = agentproc.StopGrace
+
 func (b *bridge) closeChild() {
 	b.childMu.Lock()
 	c := b.child
@@ -46,7 +52,7 @@ func (b *bridge) closeChild() {
 	if c == nil {
 		return
 	}
-	stopCtx, cancel := context.WithTimeout(context.Background(), agentproc.StopGrace)
+	stopCtx, cancel := context.WithTimeout(context.Background(), stopGrace)
 	defer cancel()
 	if err := c.Conn.Shutdown(stopCtx); err != nil {
 		_ = c.Conn.Close()
