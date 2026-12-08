@@ -2,8 +2,11 @@ package chats
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -54,6 +57,35 @@ func TestFindTextCountsWhatShows(t *testing.T) {
 	}
 	if got, _, _ := svc.FindText(t.Context(), c.id, "", ""); got != nil {
 		t.Errorf("an empty query found %v", got)
+	}
+}
+
+// toolBody is one of testdata/tool_body.json's calls, which the app's
+// tool_parts_test.dart reads too: a tool call, and what each rule of what
+// of its body shows answers for it.
+type toolBody struct {
+	Name, ToolKind, Title, Input, Text, RawOutput, MCPServer, MCPTool string
+	Diffs                                                             int
+	IsCommand, ShowsInput, ShowsRawOutput, IsShow, ServerTool         bool
+}
+
+// find counts what the app shows of a call: each rule answers as the
+// app's does, by the calls both sides' tests read.
+func TestToolBodyIsTheAppsRules(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("testdata", "tool_body.json"))
+	testcheck.NoErr(t, err)
+	var file struct{ Calls []toolBody }
+	testcheck.NoErr(t, json.Unmarshal(b, &file))
+	if len(file.Calls) == 0 {
+		t.Fatal("no calls")
+	}
+	for _, c := range file.Calls {
+		it := model.Item{Kind: model.ToolCall, ToolKind: c.ToolKind, Title: c.Title, Input: c.Input, Text: c.Text,
+			RawOutput: c.RawOutput, MCPServer: c.MCPServer, MCPTool: c.MCPTool, Diffs: make([]model.FileChange, c.Diffs)}
+		got := [5]bool{isCommand(it), showsInput(it), showsRawOutput(it), isShow(it), isServerTool(it)}
+		if want := [5]bool{c.IsCommand, c.ShowsInput, c.ShowsRawOutput, c.IsShow, c.ServerTool}; got != want {
+			t.Errorf("%s: isCommand, showsInput, showsRawOutput, isShow, isServerTool = %v, want %v", c.Name, got, want)
+		}
 	}
 }
 

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -52,6 +55,53 @@ Widget _rows(List<Item> calls, {Tokens tokens = Tokens.dark}) => themed(
 
 void main() {
   setUpAll(loadFonts);
+
+  test("what of a call's body shows: the daemon's find counts by the same "
+      'rules, by the calls both sides read', () {
+    final file = jsonDecode(
+      File('../internal/features/chats/testdata/tool_body.json')
+          .readAsStringSync(),
+    ) as Map<String, Object?>;
+    final calls = (file['calls']! as List).cast<Map<String, Object?>>();
+    expect(calls, isNotEmpty);
+    String text(Map<String, Object?> c, String key) => c[key] as String? ?? '';
+    for (final c in calls) {
+      final it = Item(
+        kind: ItemKind.ITEM_KIND_TOOL_CALL,
+        toolKind: text(c, 'toolKind'),
+        title: text(c, 'title'),
+        input: text(c, 'input'),
+        text: text(c, 'text'),
+        rawOutput: text(c, 'rawOutput'),
+        mcpServer: text(c, 'mcpServer'),
+        mcpTool: text(c, 'mcpTool'),
+        diffs: [
+          for (var i = 0; i < ((c['diffs'] as int?) ?? 0); i++)
+            FileChange(path: 'f$i'),
+        ],
+      );
+      expect(
+        [
+          isCommand(it),
+          showsInput(it),
+          showsRawOutput(it),
+          isShow(it),
+          serverTool(it) != null,
+        ],
+        [
+          for (final rule in [
+            'isCommand',
+            'showsInput',
+            'showsRawOutput',
+            'isShow',
+            'serverTool',
+          ])
+            c[rule]! as bool,
+        ],
+        reason: c['name'] as String?,
+      );
+    }
+  });
 
   test("an MCP call's title is the tool it runs, then its server in "
       'parentheses', () {

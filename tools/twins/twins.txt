@@ -80,6 +80,7 @@ lint-os: make's lint for another system runs golangci-lint alone, which builds a
 
 tool-body: what of a tool call's body shows is decided by the same rules in the app and in the daemon's find
   seen: text_find.go copies tool_parts.dart's rules ("a change to one side goes to the other") with no shared test (2026-12-08 review, item 10)
+  seen: since 2026-12-09 both sides' tests read internal/features/chats/testdata/tool_body.json, the MCP server and tool rules under them included, so a rule changed on one side fails the other's test; the rules are still written twice
   daemon: internal/features/chats/text_find.go isCommand showsInput showsRawOutput
   daemon: internal/features/chats/mcpcall.go isShow isServerTool
   app: app/lib/transcript/tool_parts.dart isCommand showsInput showsRawOutput isShow serverTool
