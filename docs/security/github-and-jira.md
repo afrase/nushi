@@ -284,6 +284,14 @@ Each pull request a chat's tab or widget read last is kept in clear on disk. Any
 
 ## Jira
 
+### Jira's refusals
+
+When Jira refuses a call, its words reach the app, and the agent for a tool's call. They can quote a JQL query, a field's name or a value.
+
+- **Limits:** plain and bounded: 1 KiB, no control or format characters.
+- **Writes:** only the refusal's status to the log, `Jira answered <status>` (`jiracloud.APIError`'s `Logged`), for the API's failed call and an agent's failed Jira tool alike.
+- **See:** `internal/jiracloud/client.go`, `internal/api/logs.go`, `internal/tools`
+
 ### Where the Jira token is kept and goes
 
 The Jira token is in the login keychain as "Nushi Jira". It is sent only over HTTPS, so none can send it in clear.
