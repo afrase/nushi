@@ -27,7 +27,7 @@ func TestAnAntigravityChat(t *testing.T) {
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
 	a := open(t, d)
 	agents := must(a.c.ListAgents(ctx, connect.NewRequest(&nushiv1.ListAgentsRequest{}))).Agents
-	if ag := agents[8]; agents[7].Name != "pig" || ag.Name != "antigravity" || ag.Title != "Antigravity" || ag.Resume != "agy --resume" || ag.DeleteArchives || ag.Mcp {
+	if ag := agents[9]; agents[8].Name != "freehand" || ag.Name != "antigravity" || ag.Title != "Antigravity" || ag.Resume != "agy --resume" || ag.DeleteArchives || ag.Mcp {
 		t.Fatalf("agents = %v", agents)
 	}
 	id := a.start(&nushiv1.StartChatRequest{Agent: "antigravity", Folder: t.TempDir()})
