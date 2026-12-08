@@ -88,12 +88,10 @@ jobs:
           set -o pipefail
           tools/ci-changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
 
-  # Whether a fix names its twins (make twins, tools/twins, docs/agents/conventions.md's Twins): a change that touches
-  # some copies of a group in tools/twins/twins.txt and not the others needs a "Twins: <group>: <what was done>" line in
-  # one of its commits, and the list names only what is there. A pull request's merge commit from its first parent (the
-  # branch's commits, the merge itself never judged), so the list and its files are read as they will be on main; a
-  # push's own commits; every change, docs-only too; not in the release's call. The tool reads commits and branches
-  # through git itself, so none of their text reaches a shell line. Seconds.
+  # Whether a fix names its twins (make twins, tools/twins, ADR 0165). A pull request's merge commit from its first
+  # parent (the branch's commits; the merge itself is never judged), so the list is read as main will have it; a push's
+  # own commits; every change, docs-only too; not in the release's call. The tool reads commits and branches through
+  # git itself, so none of their text reaches a shell line. Seconds.
   twins:
     name: Twins
     if: github.event_name == 'push' || github.event_name == 'pull_request'

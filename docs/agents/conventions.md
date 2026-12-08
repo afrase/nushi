@@ -26,7 +26,7 @@ Read this before you write Go or Dart, comments or docs in Nushi: how code is wr
 
 ## Twins
 
-Some logic is copied on purpose and stays copied: each agent's bridge, each config format's writer, GitHub's and Jira's clients, a system's file, a rule the app and the daemon both keep. A fix tends to land in the copy where the bug was seen and nowhere else, so before fixing one, look for the same logic in its siblings and say in the commit what was done for each. `tools/twins/twins.txt` lists the known groups. `make twins` (in `make check`, and CI's Twins job on every pull request and push) fails a change that touches some siblings of a group and not the others, until one of its commits carries a line:
+Some logic is copied on purpose and stays copied: each agent's bridge, each config format's writer, GitHub's and Jira's clients, a system's file, a rule the app and the daemon both keep. Before fixing one, look for the same logic in its siblings and say in the commit what was done for each (why, and the measured cost: [ADR 0165](../adr/0165-a-fix-names-its-twins.md)). `tools/twins/twins.txt` lists the known groups. `make twins` (in `make check`, and CI's Twins job on every pull request and push) fails a change that touches some siblings of a group and not the others, until one of its commits carries a line:
 
 ```
 Twins: <group>: <what was done for the others, in a few words>
