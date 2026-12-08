@@ -1,42 +1,45 @@
 package freehandmcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
-	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
+	"github.com/afrase/nushi/internal/filelock"
 	"github.com/afrase/nushi/internal/freehand"
-	"github.com/afrase/nushi/internal/procgroup"
-	"github.com/afrase/nushi/internal/secrets"
-	"github.com/afrase/nushi/internal/tty"
+	"github.com/afrase/nushi/internal/jsonsettings"
 )
 
-// Nushi changes your servers only through Freehand's own commands, never
-// writing config.json (ADR 0162): `freehand mcp add NAME [--env=K=V]...
-// [--persistent] -- COMMAND [ARGS...]`, `freehand mcp add NAME --url=URL
-// [--header=K=V]...` and `freehand mcp remove NAME` (docs/facts/freehand.md).
-// A value goes in the option's `--x=` form, so one starting with "-" isn't
-// read as an option, and options go before `--`, after which Freehand
-// takes every word as the server's command. A server's env and header
-// values are on that command line, Freehand's own interface; they are
-// never logged, and taken out of any words of Freehand's shown (hide).
+// Nushi changes your servers by writing mcp_servers in config.json
+// itself, as Freehand's own `freehand mcp add` and `remove` do
+// (session.save_setting; ADR 0162): under Freehand's lock, the file read
+// again inside it, every other key and server kept as written, the file
+// replaced at once with its mode (jsonsettings), in Freehand's format
+// (one-space levels, a final line break). Running Freehand's command
+// instead would put a server's env and header values, its tokens, on a
+// command line every process of yours can read.
+//
+// Freehand's save_setting also copies the top-level connection keys into
+// the active connection's profile (sync_connection). A change of
+// mcp_servers alone changes none of those keys, so there is nothing to
+// copy: Freehand's next write of the file does it as ever.
 
-// changes keeps Nushi's changes one at a time: Freehand reads your
-// servers before it takes its lock, so two adds at once could lose one.
-var changes sync.Mutex
-
-// changeFor is the longest a change waits for freehand.
-var changeFor = 30 * time.Second
+// lock takes Freehand's lock (a seam for the tests, which see it taken),
+// and lockWait is the longest a change waits for it: Freehand holds it
+// for one read and write of config.json.
+var (
+	lock     = filelock.Lock
+	lockWait = 5 * time.Second
+)
 
 // errScope is why another scope than yours is refused.
 var errScope = errors.New("Freehand reads no project's MCP servers: add it for you (user)")
@@ -44,9 +47,9 @@ var errScope = errors.New("Freehand reads no project's MCP servers: add it for y
 // freehandName is the name `freehand mcp add` takes.
 var freehandName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 
-// NameError says why `freehand mcp add` doesn't take name, or nil: a
-// name Freehand takes ("." included) is one Nushi edits and removes too
-// (mcp's namer).
+// NameError says why Freehand doesn't take name, or nil: a name
+// `freehand mcp add` takes ("." included) is one Nushi adds, edits and
+// removes too (mcp's namer).
 func (Freehand) NameError(name string) error {
 	if !freehandName.MatchString(name) {
 		return errors.New("a Freehand server's name can only have letters, digits, ., - and _, and starts with a letter or digit")
@@ -54,60 +57,103 @@ func (Freehand) NameError(name string) error {
 	return nil
 }
 
-// Add adds a server by `freehand mcp add`. A name already there is
-// refused: Freehand's add would replace it whole.
-func (f Freehand) Add(ctx context.Context, _, scope, name, config string) error {
-	return f.add(ctx, scope, name, config, false)
+// Add adds a server to config.json. A name already there is refused.
+func (Freehand) Add(_ context.Context, _, scope, name, config string) error {
+	entry, err := prepare(scope, name, config)
+	if err != nil {
+		return err
+	}
+	return change(func(servers map[string]json.RawMessage) error {
+		if _, ok := servers[name]; ok {
+			return fmt.Errorf("Freehand already has a server named %s", name)
+		}
+		servers[name] = entry
+		return nil
+	})
 }
 
-// Replace changes a server's config with one `freehand mcp add` over its
-// name, which Freehand replaces whole, so no remove comes first to lose
-// it (mcp's replacer).
-func (f Freehand) Replace(ctx context.Context, _, scope, name, config string) error {
-	return f.add(ctx, scope, name, config, true)
+// Replace changes a server's config in one write, so nothing between a
+// remove and an add can lose it (mcp's replacer). Its keys that the new
+// config keeps as they were stay as written, Nushi's form sending back
+// those it doesn't show ("cwd", "persistent").
+func (Freehand) Replace(_ context.Context, _, scope, name, config string) error {
+	entry, err := prepare(scope, name, config)
+	if err != nil {
+		return err
+	}
+	return change(func(servers map[string]json.RawMessage) error {
+		if _, ok := servers[name]; !ok {
+			return fmt.Errorf("Freehand has no server named %s", name)
+		}
+		servers[name] = entry
+		return nil
+	})
 }
 
-func (f Freehand) add(ctx context.Context, scope, name, config string, replace bool) error {
+// Remove takes a server out of config.json, whatever its entry holds (as
+// `freehand mcp remove` does, an entry Freehand skips included).
+func (Freehand) Remove(_ context.Context, _, scope, name string) error {
 	if scope != "user" {
 		return errScope
+	}
+	return change(func(servers map[string]json.RawMessage) error {
+		if _, ok := servers[name]; !ok {
+			return fmt.Errorf("Freehand has no server named %s", name)
+		}
+		delete(servers, name)
+		return nil
+	})
+}
+
+// prepare refuses another scope than yours and a name Freehand doesn't
+// take, and returns config as Freehand's entry.
+func prepare(scope, name, config string) (json.RawMessage, error) {
+	if scope != "user" {
+		return nil, errScope
 	}
 	if err := (Freehand{}).NameError(name); err != nil {
+		return nil, err
+	}
+	return entryOf(config)
+}
+
+// change changes mcp_servers alone, under Freehand's lock, the file
+// read again inside it. A file that isn't JSON, or whose mcp_servers
+// isn't an object, is refused, naming the file, and left as it was;
+// a link (your dotfiles') is followed to the file it points at, as
+// every agent's settings are (jsonsettings.Edit), where Freehand's own
+// write would put a file in the link's place. Freehand's home is made
+// first, private, when it is missing, since its lock file is there.
+func change(edit func(map[string]json.RawMessage) error) error {
+	home := freehand.Home()
+	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
-	args, hidden, err := addArgs(name, config)
+	unlock, err := lock(filepath.Join(home, "config.lock"), lockWait)
 	if err != nil {
 		return err
 	}
-	changes.Lock()
-	defer changes.Unlock()
-	servers, err := read()
-	if err != nil {
+	defer unlock()
+	_, err = jsonsettings.EditIndented(file(), " ", func(m map[string]json.RawMessage) error {
+		servers := map[string]json.RawMessage{}
+		if raw, ok := m["mcp_servers"]; ok && string(raw) != "null" {
+			if err := json.Unmarshal(raw, &servers); err != nil {
+				return errors.New("mcp_servers isn't an object")
+			}
+		}
+		if err := edit(servers); err != nil {
+			return err
+		}
+		b, err := json.Marshal(servers)
+		m["mcp_servers"] = b
 		return err
-	}
-	switch _, there := servers[name]; {
-	case there && !replace:
-		return fmt.Errorf("Freehand already has a server named %s", name)
-	case !there && replace:
-		return fmt.Errorf("Freehand has no server named %s", name)
-	}
-	return f.change(ctx, hidden, args...)
+	})
+	return err
 }
 
-// Remove takes a server out by `freehand mcp remove`, whose words say
-// when there's none of that name.
-func (f Freehand) Remove(ctx context.Context, _, scope, name string) error {
-	if scope != "user" {
-		return errScope
-	}
-	changes.Lock()
-	defer changes.Unlock()
-	return f.change(ctx, nil, "mcp", "remove", name) // no "--": Freehand would take NAME for a command
-}
-
-// addConfig is a server's config as Nushi's form sends it: only the keys
-// `freehand mcp add` can write, and "type" (Nushi's word), so nothing
-// Freehand's add would drop is lost unsaid.
-type addConfig struct {
+// fields is what Nushi reads of a server's config to check it: the keys
+// Freehand reads to start it, and "type" (Nushi's word).
+type fields struct {
 	Type       *string           `json:"type"`
 	Command    *string           `json:"command"`
 	Args       []string          `json:"args"`
@@ -117,54 +163,64 @@ type addConfig struct {
 	Headers    map[string]string `json:"headers"`
 }
 
-// addArgs are the arguments of `freehand mcp add` for name and config,
-// and the values to keep out of its words; or why the config can't be
-// added that way.
-func addArgs(name, raw string) (args, hidden []string, err error) {
+// order is the order of the keys `freehand mcp add` writes; any other
+// key ("cwd") follows, by name.
+var order = []string{"command", "args", "env", "persistent", "url", "headers"}
+
+// entryOf is config, from Nushi's form, as Freehand's entry: "type"
+// dropped (Freehand reads none: a command is a process, a URL HTTP), a
+// null key left out as unset, "args" always there for a command as
+// Freehand's add writes it, and keys in its add's order. Every other key
+// goes as it came. What Freehand couldn't use (check) is refused.
+func entryOf(config string) (json.RawMessage, error) {
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &keys); err != nil || keys == nil {
-		return nil, nil, errors.New("the config isn't a JSON object")
+	if err := json.Unmarshal([]byte(config), &keys); err != nil || keys == nil {
+		return nil, errors.New("the config isn't a JSON object")
 	}
-	for _, k := range slices.Sorted(maps.Keys(keys)) {
-		switch k {
-		case "type", "command", "args", "env", "persistent", "url", "headers":
-		default:
-			if string(keys[k]) != "null" {
-				return nil, nil, fmt.Errorf("freehand mcp add can't set %q: change it in Freehand's config.json", k)
-			}
+	var f fields
+	if err := json.Unmarshal([]byte(config), &f); err != nil {
+		return nil, errors.New("a key of the config has the wrong type: args is a list of text, env and headers objects of text, persistent true or false")
+	}
+	if err := f.check(); err != nil {
+		return nil, err
+	}
+	delete(keys, "type")
+	for k, v := range keys {
+		if string(v) == "null" { // Unmarshal keeps a value's bytes as written: null is just that
+			delete(keys, k)
 		}
 	}
-	var c addConfig
-	if err := json.Unmarshal([]byte(raw), &c); err != nil {
-		return nil, nil, errors.New("a key of the config has the wrong type: args is a list of text, env and headers objects of text")
+	if _, ok := keys["args"]; !ok && f.Command != nil {
+		keys["args"] = json.RawMessage("[]")
 	}
-	if err := c.check(); err != nil {
-		return nil, nil, err
-	}
-	args = []string{"mcp", "add", name}
-	if c.URL != nil {
-		args = append(args, "--url="+*c.URL)
-		for _, k := range slices.Sorted(maps.Keys(c.Headers)) {
-			args, hidden = append(args, "--header="+k+"="+c.Headers[k]), append(hidden, c.Headers[k])
+	rest := slices.DeleteFunc(slices.Sorted(maps.Keys(keys)), func(k string) bool { return slices.Contains(order, k) })
+	var b bytes.Buffer
+	b.WriteByte('{')
+	for _, k := range append(slices.Clone(order), rest...) {
+		v, ok := keys[k]
+		if !ok {
+			continue
 		}
-		return args, hidden, nil
+		if b.Len() > 1 {
+			b.WriteByte(',')
+		}
+		name, _ := json.Marshal(k) // a string always encodes
+		b.Write(name)
+		b.WriteByte(':')
+		b.Write(v)
 	}
-	for _, k := range slices.Sorted(maps.Keys(c.Env)) {
-		args, hidden = append(args, "--env="+k+"="+c.Env[k]), append(hidden, c.Env[k])
-	}
-	if c.Persistent != nil && *c.Persistent {
-		args = append(args, "--persistent")
-	}
-	return append(append(args, "--", *c.Command), c.Args...), hidden, nil
+	b.WriteByte('}')
+	return b.Bytes(), nil
 }
 
-// check refuses what `freehand mcp add` can't carry, or would take
-// otherwise than meant: legacy SSE, both or neither of a command and a
-// URL, a key of the other kind (Freehand drops it unsaid), NUL, which no
-// command line holds, and a pair it would split elsewhere (checkPairs).
-func (c addConfig) check() error {
-	t := deref(c.Type)
-	command, url := c.Command != nil, c.URL != nil
+// check refuses what Freehand couldn't use, or would take otherwise
+// than meant: legacy SSE, both or neither of a command and a URL, a key
+// of the other kind (Freehand ignores it unsaid), NUL, which no command
+// or environment holds, and a pair name no process or request could
+// carry (checkPairs).
+func (f fields) check() error {
+	t := deref(f.Type)
+	command, url := f.Command != nil, f.URL != nil
 	switch {
 	case t == "sse":
 		return errors.New("Freehand doesn't speak the legacy SSE transport: use the server's Streamable HTTP URL")
@@ -176,28 +232,28 @@ func (c addConfig) check() error {
 		return errors.New("Freehand needs a command or a URL")
 	case t == "http" && !url, t == "stdio" && !command:
 		return errors.New("the type doesn't match: a command is stdio, a URL http")
-	case command && strings.TrimSpace(*c.Command) == "":
+	case command && strings.TrimSpace(*f.Command) == "":
 		return errors.New("a command is needed")
-	case url && !strings.HasPrefix(*c.URL, "http://") && !strings.HasPrefix(*c.URL, "https://"):
+	case url && !strings.HasPrefix(*f.URL, "http://") && !strings.HasPrefix(*f.URL, "https://"):
 		return errors.New("the URL must start with http:// or https://")
-	case url && (len(c.Env) > 0 || len(c.Args) > 0 || c.Persistent != nil && *c.Persistent):
+	case url && (len(f.Env) > 0 || len(f.Args) > 0 || f.Persistent != nil && *f.Persistent):
 		return errors.New("a URL's server takes headers, not args, env or persistent")
-	case command && len(c.Headers) > 0:
+	case command && len(f.Headers) > 0:
 		return errors.New("a command's server takes env, not headers")
 	}
-	words := append([]string{deref(c.Command) + deref(c.URL)}, c.Args...)
+	words := append([]string{deref(f.Command) + deref(f.URL)}, f.Args...)
 	if slices.ContainsFunc(words, func(w string) bool { return strings.ContainsRune(w, 0) }) {
 		return errors.New("the command, its args or the URL hold a NUL")
 	}
-	if err := checkPairs("env", c.Env); err != nil {
+	if err := checkPairs("env", f.Env); err != nil {
 		return err
 	}
-	return checkPairs("header", c.Headers)
+	return checkPairs("header", f.Headers)
 }
 
-// checkPairs refuses a pair `freehand mcp add` would split elsewhere (a
-// name with "=", or none), NUL, and for a header a line end or a name
-// that isn't one word.
+// checkPairs refuses an env or header name that is empty or holds "="
+// (no environment carries one), NUL, and for a header a line end or a
+// name that isn't one word.
 func checkPairs(kind string, pairs map[string]string) error {
 	for _, k := range slices.Sorted(maps.Keys(pairs)) {
 		v := pairs[k]
@@ -218,100 +274,4 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
-}
-
-// change runs `freehand <args>` for changeFor at most and returns
-// Freehand's last words when it fails, without hidden's values.
-func (f Freehand) change(ctx context.Context, hidden []string, args ...string) error {
-	ctx, cancel := context.WithTimeout(ctx, changeFor)
-	defer cancel()
-	what := "freehand mcp " + args[1]
-	_, said, err := f.freehand(ctx, args...)
-	switch {
-	case err == nil:
-		return nil
-	case ctx.Err() != nil:
-		return fmt.Errorf("%s didn't finish in %s", what, changeFor)
-	case strings.TrimSpace(said) != "":
-		return fmt.Errorf("%s: %s", what, hide(tty.LastLine(said), hidden))
-	}
-	return fmt.Errorf("%s: %w", what, err)
-}
-
-// maxSaid is the most of freehand's stderr kept: its own words are a few
-// lines, a server's a few KB (docs/facts/freehand.md).
-const maxSaid = 64 << 10
-
-// freehand runs `freehand <args>` as the chats' freehand, with their
-// environment, in an empty temp folder (nothing of a chat's folder is
-// read), its group killed when ctx ends or it exits; it returns whether
-// it ran, what it said on stderr and how it ended. Its stdout, which
-// echoes a server's command and arguments, is dropped.
-func (f Freehand) freehand(ctx context.Context, args ...string) (ran bool, said string, err error) {
-	if f.Run == nil {
-		return false, "", errors.New("Freehand isn't set up")
-	}
-	r, err := f.Run()
-	if err != nil {
-		return false, "", err
-	}
-	dir, err := os.MkdirTemp("", "nushi-freehand-mcp-")
-	if err != nil {
-		return false, "", err
-	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	cmd := exec.CommandContext(ctx, r.CLI, args...) //nolint:gosec // the user's freehand, words of ours
-	cmd.Dir, cmd.Env = dir, environ(r.Env)
-	procgroup.Bound(cmd) // what it starts ends with it; on Windows, batchfile.Guard too
-	var stderr capped
-	cmd.Stdout, cmd.Stderr = io.Discard, &stderr
-	err = cmd.Run()
-	if cmd.Process != nil {
-		// Freehand stops only a server's own process, so what a wrapper
-		// started (npx's node, a shell's children) is still in the group:
-		// it goes now. The group outlives its leader while it has a
-		// process, so its id isn't another's. On Windows, where Freehand
-		// needs WSL2, Kill after the run finds nothing.
-		_ = procgroup.Kill(cmd.Process)
-	}
-	return true, string(stderr.b), err
-}
-
-// environ is the chats' environment for a freehand Nushi runs: outside
-// any Freehand session (FREEHAND_SESSION would add that session's own
-// servers), and on the config.json Servers reads.
-func environ(env []string) []string {
-	if env == nil {
-		env = os.Environ()
-	}
-	out := make([]string, 0, len(env)+1)
-	for _, kv := range env {
-		k, _, _ := strings.Cut(kv, "=")
-		if k != "FREEHAND_SESSION" && k != "FREEHAND_HOME" {
-			out = append(out, kv)
-		}
-	}
-	return append(out, "FREEHAND_HOME="+freehand.Home())
-}
-
-// hide is s without hidden's values (a server's env and header values,
-// four characters or more: a shorter one would hide parts of words) and
-// what looks like a secret (secrets.MaskText).
-func hide(s string, hidden []string) string {
-	for _, v := range hidden {
-		if len(v) >= 4 {
-			s = strings.ReplaceAll(s, v, "••••")
-		}
-	}
-	return secrets.MaskText(s)
-}
-
-// capped keeps the first maxSaid bytes written to it, taking the rest
-// unkept so freehand never blocks on a full pipe.
-type capped struct{ b []byte }
-
-func (c *capped) Write(p []byte) (int, error) {
-	room := maxSaid - len(c.b)
-	c.b = append(c.b, p[:max(0, min(room, len(p)))]...)
-	return len(p), nil
 }

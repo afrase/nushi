@@ -54,7 +54,7 @@ A PiG **Project** server says **Folder not trusted** until you trust the folder 
 
 1. Click **Add server**, then pick the agent: **For Claude…**, **For Ante…**, **For PiG…** or **For Freehand…**.
 2. Enter a **Name**. Pick a **Scope**: **User**, **Project** or **Local** for Claude, **User** or **Project** for PiG.
-3. Pick a **Transport**. For **stdio**, enter the **Command** and the **Arguments, one per line**. For **HTTP** or **SSE**, enter the **URL** and any **Headers**. Only Claude offers SSE. Ante sends headers only from version 0.2.15 on: on an older Ante, run `ante update` first. For Freehand, Nushi runs Freehand's own `freehand mcp add` and `freehand mcp remove`, so Freehand writes its own `config.json`.
+3. Pick a **Transport**. For **stdio**, enter the **Command** and the **Arguments, one per line**. For **HTTP** or **SSE**, enter the **URL** and any **Headers**. Only Claude offers SSE. Ante sends headers only from version 0.2.15 on: on an older Ante, run `ante update` first. For Freehand, Nushi changes only the servers in Freehand's `config.json`, the way Freehand's own `freehand mcp add` does.
 4. Click **Add**.
 
 Have a config to paste? Click **Edit as JSON**. To change a server later, use **⋯ › Edit…** or **⋯ › Remove…** on its row. Secret values show as ••••: they stay as they are if you change nothing else, else type them again. A server whose OAuth settings hide something says so under its URL: change it with **Edit as JSON**, where those settings are.

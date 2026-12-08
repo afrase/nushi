@@ -118,37 +118,34 @@ Ante's settings hold secrets in clear too, masked the same way. Nushi writes Ant
 
 ### Freehand's MCP servers
 
-Nushi reads Freehand's server list and runs Freehand's own commands to change and check it, so the Mac's app can add a server Freehand runs as you. Nushi never writes Freehand's file.
+Freehand's `config.json` holds secrets in clear too, masked the same way. Nushi writes Freehand's server list itself, as Freehand's own `freehand mcp add` does, and runs Freehand's check, so the Mac's app can add a server Freehand runs as you.
 
-- **Reads:** `mcp_servers` of `$FREEHAND_HOME/config.json`, a regular file of at most 64 MiB, a link followed. A file that isn't JSON is refused.
-- **Runs:** Add and Edit run `freehand mcp add NAME`, with `--env=K=V`, `--persistent`, `--` and the command, or `--url=URL` and `--header=K=V`.
-- **Runs:** Remove runs `freehand mcp remove NAME`.
+- **Reads:** `$FREEHAND_HOME/config.json`, a regular file of at most 64 MiB, a link followed.
+- **Writes:** only `mcp_servers` of `$FREEHAND_HOME/config.json`, under Freehand's exclusive flock on `$FREEHAND_HOME/config.lock`, atomically, keeping its mode.
+- **Writes:** when missing, `$FREEHAND_HOME` (0700), `config.lock` (0644, as Freehand makes it) and `config.json` (0600).
 - **Runs:** Check runs `freehand mcp tools NAME --json --timeout 15` for each server, four at a time. That starts a command's server or posts to its URL.
 - **Runs:** opening the page runs the check.
 - **Limits:**
-  - Each runs as the chats' `freehand`, with their environment, without `FREEHAND_SESSION`.
-  - `FREEHAND_HOME` is set to the folder Nushi reads.
-  - Each runs in an empty temporary folder, removed after. So it reads nothing of a chat's folder.
+  - No server's value goes on a command line: env and header values are written to the file only.
+  - The file is read again once the lock is held. The lock is waited on for 5 s at most.
+  - Every other key and server keeps its bytes, through [JSON settings writes](#json-settings-writes).
+  - A file that isn't JSON, or whose `mcp_servers` isn't an object, is refused, naming the file, and isn't written.
+  - A name must be one Freehand's add takes: letters, digits, `.`, `-` and `_`, starting with a letter or digit.
+  - Refused before writing: SSE, a key of the other kind, an env or header name that is empty or holds `=`, a line end in a header, NUL anywhere.
+  - Adding a name already there is refused. So is editing or removing one that isn't.
+  - The check runs as the chats' `freehand`, with their environment, without `FREEHAND_SESSION`, and with `FREEHAND_HOME` set to the folder Nushi reads.
+  - It runs in an empty temporary folder, removed after. So it reads nothing of a chat's folder.
   - It isn't gated by the trust card, since it runs in that empty folder.
-  - Each is bound to its process group: a change at most 30 s, a check at most 45 s a server.
-  - What is left in that group when `freehand` exits is killed. Freehand stops only a server's own process, not what a wrapper (`npx`, `sh -c`) started.
-  - Freehand itself writes `config.json`, under its own lock and atomically.
-  - A name sent to change is one Freehand's add takes: letters, digits, `.`, `-` and `_`, starting with a letter or digit.
-  - The name goes as one argument, never after `--`. A listed name starting with `-` isn't checked.
-  - Values go in the `--x=` form, so one starting with `-` isn't read as an option.
-  - Refused before anything runs: a key Freehand's add can't write, SSE, a pair name that is empty or holds `=`, a line end in a header, NUL anywhere.
-  - A new name already in the file is refused, since Freehand's add would replace it.
-  - Nushi's own changes run one at a time.
+  - Each check is bound to its process group, at most 45 s a server. What is left in that group when `freehand` exits is killed.
   - Freehand's stdout is dropped. Its stderr is read through a 64 KiB limit.
-  - A failed change shows Freehand's last line, without the server's env and header values, then through `internal/secrets`' text mask.
-  - A check's words lose that server's env and header values first, then go through the mask above.
+  - A check's words lose that server's env and header values first, then go through `internal/secrets`' text mask.
   - Values of fewer than 4 characters aren't taken out of those words.
   - A persistent server isn't checked. Freehand would start a background process outside the check's process group.
   - Nushi never logs a server's config, its values or Freehand's words.
 - **Not covered:**
-  - Env and header values are on `freehand mcp add`'s command line, Freehand's own interface. Other processes of the same user can read them while it runs.
+  - Freehand 0.1.3's `freehand mcp add` and `remove` read the list before they take the lock. One run in a terminal while Nushi writes can drop Nushi's change.
+  - Freehand's own next write sets `config.json`'s mode to the umask's, and replaces a linked `config.json` with a plain file.
   - A check's server runs as you, as a chat's would, with what its command does.
-  - Freehand reads the list before its lock, so a change made at the same moment in a terminal or Freehand's browser settings can lose one of the two.
 - **See:** [ADR 0162](../adr/0162-freehands-mcp-servers-through-its-own-command.md), [`internal/freehandmcp`](../../internal/freehandmcp/), [facts](../facts/freehand.md).
 
 ### Claude: adding, removing and signing in
@@ -225,7 +222,7 @@ The switch writes `enabled` in the file that has the server. A switch on one of 
 
 ### JSON settings writes
 
-`internal/jsonsettings` writes every agent's JSON settings: Claude's, Ante's, Pi's and PiG's, MCP's too. It changes only what it must, and refuses a file it can't write safely.
+`internal/jsonsettings` writes every agent's JSON settings: Claude's, Ante's, Pi's, PiG's and Freehand's, MCP's too. It changes only what it must, and refuses a file it can't write safely.
 
 - **Writes:** only the changed keys' values, into the file's text. Every other byte is kept.
 - **Writes:** atomically, keeping the file's mode.

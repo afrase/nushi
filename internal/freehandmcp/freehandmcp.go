@@ -5,11 +5,11 @@
 // "env", "persistent") or a Streamable HTTP URL ("url", "headers"); it
 // has no off switch, no legacy SSE and no sign-in.
 //
-// Nushi never writes that file (ADR 0162): it reads it, and adds,
-// replaces and removes a server by running Freehand's own `freehand mcp
-// add` and `freehand mcp remove` (change.go). It checks a server with
-// `freehand mcp tools NAME --json` (check.go). A change reaches new
-// Freehand sessions, and a running chat's Reload.
+// Nushi writes only "mcp_servers" of that file, under Freehand's own
+// lock, as Freehand's `freehand mcp add` and `remove` do (change.go, ADR
+// 0162), and checks a server with `freehand mcp tools NAME --json`
+// (check.go). A change reaches new Freehand sessions, and a running
+// chat's Reload.
 package freehandmcp
 
 import (
@@ -30,8 +30,7 @@ import (
 // Freehand is Freehand's MCP config.
 type Freehand struct {
 	// Run finds the freehand the chats run and their environment, for the
-	// commands that check and change the servers, or why Freehand can't
-	// run.
+	// command that checks the servers, or why Freehand can't run.
 	Run func() (model.AgentRun, error)
 }
 
@@ -40,7 +39,7 @@ func file() string { return filepath.Join(freehand.Home(), "config.json") }
 
 // read returns your servers by name, as stored; none without the file or
 // the key. A file that isn't JSON, or a key that isn't an object, is an
-// error. The file is only read, never written (the package's comment).
+// error.
 func read() (map[string]json.RawMessage, error) {
 	var s struct {
 		Servers map[string]json.RawMessage `json:"mcp_servers"`
@@ -51,7 +50,8 @@ func read() (map[string]json.RawMessage, error) {
 
 // Servers returns your servers, sorted by name, in user scope: Freehand's
 // are the same in every folder. Each config is in the shape Nushi's form
-// writes (shown), which Add turns into `freehand mcp add`'s arguments.
+// writes (shown), which Add and Replace turn back into Freehand's
+// (entryOf).
 func (Freehand) Servers(string) ([]model.MCPServer, error) {
 	servers, err := read()
 	if err != nil {
@@ -130,8 +130,8 @@ func truthy(v json.RawMessage) bool {
 // command's none, as stdio; the empty "args" Freehand writes for every
 // command, and an empty "env" or "headers", go as the form leaves them
 // out. Every other key stays as stored ("persistent", a "cwd" written by
-// hand), so an edit that can't carry one is refused rather than losing
-// it (change.go). What isn't an object is left as stored.
+// hand), so an edit sends it back as it was. What isn't an object is
+// left as stored.
 func shown(raw json.RawMessage) string {
 	var cfg map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg == nil {
