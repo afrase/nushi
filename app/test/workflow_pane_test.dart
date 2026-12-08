@@ -471,6 +471,46 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets("a run read while the daemon was gone is read again once it's "
+      'back, though the run never changes', (tester) async {
+    var gone = true;
+    final fake = workflowFake()
+      ..on(
+        (input) => input is GetWorkflowRequest && gone
+            ? throw ConnectException(Code.unavailable, 'daemon unavailable')
+            : null,
+      );
+    final d = await _pane(tester, fake, workflowChat(state: 'done'));
+    expect(find.text('daemon unavailable'), findsOne);
+    gone = false;
+    await fake.restart(tester);
+    expect(find.text('daemon unavailable'), findsNothing);
+    expect(find.text('review:ui'), findsOne);
+    await closeView(tester, d);
+  });
+
+  testWidgets("an ended agent's steps read while the daemon was gone are "
+      "read again once it's back", (tester) async {
+    var gone = false;
+    final fake = workflowFake()
+      ..on(
+        (input) => input is GetWorkflowAgentRequest && gone
+            ? throw ConnectException(Code.unavailable, 'daemon unavailable')
+            : null,
+      );
+    final d = await _pane(tester, fake, workflowChat(state: 'done'));
+    gone = true;
+    await tester.tap(find.text('map:files'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('daemon unavailable'), findsOne);
+    gone = false;
+    await fake.restart(tester);
+    expect(find.text('daemon unavailable'), findsNothing);
+    expect(find.text('Looking at the changed views first.'), findsOne);
+    await closeView(tester, d);
+  });
+
   testWidgets('a run whose files are gone says so', (tester) async {
     final gone = workflowFake(gone: true);
     final d = await _pane(tester, gone, workflowChat());

@@ -78,9 +78,17 @@ class _WorkflowPaneState extends State<WorkflowPane> {
   void dispose() {
     widget.chat.removeListener(_changed);
     _wait?.cancel();
+    _again.cancel();
     _agent.dispose();
     super.dispose();
   }
+
+  // A read that met the daemon gone goes again once it's back: the run's
+  // summary may never change again (a run that ended), and a restarted
+  // daemon's equal Workflow isn't a change.
+  late final _again = LoadAgain(widget.daemon, () {
+    if (mounted) unawaited(_fetch());
+  });
 
   /// The run's summary changed: its agents are read again shortly.
   void _changed() {
@@ -92,6 +100,7 @@ class _WorkflowPaneState extends State<WorkflowPane> {
   }
 
   Future<void> _fetch() async {
+    _again.cancel();
     try {
       final got = await widget.daemon.client.getWorkflow(
         GetWorkflowRequest(chatId: widget.chat.id, callId: widget.id),
@@ -103,7 +112,9 @@ class _WorkflowPaneState extends State<WorkflowPane> {
         });
       }
     } on Object catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (!mounted) return;
+      setState(() => _error = e);
+      _again.failed(e);
     }
   }
 
@@ -485,6 +496,12 @@ class _AgentStepsState extends State<_AgentSteps> {
 
   bool get _runs => _agent?.state == 'running';
 
+  // A read that met the daemon gone goes again once it's back, polled or
+  // not: an agent that ended is read no more otherwise.
+  late final _again = LoadAgain(widget.daemon, () {
+    if (mounted) unawaited(_fetch());
+  });
+
   @override
   void initState() {
     super.initState();
@@ -500,6 +517,7 @@ class _AgentStepsState extends State<_AgentSteps> {
   @override
   void dispose() {
     _tick?.cancel();
+    _again.cancel();
     super.dispose();
   }
 
@@ -516,6 +534,7 @@ class _AgentStepsState extends State<_AgentSteps> {
   }
 
   Future<void> _fetch() async {
+    _again.cancel();
     try {
       final got = await widget.daemon.client.getWorkflowAgent(
         GetWorkflowAgentRequest(
@@ -545,6 +564,7 @@ class _AgentStepsState extends State<_AgentSteps> {
         }
       });
       _sync();
+      _again.failed(e);
     }
   }
 
