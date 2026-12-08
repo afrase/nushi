@@ -26,6 +26,7 @@ A `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `
 
 - Its package in `internal/<agent>` (CLI, page, a `Harness` type: `Info`, `Start` and the methods of each interface in `features/chats/harness.go` it can meet, and a `Local` around it for what reads its files on the Mac).
 - Its trust (`internal/<agent>trust`) and skills (`internal/<agent>skills`).
+- Its packages' prefix in `.golangci.yml`'s `features-name-no-agent` rule, unless an entry there already starts it (`internal/ante` doesn't start `internal/antigravity`), so no feature imports them.
 - Its row in `internal/knownagents` (`Harness`, `Local`, its `agents.Agent`, skills, trust, MCP) and its lines in `capabilities.go` and its test, which main and the e2e tests build from (main runs `Local`, the e2e tests `Harness`).
 - A fake in `internal/acptest`.
 - Its mark in `app/lib/agents/agent_mark.dart`, its words in `app/lib/agents/agent_words.dart`, `skills.dart` (where it reads skills, the line under each group) and `skills_list.dart` (where its switch acts).
