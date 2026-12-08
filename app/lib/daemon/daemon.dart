@@ -275,7 +275,7 @@ class Daemon extends ChangeNotifier {
   }();
 
   /// The chats' folders' dev servers (ADR 0098), the Mac's only.
-  late final devServers = DevServers(client);
+  late final devServers = DevServers(client, listed: chats.containsKey);
 
   /// A folder's code waiting for the user's word before a chat starts or
   /// moves there (see TrustCard).

@@ -8,9 +8,13 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 /// Servers menu shows and again on each of the daemon's word that the
 /// folder's servers changed. The daemon runs them; the app asks.
 class DevServers extends ChangeNotifier {
-  new(this.client);
+  new(this.client, {required this.listed});
 
   final NushiServiceClient client;
+
+  /// Whether a chat is still listed: what answers after its chat was
+  /// deleted (a listing, a start) is dropped, so [forget] stays forgotten.
+  final bool Function(String chatId) listed;
   final _lists = <String, ListServersResponse>{}; // by chat, once listed
   final _errors = <String, String>{}; // by chat: why it couldn't be listed
 
@@ -53,12 +57,12 @@ class DevServers extends ChangeNotifier {
   /// Lists a chat's servers.
   Future<void> load(String chatId) async {
     try {
-      _take(
-        chatId,
-        await client.listServers(ListServersRequest(chatId: chatId)),
-      );
+      final list = await client.listServers(ListServersRequest(chatId: chatId));
+      if (!listed(chatId)) return;
+      _take(chatId, list);
       _errors.remove(chatId);
     } on Object catch (e) {
+      if (!listed(chatId)) return;
       _errors[chatId] = errorText(e);
     }
     notifyListeners();
@@ -120,7 +124,8 @@ class DevServers extends ChangeNotifier {
   /// launch file changed it (its hash). [onReady] runs with its address
   /// once it answers, unless it has no page to open: its entry says
   /// noTab, or it listens on no port (no address). A failure is listed on
-  /// its row (the daemon keeps it); the list is read again either way.
+  /// its row (the daemon keeps it); the list is read again either way. A
+  /// chat deleted meanwhile opens nothing and keeps nothing.
   Future<void> start(
     String chatId,
     DevServer s, {
@@ -131,6 +136,7 @@ class DevServers extends ChangeNotifier {
       final r = await client.startServer(
         StartServerRequest(chatId: chatId, index: s.index, hash: s.hash),
       );
+      if (!listed(chatId)) return;
       if (r.server.noTab || r.server.url.isEmpty) {
         // Nothing to open: looked at elsewhere, or there's no page.
       } else if (r.server.state == DevServerState.DEV_SERVER_STATE_RUNNING) {
@@ -139,6 +145,7 @@ class DevServers extends ChangeNotifier {
         _onReady[r.server.serverId] = (chatId: chatId, ready: onReady);
       }
     } on Object catch (e) {
+      if (!listed(chatId)) return;
       // The row says why: the daemon lists a run that failed, and this
       // keeps a start it refused outright.
       (_refused[chatId] ??= {})[s.hash] = errorText(e);

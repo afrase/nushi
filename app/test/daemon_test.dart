@@ -298,6 +298,41 @@ void main() {
     expect(d.devServers.of('a'), isNull);
   });
 
+  test('a dev server started for a chat deleted before the daemon answers '
+      'opens no tab and leaves nothing listed for it', () async {
+    final started = Completer<StartServerResponse>();
+    final fake = FakeDaemon([Chat(id: 'a', folder: '/x', agent: 'claude')])
+      ..answer = (input) => switch (input) {
+        StartServerRequest() => started.future,
+        ListServersRequest() => ListServersResponse(folder: '/x'),
+        _ => null,
+      };
+    final d = Daemon(transport: fake);
+    addTearDown(d.dispose);
+    await pumpEventQueue(); // live: the chats are listed
+    final opened = <String>[];
+    final start = d.devServers.start(
+      'a',
+      DevServer(index: 0, hash: 'h'),
+      onReady: opened.add,
+    );
+    fake.emit(EventsResponse(chatId: 'a', removed: true));
+    await pumpEventQueue();
+    expect(d.chats, isEmpty);
+    started.complete(
+      StartServerResponse(
+        server: DevServer(
+          serverId: 's',
+          url: 'http://localhost:5173',
+          state: DevServerState.DEV_SERVER_STATE_RUNNING,
+        ),
+      ),
+    );
+    await start;
+    expect(opened, isEmpty);
+    expect(d.devServers.of('a'), isNull);
+  });
+
   testWidgets("a deleted chat's state is disposed after the frame that "
       'drops it', (tester) async {
     final fake = FakeDaemon([Chat(id: 'a', folder: '/x', agent: 'claude')]);
