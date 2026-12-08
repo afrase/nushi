@@ -161,7 +161,8 @@ Nushi runs Claude's own MCP commands, so the Mac's app can add a server Claude r
   - On Linux, util-linux's `script -c` takes the command as a shell's line.
   - There each word is single-quoted and run by `/bin/sh`, with `SHELL` set to it.
   - So a name can't split or expand into another command.
-  - A failure's message is what claude printed, its first 64 KiB, marked with … when cut (`capped.Head`).
+  - `add-json`, `remove` and `logout`: a failure's message is what claude printed, its first 64 KiB, marked with … when cut (`capped.Head`).
+  - `login`: a failure's message is the last line claude printed.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [`internal/claudemcp`](../../internal/claudemcp/).
 
 ### PiG: signing in and out
