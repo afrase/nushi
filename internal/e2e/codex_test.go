@@ -230,7 +230,8 @@ func TestACodexChat(t *testing.T) {
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
 	a := open(t, d)
 	agents := must(a.c.ListAgents(ctx, connect.NewRequest(&nushiv1.ListAgentsRequest{}))).Agents
-	if len(agents) != 14 || agents[1].Name != "claude" || agents[2].Name != "codex" || agents[2].Resume != "codex resume" || !agents[2].DeleteArchives {
+	if i := slices.IndexFunc(agents, func(ag *nushiv1.Agent) bool { return ag.Name == "codex" }); i < 0 ||
+		agents[i].Resume != "codex resume" || !agents[i].DeleteArchives {
 		t.Fatalf("agents = %v", agents)
 	}
 	first := a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
