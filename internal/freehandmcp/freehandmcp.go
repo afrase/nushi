@@ -7,7 +7,7 @@
 //
 // Nushi writes only "mcp_servers" of that file, under Freehand's own
 // lock, as Freehand's `freehand mcp add` and `remove` do (change.go, ADR
-// 0162), and checks a server with `freehand mcp tools NAME --json`
+// 0163), and checks a server with `freehand mcp tools NAME --json`
 // (check.go). A change reaches new Freehand sessions, and a running
 // chat's Reload.
 package freehandmcp

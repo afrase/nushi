@@ -1,4 +1,4 @@
-# 0162. Freehand's MCP servers: written in its config, under its lock
+# 0163. Freehand's MCP servers: written in its config, under its lock
 
 Status: accepted, 2026-12-08; amended the same day: Nushi writes `mcp_servers` itself, under Freehand's lock, rather than through `freehand mcp add` (below). Follows [0021](0021-claude-config-is-the-mcp-source.md), as [0058](0058-antes-mcp-servers-in-its-settings.md) does for Ante.
 

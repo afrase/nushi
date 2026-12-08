@@ -146,7 +146,7 @@ Freehand's `config.json` holds secrets in clear too, masked the same way. Nushi 
   - Freehand 0.1.3's `freehand mcp add` and `remove` read the list before they take the lock. One run in a terminal while Nushi writes can drop Nushi's change.
   - Freehand's own next write sets `config.json`'s mode to the umask's, and replaces a linked `config.json` with a plain file.
   - A check's server runs as you, as a chat's would, with what its command does.
-- **See:** [ADR 0162](../adr/0162-freehands-mcp-servers-through-its-own-command.md), [`internal/freehandmcp`](../../internal/freehandmcp/), [facts](../facts/freehand.md).
+- **See:** [ADR 0163](../adr/0163-freehands-mcp-servers-in-its-config.md), [`internal/freehandmcp`](../../internal/freehandmcp/), [facts](../facts/freehand.md).
 
 ### Claude: adding, removing and signing in
 

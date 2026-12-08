@@ -21,7 +21,7 @@ import (
 
 // Nushi changes your servers by writing mcp_servers in config.json
 // itself, as Freehand's own `freehand mcp add` and `remove` do
-// (session.save_setting; ADR 0162): under Freehand's lock, the file read
+// (session.save_setting; ADR 0163): under Freehand's lock, the file read
 // again inside it, every other key and server kept as written, the file
 // replaced at once with its mode (jsonsettings), in Freehand's format
 // (one-space levels, a final line break). Running Freehand's command

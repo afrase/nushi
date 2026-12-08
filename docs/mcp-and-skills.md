@@ -31,7 +31,7 @@ A server that's off stays listed, dimmed. A running chat keeps its servers until
 - **Check again** runs `pig mcp list --json` in the folder, which starts every server. **Log in** and **⋯ › Log out** run `pig mcp login` and `pig mcp logout`; PiG keeps the token.
 - A change applies to new PiG sessions, or a running chat's Reload.
 
-**Freehand's servers** are listed under Freehand (Add server ▾ › For Freehand…) ([ADR 0162](adr/0162-freehands-mcp-servers-through-its-own-command.md), [facts](facts/freehand.md)):
+**Freehand's servers** are listed under Freehand (Add server ▾ › For Freehand…) ([ADR 0163](adr/0163-freehands-mcp-servers-in-its-config.md), [facts](facts/freehand.md)):
 
 - Yours only, since Freehand reads no project's. They're kept in `~/.freehand/config.json` (or `$FREEHAND_HOME`). Add, Edit and Remove change only its `mcp_servers`, as `freehand mcp add` and `freehand mcp remove` do: under Freehand's own lock, the rest of the file as it was, in Freehand's format. Nushi doesn't run Freehand's add, which would put a server's tokens on its command line.
 - stdio or HTTP; Freehand doesn't speak SSE. A key the form doesn't show (`"persistent": true`, a `cwd` added by hand) stays through an edit; change it in Edit as JSON.
