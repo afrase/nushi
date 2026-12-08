@@ -31,8 +31,11 @@ func (k kind) String() string {
 //   - a test by name runs 20 times at each of -cpu 1 and 4: new tests
 //     are where flakes come from (21 of 44 failed within a week of
 //     landing), and one alone costs seconds;
-//   - a whole package aims at 150 s, 3 to 10 runs: 10 for most, 3 for
-//     the slowest (features/chats, e2e), between for the few in between;
+//   - a whole package aims at 150 s, 6 to 10 runs: 10 for most, 6 for
+//     the slowest (features/chats, e2e), between for the few in between.
+//     Its rounds run side by side, so 6 of chats fit the 5 minutes on
+//     CI's 4 workers; over a budget, a package drops to 3 runs before it
+//     is left out;
 //   - each round, a go test run with its own shuffle seed, aims at 120 s,
 //     so under make test-go's -timeout 5m it has room for a host 2.5
 //     times slower; there are 3 rounds at least, so three orders.
@@ -41,7 +44,8 @@ const (
 	namedMin      = 5
 	namedCPU      = "1,4"
 	wholeMax      = 10
-	wholeMin      = 3
+	wholeMin      = 6
+	wholeLeast    = 3
 	packageTarget = 150.0
 	roundTarget   = 120.0
 	minRounds     = 3
@@ -257,7 +261,7 @@ func (p *plan) fit() {
 		if p.fits() {
 			break
 		}
-		least := wholeMin
+		least := wholeLeast
 		if u.kind == byName {
 			least = namedMin
 		}

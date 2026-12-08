@@ -356,7 +356,7 @@ jobs:
         run: go mod tidy -diff
 
   # The Go tests the change touches, many times (make stress, tools/stress): the whole suite of a package whose code,
-  # tests or fixtures it changes, 3 to 10 runs, and each test it adds or changes by name too, 20 runs at -cpu 1 and 4,
+  # tests or fixtures it changes, 6 to 10 runs, and each test it adds or changes by name too, 20 runs at -cpu 1 and 4,
   # with -race, each round in its own shuffled order; e2e too when a package it imports changed. So a flaky or racy
   # test fails on the change that brings it, not later on someone else's push (nushi-review's 2026-12-08 study: 21 of
   # 44 flakes failed within a week of landing). A pull request's whole branch, a push's own commits, as the changes

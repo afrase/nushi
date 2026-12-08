@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,12 +45,12 @@ func TestCounts(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"slow package":  "3 runs in 3 rounds",
+		"slow package":  "6 runs in 6 rounds",
 		"slow tests":    "20 runs at -cpu 1,4 in 3 rounds",
-		"mid package":   "5 runs in 3 rounds",
+		"mid package":   "6 runs in 3 rounds",
 		"quick package": "10 runs in 3 rounds",
 		"other tests":   "20 runs at -cpu 1,4 in 3 rounds",
-		"e2e suite":     "3 runs in 3 rounds",
+		"e2e suite":     "6 runs in 3 rounds",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("plan = %q\nwant %q", got, want)
@@ -82,11 +83,11 @@ func TestBudget(t *testing.T) {
 	}{
 		{0, map[string]string{}},
 		{4 * time.Minute, map[string]string{}},
-		// slow's three rounds of 75 s run side by side: 210 s holds them.
-		{210 * time.Second, map[string]string{}},
-		{2 * time.Minute, map[string]string{"e2e": left, "mid": "3 runs, not 5, for the budget"}},
-		// slow can't fit beside mid at its least: it goes, and mid gets
-		// its count back.
+		{210 * time.Second, map[string]string{"e2e": left}},
+		{150 * time.Second, map[string]string{"e2e": left, "slow": "3 runs, not 6, for the budget"}},
+		{2 * time.Minute, map[string]string{"e2e": left, "slow": "3 runs, not 6, for the budget", "mid": "3 runs, not 6, for the budget"}},
+		// slow can't fit beside mid at its least, three rounds of 75 s
+		// side by side: it goes, and mid gets its count back.
 		{90 * time.Second, map[string]string{"e2e": left, "slow": left}},
 		{30 * time.Second, map[string]string{"e2e": left, "slow": left, "mid": left}},
 		{time.Second, map[string]string{"e2e": left, "slow": left, "mid": left, "quick": left, "other": left}},
@@ -176,7 +177,7 @@ func TestTestsByNameStartFirst(t *testing.T) {
 	for _, r := range p.rounds(1) {
 		kinds = append(kinds, r.u.kind.String())
 	}
-	want := []string{"tests", "tests", "tests", "tests", "tests", "tests", "package", "package", "package", "package", "package", "package"}
+	want := slices.Concat(slices.Repeat([]string{"tests"}, 6), slices.Repeat([]string{"package"}, 9))
 	if !reflect.DeepEqual(kinds, want) {
 		t.Errorf("rounds start %q, want %q", kinds, want)
 	}
