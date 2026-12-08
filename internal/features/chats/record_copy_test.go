@@ -39,6 +39,33 @@ func TestHandedOutRecordStays(t *testing.T) {
 	}
 }
 
+// The branch named for good and the branch told to the agent are written
+// into the record's worktree in place: a record handed out before keeps
+// the worktree it had.
+func TestHandedOutWorktreeStays(t *testing.T) {
+	svc, _, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	c.mu.Lock()
+	c.saveLocked(func(s *model.ChatRecord) {
+		s.Worktree = &model.Worktree{Path: "/work/sample-wt", Branch: "sample", AutoName: true}
+	})
+	c.mu.Unlock()
+	rec, err := svc.Session(c.id)
+	testcheck.NoErr(t, err)
+	want := *rec.Worktree
+	c.mu.Lock()
+	c.branchNamedLocked("sample-named")
+	c.toldLocked(&told{branch: "sample-named"})
+	c.mu.Unlock()
+	if *rec.Worktree != want {
+		t.Errorf("the worktree handed out changed: %+v, want %+v", *rec.Worktree, want)
+	}
+	now, err := svc.Session(c.id)
+	testcheck.NoErr(t, err)
+	if wt := now.Worktree; wt.Branch != "sample-named" || wt.AutoName || wt.Told != "sample-named" {
+		t.Errorf("the chat's worktree = %+v", *wt)
+	}
+}
+
 // A change that writes into the record's slices and maps in place is a
 // change: it is saved and told, as one that puts in new ones is.
 func TestSaveTakesAChangeInPlace(t *testing.T) {

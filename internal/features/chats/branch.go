@@ -102,9 +102,7 @@ func freeBranch(use model.BranchUse, current, name string) string {
 // name, if given.
 func (c *chat) branchNamedLocked(name string) {
 	c.saveLocked(func(s *model.ChatRecord) {
-		wt := *s.Worktree // a copy: the session's is shared with the stored one
-		wt.Branch, wt.AutoName = cmp.Or(name, wt.Branch), false
-		s.Worktree = &wt
+		s.Worktree.Branch, s.Worktree.AutoName = cmp.Or(name, s.Worktree.Branch), false
 	})
 }
 

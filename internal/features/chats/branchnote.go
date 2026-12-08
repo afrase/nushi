@@ -250,9 +250,7 @@ func (c *chat) toldLocked(t *told) {
 		return // moved meanwhile
 	}
 	c.saveLocked(func(s *model.ChatRecord) {
-		wt := *s.Worktree // a copy: the session's is shared with the stored one
-		wt.Told = t.branch
-		s.Worktree = &wt
+		s.Worktree.Told = t.branch
 	})
 	if t.noted {
 		c.logLocked().Info("the agent was told of its branch renamed", "lines", len(t.notices)) // not the names: they're the chat's title
