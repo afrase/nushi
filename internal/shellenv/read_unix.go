@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/procgroup"
 )
 
@@ -58,7 +59,7 @@ func read(ctx context.Context, shell, flags string, env []string, timeout time.D
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
 	}
-	out := &limited{max: maxOutput}
+	out := &capped.Head{Max: maxOutput}
 	cmd.Stdout = out
 	procgroup.Session(cmd) // no terminal to take or wait on
 	procgroup.Bound(cmd)   // something it started in the background may hold stdout
@@ -71,7 +72,7 @@ func read(ctx context.Context, shell, flags string, env []string, timeout time.D
 		return nil, Limits{}, fmt.Errorf("%s took over %s", filepath.Base(shell), timeout)
 	case err != nil:
 		return nil, Limits{}, fmt.Errorf("%s %s before printing its environment", filepath.Base(shell), ended(err))
-	case out.over:
+	case out.Cut():
 		return nil, Limits{}, fmt.Errorf("%s printed over %d MB", filepath.Base(shell), maxOutput>>20)
 	}
 	return nil, Limits{}, fmt.Errorf("%s: %w", filepath.Base(shell), perr)
@@ -166,20 +167,3 @@ func kept(base, vars []string) []string {
 // shells are the variables each shell sets for itself (where it is, how
 // deep): the shell's are the reading's, not an agent's.
 var shells = map[string]bool{"_": true, "PWD": true, "OLDPWD": true, "SHLVL": true}
-
-// limited keeps what's written, up to max bytes.
-type limited struct {
-	bytes.Buffer
-	max  int
-	over bool
-}
-
-func (l *limited) Write(p []byte) (int, error) {
-	n := len(p)
-	if room := l.max - l.Len(); n > room {
-		l.over = true
-		p = p[:max(room, 0)]
-	}
-	_, _ = l.Buffer.Write(p)
-	return n, nil // the rest is dropped, not an error: the shell goes on to its end
-}

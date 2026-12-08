@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/regularfile"
 )
@@ -74,9 +75,9 @@ func worktree(path string) ([]byte, error) {
 // show returns a file of commit rev (its path relative to folder), at most
 // maxText+1 bytes of it.
 func show(ctx context.Context, folder, rev, path string) ([]byte, error) {
-	var out capped
+	out := capped.Head{Max: maxText + 1}
 	_, err := runTo(ctx, folder, nil, &out, "show", "--no-textconv", rev+":./"+path)
-	return out.b, err
+	return out.Bytes(), err
 }
 
 // blobs reads files of commits through one git cat-file, rather than a
@@ -119,12 +120,11 @@ func (b *blobs) read(ctx context.Context, rev, path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out capped
+	out := capped.Head{Max: maxText + 1}
 	if _, err := io.CopyN(&out, b.out, int64(size)+1); err != nil {
 		return nil, err
 	}
-	out.b = out.b[:min(len(out.b), size)] // not the newline after it
-	return out.b, nil
+	return out.Bytes()[:min(len(out.Bytes()), size)], nil // not the newline after it
 }
 
 func (b *blobs) start(ctx context.Context) error {
@@ -151,14 +151,4 @@ func (b *blobs) close() {
 	}
 	_ = b.in.Close()
 	_ = b.cmd.Wait()
-}
-
-// capped keeps the first maxText+1 bytes written to it and drops the rest.
-type capped struct{ b []byte }
-
-func (c *capped) Write(p []byte) (int, error) {
-	if room := maxText + 1 - len(c.b); room > 0 {
-		c.b = append(c.b, p[:min(room, len(p))]...)
-	}
-	return len(p), nil
 }

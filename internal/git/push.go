@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/procgroup"
 	"github.com/afrase/nushi/internal/secrets"
 )
@@ -229,7 +230,7 @@ func Push(ctx context.Context, folder string, environ []string, shown string, to
 	}
 	cmd := exec.CommandContext(ctx, "git", append(args, "--", t.remote, ref+":"+ref)...)
 	cmd.Env = append(slices.Clone(environ), "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0")
-	var said capped
+	said := capped.Head{Max: maxText + 1}
 	cmd.Stdout, cmd.Stderr = &said, &said
 	procgroup.Bound(cmd)
 	// exec.ErrWaitDelay: git exited 0, and an ssh master it started
@@ -241,7 +242,7 @@ func Push(ctx context.Context, folder string, environ []string, shown string, to
 		if ctx.Err() != nil {
 			return "", "", fmt.Errorf("git push gave up after %s: a hook or a credential prompt took too long", pushTimeout)
 		}
-		return "", "", &PushError{Said: secrets.Mask(cmp.Or(lastSaid(said.b), err.Error()), "[hidden]", nil)}
+		return "", "", &PushError{Said: secrets.Mask(cmp.Or(lastSaid(said.Bytes()), err.Error()), "[hidden]", nil)}
 	}
 	return t.branch, t.remote, nil
 }
