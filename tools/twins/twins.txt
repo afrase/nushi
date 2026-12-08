@@ -26,10 +26,12 @@
 bridge-cancel: a Stop cancels the turn that ran when it was sent, never a later prompt's, and a Stop right after a prompt still stops it
   seen: b2348bd81 made Ante's Stop interrupt only its own turn and Pi's never got it (2026-12-08 review, item 2)
   seen: e5e6ef4a2 and 45e789d47 fixed the same race in Pi, then in Ante
+  seen: Freehand's bridge, a proxy, got that race's fix only on 2026-12-08, once the bridge lifecycle suite ran on it
   ante: internal/ante/session.go session.cancel session.next session.beginLocked session.endLocked
   ante: internal/ante/bridge.go bridge.Cancel
   pi: internal/pi/session.go session.cancel session.nextTurn session.beginLocked session.endLocked session.answerLocked
   pi: internal/pi/bridge.go bridge.Cancel
+  freehand: internal/freehand/bridge.go bridge.Prompt bridge.Cancel
 
 bridge-end: when a bridge's program dies the turn ends and the bridge ends or reopens it, and a stop gives the program agentproc.StopGrace (3 s) of its own before the daemon's DaemonStopGrace (5 s) kill
   seen: 6c9dc4f5c, 54966e4e9 and b0e6fadae gave Pi a dead program's handling and Ante never got it (2026-12-08 review, item 1)

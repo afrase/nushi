@@ -67,6 +67,17 @@ type bridge struct {
 	modelsStopped bool           // serving has ended: no fetch starts
 	modelsFetches sync.WaitGroup // the fetch goroutine, to its end (notifyOptions included)
 
+	// orderMu is held while a prompt or a Stop goes on to Freehand, so
+	// they reach it in the order the client sent them: acp-go runs a
+	// prompt's handler on a goroutine of its own and a Stop's as it reads
+	// it, so a Stop sent right behind a prompt would otherwise go first,
+	// find nothing to stop, and the turn would run on. stopSeq is where
+	// each session's last Stop came among the client's messages
+	// (acp.SequenceFromContext), under orderMu: a prompt from before it
+	// that hasn't gone yet is answered cancelled instead.
+	orderMu sync.Mutex
+	stopSeq map[string]uint64
+
 	mu       sync.Mutex
 	sessions map[string]*openSession
 	closed   bool
@@ -83,7 +94,7 @@ func Serve(r io.Reader, w io.Writer, cfg Config) {
 	defer cancel()
 	warn := agentproc.NewLog(cfg.ErrOut, Command)
 	defer warn.Close()
-	b := &bridge{cfg: cfg, ctx: ctx, warn: warn, sessions: map[string]*openSession{}}
+	b := &bridge{cfg: cfg, ctx: ctx, warn: warn, sessions: map[string]*openSession{}, stopSeq: map[string]uint64{}}
 	conn := acp.NewClientConn(
 		r, w,
 		func(c *acp.ClientConn) acp.Agent {
@@ -185,7 +196,18 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 			s.mu.Unlock()
 		}()
 	}
-	return child.Prompt(ctx, req)
+	seq, _ := acp.SequenceFromContext(ctx)
+	b.orderMu.Lock()
+	if seq < b.stopSeq[string(req.SessionID)] { // a Stop came after it, and went first
+		b.orderMu.Unlock()
+		return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
+	}
+	wait, err := child.StartPrompt(ctx, req) // returns once written: a Stop after it goes after it
+	b.orderMu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return wait(ctx)
 }
 
 func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {
@@ -193,6 +215,10 @@ func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {
 	if err != nil {
 		return err
 	}
+	seq, _ := acp.SequenceFromContext(ctx)
+	b.orderMu.Lock()
+	defer b.orderMu.Unlock()
+	b.stopSeq[string(n.SessionID)] = max(b.stopSeq[string(n.SessionID)], seq)
 	return child.Cancel(ctx, n)
 }
 

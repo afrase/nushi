@@ -50,6 +50,13 @@ type fakeFreehand struct {
 	// and said are then how the process ended and what it said (ended).
 	quitLoad  bool
 	how, said string
+	// waiting, when set, gets the text of each prompt "wait" once it
+	// waits, as `freehand acp` does in a long turn, until its session's
+	// Stop (stops, by session; stopSeq, where each session's last Stop
+	// came, cancels a prompt read before it whose handler runs after).
+	waiting chan string
+	stops   map[acp.SessionID]chan struct{}
+	stopSeq map[acp.SessionID]uint64
 }
 
 // ended is how the fake's process ended, as Child.Ended says it.
@@ -59,11 +66,48 @@ func (f *fakeFreehand) ended() (how, said string) {
 	return f.how, f.said
 }
 
-func (f *fakeFreehand) Cancel(_ context.Context, n *acp.CancelNotification) error {
+func (f *fakeFreehand) Cancel(ctx context.Context, n *acp.CancelNotification) error {
 	if f.cancelled != nil {
 		f.cancelled <- n.SessionID
 	}
+	seq, _ := acp.SequenceFromContext(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stopSeq == nil {
+		f.stopSeq, f.stops = map[acp.SessionID]uint64{}, map[acp.SessionID]chan struct{}{}
+	}
+	f.stopSeq[n.SessionID] = seq
+	if stop := f.stops[n.SessionID]; stop != nil {
+		close(stop)
+		delete(f.stops, n.SessionID)
+	}
 	return nil
+}
+
+// wait is a "wait" prompt's turn: it ends cancelled at its session's
+// Stop.
+func (f *fakeFreehand) wait(ctx context.Context, sid acp.SessionID) (*acp.PromptResponse, error) {
+	seq, _ := acp.SequenceFromContext(ctx)
+	f.mu.Lock()
+	if f.stopSeq == nil {
+		f.stopSeq, f.stops = map[acp.SessionID]uint64{}, map[acp.SessionID]chan struct{}{}
+	}
+	if seq < f.stopSeq[sid] {
+		f.mu.Unlock()
+		return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
+	}
+	stop := make(chan struct{})
+	f.stops[sid] = stop
+	f.mu.Unlock()
+	if f.waiting != nil {
+		f.waiting <- "wait"
+	}
+	select {
+	case <-stop:
+		return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func newFakeFreehand(home string) *fakeFreehand {
@@ -183,7 +227,10 @@ func (f *fakeFreehand) SetSessionConfigOption(_ context.Context, req *acp.SetSes
 	}, nil
 }
 
-func (f *fakeFreehand) Prompt(ctx context.Context, _ *acp.PromptRequest) (*acp.PromptResponse, error) {
+func (f *fakeFreehand) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.PromptResponse, error) {
+	if len(req.Prompt) == 1 && req.Prompt[0].Text != nil && req.Prompt[0].Text.Text == "wait" {
+		return f.wait(ctx, req.SessionID)
+	}
 	if f.ask != nil {
 		answer, err := f.client.CreateElicitation(ctx, f.ask)
 		if err != nil {
