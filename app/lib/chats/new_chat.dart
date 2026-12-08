@@ -45,11 +45,12 @@ Future<void> newChat(
     daemon.openSettings(section: SettingsSection.agents);
   } else if (session == null) {
     // An agent that isn't signed in offers to sign in, and starts again.
-    await startSigningIn(
-      context,
-      daemon,
-      () => daemon.startChat(folder, agent, issue: picked),
-    );
+    await startSigningIn(context, daemon, () async {
+      final id = await daemon.startChat(folder, agent, issue: picked);
+      if ((daemon.chats[id], picked) case (final chat?, final issue?)) {
+        putIssueLink(chat, issue); // the start's, once (docs/jira.md)
+      }
+    });
   } else if (await mayOpen(context, session) && context.mounted) {
     await startSigningIn(
       context,
@@ -106,6 +107,16 @@ class _NewChatState extends State<_NewChat> {
   /// The agent whose sessions show, once → was pressed.
   String? _sessionsOf;
   final _focus = FocusNode();
+
+  /// The selected row's, to keep it in view on a short window.
+  final GlobalKey _selectedRow = GlobalKey(debugLabel: 'new chat selected');
+
+  /// Selects the row [to], scrolling it into view.
+  void _move(int to) {
+    final down = to > _at;
+    setState(() => _at = to);
+    revealRow(_selectedRow, down: down);
+  }
 
   late IssueChat? _issue = widget.issue;
 
@@ -184,9 +195,9 @@ class _NewChatState extends State<_NewChat> {
     final digit = int.tryParse(e.character ?? '') ?? 0;
     switch (e.logicalKey) {
       case LogicalKeyboardKey.arrowDown:
-        setState(() => _at = (_at + 1) % n);
+        _move((_at + 1) % n);
       case LogicalKeyboardKey.arrowUp:
-        setState(() => _at = (_at - 1 + n) % n);
+        _move((_at - 1 + n) % n);
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
         _start(_at);
       case LogicalKeyboardKey.arrowRight when issue == null:
@@ -283,8 +294,19 @@ class _NewChatState extends State<_NewChat> {
                           style: theme.ui(t.text, weight: FontWeight.w600),
                         ),
                       ),
-                      for (final (i, name) in agents.indexed)
-                        _row(theme, t, i, name),
+                      if (agents.isNotEmpty)
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final (i, name) in agents.indexed)
+                                  _row(theme, t, i, name),
+                              ],
+                            ),
+                          ),
+                        ),
                       if (agents.isEmpty)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
@@ -324,6 +346,7 @@ class _NewChatState extends State<_NewChat> {
     final why = !a.ready ? a.problem : failed;
     final color = why == null ? t.text : t.textMuted;
     return Tap(
+      key: i == _at ? _selectedRow : null,
       onTap: () => _start(i),
       selected: i == _at,
       tooltip: why ?? '', // the whole why, should two lines not hold it

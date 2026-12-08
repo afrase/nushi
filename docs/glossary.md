@@ -6,7 +6,7 @@ Nushi's words, defined once. The UI, the code and the docs use them; a new user-
 
 | Term | Meaning | Code | ADR |
 |---|---|---|---|
-| **Agent** | A coding agent Nushi runs: Claude, Codex, Ante, Pi, PiG, oh-my-pi or OpenCode, each your own CLI with its own login, settings and history. | `features/agents`, proto `Agent` | 0037 |
+| **Agent** | A coding agent Nushi runs: Claude, Codex, Ante, Pi, PiG, oh-my-pi, OpenCode or Freehand, each your own CLI with its own login, settings and history. | `features/agents`, proto `Agent` | 0037 |
 | **Harness** | The agent's own program and rules (Claude Code, Codex…). Not in the UI, which says agent. It owns permissions and history. | `chats.Harness`, `claude.Harness`… | 0007, 0008, 0077 |
 | **Adapter** | An npm ACP program Nushi once set up for an agent (Claude's until 2026-11-04, Codex's codex-acp until 2026-12-07); none is left, the Go agents took their place. Settings › Agents had Set up, Update and Remove for them. | proto `Agent.adapter` (reserved) | 0037, 0066, 0142 |
 | **Bridge** | Nushi's own ACP translator for an agent without ACP: `nushid ante-acp`, `nushid pi-acp`, `nushid pig-acp`. | `internal/ante`, `internal/pi` | 0030, 0039, 0078 |
@@ -162,7 +162,7 @@ Nushi's words, defined once. The UI, the code and the docs use them; a new user-
 | **Item** (GitHub) | A pull request or an issue in the inbox. | `GitHubItem`, `GitHubRef` | |
 | **Pull request card** | A card in the transcript, after a tool call of the open chat that opened or merged a pull request: its state, title, size and checks. Live only: leaving the chat drops it. | `LivePullCard`, `livePullOf`, `ChatPull.live` | 0117 |
 | **Link chip** | A pull request's or an issue's address in a message as a chip: its state's icon, `owner/repo#n` and the title; its **hover card** (the state pill, age, title, author, size) after 400 ms. A link with words of its own stays words, with the same card. | `GitHubLinkChip`, `GitHubLinkWords`, `GitHubCard`, `GitHubItems`, `GetGitHubItems` | 0117 |
-| **Start work** | Start a chat on an issue or pull request: pick a folder, then New chat with it, in a worktree. | `StartChatRequest`, `new_chat_issue.dart` | |
+| **Start work** | Start a chat on an issue or pull request: pick a folder, then New chat with it, in a worktree. A Jira issue's chat opens with the issue's link in its box, unsent. | `StartChatRequest`, `new_chat_issue.dart`, `putIssueLink` | |
 | **Pull request** (a chat's) | One of the chat's pull requests, 10 at most: found by the head of a branch it pushed (opened in its life), opened by its own tool call (`gh pr create`), or linked by hand (Link pull request…, Link another pull request…, a row's Unlink). The **primary** is the one it started from, else the first: what the header's chip and the tab show first. | `FindChatPull`, `LinkChatPull`, `ChatRecord.Pulls`, `Chat.pulls`, `ChatPull` | 0059, 0117 |
 | **Reactions** | The emoji under a pull request's description, comments and thread comments, GitHub's eight: a smiley opens the picker, a pill per kind shows its count, the user's own filled in the accent with its ring; a click adds or takes away the user's on GitHub. | `Reactions`, `reactionKinds`, `ReactGitHub`, `GitHubReaction` | 0137 |
 | **Viewed** | A pull request's file marked looked at, GitHub's own mark for you: the Viewed checkbox over its diff in Files changed folds it; the list counts them ("1 / 4 files viewed") and ticks each. "Changed since last view" when it changed after. | `PullViewed`, `ViewedBox`, `ViewedCount`, `FileHead`, `GetGitHubViewed`, `SetGitHubViewed` | 0137 |
@@ -248,6 +248,7 @@ One line each; the word after the arrow wins.
 - Open in the browser, for a GitHub item → **Open on GitHub**.
 - omp → **oh-my-pi** in the UI; `omp` is its command.
 - opencode → **OpenCode** in the UI; `opencode` is its command.
+- FreeHand (its repository's spelling) → **Freehand** in the UI; `freehand` is its command.
 - Nushi Next → **Nushi** (ADR 0018).
 - group, for tool rows → **run**.
 - To do (the Pull request tab's list), status lights, Your move → the **merge status card** and its **segments** (ADR 0137).

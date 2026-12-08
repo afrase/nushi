@@ -90,5 +90,13 @@
     },
     "signIn": "",
     "expires": ""
+  },
+  {
+    "name": "freehand",
+    "title": "Freehand",
+    "mcpUserOnly": false,
+    "mcpShape": null,
+    "signIn": "freehand login",
+    "expires": ""
   }
 ]

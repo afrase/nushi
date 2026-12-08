@@ -138,7 +138,8 @@ void main() {
         'ACME-12-log-in-with-a-passkey',
       ),
     );
-    expect(d.chats.values.every((c) => c.draft.text.text.isEmpty), isTrue);
+    // Its link, without the browser's query, in the box (unsent).
+    expect(d.chats['a']!.draft.text.text, 'https://$_acme/browse/ACME-12\n');
     d.dispose();
   });
 
@@ -275,6 +276,7 @@ void main() {
         find.byType(Dialog),
         matchesGoldenFile('goldens/issue_picker_$name.png'),
       );
+      viewport(tester, const Size(700, 440));
       await _key(tester, LogicalKeyboardKey.enter);
       await expectLater(
         find.byType(Dialog),
