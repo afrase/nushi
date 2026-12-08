@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/controls.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart' show loadFonts;
 import 'harness.dart';
@@ -61,6 +65,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Zebra stripes'), findsOne);
     expect(find.textContaining('restarting'), findsNothing);
+    d.dispose();
+  });
+
+  testWidgets('a list refused for want of a sign-in offers to sign in; '
+      'signed in, it loads', (tester) async {
+    final (fake, d, _, _) = await pumpSessionList(tester);
+    final gate = fake.signInGate = Completer();
+    var signedIn = false;
+    final ways = AgentSignIn(
+      agent: 'claude',
+      methods: [Option(id: 'oauth-personal', name: 'Log in with Google')],
+    );
+    fake.sessions = (r) {
+      if (r.cursor == 'p2' && !signedIn) {
+        throw ConnectException(
+          Code.failedPrecondition,
+          "it isn't signed in",
+          details: [ErrorDetail('nushi.v1.AgentSignIn', ways.writeToBuffer())],
+        );
+      }
+      return sessionPages(r);
+    };
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text("Claude isn't signed in"), findsOne);
+    await tester.tap(find.widgetWithText(Button, 'Sign in with Google'));
+    await tester.pump();
+    expect(fake.signIns.single.methodId, 'oauth-personal');
+    signedIn = true;
+    gate.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text("Claude isn't signed in"), findsNothing);
+    expect(find.text('Zebra stripes'), findsOne);
+    expect(find.textContaining('signed in'), findsNothing);
     d.dispose();
   });
 
