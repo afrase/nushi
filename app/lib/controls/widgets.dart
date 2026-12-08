@@ -163,15 +163,19 @@ class _RunButtonState extends State<RunButton> {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: _runner,
     builder: (context, running, _) => Button(
-      label: running ? widget.running ?? widget.label : widget.label,
-      roomFor: [?widget.running, widget.label],
+      label: widget.label,
+      // Its words while it runs after a small spinner, room kept for both;
+      // without words of its own it keeps its label, off.
+      runningLabel: widget.running,
+      running: running,
       kind: widget.kind,
       icon: widget.icon,
       hint: widget.hint,
       tooltip: widget.tooltip,
       wrap: widget.wrap,
-      // Off while it runs, its words saying so at once: the call's Future
-      // is its runner's, not the button's, so no spinner doubles them.
+      // Off while it runs, its spinning words saying so at once: the
+      // call's Future is its runner's, not the button's, so no busy look
+      // doubles them.
       onPressed: switch (widget.run) {
         final run? when !running => () {
           // design: its words say it runs; the Future is its runner's
