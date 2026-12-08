@@ -89,7 +89,11 @@ func members(v hujson.Value, what string, known []string) (map[string]hujson.Val
 	}
 	out := map[string]hujson.Value{}
 	for _, m := range obj.Members {
-		k := m.Name.Value.(hujson.Literal).String()
+		name, ok := m.Name.Value.(hujson.Literal)
+		if !ok {
+			return nil, errors.New("it isn't JSON as Nushi reads it") // hujson's names are strings
+		}
+		k := name.String()
 		if !slices.Contains(known, k) {
 			if i := slices.IndexFunc(known, func(n string) bool { return strings.EqualFold(n, k) }); i >= 0 {
 				return nil, fmt.Errorf("its key %q differs from %q only in case", k, known[i])
