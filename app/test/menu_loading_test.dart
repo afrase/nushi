@@ -38,9 +38,8 @@ Future<void> _open(
 }
 
 /// The menu row holding [label].
-Finder _row(String label) => find
-    .ancestor(of: find.text(label), matching: find.byType(Row))
-    .last;
+Finder _row(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(Row)).last;
 
 void main() {
   setUpAll(loadFonts);

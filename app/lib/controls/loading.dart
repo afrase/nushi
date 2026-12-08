@@ -49,7 +49,9 @@ class BusyWords extends StatelessWidget {
       children: [
         BusySpinner(size: size - 1, color: ink),
         const SizedBox(width: 7),
-        Flexible(child: Text(words, style: theme.ui(ink, size: size))),
+        Flexible(
+          child: Text(words, style: theme.ui(ink, size: size)),
+        ),
       ],
     );
     return later ? _Later(shown) : shown;

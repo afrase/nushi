@@ -419,7 +419,11 @@ Widget updatedText(
     if (line == loadingWords || line.endsWith(refreshingWords)) {
       return BusyWords(line, key: key, size: size);
     }
-    return Text(line, key: key, style: theme.ui(t.textMuted, size: size));
+    return Text(
+      line,
+      key: key,
+      style: theme.ui(t.textMuted, size: size),
+    );
   }
   final shown = Row(
     key: key,
