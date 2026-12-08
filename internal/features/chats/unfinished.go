@@ -78,12 +78,17 @@ func (c *chat) keepUnfinishedLocked() {
 
 // saveUnfinishedLocked writes to the record the tasks a stop would cut
 // short now, as the agent stops (orphanLocked) or once a reopen has said
-// what the last stop cut (unfinishedNoticeLocked).
+// what the last stop cut (unfinishedNoticeLocked). It runs at each update
+// of a task's call, mostly with nothing changed: that is told here, as a
+// save's copy and compare of the whole record would cost far more.
 func (c *chat) saveUnfinishedLocked() {
 	if c.parent != nil {
 		return
 	}
 	tasks, more := c.unfinishedLocked()
+	if slices.Equal(tasks, c.record.Unfinished) && more == c.record.UnfinishedMore {
+		return
+	}
 	c.saveLocked(func(r *model.ChatRecord) { r.Unfinished, r.UnfinishedMore = tasks, more })
 }
 
