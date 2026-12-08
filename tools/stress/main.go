@@ -6,7 +6,8 @@
 //
 // The change is from the merge base of -base (and -head, or HEAD) to the
 // working tree, or to -head with -plan. What it selects, package folder
-// by package folder, as this system builds them (GOOS, build tags):
+// by package folder, as go test -race builds them here (GOOS, build
+// tags, the race tag, cgo as go env has it):
 //
 //   - a .go file, test or not, or a file in a testdata folder or embedded:
 //     the package's whole suite;
@@ -24,8 +25,10 @@
 // sized to -budget of wall time: suites go first, then counts drop, then
 // packages are left out, and each cut is printed and in the job's
 // summary, never dropped silently; a round that the clock leaves unstarted
-// is reported the same way. A failed round prints its seed and the go
-// test line that runs it again.
+// is reported the same way. A round that passes without running each test
+// it names as often as it was told, or a package's without running any,
+// fails. A failed round prints its seed and the go test line that runs it
+// again.
 //
 // Run it from the repository's root.
 package main
@@ -247,7 +250,7 @@ func modulePath() (string, error) {
 
 // testPackages are the folders of every package with tests built here.
 func testPackages(ctx context.Context) ([]string, error) {
-	cmd := exec.CommandContext(ctx, "go", "list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.Dir}}{{end}}", "./...")
+	cmd := exec.CommandContext(ctx, "go", "list", "-race", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.Dir}}{{end}}", "./...")
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("go list: %w", err)

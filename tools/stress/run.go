@@ -170,13 +170,22 @@ func (r *runner) round(ctx context.Context, u *unit, n, count int, seed int64) (
 		out = readEvents(stdout)
 		err = cmd.Wait()
 	}
-	if err == nil {
+	missing, short := u.unrun(&out, count)
+	if err == nil && short == "" {
 		return out.runs, nil
 	}
 	out.text.WriteString(stderr.String())
 	out.pkg = append(out.pkg, strings.Split(strings.TrimSpace(stderr.String()), "\n")...)
+	failed := out.failed
+	if err == nil {
+		// go test passed, but not every test it was given ran: a -run
+		// that matched nothing, or a test this build leaves out.
+		out.text.WriteString(short + "\n")
+		out.pkg = append(out.pkg, short)
+		failed = missing
+	}
 	f = &failure{
-		Package: u.dir, Tests: out.failed, Seed: seed, Count: count, Round: n,
+		Package: u.dir, Tests: failed, Seed: seed, Count: count, Round: n,
 		Command: command(r.root, args), Output: out.excerpt(),
 	}
 	if r.logs != "" {
@@ -188,9 +197,34 @@ func (r *runner) round(ctx context.Context, u *unit, n, count int, seed int64) (
 	return out.runs, f
 }
 
+// unrun says what a round that passed should have run and didn't: each
+// test by name count times at each -cpu value, or a package at least one
+// test. "" when nothing is missing.
+func (u *unit) unrun(out *output, count int) (missing []string, short string) {
+	if u.kind != byName {
+		if out.runs == 0 {
+			return nil, "stress: no test ran"
+		}
+		return nil, ""
+	}
+	want := count * (strings.Count(u.cpu, ",") + 1)
+	var lines []string
+	for _, name := range u.tests {
+		if n := out.each[name]; n < want {
+			missing = append(missing, name)
+			lines = append(lines, fmt.Sprintf("%s ran %d of %d times", name, n, want))
+		}
+	}
+	if len(missing) == 0 {
+		return nil, ""
+	}
+	return missing, "stress: the selected tests did not all run: " + strings.Join(lines, ", ")
+}
+
 // output is what a round's go test -json said.
 type output struct {
 	runs   int                 // top-level tests that ended
+	each   map[string]int      // each top-level test's runs that ended
 	failed []string            // top-level tests that failed
 	lines  map[string][]string // each test's output lines, by its name
 	pkg    []string            // the package's own lines
@@ -200,7 +234,7 @@ type output struct {
 // readEvents reads go test -json's events; a line that isn't one is the
 // package's.
 func readEvents(r io.Reader) output {
-	out := output{lines: map[string][]string{}}
+	out := output{lines: map[string][]string{}, each: map[string]int{}}
 	lines := bufio.NewScanner(r)
 	lines.Buffer(make([]byte, 0, 1<<20), 16<<20)
 	for lines.Scan() {
@@ -224,6 +258,7 @@ func readEvents(r io.Reader) output {
 		case "pass", "fail", "skip":
 			if e.Test != "" && top == e.Test {
 				out.runs++
+				out.each[top]++
 				if e.Action == "fail" && !slices.Contains(out.failed, top) {
 					out.failed = append(out.failed, top)
 				}
