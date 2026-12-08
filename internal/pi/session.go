@@ -14,6 +14,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/toolcall"
 )
 
@@ -578,11 +579,9 @@ var beforeAbort atomic.Pointer[func()]
 var steerWaits atomic.Pointer[func()]
 
 // stopGrace is how long pi has to end once its input closes, before it is
-// killed: less than the 5 s the daemon gives the bridge (chats'
-// StopGrace), so the bridge ends it itself, gently if it can, before the
-// daemon kills the bridge's process group, pi in it. A variable only so a
-// test can shorten it.
-var stopGrace = 3 * time.Second
+// killed: agentproc.StopGrace, under the daemon's own wait for the
+// bridge. A variable only so a test can shorten it.
+var stopGrace = agentproc.StopGrace
 
 // stop ends pi, waiting until it has.
 func (s *session) stop() {

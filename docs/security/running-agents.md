@@ -422,6 +422,7 @@ Nushi runs your `freehand acp`, 0.1.3 or newer, through its thin ACP wrapper `nu
   - Freehand calls them from its `bash` tool (`freehand mcp call`) and asks nothing, as for every command.
   - So a page `show` opens runs unasked, and `chat_read` sends another chat's text to Freehand's model provider unasked.
   - Each call shows as the command it is, after it ran.
+- **Runs:** when the chat's agent stops, the bridge closes `freehand acp`'s input and kills it if it is still running 3 s later (`agentproc.StopGrace`), as the Ante and Pi bridges do their programs: inside the 5 s the daemon gives the bridge, whose process group it then kills, Freehand and what it started included. Before 2026-12-08 Freehand had 5 s, the daemon's whole wait.
 - **Not covered:** a server of your own named `nushi` in Freehand's config makes Freehand refuse the session, so its chats can't start in Nushi. The MCP page refuses to add one by that name; one added in a terminal still does it.
 - **See:** `internal/freehand`, [Freehand facts](../facts/freehand.md).
 

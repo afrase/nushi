@@ -7,6 +7,8 @@ import (
 	"sync"
 
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/agentproc"
 )
 
 // Child is a started `freehand acp`: the bridge's connection to it, and
@@ -44,7 +46,7 @@ func (b *bridge) closeChild() {
 	if c == nil {
 		return
 	}
-	stopCtx, cancel := context.WithTimeout(context.Background(), stopChildGrace)
+	stopCtx, cancel := context.WithTimeout(context.Background(), agentproc.StopGrace)
 	defer cancel()
 	if err := c.Conn.Shutdown(stopCtx); err != nil {
 		_ = c.Conn.Close()

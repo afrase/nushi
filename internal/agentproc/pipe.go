@@ -21,6 +21,13 @@ import (
 // wait for that child too, and the reader would never end.
 const waitDelay = time.Second
 
+// StopGrace is how long a bridge gives the program it runs (Ante's host,
+// pi, `freehand acp`) to end once asked, before it kills it: less than
+// the 5 s the daemon gives the bridge itself (chats' Timing.StopGrace,
+// Agent.Stop), so the bridge ends its program, gently if it can, and
+// returns before the daemon kills the bridge's process group.
+const StopGrace = 3 * time.Second
+
 // Program is a program a bridge talks to (Ante's host, pi): its stdin and
 // stdout, a way to kill it, and the last of what it wrote to stderr (nil:
 // nothing kept), which says why it stopped when it did. A Piped's, or a

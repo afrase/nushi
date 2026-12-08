@@ -18,7 +18,6 @@ import (
 const (
 	modelsCacheTTL  = 30 * time.Second
 	modelsWaitLimit = 5 * time.Second
-	stopChildGrace  = 5 * time.Second
 )
 
 // Config is what the bridge needs to proxy `freehand acp` and serve

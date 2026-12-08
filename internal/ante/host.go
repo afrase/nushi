@@ -151,11 +151,9 @@ func said(payload json.RawMessage) string {
 }
 
 // stopGrace is how long a host has to end once asked, before it is
-// killed: less than the 5 s the daemon gives the bridge (chats'
-// StopGrace), so the bridge ends it itself, gently if it can, before the
-// daemon kills the bridge's process group, the host in it. A variable
-// only so a test can shorten it.
-var stopGrace = 3 * time.Second
+// killed: agentproc.StopGrace, under the daemon's own wait for the
+// bridge. A variable only so a test can shorten it.
+var stopGrace = agentproc.StopGrace
 
 // stop ends the host: Shutdown, then its input closes (EOF is Shutdown
 // too); it is killed if its output hasn't ended after grace. Its events

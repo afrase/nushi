@@ -11,7 +11,8 @@ import (
 // so no package state changes under one that's running.
 type Timing struct {
 	// StopGrace is how long a stopping agent gets to end a turn, and then
-	// its sessions (5 s).
+	// its sessions (5 s): more than a bridge gives its own program
+	// (agentproc.StopGrace), so a bridge ends that first.
 	StopGrace time.Duration
 	// WorkflowPoll is how often a running workflow's files are read (a
 	// second; ADR 0127).
