@@ -37,11 +37,12 @@ type failure struct {
 // A result is what a unit's rounds did.
 type result struct {
 	u       *unit
-	ran     int // rounds run
-	notRun  int // rounds not started: past the deadline
-	tests   int // test runs seen
-	elapsed time.Duration
-	failed  *failure
+	ran     int           // rounds run
+	notRun  int           // rounds not started: past the deadline
+	tests   int           // test runs seen
+	elapsed time.Duration // its rounds' times, added up
+	failed  *failure      // its first round's to fail
+	pending int           // rounds not yet done or passed over
 }
 
 // runner runs a plan's rounds.
@@ -75,65 +76,67 @@ func (r *runner) build(ctx context.Context, p *plan) *result {
 	return &result{u: u, failed: &failure{Package: u.dir, Command: command(r.root, args), Output: o.excerpt()}}
 }
 
-// execute runs the units on p.workers at once, costliest first, each's
-// rounds one after another; a unit stops at its first failed round.
+// execute runs the plan's rounds on p.workers at once, in their order.
+// Once a round of a unit fails, its rounds not started yet don't start.
 func (r *runner) execute(ctx context.Context, p *plan) []*result {
-	var units []*unit
+	byUnit := map[*unit]*result{}
+	results := []*result{}
 	for _, u := range p.units {
 		if !u.left {
-			units = append(units, u)
+			byUnit[u] = &result{u: u, pending: len(u.rounds)}
+			results = append(results, byUnit[u])
 		}
 	}
-	seeds := map[*unit]int64{}
-	next := r.seed
-	for _, u := range units {
-		seeds[u] = next
-		next += int64(len(u.rounds))
-	}
-	slices.SortStableFunc(units, func(a, b *unit) int { return cmp.Compare(b.seconds(), a.seconds()) })
-	work := make(chan *unit)
-	results := make([]*result, 0, len(units))
-	var mu sync.Mutex
+	work := make(chan round)
+	var mu sync.Mutex // the results'
 	var wg sync.WaitGroup
 	for range max(p.workers, 1) {
 		wg.Go(func() {
-			for u := range work {
-				res := r.unit(ctx, u, seeds[u])
+			for rd := range work {
+				res := byUnit[rd.u]
 				mu.Lock()
-				results = append(results, res)
+				failed := res.failed != nil
 				mu.Unlock()
-				r.say(res)
+				late := ctx.Err() != nil || (!r.deadline.IsZero() && time.Now().After(r.deadline))
+				var tests int
+				var f *failure
+				var took time.Duration
+				if !failed && !late {
+					start := time.Now()
+					tests, f = r.round(ctx, rd.u, rd.n, rd.count, rd.seed)
+					took = time.Since(start)
+				}
+				mu.Lock()
+				switch {
+				case failed:
+				case late:
+					res.notRun++
+				default:
+					res.ran++
+					res.tests += tests
+					res.elapsed += took
+					if f != nil && (res.failed == nil || f.Round < res.failed.Round) {
+						res.failed = f
+					}
+				}
+				res.pending--
+				done := res.pending == 0
+				mu.Unlock()
+				if done {
+					r.say(res)
+				}
 			}
 		})
 	}
-	for _, u := range units {
-		work <- u
+	for _, rd := range p.rounds(r.seed) {
+		work <- rd
 	}
 	close(work)
 	wg.Wait()
-	slices.SortStableFunc(results, func(a, b *result) int { return cmp.Compare(a.u.dir, b.u.dir) })
+	slices.SortStableFunc(results, func(a, b *result) int {
+		return cmp.Or(cmp.Compare(a.u.dir, b.u.dir), cmp.Compare(a.u.kind, b.u.kind))
+	})
 	return results
-}
-
-// unit runs one unit's rounds.
-func (r *runner) unit(ctx context.Context, u *unit, seed int64) *result {
-	res := &result{u: u}
-	start := time.Now()
-	for i, count := range u.rounds {
-		if ctx.Err() != nil || (!r.deadline.IsZero() && time.Now().After(r.deadline)) {
-			res.notRun = len(u.rounds) - i
-			break
-		}
-		tests, f := r.round(ctx, u, i+1, count, seed+int64(i))
-		res.ran++
-		res.tests += tests
-		if f != nil {
-			res.failed = f
-			break
-		}
-	}
-	res.elapsed = time.Since(start)
-	return res
 }
 
 // say prints a unit's line as it ends.
@@ -148,7 +151,7 @@ func (r *runner) say(res *result) {
 	case res.notRun > 0:
 		state = "CUT "
 	}
-	_, _ = fmt.Fprintf(r.out, "%s %-32s %s: %d test runs in %d of %d rounds, %s\n", state, u.dir, u.what(),
+	_, _ = fmt.Fprintf(r.out, "%s %-32s %s: %d test runs in %d of %d rounds, %s of rounds\n", state, u.dir, u.what(),
 		res.tests, res.ran, len(u.rounds), res.elapsed.Round(100*time.Millisecond))
 }
 

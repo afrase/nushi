@@ -82,10 +82,12 @@ func TestBudget(t *testing.T) {
 	}{
 		{0, map[string]string{}},
 		{4 * time.Minute, map[string]string{}},
-		// slow can't fit at its least, 3 runs of 75 s: it goes, and the
-		// rest get their counts back.
-		{210 * time.Second, map[string]string{"slow": left}},
-		{2 * time.Minute, map[string]string{"e2e": left, "slow": left, "mid": "3 runs, not 5, for the budget"}},
+		// slow's three rounds of 75 s run side by side: 210 s holds them.
+		{210 * time.Second, map[string]string{}},
+		{2 * time.Minute, map[string]string{"e2e": left, "mid": "3 runs, not 5, for the budget"}},
+		// slow can't fit beside mid at its least: it goes, and mid gets
+		// its count back.
+		{90 * time.Second, map[string]string{"e2e": left, "slow": left}},
 		{30 * time.Second, map[string]string{"e2e": left, "slow": left, "mid": left}},
 		{time.Second, map[string]string{"e2e": left, "slow": left, "mid": left, "quick": left, "other": left}},
 	} {
@@ -103,7 +105,7 @@ func TestPlanIsDeterministic(t *testing.T) {
 		notes: []string{"go.mod: a dependency's importers aren't planned"},
 	}
 	show := func() string {
-		p := planChange(c, table(), 3*time.Minute, 2)
+		p := planChange(c, table(), 2*time.Minute, 2)
 		var b bytes.Buffer
 		p.write(&b, "changes")
 		return b.String()

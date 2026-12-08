@@ -266,3 +266,42 @@ func TestARoundThatRunsTooLittleFails(t *testing.T) {
 		t.Errorf("a package with no test run: %+v", f)
 	}
 }
+
+// A unit's rounds run side by side: here each round's test waits until
+// the other's process has started too.
+func TestAUnitsRoundsRunTogether(t *testing.T) {
+	dir := t.TempDir()
+	meet := t.TempDir()
+	t.Setenv("STRESS_MEET", meet)
+	testcheck.Write(t, filepath.Join(dir, "go.mod"), "module example.com/s\n")
+	testcheck.Write(t, filepath.Join(dir, "p", "p_test.go"), `package p
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func TestMeet(t *testing.T) {
+	dir := os.Getenv("STRESS_MEET")
+	if err := os.WriteFile(filepath.Join(dir, strconv.Itoa(os.Getpid())), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(time.Minute); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if found, _ := os.ReadDir(dir); len(found) >= 2 {
+			return
+		}
+	}
+	t.Fatal("the other round never started")
+}
+`)
+	var out bytes.Buffer
+	r := &runner{root: dir, seed: 1, out: &out}
+	u := &unit{dir: "p", kind: whole, rounds: []int{1, 1}, each: 1}
+	results := r.execute(context.Background(), &plan{units: []*unit{u}, workers: 2})
+	if len(results) != 1 || results[0].failed != nil || results[0].ran != 2 || results[0].tests != 2 {
+		t.Fatalf("%+v\n%s", results[0], out.String())
+	}
+}
