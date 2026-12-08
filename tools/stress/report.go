@@ -88,7 +88,7 @@ func summary(w io.Writer, from string, p *plan, results []*result, elapsed time.
 	if len(results) == 0 {
 		b.WriteString("Nothing to stress: no Go test, code or fixture the change touches builds here.\n")
 	} else {
-		b.WriteString("| Package | Runs | What | Why | Test runs | Time | Result |\n|---|---|---|---|---|---|---|\n")
+		b.WriteString("| Package | Runs | What | Why | Test runs | Round time | Result |\n|---|---|---|---|---|---|---|\n")
 	}
 	for _, res := range results {
 		u := res.u

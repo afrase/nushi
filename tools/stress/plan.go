@@ -50,8 +50,9 @@ const (
 	startup = 2.0
 )
 
-// A unit is one package's runs: its rounds go one after another, each
-// a go test with a shuffle seed of its own, and units run side by side.
+// A unit is one package's runs, split into rounds: each a go test with a
+// shuffle seed of its own. Every round goes to the worker pool alone, so
+// a unit's rounds run side by side, with others' and with each other.
 type unit struct {
 	dir    string
 	kind   kind
@@ -164,14 +165,44 @@ func wholeCount(secs float64) int {
 	return min(max(int(packageTarget/max(secs, 0.01)), wholeMin), wholeMax)
 }
 
-// predicted is the plan's wall time: the units, slowest first, each to
+// A round is one go test of a unit: its n-th, of count runs, with its
+// own shuffle seed.
+type round struct {
+	u     *unit
+	n     int
+	count int
+	seed  int64
+}
+
+// seconds is the round's predicted time.
+func (r round) seconds() float64 {
+	return startup + float64(r.count)*r.u.iteration()
+}
+
+// rounds are every round the plan runs, in the order they start: the
+// costliest first, so the cheap ones fill in around them. Each unit's
+// seeds count up from seed, in the plan's order.
+func (p *plan) rounds(seed int64) []round {
+	var rs []round
+	for _, u := range p.units {
+		if u.left {
+			continue
+		}
+		for i, count := range u.rounds {
+			rs = append(rs, round{u: u, n: i + 1, count: count, seed: seed + int64(i)})
+		}
+		seed += int64(len(u.rounds))
+	}
+	slices.SortStableFunc(rs, func(a, b round) int { return cmp.Compare(b.seconds(), a.seconds()) })
+	return rs
+}
+
+// predicted is the plan's wall time: its rounds in their order, each to
 // the worker free first.
 func (p *plan) predicted() time.Duration {
 	load := make([]float64, max(p.workers, 1))
-	units := slices.Clone(p.units)
-	slices.SortStableFunc(units, func(a, b *unit) int { return cmp.Compare(b.seconds(), a.seconds()) })
-	for _, u := range units {
-		load[slices.Index(load, slices.Min(load))] += u.seconds()
+	for _, r := range p.rounds(0) {
+		load[slices.Index(load, slices.Min(load))] += r.seconds()
 	}
 	return time.Duration(slices.Max(load) * float64(time.Second))
 }
@@ -296,7 +327,7 @@ func (p *plan) write(w io.Writer, from string) {
 		if u.left {
 			continue
 		}
-		_, _ = fmt.Fprintf(w, "  %-32s %-7s %s; %s, ~%s (%s)\n", u.dir, u.kind, u.what(), u.runs(),
+		_, _ = fmt.Fprintf(w, "  %-32s %-7s %s; %s, ~%s of rounds (%s)\n", u.dir, u.kind, u.what(), u.runs(),
 			seconds(u.seconds()), u.reasons())
 	}
 	_, _ = fmt.Fprintf(w, "predicted: ~%s on %d workers, %s\n", p.predicted().Round(time.Second), p.workers, countPackages(p.planned()))
