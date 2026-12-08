@@ -27,6 +27,9 @@ import (
 type peer struct {
 	*acp.AgentConn
 	*client
+	// killHost ends the nth host the bridge started (0 the first) as its
+	// process dying would.
+	killHost func(n int)
 }
 
 // Steer hands prompt to the session's running turn (steering's
@@ -176,7 +179,12 @@ func startLogged(t *testing.T, store *antetest.Store, wire io.Writer, cat *fakeC
 		_ = fromBridgeW.Close()
 		close(done)
 	}()
-	c = &peer{client: &client{}}
+	c = &peer{client: &client{}, killHost: func(n int) {
+		hostsMu.Lock()
+		kill := hosts[n]
+		hostsMu.Unlock()
+		kill()
+	}}
 	c.AgentConn = acp.NewAgentConn(io.TeeReader(fromBridgeR, wire), toBridgeW, func(*acp.AgentConn) acp.Client { return c.client })
 	t.Cleanup(func() { _ = toBridgeW.Close(); <-done })
 	init, err := c.Initialize(context.Background(), &acp.InitializeRequest{ProtocolVersion: acp.LatestProtocolVersion,

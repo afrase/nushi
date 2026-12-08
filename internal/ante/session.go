@@ -40,6 +40,9 @@ type session struct {
 	fill         contextUse    // the context as Ante last told it
 	cfgMu        sync.Mutex    // held across a send of the options: sendConfig
 	ended        chan struct{} // closed once the host is gone
+	// gone says the host has gone: set before its turn ends, so a prompt
+	// waiting for that turn begins none (next).
+	gone bool
 	// cancelSeq is where the latest session/cancel came among the
 	// client's messages (acp.SequenceFromContext): a prompt from before
 	// it that begins its turn after it is cancelled already.
@@ -94,6 +97,11 @@ type turn struct {
 // before its turn began.
 var errCancelled = errors.New("cancelled before it began")
 
+// errNoTurn is a prompt whose host went before its turn began: nothing
+// of it reached Ante, so the bridge may run it on the session opened
+// again (Prompt).
+var errNoTurn = errors.New("Ante's host stopped before the turn began")
+
 type turnResult struct {
 	resp *acp.PromptResponse
 	err  error
@@ -116,9 +124,10 @@ func (s *session) pump() {
 	if s.h.stopping.Load() {
 		s.b.forget(s)
 	} else {
-		end = s.b.died(s) // before the turn ends: a prompt sent on its answer finds the session gone
+		end = s.b.died(s) // before the turn ends: a prompt sent on its answer opens the session again
 	}
 	s.mu.Lock()
+	s.gone = true
 	if t := s.turn; t != nil {
 		s.endLocked(t, nil, stopped)
 	}
@@ -419,12 +428,15 @@ func (s *session) next(ctx context.Context, noSteer bool) (*turn, error) {
 		case <-idle:
 		case <-s.ended:
 			s.mu.Lock()
-			return nil, s.h.stopped("has stopped")
+			return nil, errNoTurn
 		case <-ctx.Done():
 			s.mu.Lock()
 			return nil, ctx.Err()
 		}
 		s.mu.Lock()
+	}
+	if s.gone { // the host went while it waited
+		return nil, errNoTurn
 	}
 	seq, ok := acp.SequenceFromContext(ctx)
 	if ok && seq < s.cancelSeq {

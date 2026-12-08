@@ -36,7 +36,7 @@ bridge-end: when a bridge's program dies the turn ends and the bridge ends or re
   seen: 4639a9632 moved Ante's and Pi's stop grace to 3 s; Freehand's kept 5 s, the daemon's own (item 7)
   ante: internal/ante/session.go session.pump
   ante: internal/ante/host.go stopGrace host.stop host.stopped
-  ante: internal/ante/bridge.go bridge.died bridge.end
+  ante: internal/ante/reopen.go bridge.died bridge.end
   pi: internal/pi/session.go session.pump stopGrace session.stop
   pi: internal/pi/rpc.go proc.stop proc.stopped
   pi: internal/pi/reopen.go bridge.died bridge.end
@@ -48,6 +48,11 @@ bridge-stderr: a bridge writes its own stderr lines one at a time from any gorou
   ante: internal/ante/ante.go warner warner.printf warner.close
   pi: internal/pi/pi.go out out.Write out.close logger logger.warnf logger.debugf logger.printf
   freehand: internal/freehand/child.go warner warner.printf warner.last
+
+bridge-reopen: a session whose program died while another session stays open is kept, and its next prompt opens it again on a new program; with nothing saved the bridge ends
+  seen: 54966e4e9 gave Pi's bridge it on 2026-11-23 and Ante's got it only on 2026-12-08 (2026-12-08 review, item 1)
+  ante: internal/ante/reopen.go deadSession bridge.saved bridge.live bridge.bury bridge.isDead
+  pi: internal/pi/reopen.go deadSession regular bridge.live bridge.bury bridge.isDead
 
 settings-links: a project's settings file reached through a link is written by one rule for every agent: followed while it stays inside the folder
   seen: 97e1e896f let EditIn follow a link that stays inside the folder; Claude's and Pi's older refusals of any link stayed, so PiG's two switches disagree (2026-12-08 review, agent config finding 2)

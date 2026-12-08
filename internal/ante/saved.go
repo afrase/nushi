@@ -21,32 +21,48 @@ import (
 // openTimeout bounds a host's start, and a resume's replay.
 var openTimeout = time.Minute
 
+// opening is what a session's open is for: what the client has of it.
+type opening int
+
+const (
+	fresh    opening = iota // a new session, named in the answer
+	loaded                  // a saved one, replayed to the client
+	reopened                // one whose host died, which the client still shows (live)
+)
+
 // open starts a host in cwd and opens a session on it with op
-// (StartSession or ResumeSession); a resumed one's saved conversation goes
-// to the client first, with replay.
-func (b *bridge) open(ctx context.Context, cwd string, o op, replay bool) (*acp.NewSessionResponse, error) {
+// (StartSession or ResumeSession), and returns it with its options; a
+// loaded one's saved conversation goes to the client first.
+func (b *bridge) open(ctx context.Context, cwd string, o op, how opening) (*session, []acp.SessionConfigOption, error) {
 	// A provider added or signed in to since shows in its options. First,
 	// so a change goes to the sessions open already, not to this one before
 	// the answer that names it.
 	b.look()
 	h, err := startHost(b.spawn, cwd, b.warn)
 	if err != nil {
-		return nil, fmt.Errorf("couldn't start ante: %w", err)
+		return nil, nil, fmt.Errorf("couldn't start ante: %w", err)
 	}
-	s, err := b.start(ctx, h, o, replay)
+	s, err := b.start(ctx, h, o, how == loaded)
 	if err != nil {
 		h.abandon()
-		return nil, err
+		return nil, nil, err
 	}
 	// A new session's commands go once the answer that names it has gone
 	// (acp.AfterResponse): the client drops updates of a session it
-	// doesn't know. A resumed one's id is the client's already.
-	if replay || !acp.AfterResponse(ctx, func() { b.commands(s) }) {
-		go b.commands(s)
+	// doesn't know. A resumed one's id is the client's already; a
+	// reopened one's options go too, as no answer carries them.
+	first := func() {
+		b.commands(s)
+		if how == reopened {
+			s.sendConfig()
+		}
+	}
+	if how != fresh || !acp.AfterResponse(ctx, first) {
+		go first()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return &acp.NewSessionResponse{SessionID: acp.SessionID(s.id), ConfigOptions: b.options(s.info)}, nil
+	return s, b.options(s.info), nil
 }
 
 // start sends op to h and waits for the session it starts, then for the
@@ -202,11 +218,11 @@ func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string
 		ID string `json:"session_id"`
 	}
 	_ = json.Unmarshal(ev.Payload, &forked)
-	n, err := b.open(ctx, cwd, resume(acp.SessionID(forked.ID)), false)
+	_, opts, err := b.open(ctx, cwd, resume(acp.SessionID(forked.ID)), fresh)
 	if err != nil {
 		return nil, err
 	}
-	return &acp.ForkSessionResponse{SessionID: acp.SessionID(forked.ID), ConfigOptions: n.ConfigOptions}, nil
+	return &acp.ForkSessionResponse{SessionID: acp.SessionID(forked.ID), ConfigOptions: opts}, nil
 }
 
 // list reads Ante's saved sessions (it has no op for them): each one's
