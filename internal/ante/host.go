@@ -22,10 +22,10 @@ type Spawn func(cwd string) (agentproc.Program, error)
 type host struct {
 	in     io.WriteCloser
 	kill   func()
-	said   func() string // what it last wrote to stderr; nil: not kept
-	warn   *warner       // its reader's lines
-	events chan event    // closed when the host's output ends
-	exited chan struct{} // closed after events
+	said   func() string  // what it last wrote to stderr; nil: not kept
+	warn   *agentproc.Log // its reader's lines
+	events chan event     // closed when the host's output ends
+	exited chan struct{}  // closed after events
 	// stopping says the bridge ends the host itself (stop): a host gone
 	// without it died, which ends the bridge once no other session is
 	// open (bridge.died).
@@ -43,7 +43,7 @@ type event struct {
 	Parent  string
 }
 
-func startHost(spawn Spawn, cwd string, warn *warner) (*host, error) {
+func startHost(spawn Spawn, cwd string, warn *agentproc.Log) (*host, error) {
 	p, err := spawn(cwd)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (h *host) read(out io.Reader) {
 		}
 	}
 	if err := r.Err(); err != nil {
-		h.warn.printf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
+		h.warn.Warnf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
 		h.kill()
 	}
 }

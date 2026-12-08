@@ -890,7 +890,7 @@ func TestOwnVersionRunsBare(t *testing.T) {
 	bin := filepath.Join(dir, "pig")
 	testcheck.NoErr(t, os.WriteFile(bin, []byte(script), 0o700))
 	t.Setenv("FIREWORKS_API_KEY", "fw-not-a-key")
-	v, err := PiG.version(bin, logger{w: io.Discard})
+	v, err := PiG.version(bin, agentproc.NewLog(io.Discard, "pi-acp"))
 	if err != nil || v != "0.8.0" {
 		t.Fatalf("= %q, %v", v, err)
 	}

@@ -40,14 +40,14 @@ func (b *bridge) died(s *session) (end bool) {
 		return true
 	}
 	b.dead[s.id] = &deadSession{cwd: s.cwd, file: file}
-	b.log.warnf("the program stopped; its session opens again at its next prompt")
+	b.log.Warnf("the program stopped; its session opens again at its next prompt")
 	return false
 }
 
 // end ends the client's connection once a pi died, as died said. Serve
 // stops what is left once the connection is done.
 func (b *bridge) end() {
-	b.log.warnf("the program stopped and no other session is open, so the bridge ends")
+	b.log.Warnf("the program stopped and no other session is open, so the bridge ends")
 	_ = b.client.Close() // it says nothing that matters: the connection ends either way
 }
 

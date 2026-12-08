@@ -24,7 +24,7 @@ type proc struct {
 	in     io.WriteCloser
 	kill   func()
 	said   func() string
-	log    logger
+	log    *agentproc.Log
 	events chan event    // in order; closed when pi's output ends
 	exited chan struct{} // closed after events
 
@@ -49,7 +49,7 @@ type response struct {
 	after   int             // how many events pi sent before it
 }
 
-func startProc(spawn Spawn, log logger, cwd string, args ...string) (*proc, error) {
+func startProc(spawn Spawn, log *agentproc.Log, cwd string, args ...string) (*proc, error) {
 	prog, err := spawn(cwd, append([]string{"--mode", "rpc"}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't start the agent: %w", err)
@@ -75,7 +75,7 @@ func (p *proc) read(out io.Reader) {
 		switch {
 		case len(line) == 0:
 		case json.Unmarshal(line, &head) != nil:
-			p.log.warnf("the program wrote a line that isn't JSON (%d bytes)", len(line))
+			p.log.Warnf("the program wrote a line that isn't JSON (%d bytes)", len(line))
 		case head.Type == "response" && head.ID != nil:
 			var resp response
 			_ = json.Unmarshal(line, &resp)
@@ -90,14 +90,14 @@ func (p *proc) read(out io.Reader) {
 		case head.Type == "response":
 			var resp response
 			_ = json.Unmarshal(line, &resp)
-			p.log.warnf("the program refused a command: %s", resp.Error)
+			p.log.Warnf("the program refused a command: %s", resp.Error)
 		default:
 			p.events <- event{Type: head.Type, Raw: line}
 			p.sent++
 		}
 	}
 	if err := r.Err(); err != nil {
-		p.log.warnf("stopped reading the program: %v", err) // bufio.Scanner: token too long
+		p.log.Warnf("stopped reading the program: %v", err) // bufio.Scanner: token too long
 		p.kill()
 	}
 	p.mu.Lock()
@@ -148,7 +148,7 @@ func (p *proc) callWritten(ctx context.Context, cmd command, out any, written fu
 		return 0, err
 	}
 	start := time.Now()
-	defer func() { p.log.debugf("rpc %v took=%s", cmd.kind(), time.Since(start).Round(time.Millisecond)) }()
+	defer func() { p.log.Debugf("rpc %v took=%s", cmd.kind(), time.Since(start).Round(time.Millisecond)) }()
 	select {
 	case resp, ok := <-ch:
 		switch {

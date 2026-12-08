@@ -1,7 +1,6 @@
 package freehand
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -55,7 +54,7 @@ type bridge struct {
 	cfg    Config
 	client *acp.ClientConn
 	ctx    context.Context //nolint:containedctx // ends with the client's connection
-	warn   *warner
+	warn   *agentproc.Log  // the bridge's own lines, to Config.ErrOut, the last one why it ends
 
 	childMu sync.Mutex
 	child   *child
@@ -83,7 +82,9 @@ type bridge struct {
 func Serve(r io.Reader, w io.Writer, cfg Config) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	b := &bridge{cfg: cfg, ctx: ctx, warn: &warner{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}, sessions: map[string]*openSession{}}
+	warn := agentproc.NewLog(cfg.ErrOut, Command)
+	defer warn.Close()
+	b := &bridge{cfg: cfg, ctx: ctx, warn: warn, sessions: map[string]*openSession{}}
 	conn := acp.NewClientConn(
 		r, w,
 		func(c *acp.ClientConn) acp.Agent {
@@ -145,7 +146,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 	resp, err := child.LoadSession(ctx, req)
 	if b.quit(child, err) {
 		why := b.quitLoading("")
-		b.warn.printf("%s", why)
+		b.warn.Warnf("%s", why)
 		return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
 	}
 	b.mu.Lock()
@@ -266,7 +267,7 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 		_ = file.write(prev)
 		if b.quit(child, loadErr) { // the bridge ends (watch), and its last line is the chat's why
 			why := b.quitLoading(", so the " + changeWord(key) + " change wasn't applied")
-			b.warn.last(why)
+			b.warn.Last(why)
 			return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
 		}
 		return nil, loadErr
@@ -305,7 +306,7 @@ func (b *bridge) warmModels() {
 		if err != nil {
 			if !b.modelsWarned && b.ctx.Err() == nil { // cancelled, the bridge is ending: nothing to say
 				b.modelsWarned = true
-				b.warn.printf("could not list models: %v", err)
+				b.warn.Warnf("could not list models: %v", err)
 			}
 			b.modelsMu.Unlock()
 			return

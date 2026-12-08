@@ -46,7 +46,7 @@ func (b *bridge) look() {
 		ids, err := b.readStored()
 		switch {
 		case err != nil && !b.storedWarned:
-			b.warn.printf("couldn't list Ante's stored credentials, so only a session's own provider and those with a key in the environment are offered: %v", err)
+			b.warn.Warnf("couldn't list Ante's stored credentials, so only a session's own provider and those with a key in the environment are offered: %v", err)
 			b.storedWarned = true
 		case err == nil:
 			b.storedWarned = false
@@ -62,10 +62,10 @@ func (b *bridge) look() {
 		b.catGood, b.catWarned = true, false
 	case b.catWarned:
 	case errors.Is(catErr, errCatalogSkipped):
-		b.warn.printf("Ante couldn't parse its catalog.json (half written, or broken), so the providers last read stay offered")
+		b.warn.Warnf("Ante couldn't parse its catalog.json (half written, or broken), so the providers last read stay offered")
 		b.catWarned = true
 	default:
-		b.warn.printf("couldn't read Ante's catalog, so the models last read stay offered: %v", catErr)
+		b.warn.Warnf("couldn't read Ante's catalog, so the models last read stay offered: %v", catErr)
 		b.catWarned = true
 	}
 	if !takeCat && stored == nil {

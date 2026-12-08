@@ -278,7 +278,7 @@ func (s *session) handle(ev event) {
 			go s.ask(r)
 		}
 	case "extension_error", "error":
-		s.b.log.warnf("%s", ev.Raw)
+		s.b.log.Warnf("%s", ev.Raw)
 	case "compaction_start", "compaction_end":
 		out = s.compactionLocked(ev.Type, ev.Raw)
 	case "entry_appended": // an extension's own entry, maybe its todo list
@@ -292,7 +292,7 @@ func (s *session) handle(ev event) {
 	case "agent_end", "turn_start", "turn_end", "queue_update", "auto_retry_start", "auto_retry_end", "bash_execution_update",
 		"summarization_retry_scheduled", "summarization_retry_attempt_start", "summarization_retry_finished":
 	default:
-		s.b.log.warnf("an event the bridge doesn't know: %q", ev.Type)
+		s.b.log.Warnf("an event the bridge doesn't know: %q", ev.Type)
 	}
 	s.mu.Unlock()
 	for _, u := range out {
@@ -542,7 +542,7 @@ func (s *session) cancel(seq uint64) {
 		after, err := s.p.callWritten(ctx, abortCmd, nil, s.abortSent) // a dead pi has no run to abort
 		cancel()
 		if errors.Is(err, context.DeadlineExceeded) { // its pump ends the turn as pi goes
-			s.b.log.warnf("the program answered no Stop in %s, so it is killed", wait)
+			s.b.log.Warnf("the program answered no Stop in %s, so it is killed", wait)
 			s.killed.Store(true)
 			s.p.kill()
 			return

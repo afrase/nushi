@@ -1,7 +1,6 @@
 package ante
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,8 @@ import (
 
 	"github.com/afrase/acp-go/steering"
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/agentproc"
 )
 
 // bridge is Nushi's ACP agent for Ante: it speaks ACP to the client and
@@ -30,7 +31,7 @@ type bridge struct {
 	// id; nil when this Ante can't say.
 	readStored func() ([]string, error)
 	problem    error
-	warn       *warner // the bridge's own lines
+	warn       *agentproc.Log // the bridge's own lines
 
 	elicits atomic.Bool // the client shows forms (questions)
 
@@ -81,8 +82,8 @@ type Config struct {
 // then stops every host. Once it has returned, nothing the bridge started
 // writes to cfg.ErrOut.
 func Serve(r io.Reader, w io.Writer, cfg Config) {
-	warn := &warner{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}
-	defer warn.close()
+	warn := agentproc.NewLog(cfg.ErrOut, Command)
+	defer warn.Close()
 	b := &bridge{spawn: cfg.Spawn, home: cfg.Home, version: cfg.Version, readCat: cfg.Catalog, readStored: cfg.Stored, problem: cfg.Problem, warn: warn,
 		sessions: map[string]*session{}, dead: map[string]*deadSession{}}
 	ctx, cancel := context.WithCancel(context.Background())

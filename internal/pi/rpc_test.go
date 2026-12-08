@@ -24,7 +24,7 @@ func TestReadLimit(t *testing.T) {
 	out := `{"type":"agent_start"}` + "\n" + strings.Repeat("x", 200) + "\n" + `{"type":"agent_end"}` + "\n"
 	p, err := startProc(func(string, ...string) (agentproc.Program, error) {
 		return agentproc.Program{In: discard{io.Discard}, Out: strings.NewReader(out), Kill: func() { close(killed) }}, nil
-	}, logger{w: io.Discard}, t.TempDir())
+	}, agentproc.NewLog(io.Discard, "pi-acp"), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

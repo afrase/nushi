@@ -43,12 +43,6 @@ bridge-end: when a bridge's program dies the turn ends and the bridge ends or re
   freehand: internal/freehand/child.go bridge.watch bridge.closeChild bridge.quit
   freehand: internal/freehand/bridge.go stopChildGrace
 
-bridge-stderr: a bridge writes its own stderr lines one at a time from any goroutine, and nothing once Serve ends
-  seen: f2d940975, b8ec5c853 and 20d758abf fixed one race in Ante, Pi and Freehand the same day, in three shapes (2026-12-08 review, item 7)
-  ante: internal/ante/ante.go warner warner.printf warner.close
-  pi: internal/pi/pi.go out out.Write out.close logger logger.warnf logger.debugf logger.printf
-  freehand: internal/freehand/child.go warner warner.printf warner.last
-
 bridge-reopen: a session whose program died while another session stays open is kept, and its next prompt opens it again on a new program; with nothing saved the bridge ends
   seen: 54966e4e9 gave Pi's bridge it on 2026-11-23 and Ante's got it only on 2026-12-08 (2026-12-08 review, item 1)
   ante: internal/ante/reopen.go deadSession bridge.saved bridge.live bridge.bury bridge.isDead
