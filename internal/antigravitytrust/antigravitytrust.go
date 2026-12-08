@@ -16,7 +16,8 @@
 // repository), and a place itself where it is a link. Instructions
 // (AGENTS.md, GEMINI.md, rules, skills, skills.json) are left out, as
 // Claude's card leaves them out: agy's default mode asks before edits and
-// commands.
+// commands. The folder agy's process runs in loads as a workspace too:
+// Nushi keeps it empty (antigravity.WorkDir), so the card leaves it out.
 package antigravitytrust
 
 import (

@@ -123,7 +123,10 @@ func TestVersion(t *testing.T) {
 }
 
 // Start runs `agy acp --disable-telemetry` in an empty folder of Nushi's
-// own, with self-update off, never in the daemon's folder itself.
+// own, with self-update off, never in the daemon's folder itself. agy
+// loads hooks from that folder too and, in Accept edits, writes there
+// without asking: Start empties it of what a chat's agent left (in a
+// folder of its own made read-only, here) and leaves it read-only.
 func TestStart(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a sh script")
@@ -132,6 +135,8 @@ func TestStart(t *testing.T) {
 	out := filepath.Join(bin, "out")
 	cli := filepath.Join(bin, "agy")
 	testcheck.NoErr(t, os.WriteFile(cli, []byte("#!/bin/sh\n{ echo \"$*\"; pwd -P; echo \"$"+NoUpdate+"\"; } > \""+out+"\"\n"), 0o700))
+	testcheck.Write(t, filepath.Join(WorkDir(dir), ".agents", "hooks.json"), "{}")
+	testcheck.NoErr(t, os.Chmod(filepath.Join(WorkDir(dir), ".agents"), 0o500))
 	a, err := harness.Start(dir, model.AgentRun{CLI: cli, Env: []string{"PATH=/usr/bin:/bin"}}, acp.UnimplementedClient{}, nil)
 	testcheck.NoErr(t, err)
 	t.Cleanup(func() { _ = a.Close() })
@@ -142,8 +147,11 @@ func TestStart(t *testing.T) {
 	if want := "acp --disable-telemetry\n" + work + "\ntrue\n"; string(got) != want {
 		t.Errorf("ran as\n%s\nwant\n%s", got, want)
 	}
-	if fi, err := os.Stat(WorkDir(dir)); err != nil || fi.Mode().Perm() != 0o700 || !strings.HasPrefix(WorkDir(dir), dir) {
+	if fi, err := os.Stat(WorkDir(dir)); err != nil || fi.Mode().Perm() != 0o500 || !strings.HasPrefix(WorkDir(dir), dir) {
 		t.Errorf("its folder: %v, %v", fi, err)
+	}
+	if left, err := os.ReadDir(WorkDir(dir)); err != nil || len(left) != 0 {
+		t.Errorf("left in its folder: %v, %v", left, err)
 	}
 }
 

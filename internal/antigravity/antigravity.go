@@ -9,6 +9,8 @@ package antigravity
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -94,28 +96,77 @@ func Version(run func(bare []string, args ...string) ([]byte, error)) string {
 const NoUpdate = "AGY_CLI_DISABLE_AUTO_UPDATE"
 
 // WorkDir is the folder agy runs in, in dir (the daemon's folder): an
-// empty one of Nushi's own. agy lists its process's folder as a second
+// empty one of Nushi's own. agy takes its process's folder for a second
 // workspace of every session it opens there, and Start isn't told the
 // chat's folder, so the daemon's own folder would be that workspace.
+//
+// As a workspace it is one agy loads hooks and MCP servers from at a
+// session's first prompt, and one where Accept edits writes without
+// asking (both seen on 1.5.25): left writable, one chat's agent could put
+// hooks there that every later Antigravity session ran, with no card. So
+// each start empties it and leaves it read-only (workDir).
 func WorkDir(dir string) string { return filepath.Join(dir, "antigravity") }
 
 // Start starts the user's agy (r's CLI) as an ACP agent, with telemetry
-// off and no self-update (NoUpdate), in WorkDir and r's environment (the
-// login shell's, ADR 0048), its stderr to log. Both are per process: agy
-// reads its own settings, sign-in and conversations (~/.gemini); Nushi
-// never writes them.
+// off and no self-update (NoUpdate), in WorkDir, emptied and read-only
+// (workDir), and r's environment (the login shell's, ADR 0048), its
+// stderr to log. Both are per process: agy reads its own settings, sign-in
+// and conversations (~/.gemini); Nushi never writes them.
 //
 // It is stopped as other agents are, its input closed: agy exits at once
 // and kills a foreground command. A command it started as a daemon leads
 // a process group of its own and outlives it (docs/facts/antigravity.md).
 func (Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slog.Logger) (*agentproc.Agent, error) {
-	work := WorkDir(dir)
-	if err := os.MkdirAll(work, 0o700); err != nil {
+	work, err := workDir(dir)
+	if err != nil {
 		return nil, err
 	}
 	cmd := exec.Command(r.CLI, "acp", "--disable-telemetry") //nolint:gosec,noctx // lives until Stop or Close, not a context; the agy found on PATH
 	cmd.Dir, cmd.Env = work, Environ(r.Env)
 	return agentproc.Start(cmd, client, log)
+}
+
+// workDir makes WorkDir(dir) ready for an agy: nothing in it, whatever a
+// command a chat allowed put there (a write agy makes unasked fails: the
+// folder is read-only), and read-only (0500). Nothing of Nushi's is ever
+// in it. It is emptied through an os.Root, so a link inside, or one swapped
+// in while it is emptied, leads nowhere outside; a link or a file in the
+// folder's own place is removed.
+func workDir(dir string) (string, error) {
+	work := WorkDir(dir)
+	if fi, err := os.Lstat(work); err == nil && !fi.IsDir() {
+		if err := os.Remove(work); err != nil {
+			return "", err
+		}
+	}
+	if err := os.MkdirAll(work, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(work, 0o700); err != nil { //nolint:gosec // a folder: 0700 is owner-only
+		return "", err
+	}
+	root, err := os.OpenRoot(work)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close() //nolint:errcheck // nothing written through it
+	left, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return "", err
+	}
+	for _, e := range left {
+		// Its folders may be read-only too: each made writable first.
+		_ = fs.WalkDir(root.FS(), e.Name(), func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				_ = root.Chmod(path, 0o700)
+			}
+			return nil
+		})
+		if err := root.RemoveAll(e.Name()); err != nil {
+			return "", fmt.Errorf("couldn't empty agy's folder %s: %w", work, err)
+		}
+	}
+	return work, os.Chmod(work, 0o500) //nolint:gosec // a folder: read-only, owner-only
 }
 
 // Environ is env, the user's agent environment, with NoUpdate on unless
