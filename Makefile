@@ -51,7 +51,7 @@ MACOS_CGO := -O2 -g -mmacosx-version-min=$(MACOS_MIN)
 # start the daemon and the app on the real data folder. make run does.
 .DEFAULT_GOAL := help
 
-.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go stress stress-all stress-timings test-packages test-app test-timings test-web lint lint-go lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
+.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
 
 help:
 	@echo "make run starts the daemon and the app; make check runs every check. Targets:"
@@ -315,6 +315,18 @@ stress:
 	@go build -o bin/stress ./tools/stress
 	@$(GOTESTENV) bin/stress -base '$(STRESS_BASE)' $(STRESSFLAGS)
 
+# Whether a fix names its twins (tools/twins, docs/agents/conventions.md's
+# Twins): the commits from the merge base with BASE (origin/main unless
+# given) to HEAD that change some copies of a group in
+# tools/twins/twins.txt and not the others need a "Twins: <group>: <what
+# was done>" line in one of them, and every file and declaration the list
+# names must be there. Seconds; make check runs it, and CI's twins job on
+# every pull request and push. TWINSFLAGS adds flags (-history 300 judges
+# each of the last 300 commits alone, a measurement).
+TWINS_BASE = $(if $(filter command line environment,$(origin BASE)),$(BASE),origin/main)
+twins:
+	@go run ./tools/twins -base '$(TWINS_BASE)' $(TWINSFLAGS)
+
 # Every package's whole suite N times (5 unless given), as the nightly
 # stress workflow runs it (.github/workflows/stress.yml).
 N ?= 5
@@ -441,8 +453,8 @@ gallery:
 	cd app && NUSHI_RENDERS='$(GALLERY)' flutter test test/screenshots/gallery.dart
 	@echo "gallery in $(GALLERY)"
 
-# The one check before a push (tools/check): make lint and every test
-# target (the app's suite once), then flutter build macos (on Linux,
+# The one check before a push (tools/check): make lint, make twins and
+# every test target (the app's suite once), then flutter build macos (on Linux,
 # flutter build linux; build only). The app's suite and the web's tests
 # run beside the lints and the other tests; a failure stops nothing. A line
 # per step, then what failed with the path of its full log, so its output
