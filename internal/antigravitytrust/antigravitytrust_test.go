@@ -143,4 +143,11 @@ func TestAPluginsEntryThroughALink(t *testing.T) {
 	if got != "/.agents/plugins.json /tools/plugs" || key != "" {
 		t.Errorf("shown %q, key %q", got, key)
 	}
+	runs, _, _ := Trust{}.Runs(repo)
+	if r := runs[0]; r.What != "Names plugins Antigravity loads at the first prompt" {
+		t.Errorf("the plugins file is %q", r.What)
+	}
+	if r := runs[1]; r.Command != "reached through a link, which Antigravity follows: not read" {
+		t.Errorf("the linked entry is %q: %q", r.What, r.Command)
+	}
 }

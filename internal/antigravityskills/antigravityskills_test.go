@@ -52,7 +52,7 @@ func TestList(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("listed\n%v\nwant\n%v", got, want)
 	}
-	if !l.ReadsShared || l.NoSwitch == "" {
+	if !l.ReadsShared || l.NoSwitch != "Antigravity has no switch for one skill: only exclude patterns in a skills.json" { // the agent's name, not its command
 		t.Errorf("reads shared %v, no switch %q", l.ReadsShared, l.NoSwitch)
 	}
 	if err := (Antigravity{}).SetSkillOn(t.Context(), sub, "shared", "tidy", false); err == nil {

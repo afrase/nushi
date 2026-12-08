@@ -96,5 +96,5 @@ func files(folder string) ([]folderfiles.File, map[string]bool) {
 			w.place(dir, filepath.Join(dir, place))
 		}
 	}
-	return append(folderfiles.Walk(w.roots, "agy"), w.unread...), w.names
+	return append(folderfiles.Walk(w.roots, "Antigravity"), w.unread...), w.names
 }

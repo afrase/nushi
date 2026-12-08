@@ -110,7 +110,7 @@ func (w *walk) resolve(dir, path string) (string, bool) {
 		return "", false
 	}
 	if _, err := os.Lstat(p); err == nil && realpath.Of(p) != p {
-		w.unread = append(w.unread, folderfiles.File{Path: p, Text: []byte("reached through a link, which agy follows: not read")})
+		w.unread = append(w.unread, folderfiles.File{Path: p, Text: []byte("reached through a link, which Antigravity follows: not read")})
 		return "", false
 	}
 	return p, true

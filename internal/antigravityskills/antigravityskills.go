@@ -65,7 +65,7 @@ func roots(folder string) []root {
 }
 
 // noSwitch is why agy's skills have no switch here.
-const noSwitch = "agy has no switch for one skill: only exclude patterns in a skills.json"
+const noSwitch = "Antigravity has no switch for one skill: only exclude patterns in a skills.json"
 
 // List returns agy's skills in folder, the shared ones among them, each
 // on.
