@@ -154,6 +154,7 @@ Nushi runs Claude's own MCP commands, so the Mac's app can add a server Claude r
 
 - **Runs:** `claude mcp add-json/remove/login/logout`.
 - **Limits:**
+  - A new server's config goes to `add-json` on its stdin, not as an argument. So a token in it never shows in the process list.
   - Names are checked and passed after `--`.
   - `login` runs under `/usr/bin/script`, given the path Go's lookup found.
   - So a relative `PATH` entry such as `node_modules/.bin` never runs a folder's own `claude`.
