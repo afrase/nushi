@@ -533,6 +533,10 @@ The daemon's own connections take the environment's proxies when it names one, e
 - **Runs:** a setup script, or one auto-detect finds (WPAD, by DHCP then DNS, as Windows' "Automatically detect settings" does). WinHTTP fetches it directly and runs it in its own service.
   - It is asked only `scheme://host:port/`.
   - Your Windows logon is never offered to the server the script comes from.
+- **Sends:**
+  - A GET for the setup script's URL.
+  - With auto-detect on, DHCP and DNS queries for `wpad`, again at most every 5 minutes while none answers, and a GET for the script they name.
+  - Each `scheme://host:port/` the daemon connects to, to the script, which can pass it on (a `dnsResolve` of the host, say).
 - **Limits:**
   - WinHTTP gives the script's PROXY and HTTPS entries. A DIRECT after them is dropped, and SOCKS isn't read.
   - When auto-detect finds no script, the static list stands for 5 minutes, for every host.

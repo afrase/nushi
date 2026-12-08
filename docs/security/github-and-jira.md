@@ -383,10 +383,10 @@ Jira's and GitHub's tokens are Credential Manager's generic credentials. Windows
 - **Writes:** generic credentials named `<service>:<account>` (`Nushi GitHub:github.com`), their comment the Mac's label.
   - They're kept on this machine (`CRED_PERSIST_LOCAL_MACHINE`), never roamed with the profile.
   - advapi32's `CredWriteW`, `CredReadW` and `CredDeleteW` write, read and delete them in the daemon's memory, never through a command line or a file.
+  - Failures go to the log with the call and Windows' error code, never the account or the token.
 - **Limits:**
   - Windows protects them with your logon (DPAPI).
   - None prompts, so Allow changes nothing there.
   - A logon session without a credential store (a service's, or one over the network) is an error saying so. Never a file in its place.
-- **Writes:** failures to the log with the call and Windows' error code, never the account or the token.
 - **Not covered:** any program running as you can read them. `cmdkey /list` lists their names, and reading one is a call any program can make.
 - **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `internal/keychain`

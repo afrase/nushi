@@ -125,7 +125,7 @@ The Mac's app can write a file through the daemon. A bad path or a swapped link 
   - The permission bits are kept. A new file gets 0644.
   - On Windows, which has no mode bits, the access list is kept. When a new file there wouldn't get the old one's list (a list of its own, or a file moved in), the new file is made with that list in its create, through the folder's handle, so it never holds another.
   - Where that list can't be given, the save is refused, never made more open. An agent's settings that Nushi saves keep theirs the same way.
-  - Extended attributes and the inode aren't kept, nor alternate data streams on Windows.
+  - Extended attributes and the inode aren't kept. On Windows neither are alternate data streams (a download's zone mark), the hidden and system attributes, or a mandatory integrity label: only the access list is copied.
   - Saves take turns under one lock for all. A path's spelling doesn't name one file on APFS.
   - A paired device can't make the call. It's in `macOnly`.
   - One guard in `api.serve` refuses `macOnly` calls on every server but the local socket's.
@@ -134,6 +134,7 @@ The Mac's app can write a file through the daemon. A bad path or a swapped link 
   - The app keeps no copy of unsaved text on disk.
 - **Not covered:**
   - A paired device can still run anything as the user through a terminal or an agent. See ADR 0034.
+  - On Windows the owner and links are checked on one open of the file, and the access list to keep is read from a second open of its name (`atomicfile.accessOf`). An account that can delete and add files in that folder could swap the file in between: its own file with an open list would give the saved text that list, and a link would leave it the folder's. On Unix the mode kept comes from the checked open.
 - **See:** [ADR 0096](../adr/0096-editing-in-the-preview.md), [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), [`internal/filewatch`](../../internal/filewatch/filewatch.go), [`internal/filesave`](../../internal/filesave/filesave.go), [`internal/atomicfile`](../../internal/atomicfile/atomicfile.go).
 
 ### Empty scratch folders
