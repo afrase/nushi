@@ -8,6 +8,7 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/github/pulls/pull_polls.dart';
 import 'package:nushi/motion/drawn.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/tasks/subagents.dart';
@@ -488,7 +489,7 @@ class _AgentSteps extends StatefulWidget {
 class _AgentStepsState extends State<_AgentSteps> {
   GetWorkflowAgentResponse? _got;
   Object? _error;
-  Timer? _tick;
+  ViewPoll? _poll;
   // The agent's files are gone (NotFound): nothing reads them again.
   bool _gone = false;
 
@@ -516,20 +517,21 @@ class _AgentStepsState extends State<_AgentSteps> {
 
   @override
   void dispose() {
-    _tick?.cancel();
+    _poll?.cancel();
     _again.cancel();
     super.dispose();
   }
 
-  /// Reads again every few seconds only while the agent runs and the pane
-  /// shows (a tucked pane's TickerMode is off), and its files are there: a
-  /// failed read is tried again on the next tick.
+  /// Reads again every few seconds only while the agent runs, its files
+  /// are there and the pane shows: a tucked pane's TickerMode is off, and
+  /// [viewPoll] asks nothing while the window isn't in front, as every
+  /// view's poll. A failed read is tried again on the next poll.
   void _sync() {
     if (!_gone && _runs && TickerMode.valuesOf(context).enabled) {
-      _tick ??= Timer.periodic(_stepsEvery, (_) => unawaited(_fetch()));
+      _poll ??= viewPoll(() => _stepsEvery, () => unawaited(_fetch()));
     } else {
-      _tick?.cancel();
-      _tick = null;
+      _poll?.cancel();
+      _poll = null;
     }
   }
 

@@ -511,6 +511,28 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets("a running agent's steps aren't read while the window isn't in "
+      'front, and are once it comes back', (tester) async {
+    final fake = workflowFake();
+    final d = await _pane(tester, fake, workflowChat());
+    await tester.tap(find.text('review:ui'));
+    await tester.pump();
+    await tester.pump();
+    expect(_asked<GetWorkflowAgentRequest>(fake), 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    addTearDown(
+      () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 9));
+    expect(_asked<GetWorkflowAgentRequest>(fake), 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(_asked<GetWorkflowAgentRequest>(fake), 2);
+    await closeView(tester, d);
+  });
+
   testWidgets('a run whose files are gone says so', (tester) async {
     final gone = workflowFake(gone: true);
     final d = await _pane(tester, gone, workflowChat());
