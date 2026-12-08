@@ -20,7 +20,7 @@ import (
 // them; a permission offers Allow and Deny alone, and a denial ends the
 // turn as agy ends it, with no stop; agy titles the chat; and after a
 // daemon restart the chat comes back through session/load with its
-// options put back, which agy itself resets.
+// options put back, which agy itself resets, and its title.
 func TestAnAntigravityChat(t *testing.T) {
 	ctx := context.Background()
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
@@ -92,7 +92,10 @@ func TestAnAntigravityChat(t *testing.T) {
 		ended := a.waitFor("the turn's end", turnEnded(id)).GetStatus().GetEnded()
 		want := "TOOL_CALL:Command exited with code 0.\n\nNo output from the command.:completed\nPERMISSION::answered\nAGENT_MESSAGE:Permission: allow:"
 		if pick == "deny" {
-			want = "TOOL_CALL:permission check failed for command \"touch made.txt\": user denied permission to run command:failed\nPERMISSION::answered"
+			// agy's whole text, its words to the model included, is the call's.
+			want = "TOOL_CALL:permission check failed for command \"touch made.txt\": user denied permission to run command:\ntouch made.txt\n" +
+				"Do not attempt to circumvent this denial by running the command another way, or by asking for it in a different form. " +
+				"Proceed without performing this action.:failed\nPERMISSION::answered"
 		}
 		if got := transcript(a.get(id).Items); !strings.HasSuffix(got, want) || ended != nushiv1.TurnEnd_TURN_END_DONE {
 			t.Errorf("after %s the turn ended %v:\n%s\nwant it to end done with %q", pick, ended, got, want)
@@ -120,6 +123,10 @@ func TestAnAntigravityChat(t *testing.T) {
 	until(t, "the chat to settle", func() bool { return !a.get(id).Status.Busy })
 	if got := config(a.get(id).Config); got != "model/model=gemini-fake-flash thought_level/thought_level=medium mode/mode=plan" {
 		t.Errorf("reopened with %s: the chat's picks aren't back on agy's session", got)
+	}
+	// agy's load says its title again: the chat keeps it.
+	if got := a.get(id).Chat.Title; got != "read the notes" {
+		t.Errorf("reopened titled %q", got)
 	}
 }
 

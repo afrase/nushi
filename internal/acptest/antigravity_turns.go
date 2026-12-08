@@ -6,6 +6,7 @@ import (
 	"maps"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // agy's turns, as antigravity.go's comment says.
@@ -17,12 +18,30 @@ func (a *Agent) antigravityScript(session, text string) string {
 	if !a.Antigravity {
 		return ""
 	}
-	s := a.agy()
-	s.mu.Lock()
-	first := !s.titled[session]
-	s.titled[session] = true
-	s.mu.Unlock()
+	first := len(a.History.Prompts(session)) == 1 // agy titles a session at its first turn, in whichever process
 	switch {
+	case strings.Contains(text, "slow"):
+		a.say(session, "Starting")
+		if a.agyUntilCancel(session) {
+			a.agy().bare(session) // a cancel mid-stream answers with no usage
+			return "cancelled"
+		}
+	case strings.Contains(text, "sleep"):
+		if a.agySleep(session) {
+			return "cancelled"
+		}
+	case strings.Contains(text, "daemon"):
+		// A daemon command ends the turn at once, its call left in_progress
+		// for ever: no update ever ends it.
+		input := map[string]any{"CommandLine": "./serve", "IsDaemon": true}
+		call := agyToolCall(a.agyID(), "run_command", "execute", "./serve", input, "")
+		call["sessionUpdate"], call["status"] = "tool_call", "in_progress"
+		a.live(session, call)
+		a.mu.Lock()
+		cwd := a.cwds[session]
+		a.mu.Unlock()
+		a.History.add(cwd, session, call)
+		a.say(session, "Serving.")
 	case strings.Contains(text, "permission"):
 		a.agyPermission(session) // a denial ends the turn at once, as an answer does
 	case strings.Contains(text, "question"):
@@ -49,7 +68,7 @@ func (a *Agent) antigravityScript(session, text string) string {
 	default:
 		a.say(session, "You said: "+text)
 	}
-	a.update(session, map[string]any{"sessionUpdate": "usage_update", "used": 1250, "size": 1048576})
+	a.update(session, map[string]any{"sessionUpdate": "usage_update", "used": agyUsed, "size": 1048576})
 	if first {
 		line, _, _ := strings.Cut(text, "\n")
 		a.update(session, map[string]any{"sessionUpdate": "session_info_update", "title": line})
@@ -133,8 +152,7 @@ func (a *Agent) agyPermission(session string) {
 	}
 	_ = json.Unmarshal(res, &r)
 	if r.Outcome.Outcome != "selected" || r.Outcome.OptionID != "allow" {
-		denied := "permission check failed for command \"touch made.txt\": user denied permission to run command"
-		a.agyEnd(session, call, "failed", denied, denied)
+		a.agyEnd(session, call, "failed", agyDenied, agyDenied)
 		return
 	}
 	a.agyEnd(session, call, "completed", "Command exited with code 0.\n\nNo output from the command.", map[string]any{"output": "", "exit_code": 0})
@@ -210,4 +228,42 @@ func (a *Agent) agyQuestion(session string) {
 	}
 	a.agyEnd(session, call, "completed", "", nil)
 	a.say(session, "A1: "+answer("1", colours)+"\nA2: "+answer("2", sizes))
+}
+
+// agyUsed is what each turn's last model call used, in the fake.
+const agyUsed = 1250
+
+// agyDenied is agy's text for a command the user denied, as 1.5.25 sent
+// it: its call's output and the model's.
+const agyDenied = "permission check failed for command \"touch made.txt\": user denied permission to run command:\n" +
+	"touch made.txt\nDo not attempt to circumvent this denial by running the command another way, or by asking for it in a different form. " +
+	"Proceed without performing this action."
+
+// agyUntilCancel waits for the session's turn to be cancelled (10 s at
+// most), and says whether it was.
+func (a *Agent) agyUntilCancel(session string) bool {
+	for range 1000 {
+		if a.cancelled(session) {
+			return true
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return false
+}
+
+// agySleep plays a command that runs until the turn is cancelled, as agy
+// 1.5.25 ended one: the call failed with its words, its exit -1, before
+// the prompt's answer (seen four times out of four), which has its usage.
+// It says whether the turn was cancelled.
+func (a *Agent) agySleep(session string) bool {
+	input := map[string]any{"CommandLine": "sleep 120"}
+	call := agyToolCall(a.agyID(), "run_command", "execute", "sleep 120", input, "")
+	call["sessionUpdate"], call["status"] = "tool_call", "in_progress"
+	a.live(session, call)
+	if !a.agyUntilCancel(session) {
+		a.agyEnd(session, call, "completed", "Command exited with code 0.\n\nNo output from the command.", map[string]any{"output": "", "exit_code": 0})
+		return false
+	}
+	a.agyEnd(session, call, "failed", "Command was terminated by signal or canceled.\n\nNo output from the command.", map[string]any{"output": "", "exit_code": -1})
+	return true
 }

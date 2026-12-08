@@ -37,13 +37,34 @@ import (
 //   - "question" asks with q1 and q1_other (one choice) and q2 and
 //     q2_other (several), and answers as agy's model reads it;
 //   - "read" reads notes.txt, "steps" sends update_steps as a plain call;
-//   - a prompt's answer always has its usage, after a usage_update.
+//   - "slow" streams, then waits for a cancel; "sleep" runs a command
+//     until one, whose call fails before the answer; "daemon" starts a
+//     daemon command, its call left in_progress for ever;
+//   - a prompt's answer has its usage, after a usage_update, unless it
+//     was cancelled mid-stream; a load says the last use and the title.
 
 // agyState is what an agy process keeps beside the plain agent's.
 type agyState struct {
 	mu      sync.Mutex
 	options map[string]map[string]string // by session, this process's
-	titled  map[string]bool
+	bares   map[string]bool              // sessions whose turn was cancelled mid-stream: its answer has no usage
+}
+
+// bare marks session's running turn as cancelled mid-stream.
+func (s *agyState) bare(session string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.bares[session] = true
+}
+
+// usage says whether session's turn's answer has its usage, as agy's does
+// unless it was cancelled mid-stream; it forgets the mark.
+func (s *agyState) usage(session string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bare := s.bares[session]
+	delete(s.bares, session)
+	return !bare
 }
 
 // agyDir is the folder the fake says it runs in, as agy titles file calls.
@@ -87,7 +108,7 @@ func (a *Agent) agy() *agyState {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.agyState == nil {
-		a.agyState = &agyState{options: map[string]map[string]string{}, titled: map[string]bool{}}
+		a.agyState = &agyState{options: map[string]map[string]string{}, bares: map[string]bool{}}
 	}
 	return a.agyState
 }
@@ -171,6 +192,12 @@ func (a *Agent) antigravityAnswer(f frame, opened string, result any) {
 		config, models, modes, _ := a.agyOptions(opened, "", "")
 		result = map[string]any{"sessionId": opened, "models": models, "modes": modes, "configOptions": config}
 		after = []map[string]any{agyCommands, {"sessionUpdate": "usage_update", "used": 0, "size": 1048576}}
+		if prompts := a.History.Prompts(opened); f.Method == "session/load" && len(prompts) > 0 {
+			// A load says the last model call's use and the session's title.
+			title, _, _ := strings.Cut(strings.Join(prompts[0], "\n"), "\n")
+			after[1]["used"] = agyUsed
+			after = append(after, map[string]any{"sessionUpdate": "session_info_update", "title": title})
+		}
 	case "session/set_config_option", "session/set_mode":
 		id, value := set.ConfigID, set.Value
 		if f.Method == "session/set_mode" {

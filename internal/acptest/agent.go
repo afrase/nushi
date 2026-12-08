@@ -358,7 +358,7 @@ func (a *Agent) say(session, text string) {
 // and for "usage" the turn's tokens.
 func (a *Agent) promptAnswer(session string, blocks []string) map[string]any {
 	answer := map[string]any{"stopReason": a.prompt(session, blocks)}
-	if a.Antigravity || strings.Contains(strings.Join(blocks, "\n"), "usage") {
+	if a.Antigravity && a.agy().usage(session) || strings.Contains(strings.Join(blocks, "\n"), "usage") {
 		answer["usage"] = map[string]any{"totalTokens": 100, "inputTokens": 10, "outputTokens": 20, "cachedReadTokens": 30, "cachedWriteTokens": 40}
 	}
 	return answer
