@@ -29,12 +29,12 @@ A `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `
 - Its trust (`internal/<agent>trust`) and skills (`internal/<agent>skills`).
 - Its packages' prefix in `.golangci.yml`'s `features-name-no-agent` rule, unless an entry there already starts it (`internal/ante` doesn't start `internal/antigravity`), so no feature imports them.
 - Its row in `internal/knownagents` (`Harness`, `Local`, its `agents.Agent`, skills, trust, MCP) and its lines in `capabilities.go` and its test, which main and the e2e tests build from (main runs `Local`, the e2e tests `Harness`).
-- A fake in `internal/acptest`.
+- A fake: a native ACP agent's is a flavour of `internal/acptest`'s agent; a bridged one's is a `<agent>test` fake of its CLI (as `antetest` and `pitest` are), which its bridge's tests and its e2e share, the e2e's row running the real bridge on it (`ante.Serve` on `antetest` in `internal/e2e/e2e_test.go`). Freehand's e2e still runs a hand copy of its bridge in `acptest/freehand.go`.
 - A bridge of Nushi's own (as Ante's, Pi's and Freehand's) writes its stderr through `agentproc.Log` (`NewLog` on its `Config.ErrOut`, closed when `Serve` returns; `Last` for the line that says why it ends), gives its program `agentproc.StopGrace` to end before it kills it, and runs `acptest.BridgeLifecycle` on its fake from its tests (a few lines: `Serve`, the fake's waiting prompt, what counts a Stop that reached the program, `Die`, which ends its programs as a crash would, its packages), and its own tests on `acptest.Connect`'s client, and on a program of its own with its pids where it starts one, as `internal/ante/lifecycle_unix_test.go` does.
 - Its mark in `app/lib/agents/agent_mark.dart`, its words in `app/lib/agents/agent_words.dart`, `skills.dart` (where it reads skills, the line under each group) and `skills_list.dart` (where its switch acts).
 - Its facts in `internal/e2e/testdata/agents.json` (which the app's `FakeDaemon` lists and `agent_facts_test.go` checks against the daemon's list).
 - Its behaviour in `docs/facts/<agent>.md`.
-- Its copies in every twin group of `tools/twins/twins.txt` that lists another agent's packages (`internal/<agent>`, `<agent>skills`, `<agent>mcp`; today `bridge-cancel`, `bridge-end`, `bridge-stderr`, `settings-links`, `mcp-write` and `skill-files`), in the same commit ([`conventions.md`](conventions.md)'s Twins). Nothing notices a new copy left out, so this step is the only place it joins.
+- Its copies in every twin group of `tools/twins/twins.txt` that lists another agent's packages (`internal/<agent>`, `<agent>skills`, `<agent>mcp`; today `bridge-cancel`, `bridge-end`, `bridge-reopen`, `settings-links`, `mcp-write` and `skill-files`), in the same commit ([`conventions.md`](conventions.md)'s Twins). Nothing notices a new copy left out, so this step is the only place it joins.
 
 ## A system's file, a config format or a service
 
