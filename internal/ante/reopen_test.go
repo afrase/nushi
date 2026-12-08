@@ -44,10 +44,10 @@ func TestADeadSessionOpensAgainBesideAnother(t *testing.T) {
 	}
 	said := func(sid acp.SessionID, text string) {
 		t.Helper()
-		if r := prompt(t, c, sid, text); r.StopReason != "end_turn" {
+		if r := c.Turn(t, sid, text); r.StopReason != "end_turn" {
 			t.Errorf("%q: %+v", text, r)
 		}
-		if texts := c.texts(sid); len(texts) == 0 || !strings.HasSuffix(texts[len(texts)-1], ":You said: "+text) {
+		if texts := c.Texts(sid); len(texts) == 0 || !strings.HasSuffix(texts[len(texts)-1], ":You said: "+text) {
 			t.Errorf("after %q: %q", text, texts)
 		}
 	}

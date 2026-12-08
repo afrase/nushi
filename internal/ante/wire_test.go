@@ -8,6 +8,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/ante/antetest"
 	"github.com/afrase/nushi/internal/testcheck"
 )
@@ -46,37 +47,33 @@ func TestOpsOnTheWire(t *testing.T) {
 			t.Fatalf("set %s %q: %v", id, value, err)
 		}
 	}
-	prompt(t, c, sid, "hello")
-	prompt(t, c, sid, "please write") // strict: approved
+	c.Turn(t, sid, "hello")
+	c.Turn(t, sid, "please write") // strict: approved
 	set("effort", "high")
 	set("effort", "") // sent as asked
-	prompt(t, c, sid, "/effort max")
+	c.Turn(t, sid, "/effort max")
 	set("mode", "auto")
 	set("model", "other\x1fo1")
 	set("model", "o1")
 	set("model", "fake\x1fm1")
-	prompt(t, c, sid, "/model m2")
-	prompt(t, c, sid, "/model") // says it, no op
-	prompt(t, c, sid, "ask me")
+	c.Turn(t, sid, "/model m2")
+	c.Turn(t, sid, "/model") // says it, no op
+	c.Turn(t, sid, "ask me")
 	only := "Red"
-	c.mu.Lock()
-	c.answer = &acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{Content: map[string]acp.ElicitationContentValue{"q0": {String: &only}}}}
-	c.mu.Unlock()
-	prompt(t, c, sid, "ask again")
-	c.mu.Lock()
-	c.answer = &acp.CreateElicitationResponse{Decline: true}
-	c.mu.Unlock()
-	prompt(t, c, sid, "ask once more")
-	prompt(t, c, sid, "/compact")
-	prompt(t, c, sid, "/compact keep dates")
-	prompt(t, c, sid, "/review src")
-	prompt(t, c, sid, "/review")
-	wait := begin(t, c, store, sid, "wait")
+	c.AnswerForms(acptest.Answer(&acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{Content: map[string]acp.ElicitationContentValue{"q0": {String: &only}}}}))
+	c.Turn(t, sid, "ask again")
+	c.AnswerForms(acptest.Answer(&acp.CreateElicitationResponse{Decline: true}))
+	c.Turn(t, sid, "ask once more")
+	c.Turn(t, sid, "/compact")
+	c.Turn(t, sid, "/compact keep dates")
+	c.Turn(t, sid, "/review src")
+	c.Turn(t, sid, "/review")
+	wait := c.Begin(t, store.Waiting, sid, "wait")
 	if ok, err := c.Steer(ctx, sid, []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "turn left"}}}); !ok || err != nil {
 		t.Fatalf("steer: %v %v", ok, err)
 	}
 	wait()
-	wait = begin(t, c, store, sid, "wait")
+	wait = c.Begin(t, store.Waiting, sid, "wait")
 	if err := c.Cancel(ctx, &acp.CancelNotification{SessionID: sid}); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +89,7 @@ func TestOpsOnTheWire(t *testing.T) {
 	if _, err := c2.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: sid, Cwd: "/work"}); err != nil {
 		t.Fatal(err)
 	}
-	first := strings.SplitN(c2.texts(sid)[1], ":", 3)[1] // the first agent message's id
+	first := strings.SplitN(c2.Texts(sid)[1], ":", 3)[1] // the first agent message's id
 	if _, err := c2.ForkSession(ctx, &acp.ForkSessionRequest{SessionID: sid, Cwd: "/work",
 		Meta: harness.ForkAt(&acp.InitializeResponse{AgentInfo: &acp.Implementation{Name: AgentName}})(first)}); err != nil {
 		t.Fatal(err)
@@ -167,7 +164,7 @@ func TestMetaOnTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prompt(t, c, s.SessionID, "subagent")
+	c.Turn(t, s.SessionID, "subagent")
 	metas := map[string]bool{}
 	for _, m := range regexp.MustCompile(`"_meta":\{"ante":\{[^}]*\}\}`).FindAllString(w.b.String(), -1) {
 		metas[m] = true

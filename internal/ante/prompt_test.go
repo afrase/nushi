@@ -57,7 +57,7 @@ func TestImageTooBigNoted(t *testing.T) {
 		{Type: "text", Text: &acp.TextContent{Text: "look"}}, {Type: "image", Image: &acp.ImageContent{Data: img, MimeType: "image/png"}}}}); err != nil {
 		t.Fatal(err)
 	}
-	texts := c.texts(s.SessionID)
+	texts := c.Texts(s.SessionID)
 	if len(texts) == 0 || !strings.HasPrefix(texts[0], "agent:images-") || !strings.Contains(texts[0], "An image is too big") {
 		t.Errorf("texts %q", texts)
 	}
@@ -84,14 +84,14 @@ func TestImageRoomFollowsTheModel(t *testing.T) {
 			t.Fatalf("%s: %v", after, err)
 		}
 		n := 0
-		for _, m := range c.texts(sid) {
+		for _, m := range c.Texts(sid) {
 			if strings.HasPrefix(m, "agent:images-") {
 				n++
 			}
 		}
 		return n
 	}
-	prompt(t, c, sid, "/model big")
+	c.Turn(t, sid, "/model big")
 	if n := notes("/model big"); n != 0 {
 		t.Fatalf("on big: %d notes", n)
 	}
@@ -102,12 +102,12 @@ func TestImageRoomFollowsTheModel(t *testing.T) {
 	if n := notes("the option m1"); n != 1 {
 		t.Errorf("after the option: %d notes, want 1", n)
 	}
-	prompt(t, c, sid, "/model big")
-	prompt(t, c, sid, "a turn on big")
+	c.Turn(t, sid, "/model big")
+	c.Turn(t, sid, "a turn on big")
 	if n := notes("big again"); n != 1 {
 		t.Fatalf("on big again: %d notes, want still 1", n)
 	}
-	prompt(t, c, sid, "/model m1")
+	c.Turn(t, sid, "/model m1")
 	if n := notes("/model m1"); n != 2 {
 		t.Errorf("after /model: %d notes, want 2", n)
 	}

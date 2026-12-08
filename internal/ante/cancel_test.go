@@ -19,8 +19,8 @@ func TestSteerDuringCompact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prompt(t, c, s.SessionID, "hello")
-	compact := begin(t, c, store, s.SessionID, "/compact wait")
+	c.Turn(t, s.SessionID, "hello")
+	compact := c.Begin(t, store.Waiting, s.SessionID, "/compact wait")
 	if ok, err := c.Steer(t.Context(), s.SessionID, []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "go on"}}}); ok || err != nil {
 		t.Errorf("steer = %v, %v; want PromptRequired", ok, err)
 	}

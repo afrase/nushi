@@ -55,7 +55,7 @@ func TestHostDiesBetweenTurns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prompt(t, c, s.SessionID, "hello")
+	c.Turn(t, s.SessionID, "hello")
 	die()
 	ctx, cancel := context.WithTimeout(t.Context(), turnTimeout)
 	defer cancel()
@@ -71,7 +71,7 @@ func TestClosingTheLastSessionKeepsTheBridge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prompt(t, c, s.SessionID, "hello")
+	c.Turn(t, s.SessionID, "hello")
 	if _, err := c.CloseSession(t.Context(), &acp.CloseSessionRequest{SessionID: s.SessionID}); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestClosingTheLastSessionKeepsTheBridge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a new session after the close: %v", err)
 	}
-	if r := prompt(t, c, s2.SessionID, "again"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, s2.SessionID, "again"); r.StopReason != "end_turn" {
 		t.Errorf("a new session: %+v", r)
 	}
 }

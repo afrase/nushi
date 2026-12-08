@@ -31,7 +31,7 @@ func TestFailedTurns(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", text, err, want)
 		}
-		if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
+		if r := c.Turn(t, s.SessionID, "hello"); r.StopReason != "end_turn" {
 			t.Errorf("after %q: %+v", text, r)
 		}
 	}

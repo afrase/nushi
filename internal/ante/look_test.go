@@ -139,7 +139,7 @@ func TestAProviderAddedShows(t *testing.T) {
 
 	// Signed in to Other in a terminal: a prompt looks.
 	cat.set(func(f *fakeCatalog) { f.stored = []string{"other"} })
-	prompt(t, c, b.SessionID, "hello")
+	c.Turn(t, b.SessionID, "hello")
 	testcheck.Wait(t, "a prompt's look", func() bool {
 		return slices.Equal(providersOf(c.lastOptions(b.SessionID)), []string{"fake", "other", "third"})
 	})
@@ -171,7 +171,7 @@ func TestAProviderRemovedGoes(t *testing.T) {
 			t.Errorf("the session on it is on %q", o.Select.CurrentValue)
 		}
 	}
-	if r := prompt(t, c, on.SessionID, "still here"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, on.SessionID, "still here"); r.StopReason != "end_turn" {
 		t.Errorf("a turn on the removed provider: %q", r.StopReason)
 	}
 }
@@ -199,7 +199,7 @@ func TestABurstLooksOnce(t *testing.T) {
 		wg.Go(func() { setMode(t, c, sids[i%len(sids)], modeNames[i%len(modeNames)].id) })
 	}
 	wg.Wait()
-	prompt(t, c, sids[0], "hello")
+	c.Turn(t, sids[0], "hello")
 	if cats, stored := cat.reads(); cats != 1 || stored != 1 {
 		t.Errorf("read the catalog %d times and the credentials %d", cats, stored)
 	}
