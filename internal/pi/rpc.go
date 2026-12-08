@@ -23,7 +23,8 @@ type Spawn func(cwd string, args ...string) (agentproc.Program, error)
 type proc struct {
 	in     io.WriteCloser
 	kill   func()
-	said   func() string
+	said   func() string // what it last wrote to stderr; nil: not kept
+	how    func() string // how it ended ("SIGKILL"), once it has; nil: not known
 	log    *agentproc.Log
 	events chan event    // in order; closed when pi's output ends
 	exited chan struct{} // closed after events
@@ -54,7 +55,7 @@ func startProc(spawn Spawn, log *agentproc.Log, cwd string, args ...string) (*pr
 	if err != nil {
 		return nil, fmt.Errorf("couldn't start the agent: %w", err)
 	}
-	p := &proc{in: prog.In, kill: prog.Kill, said: prog.Said, log: log, events: make(chan event, 256), exited: make(chan struct{}), waiting: map[string]chan response{}}
+	p := &proc{in: prog.In, kill: prog.Kill, said: prog.Said, how: prog.How, log: log, events: make(chan event, 256), exited: make(chan struct{}), waiting: map[string]chan response{}}
 	go p.read(prog.Out)
 	return p, nil
 }
@@ -111,14 +112,28 @@ func (p *proc) read(out io.Reader) {
 // errStopped says pi is gone.
 var errStopped = errors.New("the agent has stopped")
 
-// stopped says pi is gone, and why if it said.
+// stopped says pi is gone, how it ended ("exit 1", "SIGKILL": an
+// out-of-memory kill isn't a crash) and why if it said, as Ante's
+// host.stopped does.
 func (p *proc) stopped() error {
+	var how, why string
 	if p.said != nil {
-		if why := p.said(); why != "" {
-			return fmt.Errorf("the agent has stopped: %s", why)
-		}
+		why = p.said() // waits for the exit, a bounded time
 	}
-	return errStopped
+	if p.how != nil {
+		how = p.how()
+	}
+	var more string
+	if how != "" {
+		more += " (" + how + ")"
+	}
+	if why != "" {
+		more += ": " + why
+	}
+	if more == "" {
+		return errStopped
+	}
+	return fmt.Errorf("%w%s", errStopped, more)
 }
 
 // call sends a command and waits for its response; its data goes into out
