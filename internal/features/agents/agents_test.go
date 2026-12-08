@@ -90,14 +90,21 @@ func TestRun(t *testing.T) {
 	fakeCLI(t, bin, "claude", "2.1.310")
 	t.Setenv("PATH", bin) // the fakes alone
 	chats := &fakeChats{}
-	svc := newService([]Agent{{Name: "claude", Title: "Claude", CLI: "claude"}, {Name: "ante", Title: "Ante", CLI: "ante"}}, chats)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	agy := Agent{Name: "antigravity", Title: "Antigravity", CLI: "agy", Also: []string{filepath.Join(home, ".local", "bin", "agy")}}
+	svc := newService([]Agent{{Name: "claude", Title: "Claude", CLI: "claude"}, {Name: "ante", Title: "Ante", CLI: "ante"}, agy}, chats)
 	if r, err := svc.Run("claude"); err != nil || r.CLI != filepath.Join(bin, "claude") || len(r.Env) == 0 {
 		t.Errorf("Run: %+v, %v", r, err)
 	}
 	if _, err := svc.Run("ante"); err == nil || err.Error() != "Ante isn't installed: there's no ante on PATH" {
 		t.Errorf("Run without its CLI: %v", err)
 	}
-	if found := svc.List(context.Background()); !found[0].Ready || found[1].Ready || !slices.Equal(chats.ready, []string{"claude"}) {
+	// It names every place it looked.
+	if _, err := svc.Run("antigravity"); err == nil || err.Error() != "Antigravity isn't installed: there's no agy on PATH or in ~/.local/bin" {
+		t.Errorf("Run without its CLI where it looks too: %v", err)
+	}
+	if found := svc.List(context.Background()); !found[0].Ready || found[1].Ready || found[2].Ready || !slices.Equal(chats.ready, []string{"claude"}) {
 		t.Fatalf("found %+v, told %q", found, chats.ready)
 	}
 	chats.ready = nil
