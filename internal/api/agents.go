@@ -137,7 +137,7 @@ func (s *server) ListAgentSessions(ctx context.Context, req *connect.Request[nus
 	m := req.Msg
 	page, err := s.Chats.Find(ctx, s.agent(m.Agent), m.Folder, m.Cursor)
 	if err != nil {
-		return nil, refused(err)
+		return nil, signInDetail(connect.NewError(connect.CodeFailedPrecondition, err), err)
 	}
 	out := &nushiv1.ListAgentSessionsResponse{CanList: page.CanList, NextCursor: page.Next, SeesOpen: page.SeesOpen, OneWriter: page.OneWriter}
 	for _, f := range page.Sessions {

@@ -28,6 +28,7 @@ import (
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/ante"
 	"github.com/afrase/nushi/internal/ante/antetest"
+	"github.com/afrase/nushi/internal/antigravity"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/claudehistory"
 	"github.com/afrase/nushi/internal/codex"
@@ -67,6 +68,7 @@ type daemon struct {
 	history *acptest.History    // and the fake agent's sessions
 	known   []knownagents.Agent // and the agents it knows (startDaemonKnowing)
 	signIn  *acptest.SignIn     // the login of the "signin" agent (signin_test.go)
+	agyIn   *acptest.SignIn     // and of "agysignin", agy's fake (antigravity_signin_test.go)
 }
 
 // reopen stops d and starts it again in its place, on the same data folder
@@ -233,6 +235,12 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	kinds = append(kinds, chats.Kind{Harness: model.HarnessInfo{Name: "signin", Title: "Signin"}, NoSignIn: codex.NoSignIn, Launch: launch(func(r io.Reader, w io.Writer) {
 		(&acptest.Agent{History: history, SignIn: signIn}).Serve(r, w)
 	})})
+	// "agysignin" is the fake shaped like agy behind a login, Nushi
+	// leaving out the ways it leaves out of agy's.
+	agyIn := &acptest.SignIn{Finish: make(chan error, 1), Begun: make(chan string, 4), Ended: make(chan struct{}, 4)}
+	kinds = append(kinds, chats.Kind{Harness: model.HarnessInfo{Name: "agysignin", Title: "Antigravity"}, NoSignIn: antigravity.NoSignIn, Launch: launch(func(r io.Reader, w io.Writer) {
+		(&acptest.Agent{History: history, Antigravity: true, SignIn: agyIn}).Serve(r, w)
+	})})
 	// The daemon as main builds it (daemon.Start), on fakes of what
 	// reaches outside it. A workflow's files are read often, so a test
 	// sees its end at once.
@@ -263,7 +271,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	}
 	t.Cleanup(stop)
 	return &daemon{url: srv.URL, devices: devices, stop: stop, chats: d.Chats, restart: d.Restart, looks: looks, lapsed: lapsed, claudes: cls, codexes: cxs,
-		tools: d.Tools, hub: d.Hub, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, kill: func() {
+		tools: d.Tools, hub: d.Hub, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn, kill: func() {
 			mu.Lock()
 			defer mu.Unlock()
 			kill()

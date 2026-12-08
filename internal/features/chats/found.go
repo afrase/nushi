@@ -54,7 +54,8 @@ const (
 // Find lists the agent's sessions in folder ("" for every folder) that
 // aren't chats yet and aren't forks, newest first, from cursor on (the
 // last page's Next).
-// It starts the agent to ask, and stops it after.
+// It starts the agent to ask, and stops it after. An agent that won't list
+// for want of a sign-in Nushi can run fails with a SignInError.
 func (s *Service) Find(ctx context.Context, agent, folder, cursor string) (FoundPage, error) {
 	k, err := s.kindOf(agent)
 	if err != nil {
@@ -84,8 +85,8 @@ func (s *Service) Find(ctx context.Context, agent, folder, cursor string) (Found
 	page := FoundPage{CanList: true, SeesOpen: k.openFinder != nil, OneWriter: k.OneWriter}
 	for calls := 1; ; calls++ {
 		resp, err := a.ListSessions(ctx, &acp.ListSessionsRequest{Cwd: resolved, Cursor: cursor})
-		if err != nil {
-			return FoundPage{}, err
+		if err != nil { // agy signed out refuses a list too: it says how to sign in, as a start does
+			return FoundPage{}, k.explain(k.signInError(init, err))
 		}
 		for _, info := range resp.Sessions {
 			id := string(info.SessionID)

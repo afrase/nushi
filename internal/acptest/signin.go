@@ -60,10 +60,9 @@ func (a *Agent) withSignIn(result any) any {
 func (a *Agent) signInAnswered(f frame) bool {
 	gated := f.Method == "session/new" || f.Method == "session/load" || a.Antigravity && f.Method == "session/list"
 	switch {
-	case f.Method == "authenticate" && a.Antigravity && a.agyAuthenticate(f):
 	case f.Method == "authenticate":
 		go a.authenticate(f) // it waits, as a login does
-	case !gated, a.SignIn == nil, a.SignIn.SignedIn(), a.agyKeyed():
+	case !gated, a.SignIn == nil, a.SignIn.SignedIn():
 		return false
 	default:
 		a.send(frame{ID: f.ID, Error: &rpcError{Code: -32000, Message: "Authentication required"}})

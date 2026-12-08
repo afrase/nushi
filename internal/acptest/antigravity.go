@@ -14,9 +14,9 @@ import (
 //   - initialize as agy's own (no mcpCapabilities, snake_case twins, four
 //     auth methods); behind a login with Agent.SignIn, it refuses
 //     session/new, load and list with Authentication required (-32000)
-//     until one of them signs in: the browser logins as SignIn says,
-//     "gemini-api-key" only with _meta.apiKey and only this process,
-//     "agent-platform" never;
+//     until one of them signs in, as SignIn says (Nushi offers only the
+//     browser logins: agy's API key and Agent Platform sign in only the
+//     process asked, so the fake doesn't play them);
 //   - a session has legacy modes and models and the config options
 //     "model", "thought_level" (its levels the model's) and "mode"
 //     (default, accept-edits, plan), kept per process: a reopened
@@ -43,7 +43,6 @@ import (
 type agyState struct {
 	mu      sync.Mutex
 	options map[string]map[string]string // by session, this process's
-	keyed   bool                         // signed in with an API key, this process only
 	titled  map[string]bool
 }
 
@@ -212,44 +211,4 @@ func (h *History) agyLoad(session string) ([]json.RawMessage, bool) {
 		}
 	}
 	return nil, false
-}
-
-// agyAuthenticate answers authenticate's methods that need no browser:
-// true when it did.
-func (a *Agent) agyAuthenticate(f frame) bool {
-	var req struct {
-		MethodID string `json:"methodId"`
-		Meta     struct {
-			APIKey string `json:"apiKey"`
-		} `json:"_meta"`
-	}
-	_ = json.Unmarshal(f.Params, &req)
-	switch req.MethodID {
-	case "gemini-api-key":
-		if req.Meta.APIKey == "" {
-			a.send(frame{ID: f.ID, Error: &rpcError{Code: -32602, Message: "GEMINI_API_KEY is not set; pass an API key in _meta.apiKey or set the GEMINI_API_KEY environment variable."}})
-			return true
-		}
-		s := a.agy()
-		s.mu.Lock()
-		s.keyed = true
-		s.mu.Unlock()
-		a.send(frame{ID: f.ID, Result: json.RawMessage(`{}`)})
-	case "agent-platform":
-		a.send(frame{ID: f.ID, Error: &rpcError{Code: -32602, Message: "A project and location must be set for Agent Platform authentication."}})
-	default:
-		return false
-	}
-	return true
-}
-
-// agyKeyed says this process signed in with an API key.
-func (a *Agent) agyKeyed() bool {
-	if !a.Antigravity {
-		return false
-	}
-	s := a.agy()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.keyed
 }
