@@ -4,8 +4,8 @@ import 'package:sumi/src/fold/scan.dart' show indentBlank, indentCont;
 import 'package:sumi/src/state/model.dart';
 
 // Indent guide levels from the model's indent columns (B-PAINT-8, A.8.3):
-// today's `indents()` rule (`NU/app/lib/editor/indent_guides.dart:28-37`) read
-// from the scan's by-product instead of a pass over the text.
+// the app's `indents()` rule read from the scan's by-product instead of a
+// pass over the text.
 
 /// How far a blank or continuation line looks for the line it takes its
 /// level from, each way; past that it has none (as `indents()`).

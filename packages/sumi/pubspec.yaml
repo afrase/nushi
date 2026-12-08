@@ -1,5 +1,8 @@
 name: sumi
 description: The code view and editor of Nushi's app; its pure-Dart core reads, edits and folds text without Flutter.
+# Comments cite sections of editor-spec_v3 (A.8.2, B.9.3, K18 and the
+# like), the design ADR 0156 names, kept in the review folder outside the
+# repository.
 publish_to: none
 version: 0.1.0
 
