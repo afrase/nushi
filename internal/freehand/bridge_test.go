@@ -597,3 +597,42 @@ func TestBridgeRefusesASecondPickWhileTheFirstReloads(t *testing.T) {
 		t.Errorf("first pick = %v", err)
 	}
 }
+
+// Nushi gone while a pick's reload is under way, the old config.json is
+// back before Serve returns, and so before the bridge's process can end:
+// Serve waits for the client's connection to end, which waits for its
+// handlers (acp-go's conn), the pick's rollback among them.
+func TestBridgePutsAPickBackBeforeItEnds(t *testing.T) {
+	home := t.TempDir()
+	fake := newFakeFreehand(home)
+	conn, _, served := startBridge(t, home, fake, func(context.Context) ([]modelEntry, error) {
+		return []modelEntry{{ID: "meadow-1", Name: "Meadow 1"}, {ID: "meadow-2", Name: "Meadow 2"}}, nil
+	})
+	ctx := t.Context()
+	if _, err := conn.Initialize(ctx, &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
+		t.Fatal(err)
+	}
+	ns, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: t.TempDir(), MCPServers: []acp.MCPServer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.loading, fake.holdLoad = make(chan acp.SessionID, 1), make(chan struct{})
+	t.Cleanup(func() { close(fake.holdLoad) })
+	go func() {
+		_, _ = conn.SetSessionConfigOption(ctx, &acp.SetSessionConfigOptionRequest{
+			SessionID: ns.SessionID, ConfigID: "model",
+			ValueID: &acp.SetSessionConfigOptionRequestValueID{Value: "meadow-2"},
+		})
+	}()
+	within(t, fake.loading, "the pick's reload")
+	_ = conn.Close()
+	within(t, served, "return from Serve")
+	raw, err := os.ReadFile(filepath.Join(home, "sessions", string(ns.SessionID), "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(raw, &cfg); err != nil || cfg["model"] != "meadow-1" {
+		t.Errorf("config.json once Serve returned: %s", raw)
+	}
+}
