@@ -86,7 +86,15 @@ class SettingsPage extends StatelessWidget {
                     spacing: 10,
                     children: [
                       SizedBox(height: 30, child: name),
-                      Row(spacing: 8, children: actions),
+                      // Narrower still, they wrap rather than run off the
+                      // page's edge (the MCP page's Checking…, Check again
+                      // and Add server in a narrow window).
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: actions,
+                      ),
                     ],
                   )
                 : SizedBox(
