@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -24,14 +25,33 @@ import (
 	"github.com/afrase/nushi/internal/tools"
 )
 
-// fakeServerBin builds the servers feature's fake dev server.
+// fakeServer is the servers feature's fake dev server, built once for
+// the package's tests in a folder of its own, which TestMain removes.
+var fakeServer struct {
+	once     sync.Once
+	dir, bin string
+	err      error
+}
+
+// fakeServerBin is the fake dev server's program, built on the first
+// call.
 func fakeServerBin(t *testing.T) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "fakeserver")
-	if out, err := exec.Command("go", "build", "-o", bin, "../features/servers/testdata/fakeserver").CombinedOutput(); err != nil {
-		t.Fatalf("building the fake server: %v\n%s", err, out)
+	fakeServer.once.Do(func() {
+		if fakeServer.dir, fakeServer.err = os.MkdirTemp("", "nushi-e2e-fakeserver-"); fakeServer.err != nil {
+			return
+		}
+		bin := filepath.Join(fakeServer.dir, "fakeserver")
+		if out, err := exec.Command("go", "build", "-o", bin, "../features/servers/testdata/fakeserver").CombinedOutput(); err != nil {
+			fakeServer.err = fmt.Errorf("%w\n%s", err, out)
+			return
+		}
+		fakeServer.bin = bin
+	})
+	if fakeServer.err != nil {
+		t.Fatalf("building the fake server: %v", fakeServer.err)
 	}
-	return bin
+	return fakeServer.bin
 }
 
 // freePort is a port nothing listens on now, for a launch file. Another
