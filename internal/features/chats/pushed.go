@@ -91,7 +91,6 @@ func (s *Service) Pushed(chatID, folder, branch string) error {
 func (c *chat) recordPushLocked(branch string) {
 	now := time.Now()
 	c.saveLocked(func(s *model.ChatRecord) {
-		s.Pushed = slices.Clone(s.Pushed)
 		if i := slices.IndexFunc(s.Pushed, func(p model.BranchPush) bool { return p.Branch == branch }); i >= 0 {
 			s.Pushed[i].Last = now
 			return

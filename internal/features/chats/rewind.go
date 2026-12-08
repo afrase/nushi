@@ -124,7 +124,7 @@ func (s *Service) Rewind(ctx context.Context, chatID, itemID string) (model.Mess
 		c.cutCopyLocked(cut)
 		c.emitLocked(model.Event{ChatID: c.id, Config: slices.Clone(config)})
 		c.saveLocked(func(s *model.ChatRecord) {
-			s.Earlier = append(slices.Clip(s.Earlier), model.AgentSession{ID: s.SessionID, Folder: s.Folder})
+			s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder})
 			s.SessionID = next
 			if first { // a chat without messages again
 				s.Title, s.HasMessages = "", false

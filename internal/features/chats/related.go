@@ -840,7 +840,7 @@ func (c *chat) rewoundPointsLocked(steps []relatedStep) []model.RelatedWorktree 
 	}
 	list, moved := movePoints(c.record.RelatedWorktrees, steps, to)
 	if moved {
-		c.saveLocked(func(r *model.ChatRecord) { r.RelatedWorktrees = slices.Clone(list) })
+		c.saveLocked(func(r *model.ChatRecord) { r.RelatedWorktrees = list })
 	}
 	return list
 }

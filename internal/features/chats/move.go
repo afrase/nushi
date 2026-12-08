@@ -82,11 +82,11 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 		c.held = held
 		c.saveLocked(func(s *model.ChatRecord) {
 			if !fresh { // an empty session is just dropped, not something the chat had
-				s.Earlier = append(slices.Clip(s.Earlier), model.AgentSession{ID: s.SessionID, Folder: s.Folder})
+				s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder})
 			}
 			s.Folder, s.SessionID, s.Worktree, s.Scratch = folder, o.sid, wt, false
 			// Back in one it ran in before: it's the chat's own again.
-			s.EarlierWorktrees = slices.DeleteFunc(slices.Clone(s.EarlierWorktrees), func(e model.Worktree) bool { return wt != nil && e.Path == wt.Path })
+			s.EarlierWorktrees = slices.DeleteFunc(s.EarlierWorktrees, func(e model.Worktree) bool { return wt != nil && e.Path == wt.Path })
 			// Told where it is with the next prompt; a fresh chat's session starts there.
 			s.Moved, s.BranchFrom = !fresh, ""
 		})
@@ -109,7 +109,7 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 		if left := oldWT != nil && wt != oldWT && !oldWT.Found; left && (!fresh || s.inUse(c, oldWT.Path) || !s.dropWorktree(oldWT)) {
 			c.mu.Lock()
 			c.saveLocked(func(s *model.ChatRecord) { // it stays, with the work in it, until Delete
-				s.EarlierWorktrees = append(slices.Clip(s.EarlierWorktrees), *oldWT)
+				s.EarlierWorktrees = append(s.EarlierWorktrees, *oldWT)
 			})
 			c.mu.Unlock()
 		}

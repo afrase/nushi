@@ -201,9 +201,7 @@ func (c *chat) titleLocked(item, text string) {
 		if title == "" || i < 0 || c.halting {
 			return // none, unpinned meanwhile, or the chat is being deleted: its record isn't saved again
 		}
-		pins := slices.Clone(c.record.Pins)
-		pins[i].Title = title
-		c.saveLocked(func(s *model.ChatRecord) { s.Pins = pins })
+		c.saveLocked(func(s *model.ChatRecord) { s.Pins[i].Title = title })
 	}()
 }
 

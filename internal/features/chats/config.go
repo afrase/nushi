@@ -145,15 +145,13 @@ func (s *Service) SetConfig(ctx context.Context, chatID, id, value string) error
 	return s.remembered.SetPick(c.kind.Name, id, value)
 }
 
-// withPick is picks with id set to value: a new map, so the session's
-// stays as it was until it is saved.
+// withPick is picks with id set to value, made when picks is nil.
 func withPick(picks map[string]string, id, value string) map[string]string {
-	out := maps.Clone(picks)
-	if out == nil {
-		out = map[string]string{}
+	if picks == nil {
+		picks = map[string]string{}
 	}
-	out[id] = value
-	return out
+	picks[id] = value
+	return picks
 }
 
 // setConfig asks agent to change an option of session sid. The lock isn't
@@ -229,28 +227,19 @@ func (c *chat) configChangedLocked() {
 			}
 			c.modeLocked(s)
 			if c.agent != nil { // not a replay's
-				s.Picks = c.followedLocked(s.Picks)
+				c.followLocked(s.Picks)
 			}
 		})
 	}
 }
 
-// followedLocked is picks with each option the agent still has at its
-// current value: a new map, or picks itself when nothing changed.
-func (c *chat) followedLocked(picks map[string]string) map[string]string {
-	var out map[string]string
+// followLocked sets each of picks the agent still has to its current value.
+func (c *chat) followLocked(picks map[string]string) {
 	for id, value := range picks {
 		if i := configIndex(c.config, id); i >= 0 && c.config[i].Current != value {
-			if out == nil {
-				out = maps.Clone(picks)
-			}
-			out[id] = c.config[i].Current
+			picks[id] = c.config[i].Current
 		}
 	}
-	if out == nil {
-		return picks
-	}
-	return out
 }
 
 // modeLocked sets a session's mode to the chat's mode option's.
