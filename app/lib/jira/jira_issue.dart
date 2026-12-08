@@ -56,7 +56,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
 
   /// How fresh what shows is (ADR 0046): the daemon's copy from last
   /// time while Jira is asked as the pane opens, or the last answer once
-  /// a quiet poll failed.
+  /// an ask failed.
   late final _fresh = Freshness(() {
     if (mounted) setState(() {});
   })..asking = true;
@@ -70,7 +70,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
     super.initState();
     unawaited(_showKept());
     unawaited(_load());
-    _poll = viewPoll(() => issuePoll, () => unawaited(_load(quiet: true)));
+    _poll = viewPoll(() => issuePoll, () => unawaited(_load()));
   }
 
   @override
@@ -80,7 +80,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
     super.dispose();
   }
 
-  Future<void> _load({bool quiet = false}) async {
+  Future<void> _load() async {
     final n = ++_asked;
     try {
       final r = await widget.daemon.client.getJiraIssue(
@@ -95,10 +95,14 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
         });
       }
     } on Object catch (e) {
-      if (mounted && n == _asked && quiet) {
-        setState(() => _fresh.lastFailed = true);
-      } else if (mounted && n == _asked) {
-        setState(() => _error = errorText(e));
+      // What shows stays, its line saying it couldn't refresh and why on
+      // hover (a poll's, a Refresh's or the reload after a comment); with
+      // nothing shown, the error in its place.
+      if (mounted && n == _asked) {
+        setState(() {
+          _fresh.lastFailed = true;
+          _error = errorText(e);
+        });
       }
     } finally {
       // The latest ask's end, whoever started it: a Refresh's hold says
@@ -186,7 +190,9 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
     );
     // Only a copy kept or a failure has a line: an answer that's current
     // says nothing (ADR 0046).
-    final kept = _fresh.keptAt != null || _fresh.failed ? _fresh.line() : null;
+    final kept = _fresh.keptAt != null || _fresh.failed
+        ? _fresh.lineText(context, why: _error)
+        : null;
     return CopySelectionArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
@@ -194,15 +200,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
           if (kept != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _error == null
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: _fresh.lineText(context),
-                    )
-                  : Text(
-                      [kept, ?_error].join('\n'),
-                      style: theme.ui(t.crashed, size: 12),
-                    ),
+              child: Align(alignment: Alignment.centerLeft, child: kept),
             ),
           _header(theme, i),
           const SizedBox(height: 6),

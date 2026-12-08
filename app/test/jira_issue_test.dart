@@ -13,6 +13,7 @@ import 'package:nushi/jira/jira_issue.dart';
 import 'package:nushi/jira/jira_issue_parts.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
+import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
@@ -401,6 +402,34 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text("Couldn't refresh, as of just now"), findsOne);
+    await closeView(tester, d);
+  });
+
+  testWidgets('a Refresh that fails on an issue Jira answered says so in '
+      'its line, why on hover, and the issue stays', (tester) async {
+    var failing = false;
+    final (_, d, _) = await _open(
+      tester,
+      more: (input) => failing && input is GetJiraIssueRequest && !input.cached
+          ? Future<GetJiraIssueResponse>.error(Exception('offline'))
+          : null,
+    );
+    expect(find.textContaining('Updated'), findsNothing); // current
+    failing = true;
+    clock = () => fixtureNow.add(const Duration(minutes: 2));
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    await tester.pump(Waits.refreshShown);
+    await tester.pump();
+    expect(find.text("Couldn't refresh, as of 2m ago"), findsOne);
+    expect(find.byTooltip('Exception: offline'), findsOne);
+    expect(find.text('Log in with a passkey'), findsOne);
+    failing = false;
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    await tester.pump(Waits.refreshShown);
+    await tester.pump();
+    expect(find.textContaining("Couldn't refresh"), findsNothing);
     await closeView(tester, d);
   });
 
