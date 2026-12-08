@@ -289,15 +289,19 @@ lint-dart:
 # only in their file's order; go test prints the seed to run it again).
 # Git in the tests reads no config or ignore file of the user's: a global
 # excludes file (XDG_CONFIG_HOME's git/ignore) changed what git check-ignore
-# said in the tests' own repositories. A test that hangs (the tests wait
+# said in the tests' own repositories. XDG_CONFIG_HOME is an empty folder
+# in the temp folder (GOTESTCONFIG), outside the repository, made when
+# missing and kept for the next run; a run stops before its tests when a
+# test wrote in it, naming it. A test that hangs (the tests wait
 # with plain receives, no deadlines of their own) ends at 5 minutes, not
 # go test's 10, with every goroutine's stack showing where it stuck. Five
 # is over twice the longest package's longest recent run on CI's macOS
 # runner (features/chats: 81 to 124 s, 2026-11-26), whose speed halves on
 # a bad day: at 3 minutes such a day failed the build with nothing hung.
-GOTESTENV := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=$(CURDIR)/internal/testcheck/noconfig
+GOTESTCONFIG := cfg="$${TMPDIR:-/tmp}/nushi-test-config" && mkdir -p -m 700 "$$cfg" && { [ -z "$$(ls -A "$$cfg")" ] || { echo "$$cfg holds what a test wrote; look, then empty it"; exit 1; }; } &&
+GOTESTENV := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME="$$cfg"
 test-go:
-	$(GOTESTENV) go test -race -timeout 5m $(GOTESTFLAGS) ./...
+	$(GOTESTCONFIG) $(GOTESTENV) go test -race -timeout 5m $(GOTESTFLAGS) ./...
 
 # The Go tests a change touches, many times (tools/stress): the whole
 # suite of a package whose code, tests or fixtures it changes, and each
@@ -312,7 +316,7 @@ test-go:
 STRESS_BASE = $(if $(filter command line environment,$(origin BASE)),$(BASE),origin/main)
 stress:
 	@go build -o bin/stress ./tools/stress
-	@$(GOTESTENV) bin/stress -base '$(STRESS_BASE)' $(STRESSFLAGS)
+	@$(GOTESTCONFIG) $(GOTESTENV) bin/stress -base '$(STRESS_BASE)' $(STRESSFLAGS)
 
 # Whether a fix names its twins (tools/twins, docs/agents/conventions.md's
 # Twins): the commits from the merge base with BASE (origin/main unless
@@ -331,13 +335,13 @@ twins:
 N ?= 5
 stress-all:
 	@go build -o bin/stress ./tools/stress
-	@$(GOTESTENV) bin/stress -all -count '$(N)' $(STRESSFLAGS)
+	@$(GOTESTCONFIG) $(GOTESTENV) bin/stress -all -count '$(N)' $(STRESSFLAGS)
 
 # tools/stress/times.tsv anew from one run of every package with -race,
 # all at once as test-go runs them: after the suite's times have moved.
 stress-timings:
 	@mkdir -p bin
-	$(GOTESTENV) go test -race -count=1 -json ./... > bin/stress-times.json
+	$(GOTESTCONFIG) $(GOTESTENV) go test -race -count=1 -json ./... > bin/stress-times.json
 	go run ./tools/stress -timings bin/stress-times.json
 
 # sumi's widget test folders that also run in Chrome, those that exist:
