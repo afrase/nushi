@@ -103,7 +103,7 @@ void main() {
     );
     final cp = ChatPull.of(d, d.chats['c']!);
     expect(cp.pull?.item.title, _title);
-    expect(cp.keptAt, fixtureNow.subtract(const Duration(minutes: 2)));
+    expect(cp.fresh.keptAt, fixtureNow.subtract(const Duration(minutes: 2)));
     d.dispose();
   }, variant: onMac);
 
@@ -125,7 +125,7 @@ void main() {
           : null,
     );
     final cp = ChatPull.of(d, d.chats['c']!);
-    expect(cp.keptAt, isNotNull); // the tab's ask failed: the copy stays
+    expect(cp.fresh.keptAt, isNotNull); // the tab's ask failed: the copy stays
     offline = false;
     final got = await cp.whole(
       tester.element(find.text(_title).first),

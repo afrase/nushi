@@ -220,23 +220,23 @@ class _GitHubViewState extends State<GitHubView>
       if (n != asked || !mounted) return;
       setState(() {
         _show(key, r);
-        cachedAt = null;
-        okAt = r.atMs == 0
-            ? clock()
-            : DateTime.fromMillisecondsSinceEpoch(r.atMs.toInt());
-        failed = false;
+        fresh.ok(
+          r.atMs == 0
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(r.atMs.toInt()),
+        );
         _error = r.stale.isEmpty ? null : r.stale;
       });
     } on Object catch (e) {
       if (n == asked && mounted && quiet) {
         // The last answer stays, saying it's from then: only when what
         // shows is this filter's (another's time isn't its).
-        if (shown == key) setState(keepLastAnswer);
+        if (shown == key) setState(() => fresh.lastFailed = true);
       } else if (n == asked && mounted) {
         setState(() {
           // Another filter's rows aren't what this one asked for.
           if (shown != key) _inbox = shown = null;
-          failed = false;
+          fresh.lastFailed = false;
           _error = errorText(e);
         });
       }
@@ -255,7 +255,7 @@ class _GitHubViewState extends State<GitHubView>
       if (n != asked || !mounted || !loading || r.atMs == 0) return;
       setState(() {
         _show(key, r);
-        cachedAt = DateTime.fromMillisecondsSinceEpoch(r.atMs.toInt());
+        fresh.keptAt = DateTime.fromMillisecondsSinceEpoch(r.atMs.toInt());
       });
     } on Object {
       // Nothing kept: GitHub's answer decides.
@@ -374,9 +374,7 @@ class _GitHubViewState extends State<GitHubView>
             onDays: _setDays,
             // A pull request's page says its own (one line a screen);
             // this one is the list's behind it.
-            loading: !_pageOpen && loading,
-            updated: _pageOpen ? null : cachedAt,
-            failed: !_pageOpen && failed,
+            fresh: _pageOpen ? null : fresh,
             onHost: (h) {
               setState(() {
                 _host = h;

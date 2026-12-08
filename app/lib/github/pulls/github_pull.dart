@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/kept_scrolls.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -92,21 +93,18 @@ class GitHubPullPane extends StatefulWidget {
 
 class _GitHubPullPaneState extends State<GitHubPullPane> {
   /// What shows in the GitHub view: the pull request read last (kept from
-  /// before, from [_keptAt], until the first answer), else nothing yet
-  /// (the skeleton). In a chat's tab its [GitHubPullPane.source]'s.
-  late GitHubPull? _pull = _kept?.$2;
-  late final (DateTime, GitHubPull)? _kept = widget.source == null
-      ? cachedPull(widget.ref)
-      : null;
-  late DateTime? _keptAt = _kept?.$1;
-  bool _asking = true;
+  /// before, from [_fresh]'s keptAt, until the first answer), else nothing
+  /// yet (the skeleton). In a chat's tab its [GitHubPullPane.source]'s.
+  GitHubPull? _pull;
   String? _error;
   ViewPoll? _poll;
 
-  /// When GitHub last answered, and whether the quiet poll after it
-  /// failed: what shows is then that answer, "as of" its time (ADR 0046).
-  DateTime? _okAt;
-  bool _failed = false;
+  /// How fresh the page is in the GitHub view (ADR 0046): the copy kept
+  /// from before, GitHub's last answer, a failed ask, a Refresh's hold.
+  /// In a chat's tab its source's.
+  late final _fresh = Freshness(() {
+    if (mounted) setState(() {});
+  })..asking = true;
   late PullSection _tab = _tabOf(_refKey) ?? PullSection.overview;
   String get _refKey =>
       '${widget.ref.host} ${widget.ref.repo} ${widget.ref.number}';
@@ -129,6 +127,12 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
   @override
   void initState() {
     super.initState();
+    if (widget.source == null) {
+      if (cachedPull(widget.ref) case (final at, final p)) {
+        _pull = p;
+        _fresh.keptAt = at;
+      }
+    }
     if (widget.source case final s?) {
       // Read whole while the tab shows (ADR 0140): asked as it opens,
       // unless it was a moment ago.
@@ -158,25 +162,10 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
     widget.refreshes?.addListener(_refreshed);
   }
 
-  /// The bar's Refresh (or ⌘R) under way: another press while it asks
-  /// joins it, as the chat's tab's does, rather than asking again.
-  Future<void>? _refreshing;
-
-  /// The bar's Refresh still shown working: the line is busy for
+  /// The bar's Refresh (or ⌘R): asked now, the line busy for
   /// [Waits.refreshShown] at least, as the chat's tab's is; another press
-  /// in that time changes nothing.
-  Timer? _shown;
-
-  void _refreshed() {
-    if (_shown != null) return;
-    setState(
-      () => _shown = Timer(Waits.refreshShown, () {
-        setState(() => _shown = null);
-      }),
-    );
-    if (_refreshing != null) return;
-    _refreshing = _load().whenComplete(() => _refreshing = null);
-  }
+  /// meanwhile changes nothing.
+  void _refreshed() => unawaited(_fresh.refreshAsked(_load));
 
   void _changed() => setState(() {});
 
@@ -195,7 +184,7 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
     _redraw.removeListener(_changed);
     minuteClock.removeListener(_changed);
     widget.refreshes?.removeListener(_refreshed);
-    _shown?.cancel();
+    _fresh.endHold();
     _poll?.cancel();
     _scroll.dispose();
     _commits.dispose();
@@ -217,7 +206,7 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
   Future<void> _load({bool quiet = false}) async {
     final n = ++_asked;
     // Its line says so (", refreshing"); true already as it opens.
-    if (!_asking) setState(() => _asking = true);
+    if (!_fresh.asking) setState(() => _fresh.asking = true);
     try {
       final r = await widget.daemon.client.getGitHubPull(
         GetGitHubPullRequest(ref: widget.ref, quiet: quiet),
@@ -227,9 +216,7 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
       if (mounted) {
         setState(() {
           _pull = r.pull;
-          _keptAt = null;
-          _okAt = clock();
-          _failed = false;
+          _fresh.ok();
           _error = null;
         });
       }
@@ -238,16 +225,15 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
         // A failed ask (a poll or the bar's Refresh) keeps what shows,
         // saying it's from then, as the chat's tab does.
         setState(() {
-          _keptAt ??= _okAt;
-          _failed = _keptAt != null;
+          _fresh.lastFailed = true;
           _error = errorText(e); // the failure line's tooltip, else shown
         });
       } else if (mounted && n == _asked) {
         setState(() => _error = errorText(e));
       }
     } finally {
-      if (mounted && n == _asked && _asking) {
-        setState(() => _asking = false);
+      if (mounted && n == _asked && _fresh.asking) {
+        setState(() => _fresh.asking = false);
       }
       if (mounted && n == _asked) _poll?.again();
     }
@@ -319,23 +305,9 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final (
-      pull,
-      keptAt,
-      readAt,
-      asking,
-      error,
-      failed,
-    ) = switch (widget.source) {
-      final s? => (s.pull, s.keptAt, s.readAt, s.busy, s.error, s.failed),
-      null => (
-        _pull,
-        _keptAt,
-        _keptAt ?? _okAt,
-        _asking || _shown != null,
-        _error,
-        _failed,
-      ),
+    final (pull, fresh, error) = switch (widget.source) {
+      final s? => (s.pull, s.fresh, s.error),
+      null => (_pull, _fresh, _error),
     };
     final p = pull;
     if (p == null) {
@@ -389,7 +361,13 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
                   // How fresh it is, always (docs/design.md's state cues):
                   // "Updated 2m ago", ", refreshing" while it's asked, the
                   // failure's line once an ask failed.
-                  if (updatedLine(readAt, loading: asking, failed: failed)
+                  if (fresh.lineText(
+                        context,
+                        always: true,
+                        why: error,
+                        size: 11.5,
+                        key: const ValueKey('pull-kept'),
+                      )
                       case final line?)
                     column(
                       Align(
@@ -398,14 +376,7 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
                           mainAxisSize: MainAxisSize.min,
                           spacing: 2,
                           children: [
-                            Flexible(
-                              child: _fresh(
-                                context,
-                                line,
-                                failed && !asking,
-                                error,
-                              ),
-                            ),
+                            Flexible(child: line),
                             // The tab has no bar: its Refresh is here
                             // (the GitHub view's is in its bar).
                             if (widget.source case final s?) _refreshButton(s),
@@ -422,9 +393,9 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
                       titleKey: _title,
                       actions: actions(),
                     ),
-                    top: readAt == null ? 24 : (_inChat ? 0 : 4),
+                    top: fresh.readAt == null ? 24 : (_inChat ? 0 : 4),
                   ),
-                  if (error case final e? when !failed)
+                  if (error case final e? when !fresh.failed)
                     column(
                       Text(
                         'Not current: $e',
@@ -509,7 +480,9 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
                         mergeKey: _mergeKey,
                         threadKeys: _threadKey,
                         reviewKeys: _reviewKey,
-                        stale: keptAt != null,
+                        // A copy from before (in the GitHub view, one a
+                        // failed ask kept too) offers no merge.
+                        stale: fresh.keptAt != null || !_inChat && fresh.failed,
                         sideTop: _inChat
                             ? null
                             : ItemChats(widget.daemon, p.item.ref),
@@ -543,19 +516,6 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
     tooltip: withKey('Refresh', cmdLabel(LogicalKeyboardKey.keyR)),
     onTap: s.refreshAsked,
   );
-
-  /// The page's line ([updatedLine]), spinning while it's asked; a failed
-  /// one says why on hover.
-  Widget _fresh(BuildContext context, String line, bool failed, String? why) {
-    final text = updatedText(
-      context,
-      line,
-      failed: failed,
-      size: 11.5,
-      key: const ValueKey('pull-kept'),
-    );
-    return failed && why != null ? tooltip(context, why, text) : text;
-  }
 
   /// The bar's buttons: Start work (the GitHub view), Submit review.
   List<Widget> _actions(BuildContext context, GitHubPull p) {

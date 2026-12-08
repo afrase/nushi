@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -50,14 +51,12 @@ class GitHubBar extends StatelessWidget {
     required this.onOwners,
     required this.onHidden,
     required this.onDays,
-    required this.loading,
+    required this.fresh,
     required this.onHost,
     required this.onKnown,
     required this.onRefresh,
     required this.onClose,
     super.key,
-    this.updated,
-    this.failed = false,
   });
 
   final List<GitHubHost> hosts;
@@ -70,11 +69,10 @@ class GitHubBar extends StatelessWidget {
   final ValueChanged<List<String>> onOwners;
   final ValueChanged<List<String>> onHidden;
   final ValueChanged<int> onDays;
-  final bool loading;
-  final DateTime? updated;
 
-  /// The last quiet poll failed: [updated] is the last answer's time.
-  final bool failed;
+  /// How fresh the inbox is, left of Refresh; null while a page shows,
+  /// which says its own.
+  final Freshness? fresh;
   final ValueChanged<String> onHost;
   final ValueChanged<bool> onKnown;
   final VoidCallback onRefresh;
@@ -143,18 +141,13 @@ class GitHubBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (updatedLine(updated, loading: loading, failed: failed)
-              case final line?)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: updatedText(
+          if (fresh?.lineText(
                 context,
-                line,
-                failed: failed && !loading,
                 // Narrow, the filters keep their room.
                 short: MediaQuery.sizeOf(context).width < 1000,
-              ),
-            ),
+              )
+              case final line?)
+            Padding(padding: const EdgeInsets.only(right: 8), child: line),
           IconTap(
             Icons.refresh,
             tooltip: withKey('Refresh', cmdLabel(LogicalKeyboardKey.keyR)),

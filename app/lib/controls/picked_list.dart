@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/start_work_row.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -49,19 +50,19 @@ mixin PickedList<W extends StatefulWidget, T> on State<W> {
   /// Which ask is the latest: an older one's answer is dropped.
   int asked = 0;
 
+  /// How fresh the list that shows is (ADR 0046): when the service said
+  /// what the daemon kept from last time (shown while it's asked), when
+  /// the last answer came, and whether the quiet poll after it failed.
+  late final fresh = Freshness(() {
+    if (mounted) setState(() {});
+  });
+
   /// An ask that shows (not the quiet poll) is under way.
-  bool loading = false;
+  bool get loading => fresh.asking;
+  set loading(bool on) => fresh.asking = on;
 
-  /// Which list shows (the view's key of what it asked), and when the
-  /// service said so if it's what the daemon kept from last time (shown
-  /// while it's asked).
+  /// Which list shows (the view's key of what it asked).
   String? shown;
-  DateTime? cachedAt;
-
-  /// When the last answer came, and whether the quiet poll after it
-  /// failed: what shows is then that answer, "as of" its time.
-  DateTime? okAt;
-  bool failed = false;
 
   /// The skeleton shows: a load has gone on a while with nothing to show.
   bool get slow => _slow.slow;
@@ -102,6 +103,7 @@ mixin PickedList<W extends StatefulWidget, T> on State<W> {
   void dispose() {
     daemon.removeListener(_settingsShut);
     sourcesAgain.cancel();
+    fresh.endHold();
     _slow.dispose();
     listFocus.dispose();
     viewFocus.dispose();
@@ -116,13 +118,6 @@ mixin PickedList<W extends StatefulWidget, T> on State<W> {
       _slow.stop();
     });
     _slow.start(still: () => n == asked && loading);
-  }
-
-  /// A quiet ask failed: the last answer stays, saying it's from then
-  /// (ADR 0046). Call in setState.
-  void keepLastAnswer() {
-    cachedAt ??= okAt;
-    failed = cachedAt != null;
   }
 
   /// Moves the pick [by] rows, keeping it in view.

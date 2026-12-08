@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:nushi/controls/ask_text.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -106,24 +107,18 @@ class JiraBar extends StatelessWidget {
   const new({
     required this.sites,
     required this.site,
-    required this.loading,
+    required this.fresh,
     required this.onSite,
     required this.onRefresh,
     required this.onClose,
     super.key,
-    this.updated,
-    this.failed = false,
   });
 
   final List<JiraSite> sites;
   final JiraSite? site;
-  final bool loading;
 
-  /// When Jira said what shows, if it's what was kept from last time.
-  final DateTime? updated;
-
-  /// The last quiet poll failed: [updated] is the last answer's time.
-  final bool failed;
+  /// How fresh the list is: its line, left of Refresh.
+  final Freshness fresh;
   final void Function(String? id) onSite;
   final VoidCallback onRefresh;
   final VoidCallback onClose;
@@ -166,12 +161,8 @@ class JiraBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (updatedLine(updated, loading: loading, failed: failed)
-              case final line?)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: updatedText(context, line, failed: failed && !loading),
-            ),
+          if (fresh.lineText(context) case final line?)
+            Padding(padding: const EdgeInsets.only(right: 8), child: line),
           IconTap(
             Icons.refresh,
             tooltip: withKey('Refresh', cmdLabel(LogicalKeyboardKey.keyR)),

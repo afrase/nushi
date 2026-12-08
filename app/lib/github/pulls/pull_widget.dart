@@ -132,7 +132,7 @@ class _Rows extends StatelessWidget {
       );
     }
     // Kept from before while it's asked: says when it was read.
-    final kept = cp.keptAt;
+    final kept = cp.fresh.keptAt;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

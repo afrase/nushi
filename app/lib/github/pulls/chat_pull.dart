@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -47,45 +48,24 @@ class ChatPull extends ChangeNotifier {
 
   /// The linked pull request whole; null until asked, or with none. Until
   /// the first ask answers, what was read last (`pull_cache.dart`), from
-  /// [keptAt].
+  /// [fresh]'s keptAt.
   GitHubPull? pull;
 
-  /// When the pull request showing was read, while it's the one kept
-  /// from before (null once asked).
-  DateTime? keptAt;
+  /// How fresh the tab's pull request is (ADR 0046), as its line says it
+  /// ("Updated 2m ago"): the copy kept from before (keptAt, which may be
+  /// days old), GitHub's last answer (okAt), whether the last ask for it
+  /// failed ([error] says why), whether it's asked ([asking]) and a
+  /// Refresh's hold: the line says it's refreshing while either runs.
+  late final fresh = Freshness(notifyListeners);
 
   /// Whether it's being asked for now.
   bool get asking => _asking != null;
 
-  /// Whether the tab's line says it's refreshing: while it's asked, and
-  /// for [Waits.refreshShown] at least after a Refresh the user asked for
-  /// ([refreshAsked]).
-  bool get busy => asking || _shown != null;
-
-  /// A Refresh the user asked for, while it's still shown working.
-  Timer? _shown;
-
   /// The tab's Refresh and ⌘R: asked now (or the ask under way joined),
   /// its line busy for [Waits.refreshShown] at least. Another press in
-  /// that time changes nothing.
-  void refreshAsked() {
-    if (_shown != null) return;
-    _shown = Timer(Waits.refreshShown, () {
-      _shown = null;
-      notifyListeners();
-    });
-    notifyListeners();
-    unawaited(refresh());
-  }
-
-  /// When the pull request showing was read: the copy kept from before
-  /// ([keptAt]) or GitHub's last answer; null with none. The tab says it
-  /// ("Updated 2m ago").
-  DateTime? get readAt => keptAt ?? _wholeAt;
-
-  /// The last ask for the tab's pull request failed: what shows is from
-  /// [readAt] ("Couldn't refresh, as of 2m ago"), [error] says why.
-  bool failed = false;
+  /// that time changes nothing. The tab's button doesn't wait on it: the
+  /// line beside it says so.
+  void refreshAsked() => unawaited(fresh.refreshAsked(refresh));
 
   /// What was read last of the linked pull request, until it's asked.
   void _seed() {
@@ -93,7 +73,7 @@ class ChatPull extends ChangeNotifier {
     if (pull != null || l == null) return;
     if (cachedPull(l.asRef) case (final at, final p)) {
       pull = p;
-      keptAt = at;
+      fresh.keptAt = at;
     }
   }
 
@@ -102,7 +82,6 @@ class ChatPull extends ChangeNotifier {
 
   int _followers = 0;
   int _tabs = 0;
-  DateTime? _wholeAt;
   Timer? _timer;
   Timer? _soon;
   AppLifecycleListener? _front;
@@ -114,7 +93,15 @@ class ChatPull extends ChangeNotifier {
   /// tool call opened or merged while the chat showed, by the call's id;
   /// dropped once it no longer shows, never saved.
   final Map<String, LivePull> live = {};
-  Future<void>? _asking;
+  Future<void>? _underWay;
+
+  /// The ask under way; the tab's line says it ([fresh]'s asking).
+  Future<void>? get _asking => _underWay;
+  set _asking(Future<void>? a) {
+    _underWay = a;
+    fresh.asking = a != null;
+  }
+
   DateTime? _asked;
   int _rechecks = 0;
 
@@ -153,9 +140,11 @@ class ChatPull extends ChangeNotifier {
   /// its time, its failure) is its.
   void _forgetWhole() {
     pull = null;
-    keptAt = null;
-    _wholeAt = null;
-    failed = false;
+    // A Refresh's hold stays: the ask it waits on is the new one's.
+    fresh
+      ..okAt = null
+      ..keptAt = null
+      ..lastFailed = false;
   }
 
   /// [link]'s pull request as a row shows it (GetGitHubItems').
@@ -174,7 +163,7 @@ class ChatPull extends ChangeNotifier {
   GitHubPull? held(GitHubLink link) {
     final l = current;
     return _readsWhole &&
-            keptAt == null &&
+            fresh.keptAt == null &&
             l != null &&
             pullKey(l) == pullKey(link)
         ? pull
@@ -183,8 +172,8 @@ class ChatPull extends ChangeNotifier {
 
   /// [link]'s pull request whole, for Fix checks, Merge…, Clean up…: the
   /// tab's when it shows that one read current (on its timer; never the
-  /// copy kept from before, [keptAt], which may be days old), else asked
-  /// of GitHub now; null, said under [context] (none: unsaid, a read
+  /// copy kept from before, [fresh]'s keptAt, which may be days old), else
+  /// asked of GitHub now; null, said under [context] (none: unsaid, a read
   /// behind what shows already), when it can't be.
   Future<GitHubPull?> whole(BuildContext? context, GitHubLink link) async {
     if (held(link) case final p?) return p;
@@ -261,9 +250,9 @@ class ChatPull extends ChangeNotifier {
   }
 
   bool get _wholeFresh {
-    final at = _wholeAt;
+    final at = fresh.okAt;
     return pull != null &&
-        keptAt == null &&
+        fresh.keptAt == null &&
         at != null &&
         clock().difference(at) < const Duration(seconds: 10);
   }
@@ -285,7 +274,7 @@ class ChatPull extends ChangeNotifier {
         await _readWhole(false);
       } on Object catch (e) {
         error = errorText(e);
-        failed = true;
+        fresh.lastFailed = true;
         _back.failed(e);
       }
     }();
@@ -330,8 +319,7 @@ class ChatPull extends ChangeNotifier {
     _front = null;
     _soon?.cancel();
     _timer?.cancel();
-    _shown?.cancel();
-    _shown = null;
+    fresh.endHold();
     _back.cancel();
   }
 
@@ -447,7 +435,7 @@ class ChatPull extends ChangeNotifier {
       final l = current;
       if (l == null) {
         pull = null;
-        keptAt = null;
+        fresh.keptAt = null;
       } else if (_readsWhole) {
         await _readWhole(quiet);
       }
@@ -455,7 +443,7 @@ class ChatPull extends ChangeNotifier {
     } on Object catch (e) {
       error = errorText(e);
       // What the tab shows wasn't read again.
-      if (_readsWhole) failed = true;
+      if (_readsWhole) fresh.lastFailed = true;
       _back.failed(e);
     }
   }
@@ -469,9 +457,7 @@ class ChatPull extends ChangeNotifier {
       GetGitHubPullRequest(ref: ref, quiet: quiet),
     );
     pull = r.pull;
-    keptAt = null;
-    _wholeAt = clock();
-    failed = false;
+    fresh.ok();
     keepPull(ref, r.pull);
     PullStates.of(daemon).put(r.pull);
     _recheck(r.pull);

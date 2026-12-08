@@ -377,6 +377,33 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('a poll that overtakes a Refresh and fails says so once the '
+      "Refresh's hold ends, never refreshing for good", (tester) async {
+    Completer<GetJiraIssueResponse>? hang;
+    var failing = false;
+    final (_, d, _) = await _open(
+      tester,
+      more: (input) => input is GetJiraIssueRequest && !input.cached
+          ? hang?.future ??
+                (failing
+                    ? Future<GetJiraIssueResponse>.error(Exception('offline'))
+                    : null)
+          : null,
+    );
+    final refresh = hang = Completer();
+    await tester.tap(find.byTooltip('Refresh'));
+    hang = null;
+    failing = true;
+    await tester.pump(issuePoll); // the poll overtakes it, and fails
+    await tester.pump();
+    expect(find.text('Updated just now, refreshing'), findsOne);
+    refresh.complete(GetJiraIssueResponse(issue: _issue())); // dropped
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("Couldn't refresh, as of just now"), findsOne);
+    await closeView(tester, d);
+  });
+
   testWidgets('a move picked from the status menu says it past a moment, '
       'and a second pick waits for it', (tester) async {
     final hold = Completer<TransitionJiraIssueResponse>();

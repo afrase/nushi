@@ -18,7 +18,6 @@ import 'package:nushi/jira/jira_view_parts.dart';
 import 'package:nushi/keys/keys.dart';
 import 'package:nushi/native/back_swipe.dart';
 import 'package:nushi/settings/settings.dart';
-import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/window/token_notices.dart';
 import 'package:nushi/window/top_notices.dart';
@@ -227,8 +226,9 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
       setState(() {
         _tasks = const [];
         _error = null;
-        shown = cachedAt = null;
-        loading = failed = false;
+        shown = null;
+        fresh.clear();
+        loading = false;
       });
       return;
     }
@@ -274,12 +274,10 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
               ),
         ]);
         if (stale) {
-          keepLastAnswer();
+          fresh.lastFailed = true;
           if (_error != null) _error = _whyFailed(failing);
         } else {
-          cachedAt = null;
-          okAt = clock();
-          failed = false;
+          fresh.ok();
           _error = _whyFailed(failing);
         }
         loading = false;
@@ -290,14 +288,14 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
     if (quiet) {
       // The last answer stays, saying it's from then (ADR 0046): only
       // when what shows is this list's (another's time isn't its).
-      if (shown == key) setState(keepLastAnswer);
+      if (shown == key) setState(() => fresh.lastFailed = true);
     } else {
       setState(() {
         if (shown != key) {
           _tasks = const [];
-          shown = cachedAt = null;
+          shown = fresh.keptAt = null;
         }
-        failed = false;
+        fresh.lastFailed = false;
         _error = on.length == 1 ? errorText(e) : _whyFailed(failing);
       });
     }
@@ -355,7 +353,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
     if (n != asked || !mounted || !loading || at.isEmpty) return;
     setState(() {
       _show(key, on, got);
-      cachedAt = DateTime.fromMillisecondsSinceEpoch(at.reduce(min));
+      fresh.keptAt = DateTime.fromMillisecondsSinceEpoch(at.reduce(min));
     });
   }
 
@@ -481,9 +479,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
           JiraBar(
             sites: sites ?? const [],
             site: _every ? null : site,
-            loading: loading,
-            updated: cachedAt,
-            failed: failed,
+            fresh: fresh,
             onSite: (id) {
               setState(() {
                 _all = id == null;

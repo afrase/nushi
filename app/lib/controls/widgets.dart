@@ -406,7 +406,8 @@ const couldNotRefresh = "Couldn't refresh";
 /// request's page): muted, or once a quiet poll [failed] in the failure's
 /// ink after its mark, so "Couldn't refresh" never reads as a plain time
 /// (docs/design.md: a state cue is unmistakable); [short] (a narrow bar)
-/// says only that, the whole line on hover. A spinner goes before it
+/// says only that, the whole line on hover, and [why] (the error) is on
+/// hover too, under it. A spinner goes before it
 /// while it's asked ([BusyWords]: "Loading…", or kept and ", refreshing"),
 /// so a load or a refresh, the user's or a quiet poll's, always shows.
 Widget updatedText(
@@ -414,6 +415,7 @@ Widget updatedText(
   String line, {
   required bool failed,
   bool short = false,
+  String? why,
   double size = 12,
   Key? key,
 }) {
@@ -445,7 +447,8 @@ Widget updatedText(
       ),
     ],
   );
-  return short ? tooltip(context, line, shown) : shown;
+  final tip = [if (short) line, ?why].join('\n');
+  return tip.isEmpty ? shown : tooltip(context, tip, shown);
 }
 
 /// A line above the list: a problem, or what shows is old. [margin] sets

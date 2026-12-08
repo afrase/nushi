@@ -1,0 +1,137 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/text/clock.dart';
+
+/// ADR 0046's "kept, as of" for one thing that shows (a list, an issue, a
+/// pull request): when it was read, whether it is a copy kept from
+/// before, whether the last ask failed, and a Refresh's least time shown
+/// ([Waits.refreshShown]). Not a read: who asks, which ask is the latest,
+/// what an answer replaces and the error's words stay with its holder,
+/// which sets these inside its own setState (or before its
+/// notifyListeners), as it did the fields they replace.
+final class Freshness {
+  /// Takes the holder's redraw (mounted-guarded), which only a Refresh's
+  /// hold starting and ending calls.
+  new(this._changed);
+
+  final VoidCallback _changed;
+
+  /// When the last answer came.
+  DateTime? okAt;
+
+  /// When the copy kept from before that shows was read (a daemon's or the
+  /// app's cache), until an answer replaces it. Set as the copy shows; a
+  /// failure already said stays, since the copy is no answer.
+  DateTime? keptAt;
+
+  /// The last ask failed. Once something shows ([failed]), what shows is
+  /// from [readAt].
+  bool lastFailed = false;
+
+  /// An ask under way the line says (the holder sets it, and the latest
+  /// ask's end clears it, whoever started it).
+  bool asking = false;
+
+  Completer<void>? _hold;
+  Timer? _timer;
+
+  /// When what shows was read: the copy kept from before, else the last
+  /// answer; null with neither.
+  DateTime? get readAt => keptAt ?? okAt;
+
+  /// The last ask failed with something showing: it says when it's from.
+  bool get failed => lastFailed && readAt != null;
+
+  /// A Refresh the user asked for is still shown working.
+  bool get holding => _hold != null;
+
+  /// The line says it's asked: an ask is under way, or a Refresh holds.
+  bool get busy => asking || holding;
+
+  /// An answer came, read [at] (now when the service doesn't say).
+  void ok([DateTime? at]) {
+    okAt = at ?? clock();
+    keptAt = null;
+    lastFailed = false;
+  }
+
+  /// Another thing shows (a list, a host, a pull request): nothing of the
+  /// one before is its, and a Refresh's hold ends.
+  void clear() {
+    okAt = keptAt = null;
+    lastFailed = false;
+    endHold();
+  }
+
+  /// A Refresh (or ⌘R) the user asked for: [ask] (which never throws; its
+  /// holder catches and says its own error) runs now, and the line is busy
+  /// until it ends and [Waits.refreshShown] has passed, so one that
+  /// changed nothing still shows it ran. The Future ends then, for the
+  /// control that waits on it. A press meanwhile returns the same Future
+  /// and asks nothing.
+  Future<void> refreshAsked(Future<void> Function() ask) {
+    if (_hold case final h?) return h.future;
+    final h = _hold = Completer<void>();
+    final shown = Completer<void>();
+    _timer = Timer(Waits.refreshShown, shown.complete);
+    _changed();
+    unawaited(() async {
+      try {
+        await Future.wait([ask(), shown.future]);
+      } on Object {
+        // The holder's ask says its own error.
+      }
+      if (!identical(_hold, h)) return; // ended meanwhile ([endHold])
+      _hold = _timer = null;
+      h.complete();
+      _changed();
+    }());
+    return h.future;
+  }
+
+  /// Ends a Refresh's hold now, its Future with it, without a redraw: the
+  /// view went, or another thing shows.
+  void endHold() {
+    _timer?.cancel();
+    _timer = null;
+    final h = _hold;
+    _hold = null;
+    if (h != null && !h.isCompleted) h.complete();
+  }
+
+  /// The line ([updatedLine]): a list and Jira's issue say only a copy
+  /// kept or a failure; with [always] (a page read from GitHub) every
+  /// time it was read.
+  String? line({bool always = false}) => updatedLine(
+    always || failed ? readAt : keptAt,
+    loading: busy,
+    failed: failed,
+  );
+
+  /// [line] as it shows ([updatedText]), or null with none: [short] (a
+  /// narrow bar) says only "Couldn't refresh"; [why] (the error) on hover
+  /// once failed.
+  Widget? lineText(
+    BuildContext context, {
+    bool always = false,
+    bool short = false,
+    String? why,
+    double size = 12,
+    Key? key,
+  }) {
+    final line = this.line(always: always);
+    if (line == null) return null;
+    return updatedText(
+      context,
+      line,
+      failed: failed && !busy,
+      short: short,
+      why: why,
+      size: size,
+      key: key,
+    );
+  }
+}

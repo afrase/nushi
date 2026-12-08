@@ -4,6 +4,7 @@ import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/new_chat.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -53,19 +54,12 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
   String? _error;
   ViewPoll? _poll;
 
-  /// When Jira said what shows, while it's what the daemon kept from last
-  /// time; [_refreshing] while Jira is asked.
-  DateTime? _cachedAt;
-  bool _refreshing = true;
-
-  /// Whether a Refresh the user asked for holds [_refreshing] its least
-  /// time ([_refresh]).
-  bool _holding = false;
-
-  /// When Jira last answered, and whether the quiet poll after it failed:
-  /// what shows is then that answer, "as of" its time (ADR 0046).
-  DateTime? _okAt;
-  bool _failed = false;
+  /// How fresh what shows is (ADR 0046): the daemon's copy from last
+  /// time while Jira is asked as the pane opens, or the last answer once
+  /// a quiet poll failed.
+  late final _fresh = Freshness(() {
+    if (mounted) setState(() {});
+  })..asking = true;
 
   /// The newest [_load]'s number: an older answer (a poll overtaken by the
   /// reload after a post) is dropped.
@@ -82,6 +76,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
   @override
   void dispose() {
     _poll?.cancel();
+    _fresh.endHold();
     super.dispose();
   }
 
@@ -96,24 +91,20 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
           _issue = r.issue;
           _writes = r.agentWrites;
           _error = null;
-          _cachedAt = null;
-          _okAt = clock();
-          _failed = false;
+          _fresh.ok();
         });
       }
     } on Object catch (e) {
       if (mounted && n == _asked && quiet) {
-        setState(() {
-          _cachedAt ??= _okAt;
-          _failed = _cachedAt != null;
-        });
+        setState(() => _fresh.lastFailed = true);
       } else if (mounted && n == _asked) {
         setState(() => _error = errorText(e));
       }
     } finally {
-      // A Refresh the user asked for keeps it a moment longer (_refresh).
-      if (mounted && n == _asked && !_holding) {
-        setState(() => _refreshing = false);
+      // The latest ask's end, whoever started it: a Refresh's hold says
+      // the rest ([_refresh]).
+      if (mounted && n == _asked && _fresh.asking) {
+        setState(() => _fresh.asking = false);
       }
     }
   }
@@ -121,14 +112,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
   /// Refresh: asked now, the line saying so ("refreshing") until Jira
   /// answers, and for [Waits.refreshShown] at least, so one that changed
   /// nothing still shows it ran (docs/design.md's Waits).
-  Future<void> _refresh() async {
-    final n = _asked + 1;
-    setState(() => _refreshing = _holding = true);
-    await Future.wait([_load(), Future<void>.delayed(Waits.refreshShown)]);
-    _holding = false;
-    // Not when a later load is the one showing.
-    if (mounted && n == _asked) setState(() => _refreshing = false);
-  }
+  Future<void> _refresh() => _fresh.refreshAsked(_load);
 
   /// Shows the issue as the daemon kept it from last time, until Jira
   /// answers.
@@ -145,7 +129,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
       setState(() {
         _issue = r.issue;
         _writes = r.agentWrites;
-        _cachedAt = DateTime.fromMillisecondsSinceEpoch(r.atMs.toInt());
+        _fresh.keptAt = DateTime.fromMillisecondsSinceEpoch(r.atMs.toInt());
       });
     } on Object {
       // Nothing kept: Jira's answer decides.
@@ -200,22 +184,20 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
         ],
       ),
     );
-    final kept = updatedLine(_cachedAt, loading: _refreshing, failed: _failed);
+    // Only a copy kept or a failure has a line: an answer that's current
+    // says nothing (ADR 0046).
+    final kept = _fresh.keptAt != null || _fresh.failed ? _fresh.line() : null;
     return CopySelectionArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
         children: [
-          if (_cachedAt != null && kept != null)
+          if (kept != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _error == null
                   ? Align(
                       alignment: Alignment.centerLeft,
-                      child: updatedText(
-                        context,
-                        kept,
-                        failed: _failed && !_refreshing,
-                      ),
+                      child: _fresh.lineText(context),
                     )
                   : Text(
                       [kept, ?_error].join('\n'),
