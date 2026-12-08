@@ -344,18 +344,20 @@ void main() {
     // Whole until the frame that drops its views has been drawn.
     expect(() => ChangeNotifier.debugAssertNotDisposed(chat), returnsNormally);
     await tester.pump();
-    for (final n in <ChangeNotifier>[chat, chat.pane]) {
-      expect(
-        () => ChangeNotifier.debugAssertNotDisposed(n),
-        throwsFlutterError,
-      );
-    }
-    // A side chat's fork and the agent's commit message may answer after
-    // the chat went (openSide, CommitBox): what they set takes it.
+    expect(
+      () => ChangeNotifier.debugAssertNotDisposed(chat),
+      throwsFlutterError,
+    );
+    // A side chat's fork, the agent's commit message and a page opening
+    // may answer after the chat went (openSide, CommitBox, showServer):
+    // what they set takes it, whichever of its notifiers it is.
     expect(() {
       chat.sideHidden.value = false;
       chat.side.value = ChatState('s', '/x');
       chat.commitMessage.text = 'Late';
+      chat.showServer('http://localhost:5173');
+      chat.streamed.value++;
+      chat.renaming.value = true;
     }, returnsNormally);
     d.dispose();
   });

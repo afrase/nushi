@@ -939,12 +939,11 @@ class ChatState extends ChangeNotifier {
 
   /// Lets go of what it owns, the chat gone (Daemon's _forget, after the
   /// frame that drops its views): a load on its way is dropped, the runs
-  /// it follows stop, its find's timers end, and its notifiers and
-  /// controllers are disposed. Not [forking], [rewinding], [takeBack],
-  /// [side], [sideHidden], [givenWay] or [commitMessage]: calls that may
-  /// answer after the chat went set them (a side chat's fork, the agent's
-  /// commit message, the last frame's layout), and nothing listens to them
-  /// by then.
+  /// it follows stop, its find's timers end and its edits' controllers
+  /// are disposed. Its own notifiers are left whole: calls that answer
+  /// after the chat went may still set them (a side chat's fork, the
+  /// agent's commit message, the last frame's layout), and nothing
+  /// listens to them by then.
   @override
   void dispose() {
     _sideHeard
@@ -960,20 +959,6 @@ class ChatState extends ChangeNotifier {
       e.dispose();
     }
     edits.clear();
-    for (final n in <ChangeNotifier>[
-      streamed,
-      editsChanged,
-      renaming,
-      pane,
-      paneOpened,
-      paneOrder,
-      filesOpened,
-      tab,
-      showAsked,
-      serverLogs,
-    ]) {
-      n.dispose();
-    }
     super.dispose();
   }
 
