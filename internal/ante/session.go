@@ -110,13 +110,23 @@ func (s *session) pump() {
 		s.handle(ev)
 	}
 	stopped := s.h.stopped("stopped before the turn ended") // waits for the exit: not under the lock
+	// A host that died (bridge.died) ends the bridge once no other session
+	// is open; one the bridge stopped (a close, Serve's own stop) doesn't.
+	end := false
+	if s.h.stopping.Load() {
+		s.b.forget(s)
+	} else {
+		end = s.b.died(s) // before the turn ends: a prompt sent on its answer finds the session gone
+	}
 	s.mu.Lock()
 	if t := s.turn; t != nil {
 		s.endLocked(t, nil, stopped)
 	}
 	s.mu.Unlock()
 	close(s.ended)
-	s.b.forget(s)
+	if end {
+		s.b.end()
+	}
 }
 
 // await sends op and returns the first event answering it that want

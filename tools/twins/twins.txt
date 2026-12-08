@@ -36,6 +36,7 @@ bridge-end: when a bridge's program dies the turn ends and the bridge ends or re
   seen: 4639a9632 moved Ante's and Pi's stop grace to 3 s; Freehand's kept 5 s, the daemon's own (item 7)
   ante: internal/ante/session.go session.pump
   ante: internal/ante/host.go stopGrace host.stop host.stopped
+  ante: internal/ante/bridge.go bridge.died bridge.end
   pi: internal/pi/session.go session.pump stopGrace session.stop
   pi: internal/pi/rpc.go proc.stop proc.stopped
   pi: internal/pi/reopen.go bridge.died bridge.end

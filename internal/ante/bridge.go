@@ -136,6 +136,29 @@ func (b *bridge) forget(s *session) {
 	}
 }
 
+// died forgets a session whose host died (not stopped by the bridge: a
+// crash, an out-of-memory kill, a line past agentproc.MaxRead), and says
+// whether the bridge ends with it: when no other session is open. A
+// bridge that lived on would refuse every later prompt as "no open
+// session"; once it ends, the client sees the agent quit and opens the
+// chat again, through session/load, on a new bridge (ADR 0030). It runs
+// before the session's turn ends, as Pi's does (internal/pi's died).
+func (b *bridge) died(s *session) (end bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.sessions[s.id] == s {
+		delete(b.sessions, s.id)
+	}
+	return len(b.sessions) == 0
+}
+
+// end ends the client's connection once a host died, as died said. Serve
+// stops what is left once the connection is done.
+func (b *bridge) end() {
+	b.warn.printf("Ante's host stopped and no other session is open, so the bridge ends")
+	_ = b.client.Close() // it says nothing that matters: the connection ends either way
+}
+
 func (b *bridge) Initialize(_ context.Context, req *acp.InitializeRequest) (*acp.InitializeResponse, error) {
 	if c := req.ClientCapabilities; c != nil && c.Elicitation != nil && c.Elicitation.Form != nil {
 		b.elicits.Store(true)

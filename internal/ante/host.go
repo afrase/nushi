@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/afrase/nushi/internal/agentproc"
@@ -25,6 +26,10 @@ type host struct {
 	warn   *warner       // its reader's lines
 	events chan event    // closed when the host's output ends
 	exited chan struct{} // closed after events
+	// stopping says the bridge ends the host itself (stop): a host gone
+	// without it died, which ends the bridge once no other session is
+	// open (bridge.died).
+	stopping atomic.Bool
 
 	mu sync.Mutex // orders writes
 }
@@ -156,6 +161,7 @@ var stopGrace = 3 * time.Second
 // too); it is killed if its output hasn't ended after grace. Its events
 // must be read meanwhile.
 func (h *host) stop(grace time.Duration) {
+	h.stopping.Store(true)
 	_ = h.send(opShutdown) // stopping: a dead host is stopped already
 	_ = h.in.Close()
 	select {

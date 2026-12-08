@@ -67,6 +67,10 @@ type daemon struct {
 	history *acptest.History    // and the fake agent's sessions
 	known   []knownagents.Agent // and the agents it knows (startDaemonKnowing)
 	signIn  *acptest.SignIn     // the login of the "signin" agent (signin_test.go)
+
+	// dieHosts ends every fake Ante host started so far, as if their
+	// processes died under Ante's bridge.
+	dieHosts func()
 }
 
 // reopen stops d and starts it again in its place, on the same data folder
@@ -171,11 +175,17 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		})
 	}
 	anteStore := anteStores(dataDir)
+	// hosts kill the fake Ante hosts started, under mu.
+	var hosts []func()
 	anteHosts := func(string) (agentproc.Program, error) { //nolint:unparam // an ante.Spawn, which can fail
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
 		go func() { anteStore.Serve(inR, outW); _ = outW.Close() }()
-		return agentproc.Program{In: inW, Out: outR, Kill: func() { _, _ = inR.Close(), outW.Close() }}, nil
+		kill := func() { _, _ = inR.Close(), outW.Close() }
+		mu.Lock()
+		hosts = append(hosts, kill)
+		mu.Unlock()
+		return agentproc.Program{In: inW, Out: outR, Kill: kill}, nil
 	}
 	// The default agent is "fake", shaped like Claude's adapter as far as
 	// these tests need: it names its sessions, and its notices read as
@@ -267,6 +277,12 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 			mu.Lock()
 			defer mu.Unlock()
 			kill()
+		}, dieHosts: func() {
+			mu.Lock()
+			defer mu.Unlock()
+			for _, kill := range hosts {
+				kill()
+			}
 		}}
 }
 

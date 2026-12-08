@@ -55,3 +55,41 @@ AGENT_MESSAGE:You said: again:`
 		t.Errorf("transcript:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// An Ante chat whose host dies under Ante's bridge, mid-turn and between
+// turns: the bridge ends, the chat says its agent quit, and the next
+// message reopens the session (session/load, on a new bridge and host)
+// and gets its answer. Before, the bridge lived on with no session, and
+// every later message failed as "no open session" until a restart.
+func TestAnAnteChatOutlivesItsHost(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := a.start(&nushiv1.StartChatRequest{Agent: "ante", Folder: t.TempDir()})
+	quit := func(e *nushiv1.EventsResponse) bool {
+		it := e.GetItem().GetItem()
+		return e.ChatId == id && it.GetKind() == nushiv1.ItemKind_ITEM_KIND_NOTICE && strings.Contains(it.GetText(), "agent quit")
+	}
+
+	// Mid-turn, while a permission prompt waits.
+	a.send(id, "please write")
+	a.waitFor("the permission prompt", pendingPermission)
+	d.dieHosts()
+	a.waitFor("the notice", quit)
+	a.waitFor("the chat to go idle", idle)
+	a.say(id, "hello") // reopens the session, then goes
+
+	// Between turns.
+	d.dieHosts()
+	a.waitFor("the notice", quit)
+	a.say(id, "again")
+
+	got := transcript(a.get(id).Items)
+	for _, want := range []string{"AGENT_MESSAGE:You said: hello", "AGENT_MESSAGE:You said: again"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("transcript lacks %q:\n%s", want, got)
+		}
+	}
+	if n := strings.Count(got, "NOTICE:The agent quit unexpectedly"); n != 2 {
+		t.Errorf("%d quit notices, want 2:\n%s", n, got)
+	}
+}
