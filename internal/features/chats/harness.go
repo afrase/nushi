@@ -45,6 +45,13 @@ type AskTitler interface {
 	AskTitle(title string, paths []string) string
 }
 
+// OutputReader shows a tool call's output its own way once its content is
+// read: agy sends a command's output as text after its own words, with a
+// terminal's line ends, which Markdown runs together.
+type OutputReader interface {
+	Output(it *model.Item)
+}
+
 // DefaultReader says a config value is the agent's "use the default" choice.
 type DefaultReader interface {
 	Default(model.ConfigOption, model.ConfigValue) bool

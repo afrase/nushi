@@ -88,6 +88,23 @@ func TestToolCallTitles(t *testing.T) {
 	}
 }
 
+// A command's output goes in a fence, its "\r\n" ends made "\n", after
+// agy's words; a command without output, and other calls, stay as agy
+// sent them.
+func TestOutput(t *testing.T) {
+	for _, c := range []struct{ kind, text, want string }{
+		{"execute", "Command exited with code 0.\n\nCommand output:\nout-line\r\nerr-line\r\n", "Command exited with code 0.\n\n```\nout-line\nerr-line\n```"},
+		{"execute", "Duration: 4s\nCommand exited with code 2.\n\nCommand output:\nnot found\r\n", "Duration: 4s\nCommand exited with code 2.\n\n```\nnot found\n```"},
+		{"execute", "Command exited with code 3.\n\nNo output from the command.", "Command exited with code 3.\n\nNo output from the command."},
+		{"read", "Showing lines 1-1 of 1\n1: Command output:\nx", "Showing lines 1-1 of 1\n1: Command output:\nx"},
+	} {
+		it := model.Item{Kind: model.ToolCall, ToolKind: c.kind, Text: c.text}
+		if harness.Output(&it); it.Text != c.want {
+			t.Errorf("%s %q: %q, want %q", c.kind, c.text, it.Text, c.want)
+		}
+	}
+}
+
 // Start runs `agy acp --disable-telemetry` in an empty folder of Nushi's
 // own, with self-update off, never in the daemon's folder itself.
 func TestStart(t *testing.T) {

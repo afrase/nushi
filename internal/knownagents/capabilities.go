@@ -73,9 +73,10 @@ var (
 	_ chats.SubagentOutput = opencode.Harness{}
 	_ chats.ChildSessions  = opencode.Harness{}
 
-	_ chats.AskTitler  = antigravity.Harness{}
-	_ chats.GoneReader = antigravity.Harness{}
-	_ chats.ToolReader = antigravity.Harness{}
+	_ chats.AskTitler    = antigravity.Harness{}
+	_ chats.GoneReader   = antigravity.Harness{}
+	_ chats.OutputReader = antigravity.Harness{}
+	_ chats.ToolReader   = antigravity.Harness{}
 
 	_ chats.Forker       = pi.Harness{}
 	_ chats.ContextAsker = pi.Harness{}

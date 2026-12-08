@@ -20,6 +20,7 @@ import (
 
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/toolcall"
 )
 
 // Harness is agy as Nushi runs it, for the chats feature's interfaces.
@@ -131,6 +132,27 @@ func (Harness) ToolCall(it *model.Item, _ map[string]any, _ json.RawMessage) (ow
 // AskTitle titles a permission prompt for a file tool's call as its call
 // is titled (fileTitled): agy's request has the same title as the call.
 func (Harness) AskTitle(title string, paths []string) string { return fileTitled(title, paths) }
+
+// commandOutput is what comes before a command's output in agy's text for
+// a run_command call: "Command exited with code 0.", then this and the
+// output, its lines ending "\r\n" (a terminal's), at the call's end.
+const commandOutput = "\n\nCommand output:\n"
+
+// Output puts a command's output in a fence, its lines' "\r\n" ends made
+// "\n", after agy's words before it ("Command exited with code 0."), which
+// stay; Markdown would run its lines together. A command's text without
+// output ("No output from the command.") and any other call's stay agy's.
+func (Harness) Output(it *model.Item) {
+	if it.ToolKind != "execute" {
+		return
+	}
+	head, out, ok := strings.Cut(it.Text, commandOutput)
+	if !ok {
+		return
+	}
+	out = strings.TrimRight(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
+	it.Text = head + "\n\n" + toolcall.Fence(out)
+}
 
 // fileTitled is title, a file tool's, with the path as the chat shows it
 // (its one location, relative to the chat's folder when inside it) in

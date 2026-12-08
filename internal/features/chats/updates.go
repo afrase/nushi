@@ -432,6 +432,9 @@ func (c *chat) setOutput(it *model.Item, content []acp.ToolCallContent) {
 		}
 	}
 	it.Text, it.Diffs, it.Images = strings.Join(parts, "\n\n"), diffs, images
+	if r := c.kind.outputReader; r != nil {
+		r.Output(it)
+	}
 }
 
 // image decodes an image the agent sent, and takes its hash and size once,

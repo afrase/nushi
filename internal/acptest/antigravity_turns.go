@@ -37,6 +37,11 @@ func (a *Agent) antigravityScript(session, text string) string {
 		out := "Showing lines 1-1 of 1\n1: alpha line one"
 		a.agyCall(session, "read_file", "read", "File "+rel, map[string]any{"AbsolutePath": path}, path, "completed", out, out)
 		a.say(session, "Read it.")
+	case strings.Contains(text, "count"):
+		out := "out-line\r\n       3\r\n"
+		a.agyCall(session, "run_command", "execute", "wc -l < notes.txt", map[string]any{"CommandLine": "wc -l < notes.txt"}, "",
+			"completed", "Command exited with code 0.\n\nCommand output:\n"+out, map[string]any{"output": out, "exit_code": 0})
+		a.say(session, "Counted.")
 	case strings.Contains(text, "steps"):
 		a.agyCall(session, "update_steps", "other", "Run update_steps", map[string]any{"steps": []map[string]any{
 			{"title": "Read the notes", "status": "done"}, {"title": "Edit the notes", "status": "in_progress"}}}, "", "completed", "", nil)

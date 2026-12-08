@@ -44,6 +44,7 @@ type kind struct {
 	forker         Forker
 	toolReader     ToolReader
 	askTitler      AskTitler
+	outputReader   OutputReader
 	defaultReader  DefaultReader
 	transcript     Transcript
 	subagents      Subagents
@@ -74,7 +75,7 @@ type kind struct {
 // package asserts an interface of a harness.
 func newKind(k Kind) *kind {
 	h := k.Harness
-	return &kind{Kind: k, HarnessInfo: h.Info(), forker: can[Forker](h), toolReader: can[ToolReader](h), askTitler: can[AskTitler](h),
+	return &kind{Kind: k, HarnessInfo: h.Info(), forker: can[Forker](h), toolReader: can[ToolReader](h), askTitler: can[AskTitler](h), outputReader: can[OutputReader](h),
 		defaultReader: can[DefaultReader](h), transcript: can[Transcript](h), subagents: can[Subagents](h), subOutput: can[SubagentOutput](h), toSubagents: can[SubagentMessages](h),
 		childSessions: can[ChildSessions](h), background: can[BackgroundTasks](h), terminalCmds: can[TerminalCommands](h), commandHider: can[CommandHider](h), contextAsker: can[ContextAsker](h), taskStopper: can[TaskStopper](h), titleMaker: can[TitleMaker](h), readOnly: can[ReadOnly](h), goneReader: can[GoneReader](h),
 		openFinder: can[OpenFinder](h), forkFinder: can[ForkFinder](h), searcher: can[SessionSearcher](h), historyChecker: can[HistoryChecker](h),

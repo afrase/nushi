@@ -43,6 +43,12 @@ func TestAnAntigravityChat(t *testing.T) {
 	}
 	until(t, "agy's title", func() bool { return a.get(id).Chat.Title == "read the notes" })
 
+	// A command's output is in a fence, its lines apart.
+	a.say(id, "count the lines")
+	if c := a.get(id).Items; c[len(c)-2].Text != "Command exited with code 0.\n\n```\nout-line\n       3\n```" {
+		t.Errorf("the command: %q", c[len(c)-2].Text)
+	}
+
 	// An edit's prompt is titled as its call is, though agy titles both
 	// relative to its own folder.
 	a.send(id, "edit the notes")

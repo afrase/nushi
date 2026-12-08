@@ -29,7 +29,7 @@ agy 1.5.25 (`agy --version` prints a bare `1.5.25`) was run on 2026-12-08, over 
 ## Turns (seen)
 
 - Text streams as `agent_message_chunk`, thoughts as `agent_thought_chunk`, no `messageId`. A `usage_update` `{used, size}` follows each model call; the prompt's answer has `usage` with `inputTokens`, `outputTokens`, `cachedReadTokens`, `cachedWriteTokens`, `thoughtTokens`, `totalTokens`. No cost.
-- Tool calls: every update repeats the whole call plus `name` and `args` (outside ACP). `read_file` kind `read`, `edit_file` and `write_file` `edit` (titled `File <path>`, a whole-file diff on completion), `run_command` `execute` (titled with the command; its output once, at the end, as text with `\r\n` line ends, `rawOutput {"output","exit_code"}`, no terminal content), `search_web` `search`, others `other` titled `Run <tool>`.
+- Tool calls: every update repeats the whole call plus `name` and `args` (outside ACP). `read_file` kind `read`, `edit_file` and `write_file` `edit` (titled `File <path>`, a whole-file diff on completion), `run_command` `execute` (titled with the command; its output once, at the end, as text with `\r\n` line ends, `rawOutput {"output","exit_code"}`, no terminal content); Nushi puts the output in a fence after agy's own words, its line ends made `\n` (`Harness.Output`; Markdown ran the lines together, seen through Nushi), `search_web` `search`, others `other` titled `Run <tool>`.
 - A call that asks goes `in_progress`, then `pending`, then `session/request_permission` (string ids) with only `allow` (allow_once) and `deny` (reject_once). A denial or a cancelled answer fails the call and **ends the turn** (`end_turn`). `read_file` and `search_web` didn't ask in `default`; in `accept-edits` an edit doesn't, its update carrying `_meta.antigravity.autoReview`.
 - Questions (`ask_question`): `elicitation/create` with `q1`, `q2`… (one choice: a string with `oneOf`; several: an array) and a `qN_other` string after each; consts `"1"`, `"2"`. The model got each pick's title with the Other text after it ("A1: Red, <note>"), one choice or several (`OtherSuffix` `_other`, `OtherNotes` on all); declined or cancelled, "User Skipped", and the turn went on.
 - Plan mode has no ACP `plan`: the prompt goes to the model as `/plan <text>`, the plan is a `write_file` into agy's `brain/<id>/` (an ordinary edit call, unasked in `plan`), and nothing waits for a review. `update_steps` is a plain `other` call. So Nushi shows no plan card for agy.
@@ -62,7 +62,6 @@ agy 1.5.25 (`agy --version` prints a bare `1.5.25`) was run on 2026-12-08, over 
 
 - Settings › MCP for agy: a disabled entry's shape on disk wasn't seen. No MCP servers are sent to agy (a client's servers weren't seen; it then gets none of Nushi's tools).
 - Search of agy's sessions (`SessionSearcher` over `transcript.jsonl`) and open-elsewhere (`OpenFinder`): the transcript is usable but no reader was written; nothing marks a session open in another `agy acp`.
-- A command's output in a fence: agy's text is shown as it comes (`\r\n` and all); the harness interface doesn't hand a reader the call's output.
 - A daemon command's sweep at the agent's stop, and its call left `in_progress`.
 - The shared process (above).
 - The app's mark and words for agy (`agent_mark.dart`, `agent_words.dart`, `skills.dart`, `skills_list.dart`), and the user docs.
