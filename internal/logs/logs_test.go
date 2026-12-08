@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 func TestHandler(t *testing.T) {
@@ -116,13 +118,13 @@ func TestRotateRemakesARemovedLog(t *testing.T) {
 	}
 }
 
-// A rotation that fails for another reason (here a folder it can't
-// change) waits another max bytes before it tries again, rather than
-// trying on every line.
+// A rotation that fails for another reason (here folders where its older
+// copies go, which no rename replaces) waits another max bytes before it
+// tries again, rather than trying on every line. Folders rather than a
+// folder's mode bits: Windows ignores those on a folder (os.Chmod sets
+// only its read-only attribute, which doesn't stop a rename in it), and
+// root on Unix renames whatever they say.
 func TestAFailedRotationWaits(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root renames in a folder whatever its mode")
-	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nushid.log")
 	f, err := Open(path, false)
@@ -139,13 +141,13 @@ func TestAFailedRotationWaits(t *testing.T) {
 	}
 	line(0)
 	line(1)
-	if err := os.Chmod(dir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	// .2 a folder that isn't empty, so .1, a folder, can't move onto it,
+	// and the log can't move onto .1.
+	testcheck.Write(t, filepath.Join(path+".2", "kept"), "")
+	testcheck.NoErr(t, os.Mkdir(path+".1", 0o700))
 	line(2) // the rotation fails: written to the file it has
-	if err := os.Chmod(dir, 0o700); err != nil {
-		t.Fatal(err)
+	for _, d := range []string{path + ".1", path + ".2"} {
+		testcheck.NoErr(t, os.RemoveAll(d))
 	}
 	line(3) // within max bytes of the failure: no rotation yet
 	if _, err := os.Stat(path + ".1"); err == nil {
