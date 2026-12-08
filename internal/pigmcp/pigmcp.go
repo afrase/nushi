@@ -342,6 +342,3 @@ func (c PiG) TrustsFolder(folder string) bool { return c.Trusts(folder) }
 // trusts it, where it reads its .pig/mcp.json (mcp.Config); Check runs it
 // elsewhere for a folder PiG doesn't trust.
 func (PiG) ChecksInFolder() bool { return true }
-
-// errNoLocal is why Claude's local scope is refused.
-var errNoLocal = errors.New("PiG has no local servers: add it for you (user) or the project")

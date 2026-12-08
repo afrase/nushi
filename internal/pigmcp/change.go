@@ -44,13 +44,10 @@ func (c PiG) edit(folder, scope string, change func(servers map[string]json.RawM
 		return err
 	}
 	var err error
-	switch scope {
-	case "user":
+	if scope == "user" {
 		_, err = jsonsettings.Edit(c.userFile(), apply)
-	case "project":
+	} else { // project: mcp's target lets only the Shape's scopes through
 		_, err = jsonsettings.EditIn(folder, c.projectName(), apply)
-	default:
-		err = errNoLocal
 	}
 	if errors.Is(err, errUnchanged) {
 		return nil
@@ -158,11 +155,6 @@ const heldHere = "Set by this folder's .pig/mcp.json"
 // override entry itself: Nushi writes no override, whoever asks. An
 // entry that says "enabled": true is on already and stays as written.
 func (c PiG) SetOn(_ context.Context, folder, scope, name string, on bool) error {
-	switch scope {
-	case "project", "user":
-	default:
-		return errNoLocal
-	}
 	var yours file
 	if scope == "project" {
 		if err := jsonsettings.Read(c.userFile(), &yours); err != nil {

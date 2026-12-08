@@ -6,7 +6,8 @@
 // which server of a name wins is the agent's Config's to say, and an
 // agent with less (Ante and Freehand: user scope only; PiG: user and
 // project, a project's loaded with the folder's trust) says so in its
-// Shape and refuses the rest in its Config.
+// Shape: the Service refuses a scope or a switch the Shape hasn't before
+// the agent is asked, and its Config refuses the rest.
 package mcp
 
 import (
@@ -43,7 +44,8 @@ type Config interface {
 	Login(ctx context.Context, folder, name string) error
 	Logout(ctx context.Context, folder, name string) error
 	// Shape is what the agent's config has of Claude's model, which tells
-	// the app what to offer; what it hasn't, its Config refuses. A sign-in
+	// the app what to offer; a scope or a switch it hasn't, the Service
+	// refuses, and the rest it hasn't, its Config. A sign-in
 	// isn't part of it: a server in state needs_auth has one to offer.
 	Shape() model.MCPShape
 	// ChecksInFolder says Check runs the agent in folder, where it reads

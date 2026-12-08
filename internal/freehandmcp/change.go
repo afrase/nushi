@@ -41,9 +41,6 @@ var (
 	lockWait = 5 * time.Second
 )
 
-// errScope is why another scope than yours is refused.
-var errScope = errors.New("Freehand reads no project's MCP servers: add it for you (user)")
-
 // freehandName is the name `freehand mcp add` takes.
 var freehandName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 
@@ -65,11 +62,11 @@ const toolsServer = "nushi"
 
 // Add adds a server to config.json. A name already there is refused, and
 // so is [toolsServer].
-func (Freehand) Add(_ context.Context, _, scope, name, config string) error {
+func (Freehand) Add(_ context.Context, _, _, name, config string) error {
 	if name == toolsServer {
 		return fmt.Errorf("Freehand chats in Nushi already have a server named %s (Nushi's own tools); pick another name", name)
 	}
-	entry, err := prepare(scope, name, config)
+	entry, err := prepare(name, config)
 	if err != nil {
 		return err
 	}
@@ -86,8 +83,8 @@ func (Freehand) Add(_ context.Context, _, scope, name, config string) error {
 // remove and an add can lose it (mcp's replacer). Its keys that the new
 // config keeps as they were stay as written, Nushi's form sending back
 // those it doesn't show ("cwd", "persistent").
-func (Freehand) Replace(_ context.Context, _, scope, name, config string) error {
-	entry, err := prepare(scope, name, config)
+func (Freehand) Replace(_ context.Context, _, _, name, config string) error {
+	entry, err := prepare(name, config)
 	if err != nil {
 		return err
 	}
@@ -102,10 +99,7 @@ func (Freehand) Replace(_ context.Context, _, scope, name, config string) error 
 
 // Remove takes a server out of config.json, whatever its entry holds (as
 // `freehand mcp remove` does, an entry Freehand skips included).
-func (Freehand) Remove(_ context.Context, _, scope, name string) error {
-	if scope != "user" {
-		return errScope
-	}
+func (Freehand) Remove(_ context.Context, _, _, name string) error {
 	return change(func(servers map[string]json.RawMessage) error {
 		if _, ok := servers[name]; !ok {
 			return fmt.Errorf("Freehand has no server named %s", name)
@@ -115,12 +109,9 @@ func (Freehand) Remove(_ context.Context, _, scope, name string) error {
 	})
 }
 
-// prepare refuses another scope than yours and a name Freehand doesn't
-// take, and returns config as Freehand's entry.
-func prepare(scope, name, config string) (json.RawMessage, error) {
-	if scope != "user" {
-		return nil, errScope
-	}
+// prepare refuses a name Freehand doesn't take, and returns config as
+// Freehand's entry.
+func prepare(name, config string) (json.RawMessage, error) {
 	if err := (Freehand{}).NameError(name); err != nil {
 		return nil, err
 	}

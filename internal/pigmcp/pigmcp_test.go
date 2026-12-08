@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/afrase/nushi/internal/features/mcp"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/pi"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -195,7 +196,7 @@ func TestRefusals(t *testing.T) {
 		name string
 		err  error
 	}{
-		{"local scope", config.Add(ctx, p.folder, "local", "n", `{"command":"x"}`)},
+		{"local scope", mcp.New("pig", config, nil).Add(ctx, p.folder, "local", "n", `{"command":"x"}`)},
 		{"a name there", config.Add(ctx, p.folder, "user", "have", `{"command":"x"}`)},
 		{"SSE", config.Add(ctx, p.folder, "user", "n", `{"type":"sse","url":"https://example.com/sse"}`)},
 		{"a command and a URL", config.Add(ctx, p.folder, "user", "n", `{"command":"x","url":"https://example.com/mcp"}`)},
@@ -203,7 +204,7 @@ func TestRefusals(t *testing.T) {
 		{"another type", config.Add(ctx, p.folder, "user", "n", `{"type":"ws","url":"https://example.com/mcp"}`)},
 		{"no such server to remove", config.Remove(ctx, p.folder, "user", "n")},
 		{"no such server to replace", config.Replace(ctx, p.folder, "user", "n", `{"command":"x"}`)},
-		{"local remove", config.Remove(ctx, p.folder, "local", "have")},
+		{"local remove", mcp.New("pig", config, nil).Remove(ctx, p.folder, "local", "have")},
 	} {
 		if c.err == nil {
 			t.Errorf("%s: not refused", c.name)

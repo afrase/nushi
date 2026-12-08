@@ -104,16 +104,10 @@ func (a Ante) Check(ctx context.Context, folder string) ([]model.MCPServer, erro
 	return out, nil
 }
 
-// errScope is why another scope than yours is refused.
-var errScope = errors.New("Ante reads no project's MCP servers: add it for you (user)")
-
 // Add adds a server to your settings. Nushi's form says "type" as
 // Claude does: it's turned into Ante's way (a command is stdio, a URL
 // Streamable HTTP), and SSE is refused, which Ante doesn't speak.
-func (Ante) Add(_ context.Context, _, scope, name, config string) error {
-	if scope != "user" {
-		return errScope
-	}
+func (Ante) Add(_ context.Context, _, _, name, config string) error {
 	raw, err := normalize(config)
 	if err != nil {
 		return err
@@ -128,10 +122,7 @@ func (Ante) Add(_ context.Context, _, scope, name, config string) error {
 }
 
 // Remove takes a server out of your settings.
-func (Ante) Remove(_ context.Context, _, scope, name string) error {
-	if scope != "user" {
-		return errScope
-	}
+func (Ante) Remove(_ context.Context, _, _, name string) error {
 	return change(func(servers map[string]json.RawMessage) error {
 		if _, ok := servers[name]; !ok {
 			return fmt.Errorf("Ante has no server named %s", name)
@@ -144,10 +135,7 @@ func (Ante) Remove(_ context.Context, _, scope, name string) error {
 // Replace changes a server's config in your settings in one change, so
 // no lock wait or stop between a remove and an add can lose it: the new
 // config is checked (normalize) before anything is written.
-func (Ante) Replace(_ context.Context, _, scope, name, config string) error {
-	if scope != "user" {
-		return errScope
-	}
+func (Ante) Replace(_ context.Context, _, _, name, config string) error {
 	raw, err := normalize(config)
 	if err != nil {
 		return err

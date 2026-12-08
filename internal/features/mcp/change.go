@@ -52,15 +52,16 @@ var validName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 // name, or nil.
 type namer interface{ NameError(name string) error }
 
-// target refuses a server the agent's CLI shouldn't be asked about: an
-// unknown scope, a folder that isn't absolute and clean (it names the
-// project, and the CLI runs in it), or a name starting with "-", which
-// would read as a flag, or that isn't letters, digits, - and _ (the
-// agent's own rule, where it has one: namer).
+// target refuses a server the agent's CLI shouldn't be asked about: a
+// scope the agent's Shape doesn't have (Ante's and Freehand's are yours
+// alone, PiG has no local ones), a folder that isn't absolute and clean
+// (it names the project, and the CLI runs in it), or a name starting
+// with "-", which would read as a flag, or that isn't letters, digits, -
+// and _ (the agent's own rule, where it has one: namer).
 func (s *Service) target(folder, scope, name string) error {
-	switch {
-	case !slices.Contains([]string{"user", "project", "local"}, scope):
-		return fmt.Errorf("servers can't be changed in %q here", scope)
+	switch scopes := s.config.Shape().Scopes; {
+	case !slices.Contains(scopes, scope):
+		return fmt.Errorf("this agent has no %s servers: add it for %s", scope, scopeWords(scopes))
 	case !filepath.IsAbs(folder) || filepath.Clean(folder) != folder:
 		return fmt.Errorf("%q is not an absolute folder", folder)
 	case name == "" || strings.HasPrefix(name, "-"):
@@ -73,6 +74,25 @@ func (s *Service) target(folder, scope, name string) error {
 		return errors.New("a name can only have letters, digits, - and _, and can't start with -")
 	}
 	return nil
+}
+
+// scopeWords says whose servers scopes are, as a refusal offers them:
+// "you (user) or the project".
+func scopeWords(scopes []string) string {
+	words := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		switch scope {
+		case "user":
+			words = append(words, "you (user)")
+		case "project":
+			words = append(words, "the project")
+		case "local":
+			words = append(words, "you in the project (local)")
+		default:
+			words = append(words, scope)
+		}
+	}
+	return strings.Join(words, " or ")
 }
 
 // check refuses what the agent would refuse anyway, with a clearer reason.
@@ -204,11 +224,15 @@ type ownFolder interface{ OwnFolderOnly() bool }
 
 // SetOn turns a server on or off: a project server for folder's project
 // (on approves it), a local one there, and one of yours where the shape's
-// UserSwitch says (for the project, or everywhere). Any other scope is refused by
-// target; the agent's Config refuses what it can't turn off. An empty
-// scope is project, as before scopes were asked.
+// UserSwitch says (for the project, or everywhere). An agent whose Shape
+// has no Switch (Ante's, Freehand's) is refused, as is a scope it hasn't
+// (target); the agent's Config refuses a server it can't turn off. An
+// empty scope is project, as before scopes were asked.
 func (s *Service) SetOn(ctx context.Context, folder, scope, name string, on bool) error {
 	ctx = context.WithoutCancel(ctx)
+	if !s.config.Shape().Switch {
+		return errors.New("this agent can't turn a server off: remove it instead")
+	}
 	if scope == "" {
 		scope = "project"
 	}

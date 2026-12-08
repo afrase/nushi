@@ -16,7 +16,7 @@ type fakeConfig struct {
 	files, checked []model.MCPServer
 	checkErr       error
 	accountErr     error           // what Login and Logout fail with
-	shape          *model.MCPShape // Claude's scopes when nil
+	shape          *model.MCPShape // Claude's scopes and switch when nil
 	calls          []string        // "add <name> <config>", "remove <name>"
 }
 
@@ -52,7 +52,7 @@ func (f *fakeConfig) Shape() model.MCPShape {
 	if f.shape != nil {
 		return *f.shape
 	}
-	return model.MCPShape{Scopes: []string{"user", "project", "local"}}
+	return model.MCPShape{Scopes: []string{"user", "project", "local"}, Switch: true}
 }
 func (f *fakeConfig) ChecksInFolder() bool { return true }
 
@@ -361,6 +361,40 @@ func TestAScopedCheckMatchesByScopeAndName(t *testing.T) {
 		`project shared failed "legacy SSE" false`, `project proj  "" false`, `project quiet  "" false`}
 	if !reflect.DeepEqual(says, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(says, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A scope the agent's Shape hasn't (Ante's and Freehand's are yours
+// alone, PiG has no local ones) is refused, naming the ones it has, and
+// so is a switch for an agent with none, before the agent is asked.
+func TestTheShapeSaysWhatIsRefused(t *testing.T) {
+	ctx := context.Background()
+	yours := &fakeConfig{files: []model.MCPServer{{Name: "web", Scope: "user"}}, shape: &model.MCPShape{Scopes: []string{"user"}}}
+	svc := New("ante", yours, nil)
+	for what, err := range map[string]error{
+		"add":    svc.Add(ctx, "/p", "project", "web", `{"command":"x"}`),
+		"edit":   svc.Edit(ctx, "/p", "local", "web", `{"command":"x"}`),
+		"remove": svc.Remove(ctx, "/p", "project", "web"),
+		"switch": svc.SetOn(ctx, "/p", "user", "web", false),
+	} {
+		if err == nil {
+			t.Errorf("%s: not refused", what)
+		}
+	}
+	if err := svc.Add(ctx, "/p", "project", "web", `{"command":"x"}`); err == nil ||
+		err.Error() != "this agent has no project servers: add it for you (user)" {
+		t.Errorf("refused with %v", err)
+	}
+	if len(yours.calls) > 0 {
+		t.Errorf("the agent was asked: %v", yours.calls)
+	}
+	pig := &fakeConfig{shape: &model.MCPShape{Scopes: []string{"user", "project"}, Switch: true}}
+	err := New("pig", pig, nil).Remove(ctx, "/p", "local", "web")
+	if err == nil || err.Error() != "this agent has no local servers: add it for you (user) or the project" {
+		t.Errorf("local refused with %v", err)
+	}
+	if len(pig.calls) > 0 {
+		t.Errorf("the agent was asked: %v", pig.calls)
 	}
 }
 

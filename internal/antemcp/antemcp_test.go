@@ -15,6 +15,7 @@ import (
 
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/ante"
+	"github.com/afrase/nushi/internal/features/mcp"
 	"github.com/afrase/nushi/internal/filelock"
 	"github.com/afrase/nushi/internal/model"
 )
@@ -131,6 +132,7 @@ func TestAddAndRemove(t *testing.T) {
 	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("mode = %v, %v; want 0600 kept", fi.Mode(), err)
 	}
+	svc := mcp.New("ante", Ante{}, nil) // which refuses a project's servers, by Shape
 	for _, c := range []struct{ scope, name, config, why string }{
 		{"project", "p", `{"command":"x"}`, "a project's servers"},
 		{"user", "git", `{"command":"x"}`, "a name taken"},
@@ -138,7 +140,7 @@ func TestAddAndRemove(t *testing.T) {
 		{"user", "both", `{"command":"x","url":"https://x"}`, "a command and a URL"},
 		{"user", "none", `{"args":["x"]}`, "neither"},
 	} {
-		if err := (Ante{}).Add(ctx, "/f", c.scope, c.name, c.config); err == nil {
+		if err := svc.Add(ctx, "/f", c.scope, c.name, c.config); err == nil {
 			t.Errorf("%s: added", c.why)
 		}
 	}
@@ -170,7 +172,7 @@ func TestReplace(t *testing.T) {
 		{"user", "nope", `{"command":"x"}`, "no such server"},
 		{"project", "web", `{"command":"x"}`, "a project's servers"},
 	} {
-		if err := (Ante{}).Replace(ctx, "/f", c.scope, c.name, c.config); err == nil {
+		if err := mcp.New("ante", Ante{}, nil).Edit(ctx, "/f", c.scope, c.name, c.config); err == nil {
 			t.Errorf("%s: replaced", c.why)
 		}
 	}
