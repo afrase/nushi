@@ -154,11 +154,11 @@ func (c *Client) CreateElicitation(ctx context.Context, r *acp.CreateElicitation
 	return answer(r)
 }
 
-// AnswerForms has answer answer each form from now on.
-func (c *Client) AnswerForms(answer func(*acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)) {
+// AnswerForms has f answer each form from now on.
+func (c *Client) AnswerForms(f func(*acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.answer = answer
+	c.answer = f
 }
 
 // Updates are the updates the bridge sent so far, in order.
