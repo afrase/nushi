@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/jira/jira_settings.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/theme/theme.dart';
@@ -131,6 +134,28 @@ void main() {
       fake.calls.whereType<RemoveJiraSiteRequest>().single.site,
       'acme.atlassian.net',
     );
+    d.dispose();
+  });
+
+  testWidgets('Remove site… says it runs while the site is removed, as '
+      "GitHub's Remove token… does", (tester) async {
+    final removed = Completer<RemoveJiraSiteResponse>();
+    final (fake, d) = await _open(tester);
+    fake.on((input) => input is RemoveJiraSiteRequest ? removed.future : null);
+    await tester.tap(
+      find.byKey(const ValueKey('account-more-acme.atlassian.net')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove site…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Remove').last);
+    await tester.pump();
+    await tester.pump(Waits.slow);
+    await tester.pump(Motion.enter);
+    expect(find.text('Removing acme.atlassian.net…'), findsOne);
+    removed.complete(RemoveJiraSiteResponse());
+    await tester.pumpAndSettle();
+    expect(find.text('Removing acme.atlassian.net…'), findsNothing);
     d.dispose();
   });
 

@@ -286,8 +286,8 @@ AccountRow _siteRow(
   JiraSite s, {
   required _SiteCheck? checked,
   required String? warning,
-  required VoidCallback onAllow,
-  required VoidCallback onRemove,
+  required FutureOr<void> Function() onAllow,
+  required FutureOr<void> Function() onRemove,
 }) {
   final who = checked?.who;
   final ok = who != null;
@@ -326,6 +326,14 @@ AccountRow _siteRow(
     },
     needsOk: s.needsOk,
     onAllow: onAllow,
-    more: [MenuEntry('Remove site…', danger: true, onPick: onRemove)],
+    more: [
+      MenuEntry(
+        'Remove site…',
+        danger: true,
+        onPick: onRemove,
+        guard: ('site', s.id),
+        running: 'Removing ${s.id}…',
+      ),
+    ],
   );
 }
