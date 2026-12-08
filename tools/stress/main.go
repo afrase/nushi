@@ -14,6 +14,9 @@
 //     it is in (its header's function): that test by name too, many more
 //     times, when it is a test at the head. A comment or spacing in a
 //     test file runs the test before it: a few needless runs;
+//   - a .go file in a package with no tests of its own (a fake, a test
+//     kit, generated code): the whole suite of each package that imports
+//     it;
 //   - an end-to-end suite (endToEnd, in changes.go) when a package it
 //     imports itself changed its code. No other importer runs.
 //
