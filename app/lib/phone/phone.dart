@@ -290,17 +290,14 @@ class Phone extends ChangeNotifier {
   /// revoked): dial that one, with that key, from now on (ADR 0034). The
   /// channel it came over is the daemon's, authenticated by the key this
   /// phone pinned. `Remote.id` comes with its key, and an id without a
-  /// key is no move; a daemon from before the key moved too sets only
-  /// `Remote.rendezvous`, and keeps its key.
+  /// key of 32 bytes is no move.
   void _remoteChanged() {
     final r = remoteState.value;
     final p = paired;
     if (r == null || p == null) return;
-    final (id, key) = r.id.isNotEmpty
-        ? (r.id, r.key.length == 32 ? Uint8List.fromList(r.key) : null)
-        : (r.rendezvous, p.key);
-    if (id.isEmpty || id == p.id || key == null) return;
-    paired = rt.PairedDaemon(p.relay, id, key);
+    final id = r.id;
+    if (id.isEmpty || id == p.id || r.key.length != 32) return;
+    paired = rt.PairedDaemon(p.relay, id, Uint8List.fromList(r.key));
     _transport?.daemon = paired!;
     unawaited(_save());
   }

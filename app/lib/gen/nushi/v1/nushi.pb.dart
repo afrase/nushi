@@ -23881,7 +23881,6 @@ class Remote extends $pb.GeneratedMessage {
     $core.String? error,
     $core.Iterable<Device>? devices,
     Pairing? pairing,
-    $core.String? rendezvous,
     $core.List<$core.int>? key,
     $core.String? id,
     RemoteReset? wasReset,
@@ -23893,7 +23892,6 @@ class Remote extends $pb.GeneratedMessage {
     if (error != null) result.error = error;
     if (devices != null) result.devices.addAll(devices);
     if (pairing != null) result.pairing = pairing;
-    if (rendezvous != null) result.rendezvous = rendezvous;
     if (key != null) result.key = key;
     if (id != null) result.id = id;
     if (wasReset != null) result.wasReset = wasReset;
@@ -23921,7 +23919,6 @@ class Remote extends $pb.GeneratedMessage {
         subBuilder: Device.$_createMessage)
     ..aOM<Pairing>(6, _omitFieldNames ? '' : 'pairing',
         subBuilder: Pairing.$_createMessage)
-    ..aOS(7, _omitFieldNames ? '' : 'rendezvous')
     ..a<$core.List<$core.int>>(
         8, _omitFieldNames ? '' : 'key', $pb.PbFieldType.OY)
     ..aOS(9, _omitFieldNames ? '' : 'id')
@@ -24005,29 +24002,15 @@ class Remote extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   Pairing ensurePairing() => $_ensure(5);
 
-  /// Left empty since the Noise key moves on a revoke too (2026-11-04): a
-  /// phone from before then moves to the id here with the key it pinned,
-  /// which the new id doesn't answer. It keeps dialing its old id instead
-  /// (answered with the old key for 30 days) until its app updates and
-  /// reads id. A daemon from before then sets it, and never changes key.
-  @$pb.TagNumber(7)
-  $core.String get rendezvous => $_getSZ(6);
-  @$pb.TagNumber(7)
-  set rendezvous($core.String value) => $_setString(6, value);
-  @$pb.TagNumber(7)
-  $core.bool hasRendezvous() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearRendezvous() => $_clearField(7);
-
   /// The daemon's Noise public key (32 bytes) at id, so a phone and the Mac
   /// can show the same fingerprint of it. It changes with id when a device
   /// is revoked (ADR 0034).
   @$pb.TagNumber(8)
-  $core.List<$core.int> get key => $_getN(7);
+  $core.List<$core.int> get key => $_getN(6);
   @$pb.TagNumber(8)
-  set key($core.List<$core.int> value) => $_setBytes(7, value);
+  set key($core.List<$core.int> value) => $_setBytes(6, value);
   @$pb.TagNumber(8)
-  $core.bool hasKey() => $_has(7);
+  $core.bool hasKey() => $_has(6);
   @$pb.TagNumber(8)
   void clearKey() => $_clearField(8);
 
@@ -24036,11 +24019,11 @@ class Remote extends $pb.GeneratedMessage {
   /// it dials keeps this one and key from then on (its old one answers it,
   /// with the old key, for 30 days).
   @$pb.TagNumber(9)
-  $core.String get id => $_getSZ(8);
+  $core.String get id => $_getSZ(7);
   @$pb.TagNumber(9)
-  set id($core.String value) => $_setString(8, value);
+  set id($core.String value) => $_setString(7, value);
   @$pb.TagNumber(9)
-  $core.bool hasId() => $_has(8);
+  $core.bool hasId() => $_has(7);
   @$pb.TagNumber(9)
   void clearId() => $_clearField(9);
 
@@ -24049,15 +24032,15 @@ class Remote extends $pb.GeneratedMessage {
   /// amendment), or by hand (ResetRemote), until the devices it names have
   /// paired again or moved, or for 30 days; unset otherwise.
   @$pb.TagNumber(10)
-  RemoteReset get wasReset => $_getN(9);
+  RemoteReset get wasReset => $_getN(8);
   @$pb.TagNumber(10)
   set wasReset(RemoteReset value) => $_setField(10, value);
   @$pb.TagNumber(10)
-  $core.bool hasWasReset() => $_has(9);
+  $core.bool hasWasReset() => $_has(8);
   @$pb.TagNumber(10)
   void clearWasReset() => $_clearField(10);
   @$pb.TagNumber(10)
-  RemoteReset ensureWasReset() => $_ensure(9);
+  RemoteReset ensureWasReset() => $_ensure(8);
 }
 
 /// RemoteReset says remote access started over: a fresh key and no paired

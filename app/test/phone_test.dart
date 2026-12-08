@@ -806,7 +806,7 @@ void main() {
     await expectLater(phone.forget(), throwsStateError);
     // Not forgotten: what keeps the pairing current still writes it (the
     // daemon's new id here), not shut off for the rest of the session.
-    remoteState.value = Remote(rendezvous: 'moved');
+    remoteState.value = Remote(id: 'moved', key: List.filled(32, 5));
     await frames(tester, 4);
     expect(platform.saved?['daemon'], 'moved');
     // And still connected and kept up, as before the Forget.
@@ -843,10 +843,9 @@ void main() {
     await remote(Remote(id: 'bad', key: [1, 2, 3]));
     expect(phone.paired?.id, 'moved');
     expect(phone.paired?.key, key);
-    // A daemon from before the key moved too names its id in rendezvous
-    // only, and keeps its key.
-    await remote(Remote(rendezvous: 'older', key: [9, 9, 9]));
-    expect(phone.paired?.id, 'older');
+    // No id is no move, whatever key comes with it.
+    await remote(Remote(key: List.filled(32, 9)));
+    expect(phone.paired?.id, 'moved');
     expect(phone.paired?.key, key);
     await endPhone(tester, phone);
   });

@@ -18578,12 +18578,6 @@ type Remote struct {
 	Devices []*Device `protobuf:"bytes,5,rep,name=devices,proto3" json:"devices,omitempty"`
 	// A phone being paired; unset when none.
 	Pairing *Pairing `protobuf:"bytes,6,opt,name=pairing,proto3" json:"pairing,omitempty"`
-	// Left empty since the Noise key moves on a revoke too (2026-11-04): a
-	// phone from before then moves to the id here with the key it pinned,
-	// which the new id doesn't answer. It keeps dialing its old id instead
-	// (answered with the old key for 30 days) until its app updates and
-	// reads id. A daemon from before then sets it, and never changes key.
-	Rendezvous string `protobuf:"bytes,7,opt,name=rendezvous,proto3" json:"rendezvous,omitempty"`
 	// The daemon's Noise public key (32 bytes) at id, so a phone and the Mac
 	// can show the same fingerprint of it. It changes with id when a device
 	// is revoked (ADR 0034).
@@ -18672,13 +18666,6 @@ func (x *Remote) GetPairing() *Pairing {
 		return x.Pairing
 	}
 	return nil
-}
-
-func (x *Remote) GetRendezvous() string {
-	if x != nil {
-		return x.Rendezvous
-	}
-	return ""
 }
 
 func (x *Remote) GetKey() []byte {
@@ -30890,21 +30877,19 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x10\n" +
 	"\x03key\x18\x03 \x01(\tR\x03key\"\x15\n" +
-	"\x13TrustFolderResponse\"\xa9\x02\n" +
+	"\x13TrustFolderResponse\"\x9b\x02\n" +
 	"\x06Remote\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x14\n" +
 	"\x05relay\x18\x02 \x01(\tR\x05relay\x12\x14\n" +
 	"\x05state\x18\x03 \x01(\tR\x05state\x12\x14\n" +
 	"\x05error\x18\x04 \x01(\tR\x05error\x12*\n" +
 	"\adevices\x18\x05 \x03(\v2\x10.nushi.v1.DeviceR\adevices\x12+\n" +
-	"\apairing\x18\x06 \x01(\v2\x11.nushi.v1.PairingR\apairing\x12\x1e\n" +
-	"\n" +
-	"rendezvous\x18\a \x01(\tR\n" +
-	"rendezvous\x12\x10\n" +
+	"\apairing\x18\x06 \x01(\v2\x11.nushi.v1.PairingR\apairing\x12\x10\n" +
 	"\x03key\x18\b \x01(\fR\x03key\x12\x0e\n" +
 	"\x02id\x18\t \x01(\tR\x02id\x122\n" +
 	"\twas_reset\x18\n" +
-	" \x01(\v2\x15.nushi.v1.RemoteResetR\bwasReset\"\xa8\x01\n" +
+	" \x01(\v2\x15.nushi.v1.RemoteResetR\bwasResetJ\x04\b\a\x10\bR\n" +
+	"rendezvous\"\xa8\x01\n" +
 	"\vRemoteReset\x12\x0e\n" +
 	"\x02at\x18\x01 \x01(\x03R\x02at\x12\x14\n" +
 	"\x05files\x18\x02 \x03(\tR\x05files\x12\x17\n" +

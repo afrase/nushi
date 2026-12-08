@@ -58,10 +58,8 @@ func (s *server) ResetRemote(_ context.Context, req *connect.Request[nushiv1.Res
 // The app (v0.52.0 and since) labels a device by it, "" as an iPhone app.
 const webKind = "web"
 
-// remoteProto is r for the API. The id goes in Remote.id, not
-// Remote.rendezvous: a phone from before the Noise key moved on a revoke
-// moves to rendezvous with the key it pinned, which the new id doesn't
-// answer, and would be cut off (ADR 0034's 2026-11-04 amendment).
+// remoteProto is r for the API: the id goes in Remote.id with its key
+// (ADR 0034's 2026-11-04 amendment).
 func remoteProto(r model.Remote) *nushiv1.Remote {
 	out := &nushiv1.Remote{On: r.On, Relay: r.Relay, State: r.State, Error: r.Error, Id: r.Rendezvous, Key: r.Key}
 	for _, d := range r.Devices {

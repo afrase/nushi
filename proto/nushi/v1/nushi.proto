@@ -3533,12 +3533,11 @@ message Remote {
   repeated Device devices = 5;
   // A phone being paired; unset when none.
   Pairing pairing = 6;
-  // Left empty since the Noise key moves on a revoke too (2026-11-04): a
-  // phone from before then moves to the id here with the key it pinned,
-  // which the new id doesn't answer. It keeps dialing its old id instead
-  // (answered with the old key for 30 days) until its app updates and
-  // reads id. A daemon from before then sets it, and never changes key.
-  string rendezvous = 7;
+  // rendezvous (to API 165): the daemon's id, set only by a daemon from
+  // before the Noise key moved on a revoke too (v0.6.1, API 106), and
+  // left empty since then, when id took its place.
+  reserved 7;
+  reserved "rendezvous";
   // The daemon's Noise public key (32 bytes) at id, so a phone and the Mac
   // can show the same fingerprint of it. It changes with id when a device
   // is revoked (ADR 0034).
