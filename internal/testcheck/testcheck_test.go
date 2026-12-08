@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -44,14 +43,15 @@ func TestHomesAreEveryHomeTheCodeReads(t *testing.T) {
 	name := regexp.MustCompile(`"([A-Z][A-Z0-9_]*(?:_HOME|_CONFIG_DIR|_AGENT_DIR|_TMPDIR))"`)
 	found := map[string]bool{}
 	for _, root := range []string{"../../internal", "../../cmd"} {
-		NoErr(t, filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		code := os.DirFS(root)
+		NoErr(t, fs.WalkDir(code, ".", func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 				if err == nil && d.IsDir() && d.Name() == "testcheck" {
-					return filepath.SkipDir // the list itself
+					return fs.SkipDir // the list itself
 				}
 				return err
 			}
-			b, err := os.ReadFile(path)
+			b, err := fs.ReadFile(code, path)
 			if err != nil {
 				return err
 			}
