@@ -6,6 +6,7 @@ import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_files.dart';
 import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/picker.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -294,8 +295,9 @@ class Palette extends StatelessWidget {
 /// the text scale grows it), [shownRows] showing before it scrolls. ↑↓
 /// move the selection, kept in view; ⏎ or a click picks (the dialog pops
 /// with the row); Esc closes. [status], given, shows in the
-/// rows' place (a turn to stop first), [empty] when none match, and
-/// [footer] under it all.
+/// rows' place (a turn to stop first), [empty] when none match, either
+/// after a spinner while [busy] (it says what's on its way: "Listing…"),
+/// and [footer] under it all.
 class PickBox<T extends Object> extends StatefulWidget {
   const new({
     required this.rows,
@@ -309,6 +311,7 @@ class PickBox<T extends Object> extends StatefulWidget {
     this.rowPadding = const EdgeInsets.symmetric(horizontal: 8),
     this.status,
     this.empty,
+    this.busy = false,
     this.footer,
   });
 
@@ -324,6 +327,7 @@ class PickBox<T extends Object> extends StatefulWidget {
   final EdgeInsetsGeometry rowPadding;
   final String? status;
   final String? empty;
+  final bool busy;
   final Widget? footer;
 
   /// How many rows show before the list scrolls.
@@ -418,7 +422,9 @@ class _PickBoxState<T extends Object> extends State<PickBox<T>> {
               if (note != null)
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Text(note, style: theme.ui(t.textMuted)),
+                  child: widget.busy
+                      ? BusyWords(note, size: 13)
+                      : Text(note, style: theme.ui(t.textMuted)),
                 )
               else if (shown.isNotEmpty)
                 SizedBox(

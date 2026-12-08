@@ -153,6 +153,7 @@ class _RewindPickerState extends State<RewindPicker> {
         icon: Icons.history,
         rowHeight: rowHeight,
         rowPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        busy: chat.busy && chat.stopping,
         status: switch (chat) {
           _ when chat.busy && chat.stopping => 'Stopping the turn…',
           _ when chat.busy => 'Stop the turn first',

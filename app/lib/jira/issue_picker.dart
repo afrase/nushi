@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/picker.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -195,7 +196,9 @@ class _IssuePickerState extends State<IssuePicker> {
         else if (note != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-            child: Text(note, style: theme.ui(t.textMuted, size: 12)),
+            child: found == null && _error == null
+                ? BusyWords(note)
+                : Text(note, style: theme.ui(t.textMuted, size: 12)),
           )
         else
           ConstrainedBox(
