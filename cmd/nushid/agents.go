@@ -92,6 +92,7 @@ func chatKinds(dir string, known []knownagents.Agent, agentSvc *agents.Service) 
 		kinds = append(kinds, chats.Kind{
 			Harness:  harness,
 			MCP:      a.MCP != nil,
+			Deleted:  a.Deleted,
 			Explain:  signedOut(a.Agent.SignIn, agentSvc.Explain(name)),
 			NoSignIn: a.Agent.NoSignIn,
 			Ready:    func() error { _, err := agentSvc.Run(name); return err },

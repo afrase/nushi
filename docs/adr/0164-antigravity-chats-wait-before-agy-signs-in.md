@@ -12,7 +12,7 @@ Each Antigravity chat ran its own `agy acp`, so a second chat opening while the 
 - **A sign-in waits.** A process's first session request (`session/new`, `load`, `list`, `fork`, `close`, `delete`) and an `authenticate` wait until no other agy of the daemon has a turn running, or one that ended less than 10 s ago (agy left a turn unfinished when its process exited at once after the answer, and not after 10 s idle). After 2 minutes the start fails, saying another chat's turn runs.
 - **Prompts wait for a sign-in.** While another agy's sign-in is under way, and 2 s after its answer, a prompt waits, so no turn is running as agy looks for unfinished ones.
 - **A gentle stop settles.** A chat's agy stopped gently has its running turns cancelled, waits for them to end and for 10 s after the last (at most 20 s), and only then has its input closed.
-- **A turn its process ended under is unclean.** When agy dies or is killed mid-turn, every other sign-in is refused, naming the session, until a reopen or fork of one of that agy's sessions has signed in: that new agy then resumes it in the same folder (a chat's side chats run in its agy and its folder; agy's chats don't move).
+- **A turn its process ended under is unclean.** When agy dies or is killed mid-turn, every other sign-in is refused, naming the session, until a reopen or fork of one of that agy's sessions has signed in: that new agy then resumes it in the same folder (a chat's side chats run in its agy and its folder; agy's chats don't move). Deleting the chat that agy was started for forgets its unclean turns, as a daemon restart does, since nothing can reopen it.
 - Nothing is kept on disk: a daemon restart forgets an unclean turn.
 
 ## Consequences

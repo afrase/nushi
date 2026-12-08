@@ -27,6 +27,9 @@ type Kind struct {
 	// Nushi doesn't (signInMethods): ones that need what Nushi can't show
 	// or won't handle.
 	NoSignIn []string
+	// Deleted is told each session of a chat Delete removed, for a Launch
+	// that keeps word of its agent's sessions (agy's gate); nil: none.
+	Deleted func(session string)
 }
 
 // kind is a Kind the service runs, with what its harness can do resolved

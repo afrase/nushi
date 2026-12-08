@@ -36,7 +36,8 @@ import (
 //     left unclean: every other sign-in is refused, saying why, until a
 //     reopen of one of that process's sessions has signed in, which
 //     resumes it in that process's folder (a chat's side chats run in its
-//     folder, in its agy).
+//     folder, in its agy), or the chat that process was started for is
+//     deleted (Forget).
 //
 // What another agy on the same home does (a terminal's, another
 // daemon's) is out of its reach, and so is a daemon that dies mid-turn:
@@ -192,6 +193,16 @@ func (m *Member) Opened(session string) {
 		m.own = session
 	}
 	m.sessions[session] = true
+}
+
+// Forget drops the unclean turns of the process started for session's
+// chat, which is being deleted: nothing can reopen it now. The next agy
+// to sign in may then resume them, as after a daemon restart.
+func (g *Gate) Forget(session string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.cleanLocked(func(dead *Member) bool { return dead.own == session })
+	g.broadcastLocked()
 }
 
 // busyLocked says whether a process other than m has a turn running or

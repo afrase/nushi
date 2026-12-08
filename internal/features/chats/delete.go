@@ -221,6 +221,11 @@ func (s *Service) Delete(ctx context.Context, chatID string, opts DeleteOptions)
 		c.mu.Unlock()
 		return err
 	}
+	if c.kind.Deleted != nil {
+		for _, sess := range p.Sessions {
+			c.kind.Deleted(sess.ID)
+		}
+	}
 	c.log().Info("chat deleted", "history", p.History, "worktrees", len(p.Worktrees), "scratch", p.Scratch != "")
 	// The copy goes last, once the chat is gone: a chat that stayed would
 	// hold items it let go, and images by reference (ADR 0105), from a copy

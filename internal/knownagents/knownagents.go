@@ -79,6 +79,9 @@ type Agent struct {
 	// Guard wraps each agent a chat starts, for an agent whose processes
 	// must wait for each other (agy's, Gated); nil: none.
 	Guard func(chats.Agent) chats.Agent
+	// Deleted is told each session of a deleted chat, for Guard (agy's
+	// gate then forgets it); nil: none.
+	Deleted func(session string)
 }
 
 // All is every agent, in the order they're listed, the default (Claude)
@@ -87,6 +90,7 @@ type Agent struct {
 // environment has it then. Claude and Codex run through Nushi's Go agents
 // (ADR 0066, 0142): no adapter, Node or set-up.
 func All(projects string) []Agent {
+	gate := &antigravity.Gate{}
 	all := []Agent{
 		{
 			Harness: claude.Harness{}, Local: claudehistory.Local{Projects: projects, Workflows: claudehistory.NewRuns()},
@@ -140,7 +144,7 @@ func All(projects string) []Agent {
 			// for an authenticate (ADR 0145), or in its terminal. Its
 			// processes wait for each other's turns before they sign in
 			// (ADR 0164).
-			Harness: antigravity.Harness{}, Local: antigravity.Harness{}, Guard: Gated(&antigravity.Gate{}),
+			Harness: antigravity.Harness{}, Local: antigravity.Harness{}, Guard: Gated(gate), Deleted: gate.Forget,
 			Agent: agents.Agent{CLI: antigravity.CLI, Also: antigravity.Also(), Min: antigravity.Min, Tested: antigravity.Tested,
 				Version: antigravity.Version, SignIn: antigravity.CLI, NoSignIn: antigravity.NoSignIn},
 			Skills: antigravityskills.Antigravity{}, Trust: antigravitytrust.Trust{},

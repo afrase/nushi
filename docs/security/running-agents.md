@@ -450,6 +450,7 @@ Nushi runs your `agy acp`, 1.5.25 or newer, found as every agent is or in `~/.lo
   - a chat's agy stopped gently has its turns cancelled and waits until 10 s after the last ended (at most 20 s) before its input closes.
   - Seen through a dev daemon on 1.5.26, signed in: a second chat's start waited while the first ran a command, went 12 s after the first was stopped, and each folder's hooks ran in its own chat's agy alone.
 - **Limits:** a turn whose agy died or was killed under it refuses every other sign-in, naming the session, until that chat or a fork of it reopens: its new agy then resumes it, a side chat's turn included, in the chat's folder.
+- **Not covered:** deleting that chat forgets its unfinished turn, as a daemon restart does; the next agy to sign in may resume it with that folder's hooks.
 - **Not covered:** an agy the daemon didn't start (a terminal's, another daemon's) picks up a Nushi chat's running turn, and a Nushi chat signing in picks up one it left unfinished.
 - **Not covered:** a daemon that dies or quits mid-turn leaves the turn for the next agy; the gate keeps nothing on disk.
 - **Limits:** Nushi doesn't run several chats in one agy: agy runs every folder's hooks in every session of a process (seen on 1.5.26), so one folder's hooks would run in other folders' chats.

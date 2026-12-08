@@ -246,10 +246,12 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 			if a.Agent.Name == "claude" {
 				h = claudeSearch{projects: filepath.Join(dataDir, "claude", "projects")}
 			}
+			var deleted func(string)
 			if a.Guard != nil { // agy's gate, with times as short as the fake's
-				l = guarded(l, knownagents.Gated(&antigravity.Gate{Settle: 300 * time.Millisecond, Hold: 50 * time.Millisecond, Wait: 4 * time.Second}))
+				gate := &antigravity.Gate{Settle: 300 * time.Millisecond, Hold: 50 * time.Millisecond, Wait: 4 * time.Second}
+				l, deleted = guarded(l, knownagents.Gated(gate)), gate.Forget
 			}
-			kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil})
+			kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil, Deleted: deleted})
 		}
 	}
 	// "agyraw" is agy's harness on the fake shaped like it without the
