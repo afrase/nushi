@@ -300,9 +300,9 @@ GOTESTENV := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=$
 test-go:
 	$(GOTESTENV) go test -race -timeout 5m $(GOTESTFLAGS) ./...
 
-# The Go tests a change touches, many times (tools/stress): each test it
-# adds or changes by name, and the whole suite of a package whose code,
-# helpers or fixtures it changes, with -race, each round in its own
+# The Go tests a change touches, many times (tools/stress): the whole
+# suite of a package whose code, tests or fixtures it changes, and each
+# test it adds or changes by name too, with -race, each round in its own
 # shuffled order, uncached, as test-go runs them. The change is from the
 # merge base with BASE (origin/main unless given) to the working tree;
 # it's planned to about 5 minutes, and what that cuts is said. A failure

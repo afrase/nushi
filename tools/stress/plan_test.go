@@ -20,16 +20,18 @@ func table() times {
 	return t
 }
 
+// A package whose suite runs whole runs the tests the change added or
+// changed by name too: a whole suite's few runs aren't enough for them.
 func TestCounts(t *testing.T) {
 	c := change{
 		whole:  map[string][]string{"slow": {"changed a.go"}, "quick": {"changed b.go"}, "mid": {"changed c.go"}},
-		named:  map[string][]string{"other": {"TestA", "TestB"}, "slow": {"TestIgnored"}},
+		named:  map[string][]string{"other": {"TestA", "TestB"}, "slow": {"TestNew"}},
 		suites: map[string]string{"e2e": "quick"},
 	}
 	p := planChange(c, table(), 0, 4)
 	got := map[string]string{}
 	for _, u := range p.units {
-		got[u.dir] = u.kind.String() + " " + u.runs()
+		got[u.dir+" "+u.kind.String()] = u.runs()
 		total := 0.0
 		for _, r := range u.rounds {
 			if secs := float64(r) * u.iteration(); secs > roundTarget && r > 1 {
@@ -42,11 +44,12 @@ func TestCounts(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"slow":  "package 3 runs in 3 rounds",
-		"mid":   "package 5 runs in 3 rounds",
-		"quick": "package 10 runs in 3 rounds",
-		"other": "tests 20 runs at -cpu 1,4 in 3 rounds",
-		"e2e":   "suite 3 runs in 3 rounds",
+		"slow package":  "3 runs in 3 rounds",
+		"slow tests":    "20 runs at -cpu 1,4 in 3 rounds",
+		"mid package":   "5 runs in 3 rounds",
+		"quick package": "10 runs in 3 rounds",
+		"other tests":   "20 runs at -cpu 1,4 in 3 rounds",
+		"e2e suite":     "3 runs in 3 rounds",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("plan = %q\nwant %q", got, want)

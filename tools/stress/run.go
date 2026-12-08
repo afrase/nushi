@@ -180,7 +180,7 @@ func (r *runner) round(ctx context.Context, u *unit, n, count int, seed int64) (
 		Command: command(r.root, args), Output: out.excerpt(),
 	}
 	if r.logs != "" {
-		f.Log = filepath.Join(r.logs, fmt.Sprintf("%s.round%d.log", strings.ReplaceAll(u.dir, "/", "-"), n))
+		f.Log = filepath.Join(r.logs, fmt.Sprintf("%s.%s.round%d.log", strings.ReplaceAll(u.dir, "/", "-"), u.kind, n))
 		if os.MkdirAll(r.logs, 0o755) == nil {
 			_ = os.WriteFile(f.Log, out.text.Bytes(), 0o644)
 		}

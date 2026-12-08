@@ -2,48 +2,16 @@ package main
 
 import (
 	"go/build"
-	"io/fs"
 	"maps"
 	"path"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/afrase/nushi/internal/testcheck"
 )
-
-// mapTree is a tree in memory: file paths to their text.
-type mapTree map[string]string
-
-func (m mapTree) read(name string) ([]byte, error) {
-	if s, ok := m[name]; ok {
-		return []byte(s), nil
-	}
-	return nil, fs.ErrNotExist
-}
-
-func (m mapTree) list(dir string) ([]fs.FileInfo, error) {
-	prefix := dir + "/"
-	if dir == "." {
-		prefix = ""
-	}
-	seen := map[string]bool{}
-	for p := range m {
-		rest, ok := strings.CutPrefix(p, prefix)
-		if !ok {
-			continue
-		}
-		name, _, sub := strings.Cut(rest, "/")
-		seen[name] = seen[name] || sub
-	}
-	if len(seen) == 0 {
-		return nil, fs.ErrNotExist
-	}
-	var infos []fs.FileInfo
-	for _, name := range slices.Sorted(maps.Keys(seen)) {
-		infos = append(infos, fileInfo{name: name, dir: seen[name]})
-	}
-	return infos, nil
-}
 
 // linux is the build every case is planned for.
 func linux() build.Context {
@@ -55,55 +23,51 @@ func linux() build.Context {
 const module = "example.com/m"
 
 // base is a small module: a package with code, tests, a helper and a
-// fixture, and an end-to-end suite that imports it.
-var base = mapTree{
+// fixture, a test kit with no tests, and an end-to-end suite that
+// imports both.
+var base = map[string]string{
 	"go.mod":                "module " + module + "\n",
 	"a/a.go":                "package a\n\nfunc A() int { return 1 }\n",
-	"a/a_test.go":           "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { if A() != 1 { t.Fatal(1) } }\n\n// TestB is B.\nfunc TestB(t *testing.T) { helper(t) }\n",
+	"a/a_test.go":           "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(1)\n\t}\n}\n\n// TestB is B.\nfunc TestB(t *testing.T) {\n\thelper(t)\n}\n",
 	"a/helper_test.go":      "package a\n\nimport \"testing\"\n\nfunc helper(t *testing.T) { t.Helper() }\n",
 	"a/a_darwin_test.go":    "package a\n\nimport \"testing\"\n\nfunc TestMac(t *testing.T) {}\n",
 	"a/a_linux.go":          "package a\n\nconst onLinux = true\n",
 	"a/testdata/in.json":    "{}\n",
 	"a/README.md":           "A.\n",
 	"b/b.go":                "package b\n",
-	"e2e/e2e_test.go":       "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"" + module + "/a\"\n)\n\nfunc TestE2E(t *testing.T) { a.A() }\n",
+	"kit/kit.go":            "package kit\n\nfunc Fake() {}\n",
+	"e2e/e2e_test.go":       "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"" + module + "/a\"\n\t\"" + module + "/kit\"\n)\n\nfunc TestE2E(t *testing.T) {\n\ta.A()\n\tkit.Fake()\n}\n",
 	"docs/x.md":             "x\n",
 	"tagged/t.go":           "package tagged\n",
 	"tagged/tagged_test.go": "//go:build darwin\n\npackage tagged\n\nimport \"testing\"\n\nfunc TestTagged(t *testing.T) {}\n",
 }
 
-// select1 is what changing base by edits and removals selects.
+// select1 is what changing base by edits and removals selects, read from
+// a repository with the two as commits, as -plan -head reads it.
 func select1(t *testing.T, edits map[string]string, removed ...string) change {
 	t.Helper()
+	dir := t.TempDir()
+	commit := func(files map[string]string, msg string) {
+		testcheck.Git(t, dir, "rm", "-rqf", "--ignore-unmatch", ".")
+		for p, text := range files {
+			testcheck.Write(t, filepath.Join(dir, filepath.FromSlash(p)), text)
+		}
+		testcheck.Git(t, dir, "add", "-A")
+		testcheck.Git(t, dir, "commit", "-qm", msg, "--allow-empty")
+	}
+	testcheck.Git(t, dir, "init", "-q")
+	commit(base, "base")
 	head := maps.Clone(base)
 	maps.Copy(head, edits)
 	for _, r := range removed {
 		delete(head, r)
 	}
-	var paths []string
-	for p := range keysOf(base, head) {
-		if base[p] != head[p] || !has(base, p) || !has(head, p) {
-			paths = append(paths, p)
-		}
-	}
-	slices.Sort(paths)
-	return changed(side{base, newPackages(base, linux())}, side{head, newPackages(head, linux())}, paths, module, []string{"e2e"})
-}
-
-func keysOf(a, b mapTree) map[string]bool {
-	k := map[string]bool{}
-	for p := range a {
-		k[p] = true
-	}
-	for p := range b {
-		k[p] = true
-	}
-	return k
-}
-
-func has(m mapTree, p string) bool {
-	_, ok := m[p]
-	return ok
+	commit(head, "head")
+	in, _, err := readChange(repo{root: dir}, "HEAD~1", "HEAD")
+	testcheck.NoErr(t, err)
+	in.head = newPackages(in.head.tree, linux())
+	in.module, in.suites = module, []string{"e2e"}
+	return changed(in)
 }
 
 // selected is a change's selection, short: "a: whole", "a: TestB".
@@ -113,9 +77,7 @@ func selected(c change) []string {
 		got = append(got, dir+": whole")
 	}
 	for _, dir := range slices.Sorted(maps.Keys(c.named)) {
-		if _, ok := c.whole[dir]; !ok && len(c.named[dir]) > 0 {
-			got = append(got, dir+": "+strings.Join(c.named[dir], ","))
-		}
+		got = append(got, dir+": "+strings.Join(c.named[dir], ","))
 	}
 	for _, dir := range slices.Sorted(maps.Keys(c.suites)) {
 		got = append(got, dir+": suite over "+c.suites[dir])
@@ -132,41 +94,46 @@ func TestWhatAChangeSelects(t *testing.T) {
 		want    []string
 		note    string // a note that must be there
 	}{
-		{name: "a changed test runs by name",
-			edits: map[string]string{"a/a_test.go": strings.Replace(aTest, "helper(t) }", "helper(t); t.Log(2) }", 1)},
-			want:  []string{"a: TestB"}},
+		{name: "a changed test runs its package, and itself by name",
+			edits: map[string]string{"a/a_test.go": strings.Replace(aTest, "helper(t)\n", "helper(t)\n\tt.Log(2)\n", 1)},
+			want:  []string{"a: whole", "a: TestB"}},
 		{name: "an added test runs by name",
 			edits: map[string]string{"a/new_test.go": "package a\n\nimport \"testing\"\n\nfunc TestNew(t *testing.T) {}\n"},
-			want:  []string{"a: TestNew"}},
+			want:  []string{"a: whole", "a: TestNew"}},
 		{name: "a test in the external package runs by name",
 			edits: map[string]string{"a/x_test.go": "package a_test\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {}\n"},
-			want:  []string{"a: TestX"}},
+			want:  []string{"a: whole", "a: TestX"}},
+		{name: "a new test with a changed helper runs by name too",
+			edits: map[string]string{
+				"a/helper_test.go": "package a\n\nimport \"testing\"\n\nfunc helper(t *testing.T) { t.Helper(); t.Log(1) }\n",
+				"a/new_test.go":    "package a\n\nimport \"testing\"\n\nfunc TestNew(t *testing.T) { helper(t) }\n",
+			},
+			want: []string{"a: whole", "a: TestNew"}},
 		{name: "a changed helper runs the package",
 			edits: map[string]string{"a/helper_test.go": "package a\n\nimport \"testing\"\n\nfunc helper(t *testing.T) { t.Helper(); t.Log(1) }\n"},
 			want:  []string{"a: whole"}},
-		{name: "a new TestMain runs the package",
+		{name: "a new TestMain runs the package, not by name",
 			edits: map[string]string{"a/main_test.go": "package a\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) { m.Run() }\n"},
 			want:  []string{"a: whole"}},
+		{name: "a renamed test runs by its new name",
+			edits: map[string]string{"a/a_test.go": strings.Replace(strings.Replace(aTest, "TestA(", "TestAOne(", 1), "t.Fatal(1)", "t.Fatal(2)", 1)},
+			want:  []string{"a: whole", "a: TestAOne"}},
+		{name: "a test's text in a string isn't a test",
+			edits: map[string]string{"a/a_test.go": aTest + "\nconst src = `\nfunc TestFake(t *testing.T) {}\n`\n"},
+			want:  []string{"a: whole", "a: TestB"}},
 		{name: "changed code runs the package and the suite over it",
 			edits: map[string]string{"a/a.go": "package a\n\nfunc A() int { return 2 - 1 }\n"},
 			want:  []string{"a: whole", "e2e: suite over a"}},
 		{name: "code for this system runs the package",
 			edits: map[string]string{"a/a_linux.go": "package a\n\nconst onLinux = 1 == 1\n"},
 			want:  []string{"a: whole", "e2e: suite over a"}},
-		{name: "a deleted test runs nothing",
+		{name: "a deleted test runs the package, and the test before it",
 			edits: map[string]string{"a/a_test.go": strings.Split(aTest, "// TestB")[0]},
-			want:  nil, note: "removed TestB"},
-		{name: "a renamed test file runs nothing",
+			want:  []string{"a: whole", "a: TestA"}},
+		{name: "a moved test file runs its tests by name",
 			edits:   map[string]string{"a/renamed_test.go": aTest},
 			removed: []string{"a/a_test.go"},
-			want:    nil, note: "only in comments"},
-		{name: "a renamed file with a changed test runs that test",
-			edits:   map[string]string{"a/renamed_test.go": strings.Replace(aTest, "A() != 1", "A() > 1", 1)},
-			removed: []string{"a/a_test.go"},
-			want:    []string{"a: TestA"}},
-		{name: "a comment or spacing runs nothing",
-			edits: map[string]string{"a/a_test.go": strings.Replace(aTest, "// TestB is B.", "// TestB is the second.\n", 1)},
-			want:  nil, note: "only in comments"},
+			want:    []string{"a: whole", "a: TestA,TestB"}},
 		{name: "another system's test file runs nothing",
 			edits: map[string]string{"a/a_darwin_test.go": "package a\n\nimport \"testing\"\n\nfunc TestMac(t *testing.T) { t.Log(1) }\n"},
 			want:  nil, note: "a/a_darwin_test.go: not built for linux"},
@@ -182,12 +149,12 @@ func TestWhatAChangeSelects(t *testing.T) {
 		{name: "go.mod runs nothing, and says so",
 			edits: map[string]string{"go.mod": "module " + module + "\n\ngo 1.27\n"},
 			want:  nil, note: "go.mod: a dependency's importers aren't planned"},
-		{name: "a package with no tests runs nothing",
+		{name: "a package nothing tests runs nothing, and says so",
 			edits: map[string]string{"b/b.go": "package b\n\nvar B = 1\n"},
 			want:  nil, note: "b/b.go: its package has no tests here"},
 		{name: "the suite's own test runs by name, not as a suite",
-			edits: map[string]string{"e2e/e2e_test.go": strings.Replace(base["e2e/e2e_test.go"], "a.A() }", "_ = a.A() }", 1)},
-			want:  []string{"e2e: TestE2E"}},
+			edits: map[string]string{"e2e/e2e_test.go": strings.Replace(base["e2e/e2e_test.go"], "a.A()", "_ = a.A()", 1)},
+			want:  []string{"e2e: whole", "e2e: TestE2E"}},
 		{name: "a test that doesn't parse runs the package",
 			edits: map[string]string{"a/a_test.go": aTest + "\nfunc {\n"},
 			want:  []string{"a: whole"}},
@@ -205,22 +172,65 @@ func TestWhatAChangeSelects(t *testing.T) {
 	}
 }
 
-// A changed code file's reason names it; a helper's names it and its file.
+// A changed file's reason names it.
 func TestWhyAPackageRuns(t *testing.T) {
 	c := select1(t, map[string]string{
 		"a/a.go":           "package a\n\nfunc A() int { return 2 - 1 }\n",
 		"a/helper_test.go": "package a\n\nimport \"testing\"\n\nfunc helper(t *testing.T) {}\n",
 	})
-	want := []string{"changed a.go", "changed func helper in helper_test.go"}
-	if got := c.whole["a"]; !reflect.DeepEqual(got, want) {
-		t.Errorf("why = %q, want %q", got, want)
+	for dir, want := range map[string][]string{"a": {"changed a.go", "changed helper_test.go"}} {
+		if got := c.whole[dir]; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: why = %q, want %q", dir, got, want)
+		}
+	}
+}
+
+// The diff's test names: added, and from the hunk's header, by the file's
+// path at the head; a line in a hunk that looks like a header isn't one.
+func TestDiffNames(t *testing.T) {
+	diff := `diff --git a/x/x_test.go b/x/x_test.go
+index 1..2 100644
+--- a/x/x_test.go
++++ b/x/x_test.go
+@@ -3 +3 @@ func TestOld(t *testing.T) {
+-	a()
++	b()
+@@ -9,0 +10,3 @@ func helper() {
++func TestAdded(t *testing.T) {
++++ b/not/a/file.go
++}
+diff --git a/y/gone_test.go b/y/gone_test.go
+deleted file mode 100644
+--- a/y/gone_test.go
++++ /dev/null
+@@ -1,2 +0,0 @@
+-func TestGone(t *testing.T) {
+-}
+diff --git "a/z/odd\tname_test.go" "b/z/odd\tname_test.go"
+--- "a/z/odd\tname_test.go"
++++ "b/z/odd\tname_test.go"
+@@ -1 +1 @@
+-func TestZ(t *testing.T) {}
++func TestZ(t *testing.T) { t.Log(1) }
+`
+	want := map[string][]string{"x/x_test.go": {"TestOld", "TestAdded"}, "z/odd\tname_test.go": {"TestZ"}}
+	if got := diffNames(diff); !reflect.DeepEqual(got, want) {
+		t.Errorf("names = %q\nwant %q", got, want)
+	}
+}
+
+func TestTestFuncs(t *testing.T) {
+	src := "package a\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {}\nfunc TestA(t *testing.T) {}\nfunc Testing() {}\n" +
+		"func FuzzB(f *testing.F) {}\nfunc ExampleA() {}\nfunc (s *x) TestM(t *testing.T) {}\n\nconst s = `\nfunc TestFake(t *testing.T) {}\n`\n"
+	if got := testFuncs([]byte(src)); !reflect.DeepEqual(got, []string{"TestA", "FuzzB"}) {
+		t.Errorf("tests = %q", got)
 	}
 }
 
 func TestIsTest(t *testing.T) {
 	for name, want := range map[string]bool{
-		"Test": true, "TestA": true, "Test_a": true, "Testing": false, "FuzzX": true, "Example": true,
-		"ExampleA_b": true, "Examples": false, "helper": false, "TestMain": true,
+		"Test": true, "TestA": true, "Test_a": true, "Testing": false, "FuzzX": true, "Example": false,
+		"helper": false, "TestMain": true,
 	} {
 		if got := isTest(name); got != want {
 			t.Errorf("isTest(%q) = %v", name, got)

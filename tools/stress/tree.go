@@ -197,17 +197,8 @@ func (p *packages) get(dir string) *build.Package {
 
 // builds says whether name, a file in pkg's folder, is built here, as
 // code or as a test.
-func builds(pkg *build.Package, name string) (built, test bool) {
-	if pkg == nil {
-		return false, false
-	}
-	if slices.Contains(pkg.GoFiles, name) || slices.Contains(pkg.CgoFiles, name) {
-		return true, false
-	}
-	if slices.Contains(pkg.TestGoFiles, name) || slices.Contains(pkg.XTestGoFiles, name) {
-		return true, true
-	}
-	return false, strings.HasSuffix(name, "_test.go")
+func builds(pkg *build.Package, name string) bool {
+	return pkg != nil && slices.Contains(slices.Concat(pkg.GoFiles, pkg.CgoFiles, pkg.TestGoFiles, pkg.XTestGoFiles), name)
 }
 
 // hasTests says whether pkg has tests built here.
