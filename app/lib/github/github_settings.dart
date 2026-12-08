@@ -111,10 +111,9 @@ class _GitHubPageState extends State<GitHubPage> {
     final failed = owner.error;
     if (!mounted) return;
     if (failed case final e?) {
-      setState(() {
-        _hosts = const [];
-        _error = errorText(e);
-      });
+      // What was listed stays; never listed, the page says why and offers
+      // Try again, as Jira's does, not "No GitHub account".
+      setState(() => _error = errorText(e));
       _again.failed(e);
       return;
     }
@@ -159,6 +158,18 @@ class _GitHubPageState extends State<GitHubPage> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final hosts = _hosts;
+    if (hosts == null && _error != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(_error!, style: theme.ui(t.crashed, size: 12)),
+          ),
+          Button(label: 'Try again', onPressed: _load),
+        ],
+      );
+    }
     // Listing asks GitHub who each token is: blank, then past a moment
     // "Checking…" after a spinner.
     if (hosts == null) {

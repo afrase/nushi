@@ -248,6 +248,30 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('a list that fails says why and offers Try again, not "No '
+      'GitHub account"', (tester) async {
+    var fail = true;
+    final fake = FakeDaemon([])
+      ..answer = (input) => switch (input) {
+        ListGitHubHostsRequest() when fail => throw ConnectException(
+          Code.internal,
+          'the keychain could not be read',
+        ),
+        ListGitHubHostsRequest() => ListGitHubHostsResponse(hosts: _hosts()),
+        _ => null,
+      };
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.github);
+    expect(find.text('the keychain could not be read'), findsOne);
+    expect(find.text('No GitHub account'), findsNothing);
+    fail = false;
+    await tester.tap(find.widgetWithText(Button, 'Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('github.com'), findsOne);
+    expect(find.text('the keychain could not be read'), findsNothing);
+    await closeView(tester, d);
+  });
+
   testWidgets('adding a token checks it with GitHub', (tester) async {
     final (fake, d) = await _open(tester, hosts: []);
     // No host yet: the form is open.
