@@ -10,6 +10,7 @@ import (
 
 	"github.com/afrase/nushi/internal/antigravity"
 	"github.com/afrase/nushi/internal/features/chats"
+	"github.com/afrase/nushi/internal/model"
 )
 
 // Gated has each agy a chat starts wait at gate (antigravity.Gate): its
@@ -125,6 +126,14 @@ func (a *gated) Stop(grace time.Duration) error {
 	a.m.Settle()
 	defer a.m.Leave()
 	return a.Agent.Stop(grace)
+}
+
+// StopEnds says whether agy's clean stop ends p (agentproc.Agent's), so
+// the chats feature records agy's processes for the next start's sweep as
+// it does every agent's.
+func (a *gated) StopEnds(p model.Process) bool {
+	e, ok := a.Agent.(interface{ StopEnds(p model.Process) bool })
+	return ok && e.StopEnds(p)
 }
 
 // Close kills agy: a turn still running is left unclean.
