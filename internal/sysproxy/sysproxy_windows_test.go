@@ -7,8 +7,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // names writes proxies as their URLs, "direct" for nil.
@@ -170,6 +173,39 @@ func TestWPADMissHeld(t *testing.T) {
 	s.forURL(u, true, none)
 	if runs != 3 {
 		t.Error("auto-detect wasn't tried again after wpadRetry")
+	}
+}
+
+// A PAC lookup that outlasts its wait gives way to the static settings,
+// held briefly; while it still runs no other starts; once it ends, the
+// next runs again.
+func TestBoundedLookup(t *testing.T) {
+	resetWPADMiss(t)
+	release := make(chan struct{})
+	var runs atomic.Int32 // counted in bounded's goroutine
+	p, _ := url.Parse("http://pac.corp:3128")
+	run := bounded(func(*url.URL, winSettings) ([]*url.URL, error) {
+		if runs.Add(1) == 1 {
+			<-release
+		}
+		return []*url.URL{p}, nil
+	}, 50*time.Millisecond)
+	s := winSettings{configURL: "http://wpad/x.pac", proxy: "s.corp:8080"}
+	u, _ := url.Parse("https://a.example/")
+	start := time.Now()
+	if got, ok := s.forURL(u, true, run); names(got) != "http://s.corp:8080" || ok {
+		t.Errorf("a stuck lookup: %q %v, want the static proxy, not kept", names(got), ok)
+	}
+	if waited := time.Since(start); waited > 5*time.Second {
+		t.Errorf("waited %s for a stuck lookup", waited)
+	}
+	if _, err := run(u, s); !errors.Is(err, errPACLate) || runs.Load() != 1 {
+		t.Errorf("while one is stuck: %v, %d runs", err, runs.Load())
+	}
+	close(release)
+	testcheck.Wait(t, "the stuck lookup to end", func() bool { return late.Load() == 0 })
+	if got, ok := s.forURL(u, true, run); names(got) != "http://pac.corp:3128" || !ok || runs.Load() != 2 {
+		t.Errorf("after the stuck one ended: %q %v, %d runs", names(got), ok, runs.Load())
 	}
 }
 

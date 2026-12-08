@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/http/httpproxy"
@@ -21,9 +22,14 @@ func UseShellEnviron(func() []string) {}
 // NO_PROXY (ALL_PROXY isn't read on Windows: the settings are WinHTTP's).
 func envConfig(env []string) *httpproxy.Config { return baseConfig(env) }
 
-// Timeout bounds each of WinHTTP's steps in finding a PAC file and running
-// it: resolving, connecting, sending, receiving.
+// Timeout bounds each of WinHTTP's network steps in fetching a PAC file
+// (WinHttpSetTimeouts: resolving, connecting, sending, receiving). Those
+// don't cover auto-detect's DHCP and DNS look or running the script, so a
+// whole lookup is waited for at most pacWaits times it (bounded).
 var Timeout = 10 * time.Second
+
+// pacWaits is how many Timeouts a whole PAC lookup is waited for.
+const pacWaits = 3
 
 // systemLookup reads the user's proxy settings (Settings › Network ›
 // Proxy, which WinINet and WinHTTP share) through WinHTTP (winhttp_windows.go).
@@ -33,7 +39,7 @@ func systemLookup(u *url.URL, secure bool) ([]*url.URL, time.Duration) {
 		slog.Warn("reading Windows' proxy settings; going direct", "err", err)
 		return []*url.URL{nil}, 30 * time.Second
 	}
-	proxies, ok := s.forURL(u, secure, autoProxy)
+	proxies, ok := s.forURL(u, secure, bounded(autoProxy, pacWaits*Timeout))
 	if !ok {
 		return proxies, 30 * time.Second
 	}
@@ -46,6 +52,50 @@ type winSettings struct {
 	configURL  string // "Use setup script": a PAC file's URL
 	proxy      string // "Use a proxy server": "host:port", or "http=…;https=…;socks=…"
 	bypass     string // its exceptions, ";"-separated; "<local>" is names without dots
+}
+
+// errPACLate is bounded's answer when a PAC lookup outlasted its wait,
+// or one that did is still running.
+var errPACLate = errors.New("the PAC lookup took too long")
+
+// late counts PAC lookups still running after bounded stopped waiting for
+// them.
+var late atomic.Int32
+
+// bounded is run, waited for at most wait, so a stuck lookup doesn't hold
+// every request to the host: For's callers for it wait on its answer. One
+// still running then is left to finish on its own, its answer dropped
+// (the static settings stand in, kept 30 seconds as for a failed script),
+// and while it runs no other starts, so a WinHTTP that never answers
+// holds one thread, not one per host and retry.
+func bounded(run func(*url.URL, winSettings) ([]*url.URL, error), wait time.Duration) func(*url.URL, winSettings) ([]*url.URL, error) {
+	return func(asked *url.URL, s winSettings) ([]*url.URL, error) {
+		if late.Load() > 0 {
+			return nil, errPACLate
+		}
+		type answer struct {
+			proxies []*url.URL
+			err     error
+		}
+		done := make(chan answer, 1)
+		go func() {
+			p, err := run(asked, s)
+			done <- answer{p, err}
+		}()
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case a := <-done:
+			return a.proxies, a.err
+		case <-timer.C:
+			late.Add(1)
+			go func() {
+				<-done
+				late.Add(-1)
+			}()
+			return nil, errPACLate
+		}
+	}
 }
 
 // errNoScript is autoProxy's answer when auto-detect found no PAC file to

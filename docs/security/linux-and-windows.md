@@ -536,7 +536,7 @@ The daemon's own connections take the environment's proxies when it names one, e
 - **Limits:**
   - WinHTTP gives the script's PROXY and HTTPS entries. A DIRECT after them is dropped, and SOCKS isn't read.
   - When auto-detect finds no script, the static list stands for 5 minutes, for every host.
-  - A script that fails falls back to the static list for 30 seconds.
+  - A script that fails falls back to the static list for 30 seconds. So does a lookup still running after 30 seconds, and no other lookup starts until it ends.
   - The static list applies with its exceptions. Its `socks=` entry is used as SOCKS5.
   - A loopback host goes direct unless the exceptions hold `<-loopback>`, as Windows does.
 - **Not covered:** a proxy named through WPAD sees only the hosts. The daemon's traffic to GitHub, Jira and the relay is TLS.
