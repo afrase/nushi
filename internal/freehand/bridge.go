@@ -1,6 +1,7 @@
 package freehand
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,6 +30,9 @@ type Config struct {
 	StartChild func(acp.Client) (Child, error)
 	ListModels func(context.Context) ([]modelEntry, error)
 	Problem    error
+	// ErrOut takes the bridge's own lines (its process's stderr); nil:
+	// they go nowhere.
+	ErrOut io.Writer
 }
 
 type openSession struct {
@@ -52,6 +56,7 @@ type bridge struct {
 	cfg    Config
 	client *acp.ClientConn
 	ctx    context.Context //nolint:containedctx // ends with the client's connection
+	warn   *warner
 
 	childMu sync.Mutex
 	child   *child
@@ -62,6 +67,8 @@ type bridge struct {
 	modelsDone    chan struct{} // closed when an in-flight fetch ends
 	modelsWarned  bool
 	modelsFetched bool
+	modelsStopped bool           // serving has ended: no fetch starts
+	modelsFetches sync.WaitGroup // the fetch goroutine, to its end (notifyOptions included)
 
 	mu       sync.Mutex
 	sessions map[string]*openSession
@@ -70,11 +77,14 @@ type bridge struct {
 }
 
 // Serve runs the bridge on r and w until the client disconnects or the
-// child `freehand acp` exits.
+// child `freehand acp` exits. Nothing it started writes to cfg.ErrOut
+// once it has returned: a models fetch under way is cancelled and waited
+// for (stopModels), and the client's connection ends only once its
+// handlers have (acp-go's conn).
 func Serve(r io.Reader, w io.Writer, cfg Config) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	b := &bridge{cfg: cfg, ctx: ctx, sessions: map[string]*openSession{}}
+	b := &bridge{cfg: cfg, ctx: ctx, warn: &warner{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}, sessions: map[string]*openSession{}}
 	conn := acp.NewClientConn(
 		r, w,
 		func(c *acp.ClientConn) acp.Agent {
@@ -89,6 +99,7 @@ func Serve(r io.Reader, w io.Writer, cfg Config) {
 	b.mu.Lock()
 	b.closed = true
 	b.mu.Unlock()
+	b.stopModels()
 	b.closeChild()
 }
 
@@ -135,7 +146,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 	resp, err := child.LoadSession(ctx, req)
 	if b.quit(child, err) {
 		why := b.quitLoading("")
-		warnf("%s", why)
+		b.warn.printf("%s", why)
 		return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
 	}
 	b.mu.Lock()
@@ -256,7 +267,7 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 		_ = file.write(prev)
 		if b.quit(child, loadErr) { // the bridge ends (watch), and its last line is the chat's why
 			why := b.quitLoading(", so the " + changeWord(key) + " change wasn't applied")
-			_, _ = fmt.Fprintln(warnTo, why)
+			b.warn.last(why)
 			return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
 		}
 		return nil, loadErr
@@ -275,15 +286,17 @@ func (b *bridge) warmModels() {
 		return
 	}
 	b.modelsMu.Lock()
-	if b.modelsDone != nil || (b.modelsFetched && time.Since(b.modelsAt) < modelsCacheTTL) {
+	if b.modelsStopped || b.modelsDone != nil || (b.modelsFetched && time.Since(b.modelsAt) < modelsCacheTTL) {
 		b.modelsMu.Unlock()
 		return
 	}
 	done := make(chan struct{})
 	b.modelsDone = done
+	b.modelsFetches.Add(1) // under modelsMu, so never after stopModels's Wait has begun
 	b.modelsMu.Unlock()
 
 	go func() {
+		defer b.modelsFetches.Done()
 		defer close(done)
 		models, err := b.cfg.ListModels(b.ctx)
 		b.modelsMu.Lock()
@@ -291,9 +304,9 @@ func (b *bridge) warmModels() {
 		b.modelsAt = time.Now()
 		b.modelsFetched = true
 		if err != nil {
-			if !b.modelsWarned {
+			if !b.modelsWarned && b.ctx.Err() == nil { // cancelled, the bridge is ending: nothing to say
 				b.modelsWarned = true
-				warnf("could not list models: %v", err)
+				b.warn.printf("could not list models: %v", err)
 			}
 			b.modelsMu.Unlock()
 			return
@@ -306,6 +319,16 @@ func (b *bridge) warmModels() {
 			b.notifyOptions()
 		}
 	}()
+}
+
+// stopModels keeps fetches from starting and waits for the one under
+// way to end, which is soon: Serve has cancelled b.ctx, which ListModels
+// is given (`freehand models` is killed with its group).
+func (b *bridge) stopModels() {
+	b.modelsMu.Lock()
+	b.modelsStopped = true
+	b.modelsMu.Unlock()
+	b.modelsFetches.Wait()
 }
 
 func (b *bridge) discoveredModels(ctx context.Context) []modelEntry {

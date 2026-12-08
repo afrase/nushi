@@ -65,8 +65,6 @@ func TestHome(t *testing.T) {
 func TestServeBridgeWithoutFreehand(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("FREEHAND_HOME", t.TempDir())
-	old := warnTo
-	t.Cleanup(func() { warnTo = old })
 
 	cToBReader, cToBWriter := io.Pipe()
 	bToCReader, bToCWriter := io.Pipe()

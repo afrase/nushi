@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -134,4 +135,32 @@ func changeWord(key string) string {
 		return "model"
 	}
 	return "effort"
+}
+
+// warner writes the bridge's own lines to its stderr, one at a time from
+// any of its goroutines. Once it has written the line that says why the
+// bridge ends (last), it writes nothing more: the chat shows the bridge's
+// last stderr line as why its agent quit.
+type warner struct {
+	mu   sync.Mutex
+	w    io.Writer
+	done bool
+}
+
+func (w *warner) printf(format string, args ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.done {
+		_, _ = fmt.Fprintf(w.w, "freehand-acp: "+format+"\n", args...)
+	}
+}
+
+// last writes line as it is, the bridge's last.
+func (w *warner) last(line string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.done {
+		_, _ = fmt.Fprintln(w.w, line)
+		w.done = true
+	}
 }

@@ -31,8 +31,6 @@ func TestServeBridgeKeepsFreehandInItsGroup(t *testing.T) {
 	testcheck.NoErr(t, os.Chmod(filepath.Join(bin, CLI), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("FREEHAND_HOME", t.TempDir())
-	old := warnTo
-	t.Cleanup(func() { warnTo = old })
 
 	cToBReader, cToBWriter := io.Pipe()
 	bToCReader, bToCWriter := io.Pipe()

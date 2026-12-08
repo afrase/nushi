@@ -235,13 +235,13 @@ func (r *recordingClient) count() int {
 
 func startBridgeTest(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error)) (*acp.AgentConn, *recordingClient) {
 	t.Helper()
-	conn, rec, _ := startBridge(t, home, fake, list)
+	conn, rec, _ := startBridge(t, home, fake, list, io.Discard)
 	return conn, rec
 }
 
-// startBridge is startBridgeTest that also gives what is closed once
-// Serve has returned.
-func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error)) (*acp.AgentConn, *recordingClient, <-chan struct{}) {
+// startBridge is startBridgeTest with the bridge's own lines to errOut,
+// that also gives what is closed once Serve has returned.
+func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error), errOut io.Writer) (*acp.AgentConn, *recordingClient, <-chan struct{}) {
 	t.Helper()
 	cToBReader, cToBWriter := io.Pipe()
 	bToCReader, bToCWriter := io.Pipe()
@@ -251,6 +251,7 @@ func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(contex
 		Serve(cToBReader, bToCWriter, Config{
 			Home:       home,
 			ListModels: list,
+			ErrOut:     errOut,
 			StartChild: func(client acp.Client) (Child, error) {
 				bToFReader, bToFWriter := io.Pipe()
 				fToBReader, fToBWriter := io.Pipe()
@@ -540,7 +541,7 @@ func within[T any](t *testing.T, ch <-chan T, what string) T {
 // fake runs and fake.client is its connection to the bridge.
 func startedBridge(t *testing.T, fake *fakeFreehand) (*acp.AgentConn, <-chan struct{}) {
 	t.Helper()
-	conn, _, served := startBridge(t, t.TempDir(), fake, nil)
+	conn, _, served := startBridge(t, t.TempDir(), fake, nil, io.Discard)
 	if _, err := conn.Initialize(t.Context(), &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -632,7 +633,7 @@ func TestBridgePutsAPickBackBeforeItEnds(t *testing.T) {
 	fake := newFakeFreehand(home)
 	conn, _, served := startBridge(t, home, fake, func(context.Context) ([]modelEntry, error) {
 		return []modelEntry{{ID: "meadow-1", Name: "Meadow 1"}, {ID: "meadow-2", Name: "Meadow 2"}}, nil
-	})
+	}, io.Discard)
 	ctx := t.Context()
 	if _, err := conn.Initialize(ctx, &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
 		t.Fatal(err)
@@ -662,12 +663,47 @@ func TestBridgePutsAPickBackBeforeItEnds(t *testing.T) {
 	}
 }
 
-// openedSession is a bridge on fake, initialized, with a session open.
-func openedSession(t *testing.T, home string, fake *fakeFreehand) (*acp.AgentConn, acp.SessionID, <-chan struct{}) {
+// Nushi gone while `freehand models` runs, Serve cancels the fetch and
+// returns only once it has ended, and the cancelled fetch says nothing:
+// nothing the bridge started writes to its stderr, which its caller may
+// close, once Serve has returned. ended is set by the fetch and read once
+// Serve has returned with nothing to order the two but Serve's wait for
+// the fetch, so without that wait the race detector fails the test even
+// when the fetch happens to end first.
+func TestServeEndsTheModelsFetchBeforeItReturns(t *testing.T) {
+	listing, finished := make(chan struct{}), make(chan struct{})
+	var ended bool
+	stderr := &syncBuffer{}
+	home := t.TempDir()
+	conn, _, served := startBridge(t, home, newFakeFreehand(home), func(ctx context.Context) ([]modelEntry, error) {
+		defer close(finished)
+		close(listing)
+		<-ctx.Done()
+		ended = true
+		return nil, ctx.Err()
+	}, stderr)
+	if _, err := conn.Initialize(t.Context(), &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
+		t.Fatal(err)
+	}
+	within(t, listing, "the models fetch")
+	_ = conn.Close()
+	within(t, served, "return from Serve")
+	if !ended {
+		t.Error("Serve returned while the models fetch ran")
+	}
+	within(t, finished, "the models fetch's end")
+	if got := stderr.String(); got != "" {
+		t.Errorf("stderr %q", got)
+	}
+}
+
+// openedSession is a bridge on fake, initialized, with a session open,
+// its own lines to errOut.
+func openedSession(t *testing.T, home string, fake *fakeFreehand, errOut io.Writer) (*acp.AgentConn, acp.SessionID, <-chan struct{}) {
 	t.Helper()
 	conn, _, served := startBridge(t, home, fake, func(context.Context) ([]modelEntry, error) {
 		return []modelEntry{{ID: "meadow-1", Name: "Meadow 1"}}, nil
-	})
+	}, errOut)
 	if _, err := conn.Initialize(t.Context(), &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -691,7 +727,7 @@ func TestBridgeSaysWhyFreehandQuitLoadingAChat(t *testing.T) {
 		t.Run(tc.how, func(t *testing.T) {
 			home := t.TempDir()
 			fake := newFakeFreehand(home)
-			conn, sid, _ := openedSession(t, home, fake)
+			conn, sid, _ := openedSession(t, home, fake, io.Discard)
 			fake.mu.Lock()
 			fake.quitLoad, fake.how, fake.said = true, tc.how, tc.said
 			fake.mu.Unlock()
@@ -727,13 +763,10 @@ func (s *syncBuffer) String() string {
 // and reopens it), and its last stderr line, which the chat shows as why,
 // says Freehand quit and that the pick wasn't applied.
 func TestBridgeEndsSayingWhyFreehandQuitApplyingAPick(t *testing.T) {
-	old := warnTo
 	stderr := &syncBuffer{}
-	warnTo = stderr
 	home := t.TempDir()
 	fake := newFakeFreehand(home)
-	conn, sid, served := openedSession(t, home, fake)
-	t.Cleanup(func() { <-served; warnTo = old })
+	conn, sid, served := openedSession(t, home, fake, stderr)
 	fake.mu.Lock()
 	fake.quitLoad, fake.how = true, "exit 0"
 	fake.mu.Unlock()

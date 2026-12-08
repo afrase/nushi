@@ -11,7 +11,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -104,13 +103,6 @@ func (Harness) Gone(err error) bool {
 	return ok && e.Code == acp.ErrorCodeInvalidParams && strings.Contains(e.Message, "Session not found")
 }
 
-// warnTo is where warnf writes: the bridge's stderr, a buffer in a test.
-var warnTo io.Writer = os.Stderr
-
-func warnf(format string, args ...any) {
-	_, _ = fmt.Fprintf(warnTo, "freehand-acp: "+format+"\n", args...)
-}
-
 // ServeBridge is the Command: it finds freehand and runs the bridge for
 // the client on in and out (the process's stdin and stdout) until the
 // client goes. Its own lines and freehand's stderr go to errOut (the
@@ -122,12 +114,11 @@ func warnf(format string, args ...any) {
 // and what it started too. It is killed once its connection ends, and
 // before ServeBridge returns.
 func ServeBridge(in io.Reader, out, errOut io.Writer) {
-	warnTo = errOut
 	bin, err := exec.LookPath(CLI)
 	if err != nil {
 		err = errors.New("Freehand isn't installed: there's no freehand on PATH")
 	}
-	cfg := Config{Home: Home(), Problem: err}
+	cfg := Config{Home: Home(), Problem: err, ErrOut: errOut}
 	var started atomic.Pointer[agentproc.Piped]
 	if err == nil {
 		cfg.StartChild = func(client acp.Client) (Child, error) {
