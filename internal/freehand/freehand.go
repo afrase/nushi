@@ -108,10 +108,10 @@ func ServeBridge(in io.Reader, out, errOut io.Writer) {
 	cfg := Config{Home: Home(), Problem: err}
 	var started atomic.Pointer[agentproc.Piped]
 	if err == nil {
-		cfg.StartChild = func(client acp.Client) (*acp.AgentConn, error) {
+		cfg.StartChild = func(client acp.Client) (Child, error) {
 			p, err := agentproc.Pipe(bin, []string{"acp"}, "", nil, errOut, false) // lives until its connection ends; the freehand found on PATH
 			if err != nil {
-				return nil, err
+				return Child{}, err
 			}
 			started.Store(p)
 			conn := acp.NewAgentConn(
@@ -124,7 +124,10 @@ func ServeBridge(in io.Reader, out, errOut io.Writer) {
 				<-conn.Done()
 				p.Kill()
 			}()
-			return conn, nil
+			return Child{Conn: conn, Ended: func() (string, string) {
+				said := p.Said() // waits for the exit, a bounded time
+				return p.How(), said
+			}}, nil
 		}
 		cfg.ListModels = func(ctx context.Context) ([]modelEntry, error) {
 			return listModels(ctx, bin, modelsTimeout)

@@ -26,7 +26,7 @@ const (
 // model/effort config options.
 type Config struct {
 	Home       string
-	StartChild func(acp.Client) (*acp.AgentConn, error)
+	StartChild func(acp.Client) (Child, error)
 	ListModels func(context.Context) ([]modelEntry, error)
 	Problem    error
 }
@@ -54,7 +54,7 @@ type bridge struct {
 	ctx    context.Context //nolint:containedctx // ends with the client's connection
 
 	childMu sync.Mutex
-	child   *acp.AgentConn
+	child   *child
 
 	modelsMu      sync.Mutex
 	models        []modelEntry
@@ -66,6 +66,7 @@ type bridge struct {
 	mu       sync.Mutex
 	sessions map[string]*openSession
 	closed   bool
+	loading  int // Nushi's session/loads under way, or answered with why Freehand quit (watch)
 }
 
 // Serve runs the bridge on r and w until the client disconnects or the
@@ -89,51 +90,6 @@ func Serve(r io.Reader, w io.Writer, cfg Config) {
 	b.closed = true
 	b.mu.Unlock()
 	b.closeChild()
-}
-
-func (b *bridge) closeChild() {
-	b.childMu.Lock()
-	child := b.child
-	b.child = nil
-	b.childMu.Unlock()
-	if child == nil {
-		return
-	}
-	stopCtx, cancel := context.WithTimeout(context.Background(), stopChildGrace)
-	defer cancel()
-	if err := child.Shutdown(stopCtx); err != nil {
-		_ = child.Close()
-	}
-}
-
-func (b *bridge) childConn() (*acp.AgentConn, error) {
-	b.childMu.Lock()
-	defer b.childMu.Unlock()
-	if b.child != nil {
-		return b.child, nil
-	}
-	if b.cfg.Problem != nil {
-		return nil, b.cfg.Problem
-	}
-	if b.cfg.StartChild == nil {
-		return nil, errors.New("freehand-acp: child launcher not configured")
-	}
-	cc := &childClient{b: b}
-	child, err := b.cfg.StartChild(cc)
-	if err != nil {
-		return nil, err
-	}
-	b.child = child
-	go func() {
-		<-child.Done()
-		b.mu.Lock()
-		closed := b.closed
-		b.mu.Unlock()
-		if !closed && b.client != nil {
-			_ = b.client.Close()
-		}
-	}()
-	return child, nil
 }
 
 func (b *bridge) Initialize(ctx context.Context, req *acp.InitializeRequest) (*acp.InitializeResponse, error) {
@@ -165,12 +121,26 @@ func (b *bridge) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*a
 	return resp, nil
 }
 
+// LoadSession loads a session in `freehand acp`. Freehand quitting under
+// it, the answer says why (quitLoading), and the bridge stays up for it
+// to be read: the load counts as under way for good (watch).
 func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
 	child, err := b.childConn()
 	if err != nil {
 		return nil, err
 	}
+	b.mu.Lock()
+	b.loading++
+	b.mu.Unlock()
 	resp, err := child.LoadSession(ctx, req)
+	if b.quit(child, err) {
+		why := b.quitLoading("")
+		warnf("%s", why)
+		return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
+	}
+	b.mu.Lock()
+	b.loading--
+	b.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -284,6 +254,11 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 	s.mu.Unlock()
 	if loadErr != nil {
 		_ = file.write(prev)
+		if b.quit(child, loadErr) { // the bridge ends (watch), and its last line is the chat's why
+			why := b.quitLoading(", so the " + changeWord(key) + " change wasn't applied")
+			_, _ = fmt.Fprintln(warnTo, why)
+			return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
+		}
 		return nil, loadErr
 	}
 	return &acp.SetSessionConfigOptionResponse{ConfigOptions: b.buildOptions(ctx, sid)}, nil

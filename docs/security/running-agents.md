@@ -406,7 +406,8 @@ Nushi runs your `freehand acp`, 0.1.3 or newer, through its thin ACP wrapper `nu
 - **Reads:** a session's `sessions/<id>/config.json`, and on a model pick its `transcript.json`, regular files only, 64 MiB at most.
 - **Writes:** on a model or effort pick, only `$FREEHAND_HOME/sessions/<id>/config.json`, written whole and atomically, keeping its mode.
 - **Limits:** the session id is checked first and the session's folder must not be a link; both files are opened, and the change and its rollback written, inside one `os.Root` of `sessions/`, and no link is followed: a `config.json` that is a link counts as no session, a `transcript.json` that is one as a session with turns (a provider switch is refused).
-- **Limits:** the old file is put back if reloading the session in `freehand acp` fails.
+- **Limits:** the old file is put back if reloading the session in `freehand acp` fails, also when Freehand quits during the reload, before the bridge ends.
+- **Sends:** when `freehand acp` quits while loading a chat, how it ended and the line of its stderr that says why, masked and cut as an agent's quit notice is (`agentproc`), in the load's error and the bridge's last stderr line, which the chat shows.
 - **Writes:** never `$FREEHAND_HOME/config.json`. Only the MCP page writes its `mcp_servers` ([Freehand's MCP servers](mcp-and-skills.md#freehands-mcp-servers)).
 - **Writes:** the bridge keeps the chat's tools key in memory as long as it runs, to give it again on its reload.
 - **Writes:** `freehand acp` keeps the key in memory too, and passes it to a worker of its own on that worker's stdin.

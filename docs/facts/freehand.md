@@ -1,6 +1,6 @@
 # Freehand facts
 
-What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`main`, read 2026-12-08: `src/freehand/acp.py`, `session.py`, `cli.py`, `control.py`, `mcp.py`, `runtime/auth.py`, `docs/acp.md`, `docs/config.md`, `docs/security.md`, `tests/test_acp.py`). Not run live against a real model here: everything below is **read** from source, but for a client's MCP servers, **seen** on 2026-12-08 with a fake model (that section says how), and for the MCP commands marked **Run**, which were run against the real CLI.
+What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`main`, read 2026-12-08: `src/freehand/acp.py`, `session.py`, `cli.py`, `control.py`, `mcp.py`, `runtime/auth.py`, `docs/acp.md`, `docs/config.md`, `docs/security.md`, `tests/test_acp.py`). Not run live against a real model here: everything below is **read** from source, but for a client's MCP servers, **seen** on 2026-12-08 with a fake model (that section says how), for the MCP commands marked **Run**, which were run against the real CLI, and for what else is marked **run**: tried on 2026-12-08 against a build of `main` at 67dfee3 on a loopback fake model, in a throwaway `HOME` and `FREEHAND_HOME`.
 
 - The `freehand-ai` 0.1.3 on PyPI (the only 0.1.3 there on 2026-12-08) has no `acp` command: `freehand acp` there is taken as a task and answers "The interactive session needs a terminal". `main` (commit 67dfee3, 2026-12-07) has it and also calls itself 0.1.3, so `freehand --version` doesn't tell them apart (seen).
 
@@ -23,6 +23,23 @@ What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`mai
 - `session/load` replays saved user messages, assistant thoughts, text, images and tool calls before answering, and checks that `cwd` matches the saved session's directory.
 - Errors on `session/load`: an unknown session id returns `-32602` (`InvalidParams`) `"Session not found."`, not `-32002` (`freehand.Harness.Gone` checks for `-32602` with `"session not found"`). A mismatched `cwd` returns `-32602` `"cwd does not match the saved session directory."`. A session already open in another Freehand process returns `-32000` `"Session is running in another Freehand process."`.
 - In a terminal, `freehand --resume <id>` resumes a session.
+
+**Loading a long chat fails (run; [microsoft/FreeHand#341](https://github.com/microsoft/FreeHand/issues/341), open)**
+- `session/load` of a chat whose replay is longer than about 128 updates gets no answer: `freehand acp` exits 0 and writes nothing to stderr. A turn of 45 commands (136 updates) failed every time, one of 30 (91 updates) loaded.
+- Why (read, `src/freehand/acp.py` at 67dfee3): the replay (`Conversation.replay`, called from `Server.open`, line 349) puts every update on the output queue of 128 (`Stdio`, line 369) faster than its writer thread drains it. On a full queue `send` (lines 375 to 381) stops all output, and `run` leaves its loop (line 420) and returns 0 (line 444). How fast the client reads makes no difference: with the queue unbounded the same load answers.
+- It fails the same in a fresh `freehand acp` (reopening the chat) and in the one that has the chat open (the bridge's reload after a model or effort pick).
+- The chat itself is fine: `freehand --resume <id>` in a terminal opens it (run, as does `freehand --resume <id> -p <task>`).
+- Reproduction, with a session made by any model whose turn ran about 50 commands (the id is made up):
+
+  ```sh
+  printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}' \
+    '{"jsonrpc":"2.0","id":2,"method":"session/load","params":{"sessionId":"20261208-101500-c0ffee","cwd":"/path/to/project","mcpServers":[]}}' \
+    | freehand acp; echo "exit $?"
+  ```
+
+  It prints the answer to `initialize` and a few `session/update`s, never an answer to id 2, then `exit 0`.
+- What the bridge does about it: when `freehand acp` quits during a load, the load's error says that Freehand quit while loading the chat, how it ended and its stderr line; quitting with 0 and saying nothing, it adds that a long chat can fail to load and still resumes with `freehand --resume`. After a pick, the old `config.json` goes back and the bridge ends with that line, which the chat shows as why its agent quit.
 
 **Turns and tool calls (read)**
 - Freehand has a single `bash` tool, with **no sandbox and no permission prompts**: every command runs as the user without asking.

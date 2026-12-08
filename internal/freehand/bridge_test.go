@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -43,6 +44,19 @@ type fakeFreehand struct {
 	// load then waits until holdLoad is closed (when set).
 	loading  chan acp.SessionID
 	holdLoad chan struct{}
+	// quitLoad has a session/load replay one update and then end the
+	// connection unanswered, as `freehand acp` exits 0 when a long
+	// chat's replay overruns its output (docs/facts/freehand.md); how
+	// and said are then how the process ended and what it said (ended).
+	quitLoad  bool
+	how, said string
+}
+
+// ended is how the fake's process ended, as Child.Ended says it.
+func (f *fakeFreehand) ended() (how, said string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.how, f.said
 }
 
 func (f *fakeFreehand) Cancel(_ context.Context, n *acp.CancelNotification) error {
@@ -110,10 +124,21 @@ func (f *fakeFreehand) LoadSession(ctx context.Context, req *acp.LoadSessionRequ
 		<-f.holdLoad
 	}
 	f.mu.Lock()
-	fail := f.failLoad
+	fail, quit := f.failLoad, f.quitLoad
 	f.mu.Unlock()
 	if fail != nil {
 		return nil, fail
+	}
+	if quit {
+		_ = f.client.SessionUpdate(ctx, &acp.SessionNotification{
+			SessionID: req.SessionID,
+			Update: acp.SessionUpdate{
+				SessionUpdate:    "user_message_chunk",
+				UserMessageChunk: &acp.ContentChunk{Content: acp.ContentBlock{Type: "text", Text: &acp.TextContent{Text: "replayed"}}},
+			},
+		})
+		_ = f.client.Close()
+		return nil, errors.New("gone")
 	}
 	sid := string(req.SessionID)
 	raw, err := os.ReadFile(filepath.Join(f.home, "sessions", sid, "config.json"))
@@ -226,7 +251,7 @@ func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(contex
 		Serve(cToBReader, bToCWriter, Config{
 			Home:       home,
 			ListModels: list,
-			StartChild: func(client acp.Client) (*acp.AgentConn, error) {
+			StartChild: func(client acp.Client) (Child, error) {
 				bToFReader, bToFWriter := io.Pipe()
 				fToBReader, fToBWriter := io.Pipe()
 				fc := acp.NewClientConn(bToFReader, fToBWriter, func(c *acp.ClientConn) acp.Agent {
@@ -240,7 +265,7 @@ func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(contex
 					_ = bToFWriter.Close()
 					_ = fToBWriter.Close()
 				})
-				return ac, nil
+				return Child{Conn: ac, Ended: fake.ended}, nil
 			},
 		})
 	}()
@@ -634,5 +659,103 @@ func TestBridgePutsAPickBackBeforeItEnds(t *testing.T) {
 	var cfg map[string]any
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg["model"] != "meadow-1" {
 		t.Errorf("config.json once Serve returned: %s", raw)
+	}
+}
+
+// openedSession is a bridge on fake, initialized, with a session open.
+func openedSession(t *testing.T, home string, fake *fakeFreehand) (*acp.AgentConn, acp.SessionID, <-chan struct{}) {
+	t.Helper()
+	conn, _, served := startBridge(t, home, fake, func(context.Context) ([]modelEntry, error) {
+		return []modelEntry{{ID: "meadow-1", Name: "Meadow 1"}}, nil
+	})
+	if _, err := conn.Initialize(t.Context(), &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
+		t.Fatal(err)
+	}
+	ns, err := conn.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: t.TempDir(), MCPServers: []acp.MCPServer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return conn, ns.SessionID, served
+}
+
+// Freehand quitting while Nushi loads a session (a reopen), the load
+// answers with how it quit and what it said, not the connection's end;
+// quitting with 0 and saying nothing, as a long chat's replay makes it,
+// adds that such a chat still resumes in a terminal.
+func TestBridgeSaysWhyFreehandQuitLoadingAChat(t *testing.T) {
+	for _, tc := range []struct{ how, said, want string }{
+		{"exit 0", "", "Freehand quit while loading the chat (exit 0). Freehand can fail to load a long chat; it still resumes with freehand --resume in a terminal."},
+		{"exit 1", "Error: no such model", "Freehand quit while loading the chat (exit 1: Error: no such model)."},
+		{"SIGKILL", "", "Freehand quit while loading the chat (SIGKILL)."},
+	} {
+		t.Run(tc.how, func(t *testing.T) {
+			home := t.TempDir()
+			fake := newFakeFreehand(home)
+			conn, sid, _ := openedSession(t, home, fake)
+			fake.mu.Lock()
+			fake.quitLoad, fake.how, fake.said = true, tc.how, tc.said
+			fake.mu.Unlock()
+			_, err := conn.LoadSession(t.Context(), &acp.LoadSessionRequest{SessionID: sid, Cwd: t.TempDir(), MCPServers: []acp.MCPServer{}})
+			if e, ok := errors.AsType[*acp.Error](err); !ok || e.Message != tc.want {
+				t.Errorf("load = %v", err)
+			}
+		})
+	}
+}
+
+// syncBuffer is a buffer the bridge's goroutines may write as a test
+// reads it.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// Freehand quitting while it reloads a session for a pick, the old
+// config.json is back, the bridge ends (so the chat sees its agent quit
+// and reopens it), and its last stderr line, which the chat shows as why,
+// says Freehand quit and that the pick wasn't applied.
+func TestBridgeEndsSayingWhyFreehandQuitApplyingAPick(t *testing.T) {
+	old := warnTo
+	stderr := &syncBuffer{}
+	warnTo = stderr
+	home := t.TempDir()
+	fake := newFakeFreehand(home)
+	conn, sid, served := openedSession(t, home, fake)
+	t.Cleanup(func() { <-served; warnTo = old })
+	fake.mu.Lock()
+	fake.quitLoad, fake.how = true, "exit 0"
+	fake.mu.Unlock()
+	if _, err := conn.SetSessionConfigOption(t.Context(), &acp.SetSessionConfigOptionRequest{
+		SessionID: sid, ConfigID: "reasoning_effort",
+		ValueID: &acp.SetSessionConfigOptionRequestValueID{Value: "low"},
+	}); err == nil {
+		t.Error("the pick went through")
+	}
+	within(t, conn.Done(), "end of Nushi's connection")
+	within(t, served, "return from Serve")
+	lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+	want := "Freehand quit while loading the chat (exit 0), so the effort change wasn't applied. Freehand can fail to load a long chat; it still resumes with freehand --resume in a terminal"
+	if last := lines[len(lines)-1]; last != want {
+		t.Errorf("last stderr line %q", last)
+	}
+	raw, err := os.ReadFile(filepath.Join(home, "sessions", string(sid), "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(raw, &cfg); err != nil || cfg["reasoning_effort"] != "high" {
+		t.Errorf("config.json not put back: %s", raw)
 	}
 }
