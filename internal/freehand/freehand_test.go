@@ -17,7 +17,7 @@ import (
 var harness Harness
 
 func TestInfo(t *testing.T) {
-	want := model.HarnessInfo{Name: "freehand", Title: "Freehand", Resume: "freehand --resume"}
+	want := model.HarnessInfo{Name: "freehand", Title: "Freehand", Resume: "freehand --resume", ClientMCP: true, MCPInCode: true}
 	if got := harness.Info(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
 	}

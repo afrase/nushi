@@ -314,6 +314,7 @@ A chat's tools key grants that issue's four tools while the daemon runs. On a co
 - **Writes:** the key in the chat's MCP server's environment.
 - **Writes:** for Claude, the key in the 0600 MCP config file its Go agent hands claude, removed once claude has started.
 - **Limits:** with claude-acp-go v0.4.0 and later, the key is not on claude's command line, so not in `ps`.
+- **Writes:** for Freehand, the key only in `freehand acp`'s memory and the pipe to its MCP worker; no file of Freehand's holds it ([Freehand bridge](running-agents.md#freehand-bridge)).
 - **Not covered:** the agent's writes are its harness's to allow.
 - **See:** [ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)
 

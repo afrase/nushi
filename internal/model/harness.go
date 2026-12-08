@@ -14,6 +14,12 @@ type HarnessInfo struct {
 	// ClientMCP says it takes the MCP servers a client names in session/new,
 	// so its chats get Nushi's tools (ADR 0043).
 	ClientMCP bool
+	// MCPInCode says it calls a client's MCP tools from code of its own,
+	// such as a shell command (Freehand's `freehand mcp call`): one call
+	// that may make several and names no file. Such a call can't be read
+	// as one of Nushi's tools, so its chats get them with no ToolReader
+	// that reads them (ADR 0068's amendment of 2026-12-08).
+	MCPInCode bool
 	// DeleteArchives says its session/delete archives a session rather
 	// than deleting it.
 	DeleteArchives bool

@@ -405,7 +405,14 @@ Nushi runs your `freehand acp`, 0.1.3 or newer, through its thin ACP wrapper `nu
 - **Limits:** the session id is checked first and the session's folder must not be a link; both files are opened, and the change and its rollback written, inside one `os.Root` of `sessions/`, and no link is followed: a `config.json` that is a link counts as no session, a `transcript.json` that is one as a session with turns (a provider switch is refused).
 - **Limits:** the old file is put back if reloading the session in `freehand acp` fails.
 - **Writes:** never `$FREEHAND_HOME/config.json`. Only the MCP page writes its `mcp_servers` ([Freehand's MCP servers](mcp-and-skills.md#freehands-mcp-servers)).
-- **Sends:** no MCP server, so none of Nushi's tools ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)). Freehand exposes a client's servers only through its unprompted `bash` tool, through `freehand mcp call`.
+- **Sends:** Nushi's MCP server, so Nushi's tools, on `session/new` and `session/load`, and again on the bridge's own reload for a model or effort pick ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
+  - Freehand calls them from its `bash` tool (`freehand mcp call`) and asks nothing, as for every command.
+  - So a page `show` opens runs unasked, and `chat_read` sends another chat's text to Freehand's model provider unasked.
+  - Each call shows as the command it is, after it ran.
+- **Writes:** the chat's tools key goes over the bridge's pipe to `freehand acp`, which keeps it in memory and hands it to a worker of its own on that worker's stdin; it ends in the env of `nushid tools-mcp` only, never on a command line.
+  - Freehand keeps only the server's name and its socket's path in the session's folder (`session.json`, `.state/acp-mcp.json`).
+  - Its socket is in a 0700 folder `/tmp/freehand-acp-<random>`, removed when the session closes. Anything running as you can call Nushi's tools through it while the chat is open, as through the key in `nushid tools-mcp`'s env.
+- **Not covered:** a server of your own named `nushi` in Freehand's config makes Freehand refuse the session, so its chats can't start in Nushi.
 - **See:** `internal/freehand`, [Freehand facts](../facts/freehand.md).
 
 ## Sign-in and stopping

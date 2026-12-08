@@ -1,6 +1,6 @@
 # Freehand facts
 
-What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`main`, read 2026-12-08: `src/freehand/acp.py`, `session.py`, `cli.py`, `control.py`, `mcp.py`, `runtime/auth.py`, `docs/acp.md`, `docs/config.md`, `docs/security.md`, `tests/test_acp.py`). Not run live against a model here: everything below is **read** from source, but for the MCP commands marked **Run**, which were run against the real CLI.
+What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`main`, read 2026-12-08: `src/freehand/acp.py`, `session.py`, `cli.py`, `control.py`, `mcp.py`, `runtime/auth.py`, `docs/acp.md`, `docs/config.md`, `docs/security.md`, `tests/test_acp.py`). Not run live against a real model here: everything below is **read** from source, but for a client's MCP servers, **seen** on 2026-12-08 with a fake model (that section says how), and for the MCP commands marked **Run**, which were run against the real CLI.
 
 ## Agent facts (Freehand 0.1.3)
 
@@ -30,9 +30,13 @@ What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`mai
 **Stopping (read)**
 - Closing stdin (EOF) or sending SIGTERM cancels any active turn, cleans up running commands and exits 0, so Nushi's default stdin-close stop suffices.
 
-**A client's MCP servers (read; Nushi hands Freehand none)**
-- `freehand acp` accepts stdio and Streamable HTTP `mcpServers` on `session/new` and `session/load`, but does not expose them as native tools: it makes them reachable only via `freehand mcp tools` / `freehand mcp call` invoked through its `bash` tool, with no permission prompts and no structured MCP tool call names.
-- So what ADR 0068 needs (the harness asks, the card names the file) cannot hold, and `ClientMCP` is off: a Freehand chat gets none of Nushi's tools.
+**A client's MCP servers (seen: `main` at 67dfee3 in a throwaway venv, `HOME` and `FREEHAND_HOME`, its model a fake on loopback, through a dev daemon of Nushi's; Nushi hands Freehand its tools)**
+- `freehand acp` takes stdio and Streamable HTTP `mcpServers` on `session/new` and `session/load`. It makes no model tool of them: the first message names the servers and says to reach them from `bash` with `freehand mcp tools <server>`, `freehand mcp tools <server> <tool>` and `freehand mcp call <server> <tool> '<JSON>'`. Nothing asks, as for any command.
+- A call is an ordinary `bash` tool call: `kind` `execute`, titled with the model's `description`, `rawInput` `{command, description}`, no `locations`; its content is the command's output, the tool's text. So Nushi shows it as the command it is (`MCPInCode`).
+- Seen through Nushi: a new chat listed Nushi's seven tools (`show`, `preview_list`, `preview_start`, `preview_stop`, `preview_logs`, `chats_list`, `chat_read`) and `show` reached the daemon and answered; the same after a change of effort (the bridge's reload) and after a daemon restart (`session/load`).
+- `freehand acp` holds the servers' specs, the env named included, in its memory, and hands one to a worker (`python -m freehand.acp_mcp`) on its stdin; the worker starts the server with that env. A session's folder keeps only the names and a socket's path: `session.json`'s `acp_mcp_names`, `.state/acp-mcp.json` `{socket, names, removed}`. The socket is `/tmp/freehand-acp-<random>/mcp.sock` (the folder 0700, made in `/tmp` whatever `TMPDIR` says), removed when the session closes; `freehand mcp call` finds it through `FREEHAND_SESSION`, which every command gets. Seen: the chat's tools key was in the env of `nushid tools-mcp` only, not on any command line, and no file under the data folder, `HOME`, `FREEHAND_HOME` or the chat's folder held it during or after the chat.
+- A load replaces the session's servers with the ones it names; one it leaves out is marked removed, and a call to it fails ("This MCP server is no longer supplied by the ACP client"). So the bridge names the servers again on its own reload (read).
+- A client server named as one of the user's own (`mcp_servers` in `$FREEHAND_HOME/config.json`) fails `session/new` and `session/load` with `-32602` "Invalid session or MCP configuration." (read): a user server named `nushi` stops Freehand chats from starting in Nushi.
 
 **Your MCP servers (read from source at 0.1.3; run where marked)**
 

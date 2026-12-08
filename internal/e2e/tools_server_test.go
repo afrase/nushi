@@ -25,9 +25,10 @@ import (
 // order, as the agents read them off their pipes, and the sessions each
 // session/load asked for.
 type newSessions struct {
-	mu    sync.Mutex
-	asks  [][]acp.MCPServer
-	loads []acp.SessionID
+	mu       sync.Mutex
+	asks     [][]acp.MCPServer
+	loads    []acp.SessionID
+	loadAsks [][]acp.MCPServer
 }
 
 // reader is a writer of one agent's input, a line a message.
@@ -37,6 +38,14 @@ func (n *newSessions) all() [][]acp.MCPServer {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return slices.Clone(n.asks)
+}
+
+// loadedWith is the MCP servers each session/load gave its agent, in
+// order.
+func (n *newSessions) loadedWith() [][]acp.MCPServer {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return slices.Clone(n.loadAsks)
 }
 
 // loaded is the sessions session/load asked the agents for, in order.
@@ -72,6 +81,7 @@ func (s *sessionLines) Write(p []byte) (int, error) {
 				s.to.asks = append(s.to.asks, created.MCPServers)
 			case m.Method == "session/load" && json.Unmarshal(m.Params, &load) == nil:
 				s.to.loads = append(s.to.loads, load.SessionID)
+				s.to.loadAsks = append(s.to.loadAsks, load.MCPServers)
 			}
 			s.to.mu.Unlock()
 		}
@@ -128,5 +138,49 @@ func TestANewSessionGetsTheToolsServer(t *testing.T) {
 	testcheck.Write(t, filepath.Join(folder, "report.html"), "<h1>the report</h1>")
 	if text, failed := show(t, d, key, "report.html"); failed {
 		t.Errorf("the key from session/new: %q", text)
+	}
+}
+
+// A Freehand chat gets Nushi's tools on session/new and again on the
+// session/load that reopens it, with a key the tools take: Freehand's
+// model reaches them from its bash tool (`freehand mcp call`), with no
+// prompt, as it runs every command (ADR 0068's amendment of 2026-12-08).
+func TestAFreehandChatGetsTheToolsServer(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	folder := t.TempDir()
+	id := a.start(&nushiv1.StartChatRequest{Agent: "freehand", Folder: folder})
+	keyOf := func(what string, servers []acp.MCPServer) string {
+		t.Helper()
+		if len(servers) != 1 || servers[0].Stdio == nil || servers[0].Stdio.Name != chats.ToolsServer {
+			t.Fatalf("%s gave %+v, want the tools server", what, servers)
+		}
+		for _, v := range servers[0].Stdio.Env {
+			if v.Name == mcpserver.KeyEnv {
+				return v.Value
+			}
+		}
+		t.Fatalf("%s gave the tools server no key", what)
+		return ""
+	}
+	asks := d.sent.all()
+	if len(asks) != 1 {
+		t.Fatalf("%d session/new, want 1", len(asks))
+	}
+	key := keyOf("session/new", asks[0])
+	testcheck.Write(t, filepath.Join(folder, "report.html"), "<h1>the report</h1>")
+	if text, failed := show(t, d, key, "report.html"); failed {
+		t.Errorf("the key from session/new: %q", text)
+	}
+
+	a = d.reopen(t)
+	a.say(id, "second turn")
+	loads := d.sent.loadedWith()
+	if len(loads) == 0 {
+		t.Fatal("the reopened chat sent no session/load")
+	}
+	key = keyOf("session/load", loads[len(loads)-1])
+	if text, failed := show(t, d, key, "report.html"); failed {
+		t.Errorf("the key from session/load: %q", text)
 	}
 }

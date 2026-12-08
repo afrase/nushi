@@ -46,11 +46,12 @@ type Harness struct{}
 // Info is what Harness is. Freehand speaks ACP v1 (`freehand acp`) with
 // loadSession, images and embedded context, and no session/list, fork or
 // delete; the bridge adds model and reasoning-effort config options. It
-// accepts client MCP servers, but exposes them only through its bash tool
-// with no permission prompt or structured MCP tool call, so ClientMCP
-// stays off (ADR 0068, docs/facts/freehand.md).
+// takes client MCP servers and reaches them from its bash tool (`freehand
+// mcp call`), with no permission prompt, as it runs every command: its
+// chats get Nushi's tools, each call a plain command (MCPInCode; ADR
+// 0068's amendment of 2026-12-08, docs/facts/freehand.md).
 func (Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: "freehand", Title: "Freehand", Resume: "freehand --resume"}
+	return model.HarnessInfo{Name: "freehand", Title: "Freehand", Resume: "freehand --resume", ClientMCP: true, MCPInCode: true}
 }
 
 // Start starts the bridge (`nushid freehand-acp`) in dir and r's

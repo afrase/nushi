@@ -568,6 +568,22 @@ func TestNoToolsForAnAgentThatCantReadItsCalls(t *testing.T) {
 	}
 }
 
+// An agent that calls a client's MCP tools from code of its own (a
+// Freehand shell command) gets Nushi's with no ToolReader: that call names
+// no file, so none counts in Wrote (ADR 0068's amendment of 2026-12-08).
+func TestToolsForAnAgentThatCallsThemFromCode(t *testing.T) {
+	agent := &fakeAgent{}
+	tools := func(string, string, *model.ChatIssue) []acp.MCPServer {
+		return []acp.MCPServer{{Stdio: &acp.MCPServerStdio{Name: ToolsServer, Command: "/bin/true"}}}
+	}
+	shell := model.HarnessInfo{Name: "shell", Title: "Shell", ClientMCP: true, MCPInCode: true}
+	svc := newService(t, []Kind{{Harness: shell, Launch: agent.launch}}, Options{Tools: tools})
+	startChat(t, svc, t.TempDir())
+	if len(agent.mcp) != 1 || agent.mcp[0].Stdio.Name != ToolsServer {
+		t.Errorf("session/new got %v", agent.mcp)
+	}
+}
+
 // A file a chat's tool call worked on counts as the chat's, inside its
 // folder or not (an agent's notes in its own folder); others don't.
 func TestWroteIsWhatTheChatsToolCallsWorkedOn(t *testing.T) {

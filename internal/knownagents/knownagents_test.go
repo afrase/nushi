@@ -47,11 +47,12 @@ var nushisCalls = map[string][]struct {
 // a show call, which must never count as the chat having written the file
 // it names (ADR 0068), and a dev server's start, only by the server and
 // tool the agent's harness reads (chats.ToolReader). So every agent with
-// ClientMCP proves here that it reads them, in each shape.
+// ClientMCP proves here that it reads them, in each shape, but one that
+// calls them from code of its own (MCPInCode), a call that names no file.
 func TestAnAgentGivenNushisToolsReadsItsCalls(t *testing.T) {
 	for _, a := range All(t.TempDir()) {
 		n := a.Agent.Name
-		if !a.Harness.Info().ClientMCP {
+		if info := a.Harness.Info(); !info.ClientMCP || info.MCPInCode {
 			continue
 		}
 		reader, ok := a.Harness.(chats.ToolReader)
@@ -128,8 +129,11 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if a.Skills == nil || a.Trust == nil || info.Resume == "" {
 			t.Errorf("%s isn't whole: %+v", n, a)
 		}
-		if takes := n == "claude" || n == "codex"; info.ClientMCP != takes {
+		if takes := n == "claude" || n == "codex" || n == "freehand"; info.ClientMCP != takes {
 			t.Errorf("%s: ClientMCP %v, want %v (ADR 0043)", n, info.ClientMCP, takes)
+		}
+		if commands := n == "freehand"; info.MCPInCode != commands {
+			t.Errorf("%s: MCPInCode %v, want %v (ADR 0068's amendment of 2026-12-08)", n, info.MCPInCode, commands)
 		}
 		// Only Ante's input takes in the cache's tokens; the rest report
 		// theirs without (docs/facts/ante.md, ADR 0136's amendment).

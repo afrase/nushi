@@ -40,7 +40,7 @@ Start work on an issue (its row, or Start a chat in its details) picks the folde
 
 ## The agent's tools
 
-Claude and Codex chats on an issue get four tools for it, through an MCP server of Nushi's own, which also tells the agent which issue its chat is for ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)):
+Claude, Codex and Freehand chats on an issue get four tools for it, through an MCP server of Nushi's own, which also tells the agent which issue its chat is for ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)):
 
 - read it;
 - comment on it;
