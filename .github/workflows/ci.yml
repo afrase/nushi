@@ -7,7 +7,8 @@
 # rest: the protos' and Dart's lint, the Dart packages' tests, the web app's end-to-end test (nushid with Chrome) and
 # the relays with the web app built in, as the release builds them (tools/release.sh's relay part), and
 # the daemon on Linux (ADR 0101): every Go package's tests, its lint without cgo for Linux (golangci-lint type-checks
-# and vets), and its build, vet and lint for Windows; and the Linux app (ADR 0104): every other app test file, in three shards, and its package built on each
+# and vets), and its build, vet and lint for Windows, and the Go tests the change touches, many times (make stress);
+# and the Linux app (ADR 0104): every other app test file, in three shards, and its package built on each
 # architecture as the release builds it (tools/release.sh's linux part, on the oldest Ubuntu it supports, for the glibc
 # it needs), installed and started on a virtual display (tools/linux-smoke.sh), with the runner's channels tested for
 # real on amd64 (tools/linux-channels.sh); Windows for the daemon's Windows-only tests and the Windows app's build
@@ -16,7 +17,7 @@
 # github.com/afrase/acp-go, has its own CI. Actions are pinned by commit.
 #
 # A push or a pull request runs only the jobs its change can affect (the changes job, tools/ci-changes.sh): a docs-only
-# change none, a Go-only one all but the golden shards and the Windows app's build, an app-only one all but Go's four
+# change none, a Go-only one all but the golden shards and the Windows app's build, an app-only one all but Go's five
 # jobs; the Mac app's build runs only for what it reads (app/macos, the app's plugins, cmd/, and what runs everything).
 # Anything else, and any path it can't place, runs everything; the release counts only a run that skipped nothing but
 # the Mac app's build, which it does itself (release.yml).
@@ -353,6 +354,62 @@ jobs:
       # go.mod and go.sum name what the code imports, no more and no less.
       - if: ${{ !cancelled() }}
         run: go mod tidy -diff
+
+  # The Go tests the change touches, many times (make stress, tools/stress): each test it adds or changes by name, 20
+  # runs at -cpu 1 and 4, and the whole suite of a package whose code, helpers or fixtures it changes, 3 to 10 runs,
+  # with -race, each round in its own shuffled order; e2e too when a package it imports changed. So a flaky or racy
+  # test fails on the change that brings it, not later on someone else's push (nushi-review's 2026-12-08 study: 21 of
+  # 44 flakes failed within a week of landing). A pull request's whole branch, a push's own commits, as the changes
+  # job reads them; not in the release's call. Linux only: its runners are free, and macOS's are the account's five
+  # (14 runs cancelled for want of one in a week); make stress runs the Mac's files before a push. Planned to 5
+  # minutes beside the other jobs (Go's macOS job takes 7 to 10), each cut said in the summary; a failure prints its
+  # seed and the go test line that runs it again. 20: setup and a cold build, the 5 minutes with half again before
+  # the last round starts, and that round's own 5 minute timeout.
+  stress:
+    name: Go stress (Linux)
+    needs: changes
+    if: needs.changes.outputs.go == 'true' && (github.event_name == 'push' || github.event_name == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The history without its files' contents, as the changes job has it: the base's few changed test files are
+      # fetched as they're read.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The Linux tests job's cache, restored only (its -race build of every package), under the key setup-go gives
+      # it: a key of this job's own would add a few hundred MB to the repository's full 10 GB. A miss builds cold.
+      - id: cache-key
+        run: echo "prefix=setup-go-${RUNNER_OS}-x64-${ImageOS}-go-${{ steps.go.outputs.go-version }}-" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/go/pkg/mod
+            /home/runner/.cache/go-build
+          key: ${{ steps.cache-key.outputs.prefix }}${{ hashFiles('go.sum', 'go.mod') }}
+          restore-keys: ${{ steps.cache-key.outputs.prefix }}
+      # What the Linux tests job installs: without them a test fails in CI (testcheck.Lacks).
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends dbus-daemon libglib2.0-bin gnupg openssh-client procps util-linux
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: make stress BASE="$BASE" STRESSFLAGS="-summary $GITHUB_STEP_SUMMARY"
+      # A failed round's whole output.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stress-logs
+          path: bin/stress-logs/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Beside Linux's tests, not after them: the two lints took as long as the tests (2026-11-16).
   linux-lint:

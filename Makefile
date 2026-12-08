@@ -307,8 +307,9 @@ test-go:
 # merge base with BASE (origin/main unless given) to the working tree;
 # it's planned to about 5 minutes, and what that cuts is said. A failure
 # prints its seed and the go test line that runs it again. Before pushing a
-# change that adds or changes a test or touches concurrency. STRESSFLAGS
-# adds flags (-plan prints the plan only; -budget 0 cuts nothing).
+# change that adds or changes a test or touches concurrency; CI's stress
+# job runs it on every pull request and push. STRESSFLAGS adds flags
+# (-plan prints the plan only; -budget 0 cuts nothing).
 STRESS_BASE = $(if $(filter command line environment,$(origin BASE)),$(BASE),origin/main)
 stress:
 	@go build -o bin/stress ./tools/stress
