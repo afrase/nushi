@@ -91,7 +91,7 @@ class BranchMenu extends StatelessWidget {
   List<MenuEntry> branchEntries(BuildContext context) {
     final list = this.list;
     if (error case final e?) return [MenuEntry(e)];
-    if (list == null) return const [MenuEntry('Loading…')];
+    if (list == null) return [loadingEntry('Loading…')];
     // Mid-turn: the rows show, unavailable, under why.
     final working = chat.busy || chat.waiting || chat.archived;
     final why = chat.archived
@@ -349,7 +349,7 @@ class WorktreeMenu extends StatelessWidget {
       if (error case final e?)
         MenuEntry(e)
       else if (list == null)
-        const MenuEntry('Loading…')
+        loadingEntry('Loading…')
       else
         for (final w in others)
           MenuEntry(

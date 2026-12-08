@@ -1,6 +1,7 @@
 import 'package:nushi/browser/dev_servers.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -118,7 +119,7 @@ List<MenuEntry> serverEntries(
     if (error != null)
       MenuEntry.row((_) => _Note(error, danger: true))
     else if (list == null)
-      MenuEntry.row((_) => const _Note('Reading the launch files…'))
+      MenuEntry.row((_) => const _Note('Reading the launch files…', busy: true))
     else ...[
       for (final why in servers.refusedGone(chat.id))
         MenuEntry.row((_) => _Note(why, danger: true)),
@@ -163,10 +164,13 @@ const double _rowWidth = 260;
 
 /// A muted line in the menu, in place of rows.
 class _Note extends StatelessWidget {
-  const new(this.text, {this.danger = false});
+  const new(this.text, {this.danger = false, this.busy = false});
 
   final String text;
   final bool danger;
+
+  /// It says what the menu waits for: a spinner before it.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -176,10 +180,12 @@ class _Note extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _rowWidth + 90),
-        child: Text(
-          plainPath(text),
-          style: theme.ui(danger ? t.crashed : t.textMuted, size: 12),
-        ),
+        child: busy
+            ? BusyWords(plainPath(text))
+            : Text(
+                plainPath(text),
+                style: theme.ui(danger ? t.crashed : t.textMuted, size: 12),
+              ),
       ),
     );
   }
