@@ -17,7 +17,7 @@ Nushi runs your own agent CLIs as you, with your login shell's environment, secr
 - **Runs:**
   - Your shell, once, as `-l -i -c`, so its config runs.
   - Until a reading has worked, also `-l -c` the same way alongside it. That one stands in when the first fails.
-  - Finding agents runs `--version`, and `claude auth status`, as you, as a chat would.
+  - Finding agents runs `--version`, `claude auth status` and `freehand acp --help`, as you, as a chat would.
 - **Writes:**
   - Nothing to your shell's config or variables.
   - The daemon applies the environment to its own, as a terminal would. Variables are set, and one your profile or rc unsets is unset.
@@ -398,6 +398,8 @@ Nushi runs your `opencode acp`, 2.0.0 or newer, found and started as every agent
 ### Freehand bridge
 
 Nushi runs your `freehand acp`, 0.1.3 or newer, through its thin ACP wrapper `nushid freehand-acp`, found and started as every agent is. Freehand 0.1.3 has no ACP config options, so the wrapper offers the model and reasoning-effort pickers itself.
+
+- **Runs:** `freehand acp --help` when Nushi finds the agents, bounded as `--version` is, to tell a Freehand with `freehand acp` from the PyPI release of 0.1.3, which has none; it prints its usage and writes nothing.
 
 - **Runs:** `freehand models`, 10 s at most, in a process group of its own that is killed whole at the time limit, its output capped at 4 MiB.
 - **Limits:** at most once every 30 s in one bridge. Each chat runs a bridge of its own, so every chat that starts or reopens runs `freehand models` once.

@@ -84,3 +84,29 @@ func TestServeBridgeWithoutFreehand(t *testing.T) {
 	_ = cToBWriter.Close()
 	<-served
 }
+
+// A freehand whose `freehand acp --help` prints freehand's own usage, as
+// the PyPI release of 0.1.3 does, lacks `freehand acp`; one that prints
+// the subcommand's has it, and an answer that tells neither, or a failed
+// run, isn't taken as lacking it.
+func TestLacks(t *testing.T) {
+	for _, tc := range []struct {
+		out  string
+		err  error
+		want string
+	}{
+		{"usage: freehand acp [-h]\n\noptions:\n  -h, --help  show this help message and exit\n", nil, ""},
+		{"usage: freehand [-h] [--version] [-p TASK] [--json] [-c] [--resume [SESSION]]\n", nil, NoACP},
+		{"something else\n", nil, ""},
+		{"", errors.New("exit status 2"), ""},
+	} {
+		var asked []string
+		got := Lacks(func(args ...string) ([]byte, error) {
+			asked = args
+			return []byte(tc.out), tc.err
+		})
+		if got != tc.want || strings.Join(asked, " ") != "acp --help" {
+			t.Errorf("%q: %q (asked %q)", tc.out, got, asked)
+		}
+	}
+}

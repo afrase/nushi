@@ -66,6 +66,28 @@ func (Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slog.
 	return agentproc.Start(cmd, client, log)
 }
 
+// NoACP is the problem of a freehand without `freehand acp`.
+const NoACP = "Needs a Freehand with freehand acp: reinstall it with Freehand's install script"
+
+// Lacks says when this freehand has no `freehand acp`, as Freehand 0.1.3
+// from PyPI hasn't: so far only builds of its main branch, installed by
+// its install script, have it, and they say 0.1.3 too
+// (docs/facts/freehand.md). Asked `freehand acp --help`, a build with it
+// prints "usage: freehand acp"; one without takes "acp" for a first
+// message and prints freehand's own usage. Both exit 0 and write nothing.
+// "" when it has it, or its answer tells neither way.
+func Lacks(run func(args ...string) ([]byte, error)) string {
+	out, err := run("acp", "--help")
+	if err != nil {
+		return ""
+	}
+	usage := strings.TrimSpace(string(out))
+	if strings.HasPrefix(usage, "usage: freehand ") && !strings.HasPrefix(usage, "usage: freehand acp") {
+		return NoACP
+	}
+	return ""
+}
+
 // Home is Freehand's data and config folder: $FREEHAND_HOME, else
 // ~/.freehand.
 func Home() string {

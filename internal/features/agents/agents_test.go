@@ -25,7 +25,7 @@ func fakeCLI(t *testing.T, dir, name, out string) string {
 }
 
 // Agents found on a PATH of fakes: installed with a version, missing,
-// odd version output, found off PATH, too old.
+// odd version output, found off PATH, too old, lacking what Nushi needs.
 func TestList(t *testing.T) {
 	bin, other := t.TempDir(), t.TempDir()
 	fakeCLI(t, bin, "claude", "2.1.310 (Claude Code)\n")
@@ -34,6 +34,7 @@ func TestList(t *testing.T) {
 	off := fakeCLI(t, other, "ante", "ante 0.2.9")
 	fakeCLI(t, bin, "omp", "18.12.6")
 	fakeCLI(t, bin, "pig", "0.5.3+1.4.0.74f46864")
+	fakeCLI(t, bin, "lean", "lean 1.0.0")
 	t.Setenv("PATH", bin) // the fakes alone: a system folder may hold a real node, as on Linux
 	signedIn := func(run func(...string) ([]byte, error)) string {
 		out, err := run("auth", "status")
@@ -49,6 +50,12 @@ func TestList(t *testing.T) {
 		{Name: "ante", CLI: "ante", Also: []string{filepath.Join(other, "nope"), off}, Min: "0.2.14"},
 		{Name: "omp", CLI: "omp"},
 		{Name: "pig", CLI: "pig"},
+		{Name: "lean", CLI: "lean", SignedIn: signedIn, Lacks: func(run func(...string) ([]byte, error)) string {
+			if out, err := run("serve", "--help"); err == nil && !strings.Contains(string(out), "serve") {
+				return "Needs a lean with serve"
+			}
+			return ""
+		}},
 		{Name: "gone", CLI: "gone"},
 	}, &fakeChats{})
 	want := []Status{
@@ -58,6 +65,7 @@ func TestList(t *testing.T) {
 		{Path: off, Version: "0.2.9", Problem: "Needs 0.2.14 or newer"},
 		{Path: bin + "/omp", Version: "18.12.6"},
 		{Path: bin + "/pig", Version: "0.5.3"},
+		{Path: bin + "/lean", Version: "1.0.0", Problem: "Needs a lean with serve"}, // and not asked whether signed in
 		{Problem: "Not installed"},
 	}
 	for i, got := range svc.List(context.Background()) {

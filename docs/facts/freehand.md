@@ -6,10 +6,13 @@ What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`mai
 
 ## Agent facts (Freehand 0.1.3)
 
-**Start and version (read)**
+**Start and version (run)**
 - `freehand --version` prints `freehand 0.1.3` and exits 0 (`cli.py`).
 - `freehand acp` speaks ACP v1 as newline-delimited JSON-RPC on stdio (`acp.py`).
-- Nushi asks for `0.1.3` (`freehand.Min`), the version that added `freehand acp`.
+- Only `main` has `freehand acp` so far. Freehand's install script (`install.sh`: `uv tool install git+https://github.com/microsoft/FreeHand`) and that `uv tool install` itself install `main`. `pip install freehand-ai` and `uv tool install freehand-ai` install the PyPI release 0.1.3, which has no `freehand acp`: it takes `acp` for a session's first message, says "The interactive session needs a terminal; use `freehand -p "<task>"` for scripts." on stderr and exits 2. Both say `freehand 0.1.3`.
+- `freehand update` (read) upgrades with the tool that installed it: `uv tool upgrade freehand-ai` or `pipx upgrade freehand-ai`, which stay on PyPI, and only a plain pip install is reinstalled from `main`. So it is no way from the PyPI release to `freehand acp`; the install script is.
+- So the version can't tell them apart, and Nushi asks `freehand acp --help` when it finds the agents (`freehand.Lacks`): a build with it prints `usage: freehand acp [-h]`, the PyPI release its own `usage: freehand [-h] …`. Both exit 0 in about 0.05 s and write nothing to `FREEHAND_HOME`. Without it, Settings › Agents says the Freehand needs `freehand acp` and to reinstall it with the install script, and a new chat goes there instead of starting.
+- `freehand.Min` stays `0.1.3`, the version both say.
 - Home folder: `$FREEHAND_HOME`, else `~/.freehand`. `config.json`, `auth.json`, `skills/` and `sessions/` live there.
 
 **initialize (read)**

@@ -4,7 +4,7 @@ Nushi runs eight coding agents over the [Agent Client Protocol](https://agentcli
 
 ## Finding them
 
-Settings › Agents shows each agent as Nushi finds it on your login shell's `PATH`: its version and path, or "Not installed". Finding them asks each CLI its version (and Claude whether it's signed in), run as you with nothing denied, as a chat runs it, for 10 s at most ([ADR 0037](adr/0037-agents-you-set-up.md)'s note of 2026-11-08). Nushi changes nothing itself; a CLI may write what it writes whenever it starts.
+Settings › Agents shows each agent as Nushi finds it on your login shell's `PATH`: its version and path, or "Not installed". Finding them asks each CLI its version (and Claude whether it's signed in, Freehand whether it has `freehand acp`), run as you with nothing denied, as a chat runs it, for 10 s at most ([ADR 0037](adr/0037-agents-you-set-up.md)'s note of 2026-11-08). Nushi changes nothing itself; a CLI may write what it writes whenever it starts.
 
 ## Their environment
 
@@ -98,7 +98,7 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 
 ### Freehand
 
-[Freehand](https://github.com/microsoft/FreeHand) runs through Nushi's thin wrapper `nushid freehand-acp` over your `freehand acp`. Nothing to set up once `freehand` is on your login shell's `PATH`. Nushi needs Freehand 0.1.3 or newer with `freehand acp`: the 0.1.3 on PyPI has no `acp` command (it answers that it needs a terminal), and a build of Freehand's `main` has it.
+[Freehand](https://github.com/microsoft/FreeHand) runs through Nushi's thin wrapper `nushid freehand-acp` over your `freehand acp`. Nothing to set up once `freehand` is on your login shell's `PATH`. Nushi needs a Freehand with `freehand acp`, which so far only Freehand's install script installs (`curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh`). The PyPI release of 0.1.3 (`pip install freehand-ai`) has none (it answers that it needs a terminal), and Settings › Agents says so.
 
 - It uses Freehand's own config and login in `~/.freehand` (or `$FREEHAND_HOME`): sign in with `freehand login` in a terminal.
 - **Freehand has no permission prompts and no sandbox**: every command runs with your permissions without asking.

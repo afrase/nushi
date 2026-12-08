@@ -123,7 +123,7 @@ func All(projects string) []Agent {
 		piFlavor(pi.PiG),
 		{
 			Harness: freehand.Harness{}, Local: freehand.Harness{},
-			Agent:  agents.Agent{CLI: freehand.CLI, Min: freehand.Min, Tested: freehand.Tested, SignIn: "freehand login"},
+			Agent:  agents.Agent{CLI: freehand.CLI, Min: freehand.Min, Tested: freehand.Tested, Lacks: freehand.Lacks, SignIn: "freehand login"},
 			Skills: freehandskills.Freehand{}, Trust: freehand.Trust{},
 			// Its servers are read from its config.json and changed and
 			// checked by its own `freehand mcp`, run as a chat's would be.

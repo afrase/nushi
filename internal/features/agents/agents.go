@@ -38,6 +38,11 @@ type Agent struct {
 	// and bare alone, in bare's HOME: agentproc.Bare); nil: versionIn of what --version printed. PiG
 	// 0.8.0's --version names only the Pi it ports.
 	Version func(run func(bare []string, args ...string) ([]byte, error)) string
+	// Lacks says what Nushi needs that this CLI lacks, where its version
+	// can't tell ("" nothing, or it can't tell); run runs the CLI with
+	// args (Probe). Freehand's PyPI 0.1.3 has no `freehand acp`, which
+	// builds of its main branch, also 0.1.3, have.
+	Lacks func(run func(args ...string) ([]byte, error)) string
 	// SignIn is what the user runs in a terminal to sign the CLI in:
 	// "codex login". "": Nushi doesn't know it.
 	SignIn string
@@ -182,8 +187,12 @@ func (s *Service) find(ctx context.Context, a Agent) (st Status) {
 	if a.Min != "" && st.Version != "" && old {
 		st.Problem = fmt.Sprintf("Needs %s or newer", a.Min)
 	}
+	run := func(args ...string) ([]byte, error) { return s.probe(ctx, st.Path, nil, "", args...) }
+	if a.Lacks != nil && st.Problem == "" {
+		st.Problem = a.Lacks(run)
+	}
 	if a.SignedIn != nil && st.Problem == "" {
-		st.SignedIn = a.SignedIn(func(args ...string) ([]byte, error) { return s.probe(ctx, st.Path, nil, "", args...) })
+		st.SignedIn = a.SignedIn(run)
 	}
 	return st
 }
