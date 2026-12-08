@@ -71,13 +71,6 @@ func New(agent string, config Config, changed Changed) *Service {
 // Shape is what the agent's config has (Config.Shape).
 func (s *Service) Shape() model.MCPShape { return s.config.Shape() }
 
-// UserOnly says the agent's servers are only the user's, with nothing
-// else of Claude's model: what the app went by before Shape.
-func (s *Service) UserOnly() bool {
-	sh := s.config.Shape()
-	return len(sh.Scopes) == 1 && sh.Scopes[0] == "user" && !sh.Switch && !sh.SSE
-}
-
 // ChecksInFolder says a check runs the agent in the folder
 // (Config.ChecksInFolder).
 func (s *Service) ChecksInFolder() bool { return s.config.ChecksInFolder() }

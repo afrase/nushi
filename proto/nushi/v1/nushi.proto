@@ -1055,10 +1055,10 @@ message Agent {
   // it now (ADR 0066).
   reserved 14;
   reserved "go_agent";
-  // Its MCP servers are only yours, the user scope, with no off switch or
-  // legacy SSE; the others have more scopes (Claude: user, project,
-  // local, plugins', claude.ai's) and those (API 97).
-  bool mcp_user_only = 15;
+  // mcp_user_only (API 97 to 165): its MCP servers were only yours, the
+  // user scope, with no off switch or legacy SSE, which mcp_shape says.
+  reserved 15;
+  reserved "mcp_user_only";
   // go_agent_switch (API 138 to 162): Nushi's Go agent could run it in
   // place of its adapter, as Settings.go_agents picked. Codex always runs
   // through it now (ADR 0142).
@@ -1072,7 +1072,7 @@ message Agent {
   // (API 142).
   string expires = 18;
   // What its MCP config has, which Settings › MCP servers offers by (API
-  // 157); unset from an older daemon, where mcp_user_only says it.
+  // 157).
   McpShape mcp_shape = 19;
 }
 

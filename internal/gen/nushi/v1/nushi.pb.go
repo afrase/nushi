@@ -2655,10 +2655,6 @@ type Agent struct {
 	SignedIn string `protobuf:"bytes,10,opt,name=signed_in,json=signedIn,proto3" json:"signed_in,omitempty"`
 	// A chat can start: it's installed and has what it needs.
 	Ready bool `protobuf:"varint,12,opt,name=ready,proto3" json:"ready,omitempty"`
-	// Its MCP servers are only yours, the user scope, with no off switch or
-	// legacy SSE; the others have more scopes (Claude: user, project,
-	// local, plugins', claude.ai's) and those (API 97).
-	McpUserOnly bool `protobuf:"varint,15,opt,name=mcp_user_only,json=mcpUserOnly,proto3" json:"mcp_user_only,omitempty"`
 	// What the user runs in a terminal to sign it in ("codex login"); empty
 	// when Nushi doesn't know (API 139).
 	SignIn string `protobuf:"bytes,17,opt,name=sign_in,json=signIn,proto3" json:"sign_in,omitempty"`
@@ -2667,7 +2663,7 @@ type Agent struct {
 	// (API 142).
 	Expires string `protobuf:"bytes,18,opt,name=expires,proto3" json:"expires,omitempty"`
 	// What its MCP config has, which Settings › MCP servers offers by (API
-	// 157); unset from an older daemon, where mcp_user_only says it.
+	// 157).
 	McpShape      *McpShape `protobuf:"bytes,19,opt,name=mcp_shape,json=mcpShape,proto3" json:"mcp_shape,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2769,13 +2765,6 @@ func (x *Agent) GetSignedIn() string {
 func (x *Agent) GetReady() bool {
 	if x != nil {
 		return x.Ready
-	}
-	return false
-}
-
-func (x *Agent) GetMcpUserOnly() bool {
-	if x != nil {
-		return x.McpUserOnly
 	}
 	return false
 }
@@ -29765,7 +29754,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x05shell\x18\x01 \x01(\tR\x05shell\x12 \n" +
 	"\fread_unix_ms\x18\x02 \x01(\x03R\n" +
 	"readUnixMs\x12\x18\n" +
-	"\aproblem\x18\x03 \x01(\tR\aproblem\"\xd6\x03\n" +
+	"\aproblem\x18\x03 \x01(\tR\aproblem\"\xc7\x03\n" +
 	"\x05Agent\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
@@ -29777,11 +29766,10 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\aproblem\x18\t \x01(\tR\aproblem\x12\x1b\n" +
 	"\tsigned_in\x18\n" +
 	" \x01(\tR\bsignedIn\x12\x14\n" +
-	"\x05ready\x18\f \x01(\bR\x05ready\x12\"\n" +
-	"\rmcp_user_only\x18\x0f \x01(\bR\vmcpUserOnly\x12\x17\n" +
+	"\x05ready\x18\f \x01(\bR\x05ready\x12\x17\n" +
 	"\asign_in\x18\x11 \x01(\tR\x06signIn\x12\x18\n" +
 	"\aexpires\x18\x12 \x01(\tR\aexpires\x12/\n" +
-	"\tmcp_shape\x18\x13 \x01(\v2\x12.nushi.v1.McpShapeR\bmcpShapeJ\x04\b\b\x10\tJ\x04\b\v\x10\fJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fJ\x04\b\x10\x10\x11R\x04pageR\aadapterR\x05awakeR\bgo_agentR\x0fgo_agent_switch\"G\n" +
+	"\tmcp_shape\x18\x13 \x01(\v2\x12.nushi.v1.McpShapeR\bmcpShapeJ\x04\b\b\x10\tJ\x04\b\v\x10\fJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11R\x04pageR\aadapterR\x05awakeR\bgo_agentR\rmcp_user_onlyR\x0fgo_agent_switch\"G\n" +
 	"\x12SignInAgentRequest\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x1b\n" +
 	"\tmethod_id\x18\x02 \x01(\tR\bmethodId\"\x15\n" +

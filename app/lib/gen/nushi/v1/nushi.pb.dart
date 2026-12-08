@@ -2959,7 +2959,6 @@ class Agent extends $pb.GeneratedMessage {
     $core.String? problem,
     $core.String? signedIn,
     $core.bool? ready,
-    $core.bool? mcpUserOnly,
     $core.String? signIn,
     $core.String? expires,
     McpShape? mcpShape,
@@ -2975,7 +2974,6 @@ class Agent extends $pb.GeneratedMessage {
     if (problem != null) result.problem = problem;
     if (signedIn != null) result.signedIn = signedIn;
     if (ready != null) result.ready = ready;
-    if (mcpUserOnly != null) result.mcpUserOnly = mcpUserOnly;
     if (signIn != null) result.signIn = signIn;
     if (expires != null) result.expires = expires;
     if (mcpShape != null) result.mcpShape = mcpShape;
@@ -3005,7 +3003,6 @@ class Agent extends $pb.GeneratedMessage {
     ..aOS(9, _omitFieldNames ? '' : 'problem')
     ..aOS(10, _omitFieldNames ? '' : 'signedIn')
     ..aOB(12, _omitFieldNames ? '' : 'ready')
-    ..aOB(15, _omitFieldNames ? '' : 'mcpUserOnly')
     ..aOS(17, _omitFieldNames ? '' : 'signIn')
     ..aOS(18, _omitFieldNames ? '' : 'expires')
     ..aOM<McpShape>(19, _omitFieldNames ? '' : 'mcpShape',
@@ -3138,26 +3135,14 @@ class Agent extends $pb.GeneratedMessage {
   @$pb.TagNumber(12)
   void clearReady() => $_clearField(12);
 
-  /// Its MCP servers are only yours, the user scope, with no off switch or
-  /// legacy SSE; the others have more scopes (Claude: user, project,
-  /// local, plugins', claude.ai's) and those (API 97).
-  @$pb.TagNumber(15)
-  $core.bool get mcpUserOnly => $_getBF(10);
-  @$pb.TagNumber(15)
-  set mcpUserOnly($core.bool value) => $_setBool(10, value);
-  @$pb.TagNumber(15)
-  $core.bool hasMcpUserOnly() => $_has(10);
-  @$pb.TagNumber(15)
-  void clearMcpUserOnly() => $_clearField(15);
-
   /// What the user runs in a terminal to sign it in ("codex login"); empty
   /// when Nushi doesn't know (API 139).
   @$pb.TagNumber(17)
-  $core.String get signIn => $_getSZ(11);
+  $core.String get signIn => $_getSZ(10);
   @$pb.TagNumber(17)
-  set signIn($core.String value) => $_setString(11, value);
+  set signIn($core.String value) => $_setString(10, value);
   @$pb.TagNumber(17)
-  $core.bool hasSignIn() => $_has(11);
+  $core.bool hasSignIn() => $_has(10);
   @$pb.TagNumber(17)
   void clearSignIn() => $_clearField(17);
 
@@ -3165,26 +3150,26 @@ class Agent extends $pb.GeneratedMessage {
   /// deletes sessions after 30 days by default"); empty when nothing does
   /// (API 142).
   @$pb.TagNumber(18)
-  $core.String get expires => $_getSZ(12);
+  $core.String get expires => $_getSZ(11);
   @$pb.TagNumber(18)
-  set expires($core.String value) => $_setString(12, value);
+  set expires($core.String value) => $_setString(11, value);
   @$pb.TagNumber(18)
-  $core.bool hasExpires() => $_has(12);
+  $core.bool hasExpires() => $_has(11);
   @$pb.TagNumber(18)
   void clearExpires() => $_clearField(18);
 
   /// What its MCP config has, which Settings › MCP servers offers by (API
-  /// 157); unset from an older daemon, where mcp_user_only says it.
+  /// 157).
   @$pb.TagNumber(19)
-  McpShape get mcpShape => $_getN(13);
+  McpShape get mcpShape => $_getN(12);
   @$pb.TagNumber(19)
   set mcpShape(McpShape value) => $_setField(19, value);
   @$pb.TagNumber(19)
-  $core.bool hasMcpShape() => $_has(13);
+  $core.bool hasMcpShape() => $_has(12);
   @$pb.TagNumber(19)
   void clearMcpShape() => $_clearField(19);
   @$pb.TagNumber(19)
-  McpShape ensureMcpShape() => $_ensure(13);
+  McpShape ensureMcpShape() => $_ensure(12);
 }
 
 class SignInAgentRequest extends $pb.GeneratedMessage {

@@ -423,36 +423,3 @@ func TestAnOAuthSecretIsMaskedAndKept(t *testing.T) {
 		t.Error("a secret that was never there: not refused")
 	}
 }
-
-// User only is yours alone and nothing else of Claude's model: a switch
-// or SSE on yours alone is more.
-func TestShapeSaysUserOnly(t *testing.T) {
-	for _, c := range []struct {
-		shape model.MCPShape
-		want  bool
-	}{
-		{model.MCPShape{Scopes: []string{"user"}}, true},
-		{model.MCPShape{Scopes: []string{"user", "project"}}, false},
-		{model.MCPShape{Scopes: []string{"user", "project", "local"}}, false},
-		{model.MCPShape{Scopes: []string{"user"}, Switch: true}, false},
-		{model.MCPShape{Scopes: []string{"user"}, SSE: true}, false},
-		{model.MCPShape{Scopes: []string{"project"}}, false},
-	} {
-		if got := New("x", shaped{c.shape}, nil).UserOnly(); got != c.want {
-			t.Errorf("%+v: user only %v", c.shape, got)
-		}
-	}
-}
-
-type shaped struct{ shape model.MCPShape }
-
-func (s shaped) Servers(string) ([]model.MCPServer, error)                 { return nil, nil }
-func (s shaped) Check(context.Context, string) ([]model.MCPServer, error)  { return nil, nil }
-func (s shaped) Add(context.Context, string, string, string, string) error { return nil }
-func (s shaped) Remove(context.Context, string, string, string) error      { return nil }
-func (s shaped) Project(f string) string                                   { return f }
-func (s shaped) SetOn(context.Context, string, string, string, bool) error { return nil }
-func (s shaped) Login(context.Context, string, string) error               { return nil }
-func (s shaped) Logout(context.Context, string, string) error              { return nil }
-func (s shaped) Shape() model.MCPShape                                     { return s.shape }
-func (s shaped) ChecksInFolder() bool                                      { return false }

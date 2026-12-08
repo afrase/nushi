@@ -76,12 +76,11 @@ func shapeOf(s *nushiv1.McpShape) *shape {
 // agentFacts is what testdata/agents.json says of each agent, in the order
 // ListAgents lists them: the facts the app's FakeDaemon lists them with.
 type agentFacts struct {
-	Name        string `json:"name"`
-	Title       string `json:"title"`
-	McpUserOnly bool   `json:"mcpUserOnly"`
-	McpShape    *shape `json:"mcpShape"` // nil: Nushi shows none of its MCP servers
-	SignIn      string `json:"signIn"`
-	Expires     string `json:"expires"`
+	Name     string `json:"name"`
+	Title    string `json:"title"`
+	McpShape *shape `json:"mcpShape"` // nil: Nushi shows none of its MCP servers
+	SignIn   string `json:"signIn"`
+	Expires  string `json:"expires"`
 }
 
 // What the app asks of an agent instead of going by its name: what
@@ -129,9 +128,6 @@ func TestTheAppHearsWhatEachAgentHas(t *testing.T) {
 		if a.Expires != expires[a.Name] {
 			t.Errorf("%s: expires %q, want %q", a.Name, a.Expires, expires[a.Name])
 		}
-		if want := a.Name == "ante" || a.Name == "freehand"; a.McpUserOnly != want {
-			t.Errorf("%s: mcp_user_only %v, want %v", a.Name, a.McpUserOnly, want)
-		}
 	}
 	// The app's FakeDaemon lists the agents from the same facts
 	// (app/test/fake_daemon.dart's readyAgents), so they can't drift.
@@ -141,7 +137,7 @@ func TestTheAppHearsWhatEachAgentHas(t *testing.T) {
 	testcheck.NoErr(t, json.Unmarshal(b, &facts))
 	var got []agentFacts
 	for _, a := range listed {
-		got = append(got, agentFacts{Name: a.Name, Title: a.Title, McpUserOnly: a.McpUserOnly, McpShape: shapeOf(a.McpShape),
+		got = append(got, agentFacts{Name: a.Name, Title: a.Title, McpShape: shapeOf(a.McpShape),
 			SignIn: a.SignIn, Expires: a.Expires})
 	}
 	if !reflect.DeepEqual(got, facts) {
