@@ -122,6 +122,7 @@ void main() {
     expect(find.text('Authorization: ••••'), findsOneWidget);
     expect(find.textContaining('could not start'), findsOneWidget);
     expect(find.text('Not checked'), findsOneWidget); // the persistent one
+    expect(find.textContaining('Persistent: Nushi doesn’t'), findsOneWidget);
     expect(find.byType(Toggle), findsOneWidget); // Claude's alone
     await closeView(tester, d);
   });
@@ -270,6 +271,29 @@ void main() {
       );
       await closeView(tester, d);
     });
+  }
+
+  // The page in the looks the goldens leave out (`make renders`).
+  if (rendering) {
+    for (final (name, width, tokens) in [
+      ('wide_light', 1700.0, Tokens.light),
+      ('narrow_dark', 720.0, Tokens.dark),
+    ]) {
+      testWidgets('Claude’s and Freehand’s, $name', (tester) async {
+        final (_, d) = await _daemon(tester);
+        viewport(tester, Size(width, 1300));
+        await tester.pumpWidget(
+          themed(
+            McpView(daemon: d, folder: '/Users/me/$name'),
+            tokens: tokens,
+            banner: false,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await render(tester, find.byType(MaterialApp), 'mcp_freehand_$name');
+        await closeView(tester, d);
+      });
+    }
   }
 
   // The form and the page to look at, full size (`make renders`).

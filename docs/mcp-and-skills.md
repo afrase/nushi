@@ -36,7 +36,7 @@ A server that's off stays listed, dimmed. A running chat keeps its servers until
 - Yours only, since Freehand reads no project's. They're kept in `~/.freehand/config.json` (or `$FREEHAND_HOME`), which Nushi only reads: Add, Edit and Remove run Freehand's own `freehand mcp add` and `freehand mcp remove`, so the write is Freehand's.
 - stdio or HTTP; Freehand doesn't speak SSE. A persistent server (`"persistent": true`, in Edit as JSON) keeps that key through an edit. A key Freehand's add can't write (a `cwd` added by hand) is refused with a note to change it in `config.json`.
 - No switch, since Freehand has no off: remove one instead. No sign-in: an HTTP server takes static headers, and `${NAME}` in an env or header value is filled in from the environment at each call, by Freehand.
-- **Check again** runs `freehand mcp tools <name> --json` for each server, which starts it or posts to its URL and stops it again. A persistent server shows "Not checked": a check would leave Freehand's background process running.
+- **Check again** runs `freehand mcp tools <name> --json` for each server, which starts it or posts to its URL and stops it again. A persistent server shows "Not checked", with the reason under its row: a check would leave Freehand's background process running.
 - Freehand calls MCP tools from its `bash` tool, without asking first.
 - A change applies to new Freehand sessions, or a running chat's Reload.
 
