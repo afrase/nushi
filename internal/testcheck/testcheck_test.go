@@ -2,6 +2,12 @@ package testcheck
 
 import (
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -28,5 +34,46 @@ func TestLacks(t *testing.T) {
 	Lacks(e, "no gio here")
 	if e.fatal != "" || e.skip != "no gio here" {
 		t.Errorf("outside CI: fatal %q, skip %q", e.fatal, e.skip)
+	}
+}
+
+// homes names every variable the daemon's code or its tests read for an
+// agent's or a CLI's own folder, and nothing else: XDG's own aside, which
+// RunInTempHome sets or unsets by name.
+func TestHomesAreEveryHomeTheCodeReads(t *testing.T) {
+	name := regexp.MustCompile(`"([A-Z][A-Z0-9_]*(?:_HOME|_CONFIG_DIR|_AGENT_DIR|_TMPDIR))"`)
+	found := map[string]bool{}
+	for _, root := range []string{"../../internal", "../../cmd"} {
+		NoErr(t, filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+				if err == nil && d.IsDir() && d.Name() == "testcheck" {
+					return filepath.SkipDir // the list itself
+				}
+				return err
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			for _, m := range name.FindAllStringSubmatch(string(b), -1) {
+				if !strings.HasPrefix(m[1], "XDG_") {
+					found[m[1]] = true
+				}
+			}
+			return nil
+		}))
+	}
+	if len(found) == 0 {
+		t.Fatal("no home variables found")
+	}
+	for n := range found {
+		if !slices.Contains(homes, n) {
+			t.Errorf("%s is read but not in homes", n)
+		}
+	}
+	for _, n := range homes {
+		if !found[n] {
+			t.Errorf("%s is in homes but nothing reads it", n)
+		}
 	}
 }

@@ -57,11 +57,13 @@ func Lacks(tb testing.TB, what string) {
 
 // RunInTempHome is a package's TestMain: its tests run with HOME
 // (USERPROFILE too on Windows) and XDG_CONFIG_HOME empty temp folders,
-// never the user's, which go once they end, and git reads neither the
-// global nor the system config. A test that wants a home with something
-// in it sets its own. Go's own folders stay where they were, so a test
-// that runs the toolchain neither starts with a cold cache nor loses the
-// user's go env file. TestMain's return exits with m.Run's code.
+// never the user's, which go once they end, XDG_DATA_HOME, XDG_CACHE_HOME
+// and every agent's own home variable (homes) unset, so each falls back
+// into the temp home, and git reads neither the global nor the system
+// config. A test that wants a home with something in it sets its own. Go's
+// own folders stay where they were, so a test that runs the toolchain
+// neither starts with a cold cache nor loses the user's go env file.
+// TestMain's return exits with m.Run's code.
 func RunInTempHome(m *testing.M) {
 	dir, err := os.MkdirTemp("", "nushi-test-home-")
 	if err != nil {
@@ -80,9 +82,30 @@ func RunInTempHome(m *testing.M) {
 		_ = os.Setenv("USERPROFILE", home)
 	}
 	_ = os.Setenv("XDG_CONFIG_HOME", config)
+	for _, name := range append([]string{"XDG_DATA_HOME", "XDG_CACHE_HOME"}, homes...) {
+		_ = os.Unsetenv(name)
+	}
 	_ = os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	_ = os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	m.Run()
+}
+
+// homes are the variables that move an agent's or a CLI's own folder
+// away from the home folder, which Nushi reads: one set in a developer's
+// shell would win over a test's temp home. Pi's are its flavours'
+// <Env>_CODING_AGENT_DIR and <Env>_HOME, built from the flavour's name.
+// testcheck_test.go checks the list against every such name in the code.
+var homes = []string{
+	"ANTE_HOME",
+	"CLAUDE_CODE_TMPDIR",
+	"CLAUDE_CONFIG_DIR",
+	"CODEX_HOME",
+	"FREEHAND_HOME",
+	"GH_CONFIG_DIR",
+	"OPENCODE_CONFIG_DIR",
+	"PI_CODING_AGENT_DIR",
+	"PIG_CODING_AGENT_DIR",
+	"PIG_HOME",
 }
 
 // goFolders are the go command's settings whose defaults are under the
