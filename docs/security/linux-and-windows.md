@@ -159,7 +159,9 @@ The daemon's data folder is 0700, as on the Mac. A dev daemon must not take the 
 The login shell gives agents their environment, secrets included.
 
 - **Reads:** your passwd entry's shell, from `getent passwd <uid>`, which asks NSS, else `/etc/passwd`.
+- **Runs:** `getent` for 5 seconds at most, before the socket answers, with what it starts ended with it (`procgroup.Bound`). So a directory service that doesn't answer can't hold the daemon's start. On the Mac, `/usr/bin/id -P` the same way.
 - **Limits:**
+  - A lookup that fails or gives up gives nothing, not even what it printed first.
   - Else `$SHELL`, else `/bin/sh`.
   - The last resort is `/bin/sh`, not zsh, which Linux often lacks.
   - `/bin/sh` is also used for a shell whose `-c` the login line isn't written for.
