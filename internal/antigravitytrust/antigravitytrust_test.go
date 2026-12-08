@@ -3,6 +3,7 @@ package antigravitytrust
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -261,5 +262,26 @@ func TestPluginsOutsideTheRepository(t *testing.T) {
 		if !strings.HasPrefix(rows[i], want) {
 			t.Errorf("row %d is %q, want it to start %q", i, rows[i], want)
 		}
+	}
+}
+
+// A relative path in an inherited plugins file that lies outside the
+// repository from one of the places agy may take it from asks every time,
+// saying so, even when another place finds it inside.
+func TestPluginsAnInheritedPathThatMayLeave(t *testing.T) {
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Git(t, repo, "init", "-q")
+	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"), `{"inherits":[{"path":"lib/.agents/plugins.json"}]}`)
+	testcheck.Write(t, filepath.Join(repo, "lib", ".agents", "plugins.json"), `{"entries":[{"path":"../../plugs"}]}`)
+	testcheck.Write(t, filepath.Join(repo, "plugs", "p1", "hooks.json"), "{}")
+	got, _ := shown(t, repo, repo)
+	if !strings.Contains(got, " /plugs/p1/hooks.json") {
+		t.Errorf("the place inside isn't shown: %v", got)
+	}
+	rows, kept := cantVouch(t, repo, repo)
+	why := ": outside the repository, where Antigravity may take a path an inherited plugins file names from: not read, as Nushi can't vouch for what lies there"
+	want := []string{filepath.Join(filepath.Dir(filepath.Dir(repo)), "plugs") + why, filepath.Join(filepath.Dir(repo), "plugs") + why}
+	if !slices.Equal(rows, want) || kept {
+		t.Errorf("rows %q, remembered %v\nwant %q", rows, kept, want)
 	}
 }

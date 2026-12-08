@@ -120,8 +120,10 @@ func (w *walk) cantVouch(path, why string) {
 // repository's root, as agy's docs say, and names nothing when it is at
 // neither. One in an inherited file is every place agy may take it from:
 // dir, the folder holding the inherited file's own dot-folder, that file's
-// folder, and the root. Which agy takes wasn't seen, so one found at none
-// of them is shown unread, never taken as naming nothing.
+// folder, and the root. agy 1.5.26 took dir, else the root, as for a
+// place's own file, but another version may not: so each of them outside
+// the repository is shown unread, and one found at none of them too,
+// never taken as naming nothing.
 func (w *walk) resolve(dir, from, path string, inherited bool) []string {
 	switch {
 	case path == "":
@@ -138,24 +140,26 @@ func (w *walk) resolve(dir, from, path string, inherited bool) []string {
 		}
 		return w.inRepository(p)
 	}
-	var found, inside []string
-	there := false // something is at one of them, a link included
+	var found, places []string
+	asked := false // one of them asks already, or something is at one, a link included
 	for _, base := range []string{dir, filepath.Dir(filepath.Dir(from)), filepath.Dir(from), w.top} {
 		p := filepath.Join(base, path)
-		if slices.Contains(inside, p) || !realpath.Under(p, w.top) {
+		if slices.Contains(places, p) {
 			continue
 		}
-		inside = append(inside, p)
+		places = append(places, p)
+		if !realpath.Under(p, w.top) {
+			w.cantVouch(p, "outside the repository, where Antigravity may take a path an inherited plugins file names from: not read, as Nushi can't vouch for what lies there")
+			asked = true
+			continue
+		}
 		if _, err := os.Lstat(p); err == nil {
-			there = true
+			asked = true
 			found = append(found, w.inRepository(p)...)
 		}
 	}
-	switch {
-	case len(inside) == 0:
-		return w.inRepository(filepath.Join(dir, path)) // outside: shown unread
-	case !there:
-		w.cantVouch(inside[0], "named by an inherited plugins file, but not found where Nushi looks: not read, as Nushi can't tell where Antigravity looks for it")
+	if !asked {
+		w.cantVouch(places[0], "named by an inherited plugins file, but not found where Nushi looks: not read, as Nushi can't tell where Antigravity looks for it")
 	}
 	return found
 }
