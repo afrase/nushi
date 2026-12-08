@@ -400,7 +400,7 @@ jobs:
   windows:
     # The Windows-only tests run on Windows itself (ADR 0124): the processes' job objects and handles, the data
     # folder's DACL, the app's stop event (ADR 0134), batch-file shims, locks, logs, the shell's environment,
-    # Claude's history, the keychain (Credential Manager), proxies (WinHTTP's) and a preview's save there; every
+    # Claude's history, the keychain (Credential Manager), proxies (WinHTTP's) and a file viewer's save there; every
     # package's tests build there too, but the rest assume Unix. The daemon is built as the app runs it.
     # Unmeasured yet: 20 until it has run.
     name: Go on Windows
