@@ -8,6 +8,7 @@ import 'package:nushi/agents/skills/skills_new.dart';
 import 'package:nushi/agents/skills/skills_plugins.dart';
 import 'package:nushi/agents/skills/skills_rows.dart';
 import 'package:nushi/agents/skills/skills_shared.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -104,9 +105,9 @@ class _SkillsViewState extends State<SkillsView> {
     final daemon = widget.daemon;
     final agent = _agent;
     if (agent == null) {
-      return SettingsPage(
+      return const SettingsPage(
         title: 'Skills',
-        children: [Text('Reading…', style: theme.ui(t.textMuted, size: 12))],
+        children: [BusyWords('Reading…')],
       );
     }
     return ListenableBuilder(
@@ -114,8 +115,7 @@ class _SkillsViewState extends State<SkillsView> {
       builder: (context, _) => SettingsPage(
         title: 'Skills',
         actions: [
-          if (list.loading)
-            Text('Reading…', style: theme.ui(t.textMuted, size: 12)),
+          if (list.loading) const BusyWords('Reading…'),
           Button(
             label: 'Refresh',
             onPressed: list.loading ? null : list.refresh,
@@ -184,7 +184,7 @@ class _SkillsViewState extends State<SkillsView> {
     return [
       if (list.error.isNotEmpty)
         Text(list.error, style: theme.ui(t.crashed, size: 12)),
-      if (!list.loaded && list.loading) Text('Reading…', style: muted),
+      if (!list.loaded && list.loading) const BusyWords('Reading…'),
       if (list.loaded && r.noSkills.isNotEmpty)
         Text(r.noSkills, style: muted)
       else ...[

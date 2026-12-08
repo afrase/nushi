@@ -274,6 +274,7 @@ class SettingsRow extends StatelessWidget {
     this.control,
     this.descriptionColor,
     this.descriptionLines,
+    this.descriptionBusy = false,
     this.note,
     this.stackBelow,
   });
@@ -283,6 +284,10 @@ class SettingsRow extends StatelessWidget {
   final Widget? control;
   final Color? descriptionColor;
   final int? descriptionLines;
+
+  /// Whether [description] says what's on its way (Remote access's
+  /// "Connecting…"): a spinner before it.
+  final bool descriptionBusy;
 
   /// A muted line of its own under [description], what holds whatever it
   /// says (Remote access's "Keeps the Mac awake" under its state, which
@@ -303,7 +308,9 @@ class SettingsRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label, style: theme.ui(t.text)),
-        if (description case final d? when d.isNotEmpty)
+        if (description case final d? when d.isNotEmpty && descriptionBusy)
+          BusyWords(d, color: descriptionColor)
+        else if (description case final d? when d.isNotEmpty)
           Text(
             d,
             maxLines: descriptionLines,

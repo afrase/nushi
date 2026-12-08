@@ -46,12 +46,10 @@ class McpView extends StatelessWidget {
         return SettingsPage(
           title: 'MCP servers',
           children: [
-            Text(
-              known.isEmpty
-                  ? 'Reading…'
-                  : 'No agent’s MCP servers are shown here',
-              style: muted,
-            ),
+            if (known.isEmpty)
+              const BusyWords('Reading…')
+            else
+              Text('No agent’s MCP servers are shown here', style: muted),
           ],
         );
       }
