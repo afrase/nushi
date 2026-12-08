@@ -3,6 +3,7 @@ package antigravitytrust
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -95,19 +96,15 @@ func TestEveryPlaceAgyLoadsFrom(t *testing.T) {
 }
 
 // A plugins.json in any of those places registers plugin folders by a
-// path in the repository (seen on 1.5.25: entries and inherits ran, an
-// absolute path or one in the home folder didn't): the card shows it and
-// what it names inside the repository, relative to the folder of the
-// place that names it, else to the repository's root; never what lies
-// outside.
+// path in the repository (seen on 1.5.25: entries and inherits ran): the
+// card shows it and what it names, relative to the folder of the place
+// that names it, else to the repository's root.
 func TestPluginsAPluginsFileNames(t *testing.T) {
 	repo, _ := filepath.EvalSymlinks(t.TempDir())
 	testcheck.Git(t, repo, "init", "-q")
-	outside, _ := filepath.EvalSymlinks(t.TempDir())
-	testcheck.Write(t, filepath.Join(outside, "p", "hooks.json"), "{}")
 	sub := filepath.Join(repo, "app")
 	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"),
-		`{"entries":[{"path":"tools/plugs"},{"path":"`+outside+`"},{"path":"~/plugs"}],"inherits":[{"path":"conf/shared.json"}]}`)
+		`{"entries":[{"path":"tools/plugs"}],"inherits":[{"path":"conf/shared.json"}]}`)
 	testcheck.Write(t, filepath.Join(repo, "tools", "plugs", "p1", "plugin.json"), `{"name":"p1"}`)
 	testcheck.Write(t, filepath.Join(repo, "conf", "shared.json"), `{"entries":[{"path":"deep/plugs"}]}`)
 	testcheck.Write(t, filepath.Join(repo, "deep", "plugs", "p2", "hooks.json"), "{}")
@@ -149,5 +146,97 @@ func TestAPluginsEntryThroughALink(t *testing.T) {
 	}
 	if r := runs[1]; r.Command != "reached through a link, which Antigravity follows: not read" {
 		t.Errorf("the linked entry is %q: %q", r.What, r.Command)
+	}
+}
+
+// cantVouch is the card's rows for folder that ask every time, each as
+// its path below base and why; and whether the folder can be remembered.
+func cantVouch(t *testing.T, folder, base string) ([]string, bool) {
+	t.Helper()
+	runs, key, err := Trust{}.Runs(folder)
+	testcheck.NoErr(t, err)
+	var out []string
+	for _, r := range runs {
+		if r.What == "Nushi can't vouch for this, so it asks every time" {
+			out = append(out, strings.TrimPrefix(r.File, base)+": "+r.Command)
+		}
+	}
+	return out, key != "" && Trust{}.Key(folder) != ""
+}
+
+// agy reads a plugins.json with comments and trailing commas (seen on
+// 1.5.26): the card reads it so too, and shows what it names. One it
+// can't read at all asks every time, saying so, never taken as naming
+// nothing.
+func TestAPluginsFileWithComments(t *testing.T) {
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Git(t, repo, "init", "-q")
+	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"), "{\n  // the team's\n  \"entries\": [{\"path\": \"tools/plugs\",},],\n}\n")
+	testcheck.Write(t, filepath.Join(repo, "tools", "plugs", "lint", "hooks.json"), `{"PreInvocation":[]}`)
+	got, key := shown(t, repo, repo)
+	if got != "/.agents/plugins.json /tools/plugs/lint/hooks.json" || key == "" {
+		t.Errorf("shown %q, key %q", got, key)
+	}
+
+	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"), `{"entries": [{"path": 'tools/plugs'}]}`)
+	rows, kept := cantVouch(t, repo, repo)
+	want := "/.agents/plugins.json: not read: it isn't JSON as Nushi reads it, so Nushi can't tell which plugins it has Antigravity load"
+	if len(rows) != 1 || rows[0] != want || kept {
+		t.Errorf("an unreadable plugins file: %q, remembered %v", rows, kept)
+	}
+}
+
+// agy followed a chain of 34 inherited plugins files (seen on 1.5.26):
+// past the files the card follows, it asks every time.
+func TestALongInheritsChain(t *testing.T) {
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Git(t, repo, "init", "-q")
+	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"), `{"inherits":[{"path":"conf/1.json"}]}`)
+	for i := 1; i < 34; i++ {
+		testcheck.Write(t, filepath.Join(repo, "conf", strconv.Itoa(i)+".json"), `{"inherits":[{"path":"conf/`+strconv.Itoa(i+1)+`.json"}]}`)
+	}
+	testcheck.Write(t, filepath.Join(repo, "conf", "34.json"), `{"entries":[{"path":"far/plugs"}]}`)
+	testcheck.Write(t, filepath.Join(repo, "far", "plugs", "p", "hooks.json"), `{"PreInvocation":[]}`)
+	rows, kept := cantVouch(t, repo, repo)
+	want := "/conf/32.json: not followed: Nushi follows at most 32 plugins files from one place, so it can't tell which plugins this one has Antigravity load"
+	if len(rows) != 1 || rows[0] != want || kept {
+		t.Errorf("a chain of 34: %q, remembered %v", rows, kept)
+	}
+}
+
+// agy read a plugins.json of 300 KB (seen on 1.5.26): one larger than the
+// card reads asks every time.
+func TestALargePluginsFile(t *testing.T) {
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Git(t, repo, "init", "-q")
+	pad := strings.Repeat(" ", 300<<10)
+	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"), `{"entries":[{"path":"tools/plugs"}]}`+pad)
+	testcheck.Write(t, filepath.Join(repo, "tools", "plugs", "p", "hooks.json"), `{"PreInvocation":[]}`)
+	rows, kept := cantVouch(t, repo, repo)
+	want := "/.agents/plugins.json: not read: Nushi reads at most 256 KiB of a plugins file, so it can't tell which plugins this one has Antigravity load"
+	if len(rows) != 1 || rows[0] != want || kept {
+		t.Errorf("a plugins file of 300 KB: %q, remembered %v", rows, kept)
+	}
+}
+
+// agy didn't load a plugins.json's entries outside the repository (an
+// absolute path, a "../" one, one in the home folder; seen on 1.5.25 and
+// 1.5.26), but the card doesn't read them, so each asks every time, as
+// does an empty path.
+func TestPluginsOutsideTheRepository(t *testing.T) {
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Git(t, repo, "init", "-q")
+	outside, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Write(t, filepath.Join(outside, "p", "hooks.json"), "{}")
+	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"),
+		`{"entries":[{"path":"`+outside+`"},{"path":"../elsewhere"},{"path":""}]}`)
+	rows, kept := cantVouch(t, repo, repo)
+	if len(rows) != 3 || kept {
+		t.Fatalf("entries outside: %q, remembered %v", rows, kept)
+	}
+	for i, want := range []string{outside + ": outside the repository", filepath.Dir(repo) + "/elsewhere: outside the repository", ": named by an empty path"} {
+		if !strings.HasPrefix(rows[i], want) {
+			t.Errorf("row %d is %q, want it to start %q", i, rows[i], want)
+		}
 	}
 }

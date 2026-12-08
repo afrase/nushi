@@ -110,14 +110,15 @@ plugins/        everything in it
 plugins.json    and the folders and files it names inside the repository
 ```
 
-- **Limits:** what `plugins.json` names outside the repository isn't read: agy didn't load it, and the file shown whole names it.
+- **Limits:** a `plugins.json` is read as agy reads it, comments and trailing commas allowed (seen on 1.5.26).
+- **Limits:** what the card can't follow shows unread and asks every time, saying why, never as naming nothing. agy loaded the plugins in the first three cases (seen on 1.5.26):
+  - a `plugins.json` that isn't JSON even with comments;
+  - a chain of more than 32 `inherits` files;
+  - a `plugins.json` over 256 KB;
+  - an entry outside the repository (absolute, `../`, `~/`; agy didn't load those when tried), or an empty path.
 - **Limits:** a place or file reached through a link shows unread and asks every time.
 - **Limits:** instructions stay out: `AGENTS.md`, `GEMINI.md`, rules, skills, `skills.json`.
 - **Limits:** Nushi only reads, regular files only, a `plugins.json` at most 256 KB, through `internal/folderfiles`.
-- **Not covered:** three cases where agy loads plugins the card doesn't show (seen on 1.5.26):
-  - a `plugins.json` with comments or trailing commas, which agy reads and the card's JSON reader refuses;
-  - a chain of more than 32 `inherits` files;
-  - a `plugins.json` over 256 KB.
 - **See:** [`internal/antigravitytrust`](../../internal/antigravitytrust).
 
 ### Pi and PiG
