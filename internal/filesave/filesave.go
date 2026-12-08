@@ -1,8 +1,8 @@
-// Package filesave writes a file the user edited in the Mac's preview
-// (ADR 0096): only where the preview reads it, only a regular file with
-// one link and at most MaxSize, and only while it is still as the app last
-// read it. A file that changed since is left as it is, and its bytes go
-// back for the app to merge.
+// Package filesave writes a file the user edited in the app's preview
+// (ADR 0096; on Windows, ADR 0162): only where the preview reads it, only
+// a regular file with one link and at most MaxSize, and only while it is
+// still as the app last read it. A file that changed since is left as it
+// is, and its bytes go back for the app to merge.
 package filesave
 
 import (
@@ -56,15 +56,16 @@ func Sum(data []byte) string {
 
 // Editable says a file the preview read, with links and size, may be
 // saved: a regular file with one link, at most MaxSize, that Writable.
-func Editable(size int64, links uint64, mode fs.FileMode, owner uint32) bool {
-	return size <= MaxSize && links == 1 && Writable(mode, owner)
+func Editable(size int64, links uint64, mode fs.FileMode, mine bool) bool {
+	return size <= MaxSize && links == 1 && Writable(mode, mine)
 }
 
-// Writable says a file of mode and owner (a uid) may be saved: the daemon's
-// user owns it and has its write bit. A save renames a new file over the
-// old one, which only the folder's permissions would otherwise limit.
-func Writable(mode fs.FileMode, owner uint32) bool {
-	return int64(owner) == int64(os.Getuid()) && mode.Perm()&0o200 != 0
+// Writable says a file of mode may be saved: the daemon's user owns it
+// (mine) and has its write bit (on Windows, it isn't read-only). A save
+// renames a new file over the old one, which only the folder's permissions
+// would otherwise limit.
+func Writable(mode fs.FileMode, mine bool) bool {
+	return mine && mode.Perm()&0o200 != 0
 }
 
 // Saver saves files one at a time. One lock for every file: a path's
@@ -127,14 +128,14 @@ func current(r *os.Root, name string) ([]byte, os.FileMode, error) {
 		return nil, 0, err
 	}
 	defer f.Close() //nolint:errcheck // read-only
-	links, uid, ok := regularfile.Owner(fi)
+	links, mine, ok := regularfile.Owner(f, fi)
 	if !ok {
 		return nil, 0, ErrReadOnly
 	}
 	if links > 1 {
 		return nil, 0, ErrLinked
 	}
-	if !Writable(fi.Mode(), uid) {
+	if !Writable(fi.Mode(), mine) {
 		return nil, 0, ErrReadOnly
 	}
 	b, err := regularfile.ReadAll(f, fi, MaxSize)

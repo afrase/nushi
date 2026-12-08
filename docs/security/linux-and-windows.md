@@ -504,11 +504,14 @@ To match a Claude record, the daemon asks only whether its process is alive and 
   - When it started (`GetProcessTimes`), to match the record's `procStartFt`.
   - Nothing else of the process.
   - The host's name (`os.Hostname`), matched against the record's `pidDomain`.
+  - Whether Codex's or omp's session is held (open in another app): the first byte of its `.lock` file, read through a handle opened sharing read, write and delete. Another handle's exclusive `LockFileEx` lock refuses the read.
 - **Limits:**
   - An open refused for access counts as alive, with no start time.
   - Ante's settings lock is `LockFileEx` on its `.lock` file.
-  - No other agent's lock is read.
-- **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md), [docs/facts/claude.md](../facts/claude.md).
+  - Looking never takes the lock. The agent can still lock, write or remove the file meanwhile.
+  - A shared lock isn't seen. A file another process holds open without sharing counts as held.
+  - Nothing else of those processes is read.
+- **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md), [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), [docs/facts/claude.md](../facts/claude.md).
 
 ### Opening files without following links on Windows
 
@@ -520,12 +523,36 @@ A file opened without following a link must not reach the link's target.
   - The file is refused by the stat after the open rather than by the open, as on Unix.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
-### What is off on Windows
+### Proxies on Windows
 
-Some of the daemon's features are off on Windows.
+The daemon's own connections take the environment's proxies when it names one, else your proxy settings (Settings › Network › Proxy). With auto-detect on, whoever answers `wpad` on your network can name the daemon's proxy.
 
-- **Limits:** everything else that reads the keychain, proxies or keep-awake is off there.
-- **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
+- **Reads:**
+  - The environment's HTTPS_PROXY, HTTP_PROXY and NO_PROXY. ALL_PROXY isn't read.
+  - Else your settings, through WinHTTP's `WinHttpGetIEProxyConfigForCurrentUser`.
+- **Runs:** a setup script, or one auto-detect finds (WPAD, by DHCP then DNS, as Windows' "Automatically detect settings" does). WinHTTP fetches it directly and runs it in its own service.
+  - It is asked only `scheme://host:port/`.
+  - Your Windows logon is never offered to the server the script comes from.
+- **Sends:**
+  - A GET for the setup script's URL.
+  - With auto-detect on, DHCP and DNS queries for `wpad`, again at most every 5 minutes while none answers, and a GET for the script they name.
+  - Each `scheme://host:port/` the daemon connects to, to the script, which can pass it on (a `dnsResolve` of the host, say).
+- **Limits:**
+  - WinHTTP gives the script's PROXY and HTTPS entries. A DIRECT after them is dropped, and SOCKS isn't read.
+  - When auto-detect finds no script, the static list stands for 5 minutes, for every host.
+  - A script that fails falls back to the static list for 30 seconds. So does a lookup still running after 30 seconds, and no other lookup starts until it ends.
+  - The static list applies with its exceptions. Its `socks=` entry is used as SOCKS5.
+  - A loopback host goes direct unless the exceptions hold `<-loopback>`, as Windows does.
+- **Not covered:** a proxy named through WPAD sees only the hosts. The daemon's traffic to GitHub, Jira and the relay is TLS.
+- **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `internal/sysproxy`.
+
+### Keeping the machine awake on Windows
+
+While remote access is on, a thread of the daemon keeps Windows from idle sleep. It ends with the daemon.
+
+- **Runs:** no program. A thread of the daemon's own holds `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` until remote access is off.
+- **Not covered:** closing the lid or choosing Sleep still sleeps.
+- **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `cmd/nushid/keepawake_windows.go`.
 
 ### How the Windows app starts and stops the daemon
 
