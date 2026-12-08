@@ -36,7 +36,7 @@ Not trusted:
 | [GitHub and Jira](security/github-and-jira.md) | Where tokens come from and go, how others' text is shown and sent to agents, merging, editing and the keychain. |
 | [Remote access, the relay and the phone](security/remote-and-phone.md) | The Noise key, pairing, Revoke and reset, the phone web app's key and CSP, the relay's host, and Web Push. |
 | [Web views, previews and diagrams](security/web-views.md) | Mermaid, the show tool, page previews, browser tabs and the local-network block, find in a page, and pages on Linux and Windows. |
-| [Updates, releases and signing](security/updates-and-releases.md) | The update check, Homebrew updates, the relay's self-update, the release workflow's tokens, release signing, and known advisories. |
+| [Updates, releases and signing](security/updates-and-releases.md) | The update check, Homebrew updates, the relay's self-update, the release workflow's tokens, the nightly stress workflow's issue token, release signing, and known advisories. |
 | [Linux and Windows](security/linux-and-windows.md) | What differs off the Mac: data folders, /proc, the Windows DACL and job objects, D-Bus, runners, notifications and spell check. |
 
 ## How to add an entry

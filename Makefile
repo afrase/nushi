@@ -315,7 +315,8 @@ stress:
 	@go build -o bin/stress ./tools/stress
 	@$(GOTESTENV) bin/stress -base '$(STRESS_BASE)' $(STRESSFLAGS)
 
-# Every package's whole suite N times (5 unless given).
+# Every package's whole suite N times (5 unless given), as the nightly
+# stress workflow runs it (.github/workflows/stress.yml).
 N ?= 5
 stress-all:
 	@go build -o bin/stress ./tools/stress
