@@ -178,7 +178,10 @@ func (b *bridge) DeleteSession(ctx context.Context, req *acp.DeleteSessionReques
 }
 
 // Prompt runs a turn; a session whose pi died opens again first (live),
-// also when pi dies before the turn begins.
+// also when pi dies before the turn's prompt reached it. That retry waits
+// for the session's pump to have seen the death (ended): a prompt sent
+// once pi's output ended, but before the pump has the session opened
+// again (died), would otherwise find the dead one again.
 func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.PromptResponse, error) {
 	s, err := b.live(ctx, req.SessionID)
 	if err != nil {
@@ -188,6 +191,11 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	resp, err := s.prompt(ctx, text, images)
 	if !errors.Is(err, errNoTurn) {
 		return resp, err
+	}
+	select { // the pump has seen pi's end (died), so live finds the session to open again
+	case <-s.ended:
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 	if s, err = b.live(ctx, req.SessionID); err != nil {
 		return nil, err

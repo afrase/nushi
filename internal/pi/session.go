@@ -92,6 +92,9 @@ type turn struct {
 	// starts after it.
 	taken chan struct{}
 	take  func()
+	// unsent says its prompt never reached pi, which went before it did
+	// (set before sent closes): nothing of it ran.
+	unsent bool
 	// own says pi has brought in the user's message the turn began with:
 	// a user's message after it is a steer.
 	own bool
@@ -420,7 +423,17 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 		// pi's answer is waited for even once the prompt is answered (a
 		// Stop ends its ctx): it says pi has taken it (take), which a
 		// Stop's abort waits for.
-		after, err := s.p.callWritten(context.WithoutCancel(ctx), promptCmd{Images: images, Message: text}, &r, t.wrote)
+		wait, err := s.p.send(promptCmd{Images: images, Message: text})
+		if err != nil { // pi went between the turn's start and its prompt
+			s.mu.Lock()
+			t.unsent = true
+			s.mu.Unlock()
+		}
+		t.wrote()
+		after := 0
+		if err == nil {
+			after, err = wait(context.WithoutCancel(ctx), &r)
+		}
 		t.take()
 		s.mu.Lock()
 		for s.handled < after { // the events pi sent first, before the turn ends
@@ -428,6 +441,8 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 		}
 		var resp *acp.PromptResponse
 		switch {
+		case t.unsent:
+			err = errNoTurn
 		case err != nil && t.answered: // stopped (its ctx ends with the answer): the abort's answer ends it
 			s.mu.Unlock()
 			return
@@ -443,10 +458,27 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 	}()
 	select {
 	case res := <-t.result: // the turn ends, or pi does
+		if res.err != nil && s.neverSent(ctx, t) { // pi's end ended it first: Prompt may run it again
+			return nil, errNoTurn
+		}
 		return res.resp, res.err
 	case <-ctx.Done(): // the client went, or withdrew the prompt: the turn runs until stopped
 		return nil, ctx.Err()
 	}
+}
+
+// neverSent says turn t's prompt never reached pi, once its write has
+// gone or failed: a turn ended before that was ended by pi's end (pump),
+// and the write fails then.
+func (s *session) neverSent(ctx context.Context, t *turn) bool {
+	select {
+	case <-t.sent:
+	case <-ctx.Done():
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return t.unsent
 }
 
 // nextTurn begins a turn once the running one, if any, has ended; none,

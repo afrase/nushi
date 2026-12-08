@@ -133,39 +133,50 @@ func (p *proc) call(ctx context.Context, cmd command, out any) error {
 // what must reach pi after it waits for that (a Stop's abort after its
 // turn's prompt).
 func (p *proc) callWritten(ctx context.Context, cmd command, out any, written func()) (after int, err error) {
+	wait, err := p.send(cmd)
+	written()
+	if err != nil {
+		return 0, err
+	}
+	return wait(ctx, out)
+}
+
+// send writes cmd to pi, and wait waits for its response as call does.
+// An error is a cmd that never reached pi: pi is gone.
+func (p *proc) send(cmd command) (wait func(ctx context.Context, out any) (after int, err error), err error) {
 	p.mu.Lock()
 	p.next++
 	id := "n" + strconv.Itoa(p.next)
 	ch := make(chan response, 1)
 	p.waiting[id] = ch
 	p.mu.Unlock()
-	err = p.write(cmd.withID(id))
-	written()
-	if err != nil {
+	if err := p.write(cmd.withID(id)); err != nil {
 		p.mu.Lock()
 		delete(p.waiting, id)
 		p.mu.Unlock()
-		return 0, err
+		return nil, err
 	}
 	start := time.Now()
-	defer func() { p.log.Debugf("rpc %v took=%s", cmd.kind(), time.Since(start).Round(time.Millisecond)) }()
-	select {
-	case resp, ok := <-ch:
-		switch {
-		case !ok:
-			return 0, p.stopped()
-		case !resp.Success:
-			return resp.after, errors.New(resp.Error)
-		case out != nil && len(resp.Data) > 0:
-			return resp.after, json.Unmarshal(resp.Data, out)
+	return func(ctx context.Context, out any) (int, error) {
+		defer func() { p.log.Debugf("rpc %v took=%s", cmd.kind(), time.Since(start).Round(time.Millisecond)) }()
+		select {
+		case resp, ok := <-ch:
+			switch {
+			case !ok:
+				return 0, p.stopped()
+			case !resp.Success:
+				return resp.after, errors.New(resp.Error)
+			case out != nil && len(resp.Data) > 0:
+				return resp.after, json.Unmarshal(resp.Data, out)
+			}
+			return resp.after, nil
+		case <-ctx.Done():
+			p.mu.Lock()
+			delete(p.waiting, id)
+			p.mu.Unlock()
+			return 0, ctx.Err()
 		}
-		return resp.after, nil
-	case <-ctx.Done():
-		p.mu.Lock()
-		delete(p.waiting, id)
-		p.mu.Unlock()
-		return 0, ctx.Err()
-	}
+	}, nil
 }
 
 // write writes one line to pi.
