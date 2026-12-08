@@ -161,7 +161,12 @@ class JiraBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (fresh.lineText(context) case final line?)
+          if (fresh.lineText(
+                context,
+                // Narrow, the site's menu keeps its room, as GitHub's bar.
+                short: MediaQuery.sizeOf(context).width < 1000,
+              )
+              case final line?)
             Padding(padding: const EdgeInsets.only(right: 8), child: line),
           IconTap(
             Icons.refresh,

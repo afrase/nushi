@@ -203,6 +203,25 @@ void main() {
     await closeView(tester, g);
   });
 
+  testWidgets("a narrow Jira bar says only \"Couldn't refresh\", the whole "
+      "line on hover, as GitHub's does", (tester) async {
+    var failing = false;
+    final (_, d) = await jira.openView(
+      tester,
+      size: const Size(900, 600),
+      more: (input) =>
+          failing && input is ListJiraIssuesRequest && !input.cached
+          ? throw Exception('no network')
+          : null,
+    );
+    failing = true;
+    await tester.pump(jiraPoll);
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't refresh"), findsOne);
+    expect(find.byTooltip("Couldn't refresh, as of just now"), findsOne);
+    await closeView(tester, d);
+  });
+
   testWidgets('a failed quiet poll after a switch to a list that never came '
       "says nothing of the last one's time: the GitHub inbox, Jira's list", (
     tester,
