@@ -25,6 +25,7 @@ type History struct {
 	prompts  map[string][][]string
 	options  map[string]map[string]string // opencode's, by session (opencode.go)
 	ending   map[string][]func()          // what ends a session's background tasks (opencode_background.go)
+	agy      *agyHome                     // what agy's processes share (antigravity_pickup.go)
 }
 
 // Prompts returns the text blocks of each prompt session had.

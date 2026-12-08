@@ -40,9 +40,9 @@ A server that's off stays listed, dimmed. A running chat keeps its servers until
 - Freehand calls MCP tools from its `bash` tool, without asking first.
 - A change applies to new Freehand sessions, or a running chat's Reload.
 
-**The other agents' servers** aren't listed: change them with the agent itself.
+**The other agents' servers** aren't listed: change them with the agent itself (`agy mcp` for Antigravity).
 
-**Nushi's own tools** (`show`, the previews, a Jira issue's, and as a beta `chats_list` and `chat_read`, which read your other chats) come through an MCP server Nushi hands the agent with each session. Claude, Codex, Freehand and OpenCode chats get them. Freehand calls them from its `bash` tool (`freehand mcp call nushi show …`) and asks nothing, as for every command: the call shows as that command, and a page it shows opens unasked ([ADR 0068](adr/0068-an-agent-opens-a-preview.md)). OpenCode calls them from a script in one tool call (`execute`), asking nothing and showing each call only at the end. Ante, oh-my-pi, Pi and PiG take no servers from a client.
+**Nushi's own tools** (`show`, the previews, a Jira issue's, and as a beta `chats_list` and `chat_read`, which read your other chats) come through an MCP server Nushi hands the agent with each session. Claude, Codex, Freehand and OpenCode chats get them. Freehand calls them from its `bash` tool (`freehand mcp call nushi show …`) and asks nothing, as for every command: the call shows as that command, and a page it shows opens unasked ([ADR 0068](adr/0068-an-agent-opens-a-preview.md)). OpenCode calls them from a script in one tool call (`execute`), asking nothing and showing each call only at the end. Ante, oh-my-pi, Pi and PiG take no servers from a client. Antigravity gets none: how agy takes a client's servers hasn't been seen.
 
 ## Skills
 
@@ -61,10 +61,11 @@ Settings › Skills (or ⋯ › Skills…, which opens that chat's agent) lists 
 | Ante, oh-my-pi | "by name, everywhere" |
 | OpenCode | "in your OpenCode config" (a `skill.use` deny in your `opencode.json`, by name, everywhere) |
 | Freehand | no switch (Freehand has no setting to turn a skill off) |
+| Antigravity | No switch: agy has none for one skill, only exclude patterns in a `skills.json` |
 
 OpenCode reads some policies before your config's, and the earliest decides: those in the system's config folder, in an MDM profile, or in a config your sign-in delivers (your organization's). An allow there keeps a skill loading though Nushi shows it as off.
 
-**Shared** is `.agents/skills` (the project's, as the agents walk it) and `~/.agents/skills`, which Codex, Pi, PiG, oh-my-pi, Ante and OpenCode read (Freehand reads the project's `.agents/skills` in the repository root and the chat's folder once trusted, not `~/.agents/skills`).
+**Shared** is `.agents/skills` (the project's, as the agents walk it) and `~/.agents/skills`, which Codex, Pi, PiG, oh-my-pi, Ante and OpenCode read; Antigravity reads the project's (Freehand reads the project's `.agents/skills` in the repository root and the chat's folder once trusted, not `~/.agents/skills`).
 
 - Each shared skill says which agents load it ("Off for Codex", "PiG loads it once the folder is trusted"); its switch is the picked agent's.
 - Claude doesn't read `.agents/skills` yet. A shared skill's ⋯ › Link for Claude… makes `.claude/skills/<name>`, a relative link to it, so Claude loads it too. Where the link can't be made (`.claude/skills` has that name already, a broken link included, or the skill isn't a folder right in the shared folder: OpenCode's one-file skills and groups) it shows greyed out with the reason as its tooltip, which Not read by Claude shows too; Delete… refused shows the same way. An older daemon gives no reason, and the rows are left out.

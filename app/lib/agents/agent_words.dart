@@ -34,6 +34,16 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: null,
     command: 'pig',
   ),
+  // Its MCP servers aren't listed (docs/facts/antigravity.md), so only
+  // its program and where a project keeps them.
+  'antigravity' => (
+    mcpCommand: null,
+    pluginCommand: null,
+    builtInSetting: null,
+    mcpProjectFile: 'this folder’s .agents/mcp_config.json',
+    mcpCalls: null,
+    command: 'agy',
+  ),
   'freehand' => (
     mcpCommand: null,
     pluginCommand: null,

@@ -28,6 +28,7 @@ import (
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/ante"
 	"github.com/afrase/nushi/internal/ante/antetest"
+	"github.com/afrase/nushi/internal/antigravity"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/claudehistory"
 	"github.com/afrase/nushi/internal/codex"
@@ -67,6 +68,7 @@ type daemon struct {
 	history *acptest.History    // and the fake agent's sessions
 	known   []knownagents.Agent // and the agents it knows (startDaemonKnowing)
 	signIn  *acptest.SignIn     // the login of the "signin" agent (signin_test.go)
+	agyIn   *acptest.SignIn     // and of "agysignin", agy's fake (antigravity_signin_test.go)
 
 	// dieHosts ends every fake Ante host started so far, as if their
 	// processes died under Ante's bridge.
@@ -121,6 +123,26 @@ func (claudeOnFake) Info() model.HarnessInfo {
 // pipeAgent is a fake agent "process" over pipes.
 type pipeAgent struct{ *agentproc.Agent }
 
+// guarded is launch with each agent it starts wrapped by guard.
+func guarded(launch chats.Launch, guard func(chats.Agent) chats.Agent) chats.Launch {
+	return func(h acp.Client, log *slog.Logger) (chats.Agent, error) {
+		a, err := launch(h, log)
+		if err != nil {
+			return nil, err
+		}
+		return guard(a), nil
+	}
+}
+
+// agyRaw is agy's harness under another name, for a kind without the gate.
+type agyRaw struct{ antigravity.Harness }
+
+func (agyRaw) Info() model.HarnessInfo {
+	info := antigravity.Harness{}.Info()
+	info.Name = "agyraw"
+	return info
+}
+
 // Stop kills the fake at once (none needs a grace) and, as agentproc's
 // Stop does, returns once its connection has ended: what it sent is
 // handled by then. Without the wait a daemon stopped while an update was
@@ -171,7 +193,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// plain one.
 	fake := func(as string) chats.Launch {
 		return launch(func(r io.Reader, w io.Writer) {
-			(&acptest.Agent{History: history, Omp: as == "omp", Opencode: as == "opencode", Freehand: as == "freehand"}).Serve(r, w)
+			(&acptest.Agent{History: history, Omp: as == "omp", Opencode: as == "opencode", Freehand: as == "freehand", Antigravity: as == "antigravity"}).Serve(r, w)
 		})
 	}
 	anteStore := anteStores(dataDir)
@@ -191,7 +213,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// these tests need: it names its sessions, and its notices read as
 	// Claude's (the fake isn't Claude's agent, so the rest of Claude's
 	// harness stays out). The others are main's (knownagents), each on a
-	// fake: omp and opencode as the fake agent shaped like them, Ante, Pi
+	// fake: omp, opencode and agy as the fake agent shaped like them, Ante, Pi
 	// and PiG as their bridges on a fake Ante and Pi, Claude and Codex as
 	// Nushi's Go agents on fake claudes and fake Codex app-servers. "claude-fake" is Claude's harness
 	// on the fake agent, for what the fake agent plays in Claude's terms
@@ -220,28 +242,45 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		"ante": launch(func(r io.Reader, w io.Writer) {
 			ante.Serve(r, w, ante.Config{Spawn: anteHosts, Home: anteStore.Home, Version: "0.2.14"})
 		}),
-		"omp":      fake("omp"),
-		"opencode": fake("opencode"),
-		"pi":       pis(pi.Pi),
-		"pig":      pis(pi.PiG),
-		"freehand": fake("freehand"),
+		"omp":         fake("omp"),
+		"opencode":    fake("opencode"),
+		"pi":          pis(pi.Pi),
+		"pig":         pis(pi.PiG),
+		"freehand":    fake("freehand"),
+		"antigravity": fake("antigravity"),
 	}
 	kinds := []chats.Kind{{Harness: fakeHarness{}, Launch: fake("")}}
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used
-		if l := launches[a.Agent.Name]; l != nil {
-			h := a.Harness
-			if a.Agent.Name == "claude" {
-				h = claudeSearch{projects: filepath.Join(dataDir, "claude", "projects")}
-			}
-			kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil})
+		l := launches[a.Agent.Name]
+		if l == nil {
+			continue
 		}
+		h := a.Harness
+		if a.Agent.Name == "claude" {
+			h = claudeSearch{projects: filepath.Join(dataDir, "claude", "projects")}
+		}
+		var deleted func(string)
+		if a.Guard != nil { // agy's gate, with times as short as the fake's
+			gate := &antigravity.Gate{Settle: 300 * time.Millisecond, Hold: 50 * time.Millisecond, Wait: 4 * time.Second}
+			l, deleted = guarded(l, knownagents.Gated(gate)), gate.Forget
+		}
+		kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil, Deleted: deleted})
 	}
-	kinds = append(kinds, chats.Kind{Harness: claudeOnFake{projects: filepath.Join(dataDir, "claude", "projects"), history: history, runs: claudehistory.NewRuns()}, Launch: fake(""), MCP: true})
+	// "agyraw" is agy's harness on the fake shaped like it without the
+	// gate, for what the gate keeps from happening (agy issue 1872).
+	kinds = append(kinds, chats.Kind{Harness: claudeOnFake{projects: filepath.Join(dataDir, "claude", "projects"), history: history, runs: claudehistory.NewRuns()}, Launch: fake(""), MCP: true},
+		chats.Kind{Harness: agyRaw{}, Launch: fake("antigravity")})
 	// "signin" is the fake agent behind a login, offering Codex's ways to
 	// sign in, which Nushi leaves out as it does Codex's.
 	signIn := &acptest.SignIn{Finish: make(chan error, 1), Begun: make(chan string, 4), Ended: make(chan struct{}, 4)}
 	kinds = append(kinds, chats.Kind{Harness: model.HarnessInfo{Name: "signin", Title: "Signin"}, NoSignIn: codex.NoSignIn, Launch: launch(func(r io.Reader, w io.Writer) {
 		(&acptest.Agent{History: history, SignIn: signIn}).Serve(r, w)
+	})})
+	// "agysignin" is the fake shaped like agy behind a login, Nushi
+	// leaving out the ways it leaves out of agy's.
+	agyIn := &acptest.SignIn{Finish: make(chan error, 1), Begun: make(chan string, 4), Ended: make(chan struct{}, 4)}
+	kinds = append(kinds, chats.Kind{Harness: model.HarnessInfo{Name: "agysignin", Title: "Antigravity"}, NoSignIn: antigravity.NoSignIn, Launch: launch(func(r io.Reader, w io.Writer) {
+		(&acptest.Agent{History: history, Antigravity: true, SignIn: agyIn}).Serve(r, w)
 	})})
 	// The daemon as main builds it (daemon.Start), on fakes of what
 	// reaches outside it. A workflow's files are read often, so a test
@@ -273,7 +312,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	}
 	t.Cleanup(stop)
 	return &daemon{url: srv.URL, devices: devices, stop: stop, chats: d.Chats, restart: d.Restart, looks: looks, lapsed: lapsed, claudes: cls, codexes: cxs,
-		tools: d.Tools, hub: d.Hub, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, kill: func() {
+		tools: d.Tools, hub: d.Hub, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn, kill: func() {
 			mu.Lock()
 			defer mu.Unlock()
 			kill()

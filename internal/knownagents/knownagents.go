@@ -5,8 +5,8 @@
 // features from it, and the e2e tests run its harnesses on fake agents. What
 // each agent does is in its own packages: internal/claude*, internal/codex*,
 // internal/ante* (Ante's bridge too, ADR 0030), internal/omp*,
-// internal/opencode*, internal/pi (Pi's and PiG's bridge, ADR 0039, 0078)
-// and internal/freehand*.
+// internal/opencode*, internal/pi (Pi's and PiG's bridge, ADR 0039, 0078),
+// internal/freehand* and internal/antigravity*.
 package knownagents
 
 import (
@@ -19,6 +19,9 @@ import (
 	"github.com/afrase/nushi/internal/antemcp"
 	"github.com/afrase/nushi/internal/anteskills"
 	"github.com/afrase/nushi/internal/antetrust"
+	"github.com/afrase/nushi/internal/antigravity"
+	"github.com/afrase/nushi/internal/antigravityskills"
+	"github.com/afrase/nushi/internal/antigravitytrust"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/claudehistory"
 	"github.com/afrase/nushi/internal/claudemcp"
@@ -73,6 +76,12 @@ type Agent struct {
 	// nil: none. run is how a chat would start it, for a check that runs
 	// the agent.
 	MCP func(run func() (model.AgentRun, error)) mcp.Config
+	// Guard wraps each agent a chat starts, for an agent whose processes
+	// must wait for each other (agy's, Gated); nil: none.
+	Guard func(chats.Agent) chats.Agent
+	// Deleted is told each session of a deleted chat, for Guard (agy's
+	// gate then forgets it); nil: none.
+	Deleted func(session string)
 }
 
 // All is every agent, in the order they're listed, the default (Claude)
@@ -81,6 +90,7 @@ type Agent struct {
 // environment has it then. Claude and Codex run through Nushi's Go agents
 // (ADR 0066, 0142): no adapter, Node or set-up.
 func All(projects string) []Agent {
+	gate := &antigravity.Gate{}
 	all := []Agent{
 		{
 			Harness: claude.Harness{}, Local: claudehistory.Local{Projects: projects, Workflows: claudehistory.NewRuns()},
@@ -128,6 +138,16 @@ func All(projects string) []Agent {
 			// Its servers are read from its config.json and changed and
 			// checked by its own `freehand mcp`, run as a chat's would be.
 			MCP: func(run func() (model.AgentRun, error)) mcp.Config { return freehandmcp.Freehand{Run: run} },
+		},
+		{
+			// agy signs in through its own browser login, which it runs
+			// for an authenticate (ADR 0145), or in its terminal. Its
+			// processes wait for each other's turns before they sign in
+			// (ADR 0164).
+			Harness: antigravity.Harness{}, Local: antigravity.Harness{}, Guard: Gated(gate), Deleted: gate.Forget,
+			Agent: agents.Agent{CLI: antigravity.CLI, Also: antigravity.Also(), Min: antigravity.Min, Tested: antigravity.Tested,
+				Version: antigravity.Version, SignIn: antigravity.CLI, NoSignIn: antigravity.NoSignIn},
+			Skills: antigravityskills.Antigravity{}, Trust: antigravitytrust.Trust{},
 		},
 	}
 	for i := range all {

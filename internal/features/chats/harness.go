@@ -37,6 +37,22 @@ type ToolReader interface {
 	ToolCall(it *model.Item, meta Meta, input json.RawMessage) (ownText bool)
 }
 
+// AskTitler titles a permission prompt's card where the agent's own title
+// for it isn't the one its call shows: agy titles both "File" and a path
+// relative to its own folder, which its ToolReader retitles only on the
+// call. kind is the request's tool kind, paths its locations as the chat
+// shows them.
+type AskTitler interface {
+	AskTitle(title, kind string, paths []string) string
+}
+
+// OutputReader shows a tool call's output its own way once its content is
+// read: agy sends a command's output as text after its own words, with a
+// terminal's line ends, which Markdown runs together.
+type OutputReader interface {
+	Output(it *model.Item)
+}
+
 // DefaultReader says a config value is the agent's "use the default" choice.
 type DefaultReader interface {
 	Default(model.ConfigOption, model.ConfigValue) bool

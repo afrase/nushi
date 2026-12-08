@@ -2,6 +2,7 @@ package knownagents
 
 import (
 	"github.com/afrase/nushi/internal/ante"
+	"github.com/afrase/nushi/internal/antigravity"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/claudehistory"
 	"github.com/afrase/nushi/internal/claudeskills"
@@ -72,6 +73,11 @@ var (
 	_ chats.ToolReader     = opencode.Harness{}
 	_ chats.SubagentOutput = opencode.Harness{}
 	_ chats.ChildSessions  = opencode.Harness{}
+
+	_ chats.AskTitler    = antigravity.Harness{}
+	_ chats.GoneReader   = antigravity.Harness{}
+	_ chats.OutputReader = antigravity.Harness{}
+	_ chats.ToolReader   = antigravity.Harness{}
 
 	_ chats.Forker       = pi.Harness{}
 	_ chats.ContextAsker = pi.Harness{}

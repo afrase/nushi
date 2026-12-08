@@ -55,7 +55,10 @@ const (
 // Find lists the agent's sessions in folder ("" for every folder) that
 // aren't chats yet and aren't forks, newest first, from cursor on (the
 // last page's Next).
-// It starts the agent to ask, and stops it after.
+// It starts the agent to ask, and stops it after, or for a kind any of
+// whose processes lists every session (ListsFromAny) asks a chat's running
+// agent (runningAgent). An agent that won't list
+// for want of a sign-in Nushi can run fails with a SignInError.
 func (s *Service) Find(ctx context.Context, agent, folder, cursor string) (FoundPage, error) {
 	k, err := s.kindOf(agent)
 	if err != nil {
@@ -68,14 +71,11 @@ func (s *Service) Find(ctx context.Context, agent, folder, cursor string) (Found
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	a, init, err := initialize(ctx, k, quiet{}, slog.With("agent", k.Name, "for", "listing"))
-	if err != nil {
-		return FoundPage{}, fmt.Errorf("couldn't start %s: %w", k.Title, k.explain(err))
+	a, init, stop, err := s.lister(ctx, k)
+	if err != nil || a == nil {
+		return FoundPage{}, err
 	}
-	defer a.Close() //nolint:errcheck // a lister, stopped when done
-	if !lists(init) {
-		return FoundPage{}, nil
-	}
+	defer stop()
 	ours, err := s.ownSessions()
 	if err != nil {
 		return FoundPage{}, err
@@ -85,8 +85,8 @@ func (s *Service) Find(ctx context.Context, agent, folder, cursor string) (Found
 	page := FoundPage{CanList: true, SeesOpen: k.openFinder != nil, OneWriter: k.OneWriter}
 	for calls := 1; ; calls++ {
 		resp, err := a.ListSessions(ctx, &acp.ListSessionsRequest{Cwd: resolved, Cursor: cursor})
-		if err != nil {
-			return FoundPage{}, err
+		if err != nil { // agy signed out refuses a list too: it says how to sign in, as a start does
+			return FoundPage{}, k.explain(k.signInError(init, err))
 		}
 		for _, info := range resp.Sessions {
 			id := string(info.SessionID)
@@ -120,6 +120,44 @@ func (s *Service) Find(ctx context.Context, agent, folder, cursor string) (Found
 	}
 	slices.SortStableFunc(page.Sessions, func(a, b Found) int { return b.Updated.Compare(a.Updated) })
 	return page, nil
+}
+
+// lister is an agent to list k's sessions with, its initialize's answer
+// and what stops it when done: a chat's running agent (runningAgent, no
+// answer, never stopped), else one started for it. Nil, and no error, for
+// an agent that doesn't list.
+func (s *Service) lister(ctx context.Context, k *kind) (Agent, *acp.InitializeResponse, func(), error) {
+	if a := s.runningAgent(k); a != nil {
+		return a, nil, func() {}, nil
+	}
+	a, init, err := initialize(ctx, k, quiet{}, slog.With("agent", k.Name, "for", "listing"))
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("couldn't start %s: %w", k.Title, k.explain(err))
+	}
+	if !lists(init) {
+		_ = a.Close()
+		return nil, nil, nil, nil
+	}
+	return a, init, func() { _ = a.Close() }, nil
+}
+
+// runningAgent is a chat's running agent of kind k to list its sessions
+// with, for a kind any of whose processes lists them all (ListsFromAny):
+// nil for any other kind, or with none running. It opened a session, so it
+// lists (its kind does) and is signed in.
+func (s *Service) runningAgent(k *kind) Agent {
+	if !k.ListsFromAny {
+		return nil
+	}
+	for _, c := range s.openChats() {
+		c.mu.Lock()
+		a := c.agent
+		c.mu.Unlock()
+		if c.kind == k && a != nil {
+			return a
+		}
+	}
+	return nil
 }
 
 // found reads what the agent tells of a session; its title without

@@ -56,6 +56,7 @@
     { name: 'Codex', ring: 1, a: 270, size: 3.2 / 31, mark: true, tint: COOL, per: 6.8, ph: 3.3 },
     { name: 'Pi', ring: 1, a: 30, size: 3.2 / 31, mark: true, tint: WARM, per: 5.9, ph: 5.0 },
     { name: 'PiG', ring: 1, a: 152, size: 0.078, tint: GOLD, per: 7.7, ph: 0.6 },
+    { name: 'Antigravity', ring: 1, a: 212, size: 0.076, tint: WARM, per: 6.5, ph: 2.7 },
   ].map((p) => ({ ...p, ox: 0, oy: 0, vx: 0, vy: 0, label: 0, X: 0, Y: 0, s: 0, rad: 0, depth: 0, el: null }));
   const SUN = 5.6 / 31;
 

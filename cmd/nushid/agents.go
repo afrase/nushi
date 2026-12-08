@@ -88,10 +88,11 @@ func newAgents(known []knownagents.Agent, shellEnv *shellenv.Env) *agents.Servic
 func chatKinds(dir string, known []knownagents.Agent, agentSvc *agents.Service) []chats.Kind {
 	var kinds []chats.Kind
 	for _, a := range known {
-		name, harness := a.Agent.Name, a.Local
+		name, harness, guard := a.Agent.Name, a.Local, a.Guard
 		kinds = append(kinds, chats.Kind{
 			Harness:  harness,
 			MCP:      a.MCP != nil,
+			Deleted:  a.Deleted,
 			Explain:  signedOut(a.Agent.SignIn, agentSvc.Explain(name)),
 			NoSignIn: a.Agent.NoSignIn,
 			Ready:    func() error { _, err := agentSvc.Run(name); return err },
@@ -103,6 +104,9 @@ func chatKinds(dir string, known []knownagents.Agent, agentSvc *agents.Service) 
 				agent, err := harness.Start(dir, run, h, log)
 				if err != nil {
 					return nil, err // not a nil *agentproc.Agent in a chats.Agent
+				}
+				if guard != nil {
+					return guard(agent), nil
 				}
 				return agent, nil
 			},

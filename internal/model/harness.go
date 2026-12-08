@@ -57,6 +57,13 @@ type HarnessInfo struct {
 	// sends no usage report after such a turn (docs/facts/opencode.md).
 	// 0: only a usage report ends it.
 	OwnTurnQuiet time.Duration
+	// ListsFromAny says any of the agent's processes lists every session of
+	// its home (session/list ignores cwd), and that starting another one
+	// costs: agy 1.5.25 picks up the conversations other processes left
+	// unfinished, another chat's running turn included, and calls the
+	// model for them (docs/facts/antigravity.md). The Sessions list then
+	// asks a chat's running agent, when one is up, rather than start one.
+	ListsFromAny bool
 	// TellsUnfinished says that after a stop the agent tells its model,
 	// with the user's next message, of the background tasks the stop cut
 	// short: Claude Code 2.1.334 adds a note that a command or subagent

@@ -392,3 +392,25 @@ Nushi reads opencode's skill places as opencode reads them, so the list matches 
   - So Delete and Link refuse it.
   - And the place, with every skill in it, can't go to the Trash.
 - **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/opencodeskills`](../../internal/opencodeskills/).
+
+### Antigravity's skill places
+
+Nushi reads agy's skill places for the list and writes no setting of agy's: it has no switch for one skill.
+
+- **Reads:** a project's places, from the folder up to the repository's root, and yours:
+
+  ```
+  .agents/skills
+  .agent/skills
+  _agents/skills
+  _agent/skills
+  ~/.gemini/config/skills
+  ~/.gemini/antigravity-cli/skills
+  ~/.gemini/skills
+  ~/.gemini/antigravity/skills
+  ~/.gemini/antigravity-cli/builtin/skills
+  ```
+
+- **Writes:** Delete moves one of its skill folders to the Trash, on the same checks as for the other agents: one of yours or a project's, `.agents/skills` as a shared skill.
+- **Limits:** never a built-in, which agy puts back.
+- **See:** [`internal/antigravityskills`](../../internal/antigravityskills/).

@@ -643,11 +643,12 @@ const ({double chat, double changes, double counted, double pull}) _tabWords = (
   pull: 65,
 );
 
-/// What of [headerRow] the longest agent's name takes, with its gap: a
-/// shorter name ([headerFolds]' `name`) leaves the row that much less.
+/// What of [headerRow] the agent's name it was measured with takes, with
+/// its gap: another name ([headerFolds]' `name`) leaves the row that much
+/// less, or more (Antigravity's).
 const headerName = 71.0;
 
-/// The longest agent's name, which [headerRow] was measured with.
+/// The agent's name [headerRow] was measured with.
 const _longestName = 'OpenCode';
 
 /// About how much of [headerRow] is its words, set in the app's font (the

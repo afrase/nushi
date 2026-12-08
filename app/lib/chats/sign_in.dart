@@ -165,11 +165,15 @@ class SignInCard extends StatelessWidget {
 String signInTitle(String agent) => "${agentTitle(agent)} isn't signed in";
 
 /// What a sign-in's button says for [method]: "Sign in with ChatGPT", in
-/// the agent's own name for it.
+/// the agent's own name for it; one the agent words as a log in ("Log in
+/// with Google", agy's) says sign in, as the rest of Nushi does.
 String signInLabel(Option method) {
   final name = method.name.trim();
   if (name.isEmpty) return 'Sign in';
-  return name.toLowerCase().startsWith('sign in') ? name : 'Sign in with $name';
+  final lower = name.toLowerCase();
+  if (lower.startsWith('sign in')) return name;
+  if (lower.startsWith('log in')) return 'Sign in${name.substring(6)}';
+  return 'Sign in with $name';
 }
 
 /// A sign-in's words: what it's for and how it goes ([starts]: a new chat,

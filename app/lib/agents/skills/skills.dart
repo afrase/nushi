@@ -261,6 +261,14 @@ String _about(String agent, String from) => switch ((agent, from)) {
   ('freehand', 'project') =>
     'In this folder: .freehand/skills here and in the repository’s root, '
         'once Freehand trusts the folder.',
+  ('antigravity', 'user') =>
+    'In every folder: skills in ~/.gemini’s config/skills, skills, '
+        'antigravity-cli/skills and antigravity/skills.',
+  ('antigravity', 'project') =>
+    'In this folder: .agent/skills, _agents/skills and _agent/skills, here '
+        'and in the folders above it, up to the repository’s root.',
+  ('antigravity', 'system') =>
+    'Bundled with Antigravity, which puts them back.',
   (_, 'user') => 'In every folder.',
   (_, 'project') => 'In this folder.',
   (_, 'system') => 'The agent’s own.',

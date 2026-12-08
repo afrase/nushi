@@ -1,6 +1,6 @@
 # Agents
 
-Nushi runs eight coding agents over the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG and Freehand. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)).
+Nushi runs nine coding agents over the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)).
 
 ## Finding them
 
@@ -107,6 +107,21 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - A Freehand chat gets Nushi's tools (`show`, the previews, Jira's, reading other chats) and calls them from its `bash` tool, unasked like every command: a page it shows opens, and another chat it reads goes to its model's provider, with nothing asked ([MCP servers and skills](mcp-and-skills.md)).
 - A Freehand chat resumes in a terminal with `freehand --resume <session id>`.
 
+### Antigravity
+
+Nushi runs your `agy acp`, Google's Antigravity CLI. Nothing to set up once `agy` is on your login shell's `PATH`, or in `~/.local/bin`, where its installer puts it. Nushi needs agy 1.5.25 or newer. It was built and tried against 1.5.25 on a stand-in model on this computer, with a made-up key: no Google account was used, so neither Google's own models nor its sign-in have been tried through Nushi ([Antigravity facts](facts/antigravity.md)).
+
+- It uses agy's own sign-in, settings and conversations (`~/.gemini`). Nushi starts it with its telemetry off (`--disable-telemetry`) and its self-update off (`AGY_CLI_DISABLE_AUTO_UPDATE=true`, unless your environment sets that variable), for that process only, and never writes agy's settings.
+- **Signing in.** When agy isn't signed in, starting a chat shows **Antigravity isn't signed in** with **Sign in with Google** and **Sign in with Gemini Enterprise**: agy opens your browser for its own login. Or run `agy` in a terminal and sign in there. Not yet tried with a real account.
+- **With a Gemini API key**, agy signs itself in as each chat starts when your login shell's environment has `GEMINI_API_KEY` and agy's `~/.gemini/antigravity-cli/settings.json` has `"modelProvider": "gemini"` (seen on 1.5.25, with a made-up key). The key alone isn't enough, and Nushi doesn't offer it as a sign-in button: that would sign in a process of Nushi's own, not the chat's.
+- Model, thinking level and mode (Default, Accept edits, Plan) are agy's. agy forgets them when a chat reopens; Nushi sets the chat's picks again.
+- agy asks with Allow and Deny only, and a Deny ends the turn, as agy ends it. Its questions are cards; the Other box is a note on your pick.
+- Plan mode writes the plan as a file in agy's own folder, so no plan card shows. A subagent shows as a plain call: its own steps don't reach Nushi, and the turn stays open until it's done.
+- **Antigravity chats wait for each other's turns.** Each chat runs its own `agy acp`, and a new one, as it signs in, picks up every conversation it takes as unfinished, another chat's running turn included, and runs it with that chat's folder's hooks (agy's issue 1872). So a chat that starts, reopens or signs in while another Antigravity chat's turn runs waits until that turn has ended (and 10 s more), up to 2 minutes; stopping a chat that has just answered takes up to 10 s. An `agy` you run in a terminal meanwhile can still pick up a chat's turn ([ADR 0164](adr/0164-antigravity-chats-wait-before-agy-signs-in.md)).
+- agy runs a folder's `hooks.json` commands and starts its `mcp_config.json` servers at the first prompt, asking nothing, from `.agents`, `.agent`, `_agents` or `_agent`, and from plugins (in `plugins`, or named by `plugins.json`). Nushi's trust card lists them all before a chat starts there ([ADR 0031](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md)).
+- Settings › Skills lists its skills, with no switch: agy has none for one skill. Its MCP servers aren't listed (change them with `agy mcp`), and its chats get none of Nushi's tools.
+- An Antigravity chat resumes in a terminal with `agy --resume <session id>`.
+
 What each agent can do (fork, rewind, steering, questions, the context breakdown, MCP) follows what it reports. A control it lacks isn't shown.
 
 ## Sessions started elsewhere
@@ -115,4 +130,4 @@ New chat also opens a session started elsewhere, such as `claude` or `codex` in 
 
 - Press → (or "Sessions →" on the highlighted agent's row) to list the agent's sessions in the folder; from No folder, every folder's. Enter opens one as a chat.
 - The agent replays it, and Nushi keeps its own copy of what shows from then on, as for every chat. It goes on in the same history the terminal resumes.
-- A session still open elsewhere is marked. Claude and Ante let both write (Nushi asks first); Codex and oh-my-pi only one. Pi and PiG leave no mark, and both write. OpenCode leaves none either: it locks nothing. Freehand lists no sessions here, and lets only one process write: a chat whose session is open in another Freehand process can't load it while that one runs (Freehand answers "Session is running in another Freehand process.").
+- A session still open elsewhere is marked. Claude and Ante let both write (Nushi asks first); Codex and oh-my-pi only one. Pi and PiG leave no mark, and both write. OpenCode and Antigravity leave none either: neither locks anything. Freehand lists no sessions here, and lets only one process write: a chat whose session is open in another Freehand process can't load it while that one runs (Freehand answers "Session is running in another Freehand process.").

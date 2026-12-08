@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -249,9 +250,30 @@ func (s *Service) Run(name string) (model.AgentRun, error) {
 	}
 	r := model.AgentRun{CLI: s.lookPath(a.CLI, a.Also), Env: s.Environ()}
 	if r.CLI == "" {
-		return r, fmt.Errorf("%s isn't installed: there's no %s on PATH", a.Title, a.CLI)
+		return r, fmt.Errorf("%s isn't installed: there's no %s on PATH%s", a.Title, a.CLI, alsoIn(a.Also))
 	}
 	return r, nil
+}
+
+// alsoIn names the folders of also, the other places an agent's CLI is
+// looked for, after "on PATH": " or in ~/.local/bin", your home folder as
+// "~". "" for none.
+func alsoIn(also []string) string {
+	home, _ := os.UserHomeDir()
+	var dirs []string
+	for _, p := range also {
+		d := filepath.Dir(p)
+		if rel, err := filepath.Rel(home, d); home != "" && err == nil && filepath.IsLocal(rel) {
+			d = "~/" + filepath.ToSlash(rel)
+		}
+		if !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	if len(dirs) == 0 {
+		return ""
+	}
+	return " or in " + strings.Join(dirs, " or ")
 }
 
 // Explain adds to why the agent named name failed to start, when its CLI

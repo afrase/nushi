@@ -85,6 +85,59 @@ Some things a config points at live outside the places the card reads. The card 
 - **Limits:** a folder in its place would be imported.
 - **See:** [`internal/opencodetrust`](../../internal/opencodetrust).
 
+### Antigravity: what a folder loads
+
+agy asks nothing over ACP and keeps no trust record that holds there. At a session's first prompt it runs a folder's hooks and starts its MCP servers.
+
+- **Runs:** the commands of `.agents/hooks.json`, at the first prompt (seen on 1.5.25).
+- **Runs:** the servers of `.agents/mcp_config.json`, at the first prompt.
+- **Runs:** the same from `.agent`, `_agents` and `_agent`.
+- **Runs:** plugins' hooks: those in a place's `plugins` folder, and those in the folders a place's `plugins.json` names, directly or through a file it inherits.
+- **Not covered:** Nushi's card is the only warning.
+- **See:** [ADR 0031](../adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md) and its amendment, [`internal/antigravitytrust`](../../internal/antigravitytrust), [Antigravity facts](../facts/antigravity.md).
+
+### Antigravity trust card: what it shows
+
+The card shows each file whole before agy starts in a folder.
+
+- **Reads:** each of the four places, from the repository's root down to the chat's folder. The home folder is left out.
+- **Reads:** in each place:
+
+```
+hooks.json
+mcp_config.json
+plugins/        everything in it
+plugins.json    and the folders and files it names inside the repository
+```
+
+- **Limits:** a `plugins.json` is read as agy reads it, comments and trailing commas allowed (seen on 1.5.26).
+- **Limits:** a `plugins.json` is read strictly, as its meaning must not hang on how a reader treats case, repeats or unknown keys. agy 1.5.26 took keys in any case and the last of a repeated key, and ignored unknown ones.
+- **Limits:** the keys the card knows; any other key asks every time:
+
+```
+top level   entries, inherits, exclude
+an entry    path, include_only, includeOnly, exclude
+```
+
+- **Limits:** a `plugins.json` shows unread and asks every time, saying why, when:
+  - a key repeats in one object;
+  - a key differs from a known one only in case, such as `ENTRIES` or `Path`;
+  - a key is unknown;
+  - the file isn't an object, `entries` or `inherits` isn't a list or null, an item of them isn't an object, or a `path` isn't text.
+- **Limits:** what the card can't follow shows unread and asks every time, saying why, never as naming nothing. agy loaded the plugins in the first three cases (seen on 1.5.26):
+  - a `plugins.json` that isn't JSON even with comments;
+  - a chain of more than 32 `inherits` files;
+  - a `plugins.json` over 256 KB;
+  - an entry outside the repository (absolute, `../`, `~/`; agy didn't load those when tried), or an empty path.
+  - an entry or `inherits` path in an inherited file found at none of the places agy may take it from: the place's folder, the folder holding the inherited file's dot-folder, the inherited file's folder and the repository's root. agy 1.5.26 took the place's folder, else the root, but another version may not, so the card shows each of them that exists;
+  - such a path that lies outside the repository from any of those places, even when another place finds it inside.
+- **Limits:** a place or file reached through a link shows unread and asks every time.
+- **Limits:** instructions stay out: `AGENTS.md`, `GEMINI.md`, rules, skills, `skills.json`.
+- **Limits:** Nushi only reads, regular files only, a `plugins.json` at most 256 KB, through `internal/folderfiles`.
+- **Not covered:** the values of `exclude`, `include_only` and `includeOnly` are not read. They only narrow what loads, so the card may show plugins agy skips.
+- **Not covered:** a later agy that gives a known key another meaning.
+- **See:** [`internal/antigravitytrust`](../../internal/antigravitytrust).
+
 ### Pi and PiG
 
 **Pi and PiG run every tool call without asking.** A folder's own settings load only once you trust the folder in that agent.

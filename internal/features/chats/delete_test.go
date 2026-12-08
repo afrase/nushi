@@ -526,6 +526,24 @@ func TestDeleteKeepsTheHistoryThePlanSaidStays(t *testing.T) {
 	}
 }
 
+// A deleted chat's sessions are told to its kind (agy's gate then forgets
+// a turn its agy left unfinished: no reopen can resume it now).
+func TestDeleteTellsTheKindItsSessions(t *testing.T) {
+	agent := &fakeAgent{}
+	testcheck.NoErr(t, json.Unmarshal([]byte(`{"sessionId":"s1"}`), &agent.session))
+	var told []string
+	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch, Deleted: func(s string) { told = append(told, s) }}}, Options{})
+	t.Cleanup(svc.Close)
+	c := startChat(t, svc, t.TempDir())
+	if len(told) != 0 {
+		t.Fatalf("told %v before the delete", told)
+	}
+	testcheck.NoErr(t, svc.Delete(t.Context(), c.id, nil))
+	if len(told) != 1 || told[0] != "s1" {
+		t.Errorf("told %v, want s1", told)
+	}
+}
+
 // A delete that fails after it stopped a running turn writes the copy as
 // that turn's end would have: everything, its plan too, since the agent
 // that could still change it is gone.

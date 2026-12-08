@@ -406,7 +406,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('notes', findRichText: true).first);
     await tester.pump();
-    await tester.ensureVisible(find.text('Start'));
+    // Past the screen's end under the agents: the list scrolls to it.
+    await tester.scrollUntilVisible(
+      find.text('Start'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();

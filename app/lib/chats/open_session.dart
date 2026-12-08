@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/session_rows.dart';
 import 'package:nushi/chats/session_search.dart';
+import 'package:nushi/chats/sign_in.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -129,6 +130,13 @@ class _SessionListState extends State<SessionList> {
         _sessions.addAll(r.sessions);
       });
     } on Object catch (e) {
+      // An agent that lists only signed in (Antigravity) offers to sign
+      // in, and lists again once it is.
+      if (agentSignIn(e) case final s? when mounted) {
+        if (await signInDialog(context, widget.daemon, s) && mounted) {
+          return await _more();
+        }
+      }
       if (mounted) {
         setState(() => _error = errorText(e));
       }

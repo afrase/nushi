@@ -14,10 +14,11 @@ import 'package:path_parsing/path_parsing.dart';
 /// An agent's mark, [size] square: the agent's own icon where Nushi
 /// bundles one, in the agent's own color ([agentColor]; oh-my-pi's plug in
 /// its orange), and what has no color of its own (Codex's Blossom,
-/// oh-my-pi's π, OpenCode's O) in [ink], the secondary text's if not
-/// given; else its initial on a rounded square of [ink]. [color], when
-/// given, draws it all in that one color instead (an archived chat's,
-/// muted). One mark per agent wherever a chat's agent shows.
+/// oh-my-pi's π, OpenCode's O, Antigravity's arch) in [ink], the
+/// secondary text's if not given; else its initial on a rounded square of
+/// [ink]. [color], when given, draws it all in that one color instead (an
+/// archived chat's, muted). One mark per agent wherever a chat's agent
+/// shows.
 class AgentMark extends StatelessWidget {
   const new(this.agent, {super.key, this.size = 14, this.ink, this.color});
 
@@ -63,7 +64,8 @@ class AgentMark extends StatelessWidget {
 
 /// The color an agent's mark is drawn in, from its own logo, if it has
 /// one: Claude's is Anthropic's; Codex's Blossom is black or white in
-/// OpenAI's use, and OpenCode's O in its own, so the text's color;
+/// OpenAI's use, OpenCode's O in its own and Antigravity's arch in
+/// Google's one-color icon, so the text's color;
 /// oh-my-pi's is its plug's alone.
 Color? agentColor(String agent, Tokens t) => switch (agent) {
   'claude' => t.claude,
@@ -141,8 +143,9 @@ class _PathWriter implements PathProxy {
 /// (`assets/icon.svg`), Pi's from pi.dev's `logo.svg`, PiG's from its pig
 /// sprite, OpenCode's from its repository (`packages/identity/mark.svg`
 /// in anomalyco/opencode), Freehand's script f from its repository
-/// (`src/freehand/web/logo-on-dark.svg` in microsoft/FreeHand), all in
-/// one color.
+/// (`src/freehand/web/logo-on-dark.svg` in microsoft/FreeHand),
+/// Antigravity's from the ACP registry (`antigravity-acp/icon.svg` in
+/// agentclientprotocol/registry), all in one color.
 /// docs/user/agent-marks.md has their terms.
 final Map<String, (Path, Rect)> _marks = {
   'claude': (_svgPath(_claude), const Rect.fromLTWH(0, 0, 1200, 1200)),
@@ -152,6 +155,10 @@ final Map<String, (Path, Rect)> _marks = {
   'pi': (_svgPath(_pi), const Rect.fromLTRB(165, 165, 635, 635)),
   'pig': (_pig(), const Rect.fromLTRB(1, 0, 15, 12)),
   'opencode': (_svgPath(_opencode), const Rect.fromLTRB(128, 96, 384, 416)),
+  'antigravity': (
+    _svgPath(_antigravity),
+    const Rect.fromLTRB(0.37, 1, 15.57, 15),
+  ),
   'freehand': (
     _svgPath(_freehand),
     const Rect.fromLTRB(-3.4, -9.5, 183.3, 251.3),
@@ -262,6 +269,15 @@ const _opencode = 'M384 416H128V96H384V416ZM320 160H192V352H320V160Z';
 /// dark one's here in both themes, so it shows at a mark's size).
 final Path _opencodeBlock = _svgPath('M320 224V352H192V224H320Z');
 const _opencodeBlockAlpha = 0.28;
+
+/// Antigravity's arch: the one path of the registry's 16×16 icon, as it
+/// is (its curves' reach is the box in [_marks]).
+const _antigravity =
+    'M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273'
+    'C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 '
+    '0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818'
+    'C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 '
+    '10.8573 12.4545 14.1452 14.6818Z';
 
 /// Pi's three pieces, in one color here.
 const _pi =

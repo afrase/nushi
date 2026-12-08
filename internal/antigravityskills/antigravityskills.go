@@ -1,0 +1,107 @@
+// Package antigravityskills reads the skills agy (the Antigravity CLI)
+// loads in a folder, by the places agy 1.5.25's bundled docs name
+// (~/.gemini/antigravity-cli/builtin/skills/agy-customizations): the
+// project's first, which outrank yours (docs/facts/antigravity.md):
+//   - the project's: .agents/skills ("shared", seen listed on a fake
+//     model), and .agent/skills, _agents/skills and _agent/skills
+//     ("project"), in the folder and each folder above it up to the
+//     repository's root, or the folder's own outside git;
+//   - yours ("user"): ~/.gemini/config/skills,
+//     ~/.gemini/antigravity-cli/skills, ~/.gemini/skills and the older
+//     ~/.gemini/antigravity/skills;
+//   - agy's own ("system"): the built-ins it unpacks into
+//     ~/.gemini/antigravity-cli/builtin/skills.
+//
+// A skill needs front matter with a name and a description; of several
+// with one name the first place's is listed. Plugins' skills and those a
+// skills.json registers aren't listed, and agy has no switch for one
+// skill (only exclude patterns in a skills.json), so none is offered. A
+// project's linked places are left out (ADR 0052). Nothing here runs agy.
+package antigravityskills
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/afrase/nushi/internal/antigravity"
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/realpath"
+	"github.com/afrase/nushi/internal/skillfile"
+)
+
+// Antigravity reads agy's skills.
+type Antigravity struct{}
+
+// root is a skills folder and what its skills are.
+type root struct{ path, source string }
+
+// project are the project's places, as relative paths, with their source.
+var project = []root{{".agents/skills", "shared"}, {".agent/skills", "project"}, {"_agents/skills", "project"}, {"_agent/skills", "project"}}
+
+// yours are your places in GeminiDir.
+var yours = []string{"config/skills", "antigravity-cli/skills", "skills", "antigravity/skills"}
+
+// roots are the skills folders agy reads for folder, in its order: the
+// project's, nearest first, then yours, then its own.
+func roots(folder string) []root {
+	var out []root
+	folder = realpath.Of(folder)
+	top := cmp.Or(skillfile.Top(folder), folder)
+	for _, p := range project {
+		for _, r := range skillfile.Roots(folder, top, filepath.FromSlash(p.path)) {
+			out = append(out, root{r, p.source})
+		}
+	}
+	home, _ := os.UserHomeDir()
+	gemini := antigravity.GeminiDir(home)
+	for _, y := range yours {
+		out = append(out, root{filepath.Join(gemini, filepath.FromSlash(y)), "user"})
+	}
+	return append(out, root{filepath.Join(antigravity.AppDataDir(home), "builtin", "skills"), "system"})
+}
+
+// noSwitch is why agy's skills have no switch here.
+const noSwitch = "Antigravity has no switch for one skill: only exclude patterns in a skills.json"
+
+// List returns agy's skills in folder, the shared ones among them, each
+// on.
+func (Antigravity) List(_ context.Context, folder string) (model.Skills, error) {
+	out := model.Skills{ReadsShared: true, NoSwitch: noSwitch}
+	seen := map[string]bool{}
+	for _, r := range roots(folder) {
+		for _, f := range skillfile.List(r.path) {
+			if f.Name == "" || !f.Described || seen[f.Name] {
+				continue // agy needs both in front matter; a nearer one of the name wins
+			}
+			seen[f.Name] = true
+			s := model.Skill{Name: f.Name, Description: f.Description, Source: r.source, Path: f.Dir, Linked: f.Linked, State: "on"}
+			s.Tokens = skillfile.Tokens(s.Name + s.Description)
+			out.Skills = append(out.Skills, s)
+		}
+	}
+	return out, nil
+}
+
+// SetSkillOn is refused: agy has no switch for one skill.
+func (Antigravity) SetSkillOn(context.Context, string, string, string, bool) error {
+	return errors.New(noSwitch)
+}
+
+// Own are the places agy's own skill folders are in: the project's
+// (.agent/skills and the like; .agents/skills is shared) and yours (not
+// its built-ins, which it puts back).
+func (Antigravity) Own(folder string) (projectRoots, yourRoots []string) {
+	for _, r := range roots(folder) {
+		switch {
+		case r.source == "user":
+			yourRoots = append(yourRoots, r.path)
+		case r.source == "project" && !slices.Contains(projectRoots, r.path):
+			projectRoots = append(projectRoots, r.path)
+		}
+	}
+	return projectRoots, yourRoots
+}

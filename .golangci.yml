@@ -80,6 +80,7 @@ linters:
             - pkg: github.com/afrase/nushi/internal/opencode
               desc: a feature meets an agent through its own interfaces (ADR 0077)
             - pkg: github.com/afrase/nushi/internal/freehand # freehand, freehandskills
+            - pkg: github.com/afrase/nushi/internal/antigravity # antigravity, antigravityskills, antigravitytrust ("ante" isn't its start)
               desc: a feature meets an agent through its own interfaces (ADR 0077)
             - pkg: github.com/afrase/nushi/internal/knownagents
               desc: knownagents wires the agents into the features, not the other way round

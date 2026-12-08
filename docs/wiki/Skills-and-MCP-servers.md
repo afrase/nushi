@@ -78,6 +78,7 @@ A running chat keeps its servers until it restarts. After a change, the chat's *
 | PiG | Yes | Yes |
 | Freehand | Yes | Yes (yours only) |
 | Codex, OpenCode, Pi, oh-my-pi | Yes | Not listed: change them with the agent itself |
+| Antigravity | Yes, with no switches | Not listed: change them with `agy mcp` |
 
 ## Good to know
 

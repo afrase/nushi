@@ -16,6 +16,7 @@ const _agents = [
   'pig',
   'opencode',
   'freehand',
+  'antigravity',
   'gemini',
 ];
 
@@ -53,10 +54,12 @@ void main() {
         }
       }
     }
-    // Codex's Blossom keeps the text's color, as OpenAI draws it, and
-    // OpenCode's O as OpenCode does.
+    // Codex's Blossom keeps the text's color, as OpenAI draws it,
+    // OpenCode's O as OpenCode does, and Antigravity's arch as Google's
+    // one-color icon is.
     expect(agentColor('codex', Tokens.dark), isNull);
     expect(agentColor('opencode', Tokens.dark), isNull);
+    expect(agentColor('antigravity', Tokens.dark), isNull);
   });
 
   for (final (name, tokens) in [
@@ -66,7 +69,7 @@ void main() {
     // Each mark in its colors on the sidebar's surface, then in the
     // header's ink, then muted as an archived chat's.
     testWidgets('golden, the agents’ marks, $name', (tester) async {
-      viewport(tester, const Size(246, 84), ratio: 2);
+      viewport(tester, const Size(272, 84), ratio: 2);
       final t = tokens;
       await tester.pumpWidget(
         MaterialApp(
