@@ -137,6 +137,42 @@ func changeWord(key string) string {
 	return "effort"
 }
 
+type childClient struct {
+	acp.UnimplementedClient
+	b *bridge
+}
+
+func (c *childClient) SessionUpdate(ctx context.Context, n *acp.SessionNotification) error {
+	if s := c.b.getSession(string(n.SessionID)); s != nil {
+		s.mu.Lock()
+		suppress := s.suppressReplay
+		s.mu.Unlock()
+		if suppress {
+			return nil
+		}
+	}
+	if c.b.client == nil {
+		return nil
+	}
+	return c.b.client.SessionUpdate(ctx, n)
+}
+
+func (c *childClient) RequestPermission(ctx context.Context, req *acp.RequestPermissionRequest) (*acp.RequestPermissionResponse, error) {
+	if c.b.client == nil {
+		return nil, errors.New("client disconnected")
+	}
+	return c.b.client.RequestPermission(ctx, req)
+}
+
+// CreateElicitation passes a form Freehand asks for on to Nushi, which
+// said in initialize (passed on unchanged) that it answers forms.
+func (c *childClient) CreateElicitation(ctx context.Context, req *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
+	if c.b.client == nil {
+		return nil, errors.New("client disconnected")
+	}
+	return c.b.client.CreateElicitation(ctx, req)
+}
+
 // warner writes the bridge's own lines to its stderr, one at a time from
 // any of its goroutines. Once it has written the line that says why the
 // bridge ends (last), it writes nothing more: the chat shows the bridge's
