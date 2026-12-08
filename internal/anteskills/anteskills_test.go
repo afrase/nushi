@@ -1,6 +1,7 @@
 package anteskills
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -95,7 +96,7 @@ func TestListAndSwitch(t *testing.T) {
 	if err := (Ante{}).SetSkillOn(ctx, folder, "shared", "release", false); l.NoSwitch == "" || err == nil || err.Error() != l.NoSwitch {
 		t.Errorf("a broken project file: no switch %q, %v", l.NoSwitch, err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(anteHome, "settings.json")); string(b) != string(before) {
+	if b, _ := os.ReadFile(filepath.Join(anteHome, "settings.json")); !bytes.Equal(b, before) {
 		t.Errorf("settings written past a broken project file: %s", b)
 	}
 	testcheck.Write(t, filepath.Join(top, ".ante", "settings.json"), `{"exclude_skills": ["proj"]}`)
