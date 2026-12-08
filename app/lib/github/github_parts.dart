@@ -289,7 +289,7 @@ class GitHubChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.adjust, size: 13, color: itemLook(t, it, pull: l.pull).$2),
+          Icon(Icons.adjust, size: 13, color: itemInk(t, it, pull: l.pull)),
           const SizedBox(width: 3),
           Text('#${l.number}', style: theme.code(t.link, size: 12)),
           if (it != null) ...[const SizedBox(width: 6), ItemBadges(it)],

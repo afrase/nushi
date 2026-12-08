@@ -1,4 +1,4 @@
-import 'package:nushi/controls/line_icons.dart';
+import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -9,31 +9,36 @@ import 'package:nushi/text/line_counts.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// An item's state as GitHub draws it (ADR 0117): its icon and color. A
+/// An item's state as GitHub draws it (ADR 0117): its icon and tone, the
+/// tone's ink its color and its soft fill a pill's ([ItemStatePill]). A
 /// pull request open green (a draft grey), merged violet, closed red; an
 /// issue open green, closed as completed violet, as not planned grey.
 /// Without [it], [pull]'s open icon, muted.
-(LineIcon, Color) itemLook(Tokens t, GitHubItem? it, {required bool pull}) {
+(LineIcon, NoteTone) itemLook(GitHubItem? it, {required bool pull}) {
   if (it == null) {
-    return (pull ? LineIcon.pullOpen : LineIcon.issueOpen, t.textMuted);
+    return (pull ? LineIcon.pullOpen : LineIcon.issueOpen, NoteTone.muted);
   }
   if (it.pull) {
     return switch (it.state) {
-      'merged' => (LineIcon.pullMerged, t.subagentAccent),
-      'closed' => (LineIcon.pullClosed, t.crashed),
-      _ when it.draft => (LineIcon.pullDraft, t.textMuted),
-      _ => (LineIcon.pullOpen, t.done),
+      'merged' => (LineIcon.pullMerged, NoteTone.subagent),
+      'closed' => (LineIcon.pullClosed, NoteTone.crashed),
+      _ when it.draft => (LineIcon.pullDraft, NoteTone.muted),
+      _ => (LineIcon.pullOpen, NoteTone.done),
     };
   }
   return switch (it.state) {
     'closed' when it.stateReason == 'not_planned' => (
       LineIcon.issueNotPlanned,
-      t.textMuted,
+      NoteTone.muted,
     ),
-    'closed' => (LineIcon.issueDone, t.subagentAccent),
-    _ => (LineIcon.issueOpen, t.done),
+    'closed' => (LineIcon.issueDone, NoteTone.subagent),
+    _ => (LineIcon.issueOpen, NoteTone.done),
   };
 }
+
+/// The color of [it]'s state ([itemLook]'s tone's ink).
+Color itemInk(Tokens t, GitHubItem? it, {required bool pull}) =>
+    NotePill.colors(t, itemLook(it, pull: pull).$2).$1;
 
 /// An item's state's icon, [size] square.
 class ItemIcon extends StatelessWidget {
@@ -45,7 +50,8 @@ class ItemIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = itemLook(NushiTheme.of(context).t, item, pull: pull);
+    final (icon, tone) = itemLook(item, pull: pull);
+    final color = NotePill.colors(NushiTheme.of(context).t, tone).$1;
     return icon.view(size: size, color: color);
   }
 }
@@ -215,14 +221,8 @@ class ItemStatePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final (icon, fg) = itemLook(t, item, pull: item.pull);
-    final bg = fg == t.done
-        ? t.doneSoft
-        : fg == t.crashed
-        ? t.crashedSoft
-        : fg == t.subagentAccent
-        ? t.subagentTint
-        : t.selected;
+    final (icon, tone) = itemLook(item, pull: item.pull);
+    final (fg, bg) = NotePill.colors(t, tone);
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 1, 8, 1),
       decoration: BoxDecoration(

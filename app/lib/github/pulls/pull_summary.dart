@@ -66,7 +66,7 @@ Widget pullSummary(
         parts.add(
           Text(
             stateWord(it),
-            style: theme.ui(itemLook(t, it, pull: it.pull).$2, size: size),
+            style: theme.ui(itemInk(t, it, pull: it.pull), size: size),
           ),
         );
       case _ when it.draft:
@@ -166,7 +166,7 @@ Widget pullSummary(
               ? t.link
               : it.draft && it.state == 'open'
               ? t.textMuted
-              : itemLook(t, it, pull: it.pull).$2,
+              : itemInk(t, it, pull: it.pull),
           size: size,
         ),
       ),

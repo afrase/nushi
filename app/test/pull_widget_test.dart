@@ -17,7 +17,6 @@ import 'package:nushi/github/pulls/pull_rows.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/clock.dart';
-import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'github_fixture.dart' show item, pull, pullCommits;
@@ -338,14 +337,7 @@ void main() {
       ),
     );
     final shown = tester.widget<ItemIcon>(icon);
-    expect(
-      itemLook(
-        NushiTheme.of(tester.element(icon)).t,
-        shown.item,
-        pull: shown.pull,
-      ).$1,
-      LineIcon.pullDraft,
-    );
+    expect(itemLook(shown.item, pull: shown.pull).$1, LineIcon.pullDraft);
     await tester.tap(_rowMenu);
     await tester.pumpAndSettle();
     expect(find.text('Ready for review on GitHub'), findsOneWidget);

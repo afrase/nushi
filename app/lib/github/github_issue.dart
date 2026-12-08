@@ -177,7 +177,7 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
               Text(
                 stateWord(it),
                 style: theme.ui(
-                  itemLook(t, it, pull: false).$2,
+                  itemInk(t, it, pull: false),
                   size: 12,
                   weight: FontWeight.w500,
                 ),

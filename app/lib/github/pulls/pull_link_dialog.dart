@@ -179,7 +179,7 @@ class _LinkPullState extends State<_LinkPull> {
         children: [
           Text(
             '#${ref.number}',
-            style: theme.code(itemLook(t, it, pull: true).$2, size: 12),
+            style: theme.code(itemInk(t, it, pull: true), size: 12),
           ),
           const SizedBox(width: 8),
           Expanded(

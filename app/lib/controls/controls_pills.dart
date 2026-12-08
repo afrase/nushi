@@ -155,7 +155,19 @@ class RoundButton extends StatelessWidget {
 
 /// What a [NotePill] says by its colours: a state's ink on its soft fill
 /// (`docs/design.md`'s States), or [quiet], a state that asks for nothing.
-enum NoteTone { quiet, accent, done, needs, crashed }
+enum NoteTone {
+  quiet,
+  accent,
+  done,
+  needs,
+  crashed,
+
+  /// GitHub's violet: a merged pull request, an issue closed as done.
+  subagent,
+
+  /// Grey: a draft, an issue closed as not planned.
+  muted,
+}
 
 /// A short note in a pill, as `PhasePill` draws a chat's state: [label] in
 /// its [tone]'s ink on that ink's soft fill, never a faint word. With
@@ -195,6 +207,8 @@ class NotePill extends StatelessWidget {
     NoteTone.done => (t.done, t.doneSoft),
     NoteTone.needs => (t.needs, t.needsSoft),
     NoteTone.crashed => (t.crashed, t.crashedSoft),
+    NoteTone.subagent => (t.subagentAccent, t.subagentTint),
+    NoteTone.muted => (t.textMuted, t.selected),
   };
 
   @override

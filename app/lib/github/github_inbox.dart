@@ -252,7 +252,7 @@ class ItemRow extends StatelessWidget {
           Icon(
             it.pull ? Icons.merge_type : Icons.adjust,
             size: 14,
-            color: itemLook(t, it, pull: it.pull).$2,
+            color: itemInk(t, it, pull: it.pull),
           ),
         ),
         const SizedBox(width: 8),
