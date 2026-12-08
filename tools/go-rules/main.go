@@ -48,8 +48,9 @@ var skipped = []string{".git", ".claude", "app", "bin", "node_modules", "interna
 
 // helpers are the test helper packages, which tests alone import (fakes
 // and their programs), with the folders below them: they may use maps
-// as tests do. A new one is named here; a folder is never left out for
-// its name alone.
+// as tests do. A new one is named here, in .golangci.yml's exclusion for
+// fakes and in the Makefile's lines; a folder is never left out for its
+// name alone.
 var helpers = []string{
 	"internal/acptest",
 	"internal/ante/antetest",

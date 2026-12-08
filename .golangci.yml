@@ -260,8 +260,9 @@ linters:
       - path: _test\.go$
         linters: [gocognit, gocyclo, maintidx, dupl]
       # A test or a fake that meets the wrong type panics, which fails the
-      # test as a check would; so does a value it can't encode.
-      - path: (_test\.go$|^internal/acptest/|^internal/ante/antetest/|^internal/pi/pitest/)
+      # test as a check would; so does a value it can't encode. The fakes
+      # are tools/go-rules' helpers.
+      - path: (_test\.go$|^internal/acptest/|^internal/ante/antetest/|^internal/daemon/daemontest/|^internal/keychain/keychaintest/|^internal/pi/pitest/)
         linters: [forcetypeassert, errchkjson]
       # Tests start short commands, and processes and listeners they end
       # themselves (testcheck.Git too); a context would add nothing.
