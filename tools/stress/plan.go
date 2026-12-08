@@ -179,9 +179,11 @@ func (r round) seconds() float64 {
 	return startup + float64(r.count)*r.u.iteration()
 }
 
-// rounds are every round the plan runs, in the order they start: the
-// costliest first, so the cheap ones fill in around them. Each unit's
-// seeds count up from seed, in the plan's order.
+// rounds are every round the plan runs, in the order they start: tests
+// by name first, a change's newest and the plan's last to cut, so the
+// deadline never passes them over, then the costliest first, so the
+// cheap ones fill in around them. Each unit's seeds count up from seed,
+// in the plan's order.
 func (p *plan) rounds(seed int64) []round {
 	var rs []round
 	for _, u := range p.units {
@@ -193,7 +195,15 @@ func (p *plan) rounds(seed int64) []round {
 		}
 		seed += int64(len(u.rounds))
 	}
-	slices.SortStableFunc(rs, func(a, b round) int { return cmp.Compare(b.seconds(), a.seconds()) })
+	slices.SortStableFunc(rs, func(a, b round) int {
+		named := func(r round) int {
+			if r.u.kind == byName {
+				return 0
+			}
+			return 1
+		}
+		return cmp.Or(cmp.Compare(named(a), named(b)), cmp.Compare(b.seconds(), a.seconds()))
+	})
 	return rs
 }
 

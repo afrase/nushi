@@ -163,3 +163,21 @@ func TestTimes(t *testing.T) {
 		t.Errorf("tests weigh %v, more than their package", got)
 	}
 }
+
+// Tests by name start first, however cheap: the deadline is never what
+// leaves them unrun.
+func TestTestsByNameStartFirst(t *testing.T) {
+	c := change{
+		whole: map[string][]string{"slow": {"x"}, "mid": {"x"}},
+		named: map[string][]string{"other": {"TestA"}, "slow": {"TestNew"}},
+	}
+	p := planChange(c, table(), 0, 2)
+	var kinds []string
+	for _, r := range p.rounds(1) {
+		kinds = append(kinds, r.u.kind.String())
+	}
+	want := []string{"tests", "tests", "tests", "tests", "tests", "tests", "package", "package", "package", "package", "package", "package"}
+	if !reflect.DeepEqual(kinds, want) {
+		t.Errorf("rounds start %q, want %q", kinds, want)
+	}
+}
