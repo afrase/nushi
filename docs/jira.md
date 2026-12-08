@@ -47,4 +47,4 @@ Claude, Codex, Freehand and OpenCode chats on an issue get four tools for it, th
 - list its moves;
 - move it.
 
-Never another issue, and never the token. The agents' own permission prompts ask before the tools run, and the issue view says which comments and moves were an agent's.
+Never another issue, and never the token. Claude's and Codex's own permission prompts ask before the tools run. Freehand and OpenCode ask nothing, so their chats read, comment on and move the issue unasked. The issue view says which comments and moves were an agent's.

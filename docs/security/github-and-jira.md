@@ -317,7 +317,8 @@ A chat's tools key grants that issue's four tools while the daemon runs. On a co
 - **Writes:** for Freehand, the key only in `freehand acp`'s memory and the pipe to its MCP worker; no file of Freehand's holds it ([Freehand bridge](running-agents.md#freehand-bridge)).
 - **Writes:** for opencode, the key only in its memory; no file of opencode's holds it ([opencode's process](running-agents.md#opencodes-process)).
 - **Not covered:** the agent's writes are its harness's to allow.
-- **See:** [ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)
+- **Not covered:** Freehand and OpenCode never ask, so their chats comment on and move the issue unasked, and a comment others read goes out with nothing shown first.
+- **See:** [ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08
 
 ### The Jira cache
 
