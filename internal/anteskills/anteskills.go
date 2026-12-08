@@ -66,19 +66,12 @@ type settings struct {
 	Exclude []string `json:"exclude_skills"`
 }
 
-// readSettings reads the project's nearest .ante/settings.json (if any)
-// and yours, in that order.
+// readSettings reads the project's settings file (ante.ProjectSettings),
+// if any, and yours, in that order.
 func readSettings(folder string) ([]settings, error) {
 	files := []string{}
-	for dir := folder; ; dir = filepath.Dir(dir) {
-		p := filepath.Join(dir, ".ante", "settings.json")
-		if _, err := os.Stat(p); err == nil && p != ante.SettingsFile() {
-			files = append(files, p)
-			break
-		}
-		if dir == filepath.Dir(dir) {
-			break
-		}
+	if p := ante.ProjectSettings(folder); p != "" {
+		files = append(files, p)
 	}
 	var out []settings
 	var errs []error

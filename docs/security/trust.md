@@ -188,6 +188,14 @@ PIG_CODING_AGENT_DIR
 - **Reads:** `projects` in `$FREEHAND_HOME/config.json`, to know whether a folder is trusted.
 - **See:** [`internal/freehand`](../../internal/freehand), [`internal/freehandskills`](../../internal/freehandskills), [Freehand facts](../facts/freehand.md).
 
+### Ante
+
+Ante reads a project's settings file over yours and drops from it what would let it do more. Its trust card shows that file.
+
+- **Reads:** the nearest `.ante/settings.json` from the folder up, a linked `.ante` followed as Ante follows it, never in `$ANTE_HOME` or `~/.ante`, which are yours. The card and the Skills page find it by one walk.
+- **Limits:** the card shows the file whole, and a linked `.ante` whole; a linked one is never vouched for.
+- **See:** [ADR 0031](../adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md), [`internal/antetrust`](../../internal/antetrust), [`internal/ante`](../../internal/ante)'s `ProjectSettings`.
+
 ### omp
 
 omp loads a project's code without asking. A project's debug adapter config can make it launch a program.

@@ -111,3 +111,21 @@ func TestListAndSwitch(t *testing.T) {
 		t.Errorf("listed through a link: %s", listed(l.Skills))
 	}
 }
+
+// With ANTE_HOME elsewhere, ~/.ante is no project's .ante: a folder under
+// the home folder takes nothing from ~/.ante/settings.json, as the trust
+// card shows nothing of it (ante.ProjectSettings, which both read by).
+func TestYourOtherAnteFolderIsNoProjects(t *testing.T) {
+	anteHome, _ := filepath.EvalSymlinks(t.TempDir())
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("ANTE_HOME", anteHome)
+	t.Setenv("HOME", home)
+	folder := filepath.Join(home, "code", "app")
+	skill(t, filepath.Join(folder, ".agents", "skills"), "release", "")
+	testcheck.Write(t, filepath.Join(home, ".ante", "settings.json"), `{"exclude_skills": ["release"]}`)
+	l, err := Ante{}.List(context.Background(), folder)
+	testcheck.NoErr(t, err)
+	if g := listed(l.Skills); g != "shared release on" {
+		t.Errorf("skills: %s, want shared release on", g)
+	}
+}

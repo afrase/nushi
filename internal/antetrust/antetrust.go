@@ -12,12 +12,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/afrase/nushi/internal/ante"
 	"github.com/afrase/nushi/internal/folderfiles"
 	"github.com/afrase/nushi/internal/model"
-	"github.com/afrase/nushi/internal/realpath"
 )
 
 // Trust reads a folder's settings for Ante.
@@ -40,23 +38,22 @@ func (Trust) Runs(folder string) ([]model.FolderRun, string, error) {
 	return out, folderfiles.Key("ante", folder, fs), nil
 }
 
-// files is the nearest .ante/settings.json from folder up (a .ante that is
-// a link counts, as Ante follows it), not the user's own in Ante's home.
+// files is the project's settings file Ante reads (ante.ProjectSettings),
+// or, when the .ante that holds it is a link, which Ante follows, that
+// folder whole: none of it can be vouched for.
 func files(folder string) []folderfiles.File {
-	home, _ := os.UserHomeDir()
-	own := []string{realpath.Of(ante.Home()), realpath.Of(filepath.Join(home, ".ante"))}
-	for dir := realpath.Of(folder); ; dir = filepath.Dir(dir) {
-		root := filepath.Join(dir, ".ante")
-		if !slices.Contains(own, realpath.Of(root)) {
-			if fi, err := os.Lstat(root); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
-				return folderfiles.Walk([]string{root}, "Ante")
-			}
-			if _, err := os.Lstat(filepath.Join(root, "settings.json")); err == nil {
-				return folderfiles.Walk([]string{filepath.Join(root, "settings.json")}, "Ante")
-			}
-		}
-		if dir == filepath.Dir(dir) {
-			return nil
-		}
+	p := ante.ProjectSettings(folder)
+	if p == "" {
+		return nil
 	}
+	if root := filepath.Dir(p); isLink(root) {
+		return folderfiles.Walk([]string{root}, "Ante")
+	}
+	return folderfiles.Walk([]string{p}, "Ante")
+}
+
+// isLink says path is a link itself.
+func isLink(path string) bool {
+	fi, err := os.Lstat(path)
+	return err == nil && fi.Mode()&fs.ModeSymlink != 0
 }

@@ -48,3 +48,18 @@ func TestTheNearestSettingsShowWhole(t *testing.T) {
 		t.Errorf("link: runs %v, key %q", runs, key)
 	}
 }
+
+// With ANTE_HOME elsewhere, ~/.ante's settings are yours, not a folder's
+// under the home folder: the card shows none of them, as the Skills page
+// takes nothing from them (the same walk, ante.ProjectSettings).
+func TestYourOtherAnteFolderIsNoProjects(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("ANTE_HOME", filepath.Join(home, "ante-home"))
+	app := filepath.Join(home, "code", "app")
+	testcheck.NoErr(t, os.MkdirAll(app, 0o700))
+	testcheck.Write(t, filepath.Join(home, ".ante", "settings.json"), `{"exclude_skills": ["release"]}`)
+	if runs, _, _ := (Trust{}).Runs(app); len(runs) != 0 {
+		t.Errorf("runs %v", runs)
+	}
+}
