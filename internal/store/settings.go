@@ -12,24 +12,15 @@ import (
 // settings are the daemon's own settings (settings.json). A key no field
 // names is ignored as it is read, and gone once a change is written:
 // claudeGoAgent, which ran Claude through the Go agent while the Node
-// adapter was the default (ADR 0066), and codexGoAgent, v0.52.0's switch
-// for Codex's (ADR 0142).
+// adapter was the default (ADR 0066), and codexGoAgent and goAgents,
+// v0.52.0's and v0.66.0's switches for Codex's (ADR 0142).
 type settings struct {
 	SleepAfterMinutes *int  `json:"sleepAfterMinutes,omitempty"`
 	DebugLog          bool  `json:"debugLog,omitempty"`
 	KeepTranscripts   *bool `json:"keepTranscripts,omitempty"`
 	TranscriptDays    int   `json:"transcriptDays,omitempty"`
 	CheckUpdates      *bool `json:"checkUpdates,omitempty"`
-	// GoAgents is v0.66.0's switch for Codex's Go agent (ADR 0142), never
-	// read: every write turns it on (goAgentsMirror), so going back from a
-	// beta to v0.66.0 runs Codex as this build does, with nothing to set
-	// up, rather than as the switch was last left (ADR 0108). Delete after
-	// the v0.67.0 tag.
-	GoAgents map[string]bool `json:"goAgents,omitempty"`
 }
-
-// goAgentsMirror is what every write puts in settings.json's goAgents.
-func goAgentsMirror() map[string]bool { return map[string]bool{"codex": true} }
 
 // defaultSleepAfter is how long chats idle before they sleep, until the
 // user picks another time.
@@ -81,7 +72,6 @@ func (s *Store) changeSettings(change func(*settings)) error {
 		return fmt.Errorf("settings.json can't be read, so it isn't written over: %w", err)
 	}
 	change(&set)
-	set.GoAgents = goAgentsMirror() // v0.66.0's: delete after the v0.67.0 tag
 	path := filepath.Join(s.dir, "settings.json")
 	if err := writeJSON(path, set); err != nil {
 		return err

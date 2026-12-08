@@ -323,8 +323,7 @@ The daemon runs `codexacp`, of the module `github.com/afrase/codex-acp-go`, for 
 - **Reads:** no file of Codex's.
 - **Sends:** the app-server's stderr is dropped but for its last line. It logs no prompt or text.
 - **Limits:** the app-server exits once its stdin closes. It alone is killed 2 s after.
-- `settings.json`'s old `goAgents` and `codexGoAgent` are ignored.
-- Each settings write sets `goAgents` on. So v0.66.0 runs Codex the same way if a beta's user goes back to it.
+- `settings.json`'s old `goAgents` and `codexGoAgent` are ignored, and gone at its next write. Until v0.67.0 each write set `goAgents` on, so v0.66.0 ran Codex the same way if a beta's user went back to it.
 - **See:** [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md).
 
 ### Codex sign-in through its Go agent

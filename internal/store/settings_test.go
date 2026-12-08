@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -28,33 +27,40 @@ func TestTranscriptSettings(t *testing.T) {
 }
 
 // A settings.json from when Claude's and then Codex's Go agent was a
-// setting reads as before, the old keys ignored (claudeGoAgent,
-// codexGoAgent, goAgents; ADR 0066, 0142). Once a change is written the
-// old keys are gone but goAgents, which says Codex's is on whatever it
-// said before, so v0.66.0, which reads it, runs Codex as this build does
-// if the user goes back to it (ADR 0108); a file written new has it too.
+// setting, v0.67.0's last among them (every write of its set goAgents'
+// codex on), reads as before, the old keys ignored (claudeGoAgent,
+// codexGoAgent, goAgents; ADR 0066, 0142): reading leaves the file as it
+// was, and once a change is written the old keys are gone and the rest
+// kept. A file written new has none of them.
 func TestTheOldGoAgentSettingsAreIgnored(t *testing.T) {
 	for name, old := range map[string]string{
-		"off": `{"sleepAfterMinutes":5,"claudeGoAgent":true,"goAgents":{"codex":false},"codexGoAgent":true,"checkUpdates":false}`,
-		"on":  `{"sleepAfterMinutes":5,"goAgents":{"codex":true},"checkUpdates":false}`,
-		"new": "",
+		"v0.52.0": `{"sleepAfterMinutes":5,"claudeGoAgent":true,"goAgents":{"codex":false},"codexGoAgent":true,"checkUpdates":false}`,
+		"v0.67.0": `{"sleepAfterMinutes":5,"debugLog":true,"keepTranscripts":false,"checkUpdates":false,"goAgents":{"codex":true}}`,
+		"new":     "",
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
+			path := filepath.Join(dir, "settings.json")
 			if old != "" {
-				testcheck.Write(t, filepath.Join(dir, "settings.json"), old)
+				testcheck.Write(t, path, old)
 			}
 			s := New(dir)
 			if old != "" && (s.SleepAfter() != 5*time.Minute || s.CheckUpdates()) {
 				t.Fatalf("read: sleep %v, updates %v", s.SleepAfter(), s.CheckUpdates())
 			}
+			if name == "v0.67.0" && (!s.DebugLog() || s.KeepTranscripts()) {
+				t.Fatalf("read: debug %v, keep %v", s.DebugLog(), s.KeepTranscripts())
+			}
+			if b, _ := os.ReadFile(path); string(b) != old {
+				t.Fatalf("reading wrote the file: %s", b)
+			}
 			testcheck.NoErr(t, s.SetTranscriptDays(7))
-			b, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+			b, err := os.ReadFile(path)
 			testcheck.NoErr(t, err)
 			var written map[string]any
 			testcheck.NoErr(t, json.Unmarshal(b, &written))
-			if written["claudeGoAgent"] != nil || written["codexGoAgent"] != nil ||
-				!reflect.DeepEqual(written["goAgents"], map[string]any{"codex": true}) || written["transcriptDays"] != 7.0 {
+			if written["claudeGoAgent"] != nil || written["codexGoAgent"] != nil || written["goAgents"] != nil ||
+				written["transcriptDays"] != 7.0 || old != "" && written["sleepAfterMinutes"] != 5.0 {
 				t.Errorf("written: %s", b)
 			}
 		})
