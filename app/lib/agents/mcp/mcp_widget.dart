@@ -4,6 +4,7 @@ import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_view.dart';
 import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -55,7 +56,14 @@ class _Servers extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!list.loaded && list.checking)
-            Text('…', style: muted)
+            // A spinner in the line's room, where the servers will be.
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 3),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BusySpinner(),
+              ),
+            )
           else if (list.loaded && list.used.isEmpty)
             Text('No MCP servers', style: muted),
           if (list.error.isNotEmpty && !list.checking) ...[
@@ -83,7 +91,10 @@ class _Servers extends StatelessWidget {
                       style: theme.ui(t.text, size: 12),
                     ),
                   ),
-                  Text(stateOf(s, t).$1, style: muted),
+                  if (checkingOf(s))
+                    BusyWords(stateOf(s, t).$1)
+                  else
+                    Text(stateOf(s, t).$1, style: muted),
                   // Toggle has no side padding of its own.
                   const SizedBox(width: 8),
                   McpSwitch(list, s, label: false),

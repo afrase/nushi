@@ -553,6 +553,9 @@ Widget _pills() => page('Pills, chips, cards', [
     for (final tone in NoteTone.values)
       (tone.name, NotePill('5 changed lines', tone: tone)),
   ]),
+  plainRow('NotePill, busy', [
+    ('quiet', const NotePill('Checking…', busy: true)),
+  ]),
   stateRow(
     'NotePill, a button',
     ({required on}) => NotePill(

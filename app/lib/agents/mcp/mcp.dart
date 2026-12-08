@@ -301,7 +301,11 @@ class _Row extends StatelessWidget {
                       ),
                       if (!shadowed) ...[
                         const SizedBox(width: 12),
-                        NotePill(word, tone: toneOf(server)),
+                        NotePill(
+                          word,
+                          tone: toneOf(server),
+                          busy: checkingOf(server),
+                        ),
                       ],
                     ],
                   ),

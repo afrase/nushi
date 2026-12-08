@@ -266,6 +266,11 @@ String secrets(Map<String, dynamic> c) => [
   _ => (s.detail, t.textMuted),
 };
 
+/// Whether [s]'s state is on its way: the check is running and hasn't
+/// said of it yet ([stateOf]'s "Checking…"; a server whose check ended
+/// without a word is "Not checked").
+bool checkingOf(McpServer s) => s.state.isEmpty && !s.untrusted && !s.off;
+
 /// A server's state as a pill's tone, as Settings shows a state (Jira's
 /// and GitHub's accounts alike): working, failed, waiting on you, or
 /// quiet for off and not known yet.
