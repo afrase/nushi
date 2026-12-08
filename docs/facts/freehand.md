@@ -2,14 +2,12 @@
 
 What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`main`, read 2026-12-08: `src/freehand/acp.py`, `session.py`, `cli.py`, `control.py`, `mcp.py`, `runtime/auth.py`, `docs/acp.md`, `docs/config.md`, `docs/security.md`, `tests/test_acp.py`). Not run live against a real model here: everything below is **read** from source, but for a client's MCP servers, **seen** on 2026-12-08 with a fake model (that section says how), for the MCP commands marked **Run**, which were run against the real CLI, and for what else is marked **run**: tried on 2026-12-08 against a build of `main` at 67dfee3 on a loopback fake model, in a throwaway `HOME` and `FREEHAND_HOME`.
 
-- The `freehand-ai` 0.1.3 on PyPI (the only 0.1.3 there on 2026-12-08) has no `acp` command: `freehand acp` there is taken as a task and answers "The interactive session needs a terminal". `main` (commit 67dfee3, 2026-12-07) has it and also calls itself 0.1.3, so `freehand --version` doesn't tell them apart (seen).
-
 ## Agent facts (Freehand 0.1.3)
 
 **Start and version (run)**
 - `freehand --version` prints `freehand 0.1.3` and exits 0 (`cli.py`).
 - `freehand acp` speaks ACP v1 as newline-delimited JSON-RPC on stdio (`acp.py`).
-- Only `main` has `freehand acp` so far. Freehand's install script (`install.sh`: `uv tool install git+https://github.com/microsoft/FreeHand`) and that `uv tool install` itself install `main`. `pip install freehand-ai` and `uv tool install freehand-ai` install the PyPI release 0.1.3, which has no `freehand acp`: it takes `acp` for a session's first message, says "The interactive session needs a terminal; use `freehand -p "<task>"` for scripts." on stderr and exits 2. Both say `freehand 0.1.3`.
+- Only `main` has `freehand acp` so far (seen at commit 67dfee3, 2026-12-07). Freehand's install script (`install.sh`: `uv tool install git+https://github.com/microsoft/FreeHand`) and that `uv tool install` itself install `main`. `pip install freehand-ai` and `uv tool install freehand-ai` install the PyPI release 0.1.3 (the only 0.1.3 there on 2026-12-08), which has no `freehand acp`: it takes `acp` for a session's first message, says "The interactive session needs a terminal; use `freehand -p "<task>"` for scripts." on stderr and exits 2. Both say `freehand 0.1.3`.
 - `freehand update` (read) upgrades with the tool that installed it: `uv tool upgrade freehand-ai` or `pipx upgrade freehand-ai`, which stay on PyPI, and only a plain pip install is reinstalled from `main`. So it is no way from the PyPI release to `freehand acp`; the install script is.
 - So the version can't tell them apart, and Nushi asks `freehand acp --help` when it finds the agents (`freehand.Lacks`): a build with it prints `usage: freehand acp [-h]`, the PyPI release its own `usage: freehand [-h] …`. Both exit 0 in about 0.05 s and write nothing to `FREEHAND_HOME`. Without it, Settings › Agents says the Freehand needs `freehand acp` and to reinstall it with the install script, and a new chat goes there instead of starting.
 - `freehand.Min` stays `0.1.3`, the version both say.
