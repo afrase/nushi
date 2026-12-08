@@ -22,7 +22,7 @@ var harness Harness
 func TestInfo(t *testing.T) {
 	want := model.HarnessInfo{
 		Name: "antigravity", Title: "Antigravity", Resume: "agy --resume",
-		NamesSessions: true, OtherSuffix: "_other", OtherNotes: model.NotesOnAll,
+		NamesSessions: true, ListsFromAny: true, OtherSuffix: "_other", OtherNotes: model.NotesOnAll,
 	}
 	if got := harness.Info(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)

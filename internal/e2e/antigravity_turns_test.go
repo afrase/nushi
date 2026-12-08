@@ -77,3 +77,26 @@ func TestAntigravityDaemonCommand(t *testing.T) {
 		t.Errorf("after a reopen:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// The Sessions list of a kind any of whose processes lists every session
+// (agy, whose session/list ignores cwd) asks a chat's running agy rather
+// than start one: a new agy picks up the conversations others left
+// unfinished, another chat's running turn included (agy's issue 1872).
+// With none running, it starts one, as for other agents.
+func TestAntigravityListsThroughARunningChat(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := a.start(&nushiv1.StartChatRequest{Agent: "antigravity", Folder: t.TempDir()})
+	a.say(id, "hello")
+	list := func() *nushiv1.ListAgentSessionsResponse {
+		return must(a.c.ListAgentSessions(t.Context(), connect.NewRequest(&nushiv1.ListAgentSessionsRequest{Agent: "antigravity"})))
+	}
+	started := d.sent.started()
+	if got := list(); !got.CanList || d.sent.started() != started {
+		t.Errorf("with a chat running: %v, %d agents started", got, d.sent.started()-started)
+	}
+	must(a.c.SleepChat(t.Context(), connect.NewRequest(&nushiv1.SleepChatRequest{ChatId: id})))
+	if got := list(); !got.CanList || d.sent.started() != started+1 {
+		t.Errorf("with none running: %v, %d agents started", got, d.sent.started()-started)
+	}
+}

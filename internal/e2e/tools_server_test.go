@@ -28,6 +28,14 @@ type newSessions struct {
 	mu    sync.Mutex
 	asks  [][]acp.MCPServer
 	loads []acp.SessionID
+	inits int // the agents started: each initialize
+}
+
+// started is how many agents were started (initialize).
+func (n *newSessions) started() int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.inits
 }
 
 // reader is a writer of one agent's input, a line a message.
@@ -72,6 +80,8 @@ func (s *sessionLines) Write(p []byte) (int, error) {
 				s.to.asks = append(s.to.asks, created.MCPServers)
 			case m.Method == "session/load" && json.Unmarshal(m.Params, &load) == nil:
 				s.to.loads = append(s.to.loads, load.SessionID)
+			case m.Method == "initialize":
+				s.to.inits++
 			}
 			s.to.mu.Unlock()
 		}

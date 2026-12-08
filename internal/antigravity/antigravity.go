@@ -35,12 +35,14 @@ type Harness struct{}
 // one choice or several ("A1: Red, <note>"). It takes no lock on a
 // session (two processes loaded and prompted one), so no OneWriter; a
 // moved chat isn't offered, since a fork into another folder wasn't seen.
+// Its session/list lists every session whatever the folder, and a new agy
+// picks up other processes' unfinished work (ListsFromAny).
 func (Harness) Info() model.HarnessInfo {
 	return model.HarnessInfo{
 		Name: "antigravity", Title: "Antigravity", Resume: "agy --resume",
-		NamesSessions: true,
-		OtherSuffix:   "_other",
-		OtherNotes:    model.NotesOnAll,
+		NamesSessions: true, ListsFromAny: true,
+		OtherSuffix: "_other",
+		OtherNotes:  model.NotesOnAll,
 	}
 }
 
