@@ -170,6 +170,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		unfollow()
 		return nil, err
 	}
+	chatSvc.Run() // once the chats have all that is set after New
 	go hub.Follow(follow, remoteSvc.Follow)
 	socket, devices := api.Handlers(sv, toolSvc, token)
 	stopDevices := l.ServeDevices(devices)

@@ -45,6 +45,7 @@ type Service struct {
 	prefs     SleepPrefs  // Options', if chats sleep
 	copies    Copies      // Options', if chats keep copies of their transcripts
 	copiesOn  func() bool // whether they write them now
+	copyDays  func() int  // Options' CopyDays
 	timing    Timing      // Options'
 	meter     Meter       // Options', if usage is kept (usage.go)
 	begun     time.Time   // when it was made: the daemon's start (dormant)

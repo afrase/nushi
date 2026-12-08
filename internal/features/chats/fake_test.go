@@ -100,6 +100,7 @@ func newService(t *testing.T, kinds []Kind, o Options) *Service {
 		o.Sessions = &memSessions{}
 	}
 	s := New(t.Context(), kinds, o)
+	s.Run()
 	t.Cleanup(func() { // its loops end with the test, before anything a later cleanup puts back
 		s.cancel()
 		s.loops.Wait()
