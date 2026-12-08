@@ -119,6 +119,15 @@ func (claudeOnFake) Info() model.HarnessInfo {
 // pipeAgent is a fake agent "process" over pipes.
 type pipeAgent struct{ *agentproc.Agent }
 
+// agyRaw is agy's harness under another name, for a kind of its own.
+type agyRaw struct{ antigravity.Harness }
+
+func (agyRaw) Info() model.HarnessInfo {
+	info := antigravity.Harness{}.Info()
+	info.Name = "agyraw"
+	return info
+}
+
 // Stop kills the fake at once (none needs a grace) and, as agentproc's
 // Stop does, returns once its connection has ended: what it sent is
 // handled by then. Without the wait a daemon stopped while an update was
@@ -229,7 +238,10 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 			kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil})
 		}
 	}
-	kinds = append(kinds, chats.Kind{Harness: claudeOnFake{projects: filepath.Join(dataDir, "claude", "projects"), history: history, runs: claudehistory.NewRuns()}, Launch: fake(""), MCP: true})
+	// "agyraw" is agy's harness on the fake shaped like it, for what agy
+	// does with several processes (agy issue 1872).
+	kinds = append(kinds, chats.Kind{Harness: claudeOnFake{projects: filepath.Join(dataDir, "claude", "projects"), history: history, runs: claudehistory.NewRuns()}, Launch: fake(""), MCP: true},
+		chats.Kind{Harness: agyRaw{}, Launch: fake("antigravity")})
 	// "signin" is the fake agent behind a login, offering Codex's ways to
 	// sign in, which Nushi leaves out as it does Codex's.
 	signIn := &acptest.SignIn{Finish: make(chan error, 1), Begun: make(chan string, 4), Ended: make(chan struct{}, 4)}

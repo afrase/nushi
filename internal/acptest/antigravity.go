@@ -41,13 +41,17 @@ import (
 //     until one, whose call fails before the answer; "daemon" starts a
 //     daemon command, its call left in_progress for ever;
 //   - a prompt's answer has its usage, after a usage_update, unless it
-//     was cancelled mid-stream; a load says the last use and the title.
+//     was cancelled mid-stream; a load says the last use and the title;
+//   - as it signs in, a process takes over other processes' unfinished
+//     turns, and a folder's hooks run in every session of a process
+//     (antigravity_pickup.go, as agy issue 1872 has it).
 
 // agyState is what an agy process keeps beside the plain agent's.
 type agyState struct {
-	mu      sync.Mutex
-	options map[string]map[string]string // by session, this process's
-	bares   map[string]bool              // sessions whose turn was cancelled mid-stream: its answer has no usage
+	mu       sync.Mutex
+	options  map[string]map[string]string // by session, this process's
+	bares    map[string]bool              // sessions whose turn was cancelled mid-stream: its answer has no usage
+	signedIn bool                         // its first session request came (antigravity_pickup.go)
 }
 
 // bare marks session's running turn as cancelled mid-stream.

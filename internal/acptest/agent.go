@@ -177,6 +177,9 @@ func (a *Agent) Serve(r io.Reader, w io.Writer) {
 			go a.answer(f)
 		}
 	}
+	if a.Antigravity {
+		a.agyExit()
+	}
 }
 
 // cancelled reports whether the session's running turn was cancelled.
@@ -257,6 +260,7 @@ func (a *Agent) answer(f frame) {
 		} `json:"prompt"`
 	}
 	_ = json.Unmarshal(f.Params, &p)
+	a.agyRequest(f.Method) // agy's sign-in, and with it its takeover of unfinished turns
 	a.mu.Lock()
 	_, open := a.cwds[p.SessionID]
 	a.mu.Unlock()
@@ -376,6 +380,10 @@ func (a *Agent) prompt(session string, blocks []string) string { //nolint:gocogn
 	a.mu.Lock()
 	cwd := a.cwds[session]
 	a.mu.Unlock()
+	if a.Antigravity {
+		end := a.agyTurn(session, cwd)
+		defer end()
+	}
 	a.History.prompted(session, blocks)
 	for _, b := range blocks { // a chunk per block, as Claude replays them
 		a.History.add(cwd, session, map[string]any{"sessionUpdate": "user_message_chunk", "content": map[string]any{"type": "text", "text": b}})
