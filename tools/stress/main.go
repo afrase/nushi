@@ -154,7 +154,7 @@ func makePlan(ctx context.Context, o options, module string, t times) (plan, str
 	ctxt := build.Default
 	c := changed(side{gitTree{repo: r, rev: base}, newPackages(gitTree{repo: r, rev: base}, ctxt)},
 		side{head, newPackages(head, ctxt)}, slices.Compact(paths), module, endToEnd)
-	from := fmt.Sprintf("changes from %.12s (the merge base with %s) to %s, %d paths, built for %s", base, o.base, to, len(paths), ctxt.GOOS)
+	from := fmt.Sprintf("changes from %.12s (the merge base with %s) to %s, %d paths, built for %s", base, short(o.base), to, len(paths), ctxt.GOOS)
 	return planChange(c, t, o.budget, o.workers), from, nil
 }
 
@@ -283,4 +283,12 @@ func testPackages(ctx context.Context) ([]string, error) {
 		dirs = append(dirs, filepath.ToSlash(rel))
 	}
 	return dirs, nil
+}
+
+// short is a revision as a person reads it: a commit's id cut to 12.
+func short(rev string) string {
+	if len(rev) == 40 && strings.Trim(rev, "0123456789abcdef") == "" {
+		return rev[:12]
+	}
+	return rev
 }

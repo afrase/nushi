@@ -204,3 +204,12 @@ func TestABrokenBuild(t *testing.T) {
 		t.Errorf("report: %s", data)
 	}
 }
+
+func TestShort(t *testing.T) {
+	if got := short("67f5b045887cccb62c2ae00fdb4a9386432c162c"); got != "67f5b045887c" {
+		t.Errorf("short = %q", got)
+	}
+	if got := short("origin/main"); got != "origin/main" {
+		t.Errorf("short = %q", got)
+	}
+}
