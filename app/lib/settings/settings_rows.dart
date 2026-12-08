@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:nushi/controls/kept_scrolls.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings_scroll.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -159,10 +160,34 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
+/// [words] that say something is on its way ("Checking…"), muted, after a
+/// small spinner; as tall as the words alone, so they swap with what comes
+/// without a move.
+class BusyWords extends StatelessWidget {
+  const new(this.words, {super.key});
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(dimension: 11, child: Spinner(color: t.textMuted)),
+        const SizedBox(width: 7),
+        Flexible(child: Text(words, style: theme.ui(t.textMuted, size: 12))),
+      ],
+    );
+  }
+}
+
 /// A group of rows in a card, an optional [title] over it (with [actions]
 /// at the end of its line, and [about], what the group holds, under it)
 /// and a [footer] under it; a hairline between rows, and [empty] ("None")
-/// in the box without any.
+/// in the box without any, after a spinner while [busy] ("Checking…": the
+/// rows are on their way).
 class SettingsGroup extends StatelessWidget {
   const new({
     required this.children,
@@ -171,6 +196,7 @@ class SettingsGroup extends StatelessWidget {
     this.about,
     this.footer,
     this.empty,
+    this.busy = false,
     this.actions = const [],
   });
 
@@ -179,6 +205,7 @@ class SettingsGroup extends StatelessWidget {
   final String? about;
   final Widget? footer;
   final String? empty;
+  final bool busy;
   final List<Widget> children;
 
   @override
@@ -233,7 +260,9 @@ class SettingsGroup extends StatelessWidget {
                 if (children.isEmpty && empty != null)
                   Padding(
                     padding: const EdgeInsets.all(10),
-                    child: Text(empty!, style: muted),
+                    child: busy
+                        ? BusyWords(empty!)
+                        : Text(empty!, style: muted),
                   ),
                 for (final (i, c) in children.indexed) ...[
                   if (i > 0) Container(height: 1, color: t.line),

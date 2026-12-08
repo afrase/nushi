@@ -80,8 +80,7 @@ class _Lists extends StatelessWidget {
         return SettingsPage(
           title: 'MCP servers',
           actions: [
-            if (checking)
-              Text('Checking…', style: theme.ui(t.textMuted, size: 12)),
+            if (checking) const BusyWords('Checking…'),
             Button(
               label: 'Check again',
               onPressed: checking
@@ -220,6 +219,7 @@ class _Group extends StatelessWidget {
             )
           : null,
       empty: later && list.checking ? 'Checking…' : 'None',
+      busy: later && list.checking,
       children: [
         for (final s in list.servers)
           if (s.scope == scope) _Row(list, s, shadowedBy: _winner(s)),
