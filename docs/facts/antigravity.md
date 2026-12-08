@@ -66,6 +66,8 @@ On 2026-12-08 the real agy 1.5.25 ran under a dev daemon of this branch (`NUSHI_
 ## A folder's files under ACP (seen)
 
 - At the first prompt, with nothing trusted beforehand, agy ran a `SessionStart` and a `PreToolUse` hook from `.agents/hooks.json` and started the server of `.agents/mcp_config.json`, asking nothing. So the trust card shows those and `.agents/plugins` (`internal/antigravitytrust`, ADR 0031's amendment).
+- The same from `.agent`, `_agents` and `_agent` (each a repository's root or the chat's folder; a `SessionStart` and a `PreInvocation` hook ran from each), and from a plugin's `hooks.json` in a folder a `.agents/plugins.json` names (`entries`), directly or through a file it `inherits`, and from `.agents/plugins/<p>` with only a `.antigravity-plugin/plugin.json`. A relative `entries` path in a subfolder's `plugins.json` was taken from that subfolder, not the root. An `entries` path outside the repository (absolute, or `~/`) wasn't loaded. The card shows all four places, `plugins.json` and what it names in the repository.
+- Two workspaces' MCP servers of one name in one process: only the first started (the one already running keeps the name).
 - `AGENTS.md` and `GEMINI.md` were in the system prompt (`.agents/rules/r.md` without front matter wasn't); a `.agents/skills` skill was listed as a command.
 
 ## Skills (docs; one place seen)

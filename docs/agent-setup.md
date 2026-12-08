@@ -107,7 +107,7 @@ Nushi runs your `agy acp`, Google's Antigravity CLI. Nothing to set up once `agy
 - agy asks with Allow and Deny only, and a Deny ends the turn, as agy ends it. Its questions are cards; the Other box is a note on your pick.
 - Plan mode writes the plan as a file in agy's own folder, so no plan card shows. A subagent shows as a plain call: its own steps don't reach Nushi, and the turn stays open until it's done.
 - **One Antigravity chat at a time.** Each chat runs its own `agy acp`, and a new one picks up conversations it takes as interrupted, another chat's running turn included, and calls the model for them with nobody watching (agy's issue 1872). Until Nushi shares one agy between chats, don't start or wake a second Antigravity chat while one works.
-- agy runs a folder's `.agents/hooks.json` commands and starts its `.agents/mcp_config.json` servers at the first prompt, asking nothing. Nushi's trust card lists them, and `.agents/plugins`, before a chat starts there ([ADR 0031](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md)).
+- agy runs a folder's `hooks.json` commands and starts its `mcp_config.json` servers at the first prompt, asking nothing, from `.agents`, `.agent`, `_agents` or `_agent`, and from plugins (in `plugins`, or named by `plugins.json`). Nushi's trust card lists them all before a chat starts there ([ADR 0031](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md)).
 - Settings › Skills lists its skills, with no switch: agy has none for one skill. Its MCP servers aren't listed (change them with `agy mcp`), and its chats get none of Nushi's tools.
 - An Antigravity chat resumes in a terminal with `agy --resume <session id>`.
 
