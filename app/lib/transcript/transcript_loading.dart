@@ -63,7 +63,13 @@ class TranscriptLoading extends StatelessWidget {
             dimension: 16,
             child: Spinner(strokeWidth: 2, color: t.textSecondary),
           ),
-          const Flexible(child: LoadingText('Loading the chat…', size: _size)),
+          // Its own spinner is the larger one before it.
+          Flexible(
+            child: Text(
+              'Loading the chat…',
+              style: theme.ui(t.textMuted, size: _size),
+            ),
+          ),
           _room(digits, percent),
         ],
       ),

@@ -60,4 +60,20 @@ void main() {
     expect(find.byType(Spinner).hitTestable(), findsOneWidget);
     expect(tester.getSize(find.byKey(const ValueKey('later'))), room);
   });
+
+  loadingTextTests();
+}
+
+void loadingTextTests() {
+  testWidgets('LoadingText spins while it waits and not once it failed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(const LoadingText('Loading the files…')));
+    expect(find.byType(Spinner), findsOneWidget);
+    await tester.pumpWidget(
+      themed(const LoadingText('Loading the files…', error: 'Not found')),
+    );
+    expect(find.byType(Spinner), findsNothing);
+    expect(find.text('Not found'), findsOneWidget);
+  });
 }
