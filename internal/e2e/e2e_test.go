@@ -241,18 +241,20 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	}
 	kinds := []chats.Kind{{Harness: fakeHarness{}, Launch: fake("")}}
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used
-		if l := launches[a.Agent.Name]; l != nil {
-			h := a.Harness
-			if a.Agent.Name == "claude" {
-				h = claudeSearch{projects: filepath.Join(dataDir, "claude", "projects")}
-			}
-			var deleted func(string)
-			if a.Guard != nil { // agy's gate, with times as short as the fake's
-				gate := &antigravity.Gate{Settle: 300 * time.Millisecond, Hold: 50 * time.Millisecond, Wait: 4 * time.Second}
-				l, deleted = guarded(l, knownagents.Gated(gate)), gate.Forget
-			}
-			kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil, Deleted: deleted})
+		l := launches[a.Agent.Name]
+		if l == nil {
+			continue
 		}
+		h := a.Harness
+		if a.Agent.Name == "claude" {
+			h = claudeSearch{projects: filepath.Join(dataDir, "claude", "projects")}
+		}
+		var deleted func(string)
+		if a.Guard != nil { // agy's gate, with times as short as the fake's
+			gate := &antigravity.Gate{Settle: 300 * time.Millisecond, Hold: 50 * time.Millisecond, Wait: 4 * time.Second}
+			l, deleted = guarded(l, knownagents.Gated(gate)), gate.Forget
+		}
+		kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil, Deleted: deleted})
 	}
 	// "agyraw" is agy's harness on the fake shaped like it without the
 	// gate, for what the gate keeps from happening (agy issue 1872).
