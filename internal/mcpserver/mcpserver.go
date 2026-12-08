@@ -224,11 +224,19 @@ type Daemon struct {
 }
 
 // NewDaemon is the daemon listening on socket, asked with key.
+//
+// It dials one connection at a time (MaxConnsPerHost): net/http pools a
+// new HTTP/2 connection only after handing it to the call that dialed it,
+// so a call starting in between would dial a second one, which the
+// HTTP/2 side then closes unused. Waiting instead, that call gets the
+// first. A connection lost (the daemon restarted) frees the slot for the
+// next call's dial.
 func NewDaemon(socket, key string) *Daemon {
 	p := new(http.Protocols)
 	p.SetUnencryptedHTTP2(true)
 	return &Daemon{key: key, client: &http.Client{Timeout: 2 * time.Minute, Transport: &http.Transport{
-		Protocols: p,
+		Protocols:       p,
+		MaxConnsPerHost: 1,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return new(net.Dialer).DialContext(ctx, "unix", socket)
 		},
