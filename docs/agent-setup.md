@@ -1,6 +1,6 @@
 # Agents
 
-Nushi runs seven coding agents over the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi and PiG. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)).
+Nushi runs eight coding agents over the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG and Antigravity. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)).
 
 ## Finding them
 
@@ -96,6 +96,21 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - Settings › MCP servers lists and changes PiG's servers, yours and the folder's ([MCP servers and skills](mcp-and-skills.md)).
 - A PiG chat resumes in a terminal with `pig --session <session id>`. Delete moves its session file to the Trash, as PiG does.
 
+### Antigravity
+
+Nushi runs your `agy acp`, Google's Antigravity CLI. Nothing to set up once `agy` is on your login shell's `PATH`, or in `~/.local/bin`, where its installer puts it. Nushi needs agy 1.5.25 or newer. It was built and tried against 1.5.25 on a stand-in model on this computer, with a made-up key: no Google account was used, so neither Google's own models nor its sign-in have been tried through Nushi ([Antigravity facts](facts/antigravity.md)).
+
+- It uses agy's own sign-in, settings and conversations (`~/.gemini`). Nushi starts it with its telemetry off (`--disable-telemetry`) and its self-update off (`AGY_CLI_DISABLE_AUTO_UPDATE=true`, unless your environment sets that variable), for that process only, and never writes agy's settings.
+- **Signing in.** When agy isn't signed in, starting a chat shows **Antigravity isn't signed in** with **Sign in with Google** and **Sign in with Gemini Enterprise**: agy opens your browser for its own login. Or run `agy` in a terminal and sign in there. Not yet tried with a real account.
+- **With a Gemini API key**, agy signs itself in as each chat starts when your login shell's environment has `GEMINI_API_KEY` and agy's `~/.gemini/antigravity-cli/settings.json` has `"modelProvider": "gemini"` (seen on 1.5.25, with a made-up key). The key alone isn't enough, and Nushi doesn't offer it as a sign-in button: that would sign in a process of Nushi's own, not the chat's.
+- Model, thinking level and mode (Default, Accept edits, Plan) are agy's. agy forgets them when a chat reopens; Nushi sets the chat's picks again.
+- agy asks with Allow and Deny only, and a Deny ends the turn, as agy ends it. Its questions are cards; the Other box is a note on your pick.
+- Plan mode writes the plan as a file in agy's own folder, so no plan card shows. A subagent shows as a plain call: its own steps don't reach Nushi, and the turn stays open until it's done.
+- **One Antigravity chat at a time.** Each chat runs its own `agy acp`, and a new one picks up conversations it takes as interrupted, another chat's running turn included, and calls the model for them with nobody watching (agy's issue 1872). Until Nushi shares one agy between chats, don't start or wake a second Antigravity chat while one works.
+- agy runs a folder's `.agents/hooks.json` commands and starts its `.agents/mcp_config.json` servers at the first prompt, asking nothing. Nushi's trust card lists them, and `.agents/plugins`, before a chat starts there ([ADR 0031](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md)).
+- Settings › Skills lists its skills, with no switch: agy has none for one skill. Its MCP servers aren't listed (change them with `agy mcp`), and its chats get none of Nushi's tools.
+- An Antigravity chat resumes in a terminal with `agy --resume <session id>`.
+
 What each agent can do (fork, rewind, steering, questions, the context breakdown, MCP) follows what it reports. A control it lacks isn't shown.
 
 ## Sessions started elsewhere
@@ -104,4 +119,4 @@ New chat also opens a session started elsewhere, such as `claude` or `codex` in 
 
 - Press → (or "Sessions →" on the highlighted agent's row) to list the agent's sessions in the folder; from No folder, every folder's. Enter opens one as a chat.
 - The agent replays it, and Nushi keeps its own copy of what shows from then on, as for every chat. It goes on in the same history the terminal resumes.
-- A session still open elsewhere is marked. Claude and Ante let both write (Nushi asks first); Codex and oh-my-pi only one. Pi and PiG leave no mark, and both write. OpenCode leaves none either: it locks nothing.
+- A session still open elsewhere is marked. Claude and Ante let both write (Nushi asks first); Codex and oh-my-pi only one. Pi and PiG leave no mark, and both write. OpenCode and Antigravity leave none either: neither locks anything.

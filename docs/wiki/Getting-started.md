@@ -53,7 +53,7 @@ You see **Update** only if you installed Nushi with Homebrew. Otherwise the card
 
 ## What you need
 
-You need a coding agent that you already use in the terminal, installed and signed in. Nushi works with Claude, Codex, Ante, oh-my-pi, OpenCode, Pi and PiG.
+You need a coding agent that you already use in the terminal, installed and signed in. Nushi works with Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG and Antigravity.
 
 Nushi runs your own copy of the agent, with your login, settings and history.
 
@@ -70,6 +70,8 @@ Codex can also sign in from Nushi. If it isn't signed in when a chat starts, you
 1. Click **Sign in with ChatGPT**. Your browser opens.
 2. Sign in there. Nushi shows **Waiting for you to finish in the browser…** meanwhile; **Cancel** stops it.
 3. Once you're done, the chat starts on its own.
+
+Antigravity works the same way: **Antigravity isn't signed in** has **Sign in with Google** and **Sign in with Gemini Enterprise**. Or run `agy` in a terminal and sign in there. To use a Gemini API key instead, put `GEMINI_API_KEY` in your shell's environment and `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json`; agy then signs itself in. Antigravity's sign-in hasn't been tried with a real Google account yet.
 
 Nothing else needs setting up: Nushi runs Claude and Codex through agents built into it, with no Node.
 
