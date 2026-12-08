@@ -147,7 +147,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 			t.Errorf("%s: _meta %v, %v, %v, only Claude's sessions and opencode's initialize have any", n, info.InitMeta, info.SessionMeta, info.UltracodeMeta)
 		}
 	}
-	if !slices.Equal(names, []string{"claude", "codex", "ante", "omp", "opencode", "pi", "pig"}) {
+	if !slices.Equal(names, []string{"claude", "codex", "ante", "omp", "opencode", "pi", "pig", "antigravity"}) {
 		t.Errorf("agents %v", names)
 	}
 }
@@ -201,12 +201,13 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 	want := map[string]struct{ harness, local []string }{
 		"claude": {[]string{"BackgroundTasks", "ContextAsker", "DefaultReader", "Forker", "GoneReader", "ReadOnly", "SentReader", "SubagentMessages", "SubagentOutput", "Subagents", "TaskStopper", "TerminalCommands", "TitleMaker", "ToolReader", "Transcript", "UsageReader", "WorkReader"},
 			[]string{"ForkFinder", "HistoryChecker", "OpenFinder", "SessionSearcher", "WorkflowReader", "WorktreeFinder"}},
-		"codex":    {[]string{"Forker", "GoneReader", "ReadOnly", "ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionSearcher"}},
-		"ante":     {[]string{"ContextAsker", "Forker", "Subagents", "ToolReader", "UsageReader"}, []string{"MessageDater", "OpenFinder"}},
-		"omp":      {[]string{"ToolReader"}, []string{"ForkFinder", "OpenFinder"}},
-		"opencode": {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, nil},
-		"pi":       {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
-		"pig":      {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
+		"codex":       {[]string{"Forker", "GoneReader", "ReadOnly", "ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionSearcher"}},
+		"ante":        {[]string{"ContextAsker", "Forker", "Subagents", "ToolReader", "UsageReader"}, []string{"MessageDater", "OpenFinder"}},
+		"omp":         {[]string{"ToolReader"}, []string{"ForkFinder", "OpenFinder"}},
+		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, nil},
+		"pi":          {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
+		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
+		"antigravity": {[]string{"GoneReader", "ToolReader"}, nil},
 	}
 	for _, a := range All("") {
 		w := want[a.Agent.Name]

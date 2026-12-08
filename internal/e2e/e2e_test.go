@@ -167,7 +167,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// plain one.
 	fake := func(as string) chats.Launch {
 		return launch(func(r io.Reader, w io.Writer) {
-			(&acptest.Agent{History: history, Omp: as == "omp", Opencode: as == "opencode"}).Serve(r, w)
+			(&acptest.Agent{History: history, Omp: as == "omp", Opencode: as == "opencode", Antigravity: as == "antigravity"}).Serve(r, w)
 		})
 	}
 	anteStore := anteStores(dataDir)
@@ -181,7 +181,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// these tests need: it names its sessions, and its notices read as
 	// Claude's (the fake isn't Claude's agent, so the rest of Claude's
 	// harness stays out). The others are main's (knownagents), each on a
-	// fake: omp and opencode as the fake agent shaped like them, Ante, Pi
+	// fake: omp, opencode and agy as the fake agent shaped like them, Ante, Pi
 	// and PiG as their bridges on a fake Ante and Pi, Claude and Codex as
 	// Nushi's Go agents on fake claudes and fake Codex app-servers. "claude-fake" is Claude's harness
 	// on the fake agent, for what the fake agent plays in Claude's terms
@@ -210,10 +210,11 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		"ante": launch(func(r io.Reader, w io.Writer) {
 			ante.Serve(r, w, ante.Config{Spawn: anteHosts, Home: anteStore.Home, Version: "0.2.14"})
 		}),
-		"omp":      fake("omp"),
-		"opencode": fake("opencode"),
-		"pi":       pis(pi.Pi),
-		"pig":      pis(pi.PiG),
+		"omp":         fake("omp"),
+		"opencode":    fake("opencode"),
+		"antigravity": fake("antigravity"),
+		"pi":          pis(pi.Pi),
+		"pig":         pis(pi.PiG),
 	}
 	kinds := []chats.Kind{{Harness: fakeHarness{}, Launch: fake("")}}
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used

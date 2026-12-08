@@ -266,7 +266,7 @@ void main() {
     ('light', Tokens.light),
   ]) {
     testWidgets('the dialog with an issue ($name)', (tester) async {
-      viewport(tester, const Size(700, 400));
+      viewport(tester, const Size(700, 440));
       final (_, d) = await _sidebar(tester, tokens: tokens);
       await _open(tester);
       await _key(tester, LogicalKeyboardKey.keyI);

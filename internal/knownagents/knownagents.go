@@ -5,8 +5,8 @@
 // features from it, and the e2e tests run its harnesses on fake agents. What
 // each agent does is in its own packages: internal/claude*, internal/codex*,
 // internal/ante* (Ante's bridge too, ADR 0030), internal/omp*,
-// internal/opencode* and internal/pi (Pi's and PiG's bridge, ADR 0039,
-// 0078).
+// internal/opencode*, internal/antigravity* and internal/pi (Pi's and
+// PiG's bridge, ADR 0039, 0078).
 package knownagents
 
 import (
@@ -19,6 +19,9 @@ import (
 	"github.com/afrase/nushi/internal/antemcp"
 	"github.com/afrase/nushi/internal/anteskills"
 	"github.com/afrase/nushi/internal/antetrust"
+	"github.com/afrase/nushi/internal/antigravity"
+	"github.com/afrase/nushi/internal/antigravityskills"
+	"github.com/afrase/nushi/internal/antigravitytrust"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/claudehistory"
 	"github.com/afrase/nushi/internal/claudemcp"
@@ -118,6 +121,14 @@ func All(projects string) []Agent {
 		},
 		piFlavor(pi.Pi),
 		piFlavor(pi.PiG),
+		{
+			// agy signs in through its own browser login, which it runs
+			// for an authenticate (ADR 0145), or in its terminal.
+			Harness: antigravity.Harness{}, Local: antigravity.Harness{},
+			Agent: agents.Agent{CLI: antigravity.CLI, Min: antigravity.Min, Tested: antigravity.Tested,
+				SignIn: antigravity.CLI, NoSignIn: antigravity.NoSignIn},
+			Skills: antigravityskills.Antigravity{}, Trust: antigravitytrust.Trust{},
+		},
 	}
 	for i := range all {
 		info := all[i].Harness.Info()

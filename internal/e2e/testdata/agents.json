@@ -90,5 +90,13 @@
     },
     "signIn": "",
     "expires": ""
+  },
+  {
+    "name": "antigravity",
+    "title": "Antigravity",
+    "mcpUserOnly": false,
+    "mcpShape": null,
+    "signIn": "agy",
+    "expires": ""
   }
 ]
