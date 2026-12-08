@@ -6,7 +6,7 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 
 ### Agents' dev server tools
 
-Claude and Codex can list, start, stop and read dev servers through Nushi's MCP server. The Mac only. An agent could try to run a command the user never saw, or one that changed after the user said yes.
+Claude, Codex, Freehand and OpenCode can list, start, stop and read dev servers through Nushi's MCP server. The Mac only. An agent could try to run a command the user never saw, or one that changed after the user said yes.
 
 - **Runs:** only an entry of a launch file, named by its name. Never a command.
 - **Sends:**
@@ -17,7 +17,7 @@ Claude and Codex can list, start, stop and read dev servers through Nushi's MCP 
 - **Limits:**
   - The tools are `preview_list`, `preview_start`, `preview_stop` and `preview_logs`.
   - A tool names an entry by a name of ADR 0095's pattern: 64 bytes, no NUL.
-  - The tools list no annotations, so the harness asks before each call.
+  - The tools list no annotations, so Claude's and Codex's harness asks before each call.
   - The ask's card shows the command the entry runs, resolved as the start runs it.
   - Each part of that command is quoted, with control and bidi characters escaped (`Item.server_command`).
   - The start that follows runs only that entry as the card showed it, by its hash.
@@ -36,6 +36,8 @@ Claude and Codex can list, start, stop and read dev servers through Nushi's MCP 
 - **Not covered:**
   - With the tool allowed for good, or in Bypass mode, an agent runs any entry of the launch files unasked.
   - It can write those files itself. This is the same reach its Bash has under the same allow.
+  - Freehand and OpenCode never ask, so they start any entry of the launch files unasked, with no card and no hash check ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
+  - In opencode, a rule that asks for `bash` doesn't ask for `execute`, so a script can still start an entry, a command the repository names.
 - **See:** [ADR 0100](../adr/0100-agents-run-dev-servers-and-their-logs-show.md), [ADR 0095](../adr/0095-dev-servers-come-from-launch-files.md), `internal/features/servers`.
 
 ### Starting a dev server
