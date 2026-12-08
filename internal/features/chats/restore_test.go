@@ -31,7 +31,7 @@ func reopened(t *testing.T, svc *Service, id string) *chat {
 	t.Helper()
 	_, err := svc.Get(id)
 	testcheck.NoErr(t, err)
-	c := svc.chats[id]
+	c := svc.opened(id)
 	eventually(t, c, func() bool { return !c.busyLocked() && c.agent != nil })
 	return c
 }
@@ -224,7 +224,7 @@ func TestArchivedChatShowsItsCopy(t *testing.T) {
 	svc2 := restarted(t, agent, c, store)
 	_, err := svc2.Get(c.id)
 	testcheck.NoErr(t, err)
-	if got := shown(svc2.chats[c.id]); got != "user:one agent:m1" {
+	if got := shown(svc2.opened(c.id)); got != "user:one agent:m1" {
 		t.Errorf("archived: %s", got)
 	}
 	if now, _, _ := agent.count(); now != launches {
@@ -346,7 +346,7 @@ func TestAnOpeningChatIsFoundWhileItReplays(t *testing.T) {
 	}
 	close(agent.loadGate)
 	id := <-opened
-	if c, err := svc.lookup(id); err != nil || c != svc.chats[id] {
+	if c, err := svc.lookup(id); err != nil || c != svc.opened(id) {
 		t.Errorf("found %v, %v", c, err)
 	}
 }

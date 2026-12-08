@@ -110,7 +110,7 @@ func TestAChatWhoseSessionIsGoneStays(t *testing.T) {
 	wts := &removingWorktrees{}
 	svc.worktrees, svc.scratch = wts, scratch
 	_, _ = svc.Get("c")
-	c := svc.chats["c"]
+	c := svc.opened("c")
 	eventually(t, c, func() bool { return c.sessionGone && !c.busyLocked() })
 	svc.work.Wait() // the expire the reopen began, done
 	if got := shown(c); got != "notice:session_gone" {
@@ -166,7 +166,7 @@ func TestAChatStaysUnlessItsSessionIsSurelyGone(t *testing.T) {
 				sessions.mu.Unlock()
 			}
 			_, _ = svc.Get("c")
-			cc := svc.chats["c"]
+			cc := svc.opened("c")
 			idle(t, cc)
 			svc.work.Wait() // one the reopen began (by now, as it set busy), done
 			if ids := ev.removed(); len(ids) > 0 || len(sessions.deleted) > 0 {
@@ -205,7 +205,7 @@ func TestAChatWithWorkStaysWhenItsSessionIsGone(t *testing.T) {
 			agent.deletes = true // or Delete asks it for nothing, the gone session or not
 			svc.worktrees, svc.scratch = tc.worktrees, scratch
 			_, _ = svc.Get("c")
-			c := svc.chats["c"]
+			c := svc.opened("c")
 			eventually(t, c, func() bool {
 				return c.sessionGone && len(c.items) > 0 && c.items[len(c.items)-1].Status == "session_gone" && strings.Contains(c.items[len(c.items)-1].Text, tc.want)
 			})

@@ -171,7 +171,7 @@ func TestCommandsAnAgentHidesArentOffered(t *testing.T) {
 			}
 
 			listed := &acp.AvailableCommandsUpdate{AvailableCommands: []acp.AvailableCommand{{Name: "init"}, {Name: "review"}, {Name: "compact"}}}
-			testcheck.NoErr(t, svc.chats[id].SessionUpdate(t.Context(), &acp.SessionNotification{SessionID: "s1",
+			testcheck.NoErr(t, svc.opened(id).SessionUpdate(t.Context(), &acp.SessionNotification{SessionID: "s1",
 				Update: acp.SessionUpdate{SessionUpdate: "available_commands_update", AvailableCommandsUpdate: listed}}))
 			after, err := svc.Get(id)
 			testcheck.NoErr(t, err)

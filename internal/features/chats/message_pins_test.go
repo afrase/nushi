@@ -96,7 +96,7 @@ func TestPinMessage(t *testing.T) {
 	}
 	side, err := svc.Fork(t.Context(), c.id)
 	testcheck.NoErr(t, err)
-	sideChat := svc.chats[side]
+	sideChat := svc.opened(side)
 	answered(t, svc, agent, sideChat, "aside?", "aside") // a message of its own, pinnable in a chat
 	if err := svc.PinMessage(side, idOf(t, sideChat, "agent:aside"), true); err == nil || errors.Is(err, ErrNotMessage) {
 		t.Errorf("pinning a side chat's own message = %v, want the side chat refused", err)
@@ -195,7 +195,7 @@ func TestPinsFollowRewindAndFork(t *testing.T) {
 
 	fork, err := svc.ForkAsChat(t.Context(), c.id, "m2")
 	testcheck.NoErr(t, err)
-	if got := pinned(svc.chats[fork]); got != "agent:m1 agent:m2" {
+	if got := pinned(svc.opened(fork)); got != "agent:m1 agent:m2" {
 		t.Errorf("the fork's pins: %s", got)
 	}
 
@@ -203,7 +203,7 @@ func TestPinsFollowRewindAndFork(t *testing.T) {
 	testcheck.NoErr(t, err)
 	kept, err := svc.KeepSide(t.Context(), side)
 	testcheck.NoErr(t, err)
-	if got := pinned(svc.chats[kept]); got != "agent:m1 agent:m2 agent:m3" {
+	if got := pinned(svc.opened(kept)); got != "agent:m1 agent:m2 agent:m3" {
 		t.Errorf("the kept side chat's pins: %s", got)
 	}
 

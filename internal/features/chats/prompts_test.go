@@ -130,7 +130,7 @@ func TestAPromptAskedAsTheChatReopensShows(t *testing.T) {
 			svc2 := restarted(t, agent, c, store)
 			_, err := svc2.Get(c.id)
 			testcheck.NoErr(t, err)
-			c2 := svc2.chats[c.id]
+			c2 := svc2.opened(c.id)
 			eventually(t, c2, func() bool { return c2.replaying })
 			asks(t, c2, kind)
 			close(agent.loadGate)

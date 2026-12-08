@@ -22,7 +22,7 @@ func keptSide(t *testing.T, said bool) (*Service, *fakeAgent, *chat, *chat) {
 	turn(t, svc, c, "How are the loaves counted?")
 	id, err := svc.Fork(t.Context(), c.id)
 	testcheck.NoErr(t, err)
-	side := svc.chats[id]
+	side := svc.opened(id)
 	testcheck.NoErr(t, svc.SetConfig(t.Context(), id, "model", "sonnet"))
 	if said {
 		turn(t, svc, side, "Why four each?")
@@ -53,7 +53,7 @@ func shownSide(t *testing.T, svc *Service, c *chat) *chat {
 	eventually(t, c, func() bool { return c.statusLocked().Side != "" })
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return svc.chats[c.statusLocked().Side]
+	return svc.opened(c.statusLocked().Side)
 }
 
 // A side chat open as the daemon stops comes back after the restart, once
@@ -63,7 +63,7 @@ func shownSide(t *testing.T, svc *Service, c *chat) *chat {
 func TestASideChatComesBackAfterARestart(t *testing.T) {
 	svc, agent, c, side := keptSide(t, true)
 	svc.Close()
-	saved := svc.chats[c.id].record
+	saved := svc.opened(c.id).record
 	if saved.Side == nil || saved.Side.SessionID != side.id || saved.Side.Empty || slices.Contains(saved.Throwaway, side.id) {
 		t.Fatalf("the record doesn't keep the side chat: %+v, throwaway %v", saved.Side, saved.Throwaway)
 	}
@@ -73,7 +73,7 @@ func TestASideChatComesBackAfterARestart(t *testing.T) {
 
 	svc2 := restartedFromSaved(t, agent, svc, c.id, svc.copies.(*transcripts.Store))
 	testcheck.NoErr(t, svc2.Reopen(c.id))
-	c2 := svc2.chats[c.id]
+	c2 := svc2.opened(c.id)
 	back := shownSide(t, svc2, c2)
 	if back == nil || back.id != side.id {
 		t.Fatalf("the side chat isn't back: %v", back)
@@ -98,7 +98,7 @@ func TestASideChatComesBackAfterARestart(t *testing.T) {
 	}
 	// Brought back once: shown again, it's the same side chat.
 	testcheck.NoErr(t, svc2.Reopen(c.id))
-	if svc2.chats[side.id] != back {
+	if svc2.opened(side.id) != back {
 		t.Error("showing the chat again opened the side chat a second time")
 	}
 }
@@ -108,7 +108,7 @@ func TestASideChatComesBackAfterARestart(t *testing.T) {
 func TestAnIdleSideChatOpensAgainWhenShown(t *testing.T) {
 	svc, agent, c, side := keptSide(t, true)
 	svc.sideIdle(side.id)
-	if svc.chats[side.id] != nil {
+	if svc.opened(side.id) != nil {
 		t.Fatal("the side chat stays open with no app following")
 	}
 	c.mu.Lock()
@@ -317,7 +317,7 @@ func TestASideChatBackFromARestartArchivesAtItsOwnPart(t *testing.T) {
 	back := shownSide(t, svc, c)
 	id, err := svc.ArchiveSide(t.Context(), back.id)
 	testcheck.NoErr(t, err)
-	a := svc.chats[id]
+	a := svc.opened(id)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	r := a.record

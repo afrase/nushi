@@ -63,7 +63,7 @@ func BenchmarkAwakeChatHeap(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		c := svc.chats[id]
+		c := svc.opened(id)
 		before := liveHeap()
 
 		c.mu.Lock()

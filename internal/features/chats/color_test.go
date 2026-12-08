@@ -59,7 +59,7 @@ func TestForkKeepsColor(t *testing.T) {
 
 	id, err := svc.ForkAsChat(ctx, c.id, "")
 	testcheck.NoErr(t, err)
-	if got := svc.chats[id].record.Color; got != "rust" {
+	if got := svc.opened(id).record.Color; got != "rust" {
 		t.Errorf("the fork's color = %q", got)
 	}
 
@@ -70,7 +70,7 @@ func TestForkKeepsColor(t *testing.T) {
 	}
 	kept, err := svc.KeepSide(ctx, side)
 	testcheck.NoErr(t, err)
-	if got := svc.chats[kept].record.Color; got != "rust" {
+	if got := svc.opened(kept).record.Color; got != "rust" {
 		t.Errorf("the kept side chat's color = %q", got)
 	}
 }

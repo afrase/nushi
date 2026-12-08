@@ -38,7 +38,7 @@ func TestPromptStreamsTheReply(t *testing.T) {
 
 	folder := t.TempDir()
 	id, err := svc.Start(context.Background(), "", folder, false)
-	if err != nil || svc.chats[id].sid != "s1" {
+	if err != nil || svc.opened(id).sid != "s1" {
 		t.Fatalf("Start = %q, %v", id, err)
 	}
 	png := model.Image{MimeType: "image/png", Data: []byte("\x89PNG")}
@@ -53,7 +53,7 @@ func TestPromptStreamsTheReply(t *testing.T) {
 		t.Errorf("prompt = %+v %+v", p[0], p[len(p)-1].ResourceLink)
 	}
 
-	c := svc.chats[id]
+	c := svc.opened(id)
 	if c.record.Title != "hi" || !c.record.HasMessages {
 		t.Errorf("title = %q, want the first prompt (has messages: %v)", c.record.Title, c.record.HasMessages)
 	}
@@ -313,7 +313,7 @@ func TestAPlanSentAgainUnchangedAddsNoCard(t *testing.T) {
 	other := newService(t, []Kind{{Harness: testHarness{Name: "fake"}, Launch: replayer.launch}}, Options{})
 	loaded, err := other.Open(t.Context(), "fake", t.TempDir(), "s1", "")
 	testcheck.NoErr(t, err)
-	if got := cards(other.chats[loaded]); !slices.Equal(got, want) {
+	if got := cards(other.opened(loaded)); !slices.Equal(got, want) {
 		t.Errorf("loaded: plan cards %q, want %q", got, want)
 	}
 }
@@ -533,7 +533,7 @@ func TestToolsForAChatOnAnIssue(t *testing.T) {
 	if len(agent.mcp) != 1 || agent.mcp[0].Stdio.Name != "nushi" || len(asked) != 1 || asked[0] != id+" fake ACME-12" {
 		t.Errorf("session/new got %v; asked %v", agent.mcp, asked)
 	}
-	if s := svc.chats[id].record; s.Issue == nil || s.Issue.Key != "ACME-12" {
+	if s := svc.opened(id).record; s.Issue == nil || s.Issue.Key != "ACME-12" {
 		t.Errorf("the chat doesn't remember its issue: %+v", s.Issue)
 	}
 }

@@ -96,7 +96,7 @@ func TestARedeleteAfterTheAgentWent(t *testing.T) {
 	}
 	testcheck.NoErr(t, svc.CloseSide(side))
 	agent.quit()
-	c := svc.chats[id]
+	c := svc.opened(id)
 	eventually(t, c, func() bool { _, _, deleted := agent.count(); return len(deleted) == 2 })
 	eventually(t, c, func() bool { return len(c.record.Throwaway) == 0 })
 }
@@ -108,7 +108,7 @@ func TestAForkAsTheAgentEnds(t *testing.T) {
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "fake", once: true}, Launch: agent.launch}}, Options{})
 	ctx := context.Background()
 	id, _ := svc.Start(ctx, "", t.TempDir(), false)
-	c := svc.chats[id]
+	c := svc.opened(id)
 	agent.forkGate, agent.entered = make(chan struct{}), make(chan string, 1)
 	forked := make(chan error)
 	go func() { _, err := svc.Fork(ctx, id); forked <- err }()

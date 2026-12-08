@@ -49,7 +49,7 @@ func TestForkAsChat(t *testing.T) {
 	eventually(t, c, func() bool { return len(c.items) == 8 })
 	id, err := svc.ForkAsChat(ctx, c.id, "")
 	testcheck.NoErr(t, err)
-	if got := describe(svc.chats[id].items); got != "user:one agent:m1 tool:t-m1 user:two agent:m2" || forkedAt(agent) != "m2" {
+	if got := describe(svc.opened(id).items); got != "user:one agent:m1 tool:t-m1 user:two agent:m2" || forkedAt(agent) != "m2" {
 		t.Errorf("fork mid-turn: %q, forked at %q", got, forkedAt(agent))
 	}
 	if _, err := svc.ForkAsChat(ctx, c.id, "m3"); err == nil {
@@ -64,7 +64,7 @@ func TestForkAsChat(t *testing.T) {
 	// The whole conversation, on an agent of its own, with the chat's picks.
 	id, err = svc.ForkAsChat(ctx, c.id, "")
 	testcheck.NoErr(t, err)
-	f := svc.chats[id]
+	f := svc.opened(id)
 	if got := describe(f.items); got != before || copied(t, store, id) != before {
 		t.Errorf("fork's items %q, copy %q; want %q", got, copied(t, store, id), before)
 	}
@@ -85,7 +85,7 @@ func TestForkAsChat(t *testing.T) {
 	// From here: up to the agent's message, it included.
 	id, err = svc.ForkAsChat(ctx, c.id, "m1")
 	testcheck.NoErr(t, err)
-	if got := describe(svc.chats[id].items); got != "user:one agent:m1" || forkedAt(agent) != "m1" || copied(t, store, id) != got {
+	if got := describe(svc.opened(id).items); got != "user:one agent:m1" || forkedAt(agent) != "m1" || copied(t, store, id) != got {
 		t.Errorf("fork at m1: %q, forked at %q", got, forkedAt(agent))
 	}
 	if _, err := svc.ForkAsChat(ctx, c.id, c.items[0].ID); err == nil {
@@ -129,7 +129,7 @@ func TestKeepSideChat(t *testing.T) {
 	idle(t, c)
 	sideID, err := svc.Fork(ctx, c.id)
 	testcheck.NoErr(t, err)
-	side := svc.chats[sideID]
+	side := svc.opened(sideID)
 	agent.updates = []acp.SessionUpdate{chunk("a1", "aside")}
 	testcheck.NoErr(t, svc.Prompt(ctx, sideID, model.Message{Text: "aside?"}, SendIdle))
 	idle(t, side)
@@ -146,7 +146,7 @@ func TestKeepSideChat(t *testing.T) {
 	id, err := svc.KeepSide(ctx, sideID)
 	testcheck.NoErr(t, err)
 	want := "user:one agent:m1 user:aside? agent:a1 user:more"
-	k := svc.chats[id]
+	k := svc.opened(id)
 	if first := k.items[2]; first.ForkAt != "m1" || !first.Rewindable {
 		t.Errorf("rewinding to the side chat's first message forks at %q, rewindable %v; want after the chat's last", first.ForkAt, first.Rewindable)
 	}
@@ -156,7 +156,7 @@ func TestKeepSideChat(t *testing.T) {
 	if r := k.record; r.Name != "Plans (fork)" || r.Title != "one (fork)" || r.SessionID != sideID || r.Folder != c.record.Folder {
 		t.Errorf("kept chat's record %+v", r)
 	}
-	if _, err := svc.Get(sideID); err == nil || svc.chats[sideID] != nil || len(c.sides) != 0 {
+	if _, err := svc.Get(sideID); err == nil || svc.opened(sideID) != nil || len(c.sides) != 0 {
 		t.Error("the side chat is still one")
 	}
 	if len(c.record.Throwaway) != 0 || slices.Contains(agent.deleted, acp.SessionID(sideID)) {
@@ -191,8 +191,9 @@ func TestAForkKeepsTheScratchFolder(t *testing.T) {
 	}
 	fork, err := svc.ForkAsChat(ctx, c.id, "")
 	testcheck.NoErr(t, err)
+	f := svc.opened(fork)
 	sessions.mu.Lock()
-	sessions.stored = []model.ChatRecord{c.record, svc.chats[fork].record}
+	sessions.stored = []model.ChatRecord{c.record, f.record}
 	sessions.mu.Unlock()
 	if plan, err := svc.PlanDelete(ctx, c.id); err != nil || plan.Scratch != "" {
 		t.Errorf("Delete would remove the fork's folder: %+v, %v", plan, err)
@@ -213,7 +214,7 @@ func TestAForkOfAChatWithNoFolderHasNone(t *testing.T) {
 	idle(t, c)
 	fork, err := svc.ForkAsChat(ctx, c.id, "")
 	testcheck.NoErr(t, err)
-	f := svc.chats[fork]
+	f := svc.opened(fork)
 	f.mu.Lock()
 	r := f.record
 	f.mu.Unlock()
@@ -224,7 +225,7 @@ func TestAForkOfAChatWithNoFolderHasNone(t *testing.T) {
 	testcheck.NoErr(t, err)
 	kept, err := svc.KeepSide(ctx, side)
 	testcheck.NoErr(t, err)
-	k := svc.chats[kept]
+	k := svc.opened(kept)
 	k.mu.Lock()
 	r = k.record
 	k.mu.Unlock()
@@ -248,9 +249,7 @@ func TestKeptSideChatIsFoundOnceStored(t *testing.T) {
 	publish := svc.publish
 	svc.publish = func(e model.Event) {
 		if e.Record != nil && e.ChatID != c.id && e.ChatID != sideID {
-			svc.mu.Lock()
-			_, ok := svc.chats[e.ChatID]
-			svc.mu.Unlock()
+			ok := svc.opened(e.ChatID) != nil
 			known = append(known, ok)
 		}
 		publish(e)
@@ -273,7 +272,7 @@ func TestForksKeepTheirUploads(t *testing.T) {
 	idle(t, c)
 	sideID, err := svc.Fork(ctx, c.id)
 	testcheck.NoErr(t, err)
-	side := svc.chats[sideID]
+	side := svc.opened(sideID)
 	agent.updates = []acp.SessionUpdate{chunk("a1", "aside")}
 	testcheck.NoErr(t, svc.Prompt(ctx, sideID, model.Message{Text: "and", Uploads: []model.Upload{{Name: "b.txt", Data: []byte("more")}}}, SendIdle))
 	idle(t, side)
@@ -282,7 +281,7 @@ func TestForksKeepTheirUploads(t *testing.T) {
 	kept, err := svc.KeepSide(ctx, sideID)
 	testcheck.NoErr(t, err)
 	files := func(id string) []string {
-		k := svc.chats[id]
+		k := svc.opened(id)
 		k.mu.Lock()
 		defer k.mu.Unlock()
 		var out []string
@@ -326,9 +325,7 @@ func TestNewChatsAreFoundOnceStored(t *testing.T) {
 	publish := svc.publish
 	svc.publish = func(e model.Event) {
 		if e.Record != nil {
-			svc.mu.Lock()
-			_, ok := svc.chats[e.ChatID]
-			svc.mu.Unlock()
+			ok := svc.opened(e.ChatID) != nil
 			mu.Lock()
 			if !ok {
 				unknown = append(unknown, e.ChatID)
@@ -431,7 +428,7 @@ func TestARefusedModeLeavesTheForksRecord(t *testing.T) {
 	agent.mu.Unlock()
 	id, err := svc.ForkAsChat(t.Context(), c.id, "")
 	testcheck.NoErr(t, err)
-	fork := svc.chats[id]
+	fork := svc.opened(id)
 	fork.mu.Lock()
 	defer fork.mu.Unlock()
 	if fork.record.Mode != "plan" {
