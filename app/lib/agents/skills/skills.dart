@@ -243,8 +243,8 @@ String _about(String agent, String from) => switch ((agent, from)) {
     'In every folder: skills in oh-my-pi’s agent folder and ~/.agent/skills.',
   ('omp', 'project') =>
     'In this folder: .omp/skills, Claude’s .claude/skills and .agent/skills '
-        'here and above it, up to the repository’s root; the nearest '
-        '.codex/skills; .github/skills.',
+        'here and above it, up to the repository’s root; .codex/skills here '
+        'only.',
   ('pi', 'user') => 'In every folder: skills in Pi’s agent folder.',
   ('pi', 'project') =>
     'In this folder only: .pi/skills, once Pi trusts the folder.',

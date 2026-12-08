@@ -309,6 +309,40 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets("oh-my-pi's folders are those omp 19 reads: .codex/skills "
+      'here only, no .github/skills', (tester) async {
+    final fake = FakeDaemon([])
+      ..answer = (input) => input is ListSkillsRequest
+          ? ListSkillsResponse(
+              skills: [
+                Skill(
+                  name: 'tidy',
+                  source: 'project',
+                  path: '$_home/app/.omp/skills/tidy',
+                  state: 'on',
+                  tokens: 4,
+                ),
+              ],
+            )
+          : null;
+    final d = await fake.connect(tester);
+    d.skillsAgent = 'omp';
+    viewport(tester, const Size(1000, 860), ratio: 3);
+    await tester.pumpWidget(
+      themed(SkillsView(daemon: d, folder: '$_home/app')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'In this folder: .omp/skills, Claude’s .claude/skills and '
+        '.agent/skills here and above it, up to the repository’s root; '
+        '.codex/skills here only.',
+      ),
+      findsOne,
+    );
+    await closeView(tester, d);
+  });
+
   testWidgets('a skill folder named <name>.md, the name from its front '
       'matter, is a folder: its SKILL.md opens and Delete… is there', (
     tester,
