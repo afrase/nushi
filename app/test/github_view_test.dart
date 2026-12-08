@@ -22,6 +22,7 @@ import 'package:nushi/github/github_view.dart';
 import 'package:nushi/github/pulls/github_pull.dart';
 import 'package:nushi/github/pulls/pull_polls.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
@@ -70,6 +71,86 @@ void main() {
     expect(find.text('  outside'), findsOneWidget); // a contributor
     await closeView(tester, d);
   });
+
+  testWidgets("an issue's page says how fresh it is, as a pull request's: a "
+      'failed poll keeps it, saying so and why on hover, until the next '
+      'answer', (tester) async {
+    var failing = false;
+    final (fake, d) = await openView(
+      tester,
+      more: (input) => failing && input is GetGitHubIssueRequest
+          ? Future<GetGitHubIssueResponse>.error(Exception('no network'))
+          : null,
+    );
+    await tester.tap(find.text('Add a Mul function'));
+    await tester.pumpAndSettle();
+    Finder says(String text) => find.descendant(
+      of: find.byKey(const ValueKey('issue-fresh')),
+      matching: find.text(text),
+      matchRoot: true,
+    );
+    expect(says('Updated just now'), findsOne);
+    failing = true;
+    clock = () => fixtureNow.add(const Duration(minutes: 3));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(says("Couldn't refresh, as of 3m ago"), findsOne);
+    expect(find.textContaining('Not current'), findsNothing);
+    expect(find.text('Shall I take it?'), findsOne); // the page stays
+    expect(find.byTooltip('Exception: no network'), findsOne);
+    failing = false;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(says('Updated just now'), findsOne);
+    expect(fake.calls.whereType<ListGitHubInboxRequest>(), isNotEmpty);
+    await closeView(tester, d);
+  });
+
+  testWidgets("the bar's Refresh and ⌘R on an issue's page ask for the "
+      'issue, not the inbox behind it, its line refreshing meanwhile', (
+    tester,
+  ) async {
+    final (fake, d) = await openView(tester);
+    await tester.tap(find.text('Add a Mul function'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(GitHubBar),
+        matching: find.textContaining('Updated'),
+      ),
+      findsNothing,
+    ); // one line a screen: the page's
+    for (final how in ['button', 'key']) {
+      fake.calls.clear();
+      if (how == 'button') {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(GitHubBar),
+            matching: find.byIcon(Icons.refresh),
+          ),
+        );
+      } else {
+        await press(tester, LogicalKeyboardKey.keyR, cmd: true, settle: false);
+      }
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('issue-fresh')),
+          matching: find.text('Updated just now, refreshing'),
+          matchRoot: true,
+        ),
+        findsOne,
+        reason: how,
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(Waits.refreshShown);
+      final asked = fake.calls.whereType<GetGitHubIssueRequest>().toList();
+      expect(asked, hasLength(1), reason: how);
+      expect(asked.single.quiet, isFalse, reason: how);
+      expect(fake.calls.whereType<ListGitHubInboxRequest>(), isEmpty);
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
 
   testWidgets('the issue pane dates its description when it was opened, and '
       'says a closed issue not planned as the card does', (tester) async {

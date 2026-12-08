@@ -330,14 +330,13 @@ class _GitHubViewState extends State<GitHubView>
     }),
   );
 
-  /// Whether a pull request's page covers the list.
-  bool get _pageOpen => _details?.pull ?? false;
+  /// Whether a page (a pull request's, an issue's) covers the list.
+  bool get _pageOpen => _details != null;
 
-  /// The open pull request's page's Refresh, while it shows.
+  /// The open page's Refresh, while it shows.
   final _page = PageRefresh();
 
-  /// Refresh and ⌘R: the pull request's page when one is open, else the
-  /// inbox.
+  /// Refresh and ⌘R: the page when one is open, else the inbox.
   Future<void> _refresh() => _page.run() ?? _load();
 
   // Its hosts are read again when Settings shuts ([_settingsShut]).
@@ -366,8 +365,8 @@ class _GitHubViewState extends State<GitHubView>
             onOwners: _setOwners,
             onHidden: _setHidden,
             onDays: _setDays,
-            // A pull request's page says its own (one line a screen);
-            // this one is the list's behind it.
+            // A page (a pull request's, an issue's) says its own (one
+            // line a screen); this one is the list's behind it.
             fresh: _pageOpen ? null : fresh,
             onHost: (h) {
               setState(() {
@@ -419,6 +418,7 @@ class _GitHubViewState extends State<GitHubView>
                   key: ValueKey('${ref.host} ${ref.repo} ${ref.number}'),
                   daemon: widget.daemon,
                   ref: ref,
+                  refreshes: _page,
                 ),
         ),
       ],

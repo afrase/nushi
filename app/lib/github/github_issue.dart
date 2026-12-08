@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -14,18 +15,29 @@ import 'package:nushi/github/item_chats.dart';
 import 'package:nushi/github/pulls/pull_polls.dart';
 import 'package:nushi/github/pulls/pull_reactions.dart';
 import 'package:nushi/keys/keys.dart';
+import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/copy_selection_area.dart';
 
-/// An issue's details: its state, title, author (marked when outside the
+/// An issue's details: how fresh they are (as a pull request's page says
+/// it, ADR 0046), its state, title, author (marked when outside the
 /// repository), labels and assignees, Start work and its chats, its text
 /// and its reactions (shown only), its comments with theirs, and a box for
 /// a comment.
 class GitHubIssuePane extends StatefulWidget {
-  const new({required this.daemon, required this.ref, super.key});
+  const new({
+    required this.daemon,
+    required this.ref,
+    super.key,
+    this.refreshes,
+  });
 
   final Daemon daemon;
   final GitHubRef ref;
+
+  /// The GitHub view's bar's Refresh and ⌘R, which the page takes while it
+  /// shows.
+  final PageRefresh? refreshes;
 
   @override
   State<GitHubIssuePane> createState() => _GitHubIssuePaneState();
@@ -33,8 +45,16 @@ class GitHubIssuePane extends StatefulWidget {
 
 class _GitHubIssuePaneState extends State<GitHubIssuePane> {
   GitHubIssue? _issue;
-  String? _error;
+  String? _error; // why the last ask failed: shown, or its line's tooltip
   ViewPoll? _poll;
+
+  /// How fresh the issue is: GitHub's last answer, whether an ask is under
+  /// way or failed, a Refresh's hold.
+  late final _fresh = Freshness(_changed)..asking = true;
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
@@ -44,13 +64,22 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
       () => const Duration(minutes: 1),
       () => unawaited(_load(quiet: true)),
     );
+    widget.refreshes?.lent = _refreshed;
+    minuteClock.addListener(_changed); // "Updated 2m ago" moves on
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    widget.refreshes?.takeBack(_refreshed);
+    minuteClock.removeListener(_changed);
+    _fresh.endHold();
     super.dispose();
   }
+
+  /// The bar's Refresh (or ⌘R): asked now, the line busy for
+  /// Waits.refreshShown at least, as a pull request's page's is.
+  Future<void> _refreshed() => _fresh.refreshAsked(_load);
 
   /// The newest [_load]'s number: an older answer (a poll overtaken by the
   /// reload after a post) is dropped.
@@ -58,6 +87,8 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
 
   Future<void> _load({bool quiet = false}) async {
     final n = ++_asked;
+    // Its line says so (", refreshing"); true already as it opens.
+    if (!_fresh.asking) setState(() => _fresh.asking = true);
     try {
       final r = await widget.daemon.client.getGitHubIssue(
         GetGitHubIssueRequest(ref: widget.ref, quiet: quiet),
@@ -65,11 +96,23 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
       if (mounted && n == _asked) {
         setState(() {
           _issue = r.issue;
+          _fresh.ok();
           _error = null;
         });
       }
     } on Object catch (e) {
-      if (mounted && n == _asked) setState(() => _error = errorText(e));
+      // What shows stays, its line saying it couldn't refresh and why on
+      // hover; with nothing shown, the error in its place.
+      if (mounted && n == _asked) {
+        setState(() {
+          _fresh.lastFailed = true;
+          _error = errorText(e);
+        });
+      }
+    } finally {
+      if (mounted && n == _asked && _fresh.asking) {
+        setState(() => _fresh.asking = false);
+      }
     }
   }
 
@@ -86,6 +129,20 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         children: [
+          // How fresh it is, always, as a pull request's page says it
+          // (docs/design.md's state cues).
+          if (_fresh.lineText(
+                context,
+                always: true,
+                why: _error,
+                size: 11.5,
+                key: const ValueKey('issue-fresh'),
+              )
+              case final line?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Align(alignment: Alignment.centerRight, child: line),
+            ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -143,14 +200,6 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
             it.ref,
             leading: StartWork(daemon: widget.daemon, item: it),
           ),
-          if (_error case final e?)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Not current: $e',
-                style: theme.ui(t.needs, size: 12),
-              ),
-            ),
           CommentEntry(
             GitHubComment(
               author: it.author,
