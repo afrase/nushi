@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/textfind"
@@ -222,11 +223,18 @@ func isCommand(it model.Item) bool {
 // no kind for (an MCP tool's), whose content is only its result.
 func showsInput(it model.Item) bool {
 	return it.Input != "" && !isShow(it) && !isServerTool(it) && len(it.Diffs) == 0 && !isCommand(it) &&
-		(strings.TrimSpace(it.Text) == "" || it.ToolKind == "other" || it.ToolKind == "")
+		(blank(it.Text) || it.ToolKind == "other" || it.ToolKind == "")
+}
+
+// blank says text is only white space as Dart's trim has it, which the
+// app's rules use: Unicode's, and the byte order mark, which Go's
+// TrimSpace keeps.
+func blank(text string) bool {
+	return strings.TrimFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' }) == ""
 }
 
 // showsRawOutput says a call's raw output shows: the agent's content
 // showed nothing.
 func showsRawOutput(it model.Item) bool {
-	return it.RawOutput != "" && strings.TrimSpace(it.Text) == "" && len(it.Diffs) == 0 && !isCommand(it)
+	return it.RawOutput != "" && blank(it.Text) && len(it.Diffs) == 0 && !isCommand(it)
 }
