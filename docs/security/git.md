@@ -111,7 +111,7 @@ Git runs as you in a client's folder, with the settings below. Filter drivers an
 - **Limits:** the answer is read to 16 MiB at most.
 - **Sends:** per run of lines: the commit's id, its author's name, the author's time and its subject's first line.
 - **Sends:** never an email address. The file's text isn't sent back.
-- **Limits:** names and subjects are plain: no control or format characters.
+- **Limits:** names and subjects are plain: no control or format characters but the zero-width joiner and non-joiner (`internal/plaintext`).
 - **Limits:** 256 bytes and 1 KiB, as `GetGitHubCommits`.
 - **Limits:** the app draws names and subjects as plain text, painted or a tooltip's words. Never as Markdown.
 - **Limits:** a press on a name asks the folder's commits as Changes' Commits lists them (ListCommits).

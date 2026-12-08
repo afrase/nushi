@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/plaintext"
 )
 
 // commitsQuery asks for a pull request's newest 100 commits, and its
@@ -50,9 +51,9 @@ type commitNode struct {
 
 func (n commitNode) commit() model.GitHubCommit {
 	x := n.Commit
-	cm := model.GitHubCommit{OID: x.OID, Headline: plain(string(x.MessageHeadline), 1024), Committed: x.CommittedDate}
+	cm := model.GitHubCommit{OID: x.OID, Headline: plaintext.Text(string(x.MessageHeadline), 1024), Committed: x.CommittedDate}
 	if a := x.Author; a != nil {
-		cm.AuthorName = plain(string(a.Name), 256)
+		cm.AuthorName = plaintext.Text(string(a.Name), 256)
 		if a.User != nil {
 			cm.Author = a.User.Login
 		}

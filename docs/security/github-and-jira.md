@@ -53,7 +53,7 @@ GitHub's text is rendered as GitHub renders it. A bad renderer could let someone
 
 ### GitHub's plain-text fields
 
-Every field of GitHub's answer that holds someone's words and isn't Markdown is decoded plain (`githubapi.text`). Hidden characters could show the reader one thing while an agent reads another.
+Every field of GitHub's answer that holds someone's words and isn't Markdown is decoded plain (`githubapi.text`, through `internal/plaintext`). Hidden characters could show the reader one thing while an agent reads another.
 
 - **Reads:** these fields:
 
@@ -69,7 +69,8 @@ Every field of GitHub's answer that holds someone's words and isn't Markdown is 
   ```
 
 - **Limits:** no control or format characters, so no bidi mark or tag character hides words from the reader that an agent still reads.
-- **See:** `internal/githubapi`
+- **Limits:** the zero-width joiner and non-joiner stay. They join an emoji's parts and shape Persian and Indic words, and hide nothing.
+- **See:** `internal/githubapi`, `internal/plaintext`
 
 ### GitHub's refusals
 
