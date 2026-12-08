@@ -47,8 +47,9 @@ func TestOfCountsPrivateBytes(t *testing.T) {
 
 // A process the user can't open and ones that aren't there read 0. The
 // one that can't be opened is started here with a DACL that grants nobody
-// anything: the System process (pid 4) isn't one, since an elevated
-// administrator (CI's runner) may open it to query and read its memory.
+// anything, and opened with SeDebugPrivilege off (withoutDebug): CI's
+// runner has it on, and with it a process opens any other, the System
+// process (pid 4) included, whatever its DACL.
 func TestOfUnreadable(t *testing.T) {
 	sd, err := windows.SecurityDescriptorFromString("D:") // an empty DACL
 	testcheck.NoErr(t, err)
@@ -64,15 +65,41 @@ func TestOfUnreadable(t *testing.T) {
 		_ = cmd.Wait()
 	})
 	locked := cmd.Process.Pid
-	if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(locked)); err == nil { //nolint:gosec // a Windows pid is 32-bit
-		_ = windows.CloseHandle(h)
-		t.Fatal("a process whose DACL grants nothing opened: this one has SeDebugPrivilege enabled")
-	}
-	for _, pid := range []int{locked, 0, -1, 1 << 30} {
-		if n := Of(pid); n != 0 {
-			t.Errorf("Of(%d) = %d", pid, n)
+	withoutDebug(t, func(wasOn bool) {
+		if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(locked)); err == nil { //nolint:gosec // a Windows pid is 32-bit
+			_ = windows.CloseHandle(h)
+			t.Fatalf("a process whose DACL grants nothing opened (SeDebugPrivilege was on: %v)", wasOn)
 		}
-	}
+		for _, pid := range []int{locked, 0, -1, 1 << 30} {
+			if n := Of(pid); n != 0 {
+				t.Errorf("Of(%d) = %d", pid, n)
+			}
+		}
+	})
+}
+
+// withoutDebug runs f on this thread with SeDebugPrivilege off, as a
+// process not run as an administrator, or one that didn't turn it on,
+// has it: a copy of the process's token on this thread alone, put back
+// when f returns. f is told whether the process had it on.
+func withoutDebug(t *testing.T, f func(wasOn bool)) {
+	t.Helper()
+	runtime.LockOSThread() // left locked unless it reverts: a goroutine's locked thread ends with it
+	testcheck.NoErr(t, windows.ImpersonateSelf(windows.SecurityImpersonation))
+	defer func() {
+		if windows.RevertToSelf() == nil {
+			runtime.UnlockOSThread()
+		}
+	}()
+	var tok windows.Token
+	testcheck.NoErr(t, windows.OpenThreadToken(windows.CurrentThread(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, true, &tok))
+	defer tok.Close() //nolint:errcheck // a token handle
+	off := windows.Tokenprivileges{PrivilegeCount: 1}
+	testcheck.NoErr(t, windows.LookupPrivilegeValue(nil, windows.StringToUTF16Ptr("SeDebugPrivilege"), &off.Privileges[0].Luid))
+	var was windows.Tokenprivileges
+	var n uint32
+	testcheck.NoErr(t, windows.AdjustTokenPrivileges(tok, false, &off, uint32(unsafe.Sizeof(was)), &was, &n))
+	f(was.PrivilegeCount == 1 && was.Privileges[0].Attributes&windows.SE_PRIVILEGE_ENABLED != 0)
 }
 
 // This process is among its parent's children, the start of each read
