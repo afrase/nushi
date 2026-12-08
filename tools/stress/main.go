@@ -8,12 +8,12 @@
 // working tree, or to -head with -plan. What it selects, package folder
 // by package folder, as this system builds them (GOOS, build tags):
 //
-//   - a test function added or changed in a _test.go file: that test, by
-//     name. A test removed runs nothing, and a comment, an import or
-//     spacing is no change;
-//   - any other declaration in a _test.go file (a helper, a fake, a type,
-//     TestMain), a non-test .go file, or a file in a testdata folder or
-//     embedded: the package's whole suite;
+//   - a .go file, test or not, or a file in a testdata folder or embedded:
+//     the package's whole suite;
+//   - a test function git's diff of the test files adds, or that a hunk of
+//     it is in (its header's function): that test by name too, many more
+//     times, when it is a test at the head. A comment or spacing in a
+//     test file runs the test before it: a few needless runs;
 //   - an end-to-end suite (endToEnd, in changes.go) when a package it
 //     imports itself changed its code. No other importer runs.
 //
@@ -34,7 +34,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"go/build"
 	"io"
 	"math/big"
 	"os"
@@ -42,7 +41,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 )
@@ -132,29 +130,13 @@ func makePlan(ctx context.Context, o options, module string, t times) (plan, str
 		return plan{}, "", fmt.Errorf("no merge base of %s and %s (fetch it?): %w", o.base, headRev, err)
 	}
 	base := strings.TrimSpace(string(out))
-	var paths []string
-	var head tree = diskTree{root: "."}
-	to := "the working tree"
-	if o.head != "" {
-		out, err = r.git("diff", "--no-renames", "--name-only", "-z", base, o.head)
-		head, to = gitTree{repo: r, rev: o.head}, fmt.Sprintf("%.12s", o.head)
-		paths = lines(out)
-	} else {
-		out, err = r.git("diff", "--no-renames", "--name-only", "-z", base)
-		paths = lines(out)
-		if err == nil {
-			out, err = r.git("ls-files", "--others", "--exclude-standard", "-z")
-			paths = append(paths, lines(out)...)
-		}
-	}
+	in, to, err := readChange(r, base, o.head)
 	if err != nil {
 		return plan{}, "", err
 	}
-	slices.Sort(paths)
-	ctxt := build.Default
-	c := changed(side{gitTree{repo: r, rev: base}, newPackages(gitTree{repo: r, rev: base}, ctxt)},
-		side{head, newPackages(head, ctxt)}, slices.Compact(paths), module, endToEnd)
-	from := fmt.Sprintf("changes from %.12s (the merge base with %s) to %s, %d paths, built for %s", base, short(o.base), to, len(paths), ctxt.GOOS)
+	in.module, in.suites = module, endToEnd
+	c := changed(in)
+	from := fmt.Sprintf("changes from %.12s (the merge base with %s) to %s, %d paths, built for %s", base, short(o.base), to, len(in.paths), in.head.ctx.GOOS)
 	return planChange(c, t, o.budget, o.workers), from, nil
 }
 

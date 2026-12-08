@@ -84,7 +84,8 @@ func TestCommand(t *testing.T) {
 
 // A real change to a module of its own: a test with a data race and a test
 // that needs another's state left alone, each in its package. make stress's
-// run finds both, and the command it prints for each fails again.
+// run finds both, by name and in their packages' whole suites, and the
+// command it prints for each fails again.
 func TestStressFindsARaceAndAnOrder(t *testing.T) {
 	dir := t.TempDir()
 	testcheck.Write(t, filepath.Join(dir, "go.mod"), "module example.com/s\n")
@@ -128,7 +129,7 @@ func TestNeedsItClean(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit %d, want 1\n%s%s", code, out, stderr.String())
 	}
-	for _, want := range []string{"FAIL order: TestNeedsItClean", "FAIL race: TestRace", "WARNING: DATA RACE", "stress: FAILED: 2 of 2 packages"} {
+	for _, want := range []string{"FAIL order: TestNeedsItClean", "FAIL race: TestRace", "WARNING: DATA RACE", "stress: FAILED: 4 of 4 packages"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -140,10 +141,15 @@ func TestNeedsItClean(t *testing.T) {
 	data, err := os.ReadFile(report)
 	testcheck.NoErr(t, err)
 	testcheck.NoErr(t, json.Unmarshal(data, &r))
-	if len(r.Failures) != 2 {
+	if len(r.Failures) != 4 {
 		t.Fatalf("report: %s", data)
 	}
+	logs := map[string]bool{}
 	for _, f := range r.Failures {
+		if logs[f.Log] {
+			t.Errorf("two failures share the log %s", f.Log)
+		}
+		logs[f.Log] = true
 		if _, err := os.Stat(f.Log); err != nil {
 			t.Errorf("%s's log: %v", f.Package, err)
 		}
@@ -211,5 +217,27 @@ func TestShort(t *testing.T) {
 	}
 	if got := short("origin/main"); got != "origin/main" {
 		t.Errorf("short = %q", got)
+	}
+}
+
+// A test file git doesn't track yet is new: each of its tests runs by
+// name, beside its package.
+func TestAnUntrackedTestRunsByName(t *testing.T) {
+	dir := t.TempDir()
+	testcheck.Write(t, filepath.Join(dir, "go.mod"), "module example.com/s\n")
+	testcheck.Write(t, filepath.Join(dir, "p", "p.go"), "package p\n")
+	testcheck.Git(t, dir, "init", "-q")
+	testcheck.Git(t, dir, "add", ".")
+	testcheck.Git(t, dir, "commit", "-qm", "base")
+	testcheck.Write(t, filepath.Join(dir, "p", "new_test.go"), "package p\n\nimport \"testing\"\n\nfunc TestOne(t *testing.T) {}\n\nfunc TestTwo(t *testing.T) {}\n")
+	t.Chdir(dir)
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-base", "HEAD", "-plan"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d:\n%s%s", code, stdout.String(), stderr.String())
+	}
+	for _, want := range []string{"p                                package all its tests", "p                                tests   TestOne, TestTwo;"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("plan lacks %q:\n%s", want, stdout.String())
+		}
 	}
 }

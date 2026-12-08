@@ -355,8 +355,8 @@ jobs:
       - if: ${{ !cancelled() }}
         run: go mod tidy -diff
 
-  # The Go tests the change touches, many times (make stress, tools/stress): each test it adds or changes by name, 20
-  # runs at -cpu 1 and 4, and the whole suite of a package whose code, helpers or fixtures it changes, 3 to 10 runs,
+  # The Go tests the change touches, many times (make stress, tools/stress): the whole suite of a package whose code,
+  # tests or fixtures it changes, 3 to 10 runs, and each test it adds or changes by name too, 20 runs at -cpu 1 and 4,
   # with -race, each round in its own shuffled order; e2e too when a package it imports changed. So a flaky or racy
   # test fails on the change that brings it, not later on someone else's push (nushi-review's 2026-12-08 study: 21 of
   # 44 flakes failed within a week of landing). A pull request's whole branch, a push's own commits, as the changes
@@ -372,8 +372,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # The history without its files' contents, as the changes job has it: the base's few changed test files are
-      # fetched as they're read.
+      # The history without its files' contents, as the changes job has it: git's diff fetches the base's few changed
+      # test files.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

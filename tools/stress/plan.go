@@ -132,12 +132,9 @@ func planChange(c change, t times, budget time.Duration, workers int) plan {
 		p.units = append(p.units, u)
 	}
 	for _, dir := range slices.Sorted(maps.Keys(c.named)) {
-		if _, ok := c.whole[dir]; ok || len(c.named[dir]) == 0 {
-			continue
-		}
 		tests := c.named[dir]
 		u := &unit{dir: dir, kind: byName, tests: tests, cpu: namedCPU, each: t.testsSeconds(dir, tests),
-			why: []string{"changed " + strings.Join(tests, ", ")}}
+			why: []string{"added or changed by the diff"}}
 		u.setCount(namedCount)
 		p.units = append(p.units, u)
 	}
@@ -264,12 +261,18 @@ func (p *plan) cuts() []*unit {
 	return us
 }
 
+// shownTests is how many of a unit's tests its line names.
+const shownTests = 4
+
 // what is a unit's selection, short.
 func (u *unit) what() string {
-	if u.kind == byName {
-		return strings.Join(u.tests, ", ")
+	if u.kind != byName {
+		return "all its tests"
 	}
-	return "all its tests"
+	if len(u.tests) > shownTests {
+		return fmt.Sprintf("%s and %d more", strings.Join(u.tests[:shownTests], ", "), len(u.tests)-shownTests)
+	}
+	return strings.Join(u.tests, ", ")
 }
 
 // runs says how many times, and in how many rounds.
