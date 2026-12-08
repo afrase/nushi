@@ -1,6 +1,6 @@
 # 0163. Freehand's MCP servers: written in its config, under its lock
 
-Status: accepted, 2026-12-08; amended the same day: Nushi writes `mcp_servers` itself, under Freehand's lock, rather than through `freehand mcp add` (below). Follows [0021](0021-claude-config-is-the-mcp-source.md), as [0058](0058-antes-mcp-servers-in-its-settings.md) does for Ante.
+Status: accepted, 2026-12-08; amended the same day: Nushi writes `mcp_servers` itself, under Freehand's lock, rather than through `freehand mcp add` (below); and Freehand gets Nushi's tools after all (below). Follows [0021](0021-claude-config-is-the-mcp-source.md), as [0058](0058-antes-mcp-servers-in-its-settings.md) does for Ante.
 
 ## Context
 The request: configure Freehand's MCP servers in Nushi, as Claude's, Ante's and PiG's are. Freehand 0.1.3 keeps your servers under `mcp_servers` in `$FREEHAND_HOME/config.json` (no project's, no session's) and has its own commands for them: `freehand mcp add`, `freehand mcp remove`, `freehand mcp list` and `freehand mcp tools` ([facts](../facts/freehand.md)'s Your MCP servers, checked against the real 0.1.3).
@@ -13,7 +13,7 @@ The first decision had Nushi never write the file and run Freehand's own `freeha
 - **Listing reads the file, not `freehand mcp list`**, whose human text can't say env, headers or `cwd`.
 - **The check is `freehand mcp tools NAME --json`** per server, four at a time, 45 s each, as the chats' `freehand` in an empty temporary folder, its process group bound and what it leaves there killed: connected on exit 0, else failed in Freehand's words, cleared of that server's env and header values and masked as every agent's are. A persistent server isn't checked: Freehand would start its background process outside the check's process group, in the check's temporary folder, and a chat's next call would reuse it. An entry Freehand skips fails, saying so.
 - **Yours only, no off switch, no sign-in**: Freehand has neither; SetOn, Login and Logout are refused. A change reaches new Freehand sessions and a running chat's Reload, as the other agents' do.
-- **Freehand still gets none of Nushi's tools** ([0068](0068-an-agent-opens-a-preview.md)): Freehand calls MCP tools from its `bash` tool without asking, which the page says.
+- **Freehand still gets none of Nushi's tools** ([0068](0068-an-agent-opens-a-preview.md)): Freehand calls MCP tools from its `bash` tool without asking, which the page says. Amended the same day: Freehand gets them after all, by 0068's amendment of 2026-12-08 (a missing ask no longer withholds them), and calls them from its `bash` tool unasked, as it calls your servers.
 
 ## Consequences
 - No token goes on a command line. Nushi is a second writer of Freehand's file, as of Ante's.
