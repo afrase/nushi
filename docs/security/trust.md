@@ -123,6 +123,18 @@ PIG_CODING_AGENT_DIR
 - **Limits:** it finds no `AGENTS.md` or folder of yours to read or name.
 - **See:** [ADR 0039](../adr/0039-our-own-bridge-for-pig.md), [ADR 0078](../adr/0078-pi-and-pig-share-a-bridge.md). Stdin empty since 2026-11-26.
 
+### Freehand
+
+**Freehand has no sandbox and no permission prompts.** Every command its `bash` tool runs executes with your permissions, without asking. A folder brings it nothing until you trust the folder in a terminal `freehand`.
+
+- **Runs:** every `bash` command, without asking.
+- **Reads:** Freehand loads no project configuration, hooks or project MCP servers.
+- **Reads:** `AGENTS.md`, `CLAUDE.md` and project skills only once the folder is trusted in a terminal `freehand`.
+- **Limits:** `freehand acp` never trusts a folder on its own, so Nushi's trust card for it is empty.
+- **Reads:** Nushi lists skills in `$FREEHAND_HOME/skills`, `.freehand/skills` and `.agents/skills`, never following a linked project root.
+- **Reads:** `projects` in `$FREEHAND_HOME/config.json`, to know whether a folder is trusted.
+- **See:** [`internal/freehand`](../../internal/freehand), [`internal/freehandskills`](../../internal/freehandskills), [Freehand facts](../facts/freehand.md).
+
 ### omp
 
 omp loads a project's code without asking. A project's debug adapter config can make it launch a program.

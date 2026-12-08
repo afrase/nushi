@@ -6,6 +6,7 @@ import (
 	"github.com/afrase/nushi/internal/ante"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/codex"
+	"github.com/afrase/nushi/internal/freehand"
 	"github.com/afrase/nushi/internal/mcpserver"
 	"github.com/afrase/nushi/internal/pi"
 )
@@ -42,6 +43,7 @@ func TestSubcommands(t *testing.T) {
 		ante.Command,
 		pi.Pi.Command(),
 		pi.PiG.Command(),
+		freehand.Command,
 		claude.AgentCommand,
 		codex.AgentCommand,
 		mcpserver.Command,

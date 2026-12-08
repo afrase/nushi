@@ -167,7 +167,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// plain one.
 	fake := func(as string) chats.Launch {
 		return launch(func(r io.Reader, w io.Writer) {
-			(&acptest.Agent{History: history, Omp: as == "omp", Opencode: as == "opencode"}).Serve(r, w)
+			(&acptest.Agent{History: history, Omp: as == "omp", Opencode: as == "opencode", Freehand: as == "freehand"}).Serve(r, w)
 		})
 	}
 	anteStore := anteStores(dataDir)
@@ -214,6 +214,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		"opencode": fake("opencode"),
 		"pi":       pis(pi.Pi),
 		"pig":      pis(pi.PiG),
+		"freehand": fake("freehand"),
 	}
 	kinds := []chats.Kind{{Harness: fakeHarness{}, Launch: fake("")}}
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used

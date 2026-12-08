@@ -8,6 +8,7 @@ import (
 	"github.com/afrase/nushi/internal/ante"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/codex"
+	"github.com/afrase/nushi/internal/freehand"
 	"github.com/afrase/nushi/internal/mcpserver"
 	"github.com/afrase/nushi/internal/pi"
 )
@@ -28,6 +29,10 @@ var subcommands = map[string]func() int{
 	},
 	pi.PiG.Command(): func() int { // and PiG
 		pi.PiG.ServeBridge(os.Stdin, os.Stdout, os.Stderr)
+		return 0
+	},
+	freehand.Command: func() int { // and Freehand
+		freehand.ServeBridge(os.Stdin, os.Stdout, os.Stderr)
 		return 0
 	},
 	claude.AgentCommand: func() int { // Claude, through its Go agent (ADR 0066)
