@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// One of internal/features/chats/testdata/pull_calls.json's calls, which
-/// the daemon's pushed_test.go reads too: [item] is the tool call, [opens]
+/// the daemon's pushed_test.go reads too: `item` is the tool call, `opens`
 /// says it links the pull request its output names as one it opened,
-/// [pushes] that it may have pushed the chat's branch.
+/// `pushes` that it may have pushed the chat's branch.
 typedef PullCall = ({Item item, bool opens, bool pushes});
 
 /// The daemon's calls that push or open a pull request, and the ones that
