@@ -452,11 +452,14 @@ func (s *session) next(ctx context.Context, noSteer bool) (*turn, error) {
 // gone to the host (an Interrupt before it stops nothing, and the op then
 // runs), and only while that turn still runs. An Interrupt with nothing
 // to stop, or meant for a turn that has ended, could reach Ante after the
-// next prompt's input and stop that turn; Pi's bridge refuses the same for
-// the same reason (internal/pi's cancel). A turn whose prompt came after
-// the cancel isn't its to stop. seq is where the cancel came among the
-// client's messages: a prompt from before it whose turn hasn't begun is
-// cancelled as it begins (next).
+// next prompt's input and stop that turn; Pi's bridge sends nothing with
+// no turn for the same reason (internal/pi's cancel). A turn whose prompt
+// came after the cancel isn't its to stop: acp-go reads nothing more
+// until a notification's handler returns, so none has begun while this
+// runs, and the seq check only holds that should it change (Pi's bridge
+// leans on it alone). seq is where the cancel came among the client's
+// messages: a prompt from before it whose turn hasn't begun is cancelled
+// as it begins (next).
 func (s *session) cancel(seq uint64) {
 	s.mu.Lock()
 	s.cancelSeq = max(s.cancelSeq, seq)

@@ -42,11 +42,10 @@ func TestCancelRightAfterPrompt(t *testing.T) {
 }
 
 // A Stop that finds nothing to stop (its prompt's turn ended, or hasn't
-// begun: next cancels that) sends Ante nothing, and one that comes before
-// a later prompt never stops that prompt's turn. It used to send an
-// Interrupt anyway, which nothing ordered with the next prompt's input:
-// one that went late stopped the next turn, as Pi's bridge once found
-// (internal/pi's TestStopWithNothingToStop).
+// begun: next cancels that) sends Ante nothing, and the next prompt's
+// turn runs. It used to send an Interrupt anyway, which nothing ordered
+// with the next prompt's input: one that went late stopped the next turn,
+// as Pi's bridge once found (internal/pi's TestStopWithNothingToStop).
 func TestStopWithNothingToStop(t *testing.T) {
 	store := &antetest.Store{Home: t.TempDir(), Waiting: make(chan string, 1)}
 	c := start(t, store)
