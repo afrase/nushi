@@ -335,6 +335,7 @@ Other agents' settings are written only on a switch, one list each. A write that
 - **Limits:**
   - Links in a project are refused; yours are followed.
   - Every file is written through [Settings writes](#settings-writes): a file you locked or a link to nothing is refused, and nothing is written when the switch is as asked already.
+  - A switch is refused, with the list's reason, when the agent's list says it has none (`no_switch`), such as while a file it reads doesn't read.
   - Codex: written as text. The decoded result is checked to be the original with only that change.
   - Pi and PiG: in the folder's file, entries are relative: `-skills/<folder>`.
   - Pi and PiG: every other byte is kept, else refused.

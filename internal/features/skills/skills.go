@@ -237,7 +237,10 @@ func (s *Service) sharedOf(ctx context.Context, name, folder string, lists map[s
 
 // SetSkillOn turns one of agent's skills on or off: source "user",
 // "project" or "shared" (by name), or "builtin" (name empty) for its
-// built-in skills together.
+// built-in skills together. A skill's switch is refused, with the
+// list's why, where the agent's list says it has none (NoSwitch: a
+// settings file that doesn't read, so what the switch would write
+// can't be known), whatever the app shows.
 func (s *Service) SetSkillOn(ctx context.Context, agent, folder, source, name string, on bool) error {
 	ctx = context.WithoutCancel(ctx)
 	if err := absolute(folder); err != nil {
@@ -253,6 +256,9 @@ func (s *Service) SetSkillOn(ctx context.Context, agent, folder, source, name st
 			return b.SetBuiltInOn(ctx, folder, on)
 		}
 	case "user", "project", "shared", "system":
+		if l, _ := r.List(ctx, folder); l.NoSwitch != "" {
+			return errors.New(l.NoSwitch)
+		}
 		return r.SetSkillOn(ctx, folder, source, name, on)
 	case "plugin":
 		return errors.New("a plugin's skills go on and off with their plugin")

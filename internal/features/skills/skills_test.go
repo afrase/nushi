@@ -25,7 +25,7 @@ var _ Refuser = (*fakeReader)(nil)
 
 func (f *fakeReader) List(context.Context, string) (model.Skills, error) {
 	f.listed++
-	return model.Skills{Skills: slices.Clone(f.list.Skills)}, nil
+	return model.Skills{Skills: slices.Clone(f.list.Skills), NoSwitch: f.list.NoSwitch}, nil
 }
 func (f *fakeReader) SetSkillOn(_ context.Context, _, source, name string, on bool) error {
 	*f.calls = append(*f.calls, fmt.Sprintf("%s skill %s %s %v", f.name, source, name, on))
@@ -178,6 +178,26 @@ func TestSetSkillOnGoesBySource(t *testing.T) {
 		t.Error("a relative folder: not refused")
 	}
 	if want := []string{"claude skill user x false", "claude skill project x false", "codex skill shared x false", "builtin false"}; !reflect.DeepEqual(*calls, want) {
+		t.Errorf("calls = %q", *calls)
+	}
+}
+
+// An agent whose list says its skills have no switch (a settings file
+// that doesn't read) is refused with the list's why, and its reader
+// writes nothing; another agent's switch still goes.
+func TestSetSkillOnRefusesWhereTheListHasNoSwitch(t *testing.T) {
+	svc, codex, calls := fakesWithCodex()
+	codex.list.NoSwitch = "config.toml doesn't read"
+	ctx := context.Background()
+	for _, source := range []string{"user", "project", "shared", "system"} {
+		if err := svc.SetSkillOn(ctx, "codex", "/f", source, "mine", false); err == nil || err.Error() != "config.toml doesn't read" {
+			t.Errorf("%s: %v", source, err)
+		}
+	}
+	if err := svc.SetSkillOn(ctx, "claude", "/f", "user", "x", false); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"claude skill user x false"}; !reflect.DeepEqual(*calls, want) {
 		t.Errorf("calls = %q", *calls)
 	}
 }
