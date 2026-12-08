@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/loading.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
@@ -62,6 +63,20 @@ void main() {
   });
 
   loadingTextTests();
+
+  testWidgets("an updated line spins while it's asked, not after", (
+    tester,
+  ) async {
+    Widget line(String words) => themed(
+      Builder(builder: (context) => updatedText(context, words, failed: false)),
+    );
+    for (final words in [loadingWords, 'Updated 3m ago$refreshingWords']) {
+      await tester.pumpWidget(line(words));
+      expect(find.byType(Spinner), findsOneWidget, reason: words);
+    }
+    await tester.pumpWidget(line('Updated 3m ago'));
+    expect(find.byType(Spinner), findsNothing);
+  });
 }
 
 void loadingTextTests() {
