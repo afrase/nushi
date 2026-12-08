@@ -227,7 +227,7 @@ var mcpShapes = map[string]model.MCPShape{
 		Checked: []string{"plugin", "claudeai"}},
 	"ante":     {Scopes: []string{"user"}},
 	"pig":      {Scopes: []string{"user", "project"}, Switch: true, UserSwitch: model.SwitchEverywhere, ProjectShared: true},
-	"freehand": {Scopes: []string{"user"}},
+	"freehand": {Scopes: []string{"user"}, NoSignIn: true},
 }
 
 // What the app goes by instead of an agent's name is each agent's own:
