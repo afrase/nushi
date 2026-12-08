@@ -15,8 +15,8 @@ import (
 // An awake chat holds an image its transcript copy has, past
 // model.SmallImage, as a reference (ADR 0105): its hash, length and
 // pixels, the bytes left to the copy's file. Whatever needs the bytes
-// reads them back (withBytes): GetChatImage, a client that takes images
-// inline, a message sent again, a fork's copy in another chat's folder.
+// reads them back (withBytes): GetChatImage, a message sent again, a
+// fork's copy in another chat's folder.
 // An image the copy doesn't have yet keeps its bytes until it does.
 
 // ErrNoImage is an image asked for by a hash none of the chat's items has.
@@ -169,30 +169,6 @@ func (c *chat) itemsWithBytes(items []model.Item) error {
 		items[i].Images = imgs
 	}
 	return nil
-}
-
-// Inline gives items, the caller's copies of the chat's, the bytes of the
-// images held as references, for a client that takes images inline (it
-// didn't ask for references, ADR 0099). One the copy can't give stays a
-// reference, with a warning: the client shows it failed, and nothing goes
-// as an image's bytes that isn't.
-func (s *Service) Inline(chatID string, items []model.Item) {
-	var c *chat
-	var log *slog.Logger
-	for i := range items {
-		if !slices.ContainsFunc(items[i].Images, func(img model.Image) bool { return img.Data == nil }) {
-			continue
-		}
-		if c == nil {
-			var err error
-			if c, err = s.find(chatID); err != nil {
-				slog.Warn("images not read back: no such chat", "chat", chatID, "err", err)
-				return
-			}
-			log = c.log()
-		}
-		items[i].Images = c.readBack(items[i].Images, items[i].ID, log, "for a client")
-	}
 }
 
 // Image returns the image of one of the chat's items whose bytes hash to

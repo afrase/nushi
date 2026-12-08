@@ -113,7 +113,7 @@ An awake chat holds an image over 64 KB that its copy has by its hash. It reads 
 
 - **Reads:**
   - The file is found by the hash the chat's own item names, and checked for its length.
-  - Read for `GetChatImage`, for a client that takes images inline, for a message sent again and for a fork's copy.
+  - Read for `GetChatImage`, for a message sent again and for a fork's copy. A client that takes images inline gets a held one as a reference, never read back (since 2026-12-09).
 - **Sends:**
   - A message sent again goes to the agent, as it did when first sent.
 - **Limits:**

@@ -137,23 +137,22 @@ func TestAnImageIsHeldAsAReferenceOnceItsCopyHasIt(t *testing.T) {
 	}
 	held("in the copy")
 
-	// What a client that takes images inline gets: each read back.
+	// A snapshot and a page give the large images as references, the
+	// small with their bytes, and Image reads each back whole.
 	whole := func(when string) {
 		t.Helper()
 		snap, err := svc.Get(c.id)
 		testcheck.NoErr(t, err)
-		if !itemWith(t, snap.Items, pasted).Images[0].Ref() {
-			t.Fatalf("%s: the snapshot's image has its bytes: the test shows nothing", when)
+		if imgs := itemWith(t, snap.Items, pasted).Images; !imgs[0].Ref() || !bytes.Equal(imgs[1].Data, small) {
+			t.Errorf("%s: the snapshot's images: %v %v", when, imgs[0].Ref(), imgs[1].Ref())
 		}
-		svc.Inline(c.id, snap.Items)
-		hasBytes(t, when+": a snapshot", itemWith(t, snap.Items, pasted).Images, pasted, small)
-		hasBytes(t, when+": a snapshot", itemWith(t, snap.Items, shot).Images, shot)
 		part, err := svc.Recent(c.id, 1)
 		testcheck.NoErr(t, err)
 		page, _, err := svc.Items(c.id, part.Chat.Items[0].ID, "", 10)
 		testcheck.NoErr(t, err)
-		svc.Inline(c.id, page)
-		hasBytes(t, when+": a page", itemWith(t, page, pasted).Images, pasted, small)
+		if !itemWith(t, page, pasted).Images[0].Ref() {
+			t.Errorf("%s: the page's image has its bytes", when)
+		}
 		for _, want := range [][]byte{pasted, shot, small} {
 			img, err := svc.Image(c.id, ImageHash(want))
 			if err != nil || !bytes.Equal(img.Data, want) {
@@ -281,7 +280,6 @@ func TestAnImageItsCopyLostFailsVisibly(t *testing.T) {
 	}
 	snap, err := svc.Get(c.id)
 	testcheck.NoErr(t, err)
-	svc.Inline(c.id, snap.Items)
 	msg := itemWith(t, snap.Items, shot)
 	if img := msg.Images[0]; !img.Ref() {
 		t.Errorf("an image not read back went as %d bytes", len(img.Data))

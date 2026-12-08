@@ -44,8 +44,8 @@ func (s *server) GetChat(_ context.Context, req *connect.Request[nushiv1.GetChat
 	resp := &nushiv1.GetChatResponse{Chat: chatProto(c.Record), Config: configProto(c.Config),
 		Status: statusProto(c.Status), Seq: c.Seq, Commands: commandsProto(c.Commands), Usage: usageProto(c.Usage),
 		Queue: queueProto(c.Queue, req.Msg.ImageRefs), Older: int32(start)}
-	resp.Items = s.itemsProto(req.Msg.ChatId, c.Items, req.Msg.ImageRefs)
-	resp.Running = s.itemsProto(req.Msg.ChatId, part.Running, req.Msg.ImageRefs)
+	resp.Items = itemsProto(c.Items, req.Msg.ImageRefs)
+	resp.Running = itemsProto(part.Running, req.Msg.ImageRefs)
 	resp.OlderWritten = part.Written
 	return connect.NewResponse(resp), nil
 }
@@ -59,7 +59,7 @@ func (s *server) GetChatItems(_ context.Context, req *connect.Request[nushiv1.Ge
 	if err != nil {
 		return nil, notFound(err)
 	}
-	return connect.NewResponse(&nushiv1.GetChatItemsResponse{Older: int32(start), Items: s.itemsProto(req.Msg.ChatId, items, req.Msg.ImageRefs)}), nil
+	return connect.NewResponse(&nushiv1.GetChatItemsResponse{Older: int32(start), Items: itemsProto(items, req.Msg.ImageRefs)}), nil
 }
 
 // FindInChat counts a query's matches in a chat's items (ADR 0144).

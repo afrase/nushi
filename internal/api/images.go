@@ -24,9 +24,9 @@ const maxChatImage = 32 << 20
 
 // imageProto is an image for the API: inline, or with refs and past
 // refAbove, its hash, length and size in pixels without its bytes. One
-// the chat holds as a reference (ADR 0105) goes so either way: a client
-// without refs had its bytes read back first (inline), and one that
-// couldn't be read comes without them, which the client shows as failed.
+// the chat holds as a reference (ADR 0105) goes so either way: every
+// client since v0.19.2 asks for references, and one from before shows it
+// as failed (ADR 0099).
 func imageProto(img model.Image, refs bool) *nushiv1.ImageData {
 	size := img.Size
 	if img.Data != nil {
@@ -45,14 +45,8 @@ func imageProto(img model.Image, refs bool) *nushiv1.ImageData {
 		Width: int32(w), Height: int32(h)} // imagesize keeps a side under 1<<30
 }
 
-// itemsProto is items, the caller's copies of chatID's, for the API: a
-// client that doesn't take references (refs) has the bytes of the images
-// the chat holds as references read back first (ADR 0105). Every page
-// and snapshot of items goes through it, so none can miss that.
-func (s *server) itemsProto(chatID string, items []model.Item, refs bool) []*nushiv1.Item {
-	if !refs {
-		s.Chats.Inline(chatID, items)
-	}
+// itemsProto is items for the API, with refs as imageProto takes it.
+func itemsProto(items []model.Item, refs bool) []*nushiv1.Item {
 	var out []*nushiv1.Item
 	for i := range items {
 		out = append(out, itemProto(&items[i], refs))

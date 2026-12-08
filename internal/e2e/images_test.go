@@ -49,14 +49,6 @@ func TestImagesAsReferences(t *testing.T) {
 		}
 	}
 
-	// Without the flag: as before, every image whole.
-	plain := mac.get(id)
-	user := plain.Items[0]
-	if len(user.Images) != 2 || !bytes.Equal(user.Images[0].Data, big) || !bytes.Equal(user.Images[1].Data, small) ||
-		user.Images[0].Sha256 != "" || user.Images[0].Size != 0 || user.Images[0].Width != 0 {
-		t.Fatalf("without image_refs: %v", user.Images)
-	}
-
 	// With it: the big one a reference, the small one inline.
 	snap := must(phone.c.GetChat(ctx, connect.NewRequest(&nushiv1.GetChatRequest{ChatId: id, Recent: 80, ImageRefs: true})))
 	checkRefs(t, "GetChat", snap.Items[0].Images, big, small)
@@ -64,12 +56,11 @@ func TestImagesAsReferences(t *testing.T) {
 	last := must(phone.c.GetChat(ctx, connect.NewRequest(&nushiv1.GetChatRequest{ChatId: id, Recent: 1})))
 	page := must(phone.c.GetChatItems(ctx, connect.NewRequest(&nushiv1.GetChatItemsRequest{ChatId: id, Before: last.Items[0].Id, ImageRefs: true})))
 	checkRefs(t, "GetChatItems", page.Items[0].Images, big, small)
-	// A page without the flag: the image the chat holds as a reference
-	// (ADR 0105) read back whole.
+	// A page without the flag (a phone page from before v0.19.2): the
+	// image the chat holds as a reference (ADR 0105) goes as one all the
+	// same, never read back, and the small one inline.
 	page = must(mac.c.GetChatItems(ctx, connect.NewRequest(&nushiv1.GetChatItemsRequest{ChatId: id, Before: last.Items[0].Id})))
-	if imgs := page.Items[0].Images; len(imgs) != 2 || !bytes.Equal(imgs[0].Data, big) || !bytes.Equal(imgs[1].Data, small) {
-		t.Fatalf("GetChatItems without image_refs: %v", imgs)
-	}
+	checkRefs(t, "GetChatItems without image_refs", page.Items[0].Images, big, small)
 
 	// The reference brings the bytes, over the device's API (not macOnly),
 	// from that chat only.
@@ -131,8 +122,10 @@ func checkRefs(t *testing.T, where string, images []*nushiv1.ImageData, big, sma
 }
 
 // An event of an item whose image the chat holds as a reference (ADR
-// 0105) brings its bytes to a client that takes images inline, and one
-// whose copy lost it comes without bytes, never as empty ones.
+// 0105) brings it as one to a client that didn't ask for references too
+// (a phone page from before v0.19.2, which shows it as failed): nothing
+// is read back for it, and one whose copy lost it comes the same way,
+// never as empty bytes.
 func TestAnEventOfAHeldImage(t *testing.T) {
 	ctx := context.Background()
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
@@ -152,10 +145,12 @@ func TestAnEventOfAHeldImage(t *testing.T) {
 	d.hub.Publish(model.Event{ChatID: id, Item: &model.Item{ID: user.Id, Kind: model.UserMessage, Text: "look", Images: []model.Image{held, gone}}})
 	e := mac.waitFor("the item's event", func(e *nushiv1.EventsResponse) bool { return e.GetItem().GetItem().GetId() == user.Id })
 	imgs := e.GetItem().GetItem().Images
-	if len(imgs) != 2 || !bytes.Equal(imgs[0].Data, big) {
-		t.Fatalf("the event's image: %v", imgs)
+	if len(imgs) != 2 {
+		t.Fatalf("the event's images: %v", imgs)
 	}
-	if imgs[1].Sha256 != gone.Hash || len(imgs[1].Data) != 0 {
-		t.Errorf("an image not read back: %d bytes, %q", len(imgs[1].Data), imgs[1].Sha256)
+	for i, want := range []string{chats.ImageHash(big), gone.Hash} {
+		if imgs[i].Sha256 != want || len(imgs[i].Data) != 0 {
+			t.Errorf("image %d: %d bytes, %q, want a reference", i, len(imgs[i].Data), imgs[i].Sha256)
+		}
 	}
 }
