@@ -300,53 +300,66 @@ class _SectionState extends State<_Section> {
         PanelType.inset,
         PanelType.inset,
       ),
-      child: DragTitle(
-        index: w.index,
-        onTap: w.onToggle,
-        held: _menuOpen,
-        radius: 0,
-        // Folded, the title is the whole card, and so is its pressed fill:
-        // the foot's gap is the title's then.
-        padding: EdgeInsets.fromLTRB(_side, 12, _side, w.open ? 6 : 12),
-        card: (context, row) => Container(
-          decoration: cardBox(t),
-          // The title's pressed fill runs to the card's edges and takes
-          // its corners, so the card clips it.
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              row,
-              // The rows end 10 from the card's foot; folded, the title
-              // has as much under it as over it.
-              Disclosure(
-                open: w.open,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(_side, 0, _side, 4),
-                  child: w.body,
-                ),
-              ),
-              if (w.open) const SizedBox(height: 6),
-            ],
-          ),
-        ),
-        title: (context, {required grip}) => Row(
+      // Folded, the title is the whole card, and so is its pressed fill:
+      // the foot's gap is the title's then. It grows to that as the rows
+      // fold, and gives it back as they open, in the fold's own time: at
+      // once, it moved the rows down before they went.
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: w.open ? 6 : 12),
+        duration: reduceMotion(context) ? Duration.zero : Motion.standard,
+        curve: Motion.size,
+        builder: (context, under, _) => _card(t, under),
+      ),
+    );
+  }
+
+  /// The card, its title with [under] below it.
+  Widget _card(Tokens t, double under) {
+    final w = widget;
+    return DragTitle(
+      index: w.index,
+      onTap: w.onToggle,
+      held: _menuOpen,
+      radius: 0,
+      padding: EdgeInsets.fromLTRB(_side, 12, _side, under),
+      card: (context, row) => Container(
+        decoration: cardBox(t),
+        // The title's pressed fill runs to the card's edges and takes
+        // its corners, so the card clips it.
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            w.title,
-            if (w.folds) ...[const SizedBox(width: 2), _Triangle(open: w.open)],
-            const SizedBox(width: 12),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: w.acts && w.trailing != null
-                    ? _action(grip: grip)
-                    : grip
-                    ? const DragGrip()
-                    : w.trailing,
+            row,
+            // The rows end 10 from the card's foot, a gap that folds
+            // with them; folded, the title has as much under it as over
+            // it.
+            Disclosure(
+              open: w.open,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(_side, 0, _side, 10),
+                child: w.body,
               ),
             ),
           ],
         ),
+      ),
+      title: (context, {required grip}) => Row(
+        children: [
+          w.title,
+          if (w.folds) ...[const SizedBox(width: 2), _Triangle(open: w.open)],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: w.acts && w.trailing != null
+                  ? _action(grip: grip)
+                  : grip
+                  ? const DragGrip()
+                  : w.trailing,
+            ),
+          ),
+        ],
       ),
     );
   }
