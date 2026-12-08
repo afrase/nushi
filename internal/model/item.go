@@ -39,13 +39,14 @@ const StoppedBySafeguards = "stopped_by_safeguards"
 // NoticeTurnFailed the agent answering the prompt with an error, and
 // NoticeError anything else that went wrong. A failed reopen's reasons
 // (one notice, which goes once the chat runs): NoticeReopenFailed,
-// NoticeNotReady, NoticeFolderGone, NoticeSessionGone. The marks a merge of the transcript's copy and the agent's
-// replay draws: NoticeCompacted, NoticeHistoryDiffers. Then the agent
-// working on its own after a background task, the chat's branch named or
-// switched, a command the daemon ran in the agent's place, a message the
-// user sent taken back to edit, the agent's own notice and warning
-// (AgentNotice), and the background tasks the agent's last stop cut short,
-// shown as the chat reopens (NoticeUnfinished).
+// NoticeNotReady, NoticeFolderGone, NoticeSessionGone. The marks a merge
+// of the transcript's copy and the agent's replay draws: NoticeCompacted,
+// NoticeHistoryDiffers. Then the agent working on its own after a
+// background task, the chat's branch named or switched, a command the
+// daemon ran in the agent's place, a message the user sent taken back to
+// edit, the agent's own notice and warning (AgentNotice), and the
+// background tasks the agent's last stop cut short, shown as the chat
+// reopens (NoticeUnfinished).
 const (
 	NoticeCancelled       = "cancelled"
 	NoticeRefusal         = "refusal"
