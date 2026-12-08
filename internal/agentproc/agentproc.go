@@ -273,14 +273,20 @@ func (a *Agent) Why() string {
 	case <-time.After(whyWait):
 		return a.stderr.tail.String()
 	}
-	how := "exit " + strconv.Itoa(a.cmd.ProcessState.ExitCode())
-	if sig, ok := killedBy(a.cmd.ProcessState); ok {
-		how = sig
-	}
+	how := endedHow(a.cmd.ProcessState)
 	if line := a.stderr.tail.String(); line != "" {
 		return how + ": " + line
 	}
 	return how
+}
+
+// endedHow is how a process ended, in a few words: "exit 1", or the
+// signal that ended it ("SIGKILL").
+func endedHow(ps *os.ProcessState) string {
+	if sig, ok := killedBy(ps); ok {
+		return sig
+	}
+	return "exit " + strconv.Itoa(ps.ExitCode())
 }
 
 // exited logs the agent's process ending: its exit code or signal, how
