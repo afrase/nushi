@@ -78,6 +78,7 @@ void main() {
         '\x15',
         '\x1b[2K',
         String.fromCharCode(0x202e),
+        String.fromCharCode(0x061c),
       ]) {
         expect(runnableScript('bash', 'ls${hidden}rm -rf ~'), isNull);
       }
