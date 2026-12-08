@@ -298,15 +298,18 @@ The Jira token is in the login keychain as "Nushi Jira". It is sent only over HT
 
 ### A Jira issue's text
 
-An issue's text is written by other people and shown in the app.
+An issue's text is written by other people, shown in the app and given to a chat's agent (`jira_issue`, `jira_transitions`).
 
 - **Limits:** rendered as escaped Markdown, fuzzed.
 - **Limits:** people's names as plain text, control and bidi characters dropped.
+- **Limits:** every one-line field of someone's words is decoded plain, as GitHub's are (`jiracloud.text`, through `internal/plaintext`).
+- **Limits:** that is summaries, statuses', types' and priorities' names, labels, people's names, link relations, remote links' titles, attachments' names, and transitions' and their fields' names.
+- **Limits:** no control or format characters and no line break, so no hidden character or extra line reaches the agent unseen. The zero-width joiner and non-joiner stay.
 - **Limits:** no avatar image fetched.
 - **Limits:** links only http, https or mailto in the daemon's Markdown (`internal/adf`).
 - **Limits:** the app opens only http and https links, in the default browser (`webLink`). A mailto link does nothing.
 - **Limits:** images only from the issue's attachments, through the daemon.
-- **See:** [ADR 0042](../adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md), `internal/adf`, `app/lib/jira/jira_issue.dart`
+- **See:** [ADR 0042](../adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md), `internal/adf`, `internal/jiracloud/text.go`, `app/lib/jira/jira_issue.dart`
 
 ### A chat's Jira tools key
 
