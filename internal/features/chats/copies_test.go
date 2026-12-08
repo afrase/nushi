@@ -412,7 +412,9 @@ func TestShownOnlyNotices(t *testing.T) {
 		{model.NoticeReopenFailed, "reopen_failed", true},
 		{model.NoticeNotReady, "not_ready", true},
 		{model.NoticeFolderGone, "folder_gone", true},
-		{model.NoticeSignIn, "sign_in", true},
+		// v0.52.0-beta.7's sign-in notice, which a copy of its may still
+		// hold: history now, as any notice the daemon doesn't know.
+		{"sign_in", "sign_in", false},
 		{model.NoticeSessionGone, "session_gone", true},
 		{model.NoticeCompacted, "compacted", true},
 		{model.NoticeHistoryDiffers, "history_differs", true},

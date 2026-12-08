@@ -39,8 +39,7 @@ const StoppedBySafeguards = "stopped_by_safeguards"
 // NoticeTurnFailed the agent answering the prompt with an error, and
 // NoticeError anything else that went wrong. A failed reopen's reasons
 // (one notice, which goes once the chat runs): NoticeReopenFailed,
-// NoticeNotReady, NoticeFolderGone, NoticeSessionGone, and the legacy
-// NoticeSignIn. The marks a merge of the transcript's copy and the agent's
+// NoticeNotReady, NoticeFolderGone, NoticeSessionGone. The marks a merge of the transcript's copy and the agent's
 // replay draws: NoticeCompacted, NoticeHistoryDiffers. Then the agent
 // working on its own after a background task, the chat's branch named or
 // switched, a command the daemon ran in the agent's place, a message the
@@ -58,20 +57,16 @@ const (
 	NoticeNotReady        = "not_ready"
 	NoticeFolderGone      = "folder_gone"
 	NoticeSessionGone     = "session_gone"
-	// NoticeSignIn is what 0.52's betas gave a reopen refused for want of a
-	// sign-in, before it was a reopen_failed with options: none is written
-	// now, and a copy of theirs may still hold one (drop it after 0.54).
-	NoticeSignIn         = "sign_in"
-	NoticeCompacted      = "compacted"
-	NoticeHistoryDiffers = "history_differs"
-	NoticeOwnTurn        = "own_turn"
-	NoticeBranchRenamed  = "branch_renamed"
-	NoticeBranchSwitched = "branch_switched"
-	NoticeCommand        = "command"
-	NoticeTakenBack      = "taken_back"
-	NoticeAgent          = "agent_notice"
-	NoticeAgentWarning   = "agent_warning"
-	NoticeUnfinished     = "tasks_unfinished"
+	NoticeCompacted       = "compacted"
+	NoticeHistoryDiffers  = "history_differs"
+	NoticeOwnTurn         = "own_turn"
+	NoticeBranchRenamed   = "branch_renamed"
+	NoticeBranchSwitched  = "branch_switched"
+	NoticeCommand         = "command"
+	NoticeTakenBack       = "taken_back"
+	NoticeAgent           = "agent_notice"
+	NoticeAgentWarning    = "agent_warning"
+	NoticeUnfinished      = "tasks_unfinished"
 )
 
 // AgentNotice is a notice of the agent's own that it sends as message

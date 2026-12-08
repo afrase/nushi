@@ -155,6 +155,31 @@ func TestReadDuplicates(t *testing.T) {
 	}
 }
 
+// A copy v0.52.0-beta.7 wrote may hold the sign-in notice it gave a
+// reopen refused for want of one (status "sign_in", a name the daemon no
+// longer has): it reads as written, beside the rest, and reading leaves
+// the file as it was.
+func TestReadsABetasSignInNotice(t *testing.T) {
+	s, dir := open(t)
+	testcheck.NoErr(t, os.MkdirAll(filepath.Join(dir, "C"), 0o700))
+	lines := `{"item":{"ID":"u1","Kind":1,"Text":"tidy the parser"}}
+{"item":{"ID":"n1","Kind":8,"Text":"Sign in to reopen this chat.","Status":"sign_in"},"after":"u1"}
+{"item":{"ID":"a1","Kind":2,"Text":"Done."},"after":"n1"}
+`
+	file := filepath.Join(dir, "C", itemsFile)
+	testcheck.NoErr(t, os.WriteFile(file, []byte(lines), 0o600))
+	items := read(t, s, "C")
+	if got := ids(items); got != "u1=tidy the parser n1=Sign in to reopen this chat. a1=Done." {
+		t.Fatalf("got %s", got)
+	}
+	if n := items[1]; n.Kind != model.Notice || n.Status != "sign_in" {
+		t.Errorf("the notice: kind %d, status %q", n.Kind, n.Status)
+	}
+	if b, _ := os.ReadFile(file); string(b) != lines {
+		t.Errorf("reading wrote the file: %s", b)
+	}
+}
+
 func TestCutAndDrop(t *testing.T) {
 	s, _ := open(t)
 	add(t, s, "C", "", msg("a", "A"), msg("b", "B"), msg("c", "C"), msg("d", "D"))

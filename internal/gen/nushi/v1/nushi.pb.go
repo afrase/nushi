@@ -109,8 +109,7 @@ const (
 	//   longer has the session, and the chat is kept only for its
 	//   worktree's or scratch folder's work: DeleteChat), or "reopen_failed"
 	//   (ReopenChat tries again; with options, the ways its agent signs in,
-	//   AgentSignIn). "sign_in" is what 0.52's betas gave a reopen refused
-	//   for want of a sign-in, and a kept transcript may still hold one.
+	//   AgentSignIn).
 	// - Where the daemon's copy of the transcript and the agent's replay
 	//   meet (ADR 0047): "compacted" (the agent compacted the conversation
 	//   here; text is its summary) or "history_differs" (the agent's

@@ -49,9 +49,8 @@ type Copies interface {
 }
 
 // reopenNotices are the statuses of a failed reopen's notice: each of
-// failedLocked's reasons, and the legacy NoticeSignIn (a copy of 0.52's
-// betas may hold one; it goes after 0.54).
-var reopenNotices = []string{model.NoticeReopenFailed, model.NoticeNotReady, model.NoticeFolderGone, model.NoticeSignIn}
+// failedLocked's reasons.
+var reopenNotices = []string{model.NoticeReopenFailed, model.NoticeNotReady, model.NoticeFolderGone}
 
 // stateNotices are the statuses of the other notices that are the chat's
 // state: its session gone, and the marks the merge of a copy and the
