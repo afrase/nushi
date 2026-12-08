@@ -127,7 +127,7 @@ func TestTheAppHearsWhatEachAgentHas(t *testing.T) {
 		if a.Expires != expires[a.Name] {
 			t.Errorf("%s: expires %q, want %q", a.Name, a.Expires, expires[a.Name])
 		}
-		if want := a.Name == "ante"; a.McpUserOnly != want {
+		if want := a.Name == "ante" || a.Name == "freehand"; a.McpUserOnly != want {
 			t.Errorf("%s: mcp_user_only %v, want %v", a.Name, a.McpUserOnly, want)
 		}
 	}

@@ -92,8 +92,9 @@ func (s *Service) Add(ctx context.Context, folder, scope, name, config string) e
 }
 
 // replacer is a Config that replaces a server's config in one write
-// (Ante's: one change of its settings file, under its lock), so nothing
-// between a remove and an add can lose the server.
+// (Ante's: one change of its settings file, under its lock; Freehand's:
+// one `freehand mcp add` over the name), so nothing between a remove and
+// an add can lose the server.
 type replacer interface {
 	Replace(ctx context.Context, folder, scope, name, config string) error
 }

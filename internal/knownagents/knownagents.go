@@ -1,7 +1,7 @@
 // Package knownagents is the one table of the agents Nushi runs: each
 // agent's harness (capabilities.go lists what each has) and its facts, as
 // every feature takes them (finding and setting it up, its skills, its
-// trust, its MCP servers: Claude's, Ante's and PiG's). It is wiring, as cmd/nushid is: main builds the
+// trust, its MCP servers: Claude's, Ante's, PiG's and Freehand's). It is wiring, as cmd/nushid is: main builds the
 // features from it, and the e2e tests run its harnesses on fake agents. What
 // each agent does is in its own packages: internal/claude*, internal/codex*,
 // internal/ante* (Ante's bridge too, ADR 0030), internal/omp*,
@@ -33,6 +33,7 @@ import (
 	"github.com/afrase/nushi/internal/features/skills"
 	"github.com/afrase/nushi/internal/features/trust"
 	"github.com/afrase/nushi/internal/freehand"
+	"github.com/afrase/nushi/internal/freehandmcp"
 	"github.com/afrase/nushi/internal/freehandskills"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/omp"
@@ -124,6 +125,9 @@ func All(projects string) []Agent {
 			Harness: freehand.Harness{}, Local: freehand.Harness{},
 			Agent:  agents.Agent{CLI: freehand.CLI, Min: freehand.Min, Tested: freehand.Tested, SignIn: "freehand login"},
 			Skills: freehandskills.Freehand{}, Trust: freehand.Trust{},
+			// Its servers are read from its config.json and changed and
+			// checked by its own `freehand mcp`, run as a chat's would be.
+			MCP: func(run func() (model.AgentRun, error)) mcp.Config { return freehandmcp.Freehand{Run: run} },
 		},
 	}
 	for i := range all {

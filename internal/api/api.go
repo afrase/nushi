@@ -63,7 +63,7 @@ type server struct {
 type Services struct {
 	Chats  *chats.Service
 	Agents *agents.Service
-	MCP    map[string]*mcp.Service // by agent: "claude", "ante"
+	MCP    map[string]*mcp.Service // by agent: "claude", "ante", "pig", "freehand"
 	Skills *skills.Service
 	Terms  *terminals.Service
 	Trust  *trust.Service

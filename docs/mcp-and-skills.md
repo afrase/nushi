@@ -2,11 +2,11 @@
 
 ## MCP servers
 
-Settings › MCP servers (also a chat's ⋯ › MCP servers…, or the palette) lists the servers Claude, Ante and PiG use in a folder, by scope, each with its state.
+Settings › MCP servers (also a chat's ⋯ › MCP servers…, or the palette) lists the servers Claude, Ante, PiG and Freehand use in a folder, by scope, each with its state.
 
 Each agent's servers are under a header of its own: its mark, its name and a summary at the end ("2 servers", "None", or nothing while the first check runs), with each problem in a pill of its state's colour, what failed first ("Couldn’t check", "1 failed", "2 need login", "1 waiting for approval", "Folder not trusted"). Where they don't all fit, the count goes first, then the last pills into one saying how many more ("2 more"), which names them on hover. A click on the header folds that agent's groups away, the header staying under the pointer (at the page's end the room left stays, blank, until you scroll up); the app remembers which agents are folded (`mcpFolded` in `app.json`), and the summary stays the same folded, so a failure still shows. With only one agent on the page its header stays but doesn't fold.
 
-**Switches.** Claude's user, project and local servers each have a switch, "in this project" (PiG's are below; Ante has none):
+**Switches.** Claude's user, project and local servers each have a switch, "in this project" (PiG's are below; Ante and Freehand have none):
 
 - A **project** server's switch approves or rejects its `.mcp.json` entry, in the project's `.claude/settings.local.json`.
 - A **user or local** server is turned off as `/mcp` does it in a terminal, by Claude itself, so the terminal sees it too ([ADR 0050](adr/0050-mcp-servers-off-through-claudes-own-toggle.md)).
@@ -30,6 +30,15 @@ A server that's off stays listed, dimmed. A running chat keeps its servers until
 - The switch is PiG's own `enabled`, written in the file that has the server, and only when you flip it: on one of yours, "in every folder", in your own `mcp.json` (for you only, no trust needed); on a project server, "in this project", in the folder's `.pig/mcp.json`, which everyone on the repository shares. Nushi writes no override entries; where a trusted folder's file overrides one of yours, that row shows what holds there, its switch greyed out in its place with no words beside it, and a line under the row says why ("Set by this folder's .pig/mcp.json").
 - **Check again** runs `pig mcp list --json` in the folder, which starts every server. **Log in** and **⋯ › Log out** run `pig mcp login` and `pig mcp logout`; PiG keeps the token.
 - A change applies to new PiG sessions, or a running chat's Reload.
+
+**Freehand's servers** are listed under Freehand (Add server ▾ › For Freehand…) ([ADR 0162](adr/0162-freehands-mcp-servers-through-its-own-command.md), [facts](facts/freehand.md)):
+
+- Yours only, since Freehand reads no project's. They're kept in `~/.freehand/config.json` (or `$FREEHAND_HOME`), which Nushi only reads: Add, Edit and Remove run Freehand's own `freehand mcp add` and `freehand mcp remove`, so the write is Freehand's.
+- stdio or HTTP; Freehand doesn't speak SSE. A persistent server (`"persistent": true`, in Edit as JSON) keeps that key through an edit. A key Freehand's add can't write (a `cwd` added by hand) is refused with a note to change it in `config.json`.
+- No switch, since Freehand has no off: remove one instead. No sign-in: an HTTP server takes static headers, and `${NAME}` in an env or header value is filled in from the environment at each call, by Freehand.
+- **Check again** runs `freehand mcp tools <name> --json` for each server, which starts it or posts to its URL and stops it again. A persistent server shows "Not checked": a check would leave Freehand's background process running.
+- Freehand calls MCP tools from its `bash` tool, without asking first.
+- A change applies to new Freehand sessions, or a running chat's Reload.
 
 **The other agents' servers** aren't listed: change them with the agent itself.
 

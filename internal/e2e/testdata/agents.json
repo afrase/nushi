@@ -94,8 +94,18 @@
   {
     "name": "freehand",
     "title": "Freehand",
-    "mcpUserOnly": false,
-    "mcpShape": null,
+    "mcpUserOnly": true,
+    "mcpShape": {
+      "scopes": [
+        "user"
+      ],
+      "offSwitch": false,
+      "approval": false,
+      "sse": false,
+      "userSwitch": "MCP_USER_SWITCH_UNSPECIFIED",
+      "checkedScopes": [],
+      "projectSwitchShared": false
+    },
     "signIn": "freehand login",
     "expires": ""
   }
