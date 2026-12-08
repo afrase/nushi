@@ -131,6 +131,7 @@ Nushi reads Freehand's server list and runs Freehand's own commands to change an
   - Each runs in an empty temporary folder, removed after. So it reads nothing of a chat's folder.
   - It isn't gated by the trust card, since it runs in that empty folder.
   - Each is bound to its process group: a change at most 30 s, a check at most 45 s a server.
+  - What is left in that group when `freehand` exits is killed. Freehand stops only a server's own process, not what a wrapper (`npx`, `sh -c`) started.
   - Freehand itself writes `config.json`, under its own lock and atomically.
   - A name sent to change must be letters, digits, `-` and `_`, not starting with `-`; a new one starts with a letter or digit.
   - The name goes as one argument, never after `--`. A listed name starting with `-` isn't checked.

@@ -234,9 +234,9 @@ const maxSaid = 64 << 10
 
 // freehand runs `freehand <args>` as the chats' freehand, with their
 // environment, in an empty temp folder (nothing of a chat's folder is
-// read), its group killed when ctx ends; it returns whether it ran, what
-// it said on stderr and how it ended. Its stdout, which echoes a
-// server's command and arguments, is dropped.
+// read), its group killed when ctx ends or it exits; it returns whether
+// it ran, what it said on stderr and how it ended. Its stdout, which
+// echoes a server's command and arguments, is dropped.
 func (f Freehand) freehand(ctx context.Context, args ...string) (ran bool, said string, err error) {
 	if f.Run == nil {
 		return false, "", errors.New("Freehand isn't set up")
@@ -256,6 +256,14 @@ func (f Freehand) freehand(ctx context.Context, args ...string) (ran bool, said 
 	var stderr capped
 	cmd.Stdout, cmd.Stderr = io.Discard, &stderr
 	err = cmd.Run()
+	if cmd.Process != nil {
+		// Freehand stops only a server's own process, so what a wrapper
+		// started (npx's node, a shell's children) is still in the group:
+		// it goes now. The group outlives its leader while it has a
+		// process, so its id isn't another's. On Windows, where Freehand
+		// needs WSL2, Kill after the run finds nothing.
+		_ = procgroup.Kill(cmd.Process)
+	}
 	return true, string(stderr.b), err
 }
 

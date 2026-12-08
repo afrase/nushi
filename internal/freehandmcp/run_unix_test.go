@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -215,6 +217,30 @@ echo "fs: server said: bad token `+"tok_"+"fs0123456789"+`" >&2; exit 1`)
 		if s.Name == "fs" && s.Detail != "server said: bad token ••••" {
 			t.Errorf("fs: %q", s.Detail)
 		}
+	}
+}
+
+// What a server's wrapper left running once freehand exited (Freehand
+// stops only its own child: docs/facts/freehand.md) ends with the check.
+func TestACheckLeavesNothingRunning(t *testing.T) {
+	home(t, `{"mcp_servers": {"wrapped": {"command": "wrapper-mcp"}}}`)
+	f, _ := stub(t, `sleep 30 </dev/null >/dev/null 2>&1 &
+echo $! > "$FH_LOG/left"
+echo '[]'`)
+	got, err := f.Check(t.Context(), "/")
+	testcheck.NoErr(t, err)
+	if len(got) != 1 || got[0].State != "connected" {
+		t.Fatalf("got %+v", got)
+	}
+	run, _ := f.Run()
+	i := slices.IndexFunc(run.Env, func(kv string) bool { return strings.HasPrefix(kv, "FH_LOG=") })
+	b, err := os.ReadFile(filepath.Join(strings.TrimPrefix(run.Env[i], "FH_LOG="), "left"))
+	testcheck.NoErr(t, err)
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	testcheck.NoErr(t, err)
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if !testcheck.Eventually(func() bool { return syscall.Kill(pid, 0) != nil }) {
+		t.Error("the server's process outlived the check")
 	}
 }
 
