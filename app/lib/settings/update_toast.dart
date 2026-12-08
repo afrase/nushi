@@ -166,15 +166,13 @@ class _UpdateToastState extends State<UpdateToast> {
     Widget update(String cask, {required bool again}) => ListenableBuilder(
       listenable: _install,
       builder: (context, _) => Button(
-        label: installing
-            ? 'Updating…'
-            : again
-            ? 'Retry'
-            : 'Update',
-        // Update and Retry keep their width as they read Updating…, so
-        // Release notes stays put; Retry is where Update is, so a retry
-        // reads as the update did.
-        roomFor: const ['Updating…', 'Update'],
+        label: again ? 'Retry' : 'Update',
+        // Update and Retry keep their width as they read Updating… after
+        // its spinner, so Release notes stays put; Retry is where Update
+        // is, so a retry reads as the update did.
+        roomFor: const ['Update'],
+        runningLabel: 'Updating…',
+        running: installing,
         kind: again ? ButtonKind.secondary : ButtonKind.primary,
         tooltip: installing ? '' : 'Runs “${brewUpgrade(cask)}”',
         onPressed: installing || _install.value

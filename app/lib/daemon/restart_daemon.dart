@@ -21,8 +21,9 @@ class RestartDaemonButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Button(
-    label: daemon.restarting ? 'Restarting…' : label,
-    roomFor: ['Restarting…', label],
+    label: label,
+    runningLabel: 'Restarting…',
+    running: daemon.restarting,
     kind: kind,
     onPressed: daemon.restarting
         ? null

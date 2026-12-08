@@ -431,8 +431,9 @@ class _FormState extends State<_Form> {
               Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
               const SizedBox(width: 8),
               Button(
-                label: _saving ? 'Saving…' : (_editing ? 'Save' : 'Add'),
-                roomFor: const ['Saving…'],
+                label: _editing ? 'Save' : 'Add',
+                runningLabel: 'Saving…',
+                running: _saving,
                 kind: ButtonKind.primary,
                 onPressed: _saving ? null : _save,
               ),

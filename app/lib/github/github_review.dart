@@ -203,8 +203,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           onPressed: _busy ? null : () => Navigator.pop(context, false),
         ),
         Button(
-          label: _busy ? 'Submitting…' : 'Submit review',
-          roomFor: const ['Submitting…', 'Submit review'],
+          label: 'Submit review',
+          runningLabel: 'Submitting…',
+          running: _busy,
           kind: ButtonKind.primary,
           onPressed: _busy ? null : _submit,
         ),

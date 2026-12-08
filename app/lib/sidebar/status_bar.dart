@@ -180,9 +180,11 @@ String bytes(int n) => n >= 1000 << 20
     ? '${(n / (1 << 30)).toStringAsFixed(1)} GB'
     : '${(n / (1 << 20)).round()} MB';
 
-/// Every label the memory menu's buttons can show: each button keeps room
-/// for all of them.
-const _actions = ['Sleep', 'Restart', 'Restarting…'];
+/// Every label the memory menu's buttons can show at rest, and the one
+/// shown after a spinner while the daemon restarts: each button keeps
+/// room for all of them.
+const _actions = ['Sleep', 'Restart'];
+const _restarting = 'Restarting…';
 
 /// A row of the memory menu, a menu row's height (`docs/design.md`).
 const _rowHeight = 30.0;
@@ -215,8 +217,17 @@ class _MemoryButton extends StatelessWidget {
     // numbers line up; when none has, the numbers end at the menu's edge.
     final restarts = native.install.restartsDaemon;
     final anyAction = restarts || chats.any((e) => e.$1.canSleep);
-    Widget button(String label, VoidCallback? onPressed) =>
-        Button(label: label, roomFor: _actions, onPressed: onPressed);
+    Widget button(
+      String label,
+      VoidCallback? onPressed, {
+      bool running = false,
+    }) => Button(
+      label: label,
+      roomFor: _actions,
+      runningLabel: _restarting,
+      running: running,
+      onPressed: onPressed,
+    );
     Widget row(Widget name, int n, {ChatState? chat, Widget? action}) {
       final act =
           action ??
@@ -280,10 +291,11 @@ class _MemoryButton extends StatelessWidget {
             m.daemon.toInt(),
             action: restarts
                 ? button(
-                    daemon.restarting ? 'Restarting…' : 'Restart',
+                    'Restart',
                     daemon.restarting
                         ? null
                         : () => restartDaemonAsking(context, daemon),
+                    running: daemon.restarting,
                   )
                 : null,
           ),

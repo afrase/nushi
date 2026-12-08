@@ -277,8 +277,9 @@ abstract class _PullEdit<T extends StatefulWidget> extends State<T> {
         onPressed: saving ? null : cancel,
       ),
       Button(
-        label: saving ? 'Saving…' : 'Save',
-        roomFor: const ['Saving…'],
+        label: 'Save',
+        runningLabel: 'Saving…',
+        running: saving,
         hint: part == PullPart.description ? cmdEnterLabel : '',
         kind: ButtonKind.primary,
         onPressed: saving ? null : save,
@@ -500,8 +501,9 @@ class _PullTitleState extends _PullEdit<PullTitle> {
               onPressed: saving ? null : cancel,
             ),
             Button(
-              label: saving ? 'Saving…' : 'Save',
-              roomFor: const ['Saving…'],
+              label: 'Save',
+              runningLabel: 'Saving…',
+              running: saving,
               kind: ButtonKind.primary,
               onPressed: saving ? null : save,
             ),

@@ -87,9 +87,10 @@ void main() {
         fake.emit(EventsResponse(update: found));
         await tester.pumpAndSettle();
         expect(toastButtons(tester), buttons, reason: kind);
+        // Updating: the line's and the button's (its words after one).
         expect(
           find.byType(Spinner),
-          kind == 'updating' ? findsOneWidget : findsNothing,
+          kind == 'updating' ? findsNWidgets(2) : findsNothing,
         );
         await expectLater(
           updateToast,
@@ -122,9 +123,10 @@ void main() {
     await tester.pump();
     expect(fake.calls.whereType<InstallUpdateRequest>(), hasLength(1));
     expect(find.text('Updating to Nushi 0.1.17…'), findsOneWidget);
+    // The line's spinner, and the button's before Updating….
     expect(
       find.descendant(of: updateToast, matching: find.byType(Spinner)),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     final busy = tester.widget<Button>(
       find.widgetWithText(Button, 'Updating…'),
@@ -223,7 +225,7 @@ void main() {
           in find
               .descendant(of: updateToast, matching: find.byType(Button))
               .evaluate()) {
-        final label = (b.widget as Button).label;
+        final label = (b.widget as Button).shownLabel;
         final r = tester.getRect(find.byWidget(b.widget));
         expect(card.contains(r.topLeft), isTrue, reason: '$state: $label');
         expect(

@@ -76,7 +76,7 @@ List<String> toastButtons(WidgetTester tester) => [
   for (final b in tester.widgetList<Button>(
     find.descendant(of: updateToast, matching: find.byType(Button)),
   ))
-    b.label,
+    b.shownLabel,
 ];
 
 Future<Daemon> openWithUpdate(

@@ -426,8 +426,9 @@ class _DeleteDialogState extends State<_DeleteDialog> {
         FutureBuilder(
           future: _plan,
           builder: (context, snap) => Button(
-            label: _deleting ? 'Deleting…' : 'Delete',
-            roomFor: const ['Deleting…'],
+            label: 'Delete',
+            runningLabel: 'Deleting…',
+            running: _deleting,
             kind: ButtonKind.destructive,
             onPressed: snap.hasData && !_deleting ? _delete : null,
           ),
