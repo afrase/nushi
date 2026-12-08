@@ -51,6 +51,7 @@ On 2026-12-08 the real agy 1.5.25 ran under a dev daemon of this branch (`NUSHI_
 - A new agy process adds a notice to the first prompt of a session it loaded, even with nothing running: a user part after the prompt, `<SYSTEM_MESSAGE>` "[Notice] All your subagents and background tasks have been stopped due to server restart…". The model reads it; Nushi shows nothing of it.
 - agy's text after a tool call starts with "\n\n" (Markdown drops it).
 - The made-up key was in no file of the data folder or the home, nor in Nushi's log.
+- Again after the review fixes, the same way (one daemon, one chat, real agy 1.5.25 on the fake model): the trust card listed a `_agent/hooks.json`, and its hook ran at the first prompt; a `hooks.json` put into agy's folder in the data folder before the start was gone after it, the folder `0500`, and its hook never ran; an edit's prompt and its call read `Edit notes.txt`; the Sessions list with the chat running started no agy (no new process, no new agy log); a stop while an allowed `sleep 121` ran ended the call failed and the turn `Stopped`, the chat idle, no `sleep` left; in Accept edits a `write_file` into agy's folder asked nothing and failed (`mkdir …: permission denied`), the folder still empty.
 
 ## Several processes on one home (seen; agy issue 1872)
 
