@@ -268,7 +268,7 @@ func TestListEditNeedsALine(t *testing.T) {
 			[]string{"one: one/stop.go Bridge.cancel"}},
 		{"a sibling gone", "  one: one/stop.go stop Bridge.cancel\n", "  three: two/stop.go stop\n",
 			[]string{"twins: stop: the change takes this out", "      one\n"}},
-		{"the group gone", testList[:strings.Index(testList, "lint:")], "",
+		{"the group gone", strings.SplitAfter(testList, "two/turn.go next\n")[0], "",
 			[]string{"twins: stop: the change takes this out", "the group"}},
 		{"a whole file narrowed", "darwin: sys/k_darwin.go", "darwin: sys/k_darwin.go k",
 			[]string{"twins: keys: the change takes this out", "darwin: sys/k_darwin.go (the whole file)"}},
