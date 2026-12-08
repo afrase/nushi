@@ -230,10 +230,14 @@ class _FormState extends State<_Form> {
     final untrusted = list.folderTrusted == false
         ? ' $title loads it once you trust this folder.'
         : '';
+    final calls = switch (agentWords(list.agent).mcpCalls) {
+      final c? => ' $c',
+      null => '',
+    };
     final where = switch (_scope) {
       _ when userOnly =>
         'Yours, in every folder: $title reads no project’s MCP servers, so '
-            'there’s no other scope.',
+            'there’s no other scope.$calls',
       'user' => 'Yours, in every folder.',
       'project' =>
         'In ${agentWords(list.agent).mcpProjectFile ?? 'the repository’s '

@@ -142,7 +142,12 @@ class _Lists extends StatelessWidget {
 /// else each scope [_shows] in its shape's order.
 List<Widget> _groups(McpServers list) => [
   if (list.userOnly)
-    _Group(list, 'user', 'User', McpView.userOnlyAbout(agentTitle(list.agent)))
+    _Group(
+      list,
+      'user',
+      'User',
+      _withCalls(McpView.userOnlyAbout(agentTitle(list.agent)), list.agent),
+    )
   else
     for (final scope in scopes.keys)
       if (_shows(list, scope))
@@ -153,6 +158,7 @@ List<Widget> _groups(McpServers list) => [
             title,
             switch (scope) {
               'plugin' => _withPluginCommand(about, list.agent),
+              'user' => _withCalls(about, list.agent),
               _ => about,
             },
           ),
@@ -177,6 +183,14 @@ String _withPluginCommand(String about, String agent) => switch (agentWords(
   final command? => '$about Add them with $command in ${agentTitle(agent)}.',
   null => about,
 };
+
+/// [about] with how [agent] calls its servers' tools, where that isn't as
+/// tools of its own ([agentWords]' mcpCalls: Freehand's bash tool).
+String _withCalls(String about, String agent) =>
+    switch (agentWords(agent).mcpCalls) {
+      final calls? => '$about $calls',
+      null => about,
+    };
 
 /// One scope's servers, under its heading.
 class _Group extends StatelessWidget {
