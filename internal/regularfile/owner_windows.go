@@ -23,11 +23,22 @@ func Owner(f *os.File, _ fs.FileInfo) (links uint64, mine, ok bool) {
 	if err != nil {
 		return 0, false, false
 	}
-	owner, _, err := sd.Owner()
-	if err != nil {
+	mine, ok = ownedByMe(sd)
+	if !ok {
 		return 0, false, false
 	}
-	return uint64(info.NumberOfLinks), isMe(owner), true
+	return uint64(info.NumberOfLinks), mine, true
+}
+
+// ownedByMe says whether sd's owner is the daemon's user (isMe); ok is
+// false when sd names no owner, which GetSecurityDescriptorOwner gives as
+// a nil SID without an error, and which EqualSid mustn't be handed.
+func ownedByMe(sd *windows.SECURITY_DESCRIPTOR) (mine, ok bool) {
+	owner, _, err := sd.Owner()
+	if err != nil || owner == nil {
+		return false, false
+	}
+	return isMe(owner), true
 }
 
 // isMe says sid is this process's user, or an enabled group of its token

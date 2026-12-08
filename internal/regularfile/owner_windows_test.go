@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"golang.org/x/sys/windows"
+
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -31,5 +33,22 @@ func TestOwnerWindows(t *testing.T) {
 		if !ok || mine != c.mine || c.links != 0 && links != c.links || links == 0 {
 			t.Errorf("%s: %d links, mine %v, ok %v", c.path, links, mine, ok)
 		}
+	}
+}
+
+// A descriptor with no owner (some volumes and redirectors give one) can't
+// say, so the file opens read-only; one owned by the process's user is
+// the user's.
+func TestOwnedByMeWindows(t *testing.T) {
+	sd, err := windows.NewSecurityDescriptor()
+	testcheck.NoErr(t, err)
+	if mine, ok := ownedByMe(sd); mine || ok {
+		t.Errorf("no owner: mine %v, ok %v", mine, ok)
+	}
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, sd.SetOwner(user.User.Sid, false))
+	if mine, ok := ownedByMe(sd); !mine || !ok {
+		t.Errorf("the user's: mine %v, ok %v", mine, ok)
 	}
 }
