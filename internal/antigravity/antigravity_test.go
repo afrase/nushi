@@ -1,0 +1,116 @@
+package antigravity
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+var harness Harness
+
+func TestInfo(t *testing.T) {
+	want := model.HarnessInfo{
+		Name: "antigravity", Title: "Antigravity", Resume: "agy --resume",
+		NamesSessions: true, OtherSuffix: "_other", OtherNotes: model.NotesOnAll,
+	}
+	if got := harness.Info(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// The errors are agy 1.5.25's own: session/load and session/fork of an
+// unknown id, and session/resume's, which chats don't send.
+func TestGone(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{
+		{fmt.Errorf("session/load: %w", &acp.Error{Code: acp.ErrorCodeResourceNotFound, Message: "Session not found: 3f2a9c1e-0000-4000-8000-000000000001"}), true},
+		{&acp.Error{Code: acp.ErrorCodeInternalError, Message: "Failed to read session 3f2a; retry, or load it with session/load"}, false},
+		{&acp.Error{Code: acp.ErrorCodeAuthenticationRequired, Message: "Authentication required"}, false},
+		{&acp.Error{Code: acp.ErrorCodeResourceNotFound, Message: "Resource not found"}, false},
+		{errors.New("Session not found"), false},
+		{nil, false},
+	} {
+		if got := harness.Gone(c.err); got != c.want {
+			t.Errorf("Gone(%v) = %v", c.err, got)
+		}
+	}
+}
+
+// agy's self-update is off unless the user's environment says.
+func TestEnviron(t *testing.T) {
+	env := []string{"PATH=/bin"}
+	if got := Environ(env); !slices.Equal(got, []string{"PATH=/bin", NoUpdate + "=true"}) || len(env) != 1 {
+		t.Errorf("got %v, env %v", got, env)
+	}
+	own := []string{NoUpdate + "=false"}
+	if got := Environ(own); !slices.Equal(got, own) {
+		t.Errorf("the user's value: got %v", got)
+	}
+}
+
+// A file tool's title is the path as the chat shows it, not relative to
+// the folder agy runs in; other titles stay agy's.
+func TestToolCallTitles(t *testing.T) {
+	for _, c := range []struct {
+		title string
+		paths []string
+		want  string
+	}{
+		{"File ../../../work/notes.txt", []string{"notes.txt"}, "File notes.txt"},
+		{"File ../../elsewhere/b.txt", []string{"/elsewhere/b.txt"}, "File /elsewhere/b.txt"},
+		{"File notes.txt", nil, "File notes.txt"},
+		{"File a.txt", []string{"a.txt", "b.txt"}, "File a.txt"},
+		{"echo hi", []string{"x.txt"}, "echo hi"},
+		{"Run update_steps", nil, "Run update_steps"},
+	} {
+		it := model.Item{Kind: model.ToolCall, Title: c.title, Paths: c.paths}
+		if own := harness.ToolCall(&it, nil, nil); own || it.Title != c.want {
+			t.Errorf("%q %v: %q, own %v", c.title, c.paths, it.Title, own)
+		}
+	}
+}
+
+// Start runs `agy acp --disable-telemetry` in an empty folder of Nushi's
+// own, with self-update off, never in the daemon's folder itself.
+func TestStart(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a sh script")
+	}
+	dir, bin := t.TempDir(), t.TempDir()
+	out := filepath.Join(bin, "out")
+	cli := filepath.Join(bin, "agy")
+	testcheck.NoErr(t, os.WriteFile(cli, []byte("#!/bin/sh\n{ echo \"$*\"; pwd -P; echo \"$"+NoUpdate+"\"; } > \""+out+"\"\n"), 0o700))
+	a, err := harness.Start(dir, model.AgentRun{CLI: cli, Env: []string{"PATH=/usr/bin:/bin"}}, acp.UnimplementedClient{}, nil)
+	testcheck.NoErr(t, err)
+	t.Cleanup(func() { _ = a.Close() })
+	<-a.Done()
+	got, err := os.ReadFile(out)
+	testcheck.NoErr(t, err)
+	work, _ := filepath.EvalSymlinks(WorkDir(dir))
+	if want := "acp --disable-telemetry\n" + work + "\ntrue\n"; string(got) != want {
+		t.Errorf("ran as\n%s\nwant\n%s", got, want)
+	}
+	if fi, err := os.Stat(WorkDir(dir)); err != nil || fi.Mode().Perm() != 0o700 || !strings.HasPrefix(WorkDir(dir), dir) {
+		t.Errorf("its folder: %v, %v", fi, err)
+	}
+}
+
+func TestFolders(t *testing.T) {
+	home := t.TempDir()
+	if got := AppDataDir(home); got != filepath.Join(home, ".gemini", "antigravity-cli") {
+		t.Errorf("AppDataDir = %s", got)
+	}
+}

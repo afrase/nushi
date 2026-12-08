@@ -1,0 +1,133 @@
+// Package antigravity knows what Google's Antigravity CLI (agy 1.5.25,
+// `agy acp`) does beyond ACP: how to start it, and its quirks, as its
+// Harness; the chats feature, which knows nothing of agy, takes that
+// through its interfaces. What it does, as seen on a fake model (nothing
+// here was run against Google's own models or an account), is in
+// docs/facts/antigravity.md.
+package antigravity
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/agentproc"
+	"github.com/afrase/nushi/internal/model"
+)
+
+// Harness is agy as Nushi runs it, for the chats feature's interfaces.
+// Nothing here reads agy's files.
+type Harness struct{}
+
+// Info is what Harness is. agy titles a session itself with a model call
+// of its own during the first turn (NamesSessions). A question's free-text
+// field is `q<N>_other`, and agy reads its text as a note after the pick,
+// one choice or several ("A1: Red, <note>"). It takes no lock on a
+// session (two processes loaded and prompted one), so no OneWriter; a
+// moved chat isn't offered, since a fork into another folder wasn't seen.
+func (Harness) Info() model.HarnessInfo {
+	return model.HarnessInfo{
+		Name: "antigravity", Title: "Antigravity", Resume: "agy --resume",
+		NamesSessions: true,
+		OtherSuffix:   "_other",
+		OtherNotes:    model.NotesOnAll,
+	}
+}
+
+// CLI is agy's program; Min the oldest Nushi takes, the one it was built
+// against (no older agy was run).
+const (
+	CLI = "agy"
+	Min = "1.5.25"
+)
+
+// Tested are the agy versions Nushi was run with (on a fake model).
+var Tested = []string{"1.5.25"}
+
+// NoSignIn are the sign-in methods agy offers that Nushi doesn't (ADR
+// 0145): its Gemini API key ("gemini-api-key") and Agent Platform's
+// Application Default Credentials ("agent-platform"). Each signs in only
+// the process asked, from a key or settings in its environment: a
+// sign-in process of Nushi's would succeed and the chat's own process
+// would still be signed out. The two browser logins ("oauth-personal",
+// "oauth-business") stay: agy opens the browser and waits on its own.
+var NoSignIn = []string{"gemini-api-key", "agent-platform"}
+
+// NoUpdate is the variable that keeps agy from updating itself, set in
+// the environment of each agy Nushi starts unless the user's sets it.
+const NoUpdate = "AGY_CLI_DISABLE_AUTO_UPDATE"
+
+// WorkDir is the folder agy runs in, in dir (the daemon's folder): an
+// empty one of Nushi's own. agy lists its process's folder as a second
+// workspace of every session it opens there, and Start isn't told the
+// chat's folder, so the daemon's own folder would be that workspace.
+func WorkDir(dir string) string { return filepath.Join(dir, "antigravity") }
+
+// Start starts the user's agy (r's CLI) as an ACP agent, with telemetry
+// off and no self-update (NoUpdate), in WorkDir and r's environment (the
+// login shell's, ADR 0048), its stderr to log. Both are per process: agy
+// reads its own settings, sign-in and conversations (~/.gemini); Nushi
+// never writes them.
+//
+// It is stopped as other agents are, its input closed: agy exits at once
+// and kills a foreground command. A command it started as a daemon leads
+// a process group of its own and outlives it (docs/facts/antigravity.md).
+func (Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slog.Logger) (*agentproc.Agent, error) {
+	work := WorkDir(dir)
+	if err := os.MkdirAll(work, 0o700); err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(r.CLI, "acp", "--disable-telemetry") //nolint:gosec,noctx // lives until Stop or Close, not a context; the agy found on PATH
+	cmd.Dir, cmd.Env = work, Environ(r.Env)
+	return agentproc.Start(cmd, client, log)
+}
+
+// Environ is env, the user's agent environment, with NoUpdate on unless
+// env sets it, so a user's own value stands.
+func Environ(env []string) []string {
+	env = slices.Clone(env)
+	for _, kv := range env {
+		if k, _, _ := strings.Cut(kv, "="); k == NoUpdate {
+			return env
+		}
+	}
+	return append(env, NoUpdate+"=true")
+}
+
+// GeminiDir is agy's folder for a user whose home folder is home
+// (`--gemini-dir`'s default): its config, skills and plugins.
+func GeminiDir(home string) string { return filepath.Join(home, ".gemini") }
+
+// AppDataDir is agy's CLI's own folder in GeminiDir (`--app-data-dir`'s
+// default): its conversations, logs and built-in skills.
+func AppDataDir(home string) string { return filepath.Join(GeminiDir(home), "antigravity-cli") }
+
+// Gone says a session/load error means agy has no such session: ACP's
+// Resource not found (-32002), "Session not found: <id>". session/resume
+// answers -32603 for one, but chats reopen with session/load.
+func (Harness) Gone(err error) bool {
+	e, ok := errors.AsType[*acp.Error](err)
+	return ok && e.Code == acp.ErrorCodeResourceNotFound && strings.HasPrefix(e.Message, "Session not found")
+}
+
+// fileTitle is how agy titles a call of its file tools, the path after it
+// relative to the agy process's own folder (WorkDir), not the session's.
+const fileTitle = "File "
+
+// ToolCall titles a file tool's call with the path as the chat shows it
+// (its location, relative to the chat's folder when inside it), in place
+// of agy's, which is relative to WorkDir ("File ../../x/notes.txt"). A
+// call with no one location keeps agy's title.
+func (Harness) ToolCall(it *model.Item, _ map[string]any, _ json.RawMessage) (ownText bool) {
+	if strings.HasPrefix(it.Title, fileTitle) && len(it.Paths) == 1 {
+		it.Title = fileTitle + it.Paths[0]
+	}
+	return false
+}
