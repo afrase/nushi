@@ -32,6 +32,11 @@ A `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `
 - Its mark in `app/lib/agents/agent_mark.dart`, its words in `app/lib/agents/agent_words.dart`, `skills.dart` (where it reads skills, the line under each group) and `skills_list.dart` (where its switch acts).
 - Its facts in `internal/e2e/testdata/agents.json` (which the app's `FakeDaemon` lists and `agent_facts_test.go` checks against the daemon's list).
 - Its behaviour in `docs/facts/<agent>.md`.
+- Its copies in their twin groups in `tools/twins/twins.txt` (a bridge's cancel, end and stderr, its config and MCP writers), in the same commit ([`conventions.md`](conventions.md)'s Twins).
+
+## A system's file, a config format or a service
+
+A copy of logic that already exists for another system, format or service goes into its twin groups in `tools/twins/twins.txt` in the same commit ([`conventions.md`](conventions.md)'s Twins): a new `_darwin.go`, `_linux.go`, `_windows.go` or `_unix.go` beside another system's file of the same stem is in the `per-os` family already; a config format's writer joins `config-write`, and a service's client beside GitHub's and Jira's joins `outside-errors` and `outside-text`.
 
 ## A view
 

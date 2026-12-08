@@ -21,6 +21,7 @@ Plans are [GitHub issues](https://github.com/afrase/nushi/issues), decisions to 
 - **No synthetic input**: never send clicks, keystrokes or mouse events to a running app, the installed Nushi or a dev build, idle or not. Test through the daemon's API, widget tests and goldens.
 - **Invented sample data**: sample data in tests, fixtures, goldens and docs is invented. Never copy a name, path, title, ticket key or sentence from a real case, this machine's included; describe the case, then make the data up.
 - **A made-up key is joined at run time**: a test that needs a string shaped like a vendor's key (`sk_` + `live_…`, a GitLab or npm token, a SendGrid or Shopify key) writes it as two string parts joined in the source, never as one literal: GitHub's push protection refuses a push that holds one whole, made up or not.
+- **A fix names its twins**: before fixing a bug, look for the same logic in the sibling agents, formats, platforms and services, and say in the commit what was done for each; `tools/twins/twins.txt` names the known groups and `make twins` checks a change against them ([`docs/agents/conventions.md`](docs/agents/conventions.md)'s Twins).
 - **Security-sensitive changes** (what reads, writes, runs or sends on the user's behalf) add or update their entry in the right page under [`docs/security/`](docs/security/), in the entry format, in the same commit ([How to add an entry](docs/security.md#how-to-add-an-entry)).
 - **Stop what you start** (dev daemons, apps, simulators, relays) before you report, and remove its temp folders.
 
