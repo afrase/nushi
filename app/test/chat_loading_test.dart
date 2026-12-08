@@ -207,7 +207,7 @@ void main() {
       'come, its first frame building nothing more', (tester) async {
     final all = longChat('c', turns: 100);
     chatLooks.value = {
-      'c': ChatLook(anchor: ScrollAnchor('c-u2', 0, all.length)),
+      'c': KeptLook(anchor: ScrollAnchor('c-u2', 0, all.length)),
     };
     final paged = PagedChat(_chat, all);
     viewport(tester, const Size(1400, 900));

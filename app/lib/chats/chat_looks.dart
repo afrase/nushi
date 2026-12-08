@@ -23,7 +23,7 @@ import 'package:nushi/transcript/scroll_anchor.dart';
 /// What [chatLooks] keeps of a chat that isn't as a chat opens at first.
 /// Every list is bounded, so `app.json` stays small.
 @immutable
-final class ChatLook {
+final class KeptLook {
   const new({
     this.tab = ChatTab.chat,
     this.pane,
@@ -90,14 +90,14 @@ final class ChatLook {
   static const longest = 1024;
 
   /// Whether it's as a chat opens at first: nothing to keep.
-  bool get isEmpty => this == const ChatLook();
+  bool get isEmpty => this == const KeptLook();
 
   /// [saved] as `app.json` holds it; null for anything but a map.
-  static ChatLook? read(Object? saved) {
+  static KeptLook? read(Object? saved) {
     if (saved is! Map) return null;
     final browser = _strings(saved['browser'], tabs);
     final at = saved['browserAt'];
-    return ChatLook(
+    return KeptLook(
       tab: ChatTab.values.asNameMap()[saved['tab']] ?? ChatTab.chat,
       pane: keptString(saved['pane'], longest),
       sideHidden: saved['sideHidden'] == true,
@@ -145,7 +145,7 @@ final class ChatLook {
 
   @override
   bool operator ==(Object other) =>
-      other is ChatLook &&
+      other is KeptLook &&
       other.tab == tab &&
       other.pane == pane &&
       other.sideHidden == sideHidden &&
@@ -264,14 +264,14 @@ void _putBackRow(ChatState chat, String row) {
 }
 
 /// [chat]'s look as it stands.
-ChatLook lookOf(Daemon d, ChatState chat) {
+KeptLook lookOf(Daemon d, ChatState chat) {
   final tabs = chat.browser.tabs.value;
   final shown = chat.browser.shown.value;
   final kept = [
-    for (final t in tabs.take(ChatLook.tabs))
-      if (t.address.value.length <= ChatLook.longest) t,
+    for (final t in tabs.take(KeptLook.tabs))
+      if (t.address.value.length <= KeptLook.longest) t,
   ];
-  return ChatLook(
+  return KeptLook(
     tab: chat.tab.value,
     pane: chat.pane.value ?? _pendingPane[chat],
     sideHidden: chat.sideHidden.value,
@@ -281,10 +281,10 @@ ChatLook lookOf(Daemon d, ChatState chat) {
     changes: changesOf(chat),
     folders: [
       ...?folderTreeMade(chat)?.open
-          .where((f) => f.isNotEmpty && f.length <= ChatLook.longest),
-    ].take(ChatLook.mostFolders).toList(),
+          .where((f) => f.isNotEmpty && f.length <= KeptLook.longest),
+    ].take(KeptLook.mostFolders).toList(),
     row: switch (folderTreeMade(chat)?.selected) {
-      final s? when s.isNotEmpty && s.length <= ChatLook.longest => s,
+      final s? when s.isNotEmpty && s.length <= KeptLook.longest => s,
       _ => null,
     },
     anchor: anchorOf(chat),
@@ -298,13 +298,13 @@ ChatLook lookOf(Daemon d, ChatState chat) {
 
 /// Keeps every listed chat's look in [chatLooks] (the app going to the
 /// back or quitting): one save, and none when nothing changed. A chat
-/// whose look changed goes last; past [ChatLook.chats] the first go.
+/// whose look changed goes last; past [KeptLook.chats] the first go.
 void keepLooks(Daemon d) {
   if (d.remote) return;
   keepPullFiles(); // and where each pull request's diff was read
   keepScrolls(); // and where the pages showing were scrolled
   final was = chatLooks.value;
-  final changed = <String, ChatLook?>{};
+  final changed = <String, KeptLook?>{};
   for (final chat in d.chats.values) {
     if (!(_back[chat] ?? false)) continue;
     final look = lookOf(d, chat);
@@ -319,8 +319,8 @@ void keepLooks(Daemon d) {
   };
   chatLooks.value = lastOf(
     next,
-    most: ChatLook.chats,
-    bytes: ChatLook.bytes,
+    most: KeptLook.chats,
+    bytes: KeptLook.bytes,
     json: (l) => l.json,
   );
 }

@@ -228,11 +228,11 @@ void main() {
   });
 
   test('500 chats’ worth stays under its bound, the last changed kept', () {
-    final long = 'x' * ChatLook.longest;
-    final full = ChatLook(
+    final long = 'x' * KeptLook.longest;
+    final full = KeptLook(
       tab: ChatTab.pull,
       pane: long,
-      browser: List.filled(ChatLook.tabs, 'http://localhost/$long'),
+      browser: List.filled(KeptLook.tabs, 'http://localhost/$long'),
       browserAt: 0,
       terminal: long,
       changes: ChangesPlace(
@@ -243,36 +243,36 @@ void main() {
         worktreeScope: long,
         diff: const DiffPlace(PaneSide.neu, DiffPlace.most, -12.5),
       ),
-      folders: List.filled(ChatLook.mostFolders, long),
+      folders: List.filled(KeptLook.mostFolders, long),
     );
-    final read = ChatLook.read(full.json)!;
+    final read = KeptLook.read(full.json)!;
     // An address over the longest isn't kept.
     expect(read.browser, isEmpty);
-    expect(read.folders, hasLength(ChatLook.mostFolders));
+    expect(read.folders, hasLength(KeptLook.mostFolders));
     expect(read.changes, full.changes);
     final many = {for (var i = 0; i < 500; i++) 'chat$i': read};
     final kept = lastOf(
       many,
-      most: ChatLook.chats,
-      bytes: ChatLook.bytes,
+      most: KeptLook.chats,
+      bytes: KeptLook.bytes,
       json: (l) => l.json,
     );
     expect(kept.keys.last, 'chat499');
-    expect(kept.length, lessThanOrEqualTo(ChatLook.chats));
+    expect(kept.length, lessThanOrEqualTo(KeptLook.chats));
     final size = utf8.encode(
       jsonEncode({for (final e in kept.entries) e.key: e.value.json}),
     );
-    expect(size.length, lessThanOrEqualTo(ChatLook.bytes));
+    expect(size.length, lessThanOrEqualTo(KeptLook.bytes));
     // Small looks: the count bounds them.
-    const small = ChatLook(tab: ChatTab.changes);
+    const small = KeptLook(tab: ChatTab.changes);
     expect(
       lastOf(
         {for (var i = 0; i < 500; i++) 'chat$i': small},
-        most: ChatLook.chats,
-        bytes: ChatLook.bytes,
+        most: KeptLook.chats,
+        bytes: KeptLook.bytes,
         json: (l) => l.json,
       ),
-      hasLength(ChatLook.chats),
+      hasLength(KeptLook.chats),
     );
   });
 }

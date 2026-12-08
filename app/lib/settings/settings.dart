@@ -635,11 +635,11 @@ final whereYouWere = Pref<Where?>(
 );
 
 /// Each chat as it was left (`chat_looks.dart`), by chat id, for the last
-/// [ChatLook.chats] changed: its tab, panes, terminal tab, the file picked
+/// [KeptLook.chats] changed: its tab, panes, terminal tab, the file picked
 /// in Changes and the Files tree's open folders.
-final Pref<Map<String, ChatLook>> chatLooks = _byChat(
+final Pref<Map<String, KeptLook>> chatLooks = _byChat(
   'chatLooks',
-  ChatLook.read,
+  KeptLook.read,
   json: (l) => l.json,
 );
 

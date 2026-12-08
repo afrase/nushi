@@ -78,7 +78,7 @@ void main() {
   for (final hidden in [false, true]) {
     testWidgets('after a relaunch the side chat comes back '
         '${hidden ? 'hidden' : 'shown'}, with its box', (tester) async {
-      chatLooks.value = {'c': ChatLook(sideHidden: hidden)};
+      chatLooks.value = {'c': KeptLook(sideHidden: hidden)};
       final store = _Store({
         'c': {
           'side': {'text': 'And the croissants?'},

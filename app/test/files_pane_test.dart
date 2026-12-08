@@ -5,7 +5,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat_area.dart';
-import 'package:nushi/chats/chat_looks.dart' show ChatLook;
+import 'package:nushi/chats/chat_looks.dart' show KeptLook;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/files/file_filter.dart';
 import 'package:nushi/files/file_view.dart';
@@ -783,7 +783,7 @@ void main() {
     tester,
   ) async {
     chatLooks.value = {
-      'c': const ChatLook(folders: ['docs'], row: 'docs/gone.md'),
+      'c': const KeptLook(folders: ['docs'], row: 'docs/gone.md'),
     };
     final (d, _) = await _app(tester);
     expect(_view(tester, 'docs').selected, isTrue);

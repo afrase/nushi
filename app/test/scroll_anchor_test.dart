@@ -111,7 +111,7 @@ void main() {
   ) async {
     final paged = _chat(turns: 60); // 650 or so items, past a recent part
     const item = 'c-u3'; // a message of the fourth turn
-    chatLooks.value = {'c': const ChatLook(anchor: ScrollAnchor(item, 12, 0))};
+    chatLooks.value = {'c': const KeptLook(anchor: ScrollAnchor(item, 12, 0))};
     whereYouWere.value = const Where(chat: 'c');
 
     final (d, _) = await _launch(tester, paged);
@@ -127,7 +127,7 @@ void main() {
     for (final turns in [10, 60]) {
       final paged = _chat(turns: turns);
       chatLooks.value = {
-        'c': const ChatLook(anchor: ScrollAnchor('gone', 0, 0)),
+        'c': const KeptLook(anchor: ScrollAnchor('gone', 0, 0)),
       };
       whereYouWere.value = const Where(chat: 'c');
       final (d, _) = await _launch(tester, paged);
