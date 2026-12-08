@@ -441,8 +441,12 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 		s.mu.Unlock()
 		s.end(t, resp, err)
 	}()
-	res := <-t.result // the turn ends, or pi does
-	return res.resp, res.err
+	select {
+	case res := <-t.result: // the turn ends, or pi does
+		return res.resp, res.err
+	case <-ctx.Done(): // the client went, or withdrew the prompt: the turn runs until stopped
+		return nil, ctx.Err()
+	}
 }
 
 // nextTurn begins a turn once the running one, if any, has ended; none,
