@@ -33,8 +33,10 @@ import (
 //   - a gentle stop (Settle) waits for its turns to end and Settle to
 //     pass before agy's input closes, which ends it;
 //   - a turn whose process ended under it (agy died, or was killed) is
-//     left unclean: every other sign-in is refused, saying why, until its
-//     own chat's reopen has signed in, which resumes it in its own folder.
+//     left unclean: every other sign-in is refused, saying why, until a
+//     reopen of one of that process's sessions has signed in, which
+//     resumes it in that process's folder (a chat's side chats run in its
+//     folder, in its agy).
 //
 // What another agy on the same home does (a terminal's, another
 // daemon's) is out of its reach, and so is a daemon that dies mid-turn:
@@ -49,7 +51,9 @@ type Gate struct {
 	mu      sync.Mutex
 	changed chan struct{} // closed, and replaced, at each change a waiter may want
 	members map[*Member]struct{}
-	unclean map[string]bool // sessions whose process ended mid-turn
+	// unclean is the sessions whose process ended mid-turn, by that
+	// process: a reopen of any of its sessions resumes them all.
+	unclean map[*Member]map[string]bool
 }
 
 // The defaults: agy 1.5.26 left a turn unfinished when its process exited
@@ -74,15 +78,19 @@ type Member struct {
 	signedAt time.Time // when that was answered
 	turns    map[string]int
 	ended    time.Time // its last turn's end
+	// sessions are those it opened or ran a turn of, own the first it
+	// opened: the chat it was started for.
+	sessions map[string]bool
+	own      string
 }
 
 // Join is a new agy process at g.
 func (g *Gate) Join() *Member {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	m := &Member{g: g, turns: map[string]int{}}
+	m := &Member{g: g, turns: map[string]int{}, sessions: map[string]bool{}}
 	if g.members == nil {
-		g.members, g.unclean = map[*Member]struct{}{}, map[string]bool{}
+		g.members, g.unclean = map[*Member]struct{}{}, map[*Member]map[string]bool{}
 	}
 	g.members[m] = struct{}{}
 	return m
@@ -99,15 +107,15 @@ var ErrOtherTurn = errors.New("another Antigravity chat's turn is still running.
 type UncleanError struct{ Sessions []string }
 
 func (e *UncleanError) Error() string {
-	return fmt.Sprintf("agy ended while a turn of session %s was running. "+
+	return fmt.Sprintf("an Antigravity chat's agent quit while its turn was running (agy session %s). "+
 		"A new agy resumes such a turn unasked as it signs in, with that chat's folder's hooks (agy issue 1872), "+
-		"so Nushi starts no other Antigravity chat until that chat has been opened again", strings.Join(e.Sessions, ", "))
+		"so Nushi starts no other Antigravity chat until that chat has been opened again, or deleted", strings.Join(e.Sessions, ", "))
 }
 
 // SignIn waits until m may send its first session request, own being the
-// session it reopens ("" for none), and returns what to call with whether
-// it signed in once the request is answered. A process signed in already
-// goes at once.
+// session it reopens or forks ("" for none), and returns what to call with
+// whether it signed in once the request is answered. A process signed in
+// already goes at once.
 func (m *Member) SignIn(ctx context.Context, own string) (done func(signedIn bool), err error) {
 	g := m.g
 	g.mu.Lock()
@@ -142,16 +150,48 @@ func (m *Member) SignIn(ctx context.Context, own string) (done func(signedIn boo
 		m.signing = false
 		if signedIn {
 			m.signedIn, m.signedAt = true, time.Now()
-			delete(g.unclean, own) // its own process has resumed it
+			g.cleanLocked(func(dead *Member) bool { return dead.sessions[own] }) // resumed in their folder
 		}
 		g.broadcastLocked()
 	}, nil
 }
 
-// uncleanLocked is the unclean sessions but own, in order.
+// uncleanLocked is the unclean sessions, in order, but those of a process
+// that held own: its reopen resumes them in their folder.
 func (g *Gate) uncleanLocked(own string) []string {
-	others := slices.Sorted(maps.Keys(g.unclean))
-	return slices.DeleteFunc(others, func(s string) bool { return s == own })
+	var others []string
+	for dead, sessions := range g.unclean {
+		if own == "" || !dead.sessions[own] {
+			others = slices.AppendSeq(others, maps.Keys(sessions))
+		}
+	}
+	slices.Sort(others)
+	return others
+}
+
+// cleanLocked forgets the unclean turns of the processes ended that
+// match.
+func (g *Gate) cleanLocked(match func(dead *Member) bool) {
+	maps.DeleteFunc(g.unclean, func(dead *Member, _ map[string]bool) bool { return match(dead) })
+}
+
+// uncleanAddLocked leaves session's turn in m unclean.
+func (g *Gate) uncleanAddLocked(m *Member, session string) {
+	if g.unclean[m] == nil {
+		g.unclean[m] = map[string]bool{}
+	}
+	g.unclean[m][session] = true
+}
+
+// Opened says m holds session: one it opened, reopened or forked to. The
+// first is the chat it was started for.
+func (m *Member) Opened(session string) {
+	m.g.mu.Lock()
+	defer m.g.mu.Unlock()
+	if m.own == "" {
+		m.own = session
+	}
+	m.sessions[session] = true
 }
 
 // busyLocked says whether a process other than m has a turn running or
@@ -188,6 +228,7 @@ func (m *Member) Prompt(ctx context.Context, session string) (end func(died bool
 		}
 	}
 	m.turns[session]++
+	m.sessions[session] = true
 	var once sync.Once
 	return func(died bool) {
 		once.Do(func() {
@@ -198,7 +239,7 @@ func (m *Member) Prompt(ctx context.Context, session string) (end func(died bool
 			}
 			m.ended = time.Now()
 			if died {
-				g.unclean[session] = true
+				g.uncleanAddLocked(m, session)
 			}
 			g.broadcastLocked()
 		})
@@ -255,7 +296,7 @@ func (m *Member) Leave() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for s := range m.turns {
-		g.unclean[s] = true
+		g.uncleanAddLocked(m, s)
 	}
 	delete(g.members, m)
 	g.broadcastLocked()

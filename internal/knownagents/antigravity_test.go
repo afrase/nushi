@@ -23,6 +23,14 @@ type ender struct {
 func (ender) StopEnds(p model.Process) bool { return p.Pid == 70 }
 func (e ender) Done() <-chan struct{}       { return e.done }
 
+func (ender) NewSession(context.Context, *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
+	return &acp.NewSessionResponse{SessionID: "s-new"}, nil
+}
+
+func (ender) ForkSession(context.Context, *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
+	return &acp.ForkSessionResponse{SessionID: "s-fork"}, nil
+}
+
 // StartPrompt sends a prompt whose turn runs until the process ends.
 func (e ender) StartPrompt(context.Context, *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
 	return func(context.Context) (*acp.PromptResponse, error) {
@@ -60,6 +68,35 @@ func TestAnAgyThatEndsLeavesTheGate(t *testing.T) {
 		_, err := gate.Join().SignIn(t.Context(), "")
 		if _, ok := errors.AsType[*antigravity.UncleanError](err); !ok {
 			t.Errorf("a sign-in after agy ended: %v", err)
+		}
+	})
+}
+
+// A side chat's turn runs in its chat's agy: when that agy ends under it,
+// a fork of the chat (in the chat's folder) may sign in, and clears it.
+func TestAForkOfAChatWhoseAgyEndedSignsIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gate := &antigravity.Gate{}
+		e := ender{done: make(chan struct{})}
+		a := Gated(gate)(e)
+		chat, err := a.NewSession(t.Context(), &acp.NewSessionRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: "s-side"}); err != nil {
+			t.Fatal(err)
+		}
+		close(e.done)
+		synctest.Wait()
+
+		f, n := ender{done: make(chan struct{})}, ender{done: make(chan struct{})}
+		defer close(f.done)
+		defer close(n.done)
+		if _, err := Gated(gate)(f).ForkSession(t.Context(), &acp.ForkSessionRequest{SessionID: chat.SessionID}); err != nil {
+			t.Fatalf("the chat's fork: %v", err)
+		}
+		if _, err := Gated(gate)(n).NewSession(t.Context(), &acp.NewSessionRequest{}); err != nil {
+			t.Errorf("a new chat after the fork: %v", err)
 		}
 	})
 }

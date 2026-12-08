@@ -148,6 +148,33 @@ func TestATurnLeftRunning(t *testing.T) {
 	})
 }
 
+// A process's sessions share its folder (a chat's side chats run in its
+// agy): a reopen of any of them resumes every turn the process left
+// unclean, so it clears them all.
+func TestUncleanTurnsGoByProcess(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := gateAt()
+		p := signedIn(t, g)
+		p.Opened("s-p")
+		time.Sleep(g.hold())
+		end, _ := p.Prompt(t.Context(), "s-side") // a side chat's turn
+		end(true)
+		p.Leave()
+		var unclean *UncleanError
+		if _, err := g.Join().SignIn(t.Context(), "s-other"); !errors.As(err, &unclean) || unclean.Sessions[0] != "s-side" {
+			t.Fatalf("another chat's reopen: %v", err)
+		}
+		reopen := g.Join()
+		done, err := reopen.SignIn(t.Context(), "s-p")
+		testcheck.NoErr(t, err)
+		done(true)
+		reopen.Opened("s-p")
+		done, err = g.Join().SignIn(t.Context(), "")
+		testcheck.NoErr(t, err)
+		done(true)
+	})
+}
+
 // A gentle stop waits for the process's turn to end, then Settle.
 func TestSettleBeforeAStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

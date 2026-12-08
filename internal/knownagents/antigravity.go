@@ -54,20 +54,36 @@ func signedOut(err error) bool {
 	return err != nil && (!ok || e.Code == acp.ErrorCodeAuthenticationRequired)
 }
 
+// The session requests that open one tell the gate agy holds it.
+
 func (a *gated) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
-	return signIn(ctx, a, "", func() (*acp.NewSessionResponse, error) { return a.Agent.NewSession(ctx, req) })
+	resp, err := signIn(ctx, a, "", func() (*acp.NewSessionResponse, error) { return a.Agent.NewSession(ctx, req) })
+	if err == nil {
+		a.m.Opened(string(resp.SessionID))
+	}
+	return resp, err
 }
 
 func (a *gated) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
-	return signIn(ctx, a, string(req.SessionID), func() (*acp.LoadSessionResponse, error) { return a.Agent.LoadSession(ctx, req) })
+	resp, err := signIn(ctx, a, string(req.SessionID), func() (*acp.LoadSessionResponse, error) { return a.Agent.LoadSession(ctx, req) })
+	if err == nil {
+		a.m.Opened(string(req.SessionID))
+	}
+	return resp, err
 }
 
 func (a *gated) ListSessions(ctx context.Context, req *acp.ListSessionsRequest) (*acp.ListSessionsResponse, error) {
 	return signIn(ctx, a, "", func() (*acp.ListSessionsResponse, error) { return a.Agent.ListSessions(ctx, req) })
 }
 
+// ForkSession forks in the session's own folder (agy's chats don't move),
+// so its sign-in resumes the session's unclean turn where it ran.
 func (a *gated) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
-	return signIn(ctx, a, "", func() (*acp.ForkSessionResponse, error) { return a.Agent.ForkSession(ctx, req) })
+	resp, err := signIn(ctx, a, string(req.SessionID), func() (*acp.ForkSessionResponse, error) { return a.Agent.ForkSession(ctx, req) })
+	if err == nil {
+		a.m.Opened(string(resp.SessionID))
+	}
+	return resp, err
 }
 
 func (a *gated) CloseSession(ctx context.Context, req *acp.CloseSessionRequest) (*acp.CloseSessionResponse, error) {
