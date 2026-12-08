@@ -71,33 +71,34 @@ func (s *Service) Transcript(id, before string, want, yield func(model.Item) boo
 	if c.parent != nil || c.record.Archived {
 		return model.ChatRecord{}, ErrNotReadable
 	}
+	rec := c.record.Clone() // the caller's, read after the chat is let go
 	if !c.inCopy {
 		for _, it := range slices.Backward(c.items[:upTo(c.items, before)]) {
 			if want(it) && !yield(it) {
 				break
 			}
 		}
-		return c.record, nil
+		return rec, nil
 	}
 	heads, err := c.headsLocked()
 	if err != nil {
-		return c.record, err
+		return rec, err
 	}
 	heads = slices.DeleteFunc(heads, func(it model.Item) bool { return !want(it) })
 	for end := upTo(heads, before); end > 0; {
 		start := max(0, end-pickBatch)
 		batch, err := c.wholeLocked(heads[start:end])
 		if err != nil {
-			return c.record, err
+			return rec, err
 		}
 		for _, it := range slices.Backward(batch) {
 			if !yield(it) {
-				return c.record, nil
+				return rec, nil
 			}
 		}
 		end = start
 	}
-	return c.record, nil
+	return rec, nil
 }
 
 // upTo is where items end before the item of id before: len(items) for

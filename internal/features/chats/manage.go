@@ -62,7 +62,7 @@ func (s *Service) Session(id string) (model.ChatRecord, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.record, nil
+	return c.record.Clone(), nil
 }
 
 // Archive stops a chat's agent and marks the chat archived, and removes its
