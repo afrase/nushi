@@ -15,8 +15,9 @@ type HarnessInfo struct {
 	// so its chats get Nushi's tools (ADR 0043).
 	ClientMCP bool
 	// MCPInCode says it calls a client's MCP tools from code of its own,
-	// such as a shell command (Freehand's `freehand mcp call`): one call
-	// that may make several and names no file. Such a call can't be read
+	// a shell command (Freehand's `freehand mcp call`) or a script
+	// (opencode's Code Mode `execute`): one call that may make several and
+	// names no file. Such a call can't be read
 	// as one of Nushi's tools, so its chats get them with no ToolReader
 	// that reads them (ADR 0068's amendment of 2026-12-08).
 	MCPInCode bool

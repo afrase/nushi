@@ -383,9 +383,11 @@ Nushi runs your `opencode acp`, 2.0.0 or newer, found and started as every agent
 - **Reads:** never opencode's store: `opencode.db` in its data folder, which holds every session and its sign-ins.
   - Its sessions are listed, loaded, forked and deleted only by asking a running opencode.
   - Delete deletes one for good.
-- **Sends:** no MCP server, so none of Nushi's tools ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s note).
-  - opencode calls a client's tools from a script in its `execute` tool, and asks nothing.
-  - So the user would approve nothing, and see each call only after it ran.
+- **Sends:** Nushi's MCP server, so Nushi's tools, on every session it opens ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
+  - opencode calls them from a script in its `execute` tool, and asks nothing; where your rules ask, the ask is for the whole script, never naming the tool.
+  - So a page `show` opens runs unasked, and `chat_read` sends another chat's text to opencode's model provider unasked.
+  - Each inner call shows only once the script ended.
+- **Writes:** the chat's tools key goes in the `session/new` or `session/load` request over opencode's input; it ends in the env of `nushid tools-mcp`, a child of `opencode serve`, and no file of opencode's holds it (seen with 2.4.3).
 - **Limits:** of the commands it advertises, only `compact` is offered.
   - The others answer at once over ACP, then run a turn Nushi doesn't see.
   - That turn's permission requests never arrive.

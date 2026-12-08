@@ -263,7 +263,7 @@ An agent can open a file in the preview with no click. So on the Mac a page runs
 - **Not covered:**
   - Nushi adds no allow rule and lists no annotations.
   - With Bypass permissions or "don't ask again", pages open unasked.
-  - Freehand never asks, so in its chats pages open unasked.
+  - Freehand and OpenCode never ask, so in their chats pages open unasked.
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 
 ### Files a chat wrote outside its folder (`Wrote`)
@@ -305,7 +305,7 @@ A file a tool call worked on may be shown. So a show call not known for one woul
 
 - **Limits:**
   - Which call is a show call is read by the agent's harness, by its `ToolReader`.
-  - A harness that reads no tool calls gets none of Nushi's tools, unless it calls them from code of its own (`MCPInCode`: Freehand's `bash` tool), a call that names no file and so never counts in `Wrote`.
+  - A harness that reads no tool calls gets none of Nushi's tools, unless it calls them from code of its own (`MCPInCode`: Freehand's `bash` tool, opencode's Code Mode script), a call that names no file and so never counts in `Wrote`.
   - A test holds every agent given them to reading its show calls (`knownagents`).
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 

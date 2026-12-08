@@ -8,7 +8,7 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 
 ### Reading other chats (`chats_list`, `chat_read`)
 
-A beta. Every chat that gets Nushi's tools (Claude's, Codex's and Freehand's) can list every chat open in Nushi, across projects, and read them. Another chat's text can carry planted instructions, and its secrets reach the reading agent's provider.
+A beta. Every chat that gets Nushi's tools (Claude's, Codex's, Freehand's and OpenCode's) can list every chat open in Nushi, across projects, and read them. Another chat's text can carry planted instructions, and its secrets reach the reading agent's provider.
 
 - **Reads:**
   - `chats_list` gives each chat's id, title, agent, model, folder, state and when it last changed.
@@ -36,7 +36,7 @@ A beta. Every chat that gets Nushi's tools (Claude's, Codex's and Freehand's) ca
   - So Bypass permissions, Codex's Full access or "don't ask again" means reads go unasked.
   - That Codex, and Claude in modes other than its default, ask before these calls is expected. It is not yet checked on a real run.
   - Until it is, treat any mode that runs MCP tools unasked as letting an agent read every open chat.
-  - Freehand never asks: its model reads any open chat, and sends what it read to its provider, with nothing asked ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
+  - Freehand and OpenCode never ask: their models read any open chat, and send what they read to their providers, with nothing asked ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
   - The same goes for instructions planted in what that agent reads.
   - Another chat's text is another agent's output plus whatever it read: files, web pages, tool output. So it can carry instructions.
   - A model may not treat the text as information, whatever the description and heading say.

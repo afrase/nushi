@@ -36,6 +36,12 @@ var nushisCalls = map[string][]struct {
 		{title: "mcp__nushi__%s", meta: `{"claudeCode":{"toolName":"mcp__nushi__%s"}}`, input: `{"path":"a.html","name":"web"}`, kind: "other"},
 		{title: "mcp__nushi__%s"},
 	},
+	// opencode's direct calls, where the user's config denies its Code
+	// Mode tool; a Code Mode script isn't read (MCPInCode).
+	"opencode": {
+		{title: "nushi_%s", input: `{"path":"a.html","name":"web"}`, kind: "other"},
+		{title: "nushi_%s"},
+	},
 	"codex": {
 		{title: "mcp.nushi.%s", meta: `{"is_mcp_tool_call":true}`, input: `{"server":"nushi","tool":"%s","arguments":{"path":"a.html","name":"web"}}`, kind: "execute"},
 		{title: "mcp.nushi.%s", kind: "execute"},
@@ -48,11 +54,12 @@ var nushisCalls = map[string][]struct {
 // it names (ADR 0068), and a dev server's start, only by the server and
 // tool the agent's harness reads (chats.ToolReader). So every agent with
 // ClientMCP proves here that it reads them, in each shape, but one that
-// calls them from code of its own (MCPInCode), a call that names no file.
+// calls them from code of its own (MCPInCode), a call that names no file,
+// and has no shape of a direct call here.
 func TestAnAgentGivenNushisToolsReadsItsCalls(t *testing.T) {
 	for _, a := range All(t.TempDir()) {
 		n := a.Agent.Name
-		if info := a.Harness.Info(); !info.ClientMCP || info.MCPInCode {
+		if info := a.Harness.Info(); !info.ClientMCP || info.MCPInCode && len(nushisCalls[n]) == 0 {
 			continue
 		}
 		reader, ok := a.Harness.(chats.ToolReader)
@@ -129,10 +136,10 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if a.Skills == nil || a.Trust == nil || info.Resume == "" {
 			t.Errorf("%s isn't whole: %+v", n, a)
 		}
-		if takes := n == "claude" || n == "codex" || n == "freehand"; info.ClientMCP != takes {
+		if takes := n == "claude" || n == "codex" || n == "freehand" || n == "opencode"; info.ClientMCP != takes {
 			t.Errorf("%s: ClientMCP %v, want %v (ADR 0043)", n, info.ClientMCP, takes)
 		}
-		if commands := n == "freehand"; info.MCPInCode != commands {
+		if commands := n == "freehand" || n == "opencode"; info.MCPInCode != commands {
 			t.Errorf("%s: MCPInCode %v, want %v (ADR 0068's amendment of 2026-12-08)", n, info.MCPInCode, commands)
 		}
 		// Only Ante's input takes in the cache's tokens; the rest report
