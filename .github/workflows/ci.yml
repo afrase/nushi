@@ -399,9 +399,14 @@ jobs:
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends dbus-daemon libglib2.0-bin gnupg openssh-client procps util-linux
+      # A push's own commits from its before. A pull request is checked out as its merge into main's tip, which can
+      # be newer than the event's base.sha: the merge's first parent is that tip, so the change is the branch alone.
       - env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: make stress BASE="$BASE" STRESSFLAGS="-summary $GITHUB_STEP_SUMMARY"
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base=$(git rev-parse HEAD^1); else base=$BEFORE; fi
+          make stress BASE="$base" STRESSFLAGS="-summary $GITHUB_STEP_SUMMARY"
       # A failed round's whole output.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
