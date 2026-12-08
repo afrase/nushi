@@ -25,11 +25,11 @@ func TestForksGreetOnceOrTwice(t *testing.T) {
 		c := start(t, store, io.Discard)
 		cwd := t.TempDir()
 		s := openNew(t, c, cwd)
-		prompt(t, c, s.SessionID, "first")
-		prompt(t, c, s.SessionID, "second")
-		before := strings.Join(c.texts(s.SessionID), " | ")
+		c.Turn(t, s.SessionID, "first")
+		c.Turn(t, s.SessionID, "second")
+		before := strings.Join(c.Texts(s.SessionID), " | ")
 		firstReply := ""
-		for _, text := range c.texts(s.SessionID) {
+		for _, text := range c.Texts(s.SessionID) {
 			if strings.HasSuffix(text, ":You said: first") {
 				firstReply = strings.Split(text, ":")[1]
 			}
@@ -45,10 +45,10 @@ func TestForksGreetOnceOrTwice(t *testing.T) {
 			if f == s.SessionID || after.SessionID == whole.SessionID {
 				t.Fatalf("fork ids: %s, %s of %s", after.SessionID, whole.SessionID, s.SessionID)
 			}
-			if r := prompt(t, c, f, "again"); r.StopReason != "end_turn" { // after every event pi sent before it
+			if r := c.Turn(t, f, "again"); r.StopReason != "end_turn" { // after every event pi sent before it
 				t.Errorf("%s: stop = %s", f, r.StopReason)
 			}
-			texts := c.texts(f)
+			texts := c.Texts(f)
 			if got := strings.Count(strings.Join(texts, "\n"), "Started (fork)"); got != want {
 				t.Errorf("%s: %d greetings, want %d: %q", f, got, want, texts)
 			}
@@ -56,7 +56,7 @@ func TestForksGreetOnceOrTwice(t *testing.T) {
 				t.Errorf("%s: last = %q", f, last)
 			}
 		}
-		if got := strings.Join(c.texts(s.SessionID), " | "); got != before {
+		if got := strings.Join(c.Texts(s.SessionID), " | "); got != before {
 			t.Errorf("the source heard the forks: %s", got)
 		}
 	})
@@ -75,7 +75,7 @@ func TestStopWithASteerQueued(t *testing.T) {
 		c := start(t, store, io.Discard)
 		cwd := t.TempDir()
 		s := openNew(t, c, cwd)
-		wait := begin(t, c, store, s.SessionID, "hold")
+		wait := c.Begin(t, store.Waiting, s.SessionID, "hold")
 		t.Cleanup(func() { _ = c.Cancel(context.Background(), &acp.CancelNotification{SessionID: s.SessionID}) }) // a failed wait leaves no run behind
 		ctx, cancel := context.WithTimeout(t.Context(), turnTimeout)
 		defer cancel()
@@ -97,16 +97,16 @@ func TestStopWithASteerQueued(t *testing.T) {
 		if a := next(ctx, t, answer, "the steer's answer"); a.ok != took || a.err != nil {
 			t.Errorf("steer = %v, %v; want taken %v", a.ok, a.err, took)
 		}
-		if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
+		if r := c.Turn(t, s.SessionID, "hello"); r.StopReason != "end_turn" {
 			t.Errorf("next = %s", r.StopReason)
 		}
-		if texts := c.texts(s.SessionID); !strings.HasSuffix(texts[len(texts)-1], ":You said: hello") {
+		if texts := c.Texts(s.SessionID); !strings.HasSuffix(texts[len(texts)-1], ":You said: hello") {
 			t.Errorf("texts = %q, want the model to have read hello alone", texts)
 		}
 		c2 := start(t, store, io.Discard)
 		_, err := c2.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: s.SessionID, Cwd: cwd})
 		testcheck.NoErr(t, err)
-		replay := strings.Join(c2.texts(s.SessionID), " | ")
+		replay := strings.Join(c2.Texts(s.SessionID), " | ")
 		if got := strings.Contains(replay, "turn left"); got != took {
 			t.Errorf("replay = %s; want turn left in it %v", replay, took)
 		}
@@ -125,16 +125,14 @@ func TestCutAtTheLimit(t *testing.T) {
 		return log.Write(p)
 	}))
 	s := openNew(t, c, t.TempDir())
-	if r := prompt(t, c, s.SessionID, "long"); r.StopReason != "max_tokens" {
+	if r := c.Turn(t, s.SessionID, "long"); r.StopReason != "max_tokens" {
 		t.Errorf("stop = %s", r.StopReason)
 	}
-	c.mu.Lock()
-	for _, n := range c.updates {
+	for _, n := range c.Updates() {
 		if n.Update.Plan != nil {
 			t.Errorf("a plan: %+v", n.Update.Plan)
 		}
 	}
-	c.mu.Unlock()
 	mu.Lock()
 	defer mu.Unlock()
 	if strings.Contains(log.String(), "doesn't know") {
@@ -178,17 +176,17 @@ func TestASteerJustAfterTheRunSettled(t *testing.T) {
 			t.Errorf("steer = %v, %v; want not taken", a.ok, a.err)
 		}
 		go func() { close(next(ctx, t, store.Settles, "the second run's end")) }()
-		if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
+		if r := c.Turn(t, s.SessionID, "hello"); r.StopReason != "end_turn" {
 			t.Errorf("next = %s", r.StopReason)
 		}
-		texts := c.texts(s.SessionID)
+		texts := c.Texts(s.SessionID)
 		if !strings.HasSuffix(texts[len(texts)-1], ":You said: hello") || strings.Contains(strings.Join(texts, "\n"), "turn left") {
 			t.Errorf("texts = %q, want the model to have read hello alone, and no turn left told", texts)
 		}
 		c2 := start(t, store, io.Discard)
 		_, err = c2.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: s.SessionID, Cwd: cwd})
 		testcheck.NoErr(t, err)
-		if replay := strings.Join(c2.texts(s.SessionID), " | "); strings.Contains(replay, "turn left") {
+		if replay := strings.Join(c2.Texts(s.SessionID), " | "); strings.Contains(replay, "turn left") {
 			t.Errorf("replay = %s, with the steer that never reached the model", replay)
 		}
 	})

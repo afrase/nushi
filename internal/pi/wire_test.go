@@ -11,6 +11,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/pi/pitest"
 	"github.com/afrase/nushi/internal/testcheck"
 )
@@ -57,8 +58,8 @@ func TestCommandsOnTheWire(t *testing.T) {
 	cwd := t.TempDir()
 	s := openNew(t, c, cwd)
 	sid := s.SessionID
-	prompt(t, c, sid, "hello")
-	prompt(t, c, sid, "again")
+	c.Turn(t, sid, "hello")
+	c.Turn(t, sid, "again")
 	set := func(id, value string) {
 		t.Helper()
 		if _, err := c.SetSessionConfigOption(ctx, &acp.SetSessionConfigOptionRequest{SessionID: sid, ConfigID: acp.SessionConfigID(id),
@@ -68,13 +69,13 @@ func TestCommandsOnTheWire(t *testing.T) {
 	}
 	set("model", "fake/m2")
 	set("thinking", "high")
-	wait := begin(t, c, store, sid, "wait")
+	wait := c.Begin(t, store.Waiting, sid, "wait")
 	if ok, err := c.Steer(ctx, sid, []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "turn left"}}}); !ok || err != nil {
 		t.Fatalf("steer = %v, %v", ok, err)
 	}
 	wait()
 	<-store.Steered
-	wait = begin(t, c, store, sid, "hold") // a steer left queued is cleared
+	wait = c.Begin(t, store.Waiting, sid, "hold") // a steer left queued is cleared
 	steered := make(chan bool)
 	go func() {
 		ok, _ := c.Steer(ctx, sid, []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "later"}}})
@@ -84,24 +85,20 @@ func TestCommandsOnTheWire(t *testing.T) {
 	testcheck.NoErr(t, c.Cancel(ctx, &acp.CancelNotification{SessionID: sid}))
 	wait()
 	<-steered
-	prompt(t, c, sid, "/compact")
-	prompt(t, c, sid, "/compact keep the notes")
-	prompt(t, c, sid, "/name Notes")
-	prompt(t, c, sid, "/ask")
-	prompt(t, c, sid, "/confirm")
+	c.Turn(t, sid, "/compact")
+	c.Turn(t, sid, "/compact keep the notes")
+	c.Turn(t, sid, "/name Notes")
+	c.Turn(t, sid, "/ask")
+	c.Turn(t, sid, "/confirm")
 	yes := "Yes"
-	c.mu.Lock()
-	c.answer = &acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{Content: map[string]acp.ElicitationContentValue{"answer": {String: &yes}}}}
-	c.mu.Unlock()
-	prompt(t, c, sid, "/confirm")
-	c.mu.Lock()
-	c.answer = &acp.CreateElicitationResponse{Decline: true}
-	c.mu.Unlock()
-	prompt(t, c, sid, "/ask")
+	c.AnswerForms(acptest.Answer(&acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{Content: map[string]acp.ElicitationContentValue{"answer": {String: &yes}}}}))
+	c.Turn(t, sid, "/confirm")
+	c.AnswerForms(acptest.Answer(&acp.CreateElicitationResponse{Decline: true}))
+	c.Turn(t, sid, "/ask")
 	if _, err := (Harness{Pi}).Context(ctx, c.Call, string(sid)); err != nil {
 		t.Fatal(err)
 	}
-	first := strings.Split(c.texts(sid)[0], ":")[1]
+	first := strings.Split(c.Texts(sid)[0], ":")[1]
 	if _, err := c.ForkSession(ctx, &acp.ForkSessionRequest{SessionID: sid, Cwd: cwd,
 		Meta: Harness{Flavor: PiG}.ForkAt(&acp.InitializeResponse{AgentInfo: &acp.Implementation{Name: PiG.AgentName()}})(first)}); err != nil {
 		t.Fatal(err)
@@ -113,7 +110,7 @@ func TestCommandsOnTheWire(t *testing.T) {
 	if _, err := c2.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: sid, Cwd: cwd}); err != nil {
 		t.Fatal(err)
 	}
-	if u := c2.find(t, sid, "user_message_chunk", nil).UserMessageChunk; u == nil ||
+	if u := c2.Find(t, sid, "user_message_chunk", nil).UserMessageChunk; u == nil ||
 		!regexp.MustCompile(`^\{"nushi.sent":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z"\}$`).MatchString(testcheck.JSON(t, u.Meta)) {
 		t.Errorf("a replayed message's meta: %+v", u)
 	}

@@ -42,8 +42,8 @@ func TestNewSessionsUpdatesFollowItsAnswer(t *testing.T) {
 	c, _ := startOn(t, &pitest.Store{Sessions: t.TempDir()}, io.Discard, w)
 	for range 3 {
 		s := openNew(t, c, t.TempDir())
-		c.find(t, s.SessionID, "available_commands_update", nil)
-		c.find(t, s.SessionID, "usage_update", nil)
+		c.Find(t, s.SessionID, "available_commands_update", nil)
+		c.Find(t, s.SessionID, "usage_update", nil)
 		if line := w.first(string(s.SessionID)); !strings.Contains(line, `"result"`) {
 			t.Errorf("the first line naming the session isn't the answer: %s", line)
 		}

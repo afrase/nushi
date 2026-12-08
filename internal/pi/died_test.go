@@ -70,7 +70,7 @@ func TestPiThatIgnoresAStopIsKilled(t *testing.T) {
 	if r, err := w(ctx); err != nil || r.StopReason != "cancelled" {
 		t.Errorf("the stopped turn: %+v, %v; want cancelled", r, err)
 	}
-	if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, s.SessionID, "hello"); r.StopReason != "end_turn" {
 		t.Errorf("the next prompt: %+v", r)
 	}
 }

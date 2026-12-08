@@ -50,7 +50,7 @@ func cancelRounds(t *testing.T, store *pitest.Store, rounds int, read func(conte
 	if read != nil {
 		go func() { <-store.Read }() // the last prompt's
 	}
-	if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, s.SessionID, "hello"); r.StopReason != "end_turn" {
 		t.Errorf("the next prompt: %+v", r)
 	}
 }
@@ -63,7 +63,13 @@ func TestStopsAbortBeforeTheNextPrompt(t *testing.T) {
 	store := &pitest.Store{Sessions: t.TempDir()}
 	held := holdAborts(t)
 	c := start(t, store, io.Discard)
-	c.asking = make(chan chan struct{})
+	asking := make(chan chan struct{}) // a channel for each question, answered once the test closes it
+	c.AnswerForms(func(r *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
+		held := make(chan struct{})
+		asking <- held
+		<-held
+		return blue(r)
+	})
 	s := openNew(t, c, t.TempDir())
 	ctx, cancel := context.WithTimeout(t.Context(), turnTimeout)
 	defer cancel()
@@ -83,7 +89,7 @@ func TestStopsAbortBeforeTheNextPrompt(t *testing.T) {
 		return done
 	}
 	asked := send("/ask")
-	question := next(ctx, t, c.asking, "the question")
+	question := next(ctx, t, asking, "the question")
 	if err := c.Cancel(ctx, &acp.CancelNotification{SessionID: s.SessionID}); err != nil {
 		t.Fatal(err)
 	}

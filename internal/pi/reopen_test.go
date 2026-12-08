@@ -37,17 +37,17 @@ func TestADeadSessionOpensAgainBesideAnother(t *testing.T) {
 		}
 	}
 	deaf(0)
-	if r := prompt(t, c, main.SessionID, "hello"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, main.SessionID, "hello"); r.StopReason != "end_turn" {
 		t.Errorf("the chat's next prompt: %+v", r)
 	}
 	deaf(2) // the pi it opened again (the side chat's is the 1st)
 	if _, err := c.CloseSession(ctx, &acp.CloseSessionRequest{SessionID: side.SessionID}); err != nil {
 		t.Fatal(err)
 	}
-	if r := prompt(t, c, main.SessionID, "again"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, main.SessionID, "again"); r.StopReason != "end_turn" {
 		t.Errorf("the chat's prompt after the side chat closed: %+v", r)
 	}
-	if texts := c.texts(main.SessionID); len(texts) == 0 || !strings.HasSuffix(texts[len(texts)-1], ":You said: again") {
+	if texts := c.Texts(main.SessionID); len(texts) == 0 || !strings.HasSuffix(texts[len(texts)-1], ":You said: again") {
 		t.Errorf("the chat's texts: %q", texts)
 	}
 }
