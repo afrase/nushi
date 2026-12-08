@@ -244,12 +244,65 @@ func TestMemberGoneFails(t *testing.T) {
 	want(t, code, 1, out, "stop: one: one/stop.go declares no other")
 }
 
+// No list at the base or the head: nothing to judge.
 func TestNoListPasses(t *testing.T) {
 	dir := newRepo(t)
 	testcheck.Git(t, dir, "rm", "-q", listFile)
 	commitAll(t, dir, "no list")
+	testcheck.Git(t, dir, "branch", "-f", "base")
+	edit(t, dir, "one/stop.go", "return seq > 0", "return seq >= 0")
+	commitAll(t, dir, "one: cancel the turn at 0")
 	code, out := twins(t)
 	want(t, code, 0, out, "has no tools/twins/twins.txt")
+}
+
+// A list edit in the change can't switch the check off for the code it
+// changes: what the edit takes out of a group needs a Twins line for
+// that group, whether the group stays or goes.
+func TestListEditNeedsALine(t *testing.T) {
+	for _, c := range []struct {
+		name, from, to string
+		says           []string
+	}{
+		{"a part named for other code", "one/stop.go stop Bridge.cancel", "one/stop.go stop other",
+			[]string{"one: one/stop.go Bridge.cancel"}},
+		{"a sibling gone", "  one: one/stop.go stop Bridge.cancel\n", "  three: two/stop.go stop\n",
+			[]string{"twins: stop: the change takes this out", "      one\n"}},
+		{"the group gone", testList[:strings.Index(testList, "lint:")], "",
+			[]string{"twins: stop: the change takes this out", "the group"}},
+		{"a whole file narrowed", "darwin: sys/k_darwin.go", "darwin: sys/k_darwin.go k",
+			[]string{"twins: keys: the change takes this out", "darwin: sys/k_darwin.go (the whole file)"}},
+		{"the list gone", testList, "",
+			[]string{"twins: stop: the change takes this out", "twins: lint: the change", "twins: keys: the change"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := newRepo(t)
+			edit(t, dir, "one/stop.go", "return seq > 0", "return seq >= 0")
+			edit(t, dir, listFile, c.from, c.to)
+			commitAll(t, dir, "one: cancel the turn at 0")
+			code, out := twins(t)
+			want(t, code, 1, out, append(c.says, "Twins: ", "<why it goes, in a few words>", "twins: failed")...)
+			commitAll(t, dir, "twins: say why\n\nTwins: stop: two has no cancel, one moved to other\n"+
+				"Twins: lint: the linters are one rule now\nTwins: keys: k is the only copy left")
+			code, out = twins(t)
+			want(t, code, 0, out, "taken out of the list", "says: ", "twins: ok")
+		})
+	}
+}
+
+// A list that grows, or follows a file the change renamed, takes nothing
+// out.
+func TestListGrowsOrFollowsARename(t *testing.T) {
+	dir := newRepo(t)
+	testcheck.Git(t, dir, "mv", "one/stop.go", "one/stops.go")
+	edit(t, dir, listFile, "one/stop.go stop Bridge.cancel", "one/stops.go stop Bridge.cancel other")
+	edit(t, dir, listFile, "darwin: sys/k_darwin.go", "darwin: sys/k_darwin.go\n  three: app/view.dart shown")
+	commitAll(t, dir, "one: a file's name")
+	testcheck.Git(t, dir, "mv", "one/stops.go", "one/stopped.go")
+	edit(t, dir, listFile, "one/stops.go", "one/stopped.go")
+	commitAll(t, dir, "one: another name")
+	code, out := twins(t)
+	want(t, code, 0, out, "twins: ok", "0 groups touched")
 }
 
 // -history judges each commit alone and exits 0.

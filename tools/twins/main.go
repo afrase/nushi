@@ -18,10 +18,13 @@
 // group needs no line. A Twins line may sit in any commit of the range;
 // one that names no group, or says fewer than three words, fails.
 //
-// The list is the head's, and every file and declaration it names must
-// be at the head, so it can't rot silently. It exits 1 when a
-// line is missing or wrong, or the list names what isn't there, and 2
-// when it can't run.
+// A change that takes a group, a sibling, a file or a declaration out of
+// the list needs a Twins line for that group too, so a list edit can't
+// switch the check off for the code beside it; a Twins line may name a
+// group the change removed. Otherwise the change is judged by the head's
+// list, and every file and declaration it names must be at the head, so
+// it can't rot silently. It exits 1 when a line is missing or wrong, or
+// the list names what isn't there, and 2 when it can't run.
 //
 // -history N, or commits as arguments, judges each commit alone with the
 // working tree's list and reports which would stop: a measurement, never
@@ -35,6 +38,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -92,18 +96,22 @@ func check(r *repo, o options, stdout, stderr io.Writer) int {
 		return fail(fmt.Errorf("no merge base of %s and %s (fetch more history?)", o.base, o.head))
 	}
 	from := strings.TrimSpace(string(out))
-	data, err := r.show(head, listFile)
-	if err != nil {
-		return fail(err)
-	}
-	if data == nil {
-		_, _ = fmt.Fprintf(stdout, "twins: ok: %.12s has no %s\n", head, listFile)
-		return 0
-	}
-	groups, err := parseList(data)
+	groups, data, err := readList(r, head)
 	if err != nil {
 		_, _ = fmt.Fprintln(stdout, "twins:", err)
 		return 1
+	}
+	baseGroups, baseData, err := readList(r, from)
+	if err != nil {
+		// The change's tool can't read the base's list: a change to the
+		// list's form. What the change drops from it goes unjudged; the
+		// change to the tool is in the change for anyone to see.
+		_, _ = fmt.Fprintf(stdout, "twins: the base's list doesn't read with this tool, so what the change takes out of it isn't judged: %v\n", err)
+		baseGroups, baseData = nil, nil
+	}
+	if data == nil && baseData == nil {
+		_, _ = fmt.Fprintf(stdout, "twins: ok: %.12s has no %s\n", head, listFile)
+		return 0
 	}
 	files, err := r.files(head)
 	if err != nil {
@@ -117,9 +125,14 @@ func check(r *repo, o options, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	res, err := judge(r, groups, commits)
+	known := slices.Concat(groups, slices.DeleteFunc(slices.Clone(baseGroups), func(g *group) bool { return named(groups, g.name) != nil }))
+	res, err := judge(r, groups, known, commits)
 	if err != nil {
 		return fail(err)
+	}
+	res.drops = dropped(baseGroups, groups, res.moved)
+	for _, d := range res.drops {
+		d.answer = res.answer(d.group)
 	}
 	ok := report(stdout, res, rot, from, head)
 	if o.summary != "" {
@@ -131,6 +144,17 @@ func check(r *repo, o options, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// readList is the list at rev, read, and its text: nil when rev has
+// none.
+func readList(r *repo, rev string) ([]*group, []byte, error) {
+	data, err := r.show(rev, listFile)
+	if err != nil || data == nil {
+		return nil, nil, err
+	}
+	groups, err := parseList(data)
+	return groups, data, err
 }
 
 // measure judges each commit alone against the list in -list, and says
@@ -166,7 +190,7 @@ func measure(r *repo, o options, revs []string, stdout, stderr io.Writer) int {
 			continue
 		}
 		judged++
-		res, err := judge(r, groups, []commit{c})
+		res, err := judge(r, groups, groups, []commit{c})
 		if err != nil {
 			return fail(err)
 		}

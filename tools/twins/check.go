@@ -40,10 +40,22 @@ func (f *finding) untouched() []sibling {
 	return slices.DeleteFunc(slices.Clone(f.g.siblings), func(s sibling) bool { return f.touched[s.label] != nil })
 }
 
+// drop is what the change takes out of a group of the base's list: the
+// group, a sibling, a part's file or declaration, a whole file narrowed
+// to declarations. Without a Twins line, a list edit in the change could
+// switch the check off for the code it changes.
+type drop struct {
+	group  string
+	what   []string
+	answer *trailer
+}
+
 // result is a change judged.
 type result struct {
 	commits  int // judged, merges left out
 	findings []*finding
+	drops    []*drop
+	moved    map[string]string // a file's path before a rename, to its path after
 	trailers []trailer
 	problems []string // Twins lines that can't be read or name no group
 }
@@ -59,20 +71,28 @@ func (r result) stopped() []*finding {
 	return out
 }
 
-func (r result) ok() bool { return len(r.problems) == 0 && len(r.stopped()) == 0 }
+// unanswered are the drops no Twins line answers for.
+func (r result) unanswered() []*drop {
+	return slices.DeleteFunc(slices.Clone(r.drops), func(d *drop) bool { return d.answer != nil })
+}
+
+func (r result) ok() bool {
+	return len(r.problems) == 0 && len(r.stopped()) == 0 && len(r.unanswered()) == 0
+}
 
 // judge finds, for the commits of a change (merges left out), the groups
 // whose code they changed, and answers each touched only in part with
-// a Twins line from any of the commits.
-func judge(r *repo, groups []*group, commits []commit) (result, error) {
-	var res result
+// a Twins line from any of the commits. A Twins line may name a group of
+// groups or of known.
+func judge(r *repo, groups, known []*group, commits []commit) (result, error) {
+	res := result{moved: map[string]string{}}
 	found := map[*group]*finding{}
 	for _, c := range commits {
 		if c.merge() {
 			continue
 		}
 		res.commits++
-		t, problems := trailers(c, groups)
+		t, problems := trailers(c, known)
 		res.trailers = append(res.trailers, t...)
 		res.problems = append(res.problems, problems...)
 		changed, err := r.changed(c)
@@ -80,6 +100,9 @@ func judge(r *repo, groups []*group, commits []commit) (result, error) {
 			return res, err
 		}
 		for _, f := range changed {
+			if f.oldPath != f.newPath && f.oldBlob != "" && f.newBlob != "" {
+				res.moved[f.oldPath] = f.newPath
+			}
 			if err := touches(r, groups, c, f, found); err != nil {
 				return res, err
 			}
@@ -96,11 +119,85 @@ func judge(r *repo, groups []*group, commits []commit) (result, error) {
 		return cmp.Compare(order[a.g], order[b.g])
 	})
 	for _, f := range res.findings {
-		if i := slices.IndexFunc(res.trailers, func(t trailer) bool { return t.group == f.g.name }); i >= 0 {
-			f.answer = &res.trailers[i]
-		}
+		f.answer = res.answer(f.g.name)
 	}
 	return res, nil
+}
+
+// answer is the first Twins line for the group of that name, or nil.
+func (r result) answer(group string) *trailer {
+	if i := slices.IndexFunc(r.trailers, func(t trailer) bool { return t.group == group }); i >= 0 {
+		return &r.trailers[i]
+	}
+	return nil
+}
+
+// dropped says what head's list no longer holds of each group of base's:
+// the group, a sibling, a part's file or declaration, or a whole file
+// that head narrows to declarations. A file the change renamed is the
+// same file under its new path. A list may grow freely; what it loses
+// needs a Twins line.
+func dropped(base, head []*group, moved map[string]string) []*drop {
+	var out []*drop
+	for _, bg := range base {
+		hg := named(head, bg.name)
+		if hg == nil {
+			out = append(out, &drop{group: bg.name, what: []string{"the group"}})
+			continue
+		}
+		var what []string
+		for _, bs := range bg.siblings {
+			i := slices.IndexFunc(hg.siblings, func(s sibling) bool { return s.label == bs.label })
+			if i < 0 {
+				what = append(what, bs.label)
+				continue
+			}
+			for _, bp := range bs.parts {
+				what = append(what, lost(bs.label, bp, hg.siblings[i].parts, moved)...)
+			}
+		}
+		if len(what) > 0 {
+			out = append(out, &drop{group: bg.name, what: what})
+		}
+	}
+	return out
+}
+
+// lost is what parts no longer hold of the base's part bp.
+func lost(label string, bp part, parts []part, moved map[string]string) []string {
+	at := bp.path
+	for range len(moved) { // a file renamed twice in the change
+		next, ok := moved[at]
+		if !ok {
+			break
+		}
+		at = next
+	}
+	var names []string
+	whole := false
+	found := false
+	for _, p := range parts {
+		if p.path == bp.path || p.path == at {
+			found = true
+			whole = whole || len(p.names) == 0
+			names = append(names, p.names...)
+		}
+	}
+	switch {
+	case !found:
+		return []string{label + ": " + bp.path}
+	case whole:
+		return nil
+	case len(bp.names) == 0:
+		return []string{label + ": " + bp.path + " (the whole file)"}
+	}
+	var out []string
+	for _, n := range bp.names {
+		if !slices.Contains(names, n) {
+			out = append(out, label+": "+bp.path+" "+n)
+		}
+	}
+	return out
 }
 
 // touches records each sibling whose code the changed file f changes.

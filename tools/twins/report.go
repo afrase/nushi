@@ -69,13 +69,26 @@ func report(w io.Writer, res result, rot []string, from, head string) bool {
 		p("    Look at each, fix it there too if the fix applies, then add this line to a commit message of the change:")
 		p("      Twins: %s: <what was done for %s, in a few words>", f.g.name, strings.Join(others, " and "))
 	}
+	for _, d := range res.drops {
+		if d.answer != nil {
+			p("twins: %s: taken out of the list (%s); %.12s says: %s", d.group, strings.Join(d.what, "; "), d.answer.commit, cut(d.answer.said, 200))
+		}
+	}
+	for _, d := range res.unanswered() {
+		p("twins: %s: the change takes this out of %s:", d.group, listFile)
+		for _, w := range d.what {
+			p("      %s", w)
+		}
+		p("    A list edit beside a fix could switch the check off for it. Say why it goes in a commit message of the change:")
+		p("      Twins: %s: <why it goes, in a few words>", d.group)
+	}
 	for _, problem := range res.problems {
 		p("twins: a Twins line: %s", problem)
 	}
 	for _, problem := range rot {
 		p("twins: %s names what isn't there: %s (update the list in the same change)", listFile, problem)
 	}
-	stopped := len(res.stopped())
+	stopped := len(res.stopped()) + len(res.unanswered())
 	switch {
 	case stopped+len(res.problems)+len(rot) == 0:
 		p("twins: ok: %d commits from %.12s to %.12s, %d groups touched", res.commits, from, head, len(res.findings))
@@ -97,7 +110,7 @@ func writeSummary(name string, res result, rot []string, from, head string) erro
 	var b strings.Builder
 	fmt.Fprintf(&b, "### Twins\n\n%d commits from `%.12s` to `%.12s`. ", res.commits, from, head)
 	switch {
-	case res.ok() && len(rot) == 0 && len(res.findings) == 0:
+	case res.ok() && len(rot) == 0 && len(res.findings) == 0 && len(res.drops) == 0:
 		b.WriteString("No twin group touched.\n")
 	case res.ok() && len(rot) == 0:
 		b.WriteString("Every group touched is answered for.\n")
@@ -125,6 +138,13 @@ func writeSummary(name string, res result, rot []string, from, head string) erro
 			}
 			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", x.g.name, strings.Join(touched, ", "), strings.Join(others, ", "), strings.ReplaceAll(answer, "|", "/"))
 		}
+	}
+	for _, d := range res.drops {
+		answer := "**no Twins line**"
+		if d.answer != nil {
+			answer = fmt.Sprintf("`%.12s`: %#q", d.answer.commit, strings.ReplaceAll(cut(d.answer.said, 160), "`", "'"))
+		}
+		fmt.Fprintf(&b, "\n- %s: taken out of the list: %s; %s", d.group, strings.ReplaceAll(strings.Join(d.what, "; "), "`", "'"), answer)
 	}
 	for _, p := range res.problems {
 		fmt.Fprintf(&b, "\n- Twins line: `%s`", strings.ReplaceAll(cut(p, 200), "`", "'"))
