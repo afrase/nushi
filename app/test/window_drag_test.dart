@@ -117,6 +117,21 @@ void main() {
       d.dispose();
     });
 
+    testWidgets("two clicks further apart than a double click's time zoom "
+        'nothing', (tester) async {
+      final calls = windowCalls();
+      final (d, _) = await _header(tester);
+      final word = tester.getRect(find.byType(PhasePill));
+      final tabs = tester.getRect(find.byType(Segmented<ChatTab>));
+      final at = Offset((word.right + tabs.left) / 2, word.center.dy);
+      await tester.tapAt(at);
+      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 1));
+      await tester.tapAt(at);
+      await tester.pumpAndSettle();
+      expect(_besides(calls), isEmpty);
+      d.dispose();
+    });
+
     testWidgets('a double click on what isn’t a control, or just beside it, '
         'zooms nothing; a drag from it moves the window', (tester) async {
       final calls = windowCalls();

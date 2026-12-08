@@ -1,22 +1,7 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/keys/composing.dart';
 import 'package:nushi/theme/theme.dart';
-
-/// Tells a second click soon after the first, without holding the first
-/// back as a double-tap recognizer would.
-class DoubleClick {
-  DateTime _last = DateTime(0);
-
-  /// Notes a click; true when it is the second of two.
-  bool call() {
-    final now = DateTime.now();
-    final second = now.difference(_last) < kDoubleTapTimeout;
-    _last = now;
-    return second;
-  }
-}
 
 /// Edits [text] in place, all of it selected: Enter or leaving the box
 /// gives [onDone] the text, trimmed; Escape gives it null.

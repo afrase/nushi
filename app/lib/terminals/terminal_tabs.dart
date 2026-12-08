@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/controls/double_clicks.dart';
 import 'package:nushi/controls/inline_edit.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -110,12 +111,21 @@ class _Tab extends StatefulWidget {
 
 class _TabState extends State<_Tab> {
   bool _renaming = false;
-  final _double = DoubleClick();
+  final _clicks = DoubleClicks();
+
+  @override
+  void dispose() {
+    _clicks.dispose();
+    super.dispose();
+  }
 
   // The first click shows the tab at once; a second renames (without
-  // showing it again, which would hand the keyboard to the shell).
+  // showing it again, which would hand the keyboard to the shell). The
+  // tab is the place: a click anywhere on it is near the first.
   void _tap() {
-    if (_double()) return setState(() => _renaming = true);
+    if (_clicks.down(widget.info.id, Offset.zero)) {
+      return setState(() => _renaming = true);
+    }
     widget.terms.show(widget.info.chatId, widget.info.id);
   }
 

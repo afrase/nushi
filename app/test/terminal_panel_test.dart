@@ -1,7 +1,9 @@
 import 'package:connectrpc/connect.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/inline_edit.dart';
 import 'package:nushi/controls/transcript_find.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
@@ -106,6 +108,25 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.backquote);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     expect(hidden, isTrue);
+  });
+
+  testWidgets("a double click on a terminal's tab renames it; two clicks "
+      "further apart than a double click's time only show it", (tester) async {
+    final (_, shells) = _daemon();
+    final terms = Terminals(NushiServiceClient(shells.fake));
+    await _panel(tester, terms);
+    final tab = find.text('zsh in veg').first;
+    await tester.tap(tab);
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 1));
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.byType(InlineEdit), findsNothing);
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 1));
+    await tester.tap(tab);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.byType(InlineEdit), findsOne);
   });
 
   testWidgets('⌘F in a terminal reads newest first, as a chat: the latest '

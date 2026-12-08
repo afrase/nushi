@@ -3,7 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import 'package:nushi/controls/inline_edit.dart';
+import 'package:nushi/controls/double_clicks.dart';
 import 'package:nushi/native/native.dart';
 
 /// The window and the chrome around it: on the Mac, AppKit's
@@ -73,7 +73,7 @@ class WindowDrag extends StatefulWidget {
 }
 
 class _WindowDragState extends State<WindowDrag> {
-  DoubleClick _click = DoubleClick();
+  DoubleClicks _clicks = DoubleClicks();
   final GlobalKey _content = GlobalKey();
 
   /// Where each primary press on the drag area went down, until its
@@ -95,10 +95,17 @@ class _WindowDragState extends State<WindowDrag> {
     final content = _content.currentContext?.findRenderObject();
     if (content is _RenderContent &&
         content.near(content.globalToLocal(global))) {
-      _click = DoubleClick();
-    } else if (_click()) {
+      _clicks.dispose();
+      _clicks = DoubleClicks();
+    } else if (_clicks.down(this, global)) {
       native.window.zoom().ignore();
     }
+  }
+
+  @override
+  void dispose() {
+    _clicks.dispose();
+    super.dispose();
   }
 
   @override
