@@ -69,7 +69,7 @@ func TestMoveAChatThatNeverReopened(t *testing.T) {
 	t.Cleanup(svc.Close)
 	_, err := svc.Get(sess.ID)
 	testcheck.NoErr(t, err)
-	c = svc.chats[sess.ID]
+	c = svc.opened(sess.ID)
 	eventually(t, c, func() bool { return c.reopenFailed && !c.busyLocked() })
 	if got := texts(c); len(got) != 1 || !strings.HasPrefix(got[0], "notice:") {
 		t.Fatalf("its reopen failed, it holds %q", got)

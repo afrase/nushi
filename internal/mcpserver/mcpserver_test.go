@@ -12,9 +12,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/afrase/nushi/internal/api"
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
 	"github.com/afrase/nushi/internal/tools"
 )
 
@@ -117,17 +119,8 @@ func asJSON(m map[string]any) string {
 // tools only.
 func TestDaemon(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "s.sock")
-	ln, err := new(net.ListenConfig).Listen(t.Context(), "unix", sock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	counted := &counting{Listener: ln}
 	svc := tools.New(issueSet{})
-	srv := &http.Server{Handler: api.Tools(svc), Protocols: new(http.Protocols)} //nolint:gosec // a test's server
-	srv.Protocols.SetUnencryptedHTTP2(true)
-	go func() { _ = srv.Serve(counted) }()
-	t.Cleanup(func() { _ = srv.Close() })
-
+	counted, _ := serveTools(t, sock, svc)
 	key := svc.Key(tools.Grant{Chat: "c1", Agent: "claude", Issue: &model.ChatIssue{Key: "ACME-12"}})
 	d := NewDaemon(sock, key)
 	list, said, err := d.List(t.Context())
@@ -151,6 +144,47 @@ func TestDaemon(t *testing.T) {
 			t.Errorf("key %q listed", bad)
 		}
 	}
+}
+
+// After the daemon restarts, the next calls dial it again: the connection
+// it held doesn't keep the one dial it may have.
+func TestDaemonRestarted(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "s.sock")
+	svc := tools.New(issueSet{})
+	_, srv := serveTools(t, sock, svc)
+	d := NewDaemon(sock, svc.Key(tools.Grant{Chat: "c1", Agent: "claude", Issue: &model.ChatIssue{Key: "ACME-12"}}))
+	if _, _, err := d.List(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	_ = srv.Close()
+	counted, _ := serveTools(t, sock, svc)
+	// A call may fail while the client learns its connection is gone; the
+	// agent sees that tool fail. Then one gets through.
+	testcheck.Wait(t, "a call after the restart", func() bool {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		_, _, err := d.List(ctx)
+		return err == nil
+	})
+	if n := counted.n.Load(); n != 1 {
+		t.Errorf("%d connections after the restart", n)
+	}
+}
+
+// serveTools serves svc's tools endpoint on a Unix socket at sock, as the
+// daemon does: HTTP/2 without TLS. Its listener counts the connections.
+func serveTools(t *testing.T, sock string, svc *tools.Service) (*counting, *http.Server) {
+	t.Helper()
+	ln, err := new(net.ListenConfig).Listen(t.Context(), "unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counted := &counting{Listener: ln}
+	srv := &http.Server{Handler: api.Tools(svc), Protocols: new(http.Protocols)} //nolint:gosec // a test's server
+	srv.Protocols.SetUnencryptedHTTP2(true)
+	go func() { _ = srv.Serve(counted) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return counted, srv
 }
 
 // counting is a listener that counts the connections it took.

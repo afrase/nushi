@@ -226,7 +226,7 @@ func TestAForkCarriesItsImages(t *testing.T) {
 	}
 	check := func(what, id string) {
 		t.Helper()
-		if img := imageOf(t, svc.chats[id], shot); !img.Ref() {
+		if img := imageOf(t, svc.opened(id), shot); !img.Ref() {
 			t.Errorf("%s: its image isn't held as a reference to its own copy", what)
 		}
 		if _, err := os.Stat(filepath.Join(dir, id, "images", ImageHash(shot))); err != nil {

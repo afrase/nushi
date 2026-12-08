@@ -34,7 +34,7 @@ func oldChat(t *testing.T, ago time.Duration, prefs SleepPrefs) (*Service, *fake
 	svc := newService(t, kinds, o)
 	id, err := svc.Start(context.Background(), "", t.TempDir(), false)
 	testcheck.NoErr(t, err)
-	turn(t, svc, svc.chats[id], "one")
+	turn(t, svc, svc.opened(id), "one")
 	svc.Close()
 
 	o.Sleep = prefs
@@ -58,7 +58,7 @@ func shows(t *testing.T, svc *Service, id string) {
 
 func statusOf(t *testing.T, svc *Service, id string) model.Status {
 	t.Helper()
-	c := svc.chats[id]
+	c := svc.opened(id)
 	c.mu.Lock()
 	rec := c.record
 	c.mu.Unlock()
@@ -72,7 +72,7 @@ func TestAnOldChatShownAfterARestartStaysAsleep(t *testing.T) {
 	svc, agent, id := oldChat(t, 2*time.Hour, nil)
 	before, _, _ := agent.count()
 	shows(t, svc, id)
-	c := svc.chats[id]
+	c := svc.opened(id)
 	if launches, _, _ := agent.count(); launches != before || c.busyLocked() || c.agent != nil {
 		t.Fatalf("shown, %d launches, busy %v", launches-before, c.busyLocked())
 	}
@@ -115,7 +115,7 @@ func TestWakeOpensAnOldChat(t *testing.T) {
 	shows(t, svc, id)
 	before := len(agent.prompts)
 	testcheck.NoErr(t, svc.Wake(id))
-	c := svc.chats[id]
+	c := svc.opened(id)
 	eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() && !c.asleep })
 	if launches, _, _ := agent.count(); launches != 2 { // the first daemon's, and this
 		t.Fatalf("%d launches", launches)
@@ -130,7 +130,7 @@ func TestWakeOpensAnOldChat(t *testing.T) {
 func TestARecentChatShownAfterARestartReopens(t *testing.T) {
 	svc, _, id := oldChat(t, 30*time.Minute, nil)
 	shows(t, svc, id)
-	c := svc.chats[id]
+	c := svc.opened(id)
 	eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() })
 }
 
@@ -145,7 +145,7 @@ func TestTheSleepTimeShortensTheWindow(t *testing.T) {
 		prefs.after.Store(int64(10 * time.Minute))
 		svc, agent, id := oldChat(t, tc.ago, prefs)
 		shows(t, svc, id)
-		c := svc.chats[id]
+		c := svc.opened(id)
 		if tc.reopen {
 			eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() })
 		} else if launches, _, _ := agent.count(); launches != 1 || c.busyLocked() {
@@ -159,7 +159,7 @@ func TestTheSleepTimeShortensTheWindow(t *testing.T) {
 func TestAnOldChatsFailedWakeTriesAgain(t *testing.T) {
 	svc, agent, id := oldChat(t, 2*time.Hour, nil)
 	shows(t, svc, id)
-	c := svc.chats[id]
+	c := svc.opened(id)
 	agent.loadErr = errors.New("no such session")
 	agent.updates = []acp.SessionUpdate{chunk("m2", "more")}
 	testcheck.NoErr(t, svc.Prompt(t.Context(), id, model.Message{Text: "two"}, SendIdle))
@@ -181,7 +181,7 @@ func TestAnOldChatWithoutACopyReopens(t *testing.T) {
 	svc, _, id := oldChat(t, 2*time.Hour, nil)
 	testcheck.NoErr(t, svc.copies.Delete(id))
 	shows(t, svc, id)
-	c := svc.chats[id]
+	c := svc.opened(id)
 	eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() })
 }
 
@@ -258,7 +258,7 @@ func TestWakeWhileRestingIsRefused(t *testing.T) {
 	if err := svc.Wake(id); !errors.Is(err, ErrRestarting) {
 		t.Fatalf("Wake while resting: %v", err)
 	}
-	c := svc.chats[id]
+	c := svc.opened(id)
 	c.mu.Lock()
 	busy, asleep := c.busyLocked(), c.asleep
 	c.mu.Unlock()

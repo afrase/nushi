@@ -113,7 +113,7 @@ func TestArchiveLeavesTheScratchFolderToAFork(t *testing.T) {
 	turn(t, svc, c, "one")
 	id, err := svc.ForkAsChat(t.Context(), c.id, "")
 	testcheck.NoErr(t, err)
-	fork := svc.chats[id]
+	fork := svc.opened(id)
 	idle(t, fork)
 	stores(sessions, c, fork)
 

@@ -26,7 +26,8 @@ func sideOf(t *testing.T) (*Service, *fakeAgent, *chat, *chat) {
 	agent.set, agent.setIn = nil, nil
 	id, err := svc.Fork(ctx, c.id)
 	testcheck.NoErr(t, err)
-	return svc, agent, c, svc.chats[id]
+	side := svc.opened(id)
+	return svc, agent, c, side
 }
 
 // A side chat starts on its chat's mode and picks, not the agent's
@@ -62,7 +63,7 @@ func TestASideChatShowsTheModeItIsOn(t *testing.T) {
 	agent.setErr = errors.New("no")
 	id, err := svc.Fork(ctx, c.id)
 	testcheck.NoErr(t, err)
-	side := svc.chats[id]
+	side := svc.opened(id)
 	side.mu.Lock()
 	defer side.mu.Unlock()
 	if current(side, "mode") != "auto" || side.record.Mode != "auto" {
@@ -108,7 +109,7 @@ func TestAKeptSideChatKeepsItsModeAndPicks(t *testing.T) {
 	testcheck.NoErr(t, svc.SetConfig(ctx, side.id, "fast", "on"))
 	id, err := svc.KeepSide(ctx, side.id)
 	testcheck.NoErr(t, err)
-	k := svc.chats[id]
+	k := svc.opened(id)
 	if want := map[string]string{"model": "sonnet", "fast": "on"}; k.record.Mode != "default" || !maps.Equal(k.record.Picks, want) {
 		t.Errorf("kept on mode %q, picks %v; want default, %v", k.record.Mode, k.record.Picks, want)
 	}
