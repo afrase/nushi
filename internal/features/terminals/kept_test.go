@@ -1,6 +1,7 @@
 package terminals
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -303,5 +304,39 @@ func TestStoppingKeepsTheShellsFolder(t *testing.T) {
 	}
 	if got := readKept(t, data); len(got) != 1 || got[0]["folder"] != want {
 		t.Errorf("kept %v, want its folder %s", got, want)
+	}
+}
+
+// A kept file that doesn't parse is set aside, byte for byte, and the
+// tabs are kept anew; one that can't be read (past its bound) is left as
+// it is, and nothing is written over it.
+func TestAnUnreadFileIsNotWrittenOver(t *testing.T) {
+	broken := []byte(`[{"chat":"c1","id":`)
+	data, home := t.TempDir(), t.TempDir()
+	path := filepath.Join(data, "terminals.json")
+	testcheck.NoErr(t, os.WriteFile(path, broken, 0o600))
+	d := run(data, homes{"c1": home})
+	d.open(t, "c1", "")
+	aside, err := filepath.Glob(path + ".unreadable-*")
+	testcheck.NoErr(t, err)
+	if len(aside) != 1 {
+		t.Fatalf("set aside: %v", aside)
+	}
+	if b, err := os.ReadFile(aside[0]); err != nil || !bytes.Equal(b, broken) {
+		t.Errorf("the file set aside holds %q, %v", b, err)
+	}
+	if got := readKept(t, data); len(got) != 1 {
+		t.Errorf("kept after the file was set aside: %v", got)
+	}
+
+	data = t.TempDir()
+	path = filepath.Join(data, "terminals.json")
+	big := []byte(strings.Repeat(" ", maxKept+1))
+	testcheck.NoErr(t, os.WriteFile(path, big, 0o600))
+	d = run(data, homes{"c1": home})
+	d.open(t, "c1", "")
+	d.s.CloseAll()
+	if b, err := os.ReadFile(path); err != nil || len(b) != len(big) {
+		t.Errorf("a file that couldn't be read was written over: %d bytes, %v", len(b), err)
 	}
 }

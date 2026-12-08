@@ -35,6 +35,7 @@ Any client with the token can open a shell as you, in any folder. A paired devic
 
 - **Runs:** a shell as you, anywhere.
 - **Writes:** the data folder's `terminals.json`, whole and 0600. It holds only each tab's chat, id, name given by hand and folder.
+  - One that doesn't parse is set aside as `terminals.json.unreadable-<time>`, and one that can't be read is left as it is until the next start: neither is written over (ADR 0010's 2026-11-22 amendment).
   - The folders are paths the chat records hold already.
   - The tab comes back after a daemon restart as a new shell.
   - That shell starts only when a client attaches or types to it.
