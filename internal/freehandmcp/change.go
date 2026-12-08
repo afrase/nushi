@@ -57,8 +57,18 @@ func (Freehand) NameError(name string) error {
 	return nil
 }
 
-// Add adds a server to config.json. A name already there is refused.
+// toolsServer is the name a chat gives Nushi's own tools server
+// (chats.ToolsServer; this package is below the features). Freehand refuses
+// a session whose client names a server as one of the user's, so a server
+// of that name in config.json would stop every Freehand chat from starting.
+const toolsServer = "nushi"
+
+// Add adds a server to config.json. A name already there is refused, and
+// so is [toolsServer].
 func (Freehand) Add(_ context.Context, _, scope, name, config string) error {
+	if name == toolsServer {
+		return fmt.Errorf("Freehand chats in Nushi already have a server named %s (Nushi's own tools); pick another name", name)
+	}
 	entry, err := prepare(scope, name, config)
 	if err != nil {
 		return err

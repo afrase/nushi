@@ -422,7 +422,7 @@ Nushi runs your `freehand acp`, 0.1.3 or newer, through its thin ACP wrapper `nu
   - Freehand calls them from its `bash` tool (`freehand mcp call`) and asks nothing, as for every command.
   - So a page `show` opens runs unasked, and `chat_read` sends another chat's text to Freehand's model provider unasked.
   - Each call shows as the command it is, after it ran.
-- **Not covered:** a server of your own named `nushi` in Freehand's config makes Freehand refuse the session, so its chats can't start in Nushi.
+- **Not covered:** a server of your own named `nushi` in Freehand's config makes Freehand refuse the session, so its chats can't start in Nushi. The MCP page refuses to add one by that name; one added in a terminal still does it.
 - **See:** `internal/freehand`, [Freehand facts](../facts/freehand.md).
 
 ## Sign-in and stopping

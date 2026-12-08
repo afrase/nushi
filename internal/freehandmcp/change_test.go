@@ -259,6 +259,21 @@ func TestAddMakesTheFile(t *testing.T) {
 	}
 }
 
+// A server named as Nushi's own tools server isn't added: Freehand refuses
+// a session whose client names a server as one of the user's, so no
+// Freehand chat would start.
+func TestAddRefusesTheToolsServersName(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "fh")
+	t.Setenv("FREEHAND_HOME", dir)
+	err := Freehand{}.Add(t.Context(), "/", "user", "nushi", `{"command":"fs-mcp"}`)
+	if err == nil || !strings.Contains(err.Error(), "pick another name") {
+		t.Errorf("Add = %v, want a refusal that says to pick another name", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.json")); err == nil {
+		t.Error("wrote config.json for a refused name")
+	}
+}
+
 // A config becomes Freehand's entry: no type, no null, args for a
 // command, keys in the order Freehand's add writes them, any other key
 // as it came.
