@@ -1,6 +1,7 @@
 import 'package:nushi/chats/chat.dart' show relativeIn;
 import 'package:nushi/chats/chat_files.dart' show chatWrote;
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart' show showError;
 import 'package:nushi/editor/blame.dart';
 import 'package:nushi/files/file_view.dart';
@@ -8,7 +9,6 @@ import 'package:nushi/files/line_base.dart';
 import 'package:nushi/files/tree_dots.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/preview/preview.dart' show PreviewKind;
-import 'package:nushi/theme/theme.dart';
 
 // The Files pane's path row's one word on the shown file's change marks
 // (ADR 0131): what they count from and how many lines, that the file is
@@ -125,12 +125,7 @@ class MarksNote extends StatelessWidget {
           treeDotsOf(chat).marks.files.contains(rel);
       final lines = shown.lines;
       if (lines.slow && wrote) {
-        final theme = NushiTheme.of(context);
-        return Text(
-          'Comparing…',
-          maxLines: 1,
-          style: theme.ui(theme.t.textMuted, size: 12),
-        );
+        return const BusyWords('Comparing…');
       }
       final word = marksWord(
         lines,
@@ -167,12 +162,7 @@ class MarksNote extends StatelessWidget {
   }) {
     if (reformatted) return null;
     if (blame.slow) {
-      final theme = NushiTheme.of(context);
-      return Text(
-        'Blaming…',
-        maxLines: 1,
-        style: theme.ui(theme.t.textMuted, size: 12),
-      );
+      return const BusyWords('Blaming…');
     }
     if (blame.none != NoBlame.failed) return null;
     return NotePill(

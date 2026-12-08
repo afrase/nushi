@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:markdown_view/markdown_view.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
@@ -175,7 +176,10 @@ class _MermaidBlockState extends State<MermaidBlock> {
           if (d == null) {
             return Padding(
               padding: const EdgeInsets.all(10),
-              child: Text('Drawing the diagram…', style: muted),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BusyWords('Drawing the diagram…', color: style.muted),
+              ),
             );
           }
           if (d.png case final png?) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -300,9 +301,9 @@ class CleanUpProgress extends StatelessWidget {
             if (job.waiting)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
+                child: BusyWords(
                   'Waiting for the turn to end…',
-                  style: theme.ui(t.textSecondary, size: 12),
+                  color: t.textSecondary,
                 ),
               ),
             for (final s in job.steps) ...[

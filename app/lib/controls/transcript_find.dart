@@ -4,6 +4,7 @@ import 'package:find/find.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:markdown_view/markdown_view.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/keys/composing.dart';
@@ -355,13 +356,13 @@ class _FindBarState extends State<FindBar> {
                   child: Row(
                     children: [
                       Flexible(
-                        child: Text(
-                          widget.loading
-                              ? 'Loading earlier messages…'
-                              : 'Searching loaded messages. ',
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.ui(t.textMuted, size: 12),
-                        ),
+                        child: widget.loading
+                            ? const BusyWords('Loading earlier messages…')
+                            : Text(
+                                'Searching loaded messages. ',
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.ui(t.textMuted, size: 12),
+                              ),
                       ),
                       if (all != null && !widget.loading)
                         LinkText('Load all', size: 12, onTap: all),

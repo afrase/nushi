@@ -1,6 +1,7 @@
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_files.dart';
 import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -240,7 +241,8 @@ class _Work extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final muted = theme.ui(theme.t.textMuted, size: 11.5);
     final s = stats;
-    if (s == null) return Text('…', style: muted);
+    // A spinner in the counts' room while git counts them.
+    if (s == null) return const BusySpinner(size: 10.5);
     if (s.commitsGone) return Text('Commits gone', style: muted);
     return Text.rich(
       TextSpan(

@@ -7,6 +7,7 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_colors.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/inline_edit.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -334,8 +335,14 @@ class _DeleteDialogState extends State<_DeleteDialog> {
         builder: (context, snap) {
           final p = snap.data;
           if (p == null) {
-            return line(
-              snap.hasError ? errorText(snap.error!) : 'Checking what goes…',
+            if (snap.hasError) return line(errorText(snap.error!));
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: BusyWords(
+                'Checking what goes…',
+                size: 13,
+                color: t.textSecondary,
+              ),
             );
           }
           final archived = p.sessions.length == 1

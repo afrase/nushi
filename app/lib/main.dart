@@ -20,6 +20,7 @@ import 'package:nushi/composer/drafts.dart';
 import 'package:nushi/composer/drafts_mac.dart';
 import 'package:nushi/composer/type_to_box.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/slow_toast.dart' show RouteMoves;
 import 'package:nushi/controls/widgets.dart'
     show RunningHost, ToastHost, confirm;
@@ -640,15 +641,19 @@ class _Shell extends StatelessWidget {
     if (!daemon.connected && daemon.daemonApi == 0) {
       return TitleBand(
         child: Center(
-          child: Text(
-            native.install.daemon == null
-                ? 'Daemon not running'
-                : daemon.launchFailed
-                ? "Couldn't start the daemon. Its log: "
-                      '${tildePath('$dataDir/nushid.log')}'
-                : 'Starting the daemon…',
-            style: theme.ui(theme.t.textSecondary),
-          ),
+          child: native.install.daemon != null && !daemon.launchFailed
+              ? BusyWords(
+                  'Starting the daemon…',
+                  size: 13,
+                  color: theme.t.textSecondary,
+                )
+              : Text(
+                  native.install.daemon == null
+                      ? 'Daemon not running'
+                      : "Couldn't start the daemon. Its log: "
+                            '${tildePath('$dataDir/nushid.log')}',
+                  style: theme.ui(theme.t.textSecondary),
+                ),
         ),
       );
     }
