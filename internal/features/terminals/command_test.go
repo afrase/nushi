@@ -113,6 +113,7 @@ func TestCommandsRefused(t *testing.T) {
 		"echo \u202Egnp.exe",
 		"ls \u2066x\u2069",
 		"rm \u200Fa",
+		"rm \u061Ca", // the Arabic letter mark, a Bidi_Control too
 	} {
 		if _, err := s.Open("c1", "", bad, 80, 24); !errors.Is(err, ErrBadCommand) {
 			t.Errorf("%.20q: %v", bad, err)
