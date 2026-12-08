@@ -133,7 +133,7 @@ What a subagent names and what git lists are the agent's to write, `.git/worktre
 - **Writes:** nothing to the repository: no ref, no removal.
 - **Limits:** the paths don't join a chat's `Roots`.
 - **Limits:** branch names are data and reach no shell.
-- **See:** [ADR 0081](../adr/0081-related-worktrees.md), `internal/features/chats/related.go`, `internal/features/chats/related_main.go`.
+- **See:** [ADR 0081](../adr/0081-related-worktrees.md), `internal/features/chats/related.go`, `internal/features/chats/related_look.go`, `internal/features/chats/related_main.go`.
 
 ### Related worktrees: a workflow's subagents
 
@@ -212,7 +212,7 @@ A removed related worktree may have commits git doesn't show merged. Then the da
 - **Limits:** nothing logged but the error.
 - **Not covered:** an agent decides which branch names of the chat's own repository are asked about.
 - **Not covered:** the agent could ask that itself with `gh`.
-- **See:** [ADR 0081](../adr/0081-related-worktrees.md), `internal/features/chats/related.go`.
+- **See:** [ADR 0081](../adr/0081-related-worktrees.md), `internal/features/chats/related_pulls.go`.
 
 ### A worktree the agent entered
 
