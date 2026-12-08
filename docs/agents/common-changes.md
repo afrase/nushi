@@ -32,7 +32,7 @@ A `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `
 - Its mark in `app/lib/agents/agent_mark.dart`, its words in `app/lib/agents/agent_words.dart`, `skills.dart` (where it reads skills, the line under each group) and `skills_list.dart` (where its switch acts).
 - Its facts in `internal/e2e/testdata/agents.json` (which the app's `FakeDaemon` lists and `agent_facts_test.go` checks against the daemon's list).
 - Its behaviour in `docs/facts/<agent>.md`.
-- Its copies in their twin groups in `tools/twins/twins.txt` (a bridge's cancel, end and stderr, its config and MCP writers), in the same commit ([`conventions.md`](conventions.md)'s Twins).
+- Its copies in every twin group of `tools/twins/twins.txt` that lists another agent's packages (`internal/<agent>`, `<agent>skills`, `<agent>mcp`; today `bridge-cancel`, `bridge-end`, `bridge-stderr`, `config-write`, `settings-links`, `mcp-write`, `skill-files` and `capped-output`), in the same commit ([`conventions.md`](conventions.md)'s Twins). Nothing notices a new copy left out, so this step is the only place it joins.
 
 ## A system's file, a config format or a service
 
