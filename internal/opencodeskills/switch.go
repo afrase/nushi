@@ -12,11 +12,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/tailscale/hujson"
 
-	"github.com/afrase/nushi/internal/atomicfile"
 	"github.com/afrase/nushi/internal/jsonsettings"
 	"github.com/afrase/nushi/internal/opencode"
 )
@@ -61,16 +59,9 @@ func (o OpenCode) SetSkillOn(ctx context.Context, folder, source, name string, o
 	return setDenied(name, !on)
 }
 
-// setMu is held from a config file's read to its write, so two changes
-// can't lose one another (opencode's own write still can: it doesn't
-// ask).
-var setMu sync.Mutex
-
 // setDenied adds the entry for id to the global config, or takes every
 // one of Nushi's for it out.
 func setDenied(id string, deny bool) error {
-	setMu.Lock()
-	defer setMu.Unlock()
 	files := globalFiles()
 	if !deny {
 		for _, file := range files {
@@ -89,27 +80,26 @@ func setDenied(id string, deny bool) error {
 	return rewrite(file, id, true)
 }
 
-// rewrite changes the config file at file (a link followed:
-// atomicfile.Rewrite) and nothing in it but the entry for id. What it
-// can't change that way it leaves alone, and says what to change by hand.
+// rewrite changes the config file at file and nothing in it but the entry
+// for id (jsonsettings.EditText: a link followed, a file you locked or a
+// link to nothing refused, nothing written when it is as asked already).
+// What it can't change that way it leaves alone, and says what to change
+// by hand.
 func rewrite(file, id string, add bool) error {
-	b, err := jsonsettings.ReadFile(file)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	out, err := edited(b, id, add)
-	if err == nil && !only(b, out, id, add) {
-		err = errors.New("more than that entry would change")
-	}
-	switch {
-	case err != nil && add:
-		return fmt.Errorf(`Nushi can't change %s safely (%w): add %s to its "policies" yourself`, file, err, entry(id))
-	case err != nil:
-		return fmt.Errorf(`Nushi can't change %s safely (%w): take %s out of its "policies" yourself`, file, err, entry(id))
-	case bytes.Equal(out, b):
-		return nil
-	}
-	return atomicfile.Rewrite(file, out)
+	_, err := jsonsettings.EditText(file, func(b []byte) ([]byte, error) {
+		out, err := edited(b, id, add)
+		if err == nil && !only(b, out, id, add) {
+			err = errors.New("more than that entry would change")
+		}
+		switch {
+		case err != nil && add:
+			return nil, fmt.Errorf(`Nushi can't change %s safely (%w): add %s to its "policies" yourself`, file, err, entry(id))
+		case err != nil:
+			return nil, fmt.Errorf(`Nushi can't change %s safely (%w): take %s out of its "policies" yourself`, file, err, entry(id))
+		}
+		return out, nil
+	})
+	return err
 }
 
 // edited is a config file's text with the entry for id added, or with

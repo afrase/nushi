@@ -111,3 +111,41 @@ func TestSetSkillOnRefusesWhatItCantEdit(t *testing.T) {
 		t.Error("a skill Codex doesn't list: not refused")
 	}
 }
+
+// A config.toml you locked, or a link of yours to nothing, is refused in
+// plain words and left as it is; turning on what is on writes nothing,
+// not even to a locked file (jsonsettings.EditText).
+func TestSetSkillOnLeavesWhatYouLocked(t *testing.T) {
+	codexHome, _, top, deeper := setup(t)
+	skill(t, filepath.Join(top, ".agents", "skills"), "release", "")
+	cfg := filepath.Join(codexHome, "config.toml")
+	const text = "# mine\nmodel = \"x\"\n"
+	testcheck.Write(t, cfg, text)
+	if err := os.Chmod(cfg, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := (Codex{}).SetSkillOn(ctx, deeper, "shared", "release", false); err == nil || err.Error() != cfg+" is read-only: Nushi leaves it as it is" {
+		t.Errorf("a read-only config.toml: %v", err)
+	}
+	if err := (Codex{}).SetSkillOn(ctx, deeper, "shared", "release", true); err != nil {
+		t.Errorf("on, as it is already: %v", err)
+	}
+	if got := read(t, cfg); got != text {
+		t.Errorf("the read-only file became:\n%s", got)
+	}
+	if fi, _ := os.Stat(cfg); fi.Mode().Perm() != 0o444 {
+		t.Errorf("mode %v", fi.Mode())
+	}
+
+	if err := os.Remove(cfg); err != nil {
+		t.Fatal(err)
+	}
+	link(t, filepath.Join(codexHome, "dotfiles", "config.toml"), cfg)
+	if err := (Codex{}).SetSkillOn(ctx, deeper, "shared", "release", false); err == nil || err.Error() != cfg+" is a link to a missing file: Nushi leaves it as it is" {
+		t.Errorf("a link to nothing: %v", err)
+	}
+	if fi, err := os.Lstat(cfg); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link to nothing was replaced")
+	}
+}

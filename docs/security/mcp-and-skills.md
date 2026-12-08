@@ -128,7 +128,7 @@ Freehand's `config.json` holds secrets in clear too, masked the same way. Nushi 
 - **Limits:**
   - No server's value goes on a command line: env and header values are written to the file only.
   - The file is read again once the lock is held. The lock is waited on for 5 s at most.
-  - Every other key and server keeps its bytes, through [JSON settings writes](#json-settings-writes).
+  - Every other key and server keeps its bytes, through [Settings writes](#settings-writes).
   - A file that isn't JSON, or whose `mcp_servers` isn't an object, is refused, naming the file, and isn't written.
   - A name must be one Freehand's add takes: letters, digits, `.`, `-` and `_`, starting with a letter or digit.
   - Refused before writing: SSE, a key of the other kind, an env or header name that is empty or holds `=`, a line end in a header, NUL anywhere.
@@ -221,20 +221,22 @@ The switch writes `enabled` in the file that has the server. A switch on one of 
   - Where a trusted folder's file overrides one of yours, its switch is refused with why: "Set by this folder's .pig/mcp.json".
 - **See:** [`internal/pigmcp`](../../internal/pigmcp/).
 
-### JSON settings writes
+### Settings writes
 
-`internal/jsonsettings` writes every agent's JSON settings: Claude's, Ante's, Pi's, PiG's and Freehand's, MCP's too. It changes only what it must, and refuses a file it can't write safely.
+`internal/jsonsettings` writes every agent's settings Nushi changes: Claude's, Ante's, Pi's, PiG's and Freehand's JSON, MCP's too, Codex's TOML, omp's YAML and opencode's JSONC. It changes only what it must, and refuses a file it can't write safely.
 
-- **Writes:** only the changed keys' values, into the file's text. Every other byte is kept.
+- **Writes:** only the changed keys' values, or the one changed list's entries, into the file's text. Every other byte is kept.
 - **Writes:** atomically, keeping the file's mode.
+- **Writes:** nothing when the text would not change.
 - **Limits:**
   - The decoded result is checked. Otherwise the write is refused, naming the file, and the file is left as it was.
-  - A file that isn't JSON is refused.
+  - A file that doesn't read in its format is refused.
   - A file without its owner's write bit, through a link or not, is refused as `<file> is read-only: Nushi leaves it as it is`. PiG fails there too.
   - A link to nothing is refused in plain words.
   - A loop of links is refused in plain words.
   - A folder Nushi can't write in is refused in plain words.
   - That folder refusal is because Nushi writes the new file beside the old one, where PiG writes in place.
+  - These refusals hold for every format, through one path: `jsonsettings.EditText`, which `Edit` uses too.
 - **See:** [`internal/jsonsettings`](../../internal/jsonsettings/).
 
 ## Skills and plugins
@@ -332,6 +334,7 @@ Other agents' settings are written only on a switch, one list each. A write that
 
 - **Limits:**
   - Links in a project are refused; yours are followed.
+  - Every file is written through [Settings writes](#settings-writes): a file you locked or a link to nothing is refused, and nothing is written when the switch is as asked already.
   - Codex: written as text. The decoded result is checked to be the original with only that change.
   - Pi and PiG: in the folder's file, entries are relative: `-skills/<folder>`.
   - Pi and PiG: every other byte is kept, else refused.

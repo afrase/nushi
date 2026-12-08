@@ -160,3 +160,41 @@ func TestSetSkillOn(t *testing.T) {
 		t.Errorf("changed: %s", b)
 	}
 }
+
+// A config.yml you locked, or a link of yours to nothing, is refused in
+// plain words and left as it is; turning on what is on writes nothing,
+// not even a new file (jsonsettings.EditText).
+func TestSetSkillOnLeavesWhatYouLocked(t *testing.T) {
+	agent, _, deeper := setup(t)
+	cfg := filepath.Join(agent, "config.yml")
+	ctx := context.Background()
+	if err := (OMP{}).SetSkillOn(ctx, deeper, "shared", "everyday", true); err != nil {
+		t.Errorf("on, as it is already: %v", err)
+	}
+	if _, err := os.Lstat(cfg); err == nil {
+		t.Error("turning on what is on made a config.yml")
+	}
+	const text = "# my omp\nmodelRoles:\n  default: x\n"
+	testcheck.Write(t, cfg, text)
+	if err := os.Chmod(cfg, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := (OMP{}).SetSkillOn(ctx, deeper, "shared", "everyday", false); err == nil || err.Error() != cfg+" is read-only: Nushi leaves it as it is" {
+		t.Errorf("a read-only config.yml: %v", err)
+	}
+	if b, _ := os.ReadFile(cfg); string(b) != text {
+		t.Errorf("the read-only file became:\n%s", b)
+	}
+	if err := os.Remove(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(agent, "dotfiles", "config.yml"), cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := (OMP{}).SetSkillOn(ctx, deeper, "shared", "everyday", false); err == nil || err.Error() != cfg+" is a link to a missing file: Nushi leaves it as it is" {
+		t.Errorf("a link to nothing: %v", err)
+	}
+	if fi, err := os.Lstat(cfg); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link to nothing was replaced")
+	}
+}

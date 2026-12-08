@@ -12,11 +12,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/afrase/nushi/internal/atomicfile"
 	"github.com/afrase/nushi/internal/codex"
 	"github.com/afrase/nushi/internal/jsonsettings"
 	"github.com/afrase/nushi/internal/realpath"
@@ -133,32 +131,27 @@ func errUnsafe(why string) error {
 	return fmt.Errorf("Nushi can't change this skill safely (%s): change it in config.toml", why)
 }
 
-// setMu is held from config.toml's read to its write, so two changes
-// can't lose one another (Codex's own write still can: it doesn't ask).
-var setMu sync.Mutex
-
 // setOn turns the skill whose resolved SKILL.md is file (named name) on
-// or off in the config.toml at path (a link followed: atomicfile.Rewrite).
+// or off in the config.toml at path (jsonsettings.EditText: a link
+// followed, a file you locked or a link to nothing refused, nothing
+// written when the skill is already as asked).
 func setOn(path, file, name string, on bool) error {
-	setMu.Lock()
-	defer setMu.Unlock()
-	b, err := jsonsettings.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	before, err := decode(b)
-	if err != nil {
-		return errUnsafe(fmt.Sprintf("it doesn't read as TOML: %v", err))
-	}
-	after := edit(string(b), file, name, on)
-	got, err := decode([]byte(after))
-	if err != nil {
-		return errUnsafe(fmt.Sprintf("the edit wouldn't read: %v", err))
-	}
-	if !only(before, got, file, name, on) {
-		return errUnsafe("its skills.config isn't [[skills.config]] tables Nushi can edit")
-	}
-	return atomicfile.Rewrite(path, []byte(after))
+	_, err := jsonsettings.EditText(path, func(b []byte) ([]byte, error) {
+		before, err := decode(b)
+		if err != nil {
+			return nil, errUnsafe(fmt.Sprintf("it doesn't read as TOML: %v", err))
+		}
+		after := edit(string(b), file, name, on)
+		got, err := decode([]byte(after))
+		if err != nil {
+			return nil, errUnsafe(fmt.Sprintf("the edit wouldn't read: %v", err))
+		}
+		if !only(before, got, file, name, on) {
+			return nil, errUnsafe("its skills.config isn't [[skills.config]] tables Nushi can edit")
+		}
+		return []byte(after), nil
+	})
+	return err
 }
 
 // edit changes the file's text for the skill (file, name) going on or
