@@ -445,6 +445,8 @@ func (c *chat) storeLocked() {
 		return
 	}
 	if c.parent == nil { // side chats aren't stored
+		// Written under the chat's lock on purpose: its saves land in the
+		// order they were made, so its file holds its last record.
 		if err := c.svc.sessions.SaveSession(c.record); err != nil {
 			c.logLocked().Error("saving the chat", "err", err)
 		}
