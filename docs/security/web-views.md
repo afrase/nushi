@@ -248,7 +248,7 @@ A page could send itself, or open tabs, somewhere else. The main frame stays on 
 
 ### The show tool: opening a file
 
-An agent can open a file in the preview with no click. So on the Mac a page runs on the harness's ask alone.
+An agent can open a file in the preview with no click. So on the Mac a page runs on the harness's ask alone, or with none for Freehand and OpenCode.
 
 - **Reads:** only what a tool row's Preview could open (`filewatch.Allowed`, `filewatch.Artifact`, `filewatch.Check`).
 - **Limits:**
