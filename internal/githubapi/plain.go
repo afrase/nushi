@@ -3,28 +3,9 @@ package githubapi
 import (
 	"encoding/json"
 	"regexp"
-	"strings"
-	"unicode"
-	"unicode/utf8"
-)
 
-// plain is someone else's text for a field of its own, shown and not
-// rendered: valid UTF-8, without control or format characters (bidi marks,
-// zero-width ones, which could hide or reorder what's around it; line
-// breaks and tabs stay), at most limit bytes.
-func plain(s string, limit int) string {
-	var b strings.Builder
-	for _, r := range strings.ToValidUTF8(s, "") {
-		if r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '\u2028' || r == '\u2029') {
-			continue
-		}
-		if b.Len()+utf8.RuneLen(r) > limit {
-			break
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
+	"github.com/afrase/nushi/internal/plaintext"
+)
 
 // maxText bounds a text field as it's decoded: generous, so a field
 // with its own, smaller cap (a label's, a commit title's, an annotation's
@@ -38,13 +19,14 @@ const maxText = 64 << 10
 // addresses stay strings.
 type text string
 
-// UnmarshalJSON decodes a JSON string (or null, which is "") through plain.
+// UnmarshalJSON decodes a JSON string (or null, which is "") through
+// plaintext.Text.
 func (t *text) UnmarshalJSON(b []byte) error {
 	var s string
 	if err := json.Unmarshal(b, &s); err != nil {
 		return err
 	}
-	*t = text(plain(s, maxText))
+	*t = text(plaintext.Text(s, maxText))
 	return nil
 }
 

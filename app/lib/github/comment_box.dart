@@ -263,8 +263,9 @@ class _CommentBoxState extends State<CommentBox> {
               Button(label: 'Cancel', onPressed: _cancel),
             const SizedBox(width: 6),
             Button(
-              label: _busy ? 'Posting…' : widget.label,
-              roomFor: ['Posting…', widget.label],
+              label: widget.label,
+              runningLabel: 'Posting…',
+              running: _busy,
               hint: cmdEnterLabel,
               kind: widget.primary ? ButtonKind.primary : ButtonKind.secondary,
               onPressed: _busy || _text.text.trim().isEmpty ? null : _post,

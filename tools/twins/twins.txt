@@ -1,0 +1,95 @@
+# The twin groups: code copied on purpose, in an agent's bridge, a config
+# format's writer, a service's client, a system's file or the app's half
+# of a rule the daemon keeps too, which a fix to one copy probably needs
+# in the others (docs/agents/conventions.md's Twins). tools/twins fails a
+# change that touches some siblings of a group and not the others, until
+# a commit of it says what was done for the others:
+#
+#   Twins: <group>: <what was done, in a few words>
+#
+# A group is a line at the margin, "name: what the siblings share", then
+# indented lines: "seen:" (one at least), the commit or review item that
+# shows the siblings drifting or why the rule is shared, and each
+# sibling's parts, "label: path [declaration...]". A sibling may have
+# parts in several files. Declarations narrow a file to the code that
+# holds the copy: in Go a function, a type, a variable or a constant, a
+# method as Type.method; in Dart a top-level declaration; in a Makefile
+# a rule's target. Names, not line numbers or markers in the code: code
+# moves inside its file freely, and a name that goes fails the list's
+# test, where a marker could go silently. A path with a glob names whole
+# files.
+#
+# A group earns its place by drift seen or a rule written down as shared;
+# a group nobody trusts is worse than none. Code merged into one copy
+# leaves its group in the same change.
+
+bridge-cancel: a Stop cancels the turn that ran when it was sent, never a later prompt's, and a Stop right after a prompt still stops it
+  seen: b2348bd81 made Ante's Stop interrupt only its own turn and Pi's never got it (2026-12-08 review, item 2)
+  seen: e5e6ef4a2 and 45e789d47 fixed the same race in Pi, then in Ante
+  seen: Freehand's bridge, a proxy, got that race's fix only on 2026-12-08, once the bridge lifecycle suite ran on it
+  ante: internal/ante/session.go session.cancel session.next session.beginLocked session.endLocked
+  ante: internal/ante/bridge.go bridge.Cancel
+  pi: internal/pi/session.go session.cancel session.nextTurn session.beginLocked session.endLocked session.answerLocked
+  pi: internal/pi/bridge.go bridge.Cancel
+  freehand: internal/freehand/bridge.go bridge.Prompt bridge.Cancel
+
+bridge-end: when a bridge's program dies the turn ends and the bridge ends or reopens it, and a stop gives the program agentproc.StopGrace (3 s) of its own before the daemon's DaemonStopGrace (5 s) kill
+  seen: 6c9dc4f5c, 54966e4e9 and b0e6fadae gave Pi a dead program's handling and Ante never got it (2026-12-08 review, item 1)
+  seen: 4639a9632 moved Ante's and Pi's stop grace to 3 s; Freehand's kept 5 s, the daemon's own (item 7)
+  ante: internal/ante/session.go session.pump
+  ante: internal/ante/host.go stopGrace host.stop host.stopped
+  ante: internal/ante/reopen.go bridge.died bridge.end
+  pi: internal/pi/session.go session.pump stopGrace session.stop
+  pi: internal/pi/rpc.go proc.stop proc.stopped
+  pi: internal/pi/reopen.go bridge.died bridge.end
+  freehand: internal/freehand/child.go stopGrace bridge.watch bridge.closeChild bridge.quit
+
+bridge-reopen: a session whose program died while another session stays open is kept, and its next prompt opens it again on a new program; with nothing saved the bridge ends
+  seen: 54966e4e9 gave Pi's bridge it on 2026-11-23 and Ante's got it only on 2026-12-08 (2026-12-08 review, item 1)
+  ante: internal/ante/reopen.go deadSession bridge.saved bridge.live bridge.bury bridge.isDead
+  pi: internal/pi/reopen.go deadSession regular bridge.live bridge.bury bridge.isDead
+
+settings-links: a project's settings file reached through a link is written by one rule for every agent: followed while it stays inside the folder
+  seen: 97e1e896f let EditIn follow a link that stays inside the folder; Claude's and Pi's older refusals of any link stayed, so PiG's two switches disagree (2026-12-08 review, agent config finding 2)
+  json: internal/jsonsettings/jsonsettings.go EditIn linked
+  claude: internal/claude/settings.go EditLocal
+  pi: internal/piskills/piskills.go Skills.SetSkillOn
+
+mcp-write: a change to an agent's MCP servers rewrites mcp_servers alone, under the agent's own lock where it has one, the file read again inside it
+  seen: a18f6f7ff moved Freehand from its command to a write under its own lock, as Ante's is (ADR 0163)
+  ante: internal/antemcp/antemcp.go change
+  ante: internal/ante/settings.go EditSettings
+  freehand: internal/freehandmcp/change.go change
+  pig: internal/pigmcp/change.go PiG.edit
+
+skill-files: a skill is read from a regular SKILL.md of at most 4 MiB, and a link is followed only as the agent itself follows one
+  seen: opencodeskills' scanner keeps skillfile's size limit and link rule by hand ("as skillfile's"), with no shared test
+  skillfile: internal/skillfile/skillfile.go List Linked maxFile
+  opencode: internal/opencodeskills/scan.go scan entries add linked maxFile
+
+outside-errors: a refusal from GitHub or Jira reaches the log by its status only, never its words, which can quote other people's text
+  seen: 258874e50 logged GitHub's refusals by status; Jira's still quote JQL and field values (2026-12-08 review, item 5)
+  github: internal/api/logs.go loggable
+  github: internal/githubapi/client.go APIError.Error APIError.Logged refusal Client.failure
+  jira: internal/jiracloud/client.go Client.failure
+
+lint-os: make's lint for another system runs golangci-lint alone, which builds and vets
+  seen: 1f16ba56e dropped go build and go vet from lint-linux, not from lint-windows (2026-12-08 review, item 8)
+  linux: Makefile lint-linux
+  windows: Makefile lint-windows
+
+tool-body: what of a tool call's body shows is decided by the same rules in the app and in the daemon's find
+  seen: text_find.go copies tool_parts.dart's rules ("a change to one side goes to the other") with no shared test (2026-12-08 review, item 10)
+  daemon: internal/features/chats/text_find.go isCommand showsInput showsRawOutput
+  daemon: internal/features/chats/mcpcall.go isShow isServerTool
+  app: app/lib/transcript/tool_parts.dart isCommand showsInput showsRawOutput isShow serverTool
+
+pull-calls: a tool call pushed a branch or opened a pull request by the same rules in the daemon and the app
+  seen: 30f2304b4 put one opensPull rule on both sides after they drifted (2026-12-08 review, item 10)
+  daemon: internal/features/chats/pushed.go gitPushRE prCreateRE callText opensPull pushed
+  app: app/lib/github/pulls/pull_link.dart pushesBranch opensPull pushedOrOpened
+
+check-kinds: a check's state counts as passed, failed, cancelled, skipped or running by one table in the daemon and the app
+  seen: pull_lights.dart keeps githubapi.KindOf's table by hand ("change both together"), 18 rows typed twice (2026-12-08 review, item 10)
+  daemon: internal/githubapi/checks.go KindOf CheckKind.NotPassed
+  app: app/lib/github/pulls/pull_lights.dart checkKind

@@ -137,7 +137,7 @@ func (s *session) unqueue(t *turn) {
 	if err == nil {
 		taken = max(len(s.steers)-len(r.Steering), 0)
 	} else {
-		s.b.log.warnf("clearing the steers a turn left: %v", err)
+		s.b.log.Warnf("clearing the steers a turn left: %v", err)
 	}
 	s.answerSteersLocked(taken)
 }

@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"sync"
 
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/agentproc"
 )
 
 // Child is a started `freehand acp`: the bridge's connection to it, and
@@ -37,6 +38,12 @@ func (c *child) ended() (how, said string) {
 	return c.how, c.said
 }
 
+// stopGrace is how long `freehand acp` has to end once its connection
+// shuts down, before the bridge closes it and kills it: agentproc.StopGrace,
+// under the daemon's own wait for the bridge. A variable only so a test
+// can shorten it.
+var stopGrace = agentproc.StopGrace
+
 func (b *bridge) closeChild() {
 	b.childMu.Lock()
 	c := b.child
@@ -45,7 +52,7 @@ func (b *bridge) closeChild() {
 	if c == nil {
 		return
 	}
-	stopCtx, cancel := context.WithTimeout(context.Background(), stopChildGrace)
+	stopCtx, cancel := context.WithTimeout(context.Background(), stopGrace)
 	defer cancel()
 	if err := c.Conn.Shutdown(stopCtx); err != nil {
 		_ = c.Conn.Close()
@@ -69,23 +76,39 @@ func (b *bridge) childConn() (*acp.AgentConn, error) {
 		return nil, err
 	}
 	b.child = &child{Child: started}
-	go b.watch(started.Conn)
+	go b.watch(b.child)
 	return started.Conn, nil
 }
 
 // watch ends Nushi's connection once `freehand acp` has ended, so the chat
-// sees its agent quit, unless Nushi is loading a session (loading): that
-// load answers with why Freehand quit (quitLoading), and Nushi, whose
-// reopen failed, ends the bridge itself. Closed here first, the answer
-// would be lost and the chat would see only the connection's end.
-func (b *bridge) watch(conn *acp.AgentConn) {
-	<-conn.Done()
+// sees its agent quit, the bridge's last line saying how it ended and why
+// (the chat shows it as why its agent quit), unless Nushi is loading a
+// session (loading): that load answers with why Freehand quit
+// (quitLoading), and Nushi, whose reopen failed, ends the bridge itself.
+// Closed here first, the answer would be lost and the chat would see only
+// the connection's end.
+func (b *bridge) watch(c *child) {
+	<-c.Conn.Done()
 	b.mu.Lock()
 	keep := b.closed || b.loading > 0
 	b.mu.Unlock()
 	if !keep && b.client != nil {
+		b.warn.Warnf("Freehand quit%s, so the bridge ends", c.why())
 		_ = b.client.Close()
 	}
+}
+
+// why is how the process ended and the line of its stderr that says why,
+// as " (SIGKILL)", " (exit 1: Error: …)"; "" when neither is known.
+func (c *child) why() string {
+	how, said := c.ended()
+	switch {
+	case how != "" && said != "":
+		return fmt.Sprintf(" (%s: %s)", how, said)
+	case how != "" || said != "":
+		return " (" + how + said + ")"
+	}
+	return ""
 }
 
 // quitLoading says `freehand acp` quit while loading the chat: how it
@@ -101,15 +124,10 @@ func (b *bridge) quitLoading(then string) string {
 	b.childMu.Lock()
 	c := b.child
 	b.childMu.Unlock()
+	text := "Freehand quit while loading the chat"
 	if c != nil {
 		how, said = c.ended()
-	}
-	text := "Freehand quit while loading the chat"
-	switch {
-	case how != "" && said != "":
-		text += fmt.Sprintf(" (%s: %s)", how, said)
-	case how != "" || said != "":
-		text += " (" + how + said + ")"
+		text += c.why()
 	}
 	text += then
 	if how == "exit 0" && said == "" {
@@ -171,32 +189,4 @@ func (c *childClient) CreateElicitation(ctx context.Context, req *acp.CreateElic
 		return nil, errors.New("client disconnected")
 	}
 	return c.b.client.CreateElicitation(ctx, req)
-}
-
-// warner writes the bridge's own lines to its stderr, one at a time from
-// any of its goroutines. Once it has written the line that says why the
-// bridge ends (last), it writes nothing more: the chat shows the bridge's
-// last stderr line as why its agent quit.
-type warner struct {
-	mu   sync.Mutex
-	w    io.Writer
-	done bool
-}
-
-func (w *warner) printf(format string, args ...any) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.done {
-		_, _ = fmt.Fprintf(w.w, "freehand-acp: "+format+"\n", args...)
-	}
-}
-
-// last writes line as it is, the bridge's last.
-func (w *warner) last(line string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.done {
-		_, _ = fmt.Fprintln(w.w, line)
-		w.done = true
-	}
 }

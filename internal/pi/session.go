@@ -14,6 +14,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/toolcall"
 )
 
@@ -91,6 +92,9 @@ type turn struct {
 	// starts after it.
 	taken chan struct{}
 	take  func()
+	// unsent says its prompt never reached pi, which went before it did
+	// (set before sent closes): nothing of it ran.
+	unsent bool
 	// own says pi has brought in the user's message the turn began with:
 	// a user's message after it is a steer.
 	own bool
@@ -161,7 +165,7 @@ func (s *session) pump() {
 	s.mu.Unlock()
 	close(s.ended)
 	if end {
-		s.b.end()
+		s.b.end(stopped)
 	}
 }
 
@@ -278,7 +282,7 @@ func (s *session) handle(ev event) {
 			go s.ask(r)
 		}
 	case "extension_error", "error":
-		s.b.log.warnf("%s", ev.Raw)
+		s.b.log.Warnf("%s", ev.Raw)
 	case "compaction_start", "compaction_end":
 		out = s.compactionLocked(ev.Type, ev.Raw)
 	case "entry_appended": // an extension's own entry, maybe its todo list
@@ -292,7 +296,7 @@ func (s *session) handle(ev event) {
 	case "agent_end", "turn_start", "turn_end", "queue_update", "auto_retry_start", "auto_retry_end", "bash_execution_update",
 		"summarization_retry_scheduled", "summarization_retry_attempt_start", "summarization_retry_finished":
 	default:
-		s.b.log.warnf("an event the bridge doesn't know: %q", ev.Type)
+		s.b.log.Warnf("an event the bridge doesn't know: %q", ev.Type)
 	}
 	s.mu.Unlock()
 	for _, u := range out {
@@ -419,7 +423,17 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 		// pi's answer is waited for even once the prompt is answered (a
 		// Stop ends its ctx): it says pi has taken it (take), which a
 		// Stop's abort waits for.
-		after, err := s.p.callWritten(context.WithoutCancel(ctx), promptCmd{Images: images, Message: text}, &r, t.wrote)
+		wait, err := s.p.send(promptCmd{Images: images, Message: text})
+		if err != nil { // pi went between the turn's start and its prompt
+			s.mu.Lock()
+			t.unsent = true
+			s.mu.Unlock()
+		}
+		t.wrote()
+		after := 0
+		if err == nil {
+			after, err = wait(context.WithoutCancel(ctx), &r)
+		}
 		t.take()
 		s.mu.Lock()
 		for s.handled < after { // the events pi sent first, before the turn ends
@@ -427,6 +441,8 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 		}
 		var resp *acp.PromptResponse
 		switch {
+		case t.unsent:
+			err = errNoTurn
 		case err != nil && t.answered: // stopped (its ctx ends with the answer): the abort's answer ends it
 			s.mu.Unlock()
 			return
@@ -440,8 +456,29 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 		s.mu.Unlock()
 		s.end(t, resp, err)
 	}()
-	res := <-t.result // the turn ends, or pi does
-	return res.resp, res.err
+	select {
+	case res := <-t.result: // the turn ends, or pi does
+		if res.err != nil && s.neverSent(ctx, t) { // pi's end ended it first: Prompt may run it again
+			return nil, errNoTurn
+		}
+		return res.resp, res.err
+	case <-ctx.Done(): // the client went, or withdrew the prompt: the turn runs until stopped
+		return nil, ctx.Err()
+	}
+}
+
+// neverSent says turn t's prompt never reached pi, once its write has
+// gone or failed: a turn ended before that was ended by pi's end (pump),
+// and the write fails then.
+func (s *session) neverSent(ctx context.Context, t *turn) bool {
+	select {
+	case <-t.sent:
+	case <-ctx.Done():
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return t.unsent
 }
 
 // nextTurn begins a turn once the running one, if any, has ended; none,
@@ -542,7 +579,7 @@ func (s *session) cancel(seq uint64) {
 		after, err := s.p.callWritten(ctx, abortCmd, nil, s.abortSent) // a dead pi has no run to abort
 		cancel()
 		if errors.Is(err, context.DeadlineExceeded) { // its pump ends the turn as pi goes
-			s.b.log.warnf("the program answered no Stop in %s, so it is killed", wait)
+			s.b.log.Warnf("the program answered no Stop in %s, so it is killed", wait)
 			s.killed.Store(true)
 			s.p.kill()
 			return
@@ -578,11 +615,9 @@ var beforeAbort atomic.Pointer[func()]
 var steerWaits atomic.Pointer[func()]
 
 // stopGrace is how long pi has to end once its input closes, before it is
-// killed: less than the 5 s the daemon gives the bridge (chats'
-// StopGrace), so the bridge ends it itself, gently if it can, before the
-// daemon kills the bridge's process group, pi in it. A variable only so a
-// test can shorten it.
-var stopGrace = 3 * time.Second
+// killed: agentproc.StopGrace, under the daemon's own wait for the
+// bridge. A variable only so a test can shorten it.
+var stopGrace = agentproc.StopGrace
 
 // stop ends pi, waiting until it has.
 func (s *session) stop() {

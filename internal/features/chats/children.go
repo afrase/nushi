@@ -253,7 +253,7 @@ func (c *chat) launched(n *acp.SessionNotification) {
 // user's that waits for the agent's next chance. Either way it shows as
 // stopped only once the agent says so (taskLocked).
 func (s *Service) StopTask(ctx context.Context, chatID, callID string) error {
-	c, err := s.chat(chatID)
+	c, err := s.reopened(chatID)
 	if err != nil {
 		return err
 	}

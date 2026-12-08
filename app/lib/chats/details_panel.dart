@@ -9,6 +9,7 @@ import 'package:nushi/chats/context_cache.dart';
 import 'package:nushi/chats/context_report.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -483,7 +484,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
               (
                 null,
                 _asking
-                    ? 'Asking what fills it…'
+                    ? const BusyWords('Asking what fills it…', size: 13)
                     : chat.asleep
                     ? 'What fills it, once the chat is awake'
                     : chat.busy
@@ -515,7 +516,14 @@ class _ChatDetailsState extends State<_ChatDetails> {
             if (error != null)
               (null, error)
             else if (status == null)
-              (null, '…')
+              // A spinner in the line's room, where the changes will be.
+              (
+                null,
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: BusyWords('', size: 13),
+                ),
+              )
             else if (!status.git)
               (
                 null,

@@ -1,4 +1,5 @@
 import 'package:nushi/controls/line_icons.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/github_items.dart';
@@ -112,6 +113,7 @@ class _GitHubCardBody extends StatelessWidget {
           : look.error != null
           ? "Couldn't ask GitHub: ${look.error}"
           : 'Asking GitHub…';
+      final waiting = !look.unseen && !look.signIn && look.error == null;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -131,7 +133,7 @@ class _GitHubCardBody extends StatelessWidget {
               ),
             ],
           ),
-          Text(why, style: muted),
+          if (waiting) BusyWords(why) else Text(why, style: muted),
         ],
       );
     }

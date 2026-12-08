@@ -40,6 +40,9 @@ type session struct {
 	fill         contextUse    // the context as Ante last told it
 	cfgMu        sync.Mutex    // held across a send of the options: sendConfig
 	ended        chan struct{} // closed once the host is gone
+	// gone says the host has gone: set before its turn ends, so a prompt
+	// waiting for that turn begins none (next).
+	gone bool
 	// cancelSeq is where the latest session/cancel came among the
 	// client's messages (acp.SequenceFromContext): a prompt from before
 	// it that begins its turn after it is cancelled already.
@@ -94,6 +97,18 @@ type turn struct {
 // before its turn began.
 var errCancelled = errors.New("cancelled before it began")
 
+// errNoTurn is a prompt whose host went before its turn began: nothing
+// of it reached Ante, so the bridge may run it on the session opened
+// again (Prompt).
+var errNoTurn = errors.New("Ante's host stopped before the turn began")
+
+// unsent is a turn's op the host never took, which the error says why:
+// errNoTurn in the write's words. Its turn may have ended either way (the
+// pump ends it once the host has gone), but nothing of it reached Ante.
+type unsent struct{ error }
+
+func (unsent) Is(target error) bool { return target == errNoTurn }
+
 type turnResult struct {
 	resp *acp.PromptResponse
 	err  error
@@ -110,13 +125,24 @@ func (s *session) pump() {
 		s.handle(ev)
 	}
 	stopped := s.h.stopped("stopped before the turn ended") // waits for the exit: not under the lock
+	// A host that died (bridge.died) ends the bridge once no other session
+	// is open; one the bridge stopped (a close, Serve's own stop) doesn't.
+	end := false
+	if s.h.stopping.Load() {
+		s.b.forget(s)
+	} else {
+		end = s.b.died(s) // before the turn ends: a prompt sent on its answer opens the session again
+	}
 	s.mu.Lock()
+	s.gone = true
 	if t := s.turn; t != nil {
 		s.endLocked(t, nil, stopped)
 	}
 	s.mu.Unlock()
 	close(s.ended)
-	s.b.forget(s)
+	if end {
+		s.b.end(s.h.stopped("stopped"))
+	}
 }
 
 // await sends op and returns the first event answering it that want
@@ -385,13 +411,18 @@ func (s *session) prompt(ctx context.Context, text string) (*acp.PromptResponse,
 	}
 	err = s.h.write(t.id, o)
 	t.wrote()
-	if err != nil {
+	if err != nil { // the host went between the turn's start and its op: Prompt may run it again
 		s.mu.Lock()
 		s.endLocked(t, nil, err)
 		s.mu.Unlock()
+		return nil, unsent{err}
 	}
-	r := <-t.result // the turn ends, or the host does
-	return r.resp, r.err
+	select {
+	case r := <-t.result: // the turn ends, or the host does
+		return r.resp, r.err
+	case <-ctx.Done(): // the client went, or withdrew the prompt: the turn runs until stopped
+		return nil, ctx.Err()
+	}
 }
 
 // next begins a turn once the running one, if any, has ended; its id is
@@ -409,12 +440,15 @@ func (s *session) next(ctx context.Context, noSteer bool) (*turn, error) {
 		case <-idle:
 		case <-s.ended:
 			s.mu.Lock()
-			return nil, s.h.stopped("has stopped")
+			return nil, errNoTurn
 		case <-ctx.Done():
 			s.mu.Lock()
 			return nil, ctx.Err()
 		}
 		s.mu.Lock()
+	}
+	if s.gone { // the host went while it waited
+		return nil, errNoTurn
 	}
 	seq, ok := acp.SequenceFromContext(ctx)
 	if ok && seq < s.cancelSeq {
@@ -430,11 +464,14 @@ func (s *session) next(ctx context.Context, noSteer bool) (*turn, error) {
 // gone to the host (an Interrupt before it stops nothing, and the op then
 // runs), and only while that turn still runs. An Interrupt with nothing
 // to stop, or meant for a turn that has ended, could reach Ante after the
-// next prompt's input and stop that turn; Pi's bridge refuses the same for
-// the same reason (internal/pi's cancel). A turn whose prompt came after
-// the cancel isn't its to stop. seq is where the cancel came among the
-// client's messages: a prompt from before it whose turn hasn't begun is
-// cancelled as it begins (next).
+// next prompt's input and stop that turn; Pi's bridge sends nothing with
+// no turn for the same reason (internal/pi's cancel). A turn whose prompt
+// came after the cancel isn't its to stop: acp-go reads nothing more
+// until a notification's handler returns, so none has begun while this
+// runs, and the seq check only holds that should it change (Pi's bridge
+// leans on it alone). seq is where the cancel came among the client's
+// messages: a prompt from before it whose turn hasn't begun is cancelled
+// as it begins (next).
 func (s *session) cancel(seq uint64) {
 	s.mu.Lock()
 	s.cancelSeq = max(s.cancelSeq, seq)

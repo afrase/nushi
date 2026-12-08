@@ -57,7 +57,7 @@ func (c *chat) noteSideLocked(side *chat, clean bool) {
 	side.mu.Unlock()
 	c.saveLocked(func(r *model.ChatRecord) {
 		r.Side, r.SidePicks = &k, picks
-		r.Throwaway = slices.DeleteFunc(slices.Clone(r.Throwaway), func(id string) bool { return id == k.SessionID })
+		r.Throwaway = slices.DeleteFunc(r.Throwaway, func(id string) bool { return id == k.SessionID })
 		if len(r.Throwaway) == 0 {
 			r.Throwaway = nil
 		}
@@ -98,7 +98,7 @@ func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 	c.saveLocked(func(r *model.ChatRecord) {
 		r.Side, r.SidePicks = nil, nil
 		if !slices.Contains(r.Throwaway, id) {
-			r.Throwaway = append(slices.Clip(r.Throwaway), id)
+			r.Throwaway = append(r.Throwaway, id)
 		}
 	})
 	if !slices.Contains(ids, id) {

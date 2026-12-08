@@ -53,7 +53,7 @@ GitHub's text is rendered as GitHub renders it. A bad renderer could let someone
 
 ### GitHub's plain-text fields
 
-Every field of GitHub's answer that holds someone's words and isn't Markdown is decoded plain (`githubapi.text`). Hidden characters could show the reader one thing while an agent reads another.
+Every field of GitHub's answer that holds someone's words and isn't Markdown is decoded plain (`githubapi.text`, through `internal/plaintext`). Hidden characters could show the reader one thing while an agent reads another.
 
 - **Reads:** these fields:
 
@@ -69,7 +69,8 @@ Every field of GitHub's answer that holds someone's words and isn't Markdown is 
   ```
 
 - **Limits:** no control or format characters, so no bidi mark or tag character hides words from the reader that an agent still reads.
-- **See:** `internal/githubapi`
+- **Limits:** the zero-width joiner and non-joiner stay. They join an emoji's parts and shape Persian and Indic words, and hide nothing.
+- **See:** `internal/githubapi`, `internal/plaintext`
 
 ### GitHub's refusals
 
@@ -283,6 +284,14 @@ Each pull request a chat's tab or widget read last is kept in clear on disk. Any
 
 ## Jira
 
+### Jira's refusals
+
+When Jira refuses a call, its words reach the app, and the agent for a tool's call. They can quote a JQL query, a field's name or a value.
+
+- **Limits:** plain and bounded: 1 KiB, no control or format characters.
+- **Writes:** only the refusal's status to the log, `Jira answered <status>` (`jiracloud.APIError`'s `Logged`), for the API's failed call and an agent's failed Jira tool alike.
+- **See:** `internal/jiracloud/client.go`, `internal/api/logs.go`, `internal/tools`
+
 ### Where the Jira token is kept and goes
 
 The Jira token is in the login keychain as "Nushi Jira". It is sent only over HTTPS, so none can send it in clear.
@@ -297,15 +306,18 @@ The Jira token is in the login keychain as "Nushi Jira". It is sent only over HT
 
 ### A Jira issue's text
 
-An issue's text is written by other people and shown in the app.
+An issue's text is written by other people, shown in the app and given to a chat's agent (`jira_issue`, `jira_transitions`).
 
 - **Limits:** rendered as escaped Markdown, fuzzed.
 - **Limits:** people's names as plain text, control and bidi characters dropped.
+- **Limits:** every one-line field of someone's words is decoded plain, as GitHub's are (`jiracloud.text`, through `internal/plaintext`).
+- **Limits:** that is summaries, statuses', types' and priorities' names, labels, people's names, link relations, remote links' titles, attachments' names, and transitions' and their fields' names.
+- **Limits:** no control or format characters and no line break, so no hidden character or extra line reaches the agent unseen. The zero-width joiner and non-joiner stay.
 - **Limits:** no avatar image fetched.
 - **Limits:** links only http, https or mailto in the daemon's Markdown (`internal/adf`).
 - **Limits:** the app opens only http and https links, in the default browser (`webLink`). A mailto link does nothing.
 - **Limits:** images only from the issue's attachments, through the daemon.
-- **See:** [ADR 0042](../adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md), `internal/adf`, `app/lib/jira/jira_issue.dart`
+- **See:** [ADR 0042](../adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md), `internal/adf`, `internal/jiracloud/text.go`, `app/lib/jira/jira_issue.dart`
 
 ### A chat's Jira tools key
 

@@ -1,9 +1,9 @@
 package ante
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +13,8 @@ import (
 
 	"github.com/afrase/acp-go/steering"
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/agentproc"
 )
 
 // bridge is Nushi's ACP agent for Ante: it speaks ACP to the client and
@@ -29,7 +31,7 @@ type bridge struct {
 	// id; nil when this Ante can't say.
 	readStored func() ([]string, error)
 	problem    error
-	warn       *warner // the bridge's own lines
+	warn       *agentproc.Log // the bridge's own lines
 
 	elicits atomic.Bool // the client shows forms (questions)
 
@@ -51,7 +53,11 @@ type bridge struct {
 
 	mu       sync.Mutex
 	sessions map[string]*session
-	closed   bool // the client is gone: no look begins in the background
+	// dead holds each session whose host died while the bridge lived on
+	// (another session still open): the client still has it, so its next
+	// prompt opens it again (live).
+	dead   map[string]*deadSession
+	closed bool // the client is gone: no look begins in the background
 }
 
 // Config is what the bridge needs of Ante: how to start a host, where its
@@ -76,9 +82,10 @@ type Config struct {
 // then stops every host. Once it has returned, nothing the bridge started
 // writes to cfg.ErrOut.
 func Serve(r io.Reader, w io.Writer, cfg Config) {
-	warn := &warner{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}
-	defer warn.close()
-	b := &bridge{spawn: cfg.Spawn, home: cfg.Home, version: cfg.Version, readCat: cfg.Catalog, readStored: cfg.Stored, problem: cfg.Problem, warn: warn, sessions: map[string]*session{}}
+	warn := agentproc.NewLog(cfg.ErrOut, Command)
+	defer warn.Close()
+	b := &bridge{spawn: cfg.Spawn, home: cfg.Home, version: cfg.Version, readCat: cfg.Catalog, readStored: cfg.Stored, problem: cfg.Problem, warn: warn,
+		sessions: map[string]*session{}, dead: map[string]*deadSession{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	b.ctx = ctx
@@ -159,7 +166,11 @@ func (b *bridge) Initialize(_ context.Context, req *acp.InitializeRequest) (*acp
 }
 
 func (b *bridge) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
-	return b.open(ctx, req.Cwd, startSession{sessionIn{Cwd: req.Cwd}}, false)
+	s, opts, err := b.open(ctx, req.Cwd, startSession{sessionIn{Cwd: req.Cwd}}, fresh)
+	if err != nil {
+		return nil, err
+	}
+	return &acp.NewSessionResponse{SessionID: acp.SessionID(s.id), ConfigOptions: opts}, nil
 }
 
 func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
@@ -169,11 +180,12 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 	if !isSessionID(string(req.SessionID)) {
 		return nil, fmt.Errorf("%q isn't one of Ante's sessions", req.SessionID)
 	}
-	n, err := b.open(ctx, req.Cwd, resume(req.SessionID), true)
+	b.bury(req.SessionID)
+	_, opts, err := b.open(ctx, req.Cwd, resume(req.SessionID), loaded)
 	if err != nil {
 		return nil, err
 	}
-	return &acp.LoadSessionResponse{ConfigOptions: n.ConfigOptions}, nil
+	return &acp.LoadSessionResponse{ConfigOptions: opts}, nil
 }
 
 func (b *bridge) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
@@ -186,6 +198,7 @@ func (b *bridge) ListSessions(_ context.Context, req *acp.ListSessionsRequest) (
 }
 
 func (b *bridge) CloseSession(_ context.Context, req *acp.CloseSessionRequest) (*acp.CloseSessionResponse, error) {
+	b.bury(req.SessionID)
 	if s, err := b.session(req.SessionID); err == nil {
 		s.h.stop(stopGrace)
 		<-s.ended
@@ -194,11 +207,17 @@ func (b *bridge) CloseSession(_ context.Context, req *acp.CloseSessionRequest) (
 }
 
 func (b *bridge) DeleteSession(_ context.Context, req *acp.DeleteSessionRequest) (*acp.DeleteSessionResponse, error) {
+	b.bury(req.SessionID)
 	return &acp.DeleteSessionResponse{}, b.delete(req.SessionID)
 }
 
+// Prompt runs a turn; a session whose host died opens again first (live),
+// also when its host dies before the turn's op reached it. That retry
+// waits for the session's pump to have seen the death (ended): a prompt
+// sent once the host's output ended, but before the pump has the session
+// opened again (died), would otherwise find the dead one again.
 func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.PromptResponse, error) {
-	s, err := b.session(req.SessionID)
+	s, err := b.live(ctx, req.SessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +227,19 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	}
 	b.tooBig(s, over)
 	b.lookSoon() // a provider added in a terminal since shows in the menu
-	return s.prompt(ctx, text)
+	resp, err := s.prompt(ctx, text)
+	if !errors.Is(err, errNoTurn) {
+		return resp, err
+	}
+	select {
+	case <-s.ended:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if s, again := b.live(ctx, req.SessionID); again == nil { // else the bridge ends with its host
+		return s.prompt(ctx, text)
+	}
+	return nil, err
 }
 
 // input is a prompt as Ante takes it (flatten), its images made to fit
@@ -243,7 +274,7 @@ func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {
 }
 
 func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSessionConfigOptionRequest) (*acp.SetSessionConfigOptionResponse, error) {
-	s, err := b.session(req.SessionID)
+	s, err := b.live(ctx, req.SessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -267,6 +298,9 @@ func (b *bridge) ExtMethod(ctx context.Context, method string, params json.RawMe
 			return nil, &acp.Error{Code: acp.ErrorCodeInvalidParams, Message: err.Error()}
 		}
 		s, err := b.session(acp.SessionID(req.SessionID))
+		if err != nil && b.isDead(acp.SessionID(req.SessionID)) { // its prompt opens it again
+			return steering.Response{Outcome: steering.PromptRequired}, nil
+		}
 		if err != nil {
 			return nil, err
 		}

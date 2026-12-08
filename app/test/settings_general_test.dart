@@ -9,6 +9,8 @@ import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -271,15 +273,16 @@ void main() {
     return d;
   }
 
-  testWidgets('Check now keeps its place and width while it reads '
-      'Checking…', (tester) async {
+  testWidgets('Check now is busy while it checks, a spinner in its '
+      "label's place, keeping its place and width", (tester) async {
     final answer = Completer<CheckForUpdatesResponse>();
     final d = await checkNow(tester, answer);
     final button = find.byKey(const ValueKey('check-now'));
+    final spinner = find.descendant(of: button, matching: find.byType(Spinner));
     final rest = tester.getRect(button);
     await tester.tap(button);
-    await tester.pump();
-    expect(tester.widget<Button>(button).label, 'Checking…');
+    await tester.pump(Waits.loading);
+    expect(spinner, findsOneWidget);
     expect(tester.getRect(button), rest);
     answer.complete(
       CheckForUpdatesResponse(
@@ -287,13 +290,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<Button>(button).label, 'Check now');
+    expect(spinner, findsNothing);
     expect(tester.getRect(button), rest);
     await closeView(tester, d);
   }, variant: onMac);
 
   for (final size in const [Size(1700, 1000), Size(720, 900)]) {
-    renderTest('Check now and Checking…, at ${size.width.round()} wide', (
+    renderTest('Check now at rest and busy, at ${size.width.round()} wide', (
       tester,
     ) async {
       for (final b in Brightness.values) {
@@ -302,7 +305,7 @@ void main() {
         final name = 'settings_check_now_${size.width.round()}_${b.name}';
         await render(tester, find.byType(MaterialApp), name);
         await tester.tap(find.byKey(const ValueKey('check-now')));
-        await tester.pump();
+        await tester.pump(Waits.loading);
         await render(tester, find.byType(MaterialApp), '${name}_checking');
         answer.complete(CheckForUpdatesResponse(update: UpdateCheck()));
         await tester.pumpAndSettle();

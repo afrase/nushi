@@ -30,3 +30,21 @@ func TestListModelsEndsWhatItStartedAtItsTime(t *testing.T) {
 		t.Errorf("took %v", took)
 	}
 }
+
+// A `freehand models` that prints past modelsMaxOutput runs to its end
+// and fails saying so; before, a writer that took a short count either
+// cut the list silently (its last line half a model) or killed freehand
+// with SIGPIPE.
+func TestListModelsSaysWhenItPrintedTooMuch(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), CLI)
+	testcheck.Write(t, bin, "#!/bin/sh\nyes local/fake-model | head -c 9000000\necho done >&2\n")
+	testcheck.NoErr(t, os.Chmod(bin, 0o700))
+	_, err := listModels(context.Background(), bin, time.Minute)
+	if err == nil || err.Error() != "freehand models printed more than 4 MB" {
+		t.Errorf("got %v", err)
+	}
+	testcheck.Write(t, bin, "#!/bin/sh\nseq 1000 | sed s,^,local/m,\n")
+	if models, err := listModels(context.Background(), bin, time.Minute); err != nil || len(models) != 1000 {
+		t.Errorf("1000 lines: %d models, %v", len(models), err)
+	}
+}

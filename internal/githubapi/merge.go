@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/plaintext"
 )
 
 // mergeFields is what a pull request's query asks for its Merge control
@@ -139,8 +140,8 @@ func (c *Client) MergeText(ctx context.Context, repo string, number int) (MergeT
 		return MergeText{}, ErrNotFound
 	}
 	p := data.Repository.PullRequest
-	return MergeText{MergeTitle: plain(string(p.MergeTitle), MaxCommitTitle), MergeBody: plain(string(p.MergeBody), MaxCommitBody),
-		SquashTitle: plain(string(p.SquashTitle), MaxCommitTitle), SquashBody: plain(string(p.SquashBody), MaxCommitBody)}, nil
+	return MergeText{MergeTitle: plaintext.Text(string(p.MergeTitle), MaxCommitTitle), MergeBody: plaintext.Text(string(p.MergeBody), MaxCommitBody),
+		SquashTitle: plaintext.Text(string(p.SquashTitle), MaxCommitTitle), SquashBody: plaintext.Text(string(p.SquashBody), MaxCommitBody)}, nil
 }
 
 // MergeInput is a merge or auto-merge the user confirmed. HeadOID is the

@@ -15,9 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
+	"github.com/afrase/nushi/internal/plaintext"
 	"github.com/afrase/nushi/internal/regularfile"
 )
 
@@ -298,25 +297,7 @@ func readBlame(out []byte, total int) ([]BlameRun, error) {
 			continue
 		}
 		h := headers[r.Commit]
-		r.Author, r.Time, r.Subject = plainLine(h.author, maxAuthor), h.time, plainLine(h.summary, maxSubject)
+		r.Author, r.Time, r.Subject = plaintext.Line(h.author, maxAuthor), h.time, plaintext.Line(h.summary, maxSubject)
 	}
 	return joined, nil
-}
-
-// plainLine is text someone else chose, for a line of its own, shown and
-// never rendered: valid UTF-8, without control or format characters (bidi
-// marks, zero-width ones, which could hide or reorder what's around it),
-// at most limit bytes, cut at a character.
-func plainLine(s string, limit int) string {
-	var b strings.Builder
-	for _, r := range strings.ToValidUTF8(s, "�") {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == ' ' || r == ' ' {
-			continue
-		}
-		if b.Len()+utf8.RuneLen(r) > limit {
-			break
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
 }

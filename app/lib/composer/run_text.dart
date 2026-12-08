@@ -9,12 +9,14 @@ final _prompt = RegExp(r'^[$%] ');
 
 /// Whether [code] holds what a block may not hide: typed into a shell, a
 /// control character is a key (⏎, ⌃C, ⌃U, an escape), and a
-/// bidirectional override reorders what shows; either would run
+/// bidirectional mark or override (any of Unicode's Bidi_Control, as the
+/// daemon's command check refuses) reorders what shows; either would run
 /// something other than what the block shows.
 bool _hides(String code) => code.runes.any(
   (r) =>
       (r < 0x20 && r != 0x09 && r != 0x0a) ||
       (r >= 0x7f && r <= 0x9f) ||
+      r == 0x061c ||
       r == 0x200e ||
       r == 0x200f ||
       (r >= 0x202a && r <= 0x202e) ||

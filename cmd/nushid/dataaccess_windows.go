@@ -10,6 +10,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/afrase/nushi/internal/regularfile"
 )
 
 // ownDataFolder makes the data folder the user's alone, as 0700 does on
@@ -57,11 +59,11 @@ func ownDataFolder(dir string) error {
 	if err != nil {
 		return fmt.Errorf("reading the data folder %s's security: %w", dir, err)
 	}
-	if err := ownedByMe(sd, dir, me); err != nil {
+	if err := ownedByMe(sd, dir); err != nil {
 		return fmt.Errorf("%w: Nushi keeps its token there, so it won't start on it", err)
 	}
 	checked := filepath.Join(dir, checkedFile)
-	if alone(sd, me, system) && isMine(checked, me) {
+	if alone(sd, me, system) && isMine(checked) {
 		return nil
 	}
 	acl, err := windows.ACLFromEntries([]windows.EXPLICIT_ACCESS{
@@ -108,7 +110,7 @@ func entryMine(path string, me, system *windows.SID) error {
 		return fmt.Errorf("reading the security of %s, in the data folder: %w", path, err)
 	}
 	const remove = "another account could change it, so Nushi won't start until it's removed"
-	if err := ownedByMe(sd, path, me); err != nil {
+	if err := ownedByMe(sd, path); err != nil {
 		return fmt.Errorf("%w: %s", err, remove)
 	}
 	control, _, err := sd.Control()
@@ -153,10 +155,10 @@ func letsInOnly(sd *windows.SECURITY_DESCRIPTOR, sids ...*windows.SID) bool {
 }
 
 // isMine says what's at path, a link or junction as itself, is there and
-// owned by me.
-func isMine(path string, me *windows.SID) bool {
+// owned by this process's user (ownedByMe).
+func isMine(path string) bool {
 	sd, err := securityOf(path)
-	return err == nil && ownedByMe(sd, path, me) == nil
+	return err == nil && ownedByMe(sd, path) == nil
 }
 
 // securityOf is the owner and DACL of what's at path, a link or junction
@@ -229,16 +231,20 @@ func fullAccess(sid *windows.SID, kind windows.TRUSTEE_TYPE) windows.EXPLICIT_AC
 	}
 }
 
-// ownedByMe says the owner in path's security, sd, is me, or a group
-// this process makes what it creates belong to (an elevated
-// administrator's Administrators); an error saying whose it is
-// otherwise.
-func ownedByMe(sd *windows.SECURITY_DESCRIPTOR, path string, me *windows.SID) error {
-	owner, _, err := sd.Owner()
-	if err != nil {
+// ownedByMe says the owner in path's security, sd, is this process's
+// user, or a group it makes what it creates belong to (an elevated
+// administrator's Administrators), as regularfile.OwnedByMe counts it; an
+// error saying whose it is otherwise. A descriptor that names no owner
+// (a volume without access lists) is refused, since whose it is can't be
+// told.
+func ownedByMe(sd *windows.SECURITY_DESCRIPTOR, path string) error {
+	owner, mine, err := regularfile.OwnedByMe(sd)
+	switch {
+	case err != nil:
 		return fmt.Errorf("reading who owns %s: %w", path, err)
-	}
-	if owner.Equals(me) || ownerGroup(owner) {
+	case owner == nil:
+		return fmt.Errorf("%s names no owner, so Nushi can't tell it is yours", path)
+	case mine:
 		return nil
 	}
 	name := owner.String()
@@ -246,19 +252,4 @@ func ownedByMe(sd *windows.SECURITY_DESCRIPTOR, path string, me *windows.SID) er
 		name = domain + `\` + account
 	}
 	return fmt.Errorf("%s belongs to %s, not to you", path, name)
-}
-
-// ownerGroup says sid is a group of this process's token that may own
-// what the process creates, enabled.
-func ownerGroup(sid *windows.SID) bool {
-	groups, err := windows.GetCurrentProcessToken().GetTokenGroups()
-	if err != nil {
-		return false
-	}
-	for _, g := range groups.AllGroups() {
-		if g.Attributes&windows.SE_GROUP_OWNER != 0 && g.Attributes&windows.SE_GROUP_ENABLED != 0 && g.Sid.Equals(sid) {
-			return true
-		}
-	}
-	return false
 }

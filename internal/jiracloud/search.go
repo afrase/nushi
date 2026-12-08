@@ -18,7 +18,7 @@ import (
 func (c *Client) Myself(ctx context.Context) (model.JiraUser, error) {
 	var u rawUser
 	err := c.do(ctx, http.MethodGet, "/rest/api/3/myself", nil, nil, nil, &u)
-	return model.JiraUser{AccountID: u.AccountID, Name: u.DisplayName}, err
+	return model.JiraUser{AccountID: u.AccountID, Name: string(u.DisplayName)}, err
 }
 
 // listFields are what a list of issues shows (its rows: the summary,
@@ -160,14 +160,14 @@ func (c *Client) Suggestions(ctx context.Context, field, prefix string) ([]model
 
 type rawUser struct {
 	AccountID   string `json:"accountId"`
-	DisplayName string `json:"displayName"`
+	DisplayName text   `json:"displayName"`
 }
 
 func (u *rawUser) name() string {
 	if u == nil {
 		return ""
 	}
-	return u.DisplayName
+	return string(u.DisplayName)
 }
 
 func (u *rawUser) id() string {
@@ -178,7 +178,7 @@ func (u *rawUser) id() string {
 }
 
 type rawStatus struct {
-	Name     string `json:"name"`
+	Name     text `json:"name"`
 	Category struct {
 		Key string `json:"key"`
 	} `json:"statusCategory"`
@@ -188,13 +188,13 @@ type rawIssue struct {
 	ID     string `json:"id"`
 	Key    string `json:"key"`
 	Fields struct {
-		Summary   string    `json:"summary"`
+		Summary   text      `json:"summary"`
 		Status    rawStatus `json:"status"`
 		IssueType struct {
-			Name string `json:"name"`
+			Name text `json:"name"`
 		} `json:"issuetype"`
 		Priority *struct {
-			Name string `json:"name"`
+			Name text `json:"name"`
 		} `json:"priority"`
 		Assignee *rawUser `json:"assignee"`
 		Updated  jiraTime `json:"updated"`
@@ -203,10 +203,10 @@ type rawIssue struct {
 
 func (r rawIssue) listed() model.JiraIssue {
 	f := r.Fields
-	is := model.JiraIssue{Key: r.Key, Summary: f.Summary, Type: f.IssueType.Name, Status: f.Status.Name,
+	is := model.JiraIssue{Key: r.Key, Summary: string(f.Summary), Type: string(f.IssueType.Name), Status: string(f.Status.Name),
 		StatusCategory: f.Status.Category.Key, Assignee: f.Assignee.name(), AssigneeID: f.Assignee.id(), Updated: time.Time(f.Updated)}
 	if f.Priority != nil {
-		is.Priority = f.Priority.Name
+		is.Priority = string(f.Priority.Name)
 	}
 	return is
 }

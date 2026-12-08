@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/afrase/acp-go/steering"
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/pi/pitest"
@@ -23,139 +23,31 @@ import (
 	"github.com/afrase/nushi/internal/toolcall"
 )
 
-// peer is the ACP client's side of a bridge running on a fake pi: the
-// connection, and the client that records what the bridge sends.
+// peer is the client's side of a bridge running on a fake pi.
 type peer struct {
-	*acp.AgentConn
-	*client
+	*acptest.Peer
 	// killPi ends the nth pi the bridge started (0 the first) as its
 	// process dying would.
 	killPi func(n int)
 }
 
-// Steer hands prompt to the session's running turn (steering's
-// injected).
-func (p *peer) Steer(ctx context.Context, sid acp.SessionID, prompt []acp.ContentBlock) (bool, error) {
-	outcome, err := steering.Steer(ctx, p.AgentConn, string(sid), prompt)
-	return outcome == steering.Injected, err
-}
-
-// client records what the bridge sends.
-type client struct {
-	acp.UnimplementedClient
-	mu      sync.Mutex
-	updates []acp.SessionNotification
-	forms   []acp.CreateElicitationRequest
-	// asking, when set, gets a channel for each question, which is
-	// answered once the test closes it.
-	asking chan chan struct{}
-	// answer, when set, is the answer to a form; else "Blue".
-	answer *acp.CreateElicitationResponse
-}
-
-func (c *client) SessionUpdate(_ context.Context, n *acp.SessionNotification) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.updates = append(c.updates, *n)
-	return nil
-}
-
-func (c *client) RequestPermission(context.Context, *acp.RequestPermissionRequest) (*acp.RequestPermissionResponse, error) {
-	return nil, io.EOF
-}
-
-func (c *client) CreateElicitation(_ context.Context, r *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
-	c.mu.Lock()
-	c.forms = append(c.forms, *r)
-	asking, answer := c.asking, c.answer
-	c.mu.Unlock()
-	if asking != nil {
-		held := make(chan struct{})
-		asking <- held
-		<-held
-	}
-	if answer != nil {
-		return answer, nil
-	}
+// blue answers a question's form as the question card would: Blue.
+func blue(*acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
 	blue := "Blue"
 	return &acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{Content: map[string]acp.ElicitationContentValue{"answer": {String: &blue}}}}, nil
-}
-
-// texts are the session's message chunks so far, joined per message, as
-// kind:id:text.
-func (c *client) texts(sid acp.SessionID) []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	var out []string
-	last := ""
-	for _, n := range c.updates {
-		var ch *acp.ContentChunk
-		kind := ""
-		switch u := n.Update; {
-		case n.SessionID != sid:
-		case u.UserMessageChunk != nil:
-			ch, kind = u.UserMessageChunk, "user"
-		case u.AgentMessageChunk != nil:
-			ch, kind = u.AgentMessageChunk, "agent"
-		case u.AgentThoughtChunk != nil:
-			ch, kind = u.AgentThoughtChunk, "thought"
-		}
-		if ch == nil {
-			continue
-		}
-		key := kind + ":" + string(ch.MessageID)
-		if key == last {
-			out[len(out)-1] += ch.Content.Text.Text
-		} else {
-			out = append(out, key+":"+ch.Content.Text.Text)
-		}
-		last = key
-	}
-	return out
-}
-
-// find returns the first of the session's updates of kind that ok
-// accepts, waiting a little for it.
-func (c *client) find(t *testing.T, sid acp.SessionID, kind string, ok func(acp.SessionUpdate) bool) acp.SessionUpdate {
-	t.Helper()
-	var found acp.SessionUpdate
-	if !testcheck.Eventually(func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		for _, n := range c.updates {
-			if n.SessionID == sid && n.Update.SessionUpdate == kind && (ok == nil || ok(n.Update)) {
-				found = n.Update
-				return true
-			}
-		}
-		return false
-	}) {
-		t.Fatalf("no %s", kind)
-	}
-	return found
 }
 
 // start runs a bridge on a fake pi whose sessions are in store, and
 // initializes it; the bridge's own lines go to log.
 func start(t *testing.T, store *pitest.Store, log io.Writer) *peer {
 	t.Helper()
-	c, _ := startDying(t, store, log)
-	return c
-}
-
-// startDying is start, and die ends every fake pi it has started as their
-// processes dying would: their output ends, their input goes nowhere.
-func startDying(t *testing.T, store *pitest.Store, log io.Writer) (c *peer, die func()) {
-	t.Helper()
 	return startOn(t, store, log, io.Discard)
 }
 
-// startOn is startDying, and what the bridge writes the client goes to
-// wire too.
-func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) (c *peer, die func()) {
+// startOn is start, and what the bridge writes the client goes to wire
+// too.
+func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) *peer {
 	t.Helper()
-	toBridgeR, toBridgeW := io.Pipe()
-	fromBridgeR, fromBridgeW := io.Pipe()
 	var progsMu sync.Mutex
 	var progs []func()
 	spawn := func(cwd string, args ...string) (agentproc.Program, error) { //nolint:unparam // a Spawn, which can fail
@@ -168,32 +60,21 @@ func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) (c *peer, d
 		progsMu.Unlock()
 		return agentproc.Program{In: inW, Out: outR, Kill: kill}, nil
 	}
-	die = func() {
-		progsMu.Lock()
-		defer progsMu.Unlock()
-		for _, kill := range progs {
-			kill()
-		}
-	}
-	done := make(chan struct{})
-	go func() {
-		Serve(toBridgeR, fromBridgeW, Config{Flavor: PiG, Spawn: spawn, Dirs: Dirs{Sessions: store.Sessions}, Version: PiG.Version, ErrOut: log})
-		_ = fromBridgeW.Close()
-		close(done)
-	}()
-	c = &peer{client: &client{}, killPi: func(n int) {
+	c := &peer{killPi: func(n int) {
 		progsMu.Lock()
 		kill := progs[n]
 		progsMu.Unlock()
 		kill()
 	}}
-	c.AgentConn = acp.NewAgentConn(io.TeeReader(fromBridgeR, wire), toBridgeW, func(*acp.AgentConn) acp.Client { return c.client })
-	t.Cleanup(func() { _ = toBridgeW.Close(); <-done })
+	c.Peer = acptest.Connect(t, func(in io.Reader, out io.Writer) {
+		Serve(in, io.MultiWriter(wire, out), Config{Flavor: PiG, Spawn: spawn, Dirs: Dirs{Sessions: store.Sessions}, Version: PiG.Version, ErrOut: log})
+	})
+	c.AnswerForms(blue)
 	if _, err := c.Initialize(context.Background(), &acp.InitializeRequest{ProtocolVersion: acp.LatestProtocolVersion,
 		ClientCapabilities: &acp.ClientCapabilities{Elicitation: &acp.ElicitationCapabilities{Form: &acp.ElicitationFormCapabilities{}}}}); err != nil {
 		t.Fatal(err)
 	}
-	return c, die
+	return c
 }
 
 // shapes runs test on a fake of each PiG whose RPC mode differs where the
@@ -207,43 +88,6 @@ func shapes(t *testing.T, test func(*testing.T, pitest.Shape)) {
 // turnTimeout bounds a turn's wait: a turn that never ends fails its test
 // then, not at go test's 10 minutes.
 const turnTimeout = 10 * time.Second
-
-func prompt(t *testing.T, c *peer, sid acp.SessionID, text string) *acp.PromptResponse {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), turnTimeout)
-	defer cancel()
-	r, err := c.Prompt(ctx, &acp.PromptRequest{SessionID: sid, Prompt: []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: text}}}})
-	if err != nil {
-		t.Fatalf("%s: %v", text, err)
-	}
-	return r
-}
-
-// begin starts a turn that waits (the fake's "wait", "/hang", a slow
-// compact) and returns once the fake waits in it, so a Cancel or a steer
-// finds it running; wait waits for its result.
-func begin(t *testing.T, c *peer, store *pitest.Store, sid acp.SessionID, text string) (wait func() *acp.PromptResponse) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), turnTimeout)
-	t.Cleanup(cancel)
-	w, err := c.StartPrompt(ctx, &acp.PromptRequest{SessionID: sid, Prompt: []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: text}}}})
-	if err != nil {
-		t.Fatalf("%s: %v", text, err)
-	}
-	select {
-	case <-store.Waiting:
-	case <-ctx.Done():
-		t.Fatalf("%s: the fake never waited", text)
-	}
-	return func() *acp.PromptResponse {
-		t.Helper()
-		r, err := w(ctx)
-		if err != nil {
-			t.Fatalf("%s: %v", text, err)
-		}
-		return r
-	}
-}
 
 func openNew(t *testing.T, c *peer, cwd string) *acp.NewSessionResponse {
 	t.Helper()
@@ -273,35 +117,35 @@ func aTurn(t *testing.T, shape pitest.Shape) { //nolint:thelper // a test, run o
 	if got := options(s.ConfigOptions); got != "model/model=fake/m1 thinking/thought_level=low" {
 		t.Errorf("options = %s", got)
 	}
-	r := prompt(t, c, s.SessionID, "hello")
+	r := c.Turn(t, s.SessionID, "hello")
 	if r.StopReason != "end_turn" || r.Usage == nil || r.Usage.TotalTokens != 15 {
 		t.Errorf("result = %+v", r)
 	}
-	texts := c.texts(s.SessionID)
+	texts := c.Texts(s.SessionID)
 	if len(texts) != 1 || !strings.HasPrefix(texts[0], "agent:") || !strings.HasSuffix(texts[0], ":You said: hello") {
 		t.Errorf("texts = %q", texts)
 	}
-	u := c.find(t, s.SessionID, "usage_update", nil).UsageUpdate
+	u := c.Find(t, s.SessionID, "usage_update", nil).UsageUpdate
 	if u.Size != 1000 || u.Cost == nil || u.Cost.Amount != 0.25 {
 		t.Errorf("usage = %+v", u)
 	}
 	// The tool's turn makes two model calls: one writes 96 cached
 	// tokens, the next reads them; the turn's usage adds them up.
-	r = prompt(t, c, s.SessionID, "use a tool")
+	r = c.Turn(t, s.SessionID, "use a tool")
 	if u := r.Usage; u == nil || u.InputTokens != 20 || u.OutputTokens != 10 || u.CachedReadTokens == nil || *u.CachedReadTokens != 96 ||
 		u.CachedWriteTokens == nil || *u.CachedWriteTokens != 96 || u.TotalTokens != 222 {
 		t.Errorf("the tool turn's usage = %+v", u)
 	}
-	call := c.find(t, s.SessionID, "tool_call", nil).ToolCall
+	call := c.Find(t, s.SessionID, "tool_call", nil).ToolCall
 	if call.Title != "ls" || call.Kind != "execute" {
 		t.Errorf("call = %+v", call)
 	}
-	end := c.find(t, s.SessionID, "tool_call_update", func(u acp.SessionUpdate) bool { return u.ToolCallUpdate.Status == "completed" }).ToolCallUpdate
+	end := c.Find(t, s.SessionID, "tool_call_update", func(u acp.SessionUpdate) bool { return u.ToolCallUpdate.Status == "completed" }).ToolCallUpdate
 	if len(end.Content) != 1 || end.Content[0].Content.Content.Text.Text != "```\na.txt\n```" {
 		t.Errorf("end = %+v", end)
 	}
-	prompt(t, c, s.SessionID, "think")
-	texts = c.texts(s.SessionID)
+	c.Turn(t, s.SessionID, "think")
+	texts = c.Texts(s.SessionID)
 	if got := strings.Join(texts[len(texts)-2:], " | "); !strings.Contains(got, ":Hmm. | agent:") || !strings.HasPrefix(got, "thought:") {
 		t.Errorf("thought = %q", got)
 	}
@@ -333,28 +177,28 @@ func cancelAndSteer(t *testing.T, shape pitest.Shape) { //nolint:thelper // a te
 		}
 	}()
 	s := openNew(t, c, t.TempDir())
-	wait := begin(t, c, store, s.SessionID, "wait")
+	wait := c.Begin(t, store.Waiting, s.SessionID, "wait")
 	if err := c.Cancel(context.Background(), &acp.CancelNotification{SessionID: s.SessionID}); err != nil {
 		t.Error(err)
 	}
 	if r := wait(); r.StopReason != "cancelled" {
 		t.Errorf("stop = %s", r.StopReason)
 	}
-	wait = begin(t, c, store, s.SessionID, "wait")
+	wait = c.Begin(t, store.Waiting, s.SessionID, "wait")
 	if ok, err := c.Steer(context.Background(), s.SessionID, []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "turn left"}}}); !ok || err != nil {
 		t.Fatalf("steer = %v, %v", ok, err)
 	}
 	if r := wait(); r.StopReason != "end_turn" {
 		t.Errorf("stop = %s", r.StopReason)
 	}
-	if texts := c.texts(s.SessionID); !strings.HasSuffix(texts[len(texts)-1], "Steered: turn left") {
+	if texts := c.Texts(s.SessionID); !strings.HasSuffix(texts[len(texts)-1], "Steered: turn left") {
 		t.Errorf("texts = %q", texts)
 	}
 	if ok, _ := c.Steer(context.Background(), s.SessionID, []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "idle"}}}); ok {
 		t.Error("steered with no turn running")
 	}
 	// An extension's command that never ends stops at once.
-	wait = begin(t, c, store, s.SessionID, "/hang")
+	wait = c.Begin(t, store.Waiting, s.SessionID, "/hang")
 	stopped := time.Now()
 	if err := c.Cancel(context.Background(), &acp.CancelNotification{SessionID: s.SessionID}); err != nil {
 		t.Error(err)
@@ -375,7 +219,7 @@ func TestASteerAnsweredOnceTaken(t *testing.T) {
 		store := &pitest.Store{Sessions: t.TempDir(), Waiting: make(chan string), Shape: shape}
 		c := start(t, store, io.Discard)
 		s := openNew(t, c, t.TempDir())
-		wait := begin(t, c, store, s.SessionID, "listen")
+		wait := c.Begin(t, store.Waiting, s.SessionID, "listen")
 		t.Cleanup(func() { _ = c.Cancel(context.Background(), &acp.CancelNotification{SessionID: s.SessionID}) }) // a failed wait leaves no run behind
 		ctx, cancel := context.WithTimeout(t.Context(), turnTimeout)
 		defer cancel()
@@ -458,15 +302,15 @@ func TestQuestionAndUnknownMessages(t *testing.T) {
 		return log.Write(p)
 	}))
 	s := openNew(t, c, t.TempDir())
-	if r := prompt(t, c, s.SessionID, "/ask"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, s.SessionID, "/ask"); r.StopReason != "end_turn" {
 		t.Errorf("stop = %s", r.StopReason)
 	}
-	if len(c.forms) != 1 || c.forms[0].Message != "Pick a colour" || c.forms[0].Form == nil || !strings.Contains(testcheck.JSON(t, c.forms[0].Form.RequestedSchema.Properties), `"const":"Blue"`) {
-		t.Fatalf("forms = %+v", c.forms)
+	if len(c.Forms()) != 1 || c.Forms()[0].Message != "Pick a colour" || c.Forms()[0].Form == nil || !strings.Contains(testcheck.JSON(t, c.Forms()[0].Form.RequestedSchema.Properties), `"const":"Blue"`) {
+		t.Fatalf("forms = %+v", c.Forms())
 	}
-	c.find(t, s.SessionID, "agent_message_chunk", func(u acp.SessionUpdate) bool { return u.AgentMessageChunk.Content.Text.Text == "Chose Blue" })
-	prompt(t, c, s.SessionID, "garbage")
-	if texts := c.texts(s.SessionID); !strings.HasSuffix(texts[len(texts)-1], "Still here") {
+	c.Find(t, s.SessionID, "agent_message_chunk", func(u acp.SessionUpdate) bool { return u.AgentMessageChunk.Content.Text.Text == "Chose Blue" })
+	c.Turn(t, s.SessionID, "garbage")
+	if texts := c.Texts(s.SessionID); !strings.HasSuffix(texts[len(texts)-1], "Still here") {
 		t.Errorf("texts = %q", texts)
 	}
 	mu.Lock()
@@ -491,9 +335,9 @@ func sessions(t *testing.T, shape pitest.Shape) { //nolint:thelper // a test, ru
 	c := start(t, store, io.Discard)
 	cwd := t.TempDir()
 	s := openNew(t, c, cwd)
-	prompt(t, c, s.SessionID, "first")
-	prompt(t, c, s.SessionID, "second")
-	live := c.texts(s.SessionID)
+	c.Turn(t, s.SessionID, "first")
+	c.Turn(t, s.SessionID, "second")
+	live := c.Texts(s.SessionID)
 	firstReply := strings.Split(live[0], ":")[1]
 	ctx := context.Background()
 
@@ -524,15 +368,15 @@ func sessions(t *testing.T, shape pitest.Shape) { //nolint:thelper // a test, ru
 		if _, err := c2.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: id, Cwd: cwd}); err != nil {
 			t.Fatal(err)
 		}
-		return c2.texts(id)
+		return c2.Texts(id)
 	}
 	if got, want := strings.Join(load(s.SessionID), " | "), "user::first | "+live[0]+" | user::second | "+live[1]; got != want {
 		t.Errorf("replay = %s, want %s", got, want)
 	}
-	if u := c2.find(t, s.SessionID, "user_message_chunk", nil).UserMessageChunk; u == nil || u.Meta[model.SentMeta] == nil {
+	if u := c2.Find(t, s.SessionID, "user_message_chunk", nil).UserMessageChunk; u == nil || u.Meta[model.SentMeta] == nil {
 		t.Errorf("a replayed message of the user's has no time: %+v", u)
 	}
-	if u := c2.find(t, s.SessionID, "agent_message_chunk", nil).AgentMessageChunk; u == nil || u.Meta[model.SentMeta] == nil {
+	if u := c2.Find(t, s.SessionID, "agent_message_chunk", nil).AgentMessageChunk; u == nil || u.Meta[model.SentMeta] == nil {
 		t.Errorf("a replayed message has no time: %+v", u)
 	}
 	if got := strings.Join(load(f.SessionID), " | "); got != "user::first | "+live[0] {
@@ -599,46 +443,46 @@ func TestCompactAndName(t *testing.T) {
 	c := start(t, store, io.Discard)
 	cwd := t.TempDir()
 	s := openNew(t, c, cwd)
-	cmds := c.find(t, s.SessionID, "available_commands_update", nil).AvailableCommandsUpdate.AvailableCommands
+	cmds := c.Find(t, s.SessionID, "available_commands_update", nil).AvailableCommandsUpdate.AvailableCommands
 	if len(cmds) != 3 || cmds[0].Name != "compact" || cmds[0].Input == nil || cmds[1].Name != "name" || cmds[2].Name != "ask" {
 		t.Errorf("commands = %+v", cmds)
 	}
 	call := func(status string) acp.SessionUpdate {
-		return c.find(t, s.SessionID, "tool_call_update", func(u acp.SessionUpdate) bool { return u.ToolCallUpdate.Status == acp.ToolCallStatus(status) })
+		return c.Find(t, s.SessionID, "tool_call_update", func(u acp.SessionUpdate) bool { return u.ToolCallUpdate.Status == acp.ToolCallStatus(status) })
 	}
 	text := func(u acp.SessionUpdate) string { return u.ToolCallUpdate.Content[0].Content.Content.Text.Text }
-	if r := prompt(t, c, s.SessionID, "/compact"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, s.SessionID, "/compact"); r.StopReason != "end_turn" {
 		t.Errorf("stop = %s", r.StopReason)
 	}
 	if got := text(call("failed")); !strings.Contains(got, "Nothing to compact") {
 		t.Errorf("nothing to compact = %q", got)
 	}
-	prompt(t, c, s.SessionID, "hello")
-	prompt(t, c, s.SessionID, "again")
-	if r := prompt(t, c, s.SessionID, "/compact  keep the API notes"); r.StopReason != "end_turn" {
+	c.Turn(t, s.SessionID, "hello")
+	c.Turn(t, s.SessionID, "again")
+	if r := c.Turn(t, s.SessionID, "/compact  keep the API notes"); r.StopReason != "end_turn" {
 		t.Errorf("stop = %s", r.StopReason)
 	}
-	if start := c.find(t, s.SessionID, "tool_call", nil).ToolCall; start.Title != "Compact conversation" || start.Kind != "think" {
+	if start := c.Find(t, s.SessionID, "tool_call", nil).ToolCall; start.Title != "Compact conversation" || start.Kind != "think" {
 		t.Errorf("call = %+v", start)
 	}
 	if got := text(call("completed")); got != "Summary: keep the API notes" {
 		t.Errorf("summary = %q", got)
 	}
-	c.find(t, s.SessionID, "usage_update", func(u acp.SessionUpdate) bool { return u.UsageUpdate.Used == 42 })
+	c.Find(t, s.SessionID, "usage_update", func(u acp.SessionUpdate) bool { return u.UsageUpdate.Used == 42 })
 
-	wait := begin(t, c, store, s.SessionID, "/compact slow")
+	wait := c.Begin(t, store.Waiting, s.SessionID, "/compact slow")
 	if err := c.Cancel(context.Background(), &acp.CancelNotification{SessionID: s.SessionID}); err != nil {
 		t.Error(err)
 	}
 	if r := wait(); r.StopReason != "cancelled" {
 		t.Errorf("stop = %s", r.StopReason)
 	}
-	c.find(t, s.SessionID, "tool_call_update", func(u acp.SessionUpdate) bool {
+	c.Find(t, s.SessionID, "tool_call_update", func(u acp.SessionUpdate) bool {
 		return u.ToolCallUpdate.Status == "failed" && text(u) == "Compaction cancelled"
 	})
 
-	prompt(t, c, s.SessionID, "/name Release notes")
-	c.find(t, s.SessionID, "session_info_update", func(u acp.SessionUpdate) bool {
+	c.Turn(t, s.SessionID, "/name Release notes")
+	c.Find(t, s.SessionID, "session_info_update", func(u acp.SessionUpdate) bool {
 		return u.SessionInfoUpdate.Title.Value != nil && *u.SessionInfoUpdate.Title.Value == "Release notes"
 	})
 	if _, err := c.Prompt(context.Background(), &acp.PromptRequest{SessionID: s.SessionID,
@@ -646,7 +490,7 @@ func TestCompactAndName(t *testing.T) {
 		t.Error("/name without a name")
 	}
 
-	wait = begin(t, c, store, s.SessionID, "wait")
+	wait = c.Begin(t, store.Waiting, s.SessionID, "wait")
 	// The steer never reaches pi, so the fake can't say it came: the
 	// bridge's hook says it is waiting on the turn, before the stop (one
 	// that came after it would be refused either way).
@@ -680,7 +524,7 @@ func TestCompactAndName(t *testing.T) {
 	if _, err := c2.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: s.SessionID, Cwd: cwd}); err != nil {
 		t.Fatal(err)
 	}
-	replayed := c2.find(t, s.SessionID, "tool_call", nil).ToolCall
+	replayed := c2.Find(t, s.SessionID, "tool_call", nil).ToolCall
 	if replayed.Title != "Compact conversation" || replayed.Status != "completed" || replayed.Content[0].Content.Content.Text.Text != "Summary: keep the API notes" {
 		t.Errorf("replayed = %+v", replayed)
 	}
@@ -690,8 +534,8 @@ func TestCompactAndName(t *testing.T) {
 func TestContext(t *testing.T) {
 	c := start(t, &pitest.Store{Sessions: t.TempDir()}, io.Discard)
 	s := openNew(t, c, t.TempDir())
-	prompt(t, c, s.SessionID, "hello")
-	prompt(t, c, s.SessionID, "/compact")
+	c.Turn(t, s.SessionID, "hello")
+	c.Turn(t, s.SessionID, "/compact")
 	u, err := Harness{Pi}.Context(context.Background(), c.Call, string(s.SessionID)) // the bridge runs as Pi
 	want := "- Messages: 2 from you, 3 from Pi\n- Tool calls: 1\n- Tokens: 1.5k in, 250 out\n- Cache: 64 read\n- Compactions: 1\n"
 	if err != nil || u.Markdown != want || len(u.Categories) != 0 {
@@ -717,14 +561,12 @@ func TestPlans(t *testing.T) {
 	c := start(t, store, io.Discard)
 	cwd := t.TempDir()
 	s := openNew(t, c, cwd)
-	prompt(t, c, s.SessionID, "update the todo list")
+	c.Turn(t, s.SessionID, "update the todo list")
 	plans := func(c *peer) string {
 		var out []string
 		testcheck.Eventually(func() bool {
-			c.mu.Lock()
-			defer c.mu.Unlock()
 			out = nil
-			for _, n := range c.updates {
+			for _, n := range c.Updates() {
 				if p := n.Update.Plan; p != nil && n.SessionID == s.SessionID {
 					var es []string
 					for _, e := range p.Entries {
@@ -890,7 +732,7 @@ func TestOwnVersionRunsBare(t *testing.T) {
 	bin := filepath.Join(dir, "pig")
 	testcheck.NoErr(t, os.WriteFile(bin, []byte(script), 0o700))
 	t.Setenv("FIREWORKS_API_KEY", "fw-not-a-key")
-	v, err := PiG.version(bin, logger{w: io.Discard})
+	v, err := PiG.version(bin, agentproc.NewLog(io.Discard, "pi-acp"))
 	if err != nil || v != "0.8.0" {
 		t.Fatalf("= %q, %v", v, err)
 	}

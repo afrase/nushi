@@ -23,8 +23,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
-	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -86,50 +84,6 @@ func (h Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slo
 	return agentproc.Start(cmd, client, log)
 }
 
-// out is the bridge's stderr, which the daemon logs with the chat's
-// attributes, as its goroutines write it: one write at a time, and none
-// once it is closed (its owner has returned, and its caller may close
-// what it wraps).
-type out struct {
-	mu sync.Mutex
-	w  io.Writer // nil: closed
-}
-
-func (o *out) Write(p []byte) (int, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.w == nil {
-		return len(p), nil
-	}
-	return o.w.Write(p)
-}
-
-func (o *out) close() {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.w = nil
-}
-
-// logger writes the bridge's own lines to w, each named for its
-// flavor's Command ("pi-acp"); the zero logger writes none.
-type logger struct {
-	w    io.Writer
-	name string
-}
-
-func (l logger) warnf(format string, args ...any) { l.printf(l.name+": "+format, args...) }
-
-// debugf writes a line the daemon logs at DEBUG (acp's stderr lines).
-func (l logger) debugf(format string, args ...any) {
-	l.printf(agentproc.DebugPrefix+l.name+": "+format, args...)
-}
-
-func (l logger) printf(format string, args ...any) {
-	if l.w != nil {
-		_, _ = fmt.Fprintf(l.w, format+"\n", args...)
-	}
-}
-
 // ServeBridge is f's Command: it finds f's program and runs the bridge
 // for the client on in and stdout (the process's stdin and stdout) until
 // the client goes. Its own lines and each program's stderr go to errOut
@@ -138,10 +92,9 @@ func (l logger) printf(format string, args ...any) {
 // nothing there. It has no failure to return: one that stops the program
 // running (not installed, too old) is initialize's error.
 func (f Flavor) ServeBridge(in io.Reader, stdout, errOut io.Writer) {
-	own := &out{w: errOut}
-	defer own.close()
-	log := logger{w: own, name: f.Command()}
-	cfg := Config{Flavor: f, Dirs: f.DirsFromEnv(), ErrOut: own}
+	log := agentproc.NewLog(errOut, f.Command())
+	defer log.Close()
+	cfg := Config{Flavor: f, Dirs: f.DirsFromEnv(), ErrOut: log}
 	bin, err := exec.LookPath(f.CLI)
 	if err != nil {
 		err = fmt.Errorf("%s isn't installed: there's no %s on PATH", f.Title, f.CLI)
@@ -155,7 +108,7 @@ func (f Flavor) ServeBridge(in io.Reader, stdout, errOut io.Writer) {
 
 // version reads the program's version (ReadVersion), and says so to log
 // when it isn't the one the bridge follows.
-func (f Flavor) version(bin string, log logger) (string, error) {
+func (f Flavor) version(bin string, log *agentproc.Log) (string, error) {
 	v, err := f.ReadVersion(func(bare []string, args ...string) ([]byte, error) {
 		var env []string // nil and "": the bridge's own
 		var dir string
@@ -172,9 +125,9 @@ func (f Flavor) version(bin string, log logger) (string, error) {
 	}
 	switch {
 	case v == "":
-		log.warnf("couldn't read %s's version; the bridge follows %s's RPC mode", f.CLI, f.Version)
+		log.Warnf("couldn't read %s's version; the bridge follows %s's RPC mode", f.CLI, f.Version)
 	case v != f.Version:
-		log.warnf("%s %s isn't %s, whose RPC mode the bridge follows", f.CLI, v, f.Version)
+		log.Warnf("%s %s isn't %s, whose RPC mode the bridge follows", f.CLI, v, f.Version)
 	}
 	return v, nil
 }
@@ -271,21 +224,12 @@ func (f Flavor) check(v string) error {
 // group, so the daemon's stop of the bridge ends it and what it started
 // (what a closed session's pi left lives until then), its stderr to stderr
 // (the bridge's; its last line kept); its start and exit go to log.
-func spawn(bin, cwd string, args []string, stderr io.Writer, log logger) (agentproc.Program, error) {
+func spawn(bin, cwd string, args []string, stderr io.Writer, log *agentproc.Log) (agentproc.Program, error) {
 	p, err := agentproc.Pipe(bin, args, cwd, nil, stderr, false) // the user's pi (ADR 0039)
 	if err != nil {
 		return agentproc.Program{}, err
 	}
-	started := time.Now()
-	log.warnf("started pid=%d args=%q", p.Pid, args)
-	go func() {
-		status := "exit status 0"
-		if err := p.Wait(); err != nil {
-			status = err.Error() // "exit status 1", "signal: killed"
-		}
-		log.warnf("exited pid=%d ran=%s %s", p.Pid, time.Since(started).Round(100*time.Millisecond), status)
-	}()
-	return p.Program(), nil
+	return p.Logged(log, args).Program(), nil
 }
 
 // DirsFromEnv finds f's sessions folder as the program does (and as

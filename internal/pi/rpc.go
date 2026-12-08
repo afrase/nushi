@@ -23,8 +23,9 @@ type Spawn func(cwd string, args ...string) (agentproc.Program, error)
 type proc struct {
 	in     io.WriteCloser
 	kill   func()
-	said   func() string
-	log    logger
+	said   func() string // what it last wrote to stderr; nil: not kept
+	how    func() string // how it ended ("SIGKILL"), once it has; nil: not known
+	log    *agentproc.Log
 	events chan event    // in order; closed when pi's output ends
 	exited chan struct{} // closed after events
 
@@ -49,12 +50,12 @@ type response struct {
 	after   int             // how many events pi sent before it
 }
 
-func startProc(spawn Spawn, log logger, cwd string, args ...string) (*proc, error) {
+func startProc(spawn Spawn, log *agentproc.Log, cwd string, args ...string) (*proc, error) {
 	prog, err := spawn(cwd, append([]string{"--mode", "rpc"}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't start the agent: %w", err)
 	}
-	p := &proc{in: prog.In, kill: prog.Kill, said: prog.Said, log: log, events: make(chan event, 256), exited: make(chan struct{}), waiting: map[string]chan response{}}
+	p := &proc{in: prog.In, kill: prog.Kill, said: prog.Said, how: prog.How, log: log, events: make(chan event, 256), exited: make(chan struct{}), waiting: map[string]chan response{}}
 	go p.read(prog.Out)
 	return p, nil
 }
@@ -75,7 +76,7 @@ func (p *proc) read(out io.Reader) {
 		switch {
 		case len(line) == 0:
 		case json.Unmarshal(line, &head) != nil:
-			p.log.warnf("the program wrote a line that isn't JSON (%d bytes)", len(line))
+			p.log.Warnf("the program wrote a line that isn't JSON (%d bytes)", len(line))
 		case head.Type == "response" && head.ID != nil:
 			var resp response
 			_ = json.Unmarshal(line, &resp)
@@ -90,14 +91,14 @@ func (p *proc) read(out io.Reader) {
 		case head.Type == "response":
 			var resp response
 			_ = json.Unmarshal(line, &resp)
-			p.log.warnf("the program refused a command: %s", resp.Error)
+			p.log.Warnf("the program refused a command: %s", resp.Error)
 		default:
 			p.events <- event{Type: head.Type, Raw: line}
 			p.sent++
 		}
 	}
 	if err := r.Err(); err != nil {
-		p.log.warnf("stopped reading the program: %v", err) // bufio.Scanner: token too long
+		p.log.Warnf("stopped reading the program: %v", err) // bufio.Scanner: token too long
 		p.kill()
 	}
 	p.mu.Lock()
@@ -111,14 +112,28 @@ func (p *proc) read(out io.Reader) {
 // errStopped says pi is gone.
 var errStopped = errors.New("the agent has stopped")
 
-// stopped says pi is gone, and why if it said.
+// stopped says pi is gone, how it ended ("exit 1", "SIGKILL": an
+// out-of-memory kill isn't a crash) and why if it said, as Ante's
+// host.stopped does.
 func (p *proc) stopped() error {
+	var how, why string
 	if p.said != nil {
-		if why := p.said(); why != "" {
-			return fmt.Errorf("the agent has stopped: %s", why)
-		}
+		why = p.said() // waits for the exit, a bounded time
 	}
-	return errStopped
+	if p.how != nil {
+		how = p.how()
+	}
+	var more string
+	if how != "" {
+		more += " (" + how + ")"
+	}
+	if why != "" {
+		more += ": " + why
+	}
+	if more == "" {
+		return errStopped
+	}
+	return fmt.Errorf("%w%s", errStopped, more)
 }
 
 // call sends a command and waits for its response; its data goes into out
@@ -133,39 +148,50 @@ func (p *proc) call(ctx context.Context, cmd command, out any) error {
 // what must reach pi after it waits for that (a Stop's abort after its
 // turn's prompt).
 func (p *proc) callWritten(ctx context.Context, cmd command, out any, written func()) (after int, err error) {
+	wait, err := p.send(cmd)
+	written()
+	if err != nil {
+		return 0, err
+	}
+	return wait(ctx, out)
+}
+
+// send writes cmd to pi, and wait waits for its response as call does.
+// An error is a cmd that never reached pi: pi is gone.
+func (p *proc) send(cmd command) (wait func(ctx context.Context, out any) (after int, err error), err error) {
 	p.mu.Lock()
 	p.next++
 	id := "n" + strconv.Itoa(p.next)
 	ch := make(chan response, 1)
 	p.waiting[id] = ch
 	p.mu.Unlock()
-	err = p.write(cmd.withID(id))
-	written()
-	if err != nil {
+	if err := p.write(cmd.withID(id)); err != nil {
 		p.mu.Lock()
 		delete(p.waiting, id)
 		p.mu.Unlock()
-		return 0, err
+		return nil, err
 	}
 	start := time.Now()
-	defer func() { p.log.debugf("rpc %v took=%s", cmd.kind(), time.Since(start).Round(time.Millisecond)) }()
-	select {
-	case resp, ok := <-ch:
-		switch {
-		case !ok:
-			return 0, p.stopped()
-		case !resp.Success:
-			return resp.after, errors.New(resp.Error)
-		case out != nil && len(resp.Data) > 0:
-			return resp.after, json.Unmarshal(resp.Data, out)
+	return func(ctx context.Context, out any) (int, error) {
+		defer func() { p.log.Debugf("rpc %v took=%s", cmd.kind(), time.Since(start).Round(time.Millisecond)) }()
+		select {
+		case resp, ok := <-ch:
+			switch {
+			case !ok:
+				return 0, p.stopped()
+			case !resp.Success:
+				return resp.after, errors.New(resp.Error)
+			case out != nil && len(resp.Data) > 0:
+				return resp.after, json.Unmarshal(resp.Data, out)
+			}
+			return resp.after, nil
+		case <-ctx.Done():
+			p.mu.Lock()
+			delete(p.waiting, id)
+			p.mu.Unlock()
+			return 0, ctx.Err()
 		}
-		return resp.after, nil
-	case <-ctx.Done():
-		p.mu.Lock()
-		delete(p.waiting, id)
-		p.mu.Unlock()
-		return 0, ctx.Err()
-	}
+	}, nil
 }
 
 // write writes one line to pi.

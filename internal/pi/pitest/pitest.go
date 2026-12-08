@@ -121,8 +121,16 @@ type Store struct {
 	// test pins the bytes of.
 	Ops io.Writer
 
-	mu sync.Mutex
-	n  int
+	mu     sync.Mutex
+	n      int
+	aborts int
+}
+
+// Aborts is how many abort commands the programs have read.
+func (st *Store) Aborts() int {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.aborts
 }
 
 // Program is one fake pi on a connection.
@@ -317,6 +325,9 @@ func (p *Program) command(cmd map[string]any) {
 	case "clear_queue":
 		p.clearQueue(cmd)
 	case "abort":
+		p.st.mu.Lock()
+		p.st.aborts++
+		p.st.mu.Unlock()
 		if p.running && p.deaf { // never answered
 			return
 		}

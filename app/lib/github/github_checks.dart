@@ -115,8 +115,9 @@ class _GitHubChecksState extends State<GitHubChecks> {
               ),
               if (jobs.isNotEmpty) ...[
                 Button(
-                  label: _rerunning ? 'Re-running…' : 'Re-run $what',
-                  roomFor: ['Re-running…', 'Re-run $what'],
+                  label: 'Re-run $what',
+                  runningLabel: 'Re-running…',
+                  running: _rerunning,
                   icon: Icons.sync,
                   tooltip:
                       "Re-run the $what jobs of these checks' workflow "

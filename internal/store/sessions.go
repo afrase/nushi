@@ -31,7 +31,7 @@ func (s *Store) SaveSession(sess model.ChatRecord) error {
 	s.sessMu.Lock()
 	defer s.sessMu.Unlock()
 	if s.sessions != nil {
-		s.sessions[name] = clone(sess)
+		s.sessions[name] = sess.Clone()
 	}
 	s.unreadable = slices.DeleteFunc(s.unreadable, func(id string) bool { return id == sess.ID })
 	return nil
@@ -64,7 +64,7 @@ func (s *Store) Sessions() ([]model.ChatRecord, error) {
 	}
 	var out []model.ChatRecord
 	for _, name := range slices.Sorted(maps.Keys(s.sessions)) {
-		out = append(out, clone(s.sessions[name]))
+		out = append(out, s.sessions[name].Clone())
 	}
 	return out, nil
 }
@@ -183,37 +183,4 @@ func readFault(err error) any {
 		return err // the read's: its path and why, no bytes
 	}
 	return "doesn't parse"
-}
-
-// clone is sess sharing nothing with it: a session kept, or handed out,
-// can't be changed through another copy's slice, map or pointer.
-func clone(sess model.ChatRecord) model.ChatRecord {
-	sess.Earlier = slices.Clone(sess.Earlier)
-	sess.Worktree = copyOf(sess.Worktree)
-	sess.EarlierWorktrees = slices.Clone(sess.EarlierWorktrees)
-	sess.RelatedWorktrees = slices.Clone(sess.RelatedWorktrees)
-	sess.Throwaway = slices.Clone(sess.Throwaway)
-	sess.Issue = copyOf(sess.Issue)
-	sess.GitHub = copyOf(sess.GitHub)
-	sess.Pull = copyOf(sess.Pull)
-	sess.Pulls = slices.Clone(sess.Pulls)
-	sess.NoPulls = slices.Clone(sess.NoPulls)
-	sess.Pushed = slices.Clone(sess.Pushed)
-	sess.Picks = maps.Clone(sess.Picks)
-	sess.Pins = slices.Clone(sess.Pins)
-	sess.Unfinished = slices.Clone(sess.Unfinished)
-	sess.SideOf = copyOf(sess.SideOf)
-	sess.Side = copyOf(sess.Side)
-	sess.SidePicks = maps.Clone(sess.SidePicks)
-	sess.Took = copyOf(sess.Took)
-	sess.Last = copyOf(sess.Last)
-	return sess
-}
-
-func copyOf[T any](p *T) *T {
-	if p == nil {
-		return nil
-	}
-	v := *p
-	return &v
 }

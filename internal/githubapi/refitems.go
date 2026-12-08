@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/plaintext"
 )
 
 // MaxItems is how many pull requests and issues Items asks for in one
@@ -129,7 +130,7 @@ type stateCount struct {
 }
 
 // plainTitle is a title from GitHub as one line of plain text.
-func plainTitle(s text) string { return oneLine(plain(string(s), 1024)) }
+func plainTitle(s text) string { return oneLine(plaintext.Text(string(s), 1024)) }
 
 // item is the node as Nushi has it, in repo (owner/name): Items passes
 // the name it was asked by, the rest the node's own.

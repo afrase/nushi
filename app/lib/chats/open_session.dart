@@ -6,6 +6,7 @@ import 'package:nushi/chats/session_rows.dart';
 import 'package:nushi/chats/session_search.dart';
 import 'package:nushi/chats/sign_in.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -268,7 +269,9 @@ class _SessionListState extends State<SessionList> {
           if (note != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-              child: Text(note, style: theme.ui(t.textMuted, size: 12)),
+              child: last == null && _error == null
+                  ? BusyWords(note)
+                  : Text(note, style: theme.ui(t.textMuted, size: 12)),
             ),
           if (shown.isNotEmpty || (_hasMore && last != null) || filtering)
             ConstrainedBox(

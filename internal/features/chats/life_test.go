@@ -222,3 +222,22 @@ func TestWhatTheAgentRanEndsWithIt(t *testing.T) {
 		t.Errorf("a background subagent after its agent quit: %+v", sa)
 	}
 }
+
+// A subagent the stopped agent ran is marked stopped in a new Subagent:
+// a copy of the call handed out before keeps the state it had, even for
+// a call with a Subagent and no Agent, which subagentLocked leaves alone.
+func TestOrphanedSubagentIsANewOne(t *testing.T) {
+	_, _, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.addLocked(model.Item{Kind: model.ToolCall, ID: "call", Status: "completed", Subagent: &model.Subagent{State: model.RunRunning}})
+	handed := c.snapshotLocked(slices.Clone(c.items))
+	c.orphanLocked(true)
+	i := slices.IndexFunc(handed.Items, func(it model.Item) bool { return it.ID == "call" })
+	if got := handed.Items[i].Subagent.State; got != model.RunRunning {
+		t.Errorf("the handed-out call's subagent became %q", got)
+	}
+	if got := c.items[c.indexLocked("call")].Subagent.State; got != model.RunStopped {
+		t.Errorf("the chat's call's subagent is %q, want stopped", got)
+	}
+}

@@ -45,6 +45,7 @@ type Service struct {
 	prefs     SleepPrefs  // Options', if chats sleep
 	copies    Copies      // Options', if chats keep copies of their transcripts
 	copiesOn  func() bool // whether they write them now
+	copyDays  func() int  // Options' CopyDays
 	timing    Timing      // Options'
 	meter     Meter       // Options', if usage is kept (usage.go)
 	begun     time.Time   // when it was made: the daemon's start (dormant)
@@ -353,7 +354,7 @@ func (s *Service) Get(chatID string) (model.Chat, error) {
 // its items.
 func (c *chat) snapshotLocked(items []model.Item) model.Chat {
 	return model.Chat{
-		Record:   c.record,
+		Record:   c.record.Clone(),
 		Items:    items,
 		Config:   slices.Clone(c.config),
 		Commands: c.commandsLocked(),
@@ -418,10 +419,14 @@ func (s *Service) Status(sess model.ChatRecord) model.Status {
 	return c.statusLocked()
 }
 
-// saveLocked applies change (if any) to the chat's session, and stores it
-// if anything changed.
+// saveLocked applies change (if any) to the chat's record, and stores it
+// if anything changed. change gets a copy sharing nothing with the record
+// (Clone), so it may write into its slices and maps in place: the record
+// itself is never written in place, which keeps every copy handed out as
+// it was, and a change in place is seen as one. What change puts in is
+// the record's from then on, left alone by the caller.
 func (c *chat) saveLocked(change func(*model.ChatRecord)) {
-	next := c.record
+	next := c.record.Clone()
 	if change != nil {
 		change(&next)
 	}
@@ -440,11 +445,13 @@ func (c *chat) storeLocked() {
 		return
 	}
 	if c.parent == nil { // side chats aren't stored
+		// Written under the chat's lock on purpose: its saves land in the
+		// order they were made, so its file holds its last record.
 		if err := c.svc.sessions.SaveSession(c.record); err != nil {
 			c.logLocked().Error("saving the chat", "err", err)
 		}
 	}
-	sess := c.record
+	sess := c.record.Clone()
 	c.emitLocked(model.Event{ChatID: c.id, Record: &sess})
 }
 

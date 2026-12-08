@@ -1,8 +1,9 @@
-// Command check is make check: the lint, every test (the app's suite once)
-// and the desktop app's build (flutter build macos, or linux on Linux,
-// which it never runs), before a push. Two lanes run side by side: the
-// app's suite, then the web app's tests (both flutter test in app/); and
-// the lints, then the other tests. The build comes after both. A failed
+// Command check is make check: the lint, the twins check, every test
+// (the app's suite once) and the desktop app's build (flutter build
+// macos, or linux on Linux, which it never runs), before a push. Two
+// lanes run side by side: the app's suite, then the web app's tests (both
+// flutter test in app/); and the lints, the twins check, then the other
+// tests. The build comes after both. A failed
 // step doesn't stop the others, so one run shows every failure. Each
 // step's whole output goes to a log file, so what's printed is short
 // enough to need no pipe: a line per step as it ends, then each failed
@@ -84,7 +85,7 @@ func steps(folder string) (lanes [][]step, after []step) {
 	rest := []step{
 		makeStep("lint-dart"), makeStep("lint-go"), makeStep("lint-linux"), makeStep("lint-windows"),
 		{name: "ci-changes self-test", cmd: []string{"tools/ci-changes.sh", "--self-test"}},
-		makeStep("test-go"), makeStep("test-packages"),
+		makeStep("twins"), makeStep("test-go"), makeStep("test-packages"),
 	}
 	if runtime.GOOS == "darwin" {
 		rest = append(rest, makeStep("test-window"))

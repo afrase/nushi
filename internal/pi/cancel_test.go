@@ -11,16 +11,6 @@ import (
 	"github.com/afrase/nushi/internal/pi/pitest"
 )
 
-// A session/cancel sent right after a session/prompt cancels it, however
-// soon after: acp-go starts the prompt's handler first, but the cancel's
-// runs beside it, before the turn may be registered or its prompt written
-// to pi (acp.SequenceFromContext orders the two). Each round's "wait"
-// would run until an abort pi never got.
-func TestCancelRightAfterPrompt(t *testing.T) {
-	store := &pitest.Store{Sessions: t.TempDir()}
-	cancelRounds(t, store, 30, nil)
-}
-
 // A Stop that reaches pi before pi has taken the prompt it follows (pi
 // handles each command as it reads it, and a prompt sets up before its
 // run) still stops it: the abort waits for pi's answer to the prompt, so
@@ -60,34 +50,7 @@ func cancelRounds(t *testing.T, store *pitest.Store, rounds int, read func(conte
 	if read != nil {
 		go func() { <-store.Read }() // the last prompt's
 	}
-	if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
-		t.Errorf("the next prompt: %+v", r)
-	}
-}
-
-// A Stop that finds nothing to stop (its prompt's turn ended, or hasn't
-// begun: nextTurn cancels that) sends pi nothing. It used to send an
-// abort, from a goroutine nothing ordered with the next prompt: one that
-// went late stopped a later prompt's run, which is how
-// TestCancelRightAfterPrompt's last prompt once came back cancelled.
-func TestStopWithNothingToStop(t *testing.T) {
-	store := &pitest.Store{Sessions: t.TempDir(), Waiting: make(chan string, 1)}
-	held := holdAborts(t)
-	c := start(t, store, io.Discard)
-	s := openNew(t, c, t.TempDir())
-	prompt(t, c, s.SessionID, "hello")
-	if err := c.Cancel(context.Background(), &acp.CancelNotification{SessionID: s.SessionID}); err != nil {
-		t.Fatal(err)
-	}
-	wait := begin(t, c, store, s.SessionID, "wait")
-	if g, ok := within(held); ok {
-		close(g)
-		t.Error("a Stop with nothing to stop sent pi an abort")
-	}
-	if ok, err := c.Steer(t.Context(), s.SessionID, []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "go on"}}}); !ok || err != nil {
-		t.Fatalf("steer = %v, %v", ok, err)
-	}
-	if r := wait(); r.StopReason != "end_turn" {
+	if r := c.Turn(t, s.SessionID, "hello"); r.StopReason != "end_turn" {
 		t.Errorf("the next prompt: %+v", r)
 	}
 }
@@ -100,7 +63,13 @@ func TestStopsAbortBeforeTheNextPrompt(t *testing.T) {
 	store := &pitest.Store{Sessions: t.TempDir()}
 	held := holdAborts(t)
 	c := start(t, store, io.Discard)
-	c.asking = make(chan chan struct{})
+	asking := make(chan chan struct{}) // a channel for each question, answered once the test closes it
+	c.AnswerForms(func(r *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
+		held := make(chan struct{})
+		asking <- held
+		<-held
+		return blue(r)
+	})
 	s := openNew(t, c, t.TempDir())
 	ctx, cancel := context.WithTimeout(t.Context(), turnTimeout)
 	defer cancel()
@@ -120,7 +89,7 @@ func TestStopsAbortBeforeTheNextPrompt(t *testing.T) {
 		return done
 	}
 	asked := send("/ask")
-	question := next(ctx, t, c.asking, "the question")
+	question := next(ctx, t, asking, "the question")
 	if err := c.Cancel(ctx, &acp.CancelNotification{SessionID: s.SessionID}); err != nil {
 		t.Fatal(err)
 	}

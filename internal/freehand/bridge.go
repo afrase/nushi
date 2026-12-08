@@ -1,7 +1,6 @@
 package freehand
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -19,7 +18,6 @@ import (
 const (
 	modelsCacheTTL  = 30 * time.Second
 	modelsWaitLimit = 5 * time.Second
-	stopChildGrace  = 5 * time.Second
 )
 
 // Config is what the bridge needs to proxy `freehand acp` and serve
@@ -55,7 +53,7 @@ type bridge struct {
 	cfg    Config
 	client *acp.ClientConn
 	ctx    context.Context //nolint:containedctx // ends with the client's connection
-	warn   *warner
+	warn   *agentproc.Log  // the bridge's own lines, to Config.ErrOut, the last one why it ends
 
 	childMu sync.Mutex
 	child   *child
@@ -68,6 +66,17 @@ type bridge struct {
 	modelsFetched bool
 	modelsStopped bool           // serving has ended: no fetch starts
 	modelsFetches sync.WaitGroup // the fetch goroutine, to its end (notifyOptions included)
+
+	// orderMu is held while a prompt or a Stop goes on to Freehand, so
+	// they reach it in the order the client sent them: acp-go runs a
+	// prompt's handler on a goroutine of its own and a Stop's as it reads
+	// it, so a Stop sent right behind a prompt would otherwise go first,
+	// find nothing to stop, and the turn would run on. stopSeq is where
+	// each session's last Stop came among the client's messages
+	// (acp.SequenceFromContext), under orderMu: a prompt from before it
+	// that hasn't gone yet is answered cancelled instead.
+	orderMu sync.Mutex
+	stopSeq map[string]uint64
 
 	mu       sync.Mutex
 	sessions map[string]*openSession
@@ -83,7 +92,9 @@ type bridge struct {
 func Serve(r io.Reader, w io.Writer, cfg Config) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	b := &bridge{cfg: cfg, ctx: ctx, warn: &warner{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}, sessions: map[string]*openSession{}}
+	warn := agentproc.NewLog(cfg.ErrOut, Command)
+	defer warn.Close()
+	b := &bridge{cfg: cfg, ctx: ctx, warn: warn, sessions: map[string]*openSession{}, stopSeq: map[string]uint64{}}
 	conn := acp.NewClientConn(
 		r, w,
 		func(c *acp.ClientConn) acp.Agent {
@@ -145,7 +156,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 	resp, err := child.LoadSession(ctx, req)
 	if b.quit(child, err) {
 		why := b.quitLoading("")
-		b.warn.printf("%s", why)
+		b.warn.Warnf("%s", why)
 		return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
 	}
 	b.mu.Lock()
@@ -185,7 +196,18 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 			s.mu.Unlock()
 		}()
 	}
-	return child.Prompt(ctx, req)
+	seq, _ := acp.SequenceFromContext(ctx)
+	b.orderMu.Lock()
+	if seq < b.stopSeq[string(req.SessionID)] { // a Stop came after it, and went first
+		b.orderMu.Unlock()
+		return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
+	}
+	wait, err := child.StartPrompt(ctx, req) // returns once written: a Stop after it goes after it
+	b.orderMu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return wait(ctx)
 }
 
 func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {
@@ -193,6 +215,10 @@ func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {
 	if err != nil {
 		return err
 	}
+	seq, _ := acp.SequenceFromContext(ctx)
+	b.orderMu.Lock()
+	defer b.orderMu.Unlock()
+	b.stopSeq[string(n.SessionID)] = max(b.stopSeq[string(n.SessionID)], seq)
 	return child.Cancel(ctx, n)
 }
 
@@ -266,7 +292,7 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 		_ = file.write(prev)
 		if b.quit(child, loadErr) { // the bridge ends (watch), and its last line is the chat's why
 			why := b.quitLoading(", so the " + changeWord(key) + " change wasn't applied")
-			b.warn.last(why)
+			b.warn.Last(why)
 			return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
 		}
 		return nil, loadErr
@@ -305,7 +331,7 @@ func (b *bridge) warmModels() {
 		if err != nil {
 			if !b.modelsWarned && b.ctx.Err() == nil { // cancelled, the bridge is ending: nothing to say
 				b.modelsWarned = true
-				b.warn.printf("could not list models: %v", err)
+				b.warn.Warnf("could not list models: %v", err)
 			}
 			b.modelsMu.Unlock()
 			return

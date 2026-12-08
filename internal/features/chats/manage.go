@@ -62,7 +62,7 @@ func (s *Service) Session(id string) (model.ChatRecord, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.record, nil
+	return c.record.Clone(), nil
 }
 
 // Archive stops a chat's agent and marks the chat archived, and removes its
@@ -244,11 +244,11 @@ func (c *chat) throwawayLocked(ids []string, deleted bool) {
 	c.saveLocked(func(s *model.ChatRecord) {
 		unkept(s, ids)
 		if deleted {
-			s.Throwaway = slices.DeleteFunc(slices.Clone(s.Throwaway), func(id string) bool { return slices.Contains(ids, id) })
+			s.Throwaway = slices.DeleteFunc(s.Throwaway, func(id string) bool { return slices.Contains(ids, id) })
 		} else {
 			for _, id := range ids {
 				if !slices.Contains(s.Throwaway, id) {
-					s.Throwaway = append(slices.Clip(s.Throwaway), id)
+					s.Throwaway = append(s.Throwaway, id)
 				}
 			}
 		}

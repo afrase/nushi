@@ -106,6 +106,7 @@ class _OpenFileBoxState extends State<OpenFileBox> {
       hint: 'Open file…',
       rowHeight: OpenFileBox.rowHeight,
       rowPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      busy: !_git.listed,
       empty: switch (_git) {
         GitFiles(listed: false) => 'Listing…',
         GitFiles(:final error) when error.isNotEmpty =>

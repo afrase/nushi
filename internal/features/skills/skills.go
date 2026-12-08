@@ -237,7 +237,10 @@ func (s *Service) sharedOf(ctx context.Context, name, folder string, lists map[s
 
 // SetSkillOn turns one of agent's skills on or off: source "user",
 // "project" or "shared" (by name), or "builtin" (name empty) for its
-// built-in skills together.
+// built-in skills together. Each reader refuses a switch where its own
+// list says its skills have none (model.Skills.Switch), with the list
+// it reads for the switch anyway; Claude's switch reads no list, as
+// listing starts claude for its plugins.
 func (s *Service) SetSkillOn(ctx context.Context, agent, folder, source, name string, on bool) error {
 	ctx = context.WithoutCancel(ctx)
 	if err := absolute(folder); err != nil {

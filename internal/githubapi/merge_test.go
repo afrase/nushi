@@ -126,22 +126,8 @@ func TestRefusalIsPlain(t *testing.T) {
 	}
 }
 
-func TestPlain(t *testing.T) {
-	for in, want := range map[string]string{
-		"a\nb\tc":                 "a\nb\tc",
-		"a\u202eb\u200bc\ufeffd":  "abcd",
-		"a\x00\x1b[31mb\u2028c":   "a[31mbc",
-		"h\xffi":                  "hi",
-		"héllo wörld, past three": "h",
-	} {
-		limit := 100
-		if strings.HasPrefix(in, "hé") {
-			limit = 2 // never half a character
-		}
-		if got := plain(in, limit); got != want {
-			t.Errorf("plain(%q) = %q, want %q", in, got, want)
-		}
-	}
+// A login shows as itself only when it is one; else "someone".
+func TestShown(t *testing.T) {
 	for in, want := range map[string]string{
 		"octo": "octo", "dependabot[bot]": "dependabot[bot]", "mona\u202e": "someone", "two words": "someone",
 		strings.Repeat("a", 40): "someone", "": "someone",

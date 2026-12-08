@@ -161,9 +161,10 @@ enum NoteTone { quiet, accent, done, needs, crashed }
 /// its [tone]'s ink on that ink's soft fill, never a faint word. With
 /// [onTap] it's a button (the hover and press tints, the focus ring, the
 /// hand) and [trailing] says where it goes; [tip] is its tooltip; [icon],
-/// given, leads it in the same ink. A file's change marks' word on the
-/// Files pane's path row (ADR 0131); a diff's sent comments whose lines
-/// changed (`SentComments`).
+/// given, leads it in the same ink, or while [busy] (a state on its way:
+/// an MCP server's "Checking…") a small spinner does. A file's change
+/// marks' word on the Files pane's path row (ADR 0131); a diff's sent
+/// comments whose lines changed (`SentComments`).
 class NotePill extends StatelessWidget {
   const new(
     this.label, {
@@ -173,10 +174,12 @@ class NotePill extends StatelessWidget {
     this.tip = '',
     this.trailing,
     this.icon,
+    this.busy = false,
   });
 
   final String label;
   final IconData? icon;
+  final bool busy;
   final NoteTone tone;
   final VoidCallback? onTap;
   final String tip;
@@ -203,7 +206,7 @@ class NotePill extends StatelessWidget {
     Widget pill(ControlLook? look) => Container(
       height: height,
       padding: EdgeInsets.only(
-        left: icon == null ? 9 : 7,
+        left: icon == null && !busy ? 9 : 7,
         right: trailing == null ? 9 : 5,
       ),
       decoration: BoxDecoration(
@@ -217,7 +220,10 @@ class NotePill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 2,
         children: [
-          if (icon case final lead?) ...[
+          if (busy) ...[
+            BusySpinner(color: ink),
+            const SizedBox(width: 3),
+          ] else if (icon case final lead?) ...[
             Icon(lead, size: 13, color: ink),
             const SizedBox(width: 2),
           ],

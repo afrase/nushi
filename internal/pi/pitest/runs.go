@@ -219,6 +219,9 @@ func (p *Program) run(text string) {
 			p.st.waiting(text)
 			<-aborted
 		}
+		if p.ended() {
+			return
+		}
 		m := assistant()
 		m["stopReason"], m["errorMessage"] = "aborted", "Request was aborted"
 		say(m)
@@ -227,6 +230,9 @@ func (p *Program) run(text string) {
 	case strings.Contains(text, "wait"):
 		p.st.waiting(text)
 		s, ok := p.steer(aborted)
+		if p.ended() {
+			return
+		}
 		if !ok {
 			m := assistant()
 			m["stopReason"], m["errorMessage"] = "aborted", "Request was aborted"
@@ -242,12 +248,25 @@ func (p *Program) run(text string) {
 	settle(false)
 }
 
+// ended says pi's input has ended: a run waiting then writes nothing
+// more, to the session's file or out, as pi's process would be gone.
+func (p *Program) ended() bool {
+	select {
+	case <-p.gone:
+		return true
+	default:
+		return false
+	}
+}
+
 // steer waits for the run's next steer and takes it from the queue
 // (false once aborted first), with a queue_update of what is left.
 func (p *Program) steer(aborted chan struct{}) (string, bool) {
 	for {
 		select {
 		case <-aborted:
+			return "", false
+		case <-p.gone: // pi's input ended: it goes, as the process would
 			return "", false
 		case <-p.kicked:
 		}

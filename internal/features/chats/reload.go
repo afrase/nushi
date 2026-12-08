@@ -25,7 +25,7 @@ func (s *Service) MCPChanged(agent string, affected func(folder string) bool) {
 // transcript is replayed; its side chats end. Refused while it is busy;
 // meanwhile, what needs the agent waits for it (awake), as for a reopen.
 func (s *Service) Reload(chatID string) error {
-	c, err := s.chat(chatID)
+	c, err := s.reopened(chatID)
 	if err != nil {
 		return err
 	}

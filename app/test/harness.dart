@@ -419,7 +419,7 @@ extension TabNames on ChatState {
 
 /// The [Button]s labelled [label], whatever their look.
 Finder buttonLabeled(String label) =>
-    find.byWidgetPredicate((w) => w is Button && w.label == label);
+    find.byWidgetPredicate((w) => w is Button && w.shownLabel == label);
 
 /// The label of the [Button] that has the keyboard's focus.
 String? focusedButton(WidgetTester tester) {
@@ -431,5 +431,5 @@ String? focusedButton(WidgetTester tester) {
   );
   return button.evaluate().isEmpty
       ? null
-      : tester.widget<Button>(button.first).label;
+      : tester.widget<Button>(button.first).shownLabel;
 }

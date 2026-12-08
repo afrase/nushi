@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -233,10 +234,7 @@ abstract class _PullEdit<T extends StatefulWidget> extends State<T> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: now == _began[key]
-                ? Text(
-                    "Reading GitHub's version…",
-                    style: theme.ui(t.textMuted, size: 12),
-                  )
+                ? const BusyWords("Reading GitHub's version…")
                 : Button(
                     label: "Show GitHub's version",
                     kind: ButtonKind.quiet,
@@ -279,8 +277,9 @@ abstract class _PullEdit<T extends StatefulWidget> extends State<T> {
         onPressed: saving ? null : cancel,
       ),
       Button(
-        label: saving ? 'Saving…' : 'Save',
-        roomFor: const ['Saving…'],
+        label: 'Save',
+        runningLabel: 'Saving…',
+        running: saving,
         hint: part == PullPart.description ? cmdEnterLabel : '',
         kind: ButtonKind.primary,
         onPressed: saving ? null : save,
@@ -502,8 +501,9 @@ class _PullTitleState extends _PullEdit<PullTitle> {
               onPressed: saving ? null : cancel,
             ),
             Button(
-              label: saving ? 'Saving…' : 'Save',
-              roomFor: const ['Saving…'],
+              label: 'Save',
+              runningLabel: 'Saving…',
+              running: saving,
               kind: ButtonKind.primary,
               onPressed: saving ? null : save,
             ),

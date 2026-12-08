@@ -3,29 +3,24 @@
 package pi
 
 import (
-	"context"
-	"errors"
 	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
 
-	acp "github.com/afrase/acp-go/unstable"
-
+	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/pi/pitest"
-	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // TestMain runs a copy of the test binary as a stubborn pi when asked
-// (NUSHI_FAKE_PI: its sessions folder): the fake pi, which writes its pid
-// to NUSHI_FAKE_PI_PID and, once its input ends, neither exits nor heeds
-// SIGTERM, as a pi busy in a tool might not.
+// (NUSHI_FAKE_PI: its sessions folder): the fake pi, which writes a file
+// named for its pid in NUSHI_FAKE_PI_PIDS and, once its input ends,
+// neither exits nor heeds SIGTERM, as a pi busy in a tool might not.
 func TestMain(m *testing.M) {
 	dir := os.Getenv("NUSHI_FAKE_PI")
 	if dir == "" {
@@ -33,7 +28,7 @@ func TestMain(m *testing.M) {
 		return
 	}
 	signal.Ignore(syscall.SIGTERM)
-	_ = os.WriteFile(os.Getenv("NUSHI_FAKE_PI_PID"), []byte(strconv.Itoa(os.Getpid())), 0o600)
+	_ = os.WriteFile(filepath.Join(os.Getenv("NUSHI_FAKE_PI_PIDS"), strconv.Itoa(os.Getpid())), nil, 0o600)
 	cwd, _ := os.Getwd()
 	(&pitest.Store{Sessions: dir}).Serve(os.Stdin, os.Stdout, cwd, os.Args[1:])
 	for {
@@ -41,55 +36,34 @@ func TestMain(m *testing.M) {
 	}
 }
 
-// When the bridge stops, so does its pi, though pi ignores its input's
-// end and SIGTERM: the bridge's own spawn (agentproc, pi in a process
-// group of its own) kills it after its grace.
-func TestPiDoesntOutliveTheBridge(t *testing.T) {
-	sessions, pidFile := t.TempDir(), filepath.Join(t.TempDir(), "pid")
-	t.Setenv("NUSHI_FAKE_PI", sessions)
-	t.Setenv("NUSHI_FAKE_PI_PID", pidFile)
+// The bridges' lifecycle (acptest.BridgeLifecycle) on stubborn pis of
+// their own, each a process the bridge starts as it starts pi (spawn:
+// agentproc, in the bridge's process group): none outlives the bridge,
+// though none ends on its input's end or SIGTERM, as the bridge kills
+// each after its grace.
+func TestBridgeLifecycleOnPrograms(t *testing.T) {
 	grace := stopGrace
 	t.Cleanup(func() { stopGrace = grace })
 	stopGrace = 200 * time.Millisecond
-
-	toBridgeR, toBridgeW := io.Pipe()
-	fromBridgeR, fromBridgeW := io.Pipe()
 	exe, err := os.Executable()
-	testcheck.NoErr(t, err)
-	done := make(chan struct{})
-	go func() {
-		Serve(toBridgeR, fromBridgeW, Config{Flavor: PiG, Dirs: Dirs{Sessions: sessions}, Version: PiG.Version,
-			Spawn: func(cwd string, args ...string) (agentproc.Program, error) {
-				return spawn(exe, cwd, args, os.Stderr, logger{w: io.Discard})
-			}})
-		_ = fromBridgeW.Close()
-		close(done)
-	}()
-	c := &peer{client: &client{}}
-	c.AgentConn = acp.NewAgentConn(fromBridgeR, toBridgeW, func(*acp.AgentConn) acp.Client { return c.client })
-	_, err = c.Initialize(context.Background(), &acp.InitializeRequest{ProtocolVersion: acp.LatestProtocolVersion})
-	testcheck.NoErr(t, err)
-	s := openNew(t, c, t.TempDir())
-	if r := prompt(t, c, s.SessionID, "hello"); r.StopReason != "end_turn" {
-		t.Fatalf("the fake pi: %+v", r)
+	if err != nil {
+		t.Fatal(err)
 	}
-	b, err := os.ReadFile(pidFile)
-	testcheck.NoErr(t, err)
-	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
-	testcheck.NoErr(t, err)
-	t.Cleanup(func() { // a failed test's pi, still running (a passed one's pid may be another's by now)
-		if t.Failed() {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
+	acptest.BridgeLifecycle(t, func(t *testing.T) acptest.Bridge {
+		t.Helper()
+		sessions, pids := t.TempDir(), t.TempDir()
+		t.Setenv("NUSHI_FAKE_PI", sessions)
+		t.Setenv("NUSHI_FAKE_PI_PIDS", pids)
+		return acptest.Bridge{
+			Serve: func(in io.Reader, out, errOut io.Writer) {
+				Serve(in, out, Config{Flavor: PiG, Dirs: Dirs{Sessions: sessions}, Version: PiG.Version, ErrOut: errOut,
+					Spawn: func(cwd string, args ...string) (agentproc.Program, error) {
+						return spawn(exe, cwd, args, io.Discard, nil)
+					}})
+			},
+			Wait: "wait", Pids: func() []int { return acptest.PidsIn(t, pids) },
+			Die:      func() { acptest.Crash(acptest.PidsIn(t, pids)) },
+			Packages: []string{"github.com/afrase/nushi/internal/pi", "github.com/afrase/nushi/internal/agentproc"},
 		}
 	})
-
-	_ = toBridgeW.Close() // as the daemon stopping the bridge closes its input
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the bridge never stopped")
-	}
-	if !testcheck.Eventually(func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) }) {
-		t.Fatalf("pi (pid %d) outlived the bridge", pid)
-	}
 }

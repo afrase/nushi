@@ -128,7 +128,7 @@ Freehand's `config.json` holds secrets in clear too, masked the same way. Nushi 
 - **Limits:**
   - No server's value goes on a command line: env and header values are written to the file only.
   - The file is read again once the lock is held. The lock is waited on for 5 s at most.
-  - Every other key and server keeps its bytes, through [JSON settings writes](#json-settings-writes).
+  - Every other key and server keeps its bytes, through [Settings writes](#settings-writes).
   - A file that isn't JSON, or whose `mcp_servers` isn't an object, is refused, naming the file, and isn't written.
   - A name must be one Freehand's add takes: letters, digits, `.`, `-` and `_`, starting with a letter or digit.
   - Refused before writing: SSE, a key of the other kind, an env or header name that is empty or holds `=`, a line end in a header, NUL anywhere.
@@ -161,6 +161,8 @@ Nushi runs Claude's own MCP commands, so the Mac's app can add a server Claude r
   - On Linux, util-linux's `script -c` takes the command as a shell's line.
   - There each word is single-quoted and run by `/bin/sh`, with `SHELL` set to it.
   - So a name can't split or expand into another command.
+  - `add-json`, `remove` and `logout`: a failure's message is what claude printed, its first 64 KiB, marked with … when cut (`capped.Head`).
+  - `login`: a failure's message is the last line claude printed.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [`internal/claudemcp`](../../internal/claudemcp/).
 
 ### PiG: signing in and out
@@ -221,20 +223,22 @@ The switch writes `enabled` in the file that has the server. A switch on one of 
   - Where a trusted folder's file overrides one of yours, its switch is refused with why: "Set by this folder's .pig/mcp.json".
 - **See:** [`internal/pigmcp`](../../internal/pigmcp/).
 
-### JSON settings writes
+### Settings writes
 
-`internal/jsonsettings` writes every agent's JSON settings: Claude's, Ante's, Pi's, PiG's and Freehand's, MCP's too. It changes only what it must, and refuses a file it can't write safely.
+`internal/jsonsettings` writes every agent's settings Nushi changes: Claude's, Ante's, Pi's, PiG's and Freehand's JSON, MCP's too, Codex's TOML, omp's YAML and opencode's JSONC. It changes only what it must, and refuses a file it can't write safely.
 
-- **Writes:** only the changed keys' values, into the file's text. Every other byte is kept.
+- **Writes:** only the changed keys' values, or the one changed list's entries, into the file's text. Every other byte is kept.
 - **Writes:** atomically, keeping the file's mode.
+- **Writes:** nothing when the text would not change.
 - **Limits:**
   - The decoded result is checked. Otherwise the write is refused, naming the file, and the file is left as it was.
-  - A file that isn't JSON is refused.
+  - A file that doesn't read in its format is refused.
   - A file without its owner's write bit, through a link or not, is refused as `<file> is read-only: Nushi leaves it as it is`. PiG fails there too.
   - A link to nothing is refused in plain words.
   - A loop of links is refused in plain words.
   - A folder Nushi can't write in is refused in plain words.
   - That folder refusal is because Nushi writes the new file beside the old one, where PiG writes in place.
+  - These refusals hold for every format, through one path: `jsonsettings.EditText`, which `Edit` uses too.
 - **See:** [`internal/jsonsettings`](../../internal/jsonsettings/).
 
 ## Skills and plugins
@@ -307,6 +311,7 @@ An agent could swap a folder for a link between Nushi's check and its act. Proje
 Nushi changes Claude's skill and plugin switches and runs `claude plugin`. Each write is one key.
 
 - **Runs:** `claude plugin`, only in Claude's config folder. Ids are checked and passed after `--`.
+- **Limits:** a failure's message is claude's own: its JSON message, else its stderr's first 64 KiB, marked with … when cut.
 - **Writes:** one key each: `skillOverrides`, `disableBundledSkills`, `enabledPlugins`.
 - **Writes:** in your `settings.json`, or the project's local settings.
 - **Limits:**
@@ -331,11 +336,13 @@ Other agents' settings are written only on a switch, one list each. A write that
   | opencode | `policies`: one `skill.use` deny entry | your global `opencode.json`, or an `opencode.jsonc` there without one |
 
 - **Limits:**
-  - Links in a project are refused; yours are followed.
+  - Links to yours are followed.
+  - Pi and PiG: in a project's file, a link on the way (a linked `.pi` or `.pig`) is followed while it stays in the folder, as for PiG's `mcp.json` ([PiG: writing server config](#pig-writing-server-config)). One that leads out or to nothing is refused.
+  - Every file is written through [Settings writes](#settings-writes): a file you locked or a link to nothing is refused, and nothing is written when the switch is as asked already.
+  - A switch is refused, with the list's reason, when the agent's list says it has none (`no_switch`), such as while a file it reads doesn't read.
   - Codex: written as text. The decoded result is checked to be the original with only that change.
   - Pi and PiG: in the folder's file, entries are relative: `-skills/<folder>`.
   - Pi and PiG: every other byte is kept, else refused.
-  - Pi and PiG: a linked `.pi` or `.pig` is refused.
   - omp: written only in a file yaml.v3 writes back unchanged.
   - opencode: the entry names the skill's id. It is put into or cut out of the file's text.
   - opencode: every other byte and every comment is kept.

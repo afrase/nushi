@@ -106,9 +106,22 @@ class Button extends StatelessWidget {
     this.focusNode,
     this.roomFor = const [],
     this.guard,
+    this.runningLabel,
+    this.running = false,
   });
 
   final String label;
+
+  /// Its label while a call it started runs, in words ("Saving…"), shown
+  /// in [label]'s place after a small spinner while [running]: the words
+  /// alone read as a state, not as work under way. Room is kept for it,
+  /// spinner and all, and for [label], so the button keeps its width as
+  /// the call starts and ends (docs/design.md's RunButton).
+  final String? runningLabel;
+  final bool running;
+
+  /// The label it shows: [runningLabel] while [running], else [label].
+  String get shownLabel => running ? runningLabel ?? label : label;
 
   /// What a press does; a Future it returns is waited on ([Pressable]).
   final FutureOr<void> Function()? onPressed;
@@ -147,13 +160,31 @@ class Button extends StatelessWidget {
     final lines = wrap && touch ? 3 : 1;
     final corners = BorderRadius.circular(size.radius);
     final bare = label.isEmpty && icon != null;
-    final shown = Text(
-      label,
+    Widget words(String l) => Text(
+      l,
       style: style,
       maxLines: lines,
       overflow: TextOverflow.ellipsis,
       textAlign: lines > 1 ? TextAlign.center : null,
     );
+    // A running label after its spinner, or (unseen) the room for both.
+    Widget spun(String l, {required bool seen}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          dimension: size.text - 1,
+          child: seen ? Spinner(color: fg) : null,
+        ),
+        const SizedBox(width: 6),
+        Flexible(child: words(l)),
+      ],
+    );
+    final spinning = running && runningLabel != null;
+    final shownWords = spinning ? runningLabel! : label;
+    // With an icon, the spinner takes the icon's place instead.
+    final shown = spinning && icon == null
+        ? spun(shownWords, seen: true)
+        : words(shownWords);
     // The labels it keeps room for are laid out with its own and never
     // shown: an IndexedStack is as large as its largest child and paints
     // only the one it shows, so they're unseen, unheard, out of the
@@ -162,24 +193,16 @@ class Button extends StatelessWidget {
     // label it shows needs no copy (a RunButton's running label, as it
     // runs).
     final room = [
-      for (final l in roomFor)
-        if (l != label) l,
+      for (final l in {...roomFor, if (spinning) label})
+        if (l != shownWords && l != runningLabel) words(l),
+      if (runningLabel case final r? when !spinning && icon == null)
+        spun(r, seen: false)
+      else if (runningLabel case final r? when !spinning)
+        words(r),
     ];
     final text = room.isEmpty
         ? shown
-        : IndexedStack(
-            alignment: Alignment.center,
-            children: [
-              shown,
-              for (final l in room)
-                Text(
-                  l,
-                  style: style,
-                  maxLines: lines,
-                  overflow: TextOverflow.ellipsis,
-                ),
-            ],
-          );
+        : IndexedStack(alignment: Alignment.center, children: [shown, ...room]);
     return Pressable(
       onTap: onPressed,
       autofocus: autofocus,
@@ -212,7 +235,16 @@ class Button extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon != null) Icon(icon, size: size.icon, color: fg),
+                if (icon != null && spinning)
+                  SizedBox.square(
+                    dimension: size.icon,
+                    child: Padding(
+                      padding: const EdgeInsets.all(1),
+                      child: Spinner(color: fg),
+                    ),
+                  )
+                else if (icon != null)
+                  Icon(icon, size: size.icon, color: fg),
                 if (!bare) ...[
                   if (icon != null) const SizedBox(width: 6),
                   Flexible(

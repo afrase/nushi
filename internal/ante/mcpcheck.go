@@ -15,22 +15,27 @@ import (
 // process's), its stderr to stderr (nil: dropped), in a process group of
 // its own (so the MCP servers it starts go with it): the daemon's MCP
 // check's, whose output is dropped.
-func Server(bin string, env []string, stderr io.Writer) Spawn { return server(bin, env, stderr, true) }
+func Server(bin string, env []string, stderr io.Writer) Spawn {
+	return server(bin, env, stderr, true, nil)
+}
 
 // bridged is the bridge's Spawn of bin: Server's, its stderr the
 // bridge's, which the daemon logs, in the bridge's own process group, so
 // the daemon's stop of the bridge ends it and the MCP servers it started
 // too (agentproc.Pipe). What a closed session's host left lives until
-// then.
-func bridged(bin string, stderr io.Writer) Spawn { return server(bin, nil, stderr, false) }
+// then. Each host's start and exit go to log, as pi's do.
+func bridged(bin string, stderr io.Writer, log *agentproc.Log) Spawn {
+	return server(bin, nil, stderr, false, log)
+}
 
-func server(bin string, env []string, stderr io.Writer, own bool) Spawn {
+func server(bin string, env []string, stderr io.Writer, own bool, log *agentproc.Log) Spawn {
 	return func(cwd string) (agentproc.Program, error) {
-		p, err := agentproc.Pipe(bin, []string{"serve", "--stdio"}, cwd, env, stderr, own) // lives until the session or the check ends, which kills it
+		args := []string{"serve", "--stdio"}
+		p, err := agentproc.Pipe(bin, args, cwd, env, stderr, own) // lives until the session or the check ends, which kills it
 		if err != nil {
 			return agentproc.Program{}, err
 		}
-		return p.Program(), nil
+		return p.Logged(log, args).Program(), nil
 	}
 }
 
@@ -57,7 +62,7 @@ func CheckMCP(ctx context.Context, spawn Spawn) (map[string]string, error) {
 	}
 	defer os.RemoveAll(dir) //nolint:errcheck // a temp folder
 	// The check runs in the daemon: its reader's lines go to the daemon's log.
-	h, err := startHost(spawn, dir, &warner{w: os.Stderr})
+	h, err := startHost(spawn, dir, agentproc.NewLog(os.Stderr, Command))
 	if err != nil {
 		return nil, err
 	}

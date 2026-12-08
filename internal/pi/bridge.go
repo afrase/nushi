@@ -1,7 +1,6 @@
 package pi
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +12,8 @@ import (
 
 	"github.com/afrase/acp-go/steering"
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/agentproc"
 )
 
 // bridge is Nushi's ACP agent for Pi: it speaks ACP to the client and
@@ -26,7 +27,7 @@ type bridge struct {
 	flavor  Flavor
 	version string // `pi --version`'s
 	problem error
-	log     logger // the bridge's own lines, to Config.ErrOut
+	log     *agentproc.Log // the bridge's own lines, to Config.ErrOut
 
 	elicits atomic.Bool // the client shows forms (questions)
 
@@ -57,9 +58,9 @@ type Config struct {
 // then stops every pi. Once it has returned, nothing the bridge started
 // writes to cfg.ErrOut.
 func Serve(r io.Reader, w io.Writer, cfg Config) {
-	own := &out{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}
-	defer own.close()
-	b := &bridge{flavor: cfg.Flavor, spawn: cfg.Spawn, dirs: cfg.Dirs, version: cfg.Version, problem: cfg.Problem, log: logger{w: own, name: cfg.Flavor.Command()},
+	log := agentproc.NewLog(cfg.ErrOut, cfg.Flavor.Command())
+	defer log.Close()
+	b := &bridge{flavor: cfg.Flavor, spawn: cfg.Spawn, dirs: cfg.Dirs, version: cfg.Version, problem: cfg.Problem, log: log,
 		sessions: map[string]*session{}, dead: map[string]*deadSession{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -177,7 +178,10 @@ func (b *bridge) DeleteSession(ctx context.Context, req *acp.DeleteSessionReques
 }
 
 // Prompt runs a turn; a session whose pi died opens again first (live),
-// also when pi dies before the turn begins.
+// also when pi dies before the turn's prompt reached it. That retry waits
+// for the session's pump to have seen the death (ended): a prompt sent
+// once pi's output ended, but before the pump has the session opened
+// again (died), would otherwise find the dead one again.
 func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.PromptResponse, error) {
 	s, err := b.live(ctx, req.SessionID)
 	if err != nil {
@@ -187,6 +191,11 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	resp, err := s.prompt(ctx, text, images)
 	if !errors.Is(err, errNoTurn) {
 		return resp, err
+	}
+	select { // the pump has seen pi's end (died), so live finds the session to open again
+	case <-s.ended:
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 	if s, err = b.live(ctx, req.SessionID); err != nil {
 		return nil, err

@@ -14,6 +14,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/regularfile"
 	"github.com/afrase/nushi/internal/toolcall"
@@ -202,11 +203,11 @@ func (s *session) subagentLog(ev event) []event {
 
 // readLog reads a saved event log; nil if it can't, which it says to warn
 // unless the log isn't there.
-func readLog(path string, warn *warner) []event {
+func readLog(path string, warn *agentproc.Log) []event {
 	raw, err := regularfile.Read(path, maxSubagentLog)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			warn.printf("couldn't read a subagent's log: %v", err)
+			warn.Warnf("couldn't read a subagent's log: %v", err)
 		}
 		return nil
 	}

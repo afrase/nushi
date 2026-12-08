@@ -5,6 +5,7 @@ import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/mcp/mcp_form.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -75,8 +76,6 @@ class _McpActionsState extends State<McpActions> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
     final daemon = list.daemon;
     final project = server.scope == 'project';
     // A URL's server may have a sign-in to forget, unless the agent has
@@ -123,7 +122,7 @@ class _McpActionsState extends State<McpActions> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (_working && server.state == 'needs_auth')
-          Text('Finish in the browser…', style: theme.ui(t.textMuted, size: 12))
+          const BusyWords('Finish in the browser…')
         else if (server.state == 'needs_auth')
           button(
             'Log in',

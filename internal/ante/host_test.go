@@ -22,7 +22,7 @@ func TestReadLimit(t *testing.T) {
 	out := `{"event":"Goodbye"}` + "\n" + strings.Repeat("x", 200) + "\n" + `{"event":"Goodbye"}` + "\n"
 	h, err := startHost(func(string) (agentproc.Program, error) {
 		return agentproc.Program{In: discard{io.Discard}, Out: strings.NewReader(out), Kill: func() { close(killed) }}, nil
-	}, t.TempDir(), &warner{w: io.Discard})
+	}, t.TempDir(), agentproc.NewLog(io.Discard, Command))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestFailedOpenReadsTheHostOut(t *testing.T) {
 	b := &bridge{spawn: func(string) (agentproc.Program, error) {
 		return agentproc.Program{In: discard{io.Discard}, Out: out, Kill: func() {}}, nil
 	}, sessions: map[string]*session{}}
-	if _, err := b.open(t.Context(), t.TempDir(), resume("s1"), false); err == nil || err.Error() != "no such session" {
+	if _, _, err := b.open(t.Context(), t.TempDir(), resume("s1"), fresh); err == nil || err.Error() != "no such session" {
 		t.Fatalf("open: %v", err)
 	}
 	select {

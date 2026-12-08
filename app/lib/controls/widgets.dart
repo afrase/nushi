@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:markdown_view/markdown_view.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/slow_toast.dart';
 import 'package:nushi/controls/toast.dart';
 import 'package:nushi/daemon/errors.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -163,15 +163,19 @@ class _RunButtonState extends State<RunButton> {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: _runner,
     builder: (context, running, _) => Button(
-      label: running ? widget.running ?? widget.label : widget.label,
-      roomFor: [?widget.running, widget.label],
+      label: widget.label,
+      // Its words while it runs after a small spinner, room kept for both;
+      // without words of its own it keeps its label, off.
+      runningLabel: widget.running,
+      running: running,
       kind: widget.kind,
       icon: widget.icon,
       hint: widget.hint,
       tooltip: widget.tooltip,
       wrap: widget.wrap,
-      // Off while it runs, its words saying so at once: the call's Future
-      // is its runner's, not the button's, so no spinner doubles them.
+      // Off while it runs, its spinning words saying so at once: the
+      // call's Future is its runner's, not the button's, so no busy look
+      // doubles them.
       onPressed: switch (widget.run) {
         final run? when !running => () {
           // design: its words say it runs; the Future is its runner's
@@ -383,7 +387,7 @@ String? updatedLine(
   required bool loading,
   bool failed = false,
 }) {
-  if (updated == null) return loading ? 'Loading…' : null;
+  if (updated == null) return loading ? loadingWords : null;
   final when = ago(updated);
   if (failed && !loading) return '$couldNotRefresh, as of $when';
   return 'Updated $when${loading ? refreshingWords : ''}';
@@ -392,6 +396,9 @@ String? updatedLine(
 /// What [updatedLine] adds while it's asked again.
 const refreshingWords = ', refreshing';
 
+/// What [updatedLine] says while it's asked with nothing kept.
+const loadingWords = 'Loading…';
+
 /// How a failed refresh's line starts, all a narrow bar says of it.
 const couldNotRefresh = "Couldn't refresh";
 
@@ -399,34 +406,27 @@ const couldNotRefresh = "Couldn't refresh";
 /// request's page): muted, or once a quiet poll [failed] in the failure's
 /// ink after its mark, so "Couldn't refresh" never reads as a plain time
 /// (docs/design.md: a state cue is unmistakable); [short] (a narrow bar)
-/// says only that, the whole line on hover. [busy] puts a spinner before
-/// it while it's asked again (a page's own line, where a Refresh is
-/// pressed).
+/// says only that, the whole line on hover. A spinner goes before it
+/// while it's asked ([BusyWords]: "Loading…", or kept and ", refreshing"),
+/// so a load or a refresh, the user's or a quiet poll's, always shows.
 Widget updatedText(
   BuildContext context,
   String line, {
   required bool failed,
   bool short = false,
-  bool busy = false,
   double size = 12,
   Key? key,
 }) {
   final theme = NushiTheme.of(context);
   final t = theme.t;
   if (!failed) {
-    final style = theme.ui(t.textMuted, size: size);
-    if (!busy) return Text(line, key: key, style: style);
-    return Row(
+    if (line == loadingWords || line.endsWith(refreshingWords)) {
+      return BusyWords(line, key: key, size: size);
+    }
+    return Text(
+      line,
       key: key,
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
-      children: [
-        SizedBox.square(
-          dimension: size,
-          child: Spinner(color: t.textMuted),
-        ),
-        Text(line, style: style),
-      ],
+      style: theme.ui(t.textMuted, size: size),
     );
   }
   final shown = Row(

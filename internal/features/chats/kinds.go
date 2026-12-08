@@ -143,11 +143,12 @@ type Options struct {
 
 // New makes the service for agents, the first of them the default. What
 // it starts on its own (chats sleeping, old copies cleared, background
-// commands followed) runs until Close or until ctx ends.
+// commands followed) runs, once Run starts it, until Close or until ctx
+// ends.
 func New(ctx context.Context, agents []Kind, o Options) *Service {
 	s := &Service{remembered: o.Remembered, sessions: o.Sessions, worktrees: o.Worktrees,
 		scratch: o.Scratch, uploads: o.Uploads, publish: o.Publish, viewers: o.Viewers, procs: o.Processes, record: o.Record, prefs: o.Sleep, copies: o.Copies, copiesOn: o.CopiesOn,
-		timing: o.Timing, meter: o.Meter, begun: time.Now(), chats: map[string]*chat{}, live: map[Agent]bool{}, opening: map[string]bool{}}
+		timing: o.Timing, meter: o.Meter, copyDays: o.CopyDays, begun: time.Now(), chats: map[string]*chat{}, live: map[Agent]bool{}, opening: map[string]bool{}}
 	s.ctx, s.cancel = context.WithCancel(ctx)
 	if s.publish == nil {
 		s.publish = func(model.Event) {}
@@ -160,12 +161,18 @@ func New(ctx context.Context, agents []Kind, o Options) *Service {
 		kn.launch, kn.tools = s.started(k.Launch), o.Tools
 		s.kinds = append(s.kinds, kn)
 	}
-	if o.Sleep != nil || o.Record != nil || o.Copies != nil {
+	s.clearOrphans() // before any chat can start in <scratch>
+	return s
+}
+
+// Run starts the service's loops (loops.go), once what is set after New
+// (UseTerminals, UseServers, UseGitHub) is: the hour's first pass runs at
+// once and reopens chats (copyAhead), which reads them.
+func (s *Service) Run() {
+	if s.prefs != nil || s.record != nil || s.copies != nil {
 		s.loops.Go(s.eachMinute)
 	}
-	s.clearOrphans() // before any chat can start in <scratch>
-	s.loops.Go(func() { s.eachHour(o.CopyDays) })
-	return s
+	s.loops.Go(func() { s.eachHour(s.copyDays) })
 }
 
 // Agents returns the agents chats can run, the default first.

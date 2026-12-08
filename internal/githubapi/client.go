@@ -30,6 +30,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/afrase/nushi/internal/plaintext"
 )
 
 // Version is the REST API version Nushi's types follow (GitHub's default,
@@ -114,7 +116,7 @@ const maxMessage = 1 << 10
 // refusal is GitHub's words as an APIError, bounded and plain: they can
 // quote what someone else wrote (a branch's name, a commit's title).
 func refusal(status int, message string) *APIError {
-	return &APIError{Status: status, Message: plain(message, maxMessage)}
+	return &APIError{Status: status, Message: plaintext.Text(message, maxMessage)}
 }
 
 // get is a REST GET of path, a template whose {} are filled with args

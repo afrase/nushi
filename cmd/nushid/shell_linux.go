@@ -1,9 +1,7 @@
 package main
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"strconv"
 )
 
@@ -12,7 +10,7 @@ import (
 // else /etc/passwd's line. os/user without cgo doesn't give the shell.
 func passwdShell() string {
 	uid := strconv.Itoa(os.Getuid())
-	out, _ := exec.CommandContext(context.Background(), "getent", "passwd", uid).Output() //nolint:gosec // our own uid
+	out := passwdOutput(passwdFor, "getent", "passwd", uid)
 	if shell := passwdEntryShell(out, uid); shell != "" {
 		return shell
 	}

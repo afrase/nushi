@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/plaintext"
 )
 
 // Gateway is where a scoped token's requests go, followed by the site's
@@ -114,6 +115,24 @@ var (
 	// ErrNotFound is an issue (or anything else) the user can't see.
 	ErrNotFound = errors.New("not found, or you can't see it")
 )
+
+// APIError is Jira's refusal of a call in its own words (its
+// errorMessages and errors), which can quote a JQL query, a field's name
+// or a value: someone else's text, the user's employer's at that. The app
+// and the agent get it whole; the log only its status (Logged).
+type APIError struct {
+	Status  int
+	Message string
+}
+
+func (e *APIError) Error() string { return e.Message }
+
+// Logged is the refusal as the daemon's log says it: by its status, never
+// Jira's words.
+func (e *APIError) Logged() string { return "Jira answered " + strconv.Itoa(e.Status) }
+
+// maxMessage is the most of Jira's refusal that's kept: the app shows it.
+const maxMessage = 1 << 10
 
 // RateLimitedError is Jira asking to wait, past the retries.
 type RateLimitedError struct{ After time.Duration }
@@ -224,7 +243,7 @@ func (c *Client) failure(resp *http.Response) error {
 	if len(msgs) == 0 {
 		return fmt.Errorf("Jira answered %s", resp.Status)
 	}
-	return errors.New(strings.Join(msgs, "; "))
+	return &APIError{Status: resp.StatusCode, Message: plaintext.Text(strings.Join(msgs, "; "), maxMessage)}
 }
 
 // retryAfter reads Retry-After (seconds, or a date), with Atlassian's

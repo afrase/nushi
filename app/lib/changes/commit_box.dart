@@ -224,11 +224,10 @@ class _CommitBoxState extends State<CommitBox> {
                 ),
               ),
             Button(
-              label: _running
-                  ? 'Committing…'
-                  : n == 0
-                  ? 'Commit'
-                  : 'Commit ${counted(n, 'file')}',
+              label: n == 0 ? 'Commit' : 'Commit ${counted(n, 'file')}',
+              // Its width kept as it reads Committing… after a spinner.
+              runningLabel: 'Committing…',
+              running: _running,
               kind: ButtonKind.primary,
               tooltip: n == 0 ? 'Stage a file first' : cmdEnterLabel,
               onPressed: _ready ? _commit : null,

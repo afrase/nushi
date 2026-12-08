@@ -53,22 +53,33 @@ type kept struct {
 	chats  []string         // by the last change, oldest first
 	tabs   map[string][]tab // by chat
 	sealed bool             // the daemon stops: its shells' ends change nothing
+	left   bool             // the file couldn't be read or set aside: it is left as it is
 }
 
 // Keep keeps the tabs in the file at path and lists the ones it held,
 // each to start a new shell when first used. A tab whose chat is gone,
 // archived or has lost its folder is dropped; one whose own folder is
-// gone opens in its chat's. It is called once, before the service is
-// used.
+// gone opens in its chat's. A file that doesn't parse is set aside, and
+// one that can't be read at all is left as it is, its tabs not kept
+// until the next start: nothing writes over what wasn't read (ADR 0010's
+// 2026-11-22 amendment). It is called once, before the service is used.
 func (s *Service) Keep(path string) {
 	k := &kept{path: path, tabs: map[string][]tab{}}
 	b, err := regularfile.Read(path, maxKept)
 	var tabs []tab
-	if err == nil {
-		err = json.Unmarshal(b, &tabs)
-	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		slog.Warn("terminals: the kept tabs didn't read", "err", err)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		slog.Warn("terminals: the kept tabs didn't read, and stay as they are", "err", err)
+		k.left = true
+	default:
+		if err := json.Unmarshal(b, &tabs); err != nil {
+			tabs = nil
+			if _, err := atomicfile.SetAside(path, err); err != nil {
+				slog.Warn("terminals: the kept tabs didn't parse, and stay as they are", "err", err)
+				k.left = true
+			}
+		}
 	}
 	var restored []*term
 	for _, tb := range tabs {
@@ -136,8 +147,11 @@ func (k *kept) set(chatID string, list []model.Terminal) bool {
 }
 
 // write puts the tabs on disk, 0600, of the chats changed last first
-// while they fit maxTabs. Under k.mu.
+// while they fit maxTabs; nothing over a file left as it was. Under k.mu.
 func (k *kept) write() {
+	if k.left {
+		return
+	}
 	out := []tab{}
 	n := 0
 	for _, c := range slices.Backward(k.chats) {

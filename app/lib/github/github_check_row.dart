@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -235,10 +236,7 @@ class _JobLogState extends State<JobLog> {
     final t = theme.t;
     return switch ((_log, _error)) {
       (_, final e?) => Text(e, style: theme.ui(t.crashed, size: 12)),
-      (null, _) => Text(
-        'Loading the log…',
-        style: theme.ui(t.textMuted, size: 12),
-      ),
+      (null, _) => const BusyWords('Loading the log…'),
       (final log?, _) => Container(
         constraints: BoxConstraints(maxHeight: widget.maxHeight),
         padding: const EdgeInsets.all(8),

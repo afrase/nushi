@@ -115,6 +115,10 @@ class _RemoteSectionState extends State<RemoteSection> {
                   description: state,
                   note: r.on ? 'Keeps the ${conventions.machine} awake' : null,
                   descriptionColor: r.state == 'error' ? t.crashed : null,
+                  descriptionBusy: const {
+                    'connecting',
+                    'reconnecting',
+                  }.contains(r.state),
                   control: SettingsSwitch(
                     value: r.on,
                     run: ({required on}) => _set(on, r.relay),

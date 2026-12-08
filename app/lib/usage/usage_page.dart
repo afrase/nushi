@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -93,12 +94,11 @@ class _UsageSectionState extends State<UsageSection> {
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
-    final muted = theme.ui(theme.t.textMuted, size: 12);
     final got = _got;
     return SettingsPage(
       title: 'Usage',
       actions: [
-        if (_slow.slow && got != null) Text('Reading…', style: muted),
+        if (_slow.slow && got != null) const BusyWords('Reading…'),
         Segmented(
           key: const ValueKey('usage-range'),
           value: usageRange.value,
@@ -120,7 +120,7 @@ class _UsageSectionState extends State<UsageSection> {
           ),
         if (got == null)
           if (_slow.slow && _error == null)
-            Text('Reading…', key: const ValueKey('usage-reading'), style: muted)
+            const BusyWords('Reading…', key: ValueKey('usage-reading'))
           else
             const SizedBox()
         else

@@ -327,8 +327,10 @@ func (c *chat) orphanLocked(stopped bool) {
 				c.items[i].Subagent = &ended
 			}
 			c.subagentLocked(&c.items[i])
-			if sa := c.items[i].Subagent; sa != nil && stopped {
-				sa.State = model.RunStopped
+			if sa := c.items[i].Subagent; sa != nil && stopped { // a new one: a copy of the call handed out keeps its own
+				ended := *sa
+				ended.State = model.RunStopped
+				c.items[i].Subagent = &ended
 			}
 			c.publishLocked(c.items[i])
 		}

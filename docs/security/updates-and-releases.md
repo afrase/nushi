@@ -1,6 +1,6 @@
 # Updates, releases and signing
 
-The update check, Homebrew updates, the relay's self-update, the release workflow's tokens, release signing, and known advisories.
+The update check, Homebrew updates, the relay's self-update, the release workflow's tokens, the nightly stress workflow's issue token, release signing, and known advisories.
 
 Most entries here come back to one fact: whoever can publish a release on `afrase/nushi` or push to `afrase/homebrew-tap` decides what users run.
 
@@ -62,6 +62,19 @@ The `casks` job writes the casks from the tag's code. The `tap` job pushes them 
   - Reason: a step's code could outlast it on the runner, which has sudo, and read a later step's environment.
 - **Not covered:** the tag still decides the casks' text, as it decides the app.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), `.github/workflows/release.yml`, `tools/cask.sh`, `packaging/homebrew/nushi.rb`.
+
+### The nightly stress workflow's issues (`stress.yml`)
+
+`.github/workflows/stress.yml` runs every Go package's tests each night and files an issue for each test that fails. Only the job that files them may write issues.
+
+- **Runs:** `stress` checks out `main` and runs `make stress-all`, with a read-only token, never on a fork.
+- **Writes:** `issues` opens an issue per failing test, or comments on the open one of that title, ten at most a run.
+- **Limits:**
+  - `issues` is the only job with `issues: write`, and has no other permission.
+  - It checks nothing out and runs none of the repository's code: `gh`, `jq` and the report artifact only.
+  - Titles keep only letters, digits, spaces and `_/.()-` from the report; bodies go through a file, never the command line.
+- **Not covered:** the report's output is the tests' own output, shown in the issue as it is.
+- **See:** `.github/workflows/stress.yml`, `tools/stress`.
 
 ### The release signing key
 

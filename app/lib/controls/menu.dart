@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart' show kPrimaryButton, kTouchSlop;
 import 'package:flutter/services.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/picker.dart';
 import 'package:nushi/controls/submenu.dart';
 import 'package:nushi/controls/widgets.dart' show revealRow;
@@ -13,6 +14,11 @@ import 'package:nushi/run_state.dart';
 import 'package:nushi/theme/theme.dart';
 
 part 'menu_rows.dart';
+
+/// A row saying what the menu waits for ([label], "Loading…"), unavailable,
+/// a spinner in its icon's place (docs/design.md's Waiting words).
+MenuEntry loadingEntry(String label) =>
+    MenuEntry(label, mark: const Center(child: BusySpinner()));
 
 /// One row of a [Menu]: [icon] (if any), [label], then [detail] dimmed on
 /// the same line, and a check on the right when [checked], or with a key

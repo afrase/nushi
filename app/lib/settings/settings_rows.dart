@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:nushi/controls/kept_scrolls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/settings_scroll.dart';
@@ -85,7 +86,15 @@ class SettingsPage extends StatelessWidget {
                     spacing: 10,
                     children: [
                       SizedBox(height: 30, child: name),
-                      Row(spacing: 8, children: actions),
+                      // Narrower still, they wrap rather than run off the
+                      // page's edge (the MCP page's Checking…, Check again
+                      // and Add server in a narrow window).
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: actions,
+                      ),
                     ],
                   )
                 : SizedBox(
@@ -162,7 +171,8 @@ class SettingsPage extends StatelessWidget {
 /// A group of rows in a card, an optional [title] over it (with [actions]
 /// at the end of its line, and [about], what the group holds, under it)
 /// and a [footer] under it; a hairline between rows, and [empty] ("None")
-/// in the box without any.
+/// in the box without any, after a spinner while [busy] ("Checking…": the
+/// rows are on their way).
 class SettingsGroup extends StatelessWidget {
   const new({
     required this.children,
@@ -171,6 +181,7 @@ class SettingsGroup extends StatelessWidget {
     this.about,
     this.footer,
     this.empty,
+    this.busy = false,
     this.actions = const [],
   });
 
@@ -179,6 +190,7 @@ class SettingsGroup extends StatelessWidget {
   final String? about;
   final Widget? footer;
   final String? empty;
+  final bool busy;
   final List<Widget> children;
 
   @override
@@ -233,7 +245,9 @@ class SettingsGroup extends StatelessWidget {
                 if (children.isEmpty && empty != null)
                   Padding(
                     padding: const EdgeInsets.all(10),
-                    child: Text(empty!, style: muted),
+                    child: busy
+                        ? BusyWords(empty!)
+                        : Text(empty!, style: muted),
                   ),
                 for (final (i, c) in children.indexed) ...[
                   if (i > 0) Container(height: 1, color: t.line),
@@ -268,6 +282,7 @@ class SettingsRow extends StatelessWidget {
     this.control,
     this.descriptionColor,
     this.descriptionLines,
+    this.descriptionBusy = false,
     this.note,
     this.stackBelow,
   });
@@ -277,6 +292,10 @@ class SettingsRow extends StatelessWidget {
   final Widget? control;
   final Color? descriptionColor;
   final int? descriptionLines;
+
+  /// Whether [description] says what's on its way (Remote access's
+  /// "Connecting…"): a spinner before it.
+  final bool descriptionBusy;
 
   /// A muted line of its own under [description], what holds whatever it
   /// says (Remote access's "Keeps the Mac awake" under its state, which
@@ -297,7 +316,9 @@ class SettingsRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label, style: theme.ui(t.text)),
-        if (description case final d? when d.isNotEmpty)
+        if (description case final d? when d.isNotEmpty && descriptionBusy)
+          BusyWords(d, color: descriptionColor)
+        else if (description case final d? when d.isNotEmpty)
           Text(
             d,
             maxLines: descriptionLines,

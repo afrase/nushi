@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/plaintext"
 )
 
 const threadFields = `
@@ -443,7 +444,7 @@ type labels struct {
 func (ls labels) labels() []model.GitHubLabel {
 	var out []model.GitHubLabel
 	for _, n := range ls.Nodes {
-		l := model.GitHubLabel{Name: plain(string(n.Name), 256)}
+		l := model.GitHubLabel{Name: plaintext.Text(string(n.Name), 256)}
 		if colorRE.MatchString(n.Color) {
 			l.Color = n.Color
 		}

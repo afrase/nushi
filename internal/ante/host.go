@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/afrase/nushi/internal/agentproc"
@@ -21,10 +22,15 @@ type Spawn func(cwd string) (agentproc.Program, error)
 type host struct {
 	in     io.WriteCloser
 	kill   func()
-	said   func() string // what it last wrote to stderr; nil: not kept
-	warn   *warner       // its reader's lines
-	events chan event    // closed when the host's output ends
-	exited chan struct{} // closed after events
+	said   func() string  // what it last wrote to stderr; nil: not kept
+	how    func() string  // how it ended ("SIGKILL"), once it has; nil: not known
+	warn   *agentproc.Log // its reader's lines
+	events chan event     // closed when the host's output ends
+	exited chan struct{}  // closed after events
+	// stopping says the bridge ends the host itself (stop): a host gone
+	// without it died, which ends the bridge once no other session is
+	// open (bridge.died).
+	stopping atomic.Bool
 
 	mu sync.Mutex // orders writes
 }
@@ -38,12 +44,12 @@ type event struct {
 	Parent  string
 }
 
-func startHost(spawn Spawn, cwd string, warn *warner) (*host, error) {
+func startHost(spawn Spawn, cwd string, warn *agentproc.Log) (*host, error) {
 	p, err := spawn(cwd)
 	if err != nil {
 		return nil, err
 	}
-	h := &host{in: p.In, kill: p.Kill, said: p.Said, warn: warn, events: make(chan event, 256), exited: make(chan struct{})}
+	h := &host{in: p.In, kill: p.Kill, said: p.Said, how: p.How, warn: warn, events: make(chan event, 256), exited: make(chan struct{})}
 	go h.read(p.Out)
 	return h, nil
 }
@@ -61,7 +67,7 @@ func (h *host) read(out io.Reader) {
 		}
 	}
 	if err := r.Err(); err != nil {
-		h.warn.printf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
+		h.warn.Warnf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
 		h.kill()
 	}
 }
@@ -116,13 +122,21 @@ func (h *host) write(id string, o op) error {
 }
 
 // stopped is an error saying what happened to the host ("has stopped"),
-// and why if it said.
+// how it ended ("exit 1", "SIGKILL": an out-of-memory kill isn't a
+// crash) and why if it said.
 func (h *host) stopped(what string) error {
 	msg := "Ante's host " + what
+	var why string
 	if h.said != nil {
-		if why := h.said(); why != "" {
-			msg += ": " + why
+		why = h.said() // waits for the exit, a bounded time
+	}
+	if h.how != nil {
+		if how := h.how(); how != "" {
+			msg += " (" + how + ")"
 		}
+	}
+	if why != "" {
+		msg += ": " + why
 	}
 	return errors.New(msg)
 }
@@ -146,16 +160,15 @@ func said(payload json.RawMessage) string {
 }
 
 // stopGrace is how long a host has to end once asked, before it is
-// killed: less than the 5 s the daemon gives the bridge (chats'
-// StopGrace), so the bridge ends it itself, gently if it can, before the
-// daemon kills the bridge's process group, the host in it. A variable
-// only so a test can shorten it.
-var stopGrace = 3 * time.Second
+// killed: agentproc.StopGrace, under the daemon's own wait for the
+// bridge. A variable only so a test can shorten it.
+var stopGrace = agentproc.StopGrace
 
 // stop ends the host: Shutdown, then its input closes (EOF is Shutdown
 // too); it is killed if its output hasn't ended after grace. Its events
 // must be read meanwhile.
 func (h *host) stop(grace time.Duration) {
+	h.stopping.Store(true)
 	_ = h.send(opShutdown) // stopping: a dead host is stopped already
 	_ = h.in.Close()
 	select {

@@ -553,6 +553,9 @@ Widget _pills() => page('Pills, chips, cards', [
     for (final tone in NoteTone.values)
       (tone.name, NotePill('5 changed lines', tone: tone)),
   ]),
+  plainRow('NotePill, busy', [
+    ('quiet', const NotePill('Checking…', busy: true)),
+  ]),
   stateRow(
     'NotePill, a button',
     ({required on}) => NotePill(
@@ -887,7 +890,7 @@ final List<Sheet> sheets = [
   (name: 'dialogs', size: const Size(1340, 340), build: _dialogs, open: null),
   (
     name: 'busy',
-    size: const Size(720, 1400),
+    size: const Size(720, 1480),
     build: () => page('Busy: a press waiting on its call', busyRows()),
     open: null,
   ),

@@ -21,20 +21,52 @@ import (
 // wait for that child too, and the reader would never end.
 const waitDelay = time.Second
 
+// StopGrace is how long a bridge gives the program it runs (Ante's host,
+// pi, `freehand acp`) to end once asked, before it kills it: less than
+// DaemonStopGrace, so the bridge ends its program, gently if it can, and
+// returns before the daemon kills the bridge's process group.
+const StopGrace = 3 * time.Second
+
+// DaemonStopGrace is how long the daemon gives an agent it stops (a
+// bridge included) before it kills the agent's process group: chats'
+// Timing.StopGrace by default, Agent.Stop's grace. One constant, so a
+// bridge's tests (acptest.BridgeLifecycle) hold the bridge to the wait
+// the daemon really gives it.
+const DaemonStopGrace = 5 * time.Second
+
 // Program is a program a bridge talks to (Ante's host, pi): its stdin and
-// stdout, a way to kill it, and the last of what it wrote to stderr (nil:
-// nothing kept), which says why it stopped when it did. A Piped's, or a
-// test's fake.
+// stdout, a way to kill it, the last of what it wrote to stderr (nil:
+// nothing kept), which says why it stopped when it did, and how it ended
+// once it has (Piped.How; nil: not known). A Piped's, or a test's fake.
 type Program struct {
 	In   io.WriteCloser
 	Out  io.Reader
 	Kill func()
 	Said func() string
+	How  func() string
 }
 
 // Program is p as a Program.
 func (p *Piped) Program() Program {
-	return Program{In: p.In, Out: p.Out, Kill: p.Kill, Said: p.Said}
+	return Program{In: p.In, Out: p.Out, Kill: p.Kill, Said: p.Said, How: p.How}
+}
+
+// Logged writes p's start to log ("started pid=… args=…") and, once it
+// has exited, its exit, how long it ran and how ("exited pid=… ran=2.1s
+// signal: killed"), from a goroutine that ends with it: what tells a
+// crash from an out-of-memory kill in a bridge's log. Nothing goes once
+// log is closed (the bridge's Serve has returned). It returns p.
+func (p *Piped) Logged(log *Log, args []string) *Piped {
+	started := time.Now()
+	log.Warnf("started pid=%d args=%q", p.Pid, args)
+	go func() {
+		status := "exit status 0"
+		if err := p.Wait(); err != nil {
+			status = err.Error() // "exit status 1", "signal: killed"
+		}
+		log.Warnf("exited pid=%d ran=%s %s", p.Pid, time.Since(started).Round(100*time.Millisecond), status)
+	}()
+	return p
 }
 
 // Piped is a program started by Pipe, which a bridge talks to over its

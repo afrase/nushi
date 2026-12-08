@@ -140,7 +140,7 @@ func allows(options []model.Option, picked string) bool {
 
 // AnswerPermission sends the user's pick for a pending permission prompt.
 func (s *Service) AnswerPermission(chatID, itemID, optionID string) error {
-	c, err := s.chat(chatID)
+	c, err := s.reopened(chatID)
 	if err != nil {
 		return err
 	}

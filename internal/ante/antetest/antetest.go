@@ -107,11 +107,15 @@ type Host struct {
 	steered chan string
 	// compacting, closed by an Interrupt, holds a Compact that waits.
 	compacting chan struct{}
+	// gone is closed once Serve has returned: a turn that waits ends
+	// with it, as a host's process does.
+	gone chan struct{}
 }
 
 // Serve runs a host on r and w until r ends or Shutdown.
 func (st *Store) Serve(r io.Reader, w io.Writer) {
-	h := &Host{store: st, w: w}
+	h := &Host{store: st, w: w, gone: make(chan struct{})}
+	defer close(h.gone)
 	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 1<<26)
 	for sc.Scan() {
@@ -461,9 +465,15 @@ func (h *Host) run(turn, text string) {
 		h.emit(turn, map[string]any{"AgentMessage": "Reply: " + string(reply)}, true)
 	case strings.Contains(text, "wait"):
 		if h.store.Waiting != nil {
-			h.store.Waiting <- text
+			select {
+			case h.store.Waiting <- text:
+			case <-h.gone:
+				return
+			}
 		}
 		select {
+		case <-h.gone:
+			return
 		case <-h.paused:
 			status = map[string]any{"Interrupted": map[string]any{"reason": "turn cancelled"}}
 		case s := <-h.steered:

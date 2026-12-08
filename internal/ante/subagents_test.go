@@ -17,9 +17,7 @@ import (
 
 // calls folds the session's tool calls as a client does, in the order they
 // came: id, the call it is a step of, tool, title, status, text.
-func (c *client) calls(sid acp.SessionID) []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+func (c *peer) calls(sid acp.SessionID) []string {
 	type call struct {
 		id, parent, tool, title, status, text string
 	}
@@ -41,7 +39,7 @@ func (c *client) calls(sid acp.SessionID) []string {
 		}
 		return strings.Join(parts, " ")
 	}
-	for _, n := range c.updates {
+	for _, n := range c.Updates() {
 		switch u := n.Update; {
 		case n.SessionID != sid:
 		case u.ToolCall != nil:
@@ -73,7 +71,7 @@ func TestASubagentLiveAndReplayed(t *testing.T) {
 	c := start(t, store)
 	s, err := c.NewSession(context.Background(), &acp.NewSessionRequest{Cwd: "/work"})
 	testcheck.NoErr(t, err)
-	if r := prompt(t, c, s.SessionID, "ask a subagent"); r.StopReason != "end_turn" {
+	if r := c.Turn(t, s.SessionID, "ask a subagent"); r.StopReason != "end_turn" {
 		t.Errorf("stop reason %q", r.StopReason)
 	}
 	const fence = "```"
@@ -87,7 +85,7 @@ func TestASubagentLiveAndReplayed(t *testing.T) {
 	if !slices.Equal(live, want) {
 		t.Errorf("live:\n%s\nwant:\n%s", strings.Join(live, "\n"), strings.Join(want, "\n"))
 	}
-	if got := c.texts(s.SessionID); strings.Contains(strings.Join(got, "\n"), "Looking for the handler") {
+	if got := c.Texts(s.SessionID); strings.Contains(strings.Join(got, "\n"), "Looking for the handler") {
 		t.Errorf("the subagent's text is in the parent's flow: %q", got)
 	}
 
@@ -106,7 +104,7 @@ func TestASubagentOfAFork(t *testing.T) {
 	c := start(t, store)
 	s, err := c.NewSession(context.Background(), &acp.NewSessionRequest{Cwd: "/work"})
 	testcheck.NoErr(t, err)
-	prompt(t, c, s.SessionID, "ask a subagent")
+	c.Turn(t, s.SessionID, "ask a subagent")
 	f, err := c.ForkSession(context.Background(), &acp.ForkSessionRequest{SessionID: s.SessionID, Cwd: "/work"})
 	testcheck.NoErr(t, err)
 	c2 := start(t, store)
@@ -124,7 +122,7 @@ func TestASubagentWithoutItsLog(t *testing.T) {
 	c := start(t, store)
 	s, err := c.NewSession(context.Background(), &acp.NewSessionRequest{Cwd: "/work"})
 	testcheck.NoErr(t, err)
-	prompt(t, c, s.SessionID, "ask an unsaved subagent")
+	c.Turn(t, s.SessionID, "ask an unsaved subagent")
 	want := []string{
 		"call_a||Agent|Find the handler|completed|" + antetest.Report,
 		"call_a.step1|call_a|Read|Read /work/a.go|completed|",
@@ -142,7 +140,7 @@ func TestASubagentCancelled(t *testing.T) {
 	c := start(t, store)
 	s, err := c.NewSession(context.Background(), &acp.NewSessionRequest{Cwd: "/work"})
 	testcheck.NoErr(t, err)
-	wait := begin(t, c, store, s.SessionID, "wait for a subagent")
+	wait := c.Begin(t, store.Waiting, s.SessionID, "wait for a subagent")
 	if !testcheck.Eventually(func() bool { return len(c.calls(s.SessionID)) == 3 }) {
 		t.Fatalf("calls: %q", c.calls(s.SessionID))
 	}
@@ -183,7 +181,7 @@ func TestASubagentThatFailed(t *testing.T) {
 	c := start(t, store)
 	s, err := c.NewSession(context.Background(), &acp.NewSessionRequest{Cwd: "/work"})
 	testcheck.NoErr(t, err)
-	prompt(t, c, s.SessionID, "ask a subagent to fail")
+	c.Turn(t, s.SessionID, "ask a subagent to fail")
 	want := []string{"call_a||Agent|Find the handler|failed|...[interrupted] (invalid request: the model refused)"}
 	if got := c.calls(s.SessionID); !slices.Equal(got, want) {
 		t.Errorf("calls:\n%s", strings.Join(got, "\n"))

@@ -117,7 +117,9 @@ func (c *chat) copyLocked(all bool) {
 	}
 	// Items leave unsaved only once written: after a failed write (a full
 	// disk, say) the next one tries them again, or the copy would never
-	// have them.
+	// have them. Written under the chat's lock on purpose: what is marked
+	// written below is what was written, with no change between, and the
+	// chat's appends land in the order its items changed.
 	if err := c.copies.Append(c.id, items, after); err != nil {
 		c.mirrored = false
 		c.logLocked().Warn("transcript copy not written", "items", len(items), "err", err)

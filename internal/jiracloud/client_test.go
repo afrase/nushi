@@ -281,8 +281,13 @@ func TestErrors(t *testing.T) {
 		_, _ = w.Write([]byte(`{"errorMessages":["Unbounded JQL queries are not allowed here."],"errors":{}}`))
 	}
 	c := f.client()
-	if _, err := c.Search(t.Context(), "order by key", 10); err == nil || err.Error() != "Unbounded JQL queries are not allowed here." {
+	_, err := c.Search(t.Context(), "order by key", 10)
+	if err == nil || err.Error() != "Unbounded JQL queries are not allowed here." {
 		t.Errorf("got %v", err)
+	}
+	// Jira's words reach the app; the log has only the status.
+	if api, ok := errors.AsType[*APIError](err); !ok || api.Status != http.StatusBadRequest || api.Logged() != "Jira answered 400" {
+		t.Errorf("not an APIError logged by its status: %#v", err)
 	}
 	if _, _, err := c.ActiveSprint(t.Context(), 9); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a missing board: %v", err)

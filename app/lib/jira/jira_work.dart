@@ -75,7 +75,7 @@ class StatusMenu extends StatefulWidget {
 }
 
 class _StatusMenuState extends State<StatusMenu> {
-  List<MenuEntry> _entries = const [MenuEntry('Loading…')];
+  List<MenuEntry> _entries = [loadingEntry('Loading…')];
 
   Future<void> _open(OpenMenu open) async {
     try {

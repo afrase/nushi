@@ -198,7 +198,7 @@ func (s *Service) awake(ctx context.Context, c *chat) error {
 // is quiet (ErrRestarting, as a prompt is): the restart would stop the
 // agent it starts, and the chat would be asleep again on the new daemon.
 func (s *Service) Wake(chatID string) error {
-	c, err := s.chat(chatID)
+	c, err := s.reopened(chatID)
 	if err != nil {
 		return err
 	}
@@ -222,7 +222,7 @@ func (s *Service) Wake(chatID string) error {
 
 // awakeChat is chat id, awake (and woken first if it slept).
 func (s *Service) awakeChat(ctx context.Context, id string) (*chat, error) {
-	c, err := s.chat(id)
+	c, err := s.reopened(id)
 	if err != nil {
 		return nil, err
 	}

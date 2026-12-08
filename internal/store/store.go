@@ -167,7 +167,7 @@ func writeJSON(path string, v any) error {
 // readJSON reads path into v; false when there's no file, which is no
 // error: a file not written yet is the empty state. A file that doesn't
 // parse, or whose whole value is of another shape, is set aside
-// (setAside) and reads as the empty state too, so a later write replaces
+// (atomicfile.SetAside) and reads as the empty state too, so a later write replaces
 // nothing unread; a value of another shape inside it (a newer build's,
 // read going back: ADR 0108) reads as not set, and the rest is kept
 // (decodeKeeping). A file that can't be read at all is an error.
@@ -181,7 +181,7 @@ func readJSON(path string, v any) (bool, error) {
 	}
 	dropped, err := decodeKeeping(b, v) // v is left as it was when set aside
 	if err != nil {
-		_, err := setAside(path, err)
+		_, err := atomicfile.SetAside(path, err)
 		return false, err
 	}
 	if len(dropped) > 0 {
@@ -210,7 +210,7 @@ func readWhole(path string, v any) (ok bool, aside string, err error) {
 		err = fmt.Errorf("values of another shape: %v", dropped)
 	}
 	if err != nil {
-		aside, err := setAside(path, err)
+		aside, err := atomicfile.SetAside(path, err)
 		return false, aside, err
 	}
 	return true, "", nil

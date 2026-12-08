@@ -249,3 +249,28 @@ func TestEdited(t *testing.T) {
 		t.Error("a lost key or comment passed")
 	}
 }
+
+// A global config you locked, or a link of yours to nothing, is refused
+// in plain words and left as it is (jsonsettings.EditText).
+func TestSwitchLeavesWhatYouLocked(t *testing.T) {
+	config, _, deeper := setup(t)
+	file := filepath.Join(config, "opencode.json")
+	const text = "{\n  \"model\": \"local/fake\" // mine\n}\n"
+	testcheck.Write(t, file, text)
+	testcheck.NoErr(t, os.Chmod(file, 0o444))
+	ctx := context.Background()
+	if err := (OpenCode{}).SetSkillOn(ctx, deeper, "user", "mine", false); err == nil || err.Error() != file+" is read-only: Nushi leaves it as it is" {
+		t.Errorf("a read-only opencode.json: %v", err)
+	}
+	if read(t, file) != text {
+		t.Errorf("the read-only file became:\n%s", read(t, file))
+	}
+	testcheck.NoErr(t, os.Remove(file))
+	testcheck.NoErr(t, os.Symlink(filepath.Join(config, "dotfiles", "opencode.json"), file))
+	if err := (OpenCode{}).SetSkillOn(ctx, deeper, "user", "mine", false); err == nil || err.Error() != file+" is a link to a missing file: Nushi leaves it as it is" {
+		t.Errorf("a link to nothing: %v", err)
+	}
+	if fi, err := os.Lstat(file); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link to nothing was replaced")
+	}
+}

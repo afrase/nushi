@@ -551,7 +551,6 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
       context,
       line,
       failed: failed,
-      busy: line.endsWith(refreshingWords),
       size: 11.5,
       key: const ValueKey('pull-kept'),
     );

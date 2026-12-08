@@ -55,7 +55,7 @@ func pushed(it model.Item) bool {
 //
 //nolint:contextcheck // as an agent's update is taken, after the request behind it is gone: the chat's own life bounds it
 func (c *chat) pushedLocked(it model.Item) {
-	if c.replaying || c.muted || c.parent != nil || c.worktrees == nil || !pushed(it) {
+	if c.replaying || c.parent != nil || c.worktrees == nil || !pushed(it) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.svc.ctx, 5*time.Second)
@@ -91,7 +91,6 @@ func (s *Service) Pushed(chatID, folder, branch string) error {
 func (c *chat) recordPushLocked(branch string) {
 	now := time.Now()
 	c.saveLocked(func(s *model.ChatRecord) {
-		s.Pushed = slices.Clone(s.Pushed)
 		if i := slices.IndexFunc(s.Pushed, func(p model.BranchPush) bool { return p.Branch == branch }); i >= 0 {
 			s.Pushed[i].Last = now
 			return

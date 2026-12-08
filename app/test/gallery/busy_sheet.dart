@@ -124,6 +124,35 @@ List<Widget> busyRows({double cell = 220}) {
         onPressed: _tap,
       ),
     ),
+    // A label that changes as its call runs (a RunButton's, a form's
+    // Saving…): its words after a spinner, the width kept. Running
+    // isn't the busy look, so it's set here, not forced.
+    for (final (name, icon) in [
+      ('runningLabel', null),
+      ('runningLabel, icon', Icons.sync),
+    ])
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            SizedBox(width: 170, child: _Name(name)),
+            for (final running in [false, true])
+              SizedBox(
+                width: cell,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Button(
+                    label: icon == null ? 'Save' : 'Re-run failed',
+                    icon: icon,
+                    runningLabel: icon == null ? 'Saving…' : 'Re-running…',
+                    running: running,
+                    onPressed: _tap,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     _heading('Pills and round buttons', cell),
     row('PillButton', () => const PillButton(label: 'Queue', onPressed: _tap)),
     row(

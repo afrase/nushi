@@ -24,6 +24,22 @@ Read this before you write Go or Dart, comments or docs in Nushi: how code is wr
 - **Comments** are plain sentences that say what a thing is and why, not what the next line does; they name the ADR or `docs/facts` page behind a choice (a commit's short sha only when a pointer to the change itself is needed; never a step number). Types, functions and settings carry a doc comment saying so (lint requires them only in `noiseconn` and `relay`, which could be published).
 - **Words**: [`docs/glossary.md`](../glossary.md) names Nushi's parts and ideas for the UI, the code and the docs (the details panel is made of widgets, a side pane isn't a side chat). A new user-facing term goes there first, and everything uses its word; an old word goes under its Synonyms, and code that still says it under Renames to do.
 
+## Twins
+
+Some logic is copied on purpose and stays copied: each agent's bridge, each config format's writer, GitHub's and Jira's clients, a system's file, a rule the app and the daemon both keep. Before fixing one, look for the same logic in its siblings and say in the commit what was done for each (why, and the measured cost: [ADR 0165](../adr/0165-a-fix-names-its-twins.md)). `tools/twins/twins.txt` lists the known groups. `make twins` (in `make check`, and CI's Twins job on every pull request and push) fails a change that touches some siblings of a group and not the others, until one of its commits carries a line:
+
+```
+Twins: <group>: <what was done for the others, in a few words>
+```
+
+For example `Twins: bridge-cancel: pi fixed in the next commit`, or `Twins: skill-files: opencode checked, it already refuses it`. The line may sit in any commit of a pull request or of a push. A change that touches every sibling needs none. Comments, spacing, line breaks, tests and a rename that keeps the code are no change; merges are never judged. A change that takes a group, a sibling, a file or a declaration out of the list needs a line for that group too, so a list edit can't switch the check off for the code beside it; a file the change renames may move in the list freely. A line naming no group, or saying fewer than three words, fails.
+
+The check reaches only copies the list names by file and declaration: the daemon's bridges, MCP writers, settings links and skill readers, GitHub's and Jira's refusals, the lint rules per system and the rules kept in both Go and Dart. Drift between app views (a reload one pane has and its sibling lacks, the accounts pages, a double click left in one tab bar) and a helper copied by hand (a path check beside `realpath.Under`, a rule only one agent enforces) is out of its reach; those are fixed by sharing the code.
+
+- **A new copy** (an agent kind, a config format, a system's file) goes into its groups in the commit that adds it.
+- **A group** is added where a fix was seen landing in one copy only, or a rule is written down as shared: `name: what the siblings share`, a `seen:` line with the commit or review item, and each sibling's files with the declarations that hold the copy (a Go name, a method as `Type.method`, a Dart top-level name, a Makefile target). The list's test fails when a named file or declaration is gone, so code that moves takes its entry along in the same commit.
+- **Copies merged into one shared piece of code** leave their group in the same commit.
+
 ## Lint exclusions
 
 ADR 0040: a report wrong for one line takes `//nolint:<linter> // <why>` on it (or on the function's line), a Dart one `// ignore: <rule>` under a comment saying why; a path exclusion in `.golangci.yml` or a rule off in `analysis_options.yaml` only with the reason beside it. The whole rule: [`docs/development.md`](../development.md)'s Lint exclusions.
