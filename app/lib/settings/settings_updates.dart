@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fixnum/fixnum.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -89,20 +87,15 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
             version.isEmpty ? 'Nushi' : 'Nushi $version',
             description: _state(),
             // An action, so a button, not a link (docs/design.md).
+            // Busy while it checks: the spinner in its label's place, its
+            // size kept (docs/design.md's Button), so the wait moves.
             control: Button(
               key: const ValueKey('check-now'),
-              label: _checking.value ? 'Checking…' : 'Check now',
-              // Its width while it checks, so it doesn't change.
-              roomFor: const ['Checking…'],
-              onPressed: _checking.value
-                  ? null
-                  // design: its words say it checks (Checking…), as RunButton's
-                  : () => unawaited(
-                      _checking.run(
-                        context,
-                        () => checkForUpdates(context, widget.daemon),
-                      ),
-                    ),
+              label: 'Check now',
+              onPressed: () => _checking.run(
+                context,
+                () => checkForUpdates(context, widget.daemon),
+              ),
             ),
           ),
         ],

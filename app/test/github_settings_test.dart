@@ -10,6 +10,8 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/github_items.dart';
 import 'package:nushi/github/github_settings.dart';
 import 'package:nushi/github/send_to_agent.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
@@ -290,15 +292,19 @@ void main() {
     return (fake, d);
   }
 
-  testWidgets('Add keeps its width while it reads Checking…, so Cancel '
-      'beside it stays put', (tester) async {
+  testWidgets('Add is busy while the token is checked, keeping its width, '
+      'so Cancel beside it stays put', (tester) async {
     final answer = Completer<AddGitHubTokenResponse>();
     final (_, d) = await tokenForm(tester, answer);
     final cancel = tester.getRect(buttonLabeled('Cancel'));
     final add = tester.getRect(buttonLabeled('Add'));
     await tester.tap(buttonLabeled('Add'));
-    await tester.pump();
-    expect(tester.getRect(buttonLabeled('Checking…')), add);
+    await tester.pump(Waits.loading);
+    expect(
+      find.descendant(of: buttonLabeled('Add'), matching: find.byType(Spinner)),
+      findsOneWidget,
+    );
+    expect(tester.getRect(buttonLabeled('Add')), add);
     expect(tester.getRect(buttonLabeled('Cancel')), cancel);
     answer.complete(AddGitHubTokenResponse());
     await tester.pumpAndSettle();
@@ -306,7 +312,7 @@ void main() {
   });
 
   for (final size in const [Size(1700, 1000), Size(720, 900)]) {
-    renderTest('the token form, Add and Checking…, at ${size.width.round()} '
+    renderTest('the token form, Add at rest and busy, at ${size.width.round()} '
         'wide', (tester) async {
       for (final (b, tokens) in [
         ('dark', Tokens.dark),
@@ -322,7 +328,7 @@ void main() {
         final name = 'settings_github_token_${size.width.round()}_$b';
         await render(tester, find.byType(MaterialApp), name);
         await tester.tap(buttonLabeled('Add'));
-        await tester.pump();
+        await tester.pump(Waits.loading);
         await render(tester, find.byType(MaterialApp), '${name}_checking');
         answer.complete(AddGitHubTokenResponse());
         await tester.pumpAndSettle();

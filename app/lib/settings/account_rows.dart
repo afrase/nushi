@@ -268,13 +268,9 @@ class _TokenFormState extends State<TokenForm> {
               if (widget.onCancel case final cancel?)
                 Button(label: 'Cancel', onPressed: _busy ? null : cancel),
               const SizedBox(width: 6),
-              Button(
-                label: _busy ? 'Checking…' : 'Add',
-                // Its width while it checks, so Cancel beside it stays.
-                roomFor: const ['Checking…'],
-                kind: ButtonKind.primary,
-                onPressed: _busy ? null : _add,
-              ),
+              // Busy while the token is checked: the spinner in its
+              // label's place, its size kept, so Cancel beside it stays.
+              Button(label: 'Add', kind: ButtonKind.primary, onPressed: _add),
             ],
           ),
         ],
