@@ -13,10 +13,10 @@ import (
 
 // A Freehand chat, on the fake shaped like `nushid freehand-acp` wrapping
 // freehand 0.1.3 (`freehand acp`): listed after PiG with its resume and
-// sign-in commands; model and reasoning effort options are offered and
-// remembered across new chats; no fork, rewind, context ask, client MCP or
-// session delete; prompts, tool calls, reopen via session/load and delete
-// work cleanly.
+// sign-in commands, its MCP servers shown; model and reasoning effort
+// options are offered and remembered across new chats; no fork, rewind,
+// context ask, client MCP or session delete; prompts, tool calls, reopen
+// via session/load and delete work cleanly.
 func TestAFreehandChat(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
@@ -26,7 +26,7 @@ func TestAFreehandChat(t *testing.T) {
 
 	agents := must(a.c.ListAgents(ctx, connect.NewRequest(&nushiv1.ListAgentsRequest{}))).Agents
 	// fake, claude, codex, ante, omp, opencode, pi, pig, freehand…
-	if fh := agents[8]; agents[7].Name != "pig" || fh.Name != "freehand" || fh.Title != "Freehand" || fh.Resume != "freehand --resume" || fh.DeleteArchives || fh.Mcp {
+	if fh := agents[8]; agents[7].Name != "pig" || fh.Name != "freehand" || fh.Title != "Freehand" || fh.Resume != "freehand --resume" || fh.DeleteArchives || !fh.Mcp {
 		t.Fatalf("agents = %v", agents)
 	}
 
