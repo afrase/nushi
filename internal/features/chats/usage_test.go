@@ -191,7 +191,7 @@ func TestForksAreMeteredFromTheirChat(t *testing.T) {
 	turn(t, svc, c, "one")
 	side, err := svc.Fork(t.Context(), c.id)
 	testcheck.NoErr(t, err)
-	turn(t, svc, svc.chats[side], "aside")
+	turn(t, svc, svc.opened(side), "aside")
 	got := m.told()
 	if len(got) != 2 || got[1].Chat != c.id || !got[1].Side || got[1].Meter != side || got[1].From != c.id || got[1].Folder != c.record.Folder {
 		t.Errorf("the side chat's turn: %s", testcheck.JSON(t, got))
@@ -199,7 +199,7 @@ func TestForksAreMeteredFromTheirChat(t *testing.T) {
 	agent.updates = nil
 	id, err := svc.ForkAsChat(t.Context(), c.id, "")
 	testcheck.NoErr(t, err)
-	turn(t, svc, svc.chats[id], "two")
+	turn(t, svc, svc.opened(id), "two")
 	got = m.told()
 	if last := got[len(got)-1]; last.Chat != id || last.Meter != id || last.From != c.id || last.Side {
 		t.Errorf("the fork's turn: %s", testcheck.JSON(t, last))

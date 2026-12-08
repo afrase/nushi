@@ -75,7 +75,7 @@ func TestTranscriptOfAChatNotOpenedReopensNothing(t *testing.T) {
 		before, _, _ := agent.count()
 		_, items, err := transcript(svc, id)
 		testcheck.NoErr(t, err)
-		c := svc.chats[id]
+		c := svc.opened(id)
 		c.mu.Lock()
 		busy, running := c.busyLocked(), c.agent != nil
 		c.mu.Unlock()

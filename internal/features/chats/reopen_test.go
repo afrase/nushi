@@ -60,7 +60,7 @@ func TestAChatReopensOnceItsAgentIsReady(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	shown, hidden := svc.chats["shown"], svc.chats["hidden"]
+	shown, hidden := svc.opened("shown"), svc.opened("hidden")
 	for _, c := range []*chat{shown, hidden} {
 		eventually(t, c, func() bool { return !c.busyLocked() && c.reopenFailed })
 	}
@@ -191,7 +191,7 @@ func TestReopenRefusedModeStillRuns(t *testing.T) {
 	if _, err := svc.Get("c"); err != nil {
 		t.Fatal(err)
 	}
-	c := svc.chats["c"]
+	c := svc.opened("c")
 	idle(t, c)
 	c.mu.Lock()
 	running, failed, mode := c.agent != nil, c.reopenFailed, c.record.Mode

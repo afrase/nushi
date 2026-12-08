@@ -86,43 +86,76 @@ func (h Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slo
 	return agentproc.Start(cmd, client, log)
 }
 
-// logTo is where the bridge's own lines go: its stderr, which the daemon
-// logs with the chat's attributes.
-var (
-	logMu   sync.Mutex
-	logTo   io.Writer = os.Stderr
-	logName           = "pi-acp"
-)
-
-func logf(format string, args ...any) {
-	logMu.Lock()
-	defer logMu.Unlock()
-	_, _ = fmt.Fprintf(logTo, format+"\n", args...) // stderr, which the daemon reads
+// out is the bridge's stderr, which the daemon logs with the chat's
+// attributes, as its goroutines write it: one write at a time, and none
+// once it is closed (its owner has returned, and its caller may close
+// what it wraps).
+type out struct {
+	mu sync.Mutex
+	w  io.Writer // nil: closed
 }
 
-func warnf(format string, args ...any) { logf(logName+": "+format, args...) }
+func (o *out) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.w == nil {
+		return len(p), nil
+	}
+	return o.w.Write(p)
+}
+
+func (o *out) close() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.w = nil
+}
+
+// logger writes the bridge's own lines to w, each named for its
+// flavor's Command ("pi-acp"); the zero logger writes none.
+type logger struct {
+	w    io.Writer
+	name string
+}
+
+func (l logger) warnf(format string, args ...any) { l.printf(l.name+": "+format, args...) }
 
 // debugf writes a line the daemon logs at DEBUG (acp's stderr lines).
-func debugf(format string, args ...any) { logf(agentproc.DebugPrefix+logName+": "+format, args...) }
+func (l logger) debugf(format string, args ...any) {
+	l.printf(agentproc.DebugPrefix+l.name+": "+format, args...)
+}
 
-// Main runs the bridge for f on stdin and stdout: the Command.
-func (f Flavor) Main() {
-	logName = f.Command()
-	cfg := Config{Flavor: f, Dirs: f.DirsFromEnv()}
+func (l logger) printf(format string, args ...any) {
+	if l.w != nil {
+		_, _ = fmt.Fprintf(l.w, format+"\n", args...)
+	}
+}
+
+// ServeBridge is f's Command: it finds f's program and runs the bridge
+// for the client on in and stdout (the process's stdin and stdout) until
+// the client goes. Its own lines and each program's stderr go to errOut
+// (the process's stderr), which the daemon logs with the chat's
+// attributes; once it has returned, a program's exit (spawn) logs
+// nothing there. It has no failure to return: one that stops the program
+// running (not installed, too old) is initialize's error.
+func (f Flavor) ServeBridge(in io.Reader, stdout, errOut io.Writer) {
+	own := &out{w: errOut}
+	defer own.close()
+	log := logger{w: own, name: f.Command()}
+	cfg := Config{Flavor: f, Dirs: f.DirsFromEnv(), ErrOut: own}
 	bin, err := exec.LookPath(f.CLI)
 	if err != nil {
 		err = fmt.Errorf("%s isn't installed: there's no %s on PATH", f.Title, f.CLI)
 	} else {
-		cfg.Version, err = f.version(bin)
+		cfg.Version, err = f.version(bin, log)
 	}
 	cfg.Problem = err
-	cfg.Spawn = func(cwd string, args ...string) (agentproc.Program, error) { return spawn(bin, cwd, args) }
-	Serve(os.Stdin, os.Stdout, cfg)
+	cfg.Spawn = func(cwd string, args ...string) (agentproc.Program, error) { return spawn(bin, cwd, args, errOut, log) }
+	Serve(in, stdout, cfg)
 }
 
-// version reads the program's version (ReadVersion), and says so when it
-// isn't the one the bridge follows.
-func (f Flavor) version(bin string) (string, error) {
+// version reads the program's version (ReadVersion), and says so to log
+// when it isn't the one the bridge follows.
+func (f Flavor) version(bin string, log logger) (string, error) {
 	v, err := f.ReadVersion(func(bare []string, args ...string) ([]byte, error) {
 		var env []string // nil and "": the bridge's own
 		var dir string
@@ -139,9 +172,9 @@ func (f Flavor) version(bin string) (string, error) {
 	}
 	switch {
 	case v == "":
-		warnf("couldn't read %s's version; the bridge follows %s's RPC mode", f.CLI, f.Version)
+		log.warnf("couldn't read %s's version; the bridge follows %s's RPC mode", f.CLI, f.Version)
 	case v != f.Version:
-		warnf("%s %s isn't %s, whose RPC mode the bridge follows", f.CLI, v, f.Version)
+		log.warnf("%s %s isn't %s, whose RPC mode the bridge follows", f.CLI, v, f.Version)
 	}
 	return v, nil
 }
@@ -236,21 +269,21 @@ func (f Flavor) check(v string) error {
 
 // spawn starts the program with args in cwd, in the bridge's process
 // group, so the daemon's stop of the bridge ends it and what it started
-// (what a closed session's pi left lives until then), its stderr to the
-// bridge's (its last line kept); its start and exit go to the log.
-func spawn(bin, cwd string, args []string) (agentproc.Program, error) {
-	p, err := agentproc.Pipe(bin, args, cwd, nil, os.Stderr, false) // the user's pi (ADR 0039)
+// (what a closed session's pi left lives until then), its stderr to stderr
+// (the bridge's; its last line kept); its start and exit go to log.
+func spawn(bin, cwd string, args []string, stderr io.Writer, log logger) (agentproc.Program, error) {
+	p, err := agentproc.Pipe(bin, args, cwd, nil, stderr, false) // the user's pi (ADR 0039)
 	if err != nil {
 		return agentproc.Program{}, err
 	}
 	started := time.Now()
-	warnf("started pid=%d args=%q", p.Pid, args)
+	log.warnf("started pid=%d args=%q", p.Pid, args)
 	go func() {
 		status := "exit status 0"
 		if err := p.Wait(); err != nil {
 			status = err.Error() // "exit status 1", "signal: killed"
 		}
-		warnf("exited pid=%d ran=%s %s", p.Pid, time.Since(started).Round(100*time.Millisecond), status)
+		log.warnf("exited pid=%d ran=%s %s", p.Pid, time.Since(started).Round(100*time.Millisecond), status)
 	}()
 	return p.Program(), nil
 }
@@ -316,11 +349,11 @@ func tilde(p string) string {
 // ForkAt says how to fork a session at a message, if the agent is the
 // bridge: its own meta, which cuts after the turn that has the message
 // (pi forks before a message of the user's).
-func (h Harness) ForkAt(init *acp.InitializeResponse) func(messageID string) map[string]any {
+func (h Harness) ForkAt(init *acp.InitializeResponse) func(messageID string) meta {
 	if init.AgentInfo == nil || init.AgentInfo.Name != h.AgentName() {
 		return nil
 	}
-	return func(messageID string) map[string]any {
-		return map[string]any{"pi": map[string]any{"afterMessage": messageID}}
+	return func(messageID string) meta {
+		return piMeta(forkMeta{AfterMessage: messageID})
 	}
 }

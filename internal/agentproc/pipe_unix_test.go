@@ -41,6 +41,9 @@ func TestPipe(t *testing.T) {
 	if got := p.Said(); got != "Error: no" {
 		t.Errorf("said %q", got)
 	}
+	if got := p.How(); got != "SIGKILL" {
+		t.Errorf("how %q", got)
+	}
 	if !testcheck.Eventually(func() bool { return syscall.Kill(-p.Pid, 0) != nil }) {
 		t.Error("the process group is still there")
 	}
@@ -84,6 +87,20 @@ func TestKillOutlastsAnEscapedChild(t *testing.T) {
 	case <-killed:
 	case <-time.After(10 * time.Second):
 		t.Fatal("Kill is waiting for the child holding stderr")
+	}
+}
+
+// How is "" while the program runs, and its exit code once it ended.
+func TestHowTheProgramEnded(t *testing.T) {
+	p, err := Pipe("/bin/sh", []string{"-c", `read x; exit 3`}, t.TempDir(), nil, nil, true)
+	testcheck.NoErr(t, err)
+	if got := p.How(); got != "" {
+		t.Errorf("how while it runs %q", got)
+	}
+	testcheck.NoErr(t, p.In.Close())
+	_ = p.Wait()
+	if got := p.How(); got != "exit 3" {
+		t.Errorf("how %q", got)
 	}
 }
 

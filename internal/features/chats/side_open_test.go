@@ -118,7 +118,7 @@ func TestASideChatStartsInAModePickedAsItForks(t *testing.T) {
 	agent.forkHook = func() { testcheck.NoErr(t, svc.SetConfig(ctx, c.id, "mode", "default")) }
 	id, err := svc.Fork(ctx, c.id)
 	testcheck.NoErr(t, err)
-	side := svc.chats[id]
+	side := svc.opened(id)
 	side.mu.Lock()
 	defer side.mu.Unlock()
 	if mode := current(side, "mode"); mode != "default" {

@@ -184,28 +184,29 @@ func (s *session) subagentLog(ev event) []event {
 	if !isSubagentID(p.Result.SessionID) {
 		logs, _ := filepath.Glob(filepath.Join(sessions, s.id, "subagents", "*", "events.jsonl"))
 		for _, path := range logs {
-			if log := readLog(path); launchedBy(log, p.ID) {
+			if log := readLog(path, s.b.warn); launchedBy(log, p.ID) {
 				return log
 			}
 		}
 		return nil
 	}
-	if log := readLog(filepath.Join(sessions, s.id, "subagents", p.Result.SessionID, "events.jsonl")); log != nil {
+	if log := readLog(filepath.Join(sessions, s.id, "subagents", p.Result.SessionID, "events.jsonl"), s.b.warn); log != nil {
 		return log
 	}
 	logs, _ := filepath.Glob(filepath.Join(sessions, "*", "subagents", p.Result.SessionID, "events.jsonl"))
 	if len(logs) == 0 {
 		return nil
 	}
-	return readLog(logs[0])
+	return readLog(logs[0], s.b.warn)
 }
 
-// readLog reads a saved event log; nil if it can't.
-func readLog(path string) []event {
+// readLog reads a saved event log; nil if it can't, which it says to warn
+// unless the log isn't there.
+func readLog(path string, warn *warner) []event {
 	raw, err := regularfile.Read(path, maxSubagentLog)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			warnf("couldn't read a subagent's log: %v", err)
+			warn.printf("couldn't read a subagent's log: %v", err)
 		}
 		return nil
 	}
@@ -244,29 +245,23 @@ func subagentFailed(log []event) bool {
 	return false
 }
 
-// bridgeMeta reads a key of the bridge's _meta of a tool call.
-func bridgeMeta(meta map[string]any, key string) string {
-	m, _ := meta["ante"].(map[string]any)
-	s, _ := m[key].(string)
-	return s
-}
-
 // UsageModel is the model a usage_update names (usageUpdate).
-func (Harness) UsageModel(meta map[string]any) string { return bridgeMeta(meta, "model") }
+func (Harness) UsageModel(m meta) string { return readMeta[usageMeta](m).Model }
 
 // Limits are none: Ante reports no account limits.
-func (Harness) Limits(map[string]any) []model.Limit { return nil }
+func (Harness) Limits(meta) []model.Limit { return nil }
 
 // Parent reads the Agent call a step comes from. There's no SubagentOutput:
 // an Agent call lasts as long as its subagent, its output is the report,
 // and Ante can't reach a subagent (no id, message box or Stop for one).
-func (Harness) Parent(meta map[string]any) string { return bridgeMeta(meta, "parentToolUseId") }
+func (Harness) Parent(m meta) string { return readMeta[toolMeta](m).ParentToolUseID }
 
 // ToolCall adds what the bridge tells of a call: the Agent call it is a step
 // of, its tool's name, and for an Agent call the subagent's type, task and
 // asked-for model.
-func (h Harness) ToolCall(it *model.Item, meta map[string]any, input json.RawMessage) (ownText bool) {
-	it.Parent, it.Tool = cmp.Or(it.Parent, h.Parent(meta)), cmp.Or(bridgeMeta(meta, "toolName"), it.Tool)
+func (Harness) ToolCall(it *model.Item, m meta, input json.RawMessage) (ownText bool) {
+	b := readMeta[toolMeta](m)
+	it.Parent, it.Tool = cmp.Or(it.Parent, b.ParentToolUseID), cmp.Or(b.ToolName, it.Tool)
 	if it.Tool == agentTool {
 		var in struct {
 			Type   string `json:"subagent_type"`

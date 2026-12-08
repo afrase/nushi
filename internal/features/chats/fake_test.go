@@ -107,6 +107,15 @@ func newService(t *testing.T, kinds []Kind, o Options) *Service {
 	return s
 }
 
+// opened is the open chat id, read under the service's lock: a reopen, a
+// fork or a side chat coming back adds to the chats in the background,
+// and a test reading them without the lock races it.
+func (s *Service) opened(id string) *chat {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.chats[id]
+}
+
 // fakeAgent replies to each prompt with the given updates. Like Claude, it
 // keeps each prompt and what it answered, which session/load replays, and
 // its process can end (quit).
@@ -728,7 +737,7 @@ func startChat(t *testing.T, svc *Service, folder string) *chat {
 	t.Helper()
 	id, err := svc.Start(t.Context(), "", folder, false)
 	testcheck.NoErr(t, err)
-	return svc.chats[id]
+	return svc.opened(id)
 }
 
 // Start opens a chat with agent ("" for the default) in folder, or in a new

@@ -19,14 +19,17 @@ import (
 // approval lists in settings.go. It never writes ~/.claude.json itself
 // (ADR 0021).
 
-// Add adds a server to a scope (`claude mcp add-json`).
+// Add adds a server to a scope (`claude mcp add-json`). The config goes
+// to Claude on its stdin ("-" in the JSON's place), never as an argument:
+// it holds the server's headers and environment, a token among them, and a
+// command line shows in the machine's process list.
 func (Claude) Add(ctx context.Context, folder, scope, name, config string) error {
-	return run(ctx, folder, "add-json", "--scope", scope, "--", name, config)
+	return run(ctx, folder, config, "add-json", "--scope", scope, "--", name, "-")
 }
 
 // Remove removes a server from a scope (`claude mcp remove`).
 func (Claude) Remove(ctx context.Context, folder, scope, name string) error {
-	return run(ctx, folder, "remove", "--scope", scope, "--", name)
+	return run(ctx, folder, "", "remove", "--scope", scope, "--", name)
 }
 
 // Login signs in to a server that needs OAuth (`claude mcp login`): it
@@ -58,7 +61,7 @@ func (Claude) Login(ctx context.Context, folder, name string) error {
 
 // Logout forgets a server's OAuth sign-in (`claude mcp logout`).
 func (Claude) Logout(ctx context.Context, folder, name string) error {
-	return run(ctx, folder, "logout", "--", name)
+	return run(ctx, folder, "", "logout", "--", name)
 }
 
 // Project is the folder Claude files folder's local servers under.
@@ -74,11 +77,15 @@ func (Claude) Shape() model.MCPShape {
 // its settings and .mcp.json (mcp.Config).
 func (Claude) ChecksInFolder() bool { return true }
 
-func run(ctx context.Context, folder string, args ...string) error {
+// run runs `claude mcp args` in folder, input on its stdin (none when "").
+func run(ctx context.Context, folder, input string, args ...string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "claude", append([]string{"mcp"}, args...)...) //nolint:gosec // the user's claude, names after --
 	cmd.Dir = folder
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input)
+	}
 	procgroup.Bound(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil {

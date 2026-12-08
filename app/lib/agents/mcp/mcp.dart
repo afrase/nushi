@@ -142,7 +142,12 @@ class _Lists extends StatelessWidget {
 /// else each scope [_shows] in its shape's order.
 List<Widget> _groups(McpServers list) => [
   if (list.userOnly)
-    _Group(list, 'user', 'User', McpView.userOnlyAbout(agentTitle(list.agent)))
+    _Group(
+      list,
+      'user',
+      'User',
+      _withCalls(McpView.userOnlyAbout(agentTitle(list.agent)), list.agent),
+    )
   else
     for (final scope in scopes.keys)
       if (_shows(list, scope))
@@ -153,6 +158,7 @@ List<Widget> _groups(McpServers list) => [
             title,
             switch (scope) {
               'plugin' => _withPluginCommand(about, list.agent),
+              'user' => _withCalls(about, list.agent),
               _ => about,
             },
           ),
@@ -177,6 +183,14 @@ String _withPluginCommand(String about, String agent) => switch (agentWords(
   final command? => '$about Add them with $command in ${agentTitle(agent)}.',
   null => about,
 };
+
+/// [about] with how [agent] calls its servers' tools, where that isn't as
+/// tools of its own ([agentWords]' mcpCalls: Freehand's bash tool).
+String _withCalls(String about, String agent) =>
+    switch (agentWords(agent).mcpCalls) {
+      final calls? => '$about $calls',
+      null => about,
+    };
 
 /// One scope's servers, under its heading.
 class _Group extends StatelessWidget {
@@ -223,7 +237,7 @@ class _Group extends StatelessWidget {
 }
 
 /// A server: its state, name, transport and command or URL, why it
-/// failed, and its masked env vars and headers.
+/// failed or wasn't checked, and its masked env vars and headers.
 class _Row extends StatelessWidget {
   const new(this.list, this.server, {this.shadowedBy});
 
@@ -241,6 +255,9 @@ class _Row extends StatelessWidget {
     final untrusted = server.untrusted;
     final off = !untrusted && (server.off || server.state == 'disabled');
     final failed = server.state == 'failed' && server.detail.isNotEmpty;
+    // Why it wasn't checked (Freehand's persistent server), when the
+    // daemon says: else "Not checked" looks like a check that broke.
+    final unchecked = server.state == 'unknown' && server.detail.isNotEmpty;
     final (word, _) = stateOf(server, t);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -295,8 +312,8 @@ class _Row extends StatelessWidget {
           ),
           // Each on its own line: why it isn't used, why its switch can't
           // act here (the daemon's words), why it failed (its own words,
-          // which can run to several lines), its masked env vars and
-          // headers.
+          // which can run to several lines) or wasn't checked, its masked
+          // env vars and headers.
           for (final line in [
             if (shadowed)
               Text(
@@ -307,6 +324,8 @@ class _Row extends StatelessWidget {
               Text(server.held, style: theme.ui(t.textMuted, size: 11.5)),
             if (failed)
               Text(server.detail, style: theme.ui(t.crashed, size: 11.5)),
+            if (unchecked)
+              Text(server.detail, style: theme.ui(t.textMuted, size: 11.5)),
             if (hidden.isNotEmpty)
               Text(hidden, style: theme.code(t.textMuted, size: 11)),
           ])

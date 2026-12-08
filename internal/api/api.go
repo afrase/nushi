@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 164
+const Version = 165
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -63,7 +63,7 @@ type server struct {
 type Services struct {
 	Chats  *chats.Service
 	Agents *agents.Service
-	MCP    map[string]*mcp.Service // by agent: "claude", "ante"
+	MCP    map[string]*mcp.Service // by agent: "claude", "ante", "pig", "freehand"
 	Skills *skills.Service
 	Terms  *terminals.Service
 	Trust  *trust.Service

@@ -18,8 +18,10 @@ const subagentTool = "subagent"
 // place of the tool's bare name. An update without the input leaves them
 // as they were. opencode can't reach a subagent from the client (nothing
 // over ACP stops one or passes it a message: docs/facts/opencode.md), so
-// the call has no AgentID.
-func (Harness) ToolCall(it *model.Item, _ map[string]any, input json.RawMessage) (ownText bool) {
+// the call has no AgentID. A direct call of one of Nushi's tools is read
+// too (readMCP).
+func (Harness) ToolCall(it *model.Item, _ meta, input json.RawMessage) (ownText bool) {
+	readMCP(it)
 	named := it.Title == subagentTool || strings.HasSuffix(it.Title, ": "+subagentTool)
 	if it.ToolKind != "think" || !named && it.Agent == "" {
 		return false

@@ -50,7 +50,7 @@ func TestAWorktreeCheckedBeforeTheAgentStarts(t *testing.T) {
 	opts.Check = func(string) error { return nil }
 	id, err := svc.StartOn(t.Context(), "", folder, opts)
 	testcheck.NoErr(t, err)
-	if r := svc.chats[id].record; agent.launches != 1 || r.Worktree == nil || r.Folder != r.Worktree.Path {
+	if r := svc.opened(id).record; agent.launches != 1 || r.Worktree == nil || r.Folder != r.Worktree.Path {
 		t.Errorf("%d agents started; the chat %+v", agent.launches, r)
 	}
 }

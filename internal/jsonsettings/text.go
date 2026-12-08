@@ -81,9 +81,23 @@ func EOL(b []byte) string {
 	return "\n"
 }
 
-// Unit is a level of b's indentation: a tab where it has lines starting
-// with one, else two spaces.
+// Unit is a level of b's indentation: what the line after its opening
+// bracket starts with, when that bracket starts the text and ends its
+// line, and the lead is spaces alone or tabs alone (one space in
+// Freehand's files, four in some editors'); else a tab where it has
+// lines starting with one, else two spaces.
 func Unit(b []byte) string {
+	t := bytes.TrimLeft(b, " \t\r\n")
+	at := len(b) - len(t)
+	if len(t) > 0 && (t[0] == '{' || t[0] == '[') && lineStart(b, at) == at {
+		if line, ok := bytes.CutPrefix(bytes.TrimLeft(t[1:], " \t\r"), []byte("\n")); ok {
+			lead := line[:len(line)-len(bytes.TrimLeft(line, " \t"))]
+			if len(lead) > 0 && len(lead) < len(line) && line[len(lead)] != '\r' && line[len(lead)] != '\n' &&
+				(len(bytes.Trim(lead, " ")) == 0 || len(bytes.Trim(lead, "\t")) == 0) {
+				return string(lead)
+			}
+		}
+	}
 	if bytes.Contains(b, []byte("\n\t")) {
 		return "\t"
 	}

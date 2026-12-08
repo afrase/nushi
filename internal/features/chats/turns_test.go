@@ -263,7 +263,7 @@ func TestTakingBackKeepsWhatAMessageHad(t *testing.T) {
 	agent.gate = make(chan struct{})
 	testcheck.NoErr(t, svc.Prompt(t.Context(), side, model.Message{Text: "one"}, SendIdle))
 	testcheck.NoErr(t, svc.Prompt(t.Context(), side, model.Message{Text: "two"}, SendQueue))
-	q := svc.chats[side]
+	q := svc.opened(side)
 	q.mu.Lock()
 	id := q.queue[0].ID
 	q.mu.Unlock()

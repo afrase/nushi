@@ -23,6 +23,7 @@ import (
 func TestInfo(t *testing.T) {
 	want := model.HarnessInfo{
 		Name: "opencode", Title: "OpenCode", Resume: "opencode --session",
+		ClientMCP: true, MCPInCode: true,
 		InitMeta:    map[string]any{"opencode/child-session-updates": true},
 		OtherSuffix: "_custom", OtherNotes: model.ReplacesOnOne, OwnTurnQuiet: 10 * time.Second,
 	}

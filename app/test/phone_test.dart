@@ -406,8 +406,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('notes', findRichText: true).first);
     await tester.pump();
-    // Under eight agents, past the screen's end: the list scrolls to it.
-    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.ensureVisible(find.text('Start'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();

@@ -11,9 +11,11 @@ import (
 	"github.com/afrase/nushi/internal/launchfile"
 )
 
-// The asks to run an agent's preview_start (ADR 0100): the harness asks
-// before each call, and the card shows the command the named entry runs
-// (Command). Each ask keeps the hash of the entry it showed until the
+// The asks to run an agent's preview_start (ADR 0100): a harness that
+// asks (Claude, Codex) asks before each call, and the card shows the
+// command the named entry runs (Command); one that never asks
+// (MCPInCode: Freehand, OpenCode) leaves no ask, so its start holds no
+// hash (ADR 0068's amendment of 2026-12-08). Each ask keeps the hash of the entry it showed until the
 // user answers it (Answered): a refused or cancelled one goes, an allowed
 // one holds the start that follows, which takes the first allowed ask of
 // its chat and name and runs only that entry as shown.

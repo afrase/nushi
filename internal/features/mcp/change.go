@@ -14,8 +14,31 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-func decode(config string) (map[string]any, error) {
-	var cfg map[string]any
+// serverConfig is an MCP server's config, as the app sends it and the
+// agent's file holds it: JSON with any key the agent takes (Claude's,
+// Ante's, PiG's, each its own), all of which must reach the agent as they
+// came. So it stays an open object rather than a struct of the few keys
+// Nushi masks. Masking is a walk over those keys by name (masked,
+// unmasked): object and text read a nested object or a string as JSON
+// decodes it, and a masked value is written back under its key.
+type serverConfig map[string]any
+
+// object is the object under key: the same map, so a change to it is a
+// change to c; nil when key holds none.
+func (c serverConfig) object(key string) serverConfig {
+	o, _ := c[key].(map[string]any) // as encoding/json decodes an object
+	return o
+}
+
+// text is the string under key, and whether key holds one.
+func (c serverConfig) text(key string) (string, bool) {
+	s, ok := c[key].(string)
+	return s, ok
+}
+
+// decode reads a server's config, which must be a JSON object.
+func decode(config string) (serverConfig, error) {
+	var cfg serverConfig
 	if err := json.Unmarshal([]byte(config), &cfg); err != nil || cfg == nil {
 		return nil, errors.New("the config isn't a JSON object")
 	}
@@ -24,25 +47,37 @@ func decode(config string) (map[string]any, error) {
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
+// namer is a Config whose agent takes other names than letters, digits,
+// - and _ (Freehand's take "."): NameError says why it doesn't take
+// name, or nil.
+type namer interface{ NameError(name string) error }
+
 // target refuses a server the agent's CLI shouldn't be asked about: an
 // unknown scope, a folder that isn't absolute and clean (it names the
-// project, and the CLI runs in it), or a name that isn't letters, digits,
-// - and _ (one starting with "-" would read as a flag).
-func target(folder, scope, name string) error {
+// project, and the CLI runs in it), or a name starting with "-", which
+// would read as a flag, or that isn't letters, digits, - and _ (the
+// agent's own rule, where it has one: namer).
+func (s *Service) target(folder, scope, name string) error {
 	switch {
 	case !slices.Contains([]string{"user", "project", "local"}, scope):
 		return fmt.Errorf("servers can't be changed in %q here", scope)
 	case !filepath.IsAbs(folder) || filepath.Clean(folder) != folder:
 		return fmt.Errorf("%q is not an absolute folder", folder)
-	case !validName.MatchString(name) || strings.HasPrefix(name, "-"):
+	case name == "" || strings.HasPrefix(name, "-"):
+		return errors.New("a name can't be empty or start with -")
+	}
+	if n, ok := s.config.(namer); ok {
+		return n.NameError(name)
+	}
+	if !validName.MatchString(name) {
 		return errors.New("a name can only have letters, digits, - and _, and can't start with -")
 	}
 	return nil
 }
 
 // check refuses what the agent would refuse anyway, with a clearer reason.
-func check(folder, scope, name, config string) error {
-	if err := target(folder, scope, name); err != nil {
+func (s *Service) check(folder, scope, name, config string) error {
+	if err := s.target(folder, scope, name); err != nil {
 		return err
 	}
 	_, err := decode(config)
@@ -58,7 +93,7 @@ func check(folder, scope, name, config string) error {
 // local scope.
 func (s *Service) Add(ctx context.Context, folder, scope, name, config string) error {
 	ctx = context.WithoutCancel(ctx)
-	if err := check(folder, scope, name, config); err != nil {
+	if err := s.check(folder, scope, name, config); err != nil {
 		return err
 	}
 	if err := s.config.Add(ctx, folder, scope, name, config); err != nil {
@@ -69,8 +104,9 @@ func (s *Service) Add(ctx context.Context, folder, scope, name, config string) e
 }
 
 // replacer is a Config that replaces a server's config in one write
-// (Ante's: one change of its settings file, under its lock), so nothing
-// between a remove and an add can lose the server.
+// (Ante's: one change of its settings file, under its lock; Freehand's:
+// one `freehand mcp add` over the name), so nothing between a remove and
+// an add can lose the server.
 type replacer interface {
 	Replace(ctx context.Context, folder, scope, name, config string) error
 }
@@ -81,7 +117,7 @@ type replacer interface {
 // and an add, and when the add fails, the old config is put back.
 func (s *Service) Edit(ctx context.Context, folder, scope, name, config string) error {
 	ctx = context.WithoutCancel(ctx)
-	if err := check(folder, scope, name, config); err != nil {
+	if err := s.check(folder, scope, name, config); err != nil {
 		return err
 	}
 	old, err := s.stored(folder, scope, name)
@@ -114,7 +150,7 @@ func (s *Service) Edit(ctx context.Context, folder, scope, name, config string) 
 // Remove removes a server from a scope.
 func (s *Service) Remove(ctx context.Context, folder, scope, name string) error {
 	ctx = context.WithoutCancel(ctx)
-	if err := target(folder, scope, name); err != nil {
+	if err := s.target(folder, scope, name); err != nil {
 		return err
 	}
 	if err := s.config.Remove(ctx, folder, scope, name); err != nil {
@@ -176,7 +212,7 @@ func (s *Service) SetOn(ctx context.Context, folder, scope, name string, on bool
 	if scope == "" {
 		scope = "project"
 	}
-	if err := target(folder, scope, name); err != nil {
+	if err := s.target(folder, scope, name); err != nil {
 		return err
 	}
 	if scope != "project" { // the server must be one of the scope asked

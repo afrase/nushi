@@ -8267,8 +8267,12 @@ type McpShape struct {
 	// file of yours alone (Claude's .claude/settings.local.json, kept out of
 	// git) (API 157).
 	ProjectSwitchShared bool `protobuf:"varint,7,opt,name=project_switch_shared,json=projectSwitchShared,proto3" json:"project_switch_shared,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Its servers have no sign-in (Freehand's take static headers), so no
+	// Log in or Log out is offered; false for every agent before it
+	// (API 165).
+	NoSignIn      bool `protobuf:"varint,8,opt,name=no_sign_in,json=noSignIn,proto3" json:"no_sign_in,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *McpShape) Reset() {
@@ -8346,6 +8350,13 @@ func (x *McpShape) GetCheckedScopes() []string {
 func (x *McpShape) GetProjectSwitchShared() bool {
 	if x != nil {
 		return x.ProjectSwitchShared
+	}
+	return false
+}
+
+func (x *McpShape) GetNoSignIn() bool {
+	if x != nil {
+		return x.NoSignIn
 	}
 	return false
 }
@@ -30123,7 +30134,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\bapproved\x18\n" +
 	" \x01(\bR\bapproved\x12\x1c\n" +
 	"\tuntrusted\x18\v \x01(\bR\tuntrusted\x12\x12\n" +
-	"\x04held\x18\f \x01(\tR\x04held\"\x84\x02\n" +
+	"\x04held\x18\f \x01(\tR\x04held\"\xa2\x02\n" +
 	"\bMcpShape\x12\x16\n" +
 	"\x06scopes\x18\x01 \x03(\tR\x06scopes\x12\x1d\n" +
 	"\n" +
@@ -30133,7 +30144,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vuser_switch\x18\x05 \x01(\x0e2\x17.nushi.v1.McpUserSwitchR\n" +
 	"userSwitch\x12%\n" +
 	"\x0echecked_scopes\x18\x06 \x03(\tR\rcheckedScopes\x122\n" +
-	"\x15project_switch_shared\x18\a \x01(\bR\x13projectSwitchShared\"\x8e\x01\n" +
+	"\x15project_switch_shared\x18\a \x01(\bR\x13projectSwitchShared\x12\x1c\n" +
+	"\n" +
+	"no_sign_in\x18\b \x01(\bR\bnoSignIn\"\x8e\x01\n" +
 	"\x13AddMcpServerRequest\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x12\n" +

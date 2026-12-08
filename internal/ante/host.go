@@ -22,6 +22,7 @@ type host struct {
 	in     io.WriteCloser
 	kill   func()
 	said   func() string // what it last wrote to stderr; nil: not kept
+	warn   *warner       // its reader's lines
 	events chan event    // closed when the host's output ends
 	exited chan struct{} // closed after events
 
@@ -37,12 +38,12 @@ type event struct {
 	Parent  string
 }
 
-func startHost(spawn Spawn, cwd string) (*host, error) {
+func startHost(spawn Spawn, cwd string, warn *warner) (*host, error) {
 	p, err := spawn(cwd)
 	if err != nil {
 		return nil, err
 	}
-	h := &host{in: p.In, kill: p.Kill, said: p.Said, events: make(chan event, 256), exited: make(chan struct{})}
+	h := &host{in: p.In, kill: p.Kill, said: p.Said, warn: warn, events: make(chan event, 256), exited: make(chan struct{})}
 	go h.read(p.Out)
 	return h, nil
 }
@@ -60,7 +61,7 @@ func (h *host) read(out io.Reader) {
 		}
 	}
 	if err := r.Err(); err != nil {
-		warnf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
+		h.warn.printf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
 		h.kill()
 	}
 }
@@ -93,16 +94,16 @@ func variant(raw json.RawMessage) (string, json.RawMessage) {
 	return "", nil
 }
 
-// send writes an op ("Interrupt", or {"UserInput": "hi"}) under a new id
-// (write takes the id when the caller needs it: the events an op causes
-// carry it as their parent, and an input's id is also its turn's).
-func (h *host) send(op any) error {
-	return h.write(opID(), op)
+// send writes an op under a new id (write takes the id when the caller
+// needs it: the events an op causes carry it as their parent, and an
+// input's id is also its turn's).
+func (h *host) send(o op) error {
+	return h.write(opID(), o)
 }
 
 // write writes an op under the id given (from opID).
-func (h *host) write(id string, op any) error {
-	b, err := json.Marshal(map[string]any{"op": op, "id": id})
+func (h *host) write(id string, o op) error {
+	b, err := json.Marshal(opMsg{ID: id, Op: o})
 	if err != nil {
 		return err
 	}
@@ -155,7 +156,7 @@ var stopGrace = 3 * time.Second
 // too); it is killed if its output hasn't ended after grace. Its events
 // must be read meanwhile.
 func (h *host) stop(grace time.Duration) {
-	_ = h.send("Shutdown") // stopping: a dead host is stopped already
+	_ = h.send(opShutdown) // stopping: a dead host is stopped already
 	_ = h.in.Close()
 	select {
 	case <-h.exited:

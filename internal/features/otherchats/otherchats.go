@@ -51,8 +51,10 @@ func (*Set) Instructions(tools.Grant) string { return "" }
 
 // Tools is chats_list and chat_read. They carry no annotations, as
 // Nushi's other tools don't (ADR 0068's reason): a readOnlyHint could let
-// a harness run them unasked, and its ask is the one gate before another
-// chat's text reaches this one's agent.
+// a harness run them unasked, and where a harness asks (Claude, Codex),
+// its ask is the one gate before another chat's text reaches this one's
+// agent. One that never asks (MCPInCode: Freehand, OpenCode) runs them
+// unasked (ADR 0068's amendment of 2026-12-08).
 func (s *Set) Tools(tools.Grant) []tools.Tool {
 	if s.chats == nil {
 		return nil

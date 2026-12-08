@@ -1,16 +1,16 @@
 # Agents
 
-Nushi runs eight coding agents over the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG and Antigravity. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)).
+Nushi runs nine coding agents over the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)).
 
 ## Finding them
 
-Settings › Agents shows each agent as Nushi finds it on your login shell's `PATH`: its version and path, or "Not installed". Finding them asks each CLI its version (and Claude whether it's signed in), run as you with nothing denied, as a chat runs it, for 10 s at most ([ADR 0037](adr/0037-agents-you-set-up.md)'s note of 2026-11-08). Nushi changes nothing itself; a CLI may write what it writes whenever it starts.
+Settings › Agents shows each agent as Nushi finds it on your login shell's `PATH`: its version and path, or "Not installed". Finding them asks each CLI its version (and Claude whether it's signed in, Freehand whether it has `freehand acp`), run as you with nothing denied, as a chat runs it, for 10 s at most ([ADR 0037](adr/0037-agents-you-set-up.md)'s note of 2026-11-08). Nushi changes nothing itself; a CLI may write what it writes whenever it starts.
 
 ## Their environment
 
 Agents start with your login shell's environment, as a new terminal has it, however the daemon was started ([ADR 0048](adr/0048-agents-start-with-the-login-shells-environment.md)).
 
-- The daemon runs your shell (fish, zsh, bash…) as a login, interactive shell and reads what it exports, fish's universal variables included. The daemon takes it as its own too, so what it runs itself (`claude mcp`, `gh`) finds the same programs and folders as the agents. Agents' own folders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `ANTE_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR` and the like) are looked up in it each time Nushi reads their history, skills, trust or MCP servers, never kept from the start.
+- The daemon runs your shell (fish, zsh, bash…) as a login, interactive shell and reads what it exports, fish's universal variables included. The daemon takes it as its own too, so what it runs itself (`claude mcp`, `gh`) finds the same programs and folders as the agents. Agents' own folders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `ANTE_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `FREEHAND_HOME` and the like) are looked up in it each time Nushi reads their history, skills, trust or MCP servers, never kept from the start.
 - It reads it again when you open Settings › Agents (if it's over a minute old) or press Reload there. A variable you add reaches the agents started after that, with no restart; a chat whose agent runs keeps what it started with.
 - The last line of Settings › Agents says when it was read, or why it couldn't be ("Couldn't read your shell's environment: fish took over 5s"). Agents then get the last one read, else what your shell exports as a plain login shell (`-l -c`, without `.zshrc` or fish's interactive blocks), else what the daemon was started with.
 - While it's read, `NUSHI_RESOLVING_ENVIRONMENT=1` is set, so your config can skip what only a terminal wants: `if not set -q NUSHI_RESOLVING_ENVIRONMENT; …`.
@@ -68,7 +68,7 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - **Only `/compact` is offered.** opencode 2.2.6 answers its other commands (`/init`, `/review`, `/goal`, your own) at once over ACP and then runs them where Nushi can't see, so the menu leaves them out. One typed by hand still goes out, and the next message waits behind it. If it needs a permission, opencode never asks, and the next message hangs until you press Stop. After the daemon restarts, the chat also shows what the command sent the model and what it answered.
 - A subagent shows as a subagent row named by its description, with its steps under it and its last words as its result, running on after the turn as opencode 2.4 runs every subagent in the background. Nushi can't stop one or send it a message: nothing opencode offers a client does that.
 - Background commands aren't listed, and they end when the chat goes to sleep ([ADR 0032](adr/0032-idle-chats-sleep.md)) or its agent stops.
-- An opencode chat gets none of Nushi's tools (`show`, the previews, Jira's): [MCP servers and skills](mcp-and-skills.md).
+- An opencode chat gets Nushi's tools (`show`, the previews, Jira's, reading other chats) and calls them from a script in its `execute` tool, asking nothing: a page it shows opens, and another chat it reads goes to its model's provider, unasked ([MCP servers and skills](mcp-and-skills.md)).
 - An opencode chat resumes in a terminal with `opencode --session <session id>`. Delete deletes its session, as opencode does. New chat's Sessions list also holds its subagents' sessions, which opencode doesn't mark.
 
 ### Pi
@@ -96,6 +96,17 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - Settings › MCP servers lists and changes PiG's servers, yours and the folder's ([MCP servers and skills](mcp-and-skills.md)).
 - A PiG chat resumes in a terminal with `pig --session <session id>`. Delete moves its session file to the Trash, as PiG does.
 
+### Freehand
+
+[Freehand](https://github.com/microsoft/FreeHand) runs through Nushi's thin wrapper `nushid freehand-acp` over your `freehand acp`. Nothing to set up once `freehand` is on your login shell's `PATH`. Nushi needs a Freehand with `freehand acp`, which so far only Freehand's install script installs (`curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh`). The PyPI release of 0.1.3 (`pip install freehand-ai`) has none (it answers that it needs a terminal), and Settings › Agents says so.
+
+- It uses Freehand's own config and login in `~/.freehand` (or `$FREEHAND_HOME`): sign in with `freehand login` in a terminal.
+- **Freehand has no permission prompts and no sandbox**: every command runs with your permissions without asking.
+- Freehand has no project configuration. A folder's `AGENTS.md`, `CLAUDE.md` and project skills load only once you've trusted the folder in a terminal `freehand`.
+- Model and reasoning effort come from Freehand's configured provider (`freehand models`, or the active connection's saved model list) and apply to the chat's session without changing your global Freehand config. Freehand doesn't list, fork or delete sessions over ACP.
+- A Freehand chat gets Nushi's tools (`show`, the previews, Jira's, reading other chats) and calls them from its `bash` tool, unasked like every command: a page it shows opens, and another chat it reads goes to its model's provider, with nothing asked ([MCP servers and skills](mcp-and-skills.md)).
+- A Freehand chat resumes in a terminal with `freehand --resume <session id>`.
+
 ### Antigravity
 
 Nushi runs your `agy acp`, Google's Antigravity CLI. Nothing to set up once `agy` is on your login shell's `PATH`, or in `~/.local/bin`, where its installer puts it. Nushi needs agy 1.5.25 or newer. It was built and tried against 1.5.25 on a stand-in model on this computer, with a made-up key: no Google account was used, so neither Google's own models nor its sign-in have been tried through Nushi ([Antigravity facts](facts/antigravity.md)).
@@ -119,4 +130,4 @@ New chat also opens a session started elsewhere, such as `claude` or `codex` in 
 
 - Press → (or "Sessions →" on the highlighted agent's row) to list the agent's sessions in the folder; from No folder, every folder's. Enter opens one as a chat.
 - The agent replays it, and Nushi keeps its own copy of what shows from then on, as for every chat. It goes on in the same history the terminal resumes.
-- A session still open elsewhere is marked. Claude and Ante let both write (Nushi asks first); Codex and oh-my-pi only one. Pi and PiG leave no mark, and both write. OpenCode and Antigravity leave none either: neither locks anything.
+- A session still open elsewhere is marked. Claude and Ante let both write (Nushi asks first); Codex and oh-my-pi only one. Pi and PiG leave no mark, and both write. OpenCode and Antigravity leave none either: neither locks anything. Freehand lists no sessions here, and lets only one process write: a chat whose session is open in another Freehand process can't load it while that one runs (Freehand answers "Session is running in another Freehand process.").

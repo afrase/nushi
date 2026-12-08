@@ -285,7 +285,7 @@ func TestRestartReadsTheCopyOnce(t *testing.T) {
 		t.Errorf("recent %s, %d older", describe(part.Chat.Items), part.Older)
 	}
 	close(agent.loadGate)
-	c2 := svc2.chats[c.id]
+	c2 := svc2.opened(c.id)
 	eventually(t, c2, func() bool { return !c2.busyLocked() && c2.agent != nil })
 	if got := shown(c2); got != "user:one agent:m1 user:two agent:m2" || counted.reads.Load() != 1 {
 		t.Errorf("reopened: %s, %d whole reads", got, counted.reads.Load())

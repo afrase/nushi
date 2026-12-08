@@ -423,6 +423,9 @@ type MCPShape struct {
 	// own file, which everyone on the repository shares (PiG's
 	// .pig/mcp.json), not a file of yours alone (Claude's local settings).
 	ProjectShared bool
+	// NoSignIn says its servers have no sign-in (Freehand's take static
+	// headers): Login and Logout are refused.
+	NoSignIn bool
 }
 
 // Reach is where the switch on a server of yours turns it off and on.

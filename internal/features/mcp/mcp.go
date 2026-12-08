@@ -1,12 +1,12 @@
 // Package mcp shows and changes the MCP servers an agent uses in a
 // folder, one Service per agent whose config Nushi knows (Claude's,
-// Ante's, PiG's). The agent's own config is the source of truth: Nushi
-// keeps no copy of it (ADR 0021). The scopes (user, project, local,
-// plugin, claudeai) and project approvals are Claude Code's model; which
-// server of a name wins is the agent's Config's to say, and an agent with
-// less (Ante: user scope only; PiG: user and project, a project's loaded
-// with the folder's trust) says so in its Shape and refuses the rest in
-// its Config.
+// Ante's, PiG's, Freehand's). The agent's own config is the source of
+// truth: Nushi keeps no copy of it (ADR 0021). The scopes (user, project,
+// local, plugin, claudeai) and project approvals are Claude Code's model;
+// which server of a name wins is the agent's Config's to say, and an
+// agent with less (Ante and Freehand: user scope only; PiG: user and
+// project, a project's loaded with the folder's trust) says so in its
+// Shape and refuses the rest in its Config.
 package mcp
 
 import (
@@ -16,7 +16,8 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// Config is the agent's MCP config (internal/claudemcp, internal/antemcp).
+// Config is the agent's MCP config (internal/claudemcp, internal/antemcp,
+// internal/pigmcp, internal/freehandmcp).
 type Config interface {
 	// Servers returns the servers the agent's config files give folder,
 	// with their config as stored (secrets in clear), each that another

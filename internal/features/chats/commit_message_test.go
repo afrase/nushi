@@ -151,7 +151,7 @@ func TestCommitMessagesForkIsRecordedUntilDeleted(t *testing.T) {
 	if _, err := svc2.Get(held.ID); err != nil {
 		t.Fatal(err)
 	}
-	c2 := svc2.chats[held.ID]
+	c2 := svc2.opened(held.ID)
 	eventually(t, c2, func() bool { _, _, deleted := again.count(); return slices.Contains(deleted, "fork1") })
 	eventually(t, c2, func() bool { return len(c2.record.Throwaway) == 0 })
 }

@@ -39,17 +39,33 @@ type Harness struct{}
 // report or other word (docs/facts/opencode.md), so it is taken as over
 // after OwnTurnQuiet with nothing new.
 //
+// It takes a client's MCP servers and calls their tools from a script in
+// its Code Mode tool (`execute`), asking nothing: its chats get Nushi's
+// tools, each such call a plain row (MCPInCode). Where the user's config
+// denies `execute` it calls them directly, and ToolCall reads those (ADR
+// 0068's amendment of 2026-12-08, docs/facts/opencode.md).
+//
 // The rest is as opencode is: it takes no lock on a session and refuses
 // nobody (no OneWriter), reopens one only from the session's own folder
 // (no Moves), and its session/delete deletes.
 func (Harness) Info() model.HarnessInfo {
 	return model.HarnessInfo{
 		Name: "opencode", Title: "OpenCode", Resume: "opencode --session",
-		InitMeta:     map[string]any{"opencode/child-session-updates": true},
+		ClientMCP: true, MCPInCode: true,
+		InitMeta:     model.Decoded(initMeta{ChildUpdates: true}),
 		OtherSuffix:  "_custom",           // "Type your own answer" after a question
 		OtherNotes:   model.ReplacesOnOne, // its text drops a one-choice question's pick (docs/facts/opencode.md)
 		OwnTurnQuiet: OwnTurnQuiet,
 	}
+}
+
+// meta is an ACP _meta object (model.Meta says why it is an open map).
+type meta = model.Meta
+
+// initMeta is initialize's _meta: ChildUpdates asks opencode for a
+// subagent's updates apart from its parent's (Info).
+type initMeta struct {
+	ChildUpdates bool `json:"opencode/child-session-updates"`
 }
 
 // OwnTurnQuiet is how long opencode's own turn goes with no update before

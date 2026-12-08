@@ -15,6 +15,7 @@ const _agents = [
   'pi',
   'pig',
   'opencode',
+  'freehand',
   'antigravity',
   'gemini',
 ];

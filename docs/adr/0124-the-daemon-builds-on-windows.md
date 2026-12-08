@@ -6,6 +6,8 @@ Amended 2026-11-24: `procgroup.Start` is gone. A bridge's pi or Ante host stays 
 
 Amended 2026-11-24: `listeners`, named among what was off on Windows, is gone on every OS (ADR 0098's amendment of the same day).
 
+Amended 2026-12-08 by [0162](0162-the-daemons-small-capabilities-on-windows.md): the keychain, keep-awake, the system's proxies, `filelock.Held` and a file's links and owner (so a save from the file viewer) now work on Windows. The rest holds.
+
 ## Context
 Windows is on the roadmap (2026-10-27). ADR 0097 put the Mac's own code behind `_darwin.go` files and ADR 0101 gave Linux its `_linux.go` ones, but the calls macOS and Linux share (process groups and signals, flock and fcntl, dup2, open(2)'s flags, a pseudo-terminal, a Unix stat) sat in files every OS compiles: both are Unix, so nothing made them split. This is Windows's first phase: `nushid` and every Go package build with `GOOS=windows`, and the daemon starts and answers its API. Making each part work there, the app, packaging and CI are later phases.
 

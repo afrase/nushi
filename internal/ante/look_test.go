@@ -210,12 +210,9 @@ func TestABurstLooksOnce(t *testing.T) {
 func TestABrokenCatalogKeepsTheLast(t *testing.T) {
 	lookAlways(t)
 	var log lockedBuffer
-	was := warnTo
-	warnTo = &log
-	t.Cleanup(func() { warnTo = was })
 	cat := newFakeCatalog()
 	cat.set(func(f *fakeCatalog) { f.providers = append(f.providers, third) })
-	c, _ := startWith(t, &antetest.Store{Home: t.TempDir()}, io.Discard, cat)
+	c, _ := startLogged(t, &antetest.Store{Home: t.TempDir()}, io.Discard, cat, &log)
 	s, err := c.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: t.TempDir()})
 	testcheck.NoErr(t, err)
 
@@ -241,10 +238,6 @@ func TestABrokenCatalogKeepsTheLast(t *testing.T) {
 // A first catalog without catalog.json is Ante's own providers: better
 // than none.
 func TestABrokenCatalogFirst(t *testing.T) {
-	var log lockedBuffer
-	was := warnTo
-	warnTo = &log
-	t.Cleanup(func() { warnTo = was })
 	cat := newFakeCatalog()
 	cat.set(func(f *fakeCatalog) { f.skipped = true })
 	c, _ := startWith(t, &antetest.Store{Home: t.TempDir()}, io.Discard, cat)

@@ -572,9 +572,7 @@ func TestNoKeepingASideChatWhileItsWorkflowRuns(t *testing.T) {
 	f := workflowChat(t, Timing{}, runningAs)
 	sideID, err := f.svc.Fork(t.Context(), f.c.id)
 	testcheck.NoErr(t, err)
-	f.svc.mu.Lock()
-	side := f.svc.chats[sideID]
-	f.svc.mu.Unlock()
+	side := f.svc.opened(sideID)
 	launchAs(side, "wf2", "task2", "wf_2")
 	eventually(t, side, side.workflowLiveLocked)
 	if _, err := f.svc.KeepSide(t.Context(), sideID); err == nil || !strings.Contains(err.Error(), "workflow") {
@@ -1042,9 +1040,7 @@ func TestWorkflowTouchedIsANewRun(t *testing.T) {
 // restart.
 func (f workflowFixture) copyHoldsNothing(t *testing.T, id string) {
 	t.Helper()
-	f.svc.mu.Lock()
-	c := f.svc.chats[id]
-	f.svc.mu.Unlock()
+	c := f.svc.opened(id)
 	c.mu.Lock()
 	it := c.itemLocked(wfCall)
 	st := c.statusLocked()
@@ -1072,9 +1068,7 @@ func TestAnArchivedSideChatHoldsNoWorkflowOfItsChat(t *testing.T) {
 	f.waitStatus(t, func(st model.Status) bool { return st.Workflows == 1 })
 	sideID, err := f.svc.Fork(t.Context(), f.c.id)
 	testcheck.NoErr(t, err)
-	f.svc.mu.Lock()
-	side := f.svc.chats[sideID]
-	f.svc.mu.Unlock()
+	side := f.svc.opened(sideID)
 	f.agent.updates = []acp.SessionUpdate{chunk("a1", "ok")}
 	turn(t, f.svc, side, "aside?")
 	id, err := f.svc.ArchiveSide(t.Context(), sideID)
@@ -1098,9 +1092,7 @@ func TestAForkHoldsNoWorkflowOfItsChat(t *testing.T) {
 		f.waitStatus(t, func(st model.Status) bool { return st.Workflows == 1 })
 		sideID, err := f.svc.Fork(t.Context(), f.c.id)
 		testcheck.NoErr(t, err)
-		f.svc.mu.Lock()
-		side := f.svc.chats[sideID]
-		f.svc.mu.Unlock()
+		side := f.svc.opened(sideID)
 		f.agent.updates = []acp.SessionUpdate{chunk("a1", "ok")}
 		turn(t, f.svc, side, "aside?")
 		id, err := f.svc.KeepSide(t.Context(), sideID)
@@ -1117,18 +1109,14 @@ func TestASideChatsOwnWorkflowEndsWhenItIsArchived(t *testing.T) {
 	turn(t, f.svc, f.c, "first")
 	sideID, err := f.svc.Fork(t.Context(), f.c.id)
 	testcheck.NoErr(t, err)
-	f.svc.mu.Lock()
-	side := f.svc.chats[sideID]
-	f.svc.mu.Unlock()
+	side := f.svc.opened(sideID)
 	f.agent.updates = []acp.SessionUpdate{chunk("a1", "ok")}
 	turn(t, f.svc, side, "aside?")
 	launchAs(side, "wf2", "task2", "wf_2")
 	eventually(t, side, side.workflowLiveLocked)
 	id, err := f.svc.ArchiveSide(t.Context(), sideID)
 	testcheck.NoErr(t, err)
-	f.svc.mu.Lock()
-	a := f.svc.chats[id]
-	f.svc.mu.Unlock()
+	a := f.svc.opened(id)
 	a.mu.Lock()
 	it, quiet := a.itemLocked("wf2"), a.quietLocked()
 	a.mu.Unlock()

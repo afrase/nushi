@@ -36,15 +36,15 @@ Start work shows on the row under the pointer and the selected one (⌘⏎), and
 Start work on an issue (its row, or Start a chat in its details) picks the folder, then opens the New chat dialog with the issue picked. Or, in the New chat dialog, press I (or ⌘V with an issue's link) and paste a link (`https://<site>/browse/ABC-12`), type a key, or search by words across your sites.
 
 - A picked issue turns on a new worktree, on a branch named after it (`ABC-12-fix-the-login`). W turns it off, B changes the branch, ⌫ clears the issue.
-- Nothing about the issue goes into the box. The chat shows the key, and the issue's details list its chats.
+- The chat opens with the issue's link (`https://<site>/browse/ABC-12`) in its box, the caret on the line under it, and nothing sent: add what you want and send it when you're ready. Only the link goes in, only once, as the chat starts (a sign-in asked for first included): never again on a reopen or a relaunch, never for a session opened from the sessions list, and never over text already in the box. GitHub's Start work puts nothing in. The chat shows the key, and the issue's details list its chats.
 
 ## The agent's tools
 
-Claude and Codex chats on an issue get four tools for it, through an MCP server of Nushi's own, which also tells the agent which issue its chat is for ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)):
+Claude, Codex, Freehand and OpenCode chats on an issue get four tools for it, through an MCP server of Nushi's own, which also tells the agent which issue its chat is for ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)):
 
 - read it;
 - comment on it;
 - list its moves;
 - move it.
 
-Never another issue, and never the token. The agents' own permission prompts ask before the tools run, and the issue view says which comments and moves were an agent's.
+Never another issue, and never the token. Claude's and Codex's own permission prompts ask before the tools run. Freehand and OpenCode ask nothing, so their chats read, comment on and move the issue unasked. The issue view says which comments and moves were an agent's.

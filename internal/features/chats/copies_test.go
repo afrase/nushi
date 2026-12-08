@@ -129,7 +129,7 @@ func TestCopyFollowsTheTranscript(t *testing.T) {
 	testcheck.NoErr(t, err)
 	agent.updates = []acp.SessionUpdate{chunk("s1", "aside")}
 	testcheck.NoErr(t, svc.Prompt(t.Context(), side, model.Message{Text: "aside?"}, SendIdle))
-	idle(t, svc.chats[side])
+	idle(t, svc.opened(side))
 	if store.Has(side) {
 		t.Error("a side chat has a copy")
 	}
@@ -227,7 +227,7 @@ func TestExpiredChatKeptForItsCopy(t *testing.T) {
 	testcheck.NoErr(t, store.Append("c", []model.Item{{ID: "item-1", Kind: model.UserMessage, Text: "one"}, {ID: "m1", Kind: model.AgentMessage, Text: "a"}}, []string{"", "item-1"}))
 
 	_, _ = svc.Get("c")
-	c := svc.chats["c"]
+	c := svc.opened("c")
 	eventually(t, c, func() bool { return c.sessionGone && !c.busyLocked() })
 	svc.work.Wait() // the expire the reopen began, done
 	if got := shown(c); got != "user:one agent:m1 notice:session_gone" {

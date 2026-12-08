@@ -49,6 +49,8 @@ type client struct {
 	// asking, when set, gets a channel for each question, which is
 	// answered once the test closes it.
 	asking chan chan struct{}
+	// answer, when set, is the answer to a form; else "Blue".
+	answer *acp.CreateElicitationResponse
 }
 
 func (c *client) SessionUpdate(_ context.Context, n *acp.SessionNotification) error {
@@ -65,12 +67,15 @@ func (c *client) RequestPermission(context.Context, *acp.RequestPermissionReques
 func (c *client) CreateElicitation(_ context.Context, r *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
 	c.mu.Lock()
 	c.forms = append(c.forms, *r)
-	asking := c.asking
+	asking, answer := c.asking, c.answer
 	c.mu.Unlock()
 	if asking != nil {
 		held := make(chan struct{})
 		asking <- held
 		<-held
+	}
+	if answer != nil {
+		return answer, nil
 	}
 	blue := "Blue"
 	return &acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{Content: map[string]acp.ElicitationContentValue{"answer": {String: &blue}}}}, nil
@@ -149,14 +154,6 @@ func startDying(t *testing.T, store *pitest.Store, log io.Writer) (c *peer, die 
 // wire too.
 func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) (c *peer, die func()) {
 	t.Helper()
-	logMu.Lock()
-	logTo = log
-	logMu.Unlock()
-	t.Cleanup(func() {
-		logMu.Lock()
-		logTo = os.Stderr
-		logMu.Unlock()
-	})
 	toBridgeR, toBridgeW := io.Pipe()
 	fromBridgeR, fromBridgeW := io.Pipe()
 	var progsMu sync.Mutex
@@ -180,7 +177,7 @@ func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) (c *peer, d
 	}
 	done := make(chan struct{})
 	go func() {
-		Serve(toBridgeR, fromBridgeW, Config{Flavor: PiG, Spawn: spawn, Dirs: Dirs{Sessions: store.Sessions}, Version: PiG.Version})
+		Serve(toBridgeR, fromBridgeW, Config{Flavor: PiG, Spawn: spawn, Dirs: Dirs{Sessions: store.Sessions}, Version: PiG.Version, ErrOut: log})
 		_ = fromBridgeW.Close()
 		close(done)
 	}()
@@ -474,7 +471,7 @@ func TestQuestionAndUnknownMessages(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	for _, want := range []string{"the program wrote a line that isn't JSON (8 bytes)", `an event the bridge doesn't know: "mystery"`, "DEBUG pi-acp: rpc prompt took="} {
+	for _, want := range []string{"the program wrote a line that isn't JSON (8 bytes)", `an event the bridge doesn't know: "mystery"`, "DEBUG pig-acp: rpc prompt took="} {
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("log lacks %q:\n%s", want, log.String())
 		}
@@ -893,7 +890,7 @@ func TestOwnVersionRunsBare(t *testing.T) {
 	bin := filepath.Join(dir, "pig")
 	testcheck.NoErr(t, os.WriteFile(bin, []byte(script), 0o700))
 	t.Setenv("FIREWORKS_API_KEY", "fw-not-a-key")
-	v, err := PiG.version(bin)
+	v, err := PiG.version(bin, logger{w: io.Discard})
 	if err != nil || v != "0.8.0" {
 		t.Fatalf("= %q, %v", v, err)
 	}

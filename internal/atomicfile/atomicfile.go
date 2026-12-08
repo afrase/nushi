@@ -52,9 +52,10 @@ type Staged struct {
 
 // Stage writes r to a new temporary file beside path (a fresh name, never
 // an existing file or symlink) with mode, on disk, and leaves path as it
-// is until Commit.
+// is until Commit. On Windows the new file takes the old one's access
+// list (createTemp).
 func Stage(path string, r io.Reader, mode os.FileMode) (*Staged, error) {
-	f, err := os.CreateTemp(filepath.Dir(path), ".nushi-*")
+	f, err := createTemp(path, mode)
 	if err != nil {
 		return nil, err
 	}
@@ -86,10 +87,11 @@ func (s *Staged) Discard() { _ = os.Remove(s.name) }
 
 // ReplaceIn is Replace for name inside root: neither it nor a folder on
 // its way can lead out of root (a link there that does is refused), so a
-// folder swapped for a link meanwhile can't send the write elsewhere.
+// folder swapped for a link meanwhile can't send the write elsewhere. On
+// Windows the new file takes the old one's access list (createIn).
 func ReplaceIn(root *os.Root, name string, data []byte, mode os.FileMode) error {
 	tmp := filepath.Join(filepath.Dir(name), ".nushi-"+rand.Text())
-	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	f, err := createIn(root, name, tmp, mode)
 	if err != nil {
 		return err
 	}

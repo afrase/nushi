@@ -27,7 +27,7 @@ func archivedSide(t *testing.T) (*Service, *fakeAgent, *chat, string) {
 	turn(t, svc, c, "one")
 	sideID, err := svc.Fork(ctx, c.id)
 	testcheck.NoErr(t, err)
-	side := svc.chats[sideID]
+	side := svc.opened(sideID)
 	agent.updates = []acp.SessionUpdate{chunk("a1", "aside")}
 	turn(t, svc, side, "aside?")
 	id, err := svc.ArchiveSide(ctx, sideID)
@@ -42,7 +42,7 @@ func archivedSide(t *testing.T) (*Service, *fakeAgent, *chat, string) {
 // named for its chat and in its color, whose session is kept.
 func TestClosingASideChatArchivesIt(t *testing.T) {
 	svc, agent, c, id := archivedSide(t)
-	a := svc.chats[id]
+	a := svc.opened(id)
 	r := a.record
 	if !r.Archived || r.ArchivedAt.IsZero() || r.Title != "Side chat of Plans" || r.Name != "" || r.Color != "teal" || r.Pin != 0 {
 		t.Errorf("archived side chat's record %+v", r)
@@ -78,7 +78,7 @@ func TestASideChatMidTurnIsArchived(t *testing.T) {
 	id, err := svc.ArchiveSide(ctx, sideID)
 	agent.release()
 	testcheck.NoErr(t, err)
-	if id == "" || !svc.chats[id].record.Archived {
+	if id == "" || !svc.opened(id).record.Archived {
 		t.Fatalf("not archived mid-turn: %q", id)
 	}
 }
@@ -108,10 +108,10 @@ func TestClosingAnEmptySideChatKeepsNothing(t *testing.T) {
 // chat's, and the archived chat goes, its session with it.
 func TestUndoBringsTheSideChatBack(t *testing.T) {
 	svc, agent, c, id := archivedSide(t)
-	archived := svc.chats[id].record.SessionID
+	archived := svc.opened(id).record.SessionID
 	sideID, err := svc.RestoreSide(context.Background(), id)
 	testcheck.NoErr(t, err)
-	side := svc.chats[sideID]
+	side := svc.opened(sideID)
 	if side == nil || side.parent != c || c.sides[sideID] != side {
 		t.Fatalf("%s isn't %s's side chat", sideID, c.id)
 	}
@@ -139,7 +139,7 @@ func TestUndoBringsTheSideChatBack(t *testing.T) {
 	// It's a side chat as any: it ends, and is archived, again.
 	again, err := svc.ArchiveSide(context.Background(), sideID)
 	testcheck.NoErr(t, err)
-	if got := describe(svc.chats[again].items); got != "user:one agent:m1 user:aside? agent:a1" {
+	if got := describe(svc.opened(again).items); got != "user:one agent:m1 user:aside? agent:a1" {
 		t.Errorf("archived again: %q", got)
 	}
 }
@@ -156,7 +156,7 @@ func TestUndoKeepsTheSideChatsModeAndPicks(t *testing.T) {
 	agent.set = nil
 	sideID, err := svc.RestoreSide(ctx, id)
 	testcheck.NoErr(t, err)
-	back := svc.chats[sideID]
+	back := svc.opened(sideID)
 	back.mu.Lock()
 	defer back.mu.Unlock()
 	if want := map[string]string{"model": "sonnet", "fast": "on"}; back.record.Mode != "default" || !maps.Equal(back.record.Picks, want) {
@@ -206,7 +206,7 @@ func TestUndoRefusedWhenItCantApply(t *testing.T) {
 	t.Run("unarchived", func(t *testing.T) {
 		svc, _, _, id := archivedSide(t)
 		testcheck.NoErr(t, svc.Archive(id, false))
-		a := svc.chats[id]
+		a := svc.opened(id)
 		idle(t, a)
 		testcheck.NoErr(t, svc.Archive(id, true))
 		refused(t, svc, id, "isn't an archived side chat")

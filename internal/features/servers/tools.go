@@ -18,8 +18,10 @@ import (
 // show, Claude desktop's names: preview_list, preview_start, preview_stop
 // and preview_logs. They name an entry of the chat's folder's launch files
 // by its name, never a command (ADR 0098's rule), and carry no annotations:
-// the harness asks before each, and the ask's card shows the command the
-// entry runs (Command).
+// a harness that asks (Claude, Codex) asks before each, and the ask's card
+// shows the command the entry runs (Command); one that never asks
+// (MCPInCode: Freehand, OpenCode) runs them unasked (ADR 0068's amendment
+// of 2026-12-08).
 
 // AgentTools is the tool set. It's made before the service, whose chats
 // take the tools, and given it with Use, before any agent can call.

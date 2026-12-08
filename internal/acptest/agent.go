@@ -1,8 +1,8 @@
 // Package acptest is a fake ACP agent for tests, shaped like Claude's
-// agent (or like omp, with Agent.Omp: omp.go; or like opencode, with
-// Agent.Opencode: opencode.go; or like agy, with Agent.Antigravity:
-// antigravity.go), behind a login with Agent.SignIn
-// (signin.go). It answers
+// agent (or like omp, with Agent.Omp: omp.go; like opencode, with
+// Agent.Opencode: opencode.go; like Freehand, with Agent.Freehand:
+// freehand.go; or like agy, with Agent.Antigravity: antigravity.go),
+// behind a login with Agent.SignIn (signin.go). It answers
 // prompts by script, keyed on the prompt's text:
 //
 //   - containing "permission": a tool call that asks permission (options
@@ -80,6 +80,7 @@ type Agent struct {
 	Pause    time.Duration
 	Omp      bool // answers as omp does (omp.go)
 	Opencode bool // answers as opencode does (opencode.go)
+	Freehand bool // answers as freehand does (freehand.go)
 	// Antigravity answers as agy does (antigravity.go).
 	Antigravity bool
 	Images      bool    // says it takes images in prompts (as plain agents don't)
@@ -200,6 +201,9 @@ func (a *Agent) noSession(id string) *rpcError {
 	}
 	if a.Opencode {
 		return &rpcError{Code: -32602, Message: "Invalid params: session not found: " + id, Data: map[string]any{"sessionId": id}}
+	}
+	if a.Freehand {
+		return &rpcError{Code: -32602, Message: "Session not found."}
 	}
 	return &rpcError{Code: -32002, Message: "Resource not found: " + id, Data: map[string]any{"uri": id}}
 }
@@ -337,6 +341,9 @@ func (a *Agent) answer(f frame) {
 		return
 	default:
 		result = map[string]any{}
+	}
+	if a.Freehand {
+		result = a.freehandAnswer(f, opened, result)
 	}
 	if a.Opencode {
 		a.opencodeAnswer(f, opened, result)

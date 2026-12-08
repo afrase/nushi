@@ -43,6 +43,7 @@ List<Agent> readyAgents() => [
             for (final scope in s['checkedScopes']! as List) scope as String,
           ],
           projectSwitchShared: s['projectSwitchShared']! as bool,
+          noSignIn: s['noSignIn']! as bool,
         ),
         _ => null,
       },

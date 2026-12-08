@@ -278,7 +278,7 @@ func TestSubagentsEndOnReopenAfterTheDaemonWent(t *testing.T) {
 	_, err = svc.Get(c.id)
 	testcheck.NoErr(t, err)
 	testcheck.NoErr(t, svc.Reopen(c.id))
-	c = svc.chats[c.id]
+	c = svc.opened(c.id)
 	eventually(t, c, func() bool { return c.agent != nil && !c.sessionOpLocked() })
 	want := map[string]model.RunState{countSlowly: "stopped", countSlowlyV2: "done", counterA: "stopped", counterB: "stopped",
 		counterC: "stopped", counterD: "stopped"}
@@ -315,7 +315,7 @@ func TestABackgroundSubagentWithNoReportStopsOnAFreshReopen(t *testing.T) {
 	_, err = svc.Get(c.id)
 	testcheck.NoErr(t, err)
 	testcheck.NoErr(t, svc.Reopen(c.id))
-	c = svc.chats[c.id]
+	c = svc.opened(c.id)
 	eventually(t, c, func() bool { return c.agent != nil && !c.sessionOpLocked() })
 	if sa := subagentOf(t, c, counterD); sa.State != model.RunStopped || sa.Session == "" {
 		t.Errorf("counter D: %+v, want stopped, from its own session", sa)

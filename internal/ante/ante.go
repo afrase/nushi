@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -75,27 +76,46 @@ func (Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slog.
 	return agentproc.Start(cmd, client, log)
 }
 
-// warnf writes a line to the bridge's stderr, which the daemon logs with
-// the chat's attributes, as any agent's stderr.
-func warnf(format string, args ...any) {
-	_, _ = fmt.Fprintf(warnTo, "ante-acp: "+format+"\n", args...)
+// warner writes the bridge's lines to its stderr, which the daemon logs
+// with the chat's attributes, as any agent's stderr: one at a time from
+// any goroutine, and none once it is closed (Serve has returned, and its
+// caller may close the writer).
+type warner struct {
+	mu sync.Mutex
+	w  io.Writer // nil: closed
 }
 
-// warnTo is where warnf writes: the bridge's stderr, a buffer in a test.
-var warnTo io.Writer = os.Stderr
+func (w *warner) printf(format string, args ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.w != nil {
+		_, _ = fmt.Fprintf(w.w, "ante-acp: "+format+"\n", args...)
+	}
+}
 
-// Main runs the bridge on stdin and stdout: the Command.
-func Main() {
-	cfg := Config{Home: Home()}
+func (w *warner) close() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.w = nil
+}
+
+// ServeBridge is the Command: it finds ante and runs the bridge for the
+// client on in and out (the process's stdin and stdout) until the client
+// goes. Its own lines and each host's stderr go to errOut (the process's
+// stderr), which the daemon logs with the chat's attributes. It has no
+// failure to return: one that stops Ante running (not installed, too old)
+// is initialize's error.
+func ServeBridge(in io.Reader, out, errOut io.Writer) {
+	cfg := Config{Home: Home(), ErrOut: errOut}
 	bin, err := binary()
 	if err == nil {
-		cfg.Version, err = version(bin)
+		cfg.Version, err = version(bin, &warner{w: errOut})
 	}
 	cfg.Problem = err
-	cfg.Spawn = bridged(bin)
+	cfg.Spawn = bridged(bin, errOut)
 	cfg.Catalog = func() ([]provider, error) { return catalog(bin) }
 	cfg.Stored = func() ([]string, error) { return stored(bin) }
-	Serve(os.Stdin, os.Stdout, cfg)
+	Serve(in, out, cfg)
 }
 
 // Home is Ante's own folder: $ANTE_HOME, else ~/.ante.
@@ -120,8 +140,9 @@ func binary() (string, error) {
 	return "", errors.New("Ante isn't installed: there's no ante on PATH or in ~/.ante/bin")
 }
 
-// version checks ante's version, refusing one older than Min.
-func version(bin string) (string, error) {
+// version checks ante's version, refusing one older than Min; one it
+// wasn't run with, it says so to warn.
+func version(bin string, warn *warner) (string, error) {
 	out, err := agentproc.Version(bin)
 	if err != nil {
 		return "", err
@@ -131,7 +152,7 @@ func version(bin string) (string, error) {
 		return "", err
 	}
 	if !slices.Contains(Tested, v) {
-		warnf("ante %s isn't one the bridge was run with: %s", v, strings.Join(Tested, ", "))
+		warn.printf("ante %s isn't one the bridge was run with: %s", v, strings.Join(Tested, ", "))
 	}
 	return v, nil
 }
@@ -210,12 +231,12 @@ func stored(bin string) ([]string, error) {
 // ForkAt says how to fork a session at a message, if the agent is the
 // bridge: its own meta, which cuts after the turn that has the message
 // (Ante forks at an input).
-func (Harness) ForkAt(init *acp.InitializeResponse) func(messageID string) map[string]any {
+func (Harness) ForkAt(init *acp.InitializeResponse) func(messageID string) meta {
 	if init.AgentInfo == nil || init.AgentInfo.Name != AgentName {
 		return nil
 	}
-	return func(messageID string) map[string]any {
-		return map[string]any{"ante": map[string]any{"afterMessage": messageID}}
+	return func(messageID string) meta {
+		return anteMeta(forkMeta{AfterMessage: messageID})
 	}
 }
 
@@ -233,7 +254,7 @@ func (Harness) Context(ctx context.Context, call func(ctx context.Context, metho
 		Limit        *int64 `json:"limit_tokens"`
 		Buffer       int64  `json:"compact_buffer_tokens"`
 	}
-	if err := call(ctx, ContextMethod, map[string]string{"sessionId": sessionID}, &r); err != nil {
+	if err := call(ctx, ContextMethod, contextParams{acp.SessionID(sessionID)}, &r); err != nil {
 		return model.ContextUsage{}, err
 	}
 	cats := []model.ContextCategory{{Name: "System prompt", Tokens: r.SystemPrompt}, {Name: "System tools", Tokens: r.SystemTools},

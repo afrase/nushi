@@ -36,6 +36,12 @@ var nushisCalls = map[string][]struct {
 		{title: "mcp__nushi__%s", meta: `{"claudeCode":{"toolName":"mcp__nushi__%s"}}`, input: `{"path":"a.html","name":"web"}`, kind: "other"},
 		{title: "mcp__nushi__%s"},
 	},
+	// opencode's direct calls, where the user's config denies its Code
+	// Mode tool; a Code Mode script isn't read (MCPInCode).
+	"opencode": {
+		{title: "nushi_%s", input: `{"path":"a.html","name":"web"}`, kind: "other"},
+		{title: "nushi_%s"},
+	},
 	"codex": {
 		{title: "mcp.nushi.%s", meta: `{"is_mcp_tool_call":true}`, input: `{"server":"nushi","tool":"%s","arguments":{"path":"a.html","name":"web"}}`, kind: "execute"},
 		{title: "mcp.nushi.%s", kind: "execute"},
@@ -47,11 +53,13 @@ var nushisCalls = map[string][]struct {
 // a show call, which must never count as the chat having written the file
 // it names (ADR 0068), and a dev server's start, only by the server and
 // tool the agent's harness reads (chats.ToolReader). So every agent with
-// ClientMCP proves here that it reads them, in each shape.
+// ClientMCP proves here that it reads them, in each shape, but one that
+// calls them from code of its own (MCPInCode), a call that names no file,
+// and has no shape of a direct call here.
 func TestAnAgentGivenNushisToolsReadsItsCalls(t *testing.T) {
 	for _, a := range All(t.TempDir()) {
 		n := a.Agent.Name
-		if !a.Harness.Info().ClientMCP {
+		if info := a.Harness.Info(); !info.ClientMCP || info.MCPInCode && len(nushisCalls[n]) == 0 {
 			continue
 		}
 		reader, ok := a.Harness.(chats.ToolReader)
@@ -128,8 +136,11 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if a.Skills == nil || a.Trust == nil || info.Resume == "" {
 			t.Errorf("%s isn't whole: %+v", n, a)
 		}
-		if takes := n == "claude" || n == "codex"; info.ClientMCP != takes {
+		if takes := n == "claude" || n == "codex" || n == "freehand" || n == "opencode"; info.ClientMCP != takes {
 			t.Errorf("%s: ClientMCP %v, want %v (ADR 0043)", n, info.ClientMCP, takes)
+		}
+		if commands := n == "freehand" || n == "opencode"; info.MCPInCode != commands {
+			t.Errorf("%s: MCPInCode %v, want %v (ADR 0068's amendment of 2026-12-08)", n, info.MCPInCode, commands)
 		}
 		// Only Ante's input takes in the cache's tokens; the rest report
 		// theirs without (docs/facts/ante.md, ADR 0136's amendment).
@@ -147,7 +158,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 			t.Errorf("%s: _meta %v, %v, %v, only Claude's sessions and opencode's initialize have any", n, info.InitMeta, info.SessionMeta, info.UltracodeMeta)
 		}
 	}
-	if !slices.Equal(names, []string{"claude", "codex", "ante", "omp", "opencode", "pi", "pig", "antigravity"}) {
+	if !slices.Equal(names, []string{"claude", "codex", "ante", "omp", "opencode", "pi", "pig", "freehand", "antigravity"}) {
 		t.Errorf("agents %v", names)
 	}
 }
@@ -207,6 +218,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, nil},
 		"pi":          {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
+		"freehand":    {[]string{"GoneReader"}, nil},
 		"antigravity": {[]string{"AskTitler", "GoneReader", "OutputReader", "ToolReader"}, nil},
 	}
 	for _, a := range All("") {
@@ -225,8 +237,9 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 var mcpShapes = map[string]model.MCPShape{
 	"claude": {Scopes: []string{"user", "project", "local"}, Switch: true, UserSwitch: model.SwitchProject, Approval: true, SSE: true,
 		Checked: []string{"plugin", "claudeai"}},
-	"ante": {Scopes: []string{"user"}},
-	"pig":  {Scopes: []string{"user", "project"}, Switch: true, UserSwitch: model.SwitchEverywhere, ProjectShared: true},
+	"ante":     {Scopes: []string{"user"}},
+	"pig":      {Scopes: []string{"user", "project"}, Switch: true, UserSwitch: model.SwitchEverywhere, ProjectShared: true},
+	"freehand": {Scopes: []string{"user"}, NoSignIn: true},
 }
 
 // What the app goes by instead of an agent's name is each agent's own:

@@ -52,6 +52,60 @@ void main() {
     expect(find.text('57%'), findsOneWidget);
   });
 
+  testWidgets('folding moves nothing at once: the rows and the card start '
+      'from where they were', (tester) async {
+    collapsedWidgets.value = {};
+    await tester.pumpWidget(
+      themed(
+        SizedBox(
+          width: 320,
+          child: PanelWidgets([
+            PanelWidget(
+              title: 'Environment',
+              // Styled as the app's summaries are: the title row keeps its
+              // height as the summary comes and goes.
+              summary: Text(
+                'harbor',
+                style: const NushiTheme(Tokens.dark).ui(Tokens.dark.textMuted),
+              ),
+              rows: const [(null, 'a row')],
+            ),
+          ]),
+        ),
+      ),
+    );
+    final card = find.ancestor(
+      of: find.text('Environment'),
+      matching: find.byWidgetPredicate(
+        (w) => w is Container && w.clipBehavior == Clip.antiAlias,
+      ),
+    );
+    final row = tester.getTopLeft(find.text('a row')).dy;
+    final foot = tester.getRect(card).bottom;
+
+    // Folding: its first frame leaves the rows and the card's foot be.
+    await tester.tap(find.text('Environment'));
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('a row')).dy, row);
+    expect(tester.getRect(card).bottom, foot);
+    // Half way, the rows have moved by less than the title's own room
+    // grows (6), not jumped by it.
+    await tester.pump(const Duration(milliseconds: 100));
+    final mid = tester.getTopLeft(find.text('a row')).dy;
+    expect(mid, greaterThan(row));
+    expect(mid, lessThan(row + 6));
+    await tester.pumpAndSettle();
+    final folded = tester.getRect(card).bottom;
+
+    // Opening: its first frame leaves the folded card as it was.
+    await tester.tap(find.text('Environment'));
+    await tester.pump();
+    expect(tester.getRect(card).bottom, folded);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('a row')).dy, row);
+    expect(tester.getRect(card).bottom, foot);
+  });
+
   testWidgets("a pressed title's fill is the card's: edge to edge, the "
       'whole card while folded', (tester) async {
     collapsedWidgets.value = {'Context'};

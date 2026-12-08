@@ -47,7 +47,8 @@ type Piped struct {
 	group  group
 	said   tail
 	exited chan struct{}
-	err    error // how it exited; set before exited closes
+	err    error  // how it exited; set before exited closes
+	how    string // and in words (endedHow); set before exited closes
 	killed chan struct{}
 	kill   sync.Once
 }
@@ -93,6 +94,9 @@ func Pipe(bin string, args []string, dir string, env []string, stderr io.Writer,
 	after := drainAfter // read here, not by the goroutine: a test sets it
 	go func() {
 		p.err = cmd.Wait()
+		if cmd.ProcessState != nil {
+			p.how = endedHow(cmd.ProcessState)
+		}
 		close(p.exited)
 		_ = p.group.Sweep() // what it left in its own group, which may hold its stdout
 		// What it wrote last is still read, unless a read waits idle: a
@@ -194,6 +198,17 @@ func (p *Piped) Kill() {
 func (p *Piped) Wait() error {
 	<-p.exited
 	return p.err
+}
+
+// How says how it ended, "exit 0" or the signal that ended it
+// ("SIGKILL"), once it has; "" while it runs.
+func (p *Piped) How() string {
+	select {
+	case <-p.exited:
+		return p.how
+	default:
+		return ""
+	}
 }
 
 // Said is the line of its stderr that says why it stopped, when it did

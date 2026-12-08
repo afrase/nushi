@@ -79,7 +79,9 @@ class _McpActionsState extends State<McpActions> {
     final t = theme.t;
     final daemon = list.daemon;
     final project = server.scope == 'project';
-    final remote = config(server)['url'] != null;
+    // A URL's server may have a sign-in to forget, unless the agent has
+    // none (Freehand's send static headers).
+    final remote = config(server)['url'] != null && !list.shape.noSignIn;
     final menu = [
       if ({'user', 'project', 'local'}.contains(server.scope)) ...[
         MenuEntry(

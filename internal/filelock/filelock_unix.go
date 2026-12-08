@@ -9,6 +9,16 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// heldAt is Held: the file opened read-only for its OS's look (held).
+func heldAt(path string) bool {
+	f, err := os.Open(path) //nolint:gosec // an agent's lock file, opened read-only
+	if err != nil {
+		return false
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	return held(f)
+}
+
 // posixHeld says fcntl's F_GETLK finds a lock on f that another process
 // holds.
 func posixHeld(f *os.File) bool {

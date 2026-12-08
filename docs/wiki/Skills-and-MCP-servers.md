@@ -5,7 +5,7 @@ A **skill** is a short set of instructions an agent picks up when a task needs i
 ## Open them
 
 - Click **Settings** at the bottom of the sidebar (or press ⌘,, or Ctrl+, on Linux), then **Skills** or **MCP servers**.
-- From a chat, open its **⋯** menu and pick **Skills…** or **MCP servers…**. The page opens on that chat's folder. **MCP servers…** shows only for Claude, Ante and PiG chats.
+- From a chat, open its **⋯** menu and pick **Skills…** or **MCP servers…**. The page opens on that chat's folder. **MCP servers…** shows only for Claude, Ante, PiG and Freehand chats.
 
 ## See an agent's skills
 
@@ -42,7 +42,7 @@ Click **New skill…**. Nushi opens a new chat with the picked agent and puts a 
 
 1. Go to **Settings › MCP servers**.
 2. Click the folder bar under the title to pick the folder.
-3. Claude's servers are grouped by where they're saved: **User** (yours, every folder), **Project** (the repository's, shared with everyone on it), **Local** (yours, this project only), **Plugins** and **claude.ai**. Ante's and PiG's servers have their own lists. PiG's are **User** (yours) and **Project** (this folder's `.pig/mcp.json`). Nushi writes PiG's files only when you change something here.
+3. Claude's servers are grouped by where they're saved: **User** (yours, every folder), **Project** (the repository's, shared with everyone on it), **Local** (yours, this project only), **Plugins** and **claude.ai**. Ante's, PiG's and Freehand's servers have their own lists. PiG's are **User** (yours) and **Project** (this folder's `.pig/mcp.json`). Nushi writes PiG's files only when you change something here.
 
 Each agent's servers sit under its own header: its icon, its name and how many servers it has. Click the header to fold that agent's servers away, and again to show them. The header stays where it is, even at the bottom of the page. Nushi remembers which agents you folded. A folded agent still shows a problem in its header, such as **1 failed**, **2 need login**, **1 waiting for approval**, **Folder not trusted** or **Couldn’t check**. In a narrow window the last ones share one pill, such as **2 more**: hover over it to see them.
 
@@ -52,9 +52,9 @@ A PiG **Project** server says **Folder not trusted** until you trust the folder 
 
 ## Add, edit or remove a server
 
-1. Click **Add server**, then pick the agent: **For Claude…**, **For Ante…** or **For PiG…**.
+1. Click **Add server**, then pick the agent: **For Claude…**, **For Ante…**, **For PiG…** or **For Freehand…**.
 2. Enter a **Name**. Pick a **Scope**: **User**, **Project** or **Local** for Claude, **User** or **Project** for PiG.
-3. Pick a **Transport**. For **stdio**, enter the **Command** and the **Arguments, one per line**. For **HTTP** or **SSE**, enter the **URL** and any **Headers**. Only Claude offers SSE. Ante sends headers only from version 0.2.15 on: on an older Ante, run `ante update` first.
+3. Pick a **Transport**. For **stdio**, enter the **Command** and the **Arguments, one per line**. For **HTTP** or **SSE**, enter the **URL** and any **Headers**. Only Claude offers SSE. Ante sends headers only from version 0.2.15 on: on an older Ante, run `ante update` first. For Freehand, Nushi changes only the servers in Freehand's `config.json`, the way Freehand's own `freehand mcp add` does.
 4. Click **Add**.
 
 Have a config to paste? Click **Edit as JSON**. To change a server later, use **⋯ › Edit…** or **⋯ › Remove…** on its row. Secret values show as ••••: they stay as they are if you change nothing else, else type them again. A server whose OAuth settings hide something says so under its URL: change it with **Edit as JSON**, where those settings are.
@@ -65,7 +65,7 @@ Claude's User, Project and Local servers have a switch marked **in this project*
 
 PiG's switches write PiG's own files, and only when you flip one. On one of your servers it's marked **in every folder**: it turns the server on or off in your own `mcp.json`, for every folder, for you only. On a Project server it's marked **in this project**: it changes the folder's `.pig/mcp.json`, which everyone on the repository shares. Hover over a switch to see the file. Where the folder's own `.pig/mcp.json` sets one of yours, its switch is greyed out and the row says so: change that file instead.
 
-Plugin servers go on and off with their plugin, under **Settings › Skills › Plugins**. Plugin servers and claude.ai connectors say **Off only with /mcp in a terminal**: Nushi can't switch them one by one. Ante has no off switch, so remove the server instead.
+Plugin servers go on and off with their plugin, under **Settings › Skills › Plugins**. Plugin servers and claude.ai connectors say **Off only with /mcp in a terminal**: Nushi can't switch them one by one. Ante and Freehand have no off switch, so remove the server instead.
 
 A running chat keeps its servers until it restarts. After a change, the chat's **MCP** widget in the details panel says **Applies when the chat restarts**. Click **Reload** there to restart the chat now.
 
@@ -76,6 +76,7 @@ A running chat keeps its servers until it restarts. After a change, the chat's *
 | Claude | Yes | Yes |
 | Ante | Yes | Yes (yours only) |
 | PiG | Yes | Yes |
+| Freehand | Yes | Yes (yours only) |
 | Codex, OpenCode, Pi, oh-my-pi | Yes | Not listed: change them with the agent itself |
 | Antigravity | Yes, with no switches | Not listed: change them with `agy mcp` |
 
@@ -83,6 +84,7 @@ A running chat keeps its servers until it restarts. After a change, the chat's *
 
 - Changed something in a terminal? Click **Refresh** on Skills or **Check again** on MCP servers.
 - A greyed-out switch is set in another file. Hover over it to see which one.
-- A server with a URL has **⋯ › Log out**, which forgets its sign-in. Ante needs 0.2.15 or later for it; an older one says to update.
-- Claude and Codex chats also get a few tools from Nushi itself, such as opening a file in the Files pane. They don't show in these lists.
+- A server with a URL has **⋯ › Log out**, which forgets its sign-in. Ante needs 0.2.15 or later for it; an older one says to update. Freehand has no sign-in, so its servers have no Log out.
+- Freehand calls MCP tools from its bash tool without asking first.
+- Claude, Codex, Freehand and OpenCode chats also get a few tools from Nushi itself, such as opening a file in the Files pane. They don't show in these lists.
 - To see which agents Nushi found, open **Settings › Agents**. [Getting started](Getting-started) walks through it.

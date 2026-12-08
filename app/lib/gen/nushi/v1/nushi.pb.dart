@@ -10234,6 +10234,7 @@ class McpShape extends $pb.GeneratedMessage {
     McpUserSwitch? userSwitch,
     $core.Iterable<$core.String>? checkedScopes,
     $core.bool? projectSwitchShared,
+    $core.bool? noSignIn,
   }) {
     final result = McpShape._();
     if (scopes != null) result.scopes.addAll(scopes);
@@ -10244,6 +10245,7 @@ class McpShape extends $pb.GeneratedMessage {
     if (checkedScopes != null) result.checkedScopes.addAll(checkedScopes);
     if (projectSwitchShared != null)
       result.projectSwitchShared = projectSwitchShared;
+    if (noSignIn != null) result.noSignIn = noSignIn;
     return result;
   }
 
@@ -10268,6 +10270,7 @@ class McpShape extends $pb.GeneratedMessage {
         enumValues: McpUserSwitch.values)
     ..pPS(6, _omitFieldNames ? '' : 'checkedScopes')
     ..aOB(7, _omitFieldNames ? '' : 'projectSwitchShared')
+    ..aOB(8, _omitFieldNames ? '' : 'noSignIn')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10358,6 +10361,18 @@ class McpShape extends $pb.GeneratedMessage {
   $core.bool hasProjectSwitchShared() => $_has(6);
   @$pb.TagNumber(7)
   void clearProjectSwitchShared() => $_clearField(7);
+
+  /// Its servers have no sign-in (Freehand's take static headers), so no
+  /// Log in or Log out is offered; false for every agent before it
+  /// (API 165).
+  @$pb.TagNumber(8)
+  $core.bool get noSignIn => $_getBF(7);
+  @$pb.TagNumber(8)
+  set noSignIn($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasNoSignIn() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearNoSignIn() => $_clearField(8);
 }
 
 class AddMcpServerRequest extends $pb.GeneratedMessage {

@@ -1,6 +1,7 @@
 package ante
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,6 +29,7 @@ type bridge struct {
 	// id; nil when this Ante can't say.
 	readStored func() ([]string, error)
 	problem    error
+	warn       *warner // the bridge's own lines
 
 	elicits atomic.Bool // the client shows forms (questions)
 
@@ -65,12 +67,18 @@ type Config struct {
 	// Problem, if set, is why Ante can't run (not installed, too old):
 	// initialize fails with it.
 	Problem error
+	// ErrOut takes the bridge's own lines (its process's stderr) until
+	// Serve returns; nil: they go nowhere.
+	ErrOut io.Writer
 }
 
 // Serve runs the bridge on r and w (the client's) until the client goes,
-// then stops every host.
+// then stops every host. Once it has returned, nothing the bridge started
+// writes to cfg.ErrOut.
 func Serve(r io.Reader, w io.Writer, cfg Config) {
-	b := &bridge{spawn: cfg.Spawn, home: cfg.Home, version: cfg.Version, readCat: cfg.Catalog, readStored: cfg.Stored, problem: cfg.Problem, sessions: map[string]*session{}}
+	warn := &warner{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}
+	defer warn.close()
+	b := &bridge{spawn: cfg.Spawn, home: cfg.Home, version: cfg.Version, readCat: cfg.Catalog, readStored: cfg.Stored, problem: cfg.Problem, warn: warn, sessions: map[string]*session{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	b.ctx = ctx
@@ -151,7 +159,7 @@ func (b *bridge) Initialize(_ context.Context, req *acp.InitializeRequest) (*acp
 }
 
 func (b *bridge) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
-	return b.open(ctx, req.Cwd, map[string]any{"StartSession": map[string]any{"cwd": req.Cwd}}, false)
+	return b.open(ctx, req.Cwd, startSession{sessionIn{Cwd: req.Cwd}}, false)
 }
 
 func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
@@ -169,9 +177,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 }
 
 func (b *bridge) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
-	ante, _ := req.Meta["ante"].(map[string]any)
-	after, _ := ante["afterMessage"].(string)
-	return b.fork(ctx, req.SessionID, req.Cwd, after)
+	return b.fork(ctx, req.SessionID, req.Cwd, readMeta[forkMeta](req.Meta).AfterMessage)
 }
 
 func (b *bridge) ListSessions(_ context.Context, req *acp.ListSessionsRequest) (*acp.ListSessionsResponse, error) {
@@ -277,9 +283,7 @@ func (b *bridge) ExtMethod(ctx context.Context, method string, params json.RawMe
 		}
 		return steering.Response{Outcome: outcome}, nil
 	case ContextMethod:
-		var req struct {
-			SessionID acp.SessionID `json:"sessionId"`
-		}
+		var req contextParams
 		if err := json.Unmarshal(params, &req); err != nil {
 			return nil, &acp.Error{Code: acp.ErrorCodeInvalidParams, Message: err.Error()}
 		}
@@ -287,7 +291,7 @@ func (b *bridge) ExtMethod(ctx context.Context, method string, params json.RawMe
 		if err != nil {
 			return nil, err
 		}
-		ev, err := s.await(ctx, "ContextReport", "ContextReport")
+		ev, err := s.await(ctx, opContextReport, "ContextReport")
 		return ev.Payload, err
 	}
 	return b.UnimplementedAgent.ExtMethod(ctx, method, params)
@@ -296,6 +300,11 @@ func (b *bridge) ExtMethod(ctx context.Context, method string, params json.RawMe
 // ContextMethod is the bridge's extension that says what fills a session's
 // context: Ante's ContextReport, as Ante sends it.
 const ContextMethod = "_ante/context"
+
+// contextParams are ContextMethod's: the session asked about.
+type contextParams struct {
+	SessionID acp.SessionID `json:"sessionId"`
+}
 
 // AgentName is the bridge's name in its initialize answer.
 const AgentName = "nushi-ante"

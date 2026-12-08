@@ -47,11 +47,11 @@ func TestSideChatKeepsToItself(t *testing.T) {
 	}
 	// Kept in the chat's record while open, so a restart brings it back
 	// (side_kept.go), and so not among the sessions to delete.
-	if p := svc.chats[id]; p.record.Side == nil || p.record.Side.SessionID != "fork1" || len(p.record.Throwaway) != 0 {
+	if p := svc.opened(id); p.record.Side == nil || p.record.Side.SessionID != "fork1" || len(p.record.Throwaway) != 0 {
 		t.Errorf("the chat doesn't keep its side chat while it's open: %+v, %v", p.record.Side, p.record.Throwaway)
 	}
 	// Asked something, it isn't stored either; closed mid-turn, the turn stops.
-	sideChat := svc.chats[side]
+	sideChat := svc.opened(side)
 	agent.gate = make(chan struct{})
 	if err := svc.Prompt(t.Context(), side, model.Message{Text: "aside?"}, SendIdle); err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestClosingASideChatGivesUpOnASilentDelete(t *testing.T) {
 		if took := time.Since(begun); took != throwAwayWait {
 			t.Errorf("CloseSide gave up on the silent delete after %s", took)
 		}
-		c := svc.chats[id]
+		c := svc.opened(id)
 		pass(redelete)
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -245,7 +245,7 @@ func TestASideChatsTurnStopsWithItsChatsAgent(t *testing.T) {
 	id := startChat(t, svc, t.TempDir()).id
 	side, err := svc.Fork(ctx, id)
 	testcheck.NoErr(t, err)
-	sideChat := svc.chats[side]
+	sideChat := svc.opened(side)
 	agent.gate = make(chan struct{})
 	testcheck.NoErr(t, svc.Prompt(t.Context(), side, model.Message{Text: "aside?"}, SendIdle))
 	eventually(t, sideChat, func() bool { return !sideChat.started.IsZero() })

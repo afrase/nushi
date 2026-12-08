@@ -139,8 +139,18 @@ func (s step) apply(b []byte) ([]byte, error) {
 	}
 	v := &o.Members[i].Value
 	lead := b[lineStart(b, o.Members[i].Name.StartOffset):o.Members[i].Name.StartOffset]
-	lines := blank(lead) && bytes.ContainsRune(b[v.StartOffset:v.EndOffset], '\n')
+	// A member on its own line keeps its value on lines when it was, and
+	// an empty list or object filled goes on lines, as an indenting
+	// writer (Python's json.dumps, JSON.stringify) puts every one that
+	// isn't empty.
+	old := bytes.TrimSpace(b[v.StartOffset:v.EndOffset])
+	lines := blank(lead) && (bytes.ContainsRune(old, '\n') || emptyBrackets(old))
 	return splice(b, cut{at: v.StartOffset, del: v.EndOffset - v.StartOffset, ins: written(s.value, b, string(lead), lines)}), nil
+}
+
+// emptyBrackets says v is [] or {}, blanks inside or none.
+func emptyBrackets(v []byte) bool {
+	return len(v) >= 2 && (v[0] == '[' && v[len(v)-1] == ']' || v[0] == '{' && v[len(v)-1] == '}') && blank(bytes.TrimSpace(v[1:len(v)-1]))
 }
 
 // member is obj's member called key, an object's.

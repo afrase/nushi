@@ -14,6 +14,13 @@ type HarnessInfo struct {
 	// ClientMCP says it takes the MCP servers a client names in session/new,
 	// so its chats get Nushi's tools (ADR 0043).
 	ClientMCP bool
+	// MCPInCode says it calls a client's MCP tools from code of its own,
+	// a shell command (Freehand's `freehand mcp call`) or a script
+	// (opencode's Code Mode `execute`): one call that may make several and
+	// names no file. Such a call can't be read
+	// as one of Nushi's tools, so its chats get them with no ToolReader
+	// that reads them (ADR 0068's amendment of 2026-12-08).
+	MCPInCode bool
 	// DeleteArchives says its session/delete archives a session rather
 	// than deleting it.
 	DeleteArchives bool
@@ -64,15 +71,15 @@ type HarnessInfo struct {
 	// (docs/facts/claude.md). The notice of such tasks says so only then.
 	TellsUnfinished bool
 	// InitMeta is its _meta beyond ACP in initialize's client capabilities.
-	InitMeta map[string]any
+	InitMeta Meta
 	// SessionMeta is its _meta beyond ACP in session/new, session/load and
 	// session/fork.
-	SessionMeta map[string]any
+	SessionMeta Meta
 	// UltracodeMeta joins SessionMeta (merged, key by key) in the sessions
 	// of a chat with Ultracode on: the agent's standing multi-agent
 	// workflows (Claude Code's ultracode). Nil when the agent has none: the
 	// chat then has no Ultracode option.
-	UltracodeMeta map[string]any
+	UltracodeMeta Meta
 	// Moves says a chat's session can move to another folder: the agent's
 	// session/fork with the new folder as its cwd finds the session
 	// wherever it is (Claude's Go agent in any folder's history, Codex by

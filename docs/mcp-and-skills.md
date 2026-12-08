@@ -2,11 +2,11 @@
 
 ## MCP servers
 
-Settings › MCP servers (also a chat's ⋯ › MCP servers…, or the palette) lists the servers Claude, Ante and PiG use in a folder, by scope, each with its state.
+Settings › MCP servers (also a chat's ⋯ › MCP servers…, or the palette) lists the servers Claude, Ante, PiG and Freehand use in a folder, by scope, each with its state.
 
 Each agent's servers are under a header of its own: its mark, its name and a summary at the end ("2 servers", "None", or nothing while the first check runs), with each problem in a pill of its state's colour, what failed first ("Couldn’t check", "1 failed", "2 need login", "1 waiting for approval", "Folder not trusted"). Where they don't all fit, the count goes first, then the last pills into one saying how many more ("2 more"), which names them on hover. A click on the header folds that agent's groups away, the header staying under the pointer (at the page's end the room left stays, blank, until you scroll up); the app remembers which agents are folded (`mcpFolded` in `app.json`), and the summary stays the same folded, so a failure still shows. With only one agent on the page its header stays but doesn't fold.
 
-**Switches.** Claude's user, project and local servers each have a switch, "in this project" (PiG's are below; Ante has none):
+**Switches.** Claude's user, project and local servers each have a switch, "in this project" (PiG's are below; Ante and Freehand have none):
 
 - A **project** server's switch approves or rejects its `.mcp.json` entry, in the project's `.claude/settings.local.json`.
 - A **user or local** server is turned off as `/mcp` does it in a terminal, by Claude itself, so the terminal sees it too ([ADR 0050](adr/0050-mcp-servers-off-through-claudes-own-toggle.md)).
@@ -31,9 +31,18 @@ A server that's off stays listed, dimmed. A running chat keeps its servers until
 - **Check again** runs `pig mcp list --json` in the folder, which starts every server. **Log in** and **⋯ › Log out** run `pig mcp login` and `pig mcp logout`; PiG keeps the token.
 - A change applies to new PiG sessions, or a running chat's Reload.
 
+**Freehand's servers** are listed under Freehand (Add server ▾ › For Freehand…) ([ADR 0163](adr/0163-freehands-mcp-servers-in-its-config.md), [facts](facts/freehand.md)):
+
+- Yours only, since Freehand reads no project's. They're kept in `~/.freehand/config.json` (or `$FREEHAND_HOME`). Add, Edit and Remove change only its `mcp_servers`, as `freehand mcp add` and `freehand mcp remove` do: under Freehand's own lock, the rest of the file as it was, in Freehand's format. Nushi doesn't run Freehand's add, which would put a server's tokens on its command line.
+- stdio or HTTP; Freehand doesn't speak SSE. A key the form doesn't show (`"persistent": true`, a `cwd` added by hand) stays through an edit; change it in Edit as JSON.
+- No switch, since Freehand has no off: remove one instead. No sign-in: an HTTP server takes static headers, and `${NAME}` in an env or header value is filled in from the environment at each call, by Freehand.
+- **Check again** runs `freehand mcp tools <name> --json` for each server, which starts it or posts to its URL and stops it again. A persistent server shows "Not checked", with the reason under its row: a check would leave Freehand's background process running.
+- Freehand calls MCP tools from its `bash` tool, without asking first.
+- A change applies to new Freehand sessions, or a running chat's Reload.
+
 **The other agents' servers** aren't listed: change them with the agent itself (`agy mcp` for Antigravity).
 
-**Nushi's own tools** (`show`, the previews, a Jira issue's, and as a beta `chats_list` and `chat_read`, which read your other chats) come through an MCP server Nushi hands the agent with each session. Claude and Codex chats get them. Ante, oh-my-pi, Pi and PiG take no servers from a client. OpenCode takes them, but calls their tools from a script in one tool call, asking nothing and showing each call only at the end, so Nushi hands it none ([ADR 0068](adr/0068-an-agent-opens-a-preview.md)). Antigravity gets none either: how agy 1.5.25 takes a client's servers hasn't been seen.
+**Nushi's own tools** (`show`, the previews, a Jira issue's, and as a beta `chats_list` and `chat_read`, which read your other chats) come through an MCP server Nushi hands the agent with each session. Claude, Codex, Freehand and OpenCode chats get them. Freehand calls them from its `bash` tool (`freehand mcp call nushi show …`) and asks nothing, as for every command: the call shows as that command, and a page it shows opens unasked ([ADR 0068](adr/0068-an-agent-opens-a-preview.md)). OpenCode calls them from a script in one tool call (`execute`), asking nothing and showing each call only at the end. Ante, oh-my-pi, Pi and PiG take no servers from a client. Antigravity gets none: how agy takes a client's servers hasn't been seen.
 
 ## Skills
 
@@ -51,11 +60,12 @@ Settings › Skills (or ⋯ › Skills…, which opens that chat's agent) lists 
 | PiG | "in your settings" or "in .pig/settings.json" |
 | Ante, oh-my-pi | "by name, everywhere" |
 | OpenCode | "in your OpenCode config" (a `skill.use` deny in your `opencode.json`, by name, everywhere) |
+| Freehand | no switch (Freehand has no setting to turn a skill off) |
 | Antigravity | No switch: agy has none for one skill, only exclude patterns in a `skills.json` |
 
 OpenCode reads some policies before your config's, and the earliest decides: those in the system's config folder, in an MDM profile, or in a config your sign-in delivers (your organization's). An allow there keeps a skill loading though Nushi shows it as off.
 
-**Shared** is `.agents/skills` (the project's, as the agents walk it) and `~/.agents/skills`, which Codex, Pi, PiG, oh-my-pi, Ante and OpenCode read; Antigravity reads the project's.
+**Shared** is `.agents/skills` (the project's, as the agents walk it) and `~/.agents/skills`, which Codex, Pi, PiG, oh-my-pi, Ante and OpenCode read; Antigravity reads the project's (Freehand reads the project's `.agents/skills` in the repository root and the chat's folder once trusted, not `~/.agents/skills`).
 
 - Each shared skill says which agents load it ("Off for Codex", "PiG loads it once the folder is trusted"); its switch is the picked agent's.
 - Claude doesn't read `.agents/skills` yet. A shared skill's ⋯ › Link for Claude… makes `.claude/skills/<name>`, a relative link to it, so Claude loads it too. Where the link can't be made (`.claude/skills` has that name already, a broken link included, or the skill isn't a folder right in the shared folder: OpenCode's one-file skills and groups) it shows greyed out with the reason as its tooltip, which Not read by Claude shows too; Delete… refused shows the same way. An older daemon gives no reason, and the rows are left out.

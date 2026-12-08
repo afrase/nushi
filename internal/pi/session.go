@@ -278,7 +278,7 @@ func (s *session) handle(ev event) {
 			go s.ask(r)
 		}
 	case "extension_error", "error":
-		warnf("%s", ev.Raw)
+		s.b.log.warnf("%s", ev.Raw)
 	case "compaction_start", "compaction_end":
 		out = s.compactionLocked(ev.Type, ev.Raw)
 	case "entry_appended": // an extension's own entry, maybe its todo list
@@ -292,7 +292,7 @@ func (s *session) handle(ev event) {
 	case "agent_end", "turn_start", "turn_end", "queue_update", "auto_retry_start", "auto_retry_end", "bash_execution_update",
 		"summarization_retry_scheduled", "summarization_retry_attempt_start", "summarization_retry_finished":
 	default:
-		warnf("an event the bridge doesn't know: %q", ev.Type)
+		s.b.log.warnf("an event the bridge doesn't know: %q", ev.Type)
 	}
 	s.mu.Unlock()
 	for _, u := range out {
@@ -419,7 +419,7 @@ func (s *session) prompt(ctx context.Context, text string, images []image) (*acp
 		// pi's answer is waited for even once the prompt is answered (a
 		// Stop ends its ctx): it says pi has taken it (take), which a
 		// Stop's abort waits for.
-		after, err := s.p.callWritten(context.WithoutCancel(ctx), map[string]any{"type": "prompt", "message": text, "images": images}, &r, t.wrote)
+		after, err := s.p.callWritten(context.WithoutCancel(ctx), promptCmd{Images: images, Message: text}, &r, t.wrote)
 		t.take()
 		s.mu.Lock()
 		for s.handled < after { // the events pi sent first, before the turn ends
@@ -539,10 +539,10 @@ func (s *session) cancel(seq uint64) {
 			(*hold)()
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), wait)
-		after, err := s.p.callWritten(ctx, map[string]any{"type": "abort"}, nil, s.abortSent) // a dead pi has no run to abort
+		after, err := s.p.callWritten(ctx, abortCmd, nil, s.abortSent) // a dead pi has no run to abort
 		cancel()
 		if errors.Is(err, context.DeadlineExceeded) { // its pump ends the turn as pi goes
-			warnf("the program answered no Stop in %s, so it is killed", wait)
+			s.b.log.warnf("the program answered no Stop in %s, so it is killed", wait)
 			s.killed.Store(true)
 			s.p.kill()
 			return
