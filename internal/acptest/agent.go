@@ -1,6 +1,7 @@
 // Package acptest is a fake ACP agent for tests, shaped like Claude's
 // agent (or like omp, with Agent.Omp: omp.go; or like opencode, with
-// Agent.Opencode: opencode.go), behind a login with Agent.SignIn
+// Agent.Opencode: opencode.go; or like agy, with Agent.Antigravity:
+// antigravity.go), behind a login with Agent.SignIn
 // (signin.go). It answers
 // prompts by script, keyed on the prompt's text:
 //
@@ -77,10 +78,12 @@ import (
 type Agent struct {
 	History  *History
 	Pause    time.Duration
-	Omp      bool    // answers as omp does (omp.go)
-	Opencode bool    // answers as opencode does (opencode.go)
-	Images   bool    // says it takes images in prompts (as plain agents don't)
-	SignIn   *SignIn // when set, it takes no session until signed in (signin.go)
+	Omp      bool // answers as omp does (omp.go)
+	Opencode bool // answers as opencode does (opencode.go)
+	// Antigravity answers as agy does (antigravity.go).
+	Antigravity bool
+	Images      bool    // says it takes images in prompts (as plain agents don't)
+	SignIn      *SignIn // when set, it takes no session until signed in (signin.go)
 	// For the log: what it writes to its stderr, how long session/load
 	// takes, and whether it reopens a session it doesn't know (as if
 	// another process had kept it), replaying nothing.
@@ -104,6 +107,7 @@ type Agent struct {
 	spent        map[string]float64 // each session's cost so far in this process, for "usage"
 	tasks        map[string]task    // the tasks it runs in the background, by id (_session/stopTask)
 	served       chan struct{}      // closed once Serve's input has ended
+	agyState     *agyState          // agy's options and sign-in, this process's (antigravity.go)
 }
 
 // task is a background task's session and the call that started it.
@@ -191,6 +195,9 @@ func (a *Agent) fail(f frame, msg string) {
 // answers (docs/facts/claude.md); opencode's is invalid params with the
 // id (docs/facts/opencode.md).
 func (a *Agent) noSession(id string) *rpcError {
+	if a.Antigravity {
+		return &rpcError{Code: -32002, Message: "Session not found: " + id}
+	}
 	if a.Opencode {
 		return &rpcError{Code: -32602, Message: "Invalid params: session not found: " + id, Data: map[string]any{"sessionId": id}}
 	}
@@ -212,6 +219,9 @@ func (a *Agent) request(method string, params any) json.RawMessage {
 	a.mu.Lock()
 	a.nextID++
 	id := json.RawMessage(strconv.Itoa(a.nextID))
+	if a.Antigravity { // agy's ids are strings
+		id = json.RawMessage(strconv.Quote(string(id)))
+	}
 	a.pending[string(id)] = ch
 	a.mu.Unlock()
 	a.send(frame{ID: id, Method: method, Params: p})
@@ -290,6 +300,9 @@ func (a *Agent) answer(f frame) {
 	case "session/load":
 		time.Sleep(a.LoadDelay)
 		updates, ok := a.History.get(p.Cwd, p.SessionID)
+		if a.Antigravity {
+			updates, ok = a.History.agyLoad(p.SessionID)
+		}
 		if !ok && !a.LoadAny {
 			a.send(frame{ID: f.ID, Error: a.noSession(p.SessionID)})
 			return
@@ -329,6 +342,10 @@ func (a *Agent) answer(f frame) {
 		a.opencodeAnswer(f, opened, result)
 		return
 	}
+	if a.Antigravity {
+		a.antigravityAnswer(f, opened, result)
+		return
+	}
 	r, _ := json.Marshal(result)
 	a.send(frame{ID: f.ID, Result: r})
 }
@@ -341,7 +358,7 @@ func (a *Agent) say(session, text string) {
 // and for "usage" the turn's tokens.
 func (a *Agent) promptAnswer(session string, blocks []string) map[string]any {
 	answer := map[string]any{"stopReason": a.prompt(session, blocks)}
-	if strings.Contains(strings.Join(blocks, "\n"), "usage") {
+	if a.Antigravity || strings.Contains(strings.Join(blocks, "\n"), "usage") {
 		answer["usage"] = map[string]any{"totalTokens": 100, "inputTokens": 10, "outputTokens": 20, "cachedReadTokens": 30, "cachedWriteTokens": 40}
 	}
 	return answer
@@ -371,6 +388,9 @@ func (a *Agent) prompt(session string, blocks []string) string { //nolint:gocogn
 		}
 	}
 	if stop := a.opencodeScript(session, text); stop != "" {
+		return stop
+	}
+	if stop := a.antigravityScript(session, text); stop != "" {
 		return stop
 	}
 	switch {

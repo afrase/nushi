@@ -1,0 +1,183 @@
+package acptest
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"path/filepath"
+	"strings"
+)
+
+// agy's turns, as antigravity.go's comment says.
+
+// antigravityScript plays the prompts agy has its own script for, and
+// returns the turn's stop reason, "" for the plain agent's script. The
+// answer's usage is added by antigravityAnswer's caller (promptAnswer).
+func (a *Agent) antigravityScript(session, text string) string {
+	if !a.Antigravity {
+		return ""
+	}
+	s := a.agy()
+	s.mu.Lock()
+	first := !s.titled[session]
+	s.titled[session] = true
+	s.mu.Unlock()
+	switch {
+	case strings.Contains(text, "permission"):
+		a.agyPermission(session) // a denial ends the turn at once, as an answer does
+	case strings.Contains(text, "question"):
+		a.agyQuestion(session)
+	case strings.Contains(text, "read"):
+		a.mu.Lock()
+		path := filepath.Join(a.cwds[session], "notes.txt")
+		a.mu.Unlock()
+		rel, _ := filepath.Rel(agyDir, path)
+		out := "Showing lines 1-1 of 1\n1: alpha line one"
+		a.agyCall(session, "read_file", "read", "File "+rel, map[string]any{"AbsolutePath": path}, path, "completed", out, out)
+		a.say(session, "Read it.")
+	case strings.Contains(text, "steps"):
+		a.agyCall(session, "update_steps", "other", "Run update_steps", map[string]any{"steps": []map[string]any{
+			{"title": "Read the notes", "status": "done"}, {"title": "Edit the notes", "status": "in_progress"}}}, "", "completed", "", nil)
+		a.say(session, "Steps set.")
+	default:
+		a.say(session, "You said: "+text)
+	}
+	a.update(session, map[string]any{"sessionUpdate": "usage_update", "used": 1250, "size": 1048576})
+	if first {
+		line, _, _ := strings.Cut(text, "\n")
+		a.update(session, map[string]any{"sessionUpdate": "session_info_update", "title": line})
+	}
+	return "end_turn"
+}
+
+// agyCall plays a call that doesn't ask, as agy sends it: in_progress,
+// then its end state, which is all its history keeps.
+func (a *Agent) agyCall(session, name, kind, title string, input map[string]any, path, status, text string, raw any) {
+	id := a.agyID()
+	call := agyToolCall(id, name, kind, title, input, path)
+	call["sessionUpdate"], call["status"] = "tool_call", "in_progress"
+	a.live(session, call)
+	a.agyEnd(session, call, status, text, raw)
+}
+
+// agyEnd ends a call: the update live, and the history's one tool_call.
+func (a *Agent) agyEnd(session string, call map[string]any, status, text string, raw any) {
+	call["status"] = status
+	if text != "" {
+		call["content"] = []map[string]any{{"type": "content", "content": map[string]any{"type": "text", "text": text}}}
+	}
+	if raw != nil {
+		call["rawOutput"] = raw
+	}
+	call["sessionUpdate"] = "tool_call_update"
+	a.live(session, call)
+	call["sessionUpdate"] = "tool_call"
+	a.mu.Lock()
+	cwd := a.cwds[session]
+	a.mu.Unlock()
+	a.History.add(cwd, session, call)
+}
+
+// agyToolCall is a call as agy repeats it in each update.
+func agyToolCall(id, name, kind, title string, input map[string]any, path string) map[string]any {
+	call := map[string]any{"toolCallId": id, "name": name, "args": input, "kind": kind, "title": title, "rawInput": input}
+	if path != "" {
+		call["locations"] = []map[string]any{{"path": path}}
+	}
+	return call
+}
+
+func (a *Agent) agyID() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.calls++
+	return fmt.Sprintf("0000000%d-agy0-4000-8000-000000000000", a.calls)
+}
+
+// agyAsk asks the client for call, as agy does: in_progress, pending,
+// then the request (its toolCall the call, pending), whose answer is
+// returned.
+func (a *Agent) agyAsk(session string, call map[string]any, method string, params map[string]any) json.RawMessage {
+	call["sessionUpdate"], call["status"] = "tool_call", "in_progress"
+	a.live(session, call)
+	call["sessionUpdate"], call["status"] = "tool_call_update", "pending"
+	a.live(session, call)
+	asked := maps.Clone(call)
+	asked["sessionUpdate"] = "tool_call"
+	params["sessionId"] = session
+	if method == "session/request_permission" {
+		params["toolCall"] = asked
+	}
+	res := a.request(method, params)
+	call["sessionUpdate"], call["status"] = "tool_call_update", "in_progress"
+	a.live(session, call)
+	return res
+}
+
+// agyPermission plays run_command asking first. A deny, or a cancelled
+// answer, fails the call and ends the turn at once.
+func (a *Agent) agyPermission(session string) {
+	input := map[string]any{"CommandLine": "touch made.txt"}
+	call := agyToolCall(a.agyID(), "run_command", "execute", "touch made.txt", input, "")
+	res := a.agyAsk(session, call, "session/request_permission", map[string]any{"options": []map[string]any{
+		{"optionId": "allow", "name": "Allow", "kind": "allow_once"}, {"optionId": "deny", "name": "Deny", "kind": "reject_once"}}})
+	var r struct {
+		Outcome struct{ Outcome, OptionID string } `json:"outcome"`
+	}
+	_ = json.Unmarshal(res, &r)
+	if r.Outcome.Outcome != "selected" || r.Outcome.OptionID != "allow" {
+		denied := "permission check failed for command \"touch made.txt\": user denied permission to run command"
+		a.agyEnd(session, call, "failed", denied, denied)
+		return
+	}
+	a.agyEnd(session, call, "completed", "Command exited with code 0.\n\nNo output from the command.", map[string]any{"output": "", "exit_code": 0})
+	a.say(session, "Permission: "+r.Outcome.OptionID)
+}
+
+// agyQuestion plays ask_question with two questions, and says what agy's
+// model got: each pick's title with the "Other" text after it, or "User
+// Skipped" for a declined or cancelled form.
+func (a *Agent) agyQuestion(session string) {
+	call := agyToolCall(a.agyID(), "ask_question", "other", "Run ask_question", map[string]any{}, "")
+	colours := []map[string]any{{"const": "1", "title": "(Recommended) Red"}, {"const": "2", "title": "Blue"}}
+	sizes := []map[string]any{{"const": "1", "title": "Small"}, {"const": "2", "title": "Large"}}
+	res := a.agyAsk(session, call, "elicitation/create", map[string]any{"toolCallId": call["toolCallId"], "mode": "form", "message": "The agent has 2 questions.",
+		"requestedSchema": map[string]any{"type": "object", "properties": map[string]any{
+			"q1":       map[string]any{"type": "string", "title": "Which colour?", "oneOf": colours},
+			"q1_other": map[string]any{"type": "string", "title": "Other", "description": "Optional free-form answer to: Which colour?"},
+			"q2":       map[string]any{"type": "array", "title": "Which sizes?", "items": map[string]any{"anyOf": sizes}},
+			"q2_other": map[string]any{"type": "string", "title": "Other", "description": "Optional free-form answer to: Which sizes?"},
+		}}})
+	var r struct {
+		Action  string         `json:"action"`
+		Content map[string]any `json:"content"`
+	}
+	_ = json.Unmarshal(res, &r)
+	answer := func(n string, choices []map[string]any) string {
+		if r.Action != "accept" {
+			return "User Skipped"
+		}
+		var picked []string
+		titleOf := func(v any) {
+			for _, c := range choices {
+				if c["const"] == v {
+					picked = append(picked, c["title"].(string))
+				}
+			}
+		}
+		switch v := r.Content["q"+n].(type) {
+		case string:
+			titleOf(v)
+		case []any:
+			for _, x := range v {
+				titleOf(x)
+			}
+		}
+		if other, _ := r.Content["q"+n+"_other"].(string); other != "" {
+			picked = append(picked, other)
+		}
+		return strings.Join(picked, ", ")
+	}
+	a.agyEnd(session, call, "completed", "", nil)
+	a.say(session, "A1: "+answer("1", colours)+"\nA2: "+answer("2", sizes))
+}

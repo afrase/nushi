@@ -49,7 +49,7 @@ var signInMethods = []map[string]any{
 // is behind a login.
 func (a *Agent) withSignIn(result any) any {
 	if m, ok := result.(map[string]any); ok && a.SignIn != nil {
-		m["authMethods"] = signInMethods
+		m["authMethods"] = a.methods()
 	}
 	return result
 }
@@ -58,10 +58,12 @@ func (a *Agent) withSignIn(result any) any {
 // or a session/new or load while the agent isn't signed in (Authentication
 // required), and says whether it did.
 func (a *Agent) signInAnswered(f frame) bool {
+	gated := f.Method == "session/new" || f.Method == "session/load" || a.Antigravity && f.Method == "session/list"
 	switch {
+	case f.Method == "authenticate" && a.Antigravity && a.agyAuthenticate(f):
 	case f.Method == "authenticate":
 		go a.authenticate(f) // it waits, as a login does
-	case f.Method != "session/new" && f.Method != "session/load", a.SignIn == nil, a.SignIn.SignedIn():
+	case !gated, a.SignIn == nil, a.SignIn.SignedIn(), a.agyKeyed():
 		return false
 	default:
 		a.send(frame{ID: f.ID, Error: &rpcError{Code: -32000, Message: "Authentication required"}})
@@ -78,7 +80,7 @@ func (a *Agent) authenticate(f frame) {
 	_ = json.Unmarshal(f.Params, &req)
 	s := a.SignIn
 	known := false
-	for _, m := range signInMethods {
+	for _, m := range a.methods() {
 		known = known || m["id"] == req.MethodID
 	}
 	if s == nil || !known {
@@ -103,4 +105,12 @@ func (a *Agent) authenticate(f frame) {
 			s.Ended <- struct{}{}
 		}
 	}
+}
+
+// methods are the auth methods it advertises: agy's, or codex-acp's.
+func (a *Agent) methods() []map[string]any {
+	if a.Antigravity {
+		return agyMethods
+	}
+	return signInMethods
 }
