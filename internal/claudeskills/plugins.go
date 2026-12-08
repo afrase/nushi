@@ -18,6 +18,7 @@ import (
 	"github.com/afrase/nushi/internal/jsonsettings"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/procgroup"
+	"github.com/afrase/nushi/internal/realpath"
 )
 
 // plugin is an installed plugin and its skills.
@@ -138,7 +139,7 @@ func (p *plugin) folders(kind string, named json.RawMessage) []string {
 	}
 	for _, rel := range paths {
 		dir := filepath.Join(p.Path, rel)
-		if inside(p.Path, dir) && !slices.Contains(dirs, dir) {
+		if realpath.Under(dir, p.Path) && !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}
 	}
@@ -155,12 +156,6 @@ func count(dir string) int {
 		}
 	}
 	return n
-}
-
-// inside says path is root or under it, by name.
-func inside(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../") && !filepath.IsAbs(rel)
 }
 
 // maxSaid is the most of what `claude plugin` prints on stderr that is

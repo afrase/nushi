@@ -151,12 +151,9 @@ func betweenSkills(path string, places, others []string) bool {
 	return err == nil && inAny(path, places) && !inAny(path, others) && inAny(to, places)
 }
 
-// inAny says whether path is one of places or lies inside one.
+// inAny says whether path is one of places or lies inside one, by name.
 func inAny(path string, places []string) bool {
-	return slices.ContainsFunc(places, func(place string) bool {
-		rel, err := filepath.Rel(place, path)
-		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-	})
+	return slices.ContainsFunc(places, func(place string) bool { return realpath.Under(path, place) })
 }
 
 // upToRoot is dir and every folder above it, / first: opencode's walk
