@@ -158,9 +158,7 @@ func TestOwnDataFolderRefusesAnotherAccountsEntry(t *testing.T) {
 func TestOwnDataFolderNamesNoOwner(t *testing.T) {
 	sd, err := windows.NewSecurityDescriptor()
 	testcheck.NoErr(t, err)
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
-	testcheck.NoErr(t, err)
-	err = ownedByMe(sd, `E:\nd`, user.User.Sid)
+	err = ownedByMe(sd, `E:\nd`)
 	if err == nil || err.Error() != `E:\nd names no owner, so Nushi can't tell it is yours` {
 		t.Errorf("got %v", err)
 	}
