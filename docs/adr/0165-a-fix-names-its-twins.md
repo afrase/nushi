@@ -3,7 +3,7 @@
 Status: accepted, 2026-12-08; proposed in pull request 163.
 
 ## Context
-Some logic is copied on purpose and stays copied: each agent's bridge, each config format's writer, GitHub's and Jira's clients, a Windows guard and its sibling, a rule the app and the daemon both keep. The 2026-12-08 review found that a fix tends to land in the copy where the bug was seen and nowhere else: Ante never got Pi's handling of a dead program, Pi never got Ante's Stop that interrupts only its own turn, jsonsettings was hardened and the TOML, YAML and JSONC writers were not, cmd/nushid's Windows owner check missed regularfile's nil-owner guard. A rule in AGENTS.md alone did not stop it.
+Some logic is copied on purpose and stays copied: each agent's bridge, each agent's MCP writer, GitHub's and Jira's clients, a rule the app and the daemon both keep. The 2026-12-08 review found that a fix tends to land in the copy where the bug was seen and nowhere else: Ante never got Pi's handling of a dead program, Pi never got Ante's Stop that interrupts only its own turn, jsonsettings was hardened and the TOML, YAML and JSONC writers were not, cmd/nushid's Windows owner check missed regularfile's nil-owner guard. A rule in AGENTS.md alone did not stop it.
 
 ## Decision
 - **A list of named groups.** `tools/twins/twins.txt` holds each group as its siblings' files and the declarations in them (a Go name or `Type.method`, a Dart top-level name, a Makefile target), with a `seen:` line for the commit or review item that shows the drift or the rule written down as shared. A group earns its place by evidence.
@@ -12,7 +12,7 @@ Some logic is copied on purpose and stays copied: each agent's bridge, each conf
 - **The escape** is the one line, which a reviewer reads. Nothing else switches the check off.
 
 ## Measured
-Judged commit by commit against today's list, 12 of main's last 300 commits would have stopped, and 46 of the last 3000. A `per-os` family (every `_darwin.go`, `_linux.go`, `_windows.go` and `_unix.go` of one stem) was tried and dropped: it raised the 3000 to 69, 23 of them stopped on it alone, nearly all platform-only by design, and it missed the Windows owner drift it cited, which a named pair catches.
+Judged commit by commit against the list of 2026-12-08, 17 of main's last 300 commits would have stopped (the review's own fixes among them) and 45 of the last 3000. A `per-os` family (every `_darwin.go`, `_linux.go`, `_windows.go` and `_unix.go` of one stem) was tried and dropped: on the first list it raised the 3000 from 46 to 69, 23 of them stopped on it alone, nearly all platform-only by design, and it missed the Windows owner drift it cited, which a named pair caught. Groups whose copies became one piece of code (the config writers, the capped writers, others' text, the Windows owner check) left the list.
 
 ## Consequences
 - A fix to one copy costs one line in a commit message, or the fix in every copy.

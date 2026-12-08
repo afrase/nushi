@@ -48,13 +48,6 @@ bridge-stderr: a bridge writes its own stderr lines one at a time from any gorou
   pi: internal/pi/pi.go out out.Write out.close logger logger.warnf logger.debugf logger.printf
   freehand: internal/freehand/child.go warner warner.printf warner.last
 
-config-write: an agent's config file is written under one lock, a read-only file, a link to nothing, a loop or a link out of the folder refused in plain words, and an unchanged file left unwritten, whatever its format
-  seen: 97e1e896f hardened jsonsettings for every agent; the TOML, YAML and JSONC switches still call atomicfile.Rewrite without any of it (2026-12-08 review, item 3)
-  json: internal/jsonsettings/jsonsettings.go Edit EditIndented EditIn SetKeyIn writeIn linked resolved writable readOnly plain loop outOfFolder
-  toml: internal/codexskills/config.go setOn errUnsafe
-  yaml: internal/ompskills/config.go setDisabled errUnsafe
-  jsonc: internal/opencodeskills/switch.go setDenied rewrite
-
 settings-links: a project's settings file reached through a link is written by one rule for every agent: followed while it stays inside the folder
   seen: 97e1e896f let EditIn follow a link that stays inside the folder; Claude's and Pi's older refusals of any link stayed, so PiG's two switches disagree (2026-12-08 review, agent config finding 2)
   json: internal/jsonsettings/jsonsettings.go EditIn linked
@@ -78,23 +71,6 @@ outside-errors: a refusal from GitHub or Jira reaches the log by its status only
   github: internal/api/logs.go loggable
   github: internal/githubapi/client.go APIError.Error APIError.Logged refusal Client.failure
   jira: internal/jiracloud/client.go Client.failure
-
-outside-text: text other people wrote, GitHub's or Jira's, is cleaned of control and format characters and bounded before it reaches an agent
-  seen: GitHub's fields are cleaned at decode (the 2026-11-22 review's batch 2); Jira's go into jira_issue's text raw (2026-12-08 review, item 5)
-  github: internal/githubapi/plain.go plain text.UnmarshalJSON shown
-  jira: internal/features/jira/issue_text.go Service.issueText
-
-capped-output: a writer that keeps a command's first bytes says whether it cut, and its Write always returns len(p) and nil, so the command's output is drained
-  seen: Freehand's limitedWriter returns a short count with a nil error, so exec stops copying (2026-12-08 review, item 6)
-  pigmcp: internal/pigmcp/pigmcp.go capped capped.Write capped.String
-  git: internal/git/read.go capped capped.Write
-  shellenv: internal/shellenv/read_unix.go limited limited.Write
-  freehand: internal/freehand/models.go limitedWriter limitedWriter.Write
-
-windows-owner: on Windows a file is mine when its owner SID is my token's user or an owner group of mine, and a missing owner is no one's
-  seen: f48b47da9 (PR #159) gave regularfile's copy the nil-owner guard and not cmd/nushid's (2026-12-08 review, item 8)
-  regularfile: internal/regularfile/owner_windows.go ownedByMe isMe
-  dataaccess: cmd/nushid/dataaccess_windows.go ownedByMe ownerGroup
 
 lint-os: make's lint for another system runs golangci-lint alone, which builds and vets
   seen: 1f16ba56e dropped go build and go vet from lint-linux, not from lint-windows (2026-12-08 review, item 8)
