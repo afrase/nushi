@@ -8,11 +8,12 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 
 ### Masking secrets in MCP config
 
-Claude's, Ante's and PiG's MCP configs hold secrets in clear. The daemon masks them before they leave it; a secret no rule recognizes still shows.
+Claude's, Ante's, PiG's and Freehand's MCP configs hold secrets in clear. The daemon masks them before they leave it; a secret no rule recognizes still shows.
 
 - **Reads:** Claude's config.
 - **Reads:** Ante's `$ANTE_HOME/settings.json`.
 - **Reads:** PiG's `mcp.json` in its agent folder, and a folder's own `.pig/mcp.json`.
+- **Reads:** Freehand's `$FREEHAND_HOME/config.json`.
 - **Sends:** the server list to the Mac's app or a paired device, masked.
 - **Limits:**
   - Env values are masked.
@@ -23,7 +24,7 @@ Claude's, Ante's and PiG's MCP configs hold secrets in clear. The daemon masks t
   - `internal/secrets`' token shapes are masked anywhere in the command, its arguments or the URL.
   - PiG: an OAuth client's `clientSecret` is masked.
   - PiG: its `callbackUrl` and `authServerMetadataUrl` are masked as a server's URL.
-  - Ante's and PiG's configs are masked the same way as Claude's.
+  - Ante's, PiG's and Freehand's configs are masked the same way as Claude's.
 - **Not covered:**
   - What none of those rules recognizes shows.
   - The value of a flag or variable whose whole name is only a count of tokens, a tokenizer or a key's path shows.
@@ -56,7 +57,7 @@ A server check, its error, or a failed sign-in can print a secret. These words g
 
 ### Who may change MCP servers
 
-A change writes an agent's config for a server it runs as you. So only the Mac's app may make one. This holds for every agent: Claude, Ante and PiG alike.
+A change writes an agent's config for a server it runs as you. So only the Mac's app may make one. This holds for every agent: Claude, Ante, PiG and Freehand alike.
 
 - **Limits:**
   - Adding, editing, removing and switching a server are `macOnly`: the Mac's app's alone.
@@ -114,6 +115,40 @@ Ante's settings hold secrets in clear too, masked the same way. Nushi writes Ant
   - Ante opens the browser, listens on a local port and keeps the token in its own files. Nushi never reads them.
   - Only the Mac's app can start a sign-in, as for Claude's.
 - **See:** [ADR 0058](../adr/0058-antes-mcp-servers-in-its-settings.md), [`internal/antemcp`](../../internal/antemcp/).
+
+### Freehand's MCP servers
+
+Nushi reads Freehand's server list and runs Freehand's own commands to change and check it, so the Mac's app can add a server Freehand runs as you. Nushi never writes Freehand's file.
+
+- **Reads:** `mcp_servers` of `$FREEHAND_HOME/config.json`, a regular file of at most 64 MiB, a link followed. A file that isn't JSON is refused.
+- **Runs:** Add and Edit run `freehand mcp add NAME`, with `--env=K=V`, `--persistent`, `--` and the command, or `--url=URL` and `--header=K=V`.
+- **Runs:** Remove runs `freehand mcp remove NAME`.
+- **Runs:** Check runs `freehand mcp tools NAME --json --timeout 15` for each server, four at a time. That starts a command's server or posts to its URL.
+- **Runs:** opening the page runs the check.
+- **Limits:**
+  - Each runs as the chats' `freehand`, with their environment, without `FREEHAND_SESSION`.
+  - `FREEHAND_HOME` is set to the folder Nushi reads.
+  - Each runs in an empty temporary folder, removed after. So it reads nothing of a chat's folder.
+  - It isn't gated by the trust card, since it runs in that empty folder.
+  - Each is bound to its process group: a change at most 30 s, a check at most 45 s a server.
+  - Freehand itself writes `config.json`, under its own lock and atomically.
+  - A name sent to change must be letters, digits, `-` and `_`, not starting with `-`; a new one starts with a letter or digit.
+  - The name goes as one argument, never after `--`. A listed name starting with `-` isn't checked.
+  - Values go in the `--x=` form, so one starting with `-` isn't read as an option.
+  - Refused before anything runs: a key Freehand's add can't write, SSE, a pair name that is empty or holds `=`, a line end in a header, NUL anywhere.
+  - A new name already in the file is refused, since Freehand's add would replace it.
+  - Nushi's own changes run one at a time.
+  - Freehand's stdout is dropped. Its stderr is read through a 64 KiB limit.
+  - A failed change shows Freehand's last line, without the server's env and header values, then through `internal/secrets`' text mask.
+  - A check's words lose that server's env and header values first, then go through the mask above.
+  - Values of fewer than 4 characters aren't taken out of those words.
+  - A persistent server isn't checked. Freehand would start a background process outside the check's process group.
+  - Nushi never logs a server's config, its values or Freehand's words.
+- **Not covered:**
+  - Env and header values are on `freehand mcp add`'s command line, Freehand's own interface. Other processes of the same user can read them while it runs.
+  - A check's server runs as you, as a chat's would, with what its command does.
+  - Freehand reads the list before its lock, so a change made at the same moment in a terminal or Freehand's browser settings can lose one of the two.
+- **See:** [ADR 0162](../adr/0162-freehands-mcp-servers-through-its-own-command.md), [`internal/freehandmcp`](../../internal/freehandmcp/), [facts](../facts/freehand.md).
 
 ### Claude: adding, removing and signing in
 
