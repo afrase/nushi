@@ -1,6 +1,7 @@
 package ante
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,6 +29,7 @@ type bridge struct {
 	// id; nil when this Ante can't say.
 	readStored func() ([]string, error)
 	problem    error
+	warn       *warner // the bridge's own lines
 
 	elicits atomic.Bool // the client shows forms (questions)
 
@@ -65,12 +67,18 @@ type Config struct {
 	// Problem, if set, is why Ante can't run (not installed, too old):
 	// initialize fails with it.
 	Problem error
+	// ErrOut takes the bridge's own lines (its process's stderr) until
+	// Serve returns; nil: they go nowhere.
+	ErrOut io.Writer
 }
 
 // Serve runs the bridge on r and w (the client's) until the client goes,
-// then stops every host.
+// then stops every host. Once it has returned, nothing the bridge started
+// writes to cfg.ErrOut.
 func Serve(r io.Reader, w io.Writer, cfg Config) {
-	b := &bridge{spawn: cfg.Spawn, home: cfg.Home, version: cfg.Version, readCat: cfg.Catalog, readStored: cfg.Stored, problem: cfg.Problem, sessions: map[string]*session{}}
+	warn := &warner{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}
+	defer warn.close()
+	b := &bridge{spawn: cfg.Spawn, home: cfg.Home, version: cfg.Version, readCat: cfg.Catalog, readStored: cfg.Stored, problem: cfg.Problem, warn: warn, sessions: map[string]*session{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	b.ctx = ctx

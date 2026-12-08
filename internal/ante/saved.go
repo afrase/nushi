@@ -29,7 +29,7 @@ func (b *bridge) open(ctx context.Context, cwd string, o op, replay bool) (*acp.
 	// so a change goes to the sessions open already, not to this one before
 	// the answer that names it.
 	b.look()
-	h, err := startHost(b.spawn, cwd)
+	h, err := startHost(b.spawn, cwd, b.warn)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't start ante: %w", err)
 	}
@@ -171,7 +171,7 @@ func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string
 	}
 	src, err := b.session(from)
 	if err != nil { // not open here: open it, unseen
-		h, err := startHost(b.spawn, cwd)
+		h, err := startHost(b.spawn, cwd, b.warn)
 		if err != nil {
 			return nil, fmt.Errorf("couldn't start ante: %w", err)
 		}

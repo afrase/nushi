@@ -56,7 +56,8 @@ func CheckMCP(ctx context.Context, spawn Spawn) (map[string]string, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir) //nolint:errcheck // a temp folder
-	h, err := startHost(spawn, dir)
+	// The check runs in the daemon: its reader's lines go to the daemon's log.
+	h, err := startHost(spawn, dir, &warner{w: os.Stderr})
 	if err != nil {
 		return nil, err
 	}

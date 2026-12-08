@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -75,15 +76,28 @@ func (Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slog.
 	return agentproc.Start(cmd, client, log)
 }
 
-// warnf writes a line to the bridge's stderr, which the daemon logs with
-// the chat's attributes, as any agent's stderr.
-func warnf(format string, args ...any) {
-	_, _ = fmt.Fprintf(warnTo, "ante-acp: "+format+"\n", args...)
+// warner writes the bridge's lines to its stderr, which the daemon logs
+// with the chat's attributes, as any agent's stderr: one at a time from
+// any goroutine, and none once it is closed (Serve has returned, and its
+// caller may close the writer).
+type warner struct {
+	mu sync.Mutex
+	w  io.Writer // nil: closed
 }
 
-// warnTo is where warnf writes: the bridge's stderr (ServeBridge's
-// errOut), a buffer in a test.
-var warnTo io.Writer = os.Stderr
+func (w *warner) printf(format string, args ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.w != nil {
+		_, _ = fmt.Fprintf(w.w, "ante-acp: "+format+"\n", args...)
+	}
+}
+
+func (w *warner) close() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.w = nil
+}
 
 // ServeBridge is the Command: it finds ante and runs the bridge for the
 // client on in and out (the process's stdin and stdout) until the client
@@ -92,11 +106,10 @@ var warnTo io.Writer = os.Stderr
 // failure to return: one that stops Ante running (not installed, too old)
 // is initialize's error.
 func ServeBridge(in io.Reader, out, errOut io.Writer) {
-	warnTo = errOut
-	cfg := Config{Home: Home()}
+	cfg := Config{Home: Home(), ErrOut: errOut}
 	bin, err := binary()
 	if err == nil {
-		cfg.Version, err = version(bin)
+		cfg.Version, err = version(bin, &warner{w: errOut})
 	}
 	cfg.Problem = err
 	cfg.Spawn = bridged(bin, errOut)
@@ -127,8 +140,9 @@ func binary() (string, error) {
 	return "", errors.New("Ante isn't installed: there's no ante on PATH or in ~/.ante/bin")
 }
 
-// version checks ante's version, refusing one older than Min.
-func version(bin string) (string, error) {
+// version checks ante's version, refusing one older than Min; one it
+// wasn't run with, it says so to warn.
+func version(bin string, warn *warner) (string, error) {
 	out, err := agentproc.Version(bin)
 	if err != nil {
 		return "", err
@@ -138,7 +152,7 @@ func version(bin string) (string, error) {
 		return "", err
 	}
 	if !slices.Contains(Tested, v) {
-		warnf("ante %s isn't one the bridge was run with: %s", v, strings.Join(Tested, ", "))
+		warn.printf("ante %s isn't one the bridge was run with: %s", v, strings.Join(Tested, ", "))
 	}
 	return v, nil
 }

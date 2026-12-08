@@ -143,6 +143,12 @@ func startOn(t *testing.T, store *antetest.Store, wire io.Writer) (c *peer, die 
 // startWith is startOn on cat's catalog and stored credentials.
 func startWith(t *testing.T, store *antetest.Store, wire io.Writer, cat *fakeCatalog) (c *peer, die func()) {
 	t.Helper()
+	return startLogged(t, store, wire, cat, io.Discard)
+}
+
+// startLogged is startWith with the bridge's own lines to errOut.
+func startLogged(t *testing.T, store *antetest.Store, wire io.Writer, cat *fakeCatalog, errOut io.Writer) (c *peer, die func()) {
+	t.Helper()
 	toBridgeR, toBridgeW := io.Pipe()
 	fromBridgeR, fromBridgeW := io.Pipe()
 	var hostsMu sync.Mutex
@@ -166,7 +172,7 @@ func startWith(t *testing.T, store *antetest.Store, wire io.Writer, cat *fakeCat
 	}
 	done := make(chan struct{})
 	go func() {
-		Serve(toBridgeR, fromBridgeW, Config{Spawn: spawn, Home: store.Home, Version: "0.2.14", Catalog: cat.read, Stored: cat.readStored})
+		Serve(toBridgeR, fromBridgeW, Config{Spawn: spawn, Home: store.Home, Version: "0.2.14", Catalog: cat.read, Stored: cat.readStored, ErrOut: errOut})
 		_ = fromBridgeW.Close()
 		close(done)
 	}()

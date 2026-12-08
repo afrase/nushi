@@ -184,28 +184,29 @@ func (s *session) subagentLog(ev event) []event {
 	if !isSubagentID(p.Result.SessionID) {
 		logs, _ := filepath.Glob(filepath.Join(sessions, s.id, "subagents", "*", "events.jsonl"))
 		for _, path := range logs {
-			if log := readLog(path); launchedBy(log, p.ID) {
+			if log := readLog(path, s.b.warn); launchedBy(log, p.ID) {
 				return log
 			}
 		}
 		return nil
 	}
-	if log := readLog(filepath.Join(sessions, s.id, "subagents", p.Result.SessionID, "events.jsonl")); log != nil {
+	if log := readLog(filepath.Join(sessions, s.id, "subagents", p.Result.SessionID, "events.jsonl"), s.b.warn); log != nil {
 		return log
 	}
 	logs, _ := filepath.Glob(filepath.Join(sessions, "*", "subagents", p.Result.SessionID, "events.jsonl"))
 	if len(logs) == 0 {
 		return nil
 	}
-	return readLog(logs[0])
+	return readLog(logs[0], s.b.warn)
 }
 
-// readLog reads a saved event log; nil if it can't.
-func readLog(path string) []event {
+// readLog reads a saved event log; nil if it can't, which it says to warn
+// unless the log isn't there.
+func readLog(path string, warn *warner) []event {
 	raw, err := regularfile.Read(path, maxSubagentLog)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			warnf("couldn't read a subagent's log: %v", err)
+			warn.printf("couldn't read a subagent's log: %v", err)
 		}
 		return nil
 	}

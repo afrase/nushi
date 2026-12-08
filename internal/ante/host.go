@@ -22,6 +22,7 @@ type host struct {
 	in     io.WriteCloser
 	kill   func()
 	said   func() string // what it last wrote to stderr; nil: not kept
+	warn   *warner       // its reader's lines
 	events chan event    // closed when the host's output ends
 	exited chan struct{} // closed after events
 
@@ -37,12 +38,12 @@ type event struct {
 	Parent  string
 }
 
-func startHost(spawn Spawn, cwd string) (*host, error) {
+func startHost(spawn Spawn, cwd string, warn *warner) (*host, error) {
 	p, err := spawn(cwd)
 	if err != nil {
 		return nil, err
 	}
-	h := &host{in: p.In, kill: p.Kill, said: p.Said, events: make(chan event, 256), exited: make(chan struct{})}
+	h := &host{in: p.In, kill: p.Kill, said: p.Said, warn: warn, events: make(chan event, 256), exited: make(chan struct{})}
 	go h.read(p.Out)
 	return h, nil
 }
@@ -60,7 +61,7 @@ func (h *host) read(out io.Reader) {
 		}
 	}
 	if err := r.Err(); err != nil {
-		warnf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
+		h.warn.printf("stopped reading Ante's host: %v", err) // bufio.Scanner: token too long
 		h.kill()
 	}
 }
