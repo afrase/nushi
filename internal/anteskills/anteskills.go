@@ -146,9 +146,9 @@ func (Ante) List(_ context.Context, folder string) (model.Skills, error) {
 // it out; refused where a project's file or skills: false decides.
 func (a Ante) SetSkillOn(ctx context.Context, folder, source, name string, on bool) error {
 	l, _ := a.List(ctx, folder)
-	s, ok := l.Find(source, name)
-	if !ok {
-		return fmt.Errorf("Ante has no %s skill %q here", source, name)
+	s, err := l.Switch("Ante", source, name)
+	if err != nil {
+		return err
 	}
 	if set := s.SetIn; set != "" {
 		return fmt.Errorf("it's off in %s; change it there", set)

@@ -159,6 +159,17 @@ func TestSetSkillOn(t *testing.T) {
 	if b, _ := os.ReadFile(cfg); string(b) != odd {
 		t.Errorf("changed: %s", b)
 	}
+	// A config.yml that doesn't read: the list says why, and nothing is
+	// written.
+	broken := "disabledExtensions: [\n"
+	testcheck.Write(t, cfg, broken)
+	l, _ := OMP{}.List(ctx, deeper)
+	if err := (OMP{}).SetSkillOn(ctx, deeper, "shared", "everyday", false); l.NoSwitch == "" || err == nil || err.Error() != l.NoSwitch {
+		t.Errorf("a broken config.yml: no switch %q, %v", l.NoSwitch, err)
+	}
+	if b, _ := os.ReadFile(cfg); string(b) != broken {
+		t.Errorf("a broken config.yml was written: %s", b)
+	}
 }
 
 // A config.yml you locked, or a link of yours to nothing, is refused in

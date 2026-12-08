@@ -124,6 +124,12 @@ func TestListReadsEachRoot(t *testing.T) {
 	if got, _ := (Codex{}).List(context.Background(), deeper); got.NoSwitch == "" {
 		t.Error("a broken config.toml: switches offered")
 	}
+	if err := (Codex{}).SetSkillOn(context.Background(), deeper, "user", "mine", false); err == nil {
+		t.Error("a broken config.toml: switched")
+	}
+	if b, _ := os.ReadFile(filepath.Join(codexHome, "config.toml")); string(b) != "[[skills.config]\n" {
+		t.Errorf("a broken config.toml was written: %s", b)
+	}
 }
 
 // trashOwn moves one of Codex's own skills to the Trash, as the Skills

@@ -126,9 +126,9 @@ func (OMP) List(_ context.Context, folder string) (model.Skills, error) {
 // taking it out; refused where a pattern or the project's config decides.
 func (o OMP) SetSkillOn(ctx context.Context, folder, source, name string, on bool) error {
 	l, _ := o.List(ctx, folder)
-	s, ok := l.Find(source, name)
-	if !ok {
-		return fmt.Errorf("omp has no %s skill %q here", source, name)
+	s, err := l.Switch("omp", source, name)
+	if err != nil {
+		return err
 	}
 	if set := s.SetIn; set != "" {
 		return fmt.Errorf("it's off in %s; change it there", set)

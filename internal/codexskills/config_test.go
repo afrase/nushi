@@ -88,19 +88,21 @@ func TestSetSkillOnRefusesWhatItCantEdit(t *testing.T) {
 	skill(t, filepath.Join(top, ".agents", "skills"), "release", "")
 	file := filepath.Join(top, ".agents", "skills", "release", "SKILL.md")
 	cfg := filepath.Join(codexHome, "config.toml")
+	const unsafe = "change it in config.toml"
 	for _, c := range []struct {
 		text string
 		on   bool
+		want string
 	}{
-		{"[skills]\nconfig = [{ name = \"x\", enabled = false }]\n", false}, // an inline array: [[skills.config]] can't follow
-		{"skills = { config = [] }\n", false},
-		{"[[skills.config]]\npath = '''\n" + file + "'''\nenabled = false\n", true}, // a value Nushi doesn't read
-		{"not toml = = \n", true},
+		{"[skills]\nconfig = [{ name = \"x\", enabled = false }]\n", false, unsafe}, // an inline array: [[skills.config]] can't follow
+		{"skills = { config = [] }\n", false, unsafe},
+		{"[[skills.config]]\npath = '''\n" + file + "'''\nenabled = false\n", true, unsafe}, // a value Nushi doesn't read
+		{"not toml = = \n", true, "Codex's config.toml doesn't read"},                       // the list's why: no switch
 	} {
 		text := c.text
 		testcheck.Write(t, cfg, text)
 		err := (Codex{}).SetSkillOn(context.Background(), deeper, "shared", "release", c.on)
-		if err == nil || !strings.Contains(err.Error(), "change it in config.toml") {
+		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: %v", text, err)
 		}
 		if got := read(t, cfg); got != text {

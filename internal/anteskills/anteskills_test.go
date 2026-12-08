@@ -86,6 +86,19 @@ func TestListAndSwitch(t *testing.T) {
 	if err := (Ante{}).SetSkillOn(ctx, folder, "shared", "release", true); err != nil {
 		t.Fatal(err)
 	}
+	// A project settings file that doesn't read: the list says why, and
+	// yours isn't written.
+	const broken = `{"exclude_skills": [`
+	testcheck.Write(t, filepath.Join(top, ".ante", "settings.json"), broken)
+	before, _ := os.ReadFile(filepath.Join(anteHome, "settings.json"))
+	l, _ = Ante{}.List(ctx, folder)
+	if err := (Ante{}).SetSkillOn(ctx, folder, "shared", "release", false); l.NoSwitch == "" || err == nil || err.Error() != l.NoSwitch {
+		t.Errorf("a broken project file: no switch %q, %v", l.NoSwitch, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(anteHome, "settings.json")); string(b) != string(before) {
+		t.Errorf("settings written past a broken project file: %s", b)
+	}
+	testcheck.Write(t, filepath.Join(top, ".ante", "settings.json"), `{"exclude_skills": ["proj"]}`)
 	// A linked .agents is left out.
 	if err := os.RemoveAll(filepath.Join(folder, ".agents")); err != nil {
 		t.Fatal(err)

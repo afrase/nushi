@@ -205,6 +205,22 @@ func TestSetSkillOn(t *testing.T) {
 	}
 }
 
+// Your settings.json that doesn't read: the list says why, and the
+// folder's file isn't written, as your patterns there are unknown.
+func TestSetSkillOnRefusedPastYourBrokenSettings(t *testing.T) {
+	agent, top, deeper := setup(t)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+top+`": true}`)
+	testcheck.Write(t, filepath.Join(agent, "settings.json"), `{"skills": [`)
+	ctx := context.Background()
+	l, _ := skills.List(ctx, deeper)
+	if err := skills.SetSkillOn(ctx, deeper, "shared", "release", false); l.NoSwitch == "" || err == nil || err.Error() != l.NoSwitch {
+		t.Errorf("no switch %q, %v", l.NoSwitch, err)
+	}
+	if _, err := os.Lstat(filepath.Join(deeper, ".pi", "settings.json")); err == nil {
+		t.Error("the folder's settings.json was written")
+	}
+}
+
 // PiG reads the same rules from its own folders and variable.
 func TestPiGHasItsOwnFolders(t *testing.T) {
 	agent, home, repo := t.TempDir(), t.TempDir(), realpath.Of(t.TempDir())

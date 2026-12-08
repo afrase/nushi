@@ -41,12 +41,10 @@ func entry(id string) string {
 // global config file doesn't read.
 func (o OpenCode) SetSkillOn(ctx context.Context, folder, source, name string, on bool) error {
 	l, _ := o.List(ctx, folder)
-	s, ok := l.Find(source, name)
+	s, err := l.Switch("opencode", source, name)
 	switch {
-	case !ok:
-		return fmt.Errorf("opencode has no %s skill %q here", source, name)
-	case l.NoSwitch != "":
-		return errors.New(l.NoSwitch)
+	case err != nil:
+		return err
 	case s.SetIn != "":
 		return fmt.Errorf("it's off in %s; change it there", s.SetIn)
 	case (s.State == "off") != on:

@@ -171,9 +171,9 @@ func (k Skills) List(_ context.Context, folder string) (model.Skills, error) {
 // doesn't load (the folder isn't trusted), and where a "!" entry decides.
 func (k Skills) SetSkillOn(ctx context.Context, folder, source, name string, on bool) error {
 	l, _ := k.List(ctx, folder)
-	s, ok := l.Find(source, name)
-	if !ok {
-		return fmt.Errorf("%s has no %s skill %q here", k.Title, source, name)
+	s, err := l.Switch(k.Title, source, name)
+	if err != nil {
+		return err
 	}
 	switch {
 	case s.State == "untrusted":

@@ -24,7 +24,6 @@ package codexskills
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -98,10 +97,7 @@ func skillFile(dir string) string { return realpath.Of(filepath.Join(dir, "SKILL
 // find is folder's skill of source and name, as listed.
 func (c Codex) find(ctx context.Context, folder, source, name string) (model.Skill, error) {
 	l, _ := c.List(ctx, folder)
-	if s, ok := l.Find(source, name); ok {
-		return s, nil
-	}
-	return model.Skill{}, fmt.Errorf("Codex has no %s skill %q here", source, name)
+	return l.Switch("Codex", source, name)
 }
 
 // SetSkillOn turns a skill off with a [[skills.config]] entry for its
