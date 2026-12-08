@@ -3,6 +3,8 @@ package chats
 import (
 	"cmp"
 	"time"
+
+	"github.com/afrase/nushi/internal/agentproc"
 )
 
 // Timing is how long the service waits and how often it looks
@@ -11,8 +13,8 @@ import (
 // so no package state changes under one that's running.
 type Timing struct {
 	// StopGrace is how long a stopping agent gets to end a turn, and then
-	// its sessions (5 s): more than a bridge gives its own program
-	// (agentproc.StopGrace), so a bridge ends that first.
+	// its sessions (agentproc.DaemonStopGrace): more than a bridge gives
+	// its own program (agentproc.StopGrace), so a bridge ends that first.
 	StopGrace time.Duration
 	// WorkflowPoll is how often a running workflow's files are read (a
 	// second; ADR 0127).
@@ -62,5 +64,5 @@ func (t Timing) sidesAfter(f func()) *time.Timer {
 	return after(cmp.Or(t.SidesGrace, 2*time.Minute), f)
 }
 
-func (t Timing) stopGrace() time.Duration    { return cmp.Or(t.StopGrace, 5*time.Second) }
+func (t Timing) stopGrace() time.Duration    { return cmp.Or(t.StopGrace, agentproc.DaemonStopGrace) }
 func (t Timing) workflowPoll() time.Duration { return cmp.Or(t.WorkflowPoll, time.Second) }

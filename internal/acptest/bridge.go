@@ -12,6 +12,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -40,9 +41,9 @@ type Bridge struct {
 }
 
 // daemonWait is how long the daemon gives a bridge it stops before it
-// kills the bridge's process group (chats' Timing.StopGrace): the bridge
-// must have ended its programs and returned by then.
-const daemonWait = 5 * time.Second
+// kills the bridge's process group: the bridge must have ended its
+// programs and returned by then.
+const daemonWait = agentproc.DaemonStopGrace
 
 // rounds is how many prompts each get a Stop right behind them.
 const rounds = 30

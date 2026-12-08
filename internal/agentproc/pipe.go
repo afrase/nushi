@@ -23,10 +23,16 @@ const waitDelay = time.Second
 
 // StopGrace is how long a bridge gives the program it runs (Ante's host,
 // pi, `freehand acp`) to end once asked, before it kills it: less than
-// the 5 s the daemon gives the bridge itself (chats' Timing.StopGrace,
-// Agent.Stop), so the bridge ends its program, gently if it can, and
+// DaemonStopGrace, so the bridge ends its program, gently if it can, and
 // returns before the daemon kills the bridge's process group.
 const StopGrace = 3 * time.Second
+
+// DaemonStopGrace is how long the daemon gives an agent it stops (a
+// bridge included) before it kills the agent's process group: chats'
+// Timing.StopGrace by default, Agent.Stop's grace. One constant, so a
+// bridge's tests (acptest.BridgeLifecycle) hold the bridge to the wait
+// the daemon really gives it.
+const DaemonStopGrace = 5 * time.Second
 
 // Program is a program a bridge talks to (Ante's host, pi): its stdin and
 // stdout, a way to kill it, and the last of what it wrote to stderr (nil:
