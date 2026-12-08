@@ -165,7 +165,7 @@ func (s *session) pump() {
 	s.mu.Unlock()
 	close(s.ended)
 	if end {
-		s.b.end()
+		s.b.end(stopped)
 	}
 }
 

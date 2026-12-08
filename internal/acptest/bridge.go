@@ -59,7 +59,9 @@ const rounds = 30
 //     turn runs;
 //   - the program dying mid-turn ends that turn with an error, and the
 //     next prompt then runs on the session opened again, or the bridge
-//     ends (Serve returns) so the daemon opens the chat again;
+//     ends (Serve returns) so the daemon opens the chat again, its last
+//     line, which the chat shows as why its agent quit, saying how a
+//     program of its own (Pids) ended;
 //   - the client leaving mid-turn ends the bridge within the daemon's
 //     wait;
 //   - the client leaving between turns ends it too.
@@ -113,6 +115,9 @@ func BridgeLifecycle(t *testing.T, start func(t *testing.T) Bridge) {
 		if err != nil || resp.StopReason != acp.StopReasonEndTurn {
 			select {
 			case <-r.p.Served():
+				if last := r.log.last(); r.b.Pids != nil && !strings.Contains(last, "SIGKILL") && !strings.Contains(last, "signal: killed") {
+					t.Errorf("the bridge's last line %q doesn't say its program was killed", last)
+				}
 			case <-time.After(daemonWait):
 				t.Errorf("the next prompt: %+v, %v, and the bridge lived on", resp, err)
 			}
@@ -309,11 +314,12 @@ func goroutinesStacks(pkgs []string) map[string]string {
 }
 
 // lateLog is a bridge's log, which keeps what is written to it once Serve
-// has returned.
+// has returned, and its last line.
 type lateLog struct {
 	mu     sync.Mutex
 	served bool
 	after  strings.Builder
+	all    strings.Builder
 }
 
 func (l *lateLog) Write(p []byte) (int, error) {
@@ -322,7 +328,21 @@ func (l *lateLog) Write(p []byte) (int, error) {
 	if l.served {
 		l.after.Write(p)
 	}
+	l.all.Write(p)
 	return len(p), nil
+}
+
+// last is the last line written that the daemon takes as why the agent
+// quit: not empty, and not one logged only at DEBUG (agentproc's tail).
+func (l *lateLog) last() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, line := range slices.Backward(strings.Split(l.all.String(), "\n")) {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, agentproc.DebugPrefix) {
+			return line
+		}
+	}
+	return ""
 }
 
 func (l *lateLog) end() {

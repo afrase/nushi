@@ -76,23 +76,39 @@ func (b *bridge) childConn() (*acp.AgentConn, error) {
 		return nil, err
 	}
 	b.child = &child{Child: started}
-	go b.watch(started.Conn)
+	go b.watch(b.child)
 	return started.Conn, nil
 }
 
 // watch ends Nushi's connection once `freehand acp` has ended, so the chat
-// sees its agent quit, unless Nushi is loading a session (loading): that
-// load answers with why Freehand quit (quitLoading), and Nushi, whose
-// reopen failed, ends the bridge itself. Closed here first, the answer
-// would be lost and the chat would see only the connection's end.
-func (b *bridge) watch(conn *acp.AgentConn) {
-	<-conn.Done()
+// sees its agent quit, the bridge's last line saying how it ended and why
+// (the chat shows it as why its agent quit), unless Nushi is loading a
+// session (loading): that load answers with why Freehand quit
+// (quitLoading), and Nushi, whose reopen failed, ends the bridge itself.
+// Closed here first, the answer would be lost and the chat would see only
+// the connection's end.
+func (b *bridge) watch(c *child) {
+	<-c.Conn.Done()
 	b.mu.Lock()
 	keep := b.closed || b.loading > 0
 	b.mu.Unlock()
 	if !keep && b.client != nil {
+		b.warn.Warnf("Freehand quit%s, so the bridge ends", c.why())
 		_ = b.client.Close()
 	}
+}
+
+// why is how the process ended and the line of its stderr that says why,
+// as " (SIGKILL)", " (exit 1: Error: …)"; "" when neither is known.
+func (c *child) why() string {
+	how, said := c.ended()
+	switch {
+	case how != "" && said != "":
+		return fmt.Sprintf(" (%s: %s)", how, said)
+	case how != "" || said != "":
+		return " (" + how + said + ")"
+	}
+	return ""
 }
 
 // quitLoading says `freehand acp` quit while loading the chat: how it
@@ -108,15 +124,10 @@ func (b *bridge) quitLoading(then string) string {
 	b.childMu.Lock()
 	c := b.child
 	b.childMu.Unlock()
+	text := "Freehand quit while loading the chat"
 	if c != nil {
 		how, said = c.ended()
-	}
-	text := "Freehand quit while loading the chat"
-	switch {
-	case how != "" && said != "":
-		text += fmt.Sprintf(" (%s: %s)", how, said)
-	case how != "" || said != "":
-		text += " (" + how + said + ")"
+		text += c.why()
 	}
 	text += then
 	if how == "exit 0" && said == "" {

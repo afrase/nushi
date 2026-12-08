@@ -44,10 +44,11 @@ func (b *bridge) died(s *session) (end bool) {
 	return false
 }
 
-// end ends the client's connection once a pi died, as died said. Serve
-// stops what is left once the connection is done.
-func (b *bridge) end() {
-	b.log.Warnf("the program stopped and no other session is open, so the bridge ends")
+// end ends the client's connection once a pi died, as died said, its
+// last line saying how pi ended (proc.stopped): the chat shows it as why
+// its agent quit. Serve stops what is left once the connection is done.
+func (b *bridge) end(stopped error) {
+	b.log.Warnf("%v; no other session is open, so the bridge ends", stopped)
 	_ = b.client.Close() // it says nothing that matters: the connection ends either way
 }
 

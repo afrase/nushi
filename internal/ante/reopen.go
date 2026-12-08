@@ -43,10 +43,12 @@ func (b *bridge) died(s *session) (end bool) {
 	return false
 }
 
-// end ends the client's connection once a host died, as died said. Serve
-// stops what is left once the connection is done.
-func (b *bridge) end() {
-	b.warn.Warnf("Ante's host stopped and no other session is open, so the bridge ends")
+// end ends the client's connection once a host died, as died said, its
+// last line saying how the host ended (host.stopped): the chat shows it
+// as why its agent quit. Serve stops what is left once the connection is
+// done.
+func (b *bridge) end(stopped error) {
+	b.warn.Warnf("%v; no other session is open, so the bridge ends", stopped)
 	_ = b.client.Close() // it says nothing that matters: the connection ends either way
 }
 
