@@ -7,6 +7,7 @@ import 'package:nushi/agents/mcp/mcp_agent.dart';
 import 'package:nushi/agents/mcp/mcp_form.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/agents/scope_bar.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';

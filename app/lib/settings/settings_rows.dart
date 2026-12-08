@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:nushi/controls/kept_scrolls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings_scroll.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -156,29 +156,6 @@ class SettingsPage extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-/// [words] that say something is on its way ("Checking…"), muted, after a
-/// small spinner; as tall as the words alone, so they swap with what comes
-/// without a move.
-class BusyWords extends StatelessWidget {
-  const new(this.words, {super.key});
-
-  final String words;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox.square(dimension: 11, child: Spinner(color: t.textMuted)),
-        const SizedBox(width: 7),
-        Flexible(child: Text(words, style: theme.ui(t.textMuted, size: 12))),
-      ],
     );
   }
 }

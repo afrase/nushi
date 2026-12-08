@@ -1,5 +1,96 @@
+import 'dart:async';
+
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
+
+/// A small [Spinner] in [color] (muted if not given), [size] square, for
+/// a wait that has its own words beside it ([BusyWords]) or a place that
+/// holds an icon (a menu's loading row).
+class BusySpinner extends StatelessWidget {
+  const new({super.key, this.size = 11, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Spinner(color: color ?? NushiTheme.of(context).t.textMuted),
+  );
+}
+
+/// [words] that say something is on its way ("Checking…"), after a small
+/// spinner in their ink, so the wait reads as work under way and never as
+/// a state (docs/design.md's Waiting words); muted unless [color] is
+/// given, at [size]. As tall as the words alone, so they swap with what
+/// comes without a move. [BusyWords.later] keeps its room blank until
+/// [Waits.loading] has passed, for a wait in a box that was blank: a
+/// quick answer shows with no flash of a spinner.
+class BusyWords extends StatelessWidget {
+  const new(this.words, {super.key, this.size = 12, this.color})
+    : later = false;
+
+  const new later(this.words, {super.key, this.size = 12, this.color})
+    : later = true;
+
+  final String words;
+  final double size;
+  final Color? color;
+  final bool later;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final ink = color ?? theme.t.textMuted;
+    final shown = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BusySpinner(size: size - 1, color: ink),
+        const SizedBox(width: 7),
+        Flexible(child: Text(words, style: theme.ui(ink, size: size))),
+      ],
+    );
+    return later ? _Later(shown) : shown;
+  }
+}
+
+/// [child]'s room, blank until [Waits.loading] has passed.
+class _Later extends StatefulWidget {
+  const new(this.child);
+
+  final Widget child;
+
+  @override
+  State<_Later> createState() => _LaterState();
+}
+
+class _LaterState extends State<_Later> {
+  late final Timer _wait;
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(Waits.loading, () => setState(() => _shown = true));
+  }
+
+  @override
+  void dispose() {
+    _wait.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Visibility(
+    visible: _shown,
+    maintainSize: true,
+    maintainAnimation: true,
+    maintainState: true,
+    child: widget.child,
+  );
+}
 
 /// A list's rows while the first answer is on its way: bars where a row's
 /// key, title and details will be, never a blank view.
