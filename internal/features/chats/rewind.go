@@ -186,7 +186,7 @@ func (c *chat) indexLocked(id string) int {
 // the agent's history, with a notice saying so. Otherwise it returns
 // nothing.
 func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*model.Message, error) {
-	c, err := s.chat(chatID)
+	c, err := s.reopened(chatID)
 	if err != nil {
 		return nil, err
 	}

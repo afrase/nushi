@@ -76,7 +76,7 @@ func (c *chat) createElicitation(ctx context.Context, req *acp.CreateElicitation
 // AnswerQuestion sends the user's answer to a pending question: values by
 // field id, or nil to decline it.
 func (s *Service) AnswerQuestion(chatID, itemID string, values map[string][]string) error {
-	c, err := s.chat(chatID)
+	c, err := s.reopened(chatID)
 	if err != nil {
 		return err
 	}

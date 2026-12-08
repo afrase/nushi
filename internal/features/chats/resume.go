@@ -169,9 +169,9 @@ func (s *Service) beginReopenLocked(c *chat) bool {
 	return false
 }
 
-// chat returns an open chat to work with, its items held: not an archived
-// one.
-func (s *Service) chat(id string) (*chat, error) {
+// reopened returns an open chat to work with, its items held, its reopen
+// begun if it wasn't open: not an archived one.
+func (s *Service) reopened(id string) (*chat, error) {
 	c, err := s.unopened(id)
 	if err != nil {
 		return nil, err
@@ -182,8 +182,9 @@ func (s *Service) chat(id string) (*chat, error) {
 	return c, nil
 }
 
-// unopened is chat without the reopen, for a caller that reopens the chat
-// under the lock it then holds (prompt): begun here, the reopen could end
+// unopened is reopened without beginning the reopen, for a caller that
+// reopens the chat under the lock it then holds (prompt): begun here, the
+// reopen could end
 // before that lock is taken, and the caller would see the new session's
 // answer (no images) where it expects a reopen under way.
 func (s *Service) unopened(id string) (*chat, error) {

@@ -54,7 +54,7 @@ func (s *Service) terminalCommandOf(chatID string, m model.Message) (*chat, mode
 	if !ok {
 		return nil, model.OptionCommand{}, false
 	}
-	if c, err = s.chat(chatID); err != nil {
+	if c, err = s.reopened(chatID); err != nil {
 		return nil, model.OptionCommand{}, false
 	}
 	return c, cmd, true

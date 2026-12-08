@@ -103,7 +103,7 @@ func (c *chat) ultracodeOption() model.ConfigOption {
 // A side chat's change is its own session's: an aside, it changes neither
 // its chat nor what new chats start on.
 func (s *Service) SetConfig(ctx context.Context, chatID, id, value string) error {
-	c, err := s.chat(chatID)
+	c, err := s.reopened(chatID)
 	if err == nil && id == ultracodeID {
 		return s.setUltracode(ctx, c, value == "true")
 	}
