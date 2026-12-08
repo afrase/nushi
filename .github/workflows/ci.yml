@@ -79,7 +79,11 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: tools/ci-changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+        # pipefail: without it the pipe ends with tee's exit code, so a crash of the script wrote no outputs, every job
+        # skipped and the run showed green.
+        run: |
+          set -o pipefail
+          tools/ci-changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
 
   go:
     name: Go lint and tests (macOS)
