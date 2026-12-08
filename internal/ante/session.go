@@ -102,6 +102,13 @@ var errCancelled = errors.New("cancelled before it began")
 // again (Prompt).
 var errNoTurn = errors.New("Ante's host stopped before the turn began")
 
+// unsent is a turn's op the host never took, which the error says why:
+// errNoTurn in the write's words. Its turn may have ended either way (the
+// pump ends it once the host has gone), but nothing of it reached Ante.
+type unsent struct{ error }
+
+func (unsent) Is(target error) bool { return target == errNoTurn }
+
 type turnResult struct {
 	resp *acp.PromptResponse
 	err  error
@@ -404,10 +411,11 @@ func (s *session) prompt(ctx context.Context, text string) (*acp.PromptResponse,
 	}
 	err = s.h.write(t.id, o)
 	t.wrote()
-	if err != nil {
+	if err != nil { // the host went between the turn's start and its op: Prompt may run it again
 		s.mu.Lock()
 		s.endLocked(t, nil, err)
 		s.mu.Unlock()
+		return nil, unsent{err}
 	}
 	select {
 	case r := <-t.result: // the turn ends, or the host does

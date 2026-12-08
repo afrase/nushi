@@ -212,7 +212,10 @@ func (b *bridge) DeleteSession(_ context.Context, req *acp.DeleteSessionRequest)
 }
 
 // Prompt runs a turn; a session whose host died opens again first (live),
-// also when its host dies before the turn begins.
+// also when its host dies before the turn's op reached it. That retry
+// waits for the session's pump to have seen the death (ended): a prompt
+// sent once the host's output ended, but before the pump has the session
+// opened again (died), would otherwise find the dead one again.
 func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.PromptResponse, error) {
 	s, err := b.live(ctx, req.SessionID)
 	if err != nil {
@@ -227,6 +230,11 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	resp, err := s.prompt(ctx, text)
 	if !errors.Is(err, errNoTurn) {
 		return resp, err
+	}
+	select {
+	case <-s.ended:
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 	if s, again := b.live(ctx, req.SessionID); again == nil { // else the bridge ends with its host
 		return s.prompt(ctx, text)
