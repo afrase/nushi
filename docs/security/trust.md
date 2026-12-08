@@ -114,6 +114,10 @@ plugins.json    and the folders and files it names inside the repository
 - **Limits:** a place or file reached through a link shows unread and asks every time.
 - **Limits:** instructions stay out: `AGENTS.md`, `GEMINI.md`, rules, skills, `skills.json`.
 - **Limits:** Nushi only reads, regular files only, a `plugins.json` at most 256 KB, through `internal/folderfiles`.
+- **Not covered:** three cases where agy loads plugins the card doesn't show (seen on 1.5.26):
+  - a `plugins.json` with comments or trailing commas, which agy reads and the card's JSON reader refuses;
+  - a chain of more than 32 `inherits` files;
+  - a `plugins.json` over 256 KB.
 - **See:** [`internal/antigravitytrust`](../../internal/antigravitytrust).
 
 ### Pi and PiG

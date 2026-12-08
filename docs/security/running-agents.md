@@ -441,10 +441,12 @@ Nushi runs your `agy acp`, 1.5.25 or newer, found as every agent is or in `~/.lo
 - **Runs:** agy listens on two random ports on localhost while it runs.
 - **Writes:** agy writes a SQLite file per conversation and a `bin/agentapi` script in `~/.gemini/antigravity-cli`.
 - **Not covered:** a command agy starts as a daemon leads a process group of its own and outlives the agent, a chat going to sleep included. Nushi doesn't record or stop it.
-- **Not covered:** a new `agy acp` picks up every conversation it takes as interrupted and calls the model for it with no client watching: another process's running turn and a cleanly cancelled one included.
+- **Not covered:** a new `agy acp`, once signed in, picks up every conversation it takes as interrupted and calls the model for it with no client watching: another process's running turn, and one whose process was stopped mid-turn or right after it.
   - A pickup also runs that conversation's folder's hooks and starts its MCP servers, with no trust card for that folder.
+  - Seen on the API-key route (1.5.25 and 1.5.26); with agy's browser login on 1.5.26 it wasn't seen in four tries.
   - Nushi runs one agy per chat, so a second Antigravity chat opening or waking while another works can run the first's turn again.
   - So can each chat's reopen after a daemon restart, and Nushi's sign-in process once agy is signed in.
+- **Limits:** Nushi doesn't run several chats in one agy: agy runs every folder's hooks in every session of a process (seen on 1.5.26), so one folder's hooks would run in other folders' chats.
 - **Limits:** the Sessions list asks a running Antigravity chat's agy when one is up (`model.HarnessInfo.ListsFromAny`), and starts its own only when none is.
 - **Runs:** sign-in offers only agy's own browser logins: agy opens the browser and waits. Its Gemini API key and Agent Platform methods are not offered, and Nushi never handles a key.
 - **Reads:** with `GEMINI_API_KEY` in your login shell's environment and `"modelProvider": "gemini"` in agy's settings, agy signs itself in from the variable, which reaches it as every variable of that environment does.
