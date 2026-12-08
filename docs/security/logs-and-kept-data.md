@@ -206,7 +206,7 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
   - The next write leaves that value out.
   - A file that can't be read at all, from permissions or a disk error, is never written over.
   - A change to such a file is refused, naming it.
-- **See:** [ADR 0010](../adr/0010-json-files-for-sessions.md) (its amendment), [`internal/store/aside.go`](../../internal/store/aside.go).
+- **See:** [ADR 0010](../adr/0010-json-files-for-sessions.md) (its amendment), [`internal/atomicfile/aside.go`](../../internal/atomicfile/aside.go).
 
 ### Chat records that can't be read
 
