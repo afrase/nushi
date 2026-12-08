@@ -80,9 +80,9 @@ class GitHubPullPane extends StatefulWidget {
   final Daemon daemon;
   final GitHubRef ref;
 
-  /// Asks the page again each time it tells: the GitHub view's bar's
-  /// Refresh and ⌘R.
-  final Listenable? refreshes;
+  /// The GitHub view's bar's Refresh and ⌘R, which the page takes while it
+  /// shows.
+  final PageRefresh? refreshes;
 
   /// The chat's pull request, in its Pull request tab.
   final ChatPull? source;
@@ -159,13 +159,13 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
     );
     _redraw.addListener(_changed);
     minuteClock.addListener(_changed); // "Updated 2m ago" moves on
-    widget.refreshes?.addListener(_refreshed);
+    widget.refreshes?.lent = _refreshed;
   }
 
   /// The bar's Refresh (or ⌘R): asked now, the line busy for
   /// [Waits.refreshShown] at least, as the chat's tab's is; another press
   /// meanwhile changes nothing.
-  void _refreshed() => unawaited(_fresh.refreshAsked(_load));
+  Future<void> _refreshed() => _fresh.refreshAsked(_load);
 
   void _changed() => setState(() {});
 
@@ -183,7 +183,7 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
       ..hideTab();
     _redraw.removeListener(_changed);
     minuteClock.removeListener(_changed);
-    widget.refreshes?.removeListener(_refreshed);
+    widget.refreshes?.takeBack(_refreshed);
     _fresh.endHold();
     _poll?.cancel();
     _scroll.dispose();

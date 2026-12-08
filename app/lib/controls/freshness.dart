@@ -135,3 +135,25 @@ final class Freshness {
     );
   }
 }
+
+/// The Refresh of the page that shows over a view's list (a pull
+/// request's, an issue's), lent to the view's bar and ⌘R while it shows:
+/// the bar's button waits on the page's ask, as the page's own line says
+/// it (ADR 0153), rather than reloading the list hidden behind it.
+final class PageRefresh {
+  Future<void> Function()? _run;
+
+  /// The page shows: Refresh is the one lent until it [takeBack]s it.
+  // Lent, then only run ([run]): no one reads it back.
+  // ignore: avoid_setters_without_getters
+  set lent(Future<void> Function() run) => _run = run;
+
+  /// The page goes: Refresh is the list's again, unless another page lent
+  /// its own meanwhile.
+  void takeBack(Future<void> Function() run) {
+    if (_run == run) _run = null;
+  }
+
+  /// The page's Refresh, or null with no page lending one.
+  Future<void>? run() => _run?.call();
+}

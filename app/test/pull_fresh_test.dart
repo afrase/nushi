@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/comment_box.dart';
@@ -10,6 +11,7 @@ import 'package:nushi/github/github_bar.dart';
 import 'package:nushi/github/github_view.dart' show githubPoll;
 import 'package:nushi/github/pulls/pull_polls.dart';
 import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/text/clock.dart';
 
@@ -304,6 +306,43 @@ void main() {
     await tester.pump(Waits.refreshShown); // the Refresh's busy cue
     expect(fake.calls.whereType<GetGitHubPullRequest>(), hasLength(1));
     expect(_says('Updated just now'), findsOneWidget);
+    await closeView(tester, g);
+  }, variant: onMac);
+
+  testWidgets("the GitHub view's bar Refresh on a page waits on the page's "
+      'ask: the button is busy while it runs, as every press shows itself', (
+    tester,
+  ) async {
+    Completer<GetGitHubPullResponse>? hang;
+    final (_, g) = await gh.openView(
+      tester,
+      more: (input) => input is GetGitHubPullRequest ? hang?.future : null,
+    );
+    await tester.tap(find.text('Add Sub and Neg'));
+    await tester.pumpAndSettle();
+    final answer = hang = Completer();
+    final refresh = find.ancestor(
+      of: find.descendant(
+        of: find.byType(GitHubBar),
+        matching: find.byIcon(Icons.refresh),
+      ),
+      matching: find.byType(IconTap),
+    );
+    await tester.tap(refresh);
+    await tester.pump(Waits.loading * 2);
+    expect(
+      find.descendant(of: refresh, matching: find.byType(Spinner)),
+      findsOne,
+    );
+    hang = null;
+    answer.complete(GetGitHubPullResponse(pull: gh.pull()));
+    await tester.pumpAndSettle();
+    await tester.pump(Waits.refreshShown); // the Refresh's least time
+    await tester.pump();
+    expect(
+      find.descendant(of: refresh, matching: find.byType(Spinner)),
+      findsNothing,
+    );
     await closeView(tester, g);
   }, variant: onMac);
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/picked_list.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -146,7 +147,6 @@ class _GitHubViewState extends State<GitHubView>
   @override
   void dispose() {
     _poll?.cancel();
-    _pageRefresh.dispose();
     super.dispose();
   }
 
@@ -333,18 +333,12 @@ class _GitHubViewState extends State<GitHubView>
   /// Whether a pull request's page covers the list.
   bool get _pageOpen => _details?.pull ?? false;
 
-  /// Tells the open pull request's page to ask again (its pane reads it).
-  final ValueNotifier<int> _pageRefresh = ValueNotifier(0);
+  /// The open pull request's page's Refresh, while it shows.
+  final _page = PageRefresh();
 
   /// Refresh and ⌘R: the pull request's page when one is open, else the
   /// inbox.
-  void _refresh() {
-    if (_pageOpen) {
-      _pageRefresh.value++;
-    } else {
-      unawaited(_load());
-    }
-  }
+  Future<void> _refresh() => _page.run() ?? _load();
 
   // Its hosts are read again when Settings shuts ([_settingsShut]).
   void _settings() =>
@@ -357,7 +351,7 @@ class _GitHubViewState extends State<GitHubView>
     final host = _hostNow;
     final details = _details;
     return listView(
-      refresh: _refresh,
+      refresh: () => unawaited(_refresh()),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -419,7 +413,7 @@ class _GitHubViewState extends State<GitHubView>
                   key: ValueKey('${ref.host} ${ref.repo} ${ref.number}'),
                   daemon: widget.daemon,
                   ref: ref,
-                  refreshes: _pageRefresh,
+                  refreshes: _page,
                 )
               : GitHubIssuePane(
                   key: ValueKey('${ref.host} ${ref.repo} ${ref.number}'),
