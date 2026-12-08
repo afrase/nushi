@@ -1,0 +1,263 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+// testList is an invented list: two bridges' stop, a family of system
+// files, and two Makefile rules.
+const testList = `stop: a stop ends the turn
+  seen: abc123 fixed one bridge only
+  one: one/stop.go stop Bridge.cancel
+  two: two/stop.go stop
+  two: two/turn.go next
+lint: lint for another system runs one linter
+  seen: def456
+  linux: Makefile lint-linux
+  windows: Makefile lint-windows
+os: one thing per system
+  seen: an ADR
+  each: _darwin.go _linux.go
+`
+
+// files are the repository the tests start from.
+var files = map[string]string{
+	listFile: testList,
+	"one/stop.go": `package one
+
+// Bridge is one bridge.
+type Bridge struct{}
+
+// stop stops.
+func stop() int { return 1 }
+
+func (b *Bridge) cancel(seq int) bool { return seq > 0 }
+
+func other() int { return 3 }
+`,
+	"two/stop.go":      "package two\n\nfunc stop() int { return 1 }\n",
+	"two/turn.go":      "package two\n\nfunc next() int { return 2 }\n",
+	"two/stop_test.go": "package two\n\nfunc helper() {}\n",
+	"Makefile":         "# lint\nlint-linux:\n\tgolangci-lint run\n\nlint-windows:\n\tgolangci-lint run\n\ntest:\n\tgo test\n",
+	"sys/k_darwin.go":  "package sys\n\nfunc k() int { return 1 }\n",
+	"sys/k_linux.go":   "package sys\n\nfunc k() int { return 1 }\n",
+	"app/view.dart":    "int shown(int a) =>\n    a + 1;\n\nint hidden() => 2;\n",
+}
+
+// newRepo makes a repository of files with one commit on main, and is in
+// it for the test.
+func newRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	testcheck.Git(t, dir, "init", "-q")
+	for name, text := range files {
+		write(t, dir, name, text)
+	}
+	commitAll(t, dir, "base")
+	testcheck.Git(t, dir, "branch", "base")
+	t.Chdir(dir)
+	return dir
+}
+
+func write(t *testing.T, dir, name, text string) {
+	t.Helper()
+	p := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func commitAll(t *testing.T, dir, message string) {
+	t.Helper()
+	testcheck.Git(t, dir, "add", "-A")
+	testcheck.Git(t, dir, "commit", "-q", "--allow-empty", "-m", message)
+}
+
+// edit replaces from with to in a file of dir.
+func edit(t *testing.T, dir, name, from, to string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(b, []byte(from)) {
+		t.Fatalf("%s holds no %q", name, from)
+	}
+	write(t, dir, name, strings.Replace(string(b), from, to, 1))
+}
+
+// twins runs the command on base..HEAD, with its exit code and output.
+func twins(t *testing.T, args ...string) (int, string) {
+	t.Helper()
+	var out, errs bytes.Buffer
+	code := run(append([]string{"-base", "base"}, args...), &out, &errs)
+	return code, out.String() + errs.String()
+}
+
+func want(t *testing.T, code, wantCode int, out string, says ...string) {
+	t.Helper()
+	if code != wantCode {
+		t.Errorf("exit %d, want %d:\n%s", code, wantCode, out)
+	}
+	for _, s := range says {
+		if !strings.Contains(out, s) {
+			t.Errorf("the output doesn't say %q:\n%s", s, out)
+		}
+	}
+}
+
+func TestOneSiblingWithoutALineFails(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, "one/stop.go", "return seq > 0", "return seq >= 0")
+	commitAll(t, dir, "one: cancel the turn at 0")
+	code, out := twins(t)
+	want(t, code, 1, out,
+		"twins: stop: the change touches some copies", "one: one/stop.go (Bridge.cancel) in",
+		"two: two/stop.go stop; two/turn.go next", "Twins: stop: <what was done for two, in a few words>", "twins: failed")
+}
+
+func TestALineAnswers(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, "one/stop.go", "return 1", "return 4")
+	commitAll(t, dir, "one: stop says 4")
+	commitAll(t, dir, "docs: say why\n\nTwins: stop: two checked, it already says 4\nCo-Authored-By: someone <x@y>")
+	code, out := twins(t, "-summary", filepath.Join(dir, "summary.md"))
+	want(t, code, 0, out, "twins: stop: ", "says: two checked, it already says 4", "twins: ok: 2 commits")
+	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
+	if err != nil || !strings.Contains(string(summary), "| stop | one | two |") {
+		t.Errorf("summary %v:\n%s", err, summary)
+	}
+}
+
+func TestEverySiblingTouchedPasses(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, "one/stop.go", "return 1", "return 4")
+	commitAll(t, dir, "one: 4")
+	edit(t, dir, "two/turn.go", "return 2", "return 5")
+	commitAll(t, dir, "two: 5")
+	code, out := twins(t)
+	want(t, code, 0, out, "twins: stop: every sibling touched", "twins: ok")
+}
+
+// Comments, spacing and line breaks are no change to the code; nor is
+// code outside the declarations named, or a test.
+func TestCommentsAndFormatDontCount(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, "one/stop.go", "// stop stops.", "// stop stops the bridge,\n// now said at length.")
+	edit(t, dir, "one/stop.go", "func (b *Bridge) cancel(seq int) bool { return seq > 0 }",
+		"// cancel cancels.\nfunc (b *Bridge) cancel(seq int) bool {\n\treturn seq > 0 // still\n}")
+	edit(t, dir, "one/stop.go", "return 3", "return 33")
+	edit(t, dir, "two/stop_test.go", "{}", "{ _ = 1 }")
+	edit(t, dir, "Makefile", "test:\n\tgo test", "test:\n\tgo test -race")
+	edit(t, dir, "Makefile", "lint-linux:\n\tgolangci-lint run", "lint-linux:\n\t# one linter\n\tgolangci-lint   run")
+	edit(t, dir, "app/view.dart", "int hidden() => 2;", "int hidden() => 3;")
+	edit(t, dir, "app/view.dart", "int shown(int a) =>\n    a + 1;", "/// Shown.\nint shown(int a) => a + 1;")
+	commitAll(t, dir, "comments and other code")
+	code, out := twins(t)
+	want(t, code, 0, out, "twins: ok: 1 commits from", "0 groups touched")
+}
+
+// A build line is a comment that is code.
+func TestBuildConstraintCounts(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, "sys/k_linux.go", "package sys", "//go:build linux && amd64\n\npackage sys")
+	commitAll(t, dir, "sys: amd64 only")
+	code, out := twins(t)
+	want(t, code, 1, out, "twins: os (sys/k): the change touches", "darwin: sys/k_darwin.go")
+}
+
+func TestMakefileRule(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, "Makefile", "lint-linux:\n\tgolangci-lint run", "lint-linux:\n\tgo vet\n\tgolangci-lint run")
+	commitAll(t, dir, "lint-linux vets")
+	code, out := twins(t)
+	want(t, code, 1, out, "twins: lint: the change touches", "windows: Makefile lint-windows")
+}
+
+func TestWrongLinesFail(t *testing.T) {
+	for line, says := range map[string]string{
+		"Twins: stp: two checked, nothing to do": "no group is named stp",
+		"Twins: stop: done":                      "in 3 words at least",
+		"twins : stop - two checked, nothing":    "not in the form",
+	} {
+		t.Run(says, func(t *testing.T) {
+			dir := newRepo(t)
+			edit(t, dir, "one/stop.go", "return seq > 0", "return seq >= 0")
+			edit(t, dir, "two/stop.go", "return 1", "return 4")
+			commitAll(t, dir, "both\n\n"+line)
+			code, out := twins(t)
+			want(t, code, 1, out, says)
+		})
+	}
+}
+
+// A file moved whole changes no code; the list moves with it.
+func TestRenameKeepsTheCode(t *testing.T) {
+	dir := newRepo(t)
+	testcheck.Git(t, dir, "mv", "two/turn.go", "two/turns.go")
+	edit(t, dir, listFile, "two/turn.go next", "two/turns.go next")
+	commitAll(t, dir, "two: a file's name")
+	code, out := twins(t)
+	want(t, code, 0, out, "twins: ok", "0 groups touched")
+}
+
+// A merge is never judged: its own changes need no line, and the
+// branch's commits are judged as they are.
+func TestMergeIsNotJudged(t *testing.T) {
+	dir := newRepo(t)
+	testcheck.Git(t, dir, "checkout", "-q", "-b", "side")
+	edit(t, dir, "two/stop.go", "return 1", "return 7")
+	commitAll(t, dir, "two: 7\n\nTwins: stop: one is fixed on main")
+	testcheck.Git(t, dir, "checkout", "-q", "main")
+	edit(t, dir, "one/stop.go", "return 3", "return 9")
+	commitAll(t, dir, "one: other code")
+	testcheck.Git(t, dir, "merge", "-q", "--no-ff", "--no-commit", "side")
+	edit(t, dir, "one/stop.go", "return 1", "return 7") // the merge's own change
+	commitAll(t, dir, "Merge side")
+	code, out := twins(t)
+	want(t, code, 0, out, "twins: stop: ", "says: one is fixed on main", "twins: ok: 2 commits")
+}
+
+// A sibling's file removed while the list still names it fails: the list
+// can't rot.
+func TestMemberGoneFails(t *testing.T) {
+	dir := newRepo(t)
+	testcheck.Git(t, dir, "rm", "-q", "two/turn.go")
+	commitAll(t, dir, "two: no next\n\nTwins: stop: one has no next to remove")
+	code, out := twins(t)
+	want(t, code, 1, out, "names what isn't there: stop: two: two/turn.go is not there", "1 list entries are gone")
+	edit(t, dir, "one/stop.go", "func other() int { return 3 }", "")
+	edit(t, dir, listFile, "  two: two/turn.go next\n", "")
+	edit(t, dir, listFile, "one/stop.go stop Bridge.cancel", "one/stop.go stop Bridge.cancel other")
+	commitAll(t, dir, "twins: the list without next")
+	code, out = twins(t)
+	want(t, code, 1, out, "stop: one: one/stop.go declares no other")
+}
+
+func TestNoListPasses(t *testing.T) {
+	dir := newRepo(t)
+	testcheck.Git(t, dir, "rm", "-q", listFile)
+	commitAll(t, dir, "no list")
+	code, out := twins(t)
+	want(t, code, 0, out, "has no tools/twins/twins.txt")
+}
+
+// -history judges each commit alone and exits 0.
+func TestHistory(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, "one/stop.go", "return 1", "return 4")
+	commitAll(t, dir, "one: 4")
+	edit(t, dir, "two/stop.go", "return 1", "return 4")
+	commitAll(t, dir, "two: 4")
+	code, out := twins(t, "-history", "5")
+	want(t, code, 0, out, "would stop", "one: 4", "two: 4", "twins: 2 of 3 commits would stop")
+}
