@@ -68,6 +68,23 @@ func TestBypassed(t *testing.T) {
 			t.Errorf("%s: %v, want %v", host, got, want)
 		}
 	}
+	// An IPv6 entry in brackets, with a port or without (path.Match alone
+	// would read the brackets as a character class).
+	for _, c := range []struct {
+		list, host string
+		want       bool
+	}{
+		{"[fd00::1]", "fd00::1", true},
+		{"[fd00::1]:8080", "fd00::1", true},
+		{"http://[fd00::1]", "fd00::1", true},
+		{"fd00::1", "fd00::1", true},
+		{"[fd00::1]", "fd00::2", false},
+		{"[fd00::*]", "fd00::5", true},
+	} {
+		if got := bypassed(c.list, c.host); got != c.want {
+			t.Errorf("%q, %s: %v, want %v", c.list, c.host, got, c.want)
+		}
+	}
 }
 
 // A PAC file's answer when there is one; the static proxy (and its

@@ -177,7 +177,8 @@ func proxyURL(server string, socks bool) *url.URL {
 
 // bypassed says whether the exceptions list sends host direct: "<local>"
 // for a name without dots, or an entry matched as a pattern (*.corp.example,
-// 10.*, 192.168.1.*); a scheme or port on an entry is ignored.
+// 10.*, 192.168.1.*, [fd00::1]); a scheme, port or brackets on an entry
+// are ignored.
 func bypassed(list, host string) bool {
 	host = strings.ToLower(strings.Trim(host, "[]"))
 	for e := range strings.FieldsFuncSeq(strings.ToLower(list), func(r rune) bool { return r == ';' || r == ' ' || r == '\t' || r == ',' }) {
@@ -192,6 +193,8 @@ func bypassed(list, host string) bool {
 		}
 		if h, _, err := net.SplitHostPort(e); err == nil {
 			e = h
+		} else if strings.HasPrefix(e, "[") && strings.HasSuffix(e, "]") {
+			e = e[1 : len(e)-1] // an IPv6 address without a port, not a class
 		}
 		if m, _ := path.Match(e, host); m || strings.HasPrefix(e, "*.") && host == e[2:] {
 			return true
