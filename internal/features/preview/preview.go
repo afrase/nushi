@@ -55,8 +55,10 @@ func (*Set) Instructions(tools.Grant) string {
 }
 
 // Tools is show. It carries no annotations on purpose: a readOnlyHint
-// could let a harness run it unasked, and its ask is what stands before
-// a page running (ADR 0068).
+// could let a harness run it unasked, and where a harness asks (Claude,
+// Codex), its ask is what stands before a page running (ADR 0068). One
+// that never asks (MCPInCode: Freehand, OpenCode) runs it unasked (ADR
+// 0068's amendment of 2026-12-08).
 func (*Set) Tools(tools.Grant) []tools.Tool {
 	return []tools.Tool{{Name: toolName,
 		Description: "Opens a file in the preview pane beside this chat, live as you rewrite it: HTML, Markdown, an image, SVG, PDF, CSV or a Mermaid diagram. " +
