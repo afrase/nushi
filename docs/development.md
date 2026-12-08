@@ -15,6 +15,9 @@ make stop        # stops nushid
 make lint        # the linters and format checks, below (lint-go, lint-dart, lint-linux, lint-windows, ci-changes.sh's self-test)
 make check       # lint, every test and the desktop build: the one check before a push
 make test-go     # Go's tests (also test-packages, test-app, test-web without Chrome a skip, test-window)
+make stress      # the Go tests the change touches (from BASE, origin/main by default), many times (agents/testing.md)
+make stress-all N=10  # every Go package's tests N times
+make stress-timings   # tools/stress/times.tsv anew from one -race run of every package
 make test-timings RUN=<id>  # app/test/timings.tsv from that CI run's app shards
 make gen         # regenerate the API code after editing proto/ (committed; CI checks it is current)
 make golden-diff # each changed golden against BASE=<ref> (agents/testing.md's Goldens)

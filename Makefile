@@ -51,7 +51,7 @@ MACOS_CGO := -O2 -g -mmacosx-version-min=$(MACOS_MIN)
 # start the daemon and the app on the real data folder. make run does.
 .DEFAULT_GOAL := help
 
-.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go test-packages test-app test-timings test-web lint lint-go lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
+.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go stress stress-all stress-timings test-packages test-app test-timings test-web lint lint-go lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
 
 help:
 	@echo "make run starts the daemon and the app; make check runs every check. Targets:"
@@ -296,8 +296,36 @@ lint-dart:
 # is over twice the longest package's longest recent run on CI's macOS
 # runner (features/chats: 81 to 124 s, 2026-11-26), whose speed halves on
 # a bad day: at 3 minutes such a day failed the build with nothing hung.
+GOTESTENV := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=$(CURDIR)/internal/testcheck/noconfig
 test-go:
-	GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=$(CURDIR)/internal/testcheck/noconfig go test -race -timeout 5m $(GOTESTFLAGS) ./...
+	$(GOTESTENV) go test -race -timeout 5m $(GOTESTFLAGS) ./...
+
+# The Go tests a change touches, many times (tools/stress): each test it
+# adds or changes by name, and the whole suite of a package whose code,
+# helpers or fixtures it changes, with -race, each round in its own
+# shuffled order, uncached, as test-go runs them. The change is from the
+# merge base with BASE (origin/main unless given) to the working tree;
+# it's planned to about 5 minutes, and what that cuts is said. A failure
+# prints its seed and the go test line that runs it again. Before pushing a
+# change that adds or changes a test or touches concurrency. STRESSFLAGS
+# adds flags (-plan prints the plan only; -budget 0 cuts nothing).
+STRESS_BASE = $(if $(filter command line environment,$(origin BASE)),$(BASE),origin/main)
+stress:
+	@go build -o bin/stress ./tools/stress
+	@$(GOTESTENV) bin/stress -base '$(STRESS_BASE)' $(STRESSFLAGS)
+
+# Every package's whole suite N times (5 unless given).
+N ?= 5
+stress-all:
+	@go build -o bin/stress ./tools/stress
+	@$(GOTESTENV) bin/stress -all -count '$(N)' $(STRESSFLAGS)
+
+# tools/stress/times.tsv anew from one run of every package with -race,
+# all at once as test-go runs them: after the suite's times have moved.
+stress-timings:
+	@mkdir -p bin
+	$(GOTESTENV) go test -race -count=1 -json ./... > bin/stress-times.json
+	go run ./tools/stress -timings bin/stress-times.json
 
 # sumi's widget test folders that also run in Chrome, those that exist:
 # flutter test in Chrome compiles every file it is given into one bundle
