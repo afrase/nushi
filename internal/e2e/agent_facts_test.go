@@ -61,6 +61,7 @@ type shape struct {
 	UserSwitch    string   `json:"userSwitch"`    // the enum's name, as protobuf's JSON spells it
 	CheckedScopes []string `json:"checkedScopes"` // never null: [] for none
 	ProjectShared bool     `json:"projectSwitchShared"`
+	NoSignIn      bool     `json:"noSignIn"`
 }
 
 func shapeOf(s *nushiv1.McpShape) *shape {
@@ -68,7 +69,8 @@ func shapeOf(s *nushiv1.McpShape) *shape {
 		return nil
 	}
 	return &shape{Scopes: s.Scopes, OffSwitch: s.OffSwitch, Approval: s.Approval, SSE: s.Sse,
-		UserSwitch: s.UserSwitch.String(), CheckedScopes: append([]string{}, s.CheckedScopes...), ProjectShared: s.ProjectSwitchShared}
+		UserSwitch: s.UserSwitch.String(), CheckedScopes: append([]string{}, s.CheckedScopes...), ProjectShared: s.ProjectSwitchShared,
+		NoSignIn: s.NoSignIn}
 }
 
 // agentFacts is what testdata/agents.json says of each agent, in the order

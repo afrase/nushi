@@ -41,7 +41,7 @@ func (s *server) ListAgents(ctx context.Context, req *connect.Request[nushiv1.Li
 		if m != nil {
 			sh := m.Shape()
 			a.McpShape = &nushiv1.McpShape{Scopes: sh.Scopes, OffSwitch: sh.Switch, Approval: sh.Approval, Sse: sh.SSE,
-				UserSwitch: userSwitch[sh.UserSwitch], CheckedScopes: sh.Checked, ProjectSwitchShared: sh.ProjectShared}
+				UserSwitch: userSwitch[sh.UserSwitch], CheckedScopes: sh.Checked, ProjectSwitchShared: sh.ProjectShared, NoSignIn: sh.NoSignIn}
 		}
 		resp.Agents = append(resp.Agents, a)
 	}

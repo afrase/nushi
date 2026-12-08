@@ -1847,6 +1847,10 @@ message McpShape {
   // file of yours alone (Claude's .claude/settings.local.json, kept out of
   // git) (API 157).
   bool project_switch_shared = 7;
+  // Its servers have no sign-in (Freehand's take static headers), so no
+  // Log in or Log out is offered; false for every agent before it
+  // (API 165).
+  bool no_sign_in = 8;
 }
 
 message AddMcpServerRequest {

@@ -158,6 +158,28 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('a URL’s server offers no Log out, since Freehand has no '
+      'sign-in; Claude’s still does', (tester) async {
+    final (_, d) = await _daemon(tester);
+    viewport(tester, const Size(1000, 900), ratio: 3);
+    await tester.pumpWidget(
+      themed(McpView(daemon: d, folder: '/Users/me/app')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More').at(1)); // docs-search
+    await tester.pumpAndSettle();
+    expect(find.text('Remove…'), findsOneWidget);
+    expect(find.text('Log out'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More').at(0)); // Claude's github
+    await tester.pumpAndSettle();
+    expect(find.text('Log out'), findsOneWidget);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await closeView(tester, d);
+  });
+
   testWidgets('Remove… asks first, naming Freehand’s file, then removes', (
     tester,
   ) async {

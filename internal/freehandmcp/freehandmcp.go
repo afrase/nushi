@@ -169,9 +169,11 @@ func (Freehand) Login(context.Context, string, string) error { return errNoSignI
 // Logout is refused, as Login.
 func (Freehand) Logout(context.Context, string, string) error { return errNoSignIn }
 
-// Shape is yours alone: all Freehand reads, with no off switch or legacy
-// SSE (mcp.Config).
-func (Freehand) Shape() model.MCPShape { return model.MCPShape{Scopes: []string{"user"}} }
+// Shape is yours alone: all Freehand reads, with no off switch, legacy
+// SSE or sign-in (mcp.Config).
+func (Freehand) Shape() model.MCPShape {
+	return model.MCPShape{Scopes: []string{"user"}, NoSignIn: true}
+}
 
 // ChecksInFolder is false: Check runs freehand in an empty temp folder,
 // never in the folder named (mcp.Config).

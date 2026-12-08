@@ -178,8 +178,8 @@ func TestRefusedChangesRunNothing(t *testing.T) {
 	if ran {
 		t.Error("ran freehand for a refused change")
 	}
-	if !reflect.DeepEqual(Freehand{}.Shape(), model.MCPShape{Scopes: []string{"user"}}) || (Freehand{}).ChecksInFolder() {
-		t.Error("not yours alone, checked outside the folder")
+	if !reflect.DeepEqual(Freehand{}.Shape(), model.MCPShape{Scopes: []string{"user"}, NoSignIn: true}) || (Freehand{}).ChecksInFolder() {
+		t.Error("not yours alone without sign-in, checked outside the folder")
 	}
 }
 
