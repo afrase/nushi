@@ -70,14 +70,20 @@ func TestAntigravityChatsKeepToThemselves(t *testing.T) {
 			started := make(chan string, 1)
 			go func() { started <- a.start(&nushiv1.StartChatRequest{Agent: c.agent, Folder: fb}) }()
 			var idb string
-			select {
-			case idb = <-started:
-				if c.agent == "antigravity" {
+			if c.agent == "agyraw" { // it starts while the turn runs, however slowly
+				until(t, "the second chat's start without the gate", func() bool {
+					select {
+					case idb = <-started:
+						return true
+					default:
+						return false
+					}
+				})
+			} else {
+				select {
+				case <-started:
 					t.Fatal("the second chat started while the first's turn ran")
-				}
-			case <-time.After(time.Second):
-				if c.agent == "agyraw" {
-					t.Fatal("without the gate the second chat waited")
+				case <-time.After(time.Second):
 				}
 			}
 			switch c.interrupt {
