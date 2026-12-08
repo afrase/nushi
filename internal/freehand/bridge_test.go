@@ -39,6 +39,10 @@ type fakeFreehand struct {
 	cancelled chan acp.SessionID
 	// loadServers is the MCP servers each session/load gave, in order.
 	loadServers [][]acp.MCPServer
+	// loading, when set, gets each session/load as it starts, and the
+	// load then waits until holdLoad is closed (when set).
+	loading  chan acp.SessionID
+	holdLoad chan struct{}
 }
 
 func (f *fakeFreehand) Cancel(_ context.Context, n *acp.CancelNotification) error {
@@ -99,6 +103,12 @@ func (f *fakeFreehand) NewSession(_ context.Context, req *acp.NewSessionRequest)
 }
 
 func (f *fakeFreehand) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
+	if f.loading != nil {
+		f.loading <- req.SessionID
+	}
+	if f.holdLoad != nil {
+		<-f.holdLoad
+	}
 	f.mu.Lock()
 	fail := f.failLoad
 	f.mu.Unlock()
@@ -546,4 +556,44 @@ func TestBridgeShutsFreehandDownWhenNushiGoes(t *testing.T) {
 	_ = conn.Close()
 	within(t, served, "return from Serve")
 	within(t, fake.client.Done(), "end of Freehand's connection")
+}
+
+// A second pick while the first is still being applied (its reload under
+// way) is refused as that, not as a prompt running, and the first goes
+// through.
+func TestBridgeRefusesASecondPickWhileTheFirstReloads(t *testing.T) {
+	home := t.TempDir()
+	fake := newFakeFreehand(home)
+	conn, _ := startBridgeTest(t, home, fake, func(context.Context) ([]modelEntry, error) {
+		return []modelEntry{{ID: "meadow-1", Name: "Meadow 1"}, {ID: "meadow-2", Name: "Meadow 2"}}, nil
+	})
+	ctx := t.Context()
+	if _, err := conn.Initialize(ctx, &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
+		t.Fatal(err)
+	}
+	ns, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: t.TempDir(), MCPServers: []acp.MCPServer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.loading, fake.holdLoad = make(chan acp.SessionID, 1), make(chan struct{})
+	first := make(chan error, 1)
+	go func() {
+		_, err := conn.SetSessionConfigOption(ctx, &acp.SetSessionConfigOptionRequest{
+			SessionID: ns.SessionID, ConfigID: "reasoning_effort",
+			ValueID: &acp.SetSessionConfigOptionRequestValueID{Value: "low"},
+		})
+		first <- err
+	}()
+	within(t, fake.loading, "the first pick's reload")
+	_, err = conn.SetSessionConfigOption(ctx, &acp.SetSessionConfigOptionRequest{
+		SessionID: ns.SessionID, ConfigID: "reasoning_effort",
+		ValueID: &acp.SetSessionConfigOptionRequestValueID{Value: "medium"},
+	})
+	if e, ok := errors.AsType[*acp.Error](err); !ok || e.Message != "A model or effort change is already being applied; try again once it's done." {
+		t.Errorf("second pick = %v", err)
+	}
+	close(fake.holdLoad)
+	if err := within(t, first, "the first pick's answer"); err != nil {
+		t.Errorf("first pick = %v", err)
+	}
 }

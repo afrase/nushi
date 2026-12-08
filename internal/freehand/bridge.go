@@ -242,7 +242,11 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 	}
 
 	s.mu.Lock()
-	if s.busy || s.configuring {
+	switch {
+	case s.configuring: // the reload of an earlier pick is still under way
+		s.mu.Unlock()
+		return nil, &acp.Error{Code: -32000, Message: "A model or effort change is already being applied; try again once it's done."}
+	case s.busy:
 		s.mu.Unlock()
 		return nil, &acp.Error{Code: -32000, Message: "Cannot change model or effort while a prompt is running."}
 	}
