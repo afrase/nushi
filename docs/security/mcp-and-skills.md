@@ -335,13 +335,13 @@ Other agents' settings are written only on a switch, one list each. A write that
   | opencode | `policies`: one `skill.use` deny entry | your global `opencode.json`, or an `opencode.jsonc` there without one |
 
 - **Limits:**
-  - Links in a project are refused; yours are followed.
+  - Links to yours are followed.
+  - Pi and PiG: in a project's file, a link on the way (a linked `.pi` or `.pig`) is followed while it stays in the folder, as for PiG's `mcp.json` ([PiG: writing server config](#pig-writing-server-config)). One that leads out or to nothing is refused.
   - Every file is written through [Settings writes](#settings-writes): a file you locked or a link to nothing is refused, and nothing is written when the switch is as asked already.
   - A switch is refused, with the list's reason, when the agent's list says it has none (`no_switch`), such as while a file it reads doesn't read.
   - Codex: written as text. The decoded result is checked to be the original with only that change.
   - Pi and PiG: in the folder's file, entries are relative: `-skills/<folder>`.
   - Pi and PiG: every other byte is kept, else refused.
-  - Pi and PiG: a linked `.pi` or `.pig` is refused.
   - omp: written only in a file yaml.v3 writes back unchanged.
   - opencode: the entry names the skill's id. It is put into or cut out of the file's text.
   - opencode: every other byte and every comment is kept.
