@@ -15,9 +15,17 @@ import (
 
 // Gated has each agy a chat starts wait at gate (antigravity.Gate): its
 // first session request, its sign-in and its prompts, and its gentle stop.
-// It is an Agent's Guard.
+// It is an Agent's Guard. agy leaves the gate as its process ends, on
+// its own too: a turn it ran then is left unclean.
 func Gated(gate *antigravity.Gate) func(chats.Agent) chats.Agent {
-	return func(a chats.Agent) chats.Agent { return &gated{Agent: a, m: gate.Join()} }
+	return func(a chats.Agent) chats.Agent {
+		g := &gated{Agent: a, m: gate.Join()}
+		go func() {
+			<-a.Done()
+			g.m.Leave()
+		}()
+		return g
+	}
 }
 
 // gated is a chat's agy behind the daemon's Gate.
