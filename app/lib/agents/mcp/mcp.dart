@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:nushi/agents/agent_words.dart';
 import 'package:nushi/agents/agents.dart';
@@ -244,6 +245,15 @@ class _Row extends StatelessWidget {
   final McpServer server;
   final String? shadowedBy;
 
+  /// The row's width from which it's one line: the name, transport, command
+  /// or URL, state, switch and ⋯ side by side. Narrower, it's two lines,
+  /// the state and the switch under the name.
+  static const oneLine = 600.0;
+
+  /// Under [oneLine], the width from which the state and the switch share
+  /// the second line; narrower, each has a line of its own.
+  static const twoLines = 300.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
@@ -258,60 +268,153 @@ class _Row extends StatelessWidget {
     // daemon says: else "Not checked" looks like a check that broke.
     final unchecked = server.state == 'unknown' && server.detail.isNotEmpty;
     final (word, _) = stateOf(server, t);
+    final dim = shadowed || off ? 0.5 : 1.0;
+    final dot = shadowed ? const SizedBox(width: 11) : McpDot(server);
+    final name = Text(
+      server.name,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: theme.ui(t.text, weight: FontWeight.w500),
+    );
+    final kind = Text(
+      transport(c),
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: theme.code(t.textMuted, size: 11),
+    );
+    final where = tooltip(
+      context,
+      server.source,
+      Text(
+        target(c),
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: theme.code(t.textSecondary, size: 11.5),
+      ),
+    );
+    final pill = NotePill(word, tone: toneOf(server), busy: checkingOf(server));
+    // Two lines, a long state ("Approved, folder not trusted") can be cut
+    // to leave the switch its room: its words whole on hover.
+    final narrowPill = NotePill(
+      word,
+      tone: toneOf(server),
+      busy: checkingOf(server),
+      tip: word,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Opacity(
-                  opacity: shadowed || off ? 0.5 : 1,
-                  child: Row(
+          LayoutBuilder(
+            builder: (context, box) => box.maxWidth >= _Row.oneLine
+                ? Row(
                     children: [
-                      if (!shadowed)
-                        McpDot(server)
-                      else
-                        const SizedBox(width: 11),
-                      const SizedBox(width: 8),
-                      Text(
-                        server.name,
-                        style: theme.ui(t.text, weight: FontWeight.w500),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        transport(c),
-                        style: theme.code(t.textMuted, size: 11),
-                      ),
-                      const SizedBox(width: 10),
                       Expanded(
-                        child: tooltip(
-                          context,
-                          server.source,
-                          Text(
-                            target(c),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.code(t.textSecondary, size: 11.5),
+                        child: Opacity(
+                          opacity: dim,
+                          child: Row(
+                            children: [
+                              dot,
+                              const SizedBox(width: 8),
+                              name,
+                              const SizedBox(width: 8),
+                              kind,
+                              const SizedBox(width: 10),
+                              Expanded(child: where),
+                              if (!shadowed) ...[
+                                const SizedBox(width: 12),
+                                pill,
+                              ],
+                            ],
                           ),
                         ),
                       ),
-                      if (!shadowed) ...[
-                        const SizedBox(width: 12),
-                        NotePill(
-                          word,
-                          tone: toneOf(server),
-                          busy: checkingOf(server),
+                      const SizedBox(width: 6),
+                      McpActions(list, server),
+                    ],
+                  )
+                // Too narrow for one line: the name, transport and command
+                // or URL on the first (the name kept whole as long as it
+                // fits the line, the rest giving way), the state and the
+                // switch under the name, the switch and ⋯ at the right
+                // edge whatever the state, so nothing moves as a check ends.
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      Opacity(
+                        opacity: dim,
+                        child: Row(
+                          children: [
+                            dot,
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: max(0, box.maxWidth - 19),
+                              ),
+                              child: name,
+                            ),
+                            Flexible(
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: kind,
+                              ),
+                            ),
+                            Expanded(
+                              flex: 4,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 10),
+                                child: where,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (box.maxWidth >= _Row.twoLines)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 19),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Opacity(
+                                  opacity: dim,
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: shadowed ? null : narrowPill,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              McpActions(list, server),
+                            ],
+                          ),
+                        )
+                      else ...[
+                        // Narrower still: the state on a line of its own,
+                        // the switch and ⋯ under it at the right edge.
+                        Padding(
+                          padding: const EdgeInsets.only(left: 19),
+                          child: Opacity(
+                            opacity: dim,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: shadowed
+                                  ? const SizedBox(height: NotePill.height)
+                                  : narrowPill,
+                            ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: McpActions(list, server),
                         ),
                       ],
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              McpActions(list, server),
-            ],
           ),
           // Each on its own line: why it isn't used, why its switch can't
           // act here (the daemon's words), why it failed (its own words,
