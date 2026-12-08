@@ -1,6 +1,7 @@
 package claudemcp
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,5 +32,20 @@ func TestAddGivesTheConfigOnStdin(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if string(in) != config {
 		t.Errorf("claude's stdin = %q, want the config", in)
+	}
+}
+
+// A failing `claude mcp` is refused in claude's own words, its first
+// maxSaid bytes marked as cut: what it printed is never read whole into
+// memory and shown.
+func TestAFailureKeepsTheHeadOfWhatClaudeSaid(t *testing.T) {
+	dir := t.TempDir()
+	script := "#!/bin/sh\nyes 'MCP server docs already exists in user config' | head -c 2000000\nexit 1\n"
+	testcheck.NoErr(t, os.WriteFile(filepath.Join(dir, "claude"), []byte(script), 0o700))
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	err := (Claude{}).Remove(t.Context(), t.TempDir(), "user", "docs")
+	if err == nil || len(err.Error()) > maxSaid+len("…") || !strings.HasPrefix(err.Error(), "MCP server docs already exists in user config\n") ||
+		!strings.HasSuffix(err.Error(), "…") {
+		t.Errorf("%d bytes: %.60q", len(fmt.Sprint(err)), fmt.Sprint(err))
 	}
 }

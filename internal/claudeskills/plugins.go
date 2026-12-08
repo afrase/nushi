@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/jsonsettings"
 	"github.com/afrase/nushi/internal/model"
@@ -162,6 +163,10 @@ func inside(root, path string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../") && !filepath.IsAbs(rel)
 }
 
+// maxSaid is the most of what `claude plugin` prints on stderr that is
+// kept for its error: its own words are a line or two, shown whole.
+const maxSaid = 64 << 10
+
 // claudePlugin runs `claude plugin <args>` in Claude's config folder (a
 // folder of yours: never a project's, whose settings Claude would load)
 // and returns its output; on a failure, Claude's message (the JSON one's,
@@ -175,7 +180,7 @@ func claudePlugin(ctx context.Context, args ...string) ([]byte, error) {
 		cmd.Dir = os.TempDir()
 	}
 	procgroup.Bound(cmd)
-	var stderr strings.Builder
+	stderr := capped.Head{Max: maxSaid}
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err == nil {
@@ -188,6 +193,9 @@ func claudePlugin(ctx context.Context, args ...string) ([]byte, error) {
 		return out, errors.New(result.Message)
 	}
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
+		if stderr.Cut() {
+			msg += "…"
+		}
 		return out, errors.New(msg)
 	}
 	return out, fmt.Errorf("claude plugin %s: %w", args[0], err)

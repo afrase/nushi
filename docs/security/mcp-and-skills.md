@@ -161,6 +161,7 @@ Nushi runs Claude's own MCP commands, so the Mac's app can add a server Claude r
   - On Linux, util-linux's `script -c` takes the command as a shell's line.
   - There each word is single-quoted and run by `/bin/sh`, with `SHELL` set to it.
   - So a name can't split or expand into another command.
+  - A failure's message is what claude printed, its first 64 KiB, marked with … when cut (`capped.Head`).
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [`internal/claudemcp`](../../internal/claudemcp/).
 
 ### PiG: signing in and out
@@ -309,6 +310,7 @@ An agent could swap a folder for a link between Nushi's check and its act. Proje
 Nushi changes Claude's skill and plugin switches and runs `claude plugin`. Each write is one key.
 
 - **Runs:** `claude plugin`, only in Claude's config folder. Ids are checked and passed after `--`.
+- **Limits:** a failure's message is claude's own: its JSON message, else its stderr's first 64 KiB, marked with … when cut.
 - **Writes:** one key each: `skillOverrides`, `disableBundledSkills`, `enabledPlugins`.
 - **Writes:** in your `settings.json`, or the project's local settings.
 - **Limits:**

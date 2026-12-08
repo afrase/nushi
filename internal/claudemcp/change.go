@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/procgroup"
@@ -77,7 +78,13 @@ func (Claude) Shape() model.MCPShape {
 // its settings and .mcp.json (mcp.Config).
 func (Claude) ChecksInFolder() bool { return true }
 
+// maxSaid is the most of what `claude mcp` prints that is kept for its
+// error: its own words are a line or two ("MCP server x already exists in
+// local config"), and the app shows them whole.
+const maxSaid = 64 << 10
+
 // run runs `claude mcp args` in folder, input on its stdin (none when "").
+// A failure's error is what claude printed, cut at maxSaid and marked.
 func run(ctx context.Context, folder, input string, args ...string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -87,9 +94,13 @@ func run(ctx context.Context, folder, input string, args ...string) error {
 		cmd.Stdin = strings.NewReader(input)
 	}
 	procgroup.Bound(cmd)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		if msg := strings.TrimSpace(string(out)); msg != "" {
+	out := capped.Head{Max: maxSaid}
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); err != nil {
+		if msg := strings.TrimSpace(out.String()); msg != "" {
+			if out.Cut() {
+				msg += "…"
+			}
 			return errors.New(msg) // Claude's own words: "MCP server x already exists in local config"
 		}
 		return err
