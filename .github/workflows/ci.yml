@@ -420,10 +420,13 @@ jobs:
       - env:
           CGO_ENABLED: "0"
         run: go build -o bin/nushid.exe ./cmd/nushid
+      # pwsh ends a step with its last command's exit code, so a failing go test above it went unseen: with this, a
+      # program's non-zero exit stops the step there, as the runner's $ErrorActionPreference = 'stop' says (pwsh 7.3 on).
       - if: ${{ !cancelled() }}
         env:
           CGO_ENABLED: "0"
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint
           go test -run '^TestPipe' ./internal/agentproc
           go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory
