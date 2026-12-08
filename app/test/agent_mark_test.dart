@@ -69,7 +69,7 @@ void main() {
     // Each mark in its colors on the sidebar's surface, then in the
     // header's ink, then muted as an archived chat's.
     testWidgets('golden, the agents’ marks, $name', (tester) async {
-      viewport(tester, const Size(246, 84), ratio: 2);
+      viewport(tester, const Size(272, 84), ratio: 2);
       final t = tokens;
       await tester.pumpWidget(
         MaterialApp(
