@@ -109,6 +109,24 @@ func TestEditKeepsEveryOtherByte(t *testing.T) {
 			"{\n  \"p\": {\n    \"a\": 1,\n    \"url\": \"https://example.com/mcp?a=1&b=<2>\"\n  }\n}\n",
 		},
 		{
+			"a one-space file (Freehand's) gets one-space levels",
+			"{\n \"m\": {\n  \"a\": {\n   \"c\": 1\n  }\n }\n}\n",
+			"m.b", `{"c":2,"d":[1]}`,
+			"{\n \"m\": {\n  \"a\": {\n   \"c\": 1\n  },\n  \"b\": {\n   \"c\": 2,\n   \"d\": [\n    1\n   ]\n  }\n }\n}\n",
+		},
+		{
+			"an empty list on its member's own line filled goes on lines",
+			"{\n \"s\": {\n  \"args\": [],\n  \"on\": {}\n },\n \"inline\": []\n}\n",
+			"s.args", `["-y","x"]`,
+			"{\n \"s\": {\n  \"args\": [\n   \"-y\",\n   \"x\"\n  ],\n  \"on\": {}\n },\n \"inline\": []\n}\n",
+		},
+		{
+			"four-space levels",
+			"{\n    \"a\": 1\n}\n",
+			"b", `{"c":1}`,
+			"{\n    \"a\": 1,\n    \"b\": {\n        \"c\": 1\n    }\n}\n",
+		},
+		{
 			"an empty object",
 			"{}\n",
 			"a", `1`,
@@ -181,6 +199,18 @@ func TestEditNewFileKeepsAmpersands(t *testing.T) {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(path); string(b) != "{\n  \"o\": \"o&n <x>\"\n}\n" {
+		t.Errorf("wrote %q", b)
+	}
+}
+
+// A new file written for an agent that indents by one space is indented
+// so, ending with a line break, as the agent writes it.
+func TestEditIndentedNewFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if _, err := EditIndented(path, " ", set("m", `{"a":{"c":[1]}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "{\n \"m\": {\n  \"a\": {\n   \"c\": [\n    1\n   ]\n  }\n }\n}\n" {
 		t.Errorf("wrote %q", b)
 	}
 }

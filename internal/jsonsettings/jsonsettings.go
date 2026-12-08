@@ -59,13 +59,22 @@ func Read(path string, v any) error {
 // that can't be written are refused in plain words (writable, plain).
 // created says there was none and one was made.
 func Edit(path string, change func(map[string]json.RawMessage) error) (created bool, err error) {
+	return EditIndented(path, "  ", change)
+}
+
+// EditIndented is Edit, but a file written whole (a new one, or one
+// holding null) is indented by indent, as the agent writes its own
+// (Freehand's one space), so its next write of the file changes nothing
+// around what Nushi wrote. A file that is there keeps its own
+// indentation either way (Unit).
+func EditIndented(path, indent string, change func(map[string]json.RawMessage) error) (created bool, err error) {
 	mu.Lock()
 	defer mu.Unlock()
 	b, err := ReadFile(path)
 	if loop(err) {
 		return false, plain(path, err)
 	}
-	out, created, err := apply(path, b, err, change)
+	out, created, err := apply(path, b, err, indent, change)
 	if err != nil || bytes.Equal(out, b) && !created {
 		return false, err // unchanged: not written
 	}
@@ -97,7 +106,7 @@ func EditIn(base, name string, change func(map[string]json.RawMessage) error) (c
 		return false, plain(full, err)
 	}
 	b, err := regularfile.ReadIn(root, name, maxFile)
-	out, created, err := apply(filepath.Join(base, name), b, err, change)
+	out, created, err := apply(filepath.Join(base, name), b, err, "  ", change)
 	if err != nil || bytes.Equal(out, b) && !created {
 		return false, err // unchanged: not written
 	}
@@ -110,8 +119,9 @@ func EditIn(base, name string, change func(map[string]json.RawMessage) error) (c
 // apply changes the settings file at path, b as read (readErr: a missing
 // file has none), through change, and returns its new text; created says
 // it was missing. Only what change changed is written into b (changed);
-// a missing file, or one holding null, is written whole.
-func apply(path string, b []byte, readErr error, change func(map[string]json.RawMessage) error) (out []byte, created bool, err error) {
+// a missing file, or one holding null, is written whole, indented by
+// indent.
+func apply(path string, b []byte, readErr error, indent string, change func(map[string]json.RawMessage) error) (out []byte, created bool, err error) {
 	settings := map[string]json.RawMessage{}
 	created = os.IsNotExist(readErr)
 	err = readErr
@@ -138,7 +148,7 @@ func apply(path string, b []byte, readErr error, change func(map[string]json.Raw
 	var w bytes.Buffer
 	enc := json.NewEncoder(&w)
 	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
+	enc.SetIndent("", indent)
 	if err := enc.Encode(settings); err != nil {
 		return nil, false, err
 	}
