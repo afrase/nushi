@@ -170,16 +170,54 @@ func TestSetSkillOn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A linked .pi is refused.
-	elsewhere := t.TempDir()
+	// A linked .pi that stays in the folder is written through, as Pi
+	// follows it and as PiG's MCP switch writes a linked .pig/mcp.json;
+	// one that leads out of the folder is refused.
 	if err := os.RemoveAll(filepath.Join(deeper, ".pi")); err != nil {
+		t.Fatal(err)
+	}
+	testcheck.Write(t, filepath.Join(deeper, "shared-pi", "settings.json"), "{\"theme\": \"light\"}")
+	if err := os.Symlink("shared-pi", filepath.Join(deeper, ".pi")); err != nil {
+		t.Fatal(err)
+	}
+	if err := skills.SetSkillOn(ctx, deeper, "shared", "release", false); err != nil {
+		t.Errorf("a linked .pi inside the folder: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(deeper, "shared-pi", "settings.json")); string(b) != "{\"theme\": \"light\", \"skills\": [\"-skills/release\"]}" {
+		t.Errorf("the link's target:\n%s", b)
+	}
+	if fi, err := os.Lstat(filepath.Join(deeper, ".pi")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link was replaced")
+	}
+	elsewhere := t.TempDir()
+	testcheck.Write(t, filepath.Join(elsewhere, "settings.json"), "{}")
+	if err := os.Remove(filepath.Join(deeper, ".pi")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(elsewhere, filepath.Join(deeper, ".pi")); err != nil {
 		t.Fatal(err)
 	}
-	if err := skills.SetSkillOn(ctx, deeper, "shared", "release", false); err == nil {
-		t.Error("wrote through a linked .pi")
+	if err := skills.SetSkillOn(ctx, deeper, "shared", "release", true); err == nil || !strings.Contains(err.Error(), "is a link out of its folder") {
+		t.Errorf("wrote through a .pi linked out of the folder: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(elsewhere, "settings.json")); string(b) != "{}" {
+		t.Errorf("the file outside became %s", b)
+	}
+}
+
+// Your settings.json that doesn't read: the list says why, and the
+// folder's file isn't written, as your patterns there are unknown.
+func TestSetSkillOnRefusedPastYourBrokenSettings(t *testing.T) {
+	agent, top, deeper := setup(t)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+top+`": true}`)
+	testcheck.Write(t, filepath.Join(agent, "settings.json"), `{"skills": [`)
+	ctx := context.Background()
+	l, _ := skills.List(ctx, deeper)
+	if err := skills.SetSkillOn(ctx, deeper, "shared", "release", false); l.NoSwitch == "" || err == nil || err.Error() != l.NoSwitch {
+		t.Errorf("no switch %q, %v", l.NoSwitch, err)
+	}
+	if _, err := os.Lstat(filepath.Join(deeper, ".pi", "settings.json")); err == nil {
+		t.Error("the folder's settings.json was written")
 	}
 }
 

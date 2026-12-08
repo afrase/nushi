@@ -11,11 +11,9 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"sync"
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/afrase/nushi/internal/atomicfile"
 	"github.com/afrase/nushi/internal/jsonsettings"
 	"github.com/afrase/nushi/internal/omp"
 )
@@ -142,37 +140,36 @@ func errUnsafe(why string) error {
 	return fmt.Errorf("Nushi can't change omp's settings safely (%s): change it in config.yml", why)
 }
 
-// setMu is held from config.yml's read to its write, so two changes can't
-// lose one another (omp's own write still can: it doesn't ask).
-var setMu sync.Mutex
-
 // setDisabled adds item to (or takes it out of) disabledExtensions in the
-// config.yml at file (a link followed: atomicfile.Rewrite).
+// config.yml at file (jsonsettings.EditText: a link followed, a file you
+// locked or a link to nothing refused, nothing written when the list is
+// already as asked).
 func setDisabled(file, item string, add bool) error {
-	setMu.Lock()
-	defer setMu.Unlock()
-	b, err := jsonsettings.ReadFile(file)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
+	_, err := jsonsettings.EditText(file, func(b []byte) ([]byte, error) { return disabled(b, item, add) })
+	return err
+}
+
+// disabled is the config.yml text b with item added to (or taken out of)
+// disabledExtensions, b itself when the list has it as asked already.
+func disabled(b []byte, item string, add bool) ([]byte, error) {
 	var doc yaml.Node
 	if len(bytes.TrimSpace(b)) > 0 {
 		if err := yaml.Unmarshal(b, &doc); err != nil {
-			return errUnsafe(err.Error())
+			return nil, errUnsafe(err.Error())
 		}
 		if again, err := encode(&doc); err != nil || !bytes.Equal(again, b) {
-			return errUnsafe("it wouldn't be written back as it is")
+			return nil, errUnsafe("it wouldn't be written back as it is")
 		}
 	} else {
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Tag: "!!map"}}}
 	}
 	top := doc.Content[0]
 	if top.Kind != yaml.MappingNode {
-		return errUnsafe("it isn't a map")
+		return nil, errUnsafe("it isn't a map")
 	}
 	i := slices.IndexFunc(top.Content, func(n *yaml.Node) bool { return n.Value == "disabledExtensions" })
 	if i%2 == 1 {
-		return errUnsafe("disabledExtensions isn't a key")
+		return nil, errUnsafe("disabledExtensions isn't a key")
 	}
 	if i < 0 {
 		top.Content = append(top.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "disabledExtensions"},
@@ -181,9 +178,13 @@ func setDisabled(file, item string, add bool) error {
 	}
 	seq := top.Content[i+1]
 	if seq.Kind != yaml.SequenceNode {
-		return errUnsafe("disabledExtensions isn't a list")
+		return nil, errUnsafe("disabledExtensions isn't a list")
 	}
-	seq.Content = slices.DeleteFunc(seq.Content, func(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.Value == item })
+	isItem := func(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.Value == item }
+	if slices.ContainsFunc(seq.Content, isItem) == add {
+		return b, nil
+	}
+	seq.Content = slices.DeleteFunc(seq.Content, isItem)
 	if add {
 		seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: item})
 		seq.Style = 0 // a block list for a new item, as omp writes
@@ -193,12 +194,12 @@ func setDisabled(file, item string, add bool) error {
 	}
 	out, err := encode(&doc)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !only(b, out, item, add) {
-		return errUnsafe("more than disabledExtensions would change")
+		return nil, errUnsafe("more than disabledExtensions would change")
 	}
-	return atomicfile.Rewrite(file, out)
+	return out, nil
 }
 
 // only says after decodes to before with item added to or taken out of

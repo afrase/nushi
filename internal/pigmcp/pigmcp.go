@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/jsonsettings"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/pi"
@@ -178,16 +179,16 @@ func (c PiG) Check(ctx context.Context, folder string) ([]model.MCPServer, error
 	cmd := exec.CommandContext(ctx, r.CLI, "mcp", "list", "--json") //nolint:gosec // the user's pig, words of ours
 	cmd.Dir, cmd.Env = dir, r.Env
 	procgroup.Bound(cmd)
-	var stdout, stderr capped
+	stdout, stderr := capped.Head{Max: maxOutput}, capped.Head{Max: maxOutput}
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	runErr := cmd.Run()
-	out := stdout.b
+	out := stdout.Bytes()
 	var l listed
 	if err := json.Unmarshal(out, &l); err != nil || l.Servers == nil {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("pig mcp list didn't finish in %s", checkFor)
 		}
-		if stdout.cut || stderr.cut {
+		if stdout.Cut() || stderr.Cut() {
 			return nil, errTooLong()
 		}
 		if said := strings.TrimSpace(stderr.String() + string(out)); said != "" {
@@ -292,34 +293,19 @@ func (c PiG) pig(ctx context.Context, folder string, args ...string) (string, er
 	cmd := exec.CommandContext(ctx, r.CLI, append([]string{"mcp"}, args...)...) //nolint:gosec // the user's pig, the server name after --
 	cmd.Dir, cmd.Env = folder, r.Env
 	procgroup.Bound(cmd)
-	var out capped
+	out := capped.Head{Max: maxOutput}
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err = cmd.Run()
-	if out.cut {
+	if out.Cut() {
 		return errTooLong().Error(), err
 	}
-	return tty.LastLine(string(out.b)), err
+	return tty.LastLine(out.String()), err
 }
 
 // maxOutput is the most of what pig prints that is kept, stdout and
 // stderr each: PiG caps a server's stderr itself (8 MB gave a 3 KB
 // error), so only a broken pig gets near it. A variable for a test.
 var maxOutput = 4 << 20
-
-// capped keeps the first maxOutput bytes written to it and drops the
-// rest, still taking them, so pig never blocks on a full pipe; cut says
-// some were dropped.
-type capped struct {
-	b   []byte
-	cut bool
-}
-
-func (c *capped) Write(p []byte) (int, error) {
-	room := maxOutput - len(c.b)
-	c.b = append(c.b, p[:max(0, min(room, len(p)))]...)
-	c.cut = c.cut || len(p) > room
-	return len(p), nil
-}
 
 // errTooLong is why what pig printed isn't shown: it passed the limit,
 // and a fragment of it would mean nothing.
@@ -332,8 +318,6 @@ func size(n int) string {
 	}
 	return fmt.Sprintf("%d bytes", n)
 }
-
-func (c *capped) String() string { return string(c.b) }
 
 // Project is folder: the project's file is the folder's own.
 func (PiG) Project(folder string) string { return folder }

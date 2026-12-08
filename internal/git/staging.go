@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/afrase/nushi/internal/ansi"
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/procgroup"
 	"github.com/afrase/nushi/internal/secrets"
@@ -57,14 +58,14 @@ func Stage(ctx context.Context, folder string, paths []string, on bool) error {
 // StagedDiff is what's staged in folder as a patch, for an agent to read:
 // secrets' shapes masked, and cut short past what a message needs.
 func StagedDiff(ctx context.Context, folder string) (string, error) {
-	var out capped
+	out := capped.Head{Max: maxText + 1}
 	if _, err := runTo(ctx, folder, nil, &out, "diff", "--cached", "--relative", "--no-color", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty"); err != nil {
 		return "", err
 	}
-	if len(out.b) == 0 {
+	if len(out.Bytes()) == 0 {
 		return "", errors.New("nothing is staged")
 	}
-	s := secrets.Mask(strings.ToValidUTF8(string(out.b), ""), "[hidden]", nil)
+	s := secrets.Mask(strings.ToValidUTF8(string(out.Bytes()), ""), "[hidden]", nil)
 	if len(s) > maxDiffForAgent {
 		s = strings.ToValidUTF8(s[:maxDiffForAgent], "") + "\n[the rest of the diff is left out]"
 	}
@@ -117,14 +118,14 @@ func CommitStaged(ctx context.Context, folder, message, index string, environ []
 	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "-C", folder, "commit", "-q", "-F", "-")
 	cmd.Env = append(slices.Clone(environ), "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0")
 	cmd.Stdin = strings.NewReader(message)
-	var said capped
+	said := capped.Head{Max: maxText + 1}
 	cmd.Stdout, cmd.Stderr = &said, &said
 	procgroup.Bound(cmd)
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return "", fmt.Errorf("git commit gave up after %s: a hook or a signing prompt took too long", commitTimeout)
 		}
-		return "", &CommitError{Said: cmp.Or(lastSaid(said.b), err.Error())}
+		return "", &CommitError{Said: cmp.Or(lastSaid(said.Bytes()), err.Error())}
 	}
 	out, err := run(ctx, folder, "rev-parse", "--short", "HEAD")
 	if err != nil {

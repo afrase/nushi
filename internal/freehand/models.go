@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/procgroup"
 	"github.com/afrase/nushi/internal/regularfile"
 )
@@ -58,21 +58,25 @@ var hostProviders = []struct{ suffix, name string }{
 
 // listModels runs `freehand models`, for timeout at most (modelsTimeout),
 // and parses its output. Freehand uses its own configured provider and
-// credentials; Nushi never reads auth.json.
+// credentials; Nushi never reads auth.json. Output past modelsMaxOutput
+// fails the run, saying so: a list cut there would end in half a line,
+// parsed as a model.
 func listModels(ctx context.Context, bin string, timeout time.Duration) ([]modelEntry, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "models")
 	procgroup.Bound(cmd) // what it starts ends with it; on Windows, batchfile.Guard too
-	var out, errBuf bytes.Buffer
-	cmd.Stdout = &limitedWriter{w: &out, left: modelsMaxOutput}
-	cmd.Stderr = &limitedWriter{w: &errBuf, left: 64 << 10}
+	out, errOut := capped.Head{Max: modelsMaxOutput}, capped.Head{Max: 64 << 10}
+	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(errBuf.String())
+		msg := strings.TrimSpace(errOut.String())
 		if msg != "" {
 			return nil, fmt.Errorf("freehand models: %s", msg)
 		}
 		return nil, fmt.Errorf("freehand models: %w", err)
+	}
+	if out.Cut() {
+		return nil, fmt.Errorf("freehand models printed more than %d MB", modelsMaxOutput>>20)
 	}
 	return parseModelsOutput(out.String()), nil
 }
@@ -84,23 +88,6 @@ func modelSlug(id string) bool {
 	return id != "" && !strings.ContainsFunc(id, func(r rune) bool {
 		return unicode.IsSpace(r) || unicode.IsControl(r) || r == '(' || r == ')'
 	})
-}
-
-type limitedWriter struct {
-	w    io.Writer
-	left int64
-}
-
-func (l *limitedWriter) Write(p []byte) (int, error) {
-	if l.left <= 0 {
-		return len(p), nil
-	}
-	if int64(len(p)) > l.left {
-		p = p[:l.left]
-	}
-	n, err := l.w.Write(p)
-	l.left -= int64(n)
-	return n, err
 }
 
 // parseModelsOutput reads `freehand models` stdout: one model per line,

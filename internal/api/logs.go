@@ -75,8 +75,8 @@ func (l logCalls) ended(procedure string, took time.Duration, err error) {
 // quiet is an error whose words the app may see but the log mustn't (they
 // can quote a file's name, what a hook printed, someone else's words):
 // Logged says it in fixed words instead. An error opts in where it is
-// defined (chats.UploadError, githubapi.APIError, git.CommitError,
-// servers.StartError); tools.Logged is the same method.
+// defined (chats.UploadError, githubapi.APIError, jiracloud.APIError,
+// git.CommitError, servers.StartError); tools.Logged is the same method.
 type quiet interface {
 	error
 	Logged() string

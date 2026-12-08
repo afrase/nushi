@@ -59,9 +59,7 @@ func checkCommand(command string) error {
 	return nil
 }
 
-// bidi says whether r reorders text as it shows: the bidirectional marks,
-// embeddings, overrides and isolates (U+200E, U+200F, U+202A–U+202E,
-// U+2066–U+2069).
-func bidi(r rune) bool {
-	return r == 0x200e || r == 0x200f || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
-}
+// bidi says whether r reorders text as it shows: Unicode's
+// Bidi_Control, the bidirectional marks, embeddings, overrides and
+// isolates (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069).
+func bidi(r rune) bool { return unicode.Is(unicode.Bidi_Control, r) }

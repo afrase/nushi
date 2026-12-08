@@ -159,7 +159,9 @@ The daemon's data folder is 0700, as on the Mac. A dev daemon must not take the 
 The login shell gives agents their environment, secrets included.
 
 - **Reads:** your passwd entry's shell, from `getent passwd <uid>`, which asks NSS, else `/etc/passwd`.
+- **Runs:** `getent` for 5 seconds at most, before the socket answers, with what it starts ended with it (`procgroup.Bound`). So a directory service that doesn't answer can't hold the daemon's start. On the Mac, `/usr/bin/id -P` the same way.
 - **Limits:**
+  - A lookup that fails or gives up gives nothing, not even what it printed first.
   - Else `$SHELL`, else `/bin/sh`.
   - The last resort is `/bin/sh`, not zsh, which Linux often lacks.
   - `/bin/sh` is also used for a shell whose `-c` the login line isn't written for.
@@ -266,6 +268,7 @@ Windows has no mode bits for the 0700 the Mac sets. So at each start the daemon 
   - Then any account could read or plant the token and so reach the socket.
   - The daemon refuses to start when the folder is a link or junction.
   - It refuses when the folder belongs to another account. An elevated administrator's Administrators counts as yours.
+  - It refuses when the folder's security names no owner, as on a volume without access lists, since whose it is can't be told. So does an entry's check below.
   - It refuses when the DACL can't be set.
   - The link check is on the folder opened as itself.
   - That handle stays open, not shared for delete, until its DACL is set. So the folder can't be swapped in between.

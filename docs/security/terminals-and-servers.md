@@ -192,7 +192,7 @@ A message starting with `!` in the box runs that text in a new terminal. The des
     - one over 65,536 bytes
     - one that isn't UTF-8
     - one holding a control character other than tab and newline, as Claude Code refuses them for its `!`
-    - one holding a bidirectional mark or override, as ▷ refuses a block holding one
+    - one holding a bidirectional mark or override, as ▷ refuses a block holding one: any of Unicode's `Bidi_Control`, the Arabic letter mark U+061C included
   - The command is never logged. The log says only that a terminal has one.
   - It ends when the command does.
   - A restart of the daemon waits for it, as for a terminal's running program.

@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -9,6 +10,7 @@ import (
 	"github.com/afrase/nushi/internal/features/github"
 	"github.com/afrase/nushi/internal/gen/nushi/v1/nushiv1connect"
 	"github.com/afrase/nushi/internal/githubapi"
+	"github.com/afrase/nushi/internal/jiracloud"
 )
 
 // A head that moved is its own reason, which the app reads the pull request
@@ -26,12 +28,16 @@ func TestMergeErr(t *testing.T) {
 	}
 }
 
-// GitHub's refusal is logged by its status, never its words; it reaches the
-// app whole.
+// GitHub's and Jira's refusals are logged by their status, never their
+// words; they reach the app whole.
 func TestLoggable(t *testing.T) {
 	gh := refused(&githubapi.APIError{Status: 422, Message: "branch evil\nname"})
 	if got := loggable(gh); got != "GitHub answered 422" {
 		t.Fatalf("%v", got)
+	}
+	jira := refused(fmt.Errorf("searching: %w", &jiracloud.APIError{Status: 400, Message: "Field 'secret words' does not exist"}))
+	if got := loggable(jira); got != "Jira answered 400" {
+		t.Fatalf("Jira's refusal logged as %v", got)
 	}
 	if ours := errors.New("mine"); loggable(ours) != any(ours) {
 		t.Fatal("another error was changed")

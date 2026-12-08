@@ -27,37 +27,37 @@ var issueFields = []string{"summary", "status", "issuetype", "priority", "assign
 type rawRef struct {
 	Key    string `json:"key"`
 	Fields struct {
-		Summary   string    `json:"summary"`
+		Summary   text      `json:"summary"`
 		Status    rawStatus `json:"status"`
 		IssueType struct {
-			Name string `json:"name"`
+			Name text `json:"name"`
 		} `json:"issuetype"`
 	} `json:"fields"`
 }
 
 func (r rawRef) ref() model.JiraIssueRef {
-	return model.JiraIssueRef{Key: r.Key, Summary: r.Fields.Summary, Type: r.Fields.IssueType.Name,
-		Status: r.Fields.Status.Name, StatusCategory: r.Fields.Status.Category.Key}
+	return model.JiraIssueRef{Key: r.Key, Summary: string(r.Fields.Summary), Type: string(r.Fields.IssueType.Name),
+		Status: string(r.Fields.Status.Name), StatusCategory: r.Fields.Status.Category.Key}
 }
 
 type rawDetail struct {
 	Reporter    *rawUser        `json:"reporter"`
 	Created     jiraTime        `json:"created"`
-	Labels      []string        `json:"labels"`
+	Labels      []text          `json:"labels"`
 	Description json.RawMessage `json:"description"`
 	Parent      *rawRef         `json:"parent"`
 	Subtasks    []rawRef        `json:"subtasks"`
 	IssueLinks  []struct {
 		Type struct {
-			Inward  string `json:"inward"`
-			Outward string `json:"outward"`
+			Inward  text `json:"inward"`
+			Outward text `json:"outward"`
 		} `json:"type"`
 		InwardIssue  *rawRef `json:"inwardIssue"`
 		OutwardIssue *rawRef `json:"outwardIssue"`
 	} `json:"issuelinks"`
 	Attachment []struct {
 		ID       string `json:"id"`
-		Filename string `json:"filename"`
+		Filename text   `json:"filename"`
 		MimeType string `json:"mimeType"`
 		Size     int64  `json:"size"`
 	} `json:"attachment"`
@@ -136,11 +136,11 @@ func (c *Client) fields(ctx context.Context, key string) (model.JiraIssue, map[s
 		}
 	}
 	is := base.listed()
-	is.Reporter, is.Created, is.Labels = d.Reporter.name(), time.Time(d.Created), d.Labels
+	is.Reporter, is.Created, is.Labels = d.Reporter.name(), time.Time(d.Created), texts(d.Labels)
 	names := map[string]string{} // attachment id -> file name
 	for _, a := range d.Attachment {
-		is.Attachments = append(is.Attachments, model.JiraAttachment{ID: a.ID, Name: a.Filename, MimeType: a.MimeType, Size: a.Size})
-		names[a.ID] = a.Filename
+		is.Attachments = append(is.Attachments, model.JiraAttachment{ID: a.ID, Name: string(a.Filename), MimeType: a.MimeType, Size: a.Size})
+		names[a.ID] = string(a.Filename)
 	}
 	media := mediaOf(names, string(raw.Rendered["description"]))
 	is.Description = readable(d.Description, media)
@@ -158,9 +158,9 @@ func (c *Client) fields(ctx context.Context, key string) (model.JiraIssue, map[s
 	for _, l := range d.IssueLinks {
 		switch {
 		case l.OutwardIssue != nil:
-			is.Links = append(is.Links, model.JiraLink{Relation: l.Type.Outward, Issue: l.OutwardIssue.ref()})
+			is.Links = append(is.Links, model.JiraLink{Relation: string(l.Type.Outward), Issue: l.OutwardIssue.ref()})
 		case l.InwardIssue != nil:
-			is.Links = append(is.Links, model.JiraLink{Relation: l.Type.Inward, Issue: l.InwardIssue.ref()})
+			is.Links = append(is.Links, model.JiraLink{Relation: string(l.Type.Inward), Issue: l.InwardIssue.ref()})
 		}
 	}
 	return is, names, nil
@@ -237,7 +237,7 @@ type commentBody struct {
 func (c *Client) remoteLinks(ctx context.Context, key string) ([]model.JiraRemoteLink, error) {
 	var raw []struct {
 		Object struct {
-			Title string `json:"title"`
+			Title text   `json:"title"`
 			URL   string `json:"url"`
 		} `json:"object"`
 	}
@@ -249,7 +249,7 @@ func (c *Client) remoteLinks(ctx context.Context, key string) ([]model.JiraRemot
 		if !mdwrite.SafeLink(r.Object.URL) {
 			r.Object.URL = "" // anyone with edit rights sets it: no file: or app scheme
 		}
-		out = append(out, model.JiraRemoteLink{Title: r.Object.Title, URL: r.Object.URL})
+		out = append(out, model.JiraRemoteLink{Title: string(r.Object.Title), URL: r.Object.URL})
 	}
 	return out, nil
 }

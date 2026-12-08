@@ -1,5 +1,10 @@
 package model
 
+import (
+	"errors"
+	"fmt"
+)
+
 // Skills is what an agent's skills manager shows for a folder: its skills,
 // its plugins, and whether the agent's own built-in skills are on.
 type Skills struct {
@@ -34,6 +39,20 @@ func (s Skills) Find(source, name string) (Skill, bool) {
 		}
 	}
 	return Skill{}, false
+}
+
+// Switch is the listed skill of source and name a switch of agent's acts
+// on: refused with NoSwitch's why where the list says its skills have
+// none (a settings file that doesn't read, so what the switch would
+// write can't be known), else where agent lists no such skill.
+func (s Skills) Switch(agent, source, name string) (Skill, error) {
+	if s.NoSwitch != "" {
+		return Skill{}, errors.New(s.NoSwitch)
+	}
+	if sk, ok := s.Find(source, name); ok {
+		return sk, nil
+	}
+	return Skill{}, fmt.Errorf("%s has no %s skill %q here", agent, source, name)
 }
 
 // Skill is one skill, as its files give it.

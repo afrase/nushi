@@ -182,6 +182,28 @@ func TestSetSkillOnGoesBySource(t *testing.T) {
 	}
 }
 
+// A switch lists nothing in the service: Claude's List starts claude for
+// its plugins, which its switch never needs, and each other reader
+// refuses by the list it reads for the switch (model.Skills.Switch).
+func TestSetSkillOnListsNothing(t *testing.T) {
+	svc, codex, calls := fakesWithCodex()
+	claude := svc.readers["claude"].(*fakeClaude)
+	ctx := context.Background()
+	for _, source := range []string{"user", "project", "shared", "system"} {
+		for _, agent := range []string{"claude", "codex"} {
+			if err := svc.SetSkillOn(ctx, agent, "/f", source, "x", false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if claude.listed != 0 || codex.listed != 0 {
+		t.Errorf("listed: claude %d, codex %d", claude.listed, codex.listed)
+	}
+	if len(*calls) != 8 {
+		t.Errorf("calls = %q", *calls)
+	}
+}
+
 // An empty agent is the first agent listed, by place, not by name; with
 // none listed it is refused, not a panic.
 func TestAnEmptyAgentIsTheFirstListed(t *testing.T) {

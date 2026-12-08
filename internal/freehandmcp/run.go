@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/freehand"
 	"github.com/afrase/nushi/internal/procgroup"
 	"github.com/afrase/nushi/internal/secrets"
@@ -38,7 +39,7 @@ func (f Freehand) freehand(ctx context.Context, args ...string) (ran bool, said 
 	cmd := exec.CommandContext(ctx, r.CLI, args...) //nolint:gosec // the user's freehand, words of ours
 	cmd.Dir, cmd.Env = dir, environ(r.Env)
 	procgroup.Bound(cmd) // what it starts ends with it; on Windows, batchfile.Guard too
-	var stderr capped
+	stderr := capped.Head{Max: maxSaid}
 	cmd.Stdout, cmd.Stderr = io.Discard, &stderr
 	err = cmd.Run()
 	if cmd.Process != nil {
@@ -49,7 +50,7 @@ func (f Freehand) freehand(ctx context.Context, args ...string) (ran bool, said 
 		// needs WSL2, Kill after the run finds nothing.
 		_ = procgroup.Kill(cmd.Process)
 	}
-	return true, string(stderr.b), err
+	return true, stderr.String(), err
 }
 
 // environ is the chats' environment for a freehand Nushi runs: outside
@@ -79,14 +80,4 @@ func hide(s string, hidden []string) string {
 		}
 	}
 	return secrets.MaskText(s)
-}
-
-// capped keeps the first maxSaid bytes written to it, taking the rest
-// unkept so freehand never blocks on a full pipe.
-type capped struct{ b []byte }
-
-func (c *capped) Write(p []byte) (int, error) {
-	room := maxSaid - len(c.b)
-	c.b = append(c.b, p[:max(0, min(room, len(p)))]...)
-	return len(p), nil
 }

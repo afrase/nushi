@@ -171,9 +171,9 @@ func (k Skills) List(_ context.Context, folder string) (model.Skills, error) {
 // doesn't load (the folder isn't trusted), and where a "!" entry decides.
 func (k Skills) SetSkillOn(ctx context.Context, folder, source, name string, on bool) error {
 	l, _ := k.List(ctx, folder)
-	s, ok := l.Find(source, name)
-	if !ok {
-		return fmt.Errorf("%s has no %s skill %q here", k.Title, source, name)
+	s, err := l.Switch(k.Title, source, name)
+	if err != nil {
+		return err
 	}
 	switch {
 	case s.State == "untrusted":
@@ -218,14 +218,12 @@ func (k Skills) SetSkillOn(ctx context.Context, folder, source, name string, on 
 		})
 		return err
 	}
-	file := k.projectSettings(folder)
-	for _, p := range []string{filepath.Dir(file), file} {
-		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("%s is a symlink; not changing it", p)
-		}
-	}
 	// Only the skills key, every other byte kept, through the folder's
-	// root (a .pi swapped for a link meanwhile can't lead out of it).
+	// root: a link on the way (a linked .pi or .pig) is followed as Pi
+	// and PiG follow it, while it stays in the folder, as PiG's MCP
+	// switch writes .pig/mcp.json (jsonsettings.EditIn); one that leads
+	// out, or to nothing, is refused, and one swapped in meanwhile can't
+	// lead out.
 	return jsonsettings.SetKeyIn(folder, filepath.Join(k.Folder, "settings.json"), "skills", change)
 }
 

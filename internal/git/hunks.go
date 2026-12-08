@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/afrase/nushi/internal/capped"
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -204,14 +205,14 @@ func readBlockFile(ctx context.Context, folder, path, token string) (blockFile, 
 		return f, nil
 	}
 	f.mode, f.oid = s.dstMode, s.dstOID
-	var out capped
+	out := capped.Head{Max: maxText + 1}
 	if _, err := runTo(ctx, folder, nil, &out, "cat-file", "blob", s.dstOID); err != nil {
 		return blockFile{}, err
 	}
-	if len(out.b) > maxText || bytes.IndexByte(out.b, 0) >= 0 {
+	if len(out.Bytes()) > maxText || bytes.IndexByte(out.Bytes(), 0) >= 0 {
 		return blockFile{}, ErrWholeFileOnly
 	}
-	f.index = splitLines(out.b)
+	f.index = splitLines(out.Bytes())
 	return f, nil
 }
 
