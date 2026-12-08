@@ -23,15 +23,5 @@ func Of(pid int) uint64 {
 	return info[physFootprint]
 }
 
-// Snapshot lists the running processes.
-func Snapshot() (Processes, error) {
-	all, err := unix.SysctlKinfoProcSlice("kern.proc.all")
-	if err != nil {
-		return Processes{}, err
-	}
-	p := Processes{children: map[int][]int{}}
-	for _, k := range all {
-		p.children[int(k.Eproc.Ppid)] = append(p.children[int(k.Eproc.Ppid)], int(k.Proc.P_pid))
-	}
-	return p, nil
-}
+// readable is nil: proc_info is there on every macOS.
+func readable() error { return nil }

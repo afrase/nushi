@@ -472,9 +472,8 @@ The memory card reads other processes with the least rights Windows offers.
 
 - **Reads:**
   - Each process's private bytes (`GetProcessMemoryInfo`).
-  - The process list from Toolhelp's snapshot: pids and parents' pids.
-  - Each process is opened with `PROCESS_QUERY_LIMITED_INFORMATION` alone.
-  - Its start time, only for the processes a walk down from a reported tree reaches.
+  - The process list from `proctree`'s one `NtQuerySystemInformation` call: pids, parents' pids and starts, with no process opened.
+  - Each process is opened with `PROCESS_QUERY_LIMITED_INFORMATION` alone, to read its memory.
 - **Limits:** a process that can't be opened so, such as a service's or a protected one, counts 0.
 - **See:** [ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md).
 

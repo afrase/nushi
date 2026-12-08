@@ -52,75 +52,12 @@ func Of(pid int) uint64 {
 	return uint64(c.PrivateUsage)
 }
 
-// Snapshot lists the running processes, from Toolhelp's snapshot. A
-// Windows process keeps the pid of the parent that started it after that
-// parent has ended, and the pid can be given to another process, which
-// isn't its parent: so a process isn't taken for its parent's child when
-// the parent started after it (parented, proctree's rule on Windows).
-// Starts are read only as a walk down from a process asks (Tree,
-// Children), each once, not every process's at each snapshot.
-func Snapshot() (Processes, error) {
-	if err := getProcessMemoryInfo.Find(); err != nil { // no memory to read: the app stops asking
-		return Processes{}, fmt.Errorf("reading memory: %w: %w", errors.ErrUnsupported, err)
+// readable says whether memory can be read: psapi's
+// GetProcessMemoryInfo is there. Without it Snapshot fails with
+// errors.ErrUnsupported, and the app stops asking.
+func readable() error {
+	if err := getProcessMemoryInfo.Find(); err != nil {
+		return fmt.Errorf("reading memory: %w: %w", errors.ErrUnsupported, err)
 	}
-	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
-		return Processes{}, fmt.Errorf("listing processes: %w", err)
-	}
-	defer windows.CloseHandle(snap) //nolint:errcheck // a snapshot
-	p := Processes{children: map[int][]int{}}
-	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	n := 0
-	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
-		p.children[int(e.ParentProcessID)] = append(p.children[int(e.ParentProcessID)], int(e.ProcessID))
-		n++
-	}
-	if n == 0 {
-		return Processes{}, fmt.Errorf("listing processes: %w", err)
-	}
-	type start struct {
-		t  int64
-		ok bool
-	}
-	starts := map[int]start{}
-	startOf := func(pid int) (int64, bool) {
-		s, read := starts[pid]
-		if !read {
-			s.t, s.ok = startTime(pid)
-			starts[pid] = s
-		}
-		return s.t, s.ok
-	}
-	p.isChild = func(parent, child int) bool {
-		ps, okParent := startOf(parent)
-		cs, okChild := startOf(child)
-		return parented(ps, okParent, cs, okChild)
-	}
-	return p, nil
-}
-
-// parented says whether a process that started at child is the child of
-// the one its parent id names, which started at parent: unless both are
-// known and the parent started after it (its id used again), as
-// proctree's parented has it.
-func parented(parent int64, okParent bool, child int64, okChild bool) bool {
-	return !okParent || !okChild || parent <= child
-}
-
-// startTime is when process pid started, in nanoseconds since 1970;
-// false when it can't be opened.
-func startTime(pid int) (int64, bool) {
-	if pid <= 0 || uint64(pid) > math.MaxUint32 {
-		return 0, false
-	}
-	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
-	if err != nil {
-		return 0, false
-	}
-	defer windows.CloseHandle(h) //nolint:errcheck // a process handle
-	var created, exited, kernel, user windows.Filetime
-	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
-		return 0, false
-	}
-	return created.Nanoseconds(), true
+	return nil
 }

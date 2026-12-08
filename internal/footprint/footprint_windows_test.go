@@ -102,8 +102,7 @@ func withoutDebug(t *testing.T, f func(wasOn bool)) {
 	f(was.PrivilegeCount == 1 && was.Privileges[0].Attributes&windows.SE_PRIVILEGE_ENABLED != 0)
 }
 
-// This process is among its parent's children, the start of each read
-// as the walk asked.
+// This process is among its parent's children.
 func TestSnapshotFindsThisProcess(t *testing.T) {
 	p, err := Snapshot()
 	if err != nil {
@@ -111,25 +110,5 @@ func TestSnapshotFindsThisProcess(t *testing.T) {
 	}
 	if !slices.Contains(p.Children(os.Getppid()), os.Getpid()) {
 		t.Errorf("this test's parent's children: %v", p.Children(os.Getppid()))
-	}
-}
-
-// A parent id names the child's parent unless that process is known to
-// have started after the child: its id was given again.
-func TestParented(t *testing.T) {
-	for _, c := range []struct {
-		parent, child     int64
-		okParent, okChild bool
-		want              bool
-	}{
-		{100, 200, true, true, true},
-		{200, 200, true, true, true},
-		{300, 200, true, true, false},
-		{300, 200, false, true, true}, // a start that can't be read keeps it, as proctree does
-		{300, 200, true, false, true},
-	} {
-		if got := parented(c.parent, c.okParent, c.child, c.okChild); got != c.want {
-			t.Errorf("%+v: %v", c, got)
-		}
 	}
 }

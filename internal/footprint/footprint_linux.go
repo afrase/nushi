@@ -31,15 +31,5 @@ func Of(pid int) uint64 {
 	return n
 }
 
-// Snapshot lists the running processes, from each one's stat in /proc.
-func Snapshot() (Processes, error) {
-	ss := procfs.All()
-	if len(ss) == 0 {
-		return Processes{}, errors.New("listing processes: /proc can't be read")
-	}
-	p := Processes{children: map[int][]int{}}
-	for _, s := range ss {
-		p.children[s.Ppid] = append(p.children[s.Ppid], s.Pid)
-	}
-	return p, nil
-}
+// readable is nil: a /proc that can't be read fails the list.
+func readable() error { return nil }
