@@ -51,10 +51,6 @@ func TestPiDoesntOutliveTheBridge(t *testing.T) {
 	grace := stopGrace
 	t.Cleanup(func() { stopGrace = grace })
 	stopGrace = 200 * time.Millisecond
-	logMu.Lock()
-	logTo = io.Discard
-	logMu.Unlock()
-	t.Cleanup(func() { logMu.Lock(); logTo = os.Stderr; logMu.Unlock() })
 
 	toBridgeR, toBridgeW := io.Pipe()
 	fromBridgeR, fromBridgeW := io.Pipe()
@@ -63,7 +59,9 @@ func TestPiDoesntOutliveTheBridge(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		Serve(toBridgeR, fromBridgeW, Config{Flavor: PiG, Dirs: Dirs{Sessions: sessions}, Version: PiG.Version,
-			Spawn: func(cwd string, args ...string) (agentproc.Program, error) { return spawn(exe, cwd, args, os.Stderr) }})
+			Spawn: func(cwd string, args ...string) (agentproc.Program, error) {
+				return spawn(exe, cwd, args, os.Stderr, logger{w: io.Discard})
+			}})
 		_ = fromBridgeW.Close()
 		close(done)
 	}()

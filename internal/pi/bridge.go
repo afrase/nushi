@@ -1,6 +1,7 @@
 package pi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,7 @@ type bridge struct {
 	flavor  Flavor
 	version string // `pi --version`'s
 	problem error
+	log     logger // the bridge's own lines, to Config.ErrOut
 
 	elicits atomic.Bool // the client shows forms (questions)
 
@@ -46,12 +48,19 @@ type Config struct {
 	// Problem, if set, is why Pi can't run (not installed, too old):
 	// initialize fails with it.
 	Problem error
+	// ErrOut takes the bridge's own lines (its process's stderr) until
+	// Serve returns; nil: they go nowhere.
+	ErrOut io.Writer
 }
 
 // Serve runs the bridge on r and w (the client's) until the client goes,
-// then stops every pi.
+// then stops every pi. Once it has returned, nothing the bridge started
+// writes to cfg.ErrOut.
 func Serve(r io.Reader, w io.Writer, cfg Config) {
-	b := &bridge{flavor: cfg.Flavor, spawn: cfg.Spawn, dirs: cfg.Dirs, version: cfg.Version, problem: cfg.Problem, sessions: map[string]*session{}, dead: map[string]*deadSession{}}
+	own := &out{w: cmp.Or[io.Writer](cfg.ErrOut, io.Discard)}
+	defer own.close()
+	b := &bridge{flavor: cfg.Flavor, spawn: cfg.Spawn, dirs: cfg.Dirs, version: cfg.Version, problem: cfg.Problem, log: logger{w: own, name: cfg.Flavor.Command()},
+		sessions: map[string]*session{}, dead: map[string]*deadSession{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	b.ctx = ctx
@@ -265,7 +274,7 @@ func (b *bridge) open(ctx context.Context, cwd, file string, how opening) (*sess
 	if file != "" {
 		args = []string{"--session", file}
 	}
-	p, err := startProc(b.spawn, cwd, args...)
+	p, err := startProc(b.spawn, b.log, cwd, args...)
 	if err != nil {
 		return nil, nil, err
 	}

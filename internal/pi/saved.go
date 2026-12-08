@@ -338,7 +338,7 @@ func (b *bridge) fork(ctx context.Context, id acp.SessionID, cwd, after string) 
 			return nil, err
 		}
 	}
-	p, err := startProc(b.spawn, cwd, "--session", file)
+	p, err := startProc(b.spawn, b.log, cwd, "--session", file)
 	if err != nil {
 		return nil, err
 	}
