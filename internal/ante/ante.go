@@ -90,7 +90,7 @@ func ServeBridge(in io.Reader, out, errOut io.Writer) {
 		cfg.Version, err = version(bin, log)
 	}
 	cfg.Problem = err
-	cfg.Spawn = bridged(bin, errOut)
+	cfg.Spawn = bridged(bin, errOut, log)
 	cfg.Catalog = func() ([]provider, error) { return catalog(bin) }
 	cfg.Stored = func() ([]string, error) { return stored(bin) }
 	Serve(in, out, cfg)

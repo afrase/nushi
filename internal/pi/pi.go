@@ -23,7 +23,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -230,16 +229,7 @@ func spawn(bin, cwd string, args []string, stderr io.Writer, log *agentproc.Log)
 	if err != nil {
 		return agentproc.Program{}, err
 	}
-	started := time.Now()
-	log.Warnf("started pid=%d args=%q", p.Pid, args)
-	go func() {
-		status := "exit status 0"
-		if err := p.Wait(); err != nil {
-			status = err.Error() // "exit status 1", "signal: killed"
-		}
-		log.Warnf("exited pid=%d ran=%s %s", p.Pid, time.Since(started).Round(100*time.Millisecond), status)
-	}()
-	return p.Program(), nil
+	return p.Logged(log, args).Program(), nil
 }
 
 // DirsFromEnv finds f's sessions folder as the program does (and as

@@ -23,6 +23,7 @@ type host struct {
 	in     io.WriteCloser
 	kill   func()
 	said   func() string  // what it last wrote to stderr; nil: not kept
+	how    func() string  // how it ended ("SIGKILL"), once it has; nil: not known
 	warn   *agentproc.Log // its reader's lines
 	events chan event     // closed when the host's output ends
 	exited chan struct{}  // closed after events
@@ -48,7 +49,7 @@ func startHost(spawn Spawn, cwd string, warn *agentproc.Log) (*host, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &host{in: p.In, kill: p.Kill, said: p.Said, warn: warn, events: make(chan event, 256), exited: make(chan struct{})}
+	h := &host{in: p.In, kill: p.Kill, said: p.Said, how: p.How, warn: warn, events: make(chan event, 256), exited: make(chan struct{})}
 	go h.read(p.Out)
 	return h, nil
 }
@@ -121,13 +122,21 @@ func (h *host) write(id string, o op) error {
 }
 
 // stopped is an error saying what happened to the host ("has stopped"),
-// and why if it said.
+// how it ended ("exit 1", "SIGKILL": an out-of-memory kill isn't a
+// crash) and why if it said.
 func (h *host) stopped(what string) error {
 	msg := "Ante's host " + what
+	var why string
 	if h.said != nil {
-		if why := h.said(); why != "" {
-			msg += ": " + why
+		why = h.said() // waits for the exit, a bounded time
+	}
+	if h.how != nil {
+		if how := h.how(); how != "" {
+			msg += " (" + how + ")"
 		}
+	}
+	if why != "" {
+		msg += ": " + why
 	}
 	return errors.New(msg)
 }

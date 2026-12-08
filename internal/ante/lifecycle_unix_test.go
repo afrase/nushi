@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/afrase/nushi/internal/acptest"
+	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/ante/antetest"
 )
 
@@ -54,9 +55,11 @@ func TestBridgeLifecycleOnPrograms(t *testing.T) {
 		t.Setenv("NUSHI_FAKE_ANTE", home)
 		t.Setenv("NUSHI_FAKE_ANTE_PIDS", pids)
 		return acptest.Bridge{
-			Serve: func(in io.Reader, out, errOut io.Writer) {
-				Serve(in, out, Config{Spawn: bridged(exe, io.Discard), Home: home, Version: "0.2.14",
-					Catalog: func() ([]provider, error) { return nil, nil }, ErrOut: errOut})
+			Serve: func(in io.Reader, out, errOut io.Writer) { // as ServeBridge runs it
+				log := agentproc.NewLog(errOut, Command)
+				defer log.Close()
+				Serve(in, out, Config{Spawn: bridged(exe, io.Discard, log), Home: home, Version: "0.2.14",
+					Catalog: func() ([]provider, error) { return nil, nil }, ErrOut: log})
 			},
 			Wait: "wait", Pids: func() []int { return hostPids(t, pids) },
 			Packages: []string{"github.com/afrase/nushi/internal/ante", "github.com/afrase/nushi/internal/agentproc"},
