@@ -1,16 +1,12 @@
 package antigravitytrust
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/tailscale/hujson"
 
 	"github.com/afrase/nushi/internal/folderfiles"
 	"github.com/afrase/nushi/internal/realpath"
@@ -64,8 +60,8 @@ func (w *walk) add(path string) {
 // that names it, else from the repository's root (agy's json_configs.md);
 // one an inherited file names, from wherever agy may look (resolve). What the card can't follow
 // asks every time, saying why (cantVouch): a file past maxNamed, one too
-// large to read, one that isn't JSON with comments, and a path outside
-// the repository. agy read comments and trailing commas, and followed a
+// large to read, one that isn't JSON with comments or that the card can't
+// read strictly (plugins), and a path outside the repository. agy read comments and trailing commas, and followed a
 // chain of 34 files and a file of 300 KB (seen on 1.5.26), so none of
 // these is taken for naming nothing.
 func (w *walk) named(dir, path string, inherited bool, seen map[string]bool) {
@@ -104,24 +100,6 @@ func (w *walk) named(dir, path string, inherited bool, seen map[string]bool) {
 			w.named(dir, p, true, seen)
 		}
 	}
-}
-
-// pluginsConfig is what a plugins file says: the plugin folders it
-// names, and the files it inherits.
-type pluginsConfig struct{ Entries, Inherits []struct{ Path string } }
-
-// plugins reads a plugins file as agy does, comments and trailing commas
-// allowed.
-func plugins(text []byte) (pluginsConfig, error) {
-	var c pluginsConfig
-	std, err := hujson.Standardize(text)
-	if err == nil {
-		err = json.Unmarshal(std, &c)
-	}
-	if err != nil {
-		return c, errors.New("it isn't JSON as Nushi reads it")
-	}
-	return c, nil
 }
 
 // cantVouch has the card show path without a sum, its text why: the

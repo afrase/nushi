@@ -60,6 +60,13 @@ Nushi's tests use a fake agent shaped like it (`internal/acptest`, `Agent.Antigr
 - The same from `.agent`, `_agents` and `_agent`, from a plugin's `hooks.json` in a folder a `plugins.json` names (`entries`), directly or through a file it `inherits`, and from `.agents/plugins/<p>` (run, signed in: a `PreInvocation` hook of each kind below ran, or didn't).
 - **Where the card failed open** (run, signed in, a git repository of invented files): agy loaded the plugin named by a `plugins.json` with a `//` comment and trailing commas, by the last of a chain of 34 `inherits` files, and by a `plugins.json` of 300 KB. The card's strict JSON reader, its 32-file chain and its 256 KB read each showed none of it. Since then it reads comments and trailing commas, and asks every time, saying why, for the others (`antigravitytrust`, `plugins.go`).
   - Entries outside the repository, `../<folder>` and an absolute path, were not loaded (run, signed in; `~/` on the fake model). The card asks every time for them anyway: it doesn't read what lies there.
+- **How agy reads a `plugins.json`'s keys** (run, fake model, 1.5.26; one throwaway repository and one `agy acp` each, a plugin's `PreInvocation` hook as the sign):
+  - Keys match in any case: `{"ENTRIES": [{"path": "<folder>"}]}` and `{"entries": [{"Path": "<folder>"}]}` each loaded the plugin.
+  - A repeated key: only the last one's loaded, for `entries` twice, `inherits` twice, `path` twice in one entry, and `entries` then `Entries`.
+  - Unknown keys are ignored: `{"entries": [...], "<other>": 1}` and an entry with an unknown key loaded the entry.
+  - The wrong type loads nothing from the file: an entry that is a string, `entries` a string or an object, a `path` that is a list. A `"path": null` entry was skipped and the file's other entries loaded.
+  - That is how Go's `encoding/json` reads into a struct. The binary holds `hujson` and the schema: `entries`, `inherits` and `exclude` at the top, `path`, `include_only` (`includeOnly` in its JSON form) and `exclude` in an entry. `exclude` and `include_only` with values matching the entry loaded it as usual.
+  - The card reads such a file only when its meaning hangs on none of this, and asks every time otherwise (`pluginsfile.go`).
 - Two workspaces' MCP servers of one name in one process: only the first started (run, fake model). `AGENTS.md` and `GEMINI.md` were in the system prompt, `.agents/rules/r.md` without front matter wasn't, and a `.agents/skills` skill was listed as a command (run, fake model).
 
 ## Several processes on one home (agy issue 1872)

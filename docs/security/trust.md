@@ -111,6 +111,19 @@ plugins.json    and the folders and files it names inside the repository
 ```
 
 - **Limits:** a `plugins.json` is read as agy reads it, comments and trailing commas allowed (seen on 1.5.26).
+- **Limits:** a `plugins.json` is read strictly, as its meaning must not hang on how a reader treats case, repeats or unknown keys. agy 1.5.26 took keys in any case and the last of a repeated key, and ignored unknown ones.
+- **Limits:** the keys the card knows; any other key asks every time:
+
+```
+top level   entries, inherits, exclude
+an entry    path, include_only, includeOnly, exclude
+```
+
+- **Limits:** a `plugins.json` shows unread and asks every time, saying why, when:
+  - a key repeats in one object;
+  - a key differs from a known one only in case, such as `ENTRIES` or `Path`;
+  - a key is unknown;
+  - the file isn't an object, `entries` or `inherits` isn't a list or null, an item of them isn't an object, or a `path` isn't text.
 - **Limits:** what the card can't follow shows unread and asks every time, saying why, never as naming nothing. agy loaded the plugins in the first three cases (seen on 1.5.26):
   - a `plugins.json` that isn't JSON even with comments;
   - a chain of more than 32 `inherits` files;
@@ -120,6 +133,8 @@ plugins.json    and the folders and files it names inside the repository
 - **Limits:** a place or file reached through a link shows unread and asks every time.
 - **Limits:** instructions stay out: `AGENTS.md`, `GEMINI.md`, rules, skills, `skills.json`.
 - **Limits:** Nushi only reads, regular files only, a `plugins.json` at most 256 KB, through `internal/folderfiles`.
+- **Not covered:** the values of `exclude`, `include_only` and `includeOnly` are not read. They only narrow what loads, so the card may show plugins agy skips.
+- **Not covered:** a later agy that gives a known key another meaning.
 - **See:** [`internal/antigravitytrust`](../../internal/antigravitytrust).
 
 ### Pi and PiG
