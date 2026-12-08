@@ -156,14 +156,21 @@ class _NushiAppState extends State<NushiApp> {
     // the app goes to the back or quits.
     final drafts = widget.daemon.drafts;
     final comments = widget.commentDrafts;
-    // The window going to the back saves the files being edited too
-    // (ADR 0096).
-    void saveDrafts() {
+    // What's kept across a launch, written now: going to the back and
+    // quitting both save it, so a new kept store is added here once. The
+    // drafts' write is what it returns.
+    Future<void>? saveKept() {
       keepLooks(widget.daemon);
       keepFilePlaces(widget.daemon);
       keepFileFolds(widget.daemon);
       comments?.flush();
-      unawaited(drafts?.flush());
+      return drafts?.flush();
+    }
+
+    // The window going to the back saves the files being edited too
+    // (ADR 0096).
+    void saveDrafts() {
+      unawaited(saveKept());
       unawaited(saveEdits(widget.daemon));
     }
 
@@ -173,12 +180,9 @@ class _NushiAppState extends State<NushiApp> {
       onHide: saveDrafts,
       onExitRequested: () async {
         if (!await _editsSaved()) return AppExitResponse.cancel;
-        keepLooks(widget.daemon);
-        keepFilePlaces(widget.daemon);
-        keepFileFolds(widget.daemon);
-        comments?.flush();
+        final drafted = saveKept();
         try {
-          await drafts?.flush().timeout(const Duration(seconds: 1));
+          await drafted?.timeout(const Duration(seconds: 1));
         } on Object {
           // Quits all the same; the last save is at most 500 ms old.
         }

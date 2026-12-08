@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:diff_view/diff_view.dart' show PaneSide;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_place.dart';
@@ -88,6 +90,28 @@ void main() {
     expect(d.terminals.active['c'], 't');
     expect(folderTreeOf(again).open, {'auth'});
     expect(changesOf(again)?.file, 'auth/redirect.go');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("quitting keeps a chat's look as going to the back does", (
+    tester,
+  ) async {
+    var (d, _) = await panesApp(tester, width: 1700, terminal: true);
+    d.chats['c']!.tab.value = ChatTab.changes;
+    await tester.pumpAndSettle();
+    const codec = JSONMethodCodec();
+    final reply = Completer<ByteData?>();
+    unawaited(
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/platform',
+        codec.encodeMethodCall(const MethodCall('System.requestAppExit')),
+        reply.complete,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(codec.decodeEnvelope((await reply.future)!), {'response': 'exit'});
+    d = await _relaunch(tester, d);
+    expect(d.chats['c']!.tab.value, ChatTab.changes);
     await closeView(tester, d);
   }, variant: onMac);
 
