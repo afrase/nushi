@@ -125,8 +125,8 @@ func All(projects string) []Agent {
 			// agy signs in through its own browser login, which it runs
 			// for an authenticate (ADR 0145), or in its terminal.
 			Harness: antigravity.Harness{}, Local: antigravity.Harness{},
-			Agent: agents.Agent{CLI: antigravity.CLI, Min: antigravity.Min, Tested: antigravity.Tested,
-				SignIn: antigravity.CLI, NoSignIn: antigravity.NoSignIn},
+			Agent: agents.Agent{CLI: antigravity.CLI, Also: antigravity.Also(), Min: antigravity.Min, Tested: antigravity.Tested,
+				Version: antigravity.Version, SignIn: antigravity.CLI, NoSignIn: antigravity.NoSignIn},
 			Skills: antigravityskills.Antigravity{}, Trust: antigravitytrust.Trust{},
 		},
 	}

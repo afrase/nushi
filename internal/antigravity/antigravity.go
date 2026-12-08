@@ -61,6 +61,34 @@ var Tested = []string{"1.5.25"}
 // "oauth-business") stay: agy opens the browser and waits on its own.
 var NoSignIn = []string{"gemini-api-key", "agent-platform"}
 
+// Also is where agy's installer puts it, ~/.local/bin (agy's own words
+// check that folder is on PATH), for a login shell whose PATH hasn't it.
+func Also() []string {
+	home, _ := os.UserHomeDir()
+	return []string{filepath.Join(home, ".local", "bin", CLI)}
+}
+
+// Version reads agy's version, `agy --version` (a bare "1.5.25"), with run
+// (the agents feature's), in an environment of the PATH, your HOME and
+// NoUpdate alone: asking agy what it is never starts its self-update,
+// which a chat's agy has off too (Environ). "" when it says nothing like
+// one.
+func Version(run func(bare []string, args ...string) ([]byte, error)) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	out, err := run([]string{"HOME=" + home, NoUpdate + "=true"}, "--version")
+	if err != nil {
+		return ""
+	}
+	v, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if strings.Count(v, ".") != 2 || strings.ContainsAny(v, " \t") {
+		return ""
+	}
+	return v
+}
+
 // NoUpdate is the variable that keeps agy from updating itself, set in
 // the environment of each agy Nushi starts unless the user's sets it.
 const NoUpdate = "AGY_CLI_DISABLE_AUTO_UPDATE"

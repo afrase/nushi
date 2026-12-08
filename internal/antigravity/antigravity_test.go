@@ -105,6 +105,23 @@ func TestOutput(t *testing.T) {
 	}
 }
 
+// Its version is asked with self-update off, in an environment of only
+// HOME and that (the agents feature adds PATH); what isn't a bare version
+// is none.
+func TestVersion(t *testing.T) {
+	for _, c := range []struct{ out, want string }{{"1.5.25\n", "1.5.25"}, {"agy 1.5.25\n", ""}, {"", ""}} {
+		var bare, args []string
+		got := Version(func(b []string, a ...string) ([]byte, error) {
+			bare, args = b, a
+			return []byte(c.out), nil
+		})
+		if got != c.want || !slices.Contains(bare, NoUpdate+"=true") || len(bare) != 2 || !strings.HasPrefix(bare[0], "HOME=") ||
+			!slices.Equal(args, []string{"--version"}) {
+			t.Errorf("%q: %q, run with %v %v", c.out, got, bare, args)
+		}
+	}
+}
+
 // Start runs `agy acp --disable-telemetry` in an empty folder of Nushi's
 // own, with self-update off, never in the daemon's folder itself.
 func TestStart(t *testing.T) {
