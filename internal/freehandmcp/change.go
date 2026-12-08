@@ -44,6 +44,16 @@ var errScope = errors.New("Freehand reads no project's MCP servers: add it for y
 // freehandName is the name `freehand mcp add` takes.
 var freehandName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 
+// NameError says why `freehand mcp add` doesn't take name, or nil: a
+// name Freehand takes ("." included) is one Nushi edits and removes too
+// (mcp's namer).
+func (Freehand) NameError(name string) error {
+	if !freehandName.MatchString(name) {
+		return errors.New("a Freehand server's name can only have letters, digits, ., - and _, and starts with a letter or digit")
+	}
+	return nil
+}
+
 // Add adds a server by `freehand mcp add`. A name already there is
 // refused: Freehand's add would replace it whole.
 func (f Freehand) Add(ctx context.Context, _, scope, name, config string) error {
@@ -61,8 +71,8 @@ func (f Freehand) add(ctx context.Context, scope, name, config string, replace b
 	if scope != "user" {
 		return errScope
 	}
-	if !freehandName.MatchString(name) {
-		return errors.New("a Freehand server's name starts with a letter or digit")
+	if err := (Freehand{}).NameError(name); err != nil {
+		return err
 	}
 	args, hidden, err := addArgs(name, config)
 	if err != nil {

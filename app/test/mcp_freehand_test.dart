@@ -71,8 +71,9 @@ Future<(FakeDaemon, Daemon)> _daemon(WidgetTester tester) async {
   return (fake, await fake.connect(tester));
 }
 
-/// The add form for Freehand, opened from a button.
-Widget _form(Daemon d, Tokens tokens) => MaterialApp(
+/// The add form for Freehand, opened from a button; the edit form for
+/// [server].
+Widget _form(Daemon d, Tokens tokens, {McpServer? server}) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: NushiTheme(tokens).toThemeData(),
   home: Builder(
@@ -82,6 +83,7 @@ Widget _form(Daemon d, Tokens tokens) => MaterialApp(
           onPressed: () => mcpForm(
             context,
             McpServers.of(d, '/Users/me/form', agent: 'freehand'),
+            server: server,
           ),
           child: const Text('open'),
         ),
@@ -179,6 +181,30 @@ void main() {
     await tester.pumpAndSettle();
     final rm = fake.calls.whereType<RemoveMcpServerRequest>().single;
     expect((rm.agent, rm.scope, rm.name), ('freehand', 'user', 'notes'));
+    await closeView(tester, d);
+  });
+
+  testWidgets('Edit… saves a server whose name Freehand took and the add '
+      'form wouldn’t (a dot in it)', (tester) async {
+    final (fake, d) = await _daemon(tester);
+    final answer = fake.answer;
+    fake.answer = (input) => input is EditMcpServerRequest
+        ? EditMcpServerResponse()
+        : answer?.call(input);
+    viewport(tester, const Size(720, 900), ratio: 3);
+    final server = McpServer(
+      name: 'docs.v2',
+      scope: 'user',
+      configJson: '{"command":"docs-mcp"}',
+    );
+    await tester.pumpWidget(_form(d, Tokens.dark, server: server));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final edit = fake.calls.whereType<EditMcpServerRequest>().single;
+    expect((edit.agent, edit.name), ('freehand', 'docs.v2'));
+    expect(find.byType(Dialog), findsNothing);
     await closeView(tester, d);
   });
 

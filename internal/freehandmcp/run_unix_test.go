@@ -163,6 +163,36 @@ func TestRemoveRunsFreehandsOwnRemove(t *testing.T) {
 	}
 }
 
+// A name Freehand takes and Nushi's other agents don't (a "." in it) is
+// edited and removed through the service; one Freehand refuses isn't
+// sent.
+func TestADottedNameIsEditedAndRemoved(t *testing.T) {
+	home(t, `{"mcp_servers": {"docs.v2": {"command": "docs-mcp"}}}`)
+	f, calls := stub(t, "exit 0")
+	svc := mcp.New("freehand", f, nil)
+	testcheck.NoErr(t, svc.Edit(t.Context(), "/work/app", "user", "docs.v2", `{"command":"docs-mcp","args":["--v2"]}`))
+	testcheck.NoErr(t, svc.Remove(t.Context(), "/work/app", "user", "docs.v2"))
+	testcheck.NoErr(t, svc.Add(t.Context(), "/work/app", "user", "wiki.v1", `{"command":"wiki-mcp"}`))
+	for _, bad := range []string{"_docs", ".docs", "-docs", "docs v2"} {
+		if err := svc.Remove(t.Context(), "/work/app", "user", bad); err == nil {
+			t.Errorf("removed %q", bad)
+		}
+	}
+	var args [][]string
+	for _, c := range calls() {
+		args = append(args, c.args)
+	}
+	slices.SortFunc(args, func(a, b []string) int { return strings.Compare(strings.Join(a, " "), strings.Join(b, " ")) })
+	want := [][]string{
+		{"mcp", "add", "docs.v2", "--", "docs-mcp", "--v2"},
+		{"mcp", "add", "wiki.v1", "--", "wiki-mcp"},
+		{"mcp", "remove", "docs.v2"},
+	}
+	if !slices.EqualFunc(args, want, slices.Equal) {
+		t.Errorf("calls %q, want %q", args, want)
+	}
+}
+
 // The check asks Freehand for each server's tools: connected, or failed
 // in its words without the server's secrets; a skipped entry fails
 // unrun, a persistent one isn't checked.

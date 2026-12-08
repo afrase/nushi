@@ -133,7 +133,7 @@ Nushi reads Freehand's server list and runs Freehand's own commands to change an
   - Each is bound to its process group: a change at most 30 s, a check at most 45 s a server.
   - What is left in that group when `freehand` exits is killed. Freehand stops only a server's own process, not what a wrapper (`npx`, `sh -c`) started.
   - Freehand itself writes `config.json`, under its own lock and atomically.
-  - A name sent to change must be letters, digits, `-` and `_`, not starting with `-`; a new one starts with a letter or digit.
+  - A name sent to change is one Freehand's add takes: letters, digits, `.`, `-` and `_`, starting with a letter or digit.
   - The name goes as one argument, never after `--`. A listed name starting with `-` isn't checked.
   - Values go in the `--x=` form, so one starting with `-` isn't read as an option.
   - Refused before anything runs: a key Freehand's add can't write, SSE, a pair name that is empty or holds `=`, a line end in a header, NUL anywhere.

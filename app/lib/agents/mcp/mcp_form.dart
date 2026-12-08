@@ -20,7 +20,8 @@ Future<void> mcpForm(
   McpServer? server,
 }) => showDialog<void>(context: context, builder: (_) => _Form(list, server));
 
-final _name = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_-]*$'); // as the daemon checks
+// As the daemon checks a new name, unless the agent has a rule of its own.
+final _name = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_-]*$');
 
 /// The keys the form shows; others are kept as they are.
 const _known = {'type', 'command', 'args', 'env', 'url', 'headers'};
@@ -154,7 +155,9 @@ class _FormState extends State<_Form> {
 
   /// What's wrong with the form, or ''.
   String _check(Map<String, dynamic> c) {
-    if (!_name.hasMatch(_nameCtl.text)) {
+    // An edit keeps the name the agent took, which may be one the add
+    // form wouldn't (Freehand's "."): the daemon checks it by the agent.
+    if (!_editing && !_name.hasMatch(_nameCtl.text)) {
       // design: the hyphen named, not a separator
       return 'A name can only have letters, digits, - and _, and can’t '
           'start with -.';

@@ -16,7 +16,7 @@ The request: configure Freehand's MCP servers in Nushi, as Claude's, Ante's and 
 ## Consequences
 - A server's env and header values go on `freehand mcp add`'s command line, Freehand's own interface: other processes of the same user can see them while it runs. Nushi never logs them and keeps them out of any error it shows.
 - Freehand reads your servers before it takes its lock, so a change made at the same moment elsewhere (a terminal, Freehand's browser settings) can lose one of the two. Nushi makes its own changes one at a time.
-- Nushi's name rule (letters, digits, `-` and `_`) is narrower than Freehand's, which also takes dots: a dotted name made in a terminal is listed but can't be edited or removed from Nushi.
+- The daemon checks a Freehand server's name by Freehand's own rule (letters, digits, `.`, `-` and `_`, from a letter or digit), so a dotted name made in a terminal is edited and removed in Nushi. The add form keeps every agent's narrower rule, without the dot.
 - A check starts a command's server in a temporary folder, where a chat starts it in the chat's folder, so a server that depends on its folder can check otherwise than it runs.
 - On native Windows every `freehand` command fails, saying Freehand needs WSL2.
 - The row menu still offers Log out on a URL's server, as for every agent; for Freehand it fails, saying there's no sign-in.
