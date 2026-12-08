@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -7,33 +10,25 @@ import 'package:nushi/theme/tokens.dart';
 
 import 'pull_fixture.dart';
 
-/// Every check state GitHub documents, lower-case, with its kind: the same
-/// states and answers as the daemon's table (checkKinds in
-/// internal/githubapi/checks_test.go); change both together.
-const Map<String, CheckKind> _kinds = {
-  'success': CheckKind.passed,
-  'neutral': CheckKind.passed,
-  'completed': CheckKind.passed,
-  'failure': CheckKind.failed,
-  'error': CheckKind.failed,
-  'timed_out': CheckKind.failed,
-  'startup_failure': CheckKind.failed,
-  'action_required': CheckKind.failed,
-  'cancelled': CheckKind.cancelled,
-  'skipped': CheckKind.skipped,
-  'stale': CheckKind.skipped,
-  'queued': CheckKind.running,
-  'in_progress': CheckKind.running,
-  'pending': CheckKind.running,
-  'waiting': CheckKind.running,
-  'requested': CheckKind.running,
-  'expected': CheckKind.running,
-  '': CheckKind.running,
+/// Every check state GitHub documents, lower-case, with its kind: the
+/// daemon's table, internal/githubapi/testdata/check_kinds.json, which its
+/// checks_test.go reads too (the tests run in app/).
+Map<String, CheckKind> _kinds() => {
+  for (final MapEntry(key: state, value: kind)
+      in ((jsonDecode(
+                File('../internal/githubapi/testdata/check_kinds.json')
+                    .readAsStringSync(),
+              ) as Map<String, Object?>)['states']!
+              as Map<String, Object?>)
+          .entries)
+    state: CheckKind.values.byName(kind! as String),
 };
 
 void main() {
   test('each state GitHub documents is of the kind the daemon says', () {
-    for (final MapEntry(key: state, value: kind) in _kinds.entries) {
+    final kinds = _kinds();
+    expect(kinds, isNotEmpty);
+    for (final MapEntry(key: state, value: kind) in kinds.entries) {
       expect(checkKind(state), kind, reason: state);
     }
   });

@@ -1,0 +1,24 @@
+{
+  "about": "Every check state GitHub documents, lower-case, with the kind it counts as: a check run's CheckConclusionState and CheckStatusState and a commit status's StatusState, and one GitHub may add later. The daemon's KindOf (internal/githubapi/checks.go) and the app's checkKind (app/lib/github/pulls/pull_lights.dart) both keep this table. Read by checks_test.go and the app's check_kind_test.dart.",
+  "states": {
+    "success": "passed",
+    "neutral": "passed",
+    "completed": "passed",
+    "failure": "failed",
+    "error": "failed",
+    "timed_out": "failed",
+    "startup_failure": "failed",
+    "action_required": "failed",
+    "cancelled": "cancelled",
+    "skipped": "skipped",
+    "stale": "skipped",
+    "queued": "running",
+    "in_progress": "running",
+    "pending": "running",
+    "waiting": "running",
+    "requested": "running",
+    "expected": "running",
+    "a_state_to_come": "running",
+    "": "running"
+  }
+}

@@ -92,5 +92,6 @@ pull-calls: a tool call pushed a branch or opened a pull request by the same rul
 
 check-kinds: a check's state counts as passed, failed, cancelled, skipped or running by one table in the daemon and the app
   seen: pull_lights.dart keeps githubapi.KindOf's table by hand ("change both together"), 18 rows typed twice (2026-12-08 review, item 10)
+  seen: since 2026-12-09 both sides' tests read internal/githubapi/testdata/check_kinds.json, so a table changed on one side fails the other's test; the table is still written twice
   daemon: internal/githubapi/checks.go KindOf CheckKind.NotPassed
   app: app/lib/github/pulls/pull_lights.dart checkKind
