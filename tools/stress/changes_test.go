@@ -127,6 +127,9 @@ func TestWhatAChangeSelects(t *testing.T) {
 		{name: "code for this system runs the package",
 			edits: map[string]string{"a/a_linux.go": "package a\n\nconst onLinux = 1 == 1\n"},
 			want:  []string{"a: whole", "e2e: suite over a"}},
+		{name: "a test kit with no tests runs what imports it",
+			edits: map[string]string{"kit/kit.go": "package kit\n\nfunc Fake() { _ = 1 }\n"},
+			want:  []string{"e2e: whole"}},
 		{name: "a deleted test runs the package, and the test before it",
 			edits: map[string]string{"a/a_test.go": strings.Split(aTest, "// TestB")[0]},
 			want:  []string{"a: whole", "a: TestA"}},
@@ -151,7 +154,7 @@ func TestWhatAChangeSelects(t *testing.T) {
 			want:  nil, note: "go.mod: a dependency's importers aren't planned"},
 		{name: "a package nothing tests runs nothing, and says so",
 			edits: map[string]string{"b/b.go": "package b\n\nvar B = 1\n"},
-			want:  nil, note: "b/b.go: its package has no tests here"},
+			want:  nil, note: "b: has no tests here, nor does anything that imports it"},
 		{name: "the suite's own test runs by name, not as a suite",
 			edits: map[string]string{"e2e/e2e_test.go": strings.Replace(base["e2e/e2e_test.go"], "a.A()", "_ = a.A()", 1)},
 			want:  []string{"e2e: whole", "e2e: TestE2E"}},
@@ -172,13 +175,13 @@ func TestWhatAChangeSelects(t *testing.T) {
 	}
 }
 
-// A changed file's reason names it.
+// A changed file's reason names it; an importer's names what it imports.
 func TestWhyAPackageRuns(t *testing.T) {
 	c := select1(t, map[string]string{
-		"a/a.go":           "package a\n\nfunc A() int { return 2 - 1 }\n",
-		"a/helper_test.go": "package a\n\nimport \"testing\"\n\nfunc helper(t *testing.T) {}\n",
+		"a/a.go":     "package a\n\nfunc A() int { return 2 - 1 }\n",
+		"kit/kit.go": "package kit\n\nfunc Fake() { _ = 2 }\n",
 	})
-	for dir, want := range map[string][]string{"a": {"changed a.go", "changed helper_test.go"}} {
+	for dir, want := range map[string][]string{"a": {"changed a.go"}, "e2e": {"imports kit"}} {
 		if got := c.whole[dir]; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: why = %q, want %q", dir, got, want)
 		}
@@ -235,6 +238,13 @@ func TestIsTest(t *testing.T) {
 		if got := isTest(name); got != want {
 			t.Errorf("isTest(%q) = %v", name, got)
 		}
+	}
+}
+
+func TestGoDirs(t *testing.T) {
+	got := goDirs([]string{"a/a.go", "a/b.go", "a/testdata/x.go", "_old/o.go", ".hidden/h.go", "main.go", "b/README.md", "c/vendor/v.go", "d/e/e.go"})
+	if want := []string{".", "a", "d/e"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("dirs = %q, want %q", got, want)
 	}
 }
 

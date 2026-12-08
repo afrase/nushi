@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/build"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -23,10 +24,12 @@ type change struct {
 	notes  []string            // what selects nothing, and why
 }
 
-// input is a change as git tells it: the head's packages, the changed
-// paths, and the test names its diff of test files shows, by file.
+// input is a change as git tells it: the head's packages, the folders
+// that hold Go files at the head, the changed paths, and the test names
+// its diff of test files shows, by file.
 type input struct {
 	head      *packages
+	dirs      []string
 	paths     []string
 	names     map[string][]string
 	untracked map[string]bool // new files git's diff doesn't show: every test in one is new
@@ -36,9 +39,12 @@ type input struct {
 
 // changed works out what a change selects: the whole suite of each
 // package a changed Go file, fixture or embedded file is in, and the
-// tests the diff names in its own package by name too.
+// tests the diff names in its own package by name too. A package with no
+// tests of its own (a fake, a test kit, generated code) runs the suites
+// of the packages that import it.
 func changed(in input) change {
 	c := change{whole: map[string][]string{}, named: map[string][]string{}, code: map[string]bool{}, suites: map[string]string{}}
+	helpers := map[string]bool{}
 	for _, p := range in.paths {
 		dir, name := path.Split(p)
 		dir = path.Clean(dir)
@@ -56,10 +62,11 @@ func changed(in input) change {
 		case !gone && !builds(pkg, name):
 			c.notes = append(c.notes, p+": not built for "+in.head.ctx.GOOS)
 		case !hasTests(pkg):
-			c.notes = append(c.notes, p+": its package has no tests here")
-		default:
-			// A removed file's package runs as if the file had been
+			// A removed file's package is run as if the file had been
 			// built: the head can't say.
+			c.code[dir] = true
+			helpers[dir] = true
+		default:
 			c.whole[dir] = append(c.whole[dir], "changed "+name)
 			if !test {
 				c.code[dir] = true
@@ -73,6 +80,9 @@ func changed(in input) change {
 		if c.named[dir] = slices.Compact(tests); len(c.named[dir]) == 0 {
 			delete(c.named, dir)
 		}
+	}
+	for _, dir := range slices.Sorted(maps.Keys(helpers)) {
+		c.importers(in, dir)
 	}
 	for _, s := range in.suites {
 		if _, ok := c.whole[s]; ok {
@@ -104,6 +114,23 @@ func (c *change) testsNamed(in input, p string) []string {
 		}
 	}
 	return named
+}
+
+// importers selects the whole suite of every package at the head with
+// tests that imports dir, a changed package with none of its own.
+func (c *change) importers(in input, dir string) {
+	var found []string
+	for _, d := range in.dirs {
+		pkg := in.head.get(d)
+		if d == dir || !hasTests(pkg) || importsAny(pkg, in.module, map[string]bool{dir: true}) == "" {
+			continue
+		}
+		c.whole[d] = append(c.whole[d], "imports "+dir)
+		found = append(found, d)
+	}
+	if len(found) == 0 {
+		c.notes = append(c.notes, dir+": has no tests here, nor does anything that imports it")
+	}
 }
 
 // importsAny is the first of dirs that pkg imports in its code or tests,
