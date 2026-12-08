@@ -62,27 +62,29 @@ func TestEnviron(t *testing.T) {
 }
 
 // A file tool's title, its call's and its permission prompt's, is the
-// path as the chat shows it, not relative to the folder agy runs in; other
-// titles stay agy's.
+// path as the chat shows it, not relative to the folder agy runs in, and
+// by what it does (agy's read and edit kinds), as the call's row says it;
+// other titles stay agy's.
 func TestToolCallTitles(t *testing.T) {
 	for _, c := range []struct {
-		title string
-		paths []string
-		want  string
+		title, kind string
+		paths       []string
+		want        string
 	}{
-		{"File ../../../work/notes.txt", []string{"notes.txt"}, "File notes.txt"},
-		{"File ../../elsewhere/b.txt", []string{"/elsewhere/b.txt"}, "File /elsewhere/b.txt"},
-		{"File notes.txt", nil, "File notes.txt"},
-		{"File a.txt", []string{"a.txt", "b.txt"}, "File a.txt"},
-		{"echo hi", []string{"x.txt"}, "echo hi"},
-		{"Run update_steps", nil, "Run update_steps"},
+		{"File ../../../work/notes.txt", "read", []string{"notes.txt"}, "Read notes.txt"},
+		{"File ../../elsewhere/b.txt", "edit", []string{"/elsewhere/b.txt"}, "Edit /elsewhere/b.txt"},
+		{"File ../new.txt", "other", []string{"new.txt"}, "File new.txt"},
+		{"File notes.txt", "edit", nil, "File notes.txt"},
+		{"File a.txt", "edit", []string{"a.txt", "b.txt"}, "File a.txt"},
+		{"echo hi", "execute", []string{"x.txt"}, "echo hi"},
+		{"Run update_steps", "other", nil, "Run update_steps"},
 	} {
-		it := model.Item{Kind: model.ToolCall, Title: c.title, Paths: c.paths}
+		it := model.Item{Kind: model.ToolCall, Title: c.title, ToolKind: c.kind, Paths: c.paths}
 		if own := harness.ToolCall(&it, nil, nil); own || it.Title != c.want {
 			t.Errorf("%q %v: %q, own %v", c.title, c.paths, it.Title, own)
 		}
 		// Its permission prompt has agy's title too: titled the same.
-		if got := harness.AskTitle(c.title, c.paths); got != c.want {
+		if got := harness.AskTitle(c.title, c.kind, c.paths); got != c.want {
 			t.Errorf("ask %q %v: %q", c.title, c.paths, got)
 		}
 	}

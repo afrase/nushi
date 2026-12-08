@@ -201,16 +201,18 @@ func (Harness) Gone(err error) bool {
 // relative to the agy process's own folder (WorkDir), not the session's.
 const fileTitle = "File "
 
-// ToolCall titles a file tool's call with the path as the chat shows it
-// (fileTitled).
+// ToolCall titles a file tool's call by what it does, with the path as
+// the chat shows it (fileTitled).
 func (Harness) ToolCall(it *model.Item, _ map[string]any, _ json.RawMessage) (ownText bool) {
-	it.Title = fileTitled(it.Title, it.Paths)
+	it.Title = fileTitled(it.Title, it.ToolKind, it.Paths)
 	return false
 }
 
 // AskTitle titles a permission prompt for a file tool's call as its call
 // is titled (fileTitled): agy's request has the same title as the call.
-func (Harness) AskTitle(title string, paths []string) string { return fileTitled(title, paths) }
+func (Harness) AskTitle(title, kind string, paths []string) string {
+	return fileTitled(title, kind, paths)
+}
 
 // commandOutput is what comes before a command's output in agy's text for
 // a run_command call: "Command exited with code 0.", then this and the
@@ -235,11 +237,20 @@ func (Harness) Output(it *model.Item) {
 
 // fileTitled is title, a file tool's, with the path as the chat shows it
 // (its one location, relative to the chat's folder when inside it) in
-// place of agy's, which is relative to WorkDir ("File ../../x/notes.txt").
-// Any other title, or a call without one location, stays agy's.
-func fileTitled(title string, paths []string) string {
-	if strings.HasPrefix(title, fileTitle) && len(paths) == 1 {
-		return fileTitle + paths[0]
+// place of agy's, which is relative to WorkDir ("File ../../x/notes.txt"),
+// and agy's "File" as what the call does, by its kind ("read": read_file;
+// "edit": edit_file and write_file), as the chat's row for it says: "Edit
+// notes.txt". Any other title, or a call without one location, stays
+// agy's.
+func fileTitled(title, kind string, paths []string) string {
+	if !strings.HasPrefix(title, fileTitle) || len(paths) != 1 {
+		return title
 	}
-	return title
+	switch kind {
+	case "read":
+		return "Read " + paths[0]
+	case "edit":
+		return "Edit " + paths[0]
+	}
+	return fileTitle + paths[0]
 }

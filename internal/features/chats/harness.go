@@ -38,11 +38,12 @@ type ToolReader interface {
 }
 
 // AskTitler titles a permission prompt's card where the agent's own title
-// for it isn't the one its call shows: agy titles both with a path
+// for it isn't the one its call shows: agy titles both "File" and a path
 // relative to its own folder, which its ToolReader retitles only on the
-// call. paths are the request's locations as the chat shows them.
+// call. kind is the request's tool kind, paths its locations as the chat
+// shows them.
 type AskTitler interface {
-	AskTitle(title string, paths []string) string
+	AskTitle(title, kind string, paths []string) string
 }
 
 // OutputReader shows a tool call's output its own way once its content is

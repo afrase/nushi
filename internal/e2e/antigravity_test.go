@@ -14,8 +14,9 @@ import (
 
 // An Antigravity chat, on the fake shaped like agy 1.5.25 as it ran on a
 // fake model: it is listed last; it shows agy's model, thinking level and
-// mode; a file call is titled with the path the chat shows, not agy's
-// (relative to the folder agy runs in); a question's Other fields are
+// mode; a file call is titled by what it does with the path the chat
+// shows, not agy's "File" and a path relative to the folder agy runs in;
+// a question's Other fields are
 // notes on the pick, one choice or several, and go back as agy reads
 // them; a permission offers Allow and Deny alone, and a denial ends the
 // turn as agy ends it, with no stop; agy titles the chat; and after a
@@ -38,7 +39,7 @@ func TestAnAntigravityChat(t *testing.T) {
 	}
 
 	a.say(id, "read the notes")
-	if c := a.get(id).Items[1]; c.Title != "File notes.txt" || !slices.Equal(c.Paths, []string{"notes.txt"}) {
+	if c := a.get(id).Items[1]; c.Title != "Read notes.txt" || !slices.Equal(c.Paths, []string{"notes.txt"}) {
 		t.Errorf("the read: %q %v", c.Title, c.Paths)
 	}
 	until(t, "agy's title", func() bool { return a.get(id).Chat.Title == "read the notes" })
@@ -50,15 +51,15 @@ func TestAnAntigravityChat(t *testing.T) {
 	}
 
 	// An edit's prompt is titled as its call is, though agy titles both
-	// relative to its own folder.
+	// "File" and relative to its own folder.
 	a.send(id, "edit the notes")
 	edit := a.waitFor("the edit's prompt", pendingPermission).GetItem().Item
-	if edit.Title != "File notes.txt" || len(edit.Diffs) != 1 || edit.Diffs[0].NewText != "ALPHA" {
+	if edit.Title != "Edit notes.txt" || len(edit.Diffs) != 1 || edit.Diffs[0].NewText != "ALPHA" {
 		t.Errorf("the edit's prompt: %q %v", edit.Title, edit.Diffs)
 	}
 	must(a.c.AnswerPermission(ctx, connect.NewRequest(&nushiv1.AnswerPermissionRequest{ChatId: id, ItemId: edit.Id, OptionId: "allow"})))
 	a.waitFor("the edit's end", turnEnded(id))
-	if c := a.get(id).Items; c[len(c)-3].Title != "File notes.txt" || c[len(c)-3].Status != "completed" {
+	if c := a.get(id).Items; c[len(c)-3].Title != "Edit notes.txt" || c[len(c)-3].Status != "completed" {
 		t.Errorf("the edit: %v", c[len(c)-3])
 	}
 
