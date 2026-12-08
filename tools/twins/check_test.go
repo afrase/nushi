@@ -290,6 +290,20 @@ func TestListEditNeedsALine(t *testing.T) {
 	}
 }
 
+// A base list this tool can't read (the change alters the list's form)
+// is said, and the change is still judged by the head's.
+func TestUnreadableBaseList(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, listFile, "keys: one thing per system", "a line of the old form\nkeys: one thing per system")
+	commitAll(t, dir, "an old list")
+	testcheck.Git(t, dir, "branch", "-f", "base")
+	edit(t, dir, listFile, "a line of the old form\n", "")
+	edit(t, dir, "one/stop.go", "return seq > 0", "return seq >= 0")
+	commitAll(t, dir, "one: cancel the turn at 0")
+	code, out := twins(t)
+	want(t, code, 1, out, "the base's list doesn't read with this tool", "twins: stop: the change touches some copies")
+}
+
 // A list that grows, or follows a file the change renamed, takes nothing
 // out.
 func TestListGrowsOrFollowsARename(t *testing.T) {
