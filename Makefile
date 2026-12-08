@@ -245,15 +245,14 @@ lint-linux: $(GOLANGCI)
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOLANGCI) run ./...
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(GOLANGCI) run ./...
 
-# Every package built, vetted and linted for Windows without cgo (ADR
-# 0124): what it lacks answers errors.ErrUnsupported, code macOS and Linux
-# share is in a _unix.go file, and a test of Unix's behaviour in a
-# _unix_test.go one, so the _windows.go files and their tests are checked
-# anywhere. amd64 only: Windows's types don't differ by architecture as
-# Linux's do.
+# Every package linted for Windows without cgo (ADR 0124; golangci-lint
+# type-checks every package, tests included, and its govet is a superset
+# of go vet's): what it lacks answers errors.ErrUnsupported, code macOS
+# and Linux share is in a _unix.go file, and a test of Unix's behaviour in
+# a _unix_test.go one, so the _windows.go files and their tests are
+# checked anywhere. amd64 only: Windows's types don't differ by
+# architecture as Linux's do.
 lint-windows: $(GOLANGCI)
-	GOOS=windows CGO_ENABLED=0 go build ./...
-	GOOS=windows CGO_ENABLED=0 go vet ./...
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 $(GOLANGCI) run ./...
 
 # The commit the protos are checked against for wire breaks (ADR 0004):

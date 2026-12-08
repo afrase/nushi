@@ -7,7 +7,7 @@
 # rest: the protos' and Dart's lint, the Dart packages' tests, the web app's end-to-end test (nushid with Chrome) and
 # the relays with the web app built in, as the release builds them (tools/release.sh's relay part), and
 # the daemon on Linux (ADR 0101): every Go package's tests, its lint without cgo for Linux (golangci-lint type-checks
-# and vets), and its build, vet and lint for Windows, and the Go tests the change touches, many times (make stress);
+# and vets), and its lint for Windows the same way, and the Go tests the change touches, many times (make stress);
 # and the Linux app (ADR 0104): every other app test file, in three shards, and its package built on each
 # architecture as the release builds it (tools/release.sh's linux part, on the oldest Ubuntu it supports, for the glibc
 # it needs), installed and started on a virtual display (tools/linux-smoke.sh), with the runner's channels tested for
@@ -452,9 +452,9 @@ jobs:
           path: ~/.cache/golangci-lint
           key: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-${{ steps.week.outputs.week }}
           restore-keys: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-
-      # Everything builds, vets and lints for Linux without cgo: macOS-only code stays in _darwin.go files (ADR 0097).
+      # Everything type-checks, vets and lints for Linux without cgo: macOS-only code stays in _darwin.go files (ADR 0097).
       - run: make lint-linux
-      # Everything builds, vets and lints for Windows, tests included: what macOS and Linux share stays in _unix.go files (ADR 0124).
+      # Everything type-checks, vets and lints for Windows, tests included: what macOS and Linux share stays in _unix.go files (ADR 0124).
       - if: ${{ !cancelled() }}
         run: make lint-windows
       - if: ${{ !cancelled() && github.event_name == 'push' && steps.lint-cache.outputs.cache-hit != 'true' }}
