@@ -101,6 +101,7 @@ void main() {
     expect(agentSignIn(StateError('x')), isNull);
     expect(signInLabel(_chatGpt), 'Sign in with ChatGPT');
     expect(signInLabel(Option(name: 'Sign in to Acme')), 'Sign in to Acme');
+    expect(signInLabel(Option(name: 'Log in with Acme')), 'Sign in with Acme');
   });
 
   testWidgets('a new chat whose agent isn’t signed in offers to sign in; '
