@@ -8,6 +8,7 @@ import 'package:nushi/jira/jira_issue.dart';
 import 'package:nushi/jira/jira_view.dart';
 import 'package:nushi/jira/jira_view_parts.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart' show loadFonts;
@@ -221,6 +222,50 @@ void main() {
     expect(find.byTooltip("Couldn't refresh, as of just now"), findsOne);
     await closeView(tester, d);
   });
+
+  testWidgets("a list's Refresh with an instant answer says so for "
+      'Waits.refreshShown at least, in Jira and in GitHub, a second press '
+      'meanwhile asking nothing', (tester) async {
+    Finder refresh(Type bar) => find.descendant(
+      of: find.byType(bar),
+      matching: find.byIcon(Icons.refresh),
+    );
+    Future<void> held(Type bar, int Function() asked) async {
+      final before = asked();
+      final at = tester.getCenter(refresh(bar));
+      await tester.tapAt(at);
+      await tester.pump(Waits.refreshShown ~/ 2);
+      await tester.tapAt(at); // its spinner shows in the icon's place
+      await tester.pump();
+      expect(
+        find.descendant(of: find.byType(bar), matching: find.text('Loading…')),
+        findsOne,
+      );
+      await tester.pump(Waits.refreshShown ~/ 2);
+      await tester.pump();
+      expect(find.text('Loading…'), findsNothing);
+      expect(asked(), before + 1);
+    }
+
+    final (jf, d) = await jira.openView(tester);
+    await held(
+      JiraBar,
+      () => jf.calls
+          .whereType<ListJiraIssuesRequest>()
+          .where((r) => !r.cached)
+          .length,
+    );
+    await closeView(tester, d);
+    final (gf, g) = await gh.openView(tester);
+    await held(
+      GitHubBar,
+      () => gf.calls
+          .whereType<ListGitHubInboxRequest>()
+          .where((r) => !r.cached)
+          .length,
+    );
+    await closeView(tester, g);
+  }, variant: onMac);
 
   testWidgets('a failed quiet poll after a switch to a list that never came '
       "says nothing of the last one's time: the GitHub inbox, Jira's list", (

@@ -209,6 +209,11 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
     }
   }
 
+  /// Refresh and ⌘R: the list asked again, its line saying so for
+  /// Waits.refreshShown at least, so one that changed nothing still shows
+  /// it ran (docs/design.md's Waits).
+  Future<void> _refresh() => fresh.refreshAsked(_load);
+
   /// Asks for the list again; [quiet] keeps what shows until it answers
   /// (the poll), and an error then leaves the list as it was. Another
   /// list than the one shown shows what the daemon kept of it meanwhile.
@@ -467,7 +472,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
       ],
     ];
     return listView(
-      refresh: _load,
+      refresh: () => unawaited(_refresh()),
       more: {
         // ⌥⌘ (Alt on Linux): ⌘1–9 switch chats.
         for (var i = 0; i < lists.length && i < 9; i++)
@@ -488,7 +493,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
               });
               unawaited(_load());
             },
-            onRefresh: _load,
+            onRefresh: _refresh,
             onClose: widget.daemon.back,
           ),
           const BarsRow(),

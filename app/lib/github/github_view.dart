@@ -336,8 +336,9 @@ class _GitHubViewState extends State<GitHubView>
   /// The open page's Refresh, while it shows.
   final _page = PageRefresh();
 
-  /// Refresh and ⌘R: the page when one is open, else the inbox.
-  Future<void> _refresh() => _page.run() ?? _load();
+  /// Refresh and ⌘R: the page when one is open, else the inbox, its line
+  /// saying so for Waits.refreshShown at least (docs/design.md's Waits).
+  Future<void> _refresh() => _page.run() ?? fresh.refreshAsked(_load);
 
   // Its hosts are read again when Settings shuts ([_settingsShut]).
   void _settings() =>

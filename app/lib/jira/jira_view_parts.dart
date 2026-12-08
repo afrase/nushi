@@ -120,7 +120,9 @@ class JiraBar extends StatelessWidget {
   /// How fresh the list is: its line, left of Refresh.
   final Freshness fresh;
   final void Function(String? id) onSite;
-  final VoidCallback onRefresh;
+
+  /// Refresh: its Future is the ask the line says (ADR 0153).
+  final Future<void> Function() onRefresh;
   final VoidCallback onClose;
 
   @override
