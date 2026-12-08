@@ -151,3 +151,17 @@ func TestOwnDataFolderRefusesAnotherAccountsEntry(t *testing.T) {
 		t.Fatalf("ownDataFolder = %v, want a refusal naming %s", err, agents)
 	}
 }
+
+// A security descriptor that names no owner (a data folder on a volume
+// without access lists) is refused in plain words, never handed to
+// EqualSid as a nil SID.
+func TestOwnDataFolderNamesNoOwner(t *testing.T) {
+	sd, err := windows.NewSecurityDescriptor()
+	testcheck.NoErr(t, err)
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	testcheck.NoErr(t, err)
+	err = ownedByMe(sd, `E:\nd`, user.User.Sid)
+	if err == nil || err.Error() != `E:\nd names no owner, so Nushi can't tell it is yours` {
+		t.Errorf("got %v", err)
+	}
+}

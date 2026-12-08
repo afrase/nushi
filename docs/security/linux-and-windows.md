@@ -268,6 +268,7 @@ Windows has no mode bits for the 0700 the Mac sets. So at each start the daemon 
   - Then any account could read or plant the token and so reach the socket.
   - The daemon refuses to start when the folder is a link or junction.
   - It refuses when the folder belongs to another account. An elevated administrator's Administrators counts as yours.
+  - It refuses when the folder's security names no owner, as on a volume without access lists, since whose it is can't be told. So does an entry's check below.
   - It refuses when the DACL can't be set.
   - The link check is on the folder opened as itself.
   - That handle stays open, not shared for delete, until its DACL is set. So the folder can't be swapped in between.

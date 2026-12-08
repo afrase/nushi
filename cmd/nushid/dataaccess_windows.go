@@ -232,11 +232,17 @@ func fullAccess(sid *windows.SID, kind windows.TRUSTEE_TYPE) windows.EXPLICIT_AC
 // ownedByMe says the owner in path's security, sd, is me, or a group
 // this process makes what it creates belong to (an elevated
 // administrator's Administrators); an error saying whose it is
-// otherwise.
+// otherwise. A descriptor that names no owner (a volume without access
+// lists) gives a nil SID without an error, which EqualSid mustn't be
+// handed, as regularfile's ownedByMe guards: it is refused, since whose
+// it is can't be told.
 func ownedByMe(sd *windows.SECURITY_DESCRIPTOR, path string, me *windows.SID) error {
 	owner, _, err := sd.Owner()
 	if err != nil {
 		return fmt.Errorf("reading who owns %s: %w", path, err)
+	}
+	if owner == nil {
+		return fmt.Errorf("%s names no owner, so Nushi can't tell it is yours", path)
 	}
 	if owner.Equals(me) || ownerGroup(owner) {
 		return nil
