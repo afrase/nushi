@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// The repository's own list reads, and every file, declaration and
-// family it names is in the working tree: code that moves or goes
-// fails here, so the list can't rot silently.
+// The repository's own list reads, and every file and declaration it
+// names is in the working tree: code that moves or goes fails here, so
+// the list can't rot silently.
 func TestListNamesRealCode(t *testing.T) {
 	root := filepath.Join("..", "..")
 	data, err := os.ReadFile(filepath.Join(root, listFile))

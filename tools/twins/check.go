@@ -25,21 +25,19 @@ type touch struct {
 	names        []string // the declarations, none for a whole file
 }
 
-// finding is a group, or one instance of a family, that a change touched.
+// finding is a group that a change touched.
 type finding struct {
-	g        *group
-	stem     string // a family's instance: its files' folder and stem
-	siblings []sibling
-	touched  map[string][]touch // by sibling label
-	answer   *trailer           // the Twins line that answers for it
+	g       *group
+	touched map[string][]touch // by sibling label
+	answer  *trailer           // the Twins line that answers for it
 }
 
 // partial says some siblings were touched and some were not.
-func (f *finding) partial() bool { return len(f.touched) < len(f.siblings) }
+func (f *finding) partial() bool { return len(f.touched) < len(f.g.siblings) }
 
 // untouched are the siblings the change didn't touch.
 func (f *finding) untouched() []sibling {
-	return slices.DeleteFunc(slices.Clone(f.siblings), func(s sibling) bool { return f.touched[s.label] != nil })
+	return slices.DeleteFunc(slices.Clone(f.g.siblings), func(s sibling) bool { return f.touched[s.label] != nil })
 }
 
 // result is a change judged.
@@ -65,11 +63,10 @@ func (r result) ok() bool { return len(r.problems) == 0 && len(r.stopped()) == 0
 
 // judge finds, for the commits of a change (merges left out), the groups
 // whose code they changed, and answers each touched only in part with
-// a Twins line from any of the commits. files are the files at the
-// change's head, where a family's instances are found.
-func judge(r *repo, groups []*group, commits []commit, files []string) (result, error) {
+// a Twins line from any of the commits.
+func judge(r *repo, groups []*group, commits []commit) (result, error) {
 	var res result
-	found := map[string]*finding{}
+	found := map[*group]*finding{}
 	for _, c := range commits {
 		if c.merge() {
 			continue
@@ -83,7 +80,7 @@ func judge(r *repo, groups []*group, commits []commit, files []string) (result, 
 			return res, err
 		}
 		for _, f := range changed {
-			if err := touches(r, groups, c, f, files, found); err != nil {
+			if err := touches(r, groups, c, f, found); err != nil {
 				return res, err
 			}
 		}
@@ -96,7 +93,7 @@ func judge(r *repo, groups []*group, commits []commit, files []string) (result, 
 		order[g] = i
 	}
 	slices.SortFunc(res.findings, func(a, b *finding) int {
-		return cmp.Or(cmp.Compare(order[a.g], order[b.g]), strings.Compare(a.stem, b.stem))
+		return cmp.Compare(order[a.g], order[b.g])
 	})
 	for _, f := range res.findings {
 		if i := slices.IndexFunc(res.trailers, func(t trailer) bool { return t.group == f.g.name }); i >= 0 {
@@ -107,7 +104,7 @@ func judge(r *repo, groups []*group, commits []commit, files []string) (result, 
 }
 
 // touches records each sibling whose code the changed file f changes.
-func touches(r *repo, groups []*group, c commit, f file, files []string, found map[string]*finding) error {
+func touches(r *repo, groups []*group, c commit, f file, found map[*group]*finding) error {
 	var before, after []byte
 	var read bool
 	load := func() error {
@@ -123,71 +120,24 @@ func touches(r *repo, groups []*group, c commit, f file, files []string, found m
 	}
 	name := cmp.Or(f.newPath, f.oldPath)
 	for _, g := range groups {
-		for _, at := range instances(g, f, files) {
-			for _, s := range at.siblings {
-				for _, p := range s.parts {
-					if !p.matches(f.oldPath) && !p.matches(f.newPath) {
-						continue
+		for _, s := range g.siblings {
+			for _, p := range s.parts {
+				if !p.matches(f.oldPath) && !p.matches(f.newPath) {
+					continue
+				}
+				if err := load(); err != nil {
+					return err
+				}
+				if names, changed := p.changedIn(name, before, after); changed {
+					if found[g] == nil {
+						found[g] = &finding{g: g, touched: map[string][]touch{}}
 					}
-					if err := load(); err != nil {
-						return err
-					}
-					if names, changed := p.changedIn(name, before, after); changed {
-						record(found, g, at, s.label, touch{commit: c.id, file: name, names: names})
-					}
+					found[g].touched[s.label] = append(found[g].touched[s.label], touch{commit: c.id, file: name, names: names})
 				}
 			}
 		}
 	}
 	return nil
-}
-
-// record adds a touch of a sibling to its group's finding.
-func record(found map[string]*finding, g *group, at instance, label string, t touch) {
-	key := g.name + "\x00" + at.stem
-	if found[key] == nil {
-		found[key] = &finding{g: g, stem: at.stem, siblings: at.siblings, touched: map[string][]touch{}}
-	}
-	found[key].touched[label] = append(found[key].touched[label], t)
-}
-
-// instance is a group as it applies to one file: its listed siblings, or
-// the family instance the file is in.
-type instance struct {
-	stem     string
-	siblings []sibling
-}
-
-func instances(g *group, f file, files []string) []instance {
-	if len(g.each) == 0 {
-		return []instance{{siblings: g.siblings}}
-	}
-	var out []instance
-	for _, p := range []string{f.oldPath, f.newPath} {
-		stem, ok := g.stemOf(p)
-		if !ok || slices.ContainsFunc(out, func(i instance) bool { return i.stem == stem }) {
-			continue
-		}
-		if siblings := g.family(stem, files); len(siblings) >= 2 {
-			out = append(out, instance{stem: stem, siblings: siblings})
-		} else if s := removedFamily(g, stem, p, files); s != nil {
-			out = append(out, instance{stem: stem, siblings: s})
-		}
-	}
-	return out
-}
-
-// removedFamily is the instance of a file the change removed, when the
-// head still holds one sibling of it: the others are its twins.
-func removedFamily(g *group, stem, removed string, files []string) []sibling {
-	if slices.Contains(files, removed) {
-		return nil
-	}
-	left := g.family(stem, files)
-	if len(left) != 1 {
-		return nil
-	}
-	return append(left, sibling{label: strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(removed, stem), "_"), ".go"), parts: []part{{path: removed}}})
 }
 
 // changedIn says whether the part's code differs between before and after,
@@ -236,20 +186,11 @@ func trailers(c commit, groups []*group) ([]trailer, []string) {
 }
 
 // validate says what the list names that the head doesn't hold: a file,
-// a declaration, a glob or family that matches nothing. The list can't
-// rot silently.
+// a declaration, a glob that matches nothing. The list can't rot
+// silently.
 func validate(groups []*group, files []string, read func(string) ([]byte, error)) ([]string, error) {
 	var problems []string
 	for _, g := range groups {
-		if len(g.each) > 0 {
-			if !slices.ContainsFunc(files, func(f string) bool {
-				stem, ok := g.stemOf(f)
-				return ok && len(g.family(stem, files)) >= 2
-			}) {
-				problems = append(problems, g.name+": no folder has two files of these endings: "+strings.Join(g.each, " "))
-			}
-			continue
-		}
 		for _, s := range g.siblings {
 			for _, p := range s.parts {
 				more, err := p.validate(files, read)

@@ -9,14 +9,6 @@ import (
 	"strings"
 )
 
-// name is the group's name, with a family instance's folder and stem.
-func (f *finding) name() string {
-	if f.stem != "" {
-		return f.g.name + " (" + f.stem + ")"
-	}
-	return f.g.name
-}
-
 // where says a sibling's parts, as the list names them.
 func (s sibling) where() string {
 	var out []string
@@ -48,14 +40,14 @@ func report(w io.Writer, res result, rot []string, from, head string) bool {
 	for _, f := range res.findings {
 		switch {
 		case !f.partial():
-			p("twins: %s: every sibling touched", f.name())
+			p("twins: %s: every sibling touched", f.g.name)
 		case f.answer != nil:
-			p("twins: %s: %.12s says: %s", f.name(), f.answer.commit, cut(f.answer.said, 200))
+			p("twins: %s: %.12s says: %s", f.g.name, f.answer.commit, cut(f.answer.said, 200))
 		}
 	}
 	for _, f := range res.stopped() {
 		var touched, others []string
-		for _, s := range f.siblings {
+		for _, s := range f.g.siblings {
 			if t := f.touched[s.label]; t != nil {
 				touched = append(touched, touchedLine(s.label, t))
 			}
@@ -63,7 +55,7 @@ func report(w io.Writer, res result, rot []string, from, head string) bool {
 		for _, s := range f.untouched() {
 			others = append(others, s.label)
 		}
-		p("twins: %s: the change touches some copies of this and not the others.", f.name())
+		p("twins: %s: the change touches some copies of this and not the others.", f.g.name)
 		p("    What they share: %s", f.g.rule)
 		p("    Why a group: %s", strings.Join(f.g.seen, "; "))
 		p("    Touched:")
@@ -116,7 +108,7 @@ func writeSummary(name string, res result, rot []string, from, head string) erro
 		b.WriteString("\n| Group | Touched | Not touched | Answer |\n|---|---|---|---|\n")
 		for _, x := range res.findings {
 			var touched, others []string
-			for _, s := range x.siblings {
+			for _, s := range x.g.siblings {
 				if x.touched[s.label] != nil {
 					touched = append(touched, s.label)
 				}
@@ -131,7 +123,7 @@ func writeSummary(name string, res result, rot []string, from, head string) erro
 			case x.partial():
 				answer = "**no Twins line**"
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", x.name(), strings.Join(touched, ", "), strings.Join(others, ", "), strings.ReplaceAll(answer, "|", "/"))
+			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", x.g.name, strings.Join(touched, ", "), strings.Join(others, ", "), strings.ReplaceAll(answer, "|", "/"))
 		}
 	}
 	for _, p := range res.problems {

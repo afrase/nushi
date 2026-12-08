@@ -17,8 +17,7 @@
 # a rule's target. Names, not line numbers or markers in the code: code
 # moves inside its file freely, and a name that goes fails the list's
 # test, where a marker could go silently. A path with a glob names whole
-# files. "each: _a.go _b.go" makes a family instead: every folder's files
-# that share a stem and differ only in those endings are siblings.
+# files.
 #
 # A group earns its place by drift seen or a rule written down as shared;
 # a group nobody trusts is worse than none. Code merged into one copy
@@ -117,7 +116,3 @@ check-kinds: a check's state counts as passed, failed, cancelled, skipped or run
   seen: pull_lights.dart keeps githubapi.KindOf's table by hand ("change both together"), 18 rows typed twice (2026-12-08 review, item 10)
   daemon: internal/githubapi/checks.go KindOf CheckKind.NotPassed
   app: app/lib/github/pulls/pull_lights.dart checkKind
-
-per-os: the files of one folder that implement one thing per system: a fix to one system's copy is checked against the others
-  seen: ADR 0124 and 0162 keep one interface per system in these files; f48b47da9 (PR #159) fixed a Windows copy whose twin elsewhere had the guard (windows-owner)
-  each: _darwin.go _linux.go _windows.go _unix.go

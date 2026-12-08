@@ -10,8 +10,8 @@ import (
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
-// testList is an invented list: two bridges' stop, a family of system
-// files, and two Makefile rules.
+// testList is an invented list: two bridges' stop, two Makefile rules,
+// and two systems' whole files.
 const testList = `stop: a stop ends the turn
   seen: abc123 fixed one bridge only
   one: one/stop.go stop Bridge.cancel
@@ -21,9 +21,10 @@ lint: lint for another system runs one linter
   seen: def456
   linux: Makefile lint-linux
   windows: Makefile lint-windows
-os: one thing per system
+keys: one thing per system
   seen: an ADR
-  each: _darwin.go _linux.go
+  darwin: sys/k_darwin.go
+  linux: sys/k_linux.go
 `
 
 // files are the repository the tests start from.
@@ -172,7 +173,7 @@ func TestBuildConstraintCounts(t *testing.T) {
 	edit(t, dir, "sys/k_linux.go", "package sys", "//go:build linux && amd64\n\npackage sys")
 	commitAll(t, dir, "sys: amd64 only")
 	code, out := twins(t)
-	want(t, code, 1, out, "twins: os (sys/k): the change touches", "darwin: sys/k_darwin.go")
+	want(t, code, 1, out, "twins: keys: the change touches", "darwin: sys/k_darwin.go")
 }
 
 func TestMakefileRule(t *testing.T) {

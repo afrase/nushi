@@ -20,7 +20,6 @@ type group struct {
 	rule     string    // what the copies have in common
 	seen     []string  // the commits or review items that show it
 	siblings []sibling // the copies, in the list's order
-	each     []string  // a family's file endings ("_darwin.go"); none: siblings are listed
 	line     int
 }
 
@@ -41,14 +40,12 @@ type part struct {
 var (
 	nameRE  = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	declRE  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$`)
-	endRE   = regexp.MustCompile(`^_[a-z0-9]+\.go$`)
 	globSet = "*?["
 )
 
 // parseList reads the list: a group's line at the margin ("name: rule"),
-// then its indented lines: "seen: why" (one at least), and either
-// "label: path [declaration...]" for each part of each copy, or "each:
-// _a.go _b.go" for a family of files that differ only in their endings.
+// then its indented lines: "seen: why" (one at least), and "label: path
+// [declaration...]" for each part of each copy.
 func parseList(data []byte) ([]*group, error) {
 	var groups []*group
 	var problems []string
@@ -88,17 +85,8 @@ func parseList(data []byte) ([]*group, error) {
 
 // add reads one of g's indented lines.
 func (g *group) add(key, value string) error {
-	switch key {
-	case "seen":
+	if key == "seen" {
 		g.seen = append(g.seen, value)
-		return nil
-	case "each":
-		for end := range strings.FieldsSeq(value) {
-			if !endRE.MatchString(end) {
-				return fmt.Errorf("%q is no file ending such as _linux.go", end)
-			}
-			g.each = append(g.each, end)
-		}
 		return nil
 	}
 	if !nameRE.MatchString(key) {
@@ -153,11 +141,7 @@ func checkGroups(groups []*group) []string {
 			problems = append(problems, at+": named twice")
 		case len(g.seen) == 0:
 			problems = append(problems, at+": no \"seen:\" line says why it is a group")
-		case len(g.each) > 0 && len(g.siblings) > 0:
-			problems = append(problems, at+": a family (each:) lists no siblings")
-		case len(g.each) == 1:
-			problems = append(problems, at+": a family needs two endings at least")
-		case len(g.each) == 0 && len(g.siblings) < 2:
+		case len(g.siblings) < 2:
 			problems = append(problems, at+": a group needs two siblings at least")
 		}
 		seen[g.name] = true
@@ -192,31 +176,4 @@ func aside(file string) bool {
 		strings.HasSuffix(base, ".pb.go") || strings.HasSuffix(base, ".pb.dart") ||
 		slices.Contains(strings.Split(file, "/"), "testdata") ||
 		strings.HasPrefix(file, "internal/gen/") || strings.HasPrefix(file, "app/lib/gen/")
-}
-
-// family is one instance of a family group: the files of one folder that
-// share a stem and differ only in the group's endings, as siblings
-// labelled by their ending ("darwin").
-func (g *group) family(stem string, files []string) []sibling {
-	var out []sibling
-	for _, end := range g.each {
-		if slices.Contains(files, stem+end) {
-			out = append(out, sibling{label: strings.TrimSuffix(strings.TrimPrefix(end, "_"), ".go"), parts: []part{{path: stem + end}}})
-		}
-	}
-	return out
-}
-
-// stemOf is the stem of a file a family group takes, and whether it
-// takes it.
-func (g *group) stemOf(file string) (string, bool) {
-	if aside(file) {
-		return "", false
-	}
-	for _, end := range g.each {
-		if stem, ok := strings.CutSuffix(file, end); ok {
-			return stem, true
-		}
-	}
-	return "", false
 }

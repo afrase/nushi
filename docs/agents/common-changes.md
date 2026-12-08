@@ -36,7 +36,7 @@ A `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `
 
 ## A system's file, a config format or a service
 
-A copy of logic that already exists for another system, format or service goes into its twin groups in `tools/twins/twins.txt` in the same commit ([`conventions.md`](conventions.md)'s Twins): a new `_darwin.go`, `_linux.go`, `_windows.go` or `_unix.go` beside another system's file of the same stem is in the `per-os` family already; a config format's writer joins `config-write`, and a service's client beside GitHub's and Jira's joins `outside-errors` and `outside-text`.
+A copy of logic that already exists for another system, format or service goes into its twin groups in `tools/twins/twins.txt` in the same commit ([`conventions.md`](conventions.md)'s Twins): a config format's writer joins `config-write`, and a service's client beside GitHub's and Jira's joins `outside-errors` and `outside-text`. A system's file joins a group only for logic seen drifting between systems, as `windows-owner` does.
 
 ## A view
 

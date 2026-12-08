@@ -18,8 +18,8 @@
 // group needs no line. A Twins line may sit in any commit of the range;
 // one that names no group, or says fewer than three words, fails.
 //
-// The list is the head's, and every file, declaration and family it
-// names must be at the head, so it can't rot silently. It exits 1 when a
+// The list is the head's, and every file and declaration it names must
+// be at the head, so it can't rot silently. It exits 1 when a
 // line is missing or wrong, or the list names what isn't there, and 2
 // when it can't run.
 //
@@ -117,7 +117,7 @@ func check(r *repo, o options, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	res, err := judge(r, groups, commits, files)
+	res, err := judge(r, groups, commits)
 	if err != nil {
 		return fail(err)
 	}
@@ -155,10 +155,6 @@ func measure(r *repo, o options, revs []string, stdout, stderr io.Writer) int {
 		}
 		revs = append(revs, strings.Fields(string(out))...)
 	}
-	files, err := r.files(o.head)
-	if err != nil {
-		return fail(err)
-	}
 	stopped, judged := 0, 0
 	for _, rev := range revs {
 		c, err := r.one(rev)
@@ -170,7 +166,7 @@ func measure(r *repo, o options, revs []string, stdout, stderr io.Writer) int {
 			continue
 		}
 		judged++
-		res, err := judge(r, groups, []commit{c}, files)
+		res, err := judge(r, groups, []commit{c})
 		if err != nil {
 			return fail(err)
 		}
@@ -180,7 +176,7 @@ func measure(r *repo, o options, revs []string, stdout, stderr io.Writer) int {
 		stopped++
 		var why []string
 		for _, f := range res.stopped() {
-			why = append(why, f.name())
+			why = append(why, f.g.name)
 		}
 		why = append(why, res.problems...)
 		subject, _, _ := strings.Cut(c.message, "\n")
