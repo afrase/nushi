@@ -409,8 +409,12 @@ func (s *session) prompt(ctx context.Context, text string) (*acp.PromptResponse,
 		s.endLocked(t, nil, err)
 		s.mu.Unlock()
 	}
-	r := <-t.result // the turn ends, or the host does
-	return r.resp, r.err
+	select {
+	case r := <-t.result: // the turn ends, or the host does
+		return r.resp, r.err
+	case <-ctx.Done(): // the client went, or withdrew the prompt: the turn runs until stopped
+		return nil, ctx.Err()
+	}
 }
 
 // next begins a turn once the running one, if any, has ended; its id is
