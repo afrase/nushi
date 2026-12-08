@@ -290,6 +290,21 @@ func TestListEditNeedsALine(t *testing.T) {
 	}
 }
 
+// A group the change adds and removes again may be named by the commit
+// that removes it: the list held it as that commit was made.
+func TestGroupAddedAndRemoved(t *testing.T) {
+	dir := newRepo(t)
+	edit(t, dir, listFile, "keys: one thing per system", "extra: a rule kept twice\n  seen: ghi789\n  one: one/stop.go other\n  two: two/stop.go stop\nkeys: one thing per system")
+	commitAll(t, dir, "twins: an extra group")
+	edit(t, dir, listFile, "extra: a rule kept twice\n  seen: ghi789\n  one: one/stop.go other\n  two: two/stop.go stop\n", "")
+	commitAll(t, dir, "twins: no extra group\n\nTwins: extra: merged into one copy since")
+	code, out := twins(t)
+	want(t, code, 0, out, "twins: ok")
+	commitAll(t, dir, "a typo\n\nTwins: extar: merged into one copy since")
+	code, out = twins(t)
+	want(t, code, 1, out, "no group is named extar")
+}
+
 // A base list this tool can't read (the change alters the list's form)
 // is said, and the change is still judged by the head's.
 func TestUnreadableBaseList(t *testing.T) {

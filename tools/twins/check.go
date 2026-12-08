@@ -83,7 +83,8 @@ func (r result) ok() bool {
 // judge finds, for the commits of a change (merges left out), the groups
 // whose code they changed, and answers each touched only in part with
 // a Twins line from any of the commits. A Twins line may name a group of
-// groups or of known.
+// groups or of known, or one the list held as its commit was made (a
+// group the change both added and removed).
 func judge(r *repo, groups, known []*group, commits []commit) (result, error) {
 	res := result{moved: map[string]string{}}
 	found := map[*group]*finding{}
@@ -93,6 +94,9 @@ func judge(r *repo, groups, known []*group, commits []commit) (result, error) {
 		}
 		res.commits++
 		t, problems := trailers(c, known)
+		if len(problems) > 0 {
+			t, problems = trailers(c, slices.Concat(known, listsAround(r, c)))
+		}
 		res.trailers = append(res.trailers, t...)
 		res.problems = append(res.problems, problems...)
 		changed, err := r.changed(c)
@@ -122,6 +126,18 @@ func judge(r *repo, groups, known []*group, commits []commit) (result, error) {
 		f.answer = res.answer(f.g.name)
 	}
 	return res, nil
+}
+
+// listsAround are the groups of the list at c and at its first parent;
+// a list that isn't there or doesn't read adds none.
+func listsAround(r *repo, c commit) []*group {
+	var out []*group
+	for _, rev := range append([]string{c.id}, c.parents[:min(1, len(c.parents))]...) {
+		if groups, _, err := readList(r, rev); err == nil {
+			out = append(out, groups...)
+		}
+	}
+	return out
 }
 
 // answer is the first Twins line for the group of that name, or nil.
