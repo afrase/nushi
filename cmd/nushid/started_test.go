@@ -11,6 +11,7 @@ import (
 
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/shellenv"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // The variables a test starts this test binary with to have it start as
@@ -27,7 +28,7 @@ func TestMain(m *testing.M) {
 		reportStarted(path)
 		return
 	}
-	m.Run()
+	testcheck.RunInTempHome(m)
 }
 
 // started is what a daemon starts with: its data folder, its own

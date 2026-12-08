@@ -15,16 +15,18 @@ import (
 	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/pi/pitest"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // TestMain runs a copy of the test binary as a stubborn pi when asked
 // (NUSHI_FAKE_PI: its sessions folder): the fake pi, which writes a file
 // named for its pid in NUSHI_FAKE_PI_PIDS and, once its input ends,
 // neither exits nor heeds SIGTERM, as a pi busy in a tool might not.
+// Otherwise the tests run in a temp home (testcheck.RunInTempHome).
 func TestMain(m *testing.M) {
 	dir := os.Getenv("NUSHI_FAKE_PI")
 	if dir == "" {
-		m.Run()
+		testcheck.RunInTempHome(m)
 		return
 	}
 	signal.Ignore(syscall.SIGTERM)

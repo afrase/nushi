@@ -15,6 +15,7 @@ import (
 	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/ante/antetest"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // TestMain runs a copy of the test binary as a stubborn `ante serve
@@ -22,10 +23,11 @@ import (
 // writes a file named for its pid in NUSHI_FAKE_ANTE_PIDS and, once it
 // has said goodbye, neither exits nor heeds SIGTERM, as a host busy in a
 // tool might not.
+// Otherwise the tests run in a temp home (testcheck.RunInTempHome).
 func TestMain(m *testing.M) {
 	home := os.Getenv("NUSHI_FAKE_ANTE")
 	if home == "" {
-		m.Run()
+		testcheck.RunInTempHome(m)
 		return
 	}
 	signal.Ignore(syscall.SIGTERM)

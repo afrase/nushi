@@ -15,6 +15,7 @@ import (
 	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/acptest"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // TestMain runs a copy of the test binary as a stubborn `freehand acp`
@@ -22,10 +23,11 @@ import (
 // writes a file named for its pid in NUSHI_FAKE_FREEHAND_PIDS and, once
 // its input ends, neither exits nor heeds SIGTERM, as a Freehand busy in
 // a tool might not.
+// Otherwise the tests run in a temp home (testcheck.RunInTempHome).
 func TestMain(m *testing.M) {
 	home := os.Getenv("NUSHI_FAKE_FREEHAND")
 	if home == "" {
-		m.Run()
+		testcheck.RunInTempHome(m)
 		return
 	}
 	signal.Ignore(syscall.SIGTERM)
