@@ -16,6 +16,8 @@ import (
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/acptest"
 )
 
 // fakeFreehand mimics `freehand acp` 0.1.3 over in-memory pipes, creating
@@ -249,38 +251,15 @@ func (f *fakeFreehand) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp
 	return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
 }
 
-type recordingClient struct {
-	acp.UnimplementedClient
-	mu      sync.Mutex
-	updates []acp.SessionUpdate
-	asked   []string // the messages of the forms asked
-}
-
-// CreateElicitation answers every form as Nushi's question card would,
-// accepted with one field.
-func (r *recordingClient) CreateElicitation(_ context.Context, req *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
-	r.mu.Lock()
-	r.asked = append(r.asked, req.Message)
-	r.mu.Unlock()
+// teal answers every form as Nushi's question card would, accepted with
+// one field.
+func teal(*acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
 	return &acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{
 		Content: map[string]acp.ElicitationContentValue{"color": {String: new("teal")}},
 	}}, nil
 }
 
-func (r *recordingClient) SessionUpdate(_ context.Context, n *acp.SessionNotification) error {
-	r.mu.Lock()
-	r.updates = append(r.updates, n.Update)
-	r.mu.Unlock()
-	return nil
-}
-
-func (r *recordingClient) count() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.updates)
-}
-
-func startBridgeTest(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error)) (*acp.AgentConn, *recordingClient) {
+func startBridgeTest(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error)) (*acp.AgentConn, *acptest.Client) {
 	t.Helper()
 	conn, rec, _ := startBridge(t, home, fake, list, io.Discard)
 	return conn, rec
@@ -288,44 +267,36 @@ func startBridgeTest(t *testing.T, home string, fake *fakeFreehand, list func(co
 
 // startBridge is startBridgeTest with the bridge's own lines to errOut,
 // that also gives what is closed once Serve has returned.
-func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error), errOut io.Writer) (*acp.AgentConn, *recordingClient, <-chan struct{}) {
+func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error), errOut io.Writer) (*acp.AgentConn, *acptest.Client, <-chan struct{}) {
 	t.Helper()
-	cToBReader, cToBWriter := io.Pipe()
-	bToCReader, bToCWriter := io.Pipe()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		Serve(cToBReader, bToCWriter, Config{
-			Home:       home,
-			ListModels: list,
-			ErrOut:     errOut,
-			StartChild: func(client acp.Client) (Child, error) {
-				bToFReader, bToFWriter := io.Pipe()
-				fToBReader, fToBWriter := io.Pipe()
-				fc := acp.NewClientConn(bToFReader, fToBWriter, func(c *acp.ClientConn) acp.Agent {
-					fake.client = c
-					return fake
-				})
-				ac := acp.NewAgentConn(fToBReader, bToFWriter, func(*acp.AgentConn) acp.Client { return client })
-				t.Cleanup(func() {
-					_ = ac.Close()
-					_ = fc.Close()
-					_ = bToFWriter.Close()
-					_ = fToBWriter.Close()
-				})
-				return Child{Conn: ac, Ended: fake.ended}, nil
-			},
-		})
-	}()
-	rec := &recordingClient{}
-	conn := acp.NewAgentConn(bToCReader, cToBWriter, func(*acp.AgentConn) acp.Client { return rec })
-	t.Cleanup(func() {
-		_ = conn.Close()
-		_ = cToBWriter.Close()
-		_ = bToCWriter.Close()
-		<-done
+	c := acptest.Connect(t, func(in io.Reader, out io.Writer) {
+		Serve(in, out, Config{Home: home, ListModels: list, ErrOut: errOut, StartChild: fakeChild(t, fake)})
 	})
-	return conn, rec, done
+	c.AnswerForms(teal)
+	return c.AgentConn, c.Client, c.Served()
+}
+
+// fakeChild is a StartChild of a `freehand acp` that is fake, in the
+// test's process: it ends with its connection, as one ServeBridge kills
+// then.
+func fakeChild(t *testing.T, fake *fakeFreehand) func(acp.Client) (Child, error) {
+	t.Helper()
+	return func(client acp.Client) (Child, error) {
+		bToFReader, bToFWriter := io.Pipe()
+		fToBReader, fToBWriter := io.Pipe()
+		fc := acp.NewClientConn(bToFReader, fToBWriter, func(c *acp.ClientConn) acp.Agent {
+			fake.client = c
+			return fake
+		})
+		conn := acp.NewAgentConn(fToBReader, bToFWriter, func(*acp.AgentConn) acp.Client { return client })
+		end := func() { _, _ = fc.Close(), fToBWriter.Close() }
+		go func() {
+			<-conn.Done()
+			end()
+		}()
+		t.Cleanup(func() { _ = conn.Close(); end() })
+		return Child{Conn: conn, Ended: fake.ended}, nil
+	}
 }
 
 func TestBridgeOffersAndSwitchesModelAndEffort(t *testing.T) {
@@ -372,8 +343,8 @@ func TestBridgeOffersAndSwitchesModelAndEffort(t *testing.T) {
 	if setResp.ConfigOptions[1].Select.CurrentValue != "medium" {
 		t.Errorf("fitted effort = %q, want medium", setResp.ConfigOptions[1].Select.CurrentValue)
 	}
-	if rec.count() != 0 {
-		t.Errorf("reload replay leaked %d update(s) to client", rec.count())
+	if n := len(rec.Updates()); n != 0 {
+		t.Errorf("reload replay leaked %d update(s) to client", n)
 	}
 	fake.mu.Lock()
 	loaded := fake.loaded[string(ns.SessionID)]
@@ -556,9 +527,10 @@ func TestBridgePassesFormsThrough(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	rec.mu.Lock()
-	asked := slices.Clone(rec.asked)
-	rec.mu.Unlock()
+	var asked []string
+	for _, f := range rec.Forms() {
+		asked = append(asked, f.Message)
+	}
 	fake.mu.Lock()
 	answer := fake.answer
 	fake.mu.Unlock()

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/acptest"
 )
 
 // deaf is a child's input whose end the child doesn't see until the test
@@ -33,12 +35,8 @@ func TestServeEndsADeafFreehandInsideTheDaemonsWait(t *testing.T) {
 	fake := newFakeFreehand(t.TempDir())
 	gone := make(chan struct{})
 	t.Cleanup(func() { close(gone) })
-	cToBReader, cToBWriter := io.Pipe()
-	bToCReader, bToCWriter := io.Pipe()
-	served := make(chan struct{})
-	go func() {
-		defer close(served)
-		Serve(cToBReader, bToCWriter, Config{Home: t.TempDir(), StartChild: func(client acp.Client) (Child, error) {
+	conn := acptest.Connect(t, func(in io.Reader, out io.Writer) {
+		Serve(in, out, Config{Home: t.TempDir(), StartChild: func(client acp.Client) (Child, error) {
 			bToFReader, bToFWriter := io.Pipe()
 			fToBReader, fToBWriter := io.Pipe()
 			fc := acp.NewClientConn(deaf{bToFReader, gone}, fToBWriter, func(c *acp.ClientConn) acp.Agent {
@@ -48,15 +46,14 @@ func TestServeEndsADeafFreehandInsideTheDaemonsWait(t *testing.T) {
 			t.Cleanup(func() { _ = fc.Close(); _ = fToBWriter.Close() })
 			return Child{Conn: acp.NewAgentConn(fToBReader, bToFWriter, func(*acp.AgentConn) acp.Client { return client })}, nil
 		}})
-	}()
-	conn := acp.NewAgentConn(bToCReader, cToBWriter, func(*acp.AgentConn) acp.Client { return &recordingClient{} })
+	})
 	if _, err := conn.Initialize(t.Context(), &acp.InitializeRequest{ProtocolVersion: 1}); err != nil {
 		t.Fatal(err)
 	}
 	began := time.Now()
-	_ = cToBWriter.Close() // as the daemon stopping the bridge closes its input
+	conn.Leave() // as the daemon stopping the bridge closes its input
 	select {
-	case <-served:
+	case <-conn.Served():
 	case <-time.After(10 * time.Second):
 		t.Fatal("Serve never returned")
 	}

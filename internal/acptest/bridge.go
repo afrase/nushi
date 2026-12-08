@@ -70,7 +70,7 @@ func BridgeLifecycle(t *testing.T, start func(t *testing.T) Bridge) {
 		sid := r.open()
 		for i := range rounds {
 			w := r.begin(sid, r.b.Wait, false)
-			if err := r.c.Cancel(context.Background(), &acp.CancelNotification{SessionID: sid}); err != nil {
+			if err := r.p.Cancel(context.Background(), &acp.CancelNotification{SessionID: sid}); err != nil {
 				t.Fatal(err)
 			}
 			if resp, err := w(); err != nil || resp.StopReason != acp.StopReasonCancelled {
@@ -84,7 +84,7 @@ func BridgeLifecycle(t *testing.T, start func(t *testing.T) Bridge) {
 		r := run(t, start)
 		sid := r.open()
 		r.said(sid, "hello")
-		if err := r.c.Cancel(context.Background(), &acp.CancelNotification{SessionID: sid}); err != nil {
+		if err := r.p.Cancel(context.Background(), &acp.CancelNotification{SessionID: sid}); err != nil {
 			t.Fatal(err)
 		}
 		r.said(sid, "again")
@@ -113,9 +113,7 @@ func BridgeLifecycle(t *testing.T, start func(t *testing.T) Bridge) {
 type running struct {
 	t      *testing.T
 	b      Bridge
-	c      *acp.AgentConn
-	in     io.Closer     // the bridge's input, the client's side
-	served chan struct{} // closed once Serve has returned
+	p      *Peer
 	log    *lateLog
 	waits  chan string     // what Waiting said, kept so the fake never blocks on it
 	before map[string]bool // the goroutines of Packages before the bridge began
@@ -128,7 +126,7 @@ func run(t *testing.T, start func(t *testing.T) Bridge) *running {
 	b := start(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	r := &running{t: t, b: b, served: make(chan struct{}), log: &lateLog{}, waits: make(chan string, rounds+1), before: goroutines(b.Packages), ctx: ctx}
+	r := &running{t: t, b: b, log: &lateLog{}, waits: make(chan string, rounds+1), before: goroutines(b.Packages), ctx: ctx}
 	if b.Waiting != nil {
 		go func() {
 			for {
@@ -144,25 +142,11 @@ func run(t *testing.T, start func(t *testing.T) Bridge) *running {
 			}
 		}()
 	}
-	toBridgeR, toBridgeW := io.Pipe()
-	fromBridgeR, fromBridgeW := io.Pipe()
-	r.in = toBridgeW
-	go func() {
-		defer close(r.served)
-		b.Serve(toBridgeR, fromBridgeW, r.log)
+	r.p = Connect(t, func(in io.Reader, out io.Writer) {
+		b.Serve(in, out, r.log)
 		r.log.end()
-		_ = fromBridgeW.Close()
-	}()
-	r.c = acp.NewAgentConn(fromBridgeR, toBridgeW, func(*acp.AgentConn) acp.Client { return lifecycleClient{} })
-	t.Cleanup(func() {
-		_ = toBridgeW.Close()
-		select {
-		case <-r.served:
-		case <-time.After(daemonWait): // a failed case's, which the daemon would have killed by now
-			t.Error("Serve never returned")
-		}
 	})
-	if _, err := r.c.Initialize(ctx, &acp.InitializeRequest{ProtocolVersion: acp.LatestProtocolVersion}); err != nil {
+	if _, err := r.p.Initialize(ctx, &acp.InitializeRequest{ProtocolVersion: acp.LatestProtocolVersion}); err != nil {
 		t.Fatalf("initialize: %v", err)
 	}
 	return r
@@ -171,7 +155,7 @@ func run(t *testing.T, start func(t *testing.T) Bridge) *running {
 // open opens a session in a folder of the test's own.
 func (r *running) open() acp.SessionID {
 	r.t.Helper()
-	s, err := r.c.NewSession(r.ctx, &acp.NewSessionRequest{Cwd: r.t.TempDir()})
+	s, err := r.p.NewSession(r.ctx, &acp.NewSessionRequest{Cwd: r.t.TempDir()})
 	if err != nil {
 		r.t.Fatalf("session/new: %v", err)
 	}
@@ -182,7 +166,7 @@ func (r *running) open() acp.SessionID {
 // (when it can say); wait gives its answer.
 func (r *running) begin(sid acp.SessionID, text string, waits bool) (wait func() (*acp.PromptResponse, error)) {
 	r.t.Helper()
-	w, err := r.c.StartPrompt(r.ctx, &acp.PromptRequest{SessionID: sid, Prompt: []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: text}}}})
+	w, err := r.p.StartPrompt(r.ctx, &acp.PromptRequest{SessionID: sid, Prompt: Text(text)})
 	if err != nil {
 		r.t.Fatalf("prompt %q: %v", text, err)
 	}
@@ -210,9 +194,9 @@ func (r *running) said(sid acp.SessionID, text string) {
 func (r *running) leave() {
 	r.t.Helper()
 	began := time.Now()
-	_ = r.in.Close()
+	r.p.Leave()
 	select {
-	case <-r.served:
+	case <-r.p.Served():
 	case <-time.After(daemonWait):
 		r.t.Fatalf("Serve didn't return within the daemon's %s", daemonWait)
 	}
@@ -317,14 +301,4 @@ func (l *lateLog) late() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.after.String()
-}
-
-// lifecycleClient is the client BridgeLifecycle's bridges talk to: it
-// takes what they send and allows what they ask.
-type lifecycleClient struct{ acp.UnimplementedClient }
-
-func (lifecycleClient) SessionUpdate(context.Context, *acp.SessionNotification) error { return nil }
-
-func (lifecycleClient) RequestPermission(_ context.Context, r *acp.RequestPermissionRequest) (*acp.RequestPermissionResponse, error) {
-	return &acp.RequestPermissionResponse{Outcome: acp.RequestPermissionOutcome{Selected: &acp.SelectedPermissionOutcome{OptionID: r.Options[0].OptionID}}}, nil
 }

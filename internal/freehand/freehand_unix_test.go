@@ -14,6 +14,8 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/acptest"
+
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -32,14 +34,7 @@ func TestServeBridgeKeepsFreehandInItsGroup(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("FREEHAND_HOME", t.TempDir())
 
-	cToBReader, cToBWriter := io.Pipe()
-	bToCReader, bToCWriter := io.Pipe()
-	served := make(chan struct{})
-	go func() {
-		defer close(served)
-		ServeBridge(cToBReader, bToCWriter, io.Discard)
-	}()
-	conn := acp.NewAgentConn(bToCReader, cToBWriter, func(*acp.AgentConn) acp.Client { return &recordingClient{} })
+	conn := acptest.Connect(t, func(in io.Reader, out io.Writer) { ServeBridge(in, out, io.Discard) })
 	go func() { _, _ = conn.Initialize(t.Context(), &acp.InitializeRequest{ProtocolVersion: 1}) }() // the stub never answers
 
 	var pid int
@@ -56,10 +51,9 @@ func TestServeBridgeKeepsFreehandInItsGroup(t *testing.T) {
 		t.Errorf("freehand acp's group %d (%v), the bridge's %d", g, err, syscall.Getpgrp())
 	}
 
-	_ = conn.Close()
-	_ = cToBWriter.Close()
+	conn.Leave()
 	select {
-	case <-served:
+	case <-conn.Served():
 	case <-time.After(10 * time.Second):
 		t.Fatal("the bridge did not end with its client")
 	}

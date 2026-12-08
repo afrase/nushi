@@ -4,8 +4,6 @@ import (
 	"io"
 	"testing"
 
-	acp "github.com/afrase/acp-go/unstable"
-
 	"github.com/afrase/nushi/internal/acptest"
 )
 
@@ -20,21 +18,7 @@ func TestBridgeLifecycle(t *testing.T) {
 		fake.waiting = make(chan string)
 		return acptest.Bridge{
 			Serve: func(in io.Reader, out, errOut io.Writer) {
-				Serve(in, out, Config{Home: home, ErrOut: errOut, StartChild: func(client acp.Client) (Child, error) {
-					bToFReader, bToFWriter := io.Pipe()
-					fToBReader, fToBWriter := io.Pipe()
-					fc := acp.NewClientConn(bToFReader, fToBWriter, func(c *acp.ClientConn) acp.Agent {
-						fake.client = c
-						return fake
-					})
-					conn := acp.NewAgentConn(fToBReader, bToFWriter, func(*acp.AgentConn) acp.Client { return client })
-					go func() { // as a `freehand acp` ends with its connection (ServeBridge kills it)
-						<-conn.Done()
-						_ = fc.Close()
-						_ = fToBWriter.Close()
-					}()
-					return Child{Conn: conn, Ended: fake.ended}, nil
-				}})
+				Serve(in, out, Config{Home: home, ErrOut: errOut, StartChild: fakeChild(t, fake)})
 			},
 			Wait: "wait", Waiting: fake.waiting,
 			Packages: []string{"github.com/afrase/nushi/internal/freehand"},
