@@ -1,4 +1,4 @@
-package store
+package atomicfile
 
 import (
 	"encoding/json"
@@ -11,12 +11,12 @@ import (
 	"time"
 )
 
-// setAside moves path, a file that doesn't parse (readErr), beside it as
+// SetAside moves path, a file that doesn't parse (readErr), beside it as
 // <name>.unreadable-<time>, byte for byte, so nothing written later
 // replaces bytes Nushi couldn't read; the log says so, never what the file
 // holds. A name already taken, or a rename that fails, is an error, and
 // the file stays. It returns the name the file was set aside as.
-func setAside(path string, readErr error) (string, error) {
+func SetAside(path string, readErr error) (string, error) {
 	name := filepath.Base(path)
 	aside := path + ".unreadable-" + time.Now().Format("2006-01-02T15-04-05.000000")
 	if _, err := os.Lstat(aside); err == nil {
