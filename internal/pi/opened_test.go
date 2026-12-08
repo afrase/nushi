@@ -39,7 +39,7 @@ func (w *wire) first(s string) string {
 // them: acp.AfterResponse orders them, where a 200 ms sleep guessed.
 func TestNewSessionsUpdatesFollowItsAnswer(t *testing.T) {
 	w := &wire{}
-	c, _ := startOn(t, &pitest.Store{Sessions: t.TempDir()}, io.Discard, w)
+	c := startOn(t, &pitest.Store{Sessions: t.TempDir()}, io.Discard, w)
 	for range 3 {
 		s := openNew(t, c, t.TempDir())
 		c.Find(t, s.SessionID, "available_commands_update", nil)

@@ -16,11 +16,12 @@ func TestBridgeLifecycle(t *testing.T) {
 		home := t.TempDir()
 		fake := newFakeFreehand(home)
 		fake.waiting = make(chan string)
+		child, die := fakeChild(t, fake)
 		return acptest.Bridge{
 			Serve: func(in io.Reader, out, errOut io.Writer) {
-				Serve(in, out, Config{Home: home, ErrOut: errOut, StartChild: fakeChild(t, fake)})
+				Serve(in, out, Config{Home: home, ErrOut: errOut, StartChild: child})
 			},
-			Wait: "wait", Waiting: fake.waiting,
+			Wait: "wait", Waiting: fake.waiting, Die: die,
 			Packages: []string{"github.com/afrase/nushi/internal/freehand"},
 		}
 	})

@@ -61,29 +61,9 @@ func TestBridgeLifecycleOnPrograms(t *testing.T) {
 				Serve(in, out, Config{Spawn: bridged(exe, io.Discard, log), Home: home, Version: "0.2.14",
 					Catalog: func() ([]provider, error) { return nil, nil }, ErrOut: log})
 			},
-			Wait: "wait", Pids: func() []int { return hostPids(t, pids) },
+			Wait: "wait", Pids: func() []int { return acptest.PidsIn(t, pids) },
+			Die:      func() { acptest.Crash(acptest.PidsIn(t, pids)) },
 			Packages: []string{"github.com/afrase/nushi/internal/ante", "github.com/afrase/nushi/internal/agentproc"},
 		}
 	})
-}
-
-// hostPids are the pids the fake hosts wrote in dir.
-func hostPids(t *testing.T, dir string) []int {
-	t.Helper()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pids []int
-	for _, e := range entries {
-		if pid, err := strconv.Atoi(e.Name()); err == nil {
-			pids = append(pids, pid)
-			t.Cleanup(func() { // a failed test's host, still running (a passed one's pid may be another's by now)
-				if t.Failed() {
-					_ = syscall.Kill(pid, syscall.SIGKILL)
-				}
-			})
-		}
-	}
-	return pids
 }

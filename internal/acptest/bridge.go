@@ -31,6 +31,9 @@ type Bridge struct {
 	// Interrupts, pi's aborts); nil for a proxy, which passes every Stop
 	// on to an agent that speaks ACP itself.
 	Sent func() int
+	// Die ends every program the bridge has started as a crash would:
+	// its output ends, its input goes nowhere.
+	Die func()
 	// Pids are the process ids of the programs the bridge has started;
 	// nil: its fakes run in the test's own process.
 	Pids func() []int
@@ -54,6 +57,9 @@ const rounds = 30
 //     a prompt then runs;
 //   - a Stop with no turn running sends the program nothing, and the next
 //     turn runs;
+//   - the program dying mid-turn ends that turn with an error, and the
+//     next prompt then runs on the session opened again, or the bridge
+//     ends (Serve returns) so the daemon opens the chat again;
 //   - the client leaving mid-turn ends the bridge within the daemon's
 //     wait;
 //   - the client leaving between turns ends it too.
@@ -91,6 +97,24 @@ func BridgeLifecycle(t *testing.T, start func(t *testing.T) Bridge) {
 		if r.b.Sent != nil {
 			if n := r.b.Sent(); n != 0 {
 				t.Errorf("a Stop with nothing to stop sent the program %d stops", n)
+			}
+		}
+		r.leave()
+	})
+	t.Run("the program dying mid-turn", func(t *testing.T) {
+		r := run(t, start)
+		sid := r.open()
+		w := r.begin(sid, r.b.Wait, true)
+		r.b.Die()
+		if resp, err := w(); err == nil {
+			t.Errorf("the turn its program died in: %+v; want an error", resp)
+		}
+		resp, err := r.try(sid, "hello")
+		if err != nil || resp.StopReason != acp.StopReasonEndTurn {
+			select {
+			case <-r.p.Served():
+			case <-time.After(daemonWait):
+				t.Errorf("the next prompt: %+v, %v, and the bridge lived on", resp, err)
 			}
 		}
 		r.leave()
@@ -178,6 +202,16 @@ func (r *running) begin(sid acp.SessionID, text string, waits bool) (wait func()
 		}
 	}
 	return func() (*acp.PromptResponse, error) { return w(r.ctx) }
+}
+
+// try sends a prompt the fake answers at once and gives its answer, or
+// why there is none (the bridge has gone).
+func (r *running) try(sid acp.SessionID, text string) (*acp.PromptResponse, error) {
+	w, err := r.p.StartPrompt(r.ctx, &acp.PromptRequest{SessionID: sid, Prompt: Text(text)})
+	if err != nil {
+		return nil, err
+	}
+	return w(r.ctx)
 }
 
 // said sends a prompt the fake answers at once, and wants its turn to end

@@ -269,8 +269,9 @@ func startBridgeTest(t *testing.T, home string, fake *fakeFreehand, list func(co
 // that also gives what is closed once Serve has returned.
 func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error), errOut io.Writer) (*acp.AgentConn, *acptest.Client, <-chan struct{}) {
 	t.Helper()
+	child, _ := fakeChild(t, fake)
 	c := acptest.Connect(t, func(in io.Reader, out io.Writer) {
-		Serve(in, out, Config{Home: home, ListModels: list, ErrOut: errOut, StartChild: fakeChild(t, fake)})
+		Serve(in, out, Config{Home: home, ListModels: list, ErrOut: errOut, StartChild: child})
 	})
 	c.AnswerForms(teal)
 	return c.AgentConn, c.Client, c.Served()
@@ -278,10 +279,12 @@ func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(contex
 
 // fakeChild is a StartChild of a `freehand acp` that is fake, in the
 // test's process: it ends with its connection, as one ServeBridge kills
-// then.
-func fakeChild(t *testing.T, fake *fakeFreehand) func(acp.Client) (Child, error) {
+// then; die ends each started as a crash would, its output gone.
+func fakeChild(t *testing.T, fake *fakeFreehand) (start func(acp.Client) (Child, error), die func()) {
 	t.Helper()
-	return func(client acp.Client) (Child, error) {
+	var mu sync.Mutex
+	var ends []func()
+	start = func(client acp.Client) (Child, error) {
 		bToFReader, bToFWriter := io.Pipe()
 		fToBReader, fToBWriter := io.Pipe()
 		fc := acp.NewClientConn(bToFReader, fToBWriter, func(c *acp.ClientConn) acp.Agent {
@@ -290,6 +293,9 @@ func fakeChild(t *testing.T, fake *fakeFreehand) func(acp.Client) (Child, error)
 		})
 		conn := acp.NewAgentConn(fToBReader, bToFWriter, func(*acp.AgentConn) acp.Client { return client })
 		end := func() { _, _ = fc.Close(), fToBWriter.Close() }
+		mu.Lock()
+		ends = append(ends, end)
+		mu.Unlock()
 		go func() {
 			<-conn.Done()
 			end()
@@ -297,6 +303,14 @@ func fakeChild(t *testing.T, fake *fakeFreehand) func(acp.Client) (Child, error)
 		t.Cleanup(func() { _ = conn.Close(); end() })
 		return Child{Conn: conn, Ended: fake.ended}, nil
 	}
+	die = func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, end := range ends {
+			end()
+		}
+	}
+	return start, die
 }
 
 func TestBridgeOffersAndSwitchesModelAndEffort(t *testing.T) {

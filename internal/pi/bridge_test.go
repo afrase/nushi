@@ -41,20 +41,12 @@ func blue(*acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)
 // initializes it; the bridge's own lines go to log.
 func start(t *testing.T, store *pitest.Store, log io.Writer) *peer {
 	t.Helper()
-	c, _ := startDying(t, store, log)
-	return c
-}
-
-// startDying is start, and die ends every fake pi it has started as their
-// processes dying would: their output ends, their input goes nowhere.
-func startDying(t *testing.T, store *pitest.Store, log io.Writer) (c *peer, die func()) {
-	t.Helper()
 	return startOn(t, store, log, io.Discard)
 }
 
-// startOn is startDying, and what the bridge writes the client goes to
-// wire too.
-func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) (c *peer, die func()) {
+// startOn is start, and what the bridge writes the client goes to wire
+// too.
+func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) *peer {
 	t.Helper()
 	var progsMu sync.Mutex
 	var progs []func()
@@ -68,14 +60,7 @@ func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) (c *peer, d
 		progsMu.Unlock()
 		return agentproc.Program{In: inW, Out: outR, Kill: kill}, nil
 	}
-	die = func() {
-		progsMu.Lock()
-		defer progsMu.Unlock()
-		for _, kill := range progs {
-			kill()
-		}
-	}
-	c = &peer{killPi: func(n int) {
+	c := &peer{killPi: func(n int) {
 		progsMu.Lock()
 		kill := progs[n]
 		progsMu.Unlock()
@@ -89,7 +74,7 @@ func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) (c *peer, d
 		ClientCapabilities: &acp.ClientCapabilities{Elicitation: &acp.ElicitationCapabilities{Form: &acp.ElicitationFormCapabilities{}}}}); err != nil {
 		t.Fatal(err)
 	}
-	return c, die
+	return c
 }
 
 // shapes runs test on a fake of each PiG whose RPC mode differs where the
