@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"go/build"
+	"os/exec"
 	"path"
 	"slices"
 	"strings"
@@ -53,7 +55,11 @@ func readChange(r repo, base, head string) (input, string, error) {
 	slices.Sort(in.paths)
 	in.paths = slices.Compact(in.paths)
 	in.dirs = goDirs(files)
-	in.head = newPackages(t, build.Default)
+	ctxt, err := buildContext()
+	if err != nil {
+		return in, "", err
+	}
+	in.head = newPackages(t, ctxt)
 	return in, to, nil
 }
 
@@ -75,4 +81,19 @@ func goDirs(files []string) []string {
 	}
 	slices.Sort(dirs)
 	return slices.Compact(dirs)
+}
+
+// buildContext is this system's, as go test -race builds: the race tag
+// set, and cgo as the go command has it, which go/build can't tell.
+//
+//nolint:contextcheck // go env is short, and an interrupt ends the whole command
+func buildContext() (build.Context, error) {
+	ctxt := build.Default
+	ctxt.BuildTags = append(slices.Clone(ctxt.BuildTags), "race")
+	out, err := exec.CommandContext(context.Background(), "go", "env", "CGO_ENABLED").Output()
+	if err != nil {
+		return ctxt, fmt.Errorf("go env: %w", err)
+	}
+	ctxt.CgoEnabled = strings.TrimSpace(string(out)) == "1"
+	return ctxt, nil
 }

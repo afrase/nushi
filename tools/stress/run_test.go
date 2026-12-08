@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -239,5 +240,29 @@ func TestAnUntrackedTestRunsByName(t *testing.T) {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("plan lacks %q:\n%s", want, stdout.String())
 		}
+	}
+}
+
+// A round that passes without running what it was given fails: a test by
+// name that -race leaves out, or a package whose every test it does.
+func TestARoundThatRunsTooLittleFails(t *testing.T) {
+	dir := t.TempDir()
+	testcheck.Write(t, filepath.Join(dir, "go.mod"), "module example.com/s\n")
+	testcheck.Write(t, filepath.Join(dir, "p", "p_test.go"), "package p\n\nimport \"testing\"\n\nfunc TestRuns(t *testing.T) {}\n")
+	testcheck.Write(t, filepath.Join(dir, "p", "norace_test.go"), "//go:build !race\n\npackage p\n\nimport \"testing\"\n\nfunc TestNoRace(t *testing.T) {}\n")
+	testcheck.Write(t, filepath.Join(dir, "q", "q.go"), "package q\n")
+	testcheck.Write(t, filepath.Join(dir, "q", "q_test.go"), "//go:build !race\n\npackage q\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) {}\n")
+	r := &runner{root: dir, out: io.Discard}
+	ctx := context.Background()
+	named := &unit{dir: "p", kind: byName, tests: []string{"TestNoRace", "TestRuns"}, cpu: namedCPU}
+	runs, f := r.round(ctx, named, 1, 2, 1)
+	if f == nil || !slices.Equal(f.Tests, []string{"TestNoRace"}) || !strings.Contains(f.Output, "TestNoRace ran 0 of 4 times") || runs != 4 {
+		t.Errorf("by name: %d runs, %+v", runs, f)
+	}
+	if _, f := r.round(ctx, &unit{dir: "p", kind: byName, tests: []string{"TestRuns"}, cpu: namedCPU}, 1, 2, 1); f != nil {
+		t.Errorf("a test that ran: %+v", f)
+	}
+	if _, f := r.round(ctx, &unit{dir: "q", kind: whole}, 1, 1, 1); f == nil || !strings.Contains(f.Output, "no test ran") {
+		t.Errorf("a package with no test run: %+v", f)
 	}
 }

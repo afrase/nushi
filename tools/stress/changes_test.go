@@ -13,10 +13,11 @@ import (
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
-// linux is the build every case is planned for.
+// linux is the build every case is planned for, as go test -race builds.
 func linux() build.Context {
 	ctx := build.Default
 	ctx.GOOS, ctx.GOARCH, ctx.CgoEnabled = "linux", "amd64", false
+	ctx.BuildTags = []string{"race"}
 	return ctx
 }
 
@@ -143,6 +144,9 @@ func TestWhatAChangeSelects(t *testing.T) {
 		{name: "a build tag for another system runs nothing",
 			edits: map[string]string{"tagged/tagged_test.go": strings.Replace(base["tagged/tagged_test.go"], "{}", "{ t.Log(1) }", 1)},
 			want:  nil, note: "tagged/tagged_test.go: not built for linux"},
+		{name: "a test -race doesn't build runs nothing",
+			edits: map[string]string{"a/norace_test.go": "//go:build !race\n\npackage a\n\nimport \"testing\"\n\nfunc TestNoRace(t *testing.T) {}\n"},
+			want:  nil, note: "a/norace_test.go: not built for linux"},
 		{name: "a fixture runs its package",
 			edits: map[string]string{"a/testdata/in.json": "{\"a\": 1}\n"},
 			want:  []string{"a: whole"}},
