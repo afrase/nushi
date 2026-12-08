@@ -16,6 +16,8 @@
 # app/test/timings.tsv, slowest first (ADR 0129); a shard's count is its matrix's, nowhere else. The ACP library,
 # github.com/afrase/acp-go, has its own CI. Actions are pinned by commit.
 #
+# Every push and pull request also runs the twins check (make twins, tools/twins) on Linux, in seconds.
+#
 # A push or a pull request runs only the jobs its change can affect (the changes job, tools/ci-changes.sh): a docs-only
 # change none, a Go-only one all but the golden shards and the Windows app's build, an app-only one all but Go's five
 # jobs; the Mac app's build runs only for what it reads (app/macos, the app's plugins, cmd/, and what runs everything).
@@ -85,6 +87,39 @@ jobs:
         run: |
           set -o pipefail
           tools/ci-changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+
+  # Whether a fix names its twins (make twins, tools/twins, docs/agents/conventions.md's Twins): a change that touches
+  # some copies of a group in tools/twins/twins.txt and not the others needs a "Twins: <group>: <what was done>" line in
+  # one of its commits, and the list names only what is there. A pull request's whole branch (its merge's second
+  # parent from the merge base with the first), a push's own commits; every change, docs-only too; not in the release's
+  # call. The tool reads commits and branches through git itself, so none of their text reaches a shell line. Seconds.
+  twins:
+    name: Twins
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The history without its files' contents: the few files the list names are fetched as they are read.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            base=HEAD^1 head=HEAD^2
+          else
+            base=$BEFORE head=HEAD
+            case $base in *[!0]*) ;; *) base=HEAD^ ;; esac
+          fi
+          go run ./tools/twins -base "$base" -head "$head" -summary "$GITHUB_STEP_SUMMARY"
 
   go:
     name: Go lint and tests (macOS)
