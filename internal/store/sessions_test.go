@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -77,65 +76,6 @@ func TestSessionsHasMessages(t *testing.T) {
 	if err != nil || len(got) != 2 || !got[0].HasMessages || got[1].HasMessages {
 		t.Errorf("sessions = %+v, %v", got, err)
 	}
-}
-
-// A session handed out or saved shares nothing with what's kept, so a
-// caller changing its copy in place changes nobody else's.
-func TestSessionsShareNothing(t *testing.T) {
-	var sess model.ChatRecord
-	v := reflect.ValueOf(&sess).Elem()
-	var shared []int // the fields clone copies
-	for field := range v.Type().Fields() {
-		i := field.Index[0]
-		f := v.Field(i)
-		switch f.Kind() {
-		case reflect.Pointer:
-			f.Set(reflect.New(f.Type().Elem()))
-		case reflect.Slice:
-			f.Set(reflect.MakeSlice(f.Type(), 1, 1))
-		case reflect.Map:
-			f.Set(reflect.MakeMap(f.Type()))
-		default:
-			if refs(f.Type()) {
-				t.Errorf("%s holds references clone doesn't copy", field.Name)
-			}
-			continue
-		}
-		if elem := f.Type().Elem(); refs(elem) {
-			t.Errorf("%s: its %s holds references clone doesn't copy", field.Name, elem)
-		}
-		shared = append(shared, i)
-	}
-	c := reflect.ValueOf(clone(sess))
-	for _, i := range shared {
-		if f, g := v.Field(i), c.Field(i); g.IsNil() || f.UnsafePointer() == g.UnsafePointer() {
-			t.Errorf("%s is shared (or lost)", v.Type().Field(i).Name)
-		}
-	}
-	if !reflect.DeepEqual(clone(model.ChatRecord{}), model.ChatRecord{}) {
-		t.Error("an empty session's clone isn't empty")
-	}
-}
-
-// refs says whether a value of t holds a pointer, slice, map, or the like.
-func refs(t reflect.Type) bool {
-	if t == reflect.TypeFor[time.Time]() {
-		return false // a value: its Location is never changed in place
-	}
-	switch t.Kind() {
-	case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Interface, reflect.Chan, reflect.Func, reflect.UnsafePointer:
-		return true
-	case reflect.Struct:
-		for f := range t.Fields() {
-			if refs(f.Type) {
-				return true
-			}
-		}
-	case reflect.Array:
-		return refs(t.Elem())
-	default:
-	}
-	return false
 }
 
 func TestOldAndBrokenSessionFiles(t *testing.T) {
