@@ -31,11 +31,11 @@ class ShellEnvLine extends StatelessWidget {
             'Shell environment',
             description: text,
             descriptionColor: env.problem.isEmpty ? null : t.needs,
-            control: RunButton(
+            control: Button(
               label: 'Reload',
-              running: 'Reloading…',
+              runningLabel: 'Reloading…',
               tooltip: "Read your login shell's environment again",
-              run: () => listAgents(client, reloadEnvironment: true),
+              onPressed: () => listAgents(client, reloadEnvironment: true),
             ),
           ),
         ],
