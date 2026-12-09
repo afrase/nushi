@@ -266,9 +266,13 @@ Each push goes to a third-party push service. That service sees some metadata in
 
 ### The proxy's PAC file
 
-The Mac's proxy setting can point at a PAC file. That file is code, and Nushi runs it to pick a proxy.
+The Mac's proxy setting can point at a PAC file. That file is code. Nushi has macOS run it to pick a proxy, and never runs it itself.
 
 - **Reads:** the PAC file, fetched directly.
-- **Runs:** the PAC file, by CFNetwork in osascript.
-- **Limits:** it is asked only `scheme://host:port/`.
-- **See:** [ADR 0033](../adr/0033-the-relay-is-a-dumb-pipe.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md).
+- **Runs:** `osascript`, which hands the script to CFNetwork's `CFNetworkCopyProxiesForAutoConfigurationScript`.
+  - macOS evaluates the script in `CFNetworkAgent`, a system daemon running as root. Seen: its process, not `osascript`, took the CPU while a slow script ran.
+  - launchd starts `CFNetworkAgent` on first use. Seen: its process started with the first evaluation on a Mac. Read, not run: its plist turns JavaScriptCore's JIT off.
+- **Limits:**
+  - The script sees only `scheme://host:port/`, never the path or query, which hold the relay's rendezvous id. `TestPAC` pins it.
+  - Fetching the file and evaluating it are given 10 s each.
+- **See:** [ADR 0033](../adr/0033-the-relay-is-a-dumb-pipe.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/sysproxy/pac_darwin.go`, `/System/Library/LaunchDaemons/com.apple.cfnetwork.cfnetworkagent.plist`.
