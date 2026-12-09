@@ -101,8 +101,8 @@ final class Freshness {
     if (h != null && !h.isCompleted) h.complete();
   }
 
-  /// The line ([updatedLine]): a list and Jira's issue say only a copy
-  /// kept, a failure or an ask; [always] (a GitHub page) says every time.
+  /// The line ([updatedLine]): a list says only a copy kept, a failure or
+  /// an ask; [always] (an issue's or a pull request's page) every time.
   String? line({bool always = false}) {
     final at = always || failed ? readAt : keptAt;
     // A current one asked again says no time, only that it's asked: not

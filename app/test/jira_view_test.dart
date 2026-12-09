@@ -131,7 +131,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(JiraIssuePane),
-          matching: find.text('Refreshing…'),
+          matching: find.text('Updated just now, refreshing'),
         ),
         findsOne,
         reason: how,

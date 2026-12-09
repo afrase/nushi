@@ -360,7 +360,7 @@ void main() {
 
   testWidgets('Refresh says it works for Waits.refreshShown at least, '
       'though Jira answers at once: its line, not a second spinner on the '
-      'button', (tester) async {
+      'button, and nothing under the line moves', (tester) async {
     final (_, d, _) = await _open(tester);
     Finder buttonSpinning() => find.descendant(
       of: find.ancestor(
@@ -369,16 +369,18 @@ void main() {
       ),
       matching: find.byType(Spinner),
     );
-    expect(find.text('Refreshing…'), findsNothing); // current: no line
+    // The line is always there, so a Refresh moves nothing under it.
+    expect(find.text('Updated just now'), findsOne);
+    final top = tester.getTopLeft(find.text('Log in with a passkey'));
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pump(Waits.loading);
-    expect(find.text('Refreshing…'), findsOne);
-    expect(find.text('Loading…'), findsNothing); // the issue shows
+    expect(find.text('Updated just now, refreshing'), findsOne);
     expect(buttonSpinning(), findsNothing);
+    expect(tester.getTopLeft(find.text('Log in with a passkey')), top);
     await tester.pump(Waits.refreshShown - Waits.loading * 2);
-    expect(find.text('Refreshing…'), findsOne);
+    expect(find.text('Updated just now, refreshing'), findsOne);
     await tester.pump(Waits.loading * 2);
-    expect(find.text('Refreshing…'), findsNothing);
+    expect(find.text('Updated just now'), findsOne);
     await closeView(tester, d);
   });
 
@@ -418,7 +420,7 @@ void main() {
           ? Future<GetJiraIssueResponse>.error(Exception('offline'))
           : null,
     );
-    expect(find.textContaining('Updated'), findsNothing); // current
+    expect(find.text('Updated just now'), findsOne); // current
     failing = true;
     clock = () => fixtureNow.add(const Duration(minutes: 2));
     await tester.tap(find.byTooltip('Refresh'));
@@ -434,6 +436,7 @@ void main() {
     await tester.pump(Waits.refreshShown);
     await tester.pump();
     expect(find.textContaining("Couldn't refresh"), findsNothing);
+    expect(find.text('Updated just now'), findsOne);
     await closeView(tester, d);
   });
 

@@ -62,9 +62,11 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
   /// How fresh what shows is (ADR 0046): the daemon's copy from last
   /// time while Jira is asked as the pane opens, or the last answer once
   /// an ask failed.
-  late final _fresh = Freshness(() {
+  late final _fresh = Freshness(_changed)..asking = true;
+
+  void _changed() {
     if (mounted) setState(() {});
-  })..asking = true;
+  }
 
   /// The newest [_load]'s number: an older answer (a poll overtaken by the
   /// reload after a post) is dropped.
@@ -77,12 +79,14 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
     unawaited(_load());
     _poll = viewPoll(() => issuePoll, () => unawaited(_load()));
     widget.refreshes?.lent = _refresh;
+    minuteClock.addListener(_changed); // "Updated 2m ago" moves on
   }
 
   @override
   void dispose() {
     _poll?.cancel();
     widget.refreshes?.takeBack(_refresh);
+    minuteClock.removeListener(_changed);
     _fresh.endHold();
     super.dispose();
   }
@@ -195,9 +199,9 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
         ],
       ),
     );
-    // Only a copy kept, a failure or a Refresh under way has a line: an
-    // answer that's current says nothing (ADR 0046).
-    final kept = _fresh.lineText(context, why: _error);
+    // How fresh it is, always, as a GitHub page's: a line that came and
+    // went with each Refresh would move the issue under it.
+    final kept = _fresh.lineText(context, always: true, why: _error);
     return CopySelectionArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),

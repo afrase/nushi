@@ -399,8 +399,8 @@ const refreshingWords = ', refreshing';
 /// What [updatedLine] says while it's asked with nothing kept.
 const loadingWords = 'Loading…';
 
-/// What a line that says no time of a current thing (a list's, Jira's
-/// issue's) says while it's asked again (`Freshness.line`).
+/// What a list's line, which says no time of a current list, says while
+/// it's asked again (`Freshness.line`).
 const refreshingAlone = 'Refreshing…';
 
 /// How a failed refresh's line starts, all a narrow bar says of it.
