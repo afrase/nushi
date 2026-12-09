@@ -45,7 +45,21 @@ class _NewChatScreenState extends State<NewChatScreen> {
     ...recentFolders(_daemon.chats.values),
   }.toList();
   late String _folder = widget.folder ?? _recent.firstOrNull ?? '';
-  late String _agent = defaultAgent(_daemon, knownAgents.keys.toList());
+  String? _picked; // the agent tapped
+
+  /// The agent a chat starts with: the one tapped while it's offered, else
+  /// the default among those offered ('' for none).
+  String get _agent => switch (_offered(knownAgents)) {
+    final offered when offered.contains(_picked) => _picked!,
+    final offered => defaultAgent(_daemon, offered),
+  };
+
+  /// The agents offered: those installed on the computer, as the Mac's New
+  /// chat dialog offers them (ADR 0037).
+  static List<String> _offered(Map<String, Agent> agents) => [
+    for (final a in agents.values)
+      if (installed(a)) a.name,
+  ];
   final _typed = TextEditingController();
   bool _starting = false;
   TrustAsk? _asked; // the trust question shown, until answered
@@ -53,6 +67,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
   @override
   void initState() {
     super.initState();
+    listAgents(_daemon.client).ignore(); // as they are now, as on the Mac
     _daemon.addListener(_trust);
   }
 
@@ -148,14 +163,26 @@ class _NewChatScreenState extends State<NewChatScreen> {
               ),
             ),
             const PhoneHeading('Agent'),
-            for (final a in agents.values)
-              _Choice(
-                a.title,
-                detail: a.ready ? '' : a.problem,
-                mark: AgentMark(a.name),
-                picked: _agent == a.name,
-                onTap: () => setState(() => _agent = a.name),
+            if (_offered(agents).isEmpty && agents.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Text(
+                  'No agent is installed on your computer.',
+                  style: phoneText(
+                    context,
+                    color: NushiTheme.of(context).t.textMuted,
+                  ),
+                ),
               ),
+            for (final a in agents.values)
+              if (installed(a))
+                _Choice(
+                  a.title,
+                  detail: a.ready ? '' : a.problem,
+                  mark: AgentMark(a.name),
+                  picked: _agent == a.name,
+                  onTap: () => setState(() => _picked = a.name),
+                ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
               child: PhoneButton(

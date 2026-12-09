@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
@@ -422,6 +424,9 @@ void main() {
     final d = await fake.connect(tester);
     final agents = agentList.value;
     agentList.value = {};
+    // The view lists the agents again as it opens: held until said.
+    final listed = Completer<ListAgentsResponse>();
+    fake.on((input) => input is ListAgentsRequest ? listed.future : null);
     viewport(tester, const Size(1000, 860), ratio: 3);
     await tester.pumpWidget(
       themed(SkillsView(daemon: d, folder: '$_home/early')),
@@ -429,7 +434,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reading…'), findsOneWidget);
     expect(fake.calls.whereType<ListSkillsRequest>(), isEmpty);
-    agentList.value = agents;
+    listed.complete(ListAgentsResponse(agents: agents.values));
     await tester.pumpAndSettle();
     expect(find.text('release-notes'), findsOneWidget);
     expect(fake.calls.whereType<ListSkillsRequest>().single.agent, 'claude');

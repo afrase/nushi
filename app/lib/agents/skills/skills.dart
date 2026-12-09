@@ -24,7 +24,8 @@ import 'package:nushi/theme/theme.dart';
 /// shared .agents/skills with the agents that load each, the agent's own,
 /// Claude's plugins' and built-in ones), each with its description, cost
 /// and switch, and Claude's plugins. What changed in a terminal shows
-/// when the view opens or on Refresh.
+/// when the view opens or on Refresh, which list the agents again too: one
+/// installed or removed meanwhile gains or loses its tab.
 class SkillsView extends StatefulWidget {
   const new({required this.daemon, required this.folder, super.key});
 
@@ -43,15 +44,30 @@ class _SkillsViewState extends State<SkillsView> {
   /// the list shown has to be the one asked for.
   String? _opened;
 
+  /// The agent shown last, whose list was asked for.
+  String? _shown;
+
   /// Whose skills show: the one picked, else the agent a new chat would
-  /// start with when the view opened ([defaultAgent], the first listed
-  /// when none was used); null while the daemon hasn't listed its agents.
-  /// Never an empty name, which the daemon would read as its own default.
+  /// start with when the view opened ([defaultAgent] among the installed,
+  /// the first listed when none was used); null while the daemon hasn't
+  /// listed its agents. One the daemon lists as not installed (its CLI
+  /// gone since it was picked, or the view opened) gives way to that
+  /// default, but where no agent is installed at all. Never an empty
+  /// name, which the daemon would read as its own default.
   String? get _agent {
     final d = widget.daemon;
-    if (d.skillsAgent case final picked?) return picked;
-    if (_opened == null) {
-      final first = defaultAgent(d, knownAgents.keys.toList());
+    final mine = [
+      for (final a in knownAgents.values)
+        if (installed(a)) a.name,
+    ];
+    bool shows(String a) =>
+        mine.isEmpty || !knownAgents.containsKey(a) || mine.contains(a);
+    if (d.skillsAgent case final picked? when shows(picked)) return picked;
+    if (_opened == null || !shows(_opened!)) {
+      final first = defaultAgent(
+        d,
+        mine.isEmpty ? knownAgents.keys.toList() : mine,
+      );
       if (first.isNotEmpty) _opened = first;
     }
     return _opened;
@@ -62,22 +78,34 @@ class _SkillsViewState extends State<SkillsView> {
 
   void _pickAgent(String agent) {
     setState(() => widget.daemon.skillsAgent = agent);
+    _shown = agent;
     unawaited(list.refresh());
   }
 
-  /// The agents listed after the view opened: their list is read now.
+  /// Refresh: the agents listed again (one removed goes, its tab too)
+  /// with the list shown.
+  Future<void> _refresh() => Future.wait([
+    listAgents(widget.daemon.client).onError((_, _) {}),
+    list.refresh(),
+  ]);
+
+  /// The agents listed again (after the view opened, or one installed or
+  /// removed since): the list of the agent that shows now is read, when
+  /// that isn't the one shown.
   void _agentsCame() {
-    if (_agent == null) return;
-    agentList.removeListener(_agentsCame);
-    if (mounted) setState(() => unawaited(list.refresh()));
+    final now = _agent;
+    if (now == null || now == _shown || !mounted) return;
+    _shown = now;
+    setState(() => unawaited(list.refresh()));
   }
 
   @override
   void initState() {
     super.initState();
-    if (_agent == null) {
-      agentList.addListener(_agentsCame);
-    } else {
+    agentList.addListener(_agentsCame);
+    listAgents(widget.daemon.client).ignore(); // as they are now
+    if (_agent case final a?) {
+      _shown = a;
       unawaited(list.refresh());
     }
     _search.addListener(() => setState(() {}));
@@ -116,10 +144,7 @@ class _SkillsViewState extends State<SkillsView> {
         title: 'Skills',
         actions: [
           if (list.loading) const BusyWords('Reading…'),
-          Button(
-            label: 'Refresh',
-            onPressed: list.loading ? null : list.refresh,
-          ),
+          Button(label: 'Refresh', onPressed: list.loading ? null : _refresh),
           Button(
             label: 'New skill…',
             icon: Icons.add,
