@@ -1225,7 +1225,7 @@ String? _settingsText;
 
 /// [values] written out as the daemon writes a file: one key a line.
 String _textOf(Map<String, String> values) {
-  if (values.isEmpty) return '{}\n';
+  if (values.isEmpty) return '{\n}\n'; // a new file, as the daemon writes it
   final lines = [
     for (final MapEntry(:key, :value) in values.entries)
       '  ${jsonEncode(key)}: $value',

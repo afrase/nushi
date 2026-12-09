@@ -1,8 +1,11 @@
 // How Settings' JSON view and the rows' marks look (ADR 0166): goldens
 // of the new parts in both themes, and renders of every state at 1700
 // and 720 wide (`make renders TEST=test/settings_json_looks_test.dart`).
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/transcript_find.dart' show FindBar;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -191,6 +194,32 @@ void main() {
       await _type(tester, d, 3, 2, '"vim.enable": true, ');
       await shot(tester, 'unsaved');
 
+      // The Files pane editor's right-click menu, then its find.
+      final editor = find.byKey(const ValueKey('settings-json-editor'));
+      await tester.tapAt(
+        tester.getTopLeft(editor) + const Offset(120, 50),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      await shot(tester, 'editor_menu');
+      await press(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.keyF, cmd: true);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(FindBar),
+          matching: find.byType(EditableText),
+        ),
+        'chats',
+      );
+      await tester.pumpAndSettle();
+      await flushWork(tester);
+      await shot(tester, 'find');
+      await press(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
       // A save that doesn't read: its error listed, as the daemon finds
       // it (a key with no colon after it, on line 4).
       fake
@@ -207,6 +236,14 @@ void main() {
         ..settingsChanged();
       await tester.pumpAndSettle();
       await shot(tester, 'changed_on_disk');
+      // Save then says what to pick instead.
+      await press(tester, LogicalKeyboardKey.keyS, cmd: true);
+      await tester.pumpAndSettle();
+      await shot(tester, 'save_refused');
+      // The toast closed, then Settings.
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('changed on disk: Compare'), findsNothing);
 
       await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
@@ -214,6 +251,14 @@ void main() {
       await shot(tester, 'leave');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+
+      // A move the user didn't make keeps the edits: said by the button.
+      d.openSettings(section: SettingsSection.general);
+      await tester.pumpAndSettle();
+      await shot(tester, 'kept_unsaved');
+      d.openSettings(json: true);
+      await tester.pumpAndSettle();
+      await flushWork(tester);
 
       await tester.tap(find.text('Default settings'));
       await tester.pumpAndSettle();
