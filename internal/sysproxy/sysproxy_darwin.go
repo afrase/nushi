@@ -26,13 +26,13 @@ func UseShellEnviron(func() []string) {}
 // (ALL_PROXY isn't read on the Mac: the settings are scutil's).
 func envConfig(env []string) *httpproxy.Config { return baseConfig(env) }
 
-// Timeout bounds each outside step: scutil, fetching a PAC file,
+// timeout bounds each outside step: scutil, fetching a PAC file,
 // evaluating it.
-var Timeout = 10 * time.Second
+const timeout = 10 * time.Second
 
 // systemLookup reads the network settings `scutil --proxy` prints.
 func systemLookup(u *url.URL, secure bool) ([]*url.URL, time.Duration) {
-	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/usr/sbin/scutil", "--proxy")
 	procgroup.Bound(cmd)
@@ -40,7 +40,7 @@ func systemLookup(u *url.URL, secure bool) ([]*url.URL, time.Duration) {
 	if err != nil {
 		return []*url.URL{nil}, 30 * time.Second
 	}
-	proxies, ok := fromSettings(parse(out), u, secure)
+	proxies, ok := fromSettings(parse(out), u, secure, pacLookup{wait: timeout, evaluate: evaluate})
 	if !ok {
 		return proxies, 30 * time.Second
 	}
@@ -77,13 +77,13 @@ func parse(out []byte) settings {
 	return s
 }
 
-// fromSettings says what the settings name for u; false when a PAC file
-// couldn't be read or run, and the static settings stood in, as macOS
-// does.
-func fromSettings(s settings, u *url.URL, secure bool) ([]*url.URL, bool) {
+// fromSettings says what the settings name for u, a PAC file asked
+// through p; false when a PAC file couldn't be read or run, and the static
+// settings stood in, as macOS does.
+func fromSettings(s settings, u *url.URL, secure bool, p pacLookup) ([]*url.URL, bool) {
 	v := s.values
 	if v["ProxyAutoConfigEnable"] == "1" && v["ProxyAutoConfigURLString"] != "" {
-		if proxies, err := pac(v["ProxyAutoConfigURLString"], u); err == nil {
+		if proxies, err := p.run(v["ProxyAutoConfigURLString"], u); err == nil {
 			return proxies, true
 		}
 		return s.static(u, secure), false

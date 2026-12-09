@@ -13,14 +13,23 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"time"
 
 	"github.com/afrase/nushi/internal/procgroup"
 )
 
-// pac fetches the PAC file at pacURL (directly) and asks macOS what it says
-// for u, which is only a scheme, host and port.
-func pac(pacURL string, u *url.URL) ([]*url.URL, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
+// pacLookup is how a PAC file is asked: the lookup bounded by wait (the
+// daemon's timeout; a test's own), its script evaluated by evaluate
+// (macOS, through evaluate below; a test's stand-in).
+type pacLookup struct {
+	wait     time.Duration
+	evaluate func(ctx context.Context, script []byte, asked url.URL) ([]*url.URL, error)
+}
+
+// run fetches the PAC file at pacURL (directly) and asks what it says for
+// u, which is only a scheme, host and port.
+func (p pacLookup) run(pacURL string, u *url.URL) ([]*url.URL, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), p.wait)
 	defer cancel()
 	script, err := fetch(ctx, pacURL)
 	if err != nil {
@@ -28,7 +37,7 @@ func pac(pacURL string, u *url.URL) ([]*url.URL, error) {
 	}
 	// CFNetwork knows http and https; a WebSocket URL is asked as either.
 	asked := url.URL{Scheme: map[string]string{"wss": "https", "ws": "http", "https": "https", "http": "http"}[u.Scheme], Host: u.Host, Path: "/"}
-	return evaluate(ctx, script, asked)
+	return p.evaluate(ctx, script, asked)
 }
 
 // pacTransport fetches PAC files, directly; a connection isn't kept for

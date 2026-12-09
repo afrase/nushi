@@ -140,7 +140,7 @@ func winhttpSession() (uintptr, error) {
 	if h == 0 {
 		return 0, fmt.Errorf("WinHttpOpen: %w", err)
 	}
-	ms := uintptr(Timeout.Milliseconds())   //nolint:gosec // seconds, never negative
+	ms := uintptr(timeout.Milliseconds())   //nolint:gosec // seconds, never negative
 	procSetTimeouts.Call(h, ms, ms, ms, ms) //nolint:errcheck // WinHTTP's defaults stand if it fails
 	shared.h = h
 	return h, nil

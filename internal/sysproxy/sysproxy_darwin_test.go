@@ -40,17 +40,25 @@ func TestSettings(t *testing.T) {
 	}
 	for raw, want := range cases {
 		u, _ := url.Parse(raw)
-		got, _ := fromSettings(s, u, u.Scheme == "wss")
+		got, _ := fromSettings(s, u, u.Scheme == "wss", pacLookup{})
 		if len(got) != 1 || (got[0] == nil) != (want == "") || got[0] != nil && got[0].String() != want {
 			t.Errorf("%s: %v, want %q", raw, got, want)
 		}
 	}
 	socks := parse([]byte("<dictionary> {\n  SOCKSEnable : 1\n  SOCKSPort : 1080\n  SOCKSProxy : socks.corp\n}\n"))
 	u, _ := url.Parse("wss://relay.example.com/")
-	if got, _ := fromSettings(socks, u, true); got[0] == nil || got[0].String() != "socks5://socks.corp:1080" {
+	if got, _ := fromSettings(socks, u, true, pacLookup{}); got[0] == nil || got[0].String() != "socks5://socks.corp:1080" {
 		t.Errorf("SOCKS: %v", got)
 	}
 }
+
+// byMacOS asks a PAC file as the daemon does, macOS evaluating it, but
+// waits a minute, not the daemon's 10 seconds: the first evaluation on a
+// machine starts CFNetworkAgent, the system daemon that runs PAC files,
+// which on a busy CI runner took over 10 seconds. What a test of the
+// answer guards against, macOS never answering, shows as well at a
+// minute.
+var byMacOS = pacLookup{wait: time.Minute, evaluate: evaluate}
 
 // A PAC file is evaluated by macOS itself, and sees only the scheme, the
 // host and the port.
@@ -65,23 +73,23 @@ func TestPAC(t *testing.T) {
 	}
 	s := settings{values: map[string]string{"ProxyAutoConfigEnable": "1", "ProxyAutoConfigURLString": "file://" + file}}
 	u, _ := url.Parse("wss://relay.example.com:8443/v1/listen/SECRETIDSECRETID?x=1#y")
-	got, ok := fromSettings(s, &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, true)
+	got, ok := fromSettings(s, &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, true, byMacOS)
 	if !ok || len(got) != 3 || got[0].String() != "http://p.corp:8080" || got[1].String() != "socks5://s.corp:1080" || got[2] != nil {
 		t.Fatalf("PAC: %v", got)
 	}
 	// An https URL (Web Push, Jira, GitHub) is asked as itself.
 	u, _ = url.Parse("https://relay.example.com:8443/")
-	if got, ok := fromSettings(s, u, true); !ok || len(got) != 3 || got[0].String() != "http://p.corp:8080" {
+	if got, ok := fromSettings(s, u, true, byMacOS); !ok || len(got) != 3 || got[0].String() != "http://p.corp:8080" {
 		t.Fatalf("PAC, https: %v", got)
 	}
 	u, _ = url.Parse("wss://relay.other.org/")
-	if got, _ := fromSettings(s, u, true); len(got) != 1 || got[0] != nil {
+	if got, _ := fromSettings(s, u, true, byMacOS); len(got) != 1 || got[0] != nil {
 		t.Fatalf("PAC, direct: %v", got)
 	}
 	// A PAC file that can't be had leaves the static settings.
 	s.values["ProxyAutoConfigURLString"] = "file:///nowhere.pac"
 	s.values["HTTPSEnable"], s.values["HTTPSProxy"], s.values["HTTPSPort"] = "1", "static.corp", "3128"
-	if got, ok := fromSettings(s, u, true); ok || len(got) != 1 || got[0].String() != "http://static.corp:3128" {
+	if got, ok := fromSettings(s, u, true, byMacOS); ok || len(got) != 1 || got[0].String() != "http://static.corp:3128" {
 		t.Fatalf("a missing PAC file: %v %v", got, ok)
 	}
 }
@@ -92,13 +100,10 @@ func TestPACTimeout(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-hang }))
 	defer srv.Close()
 	defer close(hang)
-	old := Timeout
-	Timeout = 200 * time.Millisecond
-	defer func() { Timeout = old }()
 	s := settings{values: map[string]string{"ProxyAutoConfigEnable": "1", "ProxyAutoConfigURLString": srv.URL + "/proxy.pac"}}
 	u, _ := url.Parse("wss://relay.example.com/")
 	began := time.Now()
-	if got, ok := fromSettings(s, u, true); ok || got[0] != nil {
+	if got, ok := fromSettings(s, u, true, pacLookup{wait: 200 * time.Millisecond, evaluate: evaluate}); ok || got[0] != nil {
 		t.Fatalf("got %v %v", got, ok)
 	}
 	if time.Since(began) > 30*time.Second {

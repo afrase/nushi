@@ -22,13 +22,13 @@ func UseShellEnviron(func() []string) {}
 // NO_PROXY (ALL_PROXY isn't read on Windows: the settings are WinHTTP's).
 func envConfig(env []string) *httpproxy.Config { return baseConfig(env) }
 
-// Timeout bounds each of WinHTTP's network steps in fetching a PAC file
+// timeout bounds each of WinHTTP's network steps in fetching a PAC file
 // (WinHttpSetTimeouts: resolving, connecting, sending, receiving). Those
 // don't cover auto-detect's DHCP and DNS look or running the script, so a
 // whole lookup is waited for at most pacWaits times it (bounded).
-var Timeout = 10 * time.Second
+const timeout = 10 * time.Second
 
-// pacWaits is how many Timeouts a whole PAC lookup is waited for.
+// pacWaits is how many timeouts a whole PAC lookup is waited for.
 const pacWaits = 3
 
 // systemLookup reads the user's proxy settings (Settings › Network ›
@@ -39,7 +39,7 @@ func systemLookup(u *url.URL, secure bool) ([]*url.URL, time.Duration) {
 		slog.Warn("reading Windows' proxy settings; going direct", "err", err)
 		return []*url.URL{nil}, 30 * time.Second
 	}
-	proxies, ok := s.forURL(u, secure, bounded(autoProxy, pacWaits*Timeout))
+	proxies, ok := s.forURL(u, secure, bounded(autoProxy, pacWaits*timeout))
 	if !ok {
 		return proxies, 30 * time.Second
 	}
