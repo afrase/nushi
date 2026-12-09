@@ -1,7 +1,7 @@
 // How settings.json's completion list looks (ADR 0166): a golden of the
 // list in both themes, and renders at 1700 and 720 wide of it at a key,
 // filtered, at an enum's value, over the line near the window's bottom
-// and at its right edge
+// (and kept there as it narrows) and at its right edge
 // (`make renders TEST=test/settings_json_complete_looks_test.dart`).
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,9 +48,11 @@ double _namesLeft(WidgetTester tester) => tester
     )
     .left;
 
-/// The list opened at the caret: its names' text starts at the caret.
-void _expectAtCaret(WidgetTester tester, Daemon d, String name) {
+/// The list opened at the caret: its names' text starts at the caret,
+/// unless the window's right edge pushed it in.
+void _expectAtCaret(WidgetTester tester, Daemon d, double width, String name) {
   final caret = d.settingsFile.json.controller!.globalRectOfCaret()!;
+  if (tester.getRect(_list).right >= width - 8 - 0.5) return;
   expect(_namesLeft(tester), closeTo(caret.left, 2), reason: name);
 }
 
@@ -133,7 +135,7 @@ void main() {
           b: b,
         );
         await _type(tester, '"');
-        _expectAtCaret(tester, d, 'key');
+        _expectAtCaret(tester, d, size.width, 'key');
         await shot(tester, 'key_${b.name}');
         await _type(tester, 'nots');
         await shot(tester, 'filtered_${b.name}');
@@ -144,7 +146,12 @@ void main() {
         await press(tester, LogicalKeyboardKey.enter, settle: false);
         await tester.pump();
         await tester.pump();
-        _expectAtCaret(tester, d, 'value: at the caret after the pick');
+        _expectAtCaret(
+          tester,
+          d,
+          size.width,
+          'value: at the caret after the pick',
+        );
         await shot(tester, 'value_${b.name}');
         await closeView(tester, d);
       }
@@ -182,6 +189,11 @@ void main() {
       final box = tester.getRect(_list);
       expect(box.bottom, lessThanOrEqualTo(caret.top), reason: 'over it');
       await shot(tester, 'above_right');
+      // Filtered to a few rows: still over the line.
+      await _type(tester, 'turnF');
+      final now = c.globalRectOfCaret()!;
+      expect(tester.getRect(_list).bottom, lessThanOrEqualTo(now.top));
+      await shot(tester, 'above_narrowed');
       await closeView(tester, d);
     }, variant: onMac);
   }
