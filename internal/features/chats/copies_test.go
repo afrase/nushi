@@ -281,6 +281,10 @@ func TestListAndClearCopies(t *testing.T) {
 	if len(old) != 0 {
 		t.Errorf("older than an hour: %v", old)
 	}
+	svc.clearOld(func() int { return 200000 }) // more days than a Duration holds: kept for good
+	if !store.Has("ORPHAN") || !store.Has(c.id) {
+		t.Fatal("cleared by a number of days that wraps around")
+	}
 	svc.clearOlder(0)
 	if store.Has("ORPHAN") || store.Has(c.id) {
 		t.Fatal("not cleared")

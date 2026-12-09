@@ -1,6 +1,9 @@
 package chats
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // The service's housekeeping runs in two loops on its life (ctx), which
 // Close ends and waits for: what each minute is for (chats sleeping,
@@ -58,13 +61,18 @@ func (s *Service) eachHour(days func() int) {
 	}
 }
 
+// maxDays is the most days a Duration holds: more would wrap around to
+// an age below zero, older than which every copy is.
+const maxDays = math.MaxInt64 / int64(24*time.Hour)
+
 // clearOld deletes the copies last written more than days() ago (nil or
-// 0: none, as with no copies).
+// 0: none, as with no copies; more than a Duration holds: none either,
+// as for good).
 func (s *Service) clearOld(days func() int) {
 	if s.copies == nil || days == nil {
 		return
 	}
-	if d := days(); d > 0 {
+	if d := days(); d > 0 && int64(d) <= maxDays {
 		s.clearOlder(time.Duration(d) * 24 * time.Hour)
 	}
 }
