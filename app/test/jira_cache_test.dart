@@ -161,7 +161,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Fresh summary'), findsOneWidget);
-    expect(find.textContaining('Updated'), findsNothing);
+    expect(find.text('Updated just now'), findsOneWidget); // Jira's answer
     await closeView(tester, d);
   });
 }
