@@ -117,8 +117,9 @@ class JiraBar extends StatelessWidget {
   final List<JiraSite> sites;
   final JiraSite? site;
 
-  /// How fresh the list is: its line, left of Refresh.
-  final Freshness fresh;
+  /// How fresh the list is: its line, left of Refresh; null while an
+  /// issue shows, which says its own.
+  final Freshness? fresh;
   final void Function(String? id) onSite;
 
   /// Refresh: the line (the list's, or the open issue's) says it's
@@ -164,7 +165,7 @@ class JiraBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (fresh.lineText(
+          if (fresh?.lineText(
                 context,
                 // Narrow, the site's menu keeps its room, as GitHub's bar.
                 short: MediaQuery.sizeOf(context).width < 1000,

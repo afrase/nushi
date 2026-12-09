@@ -35,6 +35,7 @@ class JiraIssuePane extends StatefulWidget {
     required this.issueKey,
     required this.onOpen,
     super.key,
+    this.refreshes,
   });
 
   final Daemon daemon;
@@ -43,6 +44,10 @@ class JiraIssuePane extends StatefulWidget {
 
   /// Shows another issue (a subtask, a link) in its place.
   final void Function(String key) onOpen;
+
+  /// The Jira view's bar's Refresh and ⌘R, which the issue takes while it
+  /// shows.
+  final PageRefresh? refreshes;
 
   @override
   State<JiraIssuePane> createState() => _JiraIssuePaneState();
@@ -71,11 +76,13 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
     unawaited(_showKept());
     unawaited(_load());
     _poll = viewPoll(() => issuePoll, () => unawaited(_load()));
+    widget.refreshes?.lent = _refresh;
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    widget.refreshes?.takeBack(_refresh);
     _fresh.endHold();
     super.dispose();
   }

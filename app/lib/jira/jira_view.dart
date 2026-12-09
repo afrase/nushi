@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/picked_list.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -209,10 +210,13 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
     }
   }
 
-  /// Refresh and ⌘R: the list asked again, its line saying so for
-  /// Waits.refreshShown at least, so one that changed nothing still shows
-  /// it ran (docs/design.md's Waits).
-  Future<void> _refresh() => fresh.refreshAsked(_load);
+  /// The open issue's Refresh, while it shows.
+  final _page = PageRefresh();
+
+  /// Refresh and ⌘R: the issue when one is open, else the list, its line
+  /// saying so for Waits.refreshShown at least, so one that changed
+  /// nothing still shows it ran (docs/design.md's Waits).
+  Future<void> _refresh() => _page.run() ?? fresh.refreshAsked(_load);
 
   /// Asks for the list again; [quiet] keeps what shows until it answers
   /// (the poll), and an error then leaves the list as it was. Another
@@ -484,7 +488,9 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
           JiraBar(
             sites: sites ?? const [],
             site: _every ? null : site,
-            fresh: fresh,
+            // An issue says its own (one line a screen); this one is the
+            // list's behind it.
+            fresh: details != null ? null : fresh,
             onSite: (id) {
               setState(() {
                 _all = id == null;
@@ -516,6 +522,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
                             daemon: widget.daemon,
                             site: details.site,
                             issueKey: details.key,
+                            refreshes: _page,
                             // A subtask or link: of the same site.
                             onOpen: (key) => setState(
                               () => _details = (site: details.site, key: key),

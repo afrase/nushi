@@ -12,7 +12,9 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/jira/jira_issue.dart';
 import 'package:nushi/jira/jira_tasks.dart';
 import 'package:nushi/jira/jira_view.dart';
+import 'package:nushi/jira/jira_view_parts.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -102,6 +104,55 @@ void main() {
     );
     expect(find.byType(Palette), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("the bar's Refresh and ⌘R on an issue ask for the issue, not "
+      "the list behind it; the issue's line says so, the bar's none", (
+    tester,
+  ) async {
+    final (fake, d) = await openView(tester);
+    await tester.tap(find.text('Log in with a passkey'));
+    await tester.pumpAndSettle();
+    expect(find.byType(JiraIssuePane), findsOne);
+    for (final how in ['button', 'key']) {
+      fake.calls.clear();
+      if (how == 'button') {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(JiraBar),
+            matching: find.byIcon(Icons.refresh),
+          ),
+        );
+      } else {
+        await press(tester, LogicalKeyboardKey.keyR, cmd: true, settle: false);
+      }
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(JiraIssuePane),
+          matching: find.text('Refreshing…'),
+        ),
+        findsOne,
+        reason: how,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(JiraBar),
+          matching: find.textContaining(RegExp('Loading|Refreshing|Updated')),
+        ),
+        findsNothing,
+        reason: how,
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(Waits.refreshShown);
+      expect(
+        fake.calls.whereType<GetJiraIssueRequest>().where((r) => !r.cached),
+        hasLength(1),
+        reason: how,
+      );
+      expect(fake.calls.whereType<ListJiraIssuesRequest>(), isEmpty);
+    }
     await closeView(tester, d);
   }, variant: onMac);
 
