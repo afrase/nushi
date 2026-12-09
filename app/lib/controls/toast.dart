@@ -14,17 +14,16 @@ typedef ToastAction = ({String label, VoidCallback onPressed});
 
 /// Shows the app's one toast in [toasts] (`Toasts.maybeOf(context)`):
 /// [text], after [leading] or [icon] when given, then [action] as a
-/// compact button and, when [closable], a × (docs/design.md's Toasts). It
-/// stays [duration]; with [replace], it takes the place of the one
-/// showing (never a failure's), else it waits its turn. A failure goes
-/// through [showFailure].
+/// compact button and a ×, which every toast has (docs/design.md's
+/// Toasts). It stays [duration]; with [replace], it takes the place of
+/// the one showing (never a failure's), else it waits its turn. A failure
+/// goes through [showFailure].
 void showToast(
   Toasts? toasts,
   String text, {
   IconData? icon,
   Widget? leading,
   ToastAction? action,
-  bool closable = false,
   bool replace = false,
   Duration duration = const Duration(seconds: 4),
   Key? key,
@@ -34,7 +33,6 @@ void showToast(
   icon: icon,
   leading: leading,
   action: action,
-  closable: closable,
   replace: replace,
   duration: duration,
   key: key,
@@ -63,7 +61,6 @@ void showFailure(
   icon: icon,
   failed: true,
   action: action,
-  closable: true,
   replace: replace,
   duration: duration,
   key: key,
@@ -72,7 +69,6 @@ void showFailure(
 void _show(
   Toasts? toasts,
   String text, {
-  required bool closable,
   required bool replace,
   required Duration duration,
   IconData? icon,
@@ -95,7 +91,7 @@ void _show(
               action.onPressed();
             },
           ),
-    onClose: closable ? close : null,
+    onClose: close,
   ),
   key: key,
   duration: duration,

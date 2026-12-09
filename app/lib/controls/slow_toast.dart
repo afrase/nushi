@@ -115,8 +115,10 @@ class SlowToast {
       }
       return true;
     }(), 'reports a wait with no words');
+    // Its × takes the notice away; the call goes on, and its answer or
+    // error still comes.
     _close = _toasts?.show(
-      (_) => ToastLine(words, leading: const Spinner()),
+      (close) => ToastLine(words, leading: const Spinner(), onClose: close),
       replace: true,
       duration: const Duration(minutes: 5),
     );

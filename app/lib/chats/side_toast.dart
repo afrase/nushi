@@ -30,7 +30,6 @@ void showArchivedSide(
       onPressed: () =>
           unawaited(_undo(toast, daemon, chat, archived, was: was)),
     ),
-    closable: true,
     replace: true,
     duration: archivedSideFor,
   );

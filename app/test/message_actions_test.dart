@@ -1,6 +1,7 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/toast.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -92,8 +93,8 @@ void main() {
     expect(copied, ['Run the suite']);
     await tester.pump();
     expect(find.text('Copied'), findsOneWidget);
-    // Plain: a copy that worked is no failure (no ×, no failure's fill).
-    expect(find.byTooltip('Dismiss'), findsNothing);
+    // Plain: a copy that worked is no failure (not the failure's look).
+    expect(tester.widget<ToastLine>(find.byType(ToastLine)).failed, isFalse);
     await tester.tap(find.byTooltip('Rewind to here\u2002Esc Esc'));
     expect(rewound, 1);
     d.dispose();

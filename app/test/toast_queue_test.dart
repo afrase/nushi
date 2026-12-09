@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/toast.dart';
 import 'package:nushi/controls/widgets.dart' show runAndSay, showError;
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/slides.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -62,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(undone, 1);
     expect(shown(), isNull);
-    showToast(toasts, 'three', closable: true);
+    showToast(toasts, 'three');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Dismiss'));
     await tester.pumpAndSettle();
@@ -230,5 +231,80 @@ void main() {
     expect(shown(), 'Reloading…');
     toasts.clear();
     await tester.pump();
+  });
+
+  // Every kind of toast has a × (the owner, 2026-12-09: Check for
+  // updates' "up to date" couldn't be closed): one press takes it away,
+  // and the × sits at the line's end, so its words and the view under it
+  // keep their place. A notice still goes by itself after its time.
+  testWidgets('every kind has a ×: one press takes it, nothing moves, and '
+      'it still goes after its time', (tester) async {
+    await start(tester);
+    final under = tester.getRect(find.byKey(const ValueKey('here')));
+    final kinds = <String, void Function()>{
+      'plain': () => showToast(toasts, 'Nushi is up to date (1.2.0).'),
+      'icon': () => showToast(
+        toasts,
+        'Copied the link',
+        icon: Icons.check_circle,
+        replace: true,
+      ),
+      'action': () => showToast(
+        toasts,
+        'Archived',
+        action: (label: 'Undo', onPressed: () {}),
+        replace: true,
+      ),
+      'failure': () => showError(
+        tester.element(find.byKey(const ValueKey('here'))),
+        "can't reach GitHub",
+      ),
+      'slow': () => unawaited(
+        runAndSay(
+          tester.element(find.byKey(const ValueKey('here'))),
+          () => Completer<void>().future,
+          running: 'Checking for updates…',
+        ),
+      ),
+    };
+    for (final MapEntry(key: kind, value: show) in kinds.entries) {
+      show();
+      await tester.pump(Waits.slow);
+      await tester.pumpAndSettle();
+      expect(shown(), isNotNull, reason: kind);
+      final close = find.descendant(
+        of: find.byType(ToastLine),
+        matching: find.byTooltip('Dismiss'),
+      );
+      expect(close.hitTestable(), findsOne, reason: kind);
+      final line = find.byType(ToastLine);
+      final words = tester.getRect(
+        find.descendant(of: line, matching: find.byType(Text)).first,
+      );
+      // The × at the line's end, after its words.
+      expect(
+        tester.getRect(close).left,
+        greaterThan(words.right),
+        reason: kind,
+      );
+      expect(tester.getRect(close).right, tester.getRect(line).right);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(shown(), isNull, reason: kind);
+      expect(tester.getRect(find.byKey(const ValueKey('here'))), under);
+    }
+    // A notice goes after its 4 s, a failure after its 8 s, unpressed.
+    showToast(toasts, 'Nushi is up to date (1.2.0).');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(shown(), isNull);
+    showFailure(toasts, "can't reach GitHub");
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+    expect(shown(), "can't reach GitHub");
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(shown(), isNull);
   });
 }

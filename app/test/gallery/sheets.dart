@@ -796,7 +796,6 @@ Future<void> _openFloats(WidgetTester tester) async {
     'Archived “Paginate the feed”',
     icon: Icons.info_outline,
     action: (label: 'Undo', onPressed: _tap),
-    closable: true,
     duration: const Duration(days: 1),
   );
   await tester.pumpAndSettle();
