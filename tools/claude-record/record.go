@@ -173,7 +173,7 @@ func (r *recorder) environ(dirs map[string]string, url string) []string {
 		"TMPDIR=" + dirs["tmp"],
 		"LANG=en_US.UTF-8",
 		"ANTHROPIC_BASE_URL=" + url,
-		"ANTHROPIC_API_KEY=fakeapi-dummy-key",
+		"ANTHROPIC_API_KEY=" + "fakeapi-dummy" + "-key", // made up, joined as AGENTS.md asks
 		"CLAUDE_CODE_EXECUTABLE=" + r.tee,
 		"CLAUDE_TEE_REAL=" + r.claude,
 		"CLAUDE_TEE_OUT=" + filepath.Join(dirs["out"], "cli.jsonl"),
