@@ -305,19 +305,28 @@ class _PermissionCardState extends State<PermissionCard> {
         for (final d in item.diffs) DiffBox(d),
         if (item.text.isNotEmpty) AgentMarkdown(item.text),
         if (pending)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final (i, o) in item.options.indexed)
-                RunButton(
-                  label: o.name,
-                  kind: i == 0 ? ButtonKind.primary : ButtonKind.secondary,
-                  runner: _answering,
-                  run: () => widget.onAnswer(o.id),
-                  wrap: true, // a phone shows what it allows whole
-                ),
-            ],
+          // One answer at a time: the one pressed holds its tint and its
+          // spinner while it sends, the others off (ADR 0153).
+          ValueListenableBuilder(
+            valueListenable: _answering,
+            builder: (context, answering, _) => Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (i, o) in item.options.indexed)
+                  Button(
+                    label: o.name,
+                    kind: i == 0 ? ButtonKind.primary : ButtonKind.secondary,
+                    onPressed: answering
+                        ? null
+                        : () => _answering.run(
+                            context,
+                            () => widget.onAnswer(o.id),
+                          ),
+                    wrap: true, // a phone shows what it allows whole
+                  ),
+              ],
+            ),
           )
         else
           Text(

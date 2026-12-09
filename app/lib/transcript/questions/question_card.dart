@@ -232,11 +232,7 @@ class _QuestionCardState extends State<QuestionCard> {
                   ),
                 ),
                 const NeedsYou(),
-                RunButton(
-                  label: 'Skip',
-                  runner: _sending,
-                  run: () => widget.onAnswer(null),
-                ),
+                _answer('Skip', () => widget.onAnswer(null)),
               ],
             ),
             if (_many)
@@ -355,12 +351,10 @@ class _QuestionCardState extends State<QuestionCard> {
         PickFoot(
           bar: bar,
           shown: picked.isNotEmpty,
-          send: RunButton(
-            label: 'Send',
-            hint: enterLabel,
-            kind: ButtonKind.primary,
-            runner: _sending,
-            run: answer.isEmpty ? null : () => widget.onAnswer(answer),
+          send: _answer(
+            'Send',
+            answer.isEmpty ? null : () => widget.onAnswer(answer),
+            primary: true,
           ),
         )
       else if (bar != null && picked.isNotEmpty)
@@ -370,12 +364,30 @@ class _QuestionCardState extends State<QuestionCard> {
 
   List<Widget> _review(NushiTheme theme) => [
     for (final q in _qs) reviewLine(theme, q.field.title, _form.answered(q)),
-    RunButton(
-      label: 'Submit',
-      hint: enterLabel,
-      kind: ButtonKind.primary,
-      runner: _sending,
-      run: _form.answer.isEmpty ? null : () => widget.onAnswer(_form.answer),
+    _answer(
+      'Submit',
+      _form.answer.isEmpty ? null : () => widget.onAnswer(_form.answer),
+      primary: true,
     ),
   ];
+
+  /// An answer's button ([primary]: Send or Submit, with Enter's hint):
+  /// off while another answer sends, a key's included; the one pressed
+  /// holds its tint and its spinner until its own send ends (ADR 0153).
+  Widget _answer(
+    String label,
+    Future<void> Function()? send, {
+    bool primary = false,
+  }) => ValueListenableBuilder(
+    valueListenable: _sending,
+    builder: (context, sending, _) => Button(
+      label: label,
+      hint: primary ? enterLabel : null,
+      kind: primary ? ButtonKind.primary : ButtonKind.secondary,
+      onPressed: switch (send) {
+        final send? when !sending => () => _sending.run(context, send),
+        _ => null,
+      },
+    ),
+  );
 }
