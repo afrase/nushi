@@ -204,7 +204,7 @@ class _LinkPullState extends State<_LinkPull> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    return nushiDialog(
+    final dialog = nushiDialog(
       _another ? 'Link another pull request' : 'Link pull request',
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -266,7 +266,11 @@ class _LinkPullState extends State<_LinkPull> {
         ],
       ),
       [
-        Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
+        // Off while it links: the link is made either way.
+        Button(
+          label: 'Cancel',
+          onPressed: _busy ? null : () => Navigator.pop(context),
+        ),
         Button(
           label: 'Link',
           runningLabel: 'Linking…',
@@ -276,5 +280,7 @@ class _LinkPullState extends State<_LinkPull> {
         ),
       ],
     );
+    // Esc and a click outside wait for the link too.
+    return PopScope(canPop: !_busy, child: dialog);
   }
 }

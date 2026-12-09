@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectrpc/connect.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -155,6 +156,29 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_linked(fake)!.number, 12);
+    await closeView(tester, d);
+  });
+
+  testWidgets('while it links, Cancel is off and neither Esc nor a click '
+      'outside closes the dialog; it closes once linked', (tester) async {
+    final (fake, d) = await _open(tester);
+    final held = Completer<GetGitHubPullResponse>();
+    fake.on((input) => input is GetGitHubPullRequest ? held.future : null);
+    await tester.enterText(find.byType(TextField), '12');
+    await tester.tap(buttonLabeled('Link'));
+    await tester.pump();
+    expect(tester.widget<Button>(buttonLabeled('Cancel')).onPressed, isNull);
+    await tester.tap(buttonLabeled('Cancel'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pump();
+    expect(buttonLabeled('Linking…'), findsOne, reason: 'still open');
+    held.complete(
+      GetGitHubPullResponse(pull: GitHubPull(item: item(12, 'Linked'))),
+    );
+    await tester.pumpAndSettle();
+    expect(_linked(fake)!.number, 12);
+    expect(find.byType(Dialog), findsNothing);
     await closeView(tester, d);
   });
 
