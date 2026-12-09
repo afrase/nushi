@@ -91,10 +91,11 @@ void main() {
             ? PingResponse(apiVersion: settingsFileApi - 1)
             : null,
       );
-    final d = await fake.connect(tester)
-      ..openSettings(section: SettingsSection.general);
-    await tester.pumpWidget(NushiApp(daemon: d));
-    await tester.pumpAndSettle();
+    // Settings alone: the whole app shows only its Restart screen for a
+    // daemon older than it, where nothing would be found either way.
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.general);
+    expect(find.text('Sleep idle chats'), findsOneWidget);
     expect(_openIn, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
