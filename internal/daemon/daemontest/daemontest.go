@@ -109,8 +109,8 @@ func (l *Leaves) Shell(*agents.Service) (terminals.Start, string) {
 func (l *Leaves) Debug(bool) {}
 
 // Updates finds no release, and never looks on its own.
-func (l *Leaves) Updates(st *store.Store, publish func(model.Event), _ func() []string) *updates.Service {
-	return updates.New(func(context.Context) (string, error) { return "", errOffline }, st, "", "", publish)
+func (l *Leaves) Updates(prefs updates.Prefs, publish func(model.Event), _ func() []string) *updates.Service {
+	return updates.New(func(context.Context) (string, error) { return "", errOffline }, prefs, "", "", publish)
 }
 
 // GitHub has no gh login and no tokens, and reaches no host.

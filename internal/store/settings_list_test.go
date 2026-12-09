@@ -17,7 +17,9 @@ import (
 func TestDaemonSettingsAreListed(t *testing.T) {
 	var keys []string
 	for f := range reflect.TypeFor[settings]().Fields() {
-		keys = append(keys, strings.Split(f.Tag.Get("json"), ",")[0])
+		if f.Name != "MovedToUser" { // the move's mark, no setting
+			keys = append(keys, strings.Split(f.Tag.Get("json"), ",")[0])
+		}
 	}
 	var listed []string
 	for _, s := range usersettings.List() {

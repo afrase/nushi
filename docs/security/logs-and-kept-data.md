@@ -208,6 +208,25 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
   - A change to such a file is refused, naming it.
 - **See:** [ADR 0010](../adr/0010-json-files-for-sessions.md) (its amendment), [`internal/atomicfile/aside.go`](../../internal/atomicfile/aside.go).
 
+### The settings file
+
+`User/settings.json` in the data folder holds the settings the user changed, as VS Code's user settings file does. He may edit it by hand or link it from his dotfiles, so the daemon reads it as anyone's text.
+
+- **Reads:** `User/settings.json`, at start and then every second, through a link too. A regular file of at most 1 MiB.
+- **Reads:** the old `settings.json`, at start, to move its changed values in once.
+- **Writes:** `User/settings.json`, only the daemon, one key at a time into its text (`jsonsettings.EditCommented`): comments, order and unknown keys stay.
+- **Writes:** a value equal to its default as no key. A new file is 0600, its folder 0700.
+- **Writes:** through a link, to the file it leads to. Never the link itself.
+- **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file.
+- **Limits:**
+  - It holds no secret, token, account, grant, trusted folder or allowed site. Only settings in `internal/usersettings/list.json`.
+  - Each value is checked against its setting's type and bounds. One that fails is its default meanwhile, and the key is kept.
+  - A file that doesn't read keeps the last good values. A change to it is refused, naming the line.
+  - A read-only file, a link to nothing and a loop of links are refused, as for agents' files.
+  - Edits are made one at a time, under one lock, each on the file's current text.
+- **Not covered:** an editor of his that saves stale text replaces Nushi's change, as with VS Code.
+- **See:** [ADR 0166](../adr/0166-settings-in-one-json-file.md), [`internal/usersettings`](../../internal/usersettings/).
+
 ### Chat records that can't be read
 
 A chat's record that is broken stays where it is. The chat is hidden from the list, but nothing the app keeps for it is lost.

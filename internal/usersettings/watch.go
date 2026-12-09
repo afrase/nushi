@@ -1,0 +1,170 @@
+package usersettings
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"maps"
+	"sync"
+	"time"
+
+	"github.com/afrase/nushi/internal/regularfile"
+)
+
+// maxText is the largest settings file read: far more than every
+// setting written out takes.
+const maxText = 1 << 20
+
+// State is the file as the daemon last read it, and the values in force.
+type State struct {
+	// Path is the file's.
+	Path string
+	// Text is the last read: missing, broken, its problems and identity.
+	Text Text
+	// Values are the settings in force, by id, as compact JSON: the last
+	// good read's (a broken file keeps them). A setting not here is its
+	// default.
+	Values map[string]json.RawMessage
+	// Read says Values come from a read of the file, now or before; false
+	// when the file was broken from the start, and only the daemon's own
+	// settings are in force, from its old file's copy.
+	Read bool
+	// Version counts the changes of State, from 1.
+	Version uint64
+}
+
+// File is <data>/User/settings.json as the daemon keeps it (ADR 0166):
+// read at start, then looked at every second (Run), a broken read
+// keeping the last good values; changed only through Edit, one change
+// at a time, each edit made on the file's current text. Each change of
+// its values reaches Changed, and is copied into the daemon's old file
+// (Old), so a release that reads only that one still has its settings.
+type File struct {
+	path string
+	old  Old
+
+	// writing is held from a read of the file to the State it makes,
+	// over the file's I/O on purpose: Look and Edit are one writer, so
+	// an edit is made on the text the last look read or a newer one, and
+	// the states are made in the order of the reads.
+	writing sync.Mutex
+	changed func(was, now map[string]json.RawMessage)
+
+	mu    sync.Mutex // the fields below
+	state State
+	next  chan struct{} // closed at the next change of state
+}
+
+// Open reads the file at path (the daemon's User/settings.json), moving
+// the old file's changed daemon settings into it first, once.
+func Open(path string, old Old) *File {
+	f := &File{path: path, old: old, next: make(chan struct{})}
+	f.state = State{Path: path, Values: map[string]json.RawMessage{}}
+	f.move()
+	f.writing.Lock()
+	defer f.writing.Unlock()
+	f.lookLocked()
+	return f
+}
+
+// OnChange gives the file what each change of its values calls for
+// (the log's level, the update checks): called with the values before
+// and after, in order, once the change is copied to the old file.
+func (f *File) OnChange(changed func(was, now map[string]json.RawMessage)) {
+	f.writing.Lock()
+	defer f.writing.Unlock()
+	f.changed = changed
+}
+
+// Run looks at the file every second until ctx ends: the file's own path
+// each time, so an editor's save by a rename, a file replaced or the
+// User folder itself replaced is seen as a change.
+func (f *File) Run(ctx context.Context) {
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			f.Look()
+		}
+	}
+}
+
+// Look reads the file now, and makes what changed known.
+func (f *File) Look() {
+	f.writing.Lock()
+	defer f.writing.Unlock()
+	f.lookLocked()
+}
+
+// State is the file as last read, and the channel closed at its next
+// change: a watcher sends the state, then waits on it.
+func (f *File) State() (State, <-chan struct{}) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.state, f.next
+}
+
+// Edit makes changes in the file (Edit's rules), then reads it again:
+// the state after them. A broken file refuses them (BrokenError).
+func (f *File) Edit(changes []Change) (State, error) {
+	f.writing.Lock()
+	defer f.writing.Unlock()
+	err := Edit(f.path, changes)
+	f.lookLocked()
+	st, _ := f.State()
+	return st, err
+}
+
+// lookLocked reads the file, under writing; a text like the last read
+// changes nothing.
+func (f *File) lookLocked() {
+	text := f.read()
+	f.mu.Lock()
+	was := f.state
+	if was.Version > 0 && text.Missing == was.Text.Missing && text.Sum == was.Text.Sum {
+		f.mu.Unlock()
+		return
+	}
+	now := was
+	now.Text, now.Version = text, was.Version+1
+	if !text.Broken {
+		now.Values, now.Read = text.Values, true
+	} else if !was.Read {
+		now.Values = f.oldValues()
+	}
+	f.state = now
+	close(f.next)
+	f.next = make(chan struct{})
+	f.mu.Unlock()
+	if text.Broken {
+		slog.Warn("settings.json has an error, the last good settings are used", "line", text.Line())
+	}
+	if was.Version > 0 && maps.EqualFunc(was.Values, now.Values, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
+		return
+	}
+	f.copyToOld(now.Values)
+	if f.changed != nil && was.Version > 0 {
+		f.changed(was.Values, now.Values)
+	}
+}
+
+// read is the file's text as Parse reads it: missing, or broken with the
+// reason when it can't be read at all (a folder in its place, no
+// permission), which keeps the last good values too.
+func (f *File) read() Text {
+	b, err := regularfile.Read(f.path, maxText)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return Text{Missing: true, Values: map[string]json.RawMessage{}}
+	case err != nil:
+		return Text{Broken: true, Values: map[string]json.RawMessage{},
+			Problems: []Problem{{Kind: Syntax, Reason: "settings.json can't be read: " + err.Error()}}}
+	}
+	return Parse(b)
+}

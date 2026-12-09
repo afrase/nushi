@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/afrase/nushi/internal/features/servers"
 	"github.com/afrase/nushi/internal/features/skills"
 	"github.com/afrase/nushi/internal/features/trust"
+	"github.com/afrase/nushi/internal/features/updates"
 	"github.com/afrase/nushi/internal/features/usage"
 	"github.com/afrase/nushi/internal/knownagents"
 	"github.com/afrase/nushi/internal/launchwatch"
@@ -24,6 +26,7 @@ import (
 	"github.com/afrase/nushi/internal/store"
 	"github.com/afrase/nushi/internal/terminal"
 	"github.com/afrase/nushi/internal/tools"
+	"github.com/afrase/nushi/internal/usersettings"
 	"github.com/afrase/nushi/internal/webpush"
 )
 
@@ -41,25 +44,25 @@ func MCPTools(t *tools.Service, exe, socket string) chats.Tools {
 	}
 }
 
-// settings are the store's settings, with the log's level following a
-// change that turns the debug log: through Leaves.Debug, which sets it at
-// startup too, so the level is set in one place.
-type settings struct {
-	*store.Store
-	debug func(on bool)
-}
-
-// ChangeSettings makes the change, then sets the log's level if it turned
-// the debug log.
-func (s settings) ChangeSettings(c model.SettingsChange) error {
-	was := s.DebugLog()
-	if err := s.Store.ChangeSettings(c); err != nil {
-		return err
+// settingsChanged does what a change of the settings file's values calls
+// for, however it came (a row, a hand edit, an older app's SetSettings):
+// the log's level follows the debug lines (through Leaves.Debug, which
+// sets it at startup too, so the level is set in one place), and the
+// update checks start or forget what they found. The rest are read where
+// they're used.
+func settingsChanged(debug func(on bool), up *updates.Service) func(was, now map[string]json.RawMessage) {
+	return func(was, now map[string]json.RawMessage) {
+		if on := usersettings.Bool(now, usersettings.DebugLines); on != usersettings.Bool(was, usersettings.DebugLines) {
+			slog.Info("debug lines", "on", on)
+			debug(on)
+		}
+		if keep := usersettings.Bool(now, usersettings.KeepTranscripts); keep != usersettings.Bool(was, usersettings.KeepTranscripts) {
+			slog.Info("transcript copies", "keep", keep)
+		}
+		if on := usersettings.Bool(now, usersettings.CheckForUpdates); on != usersettings.Bool(was, usersettings.CheckForUpdates) {
+			up.Turned(on)
+		}
 	}
-	if c.DebugLog != nil && *c.DebugLog != was {
-		s.debug(*c.DebugLog)
-	}
-	return nil
 }
 
 // newMCP is the MCP servers of each agent whose config Nushi knows

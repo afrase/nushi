@@ -110,9 +110,9 @@ func (r recorder) Debug(on bool) {
 	r.Leaves.Debug(on)
 }
 
-func (r recorder) Updates(st *store.Store, publish func(model.Event), environ func() []string) *updates.Service {
+func (r recorder) Updates(prefs updates.Prefs, publish func(model.Event), environ func() []string) *updates.Service {
 	r.steps.add("updates")
-	return r.Leaves.Updates(st, publish, environ)
+	return r.Leaves.Updates(prefs, publish, environ)
 }
 
 func (r recorder) GitHub(st *store.Store) *github.Service {
@@ -248,6 +248,20 @@ func TestDebugLogSetsTheLevel(t *testing.T) {
 		testcheck.NoErr(t, err)
 	}
 	if got, want := s.list()[start:], []string{"debug on", "debug"}; !slices.Equal(got, want) {
+		t.Errorf("set the level %q, want %q", got, want)
+	}
+}
+
+// A hand edit of the settings file sets the log's level too, once the
+// daemon looks at it.
+func TestDebugLinesByHand(t *testing.T) {
+	s := &steps{}
+	d := started(t, s)
+	st, _ := d.Settings.State()
+	start := len(s.list())
+	testcheck.Write(t, st.Path, "{\n  // for a bug report\n  \"logs.debugLines\": true\n}\n")
+	d.Settings.Look()
+	if got, want := s.list()[start:], []string{"debug on"}; !slices.Equal(got, want) {
 		t.Errorf("set the level %q, want %q", got, want)
 	}
 }

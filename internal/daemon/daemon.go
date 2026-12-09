@@ -31,6 +31,7 @@ import (
 	"github.com/afrase/nushi/internal/store"
 	"github.com/afrase/nushi/internal/tools"
 	"github.com/afrase/nushi/internal/transcripts"
+	"github.com/afrase/nushi/internal/usersettings"
 )
 
 // Leaves are the daemon's parts that reach outside it: the login shell,
@@ -64,8 +65,8 @@ type Leaves interface { //nolint:interfacebloat // every part that reaches outsi
 	// Debug sets the log's level from the debug setting, at startup and
 	// when a change turns it.
 	Debug(on bool)
-	// Updates checks for a newer release of Nushi.
-	Updates(st *store.Store, publish func(model.Event), environ func() []string) *updates.Service
+	// Updates checks for a newer release of Nushi, while prefs say so.
+	Updates(prefs updates.Prefs, publish func(model.Event), environ func() []string) *updates.Service
 	// GitHub is GitHub, through gh's login or tokens in the keychain.
 	GitHub(st *store.Store) *github.Service
 	// Push is the transport Web Push goes through.
@@ -87,6 +88,8 @@ type Daemon struct {
 	Restart *restart.Service
 	Tools   *tools.Service
 	Hub     *events.Hub
+	// Settings is the settings file (ADR 0166), looked at every second.
+	Settings *usersettings.File
 	// Socket is the API for this computer's app, behind the token, with
 	// the chats' tools under /tools/.
 	Socket http.Handler
@@ -118,6 +121,9 @@ func (d *Daemon) Close() { d.close() }
 func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	hub := &events.Hub{}
 	st := store.New(dir)
+	// The settings file (ADR 0166), its old copy in the store's
+	// settings.json.
+	set := usersettings.Open(filepath.Join(dir, "User", "settings.json"), st)
 	known, agentSvc := l.Agents()
 	copies, err := transcripts.Open(filepath.Join(dir, "transcripts"))
 	if err != nil {
@@ -138,8 +144,8 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	follow, unfollow := context.WithCancel(ctx)
 	chatSvc := chats.New(ctx, kinds, chats.Options{Remembered: st, Sessions: st, Worktrees: git.Worktrees{},
 		Scratch: filepath.Join(dir, "scratch"), Uploads: filepath.Join(dir, "uploads"), Publish: hub.Publish, Tools: l.Tools(toolSvc),
-		Viewers: remoteSvc, Processes: procs, Record: record, Copies: copies, CopiesOn: st.KeepTranscripts, CopyDays: st.TranscriptDays,
-		Sleep: st, Timing: l.Timing(), Meter: usageSvc})
+		Viewers: remoteSvc, Processes: procs, Record: record, Copies: copies, CopiesOn: set.KeepTranscripts, CopyDays: set.TranscriptDays,
+		Sleep: set, Timing: l.Timing(), Meter: usageSvc})
 	shows.UseChats(chatSvc)
 	chatTools.Use(chatSvc)
 	shell, shellName := l.Shell(agentSvc)
@@ -156,10 +162,12 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	agentSvc.UseChats(chatSvc)
 	// The API, on the socket for the app (with the token) and on each
 	// paired device's channel (ADR 0034).
-	l.Debug(st.DebugLog())
-	updateSvc := l.Updates(st, hub.Publish, agentSvc.Environ)
+	l.Debug(set.DebugLog())
+	updateSvc := l.Updates(set, hub.Publish, agentSvc.Environ)
+	set.OnChange(settingsChanged(l.Debug, updateSvc))
+	go set.Run(follow)
 	restarts := restart.New(chatSvc, restart.Together{termSvc, srvSvc, updateSvc})
-	sv := api.Services{Settings: settings{st, l.Debug}, ChatFiles: st, Chats: chatSvc, Agents: agentSvc, MCP: newMCP(known, agentSvc, chatSvc.MCPChanged),
+	sv := api.Services{Settings: set, ChatFiles: st, Chats: chatSvc, Agents: agentSvc, MCP: newMCP(known, agentSvc, chatSvc.MCPChanged),
 		Skills: newSkills(known), Terms: termSvc, Trust: trustSvc, Hub: hub, Memory: memory.New(chatSvc), Restart: restarts,
 		Jira: jiraSvc, Remote: remoteSvc, Servers: srvSvc}
 	sv.GitHub = l.GitHub(st)
@@ -186,7 +194,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		chatSvc.Close()
 		closeUsage()
 	})
-	return &Daemon{Chats: chatSvc, Restart: restarts, Tools: toolSvc, Hub: hub, Socket: socket, closeChats: closeChats,
+	return &Daemon{Chats: chatSvc, Restart: restarts, Tools: toolSvc, Hub: hub, Settings: set, Socket: socket, closeChats: closeChats,
 		close: sync.OnceFunc(func() {
 			remoteSvc.Close()
 			stopDevices() // stopping: nothing is left to tell

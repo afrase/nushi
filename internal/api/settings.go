@@ -3,19 +3,20 @@ package api
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 
 	"connectrpc.com/connect"
 
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/usersettings"
 )
 
-// Settings are the daemon's own settings (internal/store's settings.json):
-// the debug log and transcripts' copies. A change is one write, so a
-// request is applied whole or not at all; one that turns the debug log
-// also sets the log's level.
+// Settings are the daemon's own settings, in the settings file
+// (internal/usersettings; ADR 0166): the debug log and transcripts'
+// copies. A change is one edit, so a request is applied whole or not at
+// all; what a changed value calls for (the log's level, the update
+// checks) follows the file's change, however it was made.
 type Settings interface {
 	DebugLog() bool
 	KeepTranscripts() bool
@@ -36,7 +37,7 @@ func (s *server) GetSettings(context.Context, *connect.Request[nushiv1.GetSettin
 }
 
 // SetSettings checks every field before anything is written, then makes
-// the change in one write, then does what a changed value calls for.
+// the change in one edit of the settings file.
 // sleep_after_minutes and debug_log are always set (proto's Settings); the
 // others only when given.
 func (s *server) SetSettings(_ context.Context, req *connect.Request[nushiv1.SetSettingsRequest]) (*connect.Response[nushiv1.SetSettingsResponse], error) {
@@ -52,22 +53,21 @@ func (s *server) SetSettings(_ context.Context, req *connect.Request[nushiv1.Set
 	if set.TranscriptDays != nil {
 		change.TranscriptDays = new(int(*set.TranscriptDays))
 	}
-	turned := s.Updates != nil && set.CheckUpdates != nil && *set.CheckUpdates != s.Updates.On()
-	if turned {
+	if s.Updates != nil {
 		change.CheckUpdates = set.CheckUpdates
 	}
-	debugWas, keepWas := s.Settings.DebugLog(), s.Settings.KeepTranscripts()
 	if err := s.Settings.ChangeSettings(change); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if debug != debugWas {
-		slog.Info("debug lines", "on", debug)
-	}
-	if keep := set.KeepTranscripts; keep != nil && *keep != keepWas {
-		slog.Info("transcript copies", "keep", *keep)
-	}
-	if turned {
-		s.Updates.Turned(*set.CheckUpdates)
+		return nil, settingsRefused(err)
 	}
 	return connect.NewResponse(&nushiv1.SetSettingsResponse{}), nil
+}
+
+// settingsRefused is a change of the settings file refused: a broken
+// file is the user's to fix (FailedPrecondition, its words naming the
+// line), anything else the daemon's trouble.
+func settingsRefused(err error) error {
+	if errors.As(err, new(usersettings.BrokenError)) {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewError(connect.CodeInternal, err)
 }

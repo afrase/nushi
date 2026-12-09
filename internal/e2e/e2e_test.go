@@ -45,30 +45,32 @@ import (
 	"github.com/afrase/nushi/internal/pi/pitest"
 	"github.com/afrase/nushi/internal/testcheck"
 	"github.com/afrase/nushi/internal/tools"
+	"github.com/afrase/nushi/internal/usersettings"
 )
 
 // daemon is nushid with fake agents: "fake" (the default), and main's
 // others on fakes (startDaemon). The fake agents share one History, as
 // Claude's sessions outlive its processes.
 type daemon struct {
-	url     string // the API as the Mac's socket serves it, the chats' tools under /tools/ too
-	devices string // as a paired device's channel does
-	stop    func()
-	kill    func() // ends the last agent started, as if its process died
-	chats   *chats.Service
-	restart *restart.Service
-	looks   *atomic.Int64 // the restart's looks (restart.Service.Looked)
-	lapsed  *atomic.Bool  // its ask lapsed, and it stopped looking
-	claudes *claudes      // the fake claudes Claude's Go agent ran
-	codexes *codexes      // the fake app-servers Codex's Go agent ran, and their threads
-	tools   *tools.Service
-	hub     *events.Hub
-	sent    *newSessions        // what each session/new asked of its agent
-	dataDir string              // what it was started on, for reopen
-	history *acptest.History    // and the fake agent's sessions
-	known   []knownagents.Agent // and the agents it knows (startDaemonKnowing)
-	signIn  *acptest.SignIn     // the login of the "signin" agent (signin_test.go)
-	agyIn   *acptest.SignIn     // and of "agysignin", agy's fake (antigravity_signin_test.go)
+	url      string // the API as the Mac's socket serves it, the chats' tools under /tools/ too
+	devices  string // as a paired device's channel does
+	stop     func()
+	kill     func() // ends the last agent started, as if its process died
+	chats    *chats.Service
+	restart  *restart.Service
+	looks    *atomic.Int64 // the restart's looks (restart.Service.Looked)
+	lapsed   *atomic.Bool  // its ask lapsed, and it stopped looking
+	claudes  *claudes      // the fake claudes Claude's Go agent ran
+	codexes  *codexes      // the fake app-servers Codex's Go agent ran, and their threads
+	tools    *tools.Service
+	hub      *events.Hub
+	settings *usersettings.File  // the settings file, for a look now
+	sent     *newSessions        // what each session/new asked of its agent
+	dataDir  string              // what it was started on, for reopen
+	history  *acptest.History    // and the fake agent's sessions
+	known    []knownagents.Agent // and the agents it knows (startDaemonKnowing)
+	signIn   *acptest.SignIn     // the login of the "signin" agent (signin_test.go)
+	agyIn    *acptest.SignIn     // and of "agysignin", agy's fake (antigravity_signin_test.go)
 
 	// dieHosts ends every fake Ante host started so far, as if their
 	// processes died under Ante's bridge.
@@ -312,7 +314,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	}
 	t.Cleanup(stop)
 	return &daemon{url: srv.URL, devices: devices, stop: stop, chats: d.Chats, restart: d.Restart, looks: looks, lapsed: lapsed, claudes: cls, codexes: cxs,
-		tools: d.Tools, hub: d.Hub, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn, kill: func() {
+		tools: d.Tools, hub: d.Hub, settings: d.Settings, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn, kill: func() {
 			mu.Lock()
 			defer mu.Unlock()
 			kill()

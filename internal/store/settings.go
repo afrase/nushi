@@ -9,17 +9,24 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// settings are the daemon's own settings (settings.json). A key no field
-// names is ignored as it is read, and gone once a change is written:
-// claudeGoAgent, which ran Claude through the Go agent while the Node
-// adapter was the default (ADR 0066), and codexGoAgent and goAgents,
-// v0.52.0's and v0.66.0's switches for Codex's (ADR 0142).
+// settings are the daemon's own settings (settings.json): since the
+// settings file (User/settings.json, internal/usersettings; ADR 0166),
+// a copy of them kept in step with it, for a release that reads only
+// this one, and the values used while that file is broken from the
+// daemon's start. A key no field names is ignored as it is read, and
+// gone once a change is written: claudeGoAgent, which ran Claude through
+// the Go agent while the Node adapter was the default (ADR 0066), and
+// codexGoAgent and goAgents, v0.52.0's and v0.66.0's switches for
+// Codex's (ADR 0142). MovedToUser marks the move of its changed values
+// into the settings file made; an older release drops it with its next
+// write, so the move runs again after a downgrade.
 type settings struct {
 	SleepAfterMinutes *int  `json:"sleepAfterMinutes,omitempty"`
 	DebugLog          bool  `json:"debugLog,omitempty"`
 	KeepTranscripts   *bool `json:"keepTranscripts,omitempty"`
 	TranscriptDays    int   `json:"transcriptDays,omitempty"`
 	CheckUpdates      *bool `json:"checkUpdates,omitempty"`
+	MovedToUser       bool  `json:"movedToUser,omitempty"`
 }
 
 // defaultSleepAfter is how long chats idle before they sleep, until the
@@ -155,4 +162,13 @@ func (s *Store) CheckUpdates() bool {
 // SetCheckUpdates remembers whether the daemon checks for a newer release.
 func (s *Store) SetCheckUpdates(on bool) error {
 	return s.changeSettings(func(set *settings) { set.CheckUpdates = &on })
+}
+
+// Moved says the changed settings were moved into the settings file
+// (usersettings.Old).
+func (s *Store) Moved() bool { return s.current().MovedToUser }
+
+// SetMoved marks the settings moved into the settings file.
+func (s *Store) SetMoved() error {
+	return s.changeSettings(func(set *settings) { set.MovedToUser = true })
 }

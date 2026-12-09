@@ -78,8 +78,8 @@ func (l *leaves) Shell(a *agents.Service) (terminals.Start, string) { return she
 
 func (l *leaves) Debug(on bool) { logs.SetDebug(on) }
 
-func (l *leaves) Updates(st *store.Store, publish func(model.Event), environ func() []string) *updates.Service {
-	return startUpdates(st, publish, environ, l.home)
+func (l *leaves) Updates(prefs updates.Prefs, publish func(model.Event), environ func() []string) *updates.Service {
+	return startUpdates(prefs, publish, environ, l.home)
 }
 
 func (l *leaves) GitHub(st *store.Store) *github.Service { return newGitHub(st, l.dev, l.shellEnv) }
