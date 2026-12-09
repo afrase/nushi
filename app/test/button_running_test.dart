@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
 
 import 'harness.dart';
@@ -58,28 +59,165 @@ void main() {
     });
   }
 
-  testWidgets('a RunButton spins before its running words while its call '
-      'runs, at the same width', (tester) async {
-    final done = Completer<void>();
+  /// Whether [of] is drawn faded, as a disabled control is.
+  bool faded(WidgetTester tester, Finder of) => find
+      .descendant(
+        of: of,
+        matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity < 1),
+      )
+      .evaluate()
+      .isNotEmpty;
+
+  for (final (name, nulled) in [
+    ('', false),
+    (', its caller turning it off meanwhile', true),
+  ]) {
+    testWidgets('its own call shows its running words at once, at full '
+        'strength, with one spinner past the wait$name; a second press '
+        'does nothing; its width and Cancel stay', (tester) async {
+      final held = Completer<void>();
+      var calls = 0;
+      var busy = false;
+      const save = ValueKey('save');
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) => _foot(
+            Button(
+              key: save,
+              label: 'Save',
+              runningLabel: 'Saving…',
+              onPressed: nulled && busy
+                  ? null
+                  : () async {
+                      calls++;
+                      setState(() => busy = true);
+                      await held.future;
+                      setState(() => busy = false);
+                    },
+            ),
+          ),
+        ),
+      );
+      final rest = tester.getRect(find.byKey(save));
+      final cancel = tester.getRect(buttonLabeled('Cancel'));
+      expect(find.text('Saving…'), findsNothing);
+
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(buttonLabeled('Saving…'), findsOne);
+      expect(faded(tester, find.byKey(save)), isFalse);
+      expect(tester.getRect(find.byKey(save)), rest);
+      expect(tester.getRect(buttonLabeled('Cancel')), cancel);
+      await tester.pump(Waits.loading);
+      expect(find.byType(Spinner), findsOne, reason: 'the words alone');
+      expect(tester.getRect(find.byKey(save)), rest);
+
+      await tester.tap(find.text('Saving…'));
+      await tester.pump();
+      expect(calls, 1);
+
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(buttonLabeled('Save'), findsOne);
+      expect(find.byType(Spinner), findsNothing);
+      expect(tester.getRect(find.byKey(save)), rest);
+      expect(tester.getRect(buttonLabeled('Cancel')), cancel);
+    });
+  }
+
+  testWidgets("a caller's running says when its words show: a press of "
+      'its own with running false is the busy look, never the words (the '
+      "memory menu's Sleep, beside Restart's room)", (tester) async {
+    final held = Completer<void>();
+    const sleep = ValueKey('sleep');
     await tester.pumpWidget(
       _foot(
-        RunButton(
-          key: const ValueKey('run'),
-          label: 'Restart',
-          running: 'Restarting…',
-          run: () => done.future,
+        Button(
+          key: sleep,
+          label: 'Sleep',
+          runningLabel: 'Restarting…',
+          running: false,
+          onPressed: () => held.future,
         ),
       ),
     );
-    final rest = tester.getRect(find.byKey(const ValueKey('run')));
-    await tester.tap(find.text('Restart'));
+    final rest = tester.getRect(find.byKey(sleep));
+    await tester.tap(find.text('Sleep'));
     await tester.pump();
-    expect(find.text('Restarting…'), findsOneWidget);
-    expect(find.byType(Spinner), findsOneWidget);
-    expect(tester.getRect(find.byKey(const ValueKey('run'))), rest);
-    done.complete();
+    expect(find.text('Restarting…'), findsNothing);
+    await tester.pump(Waits.loading);
+    expect(find.text('Restarting…'), findsNothing);
+    expect(find.byType(Spinner), findsOne, reason: 'the busy look');
+    expect(tester.getRect(find.byKey(sleep)), rest);
+    held.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(Spinner), findsNothing);
-    expect(tester.getRect(find.byKey(const ValueKey('run'))), rest);
+  });
+
+  for (final (name, label, running) in [
+    (
+      'longer than its own keeps the button as wide, so the button beside '
+          'it stays put',
+      'Reload',
+      'Reloading…',
+    ),
+    (
+      'shorter than its own keeps the button as wide while it runs',
+      'Remove from queue',
+      'Removing…',
+    ),
+  ]) {
+    testWidgets('a running label $name', (tester) async {
+      final held = Completer<void>();
+      const run = ValueKey('run');
+      await tester.pumpWidget(
+        themed(
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Button(label: 'Next', onPressed: () {}),
+              Button(
+                key: run,
+                label: label,
+                runningLabel: running,
+                onPressed: () => held.future,
+              ),
+            ],
+          ),
+        ),
+      );
+      final next = find.text('Next');
+      final idle = tester.getRect(find.byKey(run));
+      final beside = tester.getRect(next);
+      await tester.tap(find.text(label));
+      await tester.pump();
+      expect(buttonLabeled(running), findsOne);
+      expect(tester.getRect(find.byKey(run)), idle);
+      expect(tester.getRect(next), beside);
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOne);
+      expect(tester.getRect(find.byKey(run)), idle);
+    });
+  }
+
+  testWidgets('with a shorter running label it is as wide as its own '
+      'label', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Button(label: 'Remove from queue', onPressed: () {}),
+            Button(
+              label: 'Remove from queue',
+              runningLabel: 'Removing…',
+              onPressed: () async {},
+            ),
+          ],
+        ),
+      ),
+    );
+    final buttons = find.byType(Button);
+    expect(tester.getSize(buttons.at(1)), tester.getSize(buttons.at(0)));
   });
 }

@@ -121,6 +121,12 @@ class _RunningScope extends InheritedNotifier<Running> {
 mixin _Presses on State<Pressable> {
   _Run? _own;
 
+  /// Whether a press of this control's is running: it stays enabled
+  /// until the call ends, though its caller turns it off meanwhile (a
+  /// form's `busy ? null`), so it keeps its pressed tint and its focus
+  /// rather than fading (ADR 0153).
+  bool _pressing = false;
+
   /// The registry its [Pressable.guard] is kept in, when it has one.
   Running? _shared(BuildContext context, {bool depend = false}) {
     if (widget.guard == null) return null;
@@ -141,14 +147,22 @@ mixin _Presses on State<Pressable> {
     if (_runOf(shared) != null) return;
     final r = widget.onTap?.call();
     if (r is! Future) return;
+    _pressing = true;
     final VoidCallback end;
     if ((shared, widget.guard) case (final s?, final key?)) {
       final run = s._start(key);
-      end = () => s._end(key, run);
+      end = () {
+        _pressing = false;
+        s._end(key, run);
+        _changed();
+      };
     } else {
       final run = _own = _Run(_changed);
       setState(() {});
-      end = () => _ended(run);
+      end = () {
+        _pressing = false;
+        _ended(run);
+      };
     }
     unawaited(tryOrShow(context, () => r).whenComplete(end));
   }

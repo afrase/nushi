@@ -107,21 +107,23 @@ class Button extends StatelessWidget {
     this.roomFor = const [],
     this.guard,
     this.runningLabel,
-    this.running = false,
+    this.running,
   });
 
   final String label;
 
-  /// Its label while a call it started runs, in words ("Saving…"), shown
-  /// in [label]'s place after a small spinner while [running]: the words
-  /// alone read as a state, not as work under way. Room is kept for it,
-  /// spinner and all, and for [label], so the button keeps its width as
-  /// the call starts and ends (docs/design.md's RunButton).
+  /// Its label while its call runs, in words ("Saving…"), shown at once
+  /// in [label]'s place after a small spinner: the words alone read as a
+  /// state, not as work under way. Room is kept for it, spinner and all,
+  /// and for [label], so the button keeps its width as the call starts
+  /// and ends (docs/design.md's Button).
   final String? runningLabel;
-  final bool running;
 
-  /// The label it shows: [runningLabel] while [running], else [label].
-  String get shownLabel => running ? runningLabel ?? label : label;
+  /// Whether the call [runningLabel] names runs, when the caller says so
+  /// (a form a key submits too, the daemon's restart, a button that
+  /// shares its column's room with another's words): then only this
+  /// shows the words. Left null, its own press's Future does.
+  final bool? running;
 
   /// What a press does; a Future it returns is waited on ([Pressable]).
   final FutureOr<void> Function()? onPressed;
@@ -179,30 +181,35 @@ class Button extends StatelessWidget {
         Flexible(child: words(l)),
       ],
     );
-    final spinning = running && runningLabel != null;
-    final shownWords = spinning ? runningLabel! : label;
-    // With an icon, the spinner takes the icon's place instead.
-    final shown = spinning && icon == null
-        ? spun(shownWords, seen: true)
-        : words(shownWords);
-    // The labels it keeps room for are laid out with its own and never
-    // shown: an IndexedStack is as large as its largest child and paints
-    // only the one it shows, so they're unseen, unheard, out of the
-    // pointer's and the focus's reach, and off stage to a test's finders
-    // (a test that looks for "Copied" finds it only once it's shown). The
-    // label it shows needs no copy (a RunButton's running label, as it
-    // runs).
-    final room = [
-      for (final l in {...roomFor, if (spinning) label})
-        if (l != shownWords && l != runningLabel) words(l),
-      if (runningLabel case final r? when !spinning && icon == null)
-        spun(r, seen: false)
-      else if (runningLabel case final r? when !spinning)
-        words(r),
-    ];
-    final text = room.isEmpty
-        ? shown
-        : IndexedStack(alignment: Alignment.center, children: [shown, ...room]);
+    // Its label, or while its call runs its running words.
+    Widget text({required bool spinning}) {
+      final shownWords = spinning ? runningLabel! : label;
+      // With an icon, the spinner takes the icon's place instead.
+      final shown = spinning && icon == null
+          ? spun(shownWords, seen: true)
+          : words(shownWords);
+      // The labels it keeps room for are laid out with its own and never
+      // shown: an IndexedStack is as large as its largest child and paints
+      // only the one it shows, so they're unseen, unheard, out of the
+      // pointer's and the focus's reach, and off stage to a test's finders
+      // (a test that looks for "Copied" finds it only once it's shown).
+      // The label it shows needs no copy (its running words, as it runs).
+      final room = [
+        for (final l in {...roomFor, if (spinning) label})
+          if (l != shownWords && l != runningLabel) words(l),
+        if (runningLabel case final r? when !spinning && icon == null)
+          spun(r, seen: false)
+        else if (runningLabel case final r? when !spinning)
+          words(r),
+      ];
+      return room.isEmpty
+          ? shown
+          : IndexedStack(
+              alignment: Alignment.center,
+              children: [shown, ...room],
+            );
+    }
+
     return Pressable(
       onTap: onPressed,
       autofocus: autofocus,
@@ -210,70 +217,88 @@ class Button extends StatelessWidget {
       tooltip: tooltip,
       guard: guard,
       ownBusy: true,
-      builder: (context, look) => _faded(
-        look,
-        Container(
-          height: lines > 1 ? null : size.height,
-          width: bare ? size.height : null,
-          constraints: BoxConstraints(
-            minHeight: lines > 1 ? size.height : 0,
-            minWidth: bare ? 0 : size.minWidth,
-          ),
-          padding: EdgeInsets.symmetric(
-            horizontal: bare ? 0 : size.pad,
-            vertical: lines > 1 ? 5 : 0,
-          ),
-          decoration: _buttonBox(t, kind, look, corners),
-          foregroundDecoration: _ring(t, kind, look, corners),
-          // Centred when its parent stretches it (the sidebar's New chat);
-          // a value picker is a MenuField, which keeps its value at the left.
-          child: busyFace(
-            look,
-            ink: fg,
-            size: size.icon,
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null && spinning)
-                  SizedBox.square(
-                    dimension: size.icon,
-                    child: Padding(
-                      padding: const EdgeInsets.all(1),
-                      child: Spinner(color: fg),
-                    ),
-                  )
-                else if (icon != null)
-                  Icon(icon, size: size.icon, color: fg),
-                if (!bare) ...[
-                  if (icon != null) const SizedBox(width: 6),
-                  Flexible(
-                    child: switch (hint) {
-                      // Its key gives way to its label.
-                      final hint? when !touch => GivesWay(
-                        lead: text,
-                        extra: keyHint(
-                          context,
-                          hint,
-                          color: primary ? t.onAccent : t.textMuted,
-                        ),
+      builder: (context, look) {
+        // Its words show at once as the call runs, the press's effect
+        // (ADR 0153): its own press's, unless the caller says when.
+        final spinning = (running ?? look.running) && runningLabel != null;
+        final shown = text(spinning: spinning);
+        return _faded(
+          look,
+          Container(
+            height: lines > 1 ? null : size.height,
+            width: bare ? size.height : null,
+            constraints: BoxConstraints(
+              minHeight: lines > 1 ? size.height : 0,
+              minWidth: bare ? 0 : size.minWidth,
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: bare ? 0 : size.pad,
+              vertical: lines > 1 ? 5 : 0,
+            ),
+            decoration: _buttonBox(t, kind, look, corners),
+            foregroundDecoration: _ring(t, kind, look, corners),
+            // Centred when its parent stretches it (the sidebar's New chat);
+            // a value picker is a MenuField, which keeps its value at the left.
+            // With its words spinning, no centred spinner doubles them.
+            child: busyFace(
+              spinning ? _notBusy(look) : look,
+              ink: fg,
+              size: size.icon,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null && spinning)
+                    SizedBox.square(
+                      dimension: size.icon,
+                      child: Padding(
+                        padding: const EdgeInsets.all(1),
+                        child: Spinner(color: fg),
                       ),
-                      _ => text,
-                    },
-                  ),
+                    )
+                  else if (icon != null)
+                    Icon(icon, size: size.icon, color: fg),
+                  if (!bare) ...[
+                    if (icon != null) const SizedBox(width: 6),
+                    Flexible(
+                      child: switch (hint) {
+                        // Its key gives way to its label.
+                        final hint? when !touch => GivesWay(
+                          lead: shown,
+                          extra: keyHint(
+                            context,
+                            hint,
+                            color: primary ? t.onAccent : t.textMuted,
+                          ),
+                        ),
+                        _ => shown,
+                      },
+                    ),
+                  ],
+                  if (menu) ...[
+                    const SizedBox(width: 3),
+                    Icon(Icons.keyboard_arrow_down, size: 15, color: fg),
+                  ],
                 ],
-                if (menu) ...[
-                  const SizedBox(width: 3),
-                  Icon(Icons.keyboard_arrow_down, size: 15, color: fg),
-                ],
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
+
+/// [look] without its busy: a button whose running words spin shows no
+/// centred spinner over them.
+ControlLook _notBusy(ControlLook look) => (
+  hover: look.hover,
+  focus: look.focus,
+  pressed: look.pressed,
+  enabled: look.enabled,
+  running: look.running,
+  busy: false,
+);
 
 /// A row-wide action on the window's background or a pane (the sidebar's
 /// New chat, ADR 0111): a card's fill and no outline, taller than a

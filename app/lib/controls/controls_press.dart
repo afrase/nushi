@@ -166,8 +166,10 @@ enum PressRole {
 /// pointer's going down, not the tap's win, which can wait on a drag
 /// beside it; hovered from the pointer's being over it, which a touch
 /// highlight mode doesn't hide. Without [onTap] it's disabled: no hand,
-/// no focus, a dimmed button. Every press control is one (ADR 0049;
-/// `tools/design-check` keeps a second press path out).
+/// no focus, a dimmed button; but not while a press of its own runs,
+/// which keeps it as it was pressed until its call ends. Every press
+/// control is one (ADR 0049; `tools/design-check` keeps a second press
+/// path out).
 class Pressable extends StatefulWidget {
   const new({
     required this.onTap,
@@ -263,7 +265,7 @@ class _PressableState extends State<Pressable> with _Presses {
 
   @override
   Widget build(BuildContext context) {
-    final on = widget.onTap != null;
+    final on = widget.onTap != null || _pressing;
     final shownBy = context.dependOnInheritedWidgetOfExactType<ShowLook>();
     final shown = shownBy?.look;
     final hover = shown?.hover ?? _hover;

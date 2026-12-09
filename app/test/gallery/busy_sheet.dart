@@ -124,9 +124,10 @@ List<Widget> busyRows({double cell = 220}) {
         onPressed: _tap,
       ),
     ),
-    // A label that changes as its call runs (a RunButton's, a form's
-    // Saving…): its words after a spinner, the width kept. Running
-    // isn't the busy look, so it's set here, not forced.
+    // A label that changes as its call runs (Reload's Reloading…, a
+    // form's Saving…): its words after a spinner, the width kept. Set
+    // here by the caller's running, as a form a key submits has it; the
+    // next row's own call shows them under the forced busy look.
     for (final (name, icon) in [
       ('runningLabel', null),
       ('runningLabel, icon', Icons.sync),
@@ -153,6 +154,13 @@ List<Widget> busyRows({double cell = 220}) {
           ],
         ),
       ),
+    // Its own call's words, the busy look forced: the words, never the
+    // centred spinner over them.
+    row(
+      'runningLabel, own call',
+      () =>
+          const Button(label: 'Save', runningLabel: 'Saving…', onPressed: _tap),
+    ),
     _heading('Pills and round buttons', cell),
     row('PillButton', () => const PillButton(label: 'Queue', onPressed: _tap)),
     row(
