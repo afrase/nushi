@@ -117,37 +117,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       unawaited(_move(file));
       return;
     }
-    _unsynced();
     _apply(file);
     // A broken file refuses every change: they wait for a good read.
     if (!file.broken) unawaited(_flush());
-  }
-
-  /// Marks to be written each pref that differs from its value as last in
-  /// step with the file ([settingsSynced]): changed where the file
-  /// couldn't hear it, in a release before the file after a downgrade, or
-  /// while the daemon was away before the app quit ([_carried]).
-  void _unsynced() {
-    final synced = settingsSynced.value;
-    for (final s in appFileSettings) {
-      if (synced.containsKey(s.id) &&
-          !_same(s.value, synced[s.id]) &&
-          _unwritten.add(s.id)) {
-        _carried.add(s.id);
-      }
-    }
-  }
-
-  /// Records the prefs in step with the file: each but those waiting to
-  /// be written.
-  void _synced() {
-    final was = settingsSynced.value;
-    final now = {
-      ...was,
-      for (final s in appFileSettings)
-        if (!_unwritten.contains(s.id)) s.id: s.value,
-    };
-    if (!_same(was, now)) settingsSynced.value = now;
   }
 
   /// The move of the app's changed prefs into the file, once (ADR 0166's
@@ -191,14 +163,14 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// Gives the prefs the file's values, but those changed here and not
   /// yet written (the file is about to get them). A file never read
   /// since the daemon started (broken all along) gives nothing: the
-  /// prefs keep `app.json`'s.
+  /// prefs keep `app.json`'s. Once moved, the file is the prefs' only
+  /// source: `app.json` keeps their copy, never read back into the file.
   void _apply(SettingsFile file) {
     if (!file.read) return;
     for (final s in appFileSettings) {
       if (_unwritten.contains(s.id)) continue;
       _take(s, file);
     }
-    _synced();
   }
 
   /// Gives [s]'s pref the file's value, when it differs from the pref's
@@ -209,8 +181,10 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     _put(s, text == null ? null : _decode(text));
   }
 
-  /// Gives [s]'s pref [json] (null: its default), when it differs.
+  /// Gives [s]'s pref [json] (null: its default), when it differs, and
+  /// keeps it as the value in force ([_inForce]).
   void _put(FileSetting<Object?> s, Object? json) {
+    _inForce[s.id] = json ?? s.defaultValue;
     if (_same(s.value, json ?? s.defaultValue)) return;
     _applying = true;
     try {
@@ -243,7 +217,6 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   Future<void> _flush() async {
     if (_writing || _unwritten.isEmpty || !live || !settingsMoved.value) return;
     _writing = true;
-    var made = false;
     final sent = {
       for (final s in appFileSettings)
         if (_unwritten.contains(s.id)) s.id: s.value,
@@ -257,7 +230,6 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
           ],
         ),
       );
-      made = true;
       for (final s in appFileSettings) {
         if (sent.containsKey(s.id) && _same(s.value, sent[s.id])) {
           _written(s.id);
@@ -272,41 +244,32 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     } finally {
       _writing = false;
     }
-    // Changed while it was written; after a refusal, those carried wait
-    // for the next good read.
-    final more = made
-        ? _unwritten.isNotEmpty
-        : _unwritten.any((id) => !_carried.contains(id));
-    if (more && live && !_disposed) {
+    // Changed while it was written.
+    if (_unwritten.isNotEmpty && live && !_disposed) {
       unawaited(_flush());
     }
   }
 
   /// A change the daemon refused: each setting changed here goes back to
   /// the file's value, or, the file never read since the daemon started,
-  /// to its value as last in step with it ([settingsSynced]); the toast
-  /// says why. One changed where the file couldn't hear it ([_carried])
-  /// stays to be written at the next good read.
+  /// to the value in force before the change ([_inForce]), never to a
+  /// default; the toast says why.
   void _refused(Set<String> ids, Object e) {
     final file = value;
-    final synced = settingsSynced.value;
     for (final s in appFileSettings) {
-      if (!ids.contains(s.id) || _carried.contains(s.id)) continue;
+      if (!ids.contains(s.id)) continue;
       _written(s.id);
       if (file != null && file.read) {
         _take(s, file);
-      } else if (synced.containsKey(s.id)) {
-        _put(s, synced[s.id]);
+      } else if (_inForce.containsKey(s.id)) {
+        _put(s, _inForce[s.id]);
       }
     }
     _say(_refusal(e));
   }
 
   /// [id] needs no write now: written, or its change given up.
-  void _written(String id) {
-    _unwritten.remove(id);
-    _carried.remove(id);
-  }
+  void _written(String id) => _unwritten.remove(id);
 
   /// Sets or resets the daemon's own settings in the file ([changes]: a
   /// value, or null for a reset, by id), as `DaemonSettings`' rows do. A
@@ -412,16 +375,19 @@ bool _applying = false;
 /// written once the file is watched, over the file's older value.
 final Set<String> _unwritten = runSet<String>();
 
-/// Those of [_unwritten] changed where the file couldn't hear it, found
-/// at a link ([SettingsFileLink._unsynced]), not changed here: a refused
-/// change keeps them, to be written at the next good read.
-final Set<String> _carried = runSet<String>();
+/// Each setting's value in force, by id, as the file's values give it:
+/// `app.json`'s at launch, then the file's as read or written. A refused
+/// change goes back to it while the file has never read.
+final Map<String, Object?> _inForce = runMap<String, Object?>();
 
 /// Each pref of the file tells [_current] it changed: listened to once,
 /// for every link the app makes.
 bool _prefsHeard = false;
 
 void _listenToPrefs() {
+  for (final s in appFileSettings) {
+    if (!_unwritten.contains(s.id)) _inForce.putIfAbsent(s.id, () => s.value);
+  }
   if (_prefsHeard) return;
   _prefsHeard = true;
   for (final s in appFileSettings) {
@@ -430,7 +396,6 @@ void _listenToPrefs() {
       // An older daemon: app.json alone.
       if (_applying || link != null && !link._capable) return;
       _unwritten.add(s.id);
-      _carried.remove(s.id);
       link?._changed(s);
     });
   }

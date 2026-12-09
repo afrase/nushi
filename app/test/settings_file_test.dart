@@ -253,47 +253,11 @@ void main() {
     expect(fake.settingsEdits, hasLength(again));
   });
 
-  testWidgets('a pref changed where the file could not hear it (the stable '
-      'release, after a downgrade) is written over it at the next link, and '
-      'a hand edit made meanwhile applies', (tester) async {
-    // app.json as the stable release leaves it after a downgrade
-    // (invented values): the move's mark and the synced values kept, the
-    // theme changed there.
-    const saved = <String, Object?>{
-      'settingsMoved': true,
-      'settingsSynced': {
-        'appearance.theme': 'tokyo-night',
-        'terminal.fontSize': 12.5,
-      },
-      'theme': 'nushi-dim',
-    };
-    for (final p in allPrefs) {
-      p.readFrom(saved);
-    }
-    forgetRunState(); // a launch: nothing heard yet
-    final fake = FakeDaemon([])
-      ..settingsValues['appearance.theme'] = '"tokyo-night"'
-      ..settingsValues['terminal.fontSize'] = '14'; // by hand meanwhile
-    final d = await fake.connect(tester);
-    addTearDown(d.dispose);
-    await tester.pump();
-    expect(_edits(fake), [('appearance.theme', '"nushi-dim"', false)]);
-    expect(colorTheme.value, 'nushi-dim');
-    expect(terminalFontSize.value, 14);
-    expect(
-      settingsSynced.value,
-      allOf(
-        containsPair('appearance.theme', 'nushi-dim'),
-        containsPair('terminal.fontSize', 14),
-      ),
-    );
-  });
-
-  testWidgets('the move waits for a broken file to read', (tester) async {
+  testWidgets('the move waits for a broken file to read, and is made '
+      'once', (tester) async {
     vimKeys.value = true;
     final fake = FakeDaemon([])..settingsBrokenAt = 2;
     final d = await fake.connect(tester);
-    addTearDown(d.dispose);
     expect(fake.settingsEdits, isEmpty);
     expect(settingsMoved.value, isFalse);
     expect(vimKeys.value, isTrue, reason: "app.json's value stays");
@@ -304,6 +268,25 @@ void main() {
     await tester.pump();
     expect(_edits(fake), [('vim.enable', 'true', true)]);
     expect(settingsMoved.value, isTrue);
+
+    // A hand edit, then a relaunch: the file's values, and no move again.
+    fake
+      ..settingsValues.remove('vim.enable')
+      ..settingsChanged();
+    await tester.pump();
+    expect(vimKeys.value, isFalse);
+    d.dispose();
+    final relaunch = readSaved();
+    for (final p in allPrefs) {
+      p.readFrom(relaunch);
+    }
+    forgetRunState();
+    final d2 = await fake.connect(tester);
+    addTearDown(d2.dispose);
+    await tester.pump(const Duration(seconds: 1));
+    expect(fake.settingsEdits, hasLength(1), reason: 'the move, once');
+    expect(fake.settingsValues, isEmpty);
+    expect(vimKeys.value, isFalse);
   });
 
   testWidgets('a daemon before the settings file keeps app.json alone', (
@@ -340,76 +323,67 @@ void main() {
     expect(_edits(fake), [('appearance.chatFullWidth', 'true', false)]);
   });
 
-  testWidgets('a change refused by a file broken since the daemon started '
-      'goes back to its value as last in step with the file, sent once', (
-    tester,
-  ) async {
+  testWidgets('a file broken since the daemon started: a refused change '
+      'goes back to the value in force, a relaunch sends nothing, and once '
+      "fixed the file's values are in force", (tester) async {
+    // app.json after the move (invented values); the file was then
+    // broken by hand, and its theme changed in the same edit.
     const saved = <String, Object?>{
       'settingsMoved': true,
-      'settingsSynced': {'appearance.mode': 'light'},
       'appearance': 'light',
+      'theme': 'tokyo-night',
     };
     for (final p in allPrefs) {
       p.readFrom(saved);
     }
     forgetRunState();
     final fake = FakeDaemon([])
+      ..settingsValues['appearance.mode'] = '"light"'
+      ..settingsValues['appearance.theme'] = '"nushi-dim"'
+      ..settingsValues['terminal.fontSize'] = '14'
       ..settingsRead = false
       ..settingsBrokenAt = 3;
-    final d = await fake.connect(tester);
-    addTearDown(d.dispose);
+    var d = await fake.connect(tester);
     await tester.pump();
     expect(fake.settingsEdits, isEmpty);
     appearance.value = ThemeMode.dark;
     await tester.pump(settingsWriteAfter);
     await tester.pump();
     expect(_edits(fake), [('appearance.mode', '"dark"', false)]);
-    expect(appearance.value, ThemeMode.light);
+    expect(appearance.value, ThemeMode.light, reason: 'the value in force');
+    expect(colorTheme.value, 'tokyo-night');
     expect(readSaved(), containsPair('appearance', 'light'));
     await tester.pump(const Duration(seconds: 1));
     expect(fake.settingsEdits, hasLength(1), reason: 'not sent again');
-  });
 
-  testWidgets('a pref changed in the stable release, met by a file broken '
-      'since the daemon started, waits for the file to read and is written '
-      'then, through a refused change of another', (tester) async {
-    const saved = <String, Object?>{
-      'settingsMoved': true,
-      'settingsSynced': {
-        'appearance.theme': 'tokyo-night',
-        'vim.enable': false,
-      },
-      'theme': 'nushi-dim',
-    };
+    // The app relaunched, the file still broken: nothing is sent.
+    d.dispose();
+    final relaunch = readSaved();
     for (final p in allPrefs) {
-      p.readFrom(saved);
+      p.readFrom(relaunch);
     }
     forgetRunState();
-    final fake = FakeDaemon([])
-      ..settingsValues['appearance.theme'] = '"tokyo-night"'
-      ..settingsRead = false
-      ..settingsBrokenAt = 3;
-    final d = await fake.connect(tester);
+    d = await fake.connect(tester);
     addTearDown(d.dispose);
-    await tester.pump();
-    expect(fake.settingsEdits, isEmpty, reason: 'a broken file refuses it');
-    expect(colorTheme.value, 'nushi-dim');
-    vimKeys.value = true;
-    await tester.pump(settingsWriteAfter);
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(fake.settingsEdits, hasLength(1));
-    expect(vimKeys.value, isFalse);
-    expect(colorTheme.value, 'nushi-dim', reason: 'kept to write');
-    expect(readSaved(), containsPair('theme', 'nushi-dim'));
+    expect(appearance.value, ThemeMode.light);
+
+    // Fixed: the file's values are in force, and nothing is written.
     fake
       ..settingsRead = true
       ..settingsBrokenAt = null
       ..settingsChanged();
     await tester.pump();
-    await tester.pump();
-    expect(_edits(fake).last, ('appearance.theme', '"nushi-dim"', false));
-    expect(fake.settingsValues['appearance.theme'], '"nushi-dim"');
+    await tester.pump(const Duration(seconds: 1));
+    expect(appearance.value, ThemeMode.light);
     expect(colorTheme.value, 'nushi-dim');
-    expect(vimKeys.value, isFalse);
+    expect(terminalFontSize.value, 14);
+    expect(fake.settingsEdits, hasLength(1));
+    expect(fake.settingsValues, {
+      'appearance.mode': '"light"',
+      'appearance.theme': '"nushi-dim"',
+      'terminal.fontSize': '14',
+    });
   });
 }
