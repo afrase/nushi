@@ -188,6 +188,7 @@ class _TokenFormState extends State<TokenForm> {
   }
 
   Future<void> _add() async {
+    if (_busy) return; // Enter, or a click, while it adds
     final text = [for (final c in _text) c.text.trim()];
     if (widget.check?.call(text) case final wrong?) {
       setState(() => _error = wrong);
