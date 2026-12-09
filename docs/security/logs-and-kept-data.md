@@ -220,9 +220,9 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
 - **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file. It holds only those five values.
 - **Writes:** `settings-moved.json` (0600), the move's mark, once: the path the values moved to, nothing else.
 - **Writes:** the whole text the JSON view in Settings saves (`SaveSettingsText`), as written, a text that doesn't read included (the last good values stay in force), atomically, through the same lock and writer as an edit. Only while the file is still the text the view opened (its sha256), else refused with nothing written; at most 1 MiB.
-- **Runs:** Settings' **Open in…** runs `/usr/bin/open -t` (**Your editor**) or `open -R` (**Show in Finder**) on the file, as the toast's **Open file** runs `open -t`. On a click only. A missing file is first made empty, `{}`, by an `EditSettings` of no edits.
+- **Runs:** Settings' **Open in…** runs `/usr/bin/open -t` (**Your editor**) or `open -R` (**Show in Finder**) on the file, as the toast's **Open file** runs `open -t`. On a click only. A missing file is first made empty, `{}`, by an `EditSettings` of no edits, as the JSON view makes it when it opens with no file (VS Code's way).
 - **Limits:**
-  - It holds no secret, token, account, grant, trusted folder or allowed site. Only settings in `internal/usersettings/list.json`.
+  - Nushi reads from it only the settings in `internal/usersettings/list.json`, and writes into it only those, by key. A key outside the list and a comment, which the user can save from the JSON view or another editor, are kept as written and never used. No secret, token, account, grant, trusted folder or allowed site is read from it or written to it.
   - Each value is checked against its setting's type and bounds. One that fails is its default meanwhile, and the key is kept.
   - A file that doesn't read keeps the last good values. A change to it is refused, naming the line.
   - A read-only file, a link to nothing and a loop of links are refused, as for agents' files.
