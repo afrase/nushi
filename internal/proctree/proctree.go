@@ -100,25 +100,6 @@ func tracked(ps []proc, root int, was []model.Process) []model.Process {
 	return out
 }
 
-// Proc is a process in List: its id and its parent's, which on Windows
-// is -1 where the parent's id names a process that started after it (the
-// id used again).
-type Proc struct{ Pid, Ppid int }
-
-// List is every running process with its parent, without command lines
-// or a walk: for a walk of the caller's own (footprint's memory report).
-func List() ([]Proc, error) {
-	ps, err := all()
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Proc, len(ps))
-	for i, p := range ps {
-		out[i] = Proc{Pid: p.Pid, Ppid: p.ppid}
-	}
-	return out, nil
-}
-
 // Children lists the processes root started, without their command
 // lines: cheaper than Under, for a terminal's look at what runs on it
 // after its input or output.
