@@ -102,6 +102,12 @@ func (s Setting) Check(v json.RawMessage) string {
 	if !json.Valid(v) {
 		return s.ID + " isn't a JSON value"
 	}
+	// A string read from bytes that aren't UTF-8 (a file saved as
+	// Latin-1) would decode with its bad bytes replaced: a value nobody
+	// wrote.
+	if !utf8.Valid(v) {
+		return s.ID + " isn't valid UTF-8 text"
+	}
 	if s.Nullable && string(bytes.TrimSpace(v)) == "null" {
 		return ""
 	}

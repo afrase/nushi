@@ -64,6 +64,20 @@ func TestParseSyntaxErrors(t *testing.T) {
 	}
 }
 
+// A string saved in another encoding (Latin-1's é) is a value the
+// setting can't take: its default is used, and the values stay valid
+// UTF-8, which the API's messages need.
+func TestParseTextNotUTF8(t *testing.T) {
+	text := Parse([]byte("{\n  \"fonts.code\": \"Caf\xe9 Mono\",\n  \"vim.enable\": true\n}\n"))
+	if text.Broken || len(text.Values) != 1 || string(text.Values["vim.enable"]) != "true" {
+		t.Fatalf("values %+v", text)
+	}
+	want := []Problem{{Line: 2, Key: "fonts.code", Kind: Invalid, Reason: "fonts.code isn't valid UTF-8 text; its default is used"}}
+	if !reflect.DeepEqual(text.Problems, want) {
+		t.Errorf("problems %+v", text.Problems)
+	}
+}
+
 func change(id, value string) Change {
 	c := Change{ID: id}
 	if value != "" {

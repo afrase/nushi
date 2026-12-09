@@ -64,6 +64,8 @@ func TestCheck(t *testing.T) {
 		{"fonts.code", `" Fira"`, "fonts.code is one line of text, without blanks around it"},
 		{"fonts.code", `"` + strings.Repeat("a", 101) + `"`, "fonts.code is at most 100 characters"},
 		{"fonts.code", `7`, "fonts.code is a string or null"},
+		{"fonts.code", "\"Fira \xc3\"", "fonts.code isn't valid UTF-8 text"},
+		{"github.replyCardAsks", "{\"thread\": \"caf\xe9\"}", "github.replyCardAsks isn't valid UTF-8 text"},
 		{"github.reviewBots.logins", `["review-bot", "lint-bot"]`, ""},
 		{"github.reviewBots.logins", `"review-bot"`, "github.reviewBots.logins is a list of strings"},
 		{"github.reviewBots.logins", `["a", null]`, "github.reviewBots.logins is a list of strings"},
