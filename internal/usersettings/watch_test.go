@@ -423,7 +423,7 @@ func TestAnEmptiedFileWaitsALook(t *testing.T) {
 	testcheck.Write(t, path, "{\n  \"logs.debugLines\": true,\n  \"chats.sleepAfterMinutes\": 90\n}\n")
 	f := Open(path, old)
 	changes := 0
-	f.OnChange(func(was, now map[string]json.RawMessage) { changes++ })
+	f.OnChange(func(_, _ map[string]json.RawMessage) { changes++ })
 	testcheck.Write(t, path, "")
 	f.Look()
 	if !f.DebugLog() || f.SleepAfter() != 90*time.Minute || changes != 0 || old.SleepAfter() != 90*time.Minute {
