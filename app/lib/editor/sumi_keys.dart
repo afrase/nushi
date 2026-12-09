@@ -53,16 +53,17 @@ const goToLineKey = Cmd(
 
 /// The bindings a code view passes to its `CodeText`: the fold, unfold,
 /// comment and go to line commands on the keys chosen in Settings, and
-/// the app's own keys passed on to it. Cheap: a new object lays out
-/// nothing, so a view builds it in `build`.
-CodeTextKeys codeTextKeys() => CodeTextKeys(
+/// the app's own keys passed on to it, after any [first] takes (a list
+/// over the view: settings.json's completion while it shows). Cheap: a
+/// new object lays out nothing, so a view builds it in `build`.
+CodeTextKeys codeTextKeys({bool Function(KeyEvent e)? first}) => CodeTextKeys(
   overrides: {
     CodeKey.fold: _held(foldKey, _foldToo),
     CodeKey.unfold: _held(unfoldKey, _unfoldToo),
     CodeKey.toggleComment: _held(commentKey, _noneToo),
     CodeKey.goToLine: _held(goToLineKey, _noneToo),
   },
-  passThrough: appOwns,
+  passThrough: first == null ? appOwns : (e) => first(e) || appOwns(e),
 );
 
 /// Whether [e] is a key the app binds wherever the focus is ([appKeys]),

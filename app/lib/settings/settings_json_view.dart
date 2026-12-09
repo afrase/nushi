@@ -283,6 +283,7 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
       key: ValueKey(own ? 'settings-json-editor' : 'settings-json-defaults'),
       controller: c,
       focusNode: own ? _editorFocus : null,
+      complete: own,
       label: own ? 'settings.json' : 'Default settings',
       menu: SourceActions(
         folder: '',

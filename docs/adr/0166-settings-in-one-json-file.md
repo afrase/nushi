@@ -29,7 +29,7 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 - The file can be edited in the user's own editor (Settings › Open in…), and applies on save.
 - Settings changed while running an older release are replaced by the file's values on updating again.
 - A move stopped between its edit and its mark (a crash, a kill: a window of milliseconds) runs again at the next start, only where the file has no such key: a key the user took out by hand in between comes back once. Marking the move started before the edit would lose the move instead, when the edit is refused.
-- Its completion of names and values from the list, menu and pane options in the file, and `keybindings.json` are later steps, each a beta.
+- Menu and pane options in the file and `keybindings.json` are later steps, each a beta; completion of names and values came first (the amendment below).
 
 ## Amended 2026-12-10 (API 168): the JSON view
 - **Edit as JSON** beside Open in… shows the file in place of a page's rows, in sumi with JSON highlighting; it reads **Show rows** there, last in the title's actions at one width, so it never moves. The words are the MCP form's Edit as JSON, not the design's Open JSON.
@@ -42,6 +42,21 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 - The editor is the Files pane's: its right-click menu, ⌘F's find, ⌃G's Go to line and Show whitespace; Esc closes its menu first. Unsaved edits are asked about on every way out the user takes (Esc, Close, ⌘,, another section, Show rows, a menu bar action, which waits on the answer, and quitting); kept past a move the user didn't make, they say Unsaved beside Edit as JSON, and ⌘, opens the view again.
 - Where it departs from VS Code: Show in settings.json is offered only for a setting the file has (VS Code's gear has no such row, and its Edit in settings.json, for settings its UI can't edit, writes the key; Nushi's file takes out a value equal to its default, so there is nothing to write for one at its default). Problems are the saved file's, not checked as you type (VS Code's squiggles). Esc in the editor shuts Settings, as anywhere in its modal (ADR 0087), where VS Code's editor keeps Esc. No Copy Setting URL: Nushi has no settings link to open.
 - Not built yet: the setting that makes ⌘, open the JSON (`workbench.settings.editor`), and a wrong value's reason under its row.
+
+## Amended 2026-12-10: suggestions in settings.json
+- The JSON view suggests as VS Code's settings.json does (its JSON completion and suggest list are the specification, as read for this in nushi-review's json-settings/autocomplete-facts.md): `"` and `:` open the list, and a letter at a word's end, strings included; ⌃Space (⌘I on a Mac) opens it by hand. Where a setting goes it lists every setting the object doesn't have yet; after a setting's colon its enum values, its default marked Default value, `true` and `false`, `null` where allowed. Typing filters it as VS Code's does: the letters in order from the opening quote, the first on a word start, ordered by the match and then by name. ↑ ↓ go round, Page Up and Page Down by a page, Enter or Tab put the picked row in, Esc closes the list only.
+- A pick writes what VS Code's does: the whole token at the caret, quotes and all, so none are doubled; a comma unless a comma, `}`, `]` or the end follows; a lone default selected to type over (a string's inside its quotes), and for an enum the caret after `": "` with the list open on its values; a key that has a value already is renamed only. One undo takes it back. After a pick Tab goes to the end of what went in and Esc ends that, as VS Code's snippet mode.
+- It never opens in a comment, in Default settings or a read-only text. A click elsewhere, the view losing the focus, a scroll of it with the wheel or trackpad and leaving the token it opened on close it.
+- sumi gives a host what the list needs and nothing JSON's: the caret's rect as it changes (measured only while someone listens), `replaceRange` as one undo step, and the existing `passThrough` for the list's keys.
+- Where it departs from VS Code:
+  - The picked row's description shows under the rows, always; VS Code's details pane sits beside the list and ⌃Space toggles it. A setting's description is a line, and a 330-point pane beside a 430-point list doesn't fit a 720-point window.
+  - A setting's row shows its default at its end, which VS Code leaves out: it says the type at a glance, as the brief asked.
+  - A list opened by hand that comes to match nothing says No suggestions rather than keeping its last rows.
+  - Nothing from the file's own words in a comment or for a key Nushi doesn't know (VS Code's word-based fallback), no `[language]` keys (Nushi has none), nothing inside a setting's object or list, and no Alt+Esc.
+  - The list is 430 by 12 rows, not resizable; the matching has no letter-swap grace.
+  - A scroll by the wheel or trackpad closes it, as the app's menus close; VS Code's follows the text. A scroll typing makes (the caret revealed) moves it with the caret.
+  - An object default goes in over lines indented by the file's two spaces, and a list default on one line, as Default settings writes them; VS Code prints both with tabs.
+  - Shift with Enter or Tab picks the same way: there is no second insert mode.
 
 ## Alternatives considered
 - The app as the writer: it works before the daemon answers, but needs a new in-place JSON editor in Dart, and the daemon would read the file with a second parser.

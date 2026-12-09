@@ -136,6 +136,12 @@ Your settings are also a file, `settings.json`, as in VS Code. It holds only wha
 2. Change a value, for example `"terminal.fontSize": 14`, and press ⌘S. It applies at once.
 3. Click **Show rows** to go back to the rows.
 
+As you type, a list suggests what can go there, as in VS Code. Type `"` where a setting goes to see every setting you haven't set, each with its default and, for the picked one, what it does; keep typing to narrow it (`"tfs` finds `terminal.fontSize`). After a setting's `:`, it lists the values it takes.
+
+- Press ↑ or ↓ to pick, and Enter or Tab to put it in. Its default comes in selected, so you can type over it; press Tab to go to the end of the line.
+- Press Esc to close the list, or ⌃Space (⌘I on a Mac) to open it where you are.
+- ⌘Z takes back the whole suggestion at once.
+
 To edit it in your own text editor instead, click **Open in… › Your editor**. A save there applies the same way.
 
 The **Default settings** tab beside the file lists every setting at its default, with what it does. Copy a line from it into settings.json to change that setting.
