@@ -23,7 +23,8 @@ func checked(rs []root) []testcheck.Root {
 // The line under each group names the roots omp reads as its
 // skills.enable* settings have them, each on and off; its agent folder's
 // path where PI_CODING_AGENT_DIR moves it; how far up the walk goes in
-// git, outside it below your home folder and outside your home folder;
+// git (the folder alone at the repository's root), outside it below your
+// home folder and outside your home folder;
 // none in your home folder itself.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
@@ -65,6 +66,8 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			filepath.Join(home, "notes") + "; .codex/skills here only."},
 		{"outside your home folder", outside, nil, "", user,
 			"In this folder: .omp/skills, Claude’s .claude/skills and .agent/skills here and above it; .codex/skills here only."},
+		{"at the repository's root", top, nil, "", user,
+			"In this folder only: .omp/skills, Claude’s .claude/skills, .agent/skills and .codex/skills."},
 		{"right below your home folder", filepath.Join(home, "notes"), nil, "", user,
 			"In this folder only: .omp/skills, Claude’s .claude/skills, .agent/skills and .codex/skills."},
 		{"your home folder", home, nil, "", user, "None in your home folder: the skills there are yours."},

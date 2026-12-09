@@ -75,8 +75,8 @@ func places(folder string) []root {
 
 // about is the line under each group of Codex's skills
 // (model.Skills.About), from places, as Codex follows a linked one: the
-// project's walk stops at the repository's root, and outside git Codex
-// reads the folder's own only.
+// project's walk stops at the repository's root, and at that root or
+// outside git Codex reads the folder's own only.
 func about(folder string) map[string]string {
 	w := skillfile.Words{}
 	for _, r := range places(folder) {
@@ -89,9 +89,9 @@ func about(folder string) map[string]string {
 		"system":  skillfile.And(w["system"]),
 		"project": skillfile.NoneHere(folder),
 	}
-	switch {
+	switch top := skillfile.Top(realpath.Of(folder)); {
 	case len(w["project"]) == 0:
-	case skillfile.Top(realpath.Of(folder)) == "":
+	case top == "" || top == realpath.Of(folder):
 		out["project"] = "In this folder only: " + skillfile.And(w["project"]) + "."
 	default:
 		out["project"] = "In this folder: " + skillfile.And(w["project"]) + " here and in the folders above it, up to the repository’s root."

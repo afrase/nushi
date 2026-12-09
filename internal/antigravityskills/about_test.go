@@ -22,7 +22,7 @@ func checked(rs []root) []testcheck.Root {
 
 // The line under each group names agy's roots: yours in ~/.gemini in the
 // order agy reads them, its own, and the project's places up to the
-// repository's root, or the folder's own outside git.
+// repository's root, or the folder's own at that root and outside git.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, top, sub := setup(t)
 	loose := filepath.Join(home, "notes")
@@ -32,8 +32,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 	for _, c := range []struct{ name, folder, project string }{
 		{"in git", sub, "In this folder: .agent/skills, _agents/skills and _agent/skills, here and in the folders above it, " +
 			"up to the repository’s root."},
-		{"at the repository's root", top, "In this folder: .agent/skills, _agents/skills and _agent/skills, here and in the " +
-			"folders above it, up to the repository’s root."},
+		{"at the repository's root", top, "In this folder only: .agent/skills, _agents/skills and _agent/skills."},
 		{"outside git", loose, "In this folder only: .agent/skills, _agents/skills and _agent/skills."},
 	} {
 		t.Run(c.name, func(t *testing.T) {

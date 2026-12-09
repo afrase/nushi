@@ -21,10 +21,10 @@ func checked(rs []root) []testcheck.Root {
 
 // The line under each group names Codex's roots: your Codex folder (its
 // path where CODEX_HOME moves it), its own, and the project's
-// .codex/skills up to the repository's root, or the folder's own outside
-// git.
+// .codex/skills up to the repository's root, or the folder's own at that
+// root and outside git.
 func TestAboutNamesTheRoots(t *testing.T) {
-	_, home, _, deeper := setup(t)
+	_, home, top, deeper := setup(t)
 	outside, _ := filepath.EvalSymlinks(t.TempDir())
 	inGit := "In this folder: .codex/skills here and in the folders above it, up to the repository’s root."
 	for _, c := range []struct {
@@ -32,6 +32,8 @@ func TestAboutNamesTheRoots(t *testing.T) {
 		user, project           string
 	}{
 		{"in git", deeper, filepath.Join(home, ".codex"), "In every folder: skills in your Codex folder.", inGit},
+		{"at the repository's root", top, filepath.Join(home, ".codex"), "In every folder: skills in your Codex folder.",
+			"In this folder only: .codex/skills."},
 		{"outside git", outside, filepath.Join(home, ".codex"), "In every folder: skills in your Codex folder.",
 			"In this folder only: .codex/skills."},
 		{"a moved Codex folder", deeper, filepath.Join(home, "elsewhere"),

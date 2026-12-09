@@ -133,7 +133,7 @@ func about(folder string, cfg config) map[string]string {
 	top := skillfile.Top(folder)
 	switch up, only := walked["project"], here["project"]; {
 	case len(up) == 0 && len(only) == 0:
-	case len(up) == 0 || len(dirs) == 1 && dirs[0] != top:
+	case len(up) == 0 || len(dirs) == 1:
 		out["project"] = "In this folder only: " + skillfile.And(slices.Concat(up, only)) + "."
 	default:
 		line := "In this folder: " + skillfile.And(up) + " here and above it" + reach(dirs[len(dirs)-1], top)

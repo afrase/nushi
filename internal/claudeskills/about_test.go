@@ -14,14 +14,14 @@ import (
 
 // The line under each group names the folders Claude's roots are: your
 // Claude folder (its path where CLAUDE_CONFIG_DIR moves it), and the
-// project's .claude/skills up to the repository's top, or to / outside
-// git; in your home folder, only the folders above it, its own being
+// project's .claude/skills up to the repository's top (the folder's own
+// at the top), or to / outside git; in your home folder, only the folders above it, its own being
 // yours.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
-	_, deeper := repo(t)
+	top, deeper := repo(t)
 	outside, _ := filepath.EvalSymlinks(t.TempDir())
 	moved := t.TempDir()
 	for _, c := range []struct {
@@ -30,6 +30,8 @@ func TestAboutNamesTheRoots(t *testing.T) {
 	}{
 		{"in git", deeper, "", "In every folder: skills in your Claude folder.",
 			"In this folder: .claude/skills here and in the folders above it, up to the repository’s root."},
+		{"at the repository's root", top, "", "In every folder: skills in your Claude folder.",
+			"In this folder only: .claude/skills."},
 		{"outside git", outside, "", "In every folder: skills in your Claude folder.",
 			"In this folder: .claude/skills here and in the folders above it."},
 		{"your home folder outside git", home, "", "In every folder: skills in your Claude folder.",
