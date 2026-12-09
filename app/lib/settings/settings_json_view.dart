@@ -34,10 +34,11 @@ enum _Tab { file, defaults }
 /// problems under it, and Default settings, every setting at its default
 /// with what it does, read-only, from which a line can be copied. A
 /// change of the file from elsewhere is taken in while nothing is
-/// unsaved, else a bar says the file changed on disk, with Compare, Take
-/// theirs and Keep mine. Leaving it with unsaved edits asks first
-/// ([Daemon.settingsLeave]). A file not made yet shows an empty object,
-/// made on the first save; one that can't be read says why.
+/// unsaved, else a bar says it changed on disk, with Compare, Overwrite
+/// with mine and Use theirs, as the Files pane's editor does. Leaving it
+/// with unsaved edits asks first ([Daemon.settingsLeave]). A file not
+/// made yet shows an empty object, made on the first save; one that
+/// can't be read says why.
 class SettingsJsonView extends StatefulWidget {
   const new({required this.daemon, super.key});
 
@@ -159,10 +160,6 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _bar(),
-            if (_json.changedOnDisk) ...[
-              const SizedBox(height: 8),
-              ChangedOnDiskBar(json: _json),
-            ],
             const SizedBox(height: 8),
             Expanded(child: _box(context)),
             if (_tab == _Tab.file && _json.state == SettingsJsonState.ready)
@@ -255,7 +252,15 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
         color: t.codeBlock,
         borderRadius: BorderRadius.circular(NushiTheme.card),
       ),
-      child: inside,
+      // The file's bar over its text, as the Files pane's editor has it.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_tab == _Tab.file && _json.changedOnDisk)
+            ChangedOnDiskBar(json: _json),
+          Expanded(child: inside),
+        ],
+      ),
     );
   }
 

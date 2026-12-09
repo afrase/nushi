@@ -152,4 +152,79 @@ void main() {
     expect(jsonText(d), '{\n  "terminal.fontSize": 14\n}\n');
     await closeView(tester, d);
   }, variant: onMac);
+
+  testWidgets('Overwrite with mine writes over what Compare showed, never '
+      'over a later change unseen', (tester) async {
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 1, '"vim.enable": true, ');
+    final mine = jsonText(d);
+    fake
+      ..settingsText = '{\n  "terminal.fontSize": 15\n}\n'
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compare'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    // Changed again once compared.
+    fake
+      ..settingsText = '{\n  "terminal.fontSize": 16\n}\n'
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Overwrite with mine'));
+    await tester.pumpAndSettle();
+    expect(fake.settingsText, '{\n  "terminal.fontSize": 16\n}\n');
+    expect(find.textContaining('changed on disk again'), findsOneWidget);
+    expect(jsonChanged, findsOneWidget, reason: 'the bar stays');
+
+    await tester.tap(find.text('Compare'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Overwrite with mine'));
+    await tester.pumpAndSettle();
+    expect(fake.settingsText, mine);
+    expect(jsonChanged, findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Save with the file changed on disk says what to do; leaving '
+      'offers Overwrite with mine, saving in the dialog', (tester) async {
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 1, '"vim.enable": true, ');
+    final mine = jsonText(d);
+    fake
+      ..settingsText = '{\n  "terminal.fontSize": 15\n}\n'
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+
+    await tester.tap(jsonSave);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'settings.json changed on disk: Compare, Use theirs or Overwrite '
+        'with mine',
+      ),
+      findsOneWidget,
+    );
+    expect(fake.settingsSaves, isEmpty);
+
+    await tester.tap(jsonToggle);
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('settings-json-leave-save'));
+    expect(
+      find.descendant(of: save, matching: find.text('Overwrite with mine')),
+      findsOneWidget,
+    );
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(fake.settingsText, mine);
+    expect(d.settingsOpen?.json, isFalse, reason: 'saved, then left');
+    await closeView(tester, d);
+  }, variant: onMac);
 }

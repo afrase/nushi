@@ -118,7 +118,8 @@ void main() {
   }, variant: onMac);
 
   testWidgets('a change on disk is taken in while nothing is unsaved; with '
-      'unsaved edits a bar offers Compare, Take theirs and Keep mine', (
+      'unsaved edits a bar offers Compare, Overwrite with mine and Use '
+      'theirs', (
     tester,
   ) async {
     final fake = fakeWithSize();
@@ -140,13 +141,14 @@ void main() {
     expect(jsonChanged, findsOneWidget);
     expect(jsonText(d), mine, reason: 'nothing dropped unasked');
 
-    await tester.tap(find.byKey(const ValueKey('settings-json-compare')));
+    expect(find.text('Changed on disk'), findsOneWidget);
+    await tester.tap(find.text('Compare'));
     await tester.pumpAndSettle();
     expect(find.byType(DiffBox), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('settings-json-mine')));
+    await tester.tap(find.text('Overwrite with mine'));
     await tester.pumpAndSettle();
     expect(fake.settingsText, mine, reason: 'saved over the change');
     expect(jsonChanged, findsNothing);
@@ -156,7 +158,7 @@ void main() {
       ..settingsText = '{\n  "terminal.fontSize": 16\n}\n'
       ..settingsChanged();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settings-json-theirs')));
+    await tester.tap(find.text('Use theirs'));
     await tester.pumpAndSettle();
     expect(jsonText(d), '{\n  "terminal.fontSize": 16\n}\n');
     expect(jsonUnsaved, findsNothing);
