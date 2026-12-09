@@ -420,6 +420,7 @@ void main() {
             id: 'i${n++}',
             kind: kinds[it['kind']],
             parent: it['parent'] as String? ?? '',
+            steered: it['steered'] as bool? ?? false,
           ),
         );
       }

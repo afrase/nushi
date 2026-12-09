@@ -160,8 +160,11 @@ func TestLastUnanswered(t *testing.T) {
 	testcheck.NoErr(t, err)
 	var file struct {
 		Cases []struct {
-			Name       string
-			Items      []struct{ Kind, Parent string }
+			Name  string
+			Items []struct {
+				Kind, Parent string
+				Steered      bool
+			}
 			Unanswered bool
 		}
 	}
@@ -177,7 +180,7 @@ func TestLastUnanswered(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s: no kind %q", tc.Name, it.Kind)
 			}
-			items = append(items, model.Item{Kind: k, Parent: it.Parent})
+			items = append(items, model.Item{Kind: k, Parent: it.Parent, Steered: it.Steered})
 		}
 		got := lastUnanswered(items)
 		if (got >= 0) != tc.Unanswered || got >= 0 && items[got].Kind != model.UserMessage {
@@ -186,11 +189,12 @@ func TestLastUnanswered(t *testing.T) {
 	}
 }
 
-// A message steered into a turn (as into Ante's) whose subagent's steps
-// come after it is unanswered too; the subagent ended with the turn, so
-// the chat is rewound. Before, Stop only stopped the turn: the message
-// stayed sent.
-func TestStopRewindsASteeredMessagePastASubagentsSteps(t *testing.T) {
+// A message steered into a turn (as into Ante's, whose subagents run
+// within their call) whose subagent's steps come after it is answered:
+// they are the turn's work, so a Stop only stops it, as when the turn's
+// own steps follow. A rewind would cut the subagent's steps and the
+// turn's tool calls from the transcript and the agent's history.
+func TestStopStopsASteeredMessagePastASubagentsSteps(t *testing.T) {
 	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
 	agent.steerable, c.steer = true, true
 	agent.gate = make(chan struct{})
@@ -202,16 +206,13 @@ func TestStopRewindsASteeredMessagePastASubagentsSteps(t *testing.T) {
 	eventually(t, c, func() bool { _, steered := agent.texts(); return slices.Equal(steered, []string{"two"}) })
 	eventually(t, c, func() bool { return lastYou(c.items) == "two" })
 	send(c, subagentStep("s2"))
-	// Its subagent ends, as Ante's interrupt ends its Agent calls (here
-	// before the cancel: the fake agent sends nothing after it).
-	send(c, acp.SessionUpdate{SessionUpdate: "tool_call_update", ToolCallUpdate: &acp.ToolCallUpdate{ToolCallID: "a1", Status: "failed"}})
 	m, err := svc.Stop(t.Context(), c.id, true)
-	if err != nil || m == nil || m.Text != "two" {
-		t.Fatalf("Stop = %+v, %v", m, err)
+	if err != nil || m != nil {
+		t.Fatalf("Stop = %+v, %v; want the turn stopped, nothing taken back", m, err)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.sid != "fork1" || c.itemLocked("s2") != nil || lastYou(c.items) != "one" {
-		t.Errorf("not rewound: session %s, items %+v", c.sid, c.items)
+	if c.sid != "s1" || c.itemLocked("s2") == nil || lastYou(c.items) != "two" {
+		t.Errorf("rewound: session %s, items %+v", c.sid, c.items)
 	}
 }

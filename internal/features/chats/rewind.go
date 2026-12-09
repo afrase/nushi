@@ -281,18 +281,25 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 
 // lastUnanswered is the index of the last user message in items, when
 // the agent hasn't answered it yet with text or a tool call of its own,
-// or -1. A subagent's steps after it aren't an answer: a background one
-// goes on working after the turn that started it, its steps added at the
-// end. The app's unanswered (rewind.dart) keeps the same rule; both
-// sides' tests read testdata/unanswered.json.
+// or -1. A subagent's steps after a message that began its own turn
+// aren't an answer: a background one goes on working after the turn that
+// started it, its steps added at the end. After a message steered into a
+// running turn they are that turn's work (Ante's subagents run within
+// their call), as its own steps are. The app's unanswered (rewind.dart)
+// keeps the same rule; both sides' tests read testdata/unanswered.json.
 func lastUnanswered(items []model.Item) int {
-	for i, it := range slices.Backward(items) {
-		switch {
-		case it.Kind == model.UserMessage:
-			return i
-		case it.Parent == "" && (it.Kind == model.AgentMessage || it.Kind == model.ToolCall):
-			return -1
-		}
+	i := len(items) - 1
+	for i >= 0 && items[i].Kind != model.UserMessage {
+		i--
 	}
-	return -1
+	if i < 0 {
+		return -1
+	}
+	steered := items[i].Steered
+	if slices.ContainsFunc(items[i+1:], func(it model.Item) bool {
+		return (it.Parent == "" || steered) && (it.Kind == model.AgentMessage || it.Kind == model.ToolCall)
+	}) {
+		return -1
+	}
+	return i
 }
