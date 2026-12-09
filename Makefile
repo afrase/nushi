@@ -298,7 +298,7 @@ lint-dart:
 # is over twice the longest package's longest recent run on CI's macOS
 # runner (features/chats: 81 to 124 s, 2026-11-26), whose speed halves on
 # a bad day: at 3 minutes such a day failed the build with nothing hung.
-GOTESTCONFIG := cfg="$${TMPDIR:-/tmp}/nushi-test-config" && mkdir -p -m 700 "$$cfg" && { [ -z "$$(ls -A "$$cfg")" ] || { echo "$$cfg holds what a test wrote; look, then empty it"; exit 1; }; } &&
+GOTESTCONFIG := cfg="$${TMPDIR:-/tmp}/nushi-test-config" && mkdir -p -m 700 "$$cfg" && { [ -d "$$cfg" ] && [ ! -L "$$cfg" ] && [ -O "$$cfg" ] || { echo "$$cfg is a link or someone else's folder; remove it"; exit 1; }; } && { [ -z "$$(ls -A "$$cfg")" ] || { echo "$$cfg holds what a test wrote; look, then empty it"; exit 1; }; } &&
 GOTESTENV := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME="$$cfg"
 test-go:
 	$(GOTESTCONFIG) $(GOTESTENV) go test -race -timeout 5m $(GOTESTFLAGS) ./...
