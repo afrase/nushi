@@ -96,8 +96,34 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       unawaited(_move(file));
       return;
     }
+    _unsynced();
     _apply(file);
     unawaited(_flush());
+  }
+
+  /// Marks to be written each pref that differs from its value as last in
+  /// step with the file ([settingsSynced]): changed where the file
+  /// couldn't hear it, in a release before the file after a downgrade, or
+  /// while the daemon was away before the app quit.
+  void _unsynced() {
+    final synced = settingsSynced.value;
+    for (final s in appFileSettings) {
+      if (synced.containsKey(s.id) && !_same(s.value, synced[s.id])) {
+        _unwritten.add(s.id);
+      }
+    }
+  }
+
+  /// Records the prefs in step with the file: each but those waiting to
+  /// be written.
+  void _synced() {
+    final was = settingsSynced.value;
+    final now = {
+      ...was,
+      for (final s in appFileSettings)
+        if (!_unwritten.contains(s.id)) s.id: s.value,
+    };
+    if (!_same(was, now)) settingsSynced.value = now;
   }
 
   /// The move of the app's changed prefs into the file, once (ADR 0166's
@@ -148,6 +174,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       if (_unwritten.contains(s.id)) continue;
       _take(s, file);
     }
+    _synced();
   }
 
   /// Gives [s]'s pref the file's value, when it differs from the pref's

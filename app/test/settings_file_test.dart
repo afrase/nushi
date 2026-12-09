@@ -3,6 +3,7 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart' show SizedBox, ThemeMode;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_notices.dart';
@@ -217,6 +218,42 @@ void main() {
     final d2 = await fake.connect(tester);
     addTearDown(d2.dispose);
     expect(fake.settingsEdits, hasLength(again));
+  });
+
+  testWidgets('a pref changed where the file could not hear it (the stable '
+      'release, after a downgrade) is written over it at the next link, and '
+      'a hand edit made meanwhile applies', (tester) async {
+    // app.json as the stable release leaves it after a downgrade
+    // (invented values): the move's mark and the synced values kept, the
+    // theme changed there.
+    const saved = <String, Object?>{
+      'settingsMoved': true,
+      'settingsSynced': {
+        'appearance.theme': 'tokyo-night',
+        'terminal.fontSize': 12.5,
+      },
+      'theme': 'nushi-dim',
+    };
+    for (final p in allPrefs) {
+      p.readFrom(saved);
+    }
+    forgetRunState(); // a launch: nothing heard yet
+    final fake = FakeDaemon([])
+      ..settingsValues['appearance.theme'] = '"tokyo-night"'
+      ..settingsValues['terminal.fontSize'] = '14'; // by hand meanwhile
+    final d = await fake.connect(tester);
+    addTearDown(d.dispose);
+    await tester.pump();
+    expect(_edits(fake), [('appearance.theme', '"nushi-dim"', false)]);
+    expect(colorTheme.value, 'nushi-dim');
+    expect(terminalFontSize.value, 14);
+    expect(
+      settingsSynced.value,
+      allOf(
+        containsPair('appearance.theme', 'nushi-dim'),
+        containsPair('terminal.fontSize', 14),
+      ),
+    );
   });
 
   testWidgets('the move waits for a broken file to read', (tester) async {

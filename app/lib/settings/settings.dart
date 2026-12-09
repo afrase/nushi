@@ -590,6 +590,16 @@ final Pref<Set<String>> mcpFolded = _set('mcpFolded');
 /// where they're read from, and `app.json` keeps their copy.
 final Pref<bool> settingsMoved = _plain('settingsMoved', false);
 
+/// The file's values of those prefs as last in step with it, by id (ADR
+/// 0166). A release before the file keeps this key unread, so at the next
+/// link a pref that differs from it was changed where the file couldn't
+/// hear it (in that release, after a downgrade; or while the daemon was
+/// away before the app quit), and is written over the file's value.
+final Pref<Map<String, Object?>> settingsSynced = _plain(
+  'settingsSynced',
+  const <String, Object?>{},
+);
+
 /// The newer release whose toast was dismissed ("0.1.17"): it shows again
 /// only for a newer one.
 final Pref<String?> dismissedUpdate = _plain('dismissedUpdate', null);
@@ -811,6 +821,7 @@ List<Pref<Object?>> get allPrefs => [
   usageRange,
   mcpFolded,
   settingsMoved,
+  settingsSynced,
   dismissedUpdate,
   remoteResetToasted,
   shortcutKeys,
