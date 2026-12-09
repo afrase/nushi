@@ -90,13 +90,18 @@ class _SkillsViewState extends State<SkillsView> {
   ]);
 
   /// The agents listed again (after the view opened, or one installed or
-  /// removed since): the list of the agent that shows now is read, when
-  /// that isn't the one shown.
+  /// removed since): the tabs follow them, whichever agent shows, and the
+  /// list of the agent that shows now is read, when that isn't the one
+  /// shown.
   void _agentsCame() {
+    if (!mounted) return;
     final now = _agent;
-    if (now == null || now == _shown || !mounted) return;
-    _shown = now;
-    setState(() => unawaited(list.refresh()));
+    setState(() {
+      if (now != null && now != _shown) {
+        _shown = now;
+        unawaited(list.refresh());
+      }
+    });
   }
 
   @override

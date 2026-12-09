@@ -3,6 +3,8 @@
 // tab, not offered, the page on an installed one instead, even when it was
 // the one picked or the app still thought it installed. The MCP servers
 // page's: mcp_gone_test.dart.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agent_tabs.dart';
 import 'package:nushi/agents/skills/skills.dart';
@@ -100,6 +102,46 @@ void main() {
       expect(find.text(title), findsNothing);
       expect(find.text('Claude'), findsOneWidget);
       await endPhone(tester, phone);
+    });
+  }
+
+  // The daemon finds the agents after it has read a list of skills, so
+  // the tabs follow the agents when they come, whichever is shown.
+  for (final (change, name, title) in [
+    ('removed', 'pig', 'PiG'),
+    ('installed', 'codex', 'Codex'),
+  ]) {
+    testWidgets('Skills on Claude, $title $change while the app '
+        'runs: its tab follows once the agents come, after the skills', (
+      tester,
+    ) async {
+      final fake = _skillsDaemon();
+      if (change == 'installed') uninstall(fake, name);
+      final d = await fake.connect(tester);
+      if (change == 'installed') {
+        reinstall(fake, name);
+      } else {
+        uninstall(fake, name);
+      }
+      final held = Completer<ListAgentsResponse>();
+      fake.on((input) => input is ListAgentsRequest ? held.future : null);
+      d.skillsAgent = 'claude';
+      viewport(tester, const Size(1000, 860), ratio: 3);
+      await tester.pumpWidget(
+        themed(SkillsView(daemon: d, folder: '/Users/me/garden')),
+      );
+      await tester.pumpAndSettle(); // the skills read, the agents not yet
+      expect(find.text('claude-tidy'), findsOneWidget);
+      expect(_tabs(tester).contains(name), change == 'removed');
+      held.complete(ListAgentsResponse(agents: fake.agents));
+      await tester.pumpAndSettle();
+      expect(_tabs(tester).contains(name), change == 'installed');
+      expect(find.text('claude-tidy'), findsOneWidget);
+      expect(
+        fake.calls.whereType<ListSkillsRequest>().map((r) => r.agent).toSet(),
+        {'claude'},
+      );
+      await closeView(tester, d);
     });
   }
 
