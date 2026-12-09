@@ -941,6 +941,16 @@ final class Pref<T> extends ValueNotifier<T> {
     _touched = false;
   }
 
+  /// What it reads [saved] as, a value as `app.json` keeps it (null: its
+  /// default); never an error.
+  T fromSaved(Object? saved) => _read(saved);
+
+  /// What `app.json` keeps of [v], as of its value.
+  Object? savingOf(T v) => switch (_write) {
+    final write? => write(v),
+    null => v,
+  };
+
   /// Takes what a launch would read from [saved], `app.json` read whole
   /// ([readSaved]): a test's relaunch.
   @visibleForTesting

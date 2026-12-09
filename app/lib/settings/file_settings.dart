@@ -1,0 +1,134 @@
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show Settings;
+import 'package:nushi/settings/settings.dart';
+
+// The settings of `User/settings.json` (ADR 0166), by their ids in the
+// file: the one list of them is `internal/usersettings/list.json`, which
+// the tests check these against, both ways. A setting the app applies is
+// a `Pref` here, which keeps its copy in `app.json`; one the daemon
+// applies is a field of its `Settings`. Kept state (pane widths, tabs,
+// chat ids), the menus' and panes' options, the keys, accounts and grants
+// (Allowed sites) are no settings of the file.
+
+/// A setting of the file the app applies: its [id] there and the [pref]
+/// holding it, read from the file's JSON value and written as one.
+final class FileSetting<T> {
+  const new(
+    this.id,
+    this.pref, {
+    this._toFile,
+    this._fromFile,
+    this.slow = false,
+  });
+
+  /// Its key in the file.
+  final String id;
+
+  /// Where the app holds it, and keeps its copy (`app.json`).
+  final Pref<T> pref;
+
+  /// Whether a change is written after a second's pause rather than a
+  /// moment's: text typed in a field, as VS Code's Settings editor waits
+  /// longer for a text box.
+  final bool slow;
+
+  // Its value as the file has it, when not as `app.json` keeps it; and
+  // read from the file's, when not as `app.json`'s is (never an error;
+  // null, the key not there, reads as the default). Private, and called
+  // only in its methods: a list of them holds each as a
+  // FileSetting<Object?>.
+  final Object? Function(T value)? _toFile;
+  final T Function(Object? json)? _fromFile;
+
+  /// The pref's value as the file has it.
+  Object? get value => json(pref.value);
+
+  /// [v] as the file has it: as `app.json` keeps it unless it says
+  /// otherwise.
+  Object? json(T v) => switch (_toFile) {
+    final to? => to(v),
+    null => pref.savingOf(v),
+  };
+
+  /// The file's value of the default.
+  Object? get defaultValue => json(read(null));
+
+  /// The file's [value] (null for none) as the pref's.
+  T read(Object? value) => switch (_fromFile) {
+    final from? => from(value),
+    null => pref.fromSaved(value),
+  };
+
+  /// Gives the pref the file's [value] (null for none: the default).
+  void take(Object? value) => pref.value = read(value);
+}
+
+/// The settings of the file the app applies, in the list's order.
+final List<FileSetting<Object?>> appFileSettings = [
+  FileSetting('appearance.mode', appearance),
+  FileSetting('appearance.theme', colorTheme),
+  FileSetting('appearance.chatFullWidth', chatFullWidth),
+  FileSetting('appearance.projectRail', projectRail),
+  FileSetting('appearance.pinnedFromEveryProject', pinnedEveryProject),
+  FileSetting('files.showWhitespace', showWhitespace),
+  FileSetting<bool?>(
+    'files.newCodeEditor',
+    newCodeEditor,
+    toFile: (on) => on ?? newEditorDefault,
+  ),
+  FileSetting('fonts.app', appFont),
+  FileSetting('fonts.code', codeFont),
+  FileSetting('terminal.font', terminalFont),
+  FileSetting('terminal.fontSize', terminalFontSize),
+  FileSetting('chats.checkSpelling', checkSpelling),
+  FileSetting('chats.enterStartsNewLine', enterStartsLine),
+  FileSetting('chats.copySelectionAs', copySelectionAs),
+  FileSetting('vim.enable', vimKeys),
+  FileSetting('chats.openLocalLinksInBrowser', linksInBrowserTab),
+  FileSetting('notifications.chatNeedsYou', alertNeedsYou),
+  FileSetting('notifications.turnEnds', alertFinished),
+  FileSetting('notifications.turnFails', alertFailed),
+  FileSetting('notifications.sound', alertSound),
+  FileSetting('notifications.badge', dockBadge),
+  FileSetting('github.reviewBots.showFindings', githubFindings),
+  FileSetting<String>(
+    'github.reviewBots.logins',
+    githubFindingBots,
+    toFile: commaList,
+    fromFile: (v) => _commaText(v, 'github-actions'),
+    slow: true,
+  ),
+  FileSetting<String>(
+    'github.reviewBots.headings',
+    githubFindingHeadings,
+    toFile: commaList,
+    fromFile: (v) => _commaText(v, findingHeadingsDefault),
+    slow: true,
+  ),
+  FileSetting('github.replyCardAsks', cardAsks, slow: true),
+];
+
+/// [text]'s comma-separated words as a list, blanks around each and empty
+/// ones left out: a list setting kept in `app.json` as one line.
+List<String> commaList(String text) => [
+  for (final w in text.split(','))
+    if (w.trim().isNotEmpty) w.trim(),
+];
+
+/// A list of words from the file as `app.json` keeps it, one line with
+/// commas; [or] for anything else.
+String _commaText(Object? v, String or) =>
+    v is List && v.every((w) => w is String) ? v.join(', ') : or;
+
+/// A setting of the file the daemon applies, which the app shows in a
+/// row from the daemon's `Settings`: its field there, read as the file's
+/// value.
+typedef DaemonFileSetting = ({String id, Object? Function(Settings s) value});
+
+/// The settings of the file the daemon applies, in the list's order.
+final List<DaemonFileSetting> daemonFileSettings = [
+  (id: 'chats.sleepAfterMinutes', value: (s) => s.sleepAfterMinutes),
+  (id: 'updates.checkForUpdates', value: (s) => s.checkUpdates),
+  (id: 'history.keepTranscripts', value: (s) => s.keepTranscripts),
+  (id: 'history.deleteCopiesAfterDays', value: (s) => s.transcriptDays),
+  (id: 'logs.debugLines', value: (s) => s.debugLog),
+];
