@@ -27,10 +27,10 @@ type Latest func(ctx context.Context) (tag string, err error)
 // among them (internal/githubapi).
 type Tags func(ctx context.Context) (tags []string, err error)
 
-// Prefs keeps whether the daemon checks (internal/store).
+// Prefs keeps whether the daemon checks (the settings file,
+// internal/usersettings), whose change calls Turned.
 type Prefs interface {
 	CheckUpdates() bool
-	SetCheckUpdates(on bool) error
 }
 
 // Homebrew is Homebrew's casks of Nushi (internal/homebrew): the way a
@@ -117,15 +117,6 @@ func (s *Service) Get() model.Update {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.found
-}
-
-// SetOn turns the checks on or off (Turned).
-func (s *Service) SetOn(on bool) error {
-	if err := s.prefs.SetCheckUpdates(on); err != nil {
-		return err
-	}
-	s.Turned(on)
-	return nil
 }
 
 // Turned does what the checks turned on or off call for, the setting

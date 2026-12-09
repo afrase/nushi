@@ -189,12 +189,6 @@ func (f *File) TranscriptDays() int { return intOf(f.values(), DeleteCopiesAfter
 // CheckUpdates says whether the daemon asks GitHub for a newer release.
 func (f *File) CheckUpdates() bool { return boolOf(f.values(), CheckForUpdates) }
 
-// SetCheckUpdates turns the update checks on or off in the file.
-func (f *File) SetCheckUpdates(on bool) error {
-	_, err := f.Edit([]Change{{ID: CheckForUpdates, Value: boolean(on)}})
-	return err
-}
-
 // ChangeSettings makes an older app's SetSettings in the file: each
 // field given, in one edit.
 func (f *File) ChangeSettings(c model.SettingsChange) error {

@@ -245,7 +245,8 @@ func TestChangeSettingsFromAnOlderApp(t *testing.T) {
 	if f.SleepAfter() != sleep || f.KeepTranscripts() || old.SleepAfter() != sleep || old.KeepTranscripts() {
 		t.Errorf("in force %v %v, old %v %v", f.SleepAfter(), f.KeepTranscripts(), old.SleepAfter(), old.KeepTranscripts())
 	}
-	testcheck.NoErr(t, f.SetCheckUpdates(false))
+	check := false
+	testcheck.NoErr(t, f.ChangeSettings(model.SettingsChange{CheckUpdates: &check}))
 	if f.CheckUpdates() || old.CheckUpdates() {
 		t.Error("check updates")
 	}

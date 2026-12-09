@@ -160,11 +160,6 @@ func (s *Store) CheckUpdates() bool {
 	return on == nil || *on
 }
 
-// SetCheckUpdates remembers whether the daemon checks for a newer release.
-func (s *Store) SetCheckUpdates(on bool) error {
-	return s.changeSettings(func(set *settings) { set.CheckUpdates = &on })
-}
-
 // Moved says the changed settings were moved into the settings file
 // (usersettings.Old).
 func (s *Store) Moved() bool { return s.current().MovedToUser }

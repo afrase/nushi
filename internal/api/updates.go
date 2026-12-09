@@ -18,10 +18,6 @@ type Updates interface {
 	Get() model.Update
 	Check(ctx context.Context) (model.Update, error)
 	On() bool
-	// Turned does what checks turned on or off call for, once the setting
-	// is written (SetSettings): on checks at once, off forgets a release
-	// found.
-	Turned(on bool)
 	// Install has Homebrew upgrade the cask that installed Nushi, and
 	// returns once it has started.
 	Install() error

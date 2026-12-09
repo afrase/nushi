@@ -28,11 +28,13 @@ func (p *prefs) CheckUpdates() bool {
 	return p.on
 }
 
-func (p *prefs) SetCheckUpdates(on bool) error {
+// turn sets the checks on or off in p, then tells s, as a change of the
+// settings file does.
+func turn(s *Service, p *prefs, on bool) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.on = on
-	return nil
+	p.mu.Unlock()
+	s.Turned(on)
 }
 
 // events records what's published.
@@ -175,9 +177,7 @@ func TestUnchangedFailedAndOff(t *testing.T) {
 	if err == nil || got.Version != "0.2.0" {
 		t.Fatalf("a failure: %+v %v", got, err)
 	}
-	if err := s.SetOn(false); err != nil {
-		t.Fatal(err)
-	}
+	turn(s, p, false)
 	if p.CheckUpdates() || s.Get().Version != "" || ev.got[len(ev.got)-1].Version != "" {
 		t.Fatalf("off: %+v", s.Get())
 	}
@@ -238,13 +238,13 @@ func TestEveryTwoHours(t *testing.T) {
 		if count() != 2 || s.Get().Version != "0.1.17" {
 			t.Fatalf("at 2 hours: asked %d, %+v", count(), s.Get())
 		}
-		_ = s.SetOn(false)
+		turn(s, p, false)
 		time.Sleep(4 * time.Hour)
 		synctest.Wait()
 		if count() != 2 {
 			t.Fatalf("off: asked %d", count())
 		}
-		_ = s.SetOn(true)
+		turn(s, p, true)
 		synctest.Wait()
 		if count() != 3 || s.Get().Version != "0.1.17" {
 			t.Fatalf("turned on: asked %d", count())
@@ -265,13 +265,12 @@ func TestOffDuringACheck(t *testing.T) {
 			return "v0.1.17", nil
 		}
 		var ev events
-		s := New(ask, &prefs{on: true}, "0.1.16", "https://github.com/afrase/nushi", ev.publish)
+		p := &prefs{on: true}
+		s := New(ask, p, "0.1.16", "https://github.com/afrase/nushi", ev.publish)
 		ctx, cancel := context.WithCancel(t.Context())
 		go s.Run(ctx)
 		<-asked
-		if err := s.SetOn(false); err != nil {
-			t.Fatal(err)
-		}
+		turn(s, p, false)
 		close(answer)
 		synctest.Wait()
 		if s.Get().Version != "" || ev.n() != 1 || ev.got[0].Version != "" {
