@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/omp"
@@ -42,7 +43,9 @@ type OMP struct{}
 type root struct {
 	path, source string
 	everywhere   bool
-	described    bool // its skills need a description
+	described    bool   // its skills need a description
+	words        string // how About names it (not a shared one's)
+	here         bool   // read in the folder alone, never one above it
 }
 
 // walk is folder and the folders above it omp reads, nearest first.
@@ -64,34 +67,87 @@ func roots(folder string, cfg config) []root {
 	home, _ := os.UserHomeDir()
 	dirs := walk(folder)
 	var out []root
-	project := func(rel, source string, described bool, dirs []string) {
+	project := func(rel, source, words string, described bool, dirs []string) {
 		for _, d := range dirs {
 			if !skillfile.Linked(d, rel) {
-				out = append(out, root{path: filepath.Join(d, rel), source: source, described: described})
+				out = append(out, root{path: filepath.Join(d, rel), source: source, described: described, words: words})
 			}
 		}
 	}
 	if cfg.on("enablePiProject") {
-		project(".omp/skills", "project", true, dirs)
+		project(".omp/skills", "project", ".omp/skills", true, dirs)
 	}
 	if cfg.on("enablePiUser") {
-		out = append(out, root{path: filepath.Join(omp.AgentDir(), "skills"), source: "user", described: true})
+		yours := filepath.Join(omp.AgentDir(), "skills")
+		out = append(out, root{path: yours, source: "user", described: true,
+			words: skillfile.Yours(yours, filepath.Join(home, ".omp", "agent", "skills"), "oh-my-pi’s agent folder")})
 	}
 	if cfg.on("enableClaudeProject") {
-		project(".claude/skills", "project", false, dirs)
+		project(".claude/skills", "project", "Claude’s .claude/skills", false, dirs)
 	}
 	if cfg.on("enableAgentsProject") {
 		for _, d := range dirs {
-			project(".agents/skills", "shared", false, []string{d})
-			project(".agent/skills", "project", false, []string{d})
+			project(".agents/skills", "shared", "", false, []string{d})
+			project(".agent/skills", "project", ".agent/skills", false, []string{d})
 		}
 	}
 	if cfg.on("enableAgentsUser") {
+		agent := filepath.Join(home, ".agent", "skills")
 		out = append(out, root{path: filepath.Join(home, ".agents", "skills"), source: "shared", everywhere: true},
-			root{path: filepath.Join(home, ".agent", "skills"), source: "user"})
+			root{path: agent, source: "user", words: agent})
 	}
-	project(".codex/skills", "project", false, dirs[:min(1, len(dirs))]) // never one above
+	if len(dirs) > 0 && !skillfile.Linked(dirs[0], ".codex/skills") { // the folder's own, never one above
+		out = append(out, root{path: filepath.Join(dirs[0], ".codex", "skills"), source: "project", words: ".codex/skills", here: true})
+	}
 	return out
+}
+
+// about is the line under each group of omp's skills
+// (model.Skills.About), from roots, so its skills.enable* settings show:
+// the project's walk stops at the repository's root, else below your
+// home folder, else at /.
+func about(folder string, cfg config) map[string]string {
+	walked, here := skillfile.Words{}, skillfile.Words{}
+	for _, r := range roots(folder, cfg) {
+		switch {
+		case r.source == "shared":
+		case r.here:
+			here.Add(r.source, r.words)
+		default:
+			walked.Add(r.source, r.words)
+		}
+	}
+	out := map[string]string{"project": skillfile.NoneHere(folder)}
+	if user := walked["user"]; len(user) > 0 {
+		out["user"] = "In every folder: skills in " + skillfile.And(user) + "."
+	}
+	dirs := walk(folder)
+	top := skillfile.Top(folder)
+	switch up, only := walked["project"], here["project"]; {
+	case len(up) == 0 && len(only) == 0:
+	case len(up) == 0 || len(dirs) == 1 && dirs[0] != top:
+		out["project"] = "In this folder only: " + skillfile.And(slices.Concat(up, only)) + "."
+	default:
+		line := "In this folder: " + skillfile.And(up) + " here and above it" + reach(dirs[len(dirs)-1], top)
+		if len(only) > 0 {
+			line += "; " + skillfile.And(only) + " here only"
+		}
+		out["project"] = line + "."
+	}
+	return out
+}
+
+// reach is how far up omp's walk went, last its last folder: the
+// repository's root, every folder above (outside git and your home
+// folder), or the one below your home folder it stopped at.
+func reach(last, top string) string {
+	switch last {
+	case top:
+		return ", up to the repository’s root"
+	case filepath.Dir(last):
+		return ""
+	}
+	return ", up to " + last
 }
 
 // List returns omp's skills in folder, the shared ones among them.
@@ -102,6 +158,7 @@ func (OMP) List(_ context.Context, folder string) (model.Skills, error) {
 	if err != nil {
 		out.NoSwitch = err.Error()
 	}
+	out.About = about(folder, cfg)
 	seen := map[string]bool{}
 	for _, r := range roots(folder, cfg) {
 		for _, f := range skillfile.List(r.path) {

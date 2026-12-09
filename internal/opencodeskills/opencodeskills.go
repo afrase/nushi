@@ -51,7 +51,8 @@ func configDir() string {
 type root struct {
 	path, source string
 	everywhere   bool
-	project      bool // in the folder or one above it, not yours
+	project      bool   // in the folder or one above it, not yours
+	words        string // how About names it (not a shared one's)
 }
 
 // same says a and b are one folder, however each is reached.
@@ -78,27 +79,49 @@ func roots(folder string) []root {
 		}
 	}
 	var out []root
-	project := func(source, yours string, rels ...string) {
+	project := func(source, yours, words string, rels ...string) {
 		for _, d := range dirs {
 			for _, rel := range rels {
 				if !same(filepath.Join(d, filepath.Dir(rel)), yours) && !skillfile.Linked(d, rel) {
-					out = append(out, root{path: filepath.Join(d, rel), source: source, project: true})
+					out = append(out, root{path: filepath.Join(d, rel), source: source, project: true, words: words + rel})
 				}
 			}
 		}
 	}
-	project("project", config, ".opencode/skills", ".opencode/skill")
-	out = append(out, root{path: filepath.Join(config, "skills"), source: "user"}, root{path: filepath.Join(config, "skill"), source: "user"})
-	project("shared", filepath.Join(home, ".agents"), ".agents/skills")
+	project("project", config, "", ".opencode/skills", ".opencode/skill")
+	words := skillfile.Yours(config, filepath.Join(home, ".config", "opencode"), "your OpenCode config folder")
+	out = append(out, root{path: filepath.Join(config, "skills"), source: "user", words: words},
+		root{path: filepath.Join(config, "skill"), source: "user", words: words})
+	project("shared", filepath.Join(home, ".agents"), "", ".agents/skills")
 	out = append(out, root{path: filepath.Join(home, ".agents", "skills"), source: "shared", everywhere: true})
-	project("project", filepath.Join(home, ".claude"), ".claude/skills")
-	return append(out, root{path: filepath.Join(home, ".claude", "skills"), source: "user"})
+	project("project", filepath.Join(home, ".claude"), "Claude’s ", ".claude/skills")
+	claude := filepath.Join(home, ".claude", "skills")
+	return append(out, root{path: claude, source: "user", words: "Claude’s " + claude})
+}
+
+// about is the line under each group of opencode's skills
+// (model.Skills.About), from roots: the project's are read up to /.
+func about(folder string) map[string]string {
+	w := skillfile.Words{}
+	for _, r := range roots(folder) {
+		if r.source != "shared" {
+			w.Add(r.source, r.words)
+		}
+	}
+	out := map[string]string{
+		"user":    "In every folder: skills in " + strings.Join(w["user"], ", and ") + ".",
+		"project": skillfile.NoneHere(folder),
+	}
+	if len(w["project"]) > 0 {
+		out["project"] = "In this folder: " + skillfile.And(w["project"]) + ", here and in every folder above it."
+	}
+	return out
 }
 
 // List returns opencode's skills in folder, the shared ones among them.
 func (OpenCode) List(_ context.Context, folder string) (model.Skills, error) {
-	out := model.Skills{ReadsShared: true}
 	folder = realpath.Of(folder)
+	out := model.Skills{ReadsShared: true, About: about(folder)}
 	docs, err := readGlobal()
 	if err != nil {
 		out.NoSwitch = err.Error()

@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/afrase/nushi/internal/freehand"
@@ -37,6 +38,7 @@ type Freehand struct{}
 type root struct {
 	path, source string
 	project      bool
+	words        string // how About names it (not a shared one's)
 }
 
 // roots are the skills folders Freehand reads for folder (a real path),
@@ -49,13 +51,46 @@ func roots(folder string) []root {
 	var out []root
 	for _, base := range bases {
 		if !skillfile.Linked(base, ".freehand/skills") {
-			out = append(out, root{path: filepath.Join(base, ".freehand", "skills"), source: "project", project: true})
+			out = append(out, root{path: filepath.Join(base, ".freehand", "skills"), source: "project", project: true,
+				words: ".freehand/skills"})
 		}
 		if !skillfile.Linked(base, ".agents/skills") {
 			out = append(out, root{path: filepath.Join(base, ".agents", "skills"), source: "shared", project: true})
 		}
 	}
-	return append(out, root{path: filepath.Join(freehand.Home(), "skills"), source: "user"})
+	yours := filepath.Join(freehand.Home(), "skills")
+	home, _ := os.UserHomeDir()
+	return append(out, root{path: yours, source: "user",
+		words: skillfile.Yours(yours, filepath.Join(home, ".freehand", "skills"), "your Freehand folder")})
+}
+
+// about is the line under each group of Freehand's skills
+// (model.Skills.About), from roots, for folder (a real path): the
+// project's are the folder's own and its repository root's, loaded once
+// Freehand trusts the folder (trust).
+func about(folder string, trust bool) map[string]string {
+	w := skillfile.Words{}
+	for _, r := range roots(folder) {
+		if r.source != "shared" {
+			w.Add(r.source, r.words)
+		}
+	}
+	out := map[string]string{
+		"user":    "In every folder: skills in " + skillfile.And(w["user"]) + ".",
+		"project": skillfile.NoneHere(folder),
+	}
+	once := ""
+	if !trust {
+		once = ", once Freehand trusts the folder"
+	}
+	switch top := skillfile.Top(folder); {
+	case len(w["project"]) == 0:
+	case top == "" || top == folder:
+		out["project"] = "In this folder only: " + skillfile.And(w["project"]) + once + "."
+	default:
+		out["project"] = "In this folder: " + skillfile.And(w["project"]) + " here and in the repository’s root" + once + "."
+	}
+	return out
 }
 
 // List returns Freehand's skills in folder, the shared ones among them;
@@ -67,6 +102,7 @@ func (Freehand) List(_ context.Context, folder string) (model.Skills, error) {
 	}
 	resolved := realpath.Of(folder)
 	trust := freehand.Trusts(resolved)
+	out.About = about(resolved, trust)
 	seen := map[string]bool{}
 	for _, r := range roots(resolved) {
 		for _, f := range skillfile.List(r.path) {

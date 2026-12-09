@@ -50,6 +50,7 @@ type root struct {
 	path, source string
 	project      bool // the project's: loads once the folder is trusted
 	everywhere   bool
+	words        string // how About names it (not a shared one's)
 }
 
 // roots are the skills folders Pi reads for folder, in its order.
@@ -57,7 +58,8 @@ func (k Skills) roots(folder string) []root {
 	home, _ := os.UserHomeDir()
 	out := []root{}
 	if !skillfile.Linked(folder, k.Folder+"/skills") {
-		out = append(out, root{path: filepath.Join(folder, k.Folder, "skills"), source: "project", project: true})
+		out = append(out, root{path: filepath.Join(folder, k.Folder, "skills"), source: "project", project: true,
+			words: k.Folder + "/skills"})
 	}
 	top := skillfile.Top(realpath.Of(folder))
 	for _, r := range skillfile.Roots(folder, walkTop(folder, top), ".agents/skills") {
@@ -65,9 +67,35 @@ func (k Skills) roots(folder string) []root {
 			out = append(out, root{path: r, source: "shared", project: true})
 		}
 	}
+	yours := filepath.Join(k.AgentDir(), "skills")
 	return append(out,
-		root{path: filepath.Join(k.AgentDir(), "skills"), source: "user"},
+		root{path: yours, source: "user",
+			words: skillfile.Yours(yours, filepath.Join(home, k.Folder, "agent", "skills"), k.Title+"’s agent folder")},
 		root{path: filepath.Join(home, ".agents", "skills"), source: "shared", everywhere: true})
+}
+
+// about is the line under each group of Pi's skills (model.Skills.About),
+// from roots: the project's are the folder's own, loaded once Pi trusts
+// the folder (trust).
+func (k Skills) about(folder string, trust bool) map[string]string {
+	w := skillfile.Words{}
+	for _, r := range k.roots(folder) {
+		if r.source != "shared" {
+			w.Add(r.source, r.words)
+		}
+	}
+	out := map[string]string{
+		"user":    "In every folder: skills in " + skillfile.And(w["user"]) + ".",
+		"project": skillfile.NoneHere(folder),
+	}
+	if len(w["project"]) > 0 {
+		once := ""
+		if !trust {
+			once = ", once " + k.Title + " trusts the folder"
+		}
+		out["project"] = "In this folder only: " + skillfile.And(w["project"]) + once + "."
+	}
+	return out
 }
 
 // walkTop is where the walk up from folder stops: its repository's root
@@ -136,6 +164,7 @@ func (k Skills) List(_ context.Context, folder string) (model.Skills, error) {
 		out.NoSwitch = err.Error()
 	}
 	trust := k.Trusts(folder)
+	out.About = k.about(folder, trust)
 	seen := map[string]bool{}
 	for _, r := range k.roots(folder) {
 		for _, f := range skillfile.List(r.path) {
