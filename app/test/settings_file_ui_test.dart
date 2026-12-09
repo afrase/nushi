@@ -144,6 +144,27 @@ void main() {
       );
       expectTextInside(tester, size.width);
       await render(tester, find.byType(NushiApp), 'settings_refused_$w');
+
+      // Fixed, then a folder in the file's place: why, with no line.
+      fake
+        ..settingsBrokenAt = null
+        ..settingsChanged();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      fake
+        ..settingsUnreadable = "it isn't a plain file"
+        ..settingsChanged();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "settings.json can't be read (it isn't a plain file), so the last "
+          'good settings are used',
+        ),
+        findsOneWidget,
+      );
+      expectTextInside(tester, size.width);
+      await render(tester, find.byType(NushiApp), 'settings_unreadable_$w');
       await closeView(tester, d);
     }, variant: onMac);
   }
