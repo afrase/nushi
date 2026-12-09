@@ -50,7 +50,7 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 - sumi gives a host what the list needs and nothing JSON's: the caret's rect as it changes (measured only while someone listens), `replaceRange` as one undo step, and the existing `passThrough` for the list's keys.
 - Where it departs from VS Code:
   - The picked row's description shows under the rows, always; VS Code's details pane sits beside the list and ⌃Space toggles it. A setting's description is a line, and a 330-point pane beside a 430-point list doesn't fit a 720-point window.
-  - A setting's row shows its default at its end, which VS Code leaves out: it says the type at a glance, as the brief asked.
+  - A setting's row shows its default at its end, which VS Code leaves out: it says the setting's type and default at a glance.
   - A list opened by hand that comes to match nothing says No suggestions rather than keeping its last rows.
   - Nothing from the file's own words in a comment or for a key Nushi doesn't know (VS Code's word-based fallback), no `[language]` keys (Nushi has none), nothing inside a setting's object or list, and no Alt+Esc.
   - The list is 430 by 12 rows, not resizable; the matching has no letter-swap grace.
