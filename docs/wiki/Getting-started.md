@@ -40,7 +40,7 @@ Without Homebrew, or on Linux, download a beta from the [Releases page](https://
 
 When a new version is out, a small card appears in the bottom right corner of the window (above the message box, if one is there).
 
-1. Click **Update**. The card says "Updating to Nushi…" while Homebrew downloads and installs it.
+1. Click **Update**. The button reads "Updating…" while Homebrew downloads and installs it.
 2. Nushi closes and opens again as the new version. Your chats keep running.
 
 If the card shows an error instead, click **Retry**. A new release can take a few minutes to reach Homebrew. To run the update in a terminal instead, click **Copy**. It copies the Homebrew command.

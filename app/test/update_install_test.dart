@@ -13,6 +13,7 @@ import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'one_spinner.dart';
 import 'update_fixtures.dart';
 
 // The update card's Update button (ADR 0109): the daemon's install as the
@@ -87,11 +88,13 @@ void main() {
         fake.emit(EventsResponse(update: found));
         await tester.pumpAndSettle();
         expect(toastButtons(tester), buttons, reason: kind);
-        // Updating: the line's and the button's (its words after one).
+        // Updating: the button's alone, before its words; the line's
+        // icon stays.
         expect(
           find.byType(Spinner),
-          kind == 'updating' ? findsNWidgets(2) : findsNothing,
+          kind == 'updating' ? findsOneWidget : findsNothing,
         );
+        expectOneSpinner(tester, updateToast, reason: kind);
         await expectLater(
           updateToast,
           matchesGoldenFile('goldens/update_toast_${kind}_$name.png'),
@@ -100,6 +103,47 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
   }
+
+  // The title line keeps its icon in every state, so its words start at
+  // one x and the line keeps its height: as the install starts, only the
+  // button's words and spinner change.
+  testWidgets("the title's words stay put in each state, one spinner "
+      'while it installs', (tester) async {
+    viewport(tester, const Size(360, 200));
+    var found = UpdateCheck();
+    final fake = updateDaemon(() => found);
+    final d = await fake.connect(tester);
+    await tester.pumpWidget(themed(Center(child: UpdateToast(d))));
+    Rect? icon;
+    double? left;
+    double? height;
+    for (final MapEntry(key: kind, value: (says, _)) in toastStates.entries) {
+      found = says;
+      fake.emit(EventsResponse(update: found));
+      await tester.pumpAndSettle();
+      final title = find.descendant(
+        of: updateToast,
+        matching: find.textContaining('Nushi 0.1.17'),
+      );
+      // From the card's corner: a failure's lines make it taller, and
+      // it's centred here.
+      final at = tester.getRect(updateToast).topLeft;
+      final line = tester.getRect(title).shift(-at);
+      final mark = tester
+          .getRect(
+            find.descendant(of: updateToast, matching: find.byType(Icon)).first,
+          )
+          .shift(-at);
+      icon ??= mark;
+      left ??= line.left;
+      height ??= line.height;
+      expect(mark, icon, reason: kind);
+      expect(line.left, left, reason: kind);
+      expect(line.height, height, reason: kind); // one line in each
+      expectOneSpinner(tester, updateToast, reason: kind);
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
 
   testWidgets('Update has the daemon install it, once: Updating… until '
       'Homebrew is through', (tester) async {
@@ -122,12 +166,14 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(fake.calls.whereType<InstallUpdateRequest>(), hasLength(1));
-    expect(find.text('Updating to Nushi 0.1.17…'), findsOneWidget);
-    // The line's spinner, and the button's before Updating….
+    expect(find.text('Installing Nushi 0.1.17.'), findsOneWidget);
+    // The button's spinner before Updating…, and no second one: the
+    // line says what it installs, its icon kept.
     expect(
       find.descendant(of: updateToast, matching: find.byType(Spinner)),
-      findsNWidgets(2),
+      findsOneWidget,
     );
+    expectOneSpinner(tester, updateToast, reason: 'updating');
     final busy = tester.widget<Button>(
       find.widgetWithText(Button, 'Updating…'),
     );

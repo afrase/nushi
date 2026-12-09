@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -187,18 +186,18 @@ class _UpdateToastState extends State<UpdateToast> {
           Row(
             spacing: 8,
             children: [
-              if (installing)
-                BusySpinner(size: 16, color: t.accent)
-              else
-                Icon(
-                  installed ? Icons.check_circle : Icons.arrow_circle_up,
-                  size: 16,
-                  color: installed ? t.done : t.accent,
-                ),
+              // Its icon stays while it installs: Updating… after its
+              // spinner on the button is the wait's one moving cue, and
+              // this line says what it installs, in words that stay put.
+              Icon(
+                installed ? Icons.check_circle : Icons.arrow_circle_up,
+                size: 16,
+                color: installed ? t.done : t.accent,
+              ),
               Expanded(
                 child: Text(
                   installing
-                      ? 'Updating to Nushi $version…'
+                      ? 'Installing Nushi $version.'
                       : installed
                       ? 'Nushi $version is installed.'
                       : 'Nushi $version is available.',
