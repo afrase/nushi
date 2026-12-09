@@ -179,6 +179,33 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a change the watch says while a save is answered is taken '
+      'in after it', (tester) async {
+    final fake = fakeWithSize();
+    final gate = Completer<void>();
+    fake.on((input) {
+      if (input is! SaveSettingsTextRequest) return null;
+      final answer = fake.answerSaveSettingsText(input);
+      fake.settingsChanged(); // the save's own
+      return gate.future.then((_) => answer);
+    });
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, ' ', column: 22);
+    await press(tester, LogicalKeyboardKey.keyS, cmd: true);
+    await tester.pump();
+    // Another editor's save just after, said before the save's answer.
+    fake
+      ..settingsText = '{\n  "terminal.fontSize": 18\n}\n'
+      ..settingsChanged();
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(jsonUnsaved, findsNothing);
+    expect(jsonText(d), '{\n  "terminal.fontSize": 18\n}\n');
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('the file is read only while the view shows, unless it has '
       'unsaved edits to keep', (tester) async {
     final fake = fakeWithSize();

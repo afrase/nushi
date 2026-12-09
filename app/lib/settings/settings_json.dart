@@ -278,7 +278,7 @@ final class SettingsJson extends ChangeNotifier {
     final bytes = utf8.encode(_hadBom ? '$_bom$raw' : raw);
     _saving = true;
     notifyListeners();
-    String? after; // the file's sum once saved, newer than any watch's
+    SettingsFile? after; // the file once saved
     var refused = false;
     try {
       final r = await daemon.client.saveSettingsText(
@@ -294,7 +294,7 @@ final class SettingsJson extends ChangeNotifier {
       _missing = false;
       changedOnDisk = false;
       c.markSaved(doc);
-      after = r.file.sha256;
+      after = r.file;
     } on ConnectException catch (e) {
       if (e.code != Code.aborted) rethrow;
       // Said on the view, with what to do: its effect. Compared text
@@ -310,8 +310,12 @@ final class SettingsJson extends ChangeNotifier {
         switch (after) {
           case null when !refused:
             _fileChanged();
-          case final sum? when sum != _base && !unsaved:
+          case final f? when f.sha256 != _base && !unsaved:
             unawaited(_read(into: c).catchError((Object _) {}));
+          case final f? when (link.value?.version ?? f.version) > f.version:
+            // The watch said a later change while the save was answered,
+            // which the view didn't look at then: looked at now.
+            _fileChanged();
           case _:
           // Saved as sent, a watch behind the save changing nothing; or
           // refused, the change on disk said until the watch's next word.
