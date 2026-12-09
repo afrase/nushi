@@ -126,10 +126,16 @@ void main() {
   });
 
   testWidgets('Link keeps its width while it reads Linking…, so Cancel '
-      'beside it stays put', (tester) async {
+      'beside it stays put; a second click or Enter meanwhile asks GitHub '
+      'once', (tester) async {
     final (fake, d) = await _open(tester);
     final held = Completer<GetGitHubPullResponse>();
-    fake.on((input) => input is GetGitHubPullRequest ? held.future : null);
+    var asked = 0;
+    fake.on((input) {
+      if (input is! GetGitHubPullRequest) return null;
+      asked++;
+      return held.future;
+    });
     await tester.enterText(find.byType(TextField), '12');
     final rest = tester.getRect(buttonLabeled('Link'));
     final cancel = tester.getRect(buttonLabeled('Cancel'));
@@ -139,10 +145,16 @@ void main() {
     expect(tester.getRect(buttonLabeled('Linking…')), rest);
     await render(tester, find.byType(Dialog), 'busy_link_pull_busy');
     expect(tester.getRect(buttonLabeled('Cancel')), cancel);
+    await tester.tap(buttonLabeled('Linking…'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(asked, 1);
+    expect(tester.getRect(buttonLabeled('Linking…')), rest);
     held.complete(
       GetGitHubPullResponse(pull: GitHubPull(item: item(12, 'Linked'))),
     );
     await tester.pumpAndSettle();
+    expect(_linked(fake)!.number, 12);
     await closeView(tester, d);
   });
 
@@ -152,8 +164,10 @@ void main() {
     await tester.enterText(find.byType(TextField), '12');
     await tester.tap(find.text('Link'));
     await tester.pumpAndSettle();
+    // In the dialog, and no toast besides.
     expect(find.textContaining('GitHub is unreachable'), findsOne);
     expect(find.text('Link'), findsOne); // not Linking… any more
+    expect(tester.getRect(buttonLabeled('Link')).width, greaterThan(0));
     expect(_linked(fake), isNull);
     await closeView(tester, d);
   });

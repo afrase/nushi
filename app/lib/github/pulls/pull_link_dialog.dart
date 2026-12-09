@@ -158,13 +158,16 @@ class _LinkPullState extends State<_LinkPull> {
     }
   }
 
-  void _submit() {
+  /// The link's run, for Link to wait on (ADR 0153); null when one
+  /// already runs (Enter, or a click, meanwhile) or the text names none.
+  Future<void>? _submit() {
+    if (_busy) return null;
     final ref = parsePullRef(_text.text, host: _host, repo: _repo);
     if (ref == null) {
       setState(() => _error = "That isn't a pull request's link or number.");
-      return;
+      return null;
     }
-    unawaited(_link(ref));
+    return _link(ref);
   }
 
   /// A pull request to pick: its number in its state's color, its title
