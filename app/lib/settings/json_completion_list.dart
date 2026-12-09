@@ -55,6 +55,10 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
   double? _x;
   int _session = -1;
 
+  /// Whether the caret's rect is measured after this opening's edit: one
+  /// that comes into view later gives [_x] then.
+  bool _laidOut = false;
+
   /// The side of the caret's line the list took this opening.
   final _side = _Side();
 
@@ -97,6 +101,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
     if (_c.session != _session) {
       _session = _c.session;
       _x = null;
+      _laidOut = false;
       _side.above = null;
       if (_scroll.hasClients) _scroll.jumpTo(0);
       // The caret's rect is measured after a frame; the one at hand may
@@ -105,6 +110,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
       final session = _session;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || session != _session || !_c.isOpen) return;
+        _laidOut = true;
         final caret = _c.controller.globalRectOfCaret();
         if (caret != null) setState(() => _x = caret.left);
       });
@@ -130,6 +136,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
       if (caret == null || overlay is! RenderBox || !overlay.hasSize) {
         return const SizedBox.shrink();
       }
+      if (_laidOut) _x ??= caret.left;
       final x = _x;
       if (x == null) return const SizedBox.shrink();
       final origin = overlay.localToGlobal(Offset.zero);

@@ -10,7 +10,7 @@ import 'package:nushi/controls/controls.dart' show Tap;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/settings.dart' show vimKeys;
-import 'package:sumi/sumi.dart' show CodeText;
+import 'package:sumi/sumi.dart' show CodeRange, CodeText;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -213,6 +213,34 @@ void main() {
     expect(_rows(tester), ['false', 'true']);
     (names, caret) = _namesAndCaret(tester, d);
     expect(names, closeTo(caret, 2), reason: 'after the colon');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('opened by hand with the caret out of view, it shows at '
+      'the caret once the caret is revealed', (tester) async {
+    final lines = [for (var i = 0; i < 80; i++) '  // line $i'].join('\n');
+    final fake = settingsFake()..settingsText = '{\n$lines\n  \n}\n';
+    final d = await _open(
+      tester,
+      fake: fake,
+      line: 81,
+      size: const Size(1700, 600),
+    );
+    final c = d.settingsFile.json.controller!;
+    final at = c.selection.primary.head;
+    c.reveal(const CodeRange.collapsed(0), at: 0);
+    await tester.pump();
+    await tester.pump();
+    expect(c.globalRectOfCaret(), isNull, reason: 'out of view');
+    await _key(tester, LogicalKeyboardKey.space, ctrl: true);
+    expect(_list, findsNothing, reason: 'open, waiting for the caret');
+    c.reveal(CodeRange.collapsed(at));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(_list, findsOne);
+    final (names, caret) = _namesAndCaret(tester, d);
+    expect(names, closeTo(caret, 2));
     await closeView(tester, d);
   }, variant: onMac);
 
