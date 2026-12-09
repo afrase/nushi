@@ -60,6 +60,7 @@ class FakeDaemon with Refusals implements Transport {
     // closes counts too.
     addTearDown(checkRefused);
     addTearDown(_settingsFile.clear);
+    addTearDown(() => _settingsText = null);
   }
 
   /// The daemon's chats: copies of its own, so one it adds (a fork, a new
@@ -103,14 +104,43 @@ class FakeDaemon with Refusals implements Transport {
   int _settingsVersion = 1;
   bool _settingsMade = false; // an edit made it, empty or not
 
+  /// The settings file's text as ReadSettingsText answers it: as a save
+  /// of the JSON view left it, or else [settingsValues] written out as
+  /// the daemon writes them; an EditSettings writes it from them again.
+  /// Kept as [settingsValues] are, for the test.
+  String get settingsText => _settingsText ?? _textOf(settingsValues);
+  set settingsText(String text) {
+    _settingsText = text;
+    _settingsMade = true;
+  }
+
+  /// The file's problems besides a syntax error or why it can't be read:
+  /// a warning, a key Nushi doesn't know, a value it can't take.
+  List<SettingsProblem> settingsProblems = [];
+
+  /// Each SaveSettingsText, in order.
+  final settingsSaves = <SaveSettingsTextRequest>[];
+
+  /// The line a saved text that doesn't read is broken on, as the
+  /// daemon would find it; a text that reads takes the values it holds.
+  int settingsBrokenLine = 3;
+
+  bool get _settingsMissing =>
+      settingsValues.isEmpty &&
+      settingsBrokenAt == null &&
+      settingsUnreadable == null &&
+      !_settingsMade;
+
+  /// The text's sum as the daemon says it: "" for no file.
+  String get settingsSum => _settingsMissing
+      ? ''
+      : sha256.convert(utf8.encode(settingsText)).toString();
+
   /// The settings file as the daemon would say it now.
   SettingsFile settingsFile() => SettingsFile(
     path: '/data/User/settings.json',
-    missing:
-        settingsValues.isEmpty &&
-        settingsBrokenAt == null &&
-        settingsUnreadable == null &&
-        !_settingsMade,
+    sha256: settingsSum,
+    missing: _settingsMissing,
     broken: settingsBrokenAt != null || settingsUnreadable != null,
     read: settingsRead,
     values: settingsRead ? settingsValues.entries : null,
@@ -124,6 +154,7 @@ class FakeDaemon with Refusals implements Transport {
         ),
       if (settingsUnreadable case final why?)
         SettingsProblem(kind: 'unreadable', reason: why),
+      ...settingsProblems,
     ],
   );
 
@@ -151,6 +182,7 @@ class FakeDaemon with Refusals implements Transport {
       );
     }
     _settingsMade = true;
+    _settingsText = null; // written from the values again
     var daemon = false;
     for (final e in r.edits) {
       if (e.ifMissing && settingsValues.containsKey(e.key)) continue;
@@ -164,6 +196,66 @@ class FakeDaemon with Refusals implements Transport {
     if (daemon) setSettings.add(settings.deepCopy());
     settingsChanged();
     return EditSettingsResponse(file: settingsFile());
+  }
+
+  /// What the fake's ReadSettingsText answers: the file's text, or why
+  /// it can't be read.
+  ReadSettingsTextResponse answerReadSettingsText() {
+    if (settingsUnreadable case final why?) {
+      throw ConnectException(Code.failedPrecondition, why);
+    }
+    return ReadSettingsTextResponse(
+      text: _settingsMissing ? null : utf8.encode(settingsText),
+      sha256: settingsSum,
+      missing: _settingsMissing,
+      path: '/data/User/settings.json',
+    );
+  }
+
+  /// What the fake's SaveSettingsText makes of [r]: refused (Aborted)
+  /// unless based on the text as it is; else the text kept, and its
+  /// values read as the daemon reads them, line comments taken out (a
+  /// text that doesn't read is broken on [settingsBrokenLine], its last
+  /// good values kept).
+  SaveSettingsTextResponse answerSaveSettingsText(SaveSettingsTextRequest r) {
+    if (settingsUnreadable case final why?) {
+      throw ConnectException(
+        Code.failedPrecondition,
+        "settings.json can't be read ($why), so it wasn't changed",
+      );
+    }
+    if (r.baseSha256 != settingsSum) {
+      throw ConnectException(
+        Code.aborted,
+        "settings.json changed since it was opened, so it wasn't saved",
+      );
+    }
+    final text = utf8.decode(r.text);
+    settingsText = text;
+    final plain = text
+        .replaceFirst('\uFEFF', '')
+        .split('\n')
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+    try {
+      final read = plain.trim().isEmpty
+          ? <String, Object?>{}
+          : jsonDecode(plain) as Map<String, Object?>;
+      settingsBrokenAt = null;
+      settingsValues
+        ..clear()
+        ..addAll({
+          for (final MapEntry(:key, :value) in read.entries)
+            key: jsonEncode(value),
+        });
+      for (final MapEntry(:key, :value) in settingsValues.entries) {
+        _daemonSetting(key, value);
+      }
+    } on FormatException {
+      settingsBrokenAt = settingsBrokenLine;
+    }
+    settingsChanged();
+    return SaveSettingsTextResponse(file: settingsFile());
   }
 
   /// Gives [settings] a daemon setting's edit; false for an app's.
@@ -466,6 +558,7 @@ class FakeDaemon with Refusals implements Transport {
     }
     if (input is SetSettingsRequest) setSettings.add(settings = input.settings);
     if (input is EditSettingsRequest) settingsEdits.add(input);
+    if (input is SaveSettingsTextRequest) settingsSaves.add(input);
     if (input is PinChatsRequest) _pin(input.chatIds);
     if (input is SetChatColorRequest) _color(input.chatId, input.color);
     if (input is PinMessageRequest) _pinMessage(input);
@@ -562,6 +655,8 @@ class FakeDaemon with Refusals implements Transport {
             ),
           GetSettingsRequest() => GetSettingsResponse(settings: settings),
           final EditSettingsRequest r => answerEditSettings(r),
+          ReadSettingsTextRequest() => answerReadSettingsText(),
+          final SaveSettingsTextRequest r => answerSaveSettingsText(r),
           GetChatRequest(:final chatId) => _snapshot(chatId),
           GetDiffRequest(:final folder, names: true) =>
             repositories.contains(folder)
@@ -1109,6 +1204,20 @@ class FakeDaemon with Refusals implements Transport {
 /// The test's settings file ([FakeDaemon.settingsValues]), emptied as
 /// each test ends.
 final _settingsFile = <String, String>{};
+
+/// The test's settings file's text as a save left it
+/// ([FakeDaemon.settingsText]), forgotten as each test ends.
+String? _settingsText;
+
+/// [values] written out as the daemon writes a file: one key a line.
+String _textOf(Map<String, String> values) {
+  if (values.isEmpty) return '{}\n';
+  final lines = [
+    for (final MapEntry(:key, :value) in values.entries)
+      '  ${jsonEncode(key)}: $value',
+  ];
+  return '{\n${lines.join(',\n')}\n}\n';
+}
 
 /// One events subscription on a [FakeDaemon]: what the app asked for, and
 /// whether its stream is still open (the app hasn't let it go and the

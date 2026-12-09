@@ -10,6 +10,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/file_settings.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_json.dart';
 
 /// The daemon's API with the settings file's calls (`WatchSettings`,
 /// `EditSettings`; ADR 0166): an older daemon keeps the app on `app.json`
@@ -53,6 +54,18 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// it was broken goes.
   Stream<void> get mended => _mended.stream;
   final _mended = StreamController<void>.broadcast();
+
+  /// The file's text in Settings' JSON view, kept while the app runs.
+  SettingsJson get json => _json ??= SettingsJson(this);
+  SettingsJson? _json;
+
+  /// Whether the JSON view shows: it lists the file's problems itself, so
+  /// a file newly broken isn't said in a toast over it.
+  bool jsonShows = false;
+
+  /// Whether the daemon, as last seen, has the file's text calls: the
+  /// JSON view and the rows' Show in settings.json.
+  bool get hasText => live && daemon.daemonApi >= settingsJsonApi;
 
   StreamSubscription<WatchSettingsResponse>? _watch;
   String? _refusedBy; // the daemon build that has no watch for it
@@ -109,7 +122,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     final was = value;
     value = file;
     if (file.broken && (was == null || !was.broken)) {
-      _say(_broken(file), broken: true);
+      if (!jsonShows) _say(_broken(file), broken: true);
     } else if (!file.broken && (was?.broken ?? false)) {
       _mended.add(null);
     }
@@ -310,6 +323,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
 
   void _dispose() {
     _disposed = true;
+    _json?.dispose();
     _fast?.cancel();
     _slow?.cancel();
     unawaited(_watch?.cancel());
