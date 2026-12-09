@@ -40,22 +40,6 @@ class GitHubChecks extends StatefulWidget {
 
 class _GitHubChecksState extends State<GitHubChecks> {
   bool _all = false;
-  bool _rerunning = false;
-
-  Future<void> _rerun(List<GitHubCheck> jobs) async {
-    setState(() => _rerunning = true);
-    await tryOrShow(
-      context,
-      () => rerunChecks(
-        context,
-        widget.daemon,
-        widget.pull.item.ref,
-        jobs,
-        onChanged: widget.onChanged,
-      ),
-    );
-    if (mounted) setState(() => _rerunning = false);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -117,12 +101,18 @@ class _GitHubChecksState extends State<GitHubChecks> {
                 Button(
                   label: 'Re-run $what',
                   runningLabel: 'Re-running…',
-                  running: _rerunning,
                   icon: Icons.sync,
                   tooltip:
                       "Re-run the $what jobs of these checks' workflow "
                       'runs on GitHub',
-                  onPressed: _rerunning ? null : () => _rerun(jobs),
+                  // Re-running… while it runs; a failure is a toast.
+                  onPressed: () => rerunChecks(
+                    context,
+                    widget.daemon,
+                    p.item.ref,
+                    jobs,
+                    onChanged: widget.onChanged,
+                  ),
                 ),
                 const SizedBox(width: 6),
               ],

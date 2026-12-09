@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/github_check_row.dart';
@@ -384,11 +386,18 @@ void main() {
   });
 
   testWidgets('the Checks tab: Re-run keeps its width while it reads '
-      'Re-running…', (tester) async {
+      'Re-running…, the buttons beside it staying put; a second press '
+      're-runs once; a failure is a toast, and it can go again', (
+    tester,
+  ) async {
     final held = Completer<RerunGitHubChecksResponse>();
+    var asked = 0;
     final fake = FakeDaemon([])
-      ..answer = (input) =>
-          input is RerunGitHubChecksRequest ? held.future : null;
+      ..answer = (input) {
+        if (input is! RerunGitHubChecksRequest) return null;
+        asked++;
+        return held.future;
+      };
     final d = await fake.connect(tester);
     viewport(tester, const Size(900, 1200));
     await tester.pumpWidget(
@@ -399,13 +408,28 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    List<Rect> buttons() => [
+      for (final b in find.byType(Button).evaluate())
+        tester.getRect(find.byWidget(b.widget)),
+    ];
     final rest = tester.getRect(buttonLabeled('Re-run failed'));
+    final all = buttons();
     await tester.tap(buttonLabeled('Re-run failed'));
     await tester.pump();
     expect(tester.getRect(buttonLabeled('Re-running…')), rest);
-    held.complete(RerunGitHubChecksResponse(runs: 1));
+    expect(buttons(), all);
+    await tester.tap(buttonLabeled('Re-running…'));
+    await tester.pump();
+    expect(asked, 1);
+    held.completeError(ConnectException(Code.unavailable, 'GitHub is down'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('GitHub is down'), findsOne, reason: 'a toast');
     expect(tester.getRect(buttonLabeled('Re-run failed')), rest);
+    expect(buttons(), all);
+    await tester.tap(buttonLabeled('Re-run failed'));
+    await tester.pump();
+    expect(asked, 2);
+    await tester.pump(const Duration(seconds: 10));
     d.dispose();
   });
 
