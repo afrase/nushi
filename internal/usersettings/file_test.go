@@ -104,7 +104,8 @@ func TestEditAsVSCodeReads(t *testing.T) {
 	for _, c := range []struct{ name, in, want string }{
 		{"empty", "", "{\n  \"vim.enable\": true\n}\n"},
 		{"comments alone", "// mine\n", "// mine\n{\n  \"vim.enable\": true\n}\n"},
-		{"a comment ending the file", "{\n  \"terminal.fontSize\": 13\n} // end", "{\n  \"terminal.fontSize\": 13,\n  \"vim.enable\": true\n} // end\n"},
+		{"a comment ending the file", "{\n  \"terminal.fontSize\": 13\n} // end", "{\n  \"terminal.fontSize\": 13,\n  \"vim.enable\": true\n} // end"},
+		{"comments alone, no line break", "// mine", "// mine\n{\n  \"vim.enable\": true\n}\n"},
 		{"a byte order mark", "\ufeff{\n  \"terminal.fontSize\": 13\n}\n", "\ufeff{\n  \"terminal.fontSize\": 13,\n  \"vim.enable\": true\n}\n"},
 	} {
 		path := filepath.Join(t.TempDir(), "settings.json")

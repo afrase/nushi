@@ -90,6 +90,11 @@ func EditCommented(path string, change func(map[string]json.RawMessage) error) (
 		if err != nil || bytes.Equal(out, text) {
 			return b, err // unchanged: left as it was
 		}
+		// The line break Commented put at the end alone is taken off
+		// again: a file with none keeps none.
+		if body := bytes.TrimPrefix(b, []byte(byteOrderMark)); len(text) == len(body)+1 {
+			out = bytes.TrimSuffix(out, []byte("\n"))
+		}
 		if bom {
 			out = append([]byte(byteOrderMark), out...)
 		}

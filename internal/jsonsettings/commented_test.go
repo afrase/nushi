@@ -59,6 +59,21 @@ func TestEditCommented(t *testing.T) {
 			"{\n  \"chats.fooBar\": [1,2,],\n  \"vim.enable\": false\n}\n", "vim.enable", "true",
 			"{\n  \"chats.fooBar\": [1,2,],\n  \"vim.enable\": true\n}\n",
 		},
+		{
+			"no final line break stays none",
+			"{\n  \"vim.enable\": false\n  // tail\n}", "vim.enable", "true",
+			"{\n  \"vim.enable\": true\n  // tail\n}",
+		},
+		{
+			"no final line break stays none, in CRLF lines",
+			"{\r\n\t\"vim.enable\": false,\r\n\t// tail\r\n}", "vim.enable", "",
+			"{\r\n\t// tail\r\n}",
+		},
+		{
+			"a line comment ending the file stays its last line",
+			"{\"vim.enable\": false} // mine", "vim.enable", "true",
+			"{\"vim.enable\": true} // mine",
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "settings.json")
