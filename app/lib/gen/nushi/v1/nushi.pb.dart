@@ -8779,8 +8779,9 @@ class SettingsProblem extends $pb.GeneratedMessage {
 
   /// "syntax" (nothing of the file read), "unreadable" (the file can't be
   /// read at all: a folder in its place, too large; no line), "unknown" (a
-  /// key Nushi doesn't know, kept) or "invalid" (a value its setting can't
-  /// take: its default is used).
+  /// key Nushi doesn't know, kept), "invalid" (a value its setting can't
+  /// take: its default is used) or "warning" (text JSON doesn't allow,
+  /// read anyway: a trailing comma).
   @$pb.TagNumber(4)
   $core.String get kind => $_getSZ(3);
   @$pb.TagNumber(4)

@@ -7066,8 +7066,9 @@ type SettingsProblem struct {
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// "syntax" (nothing of the file read), "unreadable" (the file can't be
 	// read at all: a folder in its place, too large; no line), "unknown" (a
-	// key Nushi doesn't know, kept) or "invalid" (a value its setting can't
-	// take: its default is used).
+	// key Nushi doesn't know, kept), "invalid" (a value its setting can't
+	// take: its default is used) or "warning" (text JSON doesn't allow,
+	// read anyway: a trailing comma).
 	Kind          string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

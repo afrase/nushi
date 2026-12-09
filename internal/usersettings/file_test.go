@@ -36,9 +36,22 @@ func TestParse(t *testing.T) {
 		{Line: 5, Key: "chats.fooBar", Kind: Unknown, Reason: "Nushi doesn't know chats.fooBar; kept as written"},
 		{Line: 6, Key: "terminal.fontSize", Kind: Invalid, Reason: "terminal.fontSize is there twice, also on line 4; this one is used"},
 		{Line: 6, Key: "terminal.fontSize", Kind: Invalid, Reason: "terminal.fontSize is a number from 10 to 20; its default is used"},
+		{Line: 7, Kind: Warning, Reason: trailing},
 	}
 	if !reflect.DeepEqual(text.Problems, wantProblems) {
 		t.Errorf("problems\n%+v\nwant\n%+v", text.Problems, wantProblems)
+	}
+}
+
+const trailing = "a comma after the last item, which JSON doesn't allow; it's read as if it weren't there"
+
+// A trailing comma, at any depth, is read and warned of on its line, as
+// VS Code warns of it.
+func TestParseTrailingCommas(t *testing.T) {
+	text := Parse([]byte("{\n  \"github.reviewBots.logins\": [\n    \"review-bot\",\n    \"lint-bot\", // mine\n  ],\n  \"github.replyCardAsks\": {\"check\": \"Fix it.\",}\n}\n"))
+	want := []Problem{{Line: 4, Kind: Warning, Reason: trailing}, {Line: 6, Kind: Warning, Reason: trailing}}
+	if text.Broken || len(text.Values) != 2 || !reflect.DeepEqual(text.Problems, want) {
+		t.Errorf("%+v", text)
 	}
 }
 

@@ -30,6 +30,9 @@ const (
 	// Invalid is a value its setting can't take: that setting is its
 	// default meanwhile.
 	Invalid = "invalid"
+	// Warning is text JSON doesn't allow that is read anyway, as VS Code
+	// warns of it: a trailing comma. Nothing of the file is lost.
+	Warning = "warning"
 	// Unreadable is a file that is there but can't be read at all (a
 	// folder in its place, too large, no permission): as with a syntax
 	// error, the last good read stands. It has no line.
@@ -82,6 +85,7 @@ func Parse(b []byte) Text {
 	if !ok {
 		return t.broken(lineOf(b, root.StartOffset), "the settings go in an object, between { and }")
 	}
+	t.Problems = trailingCommas(b, &root, nil)
 	root.Standardize() // comments and trailing commas blanked: offsets kept
 	std := root.Pack()
 	seen := map[string]int{}
@@ -116,7 +120,37 @@ func Parse(b []byte) Text {
 			t.Values[id] = out.Bytes()
 		}
 	}
+	slices.SortStableFunc(t.Problems, func(a, b Problem) int { return a.Line - b.Line })
 	return t
+}
+
+// trailingCommas adds to problems a warning for each comma after the
+// last member of an object or the last item of a list in v, at any
+// depth, on the comma's line.
+func trailingCommas(b []byte, v *hujson.Value, problems []Problem) []Problem {
+	var last *hujson.Value
+	switch c := v.Value.(type) {
+	case *hujson.Object:
+		for i := range c.Members {
+			problems = trailingCommas(b, &c.Members[i].Value, problems)
+		}
+		if n := len(c.Members); n > 0 {
+			last = &c.Members[n-1].Value
+		}
+	case *hujson.Array:
+		for i := range c.Elements {
+			problems = trailingCommas(b, &c.Elements[i], problems)
+		}
+		if n := len(c.Elements); n > 0 {
+			last = &c.Elements[n-1]
+		}
+	}
+	// hujson keeps a trailing comma as extras after the last value.
+	if last != nil && last.AfterExtra != nil {
+		problems = append(problems, Problem{Line: lineOf(b, last.EndOffset+len(last.AfterExtra)), Kind: Warning,
+			Reason: "a comma after the last item, which JSON doesn't allow; it's read as if it weren't there"})
+	}
+	return problems
 }
 
 // broken is t with nothing read: the text has a syntax error on line.
