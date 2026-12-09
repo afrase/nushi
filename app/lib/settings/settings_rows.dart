@@ -400,15 +400,16 @@ class SettingsRow extends StatelessWidget {
         if (more == null)
           name
         else
-          // The pill after the label, its room kept while it's away, so
-          // the label wraps alike with it and without it (a long label in
-          // a narrow window) and the row keeps its height as it comes and
-          // goes: the control beside it never moves as it's pressed.
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          // The pill after the label, or under it where the words' column
+          // is too narrow for both, its room kept while it's away: laid
+          // out alike with it and without it (a long label in a narrow
+          // window), the row keeps its height as it comes and goes, so
+          // the control beside it never moves as it's pressed.
+          Wrap(
             spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Flexible(child: name),
+              name,
               // As tall as the label's line, the pill reaching into the
               // row's padding.
               Align(
