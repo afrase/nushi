@@ -309,10 +309,9 @@ void main() {
     await closeView(tester, g);
   }, variant: onMac);
 
-  testWidgets("the GitHub view's bar Refresh on a page waits on the page's "
-      'ask: the button is busy while it runs, as every press shows itself', (
-    tester,
-  ) async {
+  testWidgets("the GitHub view's bar Refresh on a page asks for the page: "
+      "the page's line says it's refreshing while it runs, the button not "
+      'spinning as well', (tester) async {
     Completer<GetGitHubPullResponse>? hang;
     final (_, g) = await gh.openView(
       tester,
@@ -328,21 +327,24 @@ void main() {
       ),
       matching: find.byType(IconTap),
     );
+    Finder pageSays(String text) => find.descendant(
+      of: find.byKey(const ValueKey('pull-kept')),
+      matching: find.text(text),
+      matchRoot: true,
+    );
     await tester.tap(refresh);
     await tester.pump(Waits.loading * 2);
+    expect(pageSays('Updated just now, refreshing'), findsOne);
     expect(
       find.descendant(of: refresh, matching: find.byType(Spinner)),
-      findsOne,
+      findsNothing,
     );
     hang = null;
     answer.complete(GetGitHubPullResponse(pull: gh.pull()));
     await tester.pumpAndSettle();
     await tester.pump(Waits.refreshShown); // the Refresh's least time
     await tester.pump();
-    expect(
-      find.descendant(of: refresh, matching: find.byType(Spinner)),
-      findsNothing,
-    );
+    expect(pageSays('Updated just now'), findsOne);
     await closeView(tester, g);
   }, variant: onMac);
 

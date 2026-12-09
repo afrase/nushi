@@ -94,9 +94,12 @@ final class Freshness {
     _changed();
     unawaited(
       Future.sync(ask)
-          .then<void>((_) {}, onError: (Object _) {
-            // The holder's ask says its own error.
-          })
+          .then<void>(
+            (_) {},
+            onError: (Object _) {
+              // The holder's ask says its own error.
+            },
+          )
           .whenComplete(() {
             answered = true;
             end();
@@ -118,11 +121,13 @@ final class Freshness {
   /// The line ([updatedLine]): a list and Jira's issue say only a copy
   /// kept or a failure; with [always] (a page read from GitHub) every
   /// time it was read.
-  String? line({bool always = false}) => updatedLine(
-    always || failed ? readAt : keptAt,
-    loading: busy,
-    failed: failed,
-  );
+  String? line({bool always = false}) {
+    final at = always || failed ? readAt : keptAt;
+    // A current one asked again says no time, only that it's asked: not
+    // "Loading…" over what shows.
+    if (at == null && busy && readAt != null) return refreshingAlone;
+    return updatedLine(at, loading: busy, failed: failed);
+  }
 
   /// [line] as it shows ([updatedText]), or null with none: [short] (a
   /// narrow bar) says only "Couldn't refresh"; [why] (the error) on hover
@@ -151,8 +156,8 @@ final class Freshness {
 
 /// The Refresh of the page that shows over a view's list (a pull
 /// request's, an issue's), lent to the view's bar and ⌘R while it shows:
-/// the bar's button waits on the page's ask, as the page's own line says
-/// it (ADR 0153), rather than reloading the list hidden behind it.
+/// they ask for the page, its own line saying so (ADR 0153), rather than
+/// reloading the list hidden behind it.
 final class PageRefresh {
   Future<void> Function()? _run;
 

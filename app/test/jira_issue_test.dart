@@ -359,22 +359,26 @@ void main() {
   });
 
   testWidgets('Refresh says it works for Waits.refreshShown at least, '
-      'though Jira answers at once', (tester) async {
+      'though Jira answers at once: its line, not a second spinner on the '
+      'button', (tester) async {
     final (_, d, _) = await _open(tester);
-    Finder spinning() => find.descendant(
+    Finder buttonSpinning() => find.descendant(
       of: find.ancestor(
         of: find.byTooltip('Refresh'),
         matching: find.byType(IconTap),
       ),
       matching: find.byType(Spinner),
     );
+    expect(find.text('Refreshing…'), findsNothing); // current: no line
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pump(Waits.loading);
-    expect(spinning(), findsOne);
+    expect(find.text('Refreshing…'), findsOne);
+    expect(find.text('Loading…'), findsNothing); // the issue shows
+    expect(buttonSpinning(), findsNothing);
     await tester.pump(Waits.refreshShown - Waits.loading * 2);
-    expect(spinning(), findsOne);
+    expect(find.text('Refreshing…'), findsOne);
     await tester.pump(Waits.loading * 2);
-    expect(spinning(), findsNothing);
+    expect(find.text('Refreshing…'), findsNothing);
     await closeView(tester, d);
   });
 

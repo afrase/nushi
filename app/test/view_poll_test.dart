@@ -9,6 +9,7 @@ import 'package:nushi/jira/jira_view.dart';
 import 'package:nushi/jira/jira_view_parts.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart' show loadFonts;
@@ -235,15 +236,25 @@ void main() {
       final at = tester.getCenter(refresh(bar));
       await tester.tapAt(at);
       await tester.pump(Waits.refreshShown ~/ 2);
-      await tester.tapAt(at); // its spinner shows in the icon's place
+      await tester.tapAt(at);
       await tester.pump();
+      // The rows show: the line says it's refreshing, not "Loading…", and
+      // the button doesn't spin as well.
       expect(
-        find.descendant(of: find.byType(bar), matching: find.text('Loading…')),
+        find.descendant(
+          of: find.byType(bar),
+          matching: find.text('Refreshing…'),
+        ),
         findsOne,
+      );
+      expect(find.text('Loading…'), findsNothing);
+      expect(
+        find.descendant(of: find.byType(bar), matching: find.byType(Spinner)),
+        findsOne, // the line's
       );
       await tester.pump(Waits.refreshShown ~/ 2);
       await tester.pump();
-      expect(find.text('Loading…'), findsNothing);
+      expect(find.text('Refreshing…'), findsNothing);
       expect(asked(), before + 1);
     }
 

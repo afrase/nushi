@@ -188,11 +188,9 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
         ],
       ),
     );
-    // Only a copy kept or a failure has a line: an answer that's current
-    // says nothing (ADR 0046).
-    final kept = _fresh.keptAt != null || _fresh.failed
-        ? _fresh.lineText(context, why: _error)
-        : null;
+    // Only a copy kept, a failure or a Refresh under way has a line: an
+    // answer that's current says nothing (ADR 0046).
+    final kept = _fresh.lineText(context, why: _error);
     return CopySelectionArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
@@ -400,7 +398,12 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
           ),
         ),
         const SizedBox(width: 6),
-        IconTap(Icons.refresh, tooltip: 'Refresh', onTap: _refresh),
+        IconTap(
+          Icons.refresh,
+          tooltip: 'Refresh',
+          // design: the issue's line says it's asked, so no spinner here
+          onTap: () => unawaited(_refresh()),
+        ),
         IconTap(
           Icons.open_in_new,
           tooltip: 'Open in the browser',

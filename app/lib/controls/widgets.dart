@@ -399,6 +399,10 @@ const refreshingWords = ', refreshing';
 /// What [updatedLine] says while it's asked with nothing kept.
 const loadingWords = 'Loading…';
 
+/// What a line that says no time of a current thing (a list's, Jira's
+/// issue's) says while it's asked again (`Freshness.line`).
+const refreshingAlone = 'Refreshing…';
+
 /// How a failed refresh's line starts, all a narrow bar says of it.
 const couldNotRefresh = "Couldn't refresh";
 
@@ -422,7 +426,9 @@ Widget updatedText(
   final theme = NushiTheme.of(context);
   final t = theme.t;
   if (!failed) {
-    if (line == loadingWords || line.endsWith(refreshingWords)) {
+    if (line == loadingWords ||
+        line == refreshingAlone ||
+        line.endsWith(refreshingWords)) {
       return BusyWords(line, key: key, size: size);
     }
     return Text(

@@ -121,8 +121,9 @@ class JiraBar extends StatelessWidget {
   final Freshness fresh;
   final void Function(String? id) onSite;
 
-  /// Refresh: its Future is the ask the line says (ADR 0153).
-  final Future<void> Function() onRefresh;
+  /// Refresh: the line (the list's, or the open issue's) says it's
+  /// asked, so the button doesn't wait on it as well (ADR 0153).
+  final VoidCallback onRefresh;
   final VoidCallback onClose;
 
   @override

@@ -76,9 +76,9 @@ class GitHubBar extends StatelessWidget {
   final ValueChanged<String> onHost;
   final ValueChanged<bool> onKnown;
 
-  /// Refresh: its Future is the ask the line says, the page's or the
-  /// inbox's (ADR 0153).
-  final Future<void> Function() onRefresh;
+  /// Refresh: the line (the inbox's, or the open page's) says it's asked,
+  /// so the button doesn't wait on it as well (ADR 0153).
+  final VoidCallback onRefresh;
   final VoidCallback onClose;
 
   @override

@@ -493,7 +493,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
               });
               unawaited(_load());
             },
-            onRefresh: _refresh,
+            onRefresh: () => unawaited(_refresh()),
             onClose: widget.daemon.back,
           ),
           const BarsRow(),

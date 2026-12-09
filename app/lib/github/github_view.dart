@@ -383,7 +383,7 @@ class _GitHubViewState extends State<GitHubView>
               setState(() => githubKnownRepos.value = known);
               unawaited(_load());
             },
-            onRefresh: _refresh,
+            onRefresh: () => unawaited(_refresh()),
             onClose: widget.daemon.back,
           ),
           const BarsRow(),

@@ -9,11 +9,18 @@ import 'harness.dart';
 void main() {
   final minutesAgo = fixtureNow.subtract(const Duration(minutes: 3));
 
-  test('an answer is current: a list says nothing, a page says when', () {
+  test('an answer is current: a list says nothing, a page says when; '
+      'asked again, a list says only that', () {
     final f = Freshness(() {})..ok();
     expect(f.okAt, fixtureNow);
     expect(f.line(), isNull);
     expect(f.line(always: true), 'Updated just now');
+    // Asked again: the list says it's refreshing, not "Loading…" over it.
+    f.asking = true;
+    expect(f.line(), 'Refreshing…');
+    expect(f.line(always: true), 'Updated just now, refreshing');
+    expect(Freshness(() {}).line(), isNull);
+    expect((Freshness(() {})..asking = true).line(), 'Loading…');
   });
 
   test('a copy kept from before says when it was read, until an answer', () {
@@ -118,9 +125,7 @@ void main() {
   });
 
   testWidgets('a hold ended early leaves nothing waiting: its ask ending '
-      "later redraws nothing and ends no later Refresh's hold", (
-    tester,
-  ) async {
+      "later redraws nothing and ends no later Refresh's hold", (tester) async {
     var redrawn = 0;
     final f = Freshness(() => redrawn++);
     final first = Completer<void>();
