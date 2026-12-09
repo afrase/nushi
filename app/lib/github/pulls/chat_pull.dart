@@ -95,12 +95,16 @@ class ChatPull extends ChangeNotifier {
   final Map<String, LivePull> live = {};
   Future<void>? _underWay;
 
-  /// The ask under way; the tab's line says it ([fresh]'s asking).
+  /// The ask under way; the tab's line says it ([fresh]'s asking), unless
+  /// it's a change's ([again]'s said), which its control says.
   Future<void>? get _asking => _underWay;
   set _asking(Future<void>? a) {
     _underWay = a;
-    fresh.asking = a != null;
+    fresh.asking = a != null && _said;
   }
+
+  /// Whether the tab's line says the ask under way.
+  bool _said = true;
 
   DateTime? _asked;
   int _rechecks = 0;
@@ -378,11 +382,12 @@ class ChatPull extends ChangeNotifier {
   /// links what it finds), its rows' items, then for the one the tab shows
   /// whole while it does; one ask at a time, and with [again] false none
   /// within 10 s of the last. [polled] (the timer's) asks only what nothing
-  /// else does (ADR 0140).
+  /// else does (ADR 0140). Not [said], the tab's line doesn't say it.
   Future<void> refresh({
     bool quiet = false,
     bool again = true,
     bool polled = false,
+    bool said = true,
   }) {
     final asked = _asked;
     if (_asking case final a?) return a;
@@ -392,7 +397,9 @@ class ChatPull extends ChangeNotifier {
       return Future.value();
     }
     _started();
+    _said = said;
     return _asking = _ask(quiet, polled: polled).whenComplete(() {
+      _said = true;
       _asking = null;
       _asked = clock();
       _schedule();
@@ -406,10 +413,11 @@ class ChatPull extends ChangeNotifier {
   void _started() => scheduleMicrotask(notifyListeners);
 
   /// Asks again after a change made here: an ask under way may have started
-  /// before it, so another follows that one.
-  Future<void> again() async {
+  /// before it, so another follows that one. Not [said]: the control that
+  /// made the change waits on it and says so, so the tab's line doesn't.
+  Future<void> again({bool said = true}) async {
     if (asking) await refresh();
-    await refresh();
+    await refresh(said: said);
   }
 
   Future<void> _ask(bool quiet, {bool polled = false}) async {

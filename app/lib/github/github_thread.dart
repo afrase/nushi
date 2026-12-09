@@ -17,8 +17,8 @@ import 'package:nushi/theme/theme.dart';
 String threadDraft(GitHubRef ref, GitHubThread x) =>
     githubDraft(ref, 'thread ${x.id}');
 
-/// Thread [thread]'s reply box: posts the reply, then [onClose]s and asks
-/// for the pull request again ([onChanged]); Cancel [onClose]s.
+/// Thread [thread]'s reply box: posts the reply, asks for the pull
+/// request again ([onChanged]), then [onClose]s; Cancel [onClose]s.
 class ThreadReplyBox extends StatelessWidget {
   const new({
     required this.daemon,
@@ -48,8 +48,10 @@ class ThreadReplyBox extends StatelessWidget {
       await daemon.client.replyGitHubThread(
         ReplyGitHubThreadRequest(host: ref.host, thread: thread.id, body: text),
       );
-      if (context.mounted) onClose();
+      // Posting… holds until the reply shows in the thread, the one cue
+      // of the wait (the page's line stays still for it), then it closes.
       await onChanged();
+      if (context.mounted) onClose();
     },
   );
 }

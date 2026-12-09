@@ -85,10 +85,11 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
   /// reload after a post) is dropped.
   int _asked = 0;
 
-  Future<void> _load({bool quiet = false}) async {
+  Future<void> _load({bool quiet = false, bool said = true}) async {
     final n = ++_asked;
-    // Its line says so (", refreshing"); true already as it opens.
-    if (!_fresh.asking) setState(() => _fresh.asking = true);
+    // Its line says so (", refreshing"); true already as it opens. Not
+    // [said]: the control that asked says it.
+    if (said && !_fresh.asking) setState(() => _fresh.asking = true);
     try {
       final r = await widget.daemon.client.getGitHubIssue(
         GetGitHubIssueRequest(ref: widget.ref, quiet: quiet),
@@ -244,7 +245,8 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
                   body: text,
                 ),
               );
-              await _load();
+              // Posting… holds until it shows: the line stays still.
+              await _load(said: false);
             },
           ),
         ],

@@ -192,21 +192,23 @@ class _GitHubPullPaneState extends State<GitHubPullPane> {
   }
 
   /// Asks for the pull request again (it changed here): the chat's, or
-  /// the pane's own.
+  /// the pane's own. The line stays still: the control pressed (Disabling…,
+  /// Posting…, a busy Merge) waits on it, and one moving cue says a wait.
   Future<void> _refresh() async {
     final s = widget.source;
-    if (s == null) return await _load();
-    await s.again();
+    if (s == null) return await _load(said: false);
+    await s.again(said: false);
   }
 
   /// The newest [_load]'s number: an older answer (a poll overtaken by the
   /// reload after a merge or a post) is dropped.
   int _asked = 0;
 
-  Future<void> _load({bool quiet = false}) async {
+  Future<void> _load({bool quiet = false, bool said = true}) async {
     final n = ++_asked;
-    // Its line says so (", refreshing"); true already as it opens.
-    if (!_fresh.asking) setState(() => _fresh.asking = true);
+    // Its line says so (", refreshing"); true already as it opens. Not
+    // [said]: the control that asked says it.
+    if (said && !_fresh.asking) setState(() => _fresh.asking = true);
     try {
       final r = await widget.daemon.client.getGitHubPull(
         GetGitHubPullRequest(ref: widget.ref, quiet: quiet),
