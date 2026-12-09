@@ -12,6 +12,7 @@ import 'package:nushi/editor/whitespace_marks.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/window/place.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:sumi/sumi.dart' show CodeText;
@@ -259,7 +260,7 @@ void main() {
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     final toggle = find.descendant(
-      of: find.ancestor(of: row, matching: find.byType(Row)).first,
+      of: find.ancestor(of: row, matching: find.byType(SettingsRow)).first,
       matching: find.byType(GestureDetector),
     );
     await tester.tap(toggle.last);

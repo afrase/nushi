@@ -10,6 +10,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/markdown/markdown.dart';
 import 'package:nushi/preview/preview_entry.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_rows.dart';
 
 import 'browser_fixture.dart';
 import 'fake_daemon.dart';
@@ -200,7 +201,7 @@ void main() {
     expect(linksInBrowserTab.value, isTrue);
     final row = find.ancestor(
       of: find.text('Open local links in built-in browser'),
-      matching: find.byType(Row),
+      matching: find.byType(SettingsRow),
     );
     await tester.tap(
       find.descendant(of: row.first, matching: find.byType(Toggle)).first,

@@ -12,6 +12,7 @@ import 'package:nushi/settings/settings.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 import 'settings_harness.dart';
+import 'shown_source.dart' show flushWork;
 
 /// The pages whose rows the file keeps.
 const List<SettingsSection> _pages = [
@@ -93,6 +94,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.json, isTrue);
     expect(d.settingsOpen?.key, 'chats.enterStartsNewLine');
+    await flushWork(tester);
+    // The caret on the setting's line, at its quote.
+    final c = d.settingsFile.json.controller!;
+    expect(c.document.text, contains('"chats.enterStartsNewLine": true'));
+    expect((c.place.line, c.place.column), (1, 2));
     d.openSettings(section: SettingsSection.general);
     await tester.pumpAndSettle();
 
