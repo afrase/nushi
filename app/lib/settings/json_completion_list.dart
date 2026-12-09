@@ -55,6 +55,9 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
   double? _x;
   int _session = -1;
 
+  /// The side of the caret's line the list took this opening.
+  final _side = _Side();
+
   JsonCompletions get _c => widget.completions;
 
   @override
@@ -94,6 +97,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
     if (_c.session != _session) {
       _session = _c.session;
       _x = null;
+      _side.above = null;
       if (_scroll.hasClients) _scroll.jumpTo(0);
       // The caret's rect is measured after a frame; the one at hand may
       // be from before the edit that opened the list (a pick's key, a
@@ -133,6 +137,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
         delegate: _Place(
           caret: caret.shift(-origin),
           left: x - origin.dx - _textInset,
+          side: _side,
         ),
         child: TapRegion(
           onTapOutside: (_) => _c.close(),
@@ -177,13 +182,23 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
   );
 }
 
+/// Which side of the caret's line the list is on, for one opening: kept
+/// as filtering shrinks or grows it, as VS Code's suggest widget keeps
+/// it, so only its edge away from the line moves.
+final class _Side {
+  bool? above;
+}
+
 /// The list under [caret], or over it when the room under it is short
-/// and there's more above; [left] kept inside the window.
+/// and there's more above; on the side it opened on after that, unless
+/// it no longer fits there and does on the other; [left] kept inside the
+/// window.
 class _Place extends SingleChildLayoutDelegate {
-  new({required this.caret, required this.left});
+  new({required this.caret, required this.left, required this.side});
 
   final Rect caret;
   final double left;
+  final _Side side;
 
   static const double _m = JsonCompletionFloat.margin;
   static const double _g = JsonCompletionFloat.gap;
@@ -206,7 +221,12 @@ class _Place extends SingleChildLayoutDelegate {
   Offset getPositionForChild(Size size, Size child) {
     final below = size.height - caret.bottom - _g - _m;
     final above = caret.top - _g - _m;
-    final over = child.height > below && above > below;
+    final fitsBelow = child.height <= below;
+    final fitsAbove = child.height <= above;
+    var over = side.above ?? (!fitsBelow && above > below);
+    if (over && !fitsAbove && fitsBelow) over = false;
+    if (!over && !fitsBelow && fitsAbove) over = true;
+    side.above = over;
     final y = over ? caret.top - _g - child.height : caret.bottom + _g;
     final x = left.clamp(_m, max(_m, size.width - child.width - _m)).toDouble();
     return Offset(x, y);

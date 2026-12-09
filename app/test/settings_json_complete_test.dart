@@ -421,8 +421,10 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('near the window bottom it opens over the line; at the right '
-      'edge it stays in the window', (tester) async {
+  testWidgets('near the window bottom it opens over the line and stays '
+      'there as it narrows; at the right edge it stays in the window', (
+    tester,
+  ) async {
     final lines = [for (var i = 0; i < 40; i++) '  // line $i'].join('\n');
     final fake = settingsFake()
       ..settingsText =
@@ -443,6 +445,13 @@ void main() {
     expect(box.left, greaterThanOrEqualTo(8));
     expect(box.top, greaterThanOrEqualTo(8));
     expectTextInside(tester, 720);
+    // Filtered down to rows that would fit under the line: it stays over
+    // it, its bottom edge put.
+    await _type(tester, 'turnF');
+    expect(_rows(tester).length, lessThan(4));
+    final small = tester.getRect(_list);
+    final now = d.settingsFile.json.controller!.globalRectOfCaret()!;
+    expect(small.bottom, closeTo(now.top - 2, 0.5), reason: 'kept over it');
     await closeView(tester, d);
   }, variant: onMac);
 }
