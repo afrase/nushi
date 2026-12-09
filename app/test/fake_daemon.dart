@@ -152,11 +152,7 @@ class FakeDaemon with Refusals implements Transport {
     version: Int64(_settingsVersion),
     problems: [
       if (settingsBrokenAt case final line?)
-        SettingsProblem(
-          line: line,
-          kind: 'syntax',
-          reason: settingsBrokenWhy,
-        ),
+        SettingsProblem(line: line, kind: 'syntax', reason: settingsBrokenWhy),
       if (settingsUnreadable case final why?)
         SettingsProblem(kind: 'unreadable', reason: why),
       ...settingsProblems,

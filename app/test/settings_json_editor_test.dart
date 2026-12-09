@@ -1,8 +1,7 @@
 // Settings' JSON view's editor is the Files pane's (ADR 0166): its
 // right-click menu, ⌘F's find, ⌃G's Go to line, and Esc closing its menu
 // before Settings.
-import 'package:flutter/gestures.dart'
-    show PointerDeviceKind, kSecondaryButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/menu.dart';

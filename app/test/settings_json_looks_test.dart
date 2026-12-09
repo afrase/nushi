@@ -1,8 +1,7 @@
 // How Settings' JSON view and the rows' marks look (ADR 0166): goldens
 // of the new parts in both themes, and renders of every state at 1700
 // and 720 wide (`make renders TEST=test/settings_json_looks_test.dart`).
-import 'package:flutter/gestures.dart'
-    show PointerDeviceKind, kSecondaryButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/transcript_find.dart' show FindBar;
