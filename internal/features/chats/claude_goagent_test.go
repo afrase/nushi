@@ -51,6 +51,7 @@ func readReplays(t *testing.T, dir string) *replays {
 	t.Helper()
 	r := &replays{}
 	adapter := adapterRecording(t, dir)
+	asked := false // the recording's agent asked claude its window before each prompt
 	for n := 1; ; n++ {
 		name := "cli.jsonl"
 		if n > 1 {
@@ -64,11 +65,14 @@ func readReplays(t *testing.T, dir string) *replays {
 		c, err := claudetest.ReadCassette(f)
 		_ = f.Close()
 		testcheck.NoErr(t, err)
+		if n == 1 {
+			asked = asksWindow(c.Frames)
+		}
 		// The Go agent asks claude for a title after a turn, on a
 		// goroutine of its own, so when it asks isn't in a cassette's
 		// order: it is answered (with none) whenever it comes, and a
 		// recording's ask isn't expected.
-		fake := claudetest.Replay(forGoAgent(c, adapter))
+		fake := claudetest.Replay(forGoAgent(c, adapter, asked))
 		fake.Respond(`{"type":"control_request","request":{"subtype":"generate_session_title"}}`,
 			`{"type":"control_response","response":{"subtype":"success","request_id":"$req","response":{"title":null}}}`)
 		r.fakes = append(r.fakes, fake)

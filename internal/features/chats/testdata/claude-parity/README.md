@@ -28,6 +28,7 @@ They stay two: the first is about the Go agent's state (what it has read of clau
 
 The replay to the Go agent is strict and in order, so what the recording wrote claude that the Go agent doesn't write at a fixed point goes from the cassette, with claude's answers (`forGoAgent` in `../../claude_replay_test.go`):
 
+- The window's asks before each prompt (`get_context_usage`, `"summary"`), added to a recording made before claudeacp 0.8.3 asked them (`claudetest.WithWindowAsks`); one made since (`subagent-background-takeback`) has them already, which its first claude's two asks in a row before its first prompt say (`asksWindow`).
 - `generate_session_title`: the Go agent asks on a goroutine of its own after a turn, so where the ask falls in claude's stream differs from run to run; the replay answers it (with no title) whenever it comes.
 - In the adapter's frozen recording (`../claude-adapter-load`) only, the `interrupt` the adapter sent as it closed a session with claude idle, and what claude wrote after it: the Go agent interrupts only a running turn, else it just ends claude's stdin, so its own recordings have none. That recording's replay also showed a command that printed nothing with claude's text for the model, which it never showed live; the test drops that text from it (`replayedAsLive`). Its one hook call (PostToolUse, under the adapter's `hook_0`) takes the Go agent's id for that hook (`hook_1`): the Go agent runs a hook call by its id.
 
@@ -60,6 +61,7 @@ Every scenario is recorded (2026-11-25, Claude Code 2.1.331 through the Go agent
 | `bash-background-stoptask-turn` | a background command stopped by `_session/stopTask` while a turn waits on a foreground command, a prompt after | the same frames mid-turn; the model told in that turn; the process gone; a foreground command's task |
 | `subagent-foreground` | a foreground subagent | |
 | `subagent-background` | a background subagent that ends; the held turn | `session_state_changed: idle` only once no subagent runs |
+| `subagent-background-takeback` | a background subagent running; a message, stopped before the model answers, then `_session/takeBack` (twice); the subagent's report; `session/close`, `session/load`, a prompt after (2026-12-09, Claude Code 2.1.339) | `rewind_conversation` (`docs/facts/claude.md`'s Taking a message back); the report on the cut conversation; the load without the message |
 | `subagent-nested` | a background subagent that starts another, whose end reaches it mid-turn | where a nested subagent's notification is kept |
 | `subagent-stop-taskstop` | a background subagent stopped by `TaskStop` | |
 | `subagent-stop-cancel` | a background subagent stopped by `session/cancel` on its session (Nushi's Stop) | |

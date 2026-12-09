@@ -3,6 +3,7 @@ package chats
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/afrase/claude-acp-go/claudeagent/claudetest"
@@ -21,7 +22,7 @@ import (
 //   - In the adapter's recording, claude's hook calls take the Go agent's
 //     id for their event (goAgentHooks): the adapter numbered its hooks
 //     otherwise, and the Go agent runs a call by its id.
-func forGoAgent(c *claudetest.Cassette, adapter bool) *claudetest.Cassette {
+func forGoAgent(c *claudetest.Cassette, adapter, asked bool) *claudetest.Cassette {
 	dropped := map[string]bool{} // claude's requests and the recording's whose answers go too
 	out := *c
 	out.Frames = nil
@@ -30,9 +31,12 @@ func forGoAgent(c *claudetest.Cassette, adapter bool) *claudetest.Cassette {
 		frames = frames[:idleTeardown(c)]
 	}
 	// The Go agent asks claude its window before each prompt (claudeacp
-	// 0.8.3's window.go); the recordings are from before it did, so they
-	// get the asks, answered as claude last answered one.
-	frames = claudetest.WithWindowAsks(&claudetest.Cassette{Header: c.Header, Frames: frames}).Frames
+	// 0.8.3's window.go); the recordings from before it did get the asks,
+	// answered as claude last answered one. One recorded since (asked:
+	// its first claude's, asksWindow) has them.
+	if !asked {
+		frames = claudetest.WithWindowAsks(&claudetest.Cassette{Header: c.Header, Frames: frames}).Frames
+	}
 	for _, f := range frames {
 		fr := readFrame(f)
 		switch {
@@ -47,6 +51,31 @@ func forGoAgent(c *claudetest.Cassette, adapter bool) *claudetest.Cassette {
 		out.Frames = append(out.Frames, f)
 	}
 	return &out
+}
+
+// asksWindow says a recording's first claude was asked its window
+// (get_context_usage, "summary") before its first prompt's user message,
+// besides the ask as the session started: two in a row, as claudeacp has
+// since 0.8.3; before, it asked only as a session started. A later claude
+// of the same run (a load's) may be asked once.
+func asksWindow(frames []claudetest.Frame) bool {
+	asks := 0 // the window's asks right before the frame
+	for _, f := range frames {
+		if f.Dir != "in" {
+			continue
+		}
+		var head struct{ Type, Priority string }
+		_ = json.Unmarshal(f.Frame, &head)
+		switch {
+		case head.Type == "user" && head.Priority == "":
+			return asks >= 2
+		case readFrame(f).Request.Subtype == "get_context_usage" && strings.Contains(string(f.Frame), `"detail":"summary"`):
+			asks++
+		default:
+			asks = 0
+		}
+	}
+	return false
 }
 
 // goAgentHooks are the callback ids the Go agent gives the hooks it

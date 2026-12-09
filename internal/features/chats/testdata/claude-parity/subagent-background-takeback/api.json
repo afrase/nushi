@@ -1,0 +1,13 @@
+{
+  "turns": [
+    {"match": {"lastUserText": "ask a helper"}, "content": [{"type": "tool_use", "name": "Agent", "input": {"description": "Say later", "subagent_type": "general-purpose", "prompt": "Reply with one word: later.", "run_in_background": true}}]},
+    {"match": {"toolResult": "Agent"}, "content": [{"type": "text", "text": "It runs in the background."}]},
+    {"match": {"lastUserText": "and then count the files"}, "pauseMs": 20000, "content": [{"type": "text", "text": "Counting them."}]},
+    {"match": {"lastUserText": "what did the helper say"}, "content": [{"type": "text", "text": "It said later."}]}
+  ],
+  "side": [
+    {"match": {"lastUserText": "Reply with one word: later."}, "pauseMs": 1500, "content": [{"type": "text", "text": "later"}]},
+    {"match": {"lastUserText": "task-notification"}, "content": [{"type": "text", "text": "The helper said later."}]},
+    {"match": {"lastUserText": "Subagent hand-back"}, "content": [{"type": "text", "text": "Noted."}]}
+  ]
+}

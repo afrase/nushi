@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {"initialize": {}},
+    {"new": "s1", "meta": {"claudeCode": {"options": {"settings": {"permissions": {"allow": ["Agent", "TaskStop", "SendMessage"]}}}}}},
+    {"prompt": "ask a helper in the background", "session": "s1", "async": "p1"},
+    {"await": "p1"},
+    {"prompt": "and then count the files", "session": "s1", "async": "p2"},
+    {"pause": "1s"},
+    {"cancel": "s1"},
+    {"await": "p2"},
+    {"request": "_session/takeBack", "params": {"sessionId": "$s1"}},
+    {"request": "_session/takeBack", "params": {"sessionId": "$s1"}},
+    {"waitFor": {"method": "session/update", "params": {"update": {"sessionUpdate": "agent_message_chunk", "content": {"text": "The helper said later."}}}}},
+    {"waitFor": {"method": "session/update", "params": {"update": {"sessionUpdate": "usage_update", "cost": {"currency": "USD"}}}}},
+    {"close": "s1"},
+    {"load": "s1"},
+    {"prompt": "what did the helper say", "session": "s1"}
+  ]
+}

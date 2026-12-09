@@ -36,7 +36,7 @@ func TestACancelWaitsForTheQueuedPrompt(t *testing.T) {
 		in(`{"type":"control_request","request_id":"req_1","request":{"subtype":"cancel_async_message","message_uuid":"u-2"}}`),
 		in(`{"type":"control_request","request_id":"req_2","request":{"subtype":"interrupt"}}`),
 	}}
-	fake := claudetest.Replay(forGoAgent(c, false))
+	fake := claudetest.Replay(forGoAgent(c, false, false))
 	r := &replays{fakes: []*claudetest.Fake{fake}}
 	p, err := r.Spawn(t.Context(), claudeagent.Spec{})
 	testcheck.NoErr(t, err)
