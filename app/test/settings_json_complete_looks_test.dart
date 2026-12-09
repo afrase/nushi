@@ -33,6 +33,27 @@ FakeDaemon _fake() => settingsFake()
       '  \n'
       '}\n';
 
+/// Where the first row's name starts in the window.
+double _namesLeft(WidgetTester tester) => tester
+    .getRect(
+      find
+          .descendant(
+            of: _list,
+            matching: find.byWidgetPredicate(
+              (w) => w is RichText && w.text.toPlainText().isNotEmpty,
+              skipOffstage: false,
+            ),
+          )
+          .first,
+    )
+    .left;
+
+/// The list opened at the caret: its names' text starts at the caret.
+void _expectAtCaret(WidgetTester tester, Daemon d, String name) {
+  final caret = d.settingsFile.json.controller!.globalRectOfCaret()!;
+  expect(_namesLeft(tester), closeTo(caret.left, 2), reason: name);
+}
+
 Future<Daemon> _open(
   WidgetTester tester,
   FakeDaemon fake, {
@@ -112,6 +133,7 @@ void main() {
           b: b,
         );
         await _type(tester, '"');
+        _expectAtCaret(tester, d, 'key');
         await shot(tester, 'key_${b.name}');
         await _type(tester, 'nots');
         await shot(tester, 'filtered_${b.name}');
@@ -122,6 +144,7 @@ void main() {
         await press(tester, LogicalKeyboardKey.enter, settle: false);
         await tester.pump();
         await tester.pump();
+        _expectAtCaret(tester, d, 'value: at the caret after the pick');
         await shot(tester, 'value_${b.name}');
         await closeView(tester, d);
       }

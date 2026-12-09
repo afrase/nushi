@@ -55,6 +55,19 @@ String _picked(WidgetTester tester) {
   return text.textSpan!.toPlainText();
 }
 
+/// Where the first row's name starts, against the caret now.
+(double, double) _namesAndCaret(WidgetTester tester, Daemon d) {
+  final names = find.descendant(
+    of: _list,
+    matching: find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText().isNotEmpty,
+      skipOffstage: false,
+    ),
+  );
+  final caret = d.settingsFile.json.controller!.globalRectOfCaret()!;
+  return (tester.getRect(names.first).left, caret.left);
+}
+
 /// A file of one setting, the caret on a new line after it.
 FakeDaemon _fake() =>
     settingsFake()
@@ -177,6 +190,29 @@ void main() {
     expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isFalse);
     expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isFalse);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("the names start at the caret: as a quote opens it, after "
+      "an enum's pick and after a colon", (tester) async {
+    final fake = settingsFake()..settingsText = '{\n  \n  "vim.enable"\n}\n';
+    final d = await _open(tester, fake: fake, line: 1);
+    await _type(tester, '"');
+    var (names, caret) = _namesAndCaret(tester, d);
+    expect(names, closeTo(caret, 2), reason: 'at the quote');
+    await _type(tester, 'cpas');
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(_rows(tester), ['"markdown"', '"shown"']);
+    (names, caret) = _namesAndCaret(tester, d);
+    expect(names, closeTo(caret, 2), reason: 'after the pick, not before');
+    await _key(tester, LogicalKeyboardKey.escape);
+
+    d.settingsFile.json.controller!.goTo(2, column: 14);
+    await tester.pump();
+    await _type(tester, ':');
+    expect(_rows(tester), ['false', 'true']);
+    (names, caret) = _namesAndCaret(tester, d);
+    expect(names, closeTo(caret, 2), reason: 'after the colon');
     await closeView(tester, d);
   }, variant: onMac);
 

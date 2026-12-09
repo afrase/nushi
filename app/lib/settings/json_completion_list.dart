@@ -49,8 +49,9 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
   final _portal = OverlayPortalController();
   final _scroll = ScrollController();
 
-  /// Where the list's left edge is for this opening: the caret's x as it
-  /// opened, so typing doesn't slide it along.
+  /// The caret's x in the window as this opening's edit was laid out:
+  /// where the rows' text starts, so typing doesn't slide the list along.
+  /// Null until then, and the list waits for it.
   double? _x;
   int _session = -1;
 
@@ -94,6 +95,15 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
       _session = _c.session;
       _x = null;
       if (_scroll.hasClients) _scroll.jumpTo(0);
+      // The caret's rect is measured after a frame; the one at hand may
+      // be from before the edit that opened the list (a pick's key, a
+      // `:`), so its x is taken once this frame is laid out.
+      final session = _session;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || session != _session || !_c.isOpen) return;
+        final caret = _c.controller.globalRectOfCaret();
+        if (caret != null) setState(() => _x = caret.left);
+      });
     }
     if (_c.isOpen && !_portal.isShowing) {
       _portal.show();
@@ -116,10 +126,14 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
       if (caret == null || overlay is! RenderBox || !overlay.hasSize) {
         return const SizedBox.shrink();
       }
-      final at = caret.shift(-overlay.localToGlobal(Offset.zero));
-      final x = _x ??= at.left;
+      final x = _x;
+      if (x == null) return const SizedBox.shrink();
+      final origin = overlay.localToGlobal(Offset.zero);
       return CustomSingleChildLayout(
-        delegate: _Place(caret: at, left: x - _textInset),
+        delegate: _Place(
+          caret: caret.shift(-origin),
+          left: x - origin.dx - _textInset,
+        ),
         child: TapRegion(
           onTapOutside: (_) => _c.close(),
           // Its rows take no focus: the caret stays in the view.
