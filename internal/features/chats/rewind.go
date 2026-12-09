@@ -194,9 +194,9 @@ func (c *chat) indexLocked(id string) int {
 // Stop stops the chat's running turn and waits for the turn to end, up
 // to stopGrace (or ctx), so the caller knows whether the agent obeyed: an
 // agent that ignores the cancel still runs its turn when Stop returns.
-// With takeBack, if the agent hasn't answered the last user message with
-// any text or tool call yet, that message is taken back too and returned
-// (waiting for the turn's end until ctx alone): the chat is rewound to just before
+// With takeBack, if the agent hasn't answered the last user message yet
+// (lastUnanswered), that message is taken back too and returned (waiting
+// for the turn's end until ctx alone): the chat is rewound to just before
 // it, or, when it can't be, it stays in the transcript and the agent's
 // history, with a notice saying so. It can't be while a subagent, a
 // background command or a workflow still runs: a rewind ends the session
@@ -214,16 +214,10 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 	err = func() error {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		i := len(c.items) - 1
-		for i >= 0 && c.items[i].Kind != model.UserMessage {
-			i--
-		}
-		answered := i < 0 || slices.ContainsFunc(c.items[i+1:], func(it model.Item) bool {
-			return it.Kind == model.AgentMessage || it.Kind == model.ToolCall
-		})
+		i := lastUnanswered(c.items)
 		running = !c.started.IsZero()
 		done = c.done
-		if err := c.cancelLocked(); err != nil || !takeBack || answered || !running {
+		if err := c.cancelLocked(); err != nil || !takeBack || i < 0 || !running {
 			return err
 		}
 		id, msg = c.items[i].ID, messageOf(c.items[i])
@@ -283,4 +277,22 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 		}
 	}
 	return &msg, nil
+}
+
+// lastUnanswered is the index of the last user message in items, when
+// the agent hasn't answered it yet with text or a tool call of its own,
+// or -1. A subagent's steps after it aren't an answer: a background one
+// goes on working after the turn that started it, its steps added at the
+// end. The app's unanswered (rewind.dart) keeps the same rule; both
+// sides' tests read testdata/unanswered.json.
+func lastUnanswered(items []model.Item) int {
+	for i, it := range slices.Backward(items) {
+		switch {
+		case it.Kind == model.UserMessage:
+			return i
+		case it.Parent == "" && (it.Kind == model.AgentMessage || it.Kind == model.ToolCall):
+			return -1
+		}
+	}
+	return -1
 }

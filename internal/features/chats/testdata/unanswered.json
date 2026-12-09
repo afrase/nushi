@@ -1,0 +1,13 @@
+{
+  "about": "Transcripts, oldest item first, and whether a Stop takes their last user message back: the agent hasn't answered it with text or a tool call of its own (a subagent's, with a parent, is no answer). The rule the daemon (lastUnanswered, internal/features/chats/rewind.go) and the app (unanswered, app/lib/chats/rewind.dart) both keep. Each item is a kind (user, agent, thought, tool) and maybe the subagent call it is a step of. Read by stop_subagent_test.go and the app's rewind_lock_test.dart.",
+  "cases": [
+    {"name": "nothing", "items": [], "unanswered": false},
+    {"name": "the agent's message last", "items": [{"kind": "user"}, {"kind": "agent"}], "unanswered": false},
+    {"name": "a message last", "items": [{"kind": "agent"}, {"kind": "user"}], "unanswered": true},
+    {"name": "a thought is no answer", "items": [{"kind": "user"}, {"kind": "thought"}], "unanswered": true},
+    {"name": "a tool call is one", "items": [{"kind": "user"}, {"kind": "tool"}], "unanswered": false},
+    {"name": "a subagent's steps aren't", "items": [{"kind": "user"}, {"kind": "tool", "parent": "a1"}, {"kind": "agent", "parent": "a1"}], "unanswered": true},
+    {"name": "the agent's own after a subagent's step", "items": [{"kind": "user"}, {"kind": "tool", "parent": "a1"}, {"kind": "agent"}], "unanswered": false},
+    {"name": "a subagent's step before the message", "items": [{"kind": "tool", "parent": "a1"}, {"kind": "user"}], "unanswered": true}
+  ]
+}

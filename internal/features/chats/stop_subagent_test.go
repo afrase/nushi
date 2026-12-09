@@ -1,9 +1,14 @@
 package chats
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -12,6 +17,12 @@ import (
 // A Stop right after a message takes it back while a subagent of the
 // agent works in the background, as with nothing running; the subagent
 // goes on.
+
+// subagentStep is a step of the background subagent a1 (its Bash call).
+func subagentStep(id string) acp.SessionUpdate {
+	return acp.SessionUpdate{SessionUpdate: "tool_call", ToolCall: &acp.ToolCall{ToolCallID: acp.ToolCallID(id), Title: "make test", Status: "in_progress",
+		Meta: map[string]any{"claudeCode": map[string]any{"toolName": "Bash", "parentToolUseId": "a1"}}}}
+}
 
 // withBackgroundSubagent is a chat whose first turn left the subagent a1
 // running in the background, the chat idle, and a second message, "two",
@@ -87,6 +98,15 @@ func heldPrompt(t *testing.T, svc *Service, agent *fakeAgent, c *chat) {
 	eventually(t, c, func() bool { return !c.started.IsZero() })
 }
 
+// The subagent's steps after the message aren't the agent's answer.
+// Before, Stop only stopped the turn: the message stayed sent.
+func TestStopTakesBackPastASubagentsSteps(t *testing.T) {
+	svc, agent, c := withBackgroundSubagent(t)
+	send(c, subagentStep("s1"))
+	stopTakingBack(t, svc, c)
+	takenBackBeside(t, agent, c, subagentRuns(c))
+}
+
 // Nothing after the message yet: the rewind would end the session the
 // subagent runs in, so the message comes back without one. Before, Stop
 // failed and the message stayed sent.
@@ -111,4 +131,87 @@ func TestStopTakesBackWhileAWorkflowRuns(t *testing.T) {
 	heldPrompt(t, f.svc, f.agent, f.c)
 	stopTakingBack(t, f.svc, f.c)
 	takenBackBeside(t, f.agent, f.c, f.c.workflowLiveLocked)
+}
+
+// The subagent's steps came after the message, and it ended before the
+// Stop: nothing runs on, so the chat is rewound as with no subagent at
+// all, its steps after the message cut with it.
+func TestStopRewindsPastAnEndedSubagentsSteps(t *testing.T) {
+	svc, _, c := withBackgroundSubagent(t)
+	send(c, subagentStep("s1"))
+	c.mu.Lock()
+	c.itemLocked("a1").Subagent.State = model.RunDone
+	c.mu.Unlock()
+	m, err := svc.Stop(t.Context(), c.id, true)
+	if err != nil || m == nil || m.Text != "two" {
+		t.Fatalf("Stop = %+v, %v", m, err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sid != "fork1" || c.itemLocked("s1") != nil || lastYou(c.items) != "start one" {
+		t.Errorf("not rewound: session %s, items %+v", c.sid, c.items)
+	}
+}
+
+// TestLastUnanswered reads testdata/unanswered.json, which the app's
+// rewind_lock_test.dart reads too (the twin group stop-take-back).
+func TestLastUnanswered(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("testdata", "unanswered.json"))
+	testcheck.NoErr(t, err)
+	var file struct {
+		Cases []struct {
+			Name       string
+			Items      []struct{ Kind, Parent string }
+			Unanswered bool
+		}
+	}
+	testcheck.NoErr(t, json.Unmarshal(b, &file))
+	if len(file.Cases) == 0 {
+		t.Fatal("no cases")
+	}
+	kinds := map[string]model.ItemKind{"user": model.UserMessage, "agent": model.AgentMessage, "thought": model.Thought, "tool": model.ToolCall}
+	for _, tc := range file.Cases {
+		var items []model.Item
+		for _, it := range tc.Items {
+			k, ok := kinds[it.Kind]
+			if !ok {
+				t.Fatalf("%s: no kind %q", tc.Name, it.Kind)
+			}
+			items = append(items, model.Item{Kind: k, Parent: it.Parent})
+		}
+		got := lastUnanswered(items)
+		if (got >= 0) != tc.Unanswered || got >= 0 && items[got].Kind != model.UserMessage {
+			t.Errorf("%s: %d", tc.Name, got)
+		}
+	}
+}
+
+// A message steered into a turn (as into Ante's) whose subagent's steps
+// come after it is unanswered too; the subagent ended with the turn, so
+// the chat is rewound. Before, Stop only stopped the turn: the message
+// stayed sent.
+func TestStopRewindsASteeredMessagePastASubagentsSteps(t *testing.T) {
+	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	agent.steerable, c.steer = true, true
+	agent.gate = make(chan struct{})
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
+	send(c, chunk("m1", "Asking a helper."), acp.SessionUpdate{SessionUpdate: "tool_call", ToolCall: &acp.ToolCall{ToolCallID: "a1", Title: "Task", Status: "in_progress",
+		Meta: map[string]any{"claudeCode": map[string]any{"toolName": "Agent"}}, RawInput: []byte(`{"subagent_type":"general-purpose"}`)}})
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "two"}, SendQueue))
+	ranTool(c, "t1")
+	eventually(t, c, func() bool { _, steered := agent.texts(); return slices.Equal(steered, []string{"two"}) })
+	eventually(t, c, func() bool { return lastYou(c.items) == "two" })
+	send(c, subagentStep("s2"))
+	// Its subagent ends, as Ante's interrupt ends its Agent calls (here
+	// before the cancel: the fake agent sends nothing after it).
+	send(c, acp.SessionUpdate{SessionUpdate: "tool_call_update", ToolCallUpdate: &acp.ToolCallUpdate{ToolCallID: "a1", Status: "failed"}})
+	m, err := svc.Stop(t.Context(), c.id, true)
+	if err != nil || m == nil || m.Text != "two" {
+		t.Fatalf("Stop = %+v, %v", m, err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sid != "fork1" || c.itemLocked("s2") != nil || lastYou(c.items) != "one" {
+		t.Errorf("not rewound: session %s, items %+v", c.sid, c.items)
+	}
 }

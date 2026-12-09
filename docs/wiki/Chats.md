@@ -171,6 +171,8 @@ With **Enter starts a new line** on, **⌘⏎** queues and **⇧⌘⏎** stops a
 
 Press **Esc**, or click the round red **Stop** button at the end of the box's row. Queued messages wait until you send again. With Vim mode on, press **⌃C** instead (Ctrl+C on Linux and Windows).
 
+Stopped before the agent answered, your last message comes back in the box to edit, and the chat rewinds to just before it. A subagent, background command or workflow that is still running keeps running: the message comes back all the same, but the chat doesn't rewind, since that would stop the work, so the agent keeps the message in its history and a note says so.
+
 ## Copy text from a chat
 
 Text you select in a chat copies as Markdown, so code keeps its backticks and a list its markers when you paste it into a prompt, a pull request or a note.

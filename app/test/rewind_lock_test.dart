@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -312,6 +314,31 @@ void main() {
       await _done(tester, b);
     }, variant: onMac);
 
+    testWidgets("past a subagent's steps still locks the box", (tester) async {
+      final b = await _box(
+        tester,
+        chat: _unanswered()
+          ..items.add(
+            Item(
+              id: 's1',
+              kind: ItemKind.ITEM_KIND_TOOL_CALL,
+              title: 'make test',
+              parent: 'a1',
+            ),
+          ),
+      );
+      await _stop(tester, b);
+      expect(_field(tester).readOnly, isTrue);
+      expect(find.text('Taking your message back…'), findsOne);
+      await _answer(
+        tester,
+        b,
+        CancelTurnResponse(message: QueuedMessage(text: 'Now the tests')),
+      );
+      expect(b.text, 'Now the tests');
+      await _done(tester, b);
+    }, variant: onMac);
+
     testWidgets('of an answered message leaves the box open', (tester) async {
       final b = await _box(
         tester,
@@ -367,15 +394,36 @@ void main() {
     }
   });
 
-  test('a message is unanswered until text or a tool call', () {
-    final c = _chat('c');
-    expect(unanswered(c), isFalse); // the agent's message is the last
-    c.items.add(_you('u2', 'Now the tests'));
-    expect(unanswered(c), isTrue);
-    c.items.add(Item(id: 't', kind: ItemKind.ITEM_KIND_THOUGHT));
-    expect(unanswered(c), isTrue);
-    c.items.add(Item(id: 'b', kind: ItemKind.ITEM_KIND_TOOL_CALL));
-    expect(unanswered(c), isFalse);
-    expect(unanswered(ChatState('e', '/tmp')), isFalse);
+  // The daemon's stop_subagent_test.go reads the same file (the twin
+  // group stop-take-back).
+  test('a message is unanswered until text or a tool call of the '
+      "agent's own, as the daemon reads it", () {
+    final file = jsonDecode(
+      File('../internal/features/chats/testdata/unanswered.json')
+          .readAsStringSync(),
+    ) as Map<String, Object?>;
+    const kinds = {
+      'user': ItemKind.ITEM_KIND_USER_MESSAGE,
+      'agent': ItemKind.ITEM_KIND_AGENT_MESSAGE,
+      'thought': ItemKind.ITEM_KIND_THOUGHT,
+      'tool': ItemKind.ITEM_KIND_TOOL_CALL,
+    };
+    final cases = (file['cases']! as List).cast<Map<String, Object?>>();
+    expect(cases, isNotEmpty);
+    for (final c in cases) {
+      final chat = ChatState('c', '/tmp');
+      var n = 0;
+      for (final it in (c['items']! as List).cast<Map<String, Object?>>()) {
+        expect(kinds, contains(it['kind']));
+        chat.items.add(
+          Item(
+            id: 'i${n++}',
+            kind: kinds[it['kind']],
+            parent: it['parent'] as String? ?? '',
+          ),
+        );
+      }
+      expect(unanswered(chat), c['unanswered'], reason: c['name'] as String?);
+    }
   });
 }

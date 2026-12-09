@@ -35,10 +35,14 @@ Future<void> whileRewinding(
 }
 
 /// Whether a Stop may take [chat]'s last message back: the agent hasn't
-/// answered it with text or a tool call, as the daemon's Stop reads it.
+/// answered it with text or a tool call of its own, as the daemon's Stop
+/// reads it (lastUnanswered). A subagent's steps after it aren't an
+/// answer: a background one goes on working past the turn that started it.
+/// Both sides' tests read internal/features/chats/testdata/unanswered.json.
 bool unanswered(ChatState chat) {
   for (final it in chat.items.reversed) {
     if (it.kind == ItemKind.ITEM_KIND_USER_MESSAGE) return true;
+    if (it.parent.isNotEmpty) continue;
     if (it.kind == ItemKind.ITEM_KIND_AGENT_MESSAGE ||
         it.kind == ItemKind.ITEM_KIND_TOOL_CALL) {
       return false;
