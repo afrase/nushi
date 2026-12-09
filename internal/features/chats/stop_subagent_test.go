@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -155,6 +156,37 @@ func TestStopKeepsAnEndedSubagentsSteps(t *testing.T) {
 	}
 	if w := agent.wired(); len(w) < 2 || !slices.Equal(w[len(w)-2:], []string{"prompt two", "cancel"}) {
 		t.Errorf("sent to the agent: %q", w)
+	}
+}
+
+// A background command that ended during the stopped turn leaves the
+// chat answering it (the hold of answering.go): no rewind then, but
+// nothing runs in the background, so the notice doesn't say a rewind
+// would stop background work. Before, it did.
+func TestStopWhileAnsweringAnEndedTaskNamesNoBackgroundWork(t *testing.T) {
+	agent, q := &fakeAgent{pid: agentPid}, &quiets{}
+	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
+	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}}, Options{Timing: Timing{AnswerAfter: q.after}})
+	t.Cleanup(svc.Close)
+	c := startChat(t, svc, t.TempDir())
+	c.mu.Lock()
+	c.addLocked(model.Item{ID: waitCall, Kind: model.ToolCall, Tool: "Bash", Title: waitLoop, Status: "completed",
+		BackgroundCommand: &model.BackgroundCommand{ID: waitTask, State: "running", Started: time.Now()}})
+	c.mu.Unlock()
+	feed(c, []acp.SessionNotification{taskUpdate(taskRunning)})
+	heldPrompt(t, svc, agent, c)
+	feed(c, []acp.SessionNotification{taskUpdate(taskCompleted[0]), taskUpdate(taskCompleted[1])})
+	stopTakingBack(t, svc, c)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.answeringLocked() || c.commandRunsLocked() {
+		t.Fatalf("not answering an ended command: answering %v, runs %v", c.answeringLocked(), c.commandRunsLocked())
+	}
+	if c.sid != "s1" || lastYou(c.items) != "two" {
+		t.Errorf("rewound: session %s, items %+v", c.sid, c.items)
+	}
+	if last := c.items[len(c.items)-1]; last.Status != model.NoticeTakenBack || strings.Contains(last.Text, "background") {
+		t.Errorf("the notice: %+v", last)
 	}
 }
 

@@ -257,13 +257,15 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 			return true, nil // rewound or reloaded meanwhile
 		case !c.rewindableLocked(i):
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history.")
-		case c.workingLocked("rewind") != nil:
+		case c.backgroundLocked(0) || c.commandRunsLocked() || c.workflowLiveLocked():
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would stop its background work.")
 		case slices.ContainsFunc(c.items[i+1:], func(it model.Item) bool { return it.Parent != "" }):
 			// A subagent that ended after the message: a rewind would cut
 			// its steps, and the old session it closes is where its report
 			// went (Claude's task notification), so the fork never sees it.
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would cut a subagent's work that came after it.")
+		case c.workingLocked("rewind") != nil: // busy with nothing in the background, such as answering a task that just ended
+			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history.")
 		default: // begun under this lock: nothing can start in between
 			b, err := c.beginRewindLocked(id)
 			if err != nil {
