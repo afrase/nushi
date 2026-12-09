@@ -63,7 +63,18 @@ extension DaemonPlaces on Daemon {
   /// the last one shown, when null), or moves it there; a [folder] for MCP
   /// servers or Skills, an [agent] for Skills (whose skills) or Agents
   /// (the row marked). A trust card asking is left: that's a no.
-  void openSettings({SettingsSection? section, String? folder, String? agent}) {
+  ///
+  /// With [json] the settings file shows in place of the rows (ADR 0166),
+  /// at the setting [key] when given; a move elsewhere from here never
+  /// asks about the file's unsaved edits, which the file's view keeps
+  /// (`SettingsJson`): the user's own moves go through [leaveSettings].
+  void openSettings({
+    SettingsSection? section,
+    String? folder,
+    String? agent,
+    bool json = false,
+    String? key,
+  }) {
     final s = section ?? settingsOpen?.section ?? lastSettings;
     if (folder != null && s == SettingsSection.mcp) mcpFolder = folder;
     if (folder != null && s == SettingsSection.skills) skillsFolder = folder;
@@ -73,15 +84,36 @@ extension DaemonPlaces on Daemon {
     settingsOpen = SettingsAt(
       s,
       agent: s == SettingsSection.agents ? agent : null,
+      json: json,
+      key: json ? key : null,
     );
     _changed();
   }
 
-  /// Shuts Settings, leaving the window as it was.
-  void closeSettings() {
+  /// Shuts Settings, leaving the window as it was: by the user's hand
+  /// (Esc, Close, ⌘,), so the settings file's unsaved edits are asked
+  /// about first ([leaveSettings]).
+  void closeSettings() => leaveSettings(() {
     if (settingsOpen == null) return;
     settingsOpen = null;
     _changed();
+  });
+
+  /// Does [then], a move of the user's away from the settings file's view
+  /// (Settings shut, another section, Show rows), once [settingsLeave]
+  /// says it may: it asks about unsaved edits (Save, Discard, Cancel).
+  /// At once when nothing asks.
+  void leaveSettings(VoidCallback then) {
+    final ask = settingsLeave;
+    if (ask == null || settingsOpen?.json != true) {
+      then();
+      return;
+    }
+    unawaited(
+      ask().then((go) {
+        if (go) then();
+      }),
+    );
   }
 
   /// ⌘, and the menu's Settings…: opens Settings, or shuts it.

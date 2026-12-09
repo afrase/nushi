@@ -259,6 +259,11 @@ class Daemon extends ChangeNotifier {
   /// changes [place].
   SettingsAt? settingsOpen;
 
+  /// What a move of the user's away from the settings file's view asks
+  /// first while it shows: whether to save, discard or stay with its
+  /// unsaved edits (true: go on). Set by the view while it's built.
+  Future<bool> Function()? settingsLeave;
+
   /// The section Settings opens on: the last one shown while the app runs.
   SettingsSection lastSettings = SettingsSection.general;
 

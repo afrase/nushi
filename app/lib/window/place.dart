@@ -46,20 +46,29 @@ final class ChatPlace extends Place {
 
 /// Settings open over the window at [section] (ADR 0087); [agent] is the
 /// row Settings › Agents marks (a chat that couldn't start it sent you
-/// there).
+/// there). With [json] the settings file shows in place of the section's
+/// rows (Edit as JSON, ADR 0166), the nav still on [section], where Show
+/// rows goes back to; [key] is a setting to show in it (a row's Show in
+/// settings.json).
 @immutable
 final class SettingsAt {
-  const new(this.section, {this.agent});
+  const new(this.section, {this.agent, this.json = false, this.key});
 
   final SettingsSection section;
   final String? agent;
+  final bool json;
+  final String? key;
 
   @override
   bool operator ==(Object other) =>
-      other is SettingsAt && other.section == section && other.agent == agent;
+      other is SettingsAt &&
+      other.section == section &&
+      other.agent == agent &&
+      other.json == json &&
+      other.key == key;
 
   @override
-  int get hashCode => Object.hash(section, agent);
+  int get hashCode => Object.hash(section, agent, json, key);
 }
 
 /// The Jira view (⌘J).

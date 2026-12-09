@@ -18,7 +18,9 @@ import 'package:nushi/theme/theme.dart';
 /// centered, a wide window put the content far from the nav it belongs
 /// to); [bottom] stays under it all, outside the scroll. A [head] (a
 /// search field) goes under the title, and the two then stay in view
-/// while the rest scrolls.
+/// while the rest scrolls. A [fill] takes the rest of the page's height
+/// under the title in place of a scroll (the settings file's editor),
+/// in the same column, so the title's actions stay where they are.
 class SettingsPage extends StatelessWidget {
   const new({
     required this.title,
@@ -28,6 +30,8 @@ class SettingsPage extends StatelessWidget {
     this.slivers = const [],
     this.head,
     this.bottom,
+    this.fill,
+    this.titleNote,
   });
 
   /// The content's widest.
@@ -51,6 +55,11 @@ class SettingsPage extends StatelessWidget {
   final List<Widget> slivers;
   final Widget? head;
   final Widget? bottom;
+  final Widget? fill;
+
+  /// A state of the page's after its title (the settings file's Unsaved):
+  /// it takes none of the actions' room, so they never move.
+  final Widget? titleNote;
 
   /// The right padding that keeps the column at most [maxWidth] wide in
   /// [width].
@@ -64,12 +73,22 @@ class SettingsPage extends StatelessWidget {
       builder: (context, {required scrolled, required room}) => LayoutBuilder(
         builder: (context, box) {
           final pad = EdgeInsets.only(left: gutter, right: right(box.maxWidth));
-          final name = Text(
+          final words = Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.ui(t.text, size: 20, weight: FontWeight.w600),
           );
+          final name = switch (titleNote) {
+            null => words as Widget,
+            final note => Row(
+              spacing: 10,
+              children: [
+                Flexible(child: words),
+                note,
+              ],
+            ),
+          };
           // Narrow, the actions go under the title rather than cut it.
           final narrow =
               box.maxWidth - gutter - right(box.maxWidth) < 520 &&
@@ -108,6 +127,20 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ),
           );
+          if (fill case final body?) {
+            return FocusTraversalGroup(
+              child: Padding(
+                padding: pad.copyWith(top: 18, bottom: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    heading,
+                    Expanded(child: body),
+                  ],
+                ),
+              ),
+            );
+          }
           // A hairline under it once the list has scrolled under it, so the
           // cut reads as an edge (as macOS draws it); its room kept before.
           final pinned = head == null
