@@ -35,10 +35,10 @@ func (o *oldFile) CheckUpdates() bool        { o.mu.Lock(); defer o.mu.Unlock();
 func (o *oldFile) Moved() (bool, error)      { o.mu.Lock(); defer o.mu.Unlock(); return o.moved, nil }
 func (o *oldFile) SetMoved() error           { o.mu.Lock(); defer o.mu.Unlock(); o.moved = true; return nil }
 
-func (o *oldFile) Copied() map[string]json.RawMessage {
+func (o *oldFile) Copied() (map[string]json.RawMessage, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.copied
+	return o.copied, nil
 }
 
 func (o *oldFile) SetCopied(v map[string]json.RawMessage) error {

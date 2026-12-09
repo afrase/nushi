@@ -29,9 +29,10 @@ type Store struct {
 	// setErr is why settings.json last couldn't be read (EACCES, EIO),
 	// kept only so the log says it once; such a read is never kept in set.
 	setErr error
-	// setAside says settings.json was set aside as damaged and not
-	// written since: what it reads as isn't what was in it (Moved).
-	setAside bool
+	// setAside and copiedAside say settings.json and settings-copied.json
+	// were set aside as damaged and not written since: what they read as
+	// isn't what was in them (Moved, Copied).
+	setAside, copiedAside bool
 	// cacheMu keeps the cache's files apart from mu: a cache file's rewrite
 	// doesn't hold up the settings, which chats read under their lock.
 	cacheMu sync.Mutex

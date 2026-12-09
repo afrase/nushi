@@ -150,6 +150,22 @@ func TestADamagedOldFileResetsNothing(t *testing.T) {
 	}
 }
 
+// A damaged settings-copied.json, after a downgrade dropped the mark,
+// isn't read as a first move: what the stable release changed is told
+// from the settings file's values, and written over them.
+func TestADamagedCopyRecordAfterADowngrade(t *testing.T) {
+	dir, user := movedFolder(t)
+	testcheck.Write(t, filepath.Join(dir, "settings-copied.json"), `{"values": {`)
+	testcheck.Write(t, filepath.Join(dir, "settings.json"), `{"sleepAfterMinutes": 90}`)
+	f := usersettings.Open(user, New(dir))
+	if b, _ := os.ReadFile(user); string(b) != "{\n  // mine\n  \"chats.sleepAfterMinutes\": 90,\n  \"vim.enable\": true\n}\n" {
+		t.Errorf("the settings file: %q", b)
+	}
+	if f.SleepAfter() != 90*time.Minute || f.DebugLog() || !marked(New(dir)) {
+		t.Errorf("in force: %v %v", f.SleepAfter(), f.DebugLog())
+	}
+}
+
 // marked says the store's settings.json has the move's mark, read well.
 func marked(s *Store) bool {
 	m, err := s.Moved()

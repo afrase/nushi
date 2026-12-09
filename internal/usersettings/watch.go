@@ -157,7 +157,7 @@ func (f *File) lookLocked() {
 		moved = f.mark()
 		justMoved = moved
 	default:
-		moved = f.move()
+		moved = f.move(text.Values)
 		justMoved = moved
 		text = f.read()
 	}

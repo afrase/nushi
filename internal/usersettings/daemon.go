@@ -31,7 +31,10 @@ const (
 // damaged and set aside, so it reads as the defaults. Copied is the five
 // values the old file last held in step with the settings file (nil:
 // never recorded), kept where such a release never writes: after its
-// writes, the values that differ from it are what it changed.
+// writes, the values that differ from it are what it changed. Its error
+// says the record can't be read or was damaged: as the old file was
+// kept in step with the settings file, the settings file's values stand
+// in for it.
 type Old interface {
 	SleepAfter() time.Duration
 	DebugLog() bool
@@ -41,7 +44,7 @@ type Old interface {
 	ChangeSettings(model.SettingsChange) error
 	Moved() (bool, error)
 	SetMoved() error
-	Copied() map[string]json.RawMessage
+	Copied() (map[string]json.RawMessage, error)
 	SetCopied(map[string]json.RawMessage) error
 }
 
@@ -50,10 +53,16 @@ type Old interface {
 // changed value, only where the file has no such key at all (never over
 // one written by hand), never a default. After a downgraded release's
 // writes (the mark dropped, the record of the last copy kept): each
-// value it changed since, over the file's, a default as a reset. A value
-// its setting can't take is left out.
-func (f *File) pending() []Change {
-	old, copied := f.fromOld(), f.old.Copied()
+// value it changed since, over the file's, a default as a reset; when
+// the record can't be read, each value that differs from the file's
+// (file: the values it sets). A value its setting can't take is left
+// out.
+func (f *File) pending(file map[string]json.RawMessage) []Change {
+	old := f.fromOld()
+	copied, err := f.old.Copied()
+	if err != nil {
+		copied = file
+	}
 	var changes []Change
 	for _, id := range slices.Sorted(maps.Keys(old)) {
 		v := old[id]
@@ -75,8 +84,8 @@ func (f *File) pending() []Change {
 // marked: then nothing is marked, the old file isn't written from the
 // settings file, and the next read of a changed text, or the next start,
 // tries again.
-func (f *File) move() bool {
-	if changes := f.pending(); len(changes) > 0 {
+func (f *File) move(file map[string]json.RawMessage) bool {
+	if changes := f.pending(file); len(changes) > 0 {
 		if err := Edit(f.path, changes); err != nil {
 			slog.Warn("moving the daemon's settings into settings.json", "err", err)
 			return false
@@ -109,7 +118,7 @@ func (f *File) mark() bool {
 // move would make them: the values in force while it is refused.
 func (f *File) laid(text Text) map[string]json.RawMessage {
 	values := maps.Clone(text.Values)
-	for _, c := range f.pending() {
+	for _, c := range f.pending(text.Values) {
 		s, _ := Lookup(c.ID)
 		switch {
 		case c.IfMissing && text.Has(c.ID):
@@ -166,7 +175,7 @@ func (f *File) copyToOld(values map[string]json.RawMessage) {
 			return
 		}
 	}
-	if copied := f.old.Copied(); !sameValues(copied, now) {
+	if copied, err := f.old.Copied(); err != nil || !sameValues(copied, now) {
 		if err := f.old.SetCopied(now); err != nil {
 			slog.Warn("recording the daemon's settings copied", "err", err)
 		}

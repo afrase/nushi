@@ -196,16 +196,26 @@ type copiedSettings struct {
 }
 
 // Copied is the values settings.json last held in step with the settings
-// file, by id; nil when never recorded.
-func (s *Store) Copied() map[string]json.RawMessage {
+// file, by id; nil when never recorded. An error when settings-copied.json
+// can't be read, or was set aside as damaged and not written since: then
+// what it held isn't known.
+func (s *Store) Copied() (map[string]json.RawMessage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var c copiedSettings
-	if _, err := readJSON(filepath.Join(s.dir, "settings-copied.json"), &c); err != nil {
-		slog.Warn("reading settings-copied.json", "err", err)
-		return nil
+	if s.copiedAside {
+		return nil, fmt.Errorf("settings-copied.json: %w", errSetAside)
 	}
-	return c.Values
+	var c copiedSettings
+	_, aside, err := readJSONAside(filepath.Join(s.dir, "settings-copied.json"), &c)
+	if err != nil {
+		slog.Warn("reading settings-copied.json", "err", err)
+		return nil, err
+	}
+	if aside {
+		s.copiedAside = true
+		return nil, fmt.Errorf("settings-copied.json: %w", errSetAside)
+	}
+	return c.Values, nil
 }
 
 // SetCopied records the values settings.json holds now in step with the
@@ -213,5 +223,9 @@ func (s *Store) Copied() map[string]json.RawMessage {
 func (s *Store) SetCopied(values map[string]json.RawMessage) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return writeJSON(filepath.Join(s.dir, "settings-copied.json"), copiedSettings{Values: values})
+	if err := writeJSON(filepath.Join(s.dir, "settings-copied.json"), copiedSettings{Values: values}); err != nil {
+		return err
+	}
+	s.copiedAside = false
+	return nil
 }
