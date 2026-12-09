@@ -61,6 +61,7 @@ class TranscriptLoading extends StatelessWidget {
           _room(digits, null),
           SizedBox.square(
             dimension: 16,
+            // design: the loading chat's one large mark, before its percent
             child: Spinner(strokeWidth: 2, color: t.textSecondary),
           ),
           // Its own spinner is the larger one before it.

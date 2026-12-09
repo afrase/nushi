@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/rewind.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -12,7 +13,6 @@ import 'package:nushi/keys/composing.dart';
 import 'package:nushi/keys/keys.dart';
 import 'package:nushi/keys/vim_chat_keys.dart';
 import 'package:nushi/motion/motion.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
@@ -90,7 +90,7 @@ Widget stopIcon(Color color, {bool stopping = false}) => Container(
     border: Border.all(color: color, width: 1.5),
   ),
   child: stopping
-      ? SizedBox.square(dimension: 8, child: Spinner(color: color))
+      ? BusySpinner(size: 8, color: color)
       : Container(width: 6, height: 6, color: color),
 );
 

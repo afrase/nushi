@@ -1,8 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
 import 'package:nushi/window/top_notices.dart';
@@ -47,10 +47,7 @@ class EarlierMessages extends StatelessWidget {
               ? null
               : Semantics(
                   label: 'Loading earlier messages',
-                  child: SizedBox.square(
-                    dimension: 14,
-                    child: Spinner(color: t.textMuted),
-                  ),
+                  child: BusySpinner(size: 14, color: t.textMuted),
                 ),
         ),
       ),

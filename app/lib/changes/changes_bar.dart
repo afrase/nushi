@@ -5,12 +5,12 @@ import 'package:nushi/changes/diff_box.dart' show oneColumnBelow;
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/changes/worktree_menu.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/send_where.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/line_counts.dart';
 import 'package:nushi/text/plain_text.dart';
@@ -274,11 +274,7 @@ class ChangesBar extends StatelessWidget {
                                 ],
                                 onChanged: pickScope,
                               ),
-                            if (stale)
-                              const SizedBox.square(
-                                dimension: 12,
-                                child: Spinner(),
-                              ),
+                            if (stale) BusySpinner(size: 12, color: t.accent),
                             if (n > 0 && !short)
                               Text(
                                 counted(n, 'file'),

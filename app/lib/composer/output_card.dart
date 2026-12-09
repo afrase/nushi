@@ -1,11 +1,11 @@
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/code_runs.dart';
 import 'package:nushi/composer/run_text.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/images/images.dart' show RemoveBadge;
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/terminals/terminal_panel.dart';
 import 'package:nushi/theme/theme.dart';
@@ -67,10 +67,7 @@ class OutputCard extends StatelessWidget {
         if (running)
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: SizedBox.square(
-              dimension: 12,
-              child: Spinner(color: t.accent),
-            ),
+            child: BusySpinner(size: 12, color: t.accent),
           )
         else if (failed)
           Padding(

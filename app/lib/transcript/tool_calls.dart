@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:diff_view/diff_view.dart';
 import 'package:nushi/changes/diff_box.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -9,7 +10,6 @@ import 'package:nushi/images/chat_images.dart';
 import 'package:nushi/images/images.dart';
 import 'package:nushi/markdown/markdown.dart';
 import 'package:nushi/motion/motion.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/text/line_counts.dart';
 import 'package:nushi/text/plain_text.dart';
@@ -487,10 +487,7 @@ class ToolCallView extends StatelessWidget {
                             room >=
                                 _spinnerRoom + (timed ? callTimeRoom : 0)) ...[
                           const SizedBox(width: _spinnerRoom - 14),
-                          SizedBox.square(
-                            dimension: 14,
-                            child: Spinner(color: t.textSecondary),
-                          ),
+                          BusySpinner(size: 14, color: t.textSecondary),
                         ],
                         // Its time ends the row, where it stays as the
                         // spinner goes.

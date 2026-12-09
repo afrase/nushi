@@ -308,6 +308,7 @@ class PhoneSpinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: 16,
+    // design: the phone's own spinner, PhoneSpinner, made here
     child: Spinner(
       strokeWidth: 2,
       color: NushiTheme.of(context).t.textSecondary,

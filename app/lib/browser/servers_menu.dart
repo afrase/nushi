@@ -6,7 +6,6 @@ import 'package:nushi/controls/menu.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/tool_parts.dart' show plainPath;
 
@@ -376,12 +375,9 @@ class ServerRow extends StatelessWidget {
     final s = server;
     if (s.state == DevServerState.DEV_SERVER_STATE_STARTING) {
       return IconTap.working(
-        (size, color) => SizedBox.square(
-          dimension: size,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Spinner(color: color),
-          ),
+        (size, color) => Padding(
+          padding: const EdgeInsets.all(2),
+          child: BusySpinner(size: size - 4, color: color),
         ),
         Icons.stop_rounded,
         tooltip: 'Stop',

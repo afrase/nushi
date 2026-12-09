@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/markdown/markdown.dart';
 import 'package:nushi/motion/slides.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
@@ -188,7 +188,7 @@ class _UpdateToastState extends State<UpdateToast> {
             spacing: 8,
             children: [
               if (installing)
-                const SizedBox.square(dimension: 16, child: Spinner())
+                BusySpinner(size: 16, color: t.accent)
               else
                 Icon(
                   installed ? Icons.check_circle : Icons.arrow_circle_up,

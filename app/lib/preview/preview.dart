@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:connectrpc/connect.dart';
 import 'package:flutter/foundation.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/editor/blame_gutter.dart' show BlameShown;
@@ -17,7 +18,6 @@ import 'package:nushi/images/chat_images.dart' show bytesOf;
 import 'package:nushi/images/images.dart';
 import 'package:nushi/images/svg_image.dart';
 import 'package:nushi/markdown/markdown_outline.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/preview/preview_entry.dart';
 import 'package:nushi/preview/preview_sniff.dart';
@@ -294,8 +294,8 @@ Widget? previewStatus(
   final f = watch.file;
   if (watch.error.isNotEmpty) return PreviewNote(watch.error);
   if (f == null) {
-    return const Center(
-      child: SizedBox.square(dimension: 16, child: Spinner()),
+    return Center(
+      child: BusySpinner(size: 16, color: NushiTheme.of(context).t.accent),
     );
   }
   if (f.missing) return const PreviewNote('The file isn’t there (yet).');

@@ -113,6 +113,13 @@ func TestCheck(t *testing.T) {
 			"onTap: () => save(),\nonFork: () => unawaited(fork()),\nfoo(onDone: () => unawaited(x()), onTap: f),\n" +
 			"onTap: () => _unawaited(x),\ntext('onTap: unawaited('),\nonTap: () {\n  // design: the toast goes as it's pressed\n  unawaited(undo());\n},\n" +
 			"onPressed: x,\nunawaited(y);\n",
+		// A raw Spinner (docs/design.md's Waiting words), however it's
+		// called; the shared pieces made from it, a comment, a marked line
+		// and the folders that make the pieces pass.
+		"spin.dart": "child: Spinner(color: c),\nconst SizedBox(child: Spinner())\nBusySpinner(size: 12)\nPhoneSpinner()\n" +
+			"// a Spinner( in a comment\n// design: an image's own, large\nSpinner(strokeWidth: 3)\nfinal s = Spinner(); // design: x\n",
+		"controls/loading.dart":  "child: Spinner(color: c),\n",
+		"motion/spinner.dart":    "const s = Spinner();\n",
 		"theme/names.dart":       "label: 'Tokyo Night · Day',\n",
 		"controls_dots.dart":     "label: 'Open · 2',\n",
 		"motion.dart":            "static const quick = Duration(milliseconds: 120);\n",
@@ -231,6 +238,8 @@ func TestCheck(t *testing.T) {
 		"scale.dart:1: " + offScale,
 		"scale.dart:5: " + offScale,
 		"size.dart:1: " + size,
+		"spin.dart:1: " + rawSpinner,
+		"spin.dart:2: " + rawSpinner,
 		"theme/names.dart:1: " + separator,
 		"tip.dart:1: " + tip,
 		"wait.dart:1: " + ms,

@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/keys/composing.dart';
 import 'package:nushi/keys/keys.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -177,7 +177,7 @@ class _CommitBoxState extends State<CommitBox> {
                   ),
                 ),
                 if (_writing)
-                  const SizedBox.square(dimension: 12, child: Spinner())
+                  BusySpinner(size: 12, color: t.accent)
                 else if (chat.canWriteCommit)
                   IconTap(
                     Icons.auto_awesome_outlined,

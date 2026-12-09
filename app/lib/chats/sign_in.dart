@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/sign_in_run.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/cards.dart';
 
@@ -249,7 +249,7 @@ class SignInStatus extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: 14,
-            child: FittedBox(child: Spinner(color: t.accentInk)),
+            child: FittedBox(child: BusySpinner(size: 16, color: t.accentInk)),
           ),
           Expanded(
             child: Text(

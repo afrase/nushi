@@ -2,10 +2,10 @@ import 'package:markdown_view/markdown_view.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/code_runs.dart';
 import 'package:nushi/composer/run_text.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/terminals/terminal_panel.dart';
 import 'package:nushi/theme/theme.dart';
@@ -74,10 +74,7 @@ class RunnableBlock extends StatelessWidget {
           actions: [
             if (busy)
               IconTap.working(
-                (size, color) => SizedBox.square(
-                  dimension: size - 2,
-                  child: Spinner(color: color),
-                ),
+                (size, color) => BusySpinner(size: size - 2, color: color),
                 Icons.close,
                 size: 13,
                 padding: 4,

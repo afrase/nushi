@@ -17,7 +17,8 @@
 // take the keyboard's focus and say button to a screen reader), and a
 // press's Future hidden by unawaited( or .ignore() in its argument
 // (onTap:, onPressed:, onPick:, run:), which its control would wait on
-// (ADR 0153).
+// (ADR 0153), and a raw Spinner outside the controls' and motion's
+// folders (BusyWords, BusySpinner or a control's busy look instead).
 //
 // The controls' and the theme's own files make the pieces, so they're
 // left out: the controls' files but for durations, corners, the type
@@ -141,7 +142,7 @@ func check(root string) ([]dartcheck.Use, error) {
 		if theme(root, path) {
 			found, err = separatorsIn(path)
 		} else {
-			found, err = inFile(path, controls(path))
+			found, err = inFile(path, controls(path), kit(root, path))
 		}
 		uses = append(uses, found...)
 		return err
@@ -184,8 +185,9 @@ func controls(path string) bool {
 }
 
 // inFile lists one file's uses, comments and marked lines left out; in
-// the controls' files ([controls]), only the rules that hold there.
-func inFile(path string, controls bool) ([]dartcheck.Use, error) {
+// the controls' files ([controls]), only the rules that hold there; in
+// the controls' and motion's folders ([kit]), a raw Spinner passes.
+func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -225,6 +227,9 @@ func inFile(path string, controls bool) ([]dartcheck.Use, error) {
 		cornerOK := cornerAbove || strings.Contains(line, cornerMarker)
 		for _, what := range onLine(code, filepath.Base(path), controls, cornerOK) {
 			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: what})
+		}
+		if !kit && spinnerCall.MatchString(code) {
+			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: rawSpinner})
 		}
 		if seps[i+1] {
 			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: separator})

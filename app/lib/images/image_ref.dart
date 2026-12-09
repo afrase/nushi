@@ -217,6 +217,7 @@ class _ImageRefState extends State<ImageRef> {
       inside = SizedBox.square(
         key: const ValueKey('image-loading'),
         dimension: small ? 20 : 28,
+        // design: an image's own loading mark, as large as its box allows
         child: Spinner(strokeWidth: small ? 2 : 3, color: t.textSecondary),
       );
     } else {

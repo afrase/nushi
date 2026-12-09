@@ -6,7 +6,6 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// What the clean-up does, as its dialog picked: each only when ticked;
@@ -313,11 +312,7 @@ class CleanUpProgress extends StatelessWidget {
                   null,
                   t.textMuted,
                   s.label,
-                  lead: SizedBox(
-                    width: 11,
-                    height: 11,
-                    child: Spinner(color: t.textMuted),
-                  ),
+                  lead: const BusySpinner(),
                 ),
                 StepState.done => line(Icons.check, t.done, s.label),
                 StepState.failed => line(
