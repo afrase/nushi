@@ -236,17 +236,8 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 		for _, what := range onLine(code, filepath.Base(path), controls, cornerOK) {
 			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: what})
 		}
-		if !kit && spinnerCall.MatchString(code) {
-			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: rawSpinner})
-		}
-		if seps[i+1] {
-			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: separator})
-		}
-		for _, s := range sizes {
-			if !onScale(s, path) {
-				uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: offScale})
-				break // a line once
-			}
+		for _, what := range offLine(code, path, kit, seps[i+1], sizes) {
+			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: what})
 		}
 	}
 	if running {
@@ -255,6 +246,24 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 		}
 	}
 	return uses, nil
+}
+
+// offLine lists what one unmarked line breaks apart from [rules]: a raw
+// Spinner outside the kit, a separator ([sep]), a size off the scale.
+func offLine(code, path string, kit, sep bool, sizes []string) []string {
+	var found []string
+	if !kit && spinnerCall.MatchString(code) {
+		found = append(found, rawSpinner)
+	}
+	if sep {
+		found = append(found, separator)
+	}
+	for _, s := range sizes {
+		if !onScale(s, path) {
+			return append(found, offScale) // a line once
+		}
+	}
+	return found
 }
 
 // onLine lists what one line of code (its comment cut) goes around, in
