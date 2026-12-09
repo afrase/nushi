@@ -21,10 +21,12 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 - A broken file keeps the last good read and says so in one toast, with Open in… VS Code's parser reads around an error and says nothing on load; Nushi's (hujson) reads all or nothing, and a hand edit made in another editor would otherwise fail without a word.
 - No workspace scope, profiles or Settings Sync: copying the file, or linking it from dotfiles, is the sync.
 - A setting that applies later says so under its row (New code editor, Delete copies older than) instead of a Restart dialog; none needs a restart.
+- The first frame uses `app.json`'s copy: VS Code reads the file before its first paint, Nushi only once the daemon answers, so a change made to the file while the app was quit shows the old theme and fonts for that moment. Holding the first frame for the daemon would slow every launch for a rare case.
 
 ## Consequences
 - A new setting is one entry in the list plus its row; a test fails on either alone.
 - The file can be edited in the user's own editor (Settings › Open in…), and applies on save.
+- A move stopped between its edit and its mark (a crash, a kill: a window of milliseconds) runs again at the next start, only where the file has no such key: a key the user took out by hand in between comes back once. Marking the move started before the edit would lose the move instead, when the edit is refused.
 - The JSON view inside Settings, its completion of names and values from the list, the Changed mark, the reset menu, menu and pane options in the file, and `keybindings.json` are later steps, each a beta.
 
 ## Alternatives considered
