@@ -211,7 +211,7 @@ class _SkillsViewState extends State<SkillsView> {
                   'system' => '${agentTitle(agent)}’s own',
                   _ => plugins[from]?.name ?? from,
                 },
-                about: _about(agent, from),
+                about: r.about[from] ?? _about(agent, from),
                 skills: skills,
               ),
         if (list.loaded && builtIn) BuiltInGroup(list),
@@ -224,7 +224,12 @@ class _SkillsViewState extends State<SkillsView> {
   }
 }
 
-/// The line under a group's title: where the agent reads those skills.
+/// The line under a group's title where the daemon sends none: a
+/// plugin's, and every group's from a daemon before API 166, whose
+/// readers didn't say where they read (`ListSkillsResponse.about`).
+// The arms naming an agent are for such a daemon: they go once apiFloor
+// reaches 166, after the v0.68.0 tag at the earliest, leaving the plugin's
+// arm.
 String _about(String agent, String from) => switch ((agent, from)) {
   ('claude', 'user') => 'In every folder: skills in your Claude folder.',
   ('claude', 'project') =>

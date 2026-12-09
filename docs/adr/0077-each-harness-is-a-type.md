@@ -23,3 +23,5 @@ What each agent does beyond ACP was a `chats.Dialect` and more function fields o
 - One large `Harness` interface: every agent would stub what it hasn't, and "it has none" would no longer be seen by chats, which offers options by it.
 - Agent packages importing chats' types: a cycle with chats' tests, and the wrong way round for a feature that declares what it needs.
 - `Local` as a field or an option on `Harness`: a test could then turn it on; as a type, a test has to name it.
+
+**Amendment (2026-12-09): where an agent reads its skills is its reader's.** The line under each group on the Skills page (which folders the agent reads those skills from) is a fact of the reader's roots, not wording: `ListSkillsResponse.about` (API 166), by source, is built by each `*skills` reader beside its `roots()` from the same values, so it follows omp's `skills.enable*` settings, a variable that moves an agent's folder, whether the folder is in git, and Pi's, PiG's and Freehand's trust. The app keeps its own lines only for a daemon before it and for a plugin's group.

@@ -12,7 +12,7 @@ A **skill** is a short set of instructions an agent picks up when a task needs i
 1. Go to **Settings › Skills**.
 2. Click the agent's tab under the title. The tabs show the agents installed on this Mac. The page starts on the chat's agent, or with no chat on the agent a new chat would use. When the tabs don't all fit, the last ones are under **More**.
 3. Click the folder bar under the tabs to pick the folder.
-4. Skills are grouped: **Yours** (every folder), **This project**, **Shared**, and the agent's own. Claude also shows **Built in**, a group for each plugin, and **Plugins**.
+4. Skills are grouped: **Yours** (every folder), **This project**, **Shared**, and the agent's own. Claude also shows **Built in**, a group for each plugin, and **Plugins**. The line under each group says which folders the agent reads them from here, as its own settings and folder have it.
 
 Each skill shows its description and roughly how many tokens it adds to every chat. Type in the search box to filter the list.
 
