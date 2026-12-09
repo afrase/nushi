@@ -43,7 +43,7 @@ func TestParse(t *testing.T) {
 	}
 }
 
-const trailing = "a comma after the last item, which JSON doesn't allow; it's read as if it weren't there"
+const trailing = "A comma after the last item, which JSON doesn't allow; it's read as if it weren't there"
 
 // A trailing comma, at any depth, is read and warned of on its line, as
 // VS Code warns of it.
@@ -63,12 +63,12 @@ func TestParseSyntaxErrors(t *testing.T) {
 		line int
 		why  string
 	}{
-		{"{\n  \"vim.enable\": true\n  \"appearance.theme\": \"x\"\n}", 3, "a comma is missing"},
-		{"{\n  \"vim.enable\": true,\n", 3, "the file ends before what it opened is closed"},
+		{"{\n  \"vim.enable\": true\n  \"appearance.theme\": \"x\"\n}", 3, "A comma is missing"},
+		{"{\n  \"vim.enable\": true,\n", 3, "The file ends before what it opened is closed"},
 		{"{\n  vim.enable: true\n}", 2, "vim.enable isn't JSON: a key or a string goes in double quotes"},
 		{"{\n  \"vim.enable\": true,\n  ,\n}", 3, "\",\" isn't expected here"},
-		{"[true]", 1, "the settings go in an object, between { and }"},
-		{"{} {}", 1, "something follows the closing }"},
+		{"[true]", 1, "The settings go in an object, between { and }"},
+		{"{} {}", 1, "Something follows the closing }"},
 	} {
 		text := Parse([]byte(c.text))
 		if !text.Broken || len(text.Values) != 0 || text.Line() != c.line || len(text.Problems) != 1 || text.Problems[0].Reason != c.why {

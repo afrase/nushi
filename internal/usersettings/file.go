@@ -83,7 +83,7 @@ func Parse(b []byte) Text {
 	}
 	obj, ok := root.Value.(*hujson.Object)
 	if !ok {
-		return t.broken(lineOf(b, root.StartOffset), "the settings go in an object, between { and }")
+		return t.broken(lineOf(b, root.StartOffset), "The settings go in an object, between { and }")
 	}
 	t.Problems = trailingCommas(b, &root, nil)
 	root.Standardize() // comments and trailing commas blanked: offsets kept
@@ -148,7 +148,7 @@ func trailingCommas(b []byte, v *hujson.Value, problems []Problem) []Problem {
 	// hujson keeps a trailing comma as extras after the last value.
 	if last != nil && last.AfterExtra != nil {
 		problems = append(problems, Problem{Line: lineOf(b, last.EndOffset+len(last.AfterExtra)), Kind: Warning,
-			Reason: "a comma after the last item, which JSON doesn't allow; it's read as if it weren't there"})
+			Reason: "A comma after the last item, which JSON doesn't allow; it's read as if it weren't there"})
 	}
 	return problems
 }
@@ -190,28 +190,28 @@ var badCharacter = regexp.MustCompile(`^invalid character '(.+)'`)
 func syntaxError(err error) (int, string) {
 	m := hujsonError.FindStringSubmatch(err.Error())
 	if m == nil {
-		return 1, "it doesn't read as JSON"
+		return 1, "It doesn't read as JSON"
 	}
 	line, _ := strconv.Atoi(m[1])
 	why := m[2]
 	switch {
 	case strings.Contains(why, "expecting ',' or '}'"), strings.Contains(why, "expecting ',' or ']'"):
-		return line, "a comma is missing"
+		return line, "A comma is missing"
 	case strings.Contains(why, "unexpected EOF"):
-		return line, "the file ends before what it opened is closed"
+		return line, "The file ends before what it opened is closed"
 	case strings.Contains(why, "at start of object name"):
-		return line, "a key is a string in double quotes"
+		return line, "A key is a string in double quotes"
 	case strings.Contains(why, "after object name"):
-		return line, "a colon is missing after the key"
+		return line, "A colon is missing after the key"
 	case strings.HasPrefix(why, "invalid literal: "):
 		return line, strings.TrimPrefix(why, "invalid literal: ") + " isn't JSON: a key or a string goes in double quotes"
 	case strings.Contains(why, "after top-level value"):
-		return line, "something follows the closing }"
+		return line, "Something follows the closing }"
 	}
 	if c := badCharacter.FindStringSubmatch(why); c != nil {
 		return line, strconv.Quote(c[1]) + " isn't expected here"
 	}
-	return line, "it doesn't read as JSON: " + why
+	return line, "It doesn't read as JSON: " + why
 }
 
 // Change is one key's change: set to Value, or, Value nil, reset (its

@@ -70,7 +70,7 @@ void main() {
     expect(fake.settingsText, contains('"vim.enable": true "terminal'));
     expect(find.text('Error'), findsOneWidget);
     expect(find.text('Line 3'), findsOneWidget);
-    expect(find.text('a comma is missing'), findsOneWidget);
+    expect(find.text('A comma is missing'), findsOneWidget);
     expect(vimKeys.value, isFalse, reason: 'the last good values stay');
     expect(
       find.textContaining('the last good settings'),
@@ -78,7 +78,7 @@ void main() {
       reason: 'no toast over the list that says it',
     );
     d.settingsFile.json.controller!.goTo(0);
-    await tester.tap(find.text('a comma is missing'));
+    await tester.tap(find.text('A comma is missing'));
     await tester.pumpAndSettle();
     expect(d.settingsFile.json.controller!.place.line, 2);
     await closeView(tester, d);
@@ -92,7 +92,7 @@ void main() {
         SettingsProblem(
           line: 2,
           kind: 'warning',
-          reason: "a comma after the last item, which JSON doesn't allow",
+          reason: "A comma after the last item, which JSON doesn't allow",
         ),
         SettingsProblem(
           line: 3,
@@ -104,7 +104,9 @@ void main() {
           line: 4,
           key: 'terminal.fontSize',
           kind: 'invalid',
-          reason: 'from 10 to 20; its default is used',
+          reason:
+              'terminal.fontSize is a number from 10 to 20; its default '
+              'is used',
         ),
       ];
     final d = await jsonApp(tester, fake);

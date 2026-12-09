@@ -144,7 +144,7 @@ A row you changed says **Changed**. Hover over it and click **⋯** (or right-cl
 
 To copy your settings to another computer, use **Open in… › Show in Finder** and copy the file into the same folder there, or link it from your dotfiles. The file holds no account, token or allowed site.
 
-If you save a mistake, such as a missing comma, **Problems** under the file says **Error, Line 4: a comma is missing**; click it to go to the line. Saved from another editor, a notice says **settings.json has an error on line 4, so the last good settings are used**; click **Edit as JSON** and fix that line. Until then the rows can't change, and each page says so.
+If you save a mistake, such as a missing comma, **Problems** under the file says **Error, Line 4: A comma is missing**; click it to go to the line. Saved from another editor, a notice says **settings.json has an error on line 4, so the last good settings are used**; click **Edit as JSON** and fix that line. Until then the rows can't change, and each page says so.
 
 If the file changes while you have unsaved changes in Settings, a bar says **Changed on disk**. Click **Compare** to see both, **Use theirs** to drop yours, or **Overwrite with mine** to save yours over it. A value Nushi can't use, such as a font size of 40, uses its default until you fix it; a key Nushi doesn't know is kept as you wrote it.
 

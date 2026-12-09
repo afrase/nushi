@@ -125,6 +125,10 @@ class FakeDaemon with Refusals implements Transport {
   /// daemon would find it; a text that reads takes the values it holds.
   int settingsBrokenLine = 3;
 
+  /// Why the file is broken at [settingsBrokenAt], as the daemon words
+  /// it: a test whose text is broken otherwise says how.
+  String settingsBrokenWhy = 'A comma is missing';
+
   bool get _settingsMissing =>
       settingsValues.isEmpty &&
       settingsBrokenAt == null &&
@@ -151,7 +155,7 @@ class FakeDaemon with Refusals implements Transport {
         SettingsProblem(
           line: line,
           kind: 'syntax',
-          reason: 'a comma is missing',
+          reason: settingsBrokenWhy,
         ),
       if (settingsUnreadable case final why?)
         SettingsProblem(kind: 'unreadable', reason: why),
