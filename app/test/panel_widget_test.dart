@@ -150,6 +150,10 @@ void main() {
 
     await tester.tap(find.text('Context')); // collapsed: the summary instead
     await tester.pump();
+    // The action folds away with the card, the summary once it's folded.
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(find.text('4%'), findsNothing);
+    await tester.pumpAndSettle();
     expect(find.text('4%'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsNothing);
   });

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/disclosure.dart';
@@ -121,6 +122,7 @@ class _Frame {
     )!;
     final folds = _in(title, find.byType(Fold));
     rows = _rectOf(folds)?.top;
+    grip = _rectOf(_in(title, find.byType(DragGrip)))?.left;
     final k = order.indexOf(title);
     above = k > 0 ? _rectOf(_in(order[k - 1], _cardBox)) : null;
     below = k < order.length - 1 ? _rectOf(_in(order[k + 1], _cardBox)) : null;
@@ -133,6 +135,9 @@ class _Frame {
 
   /// Where the rows start: the fold's top, while there are rows.
   late final double? rows;
+
+  /// Where the grip the pointer shows on the title row starts.
+  late final double? grip;
   late final Rect? above;
   late final Rect? below;
   late final double scroll;
@@ -225,6 +230,9 @@ List<String> _faults(
   }
 
   final gap = from.below == null ? null : from.below!.top - from.card.bottom;
+  // The grip slides as far as the curve takes it (from left of an action
+  // that folds away to the row's end), never jumping there.
+  final gripTravel = (settled.grip! - from.grip!).abs();
   for (var i = 1; i < frames.length; i++) {
     final was = frames[i - 1];
     final f = frames[i];
@@ -254,6 +262,17 @@ List<String> _faults(
               0.5;
     if (step.abs() > most) {
       out.add('frame $i: the foot stepped $step, more than $most');
+    }
+    final slid = f.grip! - was.grip!;
+    final gripMost = i == 1
+        ? _eps
+        : gripTravel *
+                  _steepest *
+                  _tick.inMicroseconds /
+                  Motion.standard.inMicroseconds +
+              0.5;
+    if (slid.abs() > gripMost) {
+      out.add('frame $i: the grip jumped $slid, more than $gripMost');
     }
   }
   // It ends where it settles, with no last frame's pop.

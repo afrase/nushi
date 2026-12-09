@@ -292,21 +292,34 @@ class _SectionState extends State<_Section> {
 
   /// The [_Section.action], the grip left of it while [grip]. It stays the
   /// same element as the pointer comes and goes (a menu it opened would
-  /// close with it), and its menus open under it, ending at its edge.
-  Widget _action(Widget action, {required bool grip}) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (grip) ...[const DragGrip(), const SizedBox(width: 10)],
-      NotificationListener<MenuOpened>(
-        key: const ValueKey('action'),
-        onNotification: (n) {
-          setState(() => _menuOpen = n.open);
-          return false;
-        },
-        child: TrailingMenus(child: action),
-      ),
-    ],
-  );
+  /// close with it), and its menus open under it, ending at its edge. As
+  /// the card folds it narrows and fades with it ([open] of the way
+  /// open), so the grip slides to the row's end, where it stands folded,
+  /// instead of jumping there as the card is pressed.
+  Widget _action(Widget action, {required bool grip, required double open}) =>
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (grip) ...[const DragGrip(), SizedBox(width: 10 * open)],
+          ClipRect(
+            key: const ValueKey('action'),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: open,
+              child: Opacity(
+                opacity: open,
+                child: NotificationListener<MenuOpened>(
+                  onNotification: (n) {
+                    setState(() => _menuOpen = n.open);
+                    return false;
+                  },
+                  child: TrailingMenus(child: action),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -380,7 +393,12 @@ class _SectionState extends State<_Section> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: switch (w.action) {
-                  final action? when w.open => _action(action, grip: grip),
+                  // Until the card is folded and still.
+                  final action? when !shut => _action(
+                    action,
+                    grip: grip,
+                    open: open,
+                  ),
                   _ when grip => const DragGrip(),
                   _ => w.open ? null : w.summary,
                 },
