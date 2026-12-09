@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -41,7 +42,9 @@ func (noExtras) Own(string) (project, yours []string) { return nil, nil }
 type fileSkill struct{ noExtras }
 
 func (fileSkill) List(context.Context, string) (model.Skills, error) {
-	return model.Skills{Skills: []model.Skill{{Name: "notes", Source: "shared", Path: "/r/.agents/skills/notes.md", OneFile: true}}}, nil
+	home, _ := os.UserHomeDir()
+	return model.Skills{Skills: []model.Skill{{Name: "notes", Source: "shared", Path: "/r/.agents/skills/notes.md", OneFile: true}},
+		About: map[string]string{"user": "In every folder: skills in " + filepath.Join(home, ".fake", "skills") + "."}}, nil
 }
 
 // builtInPlugins is an agent's skills with both.
@@ -147,6 +150,11 @@ func TestTheAppHearsWhatEachAgentHas(t *testing.T) {
 		r := must(c.ListSkills(ctx, connect.NewRequest(&nushiv1.ListSkillsRequest{Agent: agent, Folder: t.TempDir()})))
 		if r.HasBuiltIn != want || r.HasPlugins != want {
 			t.Errorf("%s: built in %v, plugins %v, want %v", agent, r.HasBuiltIn, r.HasPlugins, want)
+		}
+		// The line under each group is the reader's, your home folder as ~.
+		about := map[string]map[string]string{"codex": {"user": "In every folder: skills in ~/.fake/skills."}}[agent]
+		if !maps.Equal(r.About, about) {
+			t.Errorf("%s: about %q, want %q", agent, r.About, about)
 		}
 		// The file's place refuses it, and says why; Nushi links nothing
 		// for Codex, and Claude's fake has no Link either, so no Link to

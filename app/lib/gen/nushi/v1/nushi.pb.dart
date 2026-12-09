@@ -11293,6 +11293,7 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
     $core.bool? readsShared,
     $core.bool? hasBuiltIn,
     $core.bool? hasPlugins,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? about,
   }) {
     final result = ListSkillsResponse._();
     if (skills != null) result.skills.addAll(skills);
@@ -11305,6 +11306,7 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
     if (readsShared != null) result.readsShared = readsShared;
     if (hasBuiltIn != null) result.hasBuiltIn = hasBuiltIn;
     if (hasPlugins != null) result.hasPlugins = hasPlugins;
+    if (about != null) result.about.addEntries(about);
     return result;
   }
 
@@ -11333,6 +11335,11 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
     ..aOB(8, _omitFieldNames ? '' : 'readsShared')
     ..aOB(9, _omitFieldNames ? '' : 'hasBuiltIn')
     ..aOB(10, _omitFieldNames ? '' : 'hasPlugins')
+    ..m<$core.String, $core.String>(11, _omitFieldNames ? '' : 'about',
+        entryClassName: 'ListSkillsResponse.AboutEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('nushi.v1'))
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11444,6 +11451,13 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
   $core.bool hasHasPlugins() => $_has(9);
   @$pb.TagNumber(10)
   void clearHasPlugins() => $_clearField(10);
+
+  /// The line under each group, by source ("user", "project", "system"):
+  /// where the agent reads those skills in the folder, from its reader's
+  /// own roots, with your home folder as ~. Empty from a daemon before it
+  /// (API 166).
+  @$pb.TagNumber(11)
+  $pb.PbMap<$core.String, $core.String> get about => $_getMap(10);
 }
 
 class Skill extends $pb.GeneratedMessage {

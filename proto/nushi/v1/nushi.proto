@@ -1949,6 +1949,11 @@ message ListSkillsResponse {
   // plugins, even with none installed (API 97).
   bool has_built_in = 9;
   bool has_plugins = 10;
+  // The line under each group, by source ("user", "project", "system"):
+  // where the agent reads those skills in the folder, from its reader's
+  // own roots, with your home folder as ~. Empty from a daemon before it
+  // (API 166).
+  map<string, string> about = 11;
 }
 
 message Skill {
