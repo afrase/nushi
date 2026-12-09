@@ -21,28 +21,41 @@ import 'shown_source.dart' show flushWork;
 final Finder _toggle = find.byKey(const ValueKey('settings-json-toggle'));
 
 /// A file of a few changed settings, a comment and a key Nushi doesn't
-/// know.
-FakeDaemon _fake() {
+/// know: the terminal's font at [size], out of bounds over 20 and so
+/// listed; with [comma] false the comma after it is missing, an error
+/// on line 4 as the daemon finds it, the last good values kept.
+FakeDaemon _fake({int size = 14, bool comma = true}) {
   final fake = settingsFake()
     ..settingsText =
         '// Mine: a bigger terminal, and Enter for new lines.\n'
         '{\n'
-        '  "terminal.fontSize": 14,\n'
+        '  "terminal.fontSize": $size${comma ? ',' : ''}\n'
         '  "chats.enterStartsNewLine": true,\n'
         '  "appearance.theme": "tokyo-night",\n'
         '  "chats.fooBar": 1\n'
         '}\n';
   fake.settingsValues
-    ..['terminal.fontSize'] = '14'
     ..['chats.enterStartsNewLine'] = 'true'
     ..['appearance.theme'] = '"tokyo-night"';
+  if (size <= 20) fake.settingsValues['terminal.fontSize'] = '$size';
+  if (!comma) fake.settingsBrokenAt = 4;
   fake.settingsProblems = [
-    SettingsProblem(
-      line: 6,
-      key: 'chats.fooBar',
-      kind: 'unknown',
-      reason: "Nushi doesn't know chats.fooBar; kept as written",
-    ),
+    if (size > 20)
+      SettingsProblem(
+        line: 3,
+        key: 'terminal.fontSize',
+        kind: 'invalid',
+        reason:
+            'terminal.fontSize is a number from 10 to 20; its default is '
+            'used',
+      ),
+    if (comma)
+      SettingsProblem(
+        line: 6,
+        key: 'chats.fooBar',
+        kind: 'unknown',
+        reason: "Nushi doesn't know chats.fooBar; kept as written",
+      ),
   ];
   return fake;
 }
@@ -85,15 +98,7 @@ void main() {
     testWidgets('golden: the JSON view, unsaved, changed on disk, its '
         'problems listed, ${b.name}', (tester) async {
       settingsMoved.value = true;
-      final fake = _fake()
-        ..settingsProblems.add(
-          SettingsProblem(
-            line: 3,
-            key: 'terminal.fontSize',
-            kind: 'invalid',
-            reason: 'goes from 10 to 20; its default is used',
-          ),
-        );
+      final fake = _fake(size: 40);
       final d = await fake.connect(tester);
       await pumpSettings(
         tester,
@@ -118,7 +123,7 @@ void main() {
     testWidgets('golden: a changed row with its ⋯, a page of a broken file, '
         '${b.name}', (tester) async {
       settingsMoved.value = true;
-      final fake = _fake()..settingsBrokenAt = 4;
+      final fake = _fake(comma: false);
       final d = await fake.connect(tester);
       await pumpSettings(
         tester,
@@ -186,8 +191,11 @@ void main() {
       await _type(tester, d, 3, 2, '"vim.enable": true, ');
       await shot(tester, 'unsaved');
 
-      // A save that doesn't read: its error listed.
-      fake.settingsBrokenLine = 3;
+      // A save that doesn't read: its error listed, as the daemon finds
+      // it (a key with no colon after it, on line 4).
+      fake
+        ..settingsBrokenLine = 4
+        ..settingsBrokenWhy = 'A colon is missing after the key';
       await _type(tester, d, 3, 2, '"x" ');
       await press(tester, LogicalKeyboardKey.keyS, cmd: true);
       await tester.pumpAndSettle();
@@ -222,7 +230,7 @@ void main() {
       await shot(tester, 'no_file');
       await closeView(tester, d);
 
-      d = await app(tester, _fake()..settingsBrokenAt = 4);
+      d = await app(tester, _fake(comma: false));
       await shot(tester, 'broken_rows');
       await tester.tap(
         find.descendant(
