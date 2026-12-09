@@ -94,6 +94,34 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("unsaved edits kept while the file couldn't be read show "
+      'again once it can be', (tester) async {
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, '"vim.enable": true, ');
+    final mine = jsonText(d);
+    fake
+      ..settingsUnreadable = 'Nushi has no permission to read it'
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    // Use theirs can't read it: the edits stay, the view says why.
+    await tester.tap(find.text('Use theirs'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("can't be read"), findsOneWidget);
+
+    fake
+      ..settingsUnreadable = null
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    expect(find.textContaining("can't be read"), findsNothing);
+    expect(jsonText(d), mine);
+    expect(jsonUnsaved, findsOneWidget);
+    expect(jsonChanged, findsNothing, reason: 'the same text back');
+    expect(fake.settingsSaves, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets("a view opened on a file that can't be read reads it once it "
       'can, or at Try again', (tester) async {
     final fake = fakeWithSize()..settingsUnreadable = "it isn't a plain file";

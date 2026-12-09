@@ -182,8 +182,10 @@ final class SettingsJson extends ChangeNotifier {
       final c = _controller;
       if (c != null && c.isComposing) c.commitComposing();
       if (c != null && !c.isClean && !force) {
-        // Typed into meanwhile: the user picks.
+        // Typed into meanwhile, or kept through a time the file couldn't
+        // be read (Use theirs then failed): shown again, the user picks.
         changedOnDisk = r.sha256 != _base;
+        _state = SettingsJsonState.ready;
         return;
       }
       _missing = r.missing;
