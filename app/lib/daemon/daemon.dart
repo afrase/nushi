@@ -27,6 +27,7 @@ import 'package:nushi/native/native.dart';
 import 'package:nushi/projects/project_icons.dart';
 import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/terminals/terminals.dart';
 import 'package:nushi/window/place.dart';
 import 'package:nushi/window/visits.dart';
@@ -92,7 +93,8 @@ const apiVersion = 167;
 /// Releases); a gate at or below it goes (`api_floor_test.dart`).
 const apiFloor = 160;
 
-// The gates above the floor (ADR 0004) go here, oldest first; none is now.
+// The gates above the floor (ADR 0004) go here, oldest first; the
+// settings file's is `settingsFileApi` (settings_file.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older
 // daemon would drop unsaid most of all), and goes with the floor once the
@@ -116,6 +118,7 @@ class Daemon extends ChangeNotifier {
     client = NushiServiceClient(transport);
     // The phone's link pings on its own schedule (phone/link.dart).
     if (remote) return;
+    settingsFile.start();
     addListener(macView.tick);
     _timer = Timer.periodic(
       const Duration(seconds: 2),
@@ -143,6 +146,10 @@ class Daemon extends ChangeNotifier {
 
   late final NushiServiceClient client;
   Timer? _timer;
+
+  /// The settings file, `User/settings.json` (ADR 0166): the Mac's, read
+  /// and written through this daemon once it has the calls.
+  late final settingsFile = SettingsFileLink(this);
 
   /// The chats' images that came as references (ADR 0099): fetched as
   /// they show, kept by hash. The Mac's daemon is on the same machine, so

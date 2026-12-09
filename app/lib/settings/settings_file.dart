@@ -1,0 +1,345 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:connectrpc/connect.dart' show Code, ConnectException;
+import 'package:flutter/foundation.dart';
+import 'package:nushi/app_log.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/daemon/errors.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/run_state.dart';
+import 'package:nushi/settings/file_settings.dart';
+import 'package:nushi/settings/settings.dart';
+
+/// The daemon's API with the settings file's calls (`WatchSettings`,
+/// `EditSettings`; ADR 0166): an older daemon keeps the app on `app.json`
+/// alone, as before.
+const settingsFileApi = 167;
+
+/// Something about the settings file to say in a toast, with a button
+/// that opens the file at its `path`.
+typedef SettingsNotice = ({String text, String path});
+
+/// The Mac's link to the settings file, `User/settings.json` (ADR 0166),
+/// whose only writer is the daemon: watched from the daemon while it has
+/// the calls, the values taken into the app's prefs as they come, and
+/// each change of a pref of the file ([appFileSettings]) written there,
+/// from a row, a menu or anywhere. The prefs keep their copy in
+/// `app.json` as before (the first frame's values, and a downgrade's), so
+/// with an older daemon, or none, nothing changes. Its value is the file
+/// as the daemon last said; null until it has.
+final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
+  new(this.daemon) : super(null);
+
+  /// The daemon the file is read and written through.
+  final Daemon daemon;
+
+  /// The toasts to show: a file noticed broken, a change it refused.
+  Stream<SettingsNotice> get notices => _notices.stream;
+  final _notices = StreamController<SettingsNotice>.broadcast();
+
+  StreamSubscription<WatchSettingsResponse>? _watch;
+  String? _refusedBy; // the daemon build that has no watch for it
+  bool _disposed = false;
+
+  bool _writing = false;
+  bool _moving = false;
+  Timer? _slow;
+
+  /// Starts following the daemon: it watches the file whenever the
+  /// daemon answers and has the calls. The Mac's only.
+  void start() {
+    _current = this;
+    _listenToPrefs();
+    daemon
+      ..addListener(_look)
+      ..whenDisposed(_dispose);
+    _look();
+  }
+
+  /// Whether the file is watched now: the app's settings go through it.
+  bool get live => _watch != null && value != null;
+
+  /// Whether the daemon, as last seen, has the file: a change made while
+  /// it's away waits for it.
+  bool get _capable => daemon.daemonApi >= settingsFileApi;
+
+  void _look() {
+    if (_disposed || _watch != null || !daemon.connected || !_capable) return;
+    if (_refusedBy == daemon.daemonBuild) return;
+    late final StreamSubscription<WatchSettingsResponse> sub;
+    _watch = sub = daemon.client
+        .watchSettings(WatchSettingsRequest())
+        .listen(
+          (m) => _got(m.file),
+          onError: (Object e) => _ended(sub, e),
+          onDone: () => _ended(sub, null),
+        );
+  }
+
+  // The watch ended (the daemon went, or restarted): it's watched again
+  // once the daemon answers ([_look] on its next change).
+  void _ended(StreamSubscription<WatchSettingsResponse> sub, Object? e) {
+    if (_watch != sub) return;
+    _watch = null;
+    if (e is ConnectException && e.code == Code.unimplemented) {
+      _refusedBy = daemon.daemonBuild;
+    }
+  }
+
+  void _got(SettingsFile file) {
+    if (_disposed) return;
+    final was = value;
+    value = file;
+    if (file.broken && (was == null || !was.broken)) {
+      _say(
+        'settings.json has an error on line ${_line(file)}, so the last '
+        'good settings are used',
+      );
+    }
+    if (!settingsMoved.value) {
+      unawaited(_move(file));
+      return;
+    }
+    _apply(file);
+    unawaited(_flush());
+  }
+
+  /// The move of the app's changed prefs into the file, once (ADR 0166's
+  /// second half): each pref not at its default is sent, only where the
+  /// file has no such key at all, so a key written by hand stays; then
+  /// it's marked done in `app.json`. Interrupted, or refused by a broken
+  /// file, it's made again with the next good read; meanwhile the prefs
+  /// keep their own values.
+  Future<void> _move(SettingsFile file) async {
+    if (_moving || file.broken) return;
+    _moving = true;
+    final moved = {for (final s in appFileSettings) s.id: s.value};
+    final edits = [
+      for (final s in appFileSettings)
+        if (!_same(s.value, s.defaultValue))
+          SettingsEdit(key: s.id, value: jsonEncode(s.value), ifMissing: true),
+    ];
+    try {
+      final after = edits.isEmpty
+          ? file
+          : (await daemon.client.editSettings(
+              EditSettingsRequest(edits: edits),
+            )).file;
+      if (_disposed) return;
+      // What the move carried needs no other write; a pref changed since
+      // still does.
+      for (final s in appFileSettings) {
+        if (_same(s.value, moved[s.id])) _unwritten.remove(s.id);
+      }
+      settingsMoved.value = true;
+      value = after;
+      _apply(after);
+      unawaited(_flush());
+    } on Object catch (e) {
+      appLog.warn('moving the settings into settings.json', {'err': '$e'});
+    } finally {
+      _moving = false;
+    }
+  }
+
+  /// Gives the prefs the file's values, but those changed here and not
+  /// yet written (the file is about to get them). A file never read
+  /// since the daemon started (broken all along) gives nothing: the
+  /// prefs keep `app.json`'s.
+  void _apply(SettingsFile file) {
+    if (!file.read) return;
+    for (final s in appFileSettings) {
+      if (_unwritten.contains(s.id)) continue;
+      _take(s, file);
+    }
+  }
+
+  /// Gives [s]'s pref the file's value, when it differs from the pref's
+  /// as the file has it (a list kept as one line in `app.json` isn't
+  /// taken again for its spacing).
+  void _take(FileSetting<Object?> s, SettingsFile file) {
+    final text = file.values[s.id];
+    final json = text == null ? null : _decode(text);
+    if (_same(s.value, json ?? s.defaultValue)) return;
+    _applying = true;
+    try {
+      s.take(json);
+    } finally {
+      _applying = false;
+    }
+  }
+
+  /// Writes the pref of [s], changed in the app: at once, or after a
+  /// second's pause for text typed in a field.
+  void _changed(FileSetting<Object?> s) {
+    if (!live) return; // written once the file is watched again
+    if (s.slow) {
+      _slow?.cancel();
+      _slow = Timer(const Duration(seconds: 1), () => unawaited(_flush()));
+    } else {
+      scheduleMicrotask(() => unawaited(_flush()));
+    }
+  }
+
+  /// Writes the changed settings into the file, one edit for all of them,
+  /// one edit at a time. Refused (a broken file), each goes back to the
+  /// file's value and a toast says why; the daemon gone, they wait for it.
+  Future<void> _flush() async {
+    if (_writing || _unwritten.isEmpty || !live || !settingsMoved.value) return;
+    _writing = true;
+    final sent = {
+      for (final s in appFileSettings)
+        if (_unwritten.contains(s.id)) s.id: s.value,
+    };
+    try {
+      final r = await daemon.client.editSettings(
+        EditSettingsRequest(
+          edits: [
+            for (final MapEntry(:key, :value) in sent.entries)
+              SettingsEdit(key: key, value: jsonEncode(value)),
+          ],
+        ),
+      );
+      for (final s in appFileSettings) {
+        if (sent.containsKey(s.id) && _same(s.value, sent[s.id])) {
+          _unwritten.remove(s.id);
+        }
+      }
+      if (!_disposed) {
+        value = r.file;
+        _apply(r.file);
+      }
+    } on Object catch (e) {
+      if (!daemonGone(e)) _refused(sent.keys.toSet(), e);
+    } finally {
+      _writing = false;
+    }
+    if (_unwritten.isNotEmpty && live && !_disposed) unawaited(_flush());
+  }
+
+  /// A change the daemon refused: the settings go back to the file's
+  /// values, and the toast says why.
+  void _refused(Set<String> ids, Object e) {
+    _unwritten.removeAll(ids);
+    if (value case final file?) {
+      for (final s in appFileSettings) {
+        if (ids.contains(s.id)) _take(s, file);
+      }
+    }
+    _say(_refusal(e));
+  }
+
+  /// Sets or resets the daemon's own settings in the file ([changes]: a
+  /// value, or null for a reset, by id), as `DaemonSettings`' rows do. A
+  /// file that refuses them says so in the toast, and this ends with
+  /// [SettingsRefused]; another failure is thrown as it came.
+  Future<SettingsFile> edit(Map<String, Object?> changes) async {
+    try {
+      final r = await daemon.client.editSettings(
+        EditSettingsRequest(
+          edits: [
+            for (final MapEntry(:key, :value) in changes.entries)
+              SettingsEdit(key: key, value: jsonEncode(value)),
+          ],
+        ),
+      );
+      if (!_disposed) value = r.file;
+      return r.file;
+    } on ConnectException catch (e) {
+      if (e.code != Code.failedPrecondition) rethrow;
+      _say(_refusal(e));
+      throw const SettingsRefused();
+    }
+  }
+
+  /// The file's path, the file made first (empty) when there is none, so
+  /// the user's editor or Finder has it to open.
+  Future<String> made() async {
+    final file = value;
+    if (file == null) throw StateError('the settings file is not known yet');
+    if (!file.missing) return file.path;
+    return (await edit(const {})).path;
+  }
+
+  void _say(String text) {
+    if (_disposed) return;
+    _notices.add((text: text, path: value?.path ?? ''));
+  }
+
+  void _dispose() {
+    _disposed = true;
+    _slow?.cancel();
+    unawaited(_watch?.cancel());
+    _watch = null;
+    if (_current == this) _current = null;
+    unawaited(_notices.close());
+  }
+}
+
+/// A change the settings file refused (it's broken), already said in a
+/// toast.
+final class SettingsRefused implements Exception {
+  const new();
+}
+
+/// The line of [file]'s first syntax error.
+int _line(SettingsFile file) => file.problems
+    .firstWhere(
+      (p) => p.kind == 'syntax',
+      orElse: () => SettingsProblem(line: 1),
+    )
+    .line;
+
+/// What a refused change says: a broken file's words, as the daemon has
+/// them ("settings.json has an error on line 4, so it wasn't changed").
+String _refusal(Object e) => e is ConnectException ? e.message : errorText(e);
+
+Object? _decode(String text) {
+  try {
+    return jsonDecode(text);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Whether two JSON values are alike, a number whole or not.
+bool _same(Object? a, Object? b) => switch ((a, b)) {
+  (final List<Object?> x, final List<Object?> y) =>
+    x.length == y.length && x.indexed.every((e) => _same(e.$2, y[e.$1])),
+  (final Map<Object?, Object?> x, final Map<Object?, Object?> y) =>
+    x.length == y.length &&
+        x.entries.every(
+          (e) => y.containsKey(e.key) && _same(e.value, y[e.key]),
+        ),
+  _ => a == b,
+};
+
+/// The Mac's link, which the prefs' changes go to; none on the phone.
+SettingsFileLink? _current;
+
+/// Whether a pref is being given the file's value: no change to write.
+bool _applying = false;
+
+/// The settings changed in the app and not yet in the file, by id: one
+/// changed while the daemon is away, or before it first answered, is
+/// written once the file is watched, over the file's older value.
+final Set<String> _unwritten = runSet<String>();
+
+/// Each pref of the file tells [_current] it changed: listened to once,
+/// for every link the app makes.
+bool _prefsHeard = false;
+
+void _listenToPrefs() {
+  if (_prefsHeard) return;
+  _prefsHeard = true;
+  for (final s in appFileSettings) {
+    s.pref.addListener(() {
+      final link = _current;
+      // An older daemon: app.json alone.
+      if (_applying || link != null && !link._capable) return;
+      _unwritten.add(s.id);
+      link?._changed(s);
+    });
+  }
+}

@@ -25,7 +25,7 @@ final _notInTheFile = <Pref<Object?>>[
   sidebarCollapsed, sidebarProjects, sidebarProject, projectTiles,
   sidebarChats, sidebarHidden, pinnedCollapsed, projectSorts,
   sidebarSections, recentModels, chatOpened, pinnedFiles, pullSeenComments,
-  checksSeen, pickedPulls, paneWidths, usageRange, mcpFolded,
+  checksSeen, pickedPulls, paneWidths, usageRange, mcpFolded, settingsMoved,
   dismissedUpdate, remoteResetToasted, whereYouWere, chatLooks, chatFolds,
   pullTabs, pullFiles, pullFolds, githubView, jiraView, scrollsKept,
   planCollapsed,

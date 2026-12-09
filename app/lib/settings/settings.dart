@@ -585,6 +585,11 @@ final Pref<UsageRange> usageRange = _enum(
 /// agent name ("claude"): open until folded.
 final Pref<Set<String>> mcpFolded = _set('mcpFolded');
 
+/// Whether the prefs of the settings file were moved into it (ADR 0166),
+/// once, on the first link to a daemon that has it: then the file is
+/// where they're read from, and `app.json` keeps their copy.
+final Pref<bool> settingsMoved = _plain('settingsMoved', false);
+
 /// The newer release whose toast was dismissed ("0.1.17"): it shows again
 /// only for a newer one.
 final Pref<String?> dismissedUpdate = _plain('dismissedUpdate', null);
@@ -805,6 +810,7 @@ List<Pref<Object?>> get allPrefs => [
   newCodeEditor,
   usageRange,
   mcpFolded,
+  settingsMoved,
   dismissedUpdate,
   remoteResetToasted,
   shortcutKeys,

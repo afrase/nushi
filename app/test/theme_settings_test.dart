@@ -39,14 +39,18 @@ File _file(String name, String text) {
   return File('${dir.path}/$name')..writeAsStringSync(text);
 }
 
-/// The Mac app on Settings › Appearance, [size] wide, dark.
+/// The Mac app on Settings › Appearance, [size] wide, dark, on [daemon]
+/// (a new one unless given: a relaunch keeps the daemon, and its settings
+/// file).
 Future<Daemon> _app(
   WidgetTester tester, {
   Size size = const Size(1200, 900),
+  FakeDaemon? daemon,
 }) async {
   viewport(tester, size, brightness: Brightness.dark);
   final d =
-      await FakeDaemon([chat('a', 'claude', 'Fix the login')]).connect(tester)
+      await (daemon ?? FakeDaemon([chat('a', 'claude', 'Fix the login')]))
+            .connect(tester)
         ..openSettings(section: SettingsSection.appearance);
   await tester.pumpWidget(NushiApp(daemon: d));
   await tester.pumpAndSettle();
@@ -58,7 +62,8 @@ void main() {
 
   testWidgets('a theme picked repaints the app at once and is kept across '
       'a relaunch', (tester) async {
-    final d = await _app(tester);
+    final fake = FakeDaemon([chat('a', 'claude', 'Fix the login')]);
+    final d = await _app(tester, daemon: fake);
     expect(_painted(tester, find.byType(SettingsView)), same(Tokens.dark));
     expect(find.byType(ThemeCard), findsNWidgets(builtInThemes.length));
     await _tap(tester, find.text('Nord'));
@@ -77,8 +82,10 @@ void main() {
     expect(_painted(tester, find.byType(SettingsView)), same(nord.light));
     await closeView(tester, d);
 
-    // A new window reads the pref as kept.
-    final again = await _app(tester);
+    // A new window reads the pref as kept, in app.json for its first
+    // frame and in the daemon's settings file.
+    expect(fake.settingsValues['appearance.theme'], '"nord"');
+    final again = await _app(tester, daemon: fake);
     expect(_painted(tester, find.byType(SettingsView)), same(nord.dark));
     await closeView(tester, again);
   }, variant: onMac);

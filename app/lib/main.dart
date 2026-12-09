@@ -53,6 +53,7 @@ import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/remote_reset.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_modal.dart';
+import 'package:nushi/settings/settings_notices.dart';
 import 'package:nushi/settings/theme_files.dart';
 import 'package:nushi/settings/update_toast.dart';
 import 'package:nushi/sidebar/sidebar.dart';
@@ -546,7 +547,11 @@ class _NushiAppState extends State<NushiApp> {
       // keys, above the Navigator, so a dialog's and a picker's focus
       // reaches them too.
       builder: (context, child) => RunningHost(
-        child: ToastHost(child: KeptNotices(child: _keys(child!))),
+        child: ToastHost(
+          child: KeptNotices(
+            child: SettingsNotices(daemon: widget.daemon, child: _keys(child!)),
+          ),
+        ),
       ),
       // A scope on the first route: a text field a click outside lets go
       // of (the framework's unfocus on the desktop) gives the focus to its

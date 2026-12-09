@@ -11,6 +11,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_general.dart';
 import 'package:nushi/settings/settings_nav.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -229,32 +230,51 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
-  testWidgets("two changes inside one round trip don't undo each other", (
-    tester,
-  ) async {
-    final fake = settingsFake();
-    final held = Completer<SetSettingsResponse>();
-    fake.on(
-      (input) =>
-          input is SetSettingsRequest && !held.isCompleted ? held.future : null,
-    );
-    final d = await fake.connect(tester);
-    await pumpSettings(tester, d, SettingsSection.general);
-    final change = tester
-        .widget<GeneralSection>(find.byType(GeneralSection))
-        .settings
-        .change;
-    final first = change((s) => s.sleepAfterMinutes = 60);
-    final second = change((s) => s.debugLog = true);
-    await tester.pump();
-    expect(fake.setSettings, hasLength(1)); // the second waits
-    held.complete(SetSettingsResponse());
-    await tester.pumpAndSettle();
-    await Future.wait([first, second]);
-    final last = fake.setSettings.last;
-    expect((last.sleepAfterMinutes, last.debugLog), (60, true));
-    await closeView(tester, d);
-  });
+  for (final file in [true, false]) {
+    testWidgets("two changes inside one round trip don't undo each other"
+        '${file ? '' : ', with a daemon before the settings file'}', (
+      tester,
+    ) async {
+      final fake = settingsFake();
+      final held = Completer<Object>();
+      fake.on((input) {
+        if (input is PingRequest && !file) {
+          return PingResponse(apiVersion: settingsFileApi - 1);
+        }
+        final sent = file
+            ? input is EditSettingsRequest
+            : input is SetSettingsRequest;
+        return sent && !held.isCompleted ? held.future : null;
+      });
+      final d = await fake.connect(tester);
+      await pumpSettings(tester, d, SettingsSection.general);
+      final change = tester
+          .widget<GeneralSection>(find.byType(GeneralSection))
+          .settings
+          .change;
+      final first = change((s) => s.sleepAfterMinutes = 60);
+      final second = change((s) => s.debugLog = true);
+      await tester.pump();
+      // The second waits.
+      expect(file ? fake.settingsEdits : fake.setSettings, hasLength(1));
+      if (file) {
+        held.complete(fake.answerEditSettings(fake.settingsEdits.single));
+      } else {
+        held.complete(SetSettingsResponse());
+      }
+      await tester.pumpAndSettle();
+      await Future.wait([first, second]);
+      final last = fake.settings;
+      expect((last.sleepAfterMinutes, last.debugLog), (60, true));
+      if (file) {
+        expect(fake.settingsValues, {
+          'chats.sleepAfterMinutes': '60',
+          'logs.debugLines': 'true',
+        });
+      }
+      await closeView(tester, d);
+    });
+  }
 
   testWidgets('settings not read while the daemon was away are asked for '
       'once it is back', (tester) async {

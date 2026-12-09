@@ -59,6 +59,7 @@ class FakeDaemon with Refusals implements Transport {
     // Last of the test's teardowns, so a call refused while the app
     // closes counts too.
     addTearDown(checkRefused);
+    addTearDown(_settingsFile.clear);
   }
 
   /// The daemon's chats: copies of its own, so one it adds (a fork, a new
@@ -74,9 +75,98 @@ class FakeDaemon with Refusals implements Transport {
   ShellEnvironment? environment;
   final started = <StartChatRequest>[];
 
-  /// What GetSettings answers, and each SetSettings.
+  /// What GetSettings answers, and each change of it: by SetSettings, or
+  /// by an EditSettings of a daemon setting.
   Settings settings = Settings(sleepAfterMinutes: 30);
   final setSettings = <Settings>[];
+
+  /// The settings file (ADR 0166): its values by id as JSON text, which
+  /// WatchSettings sends and EditSettings changes (a daemon setting's
+  /// edit changes [settings] too). One for the test, whatever fakes it
+  /// makes, as the data folder is one: a daemon started again finds it as
+  /// left. [settingsBrokenAt], the line of a syntax error, makes an edit
+  /// refused as the daemon refuses it; set it or the values, then
+  /// [settingsChanged] sends the file as a hand edit would. Each
+  /// EditSettings is in [settingsEdits].
+  Map<String, String> get settingsValues => _settingsFile;
+  int? settingsBrokenAt;
+  final settingsEdits = <EditSettingsRequest>[];
+  final _settingsWatches = <StreamController<WatchSettingsResponse>>[];
+  int _settingsVersion = 1;
+  bool _settingsMade = false; // an edit made it, empty or not
+
+  /// The settings file as the daemon would say it now.
+  SettingsFile settingsFile() => SettingsFile(
+    path: '/data/User/settings.json',
+    missing:
+        settingsValues.isEmpty && settingsBrokenAt == null && !_settingsMade,
+    broken: settingsBrokenAt != null,
+    read: true,
+    values: settingsValues.entries,
+    version: Int64(_settingsVersion),
+    problems: [
+      if (settingsBrokenAt case final line?)
+        SettingsProblem(
+          line: line,
+          kind: 'syntax',
+          reason: 'a comma is missing',
+        ),
+    ],
+  );
+
+  /// Sends the file as it is now to each watch, as after a hand edit.
+  void settingsChanged() {
+    _settingsVersion++;
+    for (final w in _settingsWatches) {
+      if (!w.isClosed) w.add(WatchSettingsResponse(file: settingsFile()));
+    }
+  }
+
+  /// What the fake's own EditSettings makes of [r], for a test that holds
+  /// the answer and gives it later.
+  EditSettingsResponse answerEditSettings(EditSettingsRequest r) {
+    if (settingsBrokenAt case final line?) {
+      throw ConnectException(
+        Code.failedPrecondition,
+        "settings.json has an error on line $line, so it wasn't changed",
+      );
+    }
+    _settingsMade = true;
+    var daemon = false;
+    for (final e in r.edits) {
+      if (e.ifMissing && settingsValues.containsKey(e.key)) continue;
+      if (e.value.isEmpty) {
+        settingsValues.remove(e.key);
+      } else {
+        settingsValues[e.key] = e.value;
+      }
+      daemon |= _daemonSetting(e.key, e.value);
+    }
+    if (daemon) setSettings.add(settings.deepCopy());
+    settingsChanged();
+    return EditSettingsResponse(file: settingsFile());
+  }
+
+  /// Gives [settings] a daemon setting's edit; false for an app's.
+  bool _daemonSetting(String key, String value) {
+    final v = value.isEmpty ? null : jsonDecode(value);
+    switch (key) {
+      case 'chats.sleepAfterMinutes':
+        settings.sleepAfterMinutes = (v as int?) ?? 30;
+      case 'logs.debugLines':
+        settings.debugLog = (v as bool?) ?? false;
+      case 'history.keepTranscripts':
+        settings.keepTranscripts = (v as bool?) ?? true;
+      case 'history.deleteCopiesAfterDays':
+        settings.transcriptDays = (v as int?) ?? 0;
+      case 'updates.checkForUpdates':
+        settings.checkUpdates = (v as bool?) ?? true;
+      default:
+        return false;
+    }
+    return true;
+  }
+
   String? startError;
 
   /// The plain why a [startError] carries (AgentStartError, API 144); null
@@ -356,6 +446,7 @@ class FakeDaemon with Refusals implements Transport {
       return UnaryResponse(spec, Headers(), r as O, Headers());
     }
     if (input is SetSettingsRequest) setSettings.add(settings = input.settings);
+    if (input is EditSettingsRequest) settingsEdits.add(input);
     if (input is PinChatsRequest) _pin(input.chatIds);
     if (input is SetChatColorRequest) _color(input.chatId, input.color);
     if (input is PinMessageRequest) _pinMessage(input);
@@ -451,6 +542,7 @@ class FakeDaemon with Refusals implements Transport {
                   : null,
             ),
           GetSettingsRequest() => GetSettingsResponse(settings: settings),
+          final EditSettingsRequest r => answerEditSettings(r),
           GetChatRequest(:final chatId) => _snapshot(chatId),
           GetDiffRequest(:final folder, names: true) =>
             repositories.contains(folder)
@@ -936,6 +1028,22 @@ class FakeDaemon with Refusals implements Transport {
         Headers(),
       );
     }
+    // The settings file, watched until the test ends or [down].
+    if (request is WatchSettingsRequest) {
+      calls.add(request);
+      final watch = StreamController<WatchSettingsResponse>()
+        ..add(WatchSettingsResponse(file: settingsFile()));
+      _settingsWatches.add(watch);
+      // Not waited on: its done waits on a watch the app may never have
+      // listened to (a test that ends as the daemon answers).
+      addTearDown(() => unawaited(watch.close()));
+      return StreamResponse(
+        spec,
+        Headers(),
+        _droppable(watch.stream).cast<O>(),
+        Headers(),
+      );
+    }
     {
       if (request case WatchServerLogRequest(:final serverId)) {
         calls.add(request);
@@ -978,6 +1086,10 @@ class FakeDaemon with Refusals implements Transport {
     refuse(request);
   }
 }
+
+/// The test's settings file ([FakeDaemon.settingsValues]), emptied as
+/// each test ends.
+final _settingsFile = <String, String>{};
 
 /// One events subscription on a [FakeDaemon]: what the app asked for, and
 /// whether its stream is still open (the app hasn't let it go and the
