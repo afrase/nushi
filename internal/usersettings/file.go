@@ -251,8 +251,7 @@ func whyUnreadable(err error) string {
 	case errors.Is(err, fs.ErrPermission):
 		return "Nushi isn't allowed to read it"
 	}
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return pe.Err.Error()
 	}
 	return err.Error()

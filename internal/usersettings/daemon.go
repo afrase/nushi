@@ -161,7 +161,7 @@ func (f *File) copyToOld(values map[string]json.RawMessage) {
 
 // sameValues says a and b hold the same ids, each read alike.
 func sameValues(a, b map[string]json.RawMessage) bool {
-	return maps.EqualFunc(a, b, func(x, y json.RawMessage) bool { return equal(x, y) })
+	return maps.EqualFunc(a, b, equal)
 }
 
 // values is the settings in force.
