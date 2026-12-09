@@ -206,15 +206,20 @@ void main() {
         );
         await tester.enterText(find.byKey(_key), 'My title');
         await tester.pump();
-        await tester.tap(
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('Squash and merge'),
-          ),
+        final action = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: buttonLabeled('Squash and merge'),
         );
+        final rest = tester.getRect(action);
+        final cancel = tester.getRect(buttonLabeled('Cancel'));
+        await tester.tap(action);
         await tester.pump();
-        // Working, and not to be pressed twice.
+        // Working, at its width, and not to be pressed twice.
         expect(find.text('Merging…'), findsOneWidget);
+        expect(tester.getRect(buttonLabeled('Merging…')), rest);
+        expect(tester.getRect(buttonLabeled('Cancel')), cancel);
+        await tester.tap(buttonLabeled('Merging…'));
+        await tester.pump();
         await tester.pumpAndSettle();
         final sent = fake.calls.whereType<MergeGitHubPullRequest>().single;
         expect(sent.headOid, 'b' * 40);
@@ -454,6 +459,42 @@ void main() {
       d.dispose();
     }, variant: onMac);
   });
+
+  testWidgets('Disable auto-merge reads Disabling… while it runs, at its '
+      'width; a second press disables once; a refusal toasts and it can go '
+      'again', (tester) async {
+    final held = Completer<DisableGitHubAutoMergeResponse>();
+    var asked = 0;
+    final (d, _) = await openPullTab(
+      tester,
+      mergePull('auto'),
+      more: (input) {
+        if (input is! DisableGitHubAutoMergeRequest) return null;
+        asked++;
+        return asked == 1
+            ? held.future
+            : throw ConnectException(Code.failedPrecondition, 'not now');
+      },
+    );
+    final button = buttonLabeled('Disable auto-merge').first;
+    final rest = tester.getRect(button);
+    await tester.tap(button);
+    await tester.pump();
+    final running = buttonLabeled('Disabling…');
+    expect(running, findsOne);
+    expect(tester.getRect(running), rest);
+    await tester.tap(running);
+    await tester.pump();
+    expect(asked, 1);
+    held.completeError(ConnectException(Code.unavailable, 'GitHub is down'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ToastLine), findsOne);
+    expect(tester.getRect(buttonLabeled('Disable auto-merge').first), rest);
+    await tester.tap(buttonLabeled('Disable auto-merge').first);
+    await tester.pumpAndSettle();
+    expect(asked, 2);
+    d.dispose();
+  }, variant: onMac);
 
   group('the merge queue', () {
     testWidgets('Add to queue, with the head, then Remove from queue', (

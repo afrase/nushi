@@ -113,10 +113,10 @@ class MergeButtons extends StatelessWidget {
       ],
       MergeStep.autoOn => [
         if (pull.merge.canDisableAuto)
-          RunButton(
+          Button(
             label: 'Disable auto-merge',
-            running: 'Disabling…',
-            run: () async {
+            runningLabel: 'Disabling…',
+            onPressed: () async {
               await daemon.client.disableGitHubAutoMerge(
                 DisableGitHubAutoMergeRequest(ref: ref),
               );
@@ -126,10 +126,10 @@ class MergeButtons extends StatelessWidget {
       ],
       MergeStep.inQueue => [
         if (pull.merge.canMerge)
-          RunButton(
+          Button(
             label: 'Remove from queue',
-            running: 'Removing…',
-            run: () async {
+            runningLabel: 'Removing…',
+            onPressed: () async {
               await daemon.client.dequeueGitHubPull(
                 DequeueGitHubPullRequest(ref: ref),
               );

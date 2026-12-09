@@ -288,14 +288,16 @@ class _MergeDialogState extends State<_MergeDialog> {
             label: 'Cancel',
             onPressed: running ? null : () => Navigator.pop(context, false),
           ),
-          RunButton(
+          // Its words while its call runs; the runner holds the fields and
+          // Cancel meanwhile.
+          Button(
             label: action,
-            running: working,
+            runningLabel: working,
             kind: ButtonKind.primary,
-            runner: _runner,
-            run: _loading || (_hasText && _title.text.trim().isEmpty)
+            onPressed:
+                running || _loading || (_hasText && _title.text.trim().isEmpty)
                 ? null
-                : _go,
+                : () => _runner.run(context, _go),
           ),
         ],
       ),
