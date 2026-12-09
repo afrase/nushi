@@ -128,7 +128,7 @@ String defaultSettingsText() {
       out.write('  // From ${_num(s.minimum)} to ${_num(s.maximum)}.\n');
     }
     final comma = i == sorted.length - 1 ? '' : ',';
-    out.write('  ${jsonEncode(s.id)}: ${_pretty(s.defaultValue)}$comma\n');
+    out.write('  ${jsonEncode(s.id)}: ${oneLineJson(s.defaultValue)}$comma\n');
   }
   out.write('}\n');
   return out.toString();
@@ -140,10 +140,10 @@ String _num(num? n) => switch (n) {
   final n => n.toString(),
 };
 
-/// [v] as the file has it: on one line, a list's items after a space.
-String _pretty(Object? v) => switch (v) {
+/// [v] on one line, as Default settings writes a value and the JSON
+/// view's completion offers it: a list's items after a space.
+String oneLineJson(Object? v) => switch (v) {
   final List<Object?> l when l.isEmpty => '[]',
   final List<Object?> l => '[${l.map(jsonEncode).join(', ')}]',
-  final Map<Object?, Object?> m when m.isEmpty => '{}',
   _ => jsonEncode(v),
 };
