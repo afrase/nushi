@@ -23,6 +23,7 @@ class HoldEnd extends StatefulWidget {
     final p = Scrollable.maybeOf(context)?.position;
     if (list == null || p == null || !p.hasContentDimensions) return;
     if (p.maxScrollExtent <= p.minScrollExtent) return;
+    list._used = false;
     list._end.value = p.pixels + p.viewportDimension;
   }
 
@@ -34,6 +35,12 @@ class _HoldEndState extends State<HoldEnd> {
   /// Where the list must reach at least, from its top: the bottom of what
   /// showed as a fold began; null when nothing is held.
   final _end = ValueNotifier<double?>(null);
+
+  /// The list has been shorter than [_end] since it was held: the room
+  /// has kept something in place. Until then, a list still past the end
+  /// (scrolled less than a fold's height above it as the fold began)
+  /// keeps the hold, for when the fold reaches the end part way through.
+  bool _used = false;
 
   // Scrolled up, the room under what shows goes, so the list can't be
   // scrolled down into blank room.
@@ -58,31 +65,34 @@ class _HoldEndState extends State<HoldEnd> {
         onNotification: (n) => n.depth == 0 && _at(n.metrics),
         child: NotificationListener<ScrollNotification>(
           onNotification: (n) => n.depth == 0 && _at(n.metrics),
-          child: widget.builder(context, _Room(_end)),
+          child: widget.builder(context, _Room(this)),
         ),
       );
 }
 
 /// The list's last sliver: as high as the list needs to still reach the
-/// end held, nothing while none is; once what's on the list reaches the
-/// end itself, it holds nothing more.
+/// end held, nothing while none is; once what's on the list, having been
+/// shorter, reaches past the end again, it holds nothing more.
 class _Room extends StatelessWidget {
-  const new(this.end);
+  const new(this.list);
 
-  final ValueNotifier<double?> end;
+  final _HoldEndState list;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: end,
+    valueListenable: list._end,
     builder: (context, end, _) => end == null
         ? const SliverToBoxAdapter()
         : SliverLayoutBuilder(
             builder: (context, c) {
               final room = end - c.precedingScrollExtent;
-              // Past it (not at it, as when the hold is taken).
-              if (room < -0.5) {
+              if (room > 0.5) list._used = true;
+              // Past it once used (not at it, as when the hold is taken,
+              // nor before the list got shorter: an unused hold costs
+              // nothing, and a scroll up lowers it).
+              if (room < -0.5 && list._used) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (this.end.value == end) this.end.value = null;
+                  if (list._end.value == end) list._end.value = null;
                 });
               }
               return SliverToBoxAdapter(child: SizedBox(height: max(0, room)));
