@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectrpc/connect.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/mcp/mcp_form.dart';
@@ -183,14 +184,23 @@ void main() {
   // so Cancel beside them stays put.
   for (final editing in [false, true]) {
     final idle = editing ? 'Save' : 'Add';
-    testWidgets('$idle keeps its width while it reads Saving…', (tester) async {
+    testWidgets('$idle keeps its width while it reads Saving…; a second '
+        'press saves once, and a refusal stays in the form, no toast', (
+      tester,
+    ) async {
       viewport(tester, const Size(900, 900));
       final held = Completer<Object>();
+      var saves = 0;
       final fake = FakeDaemon([])
-        ..answer = (input) =>
-            input is AddMcpServerRequest || input is EditMcpServerRequest
-            ? held.future
-            : null;
+        ..answer = (input) {
+          if (input is! AddMcpServerRequest && input is! EditMcpServerRequest) {
+            return null;
+          }
+          saves++;
+          return saves == 1
+              ? held.future
+              : throw ConnectException(Code.alreadyExists, 'wiki is taken');
+        };
       final d = await fake.connect(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -235,8 +245,21 @@ void main() {
         'busy_mcp_form_${idle.toLowerCase()}_busy',
       );
       expect(tester.getRect(_button('Cancel')), cancel);
-      held.complete(editing ? EditMcpServerResponse() : AddMcpServerResponse());
+      await tester.tap(_button('Saving…'));
+      await tester.pump();
+      expect(saves, 1);
+      held.completeError(ConnectException(Code.unavailable, 'no answer'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('no answer'), findsOne);
+      // The form grows by the error's line; its foot keeps its buttons.
+      final shift = tester.getRect(_button(idle)).topLeft - rest.topLeft;
+      expect(tester.getRect(_button(idle)), rest.shift(shift));
+      expect(tester.getRect(_button('Cancel')), cancel.shift(shift));
+      // Usable again: it saves, and says why it can't.
+      await tester.tap(_button(idle));
+      await tester.pumpAndSettle();
+      expect(saves, 2);
+      expect(find.textContaining('wiki is taken'), findsOne);
       d.dispose();
     });
   }

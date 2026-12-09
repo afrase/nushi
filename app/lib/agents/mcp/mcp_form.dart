@@ -49,7 +49,6 @@ class _FormState extends State<_Form> {
   bool _asJson = false;
   final _json = TextEditingController();
   String _error = '';
-  bool _saving = false;
 
   bool get _editing => widget.server != null;
 
@@ -179,7 +178,6 @@ class _FormState extends State<_Form> {
       setState(() {});
       return;
     }
-    setState(() => _saving = true);
     final l = widget.list;
     final json = jsonEncode(c);
     final name = _nameCtl.text;
@@ -209,10 +207,7 @@ class _FormState extends State<_Form> {
       if (mounted) Navigator.pop(context);
     } on Object catch (e) {
       if (mounted) {
-        setState(() {
-          _error = errorText(e);
-          _saving = false;
-        });
+        setState(() => _error = errorText(e));
       }
     }
   }
@@ -432,10 +427,10 @@ class _FormState extends State<_Form> {
               const SizedBox(width: 8),
               Button(
                 label: _editing ? 'Save' : 'Add',
+                // Saving… while its call runs, a second press ignored.
                 runningLabel: 'Saving…',
-                running: _saving,
                 kind: ButtonKind.primary,
-                onPressed: _saving ? null : _save,
+                onPressed: _save,
               ),
             ],
           ),
