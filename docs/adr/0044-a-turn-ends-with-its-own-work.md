@@ -27,3 +27,8 @@ claude-agent-acp holds a turn's `session/prompt` open, for v1 clients, until the
 **Note (ADR [0077](0077-each-harness-is-a-type.md)):** `Dialect` and `Kind`'s function fields are now the interfaces of `features/chats/harness.go`, met by each agent's `Harness` type.
 
 **Note (2026-11-25):** the Go agent holds no prompt for background subagents, so a Claude turn ends at its prompt's answer and `TurnDone` is gone; what of this still holds is in [0066](0066-claude-through-nushis-go-agent.md)'s amendment of that day.
+
+## Amendment (2026-12-09): a Stop takes a message back past background work
+- A message sent while a background subagent, a background command or a workflow ran (the chat idle, so the message started a turn) and then stopped stayed sent: the Stop that takes back an unanswered message rewinds the chat, and a rewind waits for background work, so the Stop failed and the message stayed in the transcript.
+- Such a Stop now takes the message back without a rewind: it comes back in the box, stays in the transcript and the agent's history, and a notice says why (a rewind would stop the background work). The work runs on; a Stop still stops only the turn. Whether to rewind is decided under the same lock that begins the rewind, so work starting in between can't make it fail.
+- A rewind can't spare the work: it forks the session and closes the old one, where the subagent, command or workflow runs; kept open, the old session would get the work's report and the chat would not.

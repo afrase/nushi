@@ -50,47 +50,62 @@ func (s *Service) Rewind(ctx context.Context, chatID, itemID string) (model.Mess
 	if err != nil {
 		return model.Message{}, err
 	}
-	var msg model.Message
-	var agent Agent
-	var sid, folder, at string
-	var forkAt func(string) Meta
-	err = func() error {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		i := c.indexLocked(itemID)
-		if err := c.workingLocked("rewind"); err != nil {
-			return err
-		}
-		switch {
-		case i < 0 || c.items[i].Kind != model.UserMessage:
-			return errors.New("no such message")
-		case !c.rewindableLocked(i):
-			return errors.New("the agent can't rewind to this message")
-		}
-		msg = messageOf(c.items[i])
-		var err error
-		if msg.Images, err = c.imagesWithBytes(msg.Images); err != nil { // before the cut, which may take their files
-			return fmt.Errorf("couldn't read the message's images back: %w", err)
-		}
-		agent, sid, folder, at, forkAt = c.agent, c.sid, c.record.Folder, c.items[i].ForkAt, c.forkAt
-		c.beginOpLocked(opRewind)
-		c.statusChangedLocked()
-		return nil
-	}()
+	c.mu.Lock()
+	r, err := c.beginRewindLocked(itemID)
+	c.mu.Unlock()
 	if err != nil {
 		return model.Message{}, err
 	}
+	return c.rewind(ctx, itemID, r)
+}
 
+// rewindStart is a rewind begun: the message going back, and what the fork
+// needs, taken under the lock.
+type rewindStart struct {
+	msg             model.Message
+	agent           Agent
+	sid, folder, at string
+	forkAt          func(string) Meta
+}
+
+// beginRewindLocked checks that the chat can be rewound to just before
+// its message itemID now, reads the message back and holds the chat for
+// the rewind (opRewind), which rewind then does.
+func (c *chat) beginRewindLocked(itemID string) (rewindStart, error) {
+	i := c.indexLocked(itemID)
+	if err := c.workingLocked("rewind"); err != nil {
+		return rewindStart{}, err
+	}
+	switch {
+	case i < 0 || c.items[i].Kind != model.UserMessage:
+		return rewindStart{}, errors.New("no such message")
+	case !c.rewindableLocked(i):
+		return rewindStart{}, errors.New("the agent can't rewind to this message")
+	}
+	r := rewindStart{msg: messageOf(c.items[i]), agent: c.agent, sid: c.sid, folder: c.record.Folder, at: c.items[i].ForkAt, forkAt: c.forkAt}
+	var err error
+	if r.msg.Images, err = c.imagesWithBytes(r.msg.Images); err != nil { // before the cut, which may take their files
+		return rewindStart{}, fmt.Errorf("couldn't read the message's images back: %w", err)
+	}
+	c.beginOpLocked(opRewind)
+	c.statusChangedLocked()
+	return r, nil
+}
+
+// rewind does the rewind beginRewindLocked began, to just before itemID.
+func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.Message, error) {
+	msg, agent, sid, folder, at := r.msg, r.agent, r.sid, r.folder, r.at
 	// What changes the agent's sessions goes on when the app goes: its
 	// result is a session the chat must keep or throw away.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
 	var next string
 	var config []model.ConfigOption
+	var err error
 	if at == "" {
 		next, config, err = c.newSession(ctx, agent, folder)
 	} else {
-		next, config, err = c.forkSession(ctx, agent, sid, folder, forkAt(at))
+		next, config, err = c.forkSession(ctx, agent, sid, folder, r.forkAt(at))
 	}
 	mode, picks, err := func() (string, map[string]string, error) {
 		c.mu.Lock()
@@ -181,10 +196,12 @@ func (c *chat) indexLocked(id string) int {
 // agent that ignores the cancel still runs its turn when Stop returns.
 // With takeBack, if the agent hasn't answered the last user message with
 // any text or tool call yet, that message is taken back too and returned
-// (waiting for the turn's end until ctx alone): the chat is rewound to
-// just before it, or, when it can't be, it stays in the transcript and
-// the agent's history, with a notice saying so. Otherwise it returns
-// nothing.
+// (waiting for the turn's end until ctx alone): the chat is rewound to just before
+// it, or, when it can't be, it stays in the transcript and the agent's
+// history, with a notice saying so. It can't be while a subagent, a
+// background command or a workflow still runs: a rewind ends the session
+// they run in (workingLocked), and a Stop leaves them running. Otherwise
+// it returns nothing.
 func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*model.Message, error) {
 	c, err := s.reopened(chatID)
 	if err != nil {
@@ -234,24 +251,34 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 	case <-ctx.Done(): // an agent that ignores the cancel: the message stays
 		return nil, ctx.Err()
 	}
-	can, gone := func() (bool, bool) {
+	var r *rewindStart
+	gone, err := func() (bool, error) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		i := c.indexLocked(id) // looked up again: the lock was let go
-		if i < 0 {
-			return false, true // rewound or reloaded meanwhile
-		}
-		can := c.rewindableLocked(i)
-		if !can {
+		switch {
+		case i < 0:
+			return true, nil // rewound or reloaded meanwhile
+		case !c.rewindableLocked(i):
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history.")
+		case c.workingLocked("rewind") != nil:
+			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would stop its background work.")
+		default: // begun under this lock: nothing can start in between
+			b, err := c.beginRewindLocked(id)
+			if err != nil {
+				return false, err
+			}
+			r = &b
 		}
-		return can, false
+		return false, nil
 	}()
-	if gone {
+	switch {
+	case err != nil:
+		return nil, err
+	case gone:
 		return nil, nil //nolint:nilnil // nothing taken back, as when the turn had an answer
-	}
-	if can {
-		if _, err := s.Rewind(ctx, chatID, id); err != nil {
+	case r != nil:
+		if _, err := c.rewind(ctx, id, *r); err != nil {
 			return nil, err
 		}
 	}
