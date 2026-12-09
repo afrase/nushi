@@ -25,7 +25,6 @@ type oldFile struct {
 	debug, drop, check bool
 	days, writes       int
 	moved              bool
-	copied             map[string]json.RawMessage
 }
 
 func newOld() *oldFile { return &oldFile{sleep: 30 * time.Minute, check: true} }
@@ -38,26 +37,12 @@ func (o *oldFile) CheckUpdates() bool        { o.mu.Lock(); defer o.mu.Unlock();
 func (o *oldFile) Moved() (bool, error)      { o.mu.Lock(); defer o.mu.Unlock(); return o.moved, nil }
 func (o *oldFile) SetMoved() error           { o.mu.Lock(); defer o.mu.Unlock(); o.moved = true; return nil }
 
-func (o *oldFile) Copied() (map[string]json.RawMessage, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.copied, nil
-}
-
-func (o *oldFile) SetCopied(v map[string]json.RawMessage) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.copied = v
-	return nil
-}
-
 // downgrade is a release before the settings file writing the old file:
-// its values changed by change, the mark dropped, the record kept.
+// its values changed by change; the mark, kept apart, stays.
 func (o *oldFile) downgrade(change func(o *oldFile)) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	change(o)
-	o.moved = false
 }
 
 func (o *oldFile) ChangeSettings(c model.SettingsChange) error {
@@ -299,31 +284,28 @@ func TestUnreadable(t *testing.T) {
 }
 
 // Changes made by a release before the settings file, after a downgrade,
-// come back on the next upgrade: each value it changed since the last
-// copy is written over the file's, a default as a reset; a key it
-// didn't change keeps the file's value.
-func TestDowngradeChangesComeBack(t *testing.T) {
+// are not read back: the next start keeps the file as it is, and
+// writes its values over the old file's copy.
+func TestADowngradesChangesAreReplaced(t *testing.T) {
 	path, old := userFile(t), newOld()
 	old.sleep, old.debug = time.Hour, true
 	Open(path, old)
-	if got := read(t, path); got != "{\n  \"chats.sleepAfterMinutes\": 60,\n  \"logs.debugLines\": true\n}\n" {
-		t.Fatalf("moved: %q", got)
+	const mine = "{\n  // mine\n  \"chats.sleepAfterMinutes\": 60,\n  \"history.deleteCopiesAfterDays\": 90\n}\n"
+	testcheck.Write(t, path, mine) // debug lines taken out by hand
+	Open(path, old)
+	if old.TranscriptDays() != 90 || old.DebugLog() {
+		t.Fatalf("copied: %d days, debug %v", old.TranscriptDays(), old.DebugLog())
 	}
-	testcheck.Write(t, path, "{\n  // mine\n  \"chats.sleepAfterMinutes\": 60,\n  \"logs.debugLines\": true,\n  \"history.deleteCopiesAfterDays\": 90\n}\n")
-	Open(path, old) // the hand edit copied to the old file
-	if old.TranscriptDays() != 90 {
-		t.Fatalf("copied: %d days", old.TranscriptDays())
-	}
-	old.downgrade(func(o *oldFile) { o.sleep, o.debug = 90*time.Minute, false })
+	old.downgrade(func(o *oldFile) { o.sleep, o.debug, o.days = 90*time.Minute, true, 0 })
 	f := Open(path, old)
-	if got := read(t, path); got != "{\n  // mine\n  \"chats.sleepAfterMinutes\": 90,\n  \"history.deleteCopiesAfterDays\": 90\n}\n" {
-		t.Errorf("after the downgrade's changes: %q", got)
+	if got := read(t, path); got != mine {
+		t.Errorf("the file after a downgrade: %q", got)
 	}
-	if f.SleepAfter() != 90*time.Minute || f.DebugLog() || f.TranscriptDays() != 90 || !moved(old) {
-		t.Errorf("in force: %v %v %d, moved %v", f.SleepAfter(), f.DebugLog(), f.TranscriptDays(), moved(old))
+	if f.SleepAfter() != time.Hour || f.DebugLog() || f.TranscriptDays() != 90 {
+		t.Errorf("in force: %v %v %d", f.SleepAfter(), f.DebugLog(), f.TranscriptDays())
 	}
-	if old.SleepAfter() != 90*time.Minute || old.DebugLog() {
-		t.Errorf("the old file: %v %v", old.SleepAfter(), old.DebugLog())
+	if old.SleepAfter() != time.Hour || old.DebugLog() || old.TranscriptDays() != 90 {
+		t.Errorf("the old file: %v %v %d", old.SleepAfter(), old.DebugLog(), old.TranscriptDays())
 	}
 }
 

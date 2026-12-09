@@ -20,9 +20,7 @@ import (
 func TestDaemonSettingsAreListed(t *testing.T) {
 	var keys []string
 	for f := range reflect.TypeFor[settings]().Fields() {
-		if f.Name != "MovedToUser" { // the move's mark, no setting
-			keys = append(keys, strings.Split(f.Tag.Get("json"), ",")[0])
-		}
+		keys = append(keys, strings.Split(f.Tag.Get("json"), ",")[0])
 	}
 	var listed []string
 	for _, s := range usersettings.List() {
@@ -93,56 +91,57 @@ func TestMoveFromAStableDataFolder(t *testing.T) {
 	if b, _ := os.ReadFile(user); string(b) != "{\n  // shorter\n  \"chats.sleepAfterMinutes\": 15\n}\n" {
 		t.Errorf("moved again: %q", b)
 	}
-	// Back to the stable release, which writes its file whole, without the
-	// mark: sleep after 90 minutes, debug lines on, copies kept again. The
-	// next start of this one takes what it changed, and keeps the rest.
-	testcheck.Write(t, old, `{"sleepAfterMinutes": 90, "debugLog": true}`)
-	f = usersettings.Open(user, New(dir))
-	if b, _ := os.ReadFile(user); string(b) != "{\n  // shorter\n  \"chats.sleepAfterMinutes\": 90,\n  \"logs.debugLines\": true\n}\n" {
-		t.Errorf("after the stable release's write: %q", b)
-	}
-	if f.SleepAfter() != 90*time.Minute || !f.DebugLog() || !f.KeepTranscripts() || !marked(New(dir)) {
-		t.Error("the settings in force after going back and forth")
-	}
 }
 
-// mine is a settings file after the move of {sleepAfterMinutes: 60,
-// debugLog: true} and a hand edit (invented values).
-const mine = "{\n  // mine\n  \"chats.sleepAfterMinutes\": 60,\n  \"logs.debugLines\": true,\n  \"vim.enable\": true\n}\n"
+// stableSettings is settings.json as v0.67.0, the last stable release,
+// reads and writes it (git show v0.67.0:internal/store/settings.go).
+type stableSettings struct {
+	SleepAfterMinutes *int            `json:"sleepAfterMinutes,omitempty"`
+	DebugLog          bool            `json:"debugLog,omitempty"`
+	KeepTranscripts   *bool           `json:"keepTranscripts,omitempty"`
+	TranscriptDays    int             `json:"transcriptDays,omitempty"`
+	CheckUpdates      *bool           `json:"checkUpdates,omitempty"`
+	GoAgents          map[string]bool `json:"goAgents,omitempty"`
+}
 
-// movedFolder is a data folder whose old settings.json has been moved
-// into User/settings.json, which then got a hand edit: the folder, and
-// the settings file's path.
-func movedFolder(t *testing.T) (dir, user string) {
+// stableChange changes settings.json as v0.67.0 does: read (a key it
+// doesn't know dropped), changed, its goAgents set, written whole.
+func stableChange(t *testing.T, dir string, change func(*stableSettings)) {
 	t.Helper()
-	dir = t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	var set stableSettings
+	if _, err := readJSON(path, &set); err != nil {
+		t.Fatal(err)
+	}
+	change(&set)
+	set.GoAgents = map[string]bool{"codex": true}
+	testcheck.NoErr(t, writeJSON(path, set))
+}
+
+// A downgrade to the stable release, its settings changed there, then
+// the upgrade again: the settings file is as it was, the move doesn't
+// run again (a key taken out by hand stays out), and the old file is
+// written again from the settings file's values.
+func TestADowngradeThenAnUpgrade(t *testing.T) {
+	dir := t.TempDir()
 	testcheck.Write(t, filepath.Join(dir, "settings.json"), `{"sleepAfterMinutes": 60, "debugLog": true}`)
-	user = filepath.Join(dir, "User", "settings.json")
+	user := filepath.Join(dir, "User", "settings.json")
 	usersettings.Open(user, New(dir))
+	const mine = "{\n  // mine, debug lines taken out\n  \"chats.sleepAfterMinutes\": 60,\n  \"vim.enable\": true\n}\n"
 	testcheck.Write(t, user, mine)
 	usersettings.Open(user, New(dir))
-	if !marked(New(dir)) {
-		t.Fatal("not moved")
-	}
-	return dir, user
-}
-
-// An old settings.json damaged and set aside isn't read as a downgrade
-// that reset every setting: the settings file keeps its values, and the
-// old file is written again from them, marked.
-func TestADamagedOldFileResetsNothing(t *testing.T) {
-	dir, user := movedFolder(t)
-	old := filepath.Join(dir, "settings.json")
-	testcheck.Write(t, old, `{"sleepAfterMinutes": 6`)
+	stableChange(t, dir, func(s *stableSettings) {
+		s.SleepAfterMinutes, s.DebugLog, s.TranscriptDays = new(90), true, 7
+	})
 	f := usersettings.Open(user, New(dir))
 	if b, _ := os.ReadFile(user); string(b) != mine {
-		t.Errorf("the settings file: %q", b)
+		t.Errorf("the settings file after the upgrade: %q", b)
 	}
-	if f.SleepAfter() != time.Hour || !f.DebugLog() {
-		t.Errorf("in force: %v %v", f.SleepAfter(), f.DebugLog())
+	if f.SleepAfter() != time.Hour || f.DebugLog() || f.TranscriptDays() != 0 || !marked(New(dir)) {
+		t.Errorf("in force: %v %v %d", f.SleepAfter(), f.DebugLog(), f.TranscriptDays())
 	}
-	if s := New(dir); s.SleepAfter() != time.Hour || !s.DebugLog() || !marked(s) {
-		t.Errorf("the old file written again: %v %v, moved %v", s.SleepAfter(), s.DebugLog(), marked(s))
+	if s := New(dir); s.SleepAfter() != time.Hour || s.DebugLog() || s.TranscriptDays() != 0 {
+		t.Errorf("the old file: %v %v %d", s.SleepAfter(), s.DebugLog(), s.TranscriptDays())
 	}
 	usersettings.Open(user, New(dir))
 	if b, _ := os.ReadFile(user); string(b) != mine {
@@ -150,23 +149,7 @@ func TestADamagedOldFileResetsNothing(t *testing.T) {
 	}
 }
 
-// A damaged settings-copied.json, after a downgrade dropped the mark,
-// isn't read as a first move: what the stable release changed is told
-// from the settings file's values, and written over them.
-func TestADamagedCopyRecordAfterADowngrade(t *testing.T) {
-	dir, user := movedFolder(t)
-	testcheck.Write(t, filepath.Join(dir, "settings-copied.json"), `{"values": {`)
-	testcheck.Write(t, filepath.Join(dir, "settings.json"), `{"sleepAfterMinutes": 90}`)
-	f := usersettings.Open(user, New(dir))
-	if b, _ := os.ReadFile(user); string(b) != "{\n  // mine\n  \"chats.sleepAfterMinutes\": 90,\n  \"vim.enable\": true\n}\n" {
-		t.Errorf("the settings file: %q", b)
-	}
-	if f.SleepAfter() != 90*time.Minute || f.DebugLog() || !marked(New(dir)) {
-		t.Errorf("in force: %v %v", f.SleepAfter(), f.DebugLog())
-	}
-}
-
-// marked says the store's settings.json has the move's mark, read well.
+// marked says the move's mark is there.
 func marked(s *Store) bool {
 	m, err := s.Moved()
 	return m && err == nil

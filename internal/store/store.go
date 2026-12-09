@@ -29,10 +29,6 @@ type Store struct {
 	// setErr is why settings.json last couldn't be read (EACCES, EIO),
 	// kept only so the log says it once; such a read is never kept in set.
 	setErr error
-	// setAside and copiedAside say settings.json and settings-copied.json
-	// were set aside as damaged and not written since: what they read as
-	// isn't what was in them (Moved, Copied).
-	setAside, copiedAside bool
 	// cacheMu keeps the cache's files apart from mu: a cache file's rewrite
 	// doesn't hold up the settings, which chats read under their lock.
 	cacheMu sync.Mutex
@@ -176,28 +172,22 @@ func writeJSON(path string, v any) error {
 // read going back: ADR 0108) reads as not set, and the rest is kept
 // (decodeKeeping). A file that can't be read at all is an error.
 func readJSON(path string, v any) (bool, error) {
-	ok, _, err := readJSONAside(path, v)
-	return ok, err
-}
-
-// readJSONAside is readJSON, also saying whether the file was set aside.
-func readJSONAside(path string, v any) (ok, aside bool, err error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, false, nil
+		return false, nil
 	}
 	if err != nil {
-		return false, false, err
+		return false, err
 	}
 	dropped, err := decodeKeeping(b, v) // v is left as it was when set aside
 	if err != nil {
 		_, err := atomicfile.SetAside(path, err)
-		return false, err == nil, err
+		return false, err
 	}
 	if len(dropped) > 0 {
 		slog.Warn("values of another shape read as not set", "file", filepath.Base(path), "fields", dropped)
 	}
-	return true, false, nil
+	return true, nil
 }
 
 // readWhole reads path into v as readJSON does, but a value of another

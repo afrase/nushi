@@ -24,17 +24,12 @@ const (
 // Old is the daemon's old settings file (internal/store's settings.json),
 // which keeps a copy of its five settings: what a release before the
 // settings file reads, after a downgrade, and what the daemon uses when
-// the settings file is broken from its start. Moved says the move of its
-// values into the settings file was made; a downgraded release's write
-// drops the mark, so the move runs again after it. Its error says the
-// old file's values aren't the user's: it can't be read, or it was
-// damaged and set aside, so it reads as the defaults. Copied is the five
-// values the old file last held in step with the settings file (nil:
-// never recorded), kept where such a release never writes: after its
-// writes, the values that differ from it are what it changed. Its error
-// says the record can't be read or was damaged: as the old file was
-// kept in step with the settings file, the settings file's values stand
-// in for it.
+// the settings file is broken from its start. It is only written once
+// the move is made: a value changed there by a downgraded release is
+// replaced by the settings file's at the next start. Moved says the move
+// of its values into the settings file was made, by a mark such a
+// release never drops; its error says that can't be told, and the move
+// waits.
 type Old interface {
 	SleepAfter() time.Duration
 	DebugLog() bool
@@ -44,57 +39,28 @@ type Old interface {
 	ChangeSettings(model.SettingsChange) error
 	Moved() (bool, error)
 	SetMoved() error
-	Copied() (map[string]json.RawMessage, error)
-	SetCopied(map[string]json.RawMessage) error
 }
 
-// pending is what the old file holds that the settings file hasn't
-// taken, while the move isn't marked made. Before the first move: each
-// changed value, only where the file has no such key at all (never over
-// one written by hand), never a default. After a downgraded release's
-// writes (the mark dropped, the record of the last copy kept): each
-// value it changed since, over the file's, a default as a reset; when
-// the record can't be read, each value that differs from the file's
-// (file: the values it sets). A value its setting can't take is left
-// out.
-func (f *File) pending(file map[string]json.RawMessage) []Change {
-	old := f.fromOld()
-	copied, err := f.old.Copied()
-	if err != nil {
-		copied = file
-	}
-	var changes []Change
-	for _, id := range slices.Sorted(maps.Keys(old)) {
-		v := old[id]
-		s, _ := Lookup(id)
-		switch {
-		case s.Check(v) != "":
-		case copied == nil && !s.IsDefault(v):
-			changes = append(changes, Change{ID: id, Value: v, IfMissing: true})
-		case copied != nil && !equal(valueOf(copied, id), v):
-			changes = append(changes, Change{ID: id, Value: v})
+// move adds the old file's changed values to the file, each only where
+// the file has no such key at all (never over one written by hand),
+// never a default, then marks the move made. An old file missing,
+// unreadable or damaged reads as the defaults: nothing is added, and the
+// move is only marked. False when the file refuses the edit (broken,
+// read-only, a link to nothing) or the mark can't be written: then the
+// old file isn't written from the settings file, and the next read of a
+// changed text, or the next start, tries again.
+func (f *File) move() bool {
+	old := f.oldValues()
+	if len(old) > 0 {
+		changes := make([]Change, 0, len(old))
+		for _, id := range slices.Sorted(maps.Keys(old)) {
+			changes = append(changes, Change{ID: id, Value: old[id], IfMissing: true})
 		}
-	}
-	return changes
-}
-
-// move makes the pending changes in the file, records the old file's
-// values as taken, and marks the move made. False when the file refuses
-// them (broken, read-only, a link to nothing) or the old file can't be
-// marked: then nothing is marked, the old file isn't written from the
-// settings file, and the next read of a changed text, or the next start,
-// tries again.
-func (f *File) move(file map[string]json.RawMessage) bool {
-	if changes := f.pending(file); len(changes) > 0 {
 		if err := Edit(f.path, changes); err != nil {
 			slog.Warn("moving the daemon's settings into settings.json", "err", err)
 			return false
 		}
 	}
-	if err := f.old.SetCopied(f.fromOld()); err != nil {
-		slog.Warn("recording the daemon's settings moved", "err", err)
-		return false
-	}
 	if err := f.old.SetMoved(); err != nil {
 		slog.Warn("marking the daemon's settings moved", "err", err)
 		return false
@@ -102,30 +68,14 @@ func (f *File) move(file map[string]json.RawMessage) bool {
 	return true
 }
 
-// mark marks the move made without moving anything, for an old file
-// whose values aren't the user's (Old.Moved's error): the settings
-// file's values are then copied over it (copyToOld). False when the old
-// file can't be written, as when it can't be read: it is left as it is.
-func (f *File) mark() bool {
-	if err := f.old.SetMoved(); err != nil {
-		slog.Warn("marking the daemon's settings moved", "err", err)
-		return false
-	}
-	return true
-}
-
-// laid is text's values with the pending changes laid over them, as the
-// move would make them: the values in force while it is refused.
+// laid is text's values with the old file's changed values added where
+// text has no such key, as the move would make them: the values in force
+// while it waits.
 func (f *File) laid(text Text) map[string]json.RawMessage {
 	values := maps.Clone(text.Values)
-	for _, c := range f.pending(text.Values) {
-		s, _ := Lookup(c.ID)
-		switch {
-		case c.IfMissing && text.Has(c.ID):
-		case s.IsDefault(c.Value):
-			delete(values, c.ID)
-		default:
-			values[c.ID] = c.Value
+	for id, v := range f.oldValues() {
+		if !text.Has(id) {
+			values[id] = v
 		}
 	}
 	return values
@@ -143,8 +93,8 @@ func (f *File) fromOld() map[string]json.RawMessage {
 }
 
 // oldValues is the old file's settings that aren't their defaults, each
-// one its setting can take: the values in force while the settings file
-// has never read.
+// one its setting can take: what the move adds, and the values in force
+// while the settings file has never read.
 func (f *File) oldValues() map[string]json.RawMessage {
 	values := map[string]json.RawMessage{}
 	for id, v := range f.fromOld() {
@@ -156,35 +106,23 @@ func (f *File) oldValues() map[string]json.RawMessage {
 }
 
 // copyToOld writes the daemon's settings in force into the old file,
-// when they differ from what it holds, and records them as copied.
+// when they differ from what it holds: the copy is only ever written.
 func (f *File) copyToOld(values map[string]json.RawMessage) {
 	old := f.fromOld()
-	now := map[string]json.RawMessage{}
 	same := true
 	for id := range old {
-		now[id] = valueOf(values, id)
-		same = same && equal(old[id], now[id])
+		same = same && equal(old[id], valueOf(values, id))
 	}
-	if !same {
-		sleep := time.Duration(intOf(values, SleepAfterMinutes)) * time.Minute
-		debug, keep, check := boolOf(values, DebugLines), boolOf(values, KeepTranscripts), boolOf(values, CheckForUpdates)
-		days := intOf(values, DeleteCopiesAfter)
-		if err := f.old.ChangeSettings(model.SettingsChange{SleepAfter: &sleep, DebugLog: &debug, KeepTranscripts: &keep,
-			TranscriptDays: &days, CheckUpdates: &check}); err != nil {
-			slog.Warn("copying the daemon's settings to its old file", "err", err)
-			return
-		}
+	if same {
+		return
 	}
-	if copied, err := f.old.Copied(); err != nil || !sameValues(copied, now) {
-		if err := f.old.SetCopied(now); err != nil {
-			slog.Warn("recording the daemon's settings copied", "err", err)
-		}
+	sleep := time.Duration(intOf(values, SleepAfterMinutes)) * time.Minute
+	debug, keep, check := boolOf(values, DebugLines), boolOf(values, KeepTranscripts), boolOf(values, CheckForUpdates)
+	days := intOf(values, DeleteCopiesAfter)
+	if err := f.old.ChangeSettings(model.SettingsChange{SleepAfter: &sleep, DebugLog: &debug, KeepTranscripts: &keep,
+		TranscriptDays: &days, CheckUpdates: &check}); err != nil {
+		slog.Warn("copying the daemon's settings to its old file", "err", err)
 	}
-}
-
-// sameValues says a and b hold the same ids, each read alike.
-func sameValues(a, b map[string]json.RawMessage) bool {
-	return maps.EqualFunc(a, b, equal)
 }
 
 // values is the settings in force.

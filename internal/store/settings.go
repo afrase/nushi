@@ -1,10 +1,11 @@
 package store
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -19,16 +20,14 @@ import (
 // gone once a change is written: claudeGoAgent, which ran Claude through
 // the Go agent while the Node adapter was the default (ADR 0066), and
 // codexGoAgent and goAgents, v0.52.0's and v0.66.0's switches for
-// Codex's (ADR 0142). MovedToUser marks the move of its changed values
-// into the settings file made; an older release drops it with its next
-// write, so the move runs again after a downgrade.
+// Codex's (ADR 0142). Since the move it is only written, never read
+// back into the settings file.
 type settings struct {
 	SleepAfterMinutes *int  `json:"sleepAfterMinutes,omitempty"`
 	DebugLog          bool  `json:"debugLog,omitempty"`
 	KeepTranscripts   *bool `json:"keepTranscripts,omitempty"`
 	TranscriptDays    int   `json:"transcriptDays,omitempty"`
 	CheckUpdates      *bool `json:"checkUpdates,omitempty"`
-	MovedToUser       bool  `json:"movedToUser,omitempty"`
 }
 
 // defaultSleepAfter is how long chats idle before they sleep, until the
@@ -58,15 +57,14 @@ func (s *Store) loadSettingsLocked() (settings, error) {
 		return *set, nil
 	}
 	var set settings
-	_, aside, err := readJSONAside(filepath.Join(s.dir, "settings.json"), &set)
-	if err != nil {
+	if _, err := readJSON(filepath.Join(s.dir, "settings.json"), &set); err != nil {
 		if s.setErr == nil || s.setErr.Error() != err.Error() {
 			slog.Warn("reading settings.json", "err", err)
 		}
 		s.setErr = err
 		return settings{}, err
 	}
-	s.setErr, s.setAside = nil, aside
+	s.setErr = nil
 	s.set.Store(&set)
 	return set, nil
 }
@@ -87,7 +85,6 @@ func (s *Store) changeSettings(change func(*settings)) error {
 		return err
 	}
 	s.set.Store(&set)
-	s.setAside = false
 	return nil
 }
 
@@ -163,69 +160,26 @@ func (s *Store) CheckUpdates() bool {
 	return on == nil || *on
 }
 
-// errSetAside says a file was damaged and set aside, so it read as empty:
-// what it held isn't known.
-var errSetAside = errors.New("it was damaged and set aside")
+// movedMark is the move's mark (ADR 0166): a file beside settings.json
+// whose being there, whatever it holds, says the daemon's settings were
+// moved into the settings file. A release before the settings file
+// never writes or removes it, so a downgrade's write of settings.json
+// leaves it, and the move never runs a second time.
+const movedMark = "settings-moved.json"
 
-// Moved says the changed settings were moved into the settings file
-// (usersettings.Old); an error when settings.json can't be read, or was
-// set aside as damaged and not written since, so its values aren't the
-// user's.
+// Moved says the move's mark is there; an error when that can't be told
+// (the data folder can't be searched).
 func (s *Store) Moved() (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	set, err := s.loadSettingsLocked()
-	if err == nil && s.setAside {
-		err = fmt.Errorf("settings.json: %w", errSetAside)
+	_, err := os.Lstat(filepath.Join(s.dir, movedMark))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
 	}
-	return set.MovedToUser, err
+	return err == nil, err
 }
 
 // SetMoved marks the settings moved into the settings file.
 func (s *Store) SetMoved() error {
-	return s.changeSettings(func(set *settings) { set.MovedToUser = true })
-}
-
-// copiedSettings is settings-copied.json: the daemon's settings as
-// settings.json last held them in step with the settings file, by their
-// ids there. A release before the settings file never touches it, so
-// after a downgrade's writes it tells what that release changed
-// (usersettings.Old).
-type copiedSettings struct {
-	Values map[string]json.RawMessage `json:"values"`
-}
-
-// Copied is the values settings.json last held in step with the settings
-// file, by id; nil when never recorded. An error when settings-copied.json
-// can't be read, or was set aside as damaged and not written since: then
-// what it held isn't known.
-func (s *Store) Copied() (map[string]json.RawMessage, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.copiedAside {
-		return nil, fmt.Errorf("settings-copied.json: %w", errSetAside)
-	}
-	var c copiedSettings
-	_, aside, err := readJSONAside(filepath.Join(s.dir, "settings-copied.json"), &c)
-	if err != nil {
-		slog.Warn("reading settings-copied.json", "err", err)
-		return nil, err
-	}
-	if aside {
-		s.copiedAside = true
-		return nil, fmt.Errorf("settings-copied.json: %w", errSetAside)
-	}
-	return c.Values, nil
-}
-
-// SetCopied records the values settings.json holds now in step with the
-// settings file.
-func (s *Store) SetCopied(values map[string]json.RawMessage) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := writeJSON(filepath.Join(s.dir, "settings-copied.json"), copiedSettings{Values: values}); err != nil {
-		return err
-	}
-	s.copiedAside = false
-	return nil
+	return writeJSON(filepath.Join(s.dir, movedMark), struct {
+		MovedTo string `json:"movedTo"`
+	}{"User/settings.json"})
 }

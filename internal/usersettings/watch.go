@@ -132,11 +132,12 @@ func (f *File) Edit(changes []Change) (State, error) {
 // lookLocked reads the file, under writing; a text like the last read
 // changes nothing, and, with hold (a look, not an edit's own read), a
 // text newly broken, or one with no value at all after values, counts
-// only once the next look reads it the same (held). Until the move is made, a good read tries it first;
-// while it is refused, the old file's values are laid over the file's
-// and the old file is left as it is, so nothing of it is lost. An old
-// file that can't be read, or was set aside as damaged, has nothing to
-// move: the file's values stand alone, and the move is only marked.
+// only once the next look reads it the same (held). Until the move is
+// made, a good read tries it first; while it waits (refused, or the mark
+// not known), the old file's values are added where the file has no
+// such key and the old file is left as it is, so nothing of it is lost.
+// Once made, the file's values alone are in force, and the old file only
+// gets their copy.
 func (f *File) lookLocked(hold bool) {
 	f.mu.Lock()
 	was := f.state // changed only under writing, held here
@@ -152,24 +153,20 @@ func (f *File) lookLocked(hold bool) {
 		return
 	}
 	f.held = nil
-	moved, oldErr := f.old.Moved()
+	moved, err := f.old.Moved()
+	if err != nil {
+		slog.Warn("reading the settings move's mark", "err", err)
+	}
 	justMoved := false
-	switch {
-	case moved || text.Broken:
-	case oldErr != nil:
-		// The old file's values aren't the user's: nothing of it is
-		// moved, the file's values stand alone.
-		moved = f.mark()
-		justMoved = moved
-	default:
-		moved = f.move(text.Values)
+	if !moved && err == nil && !text.Broken {
+		moved = f.move()
 		justMoved = moved
 		text = f.read(Text{})
 	}
 	now := was
 	now.Text, now.Version = text, was.Version+1
 	switch {
-	case !text.Broken && (moved || oldErr != nil):
+	case !text.Broken && moved:
 		now.Values, now.Read = text.Values, true
 	case !text.Broken:
 		now.Values, now.Read = f.laid(text), true
