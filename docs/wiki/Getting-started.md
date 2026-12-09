@@ -142,6 +142,8 @@ If you save a mistake, such as a missing comma, a notice says **settings.json ha
 
 The file is `User/settings.json` in Nushi's data folder. The phone doesn't use it.
 
+If you go back to an older Nushi and change settings there, updating again replaces those changes with the file's values.
+
 ## If Nushi can't read one of its files
 
 Nushi keeps your settings, drafts, review comments and comment drafts in files in its data folder (`~/Library/Application Support/Nushi`, on Linux `~/.local/share/nushi`). If one of them can't be read when Nushi starts, a red notice at the top of the window says so, once, and nothing in the file is lost.
