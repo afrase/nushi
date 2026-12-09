@@ -75,20 +75,33 @@ final class Freshness {
   Future<void> refreshAsked(Future<void> Function() ask) {
     if (_hold case final h?) return h.future;
     final h = _hold = Completer<void>();
-    final shown = Completer<void>();
-    _timer = Timer(Waits.refreshShown, shown.complete);
-    _changed();
-    unawaited(() async {
-      try {
-        await Future.wait([ask(), shown.future]);
-      } on Object {
-        // The holder's ask says its own error.
-      }
-      if (!identical(_hold, h)) return; // ended meanwhile ([endHold])
+    var answered = false;
+    var shown = false;
+    // Whichever of the two comes last ends the hold; nothing here waits on
+    // a Future of its own, so a hold ended early ([endHold]) leaves only
+    // the holder's ask, which ends as it would.
+    void end() {
+      if (!answered || !shown || !identical(_hold, h)) return;
       _hold = _timer = null;
       h.complete();
       _changed();
-    }());
+    }
+
+    _timer = Timer(Waits.refreshShown, () {
+      shown = true;
+      end();
+    });
+    _changed();
+    unawaited(
+      Future.sync(ask)
+          .then<void>((_) {}, onError: (Object _) {
+            // The holder's ask says its own error.
+          })
+          .whenComplete(() {
+            answered = true;
+            end();
+          }),
+    );
     return h.future;
   }
 

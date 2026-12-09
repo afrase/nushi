@@ -116,4 +116,32 @@ void main() {
     await tester.pump(Waits.refreshShown);
     expect(f.holding, isFalse);
   });
+
+  testWidgets('a hold ended early leaves nothing waiting: its ask ending '
+      "later redraws nothing and ends no later Refresh's hold", (
+    tester,
+  ) async {
+    var redrawn = 0;
+    final f = Freshness(() => redrawn++);
+    final first = Completer<void>();
+    unawaited(f.refreshAsked(() => first.future));
+    f.endHold(); // the view went within Waits.refreshShown
+    await tester.pump(Waits.refreshShown);
+    first.complete(); // the ask it held ends after all
+    await tester.pump();
+    expect((f.holding, redrawn), (false, 1));
+
+    final second = Completer<void>();
+    var done = false;
+    unawaited(f.refreshAsked(() => second.future).then((_) => done = true));
+    final third = Completer<void>();
+    f.endHold();
+    unawaited(f.refreshAsked(() => third.future));
+    second.complete(); // the ended hold's ask: the new hold stays
+    await tester.pump(Waits.refreshShown);
+    expect((done, f.holding), (true, true));
+    third.complete();
+    await tester.pump();
+    expect(f.holding, isFalse);
+  });
 }
