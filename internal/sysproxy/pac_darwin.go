@@ -26,18 +26,30 @@ type pacLookup struct {
 	evaluate func(ctx context.Context, script []byte, asked url.URL) ([]*url.URL, error)
 }
 
+// errLate is an evaluation that outlasted its wait. macOS runs a PAC file
+// in CFNetworkAgent, a system daemon launchd starts on the first one, so
+// a busy machine's first answer can be late where the next is quick.
+var errLate = errors.New("macOS didn't evaluate the PAC file in time")
+
 // run fetches the PAC file at pacURL (directly) and asks what it says for
-// u, which is only a scheme, host and port.
+// u, which is only a scheme, host and port. The fetch and the evaluation
+// are each given p.wait; an evaluation that outlasts it is errLate.
 func (p pacLookup) run(pacURL string, u *url.URL) ([]*url.URL, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), p.wait)
-	defer cancel()
 	script, err := fetch(ctx, pacURL)
+	cancel()
 	if err != nil {
 		return nil, err
 	}
 	// CFNetwork knows http and https; a WebSocket URL is asked as either.
 	asked := url.URL{Scheme: map[string]string{"wss": "https", "ws": "http", "https": "https", "http": "http"}[u.Scheme], Host: u.Host, Path: "/"}
-	return p.evaluate(ctx, script, asked)
+	ctx, cancel = context.WithTimeout(context.Background(), p.wait)
+	defer cancel()
+	proxies, err := p.evaluate(ctx, script, asked)
+	if err != nil && ctx.Err() != nil {
+		return nil, fmt.Errorf("%w (%s): %w", errLate, p.wait, err)
+	}
+	return proxies, err
 }
 
 // pacTransport fetches PAC files, directly; a connection isn't kept for

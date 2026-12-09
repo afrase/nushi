@@ -62,6 +62,47 @@ func TestLookupsDontWaitForEachOther(t *testing.T) {
 	}
 }
 
+// names writes proxies as their URLs, "direct" for nil.
+func names(ps []*url.URL) string {
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		out[i] = "direct"
+		if p != nil {
+			out[i] = p.String()
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// An answer held for no time (a PAC file the system evaluated too late)
+// is asked again on the next lookup; one held longer isn't.
+func TestUnkeptAnswerAskedAgain(t *testing.T) {
+	fakeEnviron(t, "PATH=/bin")
+	cache.Lock()
+	cache.m = map[string]*cached{}
+	cache.Unlock()
+	p, _ := url.Parse("http://pac.corp:8080")
+	calls := 0
+	old := lookup
+	lookup = func(*url.URL, bool) ([]*url.URL, time.Duration) {
+		calls++
+		if calls == 1 {
+			return []*url.URL{nil}, 0
+		}
+		return []*url.URL{p}, time.Minute
+	}
+	t.Cleanup(func() { lookup = old })
+	u, _ := url.Parse("wss://relay.example.com/v1/listen/a")
+	for i, want := range []string{"direct", "http://pac.corp:8080", "http://pac.corp:8080"} {
+		if got, err := For(u); err != nil || names(got) != want {
+			t.Errorf("lookup %d: %q %v, want %s", i+1, names(got), err, want)
+		}
+	}
+	if calls != 2 {
+		t.Errorf("%d lookups, want 2", calls)
+	}
+}
+
 // fakeEnviron makes env the environment proxies are read from, for the
 // test, as main makes it the login shell's.
 func fakeEnviron(t *testing.T, env ...string) {

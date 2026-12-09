@@ -1,6 +1,9 @@
 package sysproxy
 
 import (
+	"context"
+	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -57,7 +60,7 @@ func TestSettings(t *testing.T) {
 // machine starts CFNetworkAgent, the system daemon that runs PAC files,
 // which on a busy CI runner took over 10 seconds. What a test of the
 // answer guards against, macOS never answering, shows as well at a
-// minute.
+// minute; a late answer is TestPACLate's, with a stand-in.
 var byMacOS = pacLookup{wait: time.Minute, evaluate: evaluate}
 
 // A PAC file is evaluated by macOS itself, and sees only the scheme, the
@@ -73,28 +76,69 @@ func TestPAC(t *testing.T) {
 	}
 	s := settings{values: map[string]string{"ProxyAutoConfigEnable": "1", "ProxyAutoConfigURLString": "file://" + file}}
 	u, _ := url.Parse("wss://relay.example.com:8443/v1/listen/SECRETIDSECRETID?x=1#y")
-	got, ok := fromSettings(s, &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, true, byMacOS)
-	if !ok || len(got) != 3 || got[0].String() != "http://p.corp:8080" || got[1].String() != "socks5://s.corp:1080" || got[2] != nil {
+	got, keep := fromSettings(s, &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, true, byMacOS)
+	if keep != keepAnswer || len(got) != 3 || got[0].String() != "http://p.corp:8080" || got[1].String() != "socks5://s.corp:1080" || got[2] != nil {
 		t.Fatalf("PAC: %v", got)
 	}
 	// An https URL (Web Push, Jira, GitHub) is asked as itself.
 	u, _ = url.Parse("https://relay.example.com:8443/")
-	if got, ok := fromSettings(s, u, true, byMacOS); !ok || len(got) != 3 || got[0].String() != "http://p.corp:8080" {
+	if got, keep := fromSettings(s, u, true, byMacOS); keep != keepAnswer || len(got) != 3 || got[0].String() != "http://p.corp:8080" {
 		t.Fatalf("PAC, https: %v", got)
 	}
 	u, _ = url.Parse("wss://relay.other.org/")
 	if got, _ := fromSettings(s, u, true, byMacOS); len(got) != 1 || got[0] != nil {
 		t.Fatalf("PAC, direct: %v", got)
 	}
-	// A PAC file that can't be had leaves the static settings.
+	// A PAC file that can't be had leaves the static settings, held
+	// briefly.
 	s.values["ProxyAutoConfigURLString"] = "file:///nowhere.pac"
 	s.values["HTTPSEnable"], s.values["HTTPSProxy"], s.values["HTTPSPort"] = "1", "static.corp", "3128"
-	if got, ok := fromSettings(s, u, true, byMacOS); ok || len(got) != 1 || got[0].String() != "http://static.corp:3128" {
-		t.Fatalf("a missing PAC file: %v %v", got, ok)
+	if got, keep := fromSettings(s, u, true, byMacOS); keep != keepFallback || len(got) != 1 || got[0].String() != "http://static.corp:3128" {
+		t.Fatalf("a missing PAC file: %v %v", got, keep)
 	}
 }
 
-// A PAC server that never answers is given up on.
+// An evaluation macOS doesn't finish in time (its PAC daemon starting on
+// a busy machine) leaves the static settings for this lookup only: the
+// next asks again rather than keep a direct connection behind a proxy.
+// A stand-in that never answers is late; macOS is never raced.
+func TestPACLate(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "proxy.pac")
+	if err := os.WriteFile(file, []byte(`function FindProxyForURL(url, host) { return "PROXY p.corp:8080"; }`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	never := func(ctx context.Context, _ []byte, _ url.URL) ([]*url.URL, error) {
+		<-ctx.Done()
+		return nil, errors.New("signal: killed")
+	}
+	slow := pacLookup{wait: 50 * time.Millisecond, evaluate: never}
+	u, _ := url.Parse("wss://relay.example.com/")
+	for _, c := range []struct {
+		name   string
+		static map[string]string
+		want   string
+	}{
+		{"PAC only", nil, "direct"},
+		{"a static proxy too", map[string]string{"HTTPSEnable": "1", "HTTPSProxy": "static.corp", "HTTPSPort": "3128"}, "http://static.corp:3128"},
+	} {
+		s := settings{values: map[string]string{"ProxyAutoConfigEnable": "1", "ProxyAutoConfigURLString": "file://" + file}}
+		maps.Copy(s.values, c.static)
+		got, keep := fromSettings(s, u, true, slow)
+		if keep != 0 || names(got) != c.want {
+			t.Errorf("%s: %q held %s, want %s held 0", c.name, names(got), keep, c.want)
+		}
+	}
+	// One that fails at once is no late one: held briefly.
+	fails := pacLookup{wait: time.Minute, evaluate: func(context.Context, []byte, url.URL) ([]*url.URL, error) {
+		return nil, errors.New("a script error")
+	}}
+	s := settings{values: map[string]string{"ProxyAutoConfigEnable": "1", "ProxyAutoConfigURLString": "file://" + file}}
+	if got, keep := fromSettings(s, u, true, fails); keep != keepFallback || got[0] != nil {
+		t.Errorf("a failed evaluation: %v held %s", got, keep)
+	}
+}
+
+// A PAC server that never answers is given up on, held briefly.
 func TestPACTimeout(t *testing.T) {
 	hang := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-hang }))
@@ -103,8 +147,8 @@ func TestPACTimeout(t *testing.T) {
 	s := settings{values: map[string]string{"ProxyAutoConfigEnable": "1", "ProxyAutoConfigURLString": srv.URL + "/proxy.pac"}}
 	u, _ := url.Parse("wss://relay.example.com/")
 	began := time.Now()
-	if got, ok := fromSettings(s, u, true, pacLookup{wait: 200 * time.Millisecond, evaluate: evaluate}); ok || got[0] != nil {
-		t.Fatalf("got %v %v", got, ok)
+	if got, keep := fromSettings(s, u, true, pacLookup{wait: 200 * time.Millisecond, evaluate: evaluate}); keep != keepFallback || got[0] != nil {
+		t.Fatalf("got %v held %s", got, keep)
 	}
 	if time.Since(began) > 30*time.Second {
 		t.Fatal("waited too long")

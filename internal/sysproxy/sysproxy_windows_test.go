@@ -6,25 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/afrase/nushi/internal/testcheck"
 )
-
-// names writes proxies as their URLs, "direct" for nil.
-func names(ps []*url.URL) string {
-	out := make([]string, len(ps))
-	for i, p := range ps {
-		out[i] = "direct"
-		if p != nil {
-			out[i] = p.String()
-		}
-	}
-	return strings.Join(out, " ")
-}
 
 // A WinHTTP proxy list: the request's scheme's entry first, then one for
 // every scheme, then SOCKS; a port where the entry has none.
@@ -92,7 +79,8 @@ func TestBypassed(t *testing.T) {
 
 // A PAC file's answer when there is one; the static proxy (and its
 // exceptions) without one, or when auto-detect found none; the static
-// proxy, held only briefly, when the script failed.
+// proxy, held only briefly, when the script failed, and not held when the
+// lookup outlasted its wait.
 func TestForURL(t *testing.T) {
 	resetWPADMiss(t)
 	u, _ := url.Parse("wss://relay.example/v1/listen/secret")
@@ -106,19 +94,20 @@ func TestForURL(t *testing.T) {
 		s    winSettings
 		run  func(*url.URL, winSettings) ([]*url.URL, error)
 		want string
-		ok   bool
+		keep time.Duration
 	}{
-		{static, nil, "http://s.corp:8080", true},
-		{winSettings{autoDetect: true, proxy: "s.corp:8080"}, pac([]*url.URL{p, nil}, nil), "http://pac.corp:3128 direct", true},
-		{winSettings{autoDetect: true, proxy: "s.corp:8080"}, pac(nil, errNoScript), "http://s.corp:8080", true},
-		{winSettings{configURL: "http://wpad/x.pac", proxy: "s.corp:8080"}, pac(nil, errors.New("12167")), "http://s.corp:8080", false},
-		{winSettings{autoDetect: true}, pac(nil, errNoScript), "direct", true},
-		{winSettings{}, nil, "direct", true},
+		{static, nil, "http://s.corp:8080", keepAnswer},
+		{winSettings{autoDetect: true, proxy: "s.corp:8080"}, pac([]*url.URL{p, nil}, nil), "http://pac.corp:3128 direct", keepAnswer},
+		{winSettings{autoDetect: true, proxy: "s.corp:8080"}, pac(nil, errNoScript), "http://s.corp:8080", keepAnswer},
+		{winSettings{configURL: "http://wpad/x.pac", proxy: "s.corp:8080"}, pac(nil, errors.New("12167")), "http://s.corp:8080", keepFallback},
+		{winSettings{configURL: "http://wpad/x.pac", proxy: "s.corp:8080"}, pac(nil, errPACLate), "http://s.corp:8080", 0},
+		{winSettings{autoDetect: true}, pac(nil, errNoScript), "direct", keepAnswer},
+		{winSettings{}, nil, "direct", keepAnswer},
 	} {
 		asked = nil
-		got, ok := c.s.forURL(u, true, c.run)
-		if names(got) != c.want || ok != c.ok {
-			t.Errorf("%+v: %q %v, want %q %v", c.s, names(got), ok, c.want, c.ok)
+		got, keep := c.s.forURL(u, true, c.run)
+		if names(got) != c.want || keep != c.keep {
+			t.Errorf("%+v: %q held %s, want %q held %s", c.s, names(got), keep, c.want, c.keep)
 		}
 		if asked != nil && asked.String() != "https://relay.example/" {
 			t.Errorf("the PAC file was asked %s", asked)
@@ -156,8 +145,8 @@ func TestWPADMissHeld(t *testing.T) {
 	s := winSettings{autoDetect: true, proxy: "s.corp:8080"}
 	for _, host := range []string{"https://a.example/", "https://b.example/"} {
 		u, _ := url.Parse(host)
-		if got, ok := s.forURL(u, true, none); names(got) != "http://s.corp:8080" || !ok {
-			t.Errorf("%s: %q %v", host, names(got), ok)
+		if got, keep := s.forURL(u, true, none); names(got) != "http://s.corp:8080" || keep != keepAnswer {
+			t.Errorf("%s: %q held %s", host, names(got), keep)
 		}
 	}
 	if runs != 1 {
@@ -177,8 +166,8 @@ func TestWPADMissHeld(t *testing.T) {
 }
 
 // A PAC lookup that outlasts its wait gives way to the static settings,
-// held briefly; while it still runs no other starts; once it ends, the
-// next runs again.
+// not held; while it still runs no other starts; once it ends, the next
+// runs again.
 func TestBoundedLookup(t *testing.T) {
 	resetWPADMiss(t)
 	release := make(chan struct{})
@@ -193,8 +182,8 @@ func TestBoundedLookup(t *testing.T) {
 	s := winSettings{configURL: "http://wpad/x.pac", proxy: "s.corp:8080"}
 	u, _ := url.Parse("https://a.example/")
 	start := time.Now()
-	if got, ok := s.forURL(u, true, run); names(got) != "http://s.corp:8080" || ok {
-		t.Errorf("a stuck lookup: %q %v, want the static proxy, not kept", names(got), ok)
+	if got, keep := s.forURL(u, true, run); names(got) != "http://s.corp:8080" || keep != 0 {
+		t.Errorf("a stuck lookup: %q held %s, want the static proxy, not held", names(got), keep)
 	}
 	if waited := time.Since(start); waited > 5*time.Second {
 		t.Errorf("waited %s for a stuck lookup", waited)
@@ -204,8 +193,8 @@ func TestBoundedLookup(t *testing.T) {
 	}
 	close(release)
 	testcheck.Wait(t, "the stuck lookup to end", func() bool { return late.Load() == 0 })
-	if got, ok := s.forURL(u, true, run); names(got) != "http://pac.corp:3128" || !ok || runs.Load() != 2 {
-		t.Errorf("after the stuck one ended: %q %v, %d runs", names(got), ok, runs.Load())
+	if got, keep := s.forURL(u, true, run); names(got) != "http://pac.corp:3128" || keep != keepAnswer || runs.Load() != 2 {
+		t.Errorf("after the stuck one ended: %q held %s, %d runs", names(got), keep, runs.Load())
 	}
 }
 

@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
+	"log/slog"
 	"net"
 	"net/url"
 	"os/exec"
@@ -38,13 +40,9 @@ func systemLookup(u *url.URL, secure bool) ([]*url.URL, time.Duration) {
 	procgroup.Bound(cmd)
 	out, err := cmd.Output()
 	if err != nil {
-		return []*url.URL{nil}, 30 * time.Second
+		return []*url.URL{nil}, keepFallback
 	}
-	proxies, ok := fromSettings(parse(out), u, secure, pacLookup{wait: timeout, evaluate: evaluate})
-	if !ok {
-		return proxies, 30 * time.Second
-	}
-	return proxies, 5 * time.Minute
+	return fromSettings(parse(out), u, secure, pacLookup{wait: timeout, evaluate: evaluate})
 }
 
 // settings is scutil's proxy dictionary: its values, and the exceptions.
@@ -78,17 +76,23 @@ func parse(out []byte) settings {
 }
 
 // fromSettings says what the settings name for u, a PAC file asked
-// through p; false when a PAC file couldn't be read or run, and the static
-// settings stood in, as macOS does.
-func fromSettings(s settings, u *url.URL, secure bool, p pacLookup) ([]*url.URL, bool) {
+// through p, and how long that holds: when a PAC file couldn't be read or
+// run the static settings stand in, as macOS does, held briefly
+// (keepFallback), and when macOS didn't evaluate it in time, not held.
+func fromSettings(s settings, u *url.URL, secure bool, p pacLookup) ([]*url.URL, time.Duration) {
 	v := s.values
 	if v["ProxyAutoConfigEnable"] == "1" && v["ProxyAutoConfigURLString"] != "" {
-		if proxies, err := p.run(v["ProxyAutoConfigURLString"], u); err == nil {
-			return proxies, true
+		proxies, err := p.run(v["ProxyAutoConfigURLString"], u)
+		switch {
+		case err == nil:
+			return proxies, keepAnswer
+		case errors.Is(err, errLate):
+			slog.Warn("evaluating the PAC file; using the static proxy settings this once", "err", err)
+			return s.static(u, secure), 0
 		}
-		return s.static(u, secure), false
+		return s.static(u, secure), keepFallback
 	}
-	return s.static(u, secure), true
+	return s.static(u, secure), keepAnswer
 }
 
 // static is the HTTPS (or HTTP) proxy, else the SOCKS one, unless the

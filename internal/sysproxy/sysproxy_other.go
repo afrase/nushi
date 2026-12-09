@@ -18,5 +18,5 @@ func envConfig(env []string) *httpproxy.Config { return baseConfig(env) }
 
 // systemLookup reads no settings on this OS: a direct connection.
 func systemLookup(*url.URL, bool) ([]*url.URL, time.Duration) {
-	return []*url.URL{nil}, 5 * time.Minute
+	return []*url.URL{nil}, keepAnswer
 }

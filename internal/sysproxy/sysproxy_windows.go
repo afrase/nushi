@@ -37,13 +37,9 @@ func systemLookup(u *url.URL, secure bool) ([]*url.URL, time.Duration) {
 	s, err := userSettings()
 	if err != nil {
 		slog.Warn("reading Windows' proxy settings; going direct", "err", err)
-		return []*url.URL{nil}, 30 * time.Second
+		return []*url.URL{nil}, keepFallback
 	}
-	proxies, ok := s.forURL(u, secure, bounded(autoProxy, pacWaits*timeout))
-	if !ok {
-		return proxies, 30 * time.Second
-	}
-	return proxies, 5 * time.Minute
+	return s.forURL(u, secure, bounded(autoProxy, pacWaits*timeout))
 }
 
 // winSettings is WINHTTP_CURRENT_USER_IE_PROXY_CONFIG in Go's strings.
@@ -65,9 +61,9 @@ var late atomic.Int32
 // bounded is run, waited for at most wait, so a stuck lookup doesn't hold
 // every request to the host: For's callers for it wait on its answer. One
 // still running then is left to finish on its own, its answer dropped
-// (the static settings stand in, kept 30 seconds as for a failed script),
-// and while it runs no other starts, so a WinHTTP that never answers
-// holds one thread, not one per host and retry.
+// (the static settings stand in, not kept, so the next lookup asks
+// again), and while it runs no other starts, so a WinHTTP that never
+// answers holds one thread, not one per host and retry.
 func bounded(run func(*url.URL, winSettings) ([]*url.URL, error), wait time.Duration) func(*url.URL, winSettings) ([]*url.URL, error) {
 	return func(asked *url.URL, s winSettings) ([]*url.URL, error) {
 		if late.Load() > 0 {
@@ -116,19 +112,21 @@ var wpadMiss struct {
 // forURL says what the settings name for u: direct for a loopback host,
 // as Windows sends one unless the exceptions say <-loopback>; else a PAC
 // file's answer (WinHTTP fetches and runs it, through run) when there is
-// one, else the static proxy unless the exceptions send u's host direct.
-// False when a PAC file couldn't be read or run, and the static settings
-// stood in, as Windows does (and as the Mac's lookup does).
-func (s winSettings) forURL(u *url.URL, secure bool, run func(*url.URL, winSettings) ([]*url.URL, error)) ([]*url.URL, bool) {
+// one, else the static proxy unless the exceptions send u's host direct;
+// and how long that holds. When a PAC file couldn't be read or run the
+// static settings stand in, as Windows does (and as the Mac's lookup
+// does), held briefly (keepFallback); when the lookup outlasted its wait,
+// not held.
+func (s winSettings) forURL(u *url.URL, secure bool, run func(*url.URL, winSettings) ([]*url.URL, error)) ([]*url.URL, time.Duration) {
 	if loopback(u.Hostname()) && !strings.Contains(strings.ToLower(s.bypass), "<-loopback>") {
-		return []*url.URL{nil}, true
+		return []*url.URL{nil}, keepAnswer
 	}
 	if s.configURL == "" && s.autoDetect {
 		wpadMiss.Lock()
 		missed := !wpadMiss.at.IsZero() && time.Since(wpadMiss.at) < wpadRetry
 		wpadMiss.Unlock()
 		if missed {
-			return s.static(u, secure), true
+			return s.static(u, secure), keepAnswer
 		}
 	}
 	if s.autoDetect || s.configURL != "" {
@@ -137,17 +135,20 @@ func (s winSettings) forURL(u *url.URL, secure bool, run func(*url.URL, winSetti
 		proxies, err := run(asked, s)
 		switch {
 		case err == nil:
-			return proxies, true
+			return proxies, keepAnswer
+		case errors.Is(err, errPACLate):
+			slog.Warn("running the PAC file; using the static proxy settings this once", "err", err)
+			return s.static(u, secure), 0
 		case errors.Is(err, errNoScript):
 			wpadMiss.Lock()
 			wpadMiss.at = time.Now()
 			wpadMiss.Unlock()
 		default:
 			slog.Warn("running the PAC file; using the static proxy settings", "err", err)
-			return s.static(u, secure), false
+			return s.static(u, secure), keepFallback
 		}
 	}
-	return s.static(u, secure), true
+	return s.static(u, secure), keepAnswer
 }
 
 // loopback says host is this machine's own: localhost, or a loopback

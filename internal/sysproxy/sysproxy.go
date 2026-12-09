@@ -66,7 +66,7 @@ func For(u *url.URL) ([]*url.URL, error) {
 	// One lookup per URL at a time; others wait for it, not for each other.
 	cache.Lock()
 	c := cache.m[key]
-	if c == nil || c.done() && time.Since(c.at) > c.keep {
+	if c == nil || c.done() && time.Since(c.at) >= c.keep {
 		c = &cached{ready: make(chan struct{})}
 		cache.m[key] = c
 		cache.Unlock()
@@ -83,6 +83,17 @@ func For(u *url.URL) ([]*url.URL, error) {
 // lookup reads the settings for u, and how long the answer holds: a PAC
 // file that couldn't be read or run is tried again sooner.
 var lookup = systemLookup
+
+// How long a lookup's answer holds: the settings' own answer; the static
+// settings standing in for a PAC file that couldn't be read or run. One
+// standing in for a PAC file the system didn't evaluate in time isn't
+// kept (0): the next lookup asks again, so a slow start of the system's
+// PAC evaluation sends one connection direct, not every one for 30
+// seconds.
+const (
+	keepAnswer   = 5 * time.Minute
+	keepFallback = 30 * time.Second
+)
 
 // done says the lookup has finished. Called with cache's lock.
 func (c *cached) done() bool {

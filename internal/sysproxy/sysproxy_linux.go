@@ -34,7 +34,7 @@ func systemLookup(u *url.URL, secure bool) ([]*url.URL, time.Duration) {
 	p, err := fromEnvironment(Environ(), u, secure)
 	if err != nil {
 		slog.Warn("ALL_PROXY isn't a proxy URL; going direct", "err", err)
-		return []*url.URL{nil}, 5 * time.Minute
+		return []*url.URL{nil}, keepAnswer
 	}
-	return []*url.URL{p}, 5 * time.Minute
+	return []*url.URL{p}, keepAnswer
 }
