@@ -1,8 +1,12 @@
 // Settings' JSON view and the file on disk (ADR 0166): what the editor
 // holds is what its next save is checked against, whatever the daemon
 // or another editor did to the file meanwhile.
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart';
@@ -42,6 +46,84 @@ void main() {
     expect(fake.settingsSaves, hasLength(2));
     expect(fake.settingsText, contains('"logs.debugLines": true'));
     expect(jsonChanged, findsNothing, reason: 'saved on the text it held');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a file that couldn't be read is read again once it can be, "
+      'the same text back too', (tester) async {
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    final text = jsonText(d);
+    fake
+      ..settingsUnreadable = 'Nushi has no permission to read it'
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    expect(find.textContaining("settings.json can't be read"), findsOneWidget);
+
+    fake
+      ..settingsUnreadable = null
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    expect(find.textContaining("can't be read"), findsNothing);
+    expect(jsonText(d), text);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a view opened on a file that can't be read reads it once it "
+      'can, or at Try again', (tester) async {
+    final fake = fakeWithSize()..settingsUnreadable = "it isn't a plain file";
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    expect(find.textContaining("can't be read"), findsOneWidget);
+    fake
+      ..settingsUnreadable = null
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    expect(jsonText(d), fake.settingsText);
+
+    // Unreadable again, then fixed with no word from the watch.
+    fake
+      ..settingsUnreadable = "it isn't a plain file"
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    expect(find.textContaining("can't be read"), findsOneWidget);
+    fake.settingsUnreadable = null;
+    await tester.tap(find.byKey(const ValueKey('settings-json-retry')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("can't be read"), findsNothing);
+    expect(jsonText(d), fake.settingsText);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a change that comes while the file is read is read too', (
+    tester,
+  ) async {
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    final gate = Completer<void>();
+    var holding = false;
+    fake.on((input) {
+      if (input is! ReadSettingsTextRequest || !holding) return null;
+      // Answered with the text as the call found it, once let go.
+      final answer = fake.answerReadSettingsText();
+      return gate.future.then((_) => answer);
+    });
+    holding = true;
+    fake
+      ..settingsText = '{\n  "terminal.fontSize": 14\n}\n'
+      ..settingsChanged();
+    await tester.pump();
+    fake
+      ..settingsText = '{\n  "terminal.fontSize": 15\n}\n'
+      ..settingsChanged();
+    await tester.pump();
+    holding = false;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(jsonText(d), '{\n  "terminal.fontSize": 15\n}\n');
+    expect(utf8.decode(fake.answerReadSettingsText().text), jsonText(d));
     await closeView(tester, d);
   }, variant: onMac);
 }

@@ -131,8 +131,9 @@ class FakeDaemon with Refusals implements Transport {
       settingsUnreadable == null &&
       !_settingsMade;
 
-  /// The text's sum as the daemon says it: "" for no file.
-  String get settingsSum => _settingsMissing
+  /// The text's sum as the daemon says it: "" for no file, or one it
+  /// can't read.
+  String get settingsSum => _settingsMissing || settingsUnreadable != null
       ? ''
       : sha256.convert(utf8.encode(settingsText)).toString();
 

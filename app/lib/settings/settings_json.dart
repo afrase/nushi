@@ -109,12 +109,18 @@ final class SettingsJson extends ChangeNotifier {
 
   /// Reads the file into the editor, unless it holds a text already.
   Future<void> open() async {
-    if (_controller != null || _reading) return;
-    await _read(into: null);
+    if (_reading || _controller != null && _state == SettingsJsonState.ready) {
+      return;
+    }
+    await _read(into: _controller);
   }
 
-  /// Reads the file again after a failure.
+  /// Reads the file again after a failure, or once it can be read.
   Future<void> retry() => _read(into: _controller);
+
+  /// The file as the link had it when the last read started: a read
+  /// that failed is tried again only for a newer one.
+  SettingsFile? _tried;
 
   /// Reads the file: into a new controller ([into] null) or, the one
   /// there being clean (or [force]), into it, the place kept.
@@ -123,6 +129,7 @@ final class SettingsJson extends ChangeNotifier {
     bool force = false,
   }) async {
     _reading = true;
+    final seen = _tried = link.value;
     if (into == null) {
       _state = SettingsJsonState.loading;
       notifyListeners();
@@ -164,7 +171,11 @@ final class SettingsJson extends ChangeNotifier {
       }
     } finally {
       _reading = false;
-      if (!_disposed) notifyListeners();
+      if (!_disposed) {
+        notifyListeners();
+        // The file changed while it was read: the change, not dropped.
+        if (!identical(link.value, seen)) _fileChanged();
+      }
     }
   }
 
@@ -250,11 +261,23 @@ final class SettingsJson extends ChangeNotifier {
   Future<void> keepMine() => save(overwrite: true);
 
   /// The file changed (the link's watch): taken in when the editor has
-  /// no unsaved edits, else said ([changedOnDisk]).
+  /// no unsaved edits, else said ([changedOnDisk]). A view that couldn't
+  /// read it reads it again once the file can be read, whatever its sum
+  /// (the same text back, permission given again).
   void _fileChanged() {
     final f = link.value;
     final c = _controller;
-    if (f == null || c == null || _saving || _reading || _disposed) return;
+    if (f == null || _saving || _reading || _disposed) return;
+    if (_state != SettingsJsonState.ready) {
+      if (_state == SettingsJsonState.loading ||
+          identical(f, _tried) ||
+          f.problems.any((p) => p.kind == 'unreadable')) {
+        return;
+      }
+      unawaited(_read(into: c).catchError((Object _) {}));
+      return;
+    }
+    if (c == null) return;
     if (f.sha256 == _base) {
       if (changedOnDisk) {
         changedOnDisk = false; // put back as it was

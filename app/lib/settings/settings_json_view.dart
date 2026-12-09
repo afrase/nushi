@@ -230,6 +230,7 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
       (_, SettingsJsonState.unreadable) => _Unreadable(
         why: _json.unreadable,
         path: daemon.settingsFile.value?.path ?? '',
+        onRetry: _json.retry,
       ),
       (_, SettingsJsonState.failed) => Center(
         child: Column(
@@ -279,12 +280,14 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
 }
 
 /// The file can't be read at all (a folder in its place, no
-/// permission): why, and Show in Finder to fix it there.
+/// permission): why, Show in Finder to fix it there, and Try again; it
+/// is read again by itself once the daemon sees it can be.
 class _Unreadable extends StatelessWidget {
-  const new({required this.why, required this.path});
+  const new({required this.why, required this.path, required this.onRetry});
 
   final String why;
   final String path;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -309,13 +312,26 @@ class _Unreadable extends StatelessWidget {
               style: theme.ui(t.textMuted, size: 12),
             ),
             const SizedBox(height: 4),
-            if (path.isNotEmpty)
-              Button(
-                key: const ValueKey('settings-json-reveal'),
-                label: conventions.reveal,
-                icon: Icons.folder_open_outlined,
-                onPressed: () => native.desktop.reveal(path),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (path.isNotEmpty)
+                  Button(
+                    key: const ValueKey('settings-json-reveal'),
+                    label: conventions.reveal,
+                    icon: Icons.folder_open_outlined,
+                    onPressed: () => native.desktop.reveal(path),
+                  ),
+                Button(
+                  key: const ValueKey('settings-json-retry'),
+                  label: 'Try again',
+                  runningLabel: 'Reading…',
+                  onPressed: onRetry,
+                ),
+              ],
+            ),
           ],
         ),
       ),
