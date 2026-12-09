@@ -1,12 +1,11 @@
 import 'dart:async';
 
-import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/editor/edit_bar.dart';
 import 'package:nushi/editor/file_edit.dart';
 import 'package:nushi/files/files_open.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/preview/preview.dart' show ReadOnlyLine, baseName;
 import 'package:nushi/preview/preview_entry.dart';
 import 'package:nushi/theme/theme.dart';
@@ -75,7 +74,7 @@ class _EditBarsState extends State<EditBars> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (theirs != null)
-          _Bar(
+          EditBar(
             dot: t.needs,
             text: 'Changed on disk',
             actions: [
@@ -85,7 +84,7 @@ class _EditBarsState extends State<EditBars> {
             ],
           )
         else if (edit.deleted)
-          _Bar(
+          EditBar(
             dot: t.needs,
             text: 'Deleted on disk',
             actions: [
@@ -94,7 +93,7 @@ class _EditBarsState extends State<EditBars> {
             ],
           )
         else if (edit.merged)
-          _Bar(
+          EditBar(
             text: 'Merged a change from disk',
             actions: [
               ('Compare', () => compareEdit(context, edit, edit.baseText)),
@@ -102,7 +101,7 @@ class _EditBarsState extends State<EditBars> {
             onDismiss: edit.dismissMerged,
           ),
         if (edit.error case final error?)
-          _Bar(
+          EditBar(
             dot: t.crashed,
             text: 'Couldn’t save: $error',
             actions: [('Try again', () => unawaited(edit.save()))],
@@ -114,112 +113,16 @@ class _EditBarsState extends State<EditBars> {
   }
 }
 
-/// One line over the text: a dot when it needs you, what happened, its
-/// links, and a ✕ when it can be dismissed.
-class _Bar extends StatelessWidget {
-  const new({
-    required this.text,
-    required this.actions,
-    this.dot,
-    this.onDismiss,
-  });
-
-  final String text;
-  final List<(String, VoidCallback)> actions;
-  final Color? dot;
-  final VoidCallback? onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 30),
-      padding: const EdgeInsets.fromLTRB(NushiTheme.gutter, 4, 8, 4),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: t.line)),
-      ),
-      child: Row(
-        spacing: 8,
-        children: [
-          if (dot case final color?)
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-          Expanded(
-            child: Wrap(
-              spacing: 14,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(text, style: theme.ui(t.text, size: 12)),
-                for (final (label, onTap) in actions)
-                  LinkText(label, size: 12, onTap: onTap),
-              ],
-            ),
-          ),
-          if (onDismiss case final dismiss?)
-            IconTap.line(
-              LineIcon.close,
-              size: 12,
-              padding: 3,
-              tooltip: 'Dismiss',
-              onTap: dismiss,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Compare: the disk's [disk] text against the edits, read-only, in a
 /// dialog.
-void compareEdit(BuildContext context, FileEdit edit, String disk) => unawaited(
-  showDialog<void>(
-    context: context,
-    builder: (context) => Dialog(
-      child: SizedBox(
-        width: 1000,
-        height: 640,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${plainPath(baseName(edit.path))}: on disk and yours',
-                      style: NushiTheme.of(context).ui(
-                        NushiTheme.of(context).t.text,
-                        size: 14,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconTap.line(
-                    LineIcon.close,
-                    tooltip: 'Close',
-                    onTap: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: DiffBox(
-                FileChange(path: edit.path, oldText: disk, newText: edit.text),
-                fit: false,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  ),
-);
+void compareEdit(BuildContext context, FileEdit edit, String disk) =>
+    compareTexts(
+      context,
+      name: plainPath(baseName(edit.path)),
+      path: edit.path,
+      disk: disk,
+      mine: edit.text,
+    );
 
 /// Asks to drop [edit]'s unsaved text, which couldn't be saved (in
 /// conflict, deleted, read-only or failed): true for Discard.
