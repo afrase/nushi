@@ -94,4 +94,53 @@ func TestAPhoneGetsNoSettingsFile(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("edit: %v", err)
 	}
+	_, err = phone.c.ReadSettingsText(ctx, connect.NewRequest(&nushiv1.ReadSettingsTextRequest{}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("read the text: %v", err)
+	}
+	_, err = phone.c.SaveSettingsText(ctx, connect.NewRequest(&nushiv1.SaveSettingsTextRequest{Text: []byte("{}\n")}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("save a text: %v", err)
+	}
+}
+
+// The Mac's JSON view opens the file's text and saves it whole: the
+// watch hears the save at once; a text that doesn't read is saved as
+// written, the last good values kept; a save on a text the file no
+// longer has is refused, nothing written.
+func TestReadAndSaveSettingsText(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	d := startDaemon(t, dir, &acptest.History{})
+	mac := open(t, d)
+	file := filepath.Join(dir, "User", "settings.json")
+	r, err := mac.c.ReadSettingsText(ctx, connect.NewRequest(&nushiv1.ReadSettingsTextRequest{}))
+	testcheck.NoErr(t, err)
+	if !r.Msg.GetMissing() || r.Msg.GetSha256() != "" || r.Msg.GetPath() != file {
+		t.Fatalf("no file: %v", r.Msg)
+	}
+	save := func(text, base string) (*nushiv1.SettingsFile, error) {
+		r, err := mac.c.SaveSettingsText(ctx, connect.NewRequest(&nushiv1.SaveSettingsTextRequest{Text: []byte(text), BaseSha256: base}))
+		if err != nil {
+			return nil, err
+		}
+		return r.Msg.GetFile(), nil
+	}
+	const mine = "// mine\n{\n  \"terminal.fontSize\": 14\n}\n"
+	got, err := save(mine, "")
+	testcheck.NoErr(t, err)
+	if got.GetValues()["terminal.fontSize"] != "14" || got.GetMissing() {
+		t.Errorf("saved: %v", got)
+	}
+	if b, _ := os.ReadFile(file); string(b) != mine {
+		t.Errorf("written: %q", b)
+	}
+	broken, err := save("{\n  \"terminal.fontSize\": 15\n  \"vim.enable\": true\n}\n", got.GetSha256())
+	testcheck.NoErr(t, err)
+	if !broken.GetBroken() || broken.GetValues()["terminal.fontSize"] != "14" || broken.GetProblems()[0].GetLine() != 3 {
+		t.Errorf("a broken save: %v", broken)
+	}
+	if _, err := save(mine, got.GetSha256()); connect.CodeOf(err) != connect.CodeAborted {
+		t.Errorf("a save on an old text: %v", err)
+	}
 }

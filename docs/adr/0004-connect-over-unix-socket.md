@@ -11,6 +11,7 @@ The app needs typed calls and a stream of events from the daemon. The daemon kee
 - Amended by [0056](0056-the-daemon-restarts-itself-when-idle.md): a daemon at or above the floor that restarts itself when idle gets a bar while it waits, not the screen.
 - Amended (API 92): a field or message may be renamed in place, its number and type kept, its old name in its comment. The Mac and the phone speak the binary protobuf codec, where names don't travel, so an older app, phone or daemon reads it as before, both ways. A new field beside the old one would have to be filled twice by the daemon and read with a fallback by the app while an older daemon waits to restart (0056). Names do show in Connect's JSON form, which no client of Nushi's uses.
 - Amended by [0166](0166-settings-in-one-json-file.md) (API 167): the settings file adds `WatchSettings`, a second server stream (the file's values, problems and identity, again on each change), and `EditSettings`, both Mac-only. `GetSettings` and `SetSettings` stay for an older app, and now act on the file.
+- Amended by [0166](0166-settings-in-one-json-file.md) (API 168): the JSON view in Settings adds `ReadSettingsText` (the file as written, with its sha256) and `SaveSettingsText` (a whole text, refused with Aborted when the file changed since the sha256 it was based on), both Mac-only. A newer app on an API 167 daemon shows no JSON view.
 - No field version tags, revision tables or custom codegen plugins; `buf breaking` (WIRE) runs in lint (amended 2026-11-23).
 
 ## Consequences

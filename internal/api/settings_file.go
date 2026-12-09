@@ -19,6 +19,12 @@ import (
 type SettingsFile interface {
 	State() (usersettings.State, <-chan struct{})
 	Edit([]usersettings.Change) (usersettings.State, error)
+	// ReadText is the file's text as written, its sum, and whether it is
+	// missing (usersettings.File's).
+	ReadText() (text []byte, sum string, missing bool, err error)
+	// SaveText writes text as the whole file while it is still the text
+	// whose sum is base (usersettings.File's).
+	SaveText(text []byte, base string) (usersettings.State, error)
 }
 
 // maxSettingsEdits is how many keys one EditSettings changes at most:
@@ -76,6 +82,38 @@ func (s *server) EditSettings(_ context.Context, req *connect.Request[nushiv1.Ed
 		return nil, settingsRefused(err)
 	}
 	return connect.NewResponse(&nushiv1.EditSettingsResponse{File: settingsFile(st)}), nil
+}
+
+// ReadSettingsText answers the file's text as written, for the JSON view
+// in Settings.
+func (s *server) ReadSettingsText(context.Context, *connect.Request[nushiv1.ReadSettingsTextRequest]) (*connect.Response[nushiv1.ReadSettingsTextResponse], error) {
+	if s.SettingsFile == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no settings file"))
+	}
+	text, sum, missing, err := s.SettingsFile.ReadText()
+	if err != nil {
+		return nil, settingsRefused(err)
+	}
+	st, _ := s.SettingsFile.State()
+	return connect.NewResponse(&nushiv1.ReadSettingsTextResponse{Text: text, Sha256: sum, Missing: missing, Path: st.Path}), nil
+}
+
+// SaveSettingsText writes the JSON view's whole text as the file, while
+// the file is the text it was based on: Aborted when it changed since.
+func (s *server) SaveSettingsText(_ context.Context, req *connect.Request[nushiv1.SaveSettingsTextRequest]) (*connect.Response[nushiv1.SaveSettingsTextResponse], error) {
+	if s.SettingsFile == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no settings file"))
+	}
+	st, err := s.SettingsFile.SaveText(req.Msg.GetText(), req.Msg.GetBaseSha256())
+	switch {
+	case errors.As(err, new(usersettings.ChangedError)):
+		return nil, connect.NewError(connect.CodeAborted, err)
+	case errors.As(err, new(usersettings.TooLargeError)):
+		return nil, invalid(err)
+	case err != nil:
+		return nil, settingsRefused(err)
+	}
+	return connect.NewResponse(&nushiv1.SaveSettingsTextResponse{File: settingsFile(st)}), nil
 }
 
 // settingsFile is st as the API says it.

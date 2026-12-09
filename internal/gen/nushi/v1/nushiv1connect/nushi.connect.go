@@ -144,6 +144,12 @@ const (
 	// NushiServiceEditSettingsProcedure is the fully-qualified name of the NushiService's EditSettings
 	// RPC.
 	NushiServiceEditSettingsProcedure = "/nushi.v1.NushiService/EditSettings"
+	// NushiServiceReadSettingsTextProcedure is the fully-qualified name of the NushiService's
+	// ReadSettingsText RPC.
+	NushiServiceReadSettingsTextProcedure = "/nushi.v1.NushiService/ReadSettingsText"
+	// NushiServiceSaveSettingsTextProcedure is the fully-qualified name of the NushiService's
+	// SaveSettingsText RPC.
+	NushiServiceSaveSettingsTextProcedure = "/nushi.v1.NushiService/SaveSettingsText"
 	// NushiServiceListTranscriptsProcedure is the fully-qualified name of the NushiService's
 	// ListTranscripts RPC.
 	NushiServiceListTranscriptsProcedure = "/nushi.v1.NushiService/ListTranscripts"
@@ -713,6 +719,18 @@ type NushiServiceClient interface {
 	// missing file, empty, for the user's editor to open. The Mac's only.
 	// (API 167)
 	EditSettings(context.Context, *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error)
+	// The settings file's text as it is now, for the JSON view in Settings
+	// (ADR 0166): its bytes as written and their sha256, as WatchSettings
+	// says it. A file that can't be read is FailedPrecondition, saying
+	// why. The Mac's only. (API 168)
+	ReadSettingsText(context.Context, *connect.Request[v1.ReadSettingsTextRequest]) (*connect.Response[v1.ReadSettingsTextResponse], error)
+	// Saves a whole text as the settings file, as it is: one that doesn't
+	// read is saved too, as VS Code saves it (the last good values stay in
+	// force, the problems say why). Only while the file is still the text
+	// it was based on (base_sha256, "" for no file): else Aborted, nothing
+	// written. A file Nushi can't write or read is refused in plain words.
+	// The Mac's only. (API 168)
+	SaveSettingsText(context.Context, *connect.Request[v1.SaveSettingsTextRequest]) (*connect.Response[v1.SaveSettingsTextResponse], error)
 	// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
 	// whose it is, largest first.
 	ListTranscripts(context.Context, *connect.Request[v1.ListTranscriptsRequest]) (*connect.Response[v1.ListTranscriptsResponse], error)
@@ -1414,6 +1432,18 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+NushiServiceEditSettingsProcedure,
 			connect.WithSchema(nushiServiceMethods.ByName("EditSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		readSettingsText: connect.NewClient[v1.ReadSettingsTextRequest, v1.ReadSettingsTextResponse](
+			httpClient,
+			baseURL+NushiServiceReadSettingsTextProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ReadSettingsText")),
+			connect.WithClientOptions(opts...),
+		),
+		saveSettingsText: connect.NewClient[v1.SaveSettingsTextRequest, v1.SaveSettingsTextResponse](
+			httpClient,
+			baseURL+NushiServiceSaveSettingsTextProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SaveSettingsText")),
 			connect.WithClientOptions(opts...),
 		),
 		listTranscripts: connect.NewClient[v1.ListTranscriptsRequest, v1.ListTranscriptsResponse](
@@ -2227,6 +2257,8 @@ type nushiServiceClient struct {
 	setSettings             *connect.Client[v1.SetSettingsRequest, v1.SetSettingsResponse]
 	watchSettings           *connect.Client[v1.WatchSettingsRequest, v1.WatchSettingsResponse]
 	editSettings            *connect.Client[v1.EditSettingsRequest, v1.EditSettingsResponse]
+	readSettingsText        *connect.Client[v1.ReadSettingsTextRequest, v1.ReadSettingsTextResponse]
+	saveSettingsText        *connect.Client[v1.SaveSettingsTextRequest, v1.SaveSettingsTextResponse]
 	listTranscripts         *connect.Client[v1.ListTranscriptsRequest, v1.ListTranscriptsResponse]
 	clearTranscripts        *connect.Client[v1.ClearTranscriptsRequest, v1.ClearTranscriptsResponse]
 	planDeleteChat          *connect.Client[v1.PlanDeleteChatRequest, v1.PlanDeleteChatResponse]
@@ -2574,6 +2606,16 @@ func (c *nushiServiceClient) WatchSettings(ctx context.Context, req *connect.Req
 // EditSettings calls nushi.v1.NushiService.EditSettings.
 func (c *nushiServiceClient) EditSettings(ctx context.Context, req *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error) {
 	return c.editSettings.CallUnary(ctx, req)
+}
+
+// ReadSettingsText calls nushi.v1.NushiService.ReadSettingsText.
+func (c *nushiServiceClient) ReadSettingsText(ctx context.Context, req *connect.Request[v1.ReadSettingsTextRequest]) (*connect.Response[v1.ReadSettingsTextResponse], error) {
+	return c.readSettingsText.CallUnary(ctx, req)
+}
+
+// SaveSettingsText calls nushi.v1.NushiService.SaveSettingsText.
+func (c *nushiServiceClient) SaveSettingsText(ctx context.Context, req *connect.Request[v1.SaveSettingsTextRequest]) (*connect.Response[v1.SaveSettingsTextResponse], error) {
+	return c.saveSettingsText.CallUnary(ctx, req)
 }
 
 // ListTranscripts calls nushi.v1.NushiService.ListTranscripts.
@@ -3420,6 +3462,18 @@ type NushiServiceHandler interface {
 	// missing file, empty, for the user's editor to open. The Mac's only.
 	// (API 167)
 	EditSettings(context.Context, *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error)
+	// The settings file's text as it is now, for the JSON view in Settings
+	// (ADR 0166): its bytes as written and their sha256, as WatchSettings
+	// says it. A file that can't be read is FailedPrecondition, saying
+	// why. The Mac's only. (API 168)
+	ReadSettingsText(context.Context, *connect.Request[v1.ReadSettingsTextRequest]) (*connect.Response[v1.ReadSettingsTextResponse], error)
+	// Saves a whole text as the settings file, as it is: one that doesn't
+	// read is saved too, as VS Code saves it (the last good values stay in
+	// force, the problems say why). Only while the file is still the text
+	// it was based on (base_sha256, "" for no file): else Aborted, nothing
+	// written. A file Nushi can't write or read is refused in plain words.
+	// The Mac's only. (API 168)
+	SaveSettingsText(context.Context, *connect.Request[v1.SaveSettingsTextRequest]) (*connect.Response[v1.SaveSettingsTextResponse], error)
 	// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
 	// whose it is, largest first.
 	ListTranscripts(context.Context, *connect.Request[v1.ListTranscriptsRequest]) (*connect.Response[v1.ListTranscriptsResponse], error)
@@ -4117,6 +4171,18 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		NushiServiceEditSettingsProcedure,
 		svc.EditSettings,
 		connect.WithSchema(nushiServiceMethods.ByName("EditSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceReadSettingsTextHandler := connect.NewUnaryHandler(
+		NushiServiceReadSettingsTextProcedure,
+		svc.ReadSettingsText,
+		connect.WithSchema(nushiServiceMethods.ByName("ReadSettingsText")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceSaveSettingsTextHandler := connect.NewUnaryHandler(
+		NushiServiceSaveSettingsTextProcedure,
+		svc.SaveSettingsText,
+		connect.WithSchema(nushiServiceMethods.ByName("SaveSettingsText")),
 		connect.WithHandlerOptions(opts...),
 	)
 	nushiServiceListTranscriptsHandler := connect.NewUnaryHandler(
@@ -4971,6 +5037,10 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceWatchSettingsHandler.ServeHTTP(w, r)
 		case NushiServiceEditSettingsProcedure:
 			nushiServiceEditSettingsHandler.ServeHTTP(w, r)
+		case NushiServiceReadSettingsTextProcedure:
+			nushiServiceReadSettingsTextHandler.ServeHTTP(w, r)
+		case NushiServiceSaveSettingsTextProcedure:
+			nushiServiceSaveSettingsTextHandler.ServeHTTP(w, r)
 		case NushiServiceListTranscriptsProcedure:
 			nushiServiceListTranscriptsHandler.ServeHTTP(w, r)
 		case NushiServiceClearTranscriptsProcedure:
@@ -5408,6 +5478,14 @@ func (UnimplementedNushiServiceHandler) WatchSettings(context.Context, *connect.
 
 func (UnimplementedNushiServiceHandler) EditSettings(context.Context, *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.EditSettings is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ReadSettingsText(context.Context, *connect.Request[v1.ReadSettingsTextRequest]) (*connect.Response[v1.ReadSettingsTextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ReadSettingsText is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SaveSettingsText(context.Context, *connect.Request[v1.SaveSettingsTextRequest]) (*connect.Response[v1.SaveSettingsTextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SaveSettingsText is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) ListTranscripts(context.Context, *connect.Request[v1.ListTranscriptsRequest]) (*connect.Response[v1.ListTranscriptsResponse], error) {

@@ -212,6 +212,18 @@ service NushiService {
   // missing file, empty, for the user's editor to open. The Mac's only.
   // (API 167)
   rpc EditSettings(EditSettingsRequest) returns (EditSettingsResponse);
+  // The settings file's text as it is now, for the JSON view in Settings
+  // (ADR 0166): its bytes as written and their sha256, as WatchSettings
+  // says it. A file that can't be read is FailedPrecondition, saying
+  // why. The Mac's only. (API 168)
+  rpc ReadSettingsText(ReadSettingsTextRequest) returns (ReadSettingsTextResponse);
+  // Saves a whole text as the settings file, as it is: one that doesn't
+  // read is saved too, as VS Code saves it (the last good values stay in
+  // force, the problems say why). Only while the file is still the text
+  // it was based on (base_sha256, "" for no file): else Aborted, nothing
+  // written. A file Nushi can't write or read is refused in plain words.
+  // The Mac's only. (API 168)
+  rpc SaveSettingsText(SaveSettingsTextRequest) returns (SaveSettingsTextResponse);
   // Nushi's copies of chats' transcripts (ADR 0047): each one's size and
   // whose it is, largest first.
   rpc ListTranscripts(ListTranscriptsRequest) returns (ListTranscriptsResponse);
@@ -1687,6 +1699,30 @@ message EditSettingsRequest {
 }
 
 message EditSettingsResponse {
+  SettingsFile file = 1;
+}
+
+message ReadSettingsTextRequest {}
+
+message ReadSettingsTextResponse {
+  // The file's bytes as written.
+  bytes text = 1;
+  // Their sha256, in hex, as SettingsFile's; empty when missing.
+  string sha256 = 2;
+  // No file yet: a save makes it.
+  bool missing = 3;
+  string path = 4;
+}
+
+message SaveSettingsTextRequest {
+  // The whole file, as it is to be written.
+  bytes text = 1;
+  // The sha256 of the text it was based on, as ReadSettingsText or
+  // WatchSettings said it; empty for no file.
+  string base_sha256 = 2;
+}
+
+message SaveSettingsTextResponse {
   SettingsFile file = 1;
 }
 

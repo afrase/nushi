@@ -219,6 +219,7 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
 - **Writes:** through a link, to the file it leads to. Never the link itself.
 - **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file. It holds only those five values.
 - **Writes:** `settings-moved.json` (0600), the move's mark, once: the path the values moved to, nothing else.
+- **Writes:** the whole text the JSON view in Settings saves (`SaveSettingsText`), as written, a text that doesn't read included (the last good values stay in force), atomically, through the same lock and writer as an edit. Only while the file is still the text the view opened (its sha256), else refused with nothing written; at most 1 MiB.
 - **Runs:** Settings' **Open in…** runs `/usr/bin/open -t` (**Your editor**) or `open -R` (**Show in Finder**) on the file, as the toast's **Open file** runs `open -t`. On a click only. A missing file is first made empty, `{}`, by an `EditSettings` of no edits.
 - **Limits:**
   - It holds no secret, token, account, grant, trusted folder or allowed site. Only settings in `internal/usersettings/list.json`.
@@ -226,7 +227,7 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
   - A file that doesn't read keeps the last good values. A change to it is refused, naming the line.
   - A read-only file, a link to nothing and a loop of links are refused, as for agents' files.
   - Edits are made one at a time, under one lock, each on the file's current text.
-  - The app reads it through `WatchSettings` and changes it through `EditSettings`. Both are in `macOnly`: a paired device's channel is refused, so the phone and the relay never see it.
+  - The app reads it through `WatchSettings` and `ReadSettingsText`, and changes it through `EditSettings` and `SaveSettingsText`. All four are in `macOnly`: a paired device's channel is refused, so the phone and the relay never see it.
   - No setting goes on the shared event stream, which the phone gets.
   - `EditSettings` takes only keys in the list, each value checked, 200 at most, all or none. A move's value that fails the check (`if_missing`) is left out and logged by key, not written.
   - The app copies each value it takes into `app.json`, as before. Once, on its first link to a daemon with the file, it sends the settings `app.json` holds away from their defaults, each only where the file has no such key.

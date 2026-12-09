@@ -920,6 +920,50 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The settings file's text as it is now, for the JSON view in Settings
+  /// (ADR 0166): its bytes as written and their sha256, as WatchSettings
+  /// says it. A file that can't be read is FailedPrecondition, saying
+  /// why. The Mac's only. (API 168)
+  Future<nushiv1nushi.ReadSettingsTextResponse> readSettingsText(
+    nushiv1nushi.ReadSettingsTextRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.readSettingsText,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Saves a whole text as the settings file, as it is: one that doesn't
+  /// read is saved too, as VS Code saves it (the last good values stay in
+  /// force, the problems say why). Only while the file is still the text
+  /// it was based on (base_sha256, "" for no file): else Aborted, nothing
+  /// written. A file Nushi can't write or read is refused in plain words.
+  /// The Mac's only. (API 168)
+  Future<nushiv1nushi.SaveSettingsTextResponse> saveSettingsText(
+    nushiv1nushi.SaveSettingsTextRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.saveSettingsText,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
   /// whose it is, largest first.
   Future<nushiv1nushi.ListTranscriptsResponse> listTranscripts(

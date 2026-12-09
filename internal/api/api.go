@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 167
+const Version = 168
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -197,8 +197,10 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceLogoutMcpServerProcedure: true,
 	// The settings file is this computer's: the phone has no rows of
 	// them, and settings never cross the relay (ADR 0166).
-	nushiv1connect.NushiServiceWatchSettingsProcedure: true,
-	nushiv1connect.NushiServiceEditSettingsProcedure:  true,
+	nushiv1connect.NushiServiceWatchSettingsProcedure:    true,
+	nushiv1connect.NushiServiceEditSettingsProcedure:     true,
+	nushiv1connect.NushiServiceReadSettingsTextProcedure: true,
+	nushiv1connect.NushiServiceSaveSettingsTextProcedure: true,
 }
 
 // ForDevices is the API a paired device's channel gets, which the

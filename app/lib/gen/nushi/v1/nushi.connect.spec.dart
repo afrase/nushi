@@ -482,6 +482,30 @@ abstract final class NushiService {
     nushiv1nushi.EditSettingsResponse.new,
   );
 
+  /// The settings file's text as it is now, for the JSON view in Settings
+  /// (ADR 0166): its bytes as written and their sha256, as WatchSettings
+  /// says it. A file that can't be read is FailedPrecondition, saying
+  /// why. The Mac's only. (API 168)
+  static const readSettingsText = connect.Spec(
+    '/$name/ReadSettingsText',
+    connect.StreamType.unary,
+    nushiv1nushi.ReadSettingsTextRequest.new,
+    nushiv1nushi.ReadSettingsTextResponse.new,
+  );
+
+  /// Saves a whole text as the settings file, as it is: one that doesn't
+  /// read is saved too, as VS Code saves it (the last good values stay in
+  /// force, the problems say why). Only while the file is still the text
+  /// it was based on (base_sha256, "" for no file): else Aborted, nothing
+  /// written. A file Nushi can't write or read is refused in plain words.
+  /// The Mac's only. (API 168)
+  static const saveSettingsText = connect.Spec(
+    '/$name/SaveSettingsText',
+    connect.StreamType.unary,
+    nushiv1nushi.SaveSettingsTextRequest.new,
+    nushiv1nushi.SaveSettingsTextResponse.new,
+  );
+
   /// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
   /// whose it is, largest first.
   static const listTranscripts = connect.Spec(
