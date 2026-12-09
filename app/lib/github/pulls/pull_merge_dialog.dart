@@ -197,109 +197,117 @@ class _MergeDialogState extends State<_MergeDialog> {
     // takes bidi marks in a branch's name.
     final base = plainName(p.base);
     final head = plainName(p.head);
+    // Esc and a click outside wait for the merge too, as Cancel does: it
+    // goes on at GitHub either way, and the view reads it again only once
+    // the dialog says it changed.
     return ValueListenableBuilder(
       valueListenable: _runner,
-      builder: (context, running, _) => nushiDialog(
-        title,
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text.rich(
-                  key: const ValueKey('merge-what'),
-                  TextSpan(
-                    children: [
-                      TextSpan(text: '#${p.item.ref.number} into '),
-                      TextSpan(text: base, style: code),
-                      const TextSpan(text: ', from '),
-                      TextSpan(text: head, style: code),
-                      const TextSpan(text: ' at '),
-                      TextSpan(text: short, style: code),
-                      if (!_hasText && widget.method.isNotEmpty) ...[
-                        const TextSpan(text: ', by '),
-                        TextSpan(text: methodWords(widget.method)),
-                      ],
-                      const TextSpan(text: '.'),
-                    ],
-                  ),
-                  style: small,
-                ),
-                const SizedBox(height: 6),
-                Text(note, style: small),
-                const SizedBox(height: 6),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      if (p.merge.deleteBranch) ...[
-                        const TextSpan(text: 'The repository deletes '),
+      builder: (context, running, _) => PopScope(
+        canPop: !running,
+        child: nushiDialog(
+          title,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text.rich(
+                    key: const ValueKey('merge-what'),
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '#${p.item.ref.number} into '),
+                        TextSpan(text: base, style: code),
+                        const TextSpan(text: ', from '),
                         TextSpan(text: head, style: code),
-                        const TextSpan(text: ' once it merges.'),
-                      ] else ...[
-                        TextSpan(text: head, style: code),
-                        const TextSpan(
-                          text: ' stays; Clean up… can delete it after.',
-                        ),
+                        const TextSpan(text: ' at '),
+                        TextSpan(text: short, style: code),
+                        if (!_hasText && widget.method.isNotEmpty) ...[
+                          const TextSpan(text: ', by '),
+                          TextSpan(text: methodWords(widget.method)),
+                        ],
+                        const TextSpan(text: '.'),
                       ],
-                    ],
-                  ),
-                  style: small,
-                ),
-                if (_hasText) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('merge-title'),
-                    controller: _title,
-                    enabled: !running && !_loading,
-                    decoration: InputDecoration(
-                      labelText: 'Commit title',
-                      hintText: _loading ? 'Asking GitHub…' : null,
-                      isDense: true,
                     ),
+                    style: small,
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    key: const ValueKey('merge-body'),
-                    controller: _body,
-                    enabled: !running && !_loading,
-                    minLines: 3,
-                    maxLines: 8,
-                    decoration: const InputDecoration(
-                      labelText: 'Commit message',
-                      isDense: true,
+                  const SizedBox(height: 6),
+                  Text(note, style: small),
+                  const SizedBox(height: 6),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        if (p.merge.deleteBranch) ...[
+                          const TextSpan(text: 'The repository deletes '),
+                          TextSpan(text: head, style: code),
+                          const TextSpan(text: ' once it merges.'),
+                        ] else ...[
+                          TextSpan(text: head, style: code),
+                          const TextSpan(
+                            text: ' stays; Clean up… can delete it after.',
+                          ),
+                        ],
+                      ],
                     ),
+                    style: small,
                   ),
+                  if (_hasText) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('merge-title'),
+                      controller: _title,
+                      enabled: !running && !_loading,
+                      decoration: InputDecoration(
+                        labelText: 'Commit title',
+                        hintText: _loading ? 'Asking GitHub…' : null,
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const ValueKey('merge-body'),
+                      controller: _body,
+                      enabled: !running && !_loading,
+                      minLines: 3,
+                      maxLines: 8,
+                      decoration: const InputDecoration(
+                        labelText: 'Commit message',
+                        isDense: true,
+                      ),
+                    ),
+                  ],
+                  if (_error case final e?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(e, style: theme.ui(t.crashed, size: 12)),
+                    ),
                 ],
-                if (_error case final e?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(e, style: theme.ui(t.crashed, size: 12)),
-                  ),
-              ],
+              ),
             ),
           ),
+          [
+            Button(
+              label: 'Cancel',
+              onPressed: running ? null : () => Navigator.pop(context, false),
+            ),
+            // Its words while its call runs; the runner holds the fields and
+            // Cancel meanwhile.
+            Button(
+              label: action,
+              runningLabel: working,
+              kind: ButtonKind.primary,
+              onPressed:
+                  running ||
+                      _loading ||
+                      (_hasText && _title.text.trim().isEmpty)
+                  ? null
+                  : () => _runner.run(context, _go),
+            ),
+          ],
         ),
-        [
-          Button(
-            label: 'Cancel',
-            onPressed: running ? null : () => Navigator.pop(context, false),
-          ),
-          // Its words while its call runs; the runner holds the fields and
-          // Cancel meanwhile.
-          Button(
-            label: action,
-            runningLabel: working,
-            kind: ButtonKind.primary,
-            onPressed:
-                running || _loading || (_hasText && _title.text.trim().isEmpty)
-                ? null
-                : () => _runner.run(context, _go),
-          ),
-        ],
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/toast.dart';
@@ -249,6 +250,43 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(fake.calls.whereType<MergeGitHubPullRequest>(), isEmpty);
+      d.dispose();
+    }, variant: onMac);
+
+    testWidgets('while it merges, neither Esc nor a click outside closes '
+        'the dialog; once merged it closes and the view reads it again', (
+      tester,
+    ) async {
+      var whole = mergePull('ready');
+      final held = Completer<MergeGitHubPullResponse>();
+      final (d, _) = await openPullTab(
+        tester,
+        whole,
+        more: (input) => switch (input) {
+          GetGitHubPullRequest() => GetGitHubPullResponse(pull: whole),
+          GetGitHubMergeTextRequest() => _text,
+          MergeGitHubPullRequest() => held.future,
+          _ => null,
+        },
+      );
+      await _pressMerge(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: buttonLabeled('Squash and merge'),
+        ),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Merging…'), findsOneWidget, reason: 'still open');
+      whole = mergePull('ready')..item.state = 'merged';
+      held.complete(MergeGitHubPullResponse());
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SplitButton), findsNothing);
+      expect(find.text('Merged'), findsWidgets);
       d.dispose();
     }, variant: onMac);
 
