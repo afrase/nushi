@@ -15,7 +15,8 @@ import (
 // The line under each group names the folders Claude's roots are: your
 // Claude folder (its path where CLAUDE_CONFIG_DIR moves it), and the
 // project's .claude/skills up to the repository's top, or to / outside
-// git.
+// git; in your home folder, only the folders above it, its own being
+// yours.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("HOME", home)
@@ -31,6 +32,8 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			"In this folder: .claude/skills here and in the folders above it, up to the repository’s root."},
 		{"outside git", outside, "", "In every folder: skills in your Claude folder.",
 			"In this folder: .claude/skills here and in the folders above it."},
+		{"your home folder outside git", home, "", "In every folder: skills in your Claude folder.",
+			"In this folder: .claude/skills in the folders above it."},
 		{"a moved Claude folder", deeper, moved, "In every folder: skills in " + filepath.Join(moved, "skills") + ".",
 			"In this folder: .claude/skills here and in the folders above it, up to the repository’s root."},
 	} {

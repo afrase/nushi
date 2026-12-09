@@ -71,20 +71,27 @@ func projectPlaces(folder string) []skillfile.Place {
 // about is the line under each group of Claude's skills
 // (model.Skills.About), from userRoot and projectPlaces, as Claude follows
 // a linked one: the project's walk stops at the repository's top, outside
-// git at /.
+// git at /, and in your home folder its own are yours, not "here".
 func about(folder string) map[string]string {
 	home, _ := os.UserHomeDir()
 	out := map[string]string{
 		"user":    "In every folder: skills in " + skillfile.Yours(userRoot(), filepath.Join(home, ".claude", "skills"), "your Claude folder") + ".",
 		"project": skillfile.NoneHere(folder),
 	}
-	if len(projectPlaces(folder)) > 0 {
-		reach := ""
-		if skillfile.Top(realpath.Of(folder)) != "" {
-			reach = ", up to the repository’s root"
-		}
-		out["project"] = "In this folder: .claude/skills here and in the folders above it" + reach + "."
+	places := projectPlaces(folder)
+	if len(places) == 0 {
+		return out
 	}
+	dir := realpath.Of(folder)
+	reach := ""
+	if skillfile.Top(dir) != "" {
+		reach = ", up to the repository’s root"
+	}
+	where := " here and in the folders above it"
+	if places[0].Path != filepath.Join(dir, ".claude", "skills") {
+		where = " in the folders above it"
+	}
+	out["project"] = "In this folder: .claude/skills" + where + reach + "."
 	return out
 }
 
