@@ -14,7 +14,7 @@
     "type": "string",
     "default": "nushi",
     "oneLine": true,
-    "maxLength": 200,
+    "maxLength": 300,
     "description": "The color theme: a built-in theme's id, or custom: and the name of a theme file in the themes folder.",
     "row": "Appearance › Theme",
     "program": "app",

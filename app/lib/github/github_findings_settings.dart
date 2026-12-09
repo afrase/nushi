@@ -1,7 +1,27 @@
+import 'package:flutter/services.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/settings/file_settings.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
+
+/// The most characters (code points) one comma-separated word of the
+/// review bots' fields may have: the settings file's limit for each item
+/// of `github.reviewBots.logins` and `github.reviewBots.headings`.
+const findingWordMax = 100;
+
+/// What the review bots' fields take: no control character (a tab
+/// pasted), and no word longer than [findingWordMax], which the settings
+/// file would refuse; such an edit is refused whole.
+final findingWordsLimits = <TextInputFormatter>[
+  FilteringTextInputFormatter.deny(RegExp('[\u0000-\u001F\u007F-\u009F]')),
+  TextInputFormatter.withFunction(
+    (old, next) =>
+        commaList(next.text).any((w) => w.runes.length > findingWordMax)
+        ? old
+        : next,
+  ),
+];
 
 /// Settings › GitHub's Review bots: off at first; on, a pull request's
 /// merge status card (its Comments) lists the must-address findings read
@@ -40,6 +60,7 @@ class _FindingsGroupState extends State<FindingsGroup> {
       width: 260,
       child: TextField(
         controller: c,
+        inputFormatters: findingWordsLimits,
         style: theme.code(t.text, size: 12),
         decoration: InputDecoration(hintText: hint, isDense: true),
         onChanged: (v) => to.value = v,

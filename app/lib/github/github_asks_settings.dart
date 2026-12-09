@@ -7,6 +7,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/github/send_to_agent.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_rows.dart';
+import 'package:nushi/text/rune_limit.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// Settings › GitHub's What reply cards ask: for each kind of card Send to
@@ -137,7 +138,7 @@ class _AskEditorState extends State<_AskEditor> {
             style: theme.ui(t.text),
             inputFormatters: [
               FilteringTextInputFormatter.deny(CardAsk.notPlain),
-              LengthLimitingTextInputFormatter(CardAsk.maxLength),
+              const RuneLimit(CardAsk.maxLength),
               // An edit that makes a reply mark's line is refused whole.
               TextInputFormatter.withFunction(
                 (old, next) => hasReplyMarks(next.text) ? old : next,

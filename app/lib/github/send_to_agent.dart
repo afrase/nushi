@@ -110,11 +110,9 @@ enum CardAsk {
   /// message's reply marks are ([hasReplyMarks]), which would make it read
   /// back as other cards. It lands in the agent's prompt, so `app.json`
   /// edited by hand is checked too. Characters are counted as the field
-  /// counts them (an emoji is one).
+  /// and the settings file count them: each code point.
   static bool plain(String s) =>
-      s.characters.length <= maxLength &&
-      !notPlain.hasMatch(s) &&
-      !hasReplyMarks(s);
+      s.runes.length <= maxLength && !notPlain.hasMatch(s) && !hasReplyMarks(s);
 
   /// The characters [plain] refuses.
   static final notPlain = RegExp(

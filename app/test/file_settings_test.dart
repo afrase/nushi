@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/github/github_findings_settings.dart';
+import 'package:nushi/github/send_to_agent.dart';
 import 'package:nushi/settings/file_settings.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/text/rune_limit.dart';
 
 /// The one list of settings, which the daemon's tests read too.
 List<Map<String, Object?>> _list() => [
@@ -75,6 +79,41 @@ void main() {
           if (e['program'] == 'daemon') e['id'],
       },
     );
+  });
+
+  test("a field's limit is the list's, counted the same way", () {
+    int max(String id) =>
+        list.firstWhere((e) => e['id'] == id)['maxLength']! as int;
+    expect(findingWordMax, max('github.reviewBots.logins'));
+    expect(findingWordMax, max('github.reviewBots.headings'));
+    expect(CardAsk.maxLength, max('github.replyCardAsks'));
+    // Each code point counts, as Go's runes: a family emoji of five,
+    // which the field would count as one, makes the ask too long.
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+    expect(CardAsk.plain('a' * (CardAsk.maxLength - 5) + family), isTrue);
+    expect(CardAsk.plain('a' * (CardAsk.maxLength - 4) + family), isFalse);
+    const limit = RuneLimit(3);
+    TextEditingValue typed(String old, String next) => limit.formatEditUpdate(
+      TextEditingValue(text: old),
+      TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      ),
+    );
+    expect(typed('', 'ab\u{1F600}').text, 'ab\u{1F600}');
+    expect(typed('', 'ab\u{1F600}c').text, 'ab\u{1F600}', reason: 'cut');
+    expect(typed('ab\u{1F600}', 'ab\u{1F600}c').text, 'ab\u{1F600}');
+    String field(String next) {
+      var v = TextEditingValue(text: next);
+      for (final f in findingWordsLimits) {
+        v = f.formatEditUpdate(const TextEditingValue(text: 'review-bot'), v);
+      }
+      return v.text;
+    }
+
+    expect(field('review-bot, ${'x' * findingWordMax}'), endsWith('x'));
+    expect(field('review-bot, ${'x' * 101}'), 'review-bot');
+    expect(field('review\tbot'), 'reviewbot');
   });
 
   test('every pref is a setting of the file or named as none', () {
