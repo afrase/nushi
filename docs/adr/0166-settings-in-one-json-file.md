@@ -29,7 +29,16 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 - The file can be edited in the user's own editor (Settings › Open in…), and applies on save.
 - Settings changed while running an older release are replaced by the file's values on updating again.
 - A move stopped between its edit and its mark (a crash, a kill: a window of milliseconds) runs again at the next start, only where the file has no such key: a key the user took out by hand in between comes back once. Marking the move started before the edit would lose the move instead, when the edit is refused.
-- The JSON view inside Settings, its completion of names and values from the list, the Changed mark, the reset menu, menu and pane options in the file, and `keybindings.json` are later steps, each a beta.
+- Its completion of names and values from the list, menu and pane options in the file, and `keybindings.json` are later steps, each a beta.
+
+## Amended 2026-12-10 (API 168): the JSON view
+- **Edit as JSON** beside Open in… shows the file in place of a page's rows, in sumi with JSON highlighting; it reads **Show rows** there, last in the title's actions at one width, so it never moves. The words are the MCP form's Edit as JSON, not the design's Open JSON.
+- `ReadSettingsText` gives the text as written with its sha256; `SaveSettingsText` writes a whole text through the same lock and writer, only on the sha256 it was read on (else Aborted, nothing written), a text that doesn't read too, as VS Code saves it.
+- Unsaved edits are never dropped unasked. Leaving by the user's hand asks Save, Discard or Cancel (VS Code asks as its editor closes); a move the user didn't make keeps them. The design had a row's change save the draft first (VS Code's `handleDirtyFile: 'save'`); a half-typed draft would then break the file and refuse the row, so the row is written and the view says the file changed on disk, with Compare, Take theirs and Keep mine (VS Code's Compare and Overwrite).
+- Problems are a list under the editor; a wrong value and a trailing comma are Warnings, as VS Code's schema marks them, a key Nushi doesn't know a faded Hint. While the text is unsaved they are said to be the saved file's.
+- **Default settings** is a read-only tab beside the file, as VS Code opens defaultSettings.json as its own editor tab, grouped by page; the list reaches the app as Dart written by `make gen`.
+- **Changed** marks a row whose value in force differs from its default (VS Code also marks a value written equal to its default; Nushi's file drops those); its ⋯ sits left of the control in a slot that keeps its room, as a key row's Reset. A file that doesn't read makes each of its pages say its rows can't change until fixed.
+- Not built yet: the setting that makes ⌘, open the JSON (`workbench.settings.editor`), and a wrong value's reason under its row.
 
 ## Alternatives considered
 - The app as the writer: it works before the daemon answers, but needs a new in-place JSON editor in Dart, and the daemon would read the file with a second parser.
