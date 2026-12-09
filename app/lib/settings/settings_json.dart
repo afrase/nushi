@@ -239,18 +239,18 @@ final class SettingsJson extends ChangeNotifier {
   }
 
   /// Saves the editor's text whole, on the text it was read from. The
-  /// file changed since: [changedOnDisk], nothing written; a save while
-  /// that is said is refused with what to do instead
-  /// ([SettingsJsonConflict]), so the press shows something. A refusal
-  /// (read-only) is thrown, for the press to show.
+  /// file changed since: [changedOnDisk], nothing written, and refused
+  /// with what to do instead ([SettingsJsonConflict]), so the press shows
+  /// something (in the leave dialog too), whether the watch said the
+  /// change first or the daemon's refusal did. A refusal (read-only) is
+  /// thrown, for the press to show.
   Future<void> save() async {
-    if (changedOnDisk && unsaved) {
-      throw const SettingsJsonConflict(
-        'settings.json changed on disk: Compare, Use theirs or Overwrite '
-        'with mine',
-      );
-    }
-    await _save(over: null);
+    const changed = SettingsJsonConflict(
+      'settings.json changed on disk: Compare, Use theirs or Overwrite '
+      'with mine',
+    );
+    if (changedOnDisk && unsaved) throw changed;
+    if (!await _save(over: null)) throw changed;
   }
 
   /// Saves the editor's text whole over the file as it is on disk
@@ -259,8 +259,7 @@ final class SettingsJson extends ChangeNotifier {
   /// it was compared: refused ([SettingsJsonConflict]), the bar staying.
   Future<void> overwrite() async {
     final over = _compared ?? link.value?.sha256 ?? _base;
-    await _save(over: over);
-    if (changedOnDisk && unsaved) {
+    if (!await _save(over: over)) {
       throw const SettingsJsonConflict(
         'settings.json changed on disk again: Compare it again, then '
         'Overwrite with mine or Use theirs',
@@ -268,10 +267,11 @@ final class SettingsJson extends ChangeNotifier {
     }
   }
 
-  /// Saves on the text whose sum is [over], or the editor's base.
-  Future<void> _save({required String? over}) async {
+  /// Saves on the text whose sum is [over], or the editor's base: false
+  /// when the daemon refused it, the file changed since.
+  Future<bool> _save({required String? over}) async {
     final c = _controller;
-    if (c == null || _saving || !canSave && over == null) return;
+    if (c == null || _saving || !canSave && over == null) return true;
     if (c.isComposing) c.commitComposing();
     final doc = c.document;
     final raw = doc.rawChunks().join();
@@ -279,11 +279,12 @@ final class SettingsJson extends ChangeNotifier {
     _saving = true;
     notifyListeners();
     String? after; // the file's sum once saved, newer than any watch's
+    var refused = false;
     try {
       final r = await daemon.client.saveSettingsText(
         SaveSettingsTextRequest(text: bytes, baseSha256: over ?? _base),
       );
-      if (_disposed) return;
+      if (_disposed) return true;
       // The editor holds what was sent, so that is its base: the file can
       // hold more (the daemon's one-time move adds the old settings to
       // the first good save), and then it differs from it, and is read
@@ -298,21 +299,26 @@ final class SettingsJson extends ChangeNotifier {
       if (e.code != Code.aborted) rethrow;
       // Said on the view, with what to do: its effect. Compared text
       // stays compared: only what Compare showed may be written over.
+      // The watch may not have said the change yet: the bar stays all
+      // the same, not taken down by the older sum it still has.
+      refused = true;
       if (!_disposed) _changedOnDisk = true;
     } finally {
       _saving = false;
       if (!_disposed) {
         notifyListeners();
         switch (after) {
-          case null:
+          case null when !refused:
             _fileChanged();
-          case final sum when sum != _base && !unsaved:
+          case final sum? when sum != _base && !unsaved:
             unawaited(_read(into: c).catchError((Object _) {}));
           case _:
-          // Saved as sent; a watch behind the save changes nothing.
+          // Saved as sent, a watch behind the save changing nothing; or
+          // refused, the change on disk said until the watch's next word.
         }
       }
     }
+    return !refused;
   }
 
   /// The file's text as it is on disk now, for Compare: what Overwrite

@@ -74,6 +74,35 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Save in the question refused by a change the watch has not '
+      'said yet says why, and the question stays', (tester) async {
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, '"vim.enable": true, ');
+    final mine = jsonText(d);
+    await tester.tap(jsonToggle);
+    await tester.pumpAndSettle();
+    // Another editor's save, its watch not in yet.
+    fake.settingsText = '{\n  "terminal.fontSize": 18\n}\n';
+    await tester.tap(find.byKey(const ValueKey('settings-json-leave-save')));
+    await tester.pumpAndSettle();
+    expect(find.text(_question), findsOneWidget);
+    expect(
+      find.text(
+        'settings.json changed on disk: Compare, Use theirs or Overwrite '
+        'with mine',
+      ),
+      findsOneWidget,
+    );
+    expect(fake.settingsText, '{\n  "terminal.fontSize": 18\n}\n');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(jsonText(d), mine);
+    expect(jsonChanged, findsOneWidget);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('quitting with unsaved edits asks; Cancel stays, Save saves '
       'and quits', (tester) async {
     final fake = fakeWithSize();
