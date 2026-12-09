@@ -3,6 +3,7 @@
 // kept past a move the user didn't make are said and come back.
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/actions/app_actions.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -100,6 +101,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(jsonText(d), mine);
     expect(jsonChanged, findsOneWidget);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a quit while leaving asks waits on that question, not a '
+      'second one over it', (tester) async {
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, '"vim.enable": true, ');
+    final mine = jsonText(d);
+
+    await press(tester, LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    var quit = tester.binding.handleRequestAppExit();
+    await tester.pumpAndSettle();
+    expect(find.text(_question), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text(_question), findsNothing);
+    expect(await quit, AppExitResponse.cancel);
+    expect(d.settingsOpen?.json, isTrue);
+
+    await press(tester, LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    quit = tester.binding.handleRequestAppExit();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-json-leave-save')));
+    await tester.pumpAndSettle();
+    expect(find.text(_question), findsNothing);
+    expect(await quit, AppExitResponse.exit);
+    expect(fake.settingsText, mine);
+    expect(d.settingsOpen, isNull);
     await closeView(tester, d);
   }, variant: onMac);
 

@@ -1,6 +1,7 @@
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/editor/edit_bar.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -20,13 +21,29 @@ enum _Leave { saved, discard }
 /// Cancel. Save runs in the dialog, its words saying so, and the dialog
 /// stays on a refusal, the toast saying why; with the file changed on
 /// disk it reads Overwrite with mine, as the bar's. True to go on: saved,
-/// or dropped.
+/// or dropped. Asked once at a time: a quit while it asks (⌘Q over Esc's
+/// question) waits on the same answer, not a second question over it.
 Future<bool> askToLeave(
   BuildContext context,
   SettingsJson json, {
   bool quitting = false,
+}) {
+  if (!json.unsaved) return Future.value(true);
+  return _asking.value ??= _ask(
+    context,
+    json,
+    quitting: quitting,
+  ).whenComplete(() => _asking.value = null);
+}
+
+/// The question [askToLeave] shows, until it's answered.
+final ValueNotifier<Future<bool>?> _asking = runValue(null);
+
+Future<bool> _ask(
+  BuildContext context,
+  SettingsJson json, {
+  required bool quitting,
 }) async {
-  if (!json.unsaved) return true;
   final over = json.changedOnDisk;
   final pick = await showDialog<_Leave>(
     context: context,
