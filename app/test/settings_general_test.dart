@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/toast.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -14,6 +15,7 @@ import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_rows.dart';
+import 'package:nushi/text/clock.dart';
 import 'package:nushi/transcript/copy_selection.dart';
 
 import 'fake_app_install.dart';
@@ -294,6 +296,66 @@ void main() {
     expect(tester.getRect(button), rest);
     await closeView(tester, d);
   }, variant: onMac);
+
+  testWidgets("the version's row says each answer a check can give", (
+    tester,
+  ) async {
+    final checked = Int64(clock().millisecondsSinceEpoch);
+    for (final (latest, says) in [
+      ('', 'Last checked just now, no release yet'),
+      ('1.2.0', 'Last checked just now, up to date'),
+      ('1.1.0', 'Last checked just now, the latest release is 1.1.0'),
+    ]) {
+      final fake = settingsFake()
+        ..on(
+          (input) => input is PingRequest
+              ? PingResponse(
+                  apiVersion: apiVersion,
+                  version: '1.2.0',
+                  update: UpdateCheck(latest: latest, checkedMs: checked),
+                )
+              : null,
+        );
+      final d = await pumpSettingsApp(tester, fake, SettingsSection.general);
+      expect(find.text(says), findsOneWidget, reason: latest);
+      await closeView(tester, d);
+    }
+  }, variant: onMac);
+
+  // Check now in Settings: its button shows the wait, its row the answer
+  // ("Last checked just now, up to date"), where the press was (ADR
+  // 0153); no toast says either over Settings.
+  for (final size in const [Size(1700, 1000), Size(720, 900)]) {
+    testWidgets('Check now: the button shows the wait and the row the '
+        'answer, no toast (${size.width.round()} wide)', (tester) async {
+      final answer = Completer<CheckForUpdatesResponse>();
+      final d = await checkNow(tester, answer, size: size);
+      final name = 'settings_check_now_${size.width.round()}';
+      await tester.tap(find.byKey(const ValueKey('check-now')));
+      await tester.pump(Waits.slow + Motion.enter + Waits.loading);
+      await render(tester, find.byType(MaterialApp), '${name}_waiting');
+      final waiting = find.text('Checking for updates…');
+      final spinners = find.byType(Spinner).evaluate().length;
+      answer.complete(
+        CheckForUpdatesResponse(
+          update: UpdateCheck(
+            latest: '1.2.0',
+            checkedMs: Int64(clock().millisecondsSinceEpoch),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(Motion.enter + Motion.exit);
+      await render(tester, find.byType(MaterialApp), '${name}_answered');
+      expect(waiting, findsNothing);
+      expect(spinners, 1, reason: "the button's alone while it checks");
+      expect(find.text('Nushi is up to date (1.2.0).'), findsNothing);
+      expect(find.byType(ToastLine), findsNothing);
+      // The row says it (the fake's pings may date the check again).
+      expect(find.textContaining(', up to date'), findsOneWidget);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 
   for (final size in const [Size(1700, 1000), Size(720, 900)]) {
     renderTest('Check now at rest and busy, at ${size.width.round()} wide', (

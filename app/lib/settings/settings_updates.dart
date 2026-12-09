@@ -50,16 +50,17 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
   }
 
   /// What the version's row says under it: whether this is the latest
-  /// release, and when GitHub was last asked.
+  /// release, and when GitHub was last asked. Check now's answer, where
+  /// it was pressed: no toast says it over Settings.
   String _state() {
     final d = widget.daemon;
     final u = d.update;
     final checked = lastChecked(u.checkedMs, clock());
+    if (u.checkedMs == 0) return checked;
     if (u.version.isNotEmpty) return '$checked, ${u.version} is out';
-    if (u.latest.isNotEmpty && u.latest == d.daemonVersion) {
-      return '$checked, up to date';
-    }
-    return checked;
+    if (u.latest.isEmpty) return '$checked, no release yet';
+    if (u.latest == d.daemonVersion) return '$checked, up to date';
+    return '$checked, the latest release is ${u.latest}';
   }
 
   @override
@@ -85,11 +86,13 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
             description: _state(),
             // An action, so a button, not a link (docs/design.md).
             // Busy while it checks: the spinner in its label's place, its
-            // size kept (docs/design.md's Button), so the wait moves.
+            // size kept (docs/design.md's Button), so the wait moves; the
+            // answer is this row's, a failure a toast.
             control: Button(
               key: const ValueKey('check-now'),
               label: 'Check now',
-              onPressed: () => checkForUpdates(context, widget.daemon),
+              onPressed: () =>
+                  checkForUpdates(context, widget.daemon, onRow: true),
             ),
           ),
         ],

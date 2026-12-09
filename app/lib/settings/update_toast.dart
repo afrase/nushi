@@ -280,19 +280,26 @@ class _UpdateToastState extends State<UpdateToast> {
 /// updates): the card shows a newer one, even one dismissed before;
 /// otherwise a toast says the app is up to date. Asking, past a moment, a
 /// toast with a spinner says so ([runAndSay]); the answer takes its place
-/// with an icon of its own, so the two never look alike.
-Future<void> checkForUpdates(BuildContext context, Daemon d) {
+/// with an icon of its own, so the two never look alike. [onRow]: asked
+/// from Settings' Updates, where the press was (ADR 0153): Check now
+/// shows the wait and its row the answer (`UpdatesGroup`), so no toast
+/// says either; a failure is still a toast.
+Future<void> checkForUpdates(
+  BuildContext context,
+  Daemon d, {
+  bool onRow = false,
+}) {
   final t = NushiTheme.of(context).t;
-  // From the menu bar or the palette: nothing else shows it's asking.
   return runAndSay(
     context,
     d.checkForUpdates,
-    running: 'Checking for updates…',
+    // From the menu bar or the palette nothing else shows it's asking.
+    running: onRow ? null : 'Checking for updates…',
     answer: (u) {
       if (u.version.isNotEmpty && dismissedUpdate.value == u.version) {
         dismissedUpdate.value = null;
       }
-      if (updateToShow(d) != null) return null; // the card says it
+      if (onRow || updateToShow(d) != null) return null; // they say it
       final (text, icon, color) = switch (u.latest) {
         '' => (
           'Nushi has no release yet.',

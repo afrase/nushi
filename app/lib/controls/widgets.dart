@@ -50,11 +50,13 @@ typedef CallAnswer = ({String text, Widget icon});
 /// spinner's place when it showed, else waits its turn, so a quick call
 /// never knocks out a toast that was showing; the error always takes the
 /// showing toast's place, so it never waits unseen behind another call's
-/// spinner (which stays minutes).
+/// spinner (which stays minutes). [running] null: the control pressed
+/// shows the wait itself (Settings' Check now), so no spinner says it
+/// twice.
 Future<void> runAndSay<T>(
   BuildContext context,
   Future<T> Function() call, {
-  required String running,
+  required String? running,
   String? done,
   CallAnswer? Function(T result)? answer,
 }) async {
@@ -63,7 +65,9 @@ Future<void> runAndSay<T>(
   final t = NushiTheme.of(context).t;
   // Said only past a moment, and not over a dialog the call waits on: a
   // quick call goes straight to its answer.
-  final say = SlowToast(toasts, running, route: pressRoute(context));
+  final say = running == null
+      ? null
+      : SlowToast(toasts, running, route: pressRoute(context));
   final T result;
   try {
     result = await call();
@@ -71,10 +75,10 @@ Future<void> runAndSay<T>(
     // In the spinner's place: shown first, so the spinner's end below
     // takes nothing away.
     showFailure(toasts, errorText(e), replace: true);
-    say.end();
+    say?.end();
     return;
   }
-  final showing = say.showing;
+  final showing = say?.showing ?? false;
   final said = switch (done) {
     final done? => (
       text: done,
@@ -85,7 +89,7 @@ Future<void> runAndSay<T>(
   if (said != null) {
     showToast(toasts, said.text, leading: said.icon, replace: showing);
   }
-  say.end();
+  say?.end();
 }
 
 /// One call at a time across several controls: [run] does nothing while a
