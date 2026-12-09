@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,7 +116,9 @@ func TestSaveSettingsTextCodes(t *testing.T) {
 	if _, err := save("{}\n", ""); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a folder in its place: %v", err)
 	}
-	if _, err := s.ReadSettingsText(t.Context(), connect.NewRequest(&nushiv1.ReadSettingsTextRequest{})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	_, err = s.ReadSettingsText(t.Context(), connect.NewRequest(&nushiv1.ReadSettingsTextRequest{}))
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) || cerr.Code() != connect.CodeFailedPrecondition || cerr.Message() != "it isn't a plain file" {
 		t.Errorf("reading a folder: %v", err)
 	}
 }

@@ -85,14 +85,18 @@ func (s *server) EditSettings(_ context.Context, req *connect.Request[nushiv1.Ed
 }
 
 // ReadSettingsText answers the file's text as written, for the JSON view
-// in Settings.
+// in Settings; a file that can't be read is FailedPrecondition, its
+// message only why ("it isn't a plain file").
 func (s *server) ReadSettingsText(context.Context, *connect.Request[nushiv1.ReadSettingsTextRequest]) (*connect.Response[nushiv1.ReadSettingsTextResponse], error) {
 	if s.SettingsFile == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no settings file"))
 	}
 	text, sum, missing, err := s.SettingsFile.ReadText()
-	if err != nil {
-		return nil, settingsRefused(err)
+	if u, ok := errors.AsType[usersettings.UnreadableError](err); ok {
+		// Why alone: the view says the file can't be read in its words.
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(u.Why))
+	} else if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	st, _ := s.SettingsFile.State()
 	return connect.NewResponse(&nushiv1.ReadSettingsTextResponse{Text: text, Sha256: sum, Missing: missing, Path: st.Path}), nil
