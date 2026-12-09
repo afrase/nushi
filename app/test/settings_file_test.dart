@@ -131,6 +131,40 @@ void main() {
     ]);
   });
 
+  testWidgets("a file that can't be read says why, with no line, and "
+      'refuses a change in the same words', (tester) async {
+    final (fake, d) = await _linked(tester);
+    await tester.pumpWidget(
+      themed(
+        ToastHost(
+          child: SettingsNotices(daemon: d, child: const SizedBox()),
+        ),
+      ),
+    );
+    fake
+      ..settingsUnreadable = "it isn't a plain file"
+      ..settingsChanged();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.text(
+        "settings.json can't be read (it isn't a plain file), so the last "
+        'good settings are used',
+      ),
+      findsOneWidget,
+    );
+    vimKeys.value = true;
+    await tester.pumpAndSettle();
+    expect(vimKeys.value, isFalse);
+    expect(
+      find.text(
+        "settings.json can't be read (it isn't a plain file), so it wasn't "
+        'changed',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets("the move sends the app's changed prefs once, only where the "
       'file has no key, never a default, and app.json reads the same', (
     tester,

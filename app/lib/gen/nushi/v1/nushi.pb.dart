@@ -8640,8 +8640,8 @@ class SettingsFile extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearMissing() => $_clearField(2);
 
-  /// Its text doesn't read (problems say where): the values are the last
-  /// good read's.
+  /// Its text doesn't read, or the file can't be read at all (problems
+  /// say where or why): the values are the last good read's.
   @$pb.TagNumber(3)
   $core.bool get broken => $_getBF(2);
   @$pb.TagNumber(3)
@@ -8777,9 +8777,10 @@ class SettingsProblem extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearReason() => $_clearField(3);
 
-  /// "syntax" (nothing of the file read), "unknown" (a key Nushi doesn't
-  /// know, kept) or "invalid" (a value its setting can't take: its
-  /// default is used).
+  /// "syntax" (nothing of the file read), "unreadable" (the file can't be
+  /// read at all: a folder in its place, too large; no line), "unknown" (a
+  /// key Nushi doesn't know, kept) or "invalid" (a value its setting can't
+  /// take: its default is used).
   @$pb.TagNumber(4)
   $core.String get kind => $_getSZ(3);
   @$pb.TagNumber(4)

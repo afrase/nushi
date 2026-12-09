@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"github.com/tailscale/hujson"
 
 	"github.com/afrase/nushi/internal/jsonsettings"
+	"github.com/afrase/nushi/internal/regularfile"
 )
 
 // The kinds of Problem.
@@ -27,6 +29,10 @@ const (
 	// Invalid is a value its setting can't take: that setting is its
 	// default meanwhile.
 	Invalid = "invalid"
+	// Unreadable is a file that is there but can't be read at all (a
+	// folder in its place, too large, no permission): as with a syntax
+	// error, the last good read stands. It has no line.
+	Unreadable = "unreadable"
 )
 
 // Problem is one thing wrong in the file, on its line (from 1), in plain
@@ -43,8 +49,9 @@ type Problem struct {
 type Text struct {
 	// Missing says there is no file: every setting is its default.
 	Missing bool
-	// Broken says the text doesn't read (a Syntax problem): it has no
-	// values, and the last good read stands.
+	// Broken says the text doesn't read (a Syntax problem), or the file
+	// can't be read (an Unreadable one): it has no values, and the last
+	// good read stands.
 	Broken bool
 	// Values are the settings the file sets to a value they can take, by
 	// id, each as compact JSON. A key Nushi doesn't know, or a value of
@@ -183,6 +190,32 @@ func (e BrokenError) Error() string {
 	return fmt.Sprintf("settings.json has an error on line %d, so it wasn't changed", e.Line)
 }
 
+// UnreadableError refuses a change to a file that can't be read, saying
+// why in the words the app shows.
+type UnreadableError struct{ Why string }
+
+func (e UnreadableError) Error() string {
+	return "settings.json can't be read (" + e.Why + "), so it wasn't changed"
+}
+
+// whyUnreadable is why a file that is there can't be read, in plain
+// words, without its path.
+func whyUnreadable(err error) string {
+	switch {
+	case errors.Is(err, regularfile.ErrNotRegular):
+		return "it isn't a plain file"
+	case errors.Is(err, regularfile.ErrTooLarge):
+		return "it's larger than 1 MiB"
+	case errors.Is(err, fs.ErrPermission):
+		return "Nushi isn't allowed to read it"
+	}
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err.Error()
+	}
+	return err.Error()
+}
+
 // Edit makes changes in the file at path, each key edited in the file's
 // text alone (jsonsettings.EditCommented): comments, order and keys it
 // doesn't know stay. A value equal to its setting's default is written
@@ -218,10 +251,13 @@ func Edit(path string, changes []Change) error {
 		return nil
 	})
 	if err != nil {
-		if b, rerr := jsonsettings.ReadFile(path); rerr == nil {
+		switch b, rerr := jsonsettings.ReadFile(path); {
+		case rerr == nil:
 			if t := Parse(b); t.Broken {
 				return BrokenError{Line: t.Line()}
 			}
+		case !errors.Is(rerr, fs.ErrNotExist):
+			return UnreadableError{Why: whyUnreadable(rerr)}
 		}
 	}
 	return err

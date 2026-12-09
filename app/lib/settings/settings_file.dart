@@ -91,12 +91,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     if (_disposed) return;
     final was = value;
     value = file;
-    if (file.broken && (was == null || !was.broken)) {
-      _say(
-        'settings.json has an error on line ${_line(file)}, so the last '
-        'good settings are used',
-      );
-    }
+    if (file.broken && (was == null || !was.broken)) _say(_broken(file));
     if (!settingsMoved.value) {
       unawaited(_move(file));
       return;
@@ -283,13 +278,19 @@ final class SettingsRefused implements Exception {
   const new();
 }
 
-/// The line of [file]'s first syntax error.
-int _line(SettingsFile file) => file.problems
-    .firstWhere(
-      (p) => p.kind == 'syntax',
-      orElse: () => SettingsProblem(line: 1),
-    )
-    .line;
+/// What a broken [file] says: the line of its first syntax error, or why
+/// it can't be read at all (a folder in its place, too large).
+String _broken(SettingsFile file) {
+  final p = file.problems.firstWhere(
+    (p) => p.kind == 'syntax' || p.kind == 'unreadable',
+    orElse: () => SettingsProblem(kind: 'syntax', line: 1),
+  );
+  return p.kind == 'unreadable'
+      ? "settings.json can't be read (${p.reason}), so the last good "
+            'settings are used'
+      : 'settings.json has an error on line ${p.line}, so the last good '
+            'settings are used';
+}
 
 /// What a refused change says: a broken file's words, as the daemon has
 /// them ("settings.json has an error on line 4, so it wasn't changed").

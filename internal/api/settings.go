@@ -62,11 +62,11 @@ func (s *server) SetSettings(_ context.Context, req *connect.Request[nushiv1.Set
 	return connect.NewResponse(&nushiv1.SetSettingsResponse{}), nil
 }
 
-// settingsRefused is a change of the settings file refused: a broken
-// file is the user's to fix (FailedPrecondition, its words naming the
-// line), anything else the daemon's trouble.
+// settingsRefused is a change of the settings file refused: a broken or
+// unreadable file is the user's to fix (FailedPrecondition, its words
+// naming the line or why), anything else the daemon's trouble.
 func settingsRefused(err error) error {
-	if errors.As(err, new(usersettings.BrokenError)) {
+	if errors.As(err, new(usersettings.BrokenError)) || errors.As(err, new(usersettings.UnreadableError)) {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)

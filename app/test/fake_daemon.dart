@@ -90,6 +90,10 @@ class FakeDaemon with Refusals implements Transport {
   /// EditSettings is in [settingsEdits].
   Map<String, String> get settingsValues => _settingsFile;
   int? settingsBrokenAt;
+
+  /// Why the settings file can't be read at all (a folder in its place),
+  /// as the daemon words it; it is broken then too, with no line.
+  String? settingsUnreadable;
   final settingsEdits = <EditSettingsRequest>[];
   final _settingsWatches = <StreamController<WatchSettingsResponse>>[];
   int _settingsVersion = 1;
@@ -99,8 +103,11 @@ class FakeDaemon with Refusals implements Transport {
   SettingsFile settingsFile() => SettingsFile(
     path: '/data/User/settings.json',
     missing:
-        settingsValues.isEmpty && settingsBrokenAt == null && !_settingsMade,
-    broken: settingsBrokenAt != null,
+        settingsValues.isEmpty &&
+        settingsBrokenAt == null &&
+        settingsUnreadable == null &&
+        !_settingsMade,
+    broken: settingsBrokenAt != null || settingsUnreadable != null,
     read: true,
     values: settingsValues.entries,
     version: Int64(_settingsVersion),
@@ -111,6 +118,8 @@ class FakeDaemon with Refusals implements Transport {
           kind: 'syntax',
           reason: 'a comma is missing',
         ),
+      if (settingsUnreadable case final why?)
+        SettingsProblem(kind: 'unreadable', reason: why),
     ],
   );
 
@@ -125,6 +134,12 @@ class FakeDaemon with Refusals implements Transport {
   /// What the fake's own EditSettings makes of [r], for a test that holds
   /// the answer and gives it later.
   EditSettingsResponse answerEditSettings(EditSettingsRequest r) {
+    if (settingsUnreadable case final why?) {
+      throw ConnectException(
+        Code.failedPrecondition,
+        "settings.json can't be read ($why), so it wasn't changed",
+      );
+    }
     if (settingsBrokenAt case final line?) {
       throw ConnectException(
         Code.failedPrecondition,

@@ -6952,8 +6952,8 @@ type SettingsFile struct {
 	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	// No file: every setting is its default.
 	Missing bool `protobuf:"varint,2,opt,name=missing,proto3" json:"missing,omitempty"`
-	// Its text doesn't read (problems say where): the values are the last
-	// good read's.
+	// Its text doesn't read, or the file can't be read at all (problems
+	// say where or why): the values are the last good read's.
 	Broken bool `protobuf:"varint,3,opt,name=broken,proto3" json:"broken,omitempty"`
 	// The settings in force, by id, each as compact JSON text.
 	Values map[string]string `protobuf:"bytes,4,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -7064,9 +7064,10 @@ type SettingsProblem struct {
 	// The setting's id; empty for a syntax error.
 	Key    string `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	// "syntax" (nothing of the file read), "unknown" (a key Nushi doesn't
-	// know, kept) or "invalid" (a value its setting can't take: its
-	// default is used).
+	// "syntax" (nothing of the file read), "unreadable" (the file can't be
+	// read at all: a folder in its place, too large; no line), "unknown" (a
+	// key Nushi doesn't know, kept) or "invalid" (a value its setting can't
+	// take: its default is used).
 	Kind          string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

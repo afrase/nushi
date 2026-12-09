@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -235,5 +236,32 @@ func TestAnEmptyEditMakesTheFile(t *testing.T) {
 	testcheck.Write(t, path, "// mine\n{}\n")
 	if _, err := f.Edit(nil); err != nil || read(t, path) != "// mine\n{}\n" {
 		t.Errorf("written over: %v", err)
+	}
+}
+
+// A file that is there but can't be read (a folder in its place, too
+// large) keeps the last good values, with a problem that says why and
+// has no line; an edit is refused in the same words, without a path.
+func TestUnreadable(t *testing.T) {
+	path := userFile(t)
+	testcheck.Write(t, path, `{"vim.enable": true}`)
+	f := Open(path, newOld())
+	testcheck.NoErr(t, os.Remove(path))
+	testcheck.NoErr(t, os.Mkdir(path, 0o700))
+	f.Look()
+	st, _ := f.State()
+	want := []Problem{{Kind: Unreadable, Reason: "it isn't a plain file"}}
+	if !st.Text.Broken || st.Text.Line() != 0 || !reflect.DeepEqual(st.Text.Problems, want) || string(st.Values["vim.enable"]) != "true" {
+		t.Errorf("a folder: %+v", st)
+	}
+	_, err := f.Edit([]Change{{ID: "vim.enable", Value: json.RawMessage(`false`)}})
+	if !errors.As(err, new(UnreadableError)) || err.Error() != "settings.json can't be read (it isn't a plain file), so it wasn't changed" {
+		t.Errorf("an edit: %v", err)
+	}
+	testcheck.NoErr(t, os.Remove(path))
+	testcheck.Write(t, path, "{\"vim.enable\": \""+strings.Repeat("x", maxText)+"\"}")
+	f.Look()
+	if st, _ := f.State(); !st.Text.Broken || st.Text.Problems[0].Reason != "it's larger than 1 MiB" {
+		t.Errorf("too large: %+v", st.Text.Problems)
 	}
 }

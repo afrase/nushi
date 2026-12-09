@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -127,7 +128,8 @@ func (f *File) lookLocked() {
 	text := f.read()
 	f.mu.Lock()
 	was := f.state
-	if was.Version > 0 && text.Missing == was.Text.Missing && text.Sum == was.Text.Sum {
+	// An unreadable file has no sum: its reason tells one from another.
+	if was.Version > 0 && text.Missing == was.Text.Missing && text.Sum == was.Text.Sum && slices.Equal(text.Problems, was.Text.Problems) {
 		f.mu.Unlock()
 		return
 	}
@@ -143,7 +145,7 @@ func (f *File) lookLocked() {
 	f.next = make(chan struct{})
 	f.mu.Unlock()
 	if text.Broken {
-		slog.Warn("settings.json has an error, the last good settings are used", "line", text.Line())
+		slog.Warn("settings.json has an error, the last good settings are used", "line", text.Line(), "why", text.Problems[0].Reason)
 	}
 	if was.Version > 0 && maps.EqualFunc(was.Values, now.Values, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
 		return
@@ -154,9 +156,9 @@ func (f *File) lookLocked() {
 	}
 }
 
-// read is the file's text as Parse reads it: missing, or broken with the
-// reason when it can't be read at all (a folder in its place, no
-// permission), which keeps the last good values too.
+// read is the file's text as Parse reads it: missing, or broken with an
+// Unreadable problem when it can't be read at all (a folder in its place,
+// too large, no permission), which keeps the last good values too.
 func (f *File) read() Text {
 	b, err := regularfile.Read(f.path, maxText)
 	switch {
@@ -164,7 +166,7 @@ func (f *File) read() Text {
 		return Text{Missing: true, Values: map[string]json.RawMessage{}}
 	case err != nil:
 		return Text{Broken: true, Values: map[string]json.RawMessage{},
-			Problems: []Problem{{Kind: Syntax, Reason: "settings.json can't be read: " + err.Error()}}}
+			Problems: []Problem{{Kind: Unreadable, Reason: whyUnreadable(err)}}}
 	}
 	return Parse(b)
 }
