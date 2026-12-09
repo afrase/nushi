@@ -96,12 +96,10 @@ class UpdateToast extends StatefulWidget {
 class _UpdateToastState extends State<UpdateToast> {
   bool _copied = false;
   Timer? _unmark;
-  final _install = Runner();
 
   @override
   void dispose() {
     _unmark?.cancel();
-    _install.dispose();
     super.dispose();
   }
 
@@ -163,22 +161,18 @@ class _UpdateToastState extends State<UpdateToast> {
       tooltip: 'Copy “${brewUpgrade(cask)}”',
       onPressed: () => _copy(cask),
     );
-    Widget update(String cask, {required bool again}) => ListenableBuilder(
-      listenable: _install,
-      builder: (context, _) => Button(
-        label: again ? 'Retry' : 'Update',
-        // Update and Retry keep their width as they read Updating… after
-        // its spinner, so Release notes stays put; Retry is where Update
-        // is, so a retry reads as the update did.
-        roomFor: const ['Update'],
-        runningLabel: 'Updating…',
-        running: installing,
-        kind: again ? ButtonKind.secondary : ButtonKind.primary,
-        tooltip: installing ? '' : 'Runs “${brewUpgrade(cask)}”',
-        onPressed: installing || _install.value
-            ? null
-            : () => _install.run(context, d.installUpdate),
-      ),
+    Widget update(String cask, {required bool again}) => Button(
+      label: again ? 'Retry' : 'Update',
+      // Update and Retry keep their width as they read Updating… after
+      // its spinner, so Release notes stays put; Retry is where Update
+      // is, so a retry reads as the update did. The words are the
+      // daemon's install's, which outlives the call that starts it.
+      roomFor: const ['Update'],
+      runningLabel: 'Updating…',
+      running: installing,
+      kind: again ? ButtonKind.secondary : ButtonKind.primary,
+      tooltip: installing ? '' : 'Runs “${brewUpgrade(cask)}”',
+      onPressed: installing ? null : d.installUpdate,
     );
     return Container(
       key: const ValueKey('update-toast'),

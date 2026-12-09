@@ -35,8 +35,6 @@ class UpdatesGroup extends StatefulWidget {
 }
 
 class _UpdatesGroupState extends State<UpdatesGroup> {
-  final _checking = Runner();
-
   @override
   void initState() {
     super.initState();
@@ -48,7 +46,6 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
   @override
   void dispose() {
     minuteClock.removeListener(_aged);
-    _checking.dispose();
     super.dispose();
   }
 
@@ -67,7 +64,7 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.daemon, _checking]),
+    listenable: widget.daemon,
     builder: (context, _) {
       final version = widget.daemon.daemonVersion;
       return SettingsGroup(
@@ -92,10 +89,7 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
             control: Button(
               key: const ValueKey('check-now'),
               label: 'Check now',
-              onPressed: () => _checking.run(
-                context,
-                () => checkForUpdates(context, widget.daemon),
-              ),
+              onPressed: () => checkForUpdates(context, widget.daemon),
             ),
           ),
         ],
