@@ -137,14 +137,21 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
       bindings: {saveKey: _saveByKey},
       child: SettingsPage(
         title: 'settings.json',
-        titleNote: unsaved
-            ? const NotePill(
-                'Unsaved',
-                key: ValueKey('settings-json-unsaved'),
-                tone: NoteTone.needs,
-                icon: Icons.circle,
-              )
-            : null,
+        titleNote: switch ((unsaved, _json.missing)) {
+          (true, _) => const NotePill(
+            'Unsaved',
+            key: ValueKey('settings-json-unsaved'),
+            tone: NoteTone.needs,
+            icon: Icons.circle,
+          ),
+          // No file yet: the first save makes it.
+          (false, true) => const NotePill(
+            'Not made yet',
+            key: ValueKey('settings-json-missing'),
+            tip: 'Save makes the file',
+          ),
+          _ => null,
+        },
         actions: [SettingsFileButton(daemon, json: true)],
         fill: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

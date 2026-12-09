@@ -294,11 +294,13 @@ void main() {
     await _openJson(tester);
     expect(_text(d), settingsJsonStart);
     expect(_unsaved, findsNothing);
+    expect(find.text('Not made yet'), findsOneWidget);
     await tester.tap(_save);
     await tester.pumpAndSettle();
     expect(fake.settingsSaves.single.baseSha256, '');
     expect(fake.settingsText, settingsJsonStart);
     expect(d.settingsFile.value!.missing, isFalse);
+    expect(find.text('Not made yet'), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
