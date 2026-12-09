@@ -10,7 +10,6 @@ import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_view.dart';
@@ -19,70 +18,9 @@ import 'package:sumi/sumi.dart' show CodeText;
 import 'fake_daemon.dart';
 import 'fake_desktop.dart';
 import 'harness.dart';
-import 'ime_helpers.dart';
 import 'settings_harness.dart';
+import 'settings_json_harness.dart';
 import 'shown_source.dart' show flushWork;
-
-/// The Mac app on [fake] with Settings open on General, [size] wide.
-Future<Daemon> _app(
-  WidgetTester tester,
-  FakeDaemon fake, {
-  Size size = const Size(1700, 1000),
-  Brightness b = Brightness.dark,
-}) async {
-  settingsMoved.value = true;
-  viewport(tester, size, brightness: b);
-  final d = await fake.connect(tester)
-    ..openSettings(section: SettingsSection.general);
-  await tester.pumpWidget(NushiApp(daemon: d));
-  await tester.pumpAndSettle();
-  return d;
-}
-
-final Finder _toggle = find.byKey(const ValueKey('settings-json-toggle'));
-final Finder _save = find.byKey(const ValueKey('settings-json-save'));
-final Finder _unsaved = find.byKey(const ValueKey('settings-json-unsaved'));
-final Finder _changed = find.byKey(const ValueKey('settings-json-changed'));
-
-/// Opens the JSON view by its button, and lets its text in.
-Future<void> _openJson(WidgetTester tester) async {
-  await tester.tap(_toggle);
-  await tester.pumpAndSettle();
-  await flushWork(tester);
-}
-
-/// The editor's text now.
-String _text(Daemon d) => d.settingsFile.json.text;
-
-/// Types [text] at [column] of line [line] (both from 0) of the editor,
-/// through its input client, as an input method commits it.
-Future<void> _typeAt(
-  WidgetTester tester,
-  Daemon d,
-  int line,
-  String text, {
-  int column = 2,
-}) async {
-  final editor = find.byKey(const ValueKey('settings-json-editor'));
-  final node = tester.widget<CodeText>(editor).focusNode!;
-  if (!node.hasFocus) {
-    node.requestFocus();
-    await tester.pump();
-    await tester.pump();
-  }
-  d.settingsFile.json.controller!.goTo(line, column: column);
-  await tester.pump();
-  await typeDeltas(tester, text);
-  await tester.pumpAndSettle();
-}
-
-/// A fake with the terminal's font size set in its file.
-FakeDaemon _withSize() {
-  final fake = settingsFake()
-    ..settingsText = '// mine\n{\n  "terminal.fontSize": 13\n}\n';
-  fake.settingsValues['terminal.fontSize'] = '13';
-  return fake;
-}
 
 void main() {
   setUpAll(loadFonts);
@@ -91,18 +29,18 @@ void main() {
       'put as Show rows; ⌘S saves it whole and it applies at once', (
     tester,
   ) async {
-    final fake = _withSize();
-    final d = await _app(tester, fake);
-    final at = tester.getRect(_toggle);
-    await _openJson(tester);
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    final at = tester.getRect(jsonToggle);
+    await openJson(tester);
     expect(find.text('settings.json'), findsWidgets);
     expect(find.text('Show rows'), findsOneWidget);
-    expect(tester.getRect(_toggle), at, reason: "a toggle doesn't move");
-    expect(_text(d), '// mine\n{\n  "terminal.fontSize": 13\n}\n');
-    expect(_unsaved, findsNothing);
+    expect(tester.getRect(jsonToggle), at, reason: "a toggle doesn't move");
+    expect(jsonText(d), '// mine\n{\n  "terminal.fontSize": 13\n}\n');
+    expect(jsonUnsaved, findsNothing);
 
-    await _typeAt(tester, d, 2, '"chats.enterStartsNewLine": true, ');
-    expect(_unsaved, findsOneWidget);
+    await typeInJson(tester, d, 2, '"chats.enterStartsNewLine": true, ');
+    expect(jsonUnsaved, findsOneWidget);
     await press(tester, LogicalKeyboardKey.keyS, cmd: true);
     await tester.pumpAndSettle();
     expect(
@@ -110,23 +48,23 @@ void main() {
       '// mine\n{\n  "chats.enterStartsNewLine": true, '
       '"terminal.fontSize": 13\n}\n',
     );
-    expect(_unsaved, findsNothing);
+    expect(jsonUnsaved, findsNothing);
     expect(enterStartsLine.value, isTrue, reason: 'applied at once');
 
-    await tester.tap(_toggle);
+    await tester.tap(jsonToggle);
     await tester.pumpAndSettle();
     expect(find.text('Edit as JSON'), findsOneWidget);
-    expect(tester.getRect(_toggle), at);
+    expect(tester.getRect(jsonToggle), at);
     await closeView(tester, d);
   }, variant: onMac);
 
   testWidgets("a text that doesn't read is saved as written; its problem "
       'is listed by line, and a click goes there', (tester) async {
-    final fake = _withSize()..settingsBrokenLine = 3;
-    final d = await _app(tester, fake);
-    await _openJson(tester);
-    await _typeAt(tester, d, 2, '"vim.enable": true ');
-    await tester.tap(_save);
+    final fake = fakeWithSize()..settingsBrokenLine = 3;
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, '"vim.enable": true ');
+    await tester.tap(jsonSave);
     await tester.pumpAndSettle();
     expect(fake.settingsSaves, hasLength(1), reason: 'saved as written');
     expect(fake.settingsText, contains('"vim.enable": true "terminal'));
@@ -149,7 +87,7 @@ void main() {
   testWidgets('warnings and hints are told from errors by icon and word', (
     tester,
   ) async {
-    final fake = _withSize()
+    final fake = fakeWithSize()
       ..settingsProblems = [
         SettingsProblem(
           line: 2,
@@ -169,8 +107,8 @@ void main() {
           reason: 'from 10 to 20; its default is used',
         ),
       ];
-    final d = await _app(tester, fake);
-    await _openJson(tester);
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
     expect(find.text('Warning'), findsNWidgets(2));
     expect(find.text('Hint'), findsOneWidget);
     expect(find.byIcon(Icons.warning_amber_rounded), findsNWidgets(2));
@@ -183,24 +121,24 @@ void main() {
       'unsaved edits a bar offers Compare, Take theirs and Keep mine', (
     tester,
   ) async {
-    final fake = _withSize();
-    final d = await _app(tester, fake);
-    await _openJson(tester);
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
     fake
       ..settingsText = '{\n  "terminal.fontSize": 14\n}\n'
       ..settingsChanged();
     await tester.pumpAndSettle();
-    expect(_text(d), '{\n  "terminal.fontSize": 14\n}\n');
-    expect(_changed, findsNothing);
+    expect(jsonText(d), '{\n  "terminal.fontSize": 14\n}\n');
+    expect(jsonChanged, findsNothing);
 
-    await _typeAt(tester, d, 1, '"vim.enable": true, ');
-    final mine = _text(d);
+    await typeInJson(tester, d, 1, '"vim.enable": true, ');
+    final mine = jsonText(d);
     fake
       ..settingsText = '{\n  "terminal.fontSize": 15\n}\n'
       ..settingsChanged();
     await tester.pumpAndSettle();
-    expect(_changed, findsOneWidget);
-    expect(_text(d), mine, reason: 'nothing dropped unasked');
+    expect(jsonChanged, findsOneWidget);
+    expect(jsonText(d), mine, reason: 'nothing dropped unasked');
 
     await tester.tap(find.byKey(const ValueKey('settings-json-compare')));
     await tester.pumpAndSettle();
@@ -211,28 +149,28 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-json-mine')));
     await tester.pumpAndSettle();
     expect(fake.settingsText, mine, reason: 'saved over the change');
-    expect(_changed, findsNothing);
+    expect(jsonChanged, findsNothing);
 
-    await _typeAt(tester, d, 1, '"chats.checkSpelling": false, ');
+    await typeInJson(tester, d, 1, '"chats.checkSpelling": false, ');
     fake
       ..settingsText = '{\n  "terminal.fontSize": 16\n}\n'
       ..settingsChanged();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-json-theirs')));
     await tester.pumpAndSettle();
-    expect(_text(d), '{\n  "terminal.fontSize": 16\n}\n');
-    expect(_unsaved, findsNothing);
-    expect(_changed, findsNothing);
+    expect(jsonText(d), '{\n  "terminal.fontSize": 16\n}\n');
+    expect(jsonUnsaved, findsNothing);
+    expect(jsonChanged, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
   testWidgets('a row changed while the JSON has unsaved edits is written, '
       'and the view says the file changed: neither is lost', (tester) async {
-    final fake = _withSize();
-    final d = await _app(tester, fake);
-    await _openJson(tester);
-    await _typeAt(tester, d, 2, '"vim.enable": true, ');
-    final mine = _text(d);
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, '"vim.enable": true, ');
+    final mine = jsonText(d);
     // A move the user didn't make keeps the edits (a chat opened from a
     // notification), and a row changes the file meanwhile.
     d.openSettings(section: SettingsSection.general);
@@ -241,19 +179,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
     expect(fake.settingsValues['chats.enterStartsNewLine'], 'true');
-    await _openJson(tester);
-    expect(_text(d), mine);
-    expect(_unsaved, findsOneWidget);
-    expect(_changed, findsOneWidget);
+    await openJson(tester);
+    expect(jsonText(d), mine);
+    expect(jsonUnsaved, findsOneWidget);
+    expect(jsonChanged, findsOneWidget);
     await closeView(tester, d);
   }, variant: onMac);
 
   testWidgets('leaving with unsaved edits asks: Cancel stays, Save saves '
       'and goes, Discard takes the file back and goes', (tester) async {
-    final fake = _withSize();
-    final d = await _app(tester, fake);
-    await _openJson(tester);
-    await _typeAt(tester, d, 2, '"vim.enable": true, ');
+    final fake = fakeWithSize();
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, '"vim.enable": true, ');
 
     await press(tester, LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -270,17 +208,17 @@ void main() {
     expect(d.settingsOpen?.section, SettingsSection.appearance);
     expect(d.settingsOpen?.json, isFalse);
 
-    await _openJson(tester);
-    await _typeAt(tester, d, 2, '"chats.checkSpelling": false, ');
-    await tester.tap(_toggle);
+    await openJson(tester);
+    await typeInJson(tester, d, 2, '"chats.checkSpelling": false, ');
+    await tester.tap(jsonToggle);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-json-discard')));
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.json, isFalse);
     expect(fake.settingsSaves, hasLength(1));
-    expect(_text(d), fake.settingsText, reason: 'the file taken back');
+    expect(jsonText(d), fake.settingsText, reason: 'the file taken back');
 
-    await _openJson(tester);
+    await openJson(tester);
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
     expect(d.settingsOpen, isNull, reason: 'nothing unsaved: no question');
@@ -290,12 +228,12 @@ void main() {
   testWidgets('no file yet: an empty object under a line, made on the '
       'first save', (tester) async {
     final fake = settingsFake();
-    final d = await _app(tester, fake);
-    await _openJson(tester);
-    expect(_text(d), settingsJsonStart);
-    expect(_unsaved, findsNothing);
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    expect(jsonText(d), settingsJsonStart);
+    expect(jsonUnsaved, findsNothing);
     expect(find.text('Not made yet'), findsOneWidget);
-    await tester.tap(_save);
+    await tester.tap(jsonSave);
     await tester.pumpAndSettle();
     expect(fake.settingsSaves.single.baseSha256, '');
     expect(fake.settingsText, settingsJsonStart);
@@ -307,9 +245,9 @@ void main() {
   testWidgets("a file that can't be read says why, with Show in Finder", (
     tester,
   ) async {
-    final fake = _withSize()..settingsUnreadable = "it isn't a plain file";
-    final d = await _app(tester, fake);
-    await _openJson(tester);
+    final fake = fakeWithSize()..settingsUnreadable = "it isn't a plain file";
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
     expect(
       find.text("settings.json can't be read: it isn't a plain file."),
       findsOneWidget,
@@ -324,8 +262,8 @@ void main() {
 
   testWidgets("a broken file: the rows say they can't change until it's "
       'fixed, and Edit as JSON opens it to fix it there', (tester) async {
-    final fake = _withSize()..settingsBrokenAt = 4;
-    final d = await _app(tester, fake);
+    final fake = fakeWithSize()..settingsBrokenAt = 4;
+    final d = await jsonApp(tester, fake);
     const notice = ValueKey('settings-broken-notice');
     expect(
       find.text(
@@ -345,10 +283,10 @@ void main() {
     expect(find.byType(SettingsJsonView), findsOneWidget);
     expect(find.text('Line 4'), findsOneWidget);
     // Fixed here: the rows can change again.
-    await _typeAt(tester, d, 1, ' ', column: 0);
-    await tester.tap(_save);
+    await typeInJson(tester, d, 1, ' ', column: 0);
+    await tester.tap(jsonSave);
     await tester.pumpAndSettle();
-    await tester.tap(_toggle);
+    await tester.tap(jsonToggle);
     await tester.pumpAndSettle();
     expect(find.byKey(notice), findsNothing);
     await closeView(tester, d);
@@ -356,8 +294,8 @@ void main() {
 
   testWidgets("a file that can't be read: the rows say so, with Show in "
       'Finder', (tester) async {
-    final fake = _withSize()..settingsUnreadable = "it isn't a plain file";
-    final d = await _app(tester, fake);
+    final fake = fakeWithSize()..settingsUnreadable = "it isn't a plain file";
+    final d = await jsonApp(tester, fake);
     expect(
       find.text(
         "settings.json can't be read (it isn't a plain file). These "
@@ -374,8 +312,8 @@ void main() {
   }, variant: onMac);
 
   testWidgets('Default settings lists every setting read-only', (tester) async {
-    final d = await _app(tester, _withSize());
-    await _openJson(tester);
+    final d = await jsonApp(tester, fakeWithSize());
+    await openJson(tester);
     await tester.tap(find.text('Default settings'));
     await tester.pumpAndSettle();
     await flushWork(tester);
@@ -404,7 +342,7 @@ void main() {
     final d = await fake.connect(tester);
     await pumpSettings(tester, d, SettingsSection.general);
     expect(find.byKey(const ValueKey('settings-file-open-in')), findsOneWidget);
-    expect(_toggle, findsNothing);
+    expect(jsonToggle, findsNothing);
     d.openSettings(json: true);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsJsonView), findsNothing);
