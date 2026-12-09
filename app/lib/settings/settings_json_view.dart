@@ -1,0 +1,330 @@
+import 'dart:async';
+
+import 'package:nushi/actions/acts.dart' show saveKey;
+import 'package:nushi/actions/run_action.dart';
+import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/loading.dart';
+import 'package:nushi/controls/plain_tabs.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/editor/sumi_keys.dart';
+import 'package:nushi/editor/sumi_theme.dart';
+import 'package:nushi/editor/syntax_spans.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
+import 'package:nushi/keys/keys.dart' show keyLabel;
+import 'package:nushi/native/conventions.dart';
+import 'package:nushi/native/native.dart';
+import 'package:nushi/settings/setting_info.dart';
+import 'package:nushi/settings/settings_file_button.dart';
+import 'package:nushi/settings/settings_json.dart';
+import 'package:nushi/settings/settings_json_leave.dart';
+import 'package:nushi/settings/settings_json_problems.dart';
+import 'package:nushi/settings/settings_rows.dart';
+import 'package:nushi/theme/theme.dart';
+import 'package:sumi/sumi.dart';
+
+/// The tabs over the settings file's editor, as VS Code's editor tabs:
+/// the file, and its read-only Default settings.
+enum _Tab { file, defaults }
+
+/// The settings file in Settings (ADR 0166), as VS Code's Open Settings
+/// (JSON): its text in Nushi's code editor, saved whole with ⌘S or Save,
+/// Unsaved beside the title while it differs from the file, the file's
+/// problems under it, and Default settings, every setting at its default
+/// with what it does, read-only, from which a line can be copied. A
+/// change of the file from elsewhere is taken in while nothing is
+/// unsaved, else a bar says the file changed on disk, with Compare, Take
+/// theirs and Keep mine. Leaving it with unsaved edits asks first
+/// ([Daemon.settingsLeave]). A file not made yet shows an empty object,
+/// made on the first save; one that can't be read says why.
+class SettingsJsonView extends StatefulWidget {
+  const new({required this.daemon, super.key});
+
+  final Daemon daemon;
+
+  @override
+  State<SettingsJsonView> createState() => _SettingsJsonViewState();
+}
+
+class _SettingsJsonViewState extends State<SettingsJsonView> {
+  late final SettingsJson _json = widget.daemon.settingsFile.json;
+  final _editorFocus = FocusNode(debugLabel: 'settings.json');
+  CodeTextController? _defaults;
+  _Tab _tab = _Tab.file;
+
+  /// The key last shown ([SettingsAt.key]), so a rebuild doesn't go back.
+  Object? _shown;
+
+  /// One press of Save and ⌘S.
+  final Object _saveGuard = Object();
+
+  Daemon get daemon => widget.daemon;
+
+  @override
+  void initState() {
+    super.initState();
+    daemon.settingsFile.jsonShows = true;
+    daemon.settingsLeave = _leave;
+    _json.addListener(_changed);
+    unawaited(_json.open().catchError((Object _) {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _toKey());
+  }
+
+  @override
+  void dispose() {
+    _json.removeListener(_changed);
+    if (daemon.settingsLeave == _leave) daemon.settingsLeave = null;
+    daemon.settingsFile.jsonShows = false;
+    _editorFocus.dispose();
+    _defaults?.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    setState(() {});
+    _toKey();
+  }
+
+  /// Puts the caret on the setting Settings was opened at (a row's Show in
+  /// settings.json), once the text is in.
+  void _toKey() {
+    final at = daemon.settingsOpen;
+    final c = _json.controller;
+    if (!mounted || at?.key == null || identical(at, _shown) || c == null) {
+      return;
+    }
+    _shown = at;
+    final place = keyPlace(_json.text, at!.key!);
+    if (place == null) return;
+    setState(() => _tab = _Tab.file);
+    c.goTo(place.line, column: place.column);
+    _editorFocus.requestFocus();
+  }
+
+  /// Asked before the view is left by the user's hand.
+  Future<bool> _leave() => askToLeave(context, _json);
+
+  Future<void> _save() => _json.save();
+
+  void _saveByKey() =>
+      PressPlace.of(context)
+          .run(_save, guard: _saveGuard, running: 'Saving settings.json…');
+
+  /// Goes to [line] (from 1) of the file: a problem's.
+  void _toLine(int line) {
+    final c = _json.controller;
+    if (c == null) return;
+    setState(() => _tab = _Tab.file);
+    c.goTo(line - 1);
+    _editorFocus.requestFocus();
+  }
+
+  CodeTextController get _defaultsController =>
+      _defaults ??= CodeTextController(
+        defaultSettingsText(),
+        readOnly: true,
+        tabSize: 2,
+        language: 'json',
+        syntax: nushiSyntax,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final unsaved = _json.unsaved;
+    return CallbackShortcuts(
+      bindings: {saveKey: _saveByKey},
+      child: SettingsPage(
+        title: 'settings.json',
+        titleNote: unsaved
+            ? const NotePill(
+                'Unsaved',
+                key: ValueKey('settings-json-unsaved'),
+                tone: NoteTone.needs,
+                icon: Icons.circle,
+              )
+            : null,
+        actions: [SettingsFileButton(daemon, json: true)],
+        fill: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _bar(),
+            if (_json.changedOnDisk) ...[
+              const SizedBox(height: 8),
+              ChangedOnDiskBar(json: _json),
+            ],
+            const SizedBox(height: 8),
+            Expanded(child: _box(context)),
+            if (_tab == _Tab.file && _json.state == SettingsJsonState.ready)
+              ValueListenableBuilder<SettingsFile?>(
+                valueListenable: daemon.settingsFile,
+                builder: (context, file, _) => SettingsJsonProblems(
+                  problems: file?.problems ?? const [],
+                  asSaved: unsaved || _json.changedOnDisk,
+                  onLine: _toLine,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The tabs, and Save at their right: always there, so nothing moves.
+  Widget _bar() => SizedBox(
+    height: 30,
+    child: Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: PlainTabs<_Tab>(
+              key: const ValueKey('settings-json-tabs'),
+              value: _tab,
+              tabs: const [
+                (_Tab.file, 'settings.json'),
+                (_Tab.defaults, 'Default settings'),
+              ],
+              onChanged: (t) => setState(() => _tab = t),
+            ),
+          ),
+        ),
+        Button(
+          key: const ValueKey('settings-json-save'),
+          label: 'Save',
+          runningLabel: 'Saving…',
+          roomFor: const ['Save', 'Saving…'],
+          hint: keyLabel(saveKey),
+          guard: _saveGuard,
+          kind: _json.canSave ? ButtonKind.primary : ButtonKind.secondary,
+          onPressed: _json.canSave ? _save : null,
+        ),
+      ],
+    ),
+  );
+
+  /// The editor's box, on code's fill: the file, Default settings, or a
+  /// state in their place.
+  Widget _box(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final inside = switch ((_tab, _json.state)) {
+      (_Tab.defaults, _) => _code(context, _defaultsController, own: false),
+      (_, SettingsJsonState.ready) => _code(
+        context,
+        _json.controller!,
+        own: true,
+      ),
+      (_, SettingsJsonState.loading) => const Center(
+        // design: the file's first read, not Save's wait
+        child: BusyWords.later('Reading settings.json…'),
+      ),
+      (_, SettingsJsonState.unreadable) => _Unreadable(
+        why: _json.unreadable,
+        path: daemon.settingsFile.value?.path ?? '',
+      ),
+      (_, SettingsJsonState.failed) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 10,
+          children: [
+            Text(
+              "settings.json couldn't be read.",
+              style: theme.ui(t.textMuted),
+            ),
+            Button(label: 'Try again', onPressed: _json.retry),
+          ],
+        ),
+      ),
+    };
+    return Container(
+      key: const ValueKey('settings-json-box'),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: t.codeBlock,
+        borderRadius: BorderRadius.circular(NushiTheme.card),
+      ),
+      child: inside,
+    );
+  }
+
+  Widget _code(
+    BuildContext context,
+    CodeTextController c, {
+    required bool own,
+  }) => CodeText(
+    key: ValueKey(own ? 'settings-json-editor' : 'settings-json-defaults'),
+    controller: c,
+    theme: codeTextTheme(context),
+    padding: const EdgeInsets.fromLTRB(4, 10, 12, 10),
+    focusNode: own ? _editorFocus : null,
+    keys: codeTextKeys(),
+    // Esc shuts Settings from the editor too, as from anywhere in it.
+    onEscape: daemon.closeSettings,
+    scrollbarBuilder: (context, controller, axis, child) => MacScrollbar(
+      controller: controller,
+      notificationPredicate: (n) => n.metrics.axis == axis,
+      child: child,
+    ),
+    semanticsLabel: own ? 'settings.json' : 'Default settings',
+  );
+}
+
+/// The file can't be read at all (a folder in its place, no
+/// permission): why, and Show in Finder to fix it there.
+class _Unreadable extends StatelessWidget {
+  const new({required this.why, required this.path});
+
+  final String why;
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Icon(Icons.error_outline, size: 22, color: t.crashed),
+            Text(
+              "settings.json can't be read: $why.",
+              textAlign: TextAlign.center,
+              style: theme.ui(t.text),
+            ),
+            Text(
+              'The last good settings are used until it can.',
+              textAlign: TextAlign.center,
+              style: theme.ui(t.textMuted, size: 12),
+            ),
+            const SizedBox(height: 4),
+            if (path.isNotEmpty)
+              Button(
+                key: const ValueKey('settings-json-reveal'),
+                label: conventions.reveal,
+                icon: Icons.folder_open_outlined,
+                onPressed: () => native.desktop.reveal(path),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Where [key] is set in [text]: the line (from 0) that starts with it
+/// quoted, then a colon, and the column of its quote; null when no line
+/// does.
+({int line, int column})? keyPlace(String text, String key) {
+  final at = RegExp(
+    '^([ \\t]*)"${RegExp.escape(key)}"[ \\t]*:',
+    multiLine: true,
+  ).firstMatch(text);
+  if (at == null) return null;
+  final before = text.substring(0, at.start);
+  return (line: '\n'.allMatches(before).length, column: at[1]!.length);
+}

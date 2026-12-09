@@ -18,6 +18,7 @@ import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/settings_appearance.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_general.dart';
+import 'package:nushi/settings/settings_json_view.dart';
 import 'package:nushi/settings/settings_nav.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_terminal.dart';
@@ -127,6 +128,13 @@ class _SettingsViewState extends State<SettingsView> {
     SettingsSection.logs => LogsSection(daemon: daemon, settings: _settings),
   };
 
+  /// Whether the settings file shows in place of the rows (Edit as
+  /// JSON): only with a daemon that has its text.
+  bool get _json =>
+      (daemon.settingsOpen?.json ?? false) &&
+      !daemon.remote &&
+      daemon.settingsFile.hasText;
+
   @override
   Widget build(BuildContext context) {
     final section = daemon.settingsOpen?.section ?? daemon.lastSettings;
@@ -136,16 +144,22 @@ class _SettingsViewState extends State<SettingsView> {
         SettingsNav(
           section: section,
           connected: _connected,
-          onPick: (s) => daemon.openSettings(section: s),
+          onPick: (s) =>
+              daemon.leaveSettings(() => daemon.openSettings(section: s)),
         ),
         Expanded(
           child: Stack(
             children: [
               Positioned.fill(
-                child: KeyedSubtree(
-                  key: ValueKey(section),
-                  child: _page(section),
-                ),
+                child: _json
+                    ? SettingsJsonView(
+                        key: const ValueKey('settings-json'),
+                        daemon: daemon,
+                      )
+                    : KeyedSubtree(
+                        key: ValueKey(section),
+                        child: _page(section),
+                      ),
               ),
               // One title: Close sits in the page's corner, not on a bar of
               // its own over the page's title.
