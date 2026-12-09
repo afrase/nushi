@@ -373,7 +373,8 @@ class _QuestionCardState extends State<QuestionCard> {
 
   /// An answer's button ([primary]: Send or Submit, with Enter's hint):
   /// off while another answer sends, a key's included; the one pressed
-  /// holds its tint and its spinner until its own send ends (ADR 0153).
+  /// holds its tint, and past the wait its label with a spinner beside
+  /// it, until its own send ends (ADR 0153).
   Widget _answer(
     String label,
     Future<void> Function()? send, {
@@ -382,6 +383,7 @@ class _QuestionCardState extends State<QuestionCard> {
     valueListenable: _sending,
     builder: (context, sending, _) => Button(
       label: label,
+      runningLabel: label, // kept, a spinner beside it
       hint: primary ? enterLabel : null,
       kind: primary ? ButtonKind.primary : ButtonKind.secondary,
       onPressed: switch (send) {

@@ -305,8 +305,9 @@ class _PermissionCardState extends State<PermissionCard> {
         for (final d in item.diffs) DiffBox(d),
         if (item.text.isNotEmpty) AgentMarkdown(item.text),
         if (pending)
-          // One answer at a time: the one pressed holds its tint and its
-          // spinner while it sends, the others off (ADR 0153).
+          // One answer at a time: the one pressed holds its tint, and its
+          // label with a spinner beside it, while it sends; the others off
+          // (ADR 0153).
           ValueListenableBuilder(
             valueListenable: _answering,
             builder: (context, answering, _) => Wrap(
@@ -316,6 +317,7 @@ class _PermissionCardState extends State<PermissionCard> {
                 for (final (i, o) in item.options.indexed)
                   Button(
                     label: o.name,
+                    runningLabel: o.name, // kept, a spinner beside it
                     kind: i == 0 ? ButtonKind.primary : ButtonKind.secondary,
                     onPressed: answering
                         ? null
