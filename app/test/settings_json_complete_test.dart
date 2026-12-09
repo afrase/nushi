@@ -267,11 +267,6 @@ void main() {
     await _type(tester, '"');
     await _key(tester, LogicalKeyboardKey.pageDown);
     expect(_picked(tester), _rows(tester)[11]);
-    // The typing pause's fold scan lands: the pick stays.
-    await tester.pump(const Duration(seconds: 1));
-    await flushWork(tester);
-    await tester.pump();
-    expect(_picked(tester), _rows(tester)[11]);
     await _key(tester, LogicalKeyboardKey.pageUp);
     expect(_picked(tester), _rows(tester)[0]);
     await _key(tester, LogicalKeyboardKey.escape);
@@ -286,6 +281,27 @@ void main() {
       reason: 'what Esc did before: Settings shuts, asking first',
     );
     await press(tester, LogicalKeyboardKey.escape);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a fold elsewhere leaves the list and its pick', (tester) async {
+    final fake = settingsFake()
+      ..settingsText = '{\n  "a": {\n    "b": 1\n  },\n  \n}\n';
+    final d = await _open(tester, fake: fake, line: 4);
+    await flushWork(tester);
+    await _type(tester, '"');
+    await _key(tester, LogicalKeyboardKey.pageDown);
+    final picked = _rows(tester)[11];
+    expect(_picked(tester), picked);
+    final c = d.settingsFile.json.controller!;
+    final folds = c.updates.value;
+    expect(c.fold(1), isTrue);
+    await tester.pump();
+    expect(c.updates.value, isNot(same(folds)), reason: 'an update came');
+    expect(c.updates.value!.foldsChanged, isTrue);
+    expect(c.updates.value!.docChanged, isFalse);
+    expect(_list, findsOne);
+    expect(_picked(tester), picked, reason: 'a fold-only update moves nothing');
     await closeView(tester, d);
   }, variant: onMac);
 
