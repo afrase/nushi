@@ -16,20 +16,20 @@ import (
 func TestReadText(t *testing.T) {
 	path := userFile(t)
 	f := Open(path, newOld())
-	if text, sum, missing, err := f.ReadText(); err != nil || !missing || sum != "" || text != nil {
-		t.Errorf("no file: %q %q %v %v", text, sum, missing, err)
+	if raw, err := f.ReadText(); err != nil || !raw.Missing || raw.Sum != "" || raw.Text != nil {
+		t.Errorf("no file: %+v %v", raw, err)
 	}
 	const mine = "// mine\n{\n  \"vim.enable\": true,\n}\n"
 	testcheck.Write(t, path, mine)
 	f.Look()
-	text, sum, missing, err := f.ReadText()
+	raw, err := f.ReadText()
 	st, _ := f.State()
-	if err != nil || missing || string(text) != mine || sum != st.Text.Sum || sum == "" {
-		t.Errorf("read %q %q %v %v, watched %q", text, sum, missing, err, st.Text.Sum)
+	if err != nil || raw.Missing || string(raw.Text) != mine || raw.Sum != st.Text.Sum || raw.Sum == "" {
+		t.Errorf("read %+v %v, watched %q", raw, err, st.Text.Sum)
 	}
 	testcheck.Write(t, path, "")
-	if text, sum, _, err := f.ReadText(); err != nil || text == nil || sum == "" {
-		t.Errorf("an empty file: %q %q %v", text, sum, err)
+	if raw, err := f.ReadText(); err != nil || raw.Text == nil || raw.Sum == "" {
+		t.Errorf("an empty file: %+v %v", raw, err)
 	}
 }
 
@@ -38,7 +38,7 @@ func TestReadTextUnreadable(t *testing.T) {
 	path := userFile(t)
 	testcheck.NoErr(t, os.MkdirAll(path, 0o700))
 	f := Open(path, newOld())
-	_, _, _, err := f.ReadText()
+	_, err := f.ReadText()
 	if !errors.As(err, new(UnreadableError)) || !strings.Contains(err.Error(), "it isn't a plain file") {
 		t.Errorf("a folder: %v", err)
 	}

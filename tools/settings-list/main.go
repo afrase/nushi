@@ -49,7 +49,7 @@ const settingsList = <SettingInfo>[
 		if err := json.Compact(&def, s.Default); err != nil {
 			return nil, fmt.Errorf("%s's default: %w", s.ID, err)
 		}
-		fmt.Fprintf(&b, "  SettingInfo(\n")
+		b.WriteString("  SettingInfo(\n")
 		field(&b, "id", str(s.ID))
 		field(&b, "type", str(s.Type))
 		field(&b, "defaultJson", str(def.String()))

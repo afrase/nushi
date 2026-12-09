@@ -43,7 +43,9 @@ func (f *fileEdits) Edit(c []usersettings.Change) (usersettings.State, error) {
 	return usersettings.State{}, nil
 }
 
-func (f *fileEdits) ReadText() ([]byte, string, bool, error) { return nil, "", true, nil }
+func (f *fileEdits) ReadText() (usersettings.Raw, error) {
+	return usersettings.Raw{Missing: true}, nil
+}
 
 func (f *fileEdits) SaveText([]byte, string) (usersettings.State, error) {
 	return usersettings.State{}, nil

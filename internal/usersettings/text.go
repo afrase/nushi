@@ -39,21 +39,28 @@ func sum(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// ReadText is the file's text as it is now, its bytes as written, and
-// their sum (Text.Sum's); missing says there is no file, whose sum is
-// "". A file that can't be read is an UnreadableError, saying why.
-func (f *File) ReadText() (text []byte, textSum string, missing bool, err error) {
+// Raw is the file's text as written, for the JSON view: its bytes,
+// their sum (Text.Sum's), and whether there is no file, whose sum is "".
+type Raw struct {
+	Text    []byte
+	Sum     string
+	Missing bool
+}
+
+// ReadText is the file's text as it is now. A file that can't be read
+// is an UnreadableError, saying why.
+func (f *File) ReadText() (Raw, error) {
 	b, err := regularfile.Read(f.path, maxText)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, "", true, nil
+		return Raw{Missing: true}, nil
 	case err != nil:
-		return nil, "", false, UnreadableError{Why: whyUnreadable(err)}
+		return Raw{}, UnreadableError{Why: whyUnreadable(err)}
 	}
 	if b == nil {
 		b = []byte{}
 	}
-	return b, sum(b), false, nil
+	return Raw{Text: b, Sum: sum(b)}, nil
 }
 
 // SaveText writes text as the whole file, as it is: a text that doesn't

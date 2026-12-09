@@ -21,7 +21,7 @@ type SettingsFile interface {
 	Edit([]usersettings.Change) (usersettings.State, error)
 	// ReadText is the file's text as written, its sum, and whether it is
 	// missing (usersettings.File's).
-	ReadText() (text []byte, sum string, missing bool, err error)
+	ReadText() (usersettings.Raw, error)
 	// SaveText writes text as the whole file while it is still the text
 	// whose sum is base (usersettings.File's).
 	SaveText(text []byte, base string) (usersettings.State, error)
@@ -91,7 +91,7 @@ func (s *server) ReadSettingsText(context.Context, *connect.Request[nushiv1.Read
 	if s.SettingsFile == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no settings file"))
 	}
-	text, sum, missing, err := s.SettingsFile.ReadText()
+	raw, err := s.SettingsFile.ReadText()
 	if u, ok := errors.AsType[usersettings.UnreadableError](err); ok {
 		// Why alone: the view says the file can't be read in its words.
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(u.Why))
@@ -99,7 +99,7 @@ func (s *server) ReadSettingsText(context.Context, *connect.Request[nushiv1.Read
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	st, _ := s.SettingsFile.State()
-	return connect.NewResponse(&nushiv1.ReadSettingsTextResponse{Text: text, Sha256: sum, Missing: missing, Path: st.Path}), nil
+	return connect.NewResponse(&nushiv1.ReadSettingsTextResponse{Text: raw.Text, Sha256: raw.Sum, Missing: raw.Missing, Path: st.Path}), nil
 }
 
 // SaveSettingsText writes the JSON view's whole text as the file, while
