@@ -1,8 +1,10 @@
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_fonts.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/terminals/terminal_find.dart' show terminalStyle;
@@ -21,7 +23,10 @@ const _sizes = [10.0, 11.0, 12.0, 12.5, 13.0, 14.0, 15.0, 16.0, 18.0, 20.0];
 
 /// Settings › Terminal: the font, its size, and a preview.
 class TerminalSection extends StatefulWidget {
-  const new({super.key});
+  const new({this.daemon, super.key});
+
+  /// Whose settings file Open in… opens; none, none.
+  final Daemon? daemon;
 
   @override
   State<TerminalSection> createState() => _TerminalSectionState();
@@ -41,6 +46,7 @@ class _TerminalSectionState extends State<TerminalSection> {
       listenable: Listenable.merge([terminalFont, terminalFontSize]),
       builder: (context, _) => SettingsPage(
         title: 'Terminal',
+        actions: [if (widget.daemon case final d?) SettingsFileButton(d)],
         children: [
           SettingsGroup(
             children: [

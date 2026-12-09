@@ -16,6 +16,7 @@ import 'package:nushi/settings/history_section.dart';
 import 'package:nushi/settings/logs_section.dart';
 import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/settings_appearance.dart';
+import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_general.dart';
 import 'package:nushi/settings/settings_nav.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -83,8 +84,8 @@ class _SettingsViewState extends State<SettingsView> {
       daemon: daemon,
       settings: _settings,
     ),
-    SettingsSection.appearance => const AppearanceSection(),
-    SettingsSection.terminal => const TerminalSection(),
+    SettingsSection.appearance => AppearanceSection(daemon: daemon),
+    SettingsSection.terminal => TerminalSection(daemon: daemon),
     SettingsSection.shortcuts => const ShortcutsSection(),
     SettingsSection.history => HistorySection(
       daemon: daemon,
@@ -115,6 +116,7 @@ class _SettingsViewState extends State<SettingsView> {
     ),
     SettingsSection.github => SettingsPage(
       title: s.title,
+      actions: [SettingsFileButton(daemon)],
       children: [
         GitHubPage(
           daemon,

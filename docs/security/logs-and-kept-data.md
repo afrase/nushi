@@ -218,6 +218,7 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
 - **Writes:** a value equal to its default as no key. A new file is 0600, its folder 0700.
 - **Writes:** through a link, to the file it leads to. Never the link itself.
 - **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file.
+- **Runs:** Settings' **Open in…** runs `/usr/bin/open -t` (**Your editor**) or `open -R` (**Show in Finder**) on the file, as the toast's **Open file** runs `open -t`. On a click only. A missing file is first made empty, `{}`, by an `EditSettings` of no edits.
 - **Limits:**
   - It holds no secret, token, account, grant, trusted folder or allowed site. Only settings in `internal/usersettings/list.json`.
   - Each value is checked against its setting's type and bounds. One that fails is its default meanwhile, and the key is kept.

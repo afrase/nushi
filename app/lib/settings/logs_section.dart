@@ -8,6 +8,7 @@ import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/daemon_settings.dart';
+import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/text/clock.dart';
 
@@ -41,6 +42,7 @@ class LogsSection extends StatelessWidget {
     // One group: a group of each was a heading over a row or two.
     return SettingsPage(
       title: 'Logs & advanced',
+      actions: [SettingsFileButton(daemon)],
       children: [
         ListenableBuilder(
           listenable: Listenable.merge([daemon, settings]),

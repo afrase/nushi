@@ -222,3 +222,18 @@ func TestChangeSettingsFromAnOlderApp(t *testing.T) {
 		t.Error("check updates")
 	}
 }
+
+// An edit of nothing makes a missing file, empty, for the user's editor
+// to open; one that is there is left as it is.
+func TestAnEmptyEditMakesTheFile(t *testing.T) {
+	path := userFile(t)
+	f := Open(path, newOld())
+	st, err := f.Edit(nil)
+	if err != nil || st.Text.Missing || read(t, path) != "{}\n" {
+		t.Fatalf("%+v, %v", st, err)
+	}
+	testcheck.Write(t, path, "// mine\n{}\n")
+	if _, err := f.Edit(nil); err != nil || read(t, path) != "// mine\n{}\n" {
+		t.Errorf("written over: %v", err)
+	}
+}

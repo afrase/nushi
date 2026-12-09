@@ -1,7 +1,9 @@
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/files/view_options.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_fonts.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_theme.dart';
@@ -13,12 +15,16 @@ import 'package:nushi/sidebar/sidebar_view.dart';
 /// Pinned, whitespace in Files), every font in one group (ADR 0114), and
 /// the Files pane's editor.
 class AppearanceSection extends StatelessWidget {
-  const new({super.key});
+  const new({this.daemon, super.key});
+
+  /// Whose settings file Open in… opens; none, none.
+  final Daemon? daemon;
 
   @override
-  Widget build(BuildContext context) => const SettingsPage(
+  Widget build(BuildContext context) => SettingsPage(
     title: 'Appearance',
-    children: [ThemeGroup(), _Layout(), FontsGroup(), _Files()],
+    actions: [if (daemon case final d?) SettingsFileButton(d)],
+    children: const [ThemeGroup(), _Layout(), FontsGroup(), _Files()],
   );
 }
 

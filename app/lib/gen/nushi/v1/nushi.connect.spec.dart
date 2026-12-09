@@ -472,7 +472,8 @@ abstract final class NushiService {
   /// value equal to its default as a reset), all or none, and answers the
   /// file as it is after. A key not in the list of settings, or a value it
   /// can't take, is InvalidArgument; a file with a syntax error refuses
-  /// with FailedPrecondition, its message naming the line. The Mac's only.
+  /// with FailedPrecondition, its message naming the line. No edits make a
+  /// missing file, empty, for the user's editor to open. The Mac's only.
   /// (API 167)
   static const editSettings = connect.Spec(
     '/$name/EditSettings',
