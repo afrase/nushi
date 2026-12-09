@@ -2,7 +2,6 @@ import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 
@@ -16,7 +15,8 @@ import 'package:nushi/native/native.dart';
 /// is last and keeps one width for both words, so it stays where it is
 /// as it's pressed, beside the title or under it in a narrow window.
 /// None with a daemon before the settings file; Edit as JSON none with
-/// one before its text calls.
+/// one before its text calls. While the file's view keeps unsaved edits
+/// and the rows show, Unsaved says so before them.
 class SettingsFileButton extends StatelessWidget {
   const new(this.daemon, {super.key, this.json = false});
 
@@ -29,16 +29,27 @@ class SettingsFileButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (daemon.remote) return const SizedBox.shrink();
     final link = daemon.settingsFile;
-    return ValueListenableBuilder<SettingsFile?>(
-      valueListenable: link,
-      builder: (context, file, _) => file == null
+    return ListenableBuilder(
+      listenable: Listenable.merge([link, link.json]),
+      builder: (context, _) => link.value == null
           ? const SizedBox.shrink()
           // Wrapping rather than running off a narrow page: the toggle
           // keeps one width for both its words, so it wraps alike in both.
           : Wrap(
               spacing: 8,
               runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                // Unsaved edits kept while the rows show (a move the user
+                // didn't make): said here, where the button leads to them.
+                if (!json && link.json.unsaved)
+                  const NotePill(
+                    'Unsaved',
+                    key: ValueKey('settings-json-kept'),
+                    tone: NoteTone.needs,
+                    icon: Icons.circle,
+                    tip: 'settings.json has unsaved changes: Edit as JSON',
+                  ),
                 MenuButton(
                   key: const ValueKey('settings-file-open-in'),
                   label: 'Open in…',

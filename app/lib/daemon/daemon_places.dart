@@ -68,13 +68,17 @@ extension DaemonPlaces on Daemon {
   /// at the setting [key] when given; a move elsewhere from here never
   /// asks about the file's unsaved edits, which the file's view keeps
   /// (`SettingsJson`): the user's own moves go through [leaveSettings].
+  /// Left null, with no [section] asked for, it shows while it keeps
+  /// unsaved edits (⌘, again after a move the user didn't make), as VS
+  /// Code reopens a changed editor.
   void openSettings({
     SettingsSection? section,
     String? folder,
     String? agent,
-    bool json = false,
+    bool? json,
     String? key,
   }) {
+    json ??= section == null && !remote && settingsFile.json.unsaved;
     final s = section ?? settingsOpen?.section ?? lastSettings;
     if (folder != null && s == SettingsSection.mcp) mcpFolder = folder;
     if (folder != null && s == SettingsSection.skills) skillsFolder = folder;
@@ -91,12 +95,15 @@ extension DaemonPlaces on Daemon {
   }
 
   /// Shuts Settings, leaving the window as it was: by the user's hand
-  /// (Esc, Close, ⌘,), so the settings file's unsaved edits are asked
-  /// about first ([leaveSettings]).
-  void closeSettings() => leaveSettings(() {
-    if (settingsOpen == null) return;
-    settingsOpen = null;
-    _changed();
+  /// (Esc, Close, ⌘,, a menu bar item), so the settings file's unsaved
+  /// edits are asked about first ([leaveSettings]); [then], what the
+  /// user asked for once it's shut, runs only if it was (not on Cancel).
+  void closeSettings([VoidCallback? then]) => leaveSettings(() {
+    if (settingsOpen != null) {
+      settingsOpen = null;
+      _changed();
+    }
+    then?.call();
   });
 
   /// Does [then], a move of the user's away from the settings file's view

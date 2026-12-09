@@ -52,6 +52,7 @@ import 'package:nushi/settings/kept_notices.dart';
 import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/remote_reset.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_json_leave.dart';
 import 'package:nushi/settings/settings_modal.dart';
 import 'package:nushi/settings/settings_notices.dart';
 import 'package:nushi/settings/theme_files.dart';
@@ -199,8 +200,15 @@ class _NushiAppState extends State<NushiApp> {
 
   /// Saves the files being edited before the app quits: true when it may
   /// quit, every edit saved, or those that couldn't be, discarded after
-  /// asking (ADR 0096).
+  /// asking (ADR 0096). The settings file's unsaved edits in Settings,
+  /// shown or not, are asked about first: Save, Discard or Cancel, as
+  /// leaving its view asks (ADR 0166), never saved unasked.
   Future<bool> _editsSaved() async {
+    final json = widget.daemon.settingsFile.json;
+    final asking = _navigator.currentContext;
+    if (json.unsaved && asking != null && asking.mounted) {
+      if (!await askToLeave(asking, json, quitting: true)) return false;
+    }
     await saveEdits(widget.daemon)
         .timeout(const Duration(seconds: 3), onTimeout: () => []);
     // Those a save left unsaved, or that a save still waits on.

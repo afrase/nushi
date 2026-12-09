@@ -628,7 +628,9 @@ void runAct(BuildContext context, Daemon d, Act act) {
     return;
   }
   void clear() {
-    if (open != null && opens != null) over!.navigator!.pop();
+    if (open != null && opens != null && over!.isCurrent) {
+      over.navigator!.pop();
+    }
   }
 
   // The palette is no row of its own; its key never reaches here past
@@ -637,19 +639,26 @@ void runAct(BuildContext context, Daemon d, Act act) {
     clear();
     return unawaited(showPalette(context, d));
   }
+  void run() {
+    if (!context.mounted) return;
+    final a = appActions(context, d).firstWhere((a) => a.act == act);
+    if (!a.enabled) return;
+    clear();
+    runAction(context, a);
+  }
+
   // Only the menu bar (and Linux's Quit) reaches here past Settings (it
   // stops the keys): what runs is elsewhere, so Settings shuts first (ADR
-  // 0087).
+  // 0087), and the action waits on its question about the settings
+  // file's unsaved edits: none on Cancel.
   if (!const {
     Act.settings,
     Act.appearance,
     Act.shortcuts,
     Act.quit,
   }.contains(act)) {
-    d.closeSettings();
+    d.closeSettings(run);
+  } else {
+    run();
   }
-  final a = appActions(context, d).firstWhere((a) => a.act == act);
-  if (!a.enabled) return;
-  clear();
-  runAction(context, a);
 }
