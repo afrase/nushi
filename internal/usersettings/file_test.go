@@ -125,6 +125,23 @@ func TestParseTextNotUTF8(t *testing.T) {
 	}
 }
 
+// A move's value its setting can't take (IfMissing) is left out, and the
+// rest of the move is made; a row's is refused, and nothing is written.
+func TestEditLeavesOutABadMovedValue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	long := json.RawMessage(`"` + strings.Repeat("x", 101) + `"`)
+	if err := Edit(path, []Change{{ID: "fonts.code", Value: long}, change("vim.enable", "true")}); err == nil {
+		t.Fatal("a row's value out of bounds was taken")
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("written: %v", err)
+	}
+	testcheck.NoErr(t, Edit(path, []Change{{ID: "fonts.code", Value: long, IfMissing: true}, {ID: "vim.enable", Value: json.RawMessage(`true`), IfMissing: true}}))
+	if got := read(t, path); got != "{\n  \"vim.enable\": true\n}\n" {
+		t.Errorf("moved: %q", got)
+	}
+}
+
 func change(id, value string) Change {
 	c := Change{ID: id}
 	if value != "" {

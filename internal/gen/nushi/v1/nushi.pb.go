@@ -7138,7 +7138,8 @@ type SettingsEdit struct {
 	// Its value as JSON text; empty resets it (the key taken out).
 	Value string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	// Only where the file has no such key at all: a move from app.json
-	// never writes over a key written by hand.
+	// never writes over a key written by hand. A value the list refuses is
+	// left out then, not refusing the rest of the move.
 	IfMissing     bool `protobuf:"varint,3,opt,name=if_missing,json=ifMissing,proto3" json:"if_missing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

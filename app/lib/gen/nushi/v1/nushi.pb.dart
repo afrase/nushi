@@ -8865,7 +8865,8 @@ class SettingsEdit extends $pb.GeneratedMessage {
   void clearValue() => $_clearField(2);
 
   /// Only where the file has no such key at all: a move from app.json
-  /// never writes over a key written by hand.
+  /// never writes over a key written by hand. A value the list refuses is
+  /// left out then, not refusing the rest of the move.
   @$pb.TagNumber(3)
   $core.bool get ifMissing => $_getBF(2);
   @$pb.TagNumber(3)

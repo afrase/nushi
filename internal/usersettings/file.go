@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"regexp"
 	"slices"
 	"strconv"
@@ -229,21 +230,30 @@ func whyUnreadable(err error) string {
 // as a reset, so the file holds only what was changed, and a later
 // release's default reaches everyone who never changed it. A setting
 // not in the list, or a value it can't take, is refused before
-// anything is written, as is a file with a syntax error (BrokenError).
+// anything is written, as is a file with a syntax error (BrokenError);
+// but a move's value it can't take (IfMissing) is only left out, so one
+// old value out of bounds can't hold back the rest of a move.
 func Edit(path string, changes []Change) error {
-	changes = slices.Clone(changes)
-	for i, c := range changes {
+	made := make([]Change, 0, len(changes))
+	for _, c := range changes {
 		s, ok := Lookup(c.ID)
-		switch {
-		case !ok:
+		if !ok {
 			return fmt.Errorf("Nushi doesn't know %s", c.ID)
-		case c.Value == nil:
-		case s.Check(c.Value) != "":
-			return errors.New(s.Check(c.Value))
-		case s.IsDefault(c.Value):
-			changes[i].Value = nil
 		}
+		if c.Value != nil {
+			if why := s.Check(c.Value); why != "" && c.IfMissing {
+				slog.Warn("a moved setting left out of settings.json", "key", c.ID, "why", why)
+				continue
+			} else if why != "" {
+				return errors.New(why)
+			}
+			if s.IsDefault(c.Value) {
+				c.Value = nil
+			}
+		}
+		made = append(made, c)
 	}
+	changes = made
 	_, err := jsonsettings.EditCommented(path, func(m map[string]json.RawMessage) error {
 		for _, c := range changes {
 			if _, there := m[c.ID]; c.IfMissing && there {

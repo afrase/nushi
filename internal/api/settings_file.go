@@ -45,7 +45,8 @@ func (s *server) WatchSettings(ctx context.Context, _ *connect.Request[nushiv1.W
 }
 
 // EditSettings checks every edit against the list of settings, then
-// makes them in one edit of the file.
+// makes them in one edit of the file. A move's value the list refuses
+// (if_missing) is left out rather than refusing the rest.
 func (s *server) EditSettings(_ context.Context, req *connect.Request[nushiv1.EditSettingsRequest]) (*connect.Response[nushiv1.EditSettingsResponse], error) {
 	if s.SettingsFile == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no settings file"))
@@ -63,7 +64,8 @@ func (s *server) EditSettings(_ context.Context, req *connect.Request[nushiv1.Ed
 		c := usersettings.Change{ID: set.ID, IfMissing: e.GetIfMissing()}
 		if e.GetValue() != "" {
 			c.Value = json.RawMessage(e.GetValue())
-			if why := set.Check(c.Value); why != "" {
+			// A move's value out of bounds is left out by the edit itself.
+			if why := set.Check(c.Value); why != "" && !c.IfMissing {
 				return nil, invalid(errors.New(why))
 			}
 		}
