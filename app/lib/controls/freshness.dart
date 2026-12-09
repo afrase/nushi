@@ -6,49 +6,36 @@ import 'package:nushi/motion/motion.dart';
 import 'package:nushi/text/clock.dart';
 
 /// ADR 0046's "kept, as of" for one thing that shows (a list, an issue, a
-/// pull request): when it was read, whether it is a copy kept from
-/// before, whether the last ask failed, and a Refresh's least time shown
-/// ([Waits.refreshShown]). Not a read: who asks, which ask is the latest,
-/// what an answer replaces and the error's words stay with its holder,
-/// which sets these inside its own setState (or before its
-/// notifyListeners), as it did the fields they replace.
+/// pull request), and a Refresh's least time shown ([Waits.refreshShown]).
+/// Not a read: its holder asks, drops older answers, keeps the error's
+/// words, and sets these in its own setState (or before notifyListeners).
 final class Freshness {
-  /// Takes the holder's redraw (mounted-guarded), which only a Refresh's
-  /// hold starting and ending calls.
+  /// [_changed] is the holder's redraw (mounted-guarded), for the hold.
   new(this._changed);
 
   final VoidCallback _changed;
 
-  /// When the last answer came.
   DateTime? okAt;
 
-  /// When the copy kept from before that shows was read (a daemon's or the
-  /// app's cache), until an answer replaces it. Set as the copy shows; a
-  /// failure already said stays, since the copy is no answer.
+  /// The kept copy's read time (a daemon's or the app's cache), until an
+  /// answer replaces it; setting it leaves a failure already said.
   DateTime? keptAt;
 
-  /// The last ask failed. Once something shows ([failed]), what shows is
-  /// from [readAt].
   bool lastFailed = false;
 
-  /// An ask under way the line says (the holder sets it, and the latest
-  /// ask's end clears it, whoever started it).
+  /// An ask under way; the latest ask's end clears it, whoever started it.
   bool asking = false;
 
   Completer<void>? _hold;
   Timer? _timer;
 
-  /// When what shows was read: the copy kept from before, else the last
-  /// answer; null with neither.
   DateTime? get readAt => keptAt ?? okAt;
 
-  /// The last ask failed with something showing: it says when it's from.
+  /// The last ask failed with something showing, which says when it's from.
   bool get failed => lastFailed && readAt != null;
 
-  /// A Refresh the user asked for is still shown working.
   bool get holding => _hold != null;
 
-  /// The line says it's asked: an ask is under way, or a Refresh holds.
   bool get busy => asking || holding;
 
   /// An answer came, read [at] (now when the service doesn't say).
@@ -58,20 +45,17 @@ final class Freshness {
     lastFailed = false;
   }
 
-  /// Another thing shows (a list, a host, a pull request): nothing of the
-  /// one before is its, and a Refresh's hold ends.
+  /// Another thing shows: the one before's times go, and the hold ends.
   void clear() {
     okAt = keptAt = null;
     lastFailed = false;
     endHold();
   }
 
-  /// A Refresh (or ⌘R) the user asked for: [ask] (which never throws; its
-  /// holder catches and says its own error) runs now, and the line is busy
-  /// until it ends and [Waits.refreshShown] has passed, so one that
-  /// changed nothing still shows it ran. The Future ends then, for the
-  /// control that waits on it. A press meanwhile returns the same Future
-  /// and asks nothing.
+  /// A Refresh (or ⌘R): [ask] runs now (its holder says its errors), and
+  /// the line is busy until it ends and [Waits.refreshShown] has passed,
+  /// so one that changed nothing still shows it ran. A press meanwhile
+  /// returns the same Future and asks nothing.
   Future<void> refreshAsked(Future<void> Function() ask) {
     if (_hold case final h?) return h.future;
     final h = _hold = Completer<void>();
@@ -108,8 +92,7 @@ final class Freshness {
     return h.future;
   }
 
-  /// Ends a Refresh's hold now, its Future with it, without a redraw: the
-  /// view went, or another thing shows.
+  /// Ends the hold and its Future now, without a redraw.
   void endHold() {
     _timer?.cancel();
     _timer = null;
@@ -119,8 +102,7 @@ final class Freshness {
   }
 
   /// The line ([updatedLine]): a list and Jira's issue say only a copy
-  /// kept or a failure; with [always] (a page read from GitHub) every
-  /// time it was read.
+  /// kept, a failure or an ask; [always] (a GitHub page) says every time.
   String? line({bool always = false}) {
     final at = always || failed ? readAt : keptAt;
     // A current one asked again says no time, only that it's asked: not
@@ -129,9 +111,7 @@ final class Freshness {
     return updatedLine(at, loading: busy, failed: failed);
   }
 
-  /// [line] as it shows ([updatedText]), or null with none: [short] (a
-  /// narrow bar) says only "Couldn't refresh"; [why] (the error) on hover
-  /// once failed.
+  /// [line] as it shows ([updatedText]), or null with none.
   Widget? lineText(
     BuildContext context, {
     bool always = false,
@@ -161,17 +141,15 @@ final class Freshness {
 final class PageRefresh {
   Future<void> Function()? _run;
 
-  /// The page shows: Refresh is the one lent until it [takeBack]s it.
   // Lent, then only run ([run]): no one reads it back.
   // ignore: avoid_setters_without_getters
   set lent(Future<void> Function() run) => _run = run;
 
-  /// The page goes: Refresh is the list's again, unless another page lent
-  /// its own meanwhile.
+  /// The list's again, unless another page lent its own meanwhile.
   void takeBack(Future<void> Function() run) {
     if (_run == run) _run = null;
   }
 
-  /// The page's Refresh, or null with no page lending one.
+  /// Null with no page lending one.
   Future<void>? run() => _run?.call();
 }
