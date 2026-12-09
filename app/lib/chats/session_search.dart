@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/run_state.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -192,12 +192,9 @@ class SearchState extends StatelessWidget {
           'what was said: only titles are.',
           style: style,
         ),
-        _ when search.busy => Row(
-          children: [
-            SizedBox.square(dimension: 12, child: Spinner(color: t.textMuted)),
-            const SizedBox(width: 8),
-            Text('Searching what was said…', style: style),
-          ],
+        _ when search.busy => const Align(
+          alignment: Alignment.centerLeft,
+          child: BusyWords('Searching what was said…'),
         ),
         _ when error != null => Wrap(
           children: [
