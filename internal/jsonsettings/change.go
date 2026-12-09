@@ -27,12 +27,17 @@ type step struct {
 }
 
 // changed is b, a JSON object as read, with settings (the decoded
-// object after change) written in, each changed key alone. A change the
-// text can't take that way (a changed key named twice in its object)
-// is refused, as is any result that doesn't read back as settings.
-func changed(b []byte, settings map[string]json.RawMessage) ([]byte, error) {
+// object after change) written in, each changed key alone; b may have
+// comments and trailing commas when commented. A change the text can't
+// take that way (a changed key named twice in its object) is refused, as
+// is any result that doesn't read back as settings.
+func changed(b []byte, settings map[string]json.RawMessage, commented bool) ([]byte, error) {
 	var before map[string]json.RawMessage
-	if err := json.Unmarshal(b, &before); err != nil {
+	std, err := standard(b, commented)
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(std, &before); err != nil {
 		return nil, err
 	}
 	var steps []step
@@ -44,7 +49,7 @@ func changed(b []byte, settings map[string]json.RawMessage) ([]byte, error) {
 			return nil, fmt.Errorf("Nushi can't change %s alone (%w)", strings.Join(s.path, "."), err)
 		}
 	}
-	if !same(out, settings) {
+	if std, err := standard(out, commented); err != nil || !same(std, settings) {
 		return nil, errors.New("Nushi can't change it alone (the rest would change)")
 	}
 	return out, nil
@@ -94,6 +99,16 @@ func isObject(v json.RawMessage) bool {
 func equal(a, b json.RawMessage) bool {
 	var x, y any
 	return json.Unmarshal(a, &x) == nil && json.Unmarshal(cmpOr(b), &y) == nil && reflect.DeepEqual(x, y)
+}
+
+// standard is b as plain JSON: itself, or, when commented, with its
+// comments and trailing commas blanked out (hujson's Standardize, on a
+// copy: b stays as it is).
+func standard(b []byte, commented bool) ([]byte, error) {
+	if !commented {
+		return b, nil
+	}
+	return hujson.Standardize(bytes.Clone(b))
 }
 
 // same says b reads as settings.

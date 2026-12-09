@@ -225,7 +225,7 @@ The switch writes `enabled` in the file that has the server. A switch on one of 
 
 ### Settings writes
 
-`internal/jsonsettings` writes every agent's settings Nushi changes: Claude's, Ante's, Pi's, PiG's and Freehand's JSON, MCP's too, Codex's TOML, omp's YAML and opencode's JSONC. It changes only what it must, and refuses a file it can't write safely.
+`internal/jsonsettings` writes every agent's settings Nushi changes: Claude's, Ante's, Pi's, PiG's and Freehand's JSON, MCP's too, Codex's TOML, omp's YAML and opencode's JSONC; and Nushi's own settings file (`User/settings.json`, JSON with comments, through `EditCommented`). It changes only what it must, and refuses a file it can't write safely.
 
 - **Writes:** only the changed keys' values, or the one changed list's entries, into the file's text. Every other byte is kept.
 - **Writes:** atomically, keeping the file's mode.
@@ -238,7 +238,8 @@ The switch writes `enabled` in the file that has the server. A switch on one of 
   - A loop of links is refused in plain words.
   - A folder Nushi can't write in is refused in plain words.
   - That folder refusal is because Nushi writes the new file beside the old one, where PiG writes in place.
-  - These refusals hold for every format, through one path: `jsonsettings.EditText`, which `Edit` uses too.
+  - These refusals hold for every format, through one path: `jsonsettings.EditText`, which `Edit` and `EditCommented` use too.
+  - An agent's JSON file with a comment or a trailing comma is refused (`Edit`): an agent that writes strict JSON might not read one back. Only Nushi's own settings file is read with them (`EditCommented`).
 - **See:** [`internal/jsonsettings`](../../internal/jsonsettings/).
 
 ## Skills and plugins

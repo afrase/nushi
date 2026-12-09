@@ -69,6 +69,20 @@ func EditIndented(path, indent string, change func(map[string]json.RawMessage) e
 	})
 }
 
+// EditCommented is Edit for a JSON file with comments and trailing
+// commas (VS Code's JSON with comments): Nushi's own settings file
+// (internal/usersettings), which the user edits by hand. It is read
+// through hujson's Standardize, and only the keys change changed are
+// written into its text, so comments, order and a trailing comma
+// survive (a comment inside a replaced value goes with it). Agents'
+// files go through Edit, which keeps refusing such a file: an agent that
+// writes strict JSON might not read it back.
+func EditCommented(path string, change func(map[string]json.RawMessage) error) (created bool, err error) {
+	return edit(path, func(b []byte, missing bool) ([]byte, error) {
+		return applyIn(path, b, missing, "  ", true, change)
+	})
+}
+
 // EditText changes the settings file at path, of any format (Codex's
 // TOML, omp's YAML, opencode's JSONC), through change, which gets its
 // text (nil for a missing file) and returns the new text, keeping every
@@ -150,9 +164,19 @@ func EditIn(base, name string, change func(map[string]json.RawMessage) error) (c
 // changed is written into b (changed); a missing file, or one holding
 // null, is written whole, indented by indent.
 func apply(path string, b []byte, missing bool, indent string, change func(map[string]json.RawMessage) error) ([]byte, error) {
+	return applyIn(path, b, missing, indent, false, change)
+}
+
+// applyIn is apply, the file JSON with comments and trailing commas when
+// commented (EditCommented).
+func applyIn(path string, b []byte, missing bool, indent string, commented bool, change func(map[string]json.RawMessage) error) ([]byte, error) {
 	settings := map[string]json.RawMessage{}
 	if !missing {
-		if err := json.Unmarshal(b, &settings); err != nil {
+		std, err := standard(b, commented)
+		if err == nil {
+			err = json.Unmarshal(std, &settings)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", path, err)
 		}
 	}
@@ -164,7 +188,7 @@ func apply(path string, b []byte, missing bool, indent string, change func(map[s
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if !whole {
-		out, err := changed(b, settings)
+		out, err := changed(b, settings, commented)
 		if err != nil {
 			return nil, fmt.Errorf("%w: change it in %s", err, path)
 		}
