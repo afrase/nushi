@@ -11,8 +11,11 @@ import 'package:nushi/agents/mcp/mcp.dart';
 import 'package:nushi/agents/mcp/mcp_widget.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
+import 'package:nushi/settings/settings.dart';
 
 import 'agent_gone_fixtures.dart';
 import 'fake_daemon.dart';
@@ -185,6 +188,31 @@ void main() {
     expect(find.text('pig mcp list: exit 1'), findsOneWidget);
     await closeView(tester, d);
   });
+
+  // The chat's ⋯ leaves out what it can't do: MCP servers… would open a
+  // page with no part for its agent.
+  for (final (agent, installedNow) in [('pig', false), ('claude', true)]) {
+    testWidgets("a chat's ⋯, its agent ${installedNow ? '' : 'not '}"
+        'installed: MCP servers… ${installedNow ? '' : 'not '}offered', (
+      tester,
+    ) async {
+      showDetails.value = false;
+      viewport(tester, const Size(1700, 900));
+      final fake = goneDaemon();
+      fake.chats.add(chat('c', agent, 'Tidy the notes'));
+      if (!installedNow) uninstall(fake, agent);
+      final d = await fake.connect(tester)
+        ..select('c');
+      await tester.pumpWidget(NushiApp(daemon: d));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Chat menu'));
+      await tester.pumpAndSettle();
+      final row = find.text('MCP servers…', findRichText: true);
+      expect(row, installedNow ? findsOne : findsNothing);
+      expect(find.text('Skills…', findRichText: true), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 
   for (final (agent, title) in [
     ('pig', 'PiG'),

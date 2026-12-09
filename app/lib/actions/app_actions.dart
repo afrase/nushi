@@ -538,7 +538,12 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'MCP servers',
       short: 'MCP servers…',
-      enabled: knownAgents[chat?.agent]?.mcp ?? true,
+      // As the chat's MCP widget: no way to a page without its agent's
+      // part, for one with no MCP Nushi reads or not installed.
+      enabled: switch (knownAgents[chat?.agent]) {
+        final a? => a.mcp && installed(a),
+        null => true,
+      },
       run: () => chat == null
           ? d.openSettings(section: SettingsSection.mcp)
           : d.showMcp(chat.folder),
