@@ -88,9 +88,12 @@ Future<void> runAndSay<T>(
   say.end();
 }
 
-/// One call at a time: [run] does nothing while a call it started runs (a
-/// double click answers once), and shows the call's error, if any, as
-/// [tryOrShow] does. [value] says whether one runs.
+/// One call at a time across several controls: [run] does nothing while a
+/// call it started runs (a card's answers, a click and a key send once),
+/// and shows the call's error, if any, as [tryOrShow] does. [value] says
+/// whether one runs, so the others are off meanwhile. A control's own
+/// press needs none: it waits on the Future its handler returns
+/// (ADR 0153).
 class Runner extends ValueNotifier<bool> {
   new() : super(false);
 
@@ -111,80 +114,6 @@ class Runner extends ValueNotifier<bool> {
     _disposed = true;
     super.dispose();
   }
-}
-
-/// A [Button] whose action is a call: off while it runs, so a double click
-/// sends once; [runner] shares that with other buttons (a card's answers),
-/// else it's the button's own. Off when [run] is null.
-class RunButton extends StatefulWidget {
-  const new({
-    required this.label,
-    required this.run,
-    super.key,
-    this.runner,
-    this.kind = ButtonKind.secondary,
-    this.icon,
-    this.hint,
-    this.tooltip = '',
-    this.running,
-    this.wrap = false,
-  });
-
-  final String label;
-  final Future<void> Function()? run;
-  final Runner? runner;
-  final ButtonKind kind;
-  final IconData? icon;
-  final String? hint;
-  final String tooltip;
-
-  /// Its label while the call runs ("Reloading…"); [label] if none. The
-  /// button keeps room for both, so it doesn't change width as it's
-  /// pressed, longer or shorter, and what's beside it stays put.
-  final String? running;
-  final bool wrap; // Button.wrap
-
-  @override
-  State<RunButton> createState() => _RunButtonState();
-}
-
-class _RunButtonState extends State<RunButton> {
-  Runner? _own;
-
-  Runner get _runner => widget.runner ?? (_own ??= Runner());
-
-  @override
-  void dispose() {
-    _own?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _runner,
-    builder: (context, running, _) => Button(
-      label: widget.label,
-      // Its words while it runs after a small spinner, room kept for both;
-      // without words of its own it keeps its label, off.
-      runningLabel: widget.running,
-      running: running,
-      kind: widget.kind,
-      icon: widget.icon,
-      hint: widget.hint,
-      tooltip: widget.tooltip,
-      wrap: widget.wrap,
-      // Off while it runs, its spinning words saying so at once: the
-      // call's Future is its runner's, not the button's, so no busy look
-      // doubles them.
-      onPressed: switch (widget.run) {
-        final run? when !running => () {
-          // design: its words say it runs; the Future is its runner's
-          unawaited(_runner.run(context, run));
-        },
-        _ => null,
-      },
-    ),
-  );
 }
 
 /// Scrolls the row keyed [row] (a list's selected row) into view once this

@@ -380,7 +380,8 @@ class PrefSwitchRow extends StatelessWidget {
 
 /// A switch ([Toggle]), Settings' everywhere. [onChanged] takes a change; or
 /// [run] makes it as a call, the switch off while it runs (a double click
-/// sends once) and its error shown, as a [RunButton]. Off with neither.
+/// sends once) and its error shown, through a [Runner]: a Toggle's
+/// onChanged takes no Future to wait on. Off with neither.
 class SettingsSwitch extends StatefulWidget {
   const new({required this.value, super.key, this.onChanged, this.run});
 
