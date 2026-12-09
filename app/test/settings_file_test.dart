@@ -33,12 +33,17 @@ Future<(FakeDaemon, Daemon)> _linked(
 }
 
 void main() {
-  testWidgets('a pref changed anywhere is written into the file, and kept '
-      'in app.json too', (tester) async {
+  testWidgets('a pref changed anywhere is written into the file 200 ms '
+      'after the last change, as VS Code does, and kept in app.json too', (
+    tester,
+  ) async {
     final (fake, _) = await _linked(tester);
     enterStartsLine.value = true;
+    await tester.pump(const Duration(milliseconds: 150));
     appearance.value = ThemeMode.dark;
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(fake.settingsEdits, isEmpty, reason: '200 ms after the last');
+    await tester.pump(settingsWriteAfter);
     // One edit for the changes made together, in the list's order.
     expect(_edits(fake), [
       ('appearance.mode', '"dark"', false),

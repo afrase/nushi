@@ -16,6 +16,15 @@ import 'package:nushi/settings/settings.dart';
 /// alone, as before.
 const settingsFileApi = 167;
 
+/// How long after a row's last change it is written into the file, as
+/// VS Code's Settings editor waits for a simple value
+/// (`SETTING_UPDATE_FAST_DEBOUNCE`): a burst of changes is one edit.
+const settingsWriteAfter = Duration(milliseconds: 200);
+
+/// How long after the last key text typed in a field is written, as VS
+/// Code waits for a complex value (`SETTING_UPDATE_SLOW_DEBOUNCE`).
+const settingsWriteAfterTyping = Duration(seconds: 1);
+
 /// Something about the settings file to say in a toast, with a button
 /// that opens the file at its `path`; `broken` when it says the file
 /// doesn't read, which [SettingsFileLink.mended] takes back.
@@ -50,6 +59,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
 
   bool _writing = false;
   bool _moving = false;
+  Timer? _fast;
   Timer? _slow;
 
   /// Starts following the daemon: it watches the file whenever the
@@ -202,15 +212,20 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     }
   }
 
-  /// Writes the pref of [s], changed in the app: at once, or after a
-  /// second's pause for text typed in a field.
+  /// Writes the pref of [s], changed in the app, as VS Code's Settings
+  /// editor writes a change: 200 ms after the last one, or a second after
+  /// it for text typed in a field ([settingsWriteAfter]).
   void _changed(FileSetting<Object?> s) {
     if (!live) return; // written once the file is watched again
+    final (wait, timer) = s.slow
+        ? (settingsWriteAfterTyping, _slow)
+        : (settingsWriteAfter, _fast);
+    timer?.cancel();
+    final next = Timer(wait, () => unawaited(_flush()));
     if (s.slow) {
-      _slow?.cancel();
-      _slow = Timer(const Duration(seconds: 1), () => unawaited(_flush()));
+      _slow = next;
     } else {
-      scheduleMicrotask(() => unawaited(_flush()));
+      _fast = next;
     }
   }
 
@@ -301,6 +316,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
 
   void _dispose() {
     _disposed = true;
+    _fast?.cancel();
     _slow?.cancel();
     unawaited(_watch?.cancel());
     _watch = null;

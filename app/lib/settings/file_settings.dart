@@ -26,8 +26,8 @@ final class FileSetting<T> {
   /// Where the app holds it, and keeps its copy (`app.json`).
   final Pref<T> pref;
 
-  /// Whether a change is written after a second's pause rather than a
-  /// moment's: text typed in a field, as VS Code's Settings editor waits
+  /// Whether a change is written a second after the last rather than
+  /// 200 ms: text typed in a field, as VS Code's Settings editor waits
   /// longer for a text box.
   final bool slow;
 
