@@ -1,6 +1,7 @@
 // Settings › Appearance's Theme (ADR 0086): a pick repaints the app at once
 // and is remembered; the user's theme files load, partial and broken ones
 // say what's wrong, and an edit to one reloads it.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,30 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 File _file(String name, String text) {
   final dir = themeFiles.dir..createSync(recursive: true);
   return File('${dir.path}/$name')..writeAsStringSync(text);
+}
+
+/// The themes folder's watch as the test drives it, in place of the
+/// system's: each watch begun is a stream of its own, the last one live.
+class _Watch {
+  final _begun = <StreamController<void>>[];
+
+  int get begun => _begun.length;
+
+  Stream<void> _begin(Directory _) =>
+      (_begun..add(StreamController<void>())).last.stream;
+
+  /// A file in the folder changed.
+  void changed() => _begun.last.add(null);
+
+  /// The live watch ends, as the system's does when the folder goes.
+  void end() => unawaited(_begun.last.close());
+}
+
+/// [themeFiles] watched through a [_Watch] (until the next test).
+_Watch _watched() {
+  final w = _Watch();
+  themeFiles.changes = w._begin;
+  return w;
 }
 
 /// The Mac app on Settings › Appearance, [size] wide, dark, on [daemon]
@@ -325,33 +350,32 @@ void main() {
 
   testWidgets('the watch starts again when New from makes the folder it '
       'lost', (tester) async {
+    final watch = _watched();
     fakeDesktop();
     final d = await _app(tester);
     // A watch at launch that found no folder to watch: the folder's
     // place is a file.
     themeFiles.dir.parent.createSync(recursive: true);
     final blocker = File(themeFiles.dir.path)..writeAsStringSync('');
-    await tester.runAsync(() async => themeFiles.watch());
+    themeFiles.watch();
     addTearDown(themeFiles.stop);
+    expect(watch.begun, 0);
     blocker.deleteSync();
     await _tap(tester, find.text('New from Nushi'));
     await tester.pumpAndSettle();
     final made = File('${themeFiles.dir.path}/Nushi.json');
     expect(made.existsSync(), isTrue);
-    await tester.runAsync(
-      () => made.writeAsString('{"dark": {"base": "#203040"}}'),
-    );
-    // The watch began under the tap, on the test's clock: its settling
-    // timer runs as that clock moves.
-    bool reloaded() => pickedTheme().dark.base == const Color(0xFF203040);
-    for (var i = 0; i < 1000 && !reloaded(); i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    expect(reloaded(), isTrue);
-    await tester.runAsync(themeFiles.stop);
+    expect(watch.begun, 1);
+    made.writeAsStringSync('{"dark": {"base": "#203040"}}');
+    watch.changed();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(pickedTheme().dark.base, const Color(0xFF203040));
+    // A watch that ends (the folder replaced) is let go: Show folder
+    // begins another.
+    watch.end();
+    await _tap(tester, find.text('Show folder'));
+    await tester.pumpAndSettle();
+    expect(watch.begun, 2);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -369,30 +393,33 @@ void main() {
   testWidgets('editing a theme file reloads it, and the app repaints', (
     tester,
   ) async {
+    final watch = _watched();
     final f = _file('Live.json', '{"dark": {"base": "#101820"}}');
     themeFiles.load();
     colorTheme.value = 'custom:Live';
     final d = await _app(tester);
-    await tester.runAsync(() async => themeFiles.watch());
+    themeFiles.watch();
     addTearDown(themeFiles.stop);
-    await tester.runAsync(
-      () => f.writeAsString('{"dark": {"base": "#203040"}}'),
-    );
-    await untilReal(
-      tester,
-      () => pickedTheme().dark.base == const Color(0xFF203040),
-    );
+    f.writeAsStringSync('{"dark": {"base": "#203040"}}');
+    // Read 150 ms after the last change, once: an editor's save settles.
+    watch.changed();
+    await tester.pump(const Duration(milliseconds: 100));
+    watch.changed();
+    await tester.pump(const Duration(milliseconds: 149));
+    expect(pickedTheme().dark.base, const Color(0xFF101820));
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(pickedTheme().dark.base, const Color(0xFF203040));
     await tester.pumpAndSettle();
     expect(
       _painted(tester, find.byType(SettingsView)).base,
       const Color(0xFF203040),
     );
     // A new file shows as a tile of its own.
-    await tester.runAsync(
-      () => File('${f.parent.path}/Second.json').writeAsString('{}'),
-    );
-    await untilReal(tester, () => find.text('Second').evaluate().isNotEmpty);
-    await tester.runAsync(themeFiles.stop);
+    File('${f.parent.path}/Second.json').writeAsStringSync('{}');
+    watch.changed();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(find.text('Second'), findsWidgets);
     await closeView(tester, d);
   }, variant: onMac);
 

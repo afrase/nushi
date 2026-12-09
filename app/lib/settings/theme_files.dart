@@ -37,7 +37,14 @@ class ThemeFiles extends ValueNotifier<List<ThemeFile>> {
 
   static const _most = 50;
 
-  StreamSubscription<FileSystemEvent>? _watching;
+  /// What tells of a change in [dir], a file's or the folder's own: the
+  /// system's watch of the folder. A test gives its own, to say when.
+  @visibleForTesting
+  Stream<void> Function(Directory dir) changes = _systemWatch;
+
+  static Stream<void> _systemWatch(Directory dir) => dir.watch();
+
+  StreamSubscription<void>? _watching;
   Timer? _soon;
 
   /// Each file's path, by the name it's shown as.
@@ -124,7 +131,7 @@ class ThemeFiles extends ValueNotifier<List<ThemeFile>> {
     if (_watching != null) return;
     try {
       privateDir(dir);
-      _watching = dir.watch().listen(
+      _watching = changes(dir).listen(
         (_) {
           _soon?.cancel();
           // design: a file watch's settling, not motion
@@ -201,9 +208,11 @@ class ThemeFiles extends ValueNotifier<List<ThemeFile>> {
     if (_paths[file] case final path?) await native.desktop.reveal(path);
   }
 
-  /// None read and none watched, as at launch (tests).
+  /// None read and none watched, as at launch, and watched through the
+  /// system again (tests).
   @visibleForTesting
   Future<void> forget() async {
+    changes = _systemWatch;
     await stop();
     _readAs = const [];
     value = const [];
