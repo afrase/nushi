@@ -64,6 +64,53 @@ func TestParseSyntaxErrors(t *testing.T) {
 	}
 }
 
+// Read as VS Code reads it: an empty file, blanks or comments alone are
+// every setting at its default, not broken; a byte order mark and a
+// comment closing the file without a line break are fine.
+func TestParseAsVSCodeReads(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		values     int
+	}{
+		{"empty", "", 0},
+		{"blanks", "  \n\n", 0},
+		{"comments alone", "// mine\n/* later */\n", 0},
+		{"a comment ending the file", "{\"vim.enable\": true} // end", 1},
+		{"a byte order mark", "\ufeff{\n  \"vim.enable\": true\n}\n", 1},
+	} {
+		text := Parse([]byte(c.text))
+		if text.Broken || text.Missing || len(text.Values) != c.values || len(text.Problems) != 0 {
+			t.Errorf("%s: %+v", c.name, text)
+		}
+	}
+}
+
+// An edit of such a file writes its key into it: after the comments in
+// one with no value, a byte order mark kept.
+func TestEditAsVSCodeReads(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"empty", "", "{\n  \"vim.enable\": true\n}\n"},
+		{"comments alone", "// mine\n", "// mine\n{\n  \"vim.enable\": true\n}\n"},
+		{"a comment ending the file", "{\n  \"terminal.fontSize\": 13\n} // end", "{\n  \"terminal.fontSize\": 13,\n  \"vim.enable\": true\n} // end\n"},
+		{"a byte order mark", "\ufeff{\n  \"terminal.fontSize\": 13\n}\n", "\ufeff{\n  \"terminal.fontSize\": 13,\n  \"vim.enable\": true\n}\n"},
+	} {
+		path := filepath.Join(t.TempDir(), "settings.json")
+		testcheck.Write(t, path, c.in)
+		if err := Edit(path, []Change{change("vim.enable", "true")}); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if b, _ := os.ReadFile(path); string(b) != c.want {
+			t.Errorf("%s: %q, want %q", c.name, b, c.want)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "settings.json")
+	testcheck.Write(t, path, "// mine")
+	if err := Edit(path, nil); err != nil || read(t, path) != "// mine" {
+		t.Errorf("an edit of nothing wrote: %v %q", err, read(t, path))
+	}
+}
+
 // A string saved in another encoding (Latin-1's é) is a value the
 // setting can't take: its default is used, and the values stay valid
 // UTF-8, which the API's messages need.

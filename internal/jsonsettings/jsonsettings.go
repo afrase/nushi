@@ -11,9 +11,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/tailscale/hujson"
 
 	"github.com/afrase/nushi/internal/atomicfile"
 	"github.com/afrase/nushi/internal/regularfile"
@@ -79,8 +82,43 @@ func EditIndented(path, indent string, change func(map[string]json.RawMessage) e
 // writes strict JSON might not read it back.
 func EditCommented(path string, change func(map[string]json.RawMessage) error) (created bool, err error) {
 	return edit(path, func(b []byte, missing bool) ([]byte, error) {
-		return applyIn(path, b, missing, "  ", true, change)
+		if missing {
+			return applyIn(path, b, missing, "  ", true, change)
+		}
+		text, bom := Commented(b)
+		out, err := applyIn(path, text, missing, "  ", true, change)
+		if err != nil || bytes.Equal(out, text) {
+			return b, err // unchanged: left as it was
+		}
+		if bom {
+			out = append([]byte(byteOrderMark), out...)
+		}
+		return out, nil
 	})
+}
+
+// byteOrderMark is UTF-8's, which some editors put first in a file.
+const byteOrderMark = "\ufeff"
+
+// Commented is the text b of a JSON file with comments made ready for
+// hujson, as VS Code reads one: a byte order mark taken off (bom says
+// there was one), a last line ended, so a line comment at the very end
+// is closed, and a text with no value at all (empty, blanks, comments
+// alone) given an empty object after what it has. Lines and their
+// order stay, so a line counted in text is b's.
+func Commented(b []byte) (text []byte, bom bool) {
+	text, bom = bytes.CutPrefix(b, []byte(byteOrderMark))
+	text = slices.Clip(text)
+	if len(text) > 0 && !bytes.HasSuffix(text, []byte("\n")) {
+		text = append(text, '\n')
+	}
+	if _, err := hujson.Parse(bytes.Clone(text)); err != nil {
+		// Only a text holding no value reads once one is put after it.
+		if _, err := hujson.Parse(append(bytes.Clone(text), "{}"...)); err == nil {
+			text = append(text, "{\n}\n"...)
+		}
+	}
+	return text, bom
 }
 
 // EditText changes the settings file at path, of any format (Codex's

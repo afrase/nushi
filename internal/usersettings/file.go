@@ -57,10 +57,14 @@ type Text struct {
 }
 
 // Parse reads the file's text b: comments and trailing commas allowed,
-// each key checked against the list.
+// each key checked against the list. Read as VS Code reads it
+// (jsonsettings.Commented): a byte order mark, a comment ending the file
+// without a line break, and a file with no value at all (empty, or
+// comments alone: every setting its default) are fine.
 func Parse(b []byte) Text {
 	sum := sha256.Sum256(b)
 	t := Text{Values: map[string]json.RawMessage{}, Sum: hex.EncodeToString(sum[:])}
+	b, _ = jsonsettings.Commented(b)
 	root, err := hujson.Parse(bytes.Clone(b))
 	if err != nil {
 		line, why := syntaxError(err)

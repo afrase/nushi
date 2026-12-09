@@ -147,3 +147,28 @@ func TestEditStillRefusesComments(t *testing.T) {
 		t.Error("Edit took a comment")
 	}
 }
+
+// Commented makes a text hujson reads as VS Code reads it: the byte
+// order mark off, the last line ended, and an empty object after a text
+// with no value; any other text, broken or not, keeps its bytes.
+func TestCommented(t *testing.T) {
+	for _, c := range []struct {
+		in, want string
+		bom      bool
+	}{
+		{"", "{\n}\n", false},
+		{" \n", " \n{\n}\n", false},
+		{"// mine", "// mine\n{\n}\n", false},
+		{"/* a */ // b\n", "/* a */ // b\n{\n}\n", false},
+		{"{} // end", "{} // end\n", false},
+		{"\ufeff{}\n", "{}\n", true},
+		{"{\n  \"a\": 1,\n}\n", "{\n  \"a\": 1,\n}\n", false},
+		{"{\n  \"a\": 1\n", "{\n  \"a\": 1\n", false},
+		{"/* open", "/* open\n", false},
+	} {
+		got, bom := Commented([]byte(c.in))
+		if string(got) != c.want || bom != c.bom {
+			t.Errorf("%q: %q %v, want %q %v", c.in, got, bom, c.want, c.bom)
+		}
+	}
+}
