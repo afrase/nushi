@@ -2,6 +2,7 @@
 // followed as typing, a scroll and a resize move it, measured only while
 // someone listens.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sumi/sumi.dart';
@@ -29,36 +30,42 @@ void main() {
     expect(c.globalRectOfCaret(), isNull, reason: 'scrolled away');
   });
 
-  testWidgets('a listener follows the caret through typing and a scroll', (
+  // Editable is desktop only, so the web skips it.
+  testWidgets(
+    'a listener follows the caret through typing and a scroll',
+    skip: kIsWeb,
+    (t) async {
+      final c = await pumpEditable(t, '${codeLines(400)}\n', caret: 0);
+      final heard = <Rect?>[];
+      void listen() => heard.add(c.caretRect.value);
+      c.caretRect.addListener(listen);
+      addTearDown(() => c.caretRect.removeListener(listen));
+      await t.pump();
+      expect(heard, hasLength(1), reason: 'measured once a listener came');
+      final first = c.caretRect.value!;
+
+      await typeText(t, 'ab');
+      expect(heard, hasLength(2));
+      expect(c.caretRect.value!.left, greaterThan(first.left));
+      expect(c.caretRect.value!.top, first.top);
+      expect(c.caretRect.value, c.globalRectOfCaret());
+
+      verticalOf(t).jumpTo(17.0 * 3);
+      await t.pump();
+      expect(c.caretRect.value, isNull, reason: 'its line scrolled out');
+      verticalOf(t).jumpTo(0);
+      await t.pump();
+      expect(c.caretRect.value!.top, first.top);
+
+      c.caretRect.removeListener(listen);
+      expect(c.caretRect.value, isNull, reason: 'forgotten with nobody left');
+    },
+  );
+
+  // Editable is desktop only, so the web skips it.
+  testWidgets('nothing is measured while nobody listens', skip: kIsWeb, (
     t,
   ) async {
-    final c = await pumpEditable(t, '${codeLines(400)}\n', caret: 0);
-    final heard = <Rect?>[];
-    void listen() => heard.add(c.caretRect.value);
-    c.caretRect.addListener(listen);
-    addTearDown(() => c.caretRect.removeListener(listen));
-    await t.pump();
-    expect(heard, hasLength(1), reason: 'measured once a listener came');
-    final first = c.caretRect.value!;
-
-    await typeText(t, 'ab');
-    expect(heard, hasLength(2));
-    expect(c.caretRect.value!.left, greaterThan(first.left));
-    expect(c.caretRect.value!.top, first.top);
-    expect(c.caretRect.value, c.globalRectOfCaret());
-
-    verticalOf(t).jumpTo(17.0 * 3);
-    await t.pump();
-    expect(c.caretRect.value, isNull, reason: 'its line scrolled out');
-    verticalOf(t).jumpTo(0);
-    await t.pump();
-    expect(c.caretRect.value!.top, first.top);
-
-    c.caretRect.removeListener(listen);
-    expect(c.caretRect.value, isNull, reason: 'forgotten with nobody left');
-  });
-
-  testWidgets('nothing is measured while nobody listens', (t) async {
     final c = await pumpEditable(t, codeLines(400), caret: 0);
     CodeTextStats.reset();
     await typeEach(t, 'typing with nobody following the caret');
