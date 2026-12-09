@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
@@ -144,14 +146,19 @@ void main() {
     final (fake, d) = await _daemon(tester);
     final agents = agentList.value;
     agentList.value = {};
+    // The page lists the agents again as it opens: held until said.
+    final listed = Completer<ListAgentsResponse>();
+    fake.on((input) => input is ListAgentsRequest ? listed.future : null);
     viewport(tester, const Size(1000, 640), ratio: 3);
     await tester.pumpWidget(themed(McpView(daemon: d, folder: '/Users/me/m')));
     await tester.pumpAndSettle();
     expect(find.text('Reading…'), findsOneWidget);
     expect(fake.calls.whereType<ListMcpServersRequest>(), isEmpty);
-    agentList.value = {
-      for (final a in agents.values) a.name: a.deepCopy()..mcp = false,
-    };
+    listed.complete(
+      ListAgentsResponse(
+        agents: [for (final a in agents.values) a.deepCopy()..mcp = false],
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('No agent’s MCP servers are shown here'), findsOneWidget);
     expect(fake.calls.whereType<ListMcpServersRequest>(), isEmpty);

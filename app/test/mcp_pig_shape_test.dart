@@ -15,18 +15,23 @@ import 'mcp_pig_fixtures.dart';
 
 // What PiG's MCP page takes from the agent's McpShape, not its name (the
 // page's tests are mcp_pig_test.dart).
+/// PiG's shape changed by [change], as the daemon lists it (the page
+/// lists the agents again as it opens) and as the app last heard.
+void _pigShape(FakeDaemon fake, void Function(McpShape) change) {
+  final i = fake.agents.indexWhere((a) => a.name == 'pig');
+  final pig = fake.agents[i].deepCopy();
+  change(pig.mcpShape);
+  fake.agents[i] = pig;
+  agentList.value = {...agentList.value, 'pig': pig};
+}
+
 void main() {
   setUpAll(loadFonts);
 
   testWidgets('a project switch says “for everyone on it” by the shape’s '
       'shared file, not by approval', (tester) async {
-    final (_, d) = await pigDaemon(tester, servers: pigTrusted);
-    final pig = agentList.value['pig']!;
-    agentList.value = {
-      ...agentList.value,
-      'pig': pig.deepCopy()
-        ..mcpShape = (pig.mcpShape.deepCopy()..projectSwitchShared = false),
-    };
+    final (fake, d) = await pigDaemon(tester, servers: pigTrusted);
+    _pigShape(fake, (s) => s.projectSwitchShared = false);
     viewport(tester, const Size(1000, 760), ratio: 3);
     await tester.pumpWidget(
       themed(McpView(daemon: d, folder: '/Users/me/site'), banner: false),
@@ -39,15 +44,14 @@ void main() {
 
   testWidgets('the groups only the check fills come from the shape’s '
       'checked scopes, not from approval', (tester) async {
-    final (_, d) = await pigDaemon(tester);
+    final (fake, d) = await pigDaemon(tester);
     final pig = agentList.value['pig']!;
-    agentList.value = {
-      ...agentList.value,
-      'pig': pig.deepCopy()
-        ..mcpShape = (pig.mcpShape.deepCopy()
-          ..approval = true
-          ..checkedScopes.clear()),
-    };
+    _pigShape(
+      fake,
+      (s) => s
+        ..approval = true
+        ..checkedScopes.clear(),
+    );
     viewport(tester, const Size(1000, 760), ratio: 3);
     await tester.pumpWidget(
       themed(McpView(daemon: d, folder: '/Users/me/site'), banner: false),
@@ -76,14 +80,12 @@ void main() {
         _ => null,
       },
     );
-    final pig = agentList.value['pig']!;
-    agentList.value = {
-      ...agentList.value,
-      'pig': pig.deepCopy()
-        ..mcpShape = (pig.mcpShape.deepCopy()
-          ..scopes.add('plugin')
-          ..checkedScopes.add('claudeai')),
-    };
+    _pigShape(
+      fake,
+      (s) => s
+        ..scopes.add('plugin')
+        ..checkedScopes.add('claudeai'),
+    );
     viewport(tester, const Size(1000, 900), ratio: 3);
     await tester.pumpWidget(
       themed(McpView(daemon: d, folder: '/Users/me/site'), banner: false),

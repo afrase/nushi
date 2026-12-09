@@ -97,7 +97,7 @@ class _NewChat extends StatefulWidget {
 class _NewChatState extends State<_NewChat> {
   List<String> get _agents => [
     for (final a in knownAgents.values)
-      if (a.path.isNotEmpty) a.name,
+      if (installed(a)) a.name,
   ];
   late int _at = () {
     final agents = _agents;

@@ -42,7 +42,7 @@ Click **New skill…**. Nushi opens a new chat with the picked agent and puts a 
 
 1. Go to **Settings › MCP servers**.
 2. Click the folder bar under the title to pick the folder.
-3. Claude's servers are grouped by where they're saved: **User** (yours, every folder), **Project** (the repository's, shared with everyone on it), **Local** (yours, this project only), **Plugins** and **claude.ai**. Ante's, PiG's and Freehand's servers have their own lists. PiG's are **User** (yours) and **Project** (this folder's `.pig/mcp.json`). Nushi writes PiG's files only when you change something here.
+3. Claude's servers are grouped by where they're saved: **User** (yours, every folder), **Project** (the repository's, shared with everyone on it), **Local** (yours, this project only), **Plugins** and **claude.ai**. Ante's, PiG's and Freehand's servers have their own lists. Only agents installed on this Mac are shown: after you uninstall one, its servers no longer show here, even if its settings folder is still there. PiG's are **User** (yours) and **Project** (this folder's `.pig/mcp.json`). Nushi writes PiG's files only when you change something here.
 
 Each agent's servers sit under its own header: its icon, its name and how many servers it has. Click the header to fold that agent's servers away, and again to show them. The header stays where it is, even at the bottom of the page. Nushi remembers which agents you folded. A folded agent still shows a problem in its header, such as **1 failed**, **2 need login**, **1 waiting for approval**, **Folder not trusted** or **Couldn’t check**. In a narrow window the last ones share one pill, such as **2 more**: hover over it to see them.
 

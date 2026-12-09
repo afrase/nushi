@@ -15,13 +15,23 @@ import 'package:nushi/theme/theme.dart';
 /// reaches the chat when it restarts, which the widget then offers);
 /// "Manage…" opens the MCP servers view. Claude's, Ante's (no switch:
 /// Ante can't turn one off) and PiG's; an agent whose MCP config Nushi
-/// doesn't read gets a note.
+/// doesn't read gets a note, and so does one that isn't installed (its
+/// CLI gone, its config perhaps not), which MCP servers has no part for:
+/// no check that can't run, no Manage… to a page without it.
 PanelWidget mcpWidget(ChatState chat, Daemon daemon) {
-  if (knownAgents[chat.agent]?.mcp == false) {
+  final known = knownAgents[chat.agent];
+  if (known?.mcp == false) {
     return PanelWidget(
       title: 'MCP',
       rows: const [],
       note: "In ${chat.agentName}'s own config",
+    );
+  }
+  if (known != null && !installed(known)) {
+    return PanelWidget(
+      title: 'MCP',
+      rows: const [],
+      note: '${chat.agentName} isn’t installed',
     );
   }
   final list = McpServers.of(daemon, chat.folder, agent: chat.agent);

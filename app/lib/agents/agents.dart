@@ -42,9 +42,17 @@ String agentTitle(String agent) => switch (agent) {
   _ => capital(agent),
 };
 
-/// The agents whose MCP servers Nushi shows and changes (Claude, Ante,
-/// PiG).
-List<Agent> get mcpAgents => knownAgents.values.where((a) => a.mcp).toList();
+/// Whether [agent]'s CLI was found on this machine (`Agent.path`): one
+/// that isn't installed, never or no more (its config folder may stay),
+/// gets no part of a page of one agent's things (Settings › MCP servers,
+/// Skills' tabs), as the new chat dialog doesn't offer it (ADR 0037);
+/// Settings › Agents lists it with "Not installed".
+bool installed(Agent agent) => agent.path.isNotEmpty;
+
+/// The installed agents whose MCP servers Nushi shows and changes
+/// (Claude, Ante, PiG, Freehand).
+List<Agent> get mcpAgents =>
+    knownAgents.values.where((a) => a.mcp && installed(a)).toList();
 
 /// The agent new chats start with: the newest of [chats]'s, else the
 /// default.

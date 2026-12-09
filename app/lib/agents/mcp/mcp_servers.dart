@@ -36,7 +36,8 @@ class McpServers extends ChangeNotifier {
     return list;
   }
   new _(this.daemon, this.folder, this.agent) {
-    agentList.addListener(notifyListeners); // userOnly is the agent's to say
+    _path = knownAgents[agent]?.path;
+    agentList.addListener(_agentsChanged); // userOnly is the agent's to say
     unawaited(refresh());
   }
 
@@ -47,8 +48,30 @@ class McpServers extends ChangeNotifier {
   /// Stops hearing the agents and the daemon's return: the list is no
   /// longer the folder's (tests start afresh).
   void _forget() {
-    agentList.removeListener(notifyListeners);
+    agentList.removeListener(_agentsChanged);
     _back.cancel();
+  }
+
+  /// The agent's CLI as last listed (`Agent.path`, '' while it isn't
+  /// installed); null until the daemon has listed it.
+  String? _path;
+
+  /// The agents listed again. One installed or removed since (its CLI
+  /// found, or gone) has the list asked for again, now when shown, else
+  /// when next asked for: what was read before (a check that said it isn't
+  /// installed, or states from when it was) isn't kept.
+  void _agentsChanged() {
+    final was = _path;
+    final now = knownAgents[agent]?.path;
+    if (now != null) _path = now;
+    if (was != null && now != null && was != now) {
+      if (checking || hasListeners) {
+        unawaited(refresh());
+      } else {
+        _stale = true;
+      }
+    }
+    notifyListeners();
   }
 
   /// How long a list is taken as current.

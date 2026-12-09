@@ -11,7 +11,7 @@ import 'package:nushi/theme/theme.dart';
 /// tabs a page of one agent's things offers (Settings › Skills).
 List<String> installedAgents(String chosen) => [
   for (final a in knownAgents.values)
-    if (a.path.isNotEmpty || a.name == chosen) a.name,
+    if (installed(a) || a.name == chosen) a.name,
   if (!knownAgents.containsKey(chosen)) chosen,
 ];
 

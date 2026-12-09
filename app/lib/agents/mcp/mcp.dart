@@ -18,12 +18,15 @@ import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// Settings › MCP servers: the folder's path bar, then the servers of
-/// each agent the daemon says Nushi reads them for (Agent.mcp), in the
+/// each installed agent the daemon says Nushi reads them for (Agent.mcp;
+/// one whose CLI is gone has no part, though its config stays), in the
 /// groups its McpShape offers (Claude's user, project and local; Ante's
 /// yours only; PiG's yours and the folder's own), each with its state,
 /// transport and command or URL (secrets masked). "Reading…" until the
-/// daemon has listed its agents.
-class McpView extends StatelessWidget {
+/// daemon has listed its agents, which it does again as the page opens
+/// and on Check again: one installed or removed while the app ran shows
+/// as it is now, as the New chat dialog's agents do.
+class McpView extends StatefulWidget {
   const new({required this.daemon, required this.folder, super.key});
 
   final Daemon daemon;
@@ -35,6 +38,17 @@ class McpView extends StatelessWidget {
       'Yours, in every folder: $title reads no project’s MCP servers. It has '
       'no off switch (remove a server instead), and a change applies to new '
       '$title sessions.';
+
+  @override
+  State<McpView> createState() => _McpViewState();
+}
+
+class _McpViewState extends State<McpView> {
+  @override
+  void initState() {
+    super.initState();
+    listAgents(widget.daemon.client).ignore(); // as they are now
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -54,8 +68,9 @@ class McpView extends StatelessWidget {
           ],
         );
       }
-      return _Lists(daemon, folder, [
-        for (final a in agents) McpServers.of(daemon, folder, agent: a),
+      final d = widget.daemon;
+      return _Lists(d, widget.folder, [
+        for (final a in agents) McpServers.of(d, widget.folder, agent: a),
       ]);
     },
   );
@@ -85,7 +100,11 @@ class _Lists extends StatelessWidget {
               label: 'Check again',
               onPressed: checking
                   ? null
-                  : () => Future.wait([for (final l in lists) l.refresh()]),
+                  : () => Future.wait([
+                      // One removed goes; failing, as they were.
+                      listAgents(daemon.client).onError((_, _) {}),
+                      for (final l in lists) l.refresh(),
+                    ]),
             ),
             if (lists.length == 1)
               Button(
