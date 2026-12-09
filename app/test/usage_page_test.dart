@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart';
@@ -5,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
@@ -15,6 +19,7 @@ import 'package:nushi/usage/usage_rows.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'one_spinner.dart';
 import 'settings_harness.dart';
 import 'usage_fixtures.dart';
 
@@ -499,6 +504,65 @@ void main() {
     expect(find.text(r'$145.80'), findsOneWidget);
     d.dispose();
   });
+
+  // Try again asks again and Reading… at the page's top says so, over a
+  // kept answer or none: the button stays still, one thing moving.
+  for (final kept in [true, false]) {
+    for (final width in [1700.0, 720.0]) {
+      testWidgets('Try again: Reading… says the wait, the button still '
+          '(${kept ? 'an answer kept' : 'none yet'}, ${width.toInt()} '
+          'wide)', (tester) async {
+        usageRange.value = UsageRange.month;
+        final fake = settingsFake()..usage = busyUsage();
+        var fail = !kept;
+        Completer<GetUsageResponse>? held;
+        fake.on((input) {
+          if (input is! GetUsageRequest) return null;
+          if (fail) {
+            throw ConnectException(
+              Code.failedPrecondition,
+              'the database is locked',
+            );
+          }
+          return held?.future;
+        });
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.usage,
+          size: Size(width, 900),
+        );
+        if (kept) {
+          // A span that fails, after one that was read.
+          fail = true;
+          await tester.tap(find.text('All'));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text("Couldn't read usage"), findsOneWidget);
+        fail = false;
+        held = Completer<GetUsageResponse>();
+        final again = buttonLabeled('Try again');
+        await tester.tap(again);
+        await tester.pump(Waits.slow + Waits.loading);
+        await render(
+          tester,
+          find.byType(MaterialApp),
+          'usage_try_again_${kept ? 'kept' : 'none'}_${width.toInt()}',
+        );
+        expect(find.text('Reading…'), findsOneWidget);
+        expect(
+          find.descendant(of: again, matching: find.byType(Spinner)),
+          findsNothing,
+        );
+        expectOneSpinner(tester, find.byType(UsageSection), reason: 'again');
+        held.complete(busyUsage());
+        await tester.pumpAndSettle();
+        expect(find.text("Couldn't read usage"), findsNothing);
+        expect(find.text('Reading…'), findsNothing);
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+  }
 
   // Walked twice, at the page's top and at its foot: a 900 tall window
   // builds only some of the rows, and each label is checked where built.

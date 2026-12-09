@@ -98,7 +98,11 @@ class _UsageSectionState extends State<UsageSection> {
     return SettingsPage(
       title: 'Usage',
       actions: [
-        if (_slow.slow && got != null) const BusyWords('Reading…'),
+        // The page's one wait cue past a moment, over what shows: a kept
+        // answer, or why the last ask failed, whose Try again stays
+        // still beside it. With neither, Reading… is in the page's body.
+        if (_slow.slow && (got != null || _error != null))
+          const BusyWords('Reading…'),
         Segmented(
           key: const ValueKey('usage-range'),
           value: usageRange.value,
@@ -114,7 +118,11 @@ class _UsageSectionState extends State<UsageSection> {
                 "Couldn't read usage",
                 description: e,
                 descriptionColor: theme.t.crashed,
-                control: Button(label: 'Try again', onPressed: _load),
+                control: Button(
+                  label: 'Try again',
+                  // design: Reading… at the page's top says the wait
+                  onPressed: () => unawaited(_load()),
+                ),
               ),
             ],
           ),
