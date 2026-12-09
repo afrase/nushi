@@ -40,7 +40,8 @@ type Codex struct{}
 // root is a skills folder and what its skills are.
 type root struct {
 	path, source string
-	everywhere   bool // a shared folder of yours, not the project's
+	everywhere   bool   // a shared folder of yours, not the project's
+	words        string // how About names it (not a shared one's)
 }
 
 // roots are the skills folders Codex reads for folder: yours, then the
@@ -48,8 +49,9 @@ type root struct {
 func roots(folder string) []root {
 	userHome, _ := os.UserHomeDir()
 	out := []root{
-		{path: filepath.Join(codex.Home(), "skills"), source: "user"},
-		{path: filepath.Join(codex.Home(), "skills", ".system"), source: "system"},
+		{path: filepath.Join(codex.Home(), "skills"), source: "user",
+			words: skillfile.Yours(filepath.Join(codex.Home(), "skills"), filepath.Join(userHome, ".codex", "skills"), "your Codex folder")},
+		{path: filepath.Join(codex.Home(), "skills", ".system"), source: "system", words: "Installed with Codex, which puts them back."},
 		{path: filepath.Join(userHome, ".agents", "skills"), source: "shared", everywhere: true},
 	}
 	folder = realpath.Of(folder)
@@ -57,9 +59,34 @@ func roots(folder string) []root {
 	for _, kind := range []struct{ rel, source string }{{".codex/skills", "project"}, {".agents/skills", "shared"}} {
 		for _, r := range skillfile.Roots(folder, top, kind.rel) {
 			if !slices.ContainsFunc(out, func(o root) bool { return o.path == r }) {
-				out = append(out, root{path: r, source: kind.source})
+				out = append(out, root{path: r, source: kind.source, words: kind.rel})
 			}
 		}
+	}
+	return out
+}
+
+// about is the line under each group of Codex's skills
+// (model.Skills.About), from roots: the project's walk stops at the
+// repository's root, and outside git Codex reads the folder's own only.
+func about(folder string) map[string]string {
+	w := skillfile.Words{}
+	for _, r := range roots(folder) {
+		if r.source != "shared" {
+			w.Add(r.source, r.words)
+		}
+	}
+	out := map[string]string{
+		"user":    "In every folder: skills in " + skillfile.And(w["user"]) + ".",
+		"system":  skillfile.And(w["system"]),
+		"project": skillfile.NoneHere(folder),
+	}
+	switch {
+	case len(w["project"]) == 0:
+	case skillfile.Top(realpath.Of(folder)) == "":
+		out["project"] = "In this folder only: " + skillfile.And(w["project"]) + "."
+	default:
+		out["project"] = "In this folder: " + skillfile.And(w["project"]) + " here and in the folders above it, up to the repository’s root."
 	}
 	return out
 }
@@ -68,8 +95,7 @@ func roots(folder string) []root {
 // on or off as config.toml says. A config.toml that doesn't read leaves
 // them all on, without switches.
 func (Codex) List(_ context.Context, folder string) (model.Skills, error) {
-	var out model.Skills
-	out.ReadsShared = true
+	out := model.Skills{ReadsShared: true, About: about(folder)}
 	entries, err := readEntries()
 	if err != nil {
 		out.NoSwitch = err.Error()

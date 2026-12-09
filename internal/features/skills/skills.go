@@ -128,6 +128,10 @@ func (s *Service) List(ctx context.Context, agent, folder string) (model.Skills,
 	if err != nil {
 		return out, err
 	}
+	home, _ := os.UserHomeDir()
+	for source, line := range out.About {
+		out.About[source] = logs.Tilde(line, home) // as the app shows a path
+	}
 	_, out.HasBuiltIn = r.(BuiltIn)
 	_, out.HasPlugins = r.(Plugins)
 	shared := s.shared(ctx, folder, map[string]model.Skills{agent: out})

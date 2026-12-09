@@ -29,6 +29,12 @@ type Skills struct {
 	// HasBuiltIn and HasPlugins say the agent has such a thing to show,
 	// even with no plugin installed.
 	HasBuiltIn, HasPlugins bool
+	// About is the line the Skills page shows under a group, by source
+	// ("user", "project", "system"): where the agent reads those skills
+	// in the folder, as its reader's roots have them (its settings and a
+	// variable that moves its folder included). The reader fills it
+	// beside its roots, so the two can't drift.
+	About map[string]string
 }
 
 // Find is the listed skill of source and name, the first if several.

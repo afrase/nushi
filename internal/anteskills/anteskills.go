@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/afrase/nushi/internal/ante"
 	"github.com/afrase/nushi/internal/jsonsettings"
@@ -38,6 +39,7 @@ type Ante struct{}
 type root struct {
 	path, source string
 	everywhere   bool
+	words        string // how About names it (not a shared one's)
 }
 
 // roots are the skills folders Ante reads for folder, the one that wins
@@ -46,17 +48,41 @@ func roots(folder string) []root {
 	home, _ := os.UserHomeDir()
 	var out []root
 	for _, r := range []root{
-		{path: ".ante/skills", source: "project"}, {path: ".agents/skills", source: "shared"}, {path: ".claude/skills", source: "project"},
+		{path: ".ante/skills", source: "project", words: ".ante/skills"}, {path: ".agents/skills", source: "shared"},
+		{path: ".claude/skills", source: "project", words: "Claude’s .claude/skills"},
 	} {
 		if !skillfile.Linked(folder, r.path) && folder != home {
-			out = append(out, root{path: filepath.Join(folder, r.path), source: r.source})
+			r.path = filepath.Join(folder, r.path)
+			out = append(out, r)
 		}
 	}
+	yours := filepath.Join(ante.Home(), "skills")
+	claude := filepath.Join(home, ".claude", "skills")
 	return append(out,
-		root{path: filepath.Join(ante.Home(), "skills"), source: "user"},
+		root{path: yours, source: "user", words: skillfile.Yours(yours, filepath.Join(home, ".ante", "skills"), "Ante’s folder")},
 		root{path: filepath.Join(home, ".agents", "skills"), source: "shared", everywhere: true},
-		root{path: filepath.Join(home, ".claude", "skills"), source: "user"},
-		root{path: filepath.Join(ante.Home(), ".system", "skills"), source: "system"})
+		root{path: claude, source: "user", words: "Claude’s " + claude},
+		root{path: filepath.Join(ante.Home(), ".system", "skills"), source: "system", words: "Bundled with Ante, which rewrites them on updates."})
+}
+
+// about is the line under each group of Ante's skills
+// (model.Skills.About), from roots: the project's are the folder's own.
+func about(folder string) map[string]string {
+	w := skillfile.Words{}
+	for _, r := range roots(folder) {
+		if r.source != "shared" {
+			w.Add(r.source, r.words)
+		}
+	}
+	out := map[string]string{
+		"user":    "In every folder: skills in " + strings.Join(w["user"], ", and ") + ".",
+		"system":  skillfile.And(w["system"]),
+		"project": skillfile.NoneHere(folder),
+	}
+	if len(w["project"]) > 0 {
+		out["project"] = "In this folder only: " + skillfile.And(w["project"]) + "."
+	}
+	return out
 }
 
 // settings is what's read of an Ante settings file.
@@ -109,7 +135,7 @@ func state(files []settings, name string) (on bool, setIn string) {
 
 // List returns Ante's skills in folder, the shared ones among them.
 func (Ante) List(_ context.Context, folder string) (model.Skills, error) {
-	out := model.Skills{ReadsShared: true}
+	out := model.Skills{ReadsShared: true, About: about(folder)}
 	files, err := readSettings(folder)
 	if err != nil {
 		out.NoSwitch = err.Error()

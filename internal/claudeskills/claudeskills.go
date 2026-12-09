@@ -55,6 +55,25 @@ func projectRoots(folder string) []string {
 	})
 }
 
+// about is the line under each group of Claude's skills
+// (model.Skills.About), from userRoot and projectRoots: the project's
+// walk stops at the repository's top, outside git at /.
+func about(folder string) map[string]string {
+	home, _ := os.UserHomeDir()
+	out := map[string]string{
+		"user":    "In every folder: skills in " + skillfile.Yours(userRoot(), filepath.Join(home, ".claude", "skills"), "your Claude folder") + ".",
+		"project": skillfile.NoneHere(folder),
+	}
+	if len(projectRoots(folder)) > 0 {
+		reach := ""
+		if skillfile.Top(realpath.Of(folder)) != "" {
+			reach = ", up to the repository’s root"
+		}
+		out["project"] = "In this folder: .claude/skills here and in the folders above it" + reach + "."
+	}
+	return out
+}
+
 // List returns folder's skills and plugins.
 func (c Claude) List(ctx context.Context, folder string) (model.Skills, error) {
 	return c.list(ctx, folder, claude.Project(folder), true)
@@ -63,7 +82,7 @@ func (c Claude) List(ctx context.Context, folder string) (model.Skills, error) {
 // list returns folder's skills, whose project is key, and with plugins
 // its plugins (`claude plugin list`) and theirs.
 func (Claude) list(ctx context.Context, folder, key string, plugins bool) (model.Skills, error) {
-	var out model.Skills
+	out := model.Skills{About: about(folder)}
 	out.Skills = read(userRoot(), "user")
 	seen := map[string]bool{}
 	for _, root := range projectRoots(folder) {

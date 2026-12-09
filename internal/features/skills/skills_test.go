@@ -3,6 +3,7 @@ package skills
 import (
 	"context"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -25,7 +26,7 @@ var _ Refuser = (*fakeReader)(nil)
 
 func (f *fakeReader) List(context.Context, string) (model.Skills, error) {
 	f.listed++
-	return model.Skills{Skills: slices.Clone(f.list.Skills)}, nil
+	return model.Skills{Skills: slices.Clone(f.list.Skills), About: maps.Clone(f.list.About)}, nil
 }
 func (f *fakeReader) SetSkillOn(_ context.Context, _, source, name string, on bool) error {
 	*f.calls = append(*f.calls, fmt.Sprintf("%s skill %s %s %v", f.name, source, name, on))
@@ -156,6 +157,27 @@ func TestListSaysWhatTheAgentHas(t *testing.T) {
 		if [2]bool{got.HasBuiltIn, got.HasPlugins} != want {
 			t.Errorf("%s: built in %v, plugins %v, want %v", agent, got.HasBuiltIn, got.HasPlugins, want)
 		}
+	}
+}
+
+// The line under each group is the reader's, your home folder written
+// as ~ as the app shows a path; a folder only named like it stays.
+func TestListSaysWhereTheReaderReads(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	svc, calls := fakes()
+	svc.readers["omp"] = &fakeReader{name: "omp", calls: calls, list: model.Skills{About: map[string]string{
+		"user":    "In every folder: skills in " + home + "/elsewhere/skills and " + home + "x/skills.",
+		"project": "In this folder: .omp/skills.",
+	}}}
+	got, err := svc.List(context.Background(), "omp", "/r")
+	testcheck.NoErr(t, err)
+	want := map[string]string{
+		"user":    "In every folder: skills in ~/elsewhere/skills and " + home + "x/skills.",
+		"project": "In this folder: .omp/skills.",
+	}
+	if !maps.Equal(got.About, want) {
+		t.Errorf("about %q, want %q", got.About, want)
 	}
 }
 
