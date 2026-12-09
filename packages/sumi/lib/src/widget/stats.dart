@@ -49,6 +49,10 @@ abstract final class CodeTextStats {
   /// Paragraph styles or runs built without the theme's locale (B-STRUT-4).
   static int localesMissing = 0;
 
+  /// Times the caret's rect was measured for a listener of
+  /// `CodeTextController.caretRect`: none while nobody listens.
+  static int caretRectsMeasured = 0;
+
   /// Sets every counter back to 0 and calls `CoreStats.reset()`; puts
   /// `CodeText.debugDeterministicCaret` back to false and empties the kill
   /// buffer. It does not touch the executor, and clears no layout cache
@@ -57,6 +61,7 @@ abstract final class CodeTextStats {
     linesShaped = unitsShaped = paragraphsBuilt = inkParagraphsBuilt = 0;
     layoutCycles = wideFactorMeasured = contentRecords = cacheRekeys = 0;
     platformTextSent = imeResyncs = spanLinesRequested = localesMissing = 0;
+    caretRectsMeasured = 0;
     CoreStats.reset();
     CodeText.debugDeterministicCaret = false;
     KillBuffer.text = '';

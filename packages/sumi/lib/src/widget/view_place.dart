@@ -27,6 +27,10 @@ final class ViewPlace {
 
   CodePlace _place;
   RenderBox? _box;
+
+  /// Called after each layout of the attached box (the controller's
+  /// caret rect, while someone listens to it).
+  VoidCallback? onLaidOut;
   RowsInView _rows = RowsInView.empty;
   FrameGeometry? _geometry;
   final PlaceState _state = PlaceState();
@@ -143,6 +147,23 @@ final class ViewPlace {
       _box?.markNeedsLayout();
       return;
     }
+  }
+
+  /// [model]'s caret (its primary head) as the last layout placed it, in
+  /// global coordinates; null when it isn't wholly in the viewport, its
+  /// line isn't laid out or no box is attached.
+  Rect? globalRectOfCaret(CodeModel model) {
+    final box = _box;
+    final g = _geometry;
+    if (box == null || g == null || !box.attached) return null;
+    final doc = model.doc;
+    final pos = doc.posAt(model.selection.primary.head.clamp(0, doc.length));
+    final local = caretInRows(_rows, g, pos.line, pos.column);
+    if (local == null || !insideView(local, g)) return null;
+    return Rect.fromPoints(
+      box.localToGlobal(local.topLeft),
+      box.localToGlobal(local.bottomRight),
+    );
   }
 
   /// The rows of lines [first] to [last] in view, in global coordinates;
@@ -288,6 +309,7 @@ final class ViewPlace {
       }
     }
     _state.pick(rows, geometry);
+    onLaidOut?.call();
   }
 
   /// The rows the last layout laid out.

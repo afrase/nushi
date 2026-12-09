@@ -20,6 +20,7 @@ import 'package:sumi/src/state/selection.dart';
 import 'package:sumi/src/state/state.dart';
 import 'package:sumi/src/text/document.dart';
 import 'package:sumi/src/text/pos.dart';
+import 'package:sumi/src/widget/caret_rect.dart';
 import 'package:sumi/src/widget/clipboard.dart';
 import 'package:sumi/src/widget/code_place.dart';
 import 'package:sumi/src/widget/view_place.dart';
@@ -75,6 +76,8 @@ class CodeTextController extends ChangeNotifier {
        ) {
     if (place != null) _place.restore(_model, place);
     _highlights = HighlightScheduler(_model, wake: _wake);
+    _caretRect = CaretRect(globalRectOfCaret);
+    _place.onLaidOut = _caretRect.laidOut;
     _clean = ValueNotifier(_model.isClean);
     _model
       ..addListener(_onUpdate)
@@ -94,6 +97,7 @@ class CodeTextController extends ChangeNotifier {
   final ViewPlace _place;
   final Duration _typingPause;
   late final HighlightScheduler _highlights;
+  late final CaretRect _caretRect;
   late final ValueNotifier<bool> _clean;
   final ValueNotifier<CodeUpdate?> _updates = ValueNotifier(null);
   final ValueNotifier<bool> _composing = ValueNotifier(false);
@@ -409,6 +413,18 @@ class CodeTextController extends ChangeNotifier {
     );
   }
 
+  /// The caret (the primary selection's head) in global coordinates, as
+  /// the last layout placed it; null when it isn't wholly in view or no
+  /// widget is attached. A host floats what belongs at the caret by it.
+  Rect? globalRectOfCaret() => _place.globalRectOfCaret(_model);
+
+  /// [globalRectOfCaret] as it changes: measured after each frame whose
+  /// layout could have moved it (an edit, a selection change, a scroll, a
+  /// resize), and only while someone listens, so a view nobody follows
+  /// pays nothing for it. A view moved in the window without a layout of
+  /// its own is not followed: its host asks [globalRectOfCaret] again.
+  ValueListenable<Rect?> get caretRect => _caretRect;
+
   /// Tests: true when no highlight window or whole pass is pending or in
   /// flight for the current version (B.7.2).
   @visibleForTesting
@@ -464,6 +480,7 @@ class CodeTextController extends ChangeNotifier {
       ..removeListener(_onUpdate)
       ..onLanded = null;
     _highlights.dispose();
+    _caretRect.dispose();
     _model.dispose();
     _updates.dispose();
     _clean.dispose();
