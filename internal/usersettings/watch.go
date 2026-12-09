@@ -3,6 +3,8 @@ package usersettings
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -136,10 +138,10 @@ func (f *File) Edit(changes []Change) (State, error) {
 // file that can't be read, or was set aside as damaged, has nothing to
 // move: the file's values stand alone, and the move is only marked.
 func (f *File) lookLocked(hold bool) {
-	text := f.read()
 	f.mu.Lock()
-	was := f.state
+	was := f.state // changed only under writing, held here
 	f.mu.Unlock()
+	text := f.read(was.Text)
 	if was.Version > 0 && sameText(text, was.Text) {
 		f.held = nil
 		return
@@ -162,7 +164,7 @@ func (f *File) lookLocked(hold bool) {
 	default:
 		moved = f.move(text.Values)
 		justMoved = moved
-		text = f.read()
+		text = f.read(Text{})
 	}
 	now := was
 	now.Text, now.Version = text, was.Version+1
@@ -205,8 +207,10 @@ func sameText(a, b Text) bool {
 
 // read is the file's text as Parse reads it: missing, or broken with an
 // Unreadable problem when it can't be read at all (a folder in its place,
-// too large, no permission), which keeps the last good values too.
-func (f *File) read() Text {
+// too large, no permission), which keeps the last good values too. A
+// text with last's sum is last, not parsed again: a look each second
+// costs a read and a sum.
+func (f *File) read(last Text) Text {
 	b, err := regularfile.Read(f.path, maxText)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -214,6 +218,10 @@ func (f *File) read() Text {
 	case err != nil:
 		return Text{Broken: true, Values: map[string]json.RawMessage{},
 			Problems: []Problem{{Kind: Unreadable, Reason: whyUnreadable(err)}}}
+	}
+	sum := sha256.Sum256(b)
+	if last.Sum != "" && hex.EncodeToString(sum[:]) == last.Sum {
+		return last
 	}
 	return Parse(b)
 }

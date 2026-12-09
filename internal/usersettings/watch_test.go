@@ -3,6 +3,7 @@ package usersettings
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -435,5 +436,25 @@ func TestAnEmptiedFileWaitsALook(t *testing.T) {
 	st, err := f.Edit([]Change{{ID: "vim.enable"}})
 	if err != nil || len(st.Values) != 0 || read(t, path) != "{}\n" {
 		t.Errorf("the last key reset: %v, %+v, %q", err, st.Values, read(t, path))
+	}
+}
+
+// A look at a file whose text hasn't changed doesn't parse it again: a
+// large file costs a read and a sum each second, not a parse.
+func TestALookAtAnUnchangedFileDoesntParse(t *testing.T) {
+	path := userFile(t)
+	var b strings.Builder
+	b.WriteString("{\n")
+	for i := range 5000 {
+		fmt.Fprintf(&b, "  \"mine.key%d\": [1, 2, 3, \"some text\"],\n", i)
+	}
+	b.WriteString("  \"vim.enable\": true\n}\n")
+	testcheck.Write(t, path, b.String())
+	f := Open(path, newOld())
+	if allocs := testing.AllocsPerRun(3, f.Look); allocs > 50 {
+		t.Errorf("a look at an unchanged file: %v allocations", allocs)
+	}
+	if st, _ := f.State(); st.Version != 1 || string(st.Values["vim.enable"]) != "true" {
+		t.Errorf("state %+v", st.Values)
 	}
 }
