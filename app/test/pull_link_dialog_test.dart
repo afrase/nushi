@@ -171,7 +171,7 @@ void main() {
     await tester.tap(buttonLabeled('Cancel'));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.tapAt(const Offset(4, 4));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(buttonLabeled('Linking…'), findsOne, reason: 'still open');
     held.complete(
       GetGitHubPullResponse(pull: GitHubPull(item: item(12, 'Linked'))),
