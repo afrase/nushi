@@ -22,7 +22,8 @@ import (
 //     (default, accept-edits, plan), kept per process: a reopened
 //     session starts from the defaults again; setting one is answered
 //     with all three and followed by config_option_update (and
-//     current_mode_update for a mode);
+//     current_mode_update for a mode), the answer and its updates sent
+//     together (agyState.order);
 //   - session/new is followed by available_commands_update and
 //     usage_update; a session's first prompt titles it (its first line);
 //   - session/load replays before it answers, each tool call once, in its
@@ -48,6 +49,13 @@ import (
 
 // agyState is what an agy process keeps beside the plain agent's.
 type agyState struct {
+	// order is held from an answer's options to its last update, so one
+	// set's updates never come after a later set's answer: each request
+	// is answered on a goroutine of its own, and a set's config_option_update
+	// sent after the next set's answer would put the chat back on the
+	// options before it, as no agent that reports its options in the order
+	// they changed does.
+	order    sync.Mutex
 	mu       sync.Mutex
 	options  map[string]map[string]string // by session, this process's
 	bares    map[string]bool              // sessions whose turn was cancelled mid-stream: its answer has no usage
@@ -186,6 +194,9 @@ var agyCommands = map[string]any{"sessionUpdate": "available_commands_update", "
 // the plain agent's, which is result; opened is the session the request
 // opened, if it did (session/new, load or fork).
 func (a *Agent) antigravityAnswer(f frame, opened string, result any) {
+	s := a.agy()
+	s.order.Lock()
+	defer s.order.Unlock()
 	var set struct{ SessionID, ConfigID, Value, ModeID string }
 	_ = json.Unmarshal(f.Params, &set)
 	var after []map[string]any
