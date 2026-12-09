@@ -33,7 +33,11 @@ void main() {
         .where((l) => !l.trimLeft().startsWith('//'))
         .join('\n');
     final read = jsonDecode(json) as Map<String, Object?>;
-    expect(read.keys, settingsList.map((s) => s.id));
+    expect(read.keys.toSet(), {for (final s in settingsList) s.id});
+    expect(
+      RegExp(r'^  // Terminal$', multiLine: true).allMatches(text),
+      hasLength(1),
+    );
     for (final s in settingsList) {
       expect(sameJson(read[s.id], s.defaultValue), isTrue, reason: s.id);
     }

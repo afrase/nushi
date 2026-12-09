@@ -87,7 +87,8 @@ bool sameJson(Object? a, Object? b) => switch ((a, b)) {
 
 /// The read-only text of Default settings (VS Code's
 /// `defaultSettings.json`): every setting at its default, under a
-/// comment of what it does, grouped by the page its row is on, so a line
+/// comment of what it does, grouped by the page its row is on (in the
+/// order the pages first come in the list), so a line
 /// can be copied into the file.
 String defaultSettingsText() {
   final out = StringBuffer(
@@ -95,8 +96,14 @@ String defaultSettingsText() {
     '// Copy a line into settings.json to change it there.\n'
     '{\n',
   );
+  // By page, in the order the pages first come in the list.
+  final pages = <String, List<SettingInfo>>{};
+  for (final s in settingsList) {
+    (pages[s.page] ??= []).add(s);
+  }
+  final sorted = [for (final l in pages.values) ...l];
   String? page;
-  for (final (i, s) in settingsList.indexed) {
+  for (final (i, s) in sorted.indexed) {
     if (s.page != page) {
       if (page != null) out.write('\n');
       page = s.page;
@@ -111,7 +118,7 @@ String defaultSettingsText() {
     if (s.minimum != null || s.maximum != null) {
       out.write('  // From ${_num(s.minimum)} to ${_num(s.maximum)}.\n');
     }
-    final comma = i == settingsList.length - 1 ? '' : ',';
+    final comma = i == sorted.length - 1 ? '' : ',';
     out.write('  ${jsonEncode(s.id)}: ${_pretty(s.defaultValue)}$comma\n');
   }
   out.write('}\n');
