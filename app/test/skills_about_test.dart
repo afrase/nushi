@@ -71,28 +71,84 @@ const _abouts = <String, Map<String, String>>{
   },
 };
 
-/// An agent's list: a skill of yours, one of the project's and, for an
-/// agent with its own, one of those, with [about] under the groups.
-ListSkillsResponse _list(String agent, Map<String, String> about) =>
-    ListSkillsResponse(
-      about: about.entries,
-      readsShared: agent != 'claude',
-      skills: [
-        for (final (name, source) in [
-          ('tidy-commits', 'user'),
-          ('release-notes', 'project'),
-          if (_abouts[agent]!.containsKey('system')) ('planner', 'system'),
-        ])
-          Skill(
-            name: name,
-            description: 'Does $name the way the team likes.',
-            source: source,
-            path: '$_home/app/.$agent/skills/$name',
-            state: 'on',
-            tokens: 12,
-          ),
-      ],
-    );
+/// The project's line where the reader's words changed, for an invented
+/// folder: (name, agent, the line before, the line after, whether the
+/// project's folder is a link, so the group lists none).
+const _changed = [
+  (
+    'claude_linked_root',
+    'claude',
+    'None in this folder.',
+    'In this folder only: .claude/skills.',
+    true,
+  ),
+  (
+    'claude_home',
+    'claude',
+    'In this folder: .claude/skills here and in the folders above it.',
+    'In this folder: .claude/skills in the folders above it.',
+    false,
+  ),
+  (
+    'codex_linked',
+    'codex',
+    'None in this folder.',
+    'In this folder only: .codex/skills.',
+    true,
+  ),
+  (
+    'ante_linked',
+    'ante',
+    'In this folder only: Claude’s .claude/skills.',
+    'In this folder only: .ante/skills and Claude’s .claude/skills.',
+    false,
+  ),
+  (
+    'omp_root',
+    'omp',
+    'In this folder: .omp/skills, Claude’s .claude/skills and .agent/skills '
+        'here and above it, up to the repository’s root; .codex/skills here '
+        'only.',
+    'In this folder only: .omp/skills, Claude’s .claude/skills, '
+        '.agent/skills and .codex/skills.',
+    false,
+  ),
+  (
+    'antigravity_root',
+    'antigravity',
+    'In this folder: .agent/skills, _agents/skills and _agent/skills, here '
+        'and in the folders above it, up to the repository’s root.',
+    'In this folder only: .agent/skills, _agents/skills and _agent/skills.',
+    false,
+  ),
+];
+
+/// An agent's list: a skill of yours, one of the project's (none with
+/// [linked], whose root Nushi doesn't list) and, for an agent with its
+/// own, one of those, with [about] under the groups.
+ListSkillsResponse _list(
+  String agent,
+  Map<String, String> about, {
+  bool linked = false,
+}) => ListSkillsResponse(
+  about: about.entries,
+  readsShared: agent != 'claude',
+  skills: [
+    for (final (name, source) in [
+      ('tidy-commits', 'user'),
+      if (!linked) ('release-notes', 'project'),
+      if (_abouts[agent]!.containsKey('system')) ('planner', 'system'),
+    ])
+      Skill(
+        name: name,
+        description: 'Does $name the way the team likes.',
+        source: source,
+        path: '$_home/app/.$agent/skills/$name',
+        state: 'on',
+        tokens: 12,
+      ),
+  ],
+);
 
 Future<Daemon> _show(
   WidgetTester tester,
@@ -100,16 +156,18 @@ Future<Daemon> _show(
   Map<String, String> about, {
   Size size = const Size(1000, 860),
   Tokens tokens = Tokens.dark,
+  bool linked = false,
+  String folder = '$_home/app',
 }) async {
   final fake = FakeDaemon([])
     ..answer = (input) =>
-        input is ListSkillsRequest ? _list(agent, about) : null;
+        input is ListSkillsRequest ? _list(agent, about, linked: linked) : null;
   final d = await fake.connect(tester);
   d.skillsAgent = agent;
   viewport(tester, size);
   await tester.pumpWidget(
     themed(
-      SkillsView(daemon: d, folder: '$_home/app'),
+      SkillsView(daemon: d, folder: folder),
       tokens: tokens,
       banner: false,
     ),
@@ -186,6 +244,30 @@ void main() {
           );
           expectTextInside(tester, width);
           await render(tester, find.byType(MaterialApp), name);
+          await closeView(tester, d);
+        });
+      }
+    }
+  }
+
+  // Where a reader's words changed (a linked project folder, your home
+  // folder, a repository's root): the daemon's line before and after.
+  for (final (name, agent, before, after, linked) in _changed) {
+    for (final (phase, project) in [('before', before), ('after', after)]) {
+      for (final width in [1700.0, 720.0]) {
+        final file = 'skills_about_${name}_${phase}_${width.toInt()}';
+        renderTest('render: $file', (tester) async {
+          final d = await _show(
+            tester,
+            agent,
+            {..._abouts[agent]!, 'project': project},
+            size: Size(width, 860),
+            linked: linked,
+            folder: name == 'claude_home' ? _home : '$_home/app',
+          );
+          expect(find.text(project), findsOne);
+          expectTextInside(tester, width);
+          await render(tester, find.byType(MaterialApp), file);
           await closeView(tester, d);
         });
       }
