@@ -126,6 +126,35 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a pick in a quote typed before a brace or a comment keeps '
+      'them', (tester) async {
+    final fake = settingsFake()..settingsText = '{}\n';
+    final d = await _open(tester, fake: fake, line: 0, column: 1);
+    await _type(tester, '"vim');
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(jsonText(d), '{"vim.enable": false}\n');
+    await closeView(tester, d);
+
+    final value = settingsFake()
+      ..settingsText = '{"chats.copySelectionAs": }\n';
+    final e = await _open(tester, fake: value, line: 0, column: 26);
+    await _type(tester, '"');
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(jsonText(e), '{"chats.copySelectionAs": "markdown"}\n');
+    await closeView(tester, e);
+
+    final comment = settingsFake()..settingsText = '{\n  // later\n}\n';
+    final f = await _open(tester, fake: comment, line: 1, column: 2);
+    await _type(tester, '"slaft');
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(
+      jsonText(f),
+      '{\n  "chats.sleepAfterMinutes": 30// later\n}\n',
+      reason: 'the comment stays',
+    );
+    await closeView(tester, f);
+  }, variant: onMac);
+
   testWidgets('Tab picks too; an enum opens its values; ↑ ↓ go round; the '
       "comma when a key follows; Tab leaves the default's place", (
     tester,

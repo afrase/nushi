@@ -47,11 +47,16 @@ typedef JsonToken = ({JsonTokenKind kind, int start, int end, bool open});
 /// The tokens of a [JsonText] from [pos] on, one at a time and read
 /// tolerantly: a string ends at its closing quote, or unclosed at its
 /// line's end; a comment unclosed at the text's end; anything else that
-/// isn't punctuation or space is a word.
+/// isn't punctuation or space is a word. An unclosed string holding the
+/// [caret] ends at the caret and the name's letters after it, not over
+/// what follows on its line (a `}`, a comment): the editor doesn't close
+/// a quote as it's typed, as VS Code's does, so what follows is the
+/// user's and a pick must leave it.
 final class JsonLexer {
-  new(this.text, this.pos);
+  new(this.text, this.pos, {required this.caret});
 
   final JsonText text;
+  final int caret;
 
   /// Where the next token is looked for.
   int pos;
@@ -123,7 +128,8 @@ final class JsonLexer {
   }
 
   /// Where the string opening at [i] ends: past its closing quote, else
-  /// at its line's end.
+  /// at its line's end, or at the caret and the name after it when it
+  /// holds the caret.
   int _stringEnd(int i) {
     final n = text.length;
     var j = i + 1;
@@ -134,7 +140,13 @@ final class JsonLexer {
       // An escape takes the next unit, but never a line's break.
       j += d == 0x5c && j + 1 < n && !_lineBreak(_unit(j + 1)) ? 2 : 1;
     }
-    return min(j, n);
+    final stop = min(j, n);
+    if (caret <= i || caret > stop) return stop;
+    var k = caret;
+    while (k < stop && _nameUnit(_unit(k))) {
+      k++;
+    }
+    return k;
   }
 
   bool _endsWord(int i) {
@@ -148,6 +160,17 @@ final class JsonLexer {
   static bool _space(int c) => c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0d;
 
   static bool _lineBreak(int c) => c == 0x0a || c == 0x0d;
+
+  /// A setting name's units: ASCII letters and digits, `.`, `_`, `$` and
+  /// `-`.
+  static bool _nameUnit(int c) =>
+      (c >= 0x30 && c <= 0x39) ||
+      (c >= 0x41 && c <= 0x5a) ||
+      (c >= 0x61 && c <= 0x7a) ||
+      c == 0x2e ||
+      c == 0x5f ||
+      c == 0x24 ||
+      c == 0x2d;
 
   static const Map<int, JsonTokenKind> _punct = {
     0x7b: JsonTokenKind.open,

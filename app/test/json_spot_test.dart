@@ -153,6 +153,26 @@ void main() {
     expect(after.typed, '"edit"');
   });
 
+  test('an unclosed string ends at the caret and the name after it, '
+      'never over what follows on its line', () {
+    for (final (marked, replaced, comma) in [
+      ('{"vim|}', '"vim', false),
+      ('{"vim.enable": true, "slaft|}', '"slaft', false),
+      ('{"chats.copySelectionAs": "|}', '"', false),
+      ('{\n  "slaft| // later\n}', '"slaft', false),
+      ('{\n  "sl|aft // later\n  "b": 1\n}', '"slaft', true),
+      ('{\n  "te|rminal.font-size_\$x}\n', '"terminal.font-size_\$x', false),
+    ]) {
+      final s = _at(marked);
+      final text = marked.replaceFirst('|', '');
+      expect(text.substring(s.start, s.end), replaced, reason: marked);
+      expect(s.commaAfter, comma, reason: marked);
+      expect(s.inString, isTrue, reason: marked);
+    }
+    expect(_at('{"vim|}').place, JsonPlace.key);
+    expect(_at('{"chats.copySelectionAs": "|}').place, JsonPlace.value);
+  });
+
   test("the object's other keys, before and after the caret", () {
     final s = _at(
       '{\n  "a": 1,\n  "|",\n  "b": {"inner": 2},\n  /* "c": 3 */\n  "d": [1]\n}',
@@ -216,6 +236,8 @@ void main() {
         text = text.replaceRange(from, from, units[r.nextInt(units.length)]);
       }
       reader.edited(from);
+      // A whole read now and then, as the list opening at a key makes.
+      if (i % 7 == 0) reader.spotAt(JsonText.of(text), caret, keys: true);
       final kept = reader.spotAt(JsonText.of(text), caret);
       final fresh = jsonSpotAt(text, caret);
       final why = 'step $i, caret $caret in ${text.replaceAll('\n', r'\n')}';

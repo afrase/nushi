@@ -54,8 +54,8 @@ final class JsonSpot {
   final JsonPlace place;
 
   /// What an accepted completion replaces: the whole token the caret is
-  /// in (a string with both its quotes, closed or not), else nothing at
-  /// the caret.
+  /// in (a string with both its quotes; an unclosed one up to the caret
+  /// and the name's letters after it), else nothing at the caret.
   final int start;
   final int end;
 
@@ -200,7 +200,7 @@ final class JsonReader {
     final line = text.lineStart(caret);
     final m = keys ? null : _before(caret);
     final stack = [for (final f in m?.stack ?? const <_Frame>[]) f.copy()];
-    final lexer = JsonLexer(text, m?.at ?? 0);
+    final lexer = JsonLexer(text, m?.at ?? 0, caret: caret);
     var last = lexer.pos;
     var lineKept = false;
     var count = 0;
@@ -226,10 +226,12 @@ final class JsonReader {
     }
 
     for (var t = lexer.next(); t != null; t = lexer.next()) {
+      // Only before the caret's line: what comes after it is read as
+      // this caret has it (an unclosed string holding it ends there).
       if (!lineKept && t.end >= line) {
         lineKept = true;
         _marks[last] = _markOf(last, line, stack);
-      } else if (++count % every == 0) {
+      } else if (!lineKept && ++count % every == 0) {
         _marks[last] = _markOf(last, last, stack);
       }
       if (!snapped) {
