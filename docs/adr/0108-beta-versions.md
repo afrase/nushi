@@ -4,6 +4,8 @@ Status: accepted, 2026-11-11.
 
 Amended by [0109](0109-update-runs-homebrew.md): the toast's Update upgrades the cask the app came from; Copy is its fallback.
 
+Amended by [0166](0166-settings-in-one-json-file.md), 2026-12-09: the settings file, `User/settings.json`, keeps every key, known or not, as written, so a beta's new setting survives the release's edits there. The two old files still behave as the 2026-11-22 amendment says, and each change is also copied into them, so the release before the settings file reads its settings after going back; the daemon's mark of its one-time move into the file is dropped by such a release's next write, and the move runs again, for the keys the file lacks.
+
 Amended 2026-12-08: betas are tagged on `main`. A change merges into `main` and is tried from there; accepted, the release is tagged on `main`; dropped, it is reverted there. While `main` is ahead of the latest release, a fix for that release is made on a branch from its tag and released from that branch. A pull request held open for a whole beta gathered a week of stacked changes, confused what was merged, and left an outside pull request with an old `main` to rebase on; the cost named under Alternatives (a revert, and a fix needing a branch) is the smaller one. The decision below, "A beta is cut from its change's branch", no longer holds.
 
 ## Context

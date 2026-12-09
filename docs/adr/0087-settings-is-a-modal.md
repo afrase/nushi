@@ -24,3 +24,6 @@ ADR 0053 made Settings a view in the chat's place, so its pages had room. With t
 - **The nav is grouped**: App (General, Appearance, Terminal), Agents (Agents, MCP servers, Skills, Chat history), Connections (GitHub, Jira, Remote access), then Logs & advanced set apart. A connection with an account that works (a GitHub host signed in, a Jira site whose token Jira took) has a solid dot in the done color. Opening Settings asks nothing for it: the dot is what this launch already knows (a GitHub view's listing of the hosts, Settings › Jira's check of each site), and each page moves it as it finds otherwise, so a token Jira turns down loses its dot.
 - The direction picked of three mocked ("Tidy modal", picked as "it's easier and looks good"); the other two, one searchable page and Settings in the main area, were larger changes, the second undoing this ADR.
 
+
+## Amendment (2026-12-09): Open in…, and rows that follow the file
+By [0166](0166-settings-in-one-json-file.md): each page whose rows the settings file keeps (General, Appearance, Terminal, Chat history, GitHub, Logs & advanced) has **Open in…** among its title's actions, which opens `User/settings.json` in the user's editor or shows it in Finder. The daemon's rows no longer wait for the next open to see a change made elsewhere: Settings asks again whenever the file changes, a hand edit included.

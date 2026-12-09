@@ -202,6 +202,7 @@ Nushi's words, defined once. The UI, the code and the docs use them; a new user-
 | Term | Meaning | Code | ADR |
 |---|---|---|---|
 | **Data folder** | `~/Library/Application Support/Nushi` (on Linux `$XDG_DATA_HOME/nushi`, else `~/.local/share/nushi`): socket, token, state, copies, logs. | `NUSHI_DATA`, `AppInstall.dataFolder` | 0101, 0104 |
+| **Settings file** | `User/settings.json` in the data folder: the settings with a row in Settings, JSON with comments, only what was changed, as VS Code's user settings. Settings › Open in… opens it; the daemon alone writes it, a key at a time. | `internal/usersettings` (`list.json`, the one list of settings), `SettingsFileLink`, `WatchSettings`, `EditSettings` | 0166 |
 | **Start at login** | A launch agent that opens the daemon at login. | `login_item.dart` | 0036 |
 | **Logs** | `nushid.log` and `app.log`; Settings › Logs & advanced. | `internal/logs` | 0038 |
 | **Usage** | What the agents' turns used: spend (what the agent reports; on a subscription what the API would charge), tokens in and out, cached tokens (what the agent read back from its cache, counted apart from the tokens) and turns, by day, agent, model and project, the costliest chats, and the account limits an agent reports (Claude's 5-hour and weekly ones, as last seen). Settings › Usage, the Mac's only; counted from the first turn kept. | `features/usage`, `internal/database`, `GetUsage`, `usage_page.dart`, `usageRange` | 0136 |

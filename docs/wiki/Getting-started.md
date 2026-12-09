@@ -128,6 +128,20 @@ You can still type while the agent works. ⏎ queues your message until the agen
 - Some folders bring code that runs when an agent starts there, such as hooks, MCP servers (programs that give the agent extra tools) or extensions. Nushi lists that code on a trust card first. Click **Start anyway** only if you trust it.
 - Pi and PiG have no permission prompts. Their tools run without asking.
 
+## Edit your settings as a file
+
+Your settings are also a file, `settings.json`, as in VS Code. It holds only what you changed, and you can add comments. Change a setting in Settings and the file changes; save the file and Nushi applies it at once.
+
+1. Open **Settings** and click **Open in…** at the top of the page.
+2. Click **Your editor**. The file opens in your text editor.
+3. Change a value, for example `"terminal.fontSize": 14`, and save.
+
+To copy your settings to another computer, use **Open in… › Show in Finder** and copy the file into the same folder there, or link it from your dotfiles. The file holds no account, token or allowed site.
+
+If you save a mistake, such as a missing comma, a notice says **settings.json has an error on line 4, so the last good settings are used**. Click **Open file** and fix that line. Until then Settings doesn't change the file, and says so. A value Nushi can't use, such as a font size of 40, uses its default until you fix it; a key Nushi doesn't know is kept as you wrote it.
+
+The file is `User/settings.json` in Nushi's data folder. The phone doesn't use it.
+
 ## If Nushi can't read one of its files
 
 Nushi keeps your settings, drafts, review comments and comment drafts in files in its data folder (`~/Library/Application Support/Nushi`, on Linux `~/.local/share/nushi`). If one of them can't be read when Nushi starts, a red notice at the top of the window says so, once, and nothing in the file is lost.

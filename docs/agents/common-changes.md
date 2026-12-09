@@ -10,15 +10,18 @@ Add the rpc and its messages to `proto/nushi/v1/nushi.proto` (additive only, ADR
 - A call only the Mac may make goes in `macOnly` in `api.go`.
 - Teach `FakeDaemon` (`app/test/fake_daemon.dart`) its answer when tests need it.
 
-## A daemon setting
+## A setting
 
-A field in `Settings` in the proto (`optional`, so SetSettings leaves it when not given), its key in the `settings` struct of `internal/store/settings.go` (`settings.json`), carried through `GetSettings`/`SetSettings`; its row in the matching `app/lib/settings/settings_*.dart` page, which reads the `DaemonSettings` Settings hands it (`daemon_settings.dart`: its `value`, null until the daemon said, and `change`).
+A setting with a row in Settings lives in the settings file, `User/settings.json` (ADR 0166): one entry in `internal/usersettings/list.json` (its dotted id in lower camel case, grouped by its page or group, its type, default, bounds, a line of what it does in the glossary's words, its row, the program that applies it and its key in that program's old file), plus its row. The Go and Dart tests check the list against both sides, so either alone fails.
+
+- **One the app applies**: a `Pref` in `app/lib/settings/settings.dart` (as an app preference, below), named in `appFileSettings` (`file_settings.dart`), with converters only when the file's shape isn't `app.json`'s. Its row changes the pref; the link writes it into the file and the file's changes come back to it.
+- **One the daemon applies** (it needs it while the app is quit): its id's constant and getter in `internal/usersettings/daemon.go`, its key in the `settings` struct of `internal/store/settings.go` (the old file's copy), its field in the proto's `Settings` (`optional`), carried through `GetSettings`/`SetSettings` for an older app, its entry in `daemonFileSettings`, and its row in the matching `app/lib/settings/settings_*.dart` page, which reads the `DaemonSettings` Settings hands it. What a change calls for goes in `internal/daemon/wiring.go`'s `settingsChanged`.
 
 ## An app preference
 
-A `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `_set`, `_list`, `_places`, `_enum`, `_jsonMap`, `_byChat`) or its own read (one that never throws on a wrong type), with a doc comment of its own; it saves itself.
+What the app remembers that is no setting (kept state, a menu's or a pane's option): a `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `_set`, `_list`, `_places`, `_enum`, `_jsonMap`, `_byChat`) or its own read (one that never throws on a wrong type), with a doc comment of its own; it saves itself in `app.json`.
 
-- Every pref goes in `allPrefs` (a test counts them), which only tests read (the wrong-type test goes through it).
+- Every pref goes in `allPrefs` (a test counts them), which only tests read (the wrong-type test goes through it), and in `file_settings_test.dart`'s `_notInTheFile` with its reason, or in `appFileSettings`.
 - One kept by chat also goes in `chatPrefs`, so a deleted chat is forgotten there (a test checks the two agree).
 - Tests start each with the prefs as at launch (`resetAppSettings` in `flutter_test_config.dart`).
 

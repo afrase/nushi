@@ -34,7 +34,7 @@ Plans are [GitHub issues](https://github.com/afrase/nushi/issues), decisions to 
 | do any UI work | [`docs/design.md`](docs/design.md), then [`docs/agents/conventions.md`](docs/agents/conventions.md)'s Dart and the UI |
 | add a view | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s A view |
 | add an API call | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s An API call |
-| add a daemon setting | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s A daemon setting |
+| add a setting | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s A setting |
 | add an app preference | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s An app preference |
 | add an agent kind | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s An agent kind |
 | write Go or Dart, or a comment | [`docs/agents/conventions.md`](docs/agents/conventions.md) |

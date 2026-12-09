@@ -1,6 +1,6 @@
 # 0166. Settings in one JSON file, the VS Code way
 
-Status: accepted, 2026-12-09. Amends 0004, 0053, 0087, 0108 and 0146.
+Status: accepted, 2026-12-09. Amends 0004, 0087 and 0108.
 
 ## Context
 Nushi's settings were split: the app kept its rows' values in `app.json`, beside pane widths, chat ids and every other kept thing, and the daemon kept five in its own `settings.json`. Neither file could be edited by hand while Nushi ran (the app wrote its launch snapshot over a hand edit; the daemon saw one at its next start and dropped keys it didn't know), neither kept comments, and both replaced a linked file with a plain one, which breaks a file kept in dotfiles. The owner asked for VS Code's way: "We should just follow how vscode works." VS Code keeps the user's settings in `User/settings.json`, JSON with comments, holding only what was changed; its Settings editor and the file are two views of one thing, the file is watched, and a row's change edits one value in the text.
