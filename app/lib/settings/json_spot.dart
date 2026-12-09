@@ -111,12 +111,16 @@ final class _Frame {
   final bool object;
   _S state = _S.expectKey;
   String key = '';
+
+  /// Where the last key read ends.
+  int keyEnd = -1;
   final Set<String> keys = {};
 
   /// This frame's place without its keys: what a kept reading holds.
   _Frame copy() => _Frame(object: object)
     ..state = state
-    ..key = key;
+    ..key = key
+    ..keyEnd = keyEnd;
 }
 
 enum _S { expectKey, afterKey, expectValue, afterValue }
@@ -213,6 +217,7 @@ final class JsonReader {
     _Frame? frame;
     var state = _S.expectKey;
     var key = '';
+    var keyEnd = -1;
     var top = false;
     var end = caret;
     JsonToken? after; // the first token after the replaced range
@@ -221,6 +226,7 @@ final class JsonReader {
       frame = stack.isEmpty ? null : stack.last;
       state = frame?.state ?? _S.expectKey;
       key = frame?.key ?? '';
+      keyEnd = frame?.keyEnd ?? -1;
       top = stack.length == 1;
       end = own?.end ?? caret;
     }
@@ -272,6 +278,11 @@ final class JsonReader {
     final start = own?.start ?? caret;
     final inString = own?.kind == JsonTokenKind.string;
     final typed = text.slice(start, caret);
+    // A string on a later line than a key still waiting for its colon
+    // starts a property of its own, as VS Code's parser reads it.
+    if (state == _S.afterKey && text.lineStart(start) > keyEnd) {
+      state = _S.expectKey;
+    }
     switch (state) {
       case _S.expectKey || _S.afterValue:
         return JsonSpot(
@@ -336,6 +347,7 @@ void _step(
       if (top.object && top.state != _S.expectValue) {
         top
           ..key = own ? '' : _unquote(text.slice(t.start, t.end))
+          ..keyEnd = t.end
           ..state = _S.afterKey;
         if (keys && !own) top.keys.add(top.key);
       } else {

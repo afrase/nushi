@@ -114,6 +114,20 @@ void main() {
       key: '',
       comma: false,
     ),
+    'a key on the line after a key with no colon': (
+      text: '{\n  "a\n  "sl|\n}',
+      place: JsonPlace.key,
+      typed: '"sl',
+      key: 'sl',
+      comma: false,
+    ),
+    'a blank line after a key with no colon': (
+      text: '{\n  "a"\n  |\n}',
+      place: JsonPlace.key,
+      typed: '',
+      key: '',
+      comma: false,
+    ),
     'before the top object': (
       text: '// mine\n|{\n}',
       place: JsonPlace.none,
