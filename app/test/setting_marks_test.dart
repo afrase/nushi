@@ -8,10 +8,12 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/settings_list.dart';
 import 'package:nushi/settings/setting_mark.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_rows.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
 import 'settings_harness.dart';
+import 'settings_json_harness.dart';
 import 'shown_source.dart' show flushWork;
 
 /// The pages whose rows the file keeps.
@@ -135,6 +137,39 @@ void main() {
       find.byKey(const ValueKey('setting-changed appearance.theme')),
       findsOneWidget,
     );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a long label at 720: its row keeps its height and its '
+      'switch its place as Changed comes and goes', (tester) async {
+    final fake = settingsFake();
+    final d = await jsonApp(tester, fake, size: const Size(720, 1000));
+    final row = find.ancestor(
+      of: find.text('Open local links in built-in browser'),
+      matching: find.byType(SettingsRow),
+    );
+    final control = find.descendant(
+      of: row,
+      matching: find.byType(SettingsSwitch),
+    );
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    final (rowAt, at) = (tester.getRect(row), tester.getRect(control));
+    await tester.tap(control);
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(fake.settingsValues['chats.openLocalLinksInBrowser'], 'false');
+    expect(
+      find.byKey(
+        const ValueKey('setting-changed chats.openLocalLinksInBrowser'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.getRect(control), at, reason: "a control doesn't move");
+    expect(tester.getRect(row), rowAt);
+    linksInBrowserTab.value = true;
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
     await closeView(tester, d);
   }, variant: onMac);
 }

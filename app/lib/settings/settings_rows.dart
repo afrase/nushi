@@ -397,23 +397,24 @@ class SettingsRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (changed == null)
+        if (more == null)
           name
         else
-          // The pill after the label, or under it where the words'
-          // column is too narrow for both (a wide control beside them).
-          Wrap(
+          // The pill after the label, its room kept while it's away, so
+          // the label wraps alike with it and without it (a long label in
+          // a narrow window) and the row keeps its height as it comes and
+          // goes: the control beside it never moves as it's pressed.
+          Row(
+            mainAxisSize: MainAxisSize.min,
             spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              name,
+              Flexible(child: name),
               // As tall as the label's line, the pill reaching into the
-              // row's padding: the row keeps its height as it comes and
-              // goes (a reset), so nothing in it moves.
+              // row's padding.
               Align(
                 widthFactor: 1,
                 heightFactor: 14 / NotePill.height,
-                child: changed,
+                child: changed ?? const _ChangedRoom(),
               ),
             ],
           ),
@@ -546,6 +547,20 @@ class _SettingsSwitchState extends State<SettingsSwitch> {
         _ when running => null,
         final run => (on) => _runner.run(context, () => run(on: on)),
       },
+    ),
+  );
+}
+
+/// The room of a row's Changed pill while it's away: the same pill,
+/// unseen and unread.
+class _ChangedRoom extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => const ExcludeSemantics(
+    child: Visibility.maintain(
+      visible: false,
+      child: NotePill('Changed', tone: NoteTone.accent),
     ),
   );
 }
