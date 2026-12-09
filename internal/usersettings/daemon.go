@@ -26,7 +26,9 @@ const (
 // settings file reads, after a downgrade, and what the daemon uses when
 // the settings file is broken from its start. Moved says the move of its
 // values into the settings file was made; a downgraded release's write
-// drops the mark, so the move runs again after it. Copied is the five
+// drops the mark, so the move runs again after it. Its error says the
+// old file's values aren't the user's: it can't be read, or it was
+// damaged and set aside, so it reads as the defaults. Copied is the five
 // values the old file last held in step with the settings file (nil:
 // never recorded), kept where such a release never writes: after its
 // writes, the values that differ from it are what it changed.
@@ -37,7 +39,7 @@ type Old interface {
 	TranscriptDays() int
 	CheckUpdates() bool
 	ChangeSettings(model.SettingsChange) error
-	Moved() bool
+	Moved() (bool, error)
 	SetMoved() error
 	Copied() map[string]json.RawMessage
 	SetCopied(map[string]json.RawMessage) error
@@ -84,6 +86,18 @@ func (f *File) move() bool {
 		slog.Warn("recording the daemon's settings moved", "err", err)
 		return false
 	}
+	if err := f.old.SetMoved(); err != nil {
+		slog.Warn("marking the daemon's settings moved", "err", err)
+		return false
+	}
+	return true
+}
+
+// mark marks the move made without moving anything, for an old file
+// whose values aren't the user's (Old.Moved's error): the settings
+// file's values are then copied over it (copyToOld). False when the old
+// file can't be written, as when it can't be read: it is left as it is.
+func (f *File) mark() bool {
 	if err := f.old.SetMoved(); err != nil {
 		slog.Warn("marking the daemon's settings moved", "err", err)
 		return false

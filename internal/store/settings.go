@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -57,14 +58,15 @@ func (s *Store) loadSettingsLocked() (settings, error) {
 		return *set, nil
 	}
 	var set settings
-	if _, err := readJSON(filepath.Join(s.dir, "settings.json"), &set); err != nil {
+	_, aside, err := readJSONAside(filepath.Join(s.dir, "settings.json"), &set)
+	if err != nil {
 		if s.setErr == nil || s.setErr.Error() != err.Error() {
 			slog.Warn("reading settings.json", "err", err)
 		}
 		s.setErr = err
 		return settings{}, err
 	}
-	s.setErr = nil
+	s.setErr, s.setAside = nil, aside
 	s.set.Store(&set)
 	return set, nil
 }
@@ -85,6 +87,7 @@ func (s *Store) changeSettings(change func(*settings)) error {
 		return err
 	}
 	s.set.Store(&set)
+	s.setAside = false
 	return nil
 }
 
@@ -160,9 +163,23 @@ func (s *Store) CheckUpdates() bool {
 	return on == nil || *on
 }
 
+// errSetAside says a file was damaged and set aside, so it read as empty:
+// what it held isn't known.
+var errSetAside = errors.New("it was damaged and set aside")
+
 // Moved says the changed settings were moved into the settings file
-// (usersettings.Old).
-func (s *Store) Moved() bool { return s.current().MovedToUser }
+// (usersettings.Old); an error when settings.json can't be read, or was
+// set aside as damaged and not written since, so its values aren't the
+// user's.
+func (s *Store) Moved() (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	set, err := s.loadSettingsLocked()
+	if err == nil && s.setAside {
+		err = fmt.Errorf("settings.json: %w", errSetAside)
+	}
+	return set.MovedToUser, err
+}
 
 // SetMoved marks the settings moved into the settings file.
 func (s *Store) SetMoved() error {

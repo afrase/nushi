@@ -130,7 +130,9 @@ func (f *File) Edit(changes []Change) (State, error) {
 // changes nothing, and a text newly broken counts only once the next
 // look reads it the same (held). Until the move is made, a good read tries it first;
 // while it is refused, the old file's values are laid over the file's
-// and the old file is left as it is, so nothing of it is lost.
+// and the old file is left as it is, so nothing of it is lost. An old
+// file that can't be read, or was set aside as damaged, has nothing to
+// move: the file's values stand alone, and the move is only marked.
 func (f *File) lookLocked() {
 	text := f.read()
 	f.mu.Lock()
@@ -145,8 +147,16 @@ func (f *File) lookLocked() {
 		return
 	}
 	f.held = nil
-	moved, justMoved := f.old.Moved(), false
-	if !moved && !text.Broken {
+	moved, oldErr := f.old.Moved()
+	justMoved := false
+	switch {
+	case moved || text.Broken:
+	case oldErr != nil:
+		// The old file's values aren't the user's: nothing of it is
+		// moved, the file's values stand alone.
+		moved = f.mark()
+		justMoved = moved
+	default:
 		moved = f.move()
 		justMoved = moved
 		text = f.read()
@@ -154,7 +164,7 @@ func (f *File) lookLocked() {
 	now := was
 	now.Text, now.Version = text, was.Version+1
 	switch {
-	case !text.Broken && moved:
+	case !text.Broken && (moved || oldErr != nil):
 		now.Values, now.Read = text.Values, true
 	case !text.Broken:
 		now.Values, now.Read = f.laid(text), true

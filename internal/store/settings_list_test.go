@@ -85,7 +85,7 @@ func TestMoveFromAStableDataFolder(t *testing.T) {
 	}
 	testcheck.Write(t, user, "{\n  // shorter\n  \"chats.sleepAfterMinutes\": 15\n}\n")
 	f.Look()
-	if s := New(dir); s.SleepAfter() != 15*time.Minute || s.DebugLog() || !s.KeepTranscripts() || !s.Moved() {
+	if s := New(dir); s.SleepAfter() != 15*time.Minute || s.DebugLog() || !s.KeepTranscripts() || !marked(s) {
 		t.Errorf("the old file after a hand edit: %v %v %v", s.SleepAfter(), s.DebugLog(), s.KeepTranscripts())
 	}
 	// Started again: nothing moves twice.
@@ -101,7 +101,57 @@ func TestMoveFromAStableDataFolder(t *testing.T) {
 	if b, _ := os.ReadFile(user); string(b) != "{\n  // shorter\n  \"chats.sleepAfterMinutes\": 90,\n  \"logs.debugLines\": true\n}\n" {
 		t.Errorf("after the stable release's write: %q", b)
 	}
-	if f.SleepAfter() != 90*time.Minute || !f.DebugLog() || !f.KeepTranscripts() || !New(dir).Moved() {
+	if f.SleepAfter() != 90*time.Minute || !f.DebugLog() || !f.KeepTranscripts() || !marked(New(dir)) {
 		t.Error("the settings in force after going back and forth")
 	}
+}
+
+// mine is a settings file after the move of {sleepAfterMinutes: 60,
+// debugLog: true} and a hand edit (invented values).
+const mine = "{\n  // mine\n  \"chats.sleepAfterMinutes\": 60,\n  \"logs.debugLines\": true,\n  \"vim.enable\": true\n}\n"
+
+// movedFolder is a data folder whose old settings.json has been moved
+// into User/settings.json, which then got a hand edit: the folder, and
+// the settings file's path.
+func movedFolder(t *testing.T) (dir, user string) {
+	t.Helper()
+	dir = t.TempDir()
+	testcheck.Write(t, filepath.Join(dir, "settings.json"), `{"sleepAfterMinutes": 60, "debugLog": true}`)
+	user = filepath.Join(dir, "User", "settings.json")
+	usersettings.Open(user, New(dir))
+	testcheck.Write(t, user, mine)
+	usersettings.Open(user, New(dir))
+	if !marked(New(dir)) {
+		t.Fatal("not moved")
+	}
+	return dir, user
+}
+
+// An old settings.json damaged and set aside isn't read as a downgrade
+// that reset every setting: the settings file keeps its values, and the
+// old file is written again from them, marked.
+func TestADamagedOldFileResetsNothing(t *testing.T) {
+	dir, user := movedFolder(t)
+	old := filepath.Join(dir, "settings.json")
+	testcheck.Write(t, old, `{"sleepAfterMinutes": 6`)
+	f := usersettings.Open(user, New(dir))
+	if b, _ := os.ReadFile(user); string(b) != mine {
+		t.Errorf("the settings file: %q", b)
+	}
+	if f.SleepAfter() != time.Hour || !f.DebugLog() {
+		t.Errorf("in force: %v %v", f.SleepAfter(), f.DebugLog())
+	}
+	if s := New(dir); s.SleepAfter() != time.Hour || !s.DebugLog() || !marked(s) {
+		t.Errorf("the old file written again: %v %v, moved %v", s.SleepAfter(), s.DebugLog(), marked(s))
+	}
+	usersettings.Open(user, New(dir))
+	if b, _ := os.ReadFile(user); string(b) != mine {
+		t.Errorf("the next start: %q", b)
+	}
+}
+
+// marked says the store's settings.json has the move's mark, read well.
+func marked(s *Store) bool {
+	m, err := s.Moved()
+	return m && err == nil
 }

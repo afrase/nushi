@@ -32,7 +32,7 @@ func (o *oldFile) DebugLog() bool            { o.mu.Lock(); defer o.mu.Unlock();
 func (o *oldFile) KeepTranscripts() bool     { o.mu.Lock(); defer o.mu.Unlock(); return !o.drop }
 func (o *oldFile) TranscriptDays() int       { o.mu.Lock(); defer o.mu.Unlock(); return o.days }
 func (o *oldFile) CheckUpdates() bool        { o.mu.Lock(); defer o.mu.Unlock(); return o.check }
-func (o *oldFile) Moved() bool               { o.mu.Lock(); defer o.mu.Unlock(); return o.moved }
+func (o *oldFile) Moved() (bool, error)      { o.mu.Lock(); defer o.mu.Unlock(); return o.moved, nil }
 func (o *oldFile) SetMoved() error           { o.mu.Lock(); defer o.mu.Unlock(); o.moved = true; return nil }
 
 func (o *oldFile) Copied() map[string]json.RawMessage {
@@ -316,8 +316,8 @@ func TestDowngradeChangesComeBack(t *testing.T) {
 	if got := read(t, path); got != "{\n  // mine\n  \"chats.sleepAfterMinutes\": 90,\n  \"history.deleteCopiesAfterDays\": 90\n}\n" {
 		t.Errorf("after the downgrade's changes: %q", got)
 	}
-	if f.SleepAfter() != 90*time.Minute || f.DebugLog() || f.TranscriptDays() != 90 || !old.Moved() {
-		t.Errorf("in force: %v %v %d, moved %v", f.SleepAfter(), f.DebugLog(), f.TranscriptDays(), old.Moved())
+	if f.SleepAfter() != 90*time.Minute || f.DebugLog() || f.TranscriptDays() != 90 || !moved(old) {
+		t.Errorf("in force: %v %v %d, moved %v", f.SleepAfter(), f.DebugLog(), f.TranscriptDays(), moved(old))
 	}
 	if old.SleepAfter() != 90*time.Minute || old.DebugLog() {
 		t.Errorf("the old file: %v %v", old.SleepAfter(), old.DebugLog())
@@ -331,8 +331,8 @@ func TestDowngradeChangesComeBack(t *testing.T) {
 func TestARefusedMoveLosesNothing(t *testing.T) {
 	check := func(name string, f *File, old *oldFile, sleep time.Duration) {
 		t.Helper()
-		if f.SleepAfter() != sleep || old.SleepAfter() != time.Hour || old.writes != 0 || old.Moved() {
-			t.Errorf("%s: sleep %v, old %v, %d old writes, moved %v", name, f.SleepAfter(), old.SleepAfter(), old.writes, old.Moved())
+		if f.SleepAfter() != sleep || old.SleepAfter() != time.Hour || old.writes != 0 || moved(old) {
+			t.Errorf("%s: sleep %v, old %v, %d old writes, moved %v", name, f.SleepAfter(), old.SleepAfter(), old.writes, moved(old))
 		}
 	}
 	t.Run("read-only", func(t *testing.T) {
@@ -347,8 +347,8 @@ func TestARefusedMoveLosesNothing(t *testing.T) {
 		}
 		testcheck.NoErr(t, os.Chmod(path, 0o600))
 		f = Open(path, old)
-		if f.SleepAfter() != time.Hour || !old.Moved() || !strings.Contains(read(t, path), "\"chats.sleepAfterMinutes\": 60") {
-			t.Errorf("the next start: sleep %v, moved %v, %q", f.SleepAfter(), old.Moved(), read(t, path))
+		if f.SleepAfter() != time.Hour || !moved(old) || !strings.Contains(read(t, path), "\"chats.sleepAfterMinutes\": 60") {
+			t.Errorf("the next start: sleep %v, moved %v, %q", f.SleepAfter(), moved(old), read(t, path))
 		}
 	})
 	t.Run("a link to nothing", func(t *testing.T) {
@@ -367,8 +367,8 @@ func TestARefusedMoveLosesNothing(t *testing.T) {
 		check("broken", f, old, time.Hour)
 		testcheck.Write(t, path, "{\n  \"vim.enable\": true\n}\n")
 		f.Look()
-		if f.SleepAfter() != time.Hour || !old.Moved() || read(t, path) != "{\n  \"vim.enable\": true,\n  \"chats.sleepAfterMinutes\": 60\n}\n" {
-			t.Errorf("fixed: sleep %v, moved %v, %q", f.SleepAfter(), old.Moved(), read(t, path))
+		if f.SleepAfter() != time.Hour || !moved(old) || read(t, path) != "{\n  \"vim.enable\": true,\n  \"chats.sleepAfterMinutes\": 60\n}\n" {
+			t.Errorf("fixed: sleep %v, moved %v, %q", f.SleepAfter(), moved(old), read(t, path))
 		}
 	})
 }
@@ -407,3 +407,5 @@ func TestASaveCaughtHalfway(t *testing.T) {
 		t.Errorf("a broken text read twice: %+v", st)
 	}
 }
+
+func moved(o *oldFile) bool { m, _ := o.Moved(); return m }
