@@ -51,20 +51,25 @@ type root struct {
 	project      bool // the project's: loads once the folder is trusted
 	everywhere   bool
 	words        string // how About names it (not a shared one's)
+	linked       bool   // a project's reached through a link: not listed
 }
 
-// roots are the skills folders Pi reads for folder, in its order.
+// roots are the skills folders Nushi lists for folder: places but a
+// project's linked one.
 func (k Skills) roots(folder string) []root {
+	return slices.DeleteFunc(k.places(folder), func(r root) bool { return r.linked })
+}
+
+// places are the skills folders Pi reads for folder, in its order, a
+// linked one marked.
+func (k Skills) places(folder string) []root {
 	home, _ := os.UserHomeDir()
-	out := []root{}
-	if !skillfile.Linked(folder, k.Folder+"/skills") {
-		out = append(out, root{path: filepath.Join(folder, k.Folder, "skills"), source: "project", project: true,
-			words: k.Folder + "/skills"})
-	}
+	out := []root{{path: filepath.Join(folder, k.Folder, "skills"), source: "project", project: true,
+		words: k.Folder + "/skills", linked: skillfile.Linked(folder, k.Folder+"/skills")}}
 	top := skillfile.Top(realpath.Of(folder))
-	for _, r := range skillfile.Roots(folder, walkTop(folder, top), ".agents/skills") {
-		if filepath.Dir(filepath.Dir(r)) != home { // your own, read as yours below
-			out = append(out, root{path: r, source: "shared", project: true})
+	for _, p := range skillfile.Places(folder, walkTop(folder, top), ".agents/skills") {
+		if filepath.Dir(filepath.Dir(p.Path)) != home { // your own, read as yours below
+			out = append(out, root{path: p.Path, source: "shared", project: true, linked: p.Linked})
 		}
 	}
 	yours := filepath.Join(k.AgentDir(), "skills")
@@ -75,11 +80,11 @@ func (k Skills) roots(folder string) []root {
 }
 
 // about is the line under each group of Pi's skills (model.Skills.About),
-// from roots: the project's are the folder's own, loaded once Pi trusts
-// the folder (trust).
+// from places, as Pi follows a linked one: the project's are the
+// folder's own, loaded once Pi trusts the folder (trust).
 func (k Skills) about(folder string, trust bool) map[string]string {
 	w := skillfile.Words{}
-	for _, r := range k.roots(folder) {
+	for _, r := range k.places(folder) {
 		if r.source != "shared" {
 			w.Add(r.source, r.words)
 		}

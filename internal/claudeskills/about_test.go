@@ -2,12 +2,14 @@ package claudeskills
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/afrase/nushi/internal/skillfile"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // The line under each group names the folders Claude's roots are: your
@@ -47,11 +49,33 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			if !strings.Contains(got["user"], skillfile.Yours(userRoot(), usual, "your Claude folder")) {
 				t.Errorf("yours doesn't name %s: %q", userRoot(), got["user"])
 			}
-			for _, r := range projectRoots(c.folder) {
-				if !strings.HasSuffix(r, filepath.FromSlash(".claude/skills")) || !strings.Contains(got["project"], ".claude/skills") {
-					t.Errorf("the project's doesn't name %s: %q", r, got["project"])
+			for _, p := range projectPlaces(c.folder) {
+				if !strings.HasSuffix(p.Path, filepath.FromSlash(".claude/skills")) || !strings.Contains(got["project"], ".claude/skills") {
+					t.Errorf("the project's doesn't name %s: %q", p.Path, got["project"])
 				}
 			}
 		})
+	}
+}
+
+// A project's linked .claude/skills isn't listed (ADR 0052), but Claude
+// reads it, so the line still names it.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	top, _ := repo(t)
+	testcheck.Write(t, filepath.Join(top, ".agents", "skills", "s", "SKILL.md"), "x")
+	if err := os.MkdirAll(filepath.Join(top, ".claude"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", ".agents", "skills"), filepath.Join(top, ".claude", "skills")); err != nil {
+		t.Fatal(err)
+	}
+	if len(projectRoots(top)) != 0 {
+		t.Fatalf("a linked root listed: %q", projectRoots(top))
+	}
+	if got := about(top)["project"]; !strings.Contains(got, ".claude/skills") {
+		t.Errorf("project %q", got)
 	}
 }

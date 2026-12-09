@@ -27,7 +27,7 @@ func TestParse(t *testing.T) {
 }
 
 // Roots go up to the top, nearest first, leaving out any whose way down
-// has a link; List marks a linked skill folder and a linked SKILL.md.
+// has a link, which Places keeps, marked; List marks a linked skill folder and a linked SKILL.md.
 func TestRootsAndList(t *testing.T) {
 	top, _ := filepath.EvalSymlinks(t.TempDir())
 	deeper := filepath.Join(top, "a", "b")
@@ -44,6 +44,10 @@ func TestRootsAndList(t *testing.T) {
 	want := []string{filepath.Join(deeper, ".agents", "skills"), filepath.Join(top, ".agents", "skills")}
 	if !slices.Equal(got, want) {
 		t.Errorf("roots %q", got)
+	}
+	places := Places(deeper, top, ".agents/skills")
+	if len(places) != 3 || places[0].Linked || !places[1].Linked || places[1].Path != filepath.Join(top, "a", ".agents", "skills") || places[2].Linked {
+		t.Errorf("places %+v", places)
 	}
 	if err := os.Symlink(filepath.Join(elsewhere, "skills", "far"), filepath.Join(top, ".agents", "skills", "linked")); err != nil {
 		t.Fatal(err)

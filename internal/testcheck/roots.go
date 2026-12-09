@@ -1,6 +1,8 @@
 package testcheck
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -30,5 +32,18 @@ func NamesRoots(t *testing.T, about map[string]string, roots []Root) {
 		if !has[source] {
 			t.Errorf("a line for %s, which no root has: %q", source, line)
 		}
+	}
+}
+
+// Link makes link, and the folders above it, a symlink to target: a
+// project's linked skills folder, which a reader doesn't list but its
+// About still names.
+func Link(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
 	}
 }

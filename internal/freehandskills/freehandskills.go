@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/afrase/nushi/internal/freehand"
 	"github.com/afrase/nushi/internal/model"
@@ -39,24 +40,29 @@ type root struct {
 	path, source string
 	project      bool
 	words        string // how About names it (not a shared one's)
+	linked       bool   // a project's reached through a link: not listed
 }
 
-// roots are the skills folders Freehand reads for folder (a real path),
-// the one that wins a name first.
+// roots are the skills folders Nushi lists for folder (a real path):
+// places but a project's linked one.
 func roots(folder string) []root {
+	return slices.DeleteFunc(places(folder), func(r root) bool { return r.linked })
+}
+
+// places are the skills folders Freehand reads for folder (a real path),
+// the one that wins a name first, a linked one marked.
+func places(folder string) []root {
 	bases := []string{folder}
 	if top := skillfile.Top(folder); top != "" && top != folder {
 		bases = append(bases, top)
 	}
 	var out []root
 	for _, base := range bases {
-		if !skillfile.Linked(base, ".freehand/skills") {
-			out = append(out, root{path: filepath.Join(base, ".freehand", "skills"), source: "project", project: true,
-				words: ".freehand/skills"})
-		}
-		if !skillfile.Linked(base, ".agents/skills") {
-			out = append(out, root{path: filepath.Join(base, ".agents", "skills"), source: "shared", project: true})
-		}
+		out = append(out,
+			root{path: filepath.Join(base, ".freehand", "skills"), source: "project", project: true,
+				words: ".freehand/skills", linked: skillfile.Linked(base, ".freehand/skills")},
+			root{path: filepath.Join(base, ".agents", "skills"), source: "shared", project: true,
+				linked: skillfile.Linked(base, ".agents/skills")})
 	}
 	yours := filepath.Join(freehand.Home(), "skills")
 	home, _ := os.UserHomeDir()
@@ -65,12 +71,12 @@ func roots(folder string) []root {
 }
 
 // about is the line under each group of Freehand's skills
-// (model.Skills.About), from roots, for folder (a real path): the
-// project's are the folder's own and its repository root's, loaded once
-// Freehand trusts the folder (trust).
+// (model.Skills.About), from places, as Freehand follows a linked one,
+// for folder (a real path): the project's are the folder's own and its
+// repository root's, loaded once Freehand trusts the folder (trust).
 func about(folder string, trust bool) map[string]string {
 	w := skillfile.Words{}
-	for _, r := range roots(folder) {
+	for _, r := range places(folder) {
 		if r.source != "shared" {
 			w.Add(r.source, r.words)
 		}

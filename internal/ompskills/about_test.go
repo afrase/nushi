@@ -87,7 +87,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			if got["user"] != c.user || got["project"] != c.project {
 				t.Errorf("about:\n%q\n%q\nwant\n%q\n%q", got["user"], got["project"], c.user, c.project)
 			}
-			testcheck.NamesRoots(t, got, checked(roots(c.folder, cfg)))
+			testcheck.NamesRoots(t, got, checked(places(c.folder, cfg)))
 			if l, _ := (OMP{}).List(context.Background(), c.folder); !maps.Equal(l.About, got) {
 				t.Errorf("List's about %q", l.About)
 			}
@@ -100,4 +100,27 @@ func TestAboutNamesTheRoots(t *testing.T) {
 	if got := about(deeper, cfg); got["user"] != "" {
 		t.Errorf("yours with both off: %q", got["user"])
 	}
+}
+
+// A project's linked .codex and .omp/skills aren't listed (ADR 0052), but
+// omp reads them, so the line still names them.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	folder, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".codex"))
+	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".omp", "skills"))
+	cfg, err := readConfig(folder)
+	testcheck.NoErr(t, err)
+	for _, r := range roots(folder, cfg) {
+		if strings.HasPrefix(r.path, folder+string(filepath.Separator)) && (r.words == ".codex/skills" || r.words == ".omp/skills") {
+			t.Errorf("a linked root listed: %s", r.path)
+		}
+	}
+	got := about(folder, cfg)
+	if want := "In this folder: .omp/skills, Claude’s .claude/skills and .agent/skills here and above it; .codex/skills here only."; got["project"] != want {
+		t.Errorf("project %q", got["project"])
+	}
+	testcheck.NamesRoots(t, got, checked(places(folder, cfg)))
 }

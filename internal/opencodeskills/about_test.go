@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/testcheck"
@@ -54,10 +55,29 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			if got["user"] != c.user || got["project"] != c.project {
 				t.Errorf("about:\n%q\n%q\nwant\n%q\n%q", got["user"], got["project"], c.user, c.project)
 			}
-			testcheck.NamesRoots(t, got, checked(roots(c.folder)))
+			testcheck.NamesRoots(t, got, checked(places(c.folder)))
 			if l, _ := (OpenCode{}).List(context.Background(), c.folder); !maps.Equal(l.About, got) {
 				t.Errorf("List's about %q", l.About)
 			}
 		})
 	}
+}
+
+// A project's linked .opencode isn't listed (ADR 0052), but opencode
+// reads it, so the line still names it.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("OPENCODE_CONFIG_DIR", "")
+	folder := filepath.Join(home, "code", "repo")
+	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".opencode"))
+	if slices.ContainsFunc(roots(folder), func(r root) bool { return filepath.Dir(r.path) == filepath.Join(folder, ".opencode") }) {
+		t.Fatal("a linked root listed")
+	}
+	got := about(folder)
+	if want := "In this folder: .opencode/skills, .opencode/skill and Claude’s .claude/skills, here and in every folder above it."; got["project"] != want {
+		t.Errorf("project %q", got["project"])
+	}
+	testcheck.NamesRoots(t, got, checked(places(folder)))
 }

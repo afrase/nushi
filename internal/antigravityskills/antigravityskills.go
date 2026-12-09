@@ -36,43 +36,55 @@ import (
 // Antigravity reads agy's skills.
 type Antigravity struct{}
 
-// root is a skills folder, what its skills are, and how About names it
-// (not a shared one's).
-type root struct{ path, source, words string }
+// root is a skills folder, what its skills are, how About names it (not a
+// shared one's), and whether it is a project's reached through a link
+// (not listed).
+type root struct {
+	path, source, words string
+	linked              bool
+}
 
 // project are the project's places, as relative paths, with their source.
-var project = []root{{".agents/skills", "shared", ""}, {".agent/skills", "project", ".agent/skills"},
-	{"_agents/skills", "project", "_agents/skills"}, {"_agent/skills", "project", "_agent/skills"}}
+var project = []root{{".agents/skills", "shared", "", false}, {".agent/skills", "project", ".agent/skills", false},
+	{"_agents/skills", "project", "_agents/skills", false}, {"_agent/skills", "project", "_agent/skills", false}}
 
 // yours are your places in GeminiDir.
 var yours = []string{"config/skills", "antigravity-cli/skills", "skills", "antigravity/skills"}
 
-// roots are the skills folders agy reads for folder, in its order: the
-// project's, nearest first, then yours, then its own.
+// roots are the skills folders Nushi lists for folder: places but a
+// project's linked one.
 func roots(folder string) []root {
+	return slices.DeleteFunc(places(folder), func(r root) bool { return r.linked })
+}
+
+// places are the skills folders agy reads for folder, in its order: the
+// project's, nearest first, a linked one marked, then yours, then its
+// own.
+func places(folder string) []root {
 	var out []root
 	folder = realpath.Of(folder)
 	top := cmp.Or(skillfile.Top(folder), folder)
 	for _, p := range project {
-		for _, r := range skillfile.Roots(folder, top, filepath.FromSlash(p.path)) {
-			out = append(out, root{r, p.source, p.words})
+		for _, r := range skillfile.Places(folder, top, filepath.FromSlash(p.path)) {
+			out = append(out, root{r.Path, p.source, p.words, r.Linked})
 		}
 	}
 	home, _ := os.UserHomeDir()
 	gemini := antigravity.GeminiDir(home)
 	for _, y := range yours {
-		out = append(out, root{filepath.Join(gemini, filepath.FromSlash(y)), "user", y})
+		out = append(out, root{filepath.Join(gemini, filepath.FromSlash(y)), "user", y, false})
 	}
 	return append(out, root{filepath.Join(antigravity.AppDataDir(home), "builtin", "skills"), "system",
-		"Bundled with Antigravity, which puts them back."})
+		"Bundled with Antigravity, which puts them back.", false})
 }
 
 // about is the line under each group of agy's skills
-// (model.Skills.About), from roots: the project's walk stops at the
-// repository's root, and outside git agy reads the folder's own only.
+// (model.Skills.About), from places, as agy follows a linked one: the
+// project's walk stops at the repository's root, and outside git agy
+// reads the folder's own only.
 func about(folder string) map[string]string {
 	w := skillfile.Words{}
-	for _, r := range roots(folder) {
+	for _, r := range places(folder) {
 		if r.source != "shared" {
 			w.Add(r.source, r.words)
 		}

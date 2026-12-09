@@ -53,6 +53,7 @@ type root struct {
 	everywhere   bool
 	project      bool   // in the folder or one above it, not yours
 	words        string // how About names it (not a shared one's)
+	linked       bool   // a project's reached through a link: not listed
 }
 
 // same says a and b are one folder, however each is reached.
@@ -62,11 +63,17 @@ func same(a, b string) bool {
 	return errA == nil && errB == nil && os.SameFile(x, y)
 }
 
-// roots are the skills folders opencode reads for folder, the winner of
-// an id first. Your home folder's own .agents and .claude, and the config
+// roots are the skills folders Nushi lists for folder: places but a
+// project's linked one.
+func roots(folder string) []root {
+	return slices.DeleteFunc(places(folder), func(r root) bool { return r.linked })
+}
+
+// places are the skills folders opencode reads for folder, the winner of
+// an id first, a linked one marked. Your home folder's own .agents and .claude, and the config
 // folder when it is on the way up, are yours and not a project's; in the
 // config folder itself opencode reads no project at all.
-func roots(folder string) []root {
+func places(folder string) []root {
 	home, _ := os.UserHomeDir()
 	config := configDir()
 	var dirs []string
@@ -82,8 +89,9 @@ func roots(folder string) []root {
 	project := func(source, yours, words string, rels ...string) {
 		for _, d := range dirs {
 			for _, rel := range rels {
-				if !same(filepath.Join(d, filepath.Dir(rel)), yours) && !skillfile.Linked(d, rel) {
-					out = append(out, root{path: filepath.Join(d, rel), source: source, project: true, words: words + rel})
+				if !same(filepath.Join(d, filepath.Dir(rel)), yours) {
+					out = append(out, root{path: filepath.Join(d, rel), source: source, project: true, words: words + rel,
+						linked: skillfile.Linked(d, rel)})
 				}
 			}
 		}
@@ -100,10 +108,11 @@ func roots(folder string) []root {
 }
 
 // about is the line under each group of opencode's skills
-// (model.Skills.About), from roots: the project's are read up to /.
+// (model.Skills.About), from places, as opencode follows a linked one:
+// the project's are read up to /.
 func about(folder string) map[string]string {
 	w := skillfile.Words{}
-	for _, r := range roots(folder) {
+	for _, r := range places(folder) {
 		if r.source != "shared" {
 			w.Add(r.source, r.words)
 		}

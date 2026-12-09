@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/testcheck"
@@ -40,10 +41,26 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			if got["user"] != user || got["project"] != c.project || got["system"] != "Bundled with Antigravity, which puts them back." {
 				t.Errorf("about: %q", got)
 			}
-			testcheck.NamesRoots(t, got, checked(roots(c.folder)))
+			testcheck.NamesRoots(t, got, checked(places(c.folder)))
 			if l, _ := (Antigravity{}).List(context.Background(), c.folder); !maps.Equal(l.About, got) {
 				t.Errorf("List's about %q", l.About)
 			}
 		})
 	}
+}
+
+// A project's linked .agent isn't listed (ADR 0052), but agy reads it, so
+// the line still names it.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	home, _, _ := setup(t)
+	folder := filepath.Join(home, "notes")
+	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".agent"))
+	if slices.ContainsFunc(roots(folder), func(r root) bool { return r.path == filepath.Join(folder, ".agent", "skills") }) {
+		t.Fatal("a linked root listed")
+	}
+	got := about(folder)
+	if want := "In this folder only: .agent/skills, _agents/skills and _agent/skills."; got["project"] != want {
+		t.Errorf("project %q", got["project"])
+	}
+	testcheck.NamesRoots(t, got, checked(places(folder)))
 }

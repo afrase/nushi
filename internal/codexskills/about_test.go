@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/testcheck"
@@ -42,10 +43,26 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			if got["user"] != c.user || got["project"] != c.project || got["system"] != "Installed with Codex, which puts them back." {
 				t.Errorf("about: %q", got)
 			}
-			testcheck.NamesRoots(t, got, checked(roots(c.folder)))
+			testcheck.NamesRoots(t, got, checked(places(c.folder)))
 			if l, _ := (Codex{}).List(context.Background(), c.folder); !maps.Equal(l.About, got) {
 				t.Errorf("List's about %q", l.About)
 			}
 		})
 	}
+}
+
+// A project's linked .codex isn't listed (ADR 0052), but Codex reads it,
+// so the line still names it.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	setup(t)
+	folder, _ := filepath.EvalSymlinks(t.TempDir())
+	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".codex"))
+	if slices.ContainsFunc(roots(folder), func(r root) bool { return r.source == "project" }) {
+		t.Fatal("a linked root listed")
+	}
+	got := about(folder)
+	if got["project"] != "In this folder only: .codex/skills." {
+		t.Errorf("project %q", got["project"])
+	}
+	testcheck.NamesRoots(t, got, checked(places(folder)))
 }

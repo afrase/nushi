@@ -168,12 +168,31 @@ func Tokens(text string) int {
 // anywhere. folder should be a real path.
 func Roots(folder, top, rel string) []string {
 	var roots []string
-	for dir := folder; ; dir = filepath.Dir(dir) {
-		if !Linked(dir, rel) {
-			roots = append(roots, filepath.Join(dir, rel))
+	for _, p := range Places(folder, top, rel) {
+		if !p.Linked {
+			roots = append(roots, p.Path)
 		}
+	}
+	return roots
+}
+
+// Place is a skills folder the agent reads, and whether its way down has
+// a link (Linked): the agent follows one, Nushi doesn't list it.
+type Place struct {
+	Path   string
+	Linked bool
+}
+
+// Places are the skills folders rel in folder and each folder above it
+// up to top, nearest first, the linked ones too (Roots leaves them out);
+// top "" goes up to /. A reader's line says where the agent reads
+// (about.go) from them, as the agent follows a link.
+func Places(folder, top, rel string) []Place {
+	var out []Place
+	for dir := folder; ; dir = filepath.Dir(dir) {
+		out = append(out, Place{Path: filepath.Join(dir, rel), Linked: Linked(dir, rel)})
 		if dir == top || dir == filepath.Dir(dir) {
-			return roots
+			return out
 		}
 	}
 }

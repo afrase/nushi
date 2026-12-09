@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/testcheck"
@@ -44,10 +45,27 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			if got["user"] != c.user || got["project"] != c.project || got["system"] != "Bundled with Ante, which rewrites them on updates." {
 				t.Errorf("about: %q", got)
 			}
-			testcheck.NamesRoots(t, got, checked(roots(c.folder)))
+			testcheck.NamesRoots(t, got, checked(places(c.folder)))
 			if l, _ := (Ante{}).List(context.Background(), c.folder); !maps.Equal(l.About, got) {
 				t.Errorf("List's about %q", l.About)
 			}
 		})
 	}
+}
+
+// A project's linked .ante/skills isn't listed (ADR 0052), but Ante
+// reads it, so the line still names it.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	folder := filepath.Join(home, "project")
+	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".ante", "skills"))
+	if slices.ContainsFunc(roots(folder), func(r root) bool { return r.path == filepath.Join(folder, ".ante", "skills") }) {
+		t.Fatal("a linked root listed")
+	}
+	got := about(folder)
+	if got["project"] != "In this folder only: .ante/skills and Claude’s .claude/skills." {
+		t.Errorf("project %q", got["project"])
+	}
+	testcheck.NamesRoots(t, got, checked(places(folder)))
 }

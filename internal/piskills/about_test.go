@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/pi"
@@ -57,11 +58,34 @@ func TestAboutNamesTheRoots(t *testing.T) {
 				if got["user"] != c.user || got["project"] != c.project {
 					t.Errorf("about:\n%q\n%q\nwant\n%q\n%q", got["user"], got["project"], c.user, c.project)
 				}
-				testcheck.NamesRoots(t, got, checked(k.roots(folder)))
+				testcheck.NamesRoots(t, got, checked(k.places(folder)))
 				if l, _ := k.List(context.Background(), folder); !maps.Equal(l.About, got) {
 					t.Errorf("List's about %q", l.About)
 				}
 			})
 		}
+	}
+}
+
+// A project's linked .pi or .pig isn't listed (ADR 0052), but Pi reads
+// it, so the line still names it.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	for _, f := range []pi.Flavor{pi.Pi, pi.PiG} {
+		t.Setenv(f.Env+"_CODING_AGENT_DIR", "")
+		t.Setenv(f.Env+"_HOME", "")
+		k := Skills{f}
+		folder := filepath.Join(home, "linked-"+f.Name)
+		testcheck.Link(t, t.TempDir(), filepath.Join(folder, f.Folder))
+		if slices.ContainsFunc(k.roots(folder), func(r root) bool { return r.source == "project" }) {
+			t.Fatalf("%s: a linked root listed", f.Name)
+		}
+		got := k.about(folder, true)
+		if want := "In this folder only: " + f.Folder + "/skills."; got["project"] != want {
+			t.Errorf("%s: project %q", f.Name, got["project"])
+		}
+		testcheck.NamesRoots(t, got, checked(k.places(folder)))
 	}
 }

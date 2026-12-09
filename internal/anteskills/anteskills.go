@@ -40,19 +40,26 @@ type root struct {
 	path, source string
 	everywhere   bool
 	words        string // how About names it (not a shared one's)
+	linked       bool   // a project's reached through a link: not listed
 }
 
-// roots are the skills folders Ante reads for folder, the one that wins
-// a name first.
+// roots are the skills folders Nushi lists for folder: places but a
+// project's linked one.
 func roots(folder string) []root {
+	return slices.DeleteFunc(places(folder), func(r root) bool { return r.linked })
+}
+
+// places are the skills folders Ante reads for folder, the one that wins
+// a name first, a linked one marked.
+func places(folder string) []root {
 	home, _ := os.UserHomeDir()
 	var out []root
 	for _, r := range []root{
 		{path: ".ante/skills", source: "project", words: ".ante/skills"}, {path: ".agents/skills", source: "shared"},
 		{path: ".claude/skills", source: "project", words: "Claude’s .claude/skills"},
 	} {
-		if !skillfile.Linked(folder, r.path) && folder != home {
-			r.path = filepath.Join(folder, r.path)
+		if folder != home {
+			r.path, r.linked = filepath.Join(folder, r.path), skillfile.Linked(folder, r.path)
 			out = append(out, r)
 		}
 	}
@@ -66,10 +73,11 @@ func roots(folder string) []root {
 }
 
 // about is the line under each group of Ante's skills
-// (model.Skills.About), from roots: the project's are the folder's own.
+// (model.Skills.About), from places, as Ante follows a linked one: the
+// project's are the folder's own.
 func about(folder string) map[string]string {
 	w := skillfile.Words{}
-	for _, r := range roots(folder) {
+	for _, r := range places(folder) {
 		if r.source != "shared" {
 			w.Add(r.source, r.words)
 		}

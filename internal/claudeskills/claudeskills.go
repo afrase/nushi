@@ -42,29 +42,43 @@ type Claude struct{}
 func userRoot() string { return filepath.Join(claude.ConfigDir(), "skills") }
 
 // projectRoots are the .claude/skills folders Claude reads for folder,
-// nearest first: the folder's and those above it up to its repository's
-// top (the nearest .git), or to / outside git. One whose .claude or
+// nearest first: projectPlaces but the linked ones. One whose .claude or
 // .claude/skills is a symlink (or can't be looked at) is left out
 // (skillfile.Roots): a repository's link could point the listing, and
-// Trash, anywhere. Your home folder's .claude is never the project's.
+// Trash, anywhere.
 func projectRoots(folder string) []string {
+	var out []string
+	for _, p := range projectPlaces(folder) {
+		if !p.Linked {
+			out = append(out, p.Path)
+		}
+	}
+	return out
+}
+
+// projectPlaces are the .claude/skills folders Claude reads for folder,
+// nearest first, the linked ones marked: the folder's and those above it
+// up to its repository's top (the nearest .git), or to / outside git.
+// Your home folder's .claude is never the project's.
+func projectPlaces(folder string) []skillfile.Place {
 	folder = realpath.Of(folder)
 	home, _ := os.UserHomeDir()
-	return slices.DeleteFunc(skillfile.Roots(folder, skillfile.Top(folder), ".claude/skills"), func(root string) bool {
-		return root == filepath.Join(home, ".claude", "skills")
+	return slices.DeleteFunc(skillfile.Places(folder, skillfile.Top(folder), ".claude/skills"), func(p skillfile.Place) bool {
+		return p.Path == filepath.Join(home, ".claude", "skills")
 	})
 }
 
 // about is the line under each group of Claude's skills
-// (model.Skills.About), from userRoot and projectRoots: the project's
-// walk stops at the repository's top, outside git at /.
+// (model.Skills.About), from userRoot and projectPlaces, as Claude follows
+// a linked one: the project's walk stops at the repository's top, outside
+// git at /.
 func about(folder string) map[string]string {
 	home, _ := os.UserHomeDir()
 	out := map[string]string{
 		"user":    "In every folder: skills in " + skillfile.Yours(userRoot(), filepath.Join(home, ".claude", "skills"), "your Claude folder") + ".",
 		"project": skillfile.NoneHere(folder),
 	}
-	if len(projectRoots(folder)) > 0 {
+	if len(projectPlaces(folder)) > 0 {
 		reach := ""
 		if skillfile.Top(realpath.Of(folder)) != "" {
 			reach = ", up to the repository’s root"

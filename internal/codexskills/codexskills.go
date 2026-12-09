@@ -42,11 +42,18 @@ type root struct {
 	path, source string
 	everywhere   bool   // a shared folder of yours, not the project's
 	words        string // how About names it (not a shared one's)
+	linked       bool   // a project's reached through a link: not listed
 }
 
-// roots are the skills folders Codex reads for folder: yours, then the
-// project's, nearest first.
+// roots are the skills folders Nushi lists for folder: places but a
+// project's linked one.
 func roots(folder string) []root {
+	return slices.DeleteFunc(places(folder), func(r root) bool { return r.linked })
+}
+
+// places are the skills folders Codex reads for folder: yours, then the
+// project's, nearest first, a linked one marked.
+func places(folder string) []root {
 	userHome, _ := os.UserHomeDir()
 	out := []root{
 		{path: filepath.Join(codex.Home(), "skills"), source: "user",
@@ -57,9 +64,9 @@ func roots(folder string) []root {
 	folder = realpath.Of(folder)
 	top := cmp.Or(skillfile.Top(folder), folder)
 	for _, kind := range []struct{ rel, source string }{{".codex/skills", "project"}, {".agents/skills", "shared"}} {
-		for _, r := range skillfile.Roots(folder, top, kind.rel) {
-			if !slices.ContainsFunc(out, func(o root) bool { return o.path == r }) {
-				out = append(out, root{path: r, source: kind.source, words: kind.rel})
+		for _, p := range skillfile.Places(folder, top, kind.rel) {
+			if !slices.ContainsFunc(out, func(o root) bool { return o.path == p.Path }) {
+				out = append(out, root{path: p.Path, source: kind.source, words: kind.rel, linked: p.Linked})
 			}
 		}
 	}
@@ -67,11 +74,12 @@ func roots(folder string) []root {
 }
 
 // about is the line under each group of Codex's skills
-// (model.Skills.About), from roots: the project's walk stops at the
-// repository's root, and outside git Codex reads the folder's own only.
+// (model.Skills.About), from places, as Codex follows a linked one: the
+// project's walk stops at the repository's root, and outside git Codex
+// reads the folder's own only.
 func about(folder string) map[string]string {
 	w := skillfile.Words{}
-	for _, r := range roots(folder) {
+	for _, r := range places(folder) {
 		if r.source != "shared" {
 			w.Add(r.source, r.words)
 		}

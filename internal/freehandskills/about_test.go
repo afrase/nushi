@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/freehand"
@@ -63,10 +64,28 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			if got["user"] != c.user || got["project"] != c.project {
 				t.Errorf("about:\n%q\n%q\nwant\n%q\n%q", got["user"], got["project"], c.user, c.project)
 			}
-			testcheck.NamesRoots(t, got, checked(roots(c.folder)))
+			testcheck.NamesRoots(t, got, checked(places(c.folder)))
 			if l, _ := (Freehand{}).List(context.Background(), c.folder); !maps.Equal(l.About, got) {
 				t.Errorf("List's about %q", l.About)
 			}
 		})
 	}
+}
+
+// A project's linked .freehand/skills isn't listed (ADR 0052), but
+// Freehand reads it, so the line still names it.
+func TestAboutNamesALinkedRoot(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("FREEHAND_HOME", "")
+	folder := filepath.Join(home, "notes")
+	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".freehand", "skills"))
+	if slices.ContainsFunc(roots(folder), func(r root) bool { return r.source == "project" }) {
+		t.Fatal("a linked root listed")
+	}
+	got := about(folder, true)
+	if got["project"] != "In this folder only: .freehand/skills." {
+		t.Errorf("project %q", got["project"])
+	}
+	testcheck.NamesRoots(t, got, checked(places(folder)))
 }

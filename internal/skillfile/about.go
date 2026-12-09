@@ -8,8 +8,10 @@ import (
 
 // The Skills page's line under each group of an agent's skills
 // (model.Skills.About) says where the agent reads them in the folder. Each
-// reader writes it from its own roots, each root naming itself in its
-// words, so a root added without words is a root the line leaves out.
+// reader writes it from its own places (its roots, and a project's linked
+// one, which the agent follows and Nushi doesn't list), each naming
+// itself in its words, so a root added without words is a root the line
+// leaves out.
 
 // Words are the words naming a reader's roots, by source: each root's
 // once, in the roots' order.

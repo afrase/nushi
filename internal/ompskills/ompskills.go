@@ -46,6 +46,7 @@ type root struct {
 	described    bool   // its skills need a description
 	words        string // how About names it (not a shared one's)
 	here         bool   // read in the folder alone, never one above it
+	linked       bool   // a project's reached through a link: not listed
 }
 
 // walk is folder and the folders above it omp reads, nearest first.
@@ -62,16 +63,22 @@ func walk(folder string) []string {
 	return out
 }
 
-// roots are the skills folders omp reads for folder, in its order.
+// roots are the skills folders Nushi lists for folder: places but a
+// project's linked one.
 func roots(folder string, cfg config) []root {
+	return slices.DeleteFunc(places(folder, cfg), func(r root) bool { return r.linked })
+}
+
+// places are the skills folders omp reads for folder, in its order, a
+// linked one marked.
+func places(folder string, cfg config) []root {
 	home, _ := os.UserHomeDir()
 	dirs := walk(folder)
 	var out []root
 	project := func(rel, source, words string, described bool, dirs []string) {
 		for _, d := range dirs {
-			if !skillfile.Linked(d, rel) {
-				out = append(out, root{path: filepath.Join(d, rel), source: source, described: described, words: words})
-			}
+			out = append(out, root{path: filepath.Join(d, rel), source: source, described: described, words: words,
+				linked: skillfile.Linked(d, rel)})
 		}
 	}
 	if cfg.on("enablePiProject") {
@@ -96,19 +103,20 @@ func roots(folder string, cfg config) []root {
 		out = append(out, root{path: filepath.Join(home, ".agents", "skills"), source: "shared", everywhere: true},
 			root{path: agent, source: "user", words: agent})
 	}
-	if len(dirs) > 0 && !skillfile.Linked(dirs[0], ".codex/skills") { // the folder's own, never one above
-		out = append(out, root{path: filepath.Join(dirs[0], ".codex", "skills"), source: "project", words: ".codex/skills", here: true})
+	if len(dirs) > 0 { // the folder's own, never one above
+		out = append(out, root{path: filepath.Join(dirs[0], ".codex", "skills"), source: "project", words: ".codex/skills", here: true,
+			linked: skillfile.Linked(dirs[0], ".codex/skills")})
 	}
 	return out
 }
 
 // about is the line under each group of omp's skills
-// (model.Skills.About), from roots, so its skills.enable* settings show:
-// the project's walk stops at the repository's root, else below your
-// home folder, else at /.
+// (model.Skills.About), from places, as omp follows a linked one, so its
+// skills.enable* settings show: the project's walk stops at the
+// repository's root, else below your home folder, else at /.
 func about(folder string, cfg config) map[string]string {
 	walked, here := skillfile.Words{}, skillfile.Words{}
-	for _, r := range roots(folder, cfg) {
+	for _, r := range places(folder, cfg) {
 		switch {
 		case r.source == "shared":
 		case r.here:
