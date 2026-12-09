@@ -20,6 +20,7 @@ Future<bool> renameBranch(
     context,
     title: 'Rename branch',
     action: 'Rename',
+    running: 'Renaming…',
     initial: wt.branch,
     note:
         'Its worktree stays in .worktrees/$folder, and the chat’s title '

@@ -13,7 +13,8 @@ import 'package:nushi/theme/theme.dart';
 /// code font with no autocorrect; else [style], when given, is the field's
 /// text style (the phone's). [check], when given, runs on the text before
 /// the dialog closes: the error it returns stays in the dialog, under the
-/// field, until the text changes; null closes it.
+/// field, until the text changes; null closes it. [running] is [action]'s
+/// words while the check runs ("Renaming…").
 Future<String?> askText(
   BuildContext context, {
   required String title,
@@ -26,6 +27,7 @@ Future<String?> askText(
   TextStyle? style,
   bool allowEmpty = false,
   Future<String?> Function(String text)? check,
+  String? running,
 }) => showDialog<String>(
   context: context,
   builder: (_) => _AskText(
@@ -39,6 +41,7 @@ Future<String?> askText(
     style: style,
     allowEmpty: allowEmpty,
     check: check,
+    running: running,
   ),
 );
 
@@ -54,6 +57,7 @@ class _AskText extends StatefulWidget {
     required this.style,
     required this.allowEmpty,
     required this.check,
+    required this.running,
   });
 
   final String title;
@@ -66,6 +70,7 @@ class _AskText extends StatefulWidget {
   final TextStyle? style;
   final bool allowEmpty;
   final Future<String?> Function(String text)? check;
+  final String? running;
 
   @override
   State<_AskText> createState() => _AskTextState();
@@ -106,9 +111,17 @@ class _AskTextState extends State<_AskText> {
   Future<void> _checked(Future<String?> Function(String) check) async {
     final text = _text;
     setState(() => _checking = true);
-    final error = await check(text);
+    String? error;
+    try {
+      error = await check(text);
+    } on Object catch (e) {
+      // A check that throws leaves the dialog to try again, as one that
+      // says why does.
+      error = errorText(e);
+    }
     if (!mounted) return;
     if (error == null) {
+      // Still checking as it closes: its action takes no second press.
       Navigator.pop(context, text);
       return;
     }
@@ -149,6 +162,9 @@ class _AskTextState extends State<_AskText> {
         Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
         Button(
           label: widget.action,
+          // Its words while the check runs, from a click or Enter.
+          runningLabel: widget.running,
+          running: _checking,
           kind: ButtonKind.primary,
           onPressed: _can ? _submit : null,
         ),
