@@ -59,9 +59,11 @@ class _McpViewState extends State<McpView> {
   @override
   void initState() {
     super.initState();
-    _listAgents().then((_) {
-      if (mounted) setState(() => _listed = true);
-    });
+    unawaited(
+      _listAgents().then((_) {
+        if (mounted) setState(() => _listed = true);
+      }),
+    );
   }
 
   /// The agents as they are now; failing, as they were.
