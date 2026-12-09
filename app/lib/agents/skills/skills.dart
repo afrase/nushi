@@ -149,7 +149,16 @@ class _SkillsViewState extends State<SkillsView> {
         title: 'Skills',
         actions: [
           if (list.loading) const BusyWords('Reading…'),
-          Button(label: 'Refresh', onPressed: list.loading ? null : _refresh),
+          // Reading… beside it says the list is asked, so it stays still
+          // rather than spin as well (docs/design.md's Waiting words
+          // move: one moving cue a wait).
+          Button(
+            label: 'Refresh',
+            onPressed: list.loading
+                ? null
+                // design: Reading… beside it says the wait
+                : () => unawaited(_refresh()),
+          ),
           Button(
             label: 'New skill…',
             icon: Icons.add,

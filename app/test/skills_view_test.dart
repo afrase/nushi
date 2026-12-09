@@ -8,11 +8,14 @@ import 'package:nushi/controls/controls.dart' show Toggle;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'fake_desktop.dart';
 import 'harness.dart';
+import 'one_spinner.dart';
 
 const _home = '/Users/me';
 
@@ -482,6 +485,39 @@ void main() {
         await closeView(tester, d);
       });
     }
+  }
+
+  // Refresh asks again, and Reading… beside it says so: the button stays
+  // still, so one thing moves for the wait.
+  for (final width in [1700.0, 720.0]) {
+    testWidgets('Refresh: Reading… says the wait, the button still, '
+        '${width.toInt()} wide', (tester) async {
+      final (fake, d) = await _view(tester, '$_home/refresh');
+      viewport(tester, Size(width, 860));
+      await tester.pumpAndSettle();
+      final held = Completer<ListSkillsResponse>();
+      fake.on((input) => input is ListSkillsRequest ? held.future : null);
+      final refresh = buttonLabeled('Refresh');
+      final rest = tester.getRect(refresh);
+      await tester.tap(refresh);
+      await tester.pump(Waits.slow + Waits.loading);
+      await render(
+        tester,
+        find.byType(MaterialApp),
+        'skills_refreshing_${width.toInt()}',
+      );
+      expect(find.text('Reading…'), findsOneWidget);
+      expect(
+        find.descendant(of: refresh, matching: find.byType(Spinner)),
+        findsNothing,
+      );
+      expect(tester.getRect(refresh), rest);
+      expectOneSpinner(tester, find.byType(SkillsView), reason: 'refreshing');
+      held.complete(_skills());
+      await tester.pumpAndSettle();
+      expect(find.text('Reading…'), findsNothing);
+      await closeView(tester, d);
+    });
   }
 
   for (final (name, tokens) in [
