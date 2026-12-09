@@ -4,6 +4,7 @@ import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/usage/usage.dart';
 
@@ -308,35 +309,43 @@ class _ListRowState extends State<_ListRow> {
           padding: const EdgeInsets.symmetric(vertical: PanelType.rowGap),
           child: Row(
             children: [
-              SizedBox(width: 10, child: Chevron(open: _open)),
+              SizedBox(width: 10, child: TurnChevron(open: _open)),
               const SizedBox(width: 10),
               Expanded(child: Text(l.name, style: theme.ui(t.textSecondary))),
               Text('${l.rows.length}', style: theme.ui(t.textMuted)),
             ],
           ),
         ),
-        if (_open)
-          for (final ContextListRow(:name, tokens: n) in l.rows)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 2, 0, 2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.ui(t.textMuted, size: PanelType.detail),
-                    ),
+        // The rows grow from under the list's row and fold back into it.
+        Disclosure(
+          open: _open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final ContextListRow(:name, tokens: n) in l.rows)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 2, 0, 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.ui(t.textMuted, size: PanelType.detail),
+                        ),
+                      ),
+                      if (n > 0)
+                        Text(
+                          tokens(n.toInt()),
+                          style: theme.ui(t.textMuted, size: PanelType.detail),
+                        ),
+                    ],
                   ),
-                  if (n > 0)
-                    Text(
-                      tokens(n.toInt()),
-                      style: theme.ui(t.textMuted, size: PanelType.detail),
-                    ),
-                ],
-              ),
-            ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }

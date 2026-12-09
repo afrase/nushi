@@ -7,6 +7,7 @@ import 'package:nushi/chats/chat_files.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/text/plain_text.dart';
@@ -159,11 +160,28 @@ class _FileRowsState extends State<FileRows> {
       ),
       child: Text(label, style: theme.ui(t.textMuted)),
     );
+    Widget row(String f) =>
+        _FileRow(widget.chat, f, open: f == open, changed: _changedOf(f));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final f in all.take(_more ? moreFiles : shownFiles))
-          _FileRow(widget.chat, f, open: f == open, changed: _changedOf(f)),
+        for (final f in all.take(shownFiles)) row(f),
+        // The rest grow under the first few, and fold back into them;
+        // built only while they show.
+        if (more)
+          Disclosure(
+            open: _more,
+            child: Builder(
+              builder: (context) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final f
+                      in all.skip(shownFiles).take(moreFiles - shownFiles))
+                    row(f),
+                ],
+              ),
+            ),
+          ),
         if (more)
           Row(
             children: [

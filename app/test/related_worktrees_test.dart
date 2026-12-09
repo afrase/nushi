@@ -785,9 +785,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.tap(find.text('1 removed'));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle(); // they open
       Finder row(String name) =>
           find.ancestor(of: find.text(name), matching: find.byType(Tap));
       expect(

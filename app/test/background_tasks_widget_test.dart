@@ -44,7 +44,7 @@ void main() {
     await show(tester, chat, d);
     expect(find.textContaining('Task a'), findsNothing);
     await tester.tap(find.text('1 finished'));
-    await tester.pump();
+    await tester.pumpAndSettle(); // they open
     await tester.tap(find.textContaining('Task a'));
     expect(chat.pane.value, 'a');
     await closeView(tester, d);
@@ -159,7 +159,7 @@ void main() {
     expect(find.byTooltip('Stop'), findsNWidgets(2)); // both still run
 
     await tester.tap(find.text('2 finished'));
-    await tester.pump();
+    await tester.pumpAndSettle(); // they open
     expect(top('quiet'), lessThan(top('2 finished')));
     expect(top('paused'), lessThan(top('over'))); // the latest first
     expect(find.text('ended'), findsOne);

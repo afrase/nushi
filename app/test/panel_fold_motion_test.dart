@@ -324,6 +324,67 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("a widget's own folds (Context's lists, Artifacts' Show more) "
+      'open and fold over frames, the foot one way', (tester) async {
+    final (d, _) = await railApp(
+      tester,
+      size: const Size(1700, 2400),
+      context: fullContext,
+      also: _filled,
+      mcp: true,
+    );
+    for (final (title, label) in [
+      ('Context', 'MCP tools'),
+      ('Artifacts', 'Show more'),
+    ]) {
+      for (final opening in [true, false]) {
+        final order = _order();
+        final from = _Frame(tester, title, order);
+        final toggle = _in(
+          title,
+          find.byWidgetPredicate(
+            (w) => w is Text && (w.data == label || w.data == 'Show less'),
+          ),
+        );
+        final at = tester.getRect(toggle);
+        await tester.tap(toggle);
+        await tester.pump();
+        final frames = [from, _Frame(tester, title, order)];
+        for (var i = 0; i < 16; i++) {
+          await tester.pump(_tick);
+          frames.add(_Frame(tester, title, order));
+        }
+        await tester.pumpAndSettle();
+        final settled = _Frame(tester, title, order);
+        final what = '$title $label ${opening ? 'opening' : 'folding'}';
+        // The list's own row stays; Show more follows the rows above it.
+        if (label != 'Show more') {
+          expect(tester.getRect(toggle), at, reason: what);
+        }
+        expect(frames[1].card, from.card, reason: '$what: the click frame');
+        final mid = frames[5].card.bottom;
+        expect(
+          mid,
+          opening
+              ? inExclusiveRange(from.card.bottom, settled.card.bottom)
+              : inExclusiveRange(settled.card.bottom, from.card.bottom),
+          reason: '$what: part way at 64 ms',
+        );
+        for (var i = 1; i < frames.length; i++) {
+          final step = frames[i].card.bottom - frames[i - 1].card.bottom;
+          expect(opening ? step : -step, greaterThan(-_eps), reason: what);
+          expect(
+            frames[i].below?.top,
+            frames[i].below == null ? null : frames[i].card.bottom + 8,
+            reason: '$what: the card below follows',
+          );
+        }
+        expect(frames.last.card, settled.card, reason: what);
+      }
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('with Reduce Motion a widget folds and opens at once', (
     tester,
   ) async {

@@ -4,6 +4,7 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/tasks/background_commands.dart';
 import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/tasks/workflows.dart';
@@ -319,7 +320,7 @@ class _MoreRowsState extends State<MoreRows> {
                 SizedBox(
                   width: 15,
                   child: icon == null
-                      ? Chevron(open: _open)
+                      ? TurnChevron(open: _open)
                       : Icon(icon, size: 15, color: t.textMuted),
                 ),
                 Text(
@@ -330,7 +331,14 @@ class _MoreRowsState extends State<MoreRows> {
             ),
           ),
         ),
-        if (_open) ..._spaced(widget.rows),
+        // The rows grow from under its row and fold back into it.
+        Disclosure(
+          open: _open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [..._spaced(widget.rows)],
+          ),
+        ),
       ],
     );
   }
@@ -365,13 +373,20 @@ class _ShowMoreState extends State<ShowMore> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_open) ...[
-          for (final r in widget.rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2 * PanelType.rowGap),
-              child: r,
-            ),
-        ],
+        // The rows grow above it, pushing it down as they come.
+        Disclosure(
+          open: _open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final r in widget.rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2 * PanelType.rowGap),
+                  child: r,
+                ),
+            ],
+          ),
+        ),
         Align(
           alignment: Alignment.centerLeft,
           child: Tap(
