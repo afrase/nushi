@@ -175,7 +175,7 @@ void main() {
       ('{"chats.copySelectionAs": "|}', '"', false),
       ('{\n  "slaft| // later\n}', '"slaft', false),
       ('{\n  "sl|aft // later\n  "b": 1\n}', '"slaft', true),
-      ('{\n  "te|rminal.font-size_\$x}\n', '"terminal.font-size_\$x', false),
+      ('{\n  "te|rminal.font-size_\$x}\n', r'"terminal.font-size_$x', false),
     ]) {
       final s = _at(marked);
       final text = marked.replaceFirst('|', '');

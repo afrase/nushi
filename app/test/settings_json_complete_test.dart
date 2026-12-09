@@ -157,7 +157,7 @@ void main() {
     await closeView(tester, e);
 
     final comment = settingsFake()..settingsText = '{\n  // later\n}\n';
-    final f = await _open(tester, fake: comment, line: 1, column: 2);
+    final f = await _open(tester, fake: comment, line: 1);
     await _type(tester, '"slaft');
     await _key(tester, LogicalKeyboardKey.enter);
     expect(
@@ -193,7 +193,7 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets("the names start at the caret: as a quote opens it, after "
+  testWidgets('the names start at the caret: as a quote opens it, after '
       "an enum's pick and after a colon", (tester) async {
     final fake = settingsFake()..settingsText = '{\n  \n  "vim.enable"\n}\n';
     final d = await _open(tester, fake: fake, line: 1);
