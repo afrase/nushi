@@ -200,7 +200,9 @@ func (c *chat) indexLocked(id string) int {
 // it, or, when it can't be, it stays in the transcript and the agent's
 // history, with a notice saying so. It can't be while a subagent, a
 // background command or a workflow still runs: a rewind ends the session
-// they run in (workingLocked), and a Stop leaves them running. Otherwise
+// they run in (workingLocked), and a Stop leaves them running. Nor when a
+// subagent's steps came after the message: the rewind would cut them, and
+// the report of one that ended went to the session it closes. Otherwise
 // it returns nothing.
 func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*model.Message, error) {
 	c, err := s.reopened(chatID)
@@ -257,6 +259,11 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history.")
 		case c.workingLocked("rewind") != nil:
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would stop its background work.")
+		case slices.ContainsFunc(c.items[i+1:], func(it model.Item) bool { return it.Parent != "" }):
+			// A subagent that ended after the message: a rewind would cut
+			// its steps, and the old session it closes is where its report
+			// went (Claude's task notification), so the fork never sees it.
+			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would cut a subagent's work that came after it.")
 		default: // begun under this lock: nothing can start in between
 			b, err := c.beginRewindLocked(id)
 			if err != nil {

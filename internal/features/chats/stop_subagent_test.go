@@ -134,22 +134,27 @@ func TestStopTakesBackWhileAWorkflowRuns(t *testing.T) {
 }
 
 // The subagent's steps came after the message, and it ended before the
-// Stop: nothing runs on, so the chat is rewound as with no subagent at
-// all, its steps after the message cut with it.
-func TestStopRewindsPastAnEndedSubagentsSteps(t *testing.T) {
-	svc, _, c := withBackgroundSubagent(t)
+// Stop, its answering hold lapsed (the state set here: the hold's end is
+// answering_test.go's). Nothing runs on, but a rewind would cut its steps
+// and close the session its report went to, so the message comes back
+// without one, the steps kept. Before, the chat was rewound past them.
+func TestStopKeepsAnEndedSubagentsSteps(t *testing.T) {
+	svc, agent, c := withBackgroundSubagent(t)
 	send(c, subagentStep("s1"))
 	c.mu.Lock()
 	c.itemLocked("a1").Subagent.State = model.RunDone
 	c.mu.Unlock()
-	m, err := svc.Stop(t.Context(), c.id, true)
-	if err != nil || m == nil || m.Text != "two" {
-		t.Fatalf("Stop = %+v, %v", m, err)
-	}
+	stopTakingBack(t, svc, c)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.sid != "fork1" || c.itemLocked("s1") != nil || lastYou(c.items) != "start one" {
-		t.Errorf("not rewound: session %s, items %+v", c.sid, c.items)
+	if c.sid != "s1" || c.itemLocked("s1") == nil || lastYou(c.items) != "two" {
+		t.Errorf("rewound: session %s, items %+v", c.sid, c.items)
+	}
+	if last := c.items[len(c.items)-1]; last.Status != model.NoticeTakenBack || !strings.Contains(last.Text, "subagent's work") {
+		t.Errorf("the notice: %+v", last)
+	}
+	if w := agent.wired(); len(w) < 2 || !slices.Equal(w[len(w)-2:], []string{"prompt two", "cancel"}) {
+		t.Errorf("sent to the agent: %q", w)
 	}
 }
 
