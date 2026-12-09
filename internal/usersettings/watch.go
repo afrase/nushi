@@ -182,7 +182,8 @@ func (f *File) lookLocked(hold bool) {
 	f.next = make(chan struct{})
 	f.mu.Unlock()
 	if text.Broken {
-		slog.Warn("settings.json has an error, the last good settings are used", "line", text.Line(), "why", text.Problems[0].Reason)
+		// The kind, not the reason: a reason may quote the file's text.
+		slog.Warn("settings.json has an error, the last good settings are used", "line", text.Line(), "kind", text.Problems[0].Kind)
 	}
 	same := was.Version > 0 && maps.EqualFunc(was.Values, now.Values, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) })
 	if moved && (justMoved || !same) {

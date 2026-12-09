@@ -1,9 +1,11 @@
 package usersettings
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -456,5 +458,20 @@ func TestALookAtAnUnchangedFileDoesntParse(t *testing.T) {
 	}
 	if st, _ := f.State(); st.Version != 1 || string(st.Values["vim.enable"]) != "true" {
 		t.Errorf("state %+v", st.Values)
+	}
+}
+
+// The log says a broken file's line and kind, never text from it: a
+// value pasted without quotes may be a token.
+func TestTheLogKeepsTheFilesTextOut(t *testing.T) {
+	var log bytes.Buffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(was) })
+	path := userFile(t)
+	testcheck.Write(t, path, "{\n  \"fonts.code\": pastedsecretword\n}\n")
+	Open(path, newOld())
+	if !strings.Contains(log.String(), "line=2") || !strings.Contains(log.String(), "kind=syntax") || strings.Contains(log.String(), "pastedsecretword") {
+		t.Errorf("logged %q", log.String())
 	}
 }
