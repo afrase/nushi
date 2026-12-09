@@ -119,9 +119,7 @@ void main() {
 
   testWidgets('a change on disk is taken in while nothing is unsaved; with '
       'unsaved edits a bar offers Compare, Overwrite with mine and Use '
-      'theirs', (
-    tester,
-  ) async {
+      'theirs', (tester) async {
     final fake = fakeWithSize();
     final d = await jsonApp(tester, fake);
     await openJson(tester);
@@ -321,7 +319,10 @@ void main() {
     await tester.pumpAndSettle();
     await flushWork(tester);
     final view = tester.widget<CodeText>(
-      find.byKey(const ValueKey('settings-json-defaults')),
+      find.descendant(
+        of: find.byKey(const ValueKey('settings-json-defaults')),
+        matching: find.byType(CodeText),
+      ),
     );
     expect(view.controller.readOnly, isTrue);
     expect(

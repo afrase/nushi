@@ -22,7 +22,8 @@ import 'package:nushi/window/beside.dart' show Beside;
 /// of its lines as a reply card in the chat's box ([onQuote], while
 /// [quotable] says the box is there), showing it in the file manager
 /// ([onReveal]), opening it in the default text editor ([onOpen]) and its
-/// Blame's row ([blame]).
+/// Blame's row ([blame]). A view with no chat (the settings file's in
+/// Settings) leaves out [onQuote], and its menu has no Quote in reply.
 class SourceActions {
   const new({
     required this.folder,
@@ -38,15 +39,18 @@ class SourceActions {
   final String path;
 
   /// Puts a card in the chat's box; false when it was there already.
-  final bool Function(Reply reply) onQuote;
+  /// Null: no chat to quote into.
+  final bool Function(Reply reply)? onQuote;
 
   /// Whether a quote has a box to go to now: none in an archived chat or
   /// one whose session is gone, as the transcript offers no Reply there.
   /// Null: always.
   final bool Function()? quotable;
 
-  final VoidCallback onReveal;
-  final VoidCallback onOpen;
+  /// Null with no file to show or open (Default settings), and no rows
+  /// for them; with no [path] either, no Copy path.
+  final VoidCallback? onReveal;
+  final VoidCallback? onOpen;
 
   /// The row turning the file's Blame on or off, worked out as the menu
   /// opens (its words say which); where the file has no Blame, it or its
@@ -54,7 +58,7 @@ class SourceActions {
   final MenuEntry? Function()? blame;
 
   /// Whether Quote in reply and Reply are offered now ([quotable]).
-  bool get quotes => quotable?.call() ?? true;
+  bool get quotes => onQuote != null && (quotable?.call() ?? true);
 
   /// The path a Copy path copies for [line] (from 1): the path line's
   /// copy ([copiedPath]) and the line, as `docs/a.md:12`.
@@ -66,7 +70,7 @@ class SourceActions {
   /// the chat in a narrow window), a toast says where it went, or that
   /// the same card was there already.
   void quote(BuildContext context, Reply reply) {
-    final added = onQuote(reply);
+    final added = onQuote?.call(reply) ?? false;
     if (Beside.hidesMainOf(context)) {
       showToast(
         Toasts.maybeOf(context),
@@ -135,22 +139,24 @@ class SourceActions {
           shortcut: cmdLabel(LogicalKeyboardKey.keyV),
           onPick: onPaste,
         ),
-      MenuEntry(
-        'Copy path',
-        running: '',
-        onPick: () => tryOrShow(context, () async {
-          await Clipboard.setData(
-            ClipboardData(text: pathAt(some ? first : clicked)),
-          );
-          if (context.mounted) showToast(Toasts.maybeOf(context), 'Copied');
-        }),
-      ),
-      MenuEntry(
-        'Quote in reply',
-        onPick: some && quotes
-            ? () => quote(context, quoteOf(selected, first))
-            : null,
-      ),
+      if (path.isNotEmpty)
+        MenuEntry(
+          'Copy path',
+          running: '',
+          onPick: () => tryOrShow(context, () async {
+            await Clipboard.setData(
+              ClipboardData(text: pathAt(some ? first : clicked)),
+            );
+            if (context.mounted) showToast(Toasts.maybeOf(context), 'Copied');
+          }),
+        ),
+      if (onQuote != null)
+        MenuEntry(
+          'Quote in reply',
+          onPick: some && quotes
+              ? () => quote(context, quoteOf(selected, first))
+              : null,
+        ),
       if (onFind != null) ...[
         MenuEntry.divider,
         MenuEntry('Find…', shortcut: keyLabel(findKey), onPick: onFind),
@@ -160,9 +166,11 @@ class SourceActions {
         ...folds,
         ?blame,
       ],
-      MenuEntry.divider,
-      MenuEntry(conventions.reveal, onPick: onReveal, running: ''),
-      MenuEntry('Open in your editor', onPick: onOpen, running: ''),
+      if (onReveal != null || onOpen != null) MenuEntry.divider,
+      if (onReveal case final reveal?)
+        MenuEntry(conventions.reveal, onPick: reveal, running: ''),
+      if (onOpen case final open?)
+        MenuEntry('Open in your editor', onPick: open, running: ''),
     ];
   }
 }

@@ -53,7 +53,10 @@ Future<void> typeInJson(
   String text, {
   int column = 2,
 }) async {
-  final editor = find.byKey(const ValueKey('settings-json-editor'));
+  final editor = find.descendant(
+    of: find.byKey(const ValueKey('settings-json-editor')),
+    matching: find.byType(CodeText),
+  );
   final node = tester.widget<CodeText>(editor).focusNode!;
   if (!node.hasFocus) {
     node.requestFocus();

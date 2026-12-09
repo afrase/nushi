@@ -2,22 +2,22 @@ import 'dart:async';
 
 import 'package:nushi/actions/acts.dart' show saveKey;
 import 'package:nushi/actions/run_action.dart';
-import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
-import 'package:nushi/editor/sumi_keys.dart';
-import 'package:nushi/editor/sumi_theme.dart';
+import 'package:nushi/editor/source_menu.dart';
 import 'package:nushi/editor/syntax_spans.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
 import 'package:nushi/keys/keys.dart' show keyLabel;
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
+import 'package:nushi/preview/preview_find.dart' show FindSlot, FindSlotScope;
 import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_json.dart';
+import 'package:nushi/settings/settings_json_editor.dart';
 import 'package:nushi/settings/settings_json_leave.dart';
 import 'package:nushi/settings/settings_json_problems.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -59,6 +59,9 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
 
   /// One press of Save and ⌘S.
   final Object _saveGuard = Object();
+
+  /// Where the editor showing puts its find (⌘F).
+  final FindSlot _findSlot = FindSlot();
 
   Daemon get daemon => widget.daemon;
 
@@ -245,45 +248,68 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
         ),
       ),
     };
-    return Container(
-      key: const ValueKey('settings-json-box'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: t.codeBlock,
-        borderRadius: BorderRadius.circular(NushiTheme.card),
-      ),
-      // The file's bar over its text, as the Files pane's editor has it.
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_tab == _Tab.file && _json.changedOnDisk)
-            ChangedOnDiskBar(json: _json),
-          Expanded(child: inside),
-        ],
+    return FindSlotScope(
+      slot: _findSlot,
+      child: Container(
+        key: const ValueKey('settings-json-box'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: t.codeBlock,
+          borderRadius: BorderRadius.circular(NushiTheme.card),
+        ),
+        // The file's bar over its text, as the Files pane's editor has it.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_tab == _Tab.file && _json.changedOnDisk)
+              ChangedOnDiskBar(json: _json),
+            Expanded(child: inside),
+          ],
+        ),
       ),
     );
   }
 
+  /// The file's editor, or Default settings', as the Files pane's: its
+  /// right-click menu, find and Go to line.
   Widget _code(
     BuildContext context,
     CodeTextController c, {
     required bool own,
-  }) => CodeText(
-    key: ValueKey(own ? 'settings-json-editor' : 'settings-json-defaults'),
-    controller: c,
-    theme: codeTextTheme(context),
-    padding: const EdgeInsets.fromLTRB(4, 10, 12, 10),
-    focusNode: own ? _editorFocus : null,
-    keys: codeTextKeys(),
-    // Esc shuts Settings from the editor too, as from anywhere in it.
-    onEscape: daemon.closeSettings,
-    scrollbarBuilder: (context, controller, axis, child) => MacScrollbar(
-      controller: controller,
-      notificationPredicate: (n) => n.metrics.axis == axis,
-      child: child,
-    ),
-    semanticsLabel: own ? 'settings.json' : 'Default settings',
-  );
+  }) {
+    final link = daemon.settingsFile;
+    final path = own ? link.value?.path ?? '' : '';
+    return SettingsJsonEditor(
+      key: ValueKey(own ? 'settings-json-editor' : 'settings-json-defaults'),
+      controller: c,
+      focusNode: own ? _editorFocus : null,
+      label: own ? 'settings.json' : 'Default settings',
+      menu: SourceActions(
+        folder: '',
+        path: path,
+        onQuote: null,
+        onReveal: own
+            ? () => unawaited(
+                tryOrShow(
+                  context,
+                  () => link.made().then(native.desktop.reveal),
+                ),
+              )
+            : null,
+        onOpen: own
+            ? () => unawaited(
+                tryOrShow(
+                  context,
+                  () => link.made().then(native.desktop.openAsText),
+                ),
+              )
+            : null,
+      ),
+      // Esc shuts Settings from the editor too, as from anywhere in it,
+      // once its menu is shut.
+      onEscape: daemon.closeSettings,
+    );
+  }
 }
 
 /// The file can't be read at all (a folder in its place, no

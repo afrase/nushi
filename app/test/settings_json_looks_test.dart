@@ -64,7 +64,10 @@ Future<void> _type(
   int column,
   String text,
 ) async {
-  final editor = find.byKey(const ValueKey('settings-json-editor'));
+  final editor = find.descendant(
+    of: find.byKey(const ValueKey('settings-json-editor')),
+    matching: find.byType(CodeText),
+  );
   tester.widget<CodeText>(editor).focusNode!.requestFocus();
   await tester.pump();
   await tester.pump();
