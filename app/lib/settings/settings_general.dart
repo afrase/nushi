@@ -108,6 +108,7 @@ class _ChatsGroup extends StatelessWidget {
       if (set?.sleepAfterMinutes case final sleep?)
         SettingsRow(
           'Sleep idle chats',
+          setting: 'chats.sleepAfterMinutes',
           description: 'The agent stops; your next message wakes it.',
           control: DaemonChoiceField(
             settings: settings,
@@ -122,11 +123,13 @@ class _ChatsGroup extends StatelessWidget {
         PrefSwitchRow(
           'Check spelling while typing',
           checkSpelling,
+          setting: 'chats.checkSpelling',
           description: 'Typos get a dotted underline.',
         ),
       PrefSwitchRow(
         'Enter starts a new line',
         enterStartsLine,
+        setting: 'chats.enterStartsNewLine',
         description: 'Send with $cmdEnterLabel or the Send button.',
       ),
       const _CopyRow(),
@@ -137,6 +140,7 @@ class _ChatsGroup extends StatelessWidget {
           listenable: Listenable.merge([vimKeys, vimBindings]),
           builder: (context, _) => SettingsRow(
             'Vim mode',
+            setting: 'vim.enable',
             description:
                 'Move a cursor through the transcript and select text '
                 "with Vim's keys.",
@@ -154,6 +158,7 @@ class _ChatsGroup extends StatelessWidget {
         PrefSwitchRow(
           'Open local links in built-in browser',
           linksInBrowserTab,
+          setting: 'chats.openLocalLinksInBrowser',
           description: 'Dev servers open in a tab beside the chat.',
         ),
     ];
@@ -172,6 +177,7 @@ class _CopyRow extends StatelessWidget {
     valueListenable: copySelectionAs,
     builder: (context, form, _) => SettingsRow(
       'Copy selected text as',
+      setting: 'chats.copySelectionAs',
       description:
           "For ${cmdLabel(LogicalKeyboardKey.keyC)}, Vim's y and Copy. "
           '${keyLabel(const Cmd(LogicalKeyboardKey.keyC, shift: true))} '

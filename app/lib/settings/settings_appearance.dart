@@ -38,6 +38,7 @@ class ModeRow extends StatelessWidget {
     valueListenable: appearance,
     builder: (context, mode, _) => SettingsRow(
       'Mode',
+      setting: 'appearance.mode',
       control: Segmented<ThemeMode>(
         key: const ValueKey('appearance-mode'),
         value: mode,
@@ -68,6 +69,7 @@ class _Layout extends StatelessWidget {
         valueListenable: chatFullWidth,
         builder: (context, full, _) => SettingsRow(
           'Chat width',
+          setting: 'appearance.chatFullWidth',
           control: Segmented<bool>(
             key: const ValueKey('chat-width'),
             value: full,
@@ -81,6 +83,7 @@ class _Layout extends StatelessWidget {
         listenable: Listenable.merge([projectRail, sidebarGroupBy, railFits]),
         builder: (context, _) => SettingsRow(
           'Project rail',
+          setting: 'appearance.projectRail',
           description: _railNote(),
           control: SettingsSwitch(
             value: projectRail.value,
@@ -91,11 +94,13 @@ class _Layout extends StatelessWidget {
       PrefSwitchRow(
         'Pinned from every project',
         pinnedEveryProject,
+        setting: 'appearance.pinnedFromEveryProject',
         description: 'Pinned keeps the other projects’ chats too.',
       ),
       PrefSwitchRow(
         'Show whitespace in files',
         whitespaceOption.pref,
+        setting: 'files.showWhitespace',
         description: 'Dots for spaces, arrows for tabs.',
       ),
     ],
@@ -118,6 +123,7 @@ class _Files extends StatelessWidget {
         valueListenable: newCodeEditor,
         builder: (context, on, _) => SettingsRow(
           'New code editor',
+          setting: 'files.newCodeEditor',
           description:
               'Edit files in Nushi’s own editor. Turned off, files opened '
               'after that use the old editor.',

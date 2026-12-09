@@ -4,6 +4,7 @@ import 'package:nushi/controls/kept_scrolls.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/settings/setting_mark.dart';
 import 'package:nushi/settings/settings_scroll.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -216,9 +217,15 @@ class SettingsGroup extends StatelessWidget {
     this.empty,
     this.busy = false,
     this.actions = const [],
+    this.setting,
   });
 
   final String? title;
+
+  /// The settings file's id of the one setting the whole group is (the
+  /// theme picker, What reply cards ask): its marks on the title's line
+  /// ([SettingsRow.setting]).
+  final String? setting;
   final List<Widget> actions;
   final String? about;
   final Widget? footer;
@@ -244,25 +251,14 @@ class SettingsGroup extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (title case final title?)
-                    SizedBox(
-                      height: actions.isEmpty ? null : 30,
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: theme.ui(
-                                t.textSecondary,
-                                size: 12,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          ...actions,
-                        ],
+                    switch (setting) {
+                      final id? => SettingMarks(
+                        id: id,
+                        builder: (context, changed, more) =>
+                            _title(theme, title, changed, more),
                       ),
-                    ),
+                      null => _title(theme, title, null, null),
+                    },
                   if (about case final about?) Text(about, style: muted),
                 ],
               ),
@@ -300,8 +296,49 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
+extension on SettingsGroup {
+  /// The title's line: [title], Changed after it, then the ⋯ and the
+  /// actions at its end.
+  Widget _title(NushiTheme theme, String title, Widget? changed, Widget? more) {
+    final t = theme.t;
+    final words = Text(
+      title,
+      style: theme.ui(t.textSecondary, size: 12, weight: FontWeight.w600),
+    );
+    // The pill and the ⋯ as tall as the title's line, reaching into the
+    // room under it: the group keeps its place as they come and go.
+    Widget level(Widget w, double height) =>
+        Align(widthFactor: 1, heightFactor: 15 / height, child: w);
+    return SizedBox(
+      height: actions.isEmpty ? null : 30,
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: changed == null
+                ? words
+                : Row(
+                    spacing: 8,
+                    children: [
+                      Flexible(child: words),
+                      level(changed, NotePill.height),
+                    ],
+                  ),
+          ),
+          if (more != null) level(more, SettingMarks.moreWidth),
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
 /// A row's height at least.
 const settingsRowHeight = 46.0;
+
+/// The words' room a row's ⋯ needs beside them: its own and a label's
+/// least.
+const double _roomForMore = SettingMarks.moreWidth + 8 + 60;
 
 /// A row of a [SettingsGroup]: [label] and its [description] on the left
 /// (cut to [descriptionLines] when given: text that isn't Nushi's own, as
@@ -318,9 +355,15 @@ class SettingsRow extends StatelessWidget {
     this.descriptionBusy = false,
     this.note,
     this.stackBelow,
+    this.setting,
   });
 
   final String label;
+
+  /// The settings file's id of the setting the row is (ADR 0166): it then
+  /// shows Changed while the file sets it away from its default, and has
+  /// a ⋯ of the setting's actions left of [control] (`SettingMarks`).
+  final String? setting;
   final String? description;
   final Widget? control;
   final Color? descriptionColor;
@@ -341,14 +384,39 @@ class SettingsRow extends StatelessWidget {
   final double? stackBelow;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => switch (setting) {
+    final id? => SettingMarks(id: id, builder: _row),
+    null => _row(context, null, null),
+  };
+
+  Widget _row(BuildContext context, Widget? changed, Widget? more) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
+    final name = Text(label, style: theme.ui(t.text));
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: theme.ui(t.text)),
+        if (changed == null)
+          name
+        else
+          // The pill after the label, or under it where the words'
+          // column is too narrow for both (a wide control beside them).
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              name,
+              // As tall as the label's line, the pill reaching into the
+              // row's padding: the row keeps its height as it comes and
+              // goes (a reset), so nothing in it moves.
+              Align(
+                widthFactor: 1,
+                heightFactor: 14 / NotePill.height,
+                child: changed,
+              ),
+            ],
+          ),
         if (description case final d? when d.isNotEmpty && descriptionBusy)
           BusyWords(d, color: descriptionColor)
         else if (description case final d? when d.isNotEmpty)
@@ -362,10 +430,31 @@ class SettingsRow extends StatelessWidget {
           Text(n, style: theme.ui(t.textMuted, size: 12)),
       ],
     );
+    // The ⋯ keeps its room left of the control, as a key row's Reset
+    // does, so the control stays at the group's edge; out of the words'
+    // room, and only where the control leaves enough for both (a long
+    // font's name at 720 doesn't): then a right-click opens its menu.
     Widget beside() => Row(
       children: [
-        Expanded(child: words),
-        if (control case final c?) ...[const SizedBox(width: 16), c],
+        Expanded(
+          child: more == null
+              ? words
+              : LayoutBuilder(
+                  builder: (context, box) => Row(
+                    children: [
+                      Expanded(child: words),
+                      if (box.maxWidth >= _roomForMore) ...[
+                        const SizedBox(width: 8),
+                        more,
+                      ],
+                    ],
+                  ),
+                ),
+        ),
+        if (control case final c?) ...[
+          SizedBox(width: more == null ? 16 : 6),
+          c,
+        ],
       ],
     );
     return ConstrainedBox(
@@ -380,7 +469,15 @@ class SettingsRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 8,
                     children: [
-                      words,
+                      if (more == null)
+                        words
+                      else
+                        Row(
+                          children: [
+                            Expanded(child: words),
+                            more,
+                          ],
+                        ),
                       Align(alignment: Alignment.centerLeft, child: c),
                     ],
                   ),
@@ -394,17 +491,21 @@ class SettingsRow extends StatelessWidget {
 
 /// A [SettingsRow] whose [SettingsSwitch] shows [pref] and sets it.
 class PrefSwitchRow extends StatelessWidget {
-  const new(this.label, this.pref, {super.key, this.description});
+  const new(this.label, this.pref, {super.key, this.description, this.setting});
 
   final String label;
   final ValueNotifier<bool> pref;
   final String? description;
+
+  /// Its id in the settings file ([SettingsRow.setting]).
+  final String? setting;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: pref,
     builder: (context, on, _) => SettingsRow(
       label,
+      setting: setting,
       description: description,
       control: SettingsSwitch(value: on, onChanged: (v) => pref.value = v),
     ),

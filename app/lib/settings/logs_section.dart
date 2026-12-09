@@ -56,6 +56,7 @@ class LogsSection extends StatelessWidget {
               if (settings.value?.debugLog case final on?)
                 SettingsRow(
                   'Debug lines',
+                  setting: 'logs.debugLines',
                   description: 'Every agent and API call, with timings.',
                   control: SettingsSwitch(
                     value: on,

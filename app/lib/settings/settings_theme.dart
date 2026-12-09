@@ -56,6 +56,7 @@ class ThemeGroup extends StatelessWidget {
       ];
       return SettingsGroup(
         title: 'Theme',
+        setting: 'appearance.theme',
         children: [
           const ModeRow(),
           Padding(padding: const EdgeInsets.all(12), child: _Grid(cards)),

@@ -1,0 +1,134 @@
+// A row that is a setting of the file (ADR 0166): Changed while the file
+// sets it away from its default, and a ⋯ of its own (Reset setting,
+// Show in settings.json, Copy setting ID, Copy setting as JSON), the
+// same on every row that is one.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/settings_list.dart';
+import 'package:nushi/settings/setting_mark.dart';
+import 'package:nushi/settings/settings.dart';
+
+import 'fake_daemon.dart';
+import 'harness.dart';
+import 'settings_harness.dart';
+
+/// The pages whose rows the file keeps.
+const List<SettingsSection> _pages = [
+  SettingsSection.general,
+  SettingsSection.appearance,
+  SettingsSection.terminal,
+  SettingsSection.history,
+  SettingsSection.github,
+  SettingsSection.logs,
+];
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('every setting of the list has its marked row, on the page '
+      'its row names, and nothing else is marked', (tester) async {
+    settingsMoved.value = true;
+    final fake = settingsFake();
+    // The bots' rows show only while findings are on.
+    fake.settingsValues['github.reviewBots.showFindings'] = 'true';
+    final d = await fake.connect(tester);
+    final found = <String, Set<String>>{};
+    for (final s in _pages) {
+      await pumpSettings(tester, d, s, size: const Size(1000, 4000));
+      for (final m in tester.widgetList<SettingMarks>(
+        find.byType(SettingMarks),
+      )) {
+        (found[m.id] ??= {}).add(s.title);
+      }
+    }
+    for (final s in settingsList) {
+      // Spelling has a row only where the system has a checker.
+      if (s.id == 'chats.checkSpelling' && found[s.id] == null) continue;
+      expect(found[s.id], contains(s.page), reason: '${s.id} $found');
+    }
+    expect(
+      found.keys.toSet().difference({for (final s in settingsList) s.id}),
+      isEmpty,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a changed row says Changed; its ⋯ resets it, shows it in '
+      'settings.json and copies its id and its JSON', (tester) async {
+    settingsMoved.value = true;
+    final copied = clipboardCopies(tester);
+    final fake = settingsFake();
+    fake.settingsValues['chats.enterStartsNewLine'] = 'true';
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.general);
+    const changed = ValueKey('setting-changed chats.enterStartsNewLine');
+    expect(find.byKey(changed), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('setting-changed vim.enable')),
+      findsNothing,
+    );
+    expect(enterStartsLine.value, isTrue);
+
+    final more = find.byKey(
+      const ValueKey('setting-more chats.enterStartsNewLine'),
+    );
+    final at = tester.getRect(more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy setting ID'));
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy setting as JSON'));
+    await tester.pumpAndSettle();
+    expect(copied, [
+      'chats.enterStartsNewLine',
+      '"chats.enterStartsNewLine": true',
+    ]);
+
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show in settings.json'));
+    await tester.pumpAndSettle();
+    expect(d.settingsOpen?.json, isTrue);
+    expect(d.settingsOpen?.key, 'chats.enterStartsNewLine');
+    d.openSettings(section: SettingsSection.general);
+    await tester.pumpAndSettle();
+
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset setting'));
+    await tester.pumpAndSettle();
+    expect(
+      fake.settingsEdits.last.edits.single.key,
+      'chats.enterStartsNewLine',
+    );
+    expect(fake.settingsEdits.last.edits.single.value, isEmpty);
+    expect(enterStartsLine.value, isFalse);
+    expect(find.byKey(changed), findsNothing);
+    expect(tester.getRect(more), at, reason: 'the ⋯ stays put');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a daemon's setting and a group that is one setting are "
+      'marked the same way', (tester) async {
+    settingsMoved.value = true;
+    final fake = settingsFake();
+    fake.settingsValues
+      ..['chats.sleepAfterMinutes'] = '60'
+      ..['appearance.theme'] = '"tokyo-night"';
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.general);
+    expect(
+      find.byKey(const ValueKey('setting-changed chats.sleepAfterMinutes')),
+      findsOneWidget,
+    );
+    await pumpSettings(tester, d, SettingsSection.appearance);
+    expect(
+      find.byKey(const ValueKey('setting-changed appearance.theme')),
+      findsOneWidget,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+}

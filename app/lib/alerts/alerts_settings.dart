@@ -34,15 +34,17 @@ class _NotificationsGroupState extends State<NotificationsGroup> {
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
     final words = conventions;
-    SettingsRow row(String label, String? text, ValueNotifier<bool> on) =>
-        SettingsRow(
-          label,
-          description: text,
-          control: SettingsSwitch(
-            value: on.value,
-            onChanged: (v) => on.value = v,
-          ),
-        );
+    SettingsRow row(
+      String label,
+      String? text,
+      ValueNotifier<bool> on,
+      String setting,
+    ) => SettingsRow(
+      label,
+      setting: setting,
+      description: text,
+      control: SettingsSwitch(value: on.value, onChanged: (v) => on.value = v),
+    );
     return ListenableBuilder(
       listenable: Listenable.merge([
         alertNeedsYou,
@@ -69,16 +71,28 @@ class _NotificationsGroupState extends State<NotificationsGroup> {
             'A chat needs you',
             'A permission prompt or a question.',
             alertNeedsYou,
+            'notifications.chatNeedsYou',
           ),
-          row('A turn ends', 'Or a workflow finishes.', alertFinished),
+          row(
+            'A turn ends',
+            'Or a workflow finishes.',
+            alertFinished,
+            'notifications.turnEnds',
+          ),
           row(
             'A turn fails',
             'An error, the agent quit mid-turn, or a workflow failed or '
                 'stopped.',
             alertFailed,
+            'notifications.turnFails',
           ),
-          row('Sound', null, alertSound),
-          row(words.badge, 'Chats that need you.', dockBadge),
+          row('Sound', null, alertSound, 'notifications.sound'),
+          row(
+            words.badge,
+            'Chats that need you.',
+            dockBadge,
+            'notifications.badge',
+          ),
         ],
       ),
     );

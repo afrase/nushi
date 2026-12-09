@@ -74,6 +74,7 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
           ...widget.login,
           SettingsRow(
             'Check for updates',
+            setting: 'updates.checkForUpdates',
             description: 'At start and every 2 hours.',
             control: SettingsSwitch(
               value: widget.settings.value?.checkUpdates ?? false,

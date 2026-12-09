@@ -37,6 +37,7 @@ class CardAsksGroup extends StatelessWidget {
     valueListenable: cardAsks,
     builder: (context, _, _) => SettingsGroup(
       title: 'What reply cards ask',
+      setting: 'github.replyCardAsks',
       footer: const Text('The quote from GitHub always comes first.'),
       children: [for (final k in CardAsk.values) _AskRow(k)],
     ),

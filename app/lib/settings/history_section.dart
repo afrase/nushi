@@ -363,6 +363,7 @@ class _HistorySectionState extends State<HistorySection> {
             if (set != null && set.hasKeepTranscripts())
               SettingsRow(
                 'Keep transcripts',
+                setting: 'history.keepTranscripts',
                 // For the history its agent no longer replays (ADR 0047).
                 description: 'A copy of each chat, never sent to an agent.',
                 control: SettingsSwitch(
@@ -388,6 +389,7 @@ class _HistorySectionState extends State<HistorySection> {
             if (set != null && set.hasTranscriptDays())
               SettingsRow(
                 'Delete copies older than',
+                setting: 'history.deleteCopiesAfterDays',
                 description: 'By when a copy was last written; checked hourly.',
                 control: DaemonChoiceField(
                   settings: widget.settings,

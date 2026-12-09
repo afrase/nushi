@@ -52,6 +52,7 @@ class _TerminalSectionState extends State<TerminalSection> {
             children: [
               SettingsRow(
                 'Font',
+                setting: 'terminal.font',
                 description: 'Nerd Font icons come from a bundled font.',
                 control: FontField(
                   picked: terminalFont,
@@ -59,7 +60,11 @@ class _TerminalSectionState extends State<TerminalSection> {
                   families: _families,
                 ),
               ),
-              const SettingsRow('Size', control: TerminalSizeField()),
+              const SettingsRow(
+                'Size',
+                setting: 'terminal.fontSize',
+                control: TerminalSizeField(),
+              ),
               // On code's sunk surface, the group's last row.
               Container(
                 color: t.codeBlock,

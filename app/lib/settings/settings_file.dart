@@ -76,6 +76,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   Timer? _fast;
   Timer? _slow;
 
+  /// The Mac's link while it runs; none on the phone.
+  static SettingsFileLink? get mac => _current;
+
   /// Starts following the daemon: it watches the file whenever the
   /// daemon answers and has the calls. The Mac's only.
   void start() {
@@ -300,6 +303,25 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       );
       if (!_disposed) value = r.file;
       return r.file;
+    } on ConnectException catch (e) {
+      if (e.code != Code.failedPrecondition) rethrow;
+      _say(_refusal(e));
+      throw const SettingsRefused();
+    }
+  }
+
+  /// Takes setting [id] out of the file: its default again, as VS Code's
+  /// Reset Setting. A file that refuses (broken) says so in the toast, and
+  /// this ends with [SettingsRefused].
+  Future<void> reset(String id) async {
+    try {
+      _written(id); // a row's change not yet written goes with it
+      final r = await daemon.client.editSettings(
+        EditSettingsRequest(edits: [SettingsEdit(key: id)]),
+      );
+      if (_disposed) return;
+      value = r.file;
+      _apply(r.file);
     } on ConnectException catch (e) {
       if (e.code != Code.failedPrecondition) rethrow;
       _say(_refusal(e));

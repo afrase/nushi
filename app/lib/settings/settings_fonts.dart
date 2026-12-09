@@ -126,6 +126,7 @@ class _FontsGroupState extends State<FontsGroup> {
     children: [
       SettingsRow(
         'App',
+        setting: 'fonts.app',
         control: FontField(
           key: const ValueKey('app-font'),
           picked: appFont,
@@ -136,6 +137,7 @@ class _FontsGroupState extends State<FontsGroup> {
       ),
       SettingsRow(
         'Code',
+        setting: 'fonts.code',
         description: 'Chats, diffs and files.',
         control: FontField(
           key: const ValueKey('code-font'),
@@ -146,6 +148,7 @@ class _FontsGroupState extends State<FontsGroup> {
       ),
       SettingsRow(
         'Terminal',
+        setting: 'terminal.font',
         control: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,

@@ -79,6 +79,7 @@ class _FindingsGroupState extends State<FindingsGroup> {
         children: [
           SettingsRow(
             "Show bots' findings to address",
+            setting: 'github.reviewBots.showFindings',
             description: 'What a review bot says must be fixed.',
             control: SettingsSwitch(
               value: on,
@@ -88,11 +89,13 @@ class _FindingsGroupState extends State<FindingsGroup> {
           if (on) ...[
             SettingsRow(
               'Bot logins',
+              setting: 'github.reviewBots.logins',
               description: 'Comma-separated',
               control: field(_bots, githubFindingBots, 'github-actions'),
             ),
             SettingsRow(
               'Heading that starts the findings',
+              setting: 'github.reviewBots.headings',
               description: 'Any of these words, comma-separated, any case',
               control: field(
                 _headings,

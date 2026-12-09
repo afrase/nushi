@@ -33,9 +33,11 @@ class SettingsFileButton extends StatelessWidget {
       valueListenable: link,
       builder: (context, file, _) => file == null
           ? const SizedBox.shrink()
-          : Row(
-              mainAxisSize: MainAxisSize.min,
+          // Wrapping rather than running off a narrow page: the toggle
+          // keeps one width for both its words, so it wraps alike in both.
+          : Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
                 MenuButton(
                   key: const ValueKey('settings-file-open-in'),
