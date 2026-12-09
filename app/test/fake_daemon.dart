@@ -163,6 +163,15 @@ class FakeDaemon with Refusals implements Transport {
     ],
   );
 
+  /// Takes the file away, as another program deleting it would, and
+  /// says so to each watch.
+  void settingsDeleted() {
+    _settingsMade = false;
+    _settingsText = null;
+    settingsValues.clear();
+    settingsChanged();
+  }
+
   /// Sends the file as it is now to each watch, as after a hand edit.
   void settingsChanged() {
     _settingsVersion++;

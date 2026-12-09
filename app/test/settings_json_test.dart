@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/diff_box.dart';
+import 'package:nushi/controls/controls.dart' show Button;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -228,11 +229,22 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('no file yet: an empty object under a line, made on the '
-      'first save', (tester) async {
+  testWidgets('no file yet: the view makes it as it opens, as VS Code does; '
+      'one deleted while it shows is made again by Save', (tester) async {
     final fake = settingsFake();
     final d = await jsonApp(tester, fake);
     await openJson(tester);
+    expect(fake.settingsEdits.single.edits, isEmpty, reason: 'made empty');
+    expect(jsonText(d), fake.settingsText);
+    expect(find.text('Not made yet'), findsNothing);
+    expect(
+      tester.widget<Button>(jsonSave).onPressed,
+      isNull,
+      reason: 'nothing to save yet',
+    );
+
+    fake.settingsDeleted();
+    await tester.pumpAndSettle();
     expect(jsonText(d), settingsJsonStart);
     expect(jsonUnsaved, findsNothing);
     expect(find.text('Not made yet'), findsOneWidget);

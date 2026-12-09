@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
+import 'package:nushi/app_log.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/editor/syntax.dart' show languageKey, sourceLanguage;
 import 'package:nushi/editor/syntax_spans.dart';
@@ -15,8 +16,9 @@ import 'package:sumi/sumi.dart';
 /// `SaveSettingsText`; ADR 0166): an older daemon shows no JSON view.
 const settingsJsonApi = 168;
 
-/// What a file that isn't made yet shows: an empty object under a line
-/// that says what goes in it. A save makes the file.
+/// What a file deleted while the view shows holds: an empty object under
+/// a line that says what goes in it. A save makes the file again. (The
+/// view's first read makes a file not made yet, as VS Code does.)
 const settingsJsonStart =
     '// Only what you change goes here; Default settings lists every '
     'setting.\n{\n}\n';
@@ -86,8 +88,8 @@ final class SettingsJson extends ChangeNotifier {
   bool _reading = false;
   bool _disposed = false;
 
-  /// The file isn't made yet: the view shows [settingsJsonStart], and a
-  /// save makes it.
+  /// The file went while the view showed it: the view shows
+  /// [settingsJsonStart], and a save makes it again.
   bool get missing => _missing;
 
   /// The file changed on disk since its text was read or saved, while
@@ -119,12 +121,14 @@ final class SettingsJson extends ChangeNotifier {
   /// The text it was opened on, or last saved.
   String get savedText => _baseText;
 
-  /// Reads the file into the editor, unless it holds a text already.
+  /// Reads the file into the editor, unless it holds a text already; a
+  /// file not made yet is made first, empty, as VS Code's Open User
+  /// Settings (JSON) makes it.
   Future<void> open() async {
     if (_reading || _controller != null && _state == SettingsJsonState.ready) {
       return;
     }
-    await _read(into: _controller);
+    await _read(into: _controller, make: true);
   }
 
   /// The view went: a text with no unsaved edits is let go, so nothing
@@ -149,10 +153,12 @@ final class SettingsJson extends ChangeNotifier {
   SettingsFile? _tried;
 
   /// Reads the file: into a new controller ([into] null) or, the one
-  /// there being clean (or [force]), into it, the place kept.
+  /// there being clean (or [force]), into it, the place kept; with
+  /// [make] a file not made yet is made first.
   Future<void> _read({
     required CodeTextController? into,
     bool force = false,
+    bool make = false,
   }) async {
     _reading = true;
     final seen = _tried = link.value;
@@ -161,7 +167,16 @@ final class SettingsJson extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final r = await daemon.client.readSettingsText(ReadSettingsTextRequest());
+      var r = await daemon.client.readSettingsText(ReadSettingsTextRequest());
+      if (make && r.missing && !_disposed) {
+        try {
+          await link.made();
+          r = await daemon.client.readSettingsText(ReadSettingsTextRequest());
+        } on Object catch (e) {
+          // Not made: shown as no file, which a save makes.
+          appLog.warn('making settings.json', {'err': '$e'});
+        }
+      }
       if (_disposed) return;
       final (text, bom) = _decode(r.text, missing: r.missing);
       final c = _controller;

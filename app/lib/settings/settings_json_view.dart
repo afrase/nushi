@@ -37,7 +37,7 @@ enum _Tab { file, defaults }
 /// unsaved, else a bar says it changed on disk, with Compare, Overwrite
 /// with mine and Use theirs, as the Files pane's editor does. Leaving it
 /// with unsaved edits asks first ([Daemon.settingsLeave]). A file not
-/// made yet shows an empty object, made on the first save; one that
+/// made yet is made as the view opens, as VS Code makes it; one that
 /// can't be read says why.
 class SettingsJsonView extends StatefulWidget {
   const new({required this.daemon, super.key});

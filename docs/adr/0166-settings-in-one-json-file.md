@@ -38,6 +38,7 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 - Problems are a list under the editor; a wrong value and a trailing comma are Warnings, as VS Code's schema marks them, a key Nushi doesn't know a faded Hint. While the text is unsaved they are said to be the saved file's.
 - **Default settings** is a read-only tab beside the file, as VS Code opens defaultSettings.json as its own editor tab, grouped by page; the list reaches the app as Dart written by `make gen`.
 - **Changed** marks a row whose value in force differs from its default (VS Code also marks a value written equal to its default; Nushi's file drops those); its ⋯ sits left of the control in a slot that keeps its room, as a key row's Reset. A file that doesn't read makes each of its pages say its rows can't change until fixed.
+- A file not made yet is made, empty, as the view opens, as VS Code's Open User Settings (JSON) makes it; one deleted while the view shows says Not made yet, and Save makes it again.
 - Not built yet: the setting that makes ⌘, open the JSON (`workbench.settings.editor`), and a wrong value's reason under its row.
 
 ## Alternatives considered
