@@ -91,6 +91,10 @@ class FakeDaemon with Refusals implements Transport {
   Map<String, String> get settingsValues => _settingsFile;
   int? settingsBrokenAt;
 
+  /// Whether the file has read since the daemon started: false, broken
+  /// from its start, it sends none of [settingsValues].
+  bool settingsRead = true;
+
   /// Why the settings file can't be read at all (a folder in its place),
   /// as the daemon words it; it is broken then too, with no line.
   String? settingsUnreadable;
@@ -108,8 +112,8 @@ class FakeDaemon with Refusals implements Transport {
         settingsUnreadable == null &&
         !_settingsMade,
     broken: settingsBrokenAt != null || settingsUnreadable != null,
-    read: true,
-    values: settingsValues.entries,
+    read: settingsRead,
+    values: settingsRead ? settingsValues.entries : null,
     version: Int64(_settingsVersion),
     problems: [
       if (settingsBrokenAt case final line?)
