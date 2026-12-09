@@ -4,6 +4,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
+import 'package:nushi/settings/settings_file.dart';
 
 /// Over the rows of each page the settings file keeps, while it doesn't
 /// read (ADR 0166): why, that the rows can't change until it's fixed
@@ -26,28 +27,20 @@ class SettingsBrokenNotice extends StatelessWidget {
         if (file == null || !file.broken || !link.live) {
           return const SizedBox.shrink();
         }
-        final unreadable = file.problems
-            .where((p) => p.kind == 'unreadable')
-            .firstOrNull;
-        final line = file.problems
-            .where((p) => p.kind == 'syntax')
-            .firstOrNull
-            ?.line;
-        final text = unreadable != null
-            ? "settings.json can't be read (${unreadable.reason}). These "
-                  "settings can't change until it can."
-            : 'settings.json has an error on line ${line ?? 1}. These '
-                  "settings can't change until it's fixed.";
+        final unreadable = brokenProblem(file).kind == 'unreadable';
+        final text =
+            "${brokenWords(file)}. These settings can't change until "
+            '${unreadable ? 'it can' : "it's fixed"}.';
         final (String action, VoidCallback onAction) = switch (unreadable) {
-          _? => (
+          true => (
             conventions.reveal,
             () => native.desktop.reveal(file.path).ignore(),
           ),
-          null when link.hasText => (
+          false when link.hasText => (
             'Edit as JSON',
             () => daemon.openSettings(json: true),
           ),
-          null => (
+          false => (
             'Open file',
             () => native.desktop.openAsText(file.path).ignore(),
           ),

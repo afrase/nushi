@@ -24,11 +24,8 @@ bool settingChanged(SettingsFile? file, String id) {
   final text = file?.values[id];
   final info = settingInfo(id);
   if (text == null || info == null) return false;
-  try {
-    return !sameJson(jsonDecode(text), info.defaultValue);
-  } on FormatException {
-    return false;
-  }
+  final value = jsonOrNull(text);
+  return value != null && !sameJson(value, info.defaultValue);
 }
 
 /// Whether the file has a line for [id], a value it can't take included:

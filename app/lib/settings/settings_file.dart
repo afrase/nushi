@@ -9,6 +9,7 @@ import 'package:nushi/daemon/errors.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/file_settings.dart';
+import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_json.dart';
 
@@ -150,7 +151,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     final moved = {for (final s in appFileSettings) s.id: s.value};
     final edits = [
       for (final s in appFileSettings)
-        if (!_same(s.value, s.defaultValue))
+        if (!sameJson(s.value, s.defaultValue))
           SettingsEdit(key: s.id, value: jsonEncode(s.value), ifMissing: true),
     ];
     try {
@@ -163,7 +164,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       // What the move carried needs no other write; a pref changed since
       // still does.
       for (final s in appFileSettings) {
-        if (_same(s.value, moved[s.id])) _written(s.id);
+        if (sameJson(s.value, moved[s.id])) _written(s.id);
       }
       settingsMoved.value = true;
       value = after;
@@ -194,14 +195,14 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// taken again for its spacing).
   void _take(FileSetting<Object?> s, SettingsFile file) {
     final text = file.values[s.id];
-    _put(s, text == null ? null : _decode(text));
+    _put(s, text == null ? null : jsonOrNull(text));
   }
 
   /// Gives [s]'s pref [json] (null: its default), when it differs, and
   /// keeps it as the value in force ([_inForce]).
   void _put(FileSetting<Object?> s, Object? json) {
     _inForce[s.id] = json ?? s.defaultValue;
-    if (_same(s.value, json ?? s.defaultValue)) return;
+    if (sameJson(s.value, json ?? s.defaultValue)) return;
     _applying = true;
     try {
       s.take(json);
@@ -247,7 +248,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
         ),
       );
       for (final s in appFileSettings) {
-        if (sent.containsKey(s.id) && _same(s.value, sent[s.id])) {
+        if (sent.containsKey(s.id) && sameJson(s.value, sent[s.id])) {
           _written(s.id);
         }
       }
@@ -362,43 +363,29 @@ final class SettingsRefused implements Exception {
   const new();
 }
 
-/// What a broken [file] says: the line of its first syntax error, or why
-/// it can't be read at all (a folder in its place, too large).
-String _broken(SettingsFile file) {
-  final p = file.problems.firstWhere(
-    (p) => p.kind == 'syntax' || p.kind == 'unreadable',
-    orElse: () => SettingsProblem(kind: 'syntax', line: 1),
-  );
+/// What makes [file] broken: its first syntax error, or why it can't be
+/// read at all (a folder in its place, too large); line 1 with neither.
+SettingsProblem brokenProblem(SettingsFile file) => file.problems.firstWhere(
+  (p) => p.kind == 'syntax' || p.kind == 'unreadable',
+  orElse: () => SettingsProblem(kind: 'syntax', line: 1),
+);
+
+/// The start of every sentence that says [file] is broken: "settings.json
+/// has an error on line 4", "settings.json can't be read (why)".
+String brokenWords(SettingsFile file) {
+  final p = brokenProblem(file);
   return p.kind == 'unreadable'
-      ? "settings.json can't be read (${p.reason}), so the last good "
-            'settings are used'
-      : 'settings.json has an error on line ${p.line}, so the last good '
-            'settings are used';
+      ? "settings.json can't be read (${p.reason})"
+      : 'settings.json has an error on line ${p.line}';
 }
+
+/// What a broken [file] says in its toast.
+String _broken(SettingsFile file) =>
+    '${brokenWords(file)}, so the last good settings are used';
 
 /// What a refused change says: a broken file's words, as the daemon has
 /// them ("settings.json has an error on line 4, so it wasn't changed").
 String _refusal(Object e) => e is ConnectException ? e.message : errorText(e);
-
-Object? _decode(String text) {
-  try {
-    return jsonDecode(text);
-  } on FormatException {
-    return null;
-  }
-}
-
-/// Whether two JSON values are alike, a number whole or not.
-bool _same(Object? a, Object? b) => switch ((a, b)) {
-  (final List<Object?> x, final List<Object?> y) =>
-    x.length == y.length && x.indexed.every((e) => _same(e.$2, y[e.$1])),
-  (final Map<Object?, Object?> x, final Map<Object?, Object?> y) =>
-    x.length == y.length &&
-        x.entries.every(
-          (e) => y.containsKey(e.key) && _same(e.value, y[e.key]),
-        ),
-  _ => a == b,
-};
 
 /// The Mac's link, which the prefs' changes go to; none on the phone.
 SettingsFileLink? _current;

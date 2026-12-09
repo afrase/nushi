@@ -72,6 +72,15 @@ SettingInfo? settingInfo(String id) {
   return null;
 }
 
+/// [text] as a JSON value; null when it doesn't read.
+Object? jsonOrNull(String text) {
+  try {
+    return jsonDecode(text);
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Whether two JSON values are alike, a number whole or not: a value is
 /// its default when they are.
 bool sameJson(Object? a, Object? b) => switch ((a, b)) {

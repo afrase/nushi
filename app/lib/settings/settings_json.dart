@@ -279,10 +279,7 @@ final class SettingsJson extends ChangeNotifier {
     String? after; // the file's sum once saved, newer than any watch's
     try {
       final r = await daemon.client.saveSettingsText(
-        SaveSettingsTextRequest(
-          text: bytes,
-          baseSha256: over ?? _base,
-        ),
+        SaveSettingsTextRequest(text: bytes, baseSha256: over ?? _base),
       );
       if (_disposed) return;
       // The editor holds what was sent, so that is its base: the file can
