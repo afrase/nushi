@@ -155,6 +155,31 @@ void main() {
     await closeView(tester, f);
   }, variant: onMac);
 
+  testWidgets('held Enter after a pick adds nothing; a later Enter '
+      'repeats as the editor has it', (tester) async {
+    final d = await _open(tester);
+    await _type(tester, '"vim');
+    // The Enter that picks, held: its repeats would type new lines.
+    expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isTrue);
+    expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isTrue);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(jsonText(d), contains('  "vim.enable": false\n}'));
+    final c = d.settingsFile.json.controller!;
+    final line = c.document.lineAt(c.selection.primary.head);
+    c.goTo(line, column: c.document.lineLength(line));
+    await tester.pump();
+    await _type(tester, ',');
+    // A fresh Enter with the list shut: down and repeats go on to the
+    // input method (unhandled), which types the lines.
+    expect(_list, findsNothing);
+    expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isFalse);
+    expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isFalse);
+    expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isFalse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Tab picks too; an enum opens its values; ↑ ↓ go round; the '
       "comma when a key follows; Tab leaves the default's place", (
     tester,

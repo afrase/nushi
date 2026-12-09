@@ -315,8 +315,11 @@ class JsonCompletions extends ChangeNotifier {
       e.logicalKey == LogicalKeyboardKey.numpadEnter;
 
   /// Whether the list takes [e] now, before the editor: its keys while it
-  /// shows, ⇥ and Esc while a pick's default is out, ⌃Space always.
+  /// shows, ⇥ and Esc while a pick's default is out, ⌃Space always, and
+  /// the repeats of an Enter that picked. sumi asks it of every key-down,
+  /// so a new key-down ends those repeats here.
   bool wants(KeyEvent e) {
+    if (e is KeyDownEvent) _enterHeld = false;
     if (e is KeyUpEvent || controller.readOnly || controller.isComposing) {
       return false;
     }
@@ -346,7 +349,7 @@ class JsonCompletions extends ChangeNotifier {
 
   /// Acts on a key [wants] took; any other passes on.
   KeyEventResult onKey(KeyEvent e) {
-    if (e is KeyDownEvent) _enterHeld = false;
+    if (e is KeyUpEvent && _enter(e)) _enterHeld = false;
     if (!wants(e)) return KeyEventResult.ignored;
     if (e is KeyRepeatEvent && _enter(e) && _enterHeld) {
       return KeyEventResult.handled;
