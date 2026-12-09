@@ -187,6 +187,7 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
 
   ```
   settings.json
+  settings-copied.json
   agents.json
   trusted.json
   remote.json
@@ -213,11 +214,12 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
 `User/settings.json` in the data folder holds the settings the user changed, as VS Code's user settings file does. He may edit it by hand or link it from his dotfiles, so the daemon reads it as anyone's text.
 
 - **Reads:** `User/settings.json`, at start and then every second, through a link too. A regular file of at most 1 MiB.
-- **Reads:** the old `settings.json`, at start, to move its changed values in once.
+- **Reads:** the old `settings.json`, at start, to move its changed values in once. Until the move is made (a read-only file, a link to nothing, a broken file), it is tried again at each read of a changed text, and the old file is not written meanwhile.
+- **Reads:** `settings-copied.json`, the daemon's five values as the old file last held them in step. A release before the settings file never writes it, so after a downgrade the values that differ from it are the ones that release changed, and the next start writes them into `User/settings.json`.
 - **Writes:** `User/settings.json`, only the daemon, one key at a time into its text (`jsonsettings.EditCommented`): comments, order and unknown keys stay.
 - **Writes:** a value equal to its default as no key. A new file is 0600, its folder 0700.
 - **Writes:** through a link, to the file it leads to. Never the link itself.
-- **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file.
+- **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file, and the same values into `settings-copied.json` (0600). Both hold only those five values.
 - **Runs:** Settings' **Open in…** runs `/usr/bin/open -t` (**Your editor**) or `open -R` (**Show in Finder**) on the file, as the toast's **Open file** runs `open -t`. On a click only. A missing file is first made empty, `{}`, by an `EditSettings` of no edits.
 - **Limits:**
   - It holds no secret, token, account, grant, trusted folder or allowed site. Only settings in `internal/usersettings/list.json`.

@@ -125,6 +125,13 @@ func (t Text) broken(line int, why string) Text {
 	return t
 }
 
+// Has says the file has a key id, a value its setting can't take
+// included.
+func (t Text) Has(id string) bool {
+	_, set := t.Values[id]
+	return set || slices.ContainsFunc(t.Problems, func(p Problem) bool { return p.Key == id })
+}
+
 // Line is the line of the file's first syntax error, 0 when none.
 func (t Text) Line() int {
 	for _, p := range t.Problems {

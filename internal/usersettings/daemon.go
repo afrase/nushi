@@ -3,6 +3,8 @@ package usersettings
 import (
 	"encoding/json"
 	"log/slog"
+	"maps"
+	"slices"
 	"strconv"
 	"time"
 
@@ -23,9 +25,11 @@ const (
 // which keeps a copy of its five settings: what a release before the
 // settings file reads, after a downgrade, and what the daemon uses when
 // the settings file is broken from its start. Moved says the move of its
-// changed settings into the settings file was made (a downgraded
-// release's write drops the mark, so the move runs again after it, for
-// the keys the file lacks).
+// values into the settings file was made; a downgraded release's write
+// drops the mark, so the move runs again after it. Copied is the five
+// values the old file last held in step with the settings file (nil:
+// never recorded), kept where such a release never writes: after its
+// writes, the values that differ from it are what it changed.
 type Old interface {
 	SleepAfter() time.Duration
 	DebugLog() bool
@@ -35,38 +39,73 @@ type Old interface {
 	ChangeSettings(model.SettingsChange) error
 	Moved() bool
 	SetMoved() error
+	Copied() map[string]json.RawMessage
+	SetCopied(map[string]json.RawMessage) error
 }
 
-// move adds the old file's changed settings to the settings file, each
-// only where the file has no such key (never over one written by
-// hand), and never a default; once, then marked. A file that refuses
-// them (broken, read-only) is tried again at the next start.
-func (f *File) move() {
-	if f.old.Moved() {
-		return
-	}
+// pending is what the old file holds that the settings file hasn't
+// taken, while the move isn't marked made. Before the first move: each
+// changed value, only where the file has no such key at all (never over
+// one written by hand), never a default. After a downgraded release's
+// writes (the mark dropped, the record of the last copy kept): each
+// value it changed since, over the file's, a default as a reset. A value
+// its setting can't take is left out.
+func (f *File) pending() []Change {
+	old, copied := f.fromOld(), f.old.Copied()
 	var changes []Change
-	for id, v := range f.fromOld() {
-		if s, _ := Lookup(id); !s.IsDefault(v) {
+	for _, id := range slices.Sorted(maps.Keys(old)) {
+		v := old[id]
+		s, _ := Lookup(id)
+		switch {
+		case s.Check(v) != "":
+		case copied == nil && !s.IsDefault(v):
 			changes = append(changes, Change{ID: id, Value: v, IfMissing: true})
+		case copied != nil && !equal(valueOf(copied, id), v):
+			changes = append(changes, Change{ID: id, Value: v})
 		}
 	}
-	// Nothing to move makes no file.
-	if err := f.moveIn(changes); err != nil {
-		slog.Warn("moving the daemon's settings into settings.json", "err", err)
-		return
+	return changes
+}
+
+// move makes the pending changes in the file, records the old file's
+// values as taken, and marks the move made. False when the file refuses
+// them (broken, read-only, a link to nothing) or the old file can't be
+// marked: then nothing is marked, the old file isn't written from the
+// settings file, and the next read of a changed text, or the next start,
+// tries again.
+func (f *File) move() bool {
+	if changes := f.pending(); len(changes) > 0 {
+		if err := Edit(f.path, changes); err != nil {
+			slog.Warn("moving the daemon's settings into settings.json", "err", err)
+			return false
+		}
+	}
+	if err := f.old.SetCopied(f.fromOld()); err != nil {
+		slog.Warn("recording the daemon's settings moved", "err", err)
+		return false
 	}
 	if err := f.old.SetMoved(); err != nil {
 		slog.Warn("marking the daemon's settings moved", "err", err)
+		return false
 	}
+	return true
 }
 
-// moveIn makes changes in the file, if there are any.
-func (f *File) moveIn(changes []Change) error {
-	if len(changes) == 0 {
-		return nil
+// laid is text's values with the pending changes laid over them, as the
+// move would make them: the values in force while it is refused.
+func (f *File) laid(text Text) map[string]json.RawMessage {
+	values := maps.Clone(text.Values)
+	for _, c := range f.pending() {
+		s, _ := Lookup(c.ID)
+		switch {
+		case c.IfMissing && text.Has(c.ID):
+		case s.IsDefault(c.Value):
+			delete(values, c.ID)
+		default:
+			values[c.ID] = c.Value
+		}
 	}
-	return Edit(f.path, changes)
+	return values
 }
 
 // fromOld is the old file's five settings, by id.
@@ -80,12 +119,13 @@ func (f *File) fromOld() map[string]json.RawMessage {
 	}
 }
 
-// oldValues is the old file's settings that aren't their defaults: the
-// values in force while the settings file has never read.
+// oldValues is the old file's settings that aren't their defaults, each
+// one its setting can take: the values in force while the settings file
+// has never read.
 func (f *File) oldValues() map[string]json.RawMessage {
 	values := map[string]json.RawMessage{}
 	for id, v := range f.fromOld() {
-		if s, _ := Lookup(id); !s.IsDefault(v) {
+		if s, _ := Lookup(id); !s.IsDefault(v) && s.Check(v) == "" {
 			values[id] = v
 		}
 	}
@@ -93,23 +133,35 @@ func (f *File) oldValues() map[string]json.RawMessage {
 }
 
 // copyToOld writes the daemon's settings in force into the old file,
-// when they differ from what it holds.
+// when they differ from what it holds, and records them as copied.
 func (f *File) copyToOld(values map[string]json.RawMessage) {
 	old := f.fromOld()
+	now := map[string]json.RawMessage{}
 	same := true
 	for id := range old {
-		same = same && equal(old[id], valueOf(values, id))
+		now[id] = valueOf(values, id)
+		same = same && equal(old[id], now[id])
 	}
-	if same {
-		return
+	if !same {
+		sleep := time.Duration(intOf(values, SleepAfterMinutes)) * time.Minute
+		debug, keep, check := boolOf(values, DebugLines), boolOf(values, KeepTranscripts), boolOf(values, CheckForUpdates)
+		days := intOf(values, DeleteCopiesAfter)
+		if err := f.old.ChangeSettings(model.SettingsChange{SleepAfter: &sleep, DebugLog: &debug, KeepTranscripts: &keep,
+			TranscriptDays: &days, CheckUpdates: &check}); err != nil {
+			slog.Warn("copying the daemon's settings to its old file", "err", err)
+			return
+		}
 	}
-	sleep := time.Duration(intOf(values, SleepAfterMinutes)) * time.Minute
-	debug, keep, check := boolOf(values, DebugLines), boolOf(values, KeepTranscripts), boolOf(values, CheckForUpdates)
-	days := intOf(values, DeleteCopiesAfter)
-	if err := f.old.ChangeSettings(model.SettingsChange{SleepAfter: &sleep, DebugLog: &debug, KeepTranscripts: &keep,
-		TranscriptDays: &days, CheckUpdates: &check}); err != nil {
-		slog.Warn("copying the daemon's settings to its old file", "err", err)
+	if copied := f.old.Copied(); !sameValues(copied, now) {
+		if err := f.old.SetCopied(now); err != nil {
+			slog.Warn("recording the daemon's settings copied", "err", err)
+		}
 	}
+}
+
+// sameValues says a and b hold the same ids, each read alike.
+func sameValues(a, b map[string]json.RawMessage) bool {
+	return maps.EqualFunc(a, b, func(x, y json.RawMessage) bool { return equal(x, y) })
 }
 
 // values is the settings in force.

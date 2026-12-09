@@ -60,11 +60,10 @@ type File struct {
 }
 
 // Open reads the file at path (the daemon's User/settings.json), moving
-// the old file's changed daemon settings into it first, once.
+// the old file's changed daemon settings into it first, once (move).
 func Open(path string, old Old) *File {
 	f := &File{path: path, old: old, next: make(chan struct{})}
 	f.state = State{Path: path, Values: map[string]json.RawMessage{}}
-	f.move()
 	f.writing.Lock()
 	defer f.writing.Unlock()
 	f.lookLocked()
@@ -123,23 +122,35 @@ func (f *File) Edit(changes []Change) (State, error) {
 }
 
 // lookLocked reads the file, under writing; a text like the last read
-// changes nothing.
+// changes nothing. Until the move is made, a good read tries it first;
+// while it is refused, the old file's values are laid over the file's
+// and the old file is left as it is, so nothing of it is lost.
 func (f *File) lookLocked() {
 	text := f.read()
 	f.mu.Lock()
 	was := f.state
+	f.mu.Unlock()
 	// An unreadable file has no sum: its reason tells one from another.
 	if was.Version > 0 && text.Missing == was.Text.Missing && text.Sum == was.Text.Sum && slices.Equal(text.Problems, was.Text.Problems) {
-		f.mu.Unlock()
 		return
+	}
+	moved, justMoved := f.old.Moved(), false
+	if !moved && !text.Broken {
+		moved = f.move()
+		justMoved = moved
+		text = f.read()
 	}
 	now := was
 	now.Text, now.Version = text, was.Version+1
-	if !text.Broken {
+	switch {
+	case !text.Broken && moved:
 		now.Values, now.Read = text.Values, true
-	} else if !was.Read {
+	case !text.Broken:
+		now.Values, now.Read = f.laid(text), true
+	case !was.Read:
 		now.Values = f.oldValues()
 	}
+	f.mu.Lock()
 	f.state = now
 	close(f.next)
 	f.next = make(chan struct{})
@@ -147,11 +158,11 @@ func (f *File) lookLocked() {
 	if text.Broken {
 		slog.Warn("settings.json has an error, the last good settings are used", "line", text.Line(), "why", text.Problems[0].Reason)
 	}
-	if was.Version > 0 && maps.EqualFunc(was.Values, now.Values, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
-		return
+	same := was.Version > 0 && maps.EqualFunc(was.Values, now.Values, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) })
+	if moved && (justMoved || !same) {
+		f.copyToOld(now.Values)
 	}
-	f.copyToOld(now.Values)
-	if f.changed != nil && was.Version > 0 {
+	if f.changed != nil && was.Version > 0 && !same {
 		f.changed(was.Values, now.Values)
 	}
 }

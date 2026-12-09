@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -171,4 +172,34 @@ func (s *Store) Moved() bool { return s.current().MovedToUser }
 // SetMoved marks the settings moved into the settings file.
 func (s *Store) SetMoved() error {
 	return s.changeSettings(func(set *settings) { set.MovedToUser = true })
+}
+
+// copiedSettings is settings-copied.json: the daemon's settings as
+// settings.json last held them in step with the settings file, by their
+// ids there. A release before the settings file never touches it, so
+// after a downgrade's writes it tells what that release changed
+// (usersettings.Old).
+type copiedSettings struct {
+	Values map[string]json.RawMessage `json:"values"`
+}
+
+// Copied is the values settings.json last held in step with the settings
+// file, by id; nil when never recorded.
+func (s *Store) Copied() map[string]json.RawMessage {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var c copiedSettings
+	if _, err := readJSON(filepath.Join(s.dir, "settings-copied.json"), &c); err != nil {
+		slog.Warn("reading settings-copied.json", "err", err)
+		return nil
+	}
+	return c.Values
+}
+
+// SetCopied records the values settings.json holds now in step with the
+// settings file.
+func (s *Store) SetCopied(values map[string]json.RawMessage) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return writeJSON(filepath.Join(s.dir, "settings-copied.json"), copiedSettings{Values: values})
 }

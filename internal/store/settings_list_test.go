@@ -93,4 +93,15 @@ func TestMoveFromAStableDataFolder(t *testing.T) {
 	if b, _ := os.ReadFile(user); string(b) != "{\n  // shorter\n  \"chats.sleepAfterMinutes\": 15\n}\n" {
 		t.Errorf("moved again: %q", b)
 	}
+	// Back to the stable release, which writes its file whole, without the
+	// mark: sleep after 90 minutes, debug lines on, copies kept again. The
+	// next start of this one takes what it changed, and keeps the rest.
+	testcheck.Write(t, old, `{"sleepAfterMinutes": 90, "debugLog": true}`)
+	f = usersettings.Open(user, New(dir))
+	if b, _ := os.ReadFile(user); string(b) != "{\n  // shorter\n  \"chats.sleepAfterMinutes\": 90,\n  \"logs.debugLines\": true\n}\n" {
+		t.Errorf("after the stable release's write: %q", b)
+	}
+	if f.SleepAfter() != 90*time.Minute || !f.DebugLog() || !f.KeepTranscripts() || !New(dir).Moved() {
+		t.Error("the settings in force after going back and forth")
+	}
 }

@@ -22,6 +22,7 @@ type oldFile struct {
 	debug, drop, check bool
 	days, writes       int
 	moved              bool
+	copied             map[string]json.RawMessage
 }
 
 func newOld() *oldFile { return &oldFile{sleep: 30 * time.Minute, check: true} }
@@ -33,6 +34,28 @@ func (o *oldFile) TranscriptDays() int       { o.mu.Lock(); defer o.mu.Unlock();
 func (o *oldFile) CheckUpdates() bool        { o.mu.Lock(); defer o.mu.Unlock(); return o.check }
 func (o *oldFile) Moved() bool               { o.mu.Lock(); defer o.mu.Unlock(); return o.moved }
 func (o *oldFile) SetMoved() error           { o.mu.Lock(); defer o.mu.Unlock(); o.moved = true; return nil }
+
+func (o *oldFile) Copied() map[string]json.RawMessage {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.copied
+}
+
+func (o *oldFile) SetCopied(v map[string]json.RawMessage) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.copied = v
+	return nil
+}
+
+// downgrade is a release before the settings file writing the old file:
+// its values changed by change, the mark dropped, the record kept.
+func (o *oldFile) downgrade(change func(o *oldFile)) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	change(o)
+	o.moved = false
+}
 
 func (o *oldFile) ChangeSettings(c model.SettingsChange) error {
 	o.mu.Lock()
@@ -264,4 +287,82 @@ func TestUnreadable(t *testing.T) {
 	if st, _ := f.State(); !st.Text.Broken || st.Text.Problems[0].Reason != "it's larger than 1 MiB" {
 		t.Errorf("too large: %+v", st.Text.Problems)
 	}
+}
+
+// Changes made by a release before the settings file, after a downgrade,
+// come back on the next upgrade: each value it changed since the last
+// copy is written over the file's, a default as a reset; a key it
+// didn't change keeps the file's value.
+func TestDowngradeChangesComeBack(t *testing.T) {
+	path, old := userFile(t), newOld()
+	old.sleep, old.debug = time.Hour, true
+	Open(path, old)
+	if got := read(t, path); got != "{\n  \"chats.sleepAfterMinutes\": 60,\n  \"logs.debugLines\": true\n}\n" {
+		t.Fatalf("moved: %q", got)
+	}
+	testcheck.Write(t, path, "{\n  // mine\n  \"chats.sleepAfterMinutes\": 60,\n  \"logs.debugLines\": true,\n  \"history.deleteCopiesAfterDays\": 90\n}\n")
+	Open(path, old) // the hand edit copied to the old file
+	if old.TranscriptDays() != 90 {
+		t.Fatalf("copied: %d days", old.TranscriptDays())
+	}
+	old.downgrade(func(o *oldFile) { o.sleep, o.debug = 90*time.Minute, false })
+	f := Open(path, old)
+	if got := read(t, path); got != "{\n  // mine\n  \"chats.sleepAfterMinutes\": 90,\n  \"history.deleteCopiesAfterDays\": 90\n}\n" {
+		t.Errorf("after the downgrade's changes: %q", got)
+	}
+	if f.SleepAfter() != 90*time.Minute || f.DebugLog() || f.TranscriptDays() != 90 || !old.Moved() {
+		t.Errorf("in force: %v %v %d, moved %v", f.SleepAfter(), f.DebugLog(), f.TranscriptDays(), old.Moved())
+	}
+	if old.SleepAfter() != 90*time.Minute || old.DebugLog() {
+		t.Errorf("the old file: %v %v", old.SleepAfter(), old.DebugLog())
+	}
+}
+
+// A file that refuses the move leaves the old file as it is and its
+// values in force, the file's laid over them: a read-only file, a link to
+// a file not there yet, and one broken at start and fixed while the
+// daemon runs, which the next good read moves into.
+func TestARefusedMoveLosesNothing(t *testing.T) {
+	check := func(name string, f *File, old *oldFile, sleep time.Duration) {
+		t.Helper()
+		if f.SleepAfter() != sleep || old.SleepAfter() != time.Hour || old.writes != 0 || old.Moved() {
+			t.Errorf("%s: sleep %v, old %v, %d old writes, moved %v", name, f.SleepAfter(), old.SleepAfter(), old.writes, old.Moved())
+		}
+	}
+	t.Run("read-only", func(t *testing.T) {
+		path, old := userFile(t), newOld()
+		old.sleep = time.Hour
+		testcheck.Write(t, path, "{\"vim.enable\": true}\n")
+		testcheck.NoErr(t, os.Chmod(path, 0o400))
+		f := Open(path, old)
+		check("read-only", f, old, time.Hour)
+		if st, _ := f.State(); string(st.Values["vim.enable"]) != "true" {
+			t.Errorf("the file's values: %+v", st.Values)
+		}
+		testcheck.NoErr(t, os.Chmod(path, 0o600))
+		f = Open(path, old)
+		if f.SleepAfter() != time.Hour || !old.Moved() || !strings.Contains(read(t, path), "\"chats.sleepAfterMinutes\": 60") {
+			t.Errorf("the next start: sleep %v, moved %v, %q", f.SleepAfter(), old.Moved(), read(t, path))
+		}
+	})
+	t.Run("a link to nothing", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "User", "settings.json")
+		testcheck.Link(t, filepath.Join(dir, "dotfiles", "nushi.json"), path)
+		old := newOld()
+		old.sleep = time.Hour
+		check("a link to nothing", Open(path, old), old, time.Hour)
+	})
+	t.Run("broken, then fixed", func(t *testing.T) {
+		path, old := userFile(t), newOld()
+		old.sleep = time.Hour
+		testcheck.Write(t, path, "{,}")
+		f := Open(path, old)
+		check("broken", f, old, time.Hour)
+		testcheck.Write(t, path, "{\n  \"vim.enable\": true\n}\n")
+		f.Look()
+		if f.SleepAfter() != time.Hour || !old.Moved() || read(t, path) != "{\n  \"vim.enable\": true,\n  \"chats.sleepAfterMinutes\": 60\n}\n" {
+			t.Errorf("fixed: sleep %v, moved %v, %q", f.SleepAfter(), old.Moved(), read(t, path))
+		}
+	})
 }
