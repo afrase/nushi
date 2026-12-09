@@ -267,6 +267,34 @@ class CodeTextController extends ChangeNotifier {
   /// Selects the whole document.
   void selectAll() => _model.run(commands.selectAll);
 
+  /// Replaces [range] with [text] as one step of its own in the undo
+  /// history (an `api` edit, so one undo puts back what was there and the
+  /// selection before it, A.7.1), then selects [select], given as offsets
+  /// into [text] (null: the caret after it), and reveals the caret. Line
+  /// breaks in [text] are taken as `insertText` takes them; give [select]
+  /// in its text with `\n` breaks. A host's completion inserts by it.
+  /// False, changing nothing, when read-only, composing, disposed or
+  /// [range] is not in the document.
+  bool replaceRange(CodeRange range, String text, {CodeRange? select}) {
+    final s = _model.state;
+    if (_disposed || _model.isComposing) return false;
+    if (range.start < 0 || range.end > s.doc.length) return false;
+    final insert = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final sel = select ?? CodeRange.collapsed(insert.length);
+    RangeError.checkValueInInterval(sel.end, 0, insert.length, 'select');
+    return _model.dispatch(
+      s.update(
+        changes: ChangeSet([
+          Change(range.start, range.end, insert),
+        ], s.doc.length),
+        selection: CodeSelection.single(
+          SelectionRange(range.start + sel.start, range.start + sel.end),
+        ),
+        scrollIntoView: true,
+      ),
+    );
+  }
+
   // Settings that change no text and no history
 
   /// Tab stops in cells: 2, 4 or 8.
