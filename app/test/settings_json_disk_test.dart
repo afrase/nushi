@@ -126,4 +126,30 @@ void main() {
     expect(utf8.decode(fake.answerReadSettingsText().text), jsonText(d));
     await closeView(tester, d);
   }, variant: onMac);
+
+  testWidgets('the file is read only while the view shows, unless it has '
+      'unsaved edits to keep', (tester) async {
+    final fake = fakeWithSize();
+    var reads = 0;
+    fake.on((input) {
+      if (input is ReadSettingsTextRequest) reads++;
+      return null;
+    });
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    expect(reads, 1);
+    await tester.tap(jsonToggle);
+    await tester.pumpAndSettle();
+    expect(d.settingsFile.json.controller, isNull, reason: 'let go');
+    fake
+      ..settingsText = '{\n  "terminal.fontSize": 14\n}\n'
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    expect(reads, 1, reason: 'no read for a view no one sees');
+
+    await openJson(tester);
+    expect(reads, 2);
+    expect(jsonText(d), '{\n  "terminal.fontSize": 14\n}\n');
+    await closeView(tester, d);
+  }, variant: onMac);
 }

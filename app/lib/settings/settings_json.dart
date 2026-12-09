@@ -42,9 +42,10 @@ enum SettingsJsonState {
 
 /// The settings file in Settings' JSON view (ADR 0166), as VS Code's
 /// editor holds `settings.json`: its text in sumi's controller, kept
-/// while Settings is shut or shows its rows, so unsaved edits are never
-/// lost by a move the user didn't make (a chat opened from a
-/// notification); saved whole, only on the text it was opened on.
+/// while Settings is shut or shows its rows only while it has unsaved
+/// edits, so they are never lost by a move the user didn't make (a chat
+/// opened from a notification); saved whole, only on the text it was
+/// opened on.
 /// A change of the file while there are no unsaved edits is taken in;
 /// with unsaved edits [changedOnDisk] says so, and nothing is dropped
 /// until the user picks: [takeTheirs] or [keepMine]. One per
@@ -113,6 +114,20 @@ final class SettingsJson extends ChangeNotifier {
       return;
     }
     await _read(into: _controller);
+  }
+
+  /// The view went: a text with no unsaved edits is let go, so nothing
+  /// reads the file for a view no one sees; the next [open] reads it
+  /// afresh. Unsaved edits are kept, and only said changed on disk.
+  void close() {
+    final c = _controller;
+    if (_disposed || c == null || unsaved || _saving) return;
+    _controller = null;
+    _state = SettingsJsonState.loading;
+    changedOnDisk = false;
+    c
+      ..clean.removeListener(notifyListeners)
+      ..dispose();
   }
 
   /// Reads the file again after a failure, or once it can be read.

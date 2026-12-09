@@ -216,9 +216,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.json, isFalse);
     expect(fake.settingsSaves, hasLength(1));
-    expect(jsonText(d), fake.settingsText, reason: 'the file taken back');
+    expect(d.settingsFile.json.unsaved, isFalse, reason: 'edits dropped');
 
     await openJson(tester);
+    expect(jsonText(d), fake.settingsText, reason: 'the file taken back');
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
     expect(d.settingsOpen, isNull, reason: 'nothing unsaved: no question');

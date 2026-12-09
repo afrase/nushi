@@ -73,7 +73,9 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
 
   @override
   void dispose() {
-    _json.removeListener(_changed);
+    _json
+      ..removeListener(_changed)
+      ..close();
     if (daemon.settingsLeave == _leave) daemon.settingsLeave = null;
     daemon.settingsFile.jsonShows = false;
     _editorFocus.dispose();
