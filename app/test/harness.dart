@@ -417,9 +417,17 @@ extension TabNames on ChatState {
   ];
 }
 
-/// The [Button]s labelled [label], whatever their look.
+/// The [Button]s that show [label], whatever their look: their label, or
+/// their running words while their call runs. The labels a button keeps
+/// room for are off stage, so only the one it shows is found.
 Finder buttonLabeled(String label) =>
-    find.byWidgetPredicate((w) => w is Button && w.shownLabel == label);
+    find.ancestor(of: find.text(label), matching: find.byType(Button));
+
+/// What [button] (a [Button]) shows: its label, or its running words.
+String shownLabel(WidgetTester tester, Finder button) => tester
+    .widgetList<Text>(find.descendant(of: button, matching: find.byType(Text)))
+    .first
+    .data!;
 
 /// The label of the [Button] that has the keyboard's focus.
 String? focusedButton(WidgetTester tester) {
@@ -429,7 +437,5 @@ String? focusedButton(WidgetTester tester) {
     of: find.byWidget(focused.widget),
     matching: find.byType(Button),
   );
-  return button.evaluate().isEmpty
-      ? null
-      : tester.widget<Button>(button.first).shownLabel;
+  return button.evaluate().isEmpty ? null : shownLabel(tester, button.first);
 }

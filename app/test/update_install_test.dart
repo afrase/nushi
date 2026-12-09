@@ -225,7 +225,7 @@ void main() {
           in find
               .descendant(of: updateToast, matching: find.byType(Button))
               .evaluate()) {
-        final label = (b.widget as Button).shownLabel;
+        final label = shownLabel(tester, find.byWidget(b.widget));
         final r = tester.getRect(find.byWidget(b.widget));
         expect(card.contains(r.topLeft), isTrue, reason: '$state: $label');
         expect(

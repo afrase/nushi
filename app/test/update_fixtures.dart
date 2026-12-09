@@ -72,12 +72,16 @@ final toastStates = <String, (UpdateCheck, List<String>)>{
 };
 
 /// The card's buttons' labels, left to right.
-List<String> toastButtons(WidgetTester tester) => [
-  for (final b in tester.widgetList<Button>(
-    find.descendant(of: updateToast, matching: find.byType(Button)),
-  ))
-    b.shownLabel,
-];
+List<String> toastButtons(WidgetTester tester) {
+  final buttons = find.descendant(
+    of: updateToast,
+    matching: find.byType(Button),
+  );
+  return [
+    for (var i = 0; i < buttons.evaluate().length; i++)
+      shownLabel(tester, buttons.at(i)),
+  ];
+}
 
 Future<Daemon> openWithUpdate(
   WidgetTester tester,
