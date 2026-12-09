@@ -57,15 +57,17 @@ class McpServers extends ChangeNotifier {
   String? _path;
 
   /// The agents listed again. One installed or removed since (its CLI
-  /// found, or gone) has the list asked for again, now when shown, else
-  /// when next asked for: what was read before (a check that said it isn't
-  /// installed, or states from when it was) isn't kept.
+  /// found, or gone) has the list asked for again, now when shown and
+  /// installed, else when next asked for: what was read before (a check
+  /// that said it isn't installed, or states from when it was) isn't
+  /// kept. One just removed isn't checked: the check can only fail, and
+  /// its views drop it.
   void _agentsChanged() {
     final was = _path;
     final now = knownAgents[agent]?.path;
     if (now != null) _path = now;
     if (was != null && now != null && was != now) {
-      if (checking || hasListeners) {
+      if (now.isNotEmpty && (checking || hasListeners)) {
         unawaited(refresh());
       } else {
         _stale = true;

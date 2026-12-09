@@ -23,9 +23,10 @@ import 'package:nushi/theme/theme.dart';
 /// groups its McpShape offers (Claude's user, project and local; Ante's
 /// yours only; PiG's yours and the folder's own), each with its state,
 /// transport and command or URL (secrets masked). "Reading…" until the
-/// daemon has listed its agents, which it does again as the page opens
-/// and on Check again: one installed or removed while the app ran shows
-/// as it is now, as the New chat dialog's agents do.
+/// daemon has listed its agents again as the page opens, which Check
+/// again also does before it checks: one installed or removed while the
+/// app ran shows as it is now, as the New chat dialog's agents do, and
+/// one removed never shows a check that failed for want of its CLI.
 class McpView extends StatefulWidget {
   const new({required this.daemon, required this.folder, super.key});
 
@@ -44,10 +45,44 @@ class McpView extends StatefulWidget {
 }
 
 class _McpViewState extends State<McpView> {
+  /// Whether the page's own ListAgents has answered (or failed, leaving
+  /// the agents as the app last heard): until then no list is made nor
+  /// checked, since the daemon finds the agents slowly and the check of
+  /// one removed meanwhile fails at once, drawing its part in red before
+  /// it goes.
+  bool _listed = false;
+
+  /// Whether Check again is listing the agents, before it checks those
+  /// still installed.
+  bool _relisting = false;
+
   @override
   void initState() {
     super.initState();
-    listAgents(widget.daemon.client).ignore(); // as they are now
+    _listAgents().then((_) {
+      if (mounted) setState(() => _listed = true);
+    });
+  }
+
+  /// The agents as they are now; failing, as they were.
+  Future<void> _listAgents() =>
+      listAgents(widget.daemon.client).onError((_, _) {});
+
+  /// Check again: the agents listed first (one removed goes, one installed
+  /// comes, its list read as it's made), then the lists of the others
+  /// checked, but one that's at it already.
+  Future<void> _checkAgain() async {
+    setState(() => _relisting = true);
+    await _listAgents();
+    if (!mounted) return;
+    setState(() => _relisting = false);
+    final d = widget.daemon;
+    await Future.wait([
+      for (final a in mcpAgents)
+        if (McpServers.of(d, widget.folder, agent: a.name) case final l
+            when !l.checking)
+          l.refresh(),
+    ]);
   }
 
   @override
@@ -57,11 +92,11 @@ class _McpViewState extends State<McpView> {
       final theme = NushiTheme.of(context);
       final muted = theme.ui(theme.t.textMuted, size: 12);
       final agents = [for (final a in mcpAgents) a.name];
-      if (agents.isEmpty) {
+      if (!_listed || agents.isEmpty) {
         return SettingsPage(
           title: 'MCP servers',
           children: [
-            if (known.isEmpty)
+            if (!_listed || known.isEmpty)
               const BusyWords('Reading…')
             else
               Text('No agent’s MCP servers are shown here', style: muted),
@@ -69,20 +104,34 @@ class _McpViewState extends State<McpView> {
         );
       }
       final d = widget.daemon;
-      return _Lists(d, widget.folder, [
-        for (final a in agents) McpServers.of(d, widget.folder, agent: a),
-      ]);
+      return _Lists(
+        d,
+        widget.folder,
+        [for (final a in agents) McpServers.of(d, widget.folder, agent: a)],
+        relisting: _relisting,
+        onCheck: () => unawaited(_checkAgain()),
+      );
     },
   );
 }
 
 /// The page of [lists], one per agent with MCP.
 class _Lists extends StatelessWidget {
-  const new(this.daemon, this.folder, this.lists);
+  const new(
+    this.daemon,
+    this.folder,
+    this.lists, {
+    required this.relisting,
+    required this.onCheck,
+  });
 
   final Daemon daemon;
   final String folder;
   final List<McpServers> lists;
+
+  /// Whether Check again is listing the agents: busy as a check is.
+  final bool relisting;
+  final VoidCallback onCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -91,21 +140,12 @@ class _Lists extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge(lists),
       builder: (context, _) {
-        final checking = lists.any((l) => l.checking);
+        final checking = relisting || lists.any((l) => l.checking);
         return SettingsPage(
           title: 'MCP servers',
           actions: [
             if (checking) const BusyWords('Checking…'),
-            Button(
-              label: 'Check again',
-              onPressed: checking
-                  ? null
-                  : () => Future.wait([
-                      // One removed goes; failing, as they were.
-                      listAgents(daemon.client).onError((_, _) {}),
-                      for (final l in lists) l.refresh(),
-                    ]),
-            ),
+            Button(label: 'Check again', onPressed: checking ? null : onCheck),
             if (lists.length == 1)
               Button(
                 label: 'Add server',

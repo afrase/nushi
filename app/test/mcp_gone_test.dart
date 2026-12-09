@@ -3,8 +3,11 @@
 // widget: no part, no "Couldn’t check", no trust hint that says to run a
 // CLI that isn't there. Its renders: mcp_gone_renders_test.dart; its
 // fixtures: agent_gone_fixtures.dart.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/agents/mcp/mcp.dart';
 import 'package:nushi/agents/mcp/mcp_widget.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/panel_widgets.dart';
@@ -96,6 +99,77 @@ void main() {
           .length,
       greaterThan(checks),
     );
+    await closeView(tester, d);
+  });
+
+  // The daemon finds the agents slowly (each CLI's version and sign-in),
+  // and a check of one whose CLI is gone fails at once: the page waits
+  // for its own ListAgents, so PiG's part never shows, red, and goes.
+  testWidgets('PiG removed while the app runs: nothing of it while the '
+      'agents are listed again, the page still', (tester) async {
+    final fake = goneDaemon();
+    final d = await fake.connect(tester); // it was installed
+    uninstall(fake, 'pig');
+    final held = Completer<ListAgentsResponse>();
+    fake.on((input) => input is ListAgentsRequest ? held.future : null);
+    viewport(tester, const Size(1000, 1400), ratio: 3);
+    await tester.pumpWidget(
+      themed(McpView(daemon: d, folder: '/Users/me/garden'), banner: false),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expectNothingOf('PiG');
+    expect(find.text('Reading…'), findsOneWidget);
+    expect(askedFor(fake), isEmpty); // no check runs on the old list
+    held.complete(ListAgentsResponse(agents: fake.agents));
+    await tester.pumpAndSettle();
+    expectNothingOf('PiG');
+    expect(find.text('Claude'), findsOneWidget);
+    expect(askedFor(fake), mcpKinds.keys.toSet()..remove('pig'));
+    await closeView(tester, d);
+  });
+
+  testWidgets('the agents can’t be listed again: the page shows them as '
+      'the app last heard', (tester) async {
+    final fake = goneDaemon();
+    final d = await fake.connect(tester);
+    fake.on(
+      (input) => input is ListAgentsRequest
+          ? Future<Object>.error(Exception('daemon busy'))
+          : null,
+    );
+    await goneMcpPage(tester, d);
+    for (final a in mcpKinds.keys) {
+      expect(find.text(agentTitle(a)), findsOneWidget);
+    }
+    await closeView(tester, d);
+  });
+
+  testWidgets('PiG removed while the page shows: Check again lists the '
+      'agents first, and checks only those still installed', (tester) async {
+    final fake = goneDaemon();
+    final d = await fake.connect(tester);
+    await goneMcpPage(tester, d);
+    expect(find.text('PiG'), findsOneWidget);
+    uninstall(fake, 'pig');
+    final held = Completer<ListAgentsResponse>();
+    fake.on((input) => input is ListAgentsRequest ? held.future : null);
+    final checks = fake.calls.whereType<ListMcpServersRequest>().length;
+    await tester.tap(find.text('Check again'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Checking…'), findsOneWidget); // the press shows
+    expect(fake.calls.whereType<ListMcpServersRequest>().length, checks);
+    expect(find.text('Couldn’t check'), findsNothing);
+    held.complete(ListAgentsResponse(agents: fake.agents));
+    await tester.pumpAndSettle();
+    expectNothingOf('PiG');
+    expect({
+      for (final r in fake.calls.whereType<ListMcpServersRequest>().skip(
+        checks,
+      ))
+        r.agent,
+    }, mcpKinds.keys.toSet()..remove('pig'));
     await closeView(tester, d);
   });
 
