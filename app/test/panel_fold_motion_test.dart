@@ -300,6 +300,30 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('scrolled to its end, a folding widget stays under the '
+      'pointer: the room it leaves is kept, the scroll stays', (tester) async {
+    final (d, _) = await railApp(
+      tester, // 1000 high: the column scrolls
+      context: fullContext,
+      also: _filled,
+      mcp: true,
+    );
+    var tried = 0;
+    final faults = <String>[];
+    for (final title in _kinds) {
+      final p = _position(tester);
+      p.jumpTo(p.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final shown = _rectOf(_in(title, find.text(title)));
+      if (shown == null || shown.top < 0 || shown.bottom > 1000) continue;
+      tried++;
+      faults.addAll(await _foldAndOpen(tester, title));
+    }
+    expect(faults, isEmpty);
+    expect(tried, greaterThanOrEqualTo(4), reason: 'the end shows several');
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('with Reduce Motion a widget folds and opens at once', (
     tester,
   ) async {

@@ -1,3 +1,4 @@
+import 'package:nushi/controls/hold_end.dart';
 import 'package:nushi/controls/kept_scrolls.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -6,12 +7,15 @@ import 'package:nushi/theme/theme.dart';
 
 /// Cards ([CardShell]s, or the details panel's widgets, each keyed and
 /// told its index) in a list, each moved by dragging its title row,
-/// without a lifted look; the one dragged is under a [DraggedCard].
+/// without a lifted look; the one dragged is under a [DraggedCard]. A
+/// card that folds at the list's end holds the end where it stands
+/// ([HoldEnd.hold], from [DragTitle]), so its title stays under the
+/// pointer.
 ///
 /// Every card is built, not only those near the screen: a list whose keys
 /// move a selection through its rows needs each row there, to scroll to it
 /// and to act on it (⌘⏎). Cards are few, rows a few hundred at most.
-class CardList extends StatelessWidget {
+class CardList extends StatefulWidget {
   const new({
     required this.children,
     required this.onReorder,
@@ -32,19 +36,59 @@ class CardList extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => keptScroll(
-    keepScrollAs, // and across launches (kept_scrolls.dart)
-    ReorderableListView(
-      key: keepScrollAs == null ? null : PageStorageKey(keepScrollAs),
-      padding: padding,
-      buildDefaultDragHandles: false,
-      // The card being dragged keeps its grip and the closed hand.
-      proxyDecorator: (child, _, _) => DraggedCard(child: child),
-      onReorderItem: onReorder,
-      scrollCacheExtent: const ScrollCacheExtent.pixels(1e6),
-      children: children,
-    ),
-  );
+  State<CardList> createState() => _CardListState();
+}
+
+class _CardListState extends State<CardList> {
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    return keptScroll(
+      w.keepScrollAs, // and across launches (kept_scrolls.dart)
+      HoldEnd(
+        builder: (context, room) => CustomScrollView(
+          key: w.keepScrollAs == null ? null : PageStorageKey(w.keepScrollAs),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(1e6),
+          slivers: [
+            SliverPadding(
+              padding: w.padding,
+              sliver: SliverReorderableList(
+                itemCount: w.children.length,
+                // A card keeps its state as it moves among the others.
+                itemBuilder: (context, i) {
+                  final card = w.children[i];
+                  return KeyedSubtree(
+                    key: _CardKey(card.key!, this),
+                    child: card,
+                  );
+                },
+                // The card being dragged keeps its grip and the closed hand.
+                proxyDecorator: (child, _, _) => DraggedCard(child: child),
+                onReorderItem: w.onReorder,
+              ),
+            ),
+            room,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A card's key in its [CardList]: its own key, as long as the list
+/// lasts, so it keeps its state as it moves.
+class _CardKey extends GlobalObjectKey {
+  const new(this.card, this.list) : super(card);
+
+  final Key card;
+  final State list;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CardKey && other.card == card && identical(other.list, list);
+
+  @override
+  int get hashCode => Object.hash(card, identityHashCode(list));
 }
 
 /// Marks the card a [CardList] is dragging (the copy under the pointer).
@@ -179,6 +223,13 @@ class DragTitle extends StatefulWidget {
 class _DragTitleState extends State<DragTitle> {
   bool _hover = false;
 
+  /// A click on the title: the list holds its end first, so a card that
+  /// folds there keeps its title under the pointer.
+  void _tap() {
+    HoldEnd.hold(context);
+    widget.onTap!();
+  }
+
   @override
   Widget build(BuildContext context) {
     final dragged = DraggedCard.of(context);
@@ -191,7 +242,7 @@ class _DragTitleState extends State<DragTitle> {
         ReorderableDragStartListener(
           index: widget.index,
           child: Tap(
-            onTap: widget.onTap,
+            onTap: widget.onTap == null ? null : _tap,
             cursor: dragged
                 ? SystemMouseCursors.grabbing
                 : SystemMouseCursors.grab,
