@@ -19,6 +19,7 @@ const settingsFileApi = 167;
 /// How long after a row's last change it is written into the file, as
 /// VS Code's Settings editor waits for a simple value
 /// (`SETTING_UPDATE_FAST_DEBOUNCE`): a burst of changes is one edit.
+// design: VS Code's wait before a write, no motion
 const settingsWriteAfter = Duration(milliseconds: 200);
 
 /// How long after the last key text typed in a field is written, as VS
