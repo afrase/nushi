@@ -11,6 +11,7 @@ import 'package:nushi/agents/skills/skills.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/phone.dart';
+import 'package:nushi/theme/theme.dart';
 
 import 'agent_gone_fixtures.dart';
 import 'fake_daemon.dart';
@@ -180,5 +181,39 @@ void main() {
       await render(tester, find.byType(MaterialApp), 'phone_new_chat_$name');
       await endPhone(tester, phone);
     });
+  }
+
+  // Skills on Claude once PiG's removal is heard, after the skills came.
+  for (final tokens in [Tokens.dark, Tokens.light]) {
+    final b = tokens.brightness;
+    for (final width in [1700.0, 720.0]) {
+      renderTest('Skills, PiG removed, ${width.toInt()} ${b.name}', (
+        tester,
+      ) async {
+        final fake = _skillsDaemon();
+        final d = await fake.connect(tester);
+        uninstall(fake, 'pig');
+        final held = Completer<ListAgentsResponse>();
+        fake.on((input) => input is ListAgentsRequest ? held.future : null);
+        d.skillsAgent = 'claude';
+        viewport(tester, Size(width, 860));
+        await tester.pumpWidget(
+          themed(
+            SkillsView(daemon: d, folder: '/Users/me/garden'),
+            tokens: tokens,
+            banner: false,
+          ),
+        );
+        await tester.pumpAndSettle();
+        held.complete(ListAgentsResponse(agents: fake.agents));
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(MaterialApp),
+          'skills_pig_gone_${width.toInt()}_${b.name}',
+        );
+        await closeView(tester, d);
+      });
+    }
   }
 }
