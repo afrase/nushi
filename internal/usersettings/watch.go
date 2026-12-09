@@ -54,9 +54,10 @@ type File struct {
 	writing sync.Mutex
 	changed func(was, now map[string]json.RawMessage)
 
-	// held is a text newly broken, under writing, not made known until
-	// the next look reads it the same: an editor writing the file in
-	// place can be caught halfway.
+	// held is a text newly broken, or newly empty after values, under
+	// writing, not made known until the next look reads it the same: an
+	// editor writing the file in place (empty first, then the text) can
+	// be caught halfway.
 	held *Text
 
 	mu    sync.Mutex // the fields below
@@ -71,7 +72,7 @@ func Open(path string, old Old) *File {
 	f.state = State{Path: path, Values: map[string]json.RawMessage{}}
 	f.writing.Lock()
 	defer f.writing.Unlock()
-	f.lookLocked()
+	f.lookLocked(false)
 	return f
 }
 
@@ -104,7 +105,7 @@ func (f *File) Run(ctx context.Context) {
 func (f *File) Look() {
 	f.writing.Lock()
 	defer f.writing.Unlock()
-	f.lookLocked()
+	f.lookLocked(true)
 }
 
 // State is the file as last read, and the channel closed at its next
@@ -121,19 +122,20 @@ func (f *File) Edit(changes []Change) (State, error) {
 	f.writing.Lock()
 	defer f.writing.Unlock()
 	err := Edit(f.path, changes)
-	f.lookLocked()
+	f.lookLocked(false)
 	st, _ := f.State()
 	return st, err
 }
 
 // lookLocked reads the file, under writing; a text like the last read
-// changes nothing, and a text newly broken counts only once the next
-// look reads it the same (held). Until the move is made, a good read tries it first;
+// changes nothing, and, with hold (a look, not an edit's own read), a
+// text newly broken, or one with no value at all after values, counts
+// only once the next look reads it the same (held). Until the move is made, a good read tries it first;
 // while it is refused, the old file's values are laid over the file's
 // and the old file is left as it is, so nothing of it is lost. An old
 // file that can't be read, or was set aside as damaged, has nothing to
 // move: the file's values stand alone, and the move is only marked.
-func (f *File) lookLocked() {
+func (f *File) lookLocked(hold bool) {
 	text := f.read()
 	f.mu.Lock()
 	was := f.state
@@ -142,7 +144,8 @@ func (f *File) lookLocked() {
 		f.held = nil
 		return
 	}
-	if text.Broken && was.Version > 0 && !was.Text.Broken && (f.held == nil || !sameText(*f.held, text)) {
+	halfway := text.Broken && !was.Text.Broken || text.empty() && len(was.Values) > 0
+	if hold && halfway && (f.held == nil || !sameText(*f.held, text)) {
 		f.held = &text
 		return
 	}
@@ -186,6 +189,12 @@ func (f *File) lookLocked() {
 	if f.changed != nil && was.Version > 0 && !same {
 		f.changed(was.Values, now.Values)
 	}
+}
+
+// empty says the file is there and reads with no value at all: empty,
+// comments alone, or {}.
+func (t Text) empty() bool {
+	return !t.Missing && !t.Broken && len(t.Values) == 0 && len(t.Problems) == 0
 }
 
 // sameText says a and b are the same read: an unreadable file has no

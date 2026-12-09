@@ -409,3 +409,31 @@ func TestASaveCaughtHalfway(t *testing.T) {
 }
 
 func moved(o *oldFile) bool { m, _ := o.Moved(); return m }
+
+// A file emptied by a save caught halfway (an editor writing in place,
+// as vim does through a link) isn't read as every setting reset: a text
+// with no value after one with values waits for the next look, as a
+// newly broken one does. A deliberate clear applies then; an edit that
+// resets the last key applies at once.
+func TestAnEmptiedFileWaitsALook(t *testing.T) {
+	path, old := userFile(t), newOld()
+	testcheck.Write(t, path, "{\n  \"logs.debugLines\": true,\n  \"chats.sleepAfterMinutes\": 90\n}\n")
+	f := Open(path, old)
+	changes := 0
+	f.OnChange(func(was, now map[string]json.RawMessage) { changes++ })
+	testcheck.Write(t, path, "")
+	f.Look()
+	if !f.DebugLog() || f.SleepAfter() != 90*time.Minute || changes != 0 || old.SleepAfter() != 90*time.Minute {
+		t.Errorf("caught halfway: debug %v, sleep %v, %d changes, old sleep %v", f.DebugLog(), f.SleepAfter(), changes, old.SleepAfter())
+	}
+	f.Look()
+	if f.DebugLog() || f.SleepAfter() != 30*time.Minute || changes != 1 {
+		t.Errorf("cleared: debug %v, sleep %v, %d changes", f.DebugLog(), f.SleepAfter(), changes)
+	}
+	testcheck.Write(t, path, "{\"vim.enable\": true}\n")
+	f.Look()
+	st, err := f.Edit([]Change{{ID: "vim.enable"}})
+	if err != nil || len(st.Values) != 0 || read(t, path) != "{}\n" {
+		t.Errorf("the last key reset: %v, %+v, %q", err, st.Values, read(t, path))
+	}
+}
