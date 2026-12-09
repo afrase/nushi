@@ -180,11 +180,12 @@ void main() {
     d.dispose();
   });
 
-  // Add, and Save when editing, keep their width while they read Saving…,
-  // so Cancel beside them stays put.
+  // Add, and Save when editing, keep their width while they read Adding…
+  // and Saving…, so Cancel beside them stays put.
   for (final editing in [false, true]) {
     final idle = editing ? 'Save' : 'Add';
-    testWidgets('$idle keeps its width while it reads Saving…; a second '
+    final running = editing ? 'Saving…' : 'Adding…';
+    testWidgets('$idle keeps its width while it reads $running; a second '
         'press saves once, and a refusal stays in the form, no toast', (
       tester,
     ) async {
@@ -238,14 +239,14 @@ void main() {
       );
       await tester.tap(_button(idle));
       await tester.pump();
-      expect(tester.getRect(_button('Saving…')), rest);
+      expect(tester.getRect(_button(running)), rest);
       await render(
         tester,
         find.byType(Dialog),
         'busy_mcp_form_${idle.toLowerCase()}_busy',
       );
       expect(tester.getRect(_button('Cancel')), cancel);
-      await tester.tap(_button('Saving…'));
+      await tester.tap(_button(running));
       await tester.pump();
       expect(saves, 1);
       held.completeError(ConnectException(Code.unavailable, 'no answer'));

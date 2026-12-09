@@ -427,8 +427,8 @@ class _FormState extends State<_Form> {
               const SizedBox(width: 8),
               Button(
                 label: _editing ? 'Save' : 'Add',
-                // Saving… while its call runs, a second press ignored.
-                runningLabel: 'Saving…',
+                // Its own verb while its call runs, a second press ignored.
+                runningLabel: _editing ? 'Saving…' : 'Adding…',
                 kind: ButtonKind.primary,
                 onPressed: _save,
               ),
