@@ -11,6 +11,7 @@ import 'package:nushi/settings/daemon_choice.dart';
 import 'package:nushi/settings/daemon_settings.dart';
 import 'package:nushi/settings/history_parts.dart';
 import 'package:nushi/settings/history_table.dart';
+import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/text/clock.dart';
@@ -358,6 +359,7 @@ class _HistorySectionState extends State<HistorySection> {
               onClear: () => _clearMany(picked),
             ),
       children: [
+        SettingsBrokenNotice(widget.daemon),
         SettingsGroup(
           children: [
             if (set != null && set.hasKeepTranscripts())

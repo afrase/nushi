@@ -8,6 +8,7 @@ import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/daemon_settings.dart';
+import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/text/clock.dart';
@@ -44,6 +45,7 @@ class LogsSection extends StatelessWidget {
       title: 'Logs & advanced',
       actions: [SettingsFileButton(daemon)],
       children: [
+        SettingsBrokenNotice(daemon),
         ListenableBuilder(
           listenable: Listenable.merge([daemon, settings]),
           builder: (context, _) => SettingsGroup(

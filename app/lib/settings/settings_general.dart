@@ -16,6 +16,7 @@ import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/daemon_choice.dart';
 import 'package:nushi/settings/daemon_settings.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_updates.dart';
@@ -52,6 +53,7 @@ class GeneralSection extends StatelessWidget {
     title: 'General',
     actions: [SettingsFileButton(daemon)],
     children: [
+      SettingsBrokenNotice(daemon),
       _ChatsGroup(settings),
       const NotificationsGroup(),
       // Start at login starts the usual data folder's daemon, not chats:

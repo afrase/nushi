@@ -320,6 +320,57 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("a broken file: the rows say they can't change until it's "
+      'fixed, and Edit as JSON opens it to fix it there', (tester) async {
+    final fake = _withSize()..settingsBrokenAt = 4;
+    final d = await _app(tester, fake);
+    const notice = ValueKey('settings-broken-notice');
+    expect(
+      find.text(
+        "settings.json has an error on line 4. These settings can't change "
+        "until it's fixed.",
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(notice),
+        matching: find.text('Edit as JSON'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await flushWork(tester);
+    expect(find.byType(SettingsJsonView), findsOneWidget);
+    expect(find.text('Line 4'), findsOneWidget);
+    // Fixed here: the rows can change again.
+    await _typeAt(tester, d, 1, ' ', column: 0);
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    await tester.tap(_toggle);
+    await tester.pumpAndSettle();
+    expect(find.byKey(notice), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a file that can't be read: the rows say so, with Show in "
+      'Finder', (tester) async {
+    final fake = _withSize()..settingsUnreadable = "it isn't a plain file";
+    final d = await _app(tester, fake);
+    expect(
+      find.text(
+        "settings.json can't be read (it isn't a plain file). These "
+        "settings can't change until it can.",
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Show in Finder'));
+    await tester.pumpAndSettle();
+    expect(fakeDesktop(), [
+      ['-R', '/data/User/settings.json'],
+    ]);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Default settings lists every setting read-only', (tester) async {
     final d = await _app(tester, _withSize());
     await _openJson(tester);

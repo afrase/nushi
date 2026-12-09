@@ -16,6 +16,7 @@ import 'package:nushi/settings/history_section.dart';
 import 'package:nushi/settings/logs_section.dart';
 import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/settings_appearance.dart';
+import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_general.dart';
 import 'package:nushi/settings/settings_json_view.dart';
@@ -119,6 +120,7 @@ class _SettingsViewState extends State<SettingsView> {
       title: s.title,
       actions: [SettingsFileButton(daemon)],
       children: [
+        SettingsBrokenNotice(daemon),
         GitHubPage(
           daemon,
           onHosts: (h) => _connect(.github, on: githubConnected(h)),

@@ -13,8 +13,9 @@ const settingsNoticeFor = Duration(seconds: 12);
 /// Says what the Mac's settings file link has to say
 /// ([SettingsFileLink.notices]) as failure toasts, under the window's
 /// [ToastHost]: a file noticed broken, once until it reads again (taken
-/// away when it does), and a change it refused. Each has **Open file**,
-/// which opens the file in the user's editor, where it is fixed.
+/// away when it does), and a change it refused. Each has **Edit as
+/// JSON**, the file in Settings, where it is fixed (with a daemon before
+/// the file's text calls, **Open file**: the user's editor).
 class SettingsNotices extends StatefulWidget {
   const new({required this.daemon, required this.child, super.key});
 
@@ -60,13 +61,19 @@ class _SettingsNoticesState extends State<SettingsNotices> {
       n.text,
       duration: settingsNoticeFor,
       replace: true,
-      action: n.path.isEmpty
-          ? null
-          : (
-              label: 'Open file',
-              // design: the editor opening is the press's effect
-              onPressed: () => unawaited(native.desktop.openAsText(n.path)),
-            ),
+      action: switch (n.path) {
+        '' => null,
+        // The file in Settings itself, as VS Code's Open Settings.
+        _ when widget.daemon.settingsFile.hasText => (
+          label: 'Edit as JSON',
+          onPressed: () => widget.daemon.openSettings(json: true),
+        ),
+        final path => (
+          label: 'Open file',
+          // design: the editor opening is the press's effect
+          onPressed: () => unawaited(native.desktop.openAsText(path)),
+        ),
+      },
       key: ValueKey('settings-file ${n.text}'),
     );
     if (n.broken) _broken = close;

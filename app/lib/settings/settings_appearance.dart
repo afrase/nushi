@@ -3,6 +3,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/files/view_options.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_fonts.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -24,7 +25,13 @@ class AppearanceSection extends StatelessWidget {
   Widget build(BuildContext context) => SettingsPage(
     title: 'Appearance',
     actions: [if (daemon case final d?) SettingsFileButton(d)],
-    children: const [ThemeGroup(), _Layout(), FontsGroup(), _Files()],
+    children: [
+      if (daemon case final d?) SettingsBrokenNotice(d),
+      const ThemeGroup(),
+      const _Layout(),
+      const FontsGroup(),
+      const _Files(),
+    ],
   );
 }
 

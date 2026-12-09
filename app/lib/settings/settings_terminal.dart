@@ -4,6 +4,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_fonts.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -48,6 +49,7 @@ class _TerminalSectionState extends State<TerminalSection> {
         title: 'Terminal',
         actions: [if (widget.daemon case final d?) SettingsFileButton(d)],
         children: [
+          if (widget.daemon case final d?) SettingsBrokenNotice(d),
           SettingsGroup(
             children: [
               SettingsRow(
