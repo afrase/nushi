@@ -253,6 +253,17 @@ type TaskStopper interface {
 	EndTask(ctx context.Context, call func(ctx context.Context, method string, params, result any) error, sessionID, taskID string) error
 }
 
+// TakeBacker takes back the last prompt of session sessionID once a cancel
+// has stopped its turn, with call (an extension of the agent's:
+// Agent.Call), in place: the session keeps its id, and what the agent runs
+// in the background goes on (Claude's _session/takeBack). ok is false when
+// the prompt is still in the agent's history (why is the agent's reason):
+// the chat then does what it does for an agent without it, a rewind by
+// fork or the message kept with a notice (Stop).
+type TakeBacker interface {
+	TakeBack(ctx context.Context, call func(ctx context.Context, method string, params, result any) error, sessionID string) (ok bool, why string, err error)
+}
+
 // TitleMaker makes a short title for a piece of a session's text (a pinned
 // message, ADR 0085) with its model, through call (an extension of the
 // agent's: Agent.Call), leaving the session as it was: its own title, its

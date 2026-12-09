@@ -196,12 +196,15 @@ func (c *chat) indexLocked(id string) int {
 // agent that ignores the cancel still runs its turn when Stop returns.
 // With takeBack, if the agent hasn't answered the last user message yet
 // (lastUnanswered), that message is taken back too and returned (waiting
-// for the turn's end until ctx alone): the chat is rewound to just before
-// it, or, when it can't be, it stays in the transcript and the agent's
-// history, with a notice saying so. It can't be while a subagent, a
-// background command or a workflow still runs: a rewind ends the session
-// they run in (workingLocked), and a Stop leaves them running. Nor when a
-// subagent's steps came after the message: the rewind would cut them, and
+// for the turn's end until ctx alone). An agent that can (TakeBacker)
+// takes it out of its history in place first: the same session, its
+// background work running on, the transcript cut before the message
+// (takeBack). Failing that, the chat is rewound to just before it by a
+// fork, or, when it can't be, it stays in the transcript and the agent's
+// history, with a notice saying so. A fork can't be while a subagent, a
+// background command or a workflow still runs: it ends the session they
+// run in (workingLocked), and a Stop leaves them running. Nor when a
+// subagent's steps came after the message: the fork would cut them, and
 // the report of one that ended went to the session it closes. Otherwise
 // it returns nothing.
 func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*model.Message, error) {
@@ -246,6 +249,12 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 	case <-done:
 	case <-ctx.Done(): // an agent that ignores the cancel: the message stays
 		return nil, ctx.Err()
+	}
+	switch taken, gone := c.takeBack(ctx, id); {
+	case gone:
+		return nil, nil //nolint:nilnil // nothing taken back, as when the turn had an answer
+	case taken:
+		return &msg, nil
 	}
 	var r *rewindStart
 	gone, err := func() (bool, error) {

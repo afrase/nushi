@@ -30,6 +30,7 @@ var (
 	_ chats.BackgroundTasks  = claude.Harness{}
 	_ chats.ContextAsker     = claude.Harness{}
 	_ chats.TaskStopper      = claude.Harness{}
+	_ chats.TakeBacker       = claude.Harness{}
 	_ chats.TerminalCommands = claude.Harness{}
 	_ chats.ReadOnly         = claude.Harness{}
 	_ chats.GoneReader       = claude.Harness{}
