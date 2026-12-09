@@ -90,7 +90,7 @@ const apiVersion = 166;
 /// The API of the newest stable release at least 7 days old, raised in
 /// the commit that cuts each stable release (`docs/development.md`'s
 /// Releases); a gate at or below it goes (`api_floor_test.dart`).
-const apiFloor = 159;
+const apiFloor = 160;
 
 // The gates above the floor (ADR 0004) go here, oldest first; none is now.
 // Each is a `const <name>Api`: it guards a call or a request field a
