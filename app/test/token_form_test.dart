@@ -2,15 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/toast.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/account_rows.dart';
 
 import 'harness.dart';
 
 void main() {
-  testWidgets('a token adds once: Add pressed twice, or Add after Return; '
-      'a refusal shows under the fields, no toast, Add '
-      'and Cancel where they were', (tester) async {
+  testWidgets('a token adds once: Add pressed twice, or Add after Return, '
+      'which shows Add off and Adding…; a refusal shows under the fields, '
+      'no toast, Add and Cancel where they were', (tester) async {
     final adds = <List<String>>[];
     var held = Completer<void>();
     await tester.pumpWidget(
@@ -39,10 +40,10 @@ void main() {
 
     await tester.tap(buttonLabeled('Add'));
     await tester.pump();
-    await tester.tap(buttonLabeled('Add'));
+    await tester.tap(buttonLabeled('Adding…'));
     await tester.pump();
     expect(adds, hasLength(1));
-    expect(tester.getRect(buttonLabeled('Add')), add);
+    expect(tester.getRect(buttonLabeled('Adding…')), add);
     expect(tester.getRect(buttonLabeled('Cancel')), cancel);
     held.completeError(StateError('that token was refused'));
     await tester.pumpAndSettle();
@@ -56,9 +57,14 @@ void main() {
     await tester.showKeyboard(find.byType(TextField));
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    // Add after Return, while Return's add runs: Add is no press of its
-    // own then, so the form's guard holds.
-    await tester.tap(buttonLabeled('Add'));
+    // While Return's add runs, Add says so and is off, in its place (the
+    // error gone, the foot back where it was).
+    final adding = buttonLabeled('Adding…');
+    expect(adding, findsOne);
+    expect(tester.widget<Button>(adding).onPressed, isNull);
+    expect(tester.getRect(adding), add);
+    expect(tester.getRect(buttonLabeled('Cancel')), cancel);
+    await tester.tap(adding);
     await tester.pump();
     expect(adds, hasLength(2));
     held.complete();

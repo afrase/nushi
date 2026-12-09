@@ -188,7 +188,7 @@ class _TokenFormState extends State<TokenForm> {
   }
 
   Future<void> _add() async {
-    if (_busy) return; // Enter, or a click, while it adds
+    if (_busy) return; // Return again while it adds
     final text = [for (final c in _text) c.text.trim()];
     if (widget.check?.call(text) case final wrong?) {
       setState(() => _error = wrong);
@@ -269,9 +269,16 @@ class _TokenFormState extends State<TokenForm> {
               if (widget.onCancel case final cancel?)
                 Button(label: 'Cancel', onPressed: _busy ? null : cancel),
               const SizedBox(width: 6),
-              // Busy while the token is checked: the spinner in its
-              // label's place, its size kept, so Cancel beside it stays.
-              Button(label: 'Add', kind: ButtonKind.primary, onPressed: _add),
+              // Adding… while the token is checked, whether Add or Return
+              // started it, its room kept so Cancel beside it stays; off
+              // meanwhile, a press of its own held at full strength.
+              Button(
+                label: 'Add',
+                runningLabel: 'Adding…',
+                running: _busy,
+                kind: ButtonKind.primary,
+                onPressed: _busy ? null : _add,
+              ),
             ],
           ),
         ],

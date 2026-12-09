@@ -322,19 +322,22 @@ void main() {
     return (fake, d);
   }
 
-  testWidgets('Add is busy while the token is checked, keeping its width, '
-      'so Cancel beside it stays put', (tester) async {
+  testWidgets('Add says Adding… while the token is checked, keeping its '
+      'width, so Cancel beside it stays put', (tester) async {
     final answer = Completer<AddGitHubTokenResponse>();
     final (_, d) = await tokenForm(tester, answer);
     final cancel = tester.getRect(buttonLabeled('Cancel'));
     final add = tester.getRect(buttonLabeled('Add'));
     await tester.tap(buttonLabeled('Add'));
-    await tester.pump(Waits.loading);
+    await tester.pump();
     expect(
-      find.descendant(of: buttonLabeled('Add'), matching: find.byType(Spinner)),
+      find.descendant(
+        of: buttonLabeled('Adding…'),
+        matching: find.byType(Spinner),
+      ),
       findsOneWidget,
     );
-    expect(tester.getRect(buttonLabeled('Add')), add);
+    expect(tester.getRect(buttonLabeled('Adding…')), add);
     expect(tester.getRect(buttonLabeled('Cancel')), cancel);
     answer.complete(AddGitHubTokenResponse());
     await tester.pumpAndSettle();
@@ -363,6 +366,21 @@ void main() {
         answer.complete(AddGitHubTokenResponse());
         await tester.pumpAndSettle();
         await closeView(tester, d);
+        // Return starts it too: Add then says so, and is off.
+        final held = Completer<AddGitHubTokenResponse>();
+        final (_, again) = await tokenForm(
+          tester,
+          held,
+          tokens: tokens,
+          size: size,
+        );
+        await tester.showKeyboard(find.byType(TextField).last);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump(Waits.loading);
+        await render(tester, find.byType(MaterialApp), '${name}_return');
+        held.complete(AddGitHubTokenResponse());
+        await tester.pumpAndSettle();
+        await closeView(tester, again);
       }
     });
   }
