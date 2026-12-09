@@ -14,6 +14,7 @@ import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_view.dart';
+import 'package:sumi/sumi.dart' show CodeText;
 
 import 'fake_daemon.dart';
 import 'fake_desktop.dart';
@@ -21,8 +22,6 @@ import 'harness.dart';
 import 'ime_helpers.dart';
 import 'settings_harness.dart';
 import 'shown_source.dart' show flushWork;
-
-import 'package:sumi/sumi.dart' show CodeText;
 
 /// The Mac app on [fake] with Settings open on General, [size] wide.
 Future<Daemon> _app(
@@ -79,8 +78,8 @@ Future<void> _typeAt(
 
 /// A fake with the terminal's font size set in its file.
 FakeDaemon _withSize() {
-  final fake = settingsFake();
-  fake.settingsText = '// mine\n{\n  "terminal.fontSize": 13\n}\n';
+  final fake = settingsFake()
+    ..settingsText = '// mine\n{\n  "terminal.fontSize": 13\n}\n';
   fake.settingsValues['terminal.fontSize'] = '13';
   return fake;
 }
