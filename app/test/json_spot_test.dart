@@ -2,8 +2,11 @@
 // VS Code's JSON completion reads it: a key or a value, the token a
 // completion replaces, the object's other keys, a comment, and the comma
 // rule, on whole and on broken text. `|` marks the caret.
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/settings/json_spot.dart';
+import 'package:nushi/settings/json_tokens.dart';
 
 JsonSpot _at(String marked) {
   final caret = marked.indexOf('|');
@@ -187,5 +190,42 @@ void main() {
     expect(s.place, JsonPlace.value);
     expect(s.typed, r'"x\"y');
     expect(s.keys, {'a', 'b'});
+  });
+
+  test('a reader kept through edits reads as a fresh one does', () {
+    // Invented text; edits of one unit near the last, as typing makes,
+    // and now and then far off, each told to the reader.
+    var text =
+        '// mine\n{\n  "a.b": 1,\n  "c": {"d": [1, 2]},\n'
+        '  /* x\n  y */ "e": "f",\n  "g": tr\n}\n';
+    const units = ['"', ':', ',', '{', '}', '[', ']', 'a', ' ', '\n', '/'];
+    final r = Random(7);
+    // Kept places every few tokens, so they are many here.
+    final reader = JsonReader(every: 5);
+    var caret = text.length ~/ 2;
+    for (var i = 0; i < 4000; i++) {
+      caret = r.nextInt(10) == 0
+          ? r.nextInt(text.length + 1)
+          : (caret + r.nextInt(5) - 2).clamp(0, text.length);
+      final int from;
+      if (r.nextBool() && caret > 0) {
+        from = --caret;
+        text = text.replaceRange(from, from + 1, '');
+      } else {
+        from = caret++;
+        text = text.replaceRange(from, from, units[r.nextInt(units.length)]);
+      }
+      reader.edited(from);
+      final kept = reader.spotAt(JsonText.of(text), caret);
+      final fresh = jsonSpotAt(text, caret);
+      final why = 'step $i, caret $caret in ${text.replaceAll('\n', r'\n')}';
+      expect(kept.place, fresh.place, reason: why);
+      expect(kept.inComment, fresh.inComment, reason: why);
+      expect((kept.start, kept.end), (fresh.start, fresh.end), reason: why);
+      expect(kept.key, fresh.key, reason: why);
+      expect(kept.top, fresh.top, reason: why);
+      expect(kept.hasValue, fresh.hasValue, reason: why);
+      expect(kept.commaAfter, fresh.commaAfter, reason: why);
+    }
   });
 }

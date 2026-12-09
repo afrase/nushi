@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nushi/gen/settings_list.dart';
 import 'package:nushi/settings/json_spot.dart';
+import 'package:nushi/settings/json_tokens.dart';
 import 'package:nushi/settings/setting_choices.dart';
 import 'package:nushi/settings/setting_info.dart';
 import 'package:sumi/sumi.dart';
@@ -40,6 +41,11 @@ class JsonCompletions extends ChangeNotifier {
   ({int start, int end, int last})? _snippet;
   bool _ours = false;
   bool _enterHeld = false;
+  final _reader = JsonReader();
+
+  /// The object's other keys as last read whole, for the token at
+  /// `start`: kept while edits stay inside that token's line after it.
+  ({int start, Set<String> keys})? _known;
 
   /// Whether the list shows: rows, or "No suggestions".
   bool get isOpen => _open;
@@ -56,9 +62,36 @@ class JsonCompletions extends ChangeNotifier {
   /// Whether ⇥ goes to the end of the last pick's text.
   bool get inSnippet => _snippet != null;
 
-  String get _text => controller.document.text;
+  /// The document, read a piece at a time: never joined whole.
+  JsonText get _source {
+    final doc = controller.document;
+    return JsonText(
+      length: doc.length,
+      slice: doc.slice,
+      lineStart: (at) => doc.lineStart(doc.lineAt(at)),
+    );
+  }
 
-  JsonSpot _spotNow() => jsonSpotAt(_text, controller.selection.primary.head);
+  JsonSpot _spotNow() =>
+      _reader.spotAt(_source, controller.selection.primary.head);
+
+  /// The rows for [spot]. At a key the object's other keys take rows out,
+  /// so they are read (the whole object, once per token) only when there
+  /// are rows to take out.
+  List<RankedChoice> _rows(JsonSpot spot) {
+    final rows = rankChoices(settingChoices(spot, list), spot.typed);
+    if (spot.place != JsonPlace.key || !spot.top || rows.isEmpty) return rows;
+    var known = _known;
+    if (known == null || known.start != spot.start) {
+      final head = controller.selection.primary.head;
+      final whole = _reader.spotAt(_source, head, keys: true);
+      known = _known = (start: spot.start, keys: whole.keys);
+    }
+    return rankChoices(
+      settingChoices(spot.withKeys(known.keys), list),
+      spot.typed,
+    );
+  }
 
   /// Opens the list at the caret, as ⌃Space does.
   void openHere() => _start(manual: true);
@@ -78,12 +111,12 @@ class JsonCompletions extends ChangeNotifier {
     close();
   }
 
-  void _start({required bool manual}) {
+  void _start({required bool manual, JsonSpot? at}) {
     if (controller.readOnly || controller.isComposing) return;
-    final spot = _spotNow();
+    final spot = at ?? _spotNow();
     if (spot.inComment) return;
     if (spot.place == JsonPlace.none && !manual) return;
-    final rows = rankChoices(settingChoices(spot, list), spot.typed);
+    final rows = _rows(spot);
     if (rows.isEmpty && !manual) return;
     _open = true;
     _manual = manual;
@@ -97,7 +130,9 @@ class JsonCompletions extends ChangeNotifier {
 
   void _updated() {
     final u = controller.updates.value;
-    if (u == null || _ours) return;
+    if (u == null) return;
+    if (u.docChanged) _forget(u);
+    if (_ours) return;
     // A fold-only update (a scan landing) moves nothing the list follows.
     if (!u.docChanged && !u.selectionChanged) return;
     _followSnippet(u);
@@ -105,7 +140,25 @@ class JsonCompletions extends ChangeNotifier {
     if (_open) _refilter(u);
     if (!_open && u.docChanged) {
       final typed = _typed(u);
-      if (typed != null && _triggers(typed)) _start(manual: false);
+      final spot = typed == null ? null : _triggers(typed);
+      if (spot != null) _start(manual: false, at: spot);
+    }
+  }
+
+  /// Drops what [u]'s changes made stale: the reader's kept reading past
+  /// them, and the other keys unless the change stayed inside their
+  /// token's line, after its start.
+  void _forget(CodeUpdate u) {
+    final doc = u.before.doc;
+    final known = _known;
+    for (final c in u.changes.changes) {
+      _reader.edited(c.from);
+      if (known != null &&
+          (c.from <= known.start ||
+              c.insert.contains('\n') ||
+              doc.lineAt(c.to) != doc.lineAt(known.start))) {
+        _known = null;
+      }
     }
   }
 
@@ -126,11 +179,12 @@ class JsonCompletions extends ChangeNotifier {
         (_inString && !spot.inString) ||
         sel.head < _anchor ||
         (spot.place == JsonPlace.none && !_manual) ||
-        _text.substring(_anchor, sel.head).contains('\n')) {
+        controller.document.lineAt(_anchor) !=
+            controller.document.lineAt(sel.head)) {
       close();
       return;
     }
-    final rows = rankChoices(settingChoices(spot, list), spot.typed);
+    final rows = _rows(spot);
     if (rows.isEmpty && !_manual) {
       close();
       return;
@@ -152,23 +206,27 @@ class JsonCompletions extends ChangeNotifier {
     return head == at + 1 ? c.insert : null;
   }
 
-  /// Whether typing [ch] opens the list: `"` or `:` (JSON's trigger
-  /// characters), or a letter at the end of a word that isn't a number
-  /// (quick suggestions, on in JSON's strings too), never in a comment.
-  bool _triggers(String ch) {
-    final text = _text;
-    final head = controller.selection.primary.head;
+  /// Where typing [ch] opens the list, null where it doesn't: `"` or `:`
+  /// (JSON's trigger characters), or a letter at the end of a word that
+  /// isn't a number (quick suggestions, on in JSON's strings too), never
+  /// in a comment. The word is looked at on the caret's line alone.
+  JsonSpot? _triggers(String ch) {
     if (ch != '"' && ch != ':') {
-      if (!_wordChar(ch.codeUnitAt(0))) return false;
-      if (head < text.length && _wordChar(text.codeUnitAt(head))) return false;
-      var from = head;
+      if (!_wordChar(ch.codeUnitAt(0))) return null;
+      final doc = controller.document;
+      final head = controller.selection.primary.head;
+      final line = doc.lineAt(head);
+      final text = doc.lineText(line);
+      final at = head - doc.lineStart(line);
+      if (at < text.length && _wordChar(text.codeUnitAt(at))) return null;
+      var from = at;
       while (from > 0 && _wordChar(text.codeUnitAt(from - 1))) {
         from--;
       }
-      if (RegExp(r'^\d+$').hasMatch(text.substring(from, head))) return false;
+      if (RegExp(r'^\d+$').hasMatch(text.substring(from, at))) return null;
     }
     final spot = _spotNow();
-    return !spot.inComment && spot.place != JsonPlace.none;
+    return spot.inComment || spot.place == JsonPlace.none ? null : spot;
   }
 
   static bool _wordChar(int c) =>
