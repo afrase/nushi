@@ -248,8 +248,10 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('a list that fails says why and offers Try again, not "No '
-      'GitHub account"', (tester) async {
+  testWidgets('a list that fails says why in Accounts and offers Try '
+      'again, not "No GitHub account"; the rest of the page stays', (
+    tester,
+  ) async {
     var fail = true;
     final fake = FakeDaemon([])
       ..answer = (input) => switch (input) {
@@ -264,6 +266,10 @@ void main() {
     await pumpSettings(tester, d, SettingsSection.github);
     expect(find.text('the keychain could not be read'), findsOne);
     expect(find.text('No GitHub account'), findsNothing);
+    // Only the accounts wait on the listing: the rest of the page stays.
+    expect(find.text('Review bots'), findsOne);
+    expect(find.text('What reply cards ask'), findsOne);
+    expect(find.widgetWithText(Button, 'Add a token'), findsOne);
     fail = false;
     await tester.tap(find.widgetWithText(Button, 'Try again'));
     await tester.pumpAndSettle();

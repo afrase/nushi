@@ -158,21 +158,12 @@ class _GitHubPageState extends State<GitHubPage> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final hosts = _hosts;
-    if (hosts == null && _error != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(_error!, style: theme.ui(t.crashed, size: 12)),
-          ),
-          Button(label: 'Try again', onPressed: _load),
-        ],
-      );
-    }
+    // Never listed: the Accounts group says why and offers Try again, as
+    // Jira's page does; the rest of the page doesn't hang on the listing.
+    final unlisted = hosts == null ? _error : null;
     // Listing asks GitHub who each token is: blank, then past a moment
     // "Checking…" after a spinner.
-    if (hosts == null) {
+    if (hosts == null && unlisted == null) {
       return const SizedBox(
         height: 40,
         child: Align(
@@ -200,7 +191,14 @@ class _GitHubPageState extends State<GitHubPage> {
             'send.',
           ),
           children: [
-            for (final h in hosts)
+            if (unlisted != null)
+              SettingsRow(
+                "Couldn't list the accounts",
+                description: unlisted,
+                descriptionColor: t.crashed,
+                control: Button(label: 'Try again', onPressed: _load),
+              ),
+            for (final h in hosts ?? const <GitHubHost>[])
               _hostRow(
                 t,
                 h,
@@ -208,14 +206,14 @@ class _GitHubPageState extends State<GitHubPage> {
                 onAllow: () => _allow(h),
                 onRemove: () => _remove(h),
               ),
-            if (hosts.isEmpty)
+            if (hosts?.isEmpty ?? false)
               const SettingsRow(
                 'No GitHub account',
                 description: 'Run gh auth login in a terminal, or add a token.',
               ),
           ],
         ),
-        if (_error case final e?)
+        if (_error case final e? when unlisted == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(e, style: theme.ui(t.crashed, size: 12)),
@@ -245,7 +243,7 @@ class _GitHubPageState extends State<GitHubPage> {
               setState(() => _adding = false);
               unawaited(_load());
             },
-            onCancel: hosts.isEmpty
+            onCancel: hosts?.isEmpty ?? false
                 ? null
                 : () => setState(() => _adding = false),
           ),
