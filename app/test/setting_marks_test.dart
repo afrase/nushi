@@ -2,6 +2,7 @@
 // sets it away from its default, and a ⋯ of its own (Reset setting,
 // Show in settings.json, Copy setting ID, Copy setting as JSON), the
 // same on every row that is one.
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -170,6 +171,53 @@ void main() {
     linksInBrowserTab.value = true;
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a value written equal to its default is no change', (
+    tester,
+  ) async {
+    settingsMoved.value = true;
+    final fake = settingsFake();
+    fake.settingsValues['vim.enable'] = 'false';
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.general);
+    expect(
+      find.byKey(const ValueKey('setting-changed vim.enable')),
+      findsNothing,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Reset setting is off for a row at its default and for a '
+      "file that doesn't read", (tester) async {
+    settingsMoved.value = true;
+    final fake = settingsFake();
+    final d = await fake.connect(tester);
+    Future<void> tryReset(String id) async {
+      await tester.tap(find.byKey(ValueKey('setting-more $id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset setting'));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+
+    await pumpSettings(tester, d, SettingsSection.general);
+    await tryReset('vim.enable');
+    expect(fake.settingsEdits, isEmpty, reason: 'at its default');
+
+    fake
+      ..settingsValues['chats.enterStartsNewLine'] = 'true'
+      ..settingsBrokenAt = 4
+      ..settingsChanged();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('setting-changed chats.enterStartsNewLine')),
+      findsOneWidget,
+    );
+    await tryReset('chats.enterStartsNewLine');
+    expect(fake.settingsEdits, isEmpty, reason: "the file doesn't read");
     await closeView(tester, d);
   }, variant: onMac);
 }
