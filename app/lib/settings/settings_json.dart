@@ -369,11 +369,17 @@ final class SettingsJson extends ChangeNotifier {
 }
 
 /// The file's [bytes] as the editor shows them, a byte order mark taken
-/// off (true when there was one); [settingsJsonStart] for no file.
+/// off (true when there was one); [settingsJsonStart] for no file. The
+/// mark is told from the bytes: Dart's UTF-8 decoder drops it unsaid.
 (String, bool) _decode(List<int> bytes, {required bool missing}) {
   if (missing) return (settingsJsonStart, false);
+  final bom =
+      bytes.length >= 3 &&
+      bytes[0] == 0xEF &&
+      bytes[1] == 0xBB &&
+      bytes[2] == 0xBF;
   final text = utf8.decode(bytes, allowMalformed: true);
-  return text.startsWith(_bom) ? (text.substring(1), true) : (text, false);
+  return (text.startsWith(_bom) ? text.substring(1) : text, bom);
 }
 
 /// A save the file's change on disk stands in the way of, saying what to

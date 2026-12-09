@@ -11,6 +11,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'settings_harness.dart';
 import 'settings_json_harness.dart';
 
 void main() {
@@ -46,6 +47,29 @@ void main() {
     expect(fake.settingsSaves, hasLength(2));
     expect(fake.settingsText, contains('"logs.debugLines": true'));
     expect(jsonChanged, findsNothing, reason: 'saved on the text it held');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a byte order mark and CRLF line ends are kept through a '
+      'save, out of the editor', (tester) async {
+    final fake = settingsFake()
+      ..settingsText = '﻿// mine\r\n{\r\n  "terminal.fontSize": 13\r\n}\r\n';
+    fake.settingsValues['terminal.fontSize'] = '13';
+    final d = await jsonApp(tester, fake);
+    await openJson(tester);
+    expect(jsonText(d), startsWith('// mine\r\n'));
+    await typeInJson(tester, d, 2, ' ', column: 22);
+    await press(tester, LogicalKeyboardKey.keyS, cmd: true);
+    await tester.pumpAndSettle();
+    expect(fake.settingsSaves.single.text.take(3), [0xEF, 0xBB, 0xBF]);
+    expect(fake.settingsText, startsWith('﻿// mine\r\n{\r\n'));
+
+    await typeInJson(tester, d, 2, ' ', column: 22);
+    await press(tester, LogicalKeyboardKey.keyS, cmd: true);
+    await tester.pumpAndSettle();
+    expect(fake.settingsSaves, hasLength(2));
+    expect(jsonChanged, findsNothing, reason: 'saved on the text it held');
+    expect(jsonUnsaved, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 

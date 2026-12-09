@@ -240,7 +240,14 @@ class FakeDaemon with Refusals implements Transport {
         "settings.json changed since it was opened, so it wasn't saved",
       );
     }
-    final text = utf8.decode(r.text);
+    // Kept byte for byte, as the daemon writes it: Dart's decoder would
+    // drop a byte order mark.
+    final bom =
+        r.text.length >= 3 &&
+        r.text[0] == 0xEF &&
+        r.text[1] == 0xBB &&
+        r.text[2] == 0xBF;
+    final text = '${bom ? '﻿' : ''}${utf8.decode(r.text)}';
     settingsText = text;
     final plain = text
         .replaceFirst('\uFEFF', '')
