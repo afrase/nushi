@@ -51,6 +51,10 @@
 // Cancelling a turn (session/cancel) ends "think", "plan" and "many"
 // between their steps, with stop reason "cancelled".
 //
+// _session/takeBack takes a session's last prompt back, as claude-acp-go
+// does, once a cancel stopped its turn and nothing was added to the
+// session since (takeback.go).
+//
 // Sessions are kept in a History, by folder as Claude keeps them:
 // session/load finds a session only in the history of the request's cwd,
 // session/fork in any folder's, writing the fork into the cwd's (as
@@ -107,6 +111,7 @@ type Agent struct {
 	after        map[string]func()
 	spent        map[string]float64 // each session's cost so far in this process, for "usage"
 	tasks        map[string]task    // the tasks it runs in the background, by id (_session/stopTask)
+	sent         map[string]*sent   // each session's last prompt, for _session/takeBack (takeback.go)
 	served       chan struct{}      // closed once Serve's input has ended
 	agyState     *agyState          // agy's options and sign-in, this process's (antigravity.go)
 }
@@ -343,6 +348,9 @@ func (a *Agent) answer(f frame) {
 	case "_session/stopTask":
 		a.stopTask(f)
 		return
+	case "_session/takeBack":
+		a.takeBack(f)
+		return
 	default:
 		result = map[string]any{}
 	}
@@ -368,7 +376,10 @@ func (a *Agent) say(session, text string) {
 // promptAnswer runs a prompt's script and answers it: its stop reason,
 // and for "usage" the turn's tokens.
 func (a *Agent) promptAnswer(session string, blocks []string) map[string]any {
-	answer := map[string]any{"stopReason": a.prompt(session, blocks)}
+	a.sentPrompt(session, blocks)
+	stop := a.prompt(session, blocks)
+	a.endedPrompt(session, stop)
+	answer := map[string]any{"stopReason": stop}
 	if a.Antigravity && a.agy().usage(session) || strings.Contains(strings.Join(blocks, "\n"), "usage") {
 		answer["usage"] = map[string]any{"totalTokens": 100, "inputTokens": 10, "outputTokens": 20, "cachedReadTokens": 30, "cachedWriteTokens": 40}
 	}
