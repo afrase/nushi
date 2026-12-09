@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
@@ -123,6 +124,45 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     never.complete(ListTerminalsResponse());
+    await closeView(tester, d);
+  });
+
+  testWidgets('Restart says Restarting… only once the daemon restarts: '
+      'not while it asks the terminals, nor once the confirm is cancelled', (
+    tester,
+  ) async {
+    final terminals = Completer<ListTerminalsResponse>();
+    final fake = FakeDaemon([
+      Chat(
+        id: 'c',
+        agent: 'claude',
+        folder: '/x',
+        status: ChatStatus(busy: true),
+      ),
+    ])..on((i) => i is ListTerminalsRequest ? terminals.future : null);
+    final d = await fake.connect(tester);
+    await tester.pumpWidget(
+      themed(
+        ListenableBuilder(
+          listenable: d,
+          builder: (context, _) => RestartDaemonButton(d),
+        ),
+      ),
+    );
+    final rest = tester.getRect(buttonLabeled('Restart'));
+    await tester.tap(buttonLabeled('Restart'));
+    await tester.pump();
+    await tester.pump(Waits.loading);
+    expect(find.text('Restarting…'), findsNothing);
+    expect(tester.getRect(buttonLabeled('Restart')), rest);
+    terminals.complete(ListTerminalsResponse());
+    await tester.pumpAndSettle();
+    expect(find.text('Restart the daemon?'), findsOneWidget);
+    expect(find.text('Restarting…'), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restarting…'), findsNothing);
+    expect(buttonLabeled('Restart'), findsOne);
     await closeView(tester, d);
   });
 }

@@ -8,6 +8,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/sidebar/status_bar.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -82,6 +83,33 @@ void main() {
     expect(tester.getRect(restarting), restart);
     // The fake daemon never stops: the restart gives up.
     await run.end();
+    await closeView(tester, d);
+  });
+
+  testWidgets('Sleep keeps its label while it sleeps the chat, never the '
+      "Restarting… it keeps room for; it's pressed once", (tester) async {
+    final held = Completer<SleepChatResponse>();
+    var asked = 0;
+    final fake = _fake()
+      ..on((input) {
+        if (input is! SleepChatRequest) return null;
+        asked++;
+        return held.future;
+      });
+    final d = await _openMenu(tester, Tokens.dark, fake: fake);
+    final sleep = buttonLabeled('Sleep').first;
+    final rest = tester.getRect(sleep);
+    await tester.tap(sleep);
+    await tester.pump();
+    expect(find.text('Restarting…'), findsNothing);
+    await tester.pump(Waits.loading);
+    expect(find.text('Restarting…'), findsNothing);
+    expect(tester.getRect(sleep), rest);
+    await tester.tap(sleep);
+    await tester.pump();
+    expect(asked, 1);
+    held.complete(SleepChatResponse());
+    await tester.pumpAndSettle();
     await closeView(tester, d);
   });
 
