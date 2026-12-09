@@ -234,6 +234,7 @@ abstract class _PullEdit<T extends StatefulWidget> extends State<T> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: now == _began[key]
+                // design: GitHub's text read after a refusal, not Save's
                 ? const BusyWords("Reading GitHub's version…")
                 : Button(
                     label: "Show GitHub's version",

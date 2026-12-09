@@ -95,6 +95,7 @@ class AccountRow extends StatelessWidget {
                 Text(title, style: theme.ui(t.text)),
                 for (final (i, (words, color)) in lines.indexed)
                   if (i == busyLine)
+                    // design: a row's check of its token, not the form's
                     BusyWords(words, color: color)
                   else
                     Text(words, style: theme.ui(color, size: 12)),

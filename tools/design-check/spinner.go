@@ -28,3 +28,17 @@ func kit(root, path string) bool {
 	}
 	return false
 }
+
+// secondCue is the second-cue rule's verdict (docs/design.md's Waiting
+// words move): a Button shows its own wait with its running words after
+// a spinner, so a spinner of the view's own in the same file is a second
+// moving cue for that wait, unless it says another's.
+const secondCue = "a wait's spinner in a file whose Button has running words, which show its wait: " +
+	"one moving cue a wait, the pressed control's; one for another wait takes // design: <which wait>"
+
+var (
+	// runningWords finds a Button's running words.
+	runningWords = regexp.MustCompile(`\brunningLabel:`)
+	// waitCue finds a view's own wait cue: a spinner, or words after one.
+	waitCue = regexp.MustCompile(`\b(?:BusySpinner|BusyWords(?:\.later)?)\(`)
+)

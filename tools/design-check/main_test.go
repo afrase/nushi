@@ -118,6 +118,15 @@ func TestCheck(t *testing.T) {
 		// and the folders that make the pieces pass.
 		"spin.dart": "child: Spinner(color: c),\nconst SizedBox(child: Spinner())\nBusySpinner(size: 12)\nPhoneSpinner()\n" +
 			"// a Spinner( in a comment\n// design: an image's own, large\nSpinner(strokeWidth: 3)\nfinal s = Spinner(); // design: x\n",
+		// A view's own spinner beside a Button's running words, the file
+		// over (the update card's title, 2026-12-09); a marked one, which
+		// says another wait, a file without running words and the
+		// controls' folder pass.
+		"cue.dart": "Button(label: 'Update', runningLabel: 'Updating…'),\nBusySpinner(size: 16),\n" +
+			"const BusyWords('Installing…'),\n// design: the message being written\nBusySpinner(size: 12),\n" +
+			"BusyWords.later('Checking…'),\n",
+		"quiet.dart":             "const BusyWords('Reading…'),\nButton(label: 'Refresh', onPressed: f),\n",
+		"controls/ask.dart":      "Button(label: a, runningLabel: r),\nBusySpinner(),\n",
 		"controls/loading.dart":  "child: Spinner(color: c),\n",
 		"motion/spinner.dart":    "const s = Spinner();\n",
 		"theme/names.dart":       "label: 'Tokyo Night · Day',\n",
@@ -171,6 +180,9 @@ func TestCheck(t *testing.T) {
 		"controls_small.dart:1: " + ms,
 		"controls_toggle.dart:1: " + pressPath,
 		cornerAt("corner.dart:1"), cornerAt("corner.dart:2"), cornerAt("corner.dart:3"), cornerAt("corner.dart:4"),
+		"cue.dart:2: " + secondCue,
+		"cue.dart:3: " + secondCue,
+		"cue.dart:6: " + secondCue,
 		"dialog.dart:1: " + dialog,
 		"dots.dart:1: " + separator,
 		"dots.dart:2: " + separator,

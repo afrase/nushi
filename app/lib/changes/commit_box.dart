@@ -177,6 +177,7 @@ class _CommitBoxState extends State<CommitBox> {
                   ),
                 ),
                 if (_writing)
+                  // design: the message being written, not Commit's wait
                   BusySpinner(size: 12, color: t.accent)
                 else if (chat.canWriteCommit)
                   IconTap(

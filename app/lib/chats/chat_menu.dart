@@ -338,6 +338,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
             if (snap.hasError) return line(errorText(snap.error!));
             return Padding(
               padding: const EdgeInsets.only(top: 8),
+              // design: the plan read before Delete is on, not its wait
               child: BusyWords(
                 'Checking what goes…',
                 size: 13,

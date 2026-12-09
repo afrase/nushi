@@ -18,7 +18,9 @@
 // press's Future hidden by unawaited( or .ignore() in its argument
 // (onTap:, onPressed:, onPick:, run:), which its control would wait on
 // (ADR 0153), and a raw Spinner outside the controls' and motion's
-// folders (BusyWords, BusySpinner or a control's busy look instead).
+// folders (BusyWords, BusySpinner or a control's busy look instead), and
+// a view's own spinner (BusySpinner, BusyWords) in a file whose Button has
+// running words (runningLabel:), a second moving cue for its wait.
 //
 // The controls' and the theme's own files make the pieces, so they're
 // left out: the controls' files but for durations, corners, the type
@@ -197,6 +199,8 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 	var call styleCall
 	var taps tapCalls
 	var presses pressArgs
+	running := false                                        // a Button's running words, anywhere in the file
+	var cues []int                                          // the lines of the view's own wait cues, unmarked
 	pressOK := filepath.Base(path) == "controls_press.dart" // it makes the press path
 	marked, cornerMarked := false, false                    // the line above is a marker alone
 	for i, line := range strings.Split(string(b), "\n") {
@@ -221,8 +225,12 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 		for _, at := range presses.hiddenLines(code, i+1, isMarked) {
 			uses = append(uses, dartcheck.Use{Path: path, Line: at, What: hiddenPress})
 		}
+		running = running || runningWords.MatchString(code)
 		if isMarked {
 			continue
+		}
+		if !kit && waitCue.MatchString(code) {
+			cues = append(cues, i+1)
 		}
 		cornerOK := cornerAbove || strings.Contains(line, cornerMarker)
 		for _, what := range onLine(code, filepath.Base(path), controls, cornerOK) {
@@ -239,6 +247,11 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 				uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: offScale})
 				break // a line once
 			}
+		}
+	}
+	if running {
+		for _, at := range cues {
+			uses = append(uses, dartcheck.Use{Path: path, Line: at, What: secondCue})
 		}
 	}
 	return uses, nil
