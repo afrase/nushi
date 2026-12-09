@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 166
+const Version = 167
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -76,6 +76,8 @@ type Services struct {
 	Servers *servers.Service
 	// Settings keeps the daemon's own settings.
 	Settings Settings
+	// SettingsFile is User/settings.json (internal/usersettings).
+	SettingsFile SettingsFile
 	// Restart stops the daemon for a newer build.
 	Restart Restart
 	// Updates checks for a newer release; nil: it doesn't (internal/api's
@@ -193,6 +195,10 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceSetMcpServerOnProcedure:  true,
 	nushiv1connect.NushiServiceLoginMcpServerProcedure:  true,
 	nushiv1connect.NushiServiceLogoutMcpServerProcedure: true,
+	// The settings file is this computer's: the phone has no rows of
+	// them, and settings never cross the relay (ADR 0166).
+	nushiv1connect.NushiServiceWatchSettingsProcedure: true,
+	nushiv1connect.NushiServiceEditSettingsProcedure:  true,
 }
 
 // ForDevices is the API a paired device's channel gets, which the

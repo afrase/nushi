@@ -8442,6 +8442,553 @@ class SetSettingsResponse extends $pb.GeneratedMessage {
   static SetSettingsResponse? _defaultInstance;
 }
 
+class WatchSettingsRequest extends $pb.GeneratedMessage {
+  factory WatchSettingsRequest() => WatchSettingsRequest._();
+
+  WatchSettingsRequest._();
+
+  factory WatchSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchSettingsRequest()..mergeFromBuffer(data, registry);
+  factory WatchSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WatchSettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: WatchSettingsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchSettingsRequest copyWith(void Function(WatchSettingsRequest) updates) =>
+      super.copyWith((message) => updates(message as WatchSettingsRequest))
+          as WatchSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use WatchSettingsRequest() / WatchSettingsRequest.new instead')
+  static WatchSettingsRequest create() => WatchSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => WatchSettingsRequest._();
+  @$core.override
+  WatchSettingsRequest createEmptyInstance() => WatchSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static WatchSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WatchSettingsRequest>(
+          WatchSettingsRequest.$_createMessage);
+  static WatchSettingsRequest? _defaultInstance;
+}
+
+class WatchSettingsResponse extends $pb.GeneratedMessage {
+  factory WatchSettingsResponse({
+    SettingsFile? file,
+  }) {
+    final result = WatchSettingsResponse._();
+    if (file != null) result.file = file;
+    return result;
+  }
+
+  WatchSettingsResponse._();
+
+  factory WatchSettingsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchSettingsResponse()..mergeFromBuffer(data, registry);
+  factory WatchSettingsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchSettingsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WatchSettingsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: WatchSettingsResponse.$_createMessage)
+    ..aOM<SettingsFile>(1, _omitFieldNames ? '' : 'file',
+        subBuilder: SettingsFile.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchSettingsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchSettingsResponse copyWith(
+          void Function(WatchSettingsResponse) updates) =>
+      super.copyWith((message) => updates(message as WatchSettingsResponse))
+          as WatchSettingsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use WatchSettingsResponse() / WatchSettingsResponse.new instead')
+  static WatchSettingsResponse create() => WatchSettingsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => WatchSettingsResponse._();
+  @$core.override
+  WatchSettingsResponse createEmptyInstance() => WatchSettingsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static WatchSettingsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WatchSettingsResponse>(
+          WatchSettingsResponse.$_createMessage);
+  static WatchSettingsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SettingsFile get file => $_getN(0);
+  @$pb.TagNumber(1)
+  set file(SettingsFile value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFile() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SettingsFile ensureFile() => $_ensure(0);
+}
+
+/// The settings file as the daemon last read it.
+class SettingsFile extends $pb.GeneratedMessage {
+  factory SettingsFile({
+    $core.String? path,
+    $core.bool? missing,
+    $core.bool? broken,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? values,
+    $core.bool? read,
+    $core.Iterable<SettingsProblem>? problems,
+    $core.String? sha256,
+    $fixnum.Int64? version,
+  }) {
+    final result = SettingsFile._();
+    if (path != null) result.path = path;
+    if (missing != null) result.missing = missing;
+    if (broken != null) result.broken = broken;
+    if (values != null) result.values.addEntries(values);
+    if (read != null) result.read = read;
+    if (problems != null) result.problems.addAll(problems);
+    if (sha256 != null) result.sha256 = sha256;
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  SettingsFile._();
+
+  factory SettingsFile.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsFile()..mergeFromBuffer(data, registry);
+  factory SettingsFile.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsFile()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsFile',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SettingsFile.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aOB(2, _omitFieldNames ? '' : 'missing')
+    ..aOB(3, _omitFieldNames ? '' : 'broken')
+    ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'values',
+        entryClassName: 'SettingsFile.ValuesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('nushi.v1'))
+    ..aOB(5, _omitFieldNames ? '' : 'read')
+    ..pPM<SettingsProblem>(6, _omitFieldNames ? '' : 'problems',
+        subBuilder: SettingsProblem.$_createMessage)
+    ..aOS(7, _omitFieldNames ? '' : 'sha256')
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsFile clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsFile copyWith(void Function(SettingsFile) updates) =>
+      super.copyWith((message) => updates(message as SettingsFile))
+          as SettingsFile;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsFile() / SettingsFile.new instead')
+  static SettingsFile create() => SettingsFile._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsFile._();
+  @$core.override
+  SettingsFile createEmptyInstance() => SettingsFile._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsFile getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsFile>(
+          SettingsFile.$_createMessage);
+  static SettingsFile? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  /// No file: every setting is its default.
+  @$pb.TagNumber(2)
+  $core.bool get missing => $_getBF(1);
+  @$pb.TagNumber(2)
+  set missing($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMissing() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMissing() => $_clearField(2);
+
+  /// Its text doesn't read (problems say where): the values are the last
+  /// good read's.
+  @$pb.TagNumber(3)
+  $core.bool get broken => $_getBF(2);
+  @$pb.TagNumber(3)
+  set broken($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBroken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBroken() => $_clearField(3);
+
+  /// The settings in force, by id, each as compact JSON text.
+  @$pb.TagNumber(4)
+  $pb.PbMap<$core.String, $core.String> get values => $_getMap(3);
+
+  /// The values come from a read of the file, now or before; false while
+  /// the file has been broken since the daemon started, when only the
+  /// daemon's own settings are in force, from its old file.
+  @$pb.TagNumber(5)
+  $core.bool get read => $_getBF(4);
+  @$pb.TagNumber(5)
+  set read($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRead() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRead() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<SettingsProblem> get problems => $_getList(5);
+
+  /// The text's sha256, in hex; empty when missing.
+  @$pb.TagNumber(7)
+  $core.String get sha256 => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set sha256($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSha256() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSha256() => $_clearField(7);
+
+  /// Counts the daemon's reads that changed something, from 1.
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get version => $_getI64(7);
+  @$pb.TagNumber(8)
+  set version($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasVersion() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearVersion() => $_clearField(8);
+}
+
+/// One thing wrong in the settings file, on its line, in plain words.
+class SettingsProblem extends $pb.GeneratedMessage {
+  factory SettingsProblem({
+    $core.int? line,
+    $core.String? key,
+    $core.String? reason,
+    $core.String? kind,
+  }) {
+    final result = SettingsProblem._();
+    if (line != null) result.line = line;
+    if (key != null) result.key = key;
+    if (reason != null) result.reason = reason;
+    if (kind != null) result.kind = kind;
+    return result;
+  }
+
+  SettingsProblem._();
+
+  factory SettingsProblem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsProblem()..mergeFromBuffer(data, registry);
+  factory SettingsProblem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsProblem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsProblem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SettingsProblem.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'line')
+    ..aOS(2, _omitFieldNames ? '' : 'key')
+    ..aOS(3, _omitFieldNames ? '' : 'reason')
+    ..aOS(4, _omitFieldNames ? '' : 'kind')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsProblem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsProblem copyWith(void Function(SettingsProblem) updates) =>
+      super.copyWith((message) => updates(message as SettingsProblem))
+          as SettingsProblem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsProblem() / SettingsProblem.new instead')
+  static SettingsProblem create() => SettingsProblem._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsProblem._();
+  @$core.override
+  SettingsProblem createEmptyInstance() => SettingsProblem._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsProblem getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsProblem>(
+          SettingsProblem.$_createMessage);
+  static SettingsProblem? _defaultInstance;
+
+  /// From 1; 0 when the file can't be read at all.
+  @$pb.TagNumber(1)
+  $core.int get line => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set line($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLine() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLine() => $_clearField(1);
+
+  /// The setting's id; empty for a syntax error.
+  @$pb.TagNumber(2)
+  $core.String get key => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set key($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKey() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get reason => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set reason($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasReason() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearReason() => $_clearField(3);
+
+  /// "syntax" (nothing of the file read), "unknown" (a key Nushi doesn't
+  /// know, kept) or "invalid" (a value its setting can't take: its
+  /// default is used).
+  @$pb.TagNumber(4)
+  $core.String get kind => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set kind($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasKind() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearKind() => $_clearField(4);
+}
+
+/// One key's change in the settings file.
+class SettingsEdit extends $pb.GeneratedMessage {
+  factory SettingsEdit({
+    $core.String? key,
+    $core.String? value,
+    $core.bool? ifMissing,
+  }) {
+    final result = SettingsEdit._();
+    if (key != null) result.key = key;
+    if (value != null) result.value = value;
+    if (ifMissing != null) result.ifMissing = ifMissing;
+    return result;
+  }
+
+  SettingsEdit._();
+
+  factory SettingsEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsEdit()..mergeFromBuffer(data, registry);
+  factory SettingsEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsEdit',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SettingsEdit.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'key')
+    ..aOS(2, _omitFieldNames ? '' : 'value')
+    ..aOB(3, _omitFieldNames ? '' : 'ifMissing')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsEdit copyWith(void Function(SettingsEdit) updates) =>
+      super.copyWith((message) => updates(message as SettingsEdit))
+          as SettingsEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsEdit() / SettingsEdit.new instead')
+  static SettingsEdit create() => SettingsEdit._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsEdit._();
+  @$core.override
+  SettingsEdit createEmptyInstance() => SettingsEdit._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsEdit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsEdit>(
+          SettingsEdit.$_createMessage);
+  static SettingsEdit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get key => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set key($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+
+  /// Its value as JSON text; empty resets it (the key taken out).
+  @$pb.TagNumber(2)
+  $core.String get value => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set value($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasValue() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearValue() => $_clearField(2);
+
+  /// Only where the file has no such key at all: a move from app.json
+  /// never writes over a key written by hand.
+  @$pb.TagNumber(3)
+  $core.bool get ifMissing => $_getBF(2);
+  @$pb.TagNumber(3)
+  set ifMissing($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIfMissing() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIfMissing() => $_clearField(3);
+}
+
+class EditSettingsRequest extends $pb.GeneratedMessage {
+  factory EditSettingsRequest({
+    $core.Iterable<SettingsEdit>? edits,
+  }) {
+    final result = EditSettingsRequest._();
+    if (edits != null) result.edits.addAll(edits);
+    return result;
+  }
+
+  EditSettingsRequest._();
+
+  factory EditSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditSettingsRequest()..mergeFromBuffer(data, registry);
+  factory EditSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EditSettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: EditSettingsRequest.$_createMessage)
+    ..pPM<SettingsEdit>(1, _omitFieldNames ? '' : 'edits',
+        subBuilder: SettingsEdit.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditSettingsRequest copyWith(void Function(EditSettingsRequest) updates) =>
+      super.copyWith((message) => updates(message as EditSettingsRequest))
+          as EditSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use EditSettingsRequest() / EditSettingsRequest.new instead')
+  static EditSettingsRequest create() => EditSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => EditSettingsRequest._();
+  @$core.override
+  EditSettingsRequest createEmptyInstance() => EditSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static EditSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EditSettingsRequest>(
+          EditSettingsRequest.$_createMessage);
+  static EditSettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SettingsEdit> get edits => $_getList(0);
+}
+
+class EditSettingsResponse extends $pb.GeneratedMessage {
+  factory EditSettingsResponse({
+    SettingsFile? file,
+  }) {
+    final result = EditSettingsResponse._();
+    if (file != null) result.file = file;
+    return result;
+  }
+
+  EditSettingsResponse._();
+
+  factory EditSettingsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditSettingsResponse()..mergeFromBuffer(data, registry);
+  factory EditSettingsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditSettingsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EditSettingsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: EditSettingsResponse.$_createMessage)
+    ..aOM<SettingsFile>(1, _omitFieldNames ? '' : 'file',
+        subBuilder: SettingsFile.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditSettingsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditSettingsResponse copyWith(void Function(EditSettingsResponse) updates) =>
+      super.copyWith((message) => updates(message as EditSettingsResponse))
+          as EditSettingsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EditSettingsResponse() / EditSettingsResponse.new instead')
+  static EditSettingsResponse create() => EditSettingsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => EditSettingsResponse._();
+  @$core.override
+  EditSettingsResponse createEmptyInstance() => EditSettingsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static EditSettingsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EditSettingsResponse>(
+          EditSettingsResponse.$_createMessage);
+  static EditSettingsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SettingsFile get file => $_getN(0);
+  @$pb.TagNumber(1)
+  set file(SettingsFile value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFile() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SettingsFile ensureFile() => $_ensure(0);
+}
+
 class PlanDeleteChatRequest extends $pb.GeneratedMessage {
   factory PlanDeleteChatRequest({
     $core.String? chatId,
@@ -38693,6 +39240,27 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, SetSettingsRequest request) =>
       _client.invoke<SetSettingsResponse>(
           ctx, 'NushiService', 'SetSettings', request, SetSettingsResponse());
+
+  /// The settings file, User/settings.json in the data folder (ADR 0166):
+  /// the values in force, the file's problems and its text's identity, then
+  /// again each time it changes, until the call ends. A setting the values
+  /// lack is its default. The Mac's only: the phone never reads the file.
+  /// (API 167)
+  $async.Future<WatchSettingsResponse> watchSettings(
+          $pb.ClientContext? ctx, WatchSettingsRequest request) =>
+      _client.invoke<WatchSettingsResponse>(ctx, 'NushiService',
+          'WatchSettings', request, WatchSettingsResponse());
+
+  /// Sets or resets settings in the file, each key in its text alone (a
+  /// value equal to its default as a reset), all or none, and answers the
+  /// file as it is after. A key not in the list of settings, or a value it
+  /// can't take, is InvalidArgument; a file with a syntax error refuses
+  /// with FailedPrecondition, its message naming the line. The Mac's only.
+  /// (API 167)
+  $async.Future<EditSettingsResponse> editSettings(
+          $pb.ClientContext? ctx, EditSettingsRequest request) =>
+      _client.invoke<EditSettingsResponse>(
+          ctx, 'NushiService', 'EditSettings', request, EditSettingsResponse());
 
   /// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
   /// whose it is, largest first.

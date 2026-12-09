@@ -456,6 +456,31 @@ abstract final class NushiService {
     nushiv1nushi.SetSettingsResponse.new,
   );
 
+  /// The settings file, User/settings.json in the data folder (ADR 0166):
+  /// the values in force, the file's problems and its text's identity, then
+  /// again each time it changes, until the call ends. A setting the values
+  /// lack is its default. The Mac's only: the phone never reads the file.
+  /// (API 167)
+  static const watchSettings = connect.Spec(
+    '/$name/WatchSettings',
+    connect.StreamType.server,
+    nushiv1nushi.WatchSettingsRequest.new,
+    nushiv1nushi.WatchSettingsResponse.new,
+  );
+
+  /// Sets or resets settings in the file, each key in its text alone (a
+  /// value equal to its default as a reset), all or none, and answers the
+  /// file as it is after. A key not in the list of settings, or a value it
+  /// can't take, is InvalidArgument; a file with a syntax error refuses
+  /// with FailedPrecondition, its message naming the line. The Mac's only.
+  /// (API 167)
+  static const editSettings = connect.Spec(
+    '/$name/EditSettings',
+    connect.StreamType.unary,
+    nushiv1nushi.EditSettingsRequest.new,
+    nushiv1nushi.EditSettingsResponse.new,
+  );
+
   /// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
   /// whose it is, largest first.
   static const listTranscripts = connect.Spec(

@@ -224,6 +224,9 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
   - A file that doesn't read keeps the last good values. A change to it is refused, naming the line.
   - A read-only file, a link to nothing and a loop of links are refused, as for agents' files.
   - Edits are made one at a time, under one lock, each on the file's current text.
+  - The app reads it through `WatchSettings` and changes it through `EditSettings`. Both are in `macOnly`: a paired device's channel is refused, so the phone and the relay never see it.
+  - No setting goes on the shared event stream, which the phone gets.
+  - `EditSettings` takes only keys in the list, each value checked, 200 at most, all or none.
 - **Not covered:** an editor of his that saves stale text replaces Nushi's change, as with VS Code.
 - **See:** [ADR 0166](../adr/0166-settings-in-one-json-file.md), [`internal/usersettings`](../../internal/usersettings/).
 

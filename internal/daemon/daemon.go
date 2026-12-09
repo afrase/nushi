@@ -167,7 +167,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	set.OnChange(settingsChanged(l.Debug, updateSvc))
 	go set.Run(follow)
 	restarts := restart.New(chatSvc, restart.Together{termSvc, srvSvc, updateSvc})
-	sv := api.Services{Settings: set, ChatFiles: st, Chats: chatSvc, Agents: agentSvc, MCP: newMCP(known, agentSvc, chatSvc.MCPChanged),
+	sv := api.Services{Settings: set, SettingsFile: set, ChatFiles: st, Chats: chatSvc, Agents: agentSvc, MCP: newMCP(known, agentSvc, chatSvc.MCPChanged),
 		Skills: newSkills(known), Terms: termSvc, Trust: trustSvc, Hub: hub, Memory: memory.New(chatSvc), Restart: restarts,
 		Jira: jiraSvc, Remote: remoteSvc, Servers: srvSvc}
 	sv.GitHub = l.GitHub(st)

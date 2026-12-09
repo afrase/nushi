@@ -198,6 +198,19 @@ service NushiService {
   rpc GetMemory(GetMemoryRequest) returns (GetMemoryResponse);
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
   rpc SetSettings(SetSettingsRequest) returns (SetSettingsResponse);
+  // The settings file, User/settings.json in the data folder (ADR 0166):
+  // the values in force, the file's problems and its text's identity, then
+  // again each time it changes, until the call ends. A setting the values
+  // lack is its default. The Mac's only: the phone never reads the file.
+  // (API 167)
+  rpc WatchSettings(WatchSettingsRequest) returns (stream WatchSettingsResponse);
+  // Sets or resets settings in the file, each key in its text alone (a
+  // value equal to its default as a reset), all or none, and answers the
+  // file as it is after. A key not in the list of settings, or a value it
+  // can't take, is InvalidArgument; a file with a syntax error refuses
+  // with FailedPrecondition, its message naming the line. The Mac's only.
+  // (API 167)
+  rpc EditSettings(EditSettingsRequest) returns (EditSettingsResponse);
   // Nushi's copies of chats' transcripts (ADR 0047): each one's size and
   // whose it is, largest first.
   rpc ListTranscripts(ListTranscriptsRequest) returns (ListTranscriptsResponse);
@@ -1614,6 +1627,64 @@ message SetSettingsRequest {
 }
 
 message SetSettingsResponse {}
+
+message WatchSettingsRequest {}
+
+message WatchSettingsResponse {
+  SettingsFile file = 1;
+}
+
+// The settings file as the daemon last read it.
+message SettingsFile {
+  string path = 1;
+  // No file: every setting is its default.
+  bool missing = 2;
+  // Its text doesn't read (problems say where): the values are the last
+  // good read's.
+  bool broken = 3;
+  // The settings in force, by id, each as compact JSON text.
+  map<string, string> values = 4;
+  // The values come from a read of the file, now or before; false while
+  // the file has been broken since the daemon started, when only the
+  // daemon's own settings are in force, from its old file.
+  bool read = 5;
+  repeated SettingsProblem problems = 6;
+  // The text's sha256, in hex; empty when missing.
+  string sha256 = 7;
+  // Counts the daemon's reads that changed something, from 1.
+  uint64 version = 8;
+}
+
+// One thing wrong in the settings file, on its line, in plain words.
+message SettingsProblem {
+  // From 1; 0 when the file can't be read at all.
+  int32 line = 1;
+  // The setting's id; empty for a syntax error.
+  string key = 2;
+  string reason = 3;
+  // "syntax" (nothing of the file read), "unknown" (a key Nushi doesn't
+  // know, kept) or "invalid" (a value its setting can't take: its
+  // default is used).
+  string kind = 4;
+}
+
+// One key's change in the settings file.
+message SettingsEdit {
+  string key = 1;
+  // Its value as JSON text; empty resets it (the key taken out).
+  string value = 2;
+  // Only where the file has no such key at all: a move from app.json
+  // never writes over a key written by hand.
+  bool if_missing = 3;
+}
+
+message EditSettingsRequest {
+  repeated SettingsEdit edits = 1;
+}
+
+message EditSettingsResponse {
+  SettingsFile file = 1;
+}
 
 message PlanDeleteChatRequest {
   string chat_id = 1;

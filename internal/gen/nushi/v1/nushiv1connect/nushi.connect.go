@@ -138,6 +138,12 @@ const (
 	// NushiServiceSetSettingsProcedure is the fully-qualified name of the NushiService's SetSettings
 	// RPC.
 	NushiServiceSetSettingsProcedure = "/nushi.v1.NushiService/SetSettings"
+	// NushiServiceWatchSettingsProcedure is the fully-qualified name of the NushiService's
+	// WatchSettings RPC.
+	NushiServiceWatchSettingsProcedure = "/nushi.v1.NushiService/WatchSettings"
+	// NushiServiceEditSettingsProcedure is the fully-qualified name of the NushiService's EditSettings
+	// RPC.
+	NushiServiceEditSettingsProcedure = "/nushi.v1.NushiService/EditSettings"
 	// NushiServiceListTranscriptsProcedure is the fully-qualified name of the NushiService's
 	// ListTranscripts RPC.
 	NushiServiceListTranscriptsProcedure = "/nushi.v1.NushiService/ListTranscripts"
@@ -693,6 +699,19 @@ type NushiServiceClient interface {
 	GetMemory(context.Context, *connect.Request[v1.GetMemoryRequest]) (*connect.Response[v1.GetMemoryResponse], error)
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	SetSettings(context.Context, *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error)
+	// The settings file, User/settings.json in the data folder (ADR 0166):
+	// the values in force, the file's problems and its text's identity, then
+	// again each time it changes, until the call ends. A setting the values
+	// lack is its default. The Mac's only: the phone never reads the file.
+	// (API 167)
+	WatchSettings(context.Context, *connect.Request[v1.WatchSettingsRequest]) (*connect.ServerStreamForClient[v1.WatchSettingsResponse], error)
+	// Sets or resets settings in the file, each key in its text alone (a
+	// value equal to its default as a reset), all or none, and answers the
+	// file as it is after. A key not in the list of settings, or a value it
+	// can't take, is InvalidArgument; a file with a syntax error refuses
+	// with FailedPrecondition, its message naming the line. The Mac's only.
+	// (API 167)
+	EditSettings(context.Context, *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error)
 	// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
 	// whose it is, largest first.
 	ListTranscripts(context.Context, *connect.Request[v1.ListTranscriptsRequest]) (*connect.Response[v1.ListTranscriptsResponse], error)
@@ -1382,6 +1401,18 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+NushiServiceSetSettingsProcedure,
 			connect.WithSchema(nushiServiceMethods.ByName("SetSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		watchSettings: connect.NewClient[v1.WatchSettingsRequest, v1.WatchSettingsResponse](
+			httpClient,
+			baseURL+NushiServiceWatchSettingsProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("WatchSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		editSettings: connect.NewClient[v1.EditSettingsRequest, v1.EditSettingsResponse](
+			httpClient,
+			baseURL+NushiServiceEditSettingsProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("EditSettings")),
 			connect.WithClientOptions(opts...),
 		),
 		listTranscripts: connect.NewClient[v1.ListTranscriptsRequest, v1.ListTranscriptsResponse](
@@ -2193,6 +2224,8 @@ type nushiServiceClient struct {
 	getMemory               *connect.Client[v1.GetMemoryRequest, v1.GetMemoryResponse]
 	getSettings             *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
 	setSettings             *connect.Client[v1.SetSettingsRequest, v1.SetSettingsResponse]
+	watchSettings           *connect.Client[v1.WatchSettingsRequest, v1.WatchSettingsResponse]
+	editSettings            *connect.Client[v1.EditSettingsRequest, v1.EditSettingsResponse]
 	listTranscripts         *connect.Client[v1.ListTranscriptsRequest, v1.ListTranscriptsResponse]
 	clearTranscripts        *connect.Client[v1.ClearTranscriptsRequest, v1.ClearTranscriptsResponse]
 	planDeleteChat          *connect.Client[v1.PlanDeleteChatRequest, v1.PlanDeleteChatResponse]
@@ -2530,6 +2563,16 @@ func (c *nushiServiceClient) GetSettings(ctx context.Context, req *connect.Reque
 // SetSettings calls nushi.v1.NushiService.SetSettings.
 func (c *nushiServiceClient) SetSettings(ctx context.Context, req *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error) {
 	return c.setSettings.CallUnary(ctx, req)
+}
+
+// WatchSettings calls nushi.v1.NushiService.WatchSettings.
+func (c *nushiServiceClient) WatchSettings(ctx context.Context, req *connect.Request[v1.WatchSettingsRequest]) (*connect.ServerStreamForClient[v1.WatchSettingsResponse], error) {
+	return c.watchSettings.CallServerStream(ctx, req)
+}
+
+// EditSettings calls nushi.v1.NushiService.EditSettings.
+func (c *nushiServiceClient) EditSettings(ctx context.Context, req *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error) {
+	return c.editSettings.CallUnary(ctx, req)
 }
 
 // ListTranscripts calls nushi.v1.NushiService.ListTranscripts.
@@ -3362,6 +3405,19 @@ type NushiServiceHandler interface {
 	GetMemory(context.Context, *connect.Request[v1.GetMemoryRequest]) (*connect.Response[v1.GetMemoryResponse], error)
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	SetSettings(context.Context, *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error)
+	// The settings file, User/settings.json in the data folder (ADR 0166):
+	// the values in force, the file's problems and its text's identity, then
+	// again each time it changes, until the call ends. A setting the values
+	// lack is its default. The Mac's only: the phone never reads the file.
+	// (API 167)
+	WatchSettings(context.Context, *connect.Request[v1.WatchSettingsRequest], *connect.ServerStream[v1.WatchSettingsResponse]) error
+	// Sets or resets settings in the file, each key in its text alone (a
+	// value equal to its default as a reset), all or none, and answers the
+	// file as it is after. A key not in the list of settings, or a value it
+	// can't take, is InvalidArgument; a file with a syntax error refuses
+	// with FailedPrecondition, its message naming the line. The Mac's only.
+	// (API 167)
+	EditSettings(context.Context, *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error)
 	// Nushi's copies of chats' transcripts (ADR 0047): each one's size and
 	// whose it is, largest first.
 	ListTranscripts(context.Context, *connect.Request[v1.ListTranscriptsRequest]) (*connect.Response[v1.ListTranscriptsResponse], error)
@@ -4047,6 +4103,18 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		NushiServiceSetSettingsProcedure,
 		svc.SetSettings,
 		connect.WithSchema(nushiServiceMethods.ByName("SetSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceWatchSettingsHandler := connect.NewServerStreamHandler(
+		NushiServiceWatchSettingsProcedure,
+		svc.WatchSettings,
+		connect.WithSchema(nushiServiceMethods.ByName("WatchSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceEditSettingsHandler := connect.NewUnaryHandler(
+		NushiServiceEditSettingsProcedure,
+		svc.EditSettings,
+		connect.WithSchema(nushiServiceMethods.ByName("EditSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
 	nushiServiceListTranscriptsHandler := connect.NewUnaryHandler(
@@ -4897,6 +4965,10 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceGetSettingsHandler.ServeHTTP(w, r)
 		case NushiServiceSetSettingsProcedure:
 			nushiServiceSetSettingsHandler.ServeHTTP(w, r)
+		case NushiServiceWatchSettingsProcedure:
+			nushiServiceWatchSettingsHandler.ServeHTTP(w, r)
+		case NushiServiceEditSettingsProcedure:
+			nushiServiceEditSettingsHandler.ServeHTTP(w, r)
 		case NushiServiceListTranscriptsProcedure:
 			nushiServiceListTranscriptsHandler.ServeHTTP(w, r)
 		case NushiServiceClearTranscriptsProcedure:
@@ -5326,6 +5398,14 @@ func (UnimplementedNushiServiceHandler) GetSettings(context.Context, *connect.Re
 
 func (UnimplementedNushiServiceHandler) SetSettings(context.Context, *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SetSettings is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) WatchSettings(context.Context, *connect.Request[v1.WatchSettingsRequest], *connect.ServerStream[v1.WatchSettingsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.WatchSettings is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) EditSettings(context.Context, *connect.Request[v1.EditSettingsRequest]) (*connect.Response[v1.EditSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.EditSettings is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) ListTranscripts(context.Context, *connect.Request[v1.ListTranscriptsRequest]) (*connect.Response[v1.ListTranscriptsResponse], error) {
