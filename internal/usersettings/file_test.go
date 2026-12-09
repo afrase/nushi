@@ -1,0 +1,131 @@
+package usersettings
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+// A file with comments and a trailing comma reads; a key Nushi doesn't
+// know and a value of the wrong type are problems on their lines, left
+// out of the values, the rest used.
+func TestParse(t *testing.T) {
+	text := Parse([]byte(`// Only what I changed.
+{
+  "appearance.theme": "tokyo-night",
+  /* mine */ "terminal.fontSize": 13,
+  "chats.fooBar": 1,
+  "terminal.fontSize": 40,
+  "vim.enable": true,
+}
+`))
+	if text.Broken || text.Missing || text.Sum == "" {
+		t.Fatalf("read as %+v", text)
+	}
+	want := map[string]json.RawMessage{"appearance.theme": json.RawMessage(`"tokyo-night"`), "vim.enable": json.RawMessage(`true`)}
+	if !reflect.DeepEqual(text.Values, want) {
+		t.Errorf("values %s", testcheck.JSON(t, text.Values))
+	}
+	wantProblems := []Problem{
+		{Line: 5, Key: "chats.fooBar", Kind: Unknown, Reason: "Nushi doesn't know chats.fooBar; kept as written"},
+		{Line: 6, Key: "terminal.fontSize", Kind: Invalid, Reason: "terminal.fontSize is there twice, also on line 4; this one is used"},
+		{Line: 6, Key: "terminal.fontSize", Kind: Invalid, Reason: "terminal.fontSize is a number from 10 to 20; its default is used"},
+	}
+	if !reflect.DeepEqual(text.Problems, wantProblems) {
+		t.Errorf("problems\n%+v\nwant\n%+v", text.Problems, wantProblems)
+	}
+}
+
+// A file that doesn't read has no values and one problem: its line and
+// what's wrong, in plain words.
+func TestParseSyntaxErrors(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		line int
+		why  string
+	}{
+		{"{\n  \"vim.enable\": true\n  \"appearance.theme\": \"x\"\n}", 3, "a comma is missing"},
+		{"{\n  \"vim.enable\": true,\n", 3, "the file ends before what it opened is closed"},
+		{"{\n  vim.enable: true\n}", 2, "vim.enable isn't JSON: a key or a string goes in double quotes"},
+		{"{\n  \"vim.enable\": true,\n  ,\n}", 3, "\",\" isn't expected here"},
+		{"[true]", 1, "the settings go in an object, between { and }"},
+		{"{} {}", 1, "something follows the closing }"},
+	} {
+		text := Parse([]byte(c.text))
+		if !text.Broken || len(text.Values) != 0 || text.Line() != c.line || len(text.Problems) != 1 || text.Problems[0].Reason != c.why {
+			t.Errorf("%q: %+v, want line %d: %s", c.text, text, c.line, c.why)
+		}
+	}
+}
+
+func change(id, value string) Change {
+	c := Change{ID: id}
+	if value != "" {
+		c.Value = json.RawMessage(value)
+	}
+	return c
+}
+
+// A change edits the key alone; a value equal to the default is a reset,
+// which takes the key out with its comma; the comments stay.
+func TestEdit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "User", "settings.json")
+	testcheck.NoErr(t, Edit(path, []Change{change("terminal.fontSize", "14"), change("vim.enable", "false")}))
+	if b, _ := os.ReadFile(path); string(b) != "{\n  \"terminal.fontSize\": 14\n}\n" {
+		t.Fatalf("a new file: %q (a default isn't written)", b)
+	}
+	testcheck.Write(t, path, "// mine\n{\n  \"terminal.fontSize\": 14, // bigger\n  \"chats.fooBar\": 1,\n}\n")
+	testcheck.NoErr(t, Edit(path, []Change{change("vim.enable", "true")}))
+	testcheck.NoErr(t, Edit(path, []Change{change("terminal.fontSize", "12.5")}))
+	if b, _ := os.ReadFile(path); string(b) != "// mine\n{\n  // bigger\n  \"chats.fooBar\": 1,\n  \"vim.enable\": true,\n}\n" {
+		t.Errorf("edited: %q", b)
+	}
+}
+
+// A change only where a key is missing leaves one written by hand, even
+// one Nushi can't use.
+func TestEditIfMissing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	testcheck.Write(t, path, "{\n  \"terminal.fontSize\": \"big\"\n}\n")
+	testcheck.NoErr(t, Edit(path, []Change{
+		{ID: "terminal.fontSize", Value: json.RawMessage(`14`), IfMissing: true},
+		{ID: "vim.enable", Value: json.RawMessage(`true`), IfMissing: true},
+	}))
+	if b, _ := os.ReadFile(path); string(b) != "{\n  \"terminal.fontSize\": \"big\",\n  \"vim.enable\": true\n}\n" {
+		t.Errorf("edited: %q", b)
+	}
+}
+
+// A broken file, an unknown setting and a value it can't take are
+// refused, the file left as it was.
+func TestEditRefuses(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	const broken = "{\n  \"vim.enable\": true\n  \"terminal.fontSize\": 13\n}\n"
+	testcheck.Write(t, path, broken)
+	err := Edit(path, []Change{change("vim.enable", "false")})
+	var b BrokenError
+	if !errors.As(err, &b) || b.Line != 3 || err.Error() != "settings.json has an error on line 3, so it wasn't changed" {
+		t.Errorf("a broken file: %v", err)
+	}
+	testcheck.Write(t, path, "{}\n")
+	for _, c := range []struct {
+		change Change
+		why    string
+	}{
+		{change("chats.fooBar", "1"), "Nushi doesn't know chats.fooBar"},
+		{change("terminal.fontSize", "40"), "terminal.fontSize is a number from 10 to 20"},
+	} {
+		if err := Edit(path, []Change{change("vim.enable", "true"), c.change}); err == nil || !strings.Contains(err.Error(), c.why) {
+			t.Errorf("%v: %v", c.change, err)
+		}
+	}
+	if got, _ := os.ReadFile(path); string(got) != "{}\n" {
+		t.Errorf("written: %q", got)
+	}
+}
