@@ -50,6 +50,10 @@ class _FormState extends State<_Form> {
   final _json = TextEditingController();
   String _error = '';
 
+  /// Whether the daemon writes the server: Cancel, Esc and a click
+  /// outside wait for it, since it goes on either way.
+  bool _saving = false;
+
   bool get _editing => widget.server != null;
 
   /// The server's oauth block, which the form keeps without showing, has
@@ -181,6 +185,7 @@ class _FormState extends State<_Form> {
     final l = widget.list;
     final json = jsonEncode(c);
     final name = _nameCtl.text;
+    setState(() => _saving = true);
     try {
       if (_editing) {
         await l.daemon.client.editMcpServer(
@@ -207,7 +212,10 @@ class _FormState extends State<_Form> {
       if (mounted) Navigator.pop(context);
     } on Object catch (e) {
       if (mounted) {
-        setState(() => _error = errorText(e));
+        setState(() {
+          _error = errorText(e);
+          _saving = false;
+        });
       }
     }
   }
@@ -348,7 +356,7 @@ class _FormState extends State<_Form> {
         TextField(minLines: 8, maxLines: 8, style: mono),
       ],
     );
-    return nushiDialog(
+    final dialog = nushiDialog(
       // Named for the agent: with several, the scopes read alike.
       _editing
           ? 'Edit $title’s ${widget.server!.name}'
@@ -423,7 +431,10 @@ class _FormState extends State<_Form> {
                 onPressed: _toggleJson,
               ),
               const Spacer(),
-              Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
+              Button(
+                label: 'Cancel',
+                onPressed: _saving ? null : () => Navigator.pop(context),
+              ),
               const SizedBox(width: 8),
               Button(
                 label: _editing ? 'Save' : 'Add',
@@ -437,5 +448,6 @@ class _FormState extends State<_Form> {
         ),
       ],
     );
+    return PopScope(canPop: !_saving, child: dialog);
   }
 }

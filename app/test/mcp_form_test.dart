@@ -265,6 +265,49 @@ void main() {
     });
   }
 
+  testWidgets('while it adds, Cancel is off and neither Esc nor a click '
+      'outside closes the form; after a refusal Cancel closes it again', (
+    tester,
+  ) async {
+    viewport(tester, const Size(900, 900));
+    final held = Completer<Object>();
+    final fake = FakeDaemon([])
+      ..answer = (input) => input is AddMcpServerRequest ? held.future : null;
+    final d = await fake.connect(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: const NushiTheme(Tokens.dark).toThemeData(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                mcpForm(context, McpServers.of(d, '/x', agent: 'claude')),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'wiki');
+    await tester.enterText(find.byType(TextField).at(1), 'npx');
+    await tester.tap(_button('Add'));
+    await tester.pump();
+    expect(tester.widget<Button>(_button('Cancel')).onPressed, isNull);
+    await tester.tap(_button('Cancel'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(_button('Adding…'), findsOne, reason: 'still open');
+
+    held.completeError(ConnectException(Code.unavailable, 'no answer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no answer'), findsOne);
+    await tester.tap(_button('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    d.dispose();
+  });
+
   // The empty form to look at (`make renders`): its hints a step fainter
   // than a typed value, so an example never reads as typed.
   for (final tokens in [Tokens.dark, Tokens.light]) {
