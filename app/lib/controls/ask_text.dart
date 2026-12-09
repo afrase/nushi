@@ -135,7 +135,7 @@ class _AskTextState extends State<_AskText> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    return nushiDialog(
+    final dialog = nushiDialog(
       widget.title,
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -159,7 +159,11 @@ class _AskTextState extends State<_AskText> {
         ],
       ),
       [
-        Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
+        // Off while the check runs: what it does goes on either way.
+        Button(
+          label: 'Cancel',
+          onPressed: _checking ? null : () => Navigator.pop(context),
+        ),
         Button(
           label: widget.action,
           // Its words while the check runs, from a click or Enter.
@@ -170,5 +174,8 @@ class _AskTextState extends State<_AskText> {
         ),
       ],
     );
+    // Esc and a click outside wait for the check too: closed meanwhile,
+    // the dialog would say nothing happened while the daemon did it.
+    return PopScope(canPop: !_checking, child: dialog);
   }
 }

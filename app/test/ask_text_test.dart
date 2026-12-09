@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/ask_text.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -100,5 +101,42 @@ void main() {
     expect(checks, hasLength(2));
     checks.last.complete(null);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('while the check runs, Cancel is off and neither Esc nor a '
+      'click outside closes the dialog; it closes with the text once the '
+      'check says yes', (tester) async {
+    final checks = <Completer<String?>>[];
+    final answers = <String?>[];
+    await _open(tester, checks, answers);
+    await tester.tap(find.text('Rename'));
+    await tester.pump();
+    expect(tester.widget<Button>(buttonLabeled('Cancel')).onPressed, isNull);
+    await tester.tap(buttonLabeled('Cancel'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Rename the pot'), findsOne, reason: 'still open');
+    expect(answers, isEmpty);
+
+    checks.last.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Rename the pot'), findsNothing);
+    expect(answers, ['blue-pot']);
+  });
+
+  testWidgets('Cancel and Esc close it with null when no check runs', (
+    tester,
+  ) async {
+    final answers = <String?>[];
+    await _open(tester, [], answers);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(answers, [null]);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled('Cancel'));
+    await tester.pumpAndSettle();
+    expect(answers, [null, null]);
   });
 }
