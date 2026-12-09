@@ -3,6 +3,7 @@ package acptest
 import (
 	"encoding/json"
 	"strings"
+	"time"
 )
 
 // _session/takeBack, as claude-acp-go answers it (docs/facts/claude.md):
@@ -10,7 +11,9 @@ import (
 // has been added to the session since, leaves its history, the updates
 // its turn sent with it, and the answer is {"outcome":"takenBack","text"};
 // asked again, or after anything else, {"outcome":"kept","reason"}. What
-// the session runs in the background goes on.
+// the session runs in the background goes on. A prompt a cancel overtook
+// before it reached the agent's claude (the script word "unsent") is in
+// no history, so it is taken back with nothing cut, whatever came since.
 
 // sent is a session's last prompt, for a take-back.
 type sent struct {
@@ -18,6 +21,32 @@ type sent struct {
 	from, end int // the session's history before the prompt, and at its turn's end
 	stopped   bool
 	asked     bool
+	unsent    bool // claude never had it
+}
+
+// overtaken holds a prompt containing "unsent" ahead of its turn until a
+// cancel comes (10 s at most), as when a cancel overtakes a prompt
+// claude-acp-go hasn't written to claude yet: then it is the last prompt,
+// answered cancelled, and nothing of it goes into the session's history.
+// Not cancelled in time, it runs.
+func (a *Agent) overtaken(session string, blocks []string) bool {
+	text := strings.Join(blocks, "\n")
+	if !strings.Contains(text, "unsent") {
+		return false
+	}
+	for i := 0; !a.cancelled(session); i++ {
+		if i == 1000 {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.sent == nil {
+		a.sent = map[string]*sent{}
+	}
+	a.sent[session] = &sent{text: text, stopped: true, unsent: true}
+	return true
 }
 
 // sentPrompt notes a prompt as its turn starts, before its history.
@@ -62,6 +91,8 @@ func (a *Agent) takeBack(f frame) {
 			answer["reason"] = "asked"
 		case !p.stopped:
 			answer["reason"] = "notStopped"
+		case p.unsent:
+			answer = map[string]any{"outcome": "takenBack", "text": p.text}
 		case len(u) != p.end:
 			answer["reason"] = "laterWork"
 		default:

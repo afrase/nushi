@@ -15,6 +15,10 @@
 //   - containing "many": 150 messages, each after a tool call, quickly;
 //   - containing "pwd": "cwd: <the session's cwd>";
 //   - containing "wait": nothing, until the turn is cancelled (10 s at most);
+//   - containing "unsent": nothing, not even the prompt in the session's
+//     history, until the turn is cancelled (10 s at most), as when a cancel
+//     overtakes a prompt claude-acp-go hasn't written to claude yet; then
+//     the turn ends "cancelled" (takeback.go);
 //   - containing "subagent": Claude's subagent: an Agent call whose step
 //     (the prompt run as a command) comes on the parent session, tagged
 //     with its parentToolUseId, then the call ends; the call is "a1", or
@@ -376,6 +380,9 @@ func (a *Agent) say(session, text string) {
 // promptAnswer runs a prompt's script and answers it: its stop reason,
 // and for "usage" the turn's tokens.
 func (a *Agent) promptAnswer(session string, blocks []string) map[string]any {
+	if a.overtaken(session, blocks) {
+		return map[string]any{"stopReason": "cancelled"}
+	}
 	a.sentPrompt(session, blocks)
 	stop := a.prompt(session, blocks)
 	a.endedPrompt(session, stop)
