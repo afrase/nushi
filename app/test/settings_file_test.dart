@@ -132,6 +132,34 @@ void main() {
     ]);
   });
 
+  testWidgets('the toast that says the file is broken goes once it reads '
+      'again', (tester) async {
+    final (fake, d) = await _linked(tester);
+    await tester.pumpWidget(
+      themed(
+        ToastHost(
+          child: SettingsNotices(daemon: d, child: const SizedBox()),
+        ),
+      ),
+    );
+    fake
+      ..settingsBrokenAt = 4
+      ..settingsChanged();
+    await tester.pump();
+    await tester.pump();
+    const said =
+        'settings.json has an error on line 4, so the last good settings '
+        'are used';
+    expect(find.text(said), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2)); // fixed well before 12 s
+    fake
+      ..settingsBrokenAt = null
+      ..settingsChanged();
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text(said), findsNothing);
+  });
+
   testWidgets("a file that can't be read says why, with no line, and "
       'refuses a change in the same words', (tester) async {
     final (fake, d) = await _linked(tester);

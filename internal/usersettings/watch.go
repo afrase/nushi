@@ -54,6 +54,11 @@ type File struct {
 	writing sync.Mutex
 	changed func(was, now map[string]json.RawMessage)
 
+	// held is a text newly broken, under writing, not made known until
+	// the next look reads it the same: an editor writing the file in
+	// place can be caught halfway.
+	held *Text
+
 	mu    sync.Mutex // the fields below
 	state State
 	next  chan struct{} // closed at the next change of state
@@ -122,7 +127,8 @@ func (f *File) Edit(changes []Change) (State, error) {
 }
 
 // lookLocked reads the file, under writing; a text like the last read
-// changes nothing. Until the move is made, a good read tries it first;
+// changes nothing, and a text newly broken counts only once the next
+// look reads it the same (held). Until the move is made, a good read tries it first;
 // while it is refused, the old file's values are laid over the file's
 // and the old file is left as it is, so nothing of it is lost.
 func (f *File) lookLocked() {
@@ -130,10 +136,15 @@ func (f *File) lookLocked() {
 	f.mu.Lock()
 	was := f.state
 	f.mu.Unlock()
-	// An unreadable file has no sum: its reason tells one from another.
-	if was.Version > 0 && text.Missing == was.Text.Missing && text.Sum == was.Text.Sum && slices.Equal(text.Problems, was.Text.Problems) {
+	if was.Version > 0 && sameText(text, was.Text) {
+		f.held = nil
 		return
 	}
+	if text.Broken && was.Version > 0 && !was.Text.Broken && (f.held == nil || !sameText(*f.held, text)) {
+		f.held = &text
+		return
+	}
+	f.held = nil
 	moved, justMoved := f.old.Moved(), false
 	if !moved && !text.Broken {
 		moved = f.move()
@@ -165,6 +176,12 @@ func (f *File) lookLocked() {
 	if f.changed != nil && was.Version > 0 && !same {
 		f.changed(was.Values, now.Values)
 	}
+}
+
+// sameText says a and b are the same read: an unreadable file has no
+// sum, so its reason tells one from another.
+func sameText(a, b Text) bool {
+	return a.Missing == b.Missing && a.Sum == b.Sum && slices.Equal(a.Problems, b.Problems)
 }
 
 // read is the file's text as Parse reads it: missing, or broken with an

@@ -59,6 +59,7 @@ func TestWatchAndEditSettings(t *testing.T) {
 	}
 	testcheck.Write(t, file, "{\n  \"terminal.fontSize\": 15\n  \"vim.enable\": true\n}\n")
 	d.settings.Look()
+	d.settings.Look() // newly broken: made known once read the same twice
 	if f := next(); !f.Broken || f.Values["terminal.fontSize"] != "14" || len(f.Problems) != 1 || f.Problems[0].Line != 3 {
 		t.Errorf("broken: %v", f)
 	}

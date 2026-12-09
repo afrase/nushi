@@ -157,6 +157,10 @@ func TestBrokenKeepsTheLastGood(t *testing.T) {
 	f.OnChange(func(_, _ map[string]json.RawMessage) { changes++ })
 	testcheck.Write(t, path, "{\"chats.sleepAfterMinutes\": 5\n \"vim.enable\": false}")
 	f.Look()
+	if st, _ := f.State(); st.Text.Broken || st.Version != 1 {
+		t.Fatalf("a newly broken text made known at its first look: %+v", st)
+	}
+	f.Look() // read the same: it counts
 	st, _ := f.State()
 	if !st.Text.Broken || st.Text.Line() != 2 || f.SleepAfter() != time.Hour || string(st.Values["vim.enable"]) != "true" || changes != 0 {
 		t.Errorf("broken: %+v, sleep %v", st, f.SleepAfter())
@@ -272,6 +276,7 @@ func TestUnreadable(t *testing.T) {
 	testcheck.NoErr(t, os.Remove(path))
 	testcheck.NoErr(t, os.Mkdir(path, 0o700))
 	f.Look()
+	f.Look() // newly broken: the second look makes it known
 	st, _ := f.State()
 	want := []Problem{{Kind: Unreadable, Reason: "it isn't a plain file"}}
 	if !st.Text.Broken || st.Text.Line() != 0 || !reflect.DeepEqual(st.Text.Problems, want) || string(st.Values["vim.enable"]) != "true" {
@@ -365,4 +370,39 @@ func TestARefusedMoveLosesNothing(t *testing.T) {
 			t.Errorf("fixed: sleep %v, moved %v, %q", f.SleepAfter(), old.Moved(), read(t, path))
 		}
 	})
+}
+
+// A save caught halfway (an editor writing the file in place: empty
+// for a moment, then half of it) is never made known: a newly broken
+// text waits for the next look, and a good one read then replaces it.
+func TestASaveCaughtHalfway(t *testing.T) {
+	path, old := userFile(t), newOld()
+	testcheck.Write(t, path, "{\"vim.enable\": true}")
+	f := Open(path, old)
+	_, next := f.State()
+	testcheck.Write(t, path, "{\"vim.enable\": fa")
+	f.Look()
+	testcheck.Write(t, path, "{\"vim.enable\": false}")
+	f.Look()
+	st, _ := f.State()
+	if st.Version != 2 || st.Text.Broken || string(st.Values["vim.enable"]) != "false" {
+		t.Errorf("after the save: %+v", st)
+	}
+	select {
+	case <-next:
+	default:
+		t.Error("the watcher wasn't told of the good save")
+	}
+	// Two broken texts one after the other: each waits its own next look.
+	testcheck.Write(t, path, "{,")
+	f.Look()
+	testcheck.Write(t, path, "{,,")
+	f.Look()
+	if st, _ := f.State(); st.Text.Broken {
+		t.Errorf("a different broken text made known at once: %+v", st)
+	}
+	f.Look()
+	if st, _ := f.State(); !st.Text.Broken {
+		t.Errorf("a broken text read twice: %+v", st)
+	}
 }

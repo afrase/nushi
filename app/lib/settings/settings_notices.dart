@@ -12,9 +12,9 @@ const settingsNoticeFor = Duration(seconds: 12);
 
 /// Says what the Mac's settings file link has to say
 /// ([SettingsFileLink.notices]) as failure toasts, under the window's
-/// [ToastHost]: a file noticed broken, once until it reads again, and a
-/// change it refused. Each has **Open file**, which opens the file in the
-/// user's editor, where it is fixed.
+/// [ToastHost]: a file noticed broken, once until it reads again (taken
+/// away when it does), and a change it refused. Each has **Open file**,
+/// which opens the file in the user's editor, where it is fixed.
 class SettingsNotices extends StatefulWidget {
   const new({required this.daemon, required this.child, super.key});
 
@@ -27,24 +27,35 @@ class SettingsNotices extends StatefulWidget {
 
 class _SettingsNoticesState extends State<SettingsNotices> {
   StreamSubscription<SettingsNotice>? _heard;
+  StreamSubscription<void>? _mended;
+
+  /// Takes away the toast that said the file is broken, while it shows.
+  VoidCallback? _broken;
 
   @override
   void initState() {
     super.initState();
     if (!widget.daemon.remote) {
       _heard = widget.daemon.settingsFile.notices.listen(_say);
+      _mended = widget.daemon.settingsFile.mended.listen((_) => _fixed());
     }
   }
 
   @override
   void dispose() {
     unawaited(_heard?.cancel());
+    unawaited(_mended?.cancel());
     super.dispose();
+  }
+
+  void _fixed() {
+    _broken?.call();
+    _broken = null;
   }
 
   void _say(SettingsNotice n) {
     if (!mounted) return;
-    showFailure(
+    final close = showFailure(
       Toasts.maybeOf(context),
       n.text,
       duration: settingsNoticeFor,
@@ -58,6 +69,7 @@ class _SettingsNoticesState extends State<SettingsNotices> {
             ),
       key: ValueKey('settings-file ${n.text}'),
     );
+    if (n.broken) _broken = close;
   }
 
   @override

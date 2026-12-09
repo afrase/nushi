@@ -46,8 +46,9 @@ const failureFor = Duration(seconds: 8);
 /// the failure's soft fill (`crashedSoft`) with [icon] in its ink and a ×,
 /// staying [duration] (docs/design.md's Toasts). It takes a plain
 /// toast's place at once, [replace] or not ([Toasts.show]); [replace]
-/// lets it take a failure's too. [action] as [showToast]'s.
-void showFailure(
+/// lets it take a failure's too. [action] as [showToast]'s. What it
+/// returns takes this toast away, showing or waiting (null: no toasts).
+VoidCallback? showFailure(
   Toasts? toasts,
   String text, {
   IconData icon = Icons.error_outline,
@@ -66,7 +67,7 @@ void showFailure(
   key: key,
 );
 
-void _show(
+VoidCallback? _show(
   Toasts? toasts,
   String text, {
   required bool replace,

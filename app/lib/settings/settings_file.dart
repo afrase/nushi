@@ -17,8 +17,9 @@ import 'package:nushi/settings/settings.dart';
 const settingsFileApi = 167;
 
 /// Something about the settings file to say in a toast, with a button
-/// that opens the file at its `path`.
-typedef SettingsNotice = ({String text, String path});
+/// that opens the file at its `path`; `broken` when it says the file
+/// doesn't read, which [SettingsFileLink.mended] takes back.
+typedef SettingsNotice = ({String text, String path, bool broken});
 
 /// The Mac's link to the settings file, `User/settings.json` (ADR 0166),
 /// whose only writer is the daemon: watched from the daemon while it has
@@ -37,6 +38,11 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// The toasts to show: a file noticed broken, a change it refused.
   Stream<SettingsNotice> get notices => _notices.stream;
   final _notices = StreamController<SettingsNotice>.broadcast();
+
+  /// Each good read after a broken one: the file was fixed, and what said
+  /// it was broken goes.
+  Stream<void> get mended => _mended.stream;
+  final _mended = StreamController<void>.broadcast();
 
   StreamSubscription<WatchSettingsResponse>? _watch;
   String? _refusedBy; // the daemon build that has no watch for it
@@ -91,7 +97,11 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     if (_disposed) return;
     final was = value;
     value = file;
-    if (file.broken && (was == null || !was.broken)) _say(_broken(file));
+    if (file.broken && (was == null || !was.broken)) {
+      _say(_broken(file), broken: true);
+    } else if (!file.broken && (was?.broken ?? false)) {
+      _mended.add(null);
+    }
     if (!settingsMoved.value) {
       unawaited(_move(file));
       return;
@@ -284,9 +294,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     return (await edit(const {})).path;
   }
 
-  void _say(String text) {
+  void _say(String text, {bool broken = false}) {
     if (_disposed) return;
-    _notices.add((text: text, path: value?.path ?? ''));
+    _notices.add((text: text, path: value?.path ?? '', broken: broken));
   }
 
   void _dispose() {
@@ -296,6 +306,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     _watch = null;
     if (_current == this) _current = null;
     unawaited(_notices.close());
+    unawaited(_mended.close());
   }
 }
 
