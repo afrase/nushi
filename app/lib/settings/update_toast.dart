@@ -204,11 +204,20 @@ class _UpdateToastState extends State<UpdateToast> {
                   style: theme.ui(t.text),
                 ),
               ),
-              IconTap(
-                Icons.close,
-                size: 14,
-                tooltip: 'Dismiss: not again until a newer one',
-                onTap: () => dismissedUpdate.value = version,
+              // No × while it installs: the card would go with the
+              // install still running, and with it a failure's Retry and
+              // why. Its room stays, so the title doesn't move.
+              Visibility(
+                visible: !installing,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: IconTap(
+                  Icons.close,
+                  size: 14,
+                  tooltip: 'Dismiss: not again until a newer one',
+                  onTap: () => dismissedUpdate.value = version,
+                ),
               ),
             ],
           ),

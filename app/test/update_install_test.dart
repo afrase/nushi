@@ -117,6 +117,7 @@ void main() {
     Rect? icon;
     double? left;
     double? height;
+    Rect? closeAt;
     for (final MapEntry(key: kind, value: (says, _)) in toastStates.entries) {
       found = says;
       fake.emit(EventsResponse(update: found));
@@ -141,6 +142,18 @@ void main() {
       expect(line.left, left, reason: kind);
       expect(line.height, height, reason: kind); // one line in each
       expectOneSpinner(tester, updateToast, reason: kind);
+      await render(tester, updateToast, 'update_card_$kind');
+      // A × in every state but while it installs, when closing would
+      // hide the running install; its room kept either way.
+      final close = find.byTooltip('Dismiss: not again until a newer one');
+      expect(
+        close.hitTestable(),
+        kind == 'updating' ? findsNothing : findsOne,
+        reason: kind,
+      );
+      final x = tester.getRect(close).shift(-at);
+      closeAt ??= x;
+      expect(x, closeAt, reason: kind);
     }
     await closeView(tester, d);
   }, variant: onMac);

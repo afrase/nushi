@@ -58,7 +58,7 @@ The daemon (Nushi's background service) asks GitHub for the latest release when 
 - If it fails, the card says why, with **Copy** beside the reason (copies the same command, to run in a terminal), then **Retry** and Release notes. The end of Homebrew's output is in `nushid.log`. "Homebrew doesn't have 0.1.17 yet" means the release is out but its cask isn't yet: retry in a few minutes. If macOS refused, allow Nushi Daemon in **System Settings › Privacy & Security › App Management**.
 - If the card says "Nushi 0.1.17 is installed. Quit Nushi and open it again.", Homebrew couldn't quit the app. Quit it and open it again yourself.
 - **Download** opens the release's page, when Homebrew didn't install it (and on Linux).
-- **×** hides the card until a newer release.
+- **×** hides the card until a newer release. It isn't there while Homebrew installs, so the card stays to say how the install went.
 
 Settings › General › Updates turns the check off, and its Nushi row has Check now: the button shows the wait, and the row says the answer ("Last checked just now, up to date"). The palette's Check for updates does the same, and says the answer in a toast at the top, with a × to close it; it goes by itself after a few seconds.
 
