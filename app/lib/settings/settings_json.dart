@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/editor/syntax.dart' show languageKey, sourceLanguage;
@@ -193,21 +194,28 @@ final class SettingsJson extends ChangeNotifier {
     if (c.isComposing) c.commitComposing();
     final doc = c.document;
     final raw = doc.rawChunks().join();
+    final bytes = utf8.encode(_hadBom ? '$_bom$raw' : raw);
     _saving = true;
     notifyListeners();
+    String? after; // the file's sum once saved, newer than any watch's
     try {
       final r = await daemon.client.saveSettingsText(
         SaveSettingsTextRequest(
-          text: utf8.encode(_hadBom ? '$_bom$raw' : raw),
+          text: bytes,
           baseSha256: overwrite ? (link.value?.sha256 ?? _base) : _base,
         ),
       );
       if (_disposed) return;
-      _base = r.file.sha256;
+      // The editor holds what was sent, so that is its base: the file can
+      // hold more (the daemon's one-time move adds the old settings to
+      // the first good save), and then it differs from it, and is read
+      // again below, or the next save would drop what was added unseen.
+      _base = sha256.convert(bytes).toString();
       _baseText = raw;
-      _missing = r.file.missing;
+      _missing = false;
       changedOnDisk = false;
       c.markSaved(doc);
+      after = r.file.sha256;
     } on ConnectException catch (e) {
       if (e.code != Code.aborted) rethrow;
       // Said on the view, with what to do: its effect.
@@ -216,7 +224,14 @@ final class SettingsJson extends ChangeNotifier {
       _saving = false;
       if (!_disposed) {
         notifyListeners();
-        _fileChanged();
+        switch (after) {
+          case null:
+            _fileChanged();
+          case final sum when sum != _base && !unsaved:
+            unawaited(_read(into: c).catchError((Object _) {}));
+          case _:
+          // Saved as sent; a watch behind the save changes nothing.
+        }
       }
     }
   }
