@@ -20,7 +20,9 @@
 // (ADR 0153), and a raw Spinner outside the controls' and motion's
 // folders (BusyWords, BusySpinner or a control's busy look instead), and
 // a view's own spinner (BusySpinner, BusyWords) in a file whose Button has
-// running words (runningLabel:), a second moving cue for its wait.
+// running words (runningLabel:), a second moving cue for its wait, and a
+// BusyWords with no words, a spinner standing in for content (Skeleton
+// instead).
 //
 // The controls' and the theme's own files make the pieces, so they're
 // left out: the controls' files but for durations, corners, the type
@@ -249,11 +251,15 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 }
 
 // offLine lists what one unmarked line breaks apart from [rules]: a raw
-// Spinner outside the kit, a separator ([sep]), a size off the scale.
+// Spinner outside the kit, a BusyWords with no words, a separator
+// ([sep]), a size off the scale.
 func offLine(code, path string, kit, sep bool, sizes []string) []string {
 	var found []string
 	if !kit && spinnerCall.MatchString(code) {
 		found = append(found, rawSpinner)
+	}
+	if bareWords.MatchString(code) {
+		found = append(found, bareSpinner)
 	}
 	if sep {
 		found = append(found, separator)

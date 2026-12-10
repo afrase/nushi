@@ -42,3 +42,13 @@ var (
 	// waitCue finds a view's own wait cue: a spinner, or words after one.
 	waitCue = regexp.MustCompile(`\b(?:BusySpinner|BusyWords(?:\.later)?)\(`)
 )
+
+// bareSpinner is the bare-spinner rule's verdict (docs/design.md's
+// Content on its way is its shape): a spinner with no words standing in
+// for what a view will show says only that something runs; skeletons
+// shaped like what comes say what and where, and keep its room.
+const bareSpinner = "a spinner with no words standing in for content: Skeleton in a Shimmer (skeleton.dart), " +
+	"shaped like what comes"
+
+// bareWords finds BusyWords given no words, a spinner alone.
+var bareWords = regexp.MustCompile(`\bBusyWords(?:\.later)?\(\s*(?:''|"")`)

@@ -125,6 +125,11 @@ func TestCheck(t *testing.T) {
 		"cue.dart": "Button(label: 'Update', runningLabel: 'Updating…'),\nBusySpinner(size: 16),\n" +
 			"const BusyWords('Installing…'),\n// design: the message being written\nBusySpinner(size: 12),\n" +
 			"BusyWords.later('Checking…'),\n",
+		// A spinner with no words standing in for content (docs/design.md's
+		// Content on its way is its shape), later or not, either quote; words,
+		// a comment and a marked one pass.
+		"bare.dart": "child: BusyWords('', size: 13),\nBusyWords.later(\"\")\nconst BusyWords('Checking…'),\n" +
+			"// BusyWords('') in a comment\nBusyWords(''), // design: x\n",
 		"quiet.dart":             "const BusyWords('Reading…'),\nButton(label: 'Refresh', onPressed: f),\n",
 		"controls/ask.dart":      "Button(label: a, runningLabel: r),\nBusySpinner(),\n",
 		"controls/loading.dart":  "child: Spinner(color: c),\n",
@@ -171,6 +176,8 @@ func TestCheck(t *testing.T) {
 	)
 	cornerAt := func(at string) string { return at + ": " + corner }
 	want := []string{
+		"bare.dart:1: " + bareSpinner,
+		"bare.dart:2: " + bareSpinner,
 		"button.dart:1: " + button,
 		"button.dart:2: " + button,
 		"color.dart:1: " + raw,
