@@ -13,6 +13,7 @@ import 'package:nushi/github/github_inbox.dart';
 import 'package:nushi/github/github_items.dart';
 import 'package:nushi/github/github_parts.dart';
 import 'package:nushi/github/github_view.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
@@ -155,6 +156,10 @@ void main() {
         kept ? findsOneWidget : findsNothing,
       );
       expect(find.byType(RowsLoading), kept ? findsNothing : findsOneWidget);
+      // The rows' sweep is the wait's one moving cue: the bar's words
+      // stand still beside it; over kept rows, they spin.
+      expect(find.text('Loading…'), kept ? findsNothing : findsOneWidget);
+      expect(find.byType(Spinner), kept ? findsOneWidget : findsNothing);
       fresh.complete(
         ListGitHubInboxResponse(
           mine: [item(8, 'As it is')],

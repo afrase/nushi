@@ -111,13 +111,15 @@ final class Freshness {
     return updatedLine(at, loading: busy, failed: failed);
   }
 
-  /// [line] as it shows ([updatedText]), or null with none.
+  /// [line] as it shows ([updatedText]), or null with none; [still] as
+  /// [updatedText]'s.
   Widget? lineText(
     BuildContext context, {
     bool always = false,
     bool short = false,
     String? why,
     double size = 12,
+    bool still = false,
     Key? key,
   }) {
     final line = this.line(always: always);
@@ -129,6 +131,7 @@ final class Freshness {
       short: short,
       why: why,
       size: size,
+      still: still,
       key: key,
     );
   }

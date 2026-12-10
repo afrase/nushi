@@ -103,8 +103,9 @@ class _Tone extends InheritedWidget {
 /// blank until [Waits.loading] has passed, so a quick answer shows with
 /// no flash; a view that waits itself (a `SlowFlag`) says `later: false`.
 /// [on] is the surface it lies on (a card's `raised` if not given; the
-/// sidebar's `window`), which its fill steps off. A screen reader hears
-/// it as Loading.
+/// sidebar's `window`), which its fill steps off. It wraps the pieces,
+/// never the card they lie on: the band lights everything under it. A
+/// screen reader hears it as Loading.
 class Shimmer extends StatefulWidget {
   const new({required this.child, super.key, this.on, this.later = true})
     : at = null;

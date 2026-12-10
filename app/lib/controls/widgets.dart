@@ -346,7 +346,9 @@ const couldNotRefresh = "Couldn't refresh";
 /// says only that, the whole line on hover, and [why] (the error) is on
 /// hover too, under it. A spinner goes before it
 /// while it's asked ([BusyWords]: "Loading…", or kept and ", refreshing"),
-/// so a load or a refresh, the user's or a quiet poll's, always shows.
+/// so a load or a refresh, the user's or a quiet poll's, always shows;
+/// [still] where the view's skeleton is that wait's moving cue (one wait,
+/// one moving cue), its words alone.
 Widget updatedText(
   BuildContext context,
   String line, {
@@ -354,14 +356,16 @@ Widget updatedText(
   bool short = false,
   String? why,
   double size = 12,
+  bool still = false,
   Key? key,
 }) {
   final theme = NushiTheme.of(context);
   final t = theme.t;
   if (!failed) {
-    if (line == loadingWords ||
-        line == refreshingAlone ||
-        line.endsWith(refreshingWords)) {
+    if (!still &&
+        (line == loadingWords ||
+            line == refreshingAlone ||
+            line.endsWith(refreshingWords))) {
       return BusyWords(line, key: key, size: size);
     }
     return Text(

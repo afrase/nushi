@@ -111,6 +111,7 @@ class JiraBar extends StatelessWidget {
     required this.onSite,
     required this.onRefresh,
     required this.onClose,
+    this.lineStill = false,
     super.key,
   });
 
@@ -120,6 +121,10 @@ class JiraBar extends StatelessWidget {
   /// How fresh the list is: its line, left of Refresh; null while an
   /// issue shows, which says its own.
   final Freshness? fresh;
+
+  /// Whether the line's words stand still: the list's skeleton shows, the
+  /// wait's one moving cue.
+  final bool lineStill;
   final void Function(String? id) onSite;
 
   /// Refresh: the line (the list's, or the open issue's) says it's
@@ -169,6 +174,7 @@ class JiraBar extends StatelessWidget {
                 context,
                 // Narrow, the site's menu keeps its room, as GitHub's bar.
                 short: MediaQuery.sizeOf(context).width < 1000,
+                still: lineStill,
               )
               case final line?)
             Padding(padding: const EdgeInsets.only(right: 8), child: line),

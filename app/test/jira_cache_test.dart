@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/spinner.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -78,6 +79,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(RowsLoading), findsOneWidget);
     expect(find.text('Nothing here'), findsNothing);
+    // The rows' sweep is the wait's one moving cue: the bar's words stand
+    // still beside it.
+    expect(find.text('Loading…'), findsOneWidget);
+    expect(find.byType(Spinner), findsNothing);
     fresh.complete(
       ListJiraIssuesResponse(
         issues: [issue('ACME-8', 'As it is', 'To Do', 'new')],

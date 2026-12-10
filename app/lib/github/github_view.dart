@@ -369,6 +369,7 @@ class _GitHubViewState extends State<GitHubView>
             // A page (a pull request's, an issue's) says its own (one
             // line a screen); this one is the list's behind it.
             fresh: _pageOpen ? null : fresh,
+            lineStill: _inbox == null && loading && slow,
             onHost: (h) {
               setState(() {
                 _host = h;

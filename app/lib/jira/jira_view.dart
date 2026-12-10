@@ -491,6 +491,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
             // An issue says its own (one line a screen); this one is the
             // list's behind it.
             fresh: details != null ? null : fresh,
+            lineStill: _tasks.isEmpty && loading && slow,
             onSite: (id) {
               setState(() {
                 _all = id == null;

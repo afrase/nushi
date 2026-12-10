@@ -56,6 +56,7 @@ class GitHubBar extends StatelessWidget {
     required this.onKnown,
     required this.onRefresh,
     required this.onClose,
+    this.lineStill = false,
     super.key,
   });
 
@@ -73,6 +74,10 @@ class GitHubBar extends StatelessWidget {
   /// How fresh the inbox is, left of Refresh; null while a page shows,
   /// which says its own.
   final Freshness? fresh;
+
+  /// Whether the line's words stand still: the inbox's skeleton shows, the
+  /// wait's one moving cue.
+  final bool lineStill;
   final ValueChanged<String> onHost;
   final ValueChanged<bool> onKnown;
 
@@ -148,6 +153,7 @@ class GitHubBar extends StatelessWidget {
                 context,
                 // Narrow, the filters keep their room.
                 short: MediaQuery.sizeOf(context).width < 1000,
+                still: lineStill,
               )
               case final line?)
             Padding(padding: const EdgeInsets.only(right: 8), child: line),

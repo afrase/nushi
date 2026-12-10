@@ -1,5 +1,5 @@
-import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/plain_tabs.dart';
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/history_table.dart';
@@ -129,16 +129,17 @@ class HistorySelectionBar extends StatelessWidget {
   }
 }
 
-/// The table while the daemon hasn't answered: rows that are coming.
+/// The table while the daemon hasn't answered: rows that are coming, as
+/// skeletons, past `Waits.loading` (its section waits itself). Each row's
+/// pieces sweep, not the group's card.
 class HistoryLoading extends StatelessWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
-    return Semantics(
-      key: const ValueKey('history-loading'),
-      label: 'Loading',
+  Widget build(BuildContext context) => Semantics(
+    key: const ValueKey('history-loading'),
+    label: 'Loading',
+    child: ExcludeSemantics(
       child: SettingsGroup(
         children: [
           for (var i = 0; i < 6; i++)
@@ -146,19 +147,25 @@ class HistoryLoading extends StatelessWidget {
               height: historyRowHeight,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    skeletonBar(t, const [220.0, 160.0, 260.0][i % 3], 10),
-                    const Spacer(),
-                    skeletonBar(t, 48, 10),
-                    const SizedBox(width: 24),
-                    skeletonBar(t, 56, 10),
-                  ],
+                child: Shimmer(
+                  later: false,
+                  child: Row(
+                    children: [
+                      Skeleton.block(
+                        width: const [220.0, 160.0, 260.0][i % 3],
+                        height: 10,
+                      ),
+                      const Spacer(),
+                      const Skeleton.block(width: 48, height: 10),
+                      const SizedBox(width: 24),
+                      const Skeleton.block(width: 56, height: 10),
+                    ],
+                  ),
                 ),
               ),
             ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
