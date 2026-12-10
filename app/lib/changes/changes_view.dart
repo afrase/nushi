@@ -12,6 +12,7 @@ import 'package:nushi/changes/commit_box.dart';
 import 'package:nushi/changes/commits.dart';
 import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/changes/diff_find.dart';
+import 'package:nushi/changes/diff_keys.dart';
 import 'package:nushi/changes/diff_places.dart';
 import 'package:nushi/changes/file_tree.dart';
 import 'package:nushi/changes/hunk_stage.dart';
@@ -106,8 +107,10 @@ class _ChangesViewState extends State<ChangesView> {
     const [],
   );
 
-  /// The file list's keys.
+  /// The file list's keys and the diff's: Tab goes from one to the other,
+  /// Esc and ⇧Tab back.
   final _listFocus = FocusNode(debugLabel: 'changed files');
+  late final _diffKeys = DiffKeys(back: _listFocus);
 
   /// The view opened, and its list hasn't shown yet.
   bool _opened = true;
@@ -135,6 +138,7 @@ class _ChangesViewState extends State<ChangesView> {
     chat.changesFind
       ..roll = _roll
       ..addListener(_findChanged);
+    _diffKeys.attach();
   }
 
   @override
@@ -150,6 +154,7 @@ class _ChangesViewState extends State<ChangesView> {
       ..roll = null
       ..removeListener(_findChanged);
     _slow.dispose();
+    _diffKeys.dispose();
     _listFocus.dispose();
     super.dispose();
   }
@@ -173,6 +178,13 @@ class _ChangesViewState extends State<ChangesView> {
     if (now == _listFocus || (typing && here)) return;
     if (!opening && now != null && now is! FocusScopeNode) return;
     _listFocus.requestFocus();
+  }
+
+  /// Tab from the file list: the diff, when one shows.
+  bool _toDiff() {
+    if (!_diffKeys.shown) return false;
+    _diffKeys.node.requestFocus();
+    return true;
   }
 
   /// What each chat's view had read of the related worktree it showed when
@@ -570,11 +582,15 @@ class _ChangesViewState extends State<ChangesView> {
         : _files.isEmpty
         ? 'No changes'
         : '';
-    return Column(
+    // Tab's order: the bar, the cards waiting, the commits, the files, the
+    // diff (its Stage buttons and comments), the commit box, the find bar.
+    Widget at(double order, Widget child) =>
+        FocusTraversalOrder(order: NumericFocusOrder(order), child: child);
+    final view = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _toolbar(),
-        _cardsWaiting(),
+        at(1, _toolbar()),
+        at(2, _cardsWaiting()),
         Expanded(
           child: Dimmed(
             on: _stale,
@@ -596,30 +612,36 @@ class _ChangesViewState extends State<ChangesView> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (commits && _commits.isNotEmpty)
-                            Container(
-                              height: min(
-                                _commits.length * CommitList.rowHeight + 8,
-                                box.maxHeight * 0.45,
-                              ),
-                              padding: const EdgeInsets.only(top: 4),
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  bottom: BorderSide(color: t.line),
+                            at(
+                              3,
+                              Container(
+                                height: min(
+                                  _commits.length * CommitList.rowHeight + 8,
+                                  box.maxHeight * 0.45,
                                 ),
-                              ),
-                              child: CommitList(
-                                commits: _commits,
-                                picked: _picked,
-                                onPick: _pick,
+                                padding: const EdgeInsets.only(top: 4),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(color: t.line),
+                                  ),
+                                ),
+                                child: CommitList(
+                                  commits: _commits,
+                                  picked: _picked,
+                                  onPick: _pick,
+                                ),
                               ),
                             ),
                           if (_span != null)
-                            CommentsElsewhere(
-                              chat: chat.id,
-                              where: _where,
-                              paths: {for (final f in _files) f.path},
-                              maxHeight: box.maxHeight * 0.4,
-                              related: chat.related.list,
+                            at(
+                              3,
+                              CommentsElsewhere(
+                                chat: chat.id,
+                                where: _where,
+                                paths: {for (final f in _files) f.path},
+                                maxHeight: box.maxHeight * 0.4,
+                                related: chat.related.list,
+                              ),
                             ),
                           if (empty.isNotEmpty)
                             Padding(
@@ -629,22 +651,26 @@ class _ChangesViewState extends State<ChangesView> {
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.only(top: 4),
-                              child: ListenableBuilder(
-                                listenable: Listenable.merge([
-                                  reviews,
-                                  chat.changesFind,
-                                ]),
-                                builder: (context, _) => FileList(
-                                  files: _shownFiles(),
-                                  selected: _plain == null ? _path : null,
-                                  onSelect: (p) => setState(() {
-                                    _path = p;
-                                    _noPlain();
-                                  }),
-                                  marks: _marks(),
-                                  onStage: staging ? _stage : null,
-                                  menu: _fileMenu,
-                                  focusNode: _listFocus,
+                              child: at(
+                                4,
+                                ListenableBuilder(
+                                  listenable: Listenable.merge([
+                                    reviews,
+                                    chat.changesFind,
+                                  ]),
+                                  builder: (context, _) => FileList(
+                                    files: _shownFiles(),
+                                    selected: _plain == null ? _path : null,
+                                    onSelect: (p) => setState(() {
+                                      _path = p;
+                                      _noPlain();
+                                    }),
+                                    marks: _marks(),
+                                    onStage: staging ? _stage : null,
+                                    menu: _fileMenu,
+                                    focusNode: _listFocus,
+                                    onTab: _toDiff,
+                                  ),
                                 ),
                               ),
                             ),
@@ -653,12 +679,15 @@ class _ChangesViewState extends State<ChangesView> {
                             // The update card stands above it where it
                             // would cover it, in a narrow window (ADR 0128).
                             UnderCard(
-                              child: CommitBox(
-                                chat: chat,
-                                files: _files,
-                                onStage: _stage,
-                                onCommit: _commit,
-                                onWrite: _writeMessage,
+                              child: at(
+                                6,
+                                CommitBox(
+                                  chat: chat,
+                                  files: _files,
+                                  onStage: _stage,
+                                  onCommit: _commit,
+                                  onWrite: _writeMessage,
+                                ),
                               ),
                             ),
                         ],
@@ -669,7 +698,14 @@ class _ChangesViewState extends State<ChangesView> {
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          child: _block(file, _shownFile(file, notShown)),
+                          child: at(
+                            5,
+                            Focus(
+                              focusNode: _diffKeys.node,
+                              onKeyEvent: _diffKeys.key,
+                              child: _block(file, _shownFile(file, notShown)),
+                            ),
+                          ),
                         ),
                         // ⌘F, as over the transcript.
                         ListenableBuilder(
@@ -680,9 +716,12 @@ class _ChangesViewState extends State<ChangesView> {
                               : Positioned(
                                   top: 8,
                                   right: NushiTheme.gutter,
-                                  child: FindBar(
-                                    chat.changesFind,
-                                    hint: 'Find in the changes',
+                                  child: at(
+                                    7,
+                                    FindBar(
+                                      chat.changesFind,
+                                      hint: 'Find in the changes',
+                                    ),
                                   ),
                                 ),
                         ),
@@ -696,6 +735,7 @@ class _ChangesViewState extends State<ChangesView> {
         ),
       ],
     );
+    return FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: view);
   }
 
   /// The room between the diff's block and the pane's edges, and under
@@ -706,15 +746,30 @@ class _ChangesViewState extends State<ChangesView> {
   /// pane's edges, its corners a control's (ADR 0111): a sunk block on the
   /// pane, where the list beside it is on the pane itself. With no [file]
   /// to show there's no block, only what [child] says.
+  /// While the diff has the keys ([DiffKeys]) the focus ring lies inside
+  /// the block's edge, over the code, so nothing moves.
   Widget _block(FileChange? file, Widget child) {
+    _diffKeys.node.canRequestFocus = file != null && file.skipped.isEmpty;
     if (file == null || file.skipped.isNotEmpty) return child;
+    final t = NushiTheme.of(context).t;
+    final corners = BorderRadius.circular(NushiTheme.control);
     return Padding(
       padding: const EdgeInsets.only(right: _blockGap, bottom: _blockGap),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: NushiTheme.of(context).t.codeBlock,
-          borderRadius: BorderRadius.circular(NushiTheme.control),
+      child: ValueListenableBuilder(
+        valueListenable: _diffKeys.held,
+        builder: (context, held, child) => Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: t.codeBlock, borderRadius: corners),
+          // Always there, clear without the keys: a decoration coming and
+          // going would build the diff again, and lose its focus.
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(
+              color: held ? t.focus : Colors.transparent,
+              width: 2,
+            ),
+            borderRadius: corners,
+          ),
+          child: child,
         ),
         child: RoundedScroll(corner: NushiTheme.control, child: child),
       ),
@@ -777,6 +832,7 @@ class _ChangesViewState extends State<ChangesView> {
                     sunk: true,
                     line: _line,
                     find: chat.changesFind,
+                    keys: _diffKeys,
                     // Its blocks stage one at a time where the file's
                     // checkbox stages it (ADR 0079).
                     staging:

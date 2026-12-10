@@ -14,6 +14,7 @@ The keyboard starts in the list when the tab opens. The picked file is tinted in
 
 - **↑** and **↓** pick the file above or below and show its diff. Hold one to run down the list: the diff shows once you let go. **Home** and **End** pick the first and last file.
 - **Space** ticks the picked file's checkbox in **Uncommitted**.
+- **Tab** moves the keys to the diff, which shows a ring round it. There **↑** and **↓** scroll a line, **Page Up**, **Page Down** and **Space** a page (**⇧Space** back), and **Home** and **End** go to the top and the bottom. **Esc** or **⇧Tab** goes back to the list. A click in the diff gives it the keys too.
 
 The tabs in the bar at the top pick what you see:
 

@@ -18,12 +18,12 @@ import 'package:nushi/theme/theme.dart';
 /// for the keyboard ([focusNode]): ↑ and ↓ pick the file before and after
 /// in the order shown, Home and End the first and last, each showing its
 /// diff as a click does (a held arrow's only where it rests, [HeldPick]),
-/// and the picked one stays in view; Space ticks its checkbox. The picked
-/// row is on the accent's tint while the list has the keys, grey
-/// otherwise. Rows are as wide as their names, never cut: the list scrolls
-/// sideways, as JetBrains' tree does, when the widest is wider than the
-/// pane. With [menu] a file's right-click opens its rows (Blame, issue
-/// #78).
+/// and the picked one stays in view; Space ticks its checkbox; Tab goes
+/// to [onTab]. The picked row is on the accent's tint while the list has
+/// the keys, grey otherwise. Rows are as wide as their names, never cut:
+/// the list scrolls sideways, as JetBrains' tree does, when the widest is
+/// wider than the pane. With [menu] a file's right-click opens its rows
+/// (Blame, issue #78).
 class FileList extends StatefulWidget {
   const new({
     required this.files,
@@ -34,6 +34,7 @@ class FileList extends StatefulWidget {
     this.onStage,
     this.menu,
     this.focusNode,
+    this.onTab,
   });
 
   final List<FileChange> files;
@@ -49,6 +50,9 @@ class FileList extends StatefulWidget {
 
   /// The list's focus, for a view that gives it the keys; its own if none.
   final FocusNode? focusNode;
+
+  /// Tab, which the view takes to the diff: whether it went there.
+  final bool Function()? onTab;
 
   @override
   State<FileList> createState() => _FileListState();
@@ -139,6 +143,11 @@ class _FileListState extends State<FileList> {
       return KeyEventResult.ignored;
     }
     if (keys.isShiftPressed) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.tab) {
+      return widget.onTab?.call() ?? false
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.space) {
       return _tick(repeat: e is! KeyDownEvent);
     }

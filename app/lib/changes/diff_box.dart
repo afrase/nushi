@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nushi/changes/changes_find.dart';
 import 'package:nushi/changes/diff_box_find.dart';
 import 'package:nushi/changes/diff_comment_button.dart';
+import 'package:nushi/changes/diff_keys.dart';
 import 'package:nushi/changes/diff_places.dart';
 import 'package:nushi/changes/diff_presses.dart';
 import 'package:nushi/changes/hunk_stage.dart';
@@ -84,7 +85,8 @@ typedef DiffNote = ({String id, bool old, int line});
 /// lines. Else [notes] show under their lines, as [note] builds each, and
 /// a click or a drag on line numbers (or the +) goes to [onLines]. With
 /// [staging], a file whose blocks stage one at a time (`hunks` set) has a
-/// Stage or Unstage control on each ([BlockStageButtons]).
+/// Stage or Unstage control on each ([BlockStageButtons]). With [keys],
+/// Changes' keys scroll it ([DiffKeys]).
 class DiffBox extends StatefulWidget {
   const new(
     this.change, {
@@ -98,6 +100,7 @@ class DiffBox extends StatefulWidget {
     this.line = 0,
     this.find,
     this.staging,
+    this.keys,
   });
 
   final FileChange change;
@@ -120,6 +123,9 @@ class DiffBox extends StatefulWidget {
 
   /// Uncommitted's block staging, in the chat's own folder.
   final BlockStaging? staging;
+
+  /// Changes' keys, which scroll the view this box shows.
+  final DiffKeys? keys;
 
   @override
   State<DiffBox> createState() => _DiffBoxState();
@@ -251,6 +257,7 @@ class _DiffBoxState extends State<DiffBox> {
     }
     _of = d;
     if (tooLongToDiff(d)) {
+      widget.keys?.left(_controller);
       _controller?.dispose();
       _controller = null;
       _noDiffToFind();
@@ -357,6 +364,7 @@ class _DiffBoxState extends State<DiffBox> {
     reviews.removeListener(_commentsChanged);
     widget.find?.removeListener(_showFind);
     _found.leave();
+    widget.keys?.left(_controller);
     _controller?.dispose();
     _comment.dispose();
     super.dispose();
@@ -599,6 +607,7 @@ class _DiffBoxState extends State<DiffBox> {
       );
     }
     _unified = unified; // what a click on line numbers selects in
+    widget.keys?.show(c, unified: unified);
     final scroll = unified ? c.unifiedScroll : c.scroll(PaneSide.neu);
     final inlays = widget.review == null && widget.note == null
         ? _noInlay

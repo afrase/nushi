@@ -76,6 +76,9 @@ FocusNode? get keysAt => FocusManager.instance.primaryFocus;
 /// Whether the file list has the keys.
 bool get listHasKeys => keysAt?.debugLabel == 'changed files';
 
+/// Whether the diff's own stop has them.
+bool get diffHasKeys => keysAt?.debugLabel == 'diff';
+
 /// The file the diff shows.
 String shownFile(WidgetTester tester) =>
     tester.widget<DiffBox>(find.byType(DiffBox)).change.path;
@@ -112,6 +115,15 @@ double diffScrolled(WidgetTester tester) => tester
     )
     .map((s) => s.position.pixels)
     .reduce((a, b) => a > b ? a : b);
+
+/// Whether the diff's block wears the focus ring.
+bool diffRinged(WidgetTester tester) => tester
+    .widgetList<Container>(
+      find.ancestor(of: find.byType(DiffBox), matching: find.byType(Container)),
+    )
+    .map((c) => c.foregroundDecoration)
+    .whereType<BoxDecoration>()
+    .any((b) => (b.border! as Border).top.color != Colors.transparent);
 
 /// [key] pressed, with Shift if [shift], then settled.
 Future<void> pressKey(

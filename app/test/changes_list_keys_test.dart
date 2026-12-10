@@ -252,7 +252,7 @@ void main() {
         matching: find.byType(EditableText),
       );
       expect(field, findsOne);
-      expect(listHasKeys, isFalse, reason: 'the box takes them');
+      expect(diffHasKeys || listHasKeys, isFalse, reason: 'the box takes them');
       await tester.enterText(field, 'Water the far bed too.');
       final at = diffScrolled(tester);
       for (final key in [
@@ -266,6 +266,7 @@ void main() {
       }
       expect(shownFile(tester), treePaths[0]);
       expect(diffScrolled(tester), at);
+      expect(diffRinged(tester), isFalse, reason: 'the box has the keys');
       expect(
         keysAt?.context?.findAncestorWidgetOfExactType<ReviewCommentBox>(),
         isNotNull,
