@@ -105,11 +105,13 @@ void main() {
     await tester.pumpWidget(themed(_rows(later: true)));
     final room = tester.getSize(find.byType(Shimmer));
     expect(find.byType(Skeleton).hitTestable(), findsNothing);
-    expect(tester.widget<Visibility>(find.byType(Visibility)).visible, isFalse);
+    bool shown() => tester.widget<Visibility>(find.byType(Visibility)).visible;
+    expect(shown(), isFalse);
     await tester.pump(Waits.loading - const Duration(milliseconds: 1));
-    expect(find.byType(Visibility), findsOneWidget);
+    expect(shown(), isFalse);
     await tester.pump(const Duration(milliseconds: 1));
-    expect(find.byType(Visibility), findsNothing);
+    expect(shown(), isTrue);
+    expect(find.byType(Skeleton).hitTestable(), findsWidgets);
     expect(tester.getSize(find.byType(Shimmer)), room);
   });
 

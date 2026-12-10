@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:nushi/flutter_ui.dart';
@@ -106,7 +105,7 @@ class _Tone extends InheritedWidget {
 /// sidebar's `window`), which its fill steps off. It wraps the pieces,
 /// never the card they lie on: the band lights everything under it. A
 /// screen reader hears it as Loading.
-class Shimmer extends StatefulWidget {
+class Shimmer extends StatelessWidget {
   const new({required this.child, super.key, this.on, this.later = true})
     : at = null;
 
@@ -125,49 +124,23 @@ class Shimmer extends StatefulWidget {
   static const Duration period = Shine.period;
 
   @override
-  State<Shimmer> createState() => _ShimmerState();
-}
-
-class _ShimmerState extends State<Shimmer> {
-  Timer? _wait;
-  late bool _shown = !widget.later;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_shown) {
-      _wait = Timer(Waits.loading, () => setState(() => _shown = true));
-    }
-  }
-
-  @override
-  void dispose() {
-    _wait?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final sweeping = _sweeping(context);
+    return later ? ShowLater(sweeping) : sweeping;
+  }
+
+  Widget _sweeping(BuildContext context) {
     final t = NushiTheme.of(context).t;
-    final surface = widget.on ?? t.raised;
+    final surface = on ?? t.raised;
     final band = t.skeletonBandOn(surface);
     final Widget body = Semantics(
       label: 'Loading',
       container: true,
       child: ExcludeSemantics(
-        child: _Tone(fill: t.skeletonOn(surface), child: widget.child),
+        child: _Tone(fill: t.skeletonOn(surface), child: child),
       ),
     );
-    if (!_shown) {
-      return Visibility(
-        visible: false,
-        maintainSize: true,
-        maintainAnimation: true,
-        maintainState: true,
-        child: body,
-      );
-    }
-    if (widget.at case final at?) return _sweep(at, band, body);
+    if (at case final at?) return _sweep(at, band, body);
     if (reduceMotion(context) || !TickerMode.valuesOf(context).enabled) {
       return body;
     }

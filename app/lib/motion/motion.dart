@@ -124,6 +124,45 @@ class SlowFlag {
   void dispose() => _timer?.cancel();
 }
 
+/// [child]'s room, blank until [Waits.loading] has passed since it was
+/// first built, for a wait in a box that was blank (`BusyWords.later`, a
+/// `Shimmer`): a quick answer shows with no flash, and its arrival moves
+/// nothing, as the room was there.
+class ShowLater extends StatefulWidget {
+  const new(this.child, {super.key});
+
+  final Widget child;
+
+  @override
+  State<ShowLater> createState() => _ShowLaterState();
+}
+
+class _ShowLaterState extends State<ShowLater> {
+  late final Timer _wait;
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(Waits.loading, () => setState(() => _shown = true));
+  }
+
+  @override
+  void dispose() {
+    _wait.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Visibility(
+    visible: _shown,
+    maintainSize: true,
+    maintainAnimation: true,
+    maintainState: true,
+    child: widget.child,
+  );
+}
+
 /// How many times a second [pulseClock] ticks while Nushi is in front:
 /// about the fewest at which a shine still sweeps rather than steps across
 /// a title (its band moves two text widths in two seconds), and plenty for

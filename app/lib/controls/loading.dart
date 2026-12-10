@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
@@ -61,44 +59,8 @@ class BusyWords extends StatelessWidget {
         ),
       ],
     );
-    return later ? _Later(shown) : shown;
+    return later ? ShowLater(shown) : shown;
   }
-}
-
-/// [child]'s room, blank until [Waits.loading] has passed.
-class _Later extends StatefulWidget {
-  const new(this.child);
-
-  final Widget child;
-
-  @override
-  State<_Later> createState() => _LaterState();
-}
-
-class _LaterState extends State<_Later> {
-  late final Timer _wait;
-  bool _shown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _wait = Timer(Waits.loading, () => setState(() => _shown = true));
-  }
-
-  @override
-  void dispose() {
-    _wait.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Visibility(
-    visible: _shown,
-    maintainSize: true,
-    maintainAnimation: true,
-    maintainState: true,
-    child: widget.child,
-  );
 }
 
 /// A list's rows while the first answer is on its way: skeletons where a
