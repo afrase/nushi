@@ -35,33 +35,22 @@ void _moving() {
 }
 
 void main() {
-  for (final (size, code) in [
-    (11.5, false),
-    (12.0, false),
-    (13.0, false),
-    (11.5, true),
-  ]) {
-    testWidgets('a line is as tall as text at $size${code ? ' in code' : ''}, '
-        'so the text takes its place without a move', (tester) async {
+  for (final size in [11.5, 12.0, 13.0]) {
+    testWidgets('a line is as tall as text at $size, so the text takes its '
+        'place without a move', (tester) async {
       await tester.pumpWidget(
         themed(
           Builder(
             builder: (context) {
               final theme = NushiTheme.of(context);
-              final style = code
-                  ? theme.code(theme.t.text, size: size)
-                  : theme.ui(theme.t.text, size: size);
+              final style = theme.ui(theme.t.text, size: size);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Agile fox', key: const Key('text'), style: style),
                   SizedBox(
                     width: 100,
-                    child: Skeleton.line(
-                      key: const Key('line'),
-                      size: size,
-                      code: code,
-                    ),
+                    child: Skeleton.line(key: const Key('line'), size: size),
                   ),
                 ],
               );

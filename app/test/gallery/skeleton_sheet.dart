@@ -1,17 +1,13 @@
 // The gallery's skeleton sheet: content on its way (docs/design.md's
-// Waiting words), its pieces on each surface they lie on, still and with
-// the shimmer's band held at two points of its sweep (`Shimmer.still`).
-// `gallery_test.dart` keeps it as goldens.
+// Content on its way is its shape), its pieces on each surface they lie
+// on, three groups side by side, as the frame stops the shimmer
+// (`Shine.stopAt`). `gallery_test.dart` keeps it as goldens.
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// Where the band is held in each column, none for the still one.
-const _columns = <(String, double?)>[
-  ('still', null),
-  ('sweep at 0.3', 0.3),
-  ('sweep at 0.55', 0.55),
-];
+/// How many groups each surface's row shows.
+const _groups = 3;
 
 /// The pieces as a widget's rows show them: a title's line, a row of a
 /// dot, a name and a switch, a short line of small print.
@@ -28,11 +24,10 @@ Widget _pieces() => const Column(
       ],
     ),
     Skeleton.line(size: 11.5, width: 96),
-    Skeleton.line(size: 11.5, width: 140, code: true),
   ],
 );
 
-/// The sheet's rows: each surface, still and swept.
+/// The sheet's rows: each surface's groups.
 List<Widget> skeletonRows() => [
   for (final (name, surface) in <(String, Color Function(Tokens))>[
     ('on a card (raised)', (t) => t.raised),
@@ -52,30 +47,16 @@ List<Widget> skeletonRows() => [
                 width: 190,
                 child: Text(name, style: theme.ui(theme.t.textMuted)),
               ),
-              for (final (label, at) in _columns)
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
-                    children: [
-                      Text(
-                        label,
-                        style: theme.ui(theme.t.textMuted, size: 11.5),
-                      ),
-                      Container(
-                        width: 220,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: on,
-                          borderRadius: BorderRadius.circular(NushiTheme.card),
-                        ),
-                        child: at == null
-                            ? Shimmer(on: on, later: false, child: _pieces())
-                            : Shimmer.still(at, on: on, child: _pieces()),
-                      ),
-                    ],
+              for (var i = 0; i < _groups; i++)
+                Container(
+                  width: 220,
+                  margin: const EdgeInsets.only(right: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: on,
+                    borderRadius: BorderRadius.circular(NushiTheme.card),
                   ),
+                  child: Shimmer(on: on, later: false, child: _pieces()),
                 ),
             ],
           ),

@@ -11,18 +11,13 @@ import 'package:nushi/theme/theme.dart';
 /// The pieces only paint a still fill, in the tone of the [Shimmer] they
 /// sit in (the card's, if none); the group's [Shimmer] sweeps them.
 class Skeleton extends StatelessWidget {
-  /// A line of text at [size] (ui type, or [code] type): as tall as that
-  /// line, so the text takes its place without a move, with a bar three
-  /// quarters of [size] high in its middle; [width] wide, or [widthFactor]
-  /// of the width it's given (all of it, if neither).
-  const new line({
-    super.key,
-    this.width,
-    this.widthFactor,
-    this.size = 13,
-    this.code = false,
-  }) : height = null,
-       radius = NushiTheme.tag;
+  /// A line of ui type at [size]: as tall as that line, so the text takes
+  /// its place without a move, with a bar three quarters of [size] high in
+  /// its middle; [width] wide, or [widthFactor] of the width it's given
+  /// (all of it, if neither).
+  const new line({super.key, this.width, this.widthFactor, this.size = 13})
+    : height = null,
+      radius = NushiTheme.tag;
 
   /// A shape [width] by [height] with corners [radius]: a dot, a switch,
   /// a tile, an image's box.
@@ -32,13 +27,11 @@ class Skeleton extends StatelessWidget {
     super.key,
     this.radius = NushiTheme.tag,
   }) : widthFactor = null,
-       size = 0,
-       code = false;
+       size = 0;
 
   final double? width;
   final double? widthFactor;
   final double size;
-  final bool code;
   final double? height;
   final double radius;
 
@@ -65,12 +58,7 @@ class Skeleton extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       children: [
         // A line's own height: a space set as the text will be.
-        Text(
-          ' ',
-          style: code
-              ? theme.code(clear, size: size)
-              : theme.ui(clear, size: size),
-        ),
+        Text(' ', style: theme.ui(clear, size: size)),
         Positioned(left: 0, right: 0, height: barFor(size), child: fill),
       ],
     );
@@ -106,19 +94,11 @@ class _Tone extends InheritedWidget {
 /// never the card they lie on: the band lights everything under it. A
 /// screen reader hears it as Loading.
 class Shimmer extends StatelessWidget {
-  const new({required this.child, super.key, this.on, this.later = true})
-    : at = null;
-
-  /// The sweep held at [at] (0 to 1 of [period]), however motion stands:
-  /// the gallery's look at the band.
-  @visibleForTesting
-  const new still(this.at, {required this.child, super.key, this.on})
-    : later = false;
+  const new({required this.child, super.key, this.on, this.later = true});
 
   final Widget child;
   final Color? on;
   final bool later;
-  final double? at;
 
   /// One sweep and its rest, as long as a [Shine]'s: one rhythm.
   static const Duration period = Shine.period;
@@ -140,7 +120,6 @@ class Shimmer extends StatelessWidget {
         child: _Tone(fill: t.skeletonOn(surface), child: child),
       ),
     );
-    if (at case final at?) return _sweep(at, band, body);
     if (reduceMotion(context) || !TickerMode.valuesOf(context).enabled) {
       return body;
     }
