@@ -99,6 +99,31 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('an empty list read again keeps its words, not rows to come, '
+      'and its bar says Refreshing with a spinner', (tester) async {
+    Completer<ListJiraIssuesResponse>? again;
+    final (_, d) = await openView(
+      tester,
+      more: (input) => switch (input) {
+        ListJiraIssuesRequest(cached: true) => ListJiraIssuesResponse(),
+        ListJiraIssuesRequest(list: 'mine') =>
+          again?.future ?? ListJiraIssuesResponse(),
+        _ => null,
+      },
+    );
+    expect(find.text('Nothing here'), findsOneWidget);
+    again = Completer();
+    await tester.tap(find.byTooltip(RegExp('^Refresh')).first);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(RowsLoading), findsNothing);
+    expect(find.text('Nothing here'), findsOneWidget);
+    expect(find.byType(Spinner), findsOneWidget);
+    again!.complete(ListJiraIssuesResponse());
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing here'), findsOneWidget);
+    await closeView(tester, d);
+  });
+
   testWidgets('the keychain wanting an OK is said once, by its banner', (
     tester,
   ) async {

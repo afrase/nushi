@@ -491,7 +491,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
             // An issue says its own (one line a screen); this one is the
             // list's behind it.
             fresh: details != null ? null : fresh,
-            lineStill: _tasks.isEmpty && loading,
+            lineStill: shown == null && loading,
             onSite: (id) {
               setState(() {
                 _all = id == null;
@@ -611,7 +611,9 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
             focusNode: listFocus,
             autofocus: true,
             onKeyEvent: onListKey,
-            child: _tasks.isEmpty && loading && slow
+            // Rows to come only before a list has shown: one shown, empty
+            // too, stays as it is while it's read again.
+            child: shown == null && loading && slow
                 ? const RowsLoading()
                 : TaskList(
                     daemon: widget.daemon,
@@ -629,7 +631,8 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
                   ),
           ),
         ),
-        if (rows.isEmpty && _error == null && !loading)
+        // Kept while a list shown is read again, as its rows would be.
+        if (rows.isEmpty && _error == null && (!loading || shown != null))
           Padding(
             padding: const EdgeInsets.all(14),
             child: Text(
