@@ -24,6 +24,7 @@ import 'package:nushi/transcript/cards.dart' show NeedsYou;
 
 import '../harness.dart';
 import 'busy_sheet.dart';
+import 'skeleton_sheet.dart';
 
 /// One sheet: its name (the PNG's), the window it's drawn in, what it
 /// draws, and what opens on it once drawn (a menu, a dialog), if anything.
@@ -891,6 +892,12 @@ final List<Sheet> sheets = [
     name: 'busy',
     size: const Size(720, 1560),
     build: () => page('Busy: a press waiting on its call', busyRows()),
+    open: null,
+  ),
+  (
+    name: 'skeletons',
+    size: const Size(1000, 470),
+    build: () => page('Skeleton: content on its way', skeletonRows()),
     open: null,
   ),
   (

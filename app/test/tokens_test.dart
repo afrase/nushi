@@ -86,6 +86,17 @@ const _washFloor = 4.5;
 const _surfaceFloor = 1.8;
 const _borderFloor = 8.0;
 
+/// How far a skeleton's fill stands off its surface at least, and the
+/// most WCAG contrast it may have with it: a shape seen, never read.
+const _skeletonFloor = 3.0;
+const _skeletonMost = 1.35;
+
+/// How far the shimmer's band stands off the skeleton it sweeps, and the
+/// most contrast it may have with the surface: a light passing, not a
+/// mark.
+const _sweepFloor = 2.5;
+const _sweepMost = 1.6;
+
 void main() {
   test('the sets whose greys are let off are sets', () {
     expect([
@@ -168,6 +179,40 @@ void main() {
         lessThan(_apart(t.fieldBorder, t.base)),
         reason: 'line under a field’s edge',
       );
+    });
+
+    test('a skeleton shows on every surface, quietly, and its sweep '
+        'shows on it ($name)', () {
+      for (final (where, surface) in [
+        ('raised', t.raised),
+        ('base', t.base),
+        ('window', t.window),
+      ]) {
+        final fill = t.skeletonOn(surface);
+        final band = t.skeletonBandOn(surface);
+        // Seen: a surface's step off the one under it.
+        expect(
+          _apart(fill, surface),
+          greaterThanOrEqualTo(_skeletonFloor),
+          reason: 'skeleton on $where',
+        );
+        // Quiet: nowhere near what text needs, so it never reads as words.
+        expect(
+          contrast(fill, surface),
+          lessThan(_skeletonMost),
+          reason: 'skeleton on $where, contrast',
+        );
+        expect(
+          _apart(band, fill),
+          greaterThanOrEqualTo(_sweepFloor),
+          reason: 'sweep on the skeleton on $where',
+        );
+        expect(
+          contrast(band, surface),
+          lessThan(_sweepMost),
+          reason: 'sweep on $where, contrast',
+        );
+      }
     });
 
     test('a wash stands off what it’s drawn on ($name)', () {

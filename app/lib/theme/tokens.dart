@@ -167,6 +167,23 @@ class Tokens {
   /// nothing. A pane's fill, a third of the way to the text's color.
   Color get faint => Color.lerp(base, text.withValues(alpha: 1), 0.3)!;
 
+  /// A skeleton's fill on [surface] (`Skeleton`, content on its way): the
+  /// surface a small step toward the text, so it shows on any fill (a
+  /// card's [raised], a pane's [base], the sidebar's [window], where
+  /// [lifted] is lost on a light theme) and never reads as text.
+  Color skeletonOn(Color surface) =>
+      Color.lerp(surface, text.withValues(alpha: 1), 0.08)!;
+
+  /// The light that sweeps a skeleton on [surface] (`Shimmer`): a step
+  /// lighter than [skeletonOn], toward the text on a dark theme and back
+  /// toward the surface on a light one, so the sweep reads as light on
+  /// both.
+  Color skeletonBandOn(Color surface) => Color.lerp(
+    surface,
+    text.withValues(alpha: 1),
+    brightness == Brightness.dark ? 0.15 : 0.02,
+  )!;
+
   final Color text;
   final Color textSecondary;
   final Color textMuted;

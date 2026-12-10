@@ -10,7 +10,7 @@ import 'gallery/sheets.dart';
 import 'harness.dart';
 
 /// The sheets kept: the controls every view is built from.
-const _kept = {'buttons', 'small', 'fields', 'busy'};
+const _kept = {'buttons', 'small', 'fields', 'busy', 'skeletons'};
 
 void main() {
   setUpAll(loadFonts);
