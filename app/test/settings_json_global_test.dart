@@ -246,6 +246,11 @@ void main() {
       final fake = fakeWithSize();
       final d = await jsonApp(tester, fake, size: size);
       await shot(tester, 'general');
+      // Scrolled: the rows go under Edit as JSON and Close, cut at their
+      // edge.
+      await tester.drag(find.text('Notifications'), const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await shot(tester, 'general_scrolled');
       d.openSettings(section: SettingsSection.agents);
       await tester.pumpAndSettle();
       await shot(tester, 'agents');
