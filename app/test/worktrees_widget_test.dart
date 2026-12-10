@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/details_panel.dart';
@@ -201,6 +202,40 @@ void main() {
     );
     expect(tester.getRect(work.first).top, line.top);
     expect(tester.getRect(work.first).height, line.height);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("when git can't count, a row's work line stops shimmering "
+      'and says so, at the same height', (tester) async {
+    final counts = Completer<Object>();
+    final d = await _app(
+      tester,
+      _cases['mixed']!,
+      wide,
+      Brightness.dark,
+      counts: counts.future,
+    );
+    await tester.pump(Waits.loading);
+    final skeletons = find.descendant(
+      of: _widget,
+      matching: find.byType(Skeleton),
+    );
+    expect(skeletons, findsNWidgets(3));
+    final line = tester.getRect(skeletons.first);
+    final height = tester.getSize(_widget).height;
+    counts.completeError(ConnectException(Code.unavailable, 'git failed'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: _widget, matching: find.byType(Shimmer)),
+      findsNothing,
+    );
+    final words = find.descendant(
+      of: _widget,
+      matching: find.text("Couldn't count"),
+    );
+    expect(words, findsNWidgets(3));
+    expect(tester.getRect(words.first).top, line.top);
+    expect(tester.getSize(_widget).height, height);
     await closeView(tester, d);
   }, variant: onMac);
 

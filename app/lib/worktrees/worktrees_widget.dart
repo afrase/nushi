@@ -190,6 +190,7 @@ class _WorktreeRowState extends State<_WorktreeRow> {
                   builder: (context, _) => _Work(
                     widget.chat.related.stats(_key),
                     gone: w.state != 'present',
+                    failed: widget.chat.related.failed(_key),
                     loading: _workSkeleton(worktreeName(w)),
                   ),
                 ),
@@ -235,14 +236,24 @@ double _workSkeleton(String name) =>
     (48 + 4.0 * name.characters.length).clamp(64, 112);
 
 /// "+12 −3, 4 files, 2 ahead", or that its commits are gone; a line's
-/// skeleton of its own height before the stats are in. A [gone]
+/// skeleton of its own height before the stats are in, or "Couldn't
+/// count" in muted ink once their read [failed]. A [gone]
 /// worktree's is all in muted ink, its counts too: nothing on its row
 /// reads as live work.
 class _Work extends StatelessWidget {
-  const new(this.stats, {required this.gone, this.loading = 96});
+  const new(
+    this.stats, {
+    required this.gone,
+    this.failed = false,
+    this.loading = 96,
+  });
 
   final RelatedWorktreeStats? stats;
   final bool gone;
+
+  /// Whether git couldn't count it: no skeleton then, nothing being on
+  /// its way.
+  final bool failed;
 
   /// The skeleton's width.
   final double loading;
@@ -254,6 +265,7 @@ class _Work extends StatelessWidget {
     final s = stats;
     // A line's skeleton in the counts' room while git counts them, as
     // tall as the counts' line, so they take its place without a move.
+    if (s == null && failed) return Text("Couldn't count", style: muted);
     if (s == null) {
       return Align(
         alignment: AlignmentDirectional.centerStart,

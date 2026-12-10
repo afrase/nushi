@@ -57,6 +57,7 @@ class RelatedWorktrees extends ChangeNotifier {
   final _stats = <String, RelatedWorktreeStats>{};
   final _counted = <String, String>{}; // what each stat was read for
   final _dirty = <String>{}; // to read again, whatever its commits say
+  final _failed = <String>{}; // its last read got no stats
   bool _soon = false; // a fetch is on its way
   bool _fetching = false;
   bool _again = false; // more came due during the fetch
@@ -207,6 +208,11 @@ class RelatedWorktrees extends ChangeNotifier {
   /// The stats of the worktree of [key] as last read, if they have been.
   RelatedWorktreeStats? stats(String key) => _stats[key];
 
+  /// Whether the last read of the worktree of [key]'s stats got none (git
+  /// failed, the daemon was gone): its row then stops saying they're on
+  /// their way. The next event, turn or Reload reads them again.
+  bool failed(String key) => _failed.contains(key);
+
   /// Reads the stats of the worktree of [key] now, for a click: never from
   /// what was read.
   Future<RelatedWorktreeStats?> statsNow(String key) async {
@@ -275,6 +281,12 @@ class RelatedWorktrees extends ChangeNotifier {
     // Marked first: a failure waits for the next event, turn or Reload.
     _counted.addAll(due);
     _dirty.removeAll(due.keys);
+    // On their way again.
+    var again = false;
+    for (final k in due.keys) {
+      again = _failed.remove(k) || again;
+    }
+    if (again) notifyListeners();
     try {
       final got = await client.getRelatedWorktreeStats(
         GetRelatedWorktreeStatsRequest(
@@ -284,7 +296,8 @@ class RelatedWorktrees extends ChangeNotifier {
       );
       _hold(got.stats, due);
     } on Object {
-      // As it was.
+      // As it was, those never read saying so.
+      _failedNow(due.keys);
     } finally {
       _fetching = false;
       if (_again) {
@@ -303,7 +316,20 @@ class RelatedWorktrees extends ChangeNotifier {
       _stats[relatedKey(s.path, n)] = s;
     }
     _counted.addAll(keys);
-    if (stats.isNotEmpty) notifyListeners();
+    // Those it had no stats for are done waiting too.
+    final failed = _failedNow(keys.keys, notify: false);
+    if (stats.isNotEmpty || failed) notifyListeners();
+  }
+
+  /// Marks [keys] with no stats as failed; whether one was, and told.
+  bool _failedNow(Iterable<String> keys, {bool notify = true}) {
+    var added = false;
+    for (final k in keys) {
+      if (!_stats.containsKey(k)) added = _failed.add(k) || added;
+    }
+    if (!added) return false;
+    if (notify) notifyListeners();
+    return true;
   }
 }
 

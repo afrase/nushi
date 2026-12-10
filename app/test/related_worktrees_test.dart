@@ -1,3 +1,4 @@
+import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_view.dart';
 import 'package:nushi/changes/commit_box.dart';
@@ -213,6 +214,35 @@ void main() {
       await tester.pump();
       final asked = _calls<GetRelatedWorktreeStatsRequest>(fake).single;
       expect(asked.paths, ['/x/.claude/worktrees/a']);
+      await closeView(tester, daemon);
+    });
+
+    testWidgets('a read that fails says so until the next one, which waits '
+        'again', (tester) async {
+      await setUpChat(tester);
+      final a = _worktree('a');
+      var fails = true;
+      fake.on(
+        (input) => input is GetRelatedWorktreeStatsRequest && fails
+            ? Future<Object>.error(ConnectException(Code.unavailable, 'git'))
+            : null,
+      );
+      chatState.related
+        ..take([a])
+        ..want(a.path);
+      await tester.pump();
+      await tester.pump();
+      expect(chatState.related.stats(a.path), isNull);
+      expect(chatState.related.failed(a.path), isTrue);
+      fails = false;
+      chatState
+        ..status(ChatStatus(busy: true))
+        ..status(ChatStatus());
+      await tester.pump();
+      expect(chatState.related.failed(a.path), isFalse);
+      await tester.pump();
+      expect(chatState.related.stats(a.path), isNotNull);
+      expect(chatState.related.failed(a.path), isFalse);
       await closeView(tester, daemon);
     });
 
