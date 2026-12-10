@@ -39,7 +39,7 @@ Every colour is a token of `Tokens`; a theme changes values, never names. Read t
 | `textMuted` | meta and small print: an age, a count, a description under a row, an empty state |
 | `hint` | a field's hint, an example of what goes in it: `textMuted` taken toward the field's fill to 3.5:1 (`hintOn(fill)` for a box on another fill, as the composer's), a clear step under a typed value, so it never reads as typed |
 | `faint` | a grey mark that stands back: the empty window's logo, a rail's dashes, the part of a meter that counts for nothing |
-| `skeletonOn(surface)`, `skeletonBandOn(surface)` | a skeleton's fill on the surface it lies on (8% of the way to the text) and the light its shimmer sweeps across it (lighter on both brightnesses); `tokens_test.dart` holds both seen but quiet on `raised`, `base` and `window` in every theme |
+| `skeletonOn(surface)`, `skeletonBandOn(surface)` | a skeleton's fill on the surface it lies on (8 L* toward the text, 9 on a light theme) and the light its shimmer sweeps across it (the fill 14 L* lighter on a dark theme, 12 on a light one, toward the surface's own hue past it); `tokens_test.dart` holds both seen but quiet on `raised`, `base` and `window` in every theme, the band at least 8.5 L* over the fill so its sweep is seen at real size |
 | `link` | `LinkText` only |
 | `onAccent` | on the accent's fill |
 

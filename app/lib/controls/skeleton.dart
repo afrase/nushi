@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
@@ -152,7 +154,10 @@ Widget _sweep(
   Widget child, {
   BlendMode blend = BlendMode.srcATop,
 }) {
-  final clear = band.withValues(alpha: 0);
+  final colors = [
+    band.withValues(alpha: 0),
+    for (final a in _profile) band.withValues(alpha: a),
+  ];
   return Builder(
     builder: (context) => ShaderMask(
       blendMode: blend,
@@ -161,8 +166,8 @@ Widget _sweep(
         final box = context.findRenderObject()! as RenderBox;
         final x = box.localToGlobal(Offset.zero).dx;
         return LinearGradient(
-          colors: [clear, clear, band, clear],
-          stops: const [0, 1 - _band / _wave, 1 - _band / _wave / 2, 1],
+          colors: colors,
+          stops: _stops,
           tileMode: TileMode.repeated,
         ).createShader(Rect.fromLTWH(v * _wave - x, 0, _wave, b.height));
       },
@@ -174,5 +179,19 @@ Widget _sweep(
 /// How far apart the bands are, and how far each moves a loop.
 const _wave = 700.0;
 
-/// A band's width.
-const _band = 240.0;
+/// A band's width: about half a details widget's, so a short bar is lit
+/// at one end and not the other as it passes, and the light is seen to
+/// move.
+const _band = 180.0;
+
+/// The band's light across it, a bell (sin²) in [_steps] even steps: it
+/// rises and falls softly, with no edge and no point at its middle, so
+/// it moves smoothly though the clock ticks 20 times a second.
+const _steps = 12;
+final List<double> _profile = [
+  for (var i = 0; i <= _steps; i++) pow(sin(pi * i / _steps), 2).toDouble(),
+];
+final List<double> _stops = [
+  0,
+  for (var i = 0; i <= _steps; i++) 1 - _band / _wave * (1 - i / _steps),
+];

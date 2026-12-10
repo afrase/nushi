@@ -86,16 +86,18 @@ const _washFloor = 4.5;
 const _surfaceFloor = 1.8;
 const _borderFloor = 8.0;
 
-/// How far a skeleton's fill stands off its surface at least, and the
-/// most WCAG contrast it may have with it: a shape seen, never read.
-const _skeletonFloor = 3.0;
+/// How far a skeleton's fill stands off its surface at least, in L*, and
+/// the most WCAG contrast it may have with it: a shape seen, never read.
+const _skeletonFloor = 7.0;
 const _skeletonMost = 1.35;
 
-/// How far the shimmer's band stands off the skeleton it sweeps, and the
-/// most contrast it may have with the surface: a light passing, not a
-/// mark.
-const _sweepFloor = 2.5;
-const _sweepMost = 1.6;
+/// How much lighter, in L*, the shimmer's band is than the skeleton it
+/// sweeps at least, and the most contrast it may have with the surface:
+/// a light seen passing at a glance on a bar a few pixels high, not a
+/// mark. A band 3 to 7 lighter (the first one) can't be told from the
+/// fill at real size: every frame of its sweep looks the same.
+const _sweepFloor = 8.5;
+const _sweepMost = 2.4;
 
 void main() {
   test('the sets whose greys are let off are sets', () {
@@ -190,9 +192,9 @@ void main() {
       ]) {
         final fill = t.skeletonOn(surface);
         final band = t.skeletonBandOn(surface);
-        // Seen: a surface's step off the one under it.
+        // Seen: a step off the surface, toward the text.
         expect(
-          _apart(fill, surface),
+          (_lightness(fill) - _lightness(surface)).abs(),
           greaterThanOrEqualTo(_skeletonFloor),
           reason: 'skeleton on $where',
         );
@@ -202,8 +204,10 @@ void main() {
           lessThan(_skeletonMost),
           reason: 'skeleton on $where, contrast',
         );
+        // Seen moving: lighter than the fill by a clear step, on both
+        // brightnesses.
         expect(
-          _apart(band, fill),
+          _lightness(band) - _lightness(fill),
           greaterThanOrEqualTo(_sweepFloor),
           reason: 'sweep on the skeleton on $where',
         );

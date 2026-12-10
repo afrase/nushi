@@ -168,21 +168,35 @@ class Tokens {
   Color get faint => Color.lerp(base, text.withValues(alpha: 1), 0.3)!;
 
   /// A skeleton's fill on [surface] (`Skeleton`, content on its way): the
-  /// surface a small step toward the text, so it shows on any fill (a
-  /// card's [raised], a pane's [base], the sidebar's [window], where
-  /// [lifted] is lost on a light theme) and never reads as text.
+  /// surface stepped toward the text by [skeletonStep] of lightness, so it
+  /// shows alike on any fill of any theme (a card's [raised], a pane's
+  /// [base], the sidebar's [window], where [lifted] is lost on a light
+  /// theme) and never reads as text.
   Color skeletonOn(Color surface) =>
-      Color.lerp(surface, text.withValues(alpha: 1), 0.08)!;
+      _lightnessStep(surface, text.withValues(alpha: 1), skeletonStep.fill);
 
-  /// The light that sweeps a skeleton on [surface] (`Shimmer`): a step
-  /// lighter than [skeletonOn], toward the text on a dark theme and back
-  /// toward the surface on a light one, so the sweep reads as light on
-  /// both.
-  Color skeletonBandOn(Color surface) => Color.lerp(
-    surface,
-    text.withValues(alpha: 1),
-    brightness == Brightness.dark ? 0.15 : 0.02,
-  )!;
+  /// The light that sweeps a skeleton on [surface] (`Shimmer`): its fill
+  /// stepped lighter by [skeletonStep]'s band, toward the text on a dark
+  /// theme and on a light one toward the surface taken halfway to white
+  /// (a little past the surface, in its hue: a cream card's light is
+  /// cream), so the sweep reads as light on both and is seen at a glance
+  /// on a bar a few pixels high.
+  Color skeletonBandOn(Color surface) => _lightnessStep(
+    skeletonOn(surface),
+    brightness == Brightness.dark
+        ? text.withValues(alpha: 1)
+        : Color.lerp(surface, const Color(0xFFFFFFFF), 0.5)!,
+    skeletonStep.band,
+  );
+
+  /// How far, in CIE lightness (L*, 0 to 100), a skeleton's fill stands
+  /// off its surface, a shape seen as a site's skeleton is; and how far
+  /// the shimmer's band lights that fill at its middle, a site's sweep
+  /// plainly moving on a short bar at real size. A light theme's fill a
+  /// point further, its greys being closer together; a dark theme's band
+  /// two further, a step in the dark looking smaller.
+  ({double fill, double band}) get skeletonStep =>
+      brightness == Brightness.dark ? (fill: 8, band: 14) : (fill: 9, band: 12);
 
   final Color text;
   final Color textSecondary;
@@ -642,6 +656,29 @@ class Tokens {
 double _ratio(Color a, Color b) {
   final (x, y) = (a.computeLuminance(), b.computeLuminance());
   return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+}
+
+/// [c]'s CIE lightness, L*, from 0 (black) to 100 (white).
+double _lStar(Color c) {
+  final y = c.computeLuminance();
+  return y > 216 / 24389 ? 116 * pow(y, 1 / 3) - 16 : y * 24389 / 27;
+}
+
+/// [from] taken toward [to] until its L* has moved [step]; [to] if it
+/// never does.
+Color _lightnessStep(Color from, Color to, double step) {
+  final l = _lStar(from);
+  if ((_lStar(to) - l).abs() <= step) return to;
+  var (lo, hi) = (0.0, 1.0); // how far toward [to]: hi has moved enough
+  for (var i = 0; i < 16; i++) {
+    final mid = (lo + hi) / 2;
+    if ((_lStar(Color.lerp(from, to, mid)!) - l).abs() >= step) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return Color.lerp(from, to, hi)!;
 }
 
 /// [c] with its lightness alone (hue and saturation kept) moved toward
