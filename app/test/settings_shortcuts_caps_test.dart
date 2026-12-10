@@ -78,9 +78,11 @@ void main() {
       Finder second(String id) => find.byKey(ValueKey('shortcut-second-$id'));
       for (final id in ['palette', 'previousTab', 'nextTab']) {
         expect(second(id), findsOne, reason: id);
+        // Beside the name or under it, it never runs into the row's
+        // buttons (under, its line may reach below them).
         expect(
-          tester.getRect(second(id)).right,
-          lessThan(tester.getRect(clearOf(id)).left),
+          tester.getRect(second(id)).overlaps(tester.getRect(clearOf(id))),
+          isFalse,
           reason: id,
         );
       }
