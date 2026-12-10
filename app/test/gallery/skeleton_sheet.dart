@@ -1,13 +1,15 @@
 // The gallery's skeleton sheet: content on its way (docs/design.md's
 // Content on its way is its shape), its pieces on each surface they lie
-// on, three groups side by side, as the frame stops the shimmer
-// (`Shine.stopAt`). `gallery_test.dart` keeps it as goldens.
+// on: still under Reduce Motion (as the gallery draws), then two groups
+// side by side moving, as a still frame stops the shimmer
+// (`Shine.stopAt`), its band in the window's coordinates lighting both
+// as one. `gallery_test.dart` keeps it as goldens.
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// How many groups each surface's row shows.
-const _groups = 3;
+/// Each group's heading, and whether it moves.
+const _groups = [('Reduce Motion', false), ('Moving', true), ('', true)];
 
 /// The pieces as a widget's rows show them: a title's line, a row of a
 /// dot, a name and a switch, a short line of small print.
@@ -47,16 +49,36 @@ List<Widget> skeletonRows() => [
                 width: 190,
                 child: Text(name, style: theme.ui(theme.t.textMuted)),
               ),
-              for (var i = 0; i < _groups; i++)
-                Container(
-                  width: 220,
-                  margin: const EdgeInsets.only(right: 16),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: on,
-                    borderRadius: BorderRadius.circular(NushiTheme.card),
+              for (final (label, moving) in _groups)
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.ui(theme.t.textMuted, size: 11.5),
+                      ),
+                      Container(
+                        width: 220,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: on,
+                          borderRadius: BorderRadius.circular(NushiTheme.card),
+                        ),
+                        child: MediaQuery(
+                          data: MediaQuery.of(context)
+                              .copyWith(disableAnimations: !moving),
+                          child: Shimmer(
+                            on: on,
+                            later: false,
+                            child: _pieces(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Shimmer(on: on, later: false, child: _pieces()),
                 ),
             ],
           ),

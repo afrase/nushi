@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
@@ -81,9 +79,11 @@ class _Tone extends InheritedWidget {
   bool updateShouldNotify(_Tone old) => old.fill != fill;
 }
 
-/// A group of [Skeleton]s on its way, as one: a light band sweeps across
-/// them every [period], all of the app's in step on [pulseClock] (one
-/// rhythm, [Shine]'s), the mask alone redrawn each tick. Nothing ticks
+/// A group of [Skeleton]s on its way, as one: light bands sweep across
+/// them, each place lit once a [period], all of the app's in step on
+/// [pulseClock] (one rhythm, [Shine]'s) and at one speed, the bands lying
+/// in the window's coordinates ([_sweep]), the mask alone redrawn each
+/// tick. Nothing ticks
 /// while none is built; it stands still while Nushi isn't in front, with
 /// Reduce Motion, where tickers are off (a tucked pane) and in a still
 /// frame at [Shine.stopAt]'s point. [later] (the default) keeps its room
@@ -140,27 +140,39 @@ class Shimmer extends StatelessWidget {
   }
 }
 
-/// [child]'s fills with the band [v] of the way through its loop: over
-/// the first [_sweeping] of it the band crosses from just before the
-/// group's left edge to just past its right, then rests out of sight. A
-/// band at most [_bandMost] wide, soft at both ends, so a wide list's
-/// steps at the clock's rate blur.
+/// [child]'s fills with the bands [v] of the way through their loop. The
+/// bands lie [_wave] apart in the window's own coordinates and each moves
+/// [_wave] a loop: one speed (350 a second, under 18 a tick, so a band
+/// sweeps rather than steps) whatever a group's width, a wide list's as a
+/// short line's, and groups side by side lit as one as a band passes, as
+/// a site's skeletons are. Each band is [_band] wide, soft at both ends.
 Widget _sweep(
   double v,
   Color band,
   Widget child, {
   BlendMode blend = BlendMode.srcATop,
-}) => ShaderMask(
-  blendMode: blend,
-  shaderCallback: (b) {
-    final w = min(b.width * 0.6, _bandMost);
-    final left = -w + (b.width + 2 * w) * min(v / _sweeping, 1);
-    return LinearGradient(
-      colors: [band.withValues(alpha: 0), band, band.withValues(alpha: 0)],
-    ).createShader(Rect.fromLTWH(left, 0, w, b.height));
-  },
-  child: child,
-);
+}) {
+  final clear = band.withValues(alpha: 0);
+  return Builder(
+    builder: (context) => ShaderMask(
+      blendMode: blend,
+      shaderCallback: (b) {
+        // Where the group lies in the window, read as it paints.
+        final box = context.findRenderObject()! as RenderBox;
+        final x = box.localToGlobal(Offset.zero).dx;
+        return LinearGradient(
+          colors: [clear, clear, band, clear],
+          stops: const [0, 1 - _band / _wave, 1 - _band / _wave / 2, 1],
+          tileMode: TileMode.repeated,
+        ).createShader(Rect.fromLTWH(v * _wave - x, 0, _wave, b.height));
+      },
+      child: child,
+    ),
+  );
+}
 
-const _sweeping = 0.8;
-const _bandMost = 320.0;
+/// How far apart the bands are, and how far each moves a loop.
+const _wave = 700.0;
+
+/// A band's width.
+const _band = 240.0;

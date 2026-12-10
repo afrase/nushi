@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -124,6 +127,84 @@ void main() {
     expect(pulseClock.running, isFalse);
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  // A band crossed each group at its own speed (2026-12-10): about 1450 a
+  // second over a wide list, a step a tick, 130 over a short line.
+  testWidgets('its bands lie in the window, one speed for every group: a '
+      'wide group and short ones under it light alike, and a tick moves '
+      'a band under 18', (tester) async {
+    const width = 1400.0;
+    addTearDown(() => Shine.stopAt = 0);
+    viewport(tester, const Size(width, 100));
+    Widget bar(double w) => SizedBox(
+      width: w,
+      child: Shimmer(
+        later: false,
+        child: Skeleton.block(width: w, height: 10, radius: 0),
+      ),
+    );
+    await tester.pumpWidget(
+      themed(
+        RepaintBoundary(
+          key: const ValueKey('box'),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                bar(width),
+                Row(children: [for (var i = 0; i < 14; i++) bar(width / 14)]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('box')),
+    );
+    // The lightness of each column of a row of pixels.
+    Future<List<double>> row(double at, int y) async {
+      Shine.stopAt = at;
+      for (final e in find.byType(Shimmer).evaluate()) {
+        (e as StatelessElement).markNeedsBuild();
+      }
+      await tester.pump();
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final bytes = (await image.toByteData())!;
+          return [
+            for (var x = 0; x < width; x++)
+              bytes.getUint8((y * image.width + x) * 4) / 255,
+          ];
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    int brightest(List<double> r) {
+      var at = 0;
+      for (var x = 1; x < r.length; x++) {
+        if (r[x] > r[at]) at = x;
+      }
+      return at;
+    }
+
+    for (final at in [0.3, 0.3 + 1 / (2 * pulseRate)]) {
+      final wide = await row(at, 5);
+      final short = await row(at, 15);
+      for (var x = 0; x < width; x++) {
+        expect(short[x], closeTo(wide[x], 1.5 / 255), reason: 'x $x at $at');
+      }
+    }
+    final before = await row(0.3, 5);
+    final after = await row(0.3 + 1 / (2 * pulseRate), 5);
+    // A band shows, and a tick later it is 700 / 40 further on.
+    expect(before.reduce(max) - before.reduce(min), greaterThan(0.02));
+    expect(brightest(after) - brightest(before), inInclusiveRange(16, 19));
   });
 
   testWidgets('with Reduce Motion it is a still fill', (tester) async {
