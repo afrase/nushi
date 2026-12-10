@@ -770,6 +770,13 @@ class _Shell extends StatelessWidget {
                               : switch (daemon.place) {
                                   JiraPlace() => pane(JiraView(daemon)),
                                   GitHubPlace() => pane(GitHubView(daemon)),
+                                  // Not "nothing open" before the chats
+                                  // are listed: the one last open may be
+                                  // among them.
+                                  ChatPlace()
+                                      when chat == null &&
+                                          !daemon.chatsListed =>
+                                    pane(const SizedBox(), header: true),
                                   ChatPlace() when chat == null => pane(
                                     NothingOpen(daemon),
                                     header: true,

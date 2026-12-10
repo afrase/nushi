@@ -22,6 +22,7 @@ import 'package:nushi/sidebar/sidebar_chats.dart';
 import 'package:nushi/sidebar/sidebar_grouped.dart';
 import 'package:nushi/sidebar/sidebar_groups.dart';
 import 'package:nushi/sidebar/sidebar_links.dart';
+import 'package:nushi/sidebar/sidebar_loading.dart';
 import 'package:nushi/sidebar/sidebar_rows.dart';
 import 'package:nushi/sidebar/sidebar_sections.dart';
 import 'package:nushi/sidebar/sidebar_view.dart';
@@ -388,18 +389,21 @@ class _SidebarState extends State<Sidebar> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: SidebarChats(
-                  daemon: daemon,
-                  view: view,
-                  colors: colors,
-                  motion: _motion,
-                  held: _hold.value,
-                  showArchived: _showArchived,
-                  onToggleArchived: () =>
-                      setState(() => _showArchived = !_showArchived),
-                  onNew: starting == null ? _new : null,
-                  onTerminal: _terminal,
-                ),
+                // Before the daemon has listed them, the chats to come.
+                child: !daemon.chatsListed
+                    ? const SidebarLoading()
+                    : SidebarChats(
+                        daemon: daemon,
+                        view: view,
+                        colors: colors,
+                        motion: _motion,
+                        held: _hold.value,
+                        showArchived: _showArchived,
+                        onToggleArchived: () =>
+                            setState(() => _showArchived = !_showArchived),
+                        onNew: starting == null ? _new : null,
+                        onTerminal: _terminal,
+                      ),
               ),
               Positioned(
                 left: 0,
