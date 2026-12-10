@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/details_panel.dart';
 import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/worktrees/related_worktrees.dart';
@@ -78,8 +83,9 @@ Future<Daemon> _app(
   WidgetTester tester,
   List<RelatedWorktree> list,
   Size size,
-  Brightness brightness,
-) async {
+  Brightness brightness, {
+  Future<Object>? counts,
+}) async {
   showDetails.value = true;
   collapsedWidgets.value = {};
   widgetOrder.value = [];
@@ -93,9 +99,10 @@ Future<Daemon> _app(
             worktrees: list,
           ),
           GetRelatedWorktreeStatsRequest(:final paths) =>
-            GetRelatedWorktreeStatsResponse(
-              stats: [for (final p in paths) _stats(p)],
-            ),
+            counts ??
+                GetRelatedWorktreeStatsResponse(
+                  stats: [for (final p in paths) _stats(p)],
+                ),
           _ => null,
         };
   return await openApp(tester, fake, size: size, brightness: brightness);
@@ -142,6 +149,58 @@ void main() {
   setUpAll(loadFonts);
 
   const wide = Size(1700, 900);
+
+  // The oval (2026-12-10): a spinner stretched the row's width while git
+  // counted. A line's skeleton now, which the counts replace in place.
+  testWidgets('while git counts a row, its work line is a skeleton the '
+      'counts take the place of without a move', (tester) async {
+    final counts = Completer<Object>();
+    final d = await _app(
+      tester,
+      _cases['mixed']!,
+      wide,
+      Brightness.dark,
+      counts: counts.future,
+    );
+    await tester.pump(Waits.loading);
+    final skeletons = find.descendant(
+      of: _widget,
+      matching: find.byType(Skeleton),
+    );
+    expect(skeletons, findsNWidgets(3));
+    expect(
+      find.descendant(of: _widget, matching: find.byType(Spinner)),
+      findsNothing,
+    );
+    // Its own width, at the row's start: not stretched.
+    final first = tester.getRect(skeletons.first);
+    expect(first.width, 96);
+    expect(first.left, tester.getRect(_in('parser-rewrite')).left);
+    final height = tester.getSize(_widget).height;
+    final name = tester.getRect(_in('cache-layer'));
+    final line = tester.getRect(skeletons.last);
+    counts.complete(
+      GetRelatedWorktreeStatsResponse(
+        stats: [
+          for (final w in _cases['mixed']!)
+            if (w.state == 'present') _stats(w.path),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(skeletons, findsNothing);
+    expect(tester.getSize(_widget).height, height);
+    expect(tester.getRect(_in('cache-layer')), name);
+    final work = find.descendant(
+      of: find
+          .ancestor(of: _in('cache-layer'), matching: find.byType(Column))
+          .first,
+      matching: find.textContaining('file', findRichText: true),
+    );
+    expect(tester.getRect(work.first).top, line.top);
+    expect(tester.getRect(work.first).height, line.height);
+    await closeView(tester, d);
+  }, variant: onMac);
 
   testWidgets("what's there is listed; what's gone folds under one closed "
       'line, and opened says so in muted ink', (tester) async {

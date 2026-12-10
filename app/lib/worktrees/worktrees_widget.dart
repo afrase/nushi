@@ -1,7 +1,7 @@
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_files.dart';
 import 'package:nushi/chats/panel_widgets.dart';
-import 'package:nushi/controls/loading.dart';
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -227,9 +227,10 @@ Widget worktreeMark(Item? run, {required bool gone}) {
   );
 }
 
-/// "+12 −3, 4 files, 2 ahead", or that its commits are gone; a line of
-/// its own height before the stats are in. A [gone] worktree's is all in
-/// muted ink, its counts too: nothing on its row reads as live work.
+/// "+12 −3, 4 files, 2 ahead", or that its commits are gone; a line's
+/// skeleton of its own height before the stats are in. A [gone]
+/// worktree's is all in muted ink, its counts too: nothing on its row
+/// reads as live work.
 class _Work extends StatelessWidget {
   const new(this.stats, {required this.gone});
 
@@ -241,8 +242,15 @@ class _Work extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final muted = theme.ui(theme.t.textMuted, size: 11.5);
     final s = stats;
-    // A spinner in the counts' room while git counts them.
-    if (s == null) return const BusySpinner(size: 10.5);
+    // A line's skeleton in the counts' room while git counts them, as
+    // tall as the counts' line, so they take its place without a move.
+    if (s == null) {
+      return const Align(
+        alignment: AlignmentDirectional.centerStart,
+        heightFactor: 1,
+        child: Shimmer(child: Skeleton.line(size: 11.5, width: 96)),
+      );
+    }
     if (s.commitsGone) return Text('Commits gone', style: muted);
     return Text.rich(
       TextSpan(
