@@ -26,7 +26,6 @@ import 'package:nushi/settings/settings_nav.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_terminal.dart';
 import 'package:nushi/settings/shortcuts/settings_shortcuts.dart';
-import 'package:nushi/theme/theme.dart';
 import 'package:nushi/usage/usage_page.dart';
 
 const settingsKey = Cmd(LogicalKeyboardKey.comma, id: 'settings');
@@ -218,24 +217,16 @@ class _SettingsViewState extends State<SettingsView> {
                 top: SettingsPage.titleTop,
                 right: SettingsPage.closeInset,
                 height: SettingsPage.titleHeight,
-                // On the page's own fill: a page scrolled under them shows
-                // its rows cut at their edge, not through a faded button.
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: NushiTheme.of(context).t.base,
-                    borderRadius: BorderRadius.circular(NushiTheme.control),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SettingsJsonToggle(daemon, json: json),
-                      IconTap(
-                        Icons.close,
-                        tooltip: withKey('Close', 'Esc'),
-                        onTap: daemon.closeSettings,
-                      ),
-                    ],
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SettingsJsonToggle(daemon, json: json),
+                    IconTap(
+                      Icons.close,
+                      tooltip: withKey('Close', 'Esc'),
+                      onTap: daemon.closeSettings,
+                    ),
+                  ],
                 ),
               ),
             ],

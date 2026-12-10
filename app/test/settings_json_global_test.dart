@@ -13,6 +13,7 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_view.dart';
+import 'package:nushi/settings/settings_rows.dart';
 
 import 'fake_app_install.dart';
 import 'fake_daemon.dart';
@@ -232,6 +233,51 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  for (final (_, w) in _sizes) {
+    testWidgets("a page scrolls under its title's line: the title and "
+        'Edit as JSON stay, and no row shows over the line, $w', (
+      tester,
+    ) async {
+      // Short, so both pages scroll at either width.
+      final d = await jsonApp(tester, settingsFake(), size: Size(w * 1.0, 560));
+      for (final (s, title, row) in [
+        (SettingsSection.general, 'General', 'Enter starts a new line'),
+        (SettingsSection.mcp, 'MCP servers', 'Yours, in every folder.'),
+      ]) {
+        d.openSettings(section: s);
+        await tester.pumpAndSettle();
+        final name = find.descendant(
+          of: find.byType(SettingsPage),
+          matching: find.text(title),
+        );
+        final at = (tester.getRect(name), tester.getRect(jsonToggle));
+        final strip = tester.getRect(
+          find.byKey(const ValueKey('settings-head-edge')),
+        );
+        final list = find
+            .descendant(
+              of: find.byType(SettingsPage),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        // The list's clip starts under the line: nothing in it shows over.
+        expect(tester.getRect(list).top, strip.bottom, reason: s.name);
+        expect(at.$2.bottom, lessThanOrEqualTo(strip.bottom));
+        final before = tester.getRect(find.text(row));
+        await tester.drag(find.text(row), const Offset(0, -160));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.text(row)).top,
+          lessThan(before.top),
+          reason: '${s.name} scrolled',
+        );
+        expect((tester.getRect(name), tester.getRect(jsonToggle)), at);
+        expect(tester.getRect(list).top, strip.bottom);
+      }
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
+
   for (final (size, w) in _sizes) {
     Future<void> shot(WidgetTester tester, String name) async {
       await flushWork(tester);
@@ -246,8 +292,7 @@ void main() {
       final fake = fakeWithSize();
       final d = await jsonApp(tester, fake, size: size);
       await shot(tester, 'general');
-      // Scrolled: the rows go under Edit as JSON and Close, cut at their
-      // edge.
+      // Scrolled: the rows go under the title's line, cut at its edge.
       await tester.drag(find.text('Notifications'), const Offset(0, -160));
       await tester.pumpAndSettle();
       await shot(tester, 'general_scrolled');
@@ -257,6 +302,9 @@ void main() {
       d.openSettings(section: SettingsSection.mcp);
       await tester.pumpAndSettle();
       await shot(tester, 'mcp');
+      await tester.drag(find.text('Project'), const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await shot(tester, 'mcp_scrolled');
       await openJson(tester);
       await shot(tester, 'json');
       await typeInJson(tester, d, 2, '"vim.enable": true, ');

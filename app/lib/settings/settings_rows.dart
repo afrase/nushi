@@ -165,20 +165,37 @@ class SettingsPage extends StatelessWidget {
               ),
             );
           }
-          // A hairline under it once the list has scrolled under it, so the
-          // cut reads as an edge (as macOS draws it); its room kept before.
+          // The title's line stays put, the page's full width, and the
+          // list scrolls under it, cut at its lower edge, as a pane's bar:
+          // with a [head] (a search field) that stays too. A hairline under
+          // it once the list has scrolled under it, so the cut reads as an
+          // edge (as macOS draws it): with a head its room kept before,
+          // without one drawn over the heading's own gap, so a page at
+          // rest is laid out as when its title scrolled with it.
+          final top = Padding(
+            padding: pad.copyWith(top: titleTop),
+            child: switch (head) {
+              null => heading,
+              final h => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [heading, h],
+              ),
+            },
+          );
+          final edge = scrolled
+              ? Border(bottom: BorderSide(color: t.line))
+              : null;
           final pinned = head == null
-              ? null
+              ? DecoratedBox(
+                  key: const ValueKey('settings-head-edge'),
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(border: edge),
+                  child: top,
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: pad.copyWith(top: titleTop),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [heading, head!],
-                      ),
-                    ),
+                    top,
                     SizedBox(
                       key: const ValueKey('settings-head-edge'),
                       height: 1,
@@ -192,22 +209,15 @@ class SettingsPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ?pinned,
+                pinned,
                 Expanded(
                   child: keptScroll(
                     'settings $title', // kept across launches
                     CustomScrollView(
                       slivers: [
                         SliverPadding(
-                          padding: pad.copyWith(
-                            top: pinned == null ? titleTop : 0,
-                          ),
-                          sliver: SliverList.list(
-                            children: [
-                              if (pinned == null) heading,
-                              ...children,
-                            ],
-                          ),
+                          padding: pad,
+                          sliver: SliverList.list(children: children),
                         ),
                         for (final s in slivers)
                           SliverPadding(padding: pad, sliver: s),
