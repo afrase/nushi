@@ -10,6 +10,7 @@ import 'package:nushi/controls/toast.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/native/native.dart';
@@ -321,6 +322,113 @@ void main() {
       await closeView(tester, d);
     }
   }, variant: onMac);
+
+  // An update installed, its daemon not restarted yet (it waits for the
+  // chats to be idle): the version's row names both, says so in the
+  // update bar's words, and has its Restart now; with one version, the
+  // app's, and Check now.
+  for (final size in const [Size(1700, 1000), Size(720, 900)]) {
+    testWidgets("the version's row names the app's and the daemon's "
+        'versions while they differ (${size.width.round()} wide)', (
+      tester,
+    ) async {
+      native.speller = FakeSpeller({});
+      final checked = Int64(clock().millisecondsSinceEpoch);
+      fakeInstall
+        ..version = '0.69.0-beta.2+412'
+        ..daemon = '/Applications/Nushi.app/nushid'
+        ..daemonBuild = '100-2000';
+      Future<Daemon> open(String daemonVersion, int api) {
+        final fake = settingsFake()
+          ..chats.add(
+            chat(
+              'z',
+              'claude',
+              'Add the sign-up page',
+              status: ChatStatus(busy: true),
+            ),
+          )
+          ..on(
+            (input) => input is PingRequest
+                ? PingResponse(
+                    apiVersion: api,
+                    version: daemonVersion,
+                    build: '100-1000',
+                    update: UpdateCheck(
+                      version: '0.69.0-beta.2',
+                      latest: '0.69.0-beta.2',
+                      checkedMs: checked,
+                    ),
+                  )
+                : null,
+          );
+        return pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.general,
+          size: size,
+        );
+      }
+
+      Future<void> toRow(String label) async {
+        await tester.scrollUntilVisible(
+          find.text(label),
+          100,
+          scrollable: find
+              .descendant(
+                of: find.byType(SettingsPage),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      var d = await open('0.68.0-beta.14', apiVersion - 2);
+      const both = 'App 0.69.0-beta.2, daemon 0.68.0-beta.14';
+      await toRow(both);
+      expect(
+        find.text('Last checked just now, up to date'),
+        findsOne,
+        reason: 'the app has the release the daemon says is out',
+      );
+      final note = find.text(
+        'Nushi will update its daemon when the chats are idle.',
+      );
+      expect(
+        find.descendant(of: find.byType(SettingsPage), matching: note),
+        findsOne,
+      );
+      expect(find.byKey(const ValueKey('check-now')), findsNothing);
+      final restart = find.descendant(
+        of: find.byType(SettingsPage),
+        matching: find.text('Restart now'),
+      );
+      expect(restart, findsOne);
+      expectTextInside(tester, size.width);
+      await render(
+        tester,
+        find.byType(NushiApp),
+        'settings_updates_behind_${size.width.round()}',
+      );
+      // The update bar's restart: it asks before it stops a turn.
+      await tester.tap(restart);
+      await tester.pumpAndSettle();
+      expect(find.text('Restart the daemon?'), findsOne);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(fakeInstall.stopped, isEmpty);
+      await closeView(tester, d);
+
+      // The same release: the app's version, and Check now.
+      fakeInstall.daemonBuild = '100-1000';
+      d = await open('0.69.0-beta.2', apiVersion);
+      await toRow('Nushi 0.69.0-beta.2');
+      expect(find.textContaining('daemon 0.'), findsNothing);
+      expect(find.byKey(const ValueKey('check-now')), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 
   // Check now in Settings: its button shows the wait, its row the answer
   // ("Last checked just now, up to date"), where the press was (ADR

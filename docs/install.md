@@ -60,7 +60,7 @@ The daemon (Nushi's background service) asks GitHub for the latest release when 
 - **Download** opens the release's page, when Homebrew didn't install it (and on Linux).
 - **×** hides the card until a newer release. It isn't there while Homebrew installs, so the card stays to say how the install went.
 
-Settings › General › Updates turns the check off, and its Nushi row has Check now: the button shows the wait, and the row says the answer ("Last checked just now, up to date"). The palette's Check for updates does the same, and says the answer in a toast at the top, with a × to close it; it goes by itself after a few seconds.
+Settings › General › Updates turns the check off, and its Nushi row has Check now: the button shows the wait, and the row says the answer ("Last checked just now, up to date"). The row's version is the app's; after an update, while the daemon still runs the older release, it names both ("App 0.69.0, daemon 0.68.0"), says the daemon updates when the chats are idle, and has Restart now in Check now's place. The palette's Check for updates does the same, and says the answer in a toast at the top, with a × to close it; it goes by itself after a few seconds.
 
 ### Beta versions
 

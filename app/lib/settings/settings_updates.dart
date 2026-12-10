@@ -1,7 +1,10 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/app_install.dart';
 import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/daemon_settings.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/update_toast.dart';
@@ -18,6 +21,11 @@ String lastChecked(Int64 ms, DateTime now) {
 /// for a newer release (on by default; at start and every 2 hours), then
 /// the version running, when GitHub was last asked, and Check now. Shown
 /// once [settings] came.
+///
+/// The version is the app's. While the daemon runs another one (an update
+/// installed, the daemon restarting into it once the chats are idle, ADR
+/// 0056), the row names both, says so in the update bar's words, and has
+/// the bar's Restart now in Check now's place.
 class UpdatesGroup extends StatefulWidget {
   const new({
     required this.daemon,
@@ -49,17 +57,31 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
     super.dispose();
   }
 
+  /// The app's version, without its build number; the daemon's where the
+  /// app can't say (a development run).
+  String get _mine {
+    final app = native.install.version.split('+').first;
+    return app.isNotEmpty ? app : widget.daemon.daemonVersion;
+  }
+
   /// What the version's row says under it: whether this is the latest
   /// release, and when GitHub was last asked. Check now's answer, where
-  /// it was pressed: no toast says it over Settings.
+  /// it was pressed: no toast says it over Settings. The daemon compares
+  /// the release with its own version; the app is already on it once
+  /// updated, before the daemon restarts.
   String _state() {
     final d = widget.daemon;
     final u = d.update;
+    final mine = _mine;
     final checked = lastChecked(u.checkedMs, clock());
     if (u.checkedMs == 0) return checked;
-    if (u.version.isNotEmpty) return '$checked, ${u.version} is out';
+    if (u.version.isNotEmpty) {
+      return mine.isNotEmpty && compareVersions(mine, u.version) >= 0
+          ? '$checked, up to date'
+          : '$checked, ${u.version} is out';
+    }
     if (u.latest.isEmpty) return '$checked, no release yet';
-    if (u.latest == d.daemonVersion) return '$checked, up to date';
+    if (u.latest == mine) return '$checked, up to date';
     return '$checked, the latest release is ${u.latest}';
   }
 
@@ -67,7 +89,12 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.daemon,
     builder: (context, _) {
-      final version = widget.daemon.daemonVersion;
+      final d = widget.daemon;
+      final version = _mine;
+      final daemon = d.daemonVersion;
+      // The app updated, its daemon not yet: both said, with the way out.
+      final behind = daemon.isNotEmpty && daemon != version;
+      final waits = behind && d.updatesWhenIdle;
       return SettingsGroup(
         title: widget.login.isEmpty ? 'Updates' : 'Startup and updates',
         children: [
@@ -83,18 +110,26 @@ class _UpdatesGroupState extends State<UpdatesGroup> {
             ),
           ),
           SettingsRow(
-            version.isEmpty ? 'Nushi' : 'Nushi $version',
+            behind
+                ? 'App $version, daemon $daemon'
+                : version.isEmpty
+                ? 'Nushi'
+                : 'Nushi $version',
             description: _state(),
+            note: waits
+                ? 'Nushi will update its daemon when the chats are idle.'
+                : null,
             // An action, so a button, not a link (docs/design.md).
             // Busy while it checks: the spinner in its label's place, its
             // size kept (docs/design.md's Button), so the wait moves; the
             // answer is this row's, a failure a toast.
-            control: Button(
-              key: const ValueKey('check-now'),
-              label: 'Check now',
-              onPressed: () =>
-                  checkForUpdates(context, widget.daemon, onRow: true),
-            ),
+            control: waits && native.install.restartsDaemon
+                ? RestartDaemonButton(d, label: 'Restart now')
+                : Button(
+                    key: const ValueKey('check-now'),
+                    label: 'Check now',
+                    onPressed: () => checkForUpdates(context, d, onRow: true),
+                  ),
           ),
         ],
       );
