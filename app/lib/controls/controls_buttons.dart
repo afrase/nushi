@@ -17,6 +17,11 @@ enum ButtonKind {
   /// The same beside a dialog's own Done, as Claude desktop draws it (its
   /// Allowed sites' Clear all): red text on a faint red fill.
   danger,
+
+  /// A toggle that's on and must read so at a glance (Settings' Show
+  /// rows while the settings file shows): the accent's soft fill and its
+  /// ink, as [IconTap.lit].
+  lit,
 }
 
 /// The ink of a button of [kind].
@@ -24,14 +29,16 @@ Color _fg(Tokens t, ButtonKind kind) => switch (kind) {
   ButtonKind.primary => t.onAccent,
   ButtonKind.secondary || ButtonKind.quiet => t.text,
   ButtonKind.destructive || ButtonKind.danger => t.crashed,
+  ButtonKind.lit => t.accentInk,
 };
 
 /// A button's fill, as [look] has it, rounded by [r]: the accent's for a
 /// primary one, a shade lighter under the pointer and darker pressed; a
 /// faint red for a danger one, and for a destructive one under the
-/// pointer; none for a quiet one; else the lifted fill. The pointer's tint
-/// goes over each. No kind has an outline: a
-/// button is told from what it sits on by its fill (ADR 0111).
+/// pointer; none for a quiet one; the accent's soft fill for a lit one;
+/// else the lifted fill. The pointer's tint goes over each. No kind has
+/// an outline: a button is told from what it sits on by its fill (ADR
+/// 0111).
 BoxDecoration _buttonBox(
   Tokens t,
   ButtonKind kind,
@@ -64,7 +71,11 @@ BoxDecoration _buttonBox(
       borderRadius: r,
     );
   }
-  final fill = kind == ButtonKind.danger ? t.crashedSoft : t.lifted;
+  final fill = switch (kind) {
+    ButtonKind.danger => t.crashedSoft,
+    ButtonKind.lit => t.accentSoft,
+    _ => t.lifted,
+  };
   return BoxDecoration(color: _over(t, look, fill), borderRadius: r);
 }
 

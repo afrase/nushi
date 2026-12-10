@@ -251,7 +251,10 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(Button), findsNWidgets(everySet.length * 12));
+    expect(
+      find.byType(Button),
+      findsNWidgets(everySet.length * 2 * (ButtonKind.values.length + 1)),
+    );
     await render(
       tester,
       find.byKey(const ValueKey('sheet')),

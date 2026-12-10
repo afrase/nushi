@@ -1,6 +1,6 @@
-// Settings › Open in… (ADR 0166): the settings file opens in the user's
-// editor or shows in Finder, from the title of each page whose rows it
-// keeps; and the toasts a broken file brings.
+// Settings › Edit as JSON › Open in… (ADR 0166): the settings file opens
+// in the user's editor or shows in Finder, from the file's view; and the
+// toasts a broken file brings.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -39,36 +39,26 @@ final Finder _editor = find.textContaining('Your editor', findRichText: true);
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('each page of the file has Open in…, which makes a missing '
-      'file and opens it in your editor, or shows it in Finder', (
+  testWidgets("the file's view has Open in…, which makes a missing file "
+      'and opens it in your editor, or shows it in Finder; no page does', (
     tester,
   ) async {
     final (fake, d) = await _app(tester);
-    for (final s in [
-      SettingsSection.general,
-      SettingsSection.appearance,
-      SettingsSection.terminal,
-      SettingsSection.history,
-      SettingsSection.github,
-      SettingsSection.logs,
-    ]) {
+    for (final s in SettingsSection.values) {
       d.openSettings(section: s);
       await tester.pumpAndSettle();
-      expect(_openIn, findsOneWidget, reason: s.name);
+      expect(_openIn, findsNothing, reason: s.name);
     }
-    d.openSettings(section: SettingsSection.remote);
-    await tester.pumpAndSettle();
-    expect(_openIn, findsNothing, reason: 'remote access is no setting');
 
-    d.openSettings(section: SettingsSection.general);
+    d.openSettings(section: SettingsSection.general, json: true);
     await tester.pumpAndSettle();
+    expect(fake.settingsEdits.single.edits, isEmpty, reason: 'made, empty');
     await tester.tap(_openIn);
     await tester.pumpAndSettle();
     expect(_editor, findsOneWidget);
     expect(find.text('Show in Finder'), findsOneWidget);
     await tester.tap(_editor);
     await tester.pumpAndSettle();
-    expect(fake.settingsEdits.single.edits, isEmpty, reason: 'made, empty');
     await tester.tap(_openIn);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show in Finder'));
@@ -108,6 +98,8 @@ void main() {
       final (fake, d) = await _app(tester, size: size);
       expect(tester.takeException(), isNull);
       expectTextInside(tester, size.width);
+      d.openSettings(json: true);
+      await tester.pumpAndSettle();
       final button = tester.getRect(_openIn);
       expect(button.right, lessThanOrEqualTo(size.width - 32));
       await tester.tap(_openIn);
@@ -115,10 +107,12 @@ void main() {
       expectTextInside(tester, size.width);
       await render(tester, find.byType(NushiApp), 'settings_open_in_$w');
       // The menu shut by a click on the page, Settings left open.
-      await tester.tapAt(tester.getCenter(find.text('Notifications')));
+      await tester.tapAt(tester.getCenter(find.text('Problems')));
       await tester.pumpAndSettle();
       expect(find.text('Show in Finder'), findsNothing);
       expect(_openIn, findsOneWidget);
+      d.openSettings(section: SettingsSection.general, json: false);
+      await tester.pumpAndSettle();
 
       // A broken save noticed, then a row's change it refuses.
       fake

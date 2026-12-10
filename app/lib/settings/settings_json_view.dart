@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:nushi/actions/acts.dart' show saveKey;
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/controls/loading.dart';
+import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -15,7 +16,6 @@ import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/preview/preview_find.dart' show FindSlot, FindSlotScope;
 import 'package:nushi/settings/setting_info.dart';
-import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_editor.dart';
 import 'package:nushi/settings/settings_json_leave.dart';
@@ -158,7 +158,6 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
           ),
           _ => null,
         },
-        actions: [SettingsFileButton(daemon, json: true)],
         fill: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -180,10 +179,12 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
     );
   }
 
-  /// The tabs, and Save at their right: always there, so nothing moves.
+  /// The tabs, and at their right Open in… and Save: always there, so
+  /// nothing moves.
   Widget _bar() => SizedBox(
     height: 30,
     child: Row(
+      spacing: 8,
       children: [
         Expanded(
           child: Align(
@@ -199,6 +200,7 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
             ),
           ),
         ),
+        _openIn(),
         Button(
           key: const ValueKey('settings-json-save'),
           label: 'Save',
@@ -212,6 +214,35 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
       ],
     ),
   );
+
+  /// Open in…: the file in the user's own editor, where a save applies at
+  /// once, or in Finder, to copy it to another computer or link it from
+  /// dotfiles (a file not made yet is made first, empty). An icon, so the
+  /// bar holds it beside the tabs and Save in a narrow window; the
+  /// editor's right-click menu doesn't repeat it.
+  Widget _openIn() {
+    final link = daemon.settingsFile;
+    return MenuIcon(
+      Icons.open_in_new,
+      key: const ValueKey('settings-file-open-in'),
+      tooltip: 'Open in…',
+      entries: [
+        MenuEntry(
+          'Your editor',
+          detail: 'settings.json',
+          icon: Icons.edit_note,
+          running: '',
+          onPick: () => link.made().then(native.desktop.openAsText),
+        ),
+        MenuEntry(
+          conventions.reveal,
+          icon: Icons.folder_open_outlined,
+          running: '',
+          onPick: () => link.made().then(native.desktop.reveal),
+        ),
+      ],
+    );
+  }
 
   /// The editor's box, on code's fill: the file, Default settings, or a
   /// state in their place.
@@ -271,14 +302,14 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
   }
 
   /// The file's editor, or Default settings', as the Files pane's: its
-  /// right-click menu, find and Go to line.
+  /// right-click menu, find and Go to line. Its menu's Show in Finder and
+  /// Open in your editor are the bar's Open in… here.
   Widget _code(
     BuildContext context,
     CodeTextController c, {
     required bool own,
   }) {
-    final link = daemon.settingsFile;
-    final path = own ? link.value?.path ?? '' : '';
+    final path = own ? daemon.settingsFile.value?.path ?? '' : '';
     return SettingsJsonEditor(
       key: ValueKey(own ? 'settings-json-editor' : 'settings-json-defaults'),
       controller: c,
@@ -289,22 +320,8 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
         folder: '',
         path: path,
         onQuote: null,
-        onReveal: own
-            ? () => unawaited(
-                tryOrShow(
-                  context,
-                  () => link.made().then(native.desktop.reveal),
-                ),
-              )
-            : null,
-        onOpen: own
-            ? () => unawaited(
-                tryOrShow(
-                  context,
-                  () => link.made().then(native.desktop.openAsText),
-                ),
-              )
-            : null,
+        onReveal: null,
+        onOpen: null,
       ),
       // Esc shuts Settings from the editor too, as from anywhere in it,
       // once its menu is shut.

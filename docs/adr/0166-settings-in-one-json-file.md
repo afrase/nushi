@@ -26,7 +26,7 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 
 ## Consequences
 - A new setting is one entry in the list plus its row; a test fails on either alone.
-- The file can be edited in the user's own editor (Settings › Open in…), and applies on save.
+- The file can be edited in the user's own editor (Open in… in its view in Settings), and applies on save.
 - Settings changed while running an older release are replaced by the file's values on updating again.
 - A move stopped between its edit and its mark (a crash, a kill: a window of milliseconds) runs again at the next start, only where the file has no such key: a key the user took out by hand in between comes back once. Marking the move started before the edit would lose the move instead, when the edit is refused.
 - Menu and pane options in the file and `keybindings.json` are later steps, each a beta; completion of names and values came first (the amendment below).
@@ -57,6 +57,12 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
   - A scroll by the wheel or trackpad closes it, as the app's menus close; VS Code's follows the text. A scroll typing makes (the caret revealed) moves it with the caret.
   - An object default goes in over lines indented by the file's two spaces, and a list default on one line, as Default settings writes them; VS Code prints both with tabs.
   - Shift with Enter or Tab picks the same way: there is no second insert mode.
+
+## Amended 2026-12-10: one Edit as JSON for all of Settings
+- **Edit as JSON** is Settings' own, not a page's: one button at the modal's top right, beside Close, on every page (Agents, MCP servers, Skills, Usage, Jira, Remote access and Keyboard shortcuts too), as VS Code's Open Settings (JSON) sits at the top right of its Settings editor whichever section shows. On some pages and not others it read as those pages' feature rather than a view of all the settings. It reads Show rows there, at one width, lit (the accent's soft fill and ink) while the file shows, and never moves as it's pressed or as the page changes; a page's title keeps clear of it and puts its own actions under the title where the line can't hold both. Unsaved sits before it while the view keeps unsaved edits and the rows show. None with a daemon before the text calls, and nothing else moves then.
+- Beside Close rather than at the foot or head of the page list: both were drawn at 1700 and 720 (nushi-review's json-settings/global-button). The corner holds it cleanly at 720, beside Close where VS Code has it and where the eye goes for the view's own controls; at the list's foot it sits far from what it changes, out of sight below a tall list.
+- **Open in…** (Your editor, Show in Finder) leaves the page titles for the file's view: an icon's menu beside Save in its bar, where the tabs, it and Save fit at 720 (its words don't). The editor's right-click menu no longer repeats its two items there. The broken and unreadable notices keep their Edit as JSON, Show in Finder and Open file.
+- While the file shows, the page list picks no page: the file is no page. A page picked there goes back to its rows, asking about unsaved edits as before; Show rows goes back to the page last shown. Keeping that page lit in a second tone was drawn too, and read as that page being open.
 
 ## Alternatives considered
 - The app as the writer: it works before the daemon answers, but needs a new in-place JSON editor in Dart, and the daemon would read the file with a second parser.

@@ -880,7 +880,7 @@ Widget _phone() => page('The phone’s controls', [
 
 /// Every sheet, in the order the gallery shows them.
 final List<Sheet> sheets = [
-  (name: 'buttons', size: const Size(1200, 1080), build: _buttons, open: null),
+  (name: 'buttons', size: const Size(1200, 1200), build: _buttons, open: null),
   (name: 'small', size: const Size(1200, 1060), build: _small, open: null),
   (name: 'fields', size: const Size(1200, 940), build: _fields, open: null),
   (name: 'pills', size: const Size(1200, 960), build: _pills, open: null),
@@ -889,7 +889,7 @@ final List<Sheet> sheets = [
   (name: 'dialogs', size: const Size(1340, 340), build: _dialogs, open: null),
   (
     name: 'busy',
-    size: const Size(720, 1520),
+    size: const Size(720, 1560),
     build: () => page('Busy: a press waiting on its call', busyRows()),
     open: null,
   ),

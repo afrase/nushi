@@ -69,14 +69,15 @@ void main() {
     }, variant: onMac);
   }
 
-  // A title's actions end a clear gap before Close, at any width.
+  // A title's actions end a clear gap before Edit as JSON and Close, at
+  // any width: on their line where it holds them, else under it.
   for (final width in [1700.0, 900.0]) {
     for (final (section, last) in [
       (SettingsSection.mcp, 'Add server'),
       (SettingsSection.skills, 'New skill…'),
     ]) {
       testWidgets('${width.toInt()}: ${section.name}’s $last stays 12 '
-          'clear of Close', (tester) async {
+          'clear of Edit as JSON and Close', (tester) async {
         final d = await pumpSettingsApp(
           tester,
           settingsFake(),
@@ -86,13 +87,20 @@ void main() {
         final close = tester.getRect(
           find.descendant(of: _modal, matching: find.byTooltip('Close Esc')),
         );
+        final json = tester.getRect(
+          find.byKey(const ValueKey('settings-json-toggle')),
+        );
         final action = tester.getRect(
           find
               .ancestor(of: find.text(last), matching: find.byType(Pressable))
               .first,
         );
-        expect(action.top < close.bottom, isTrue, reason: 'on its line');
-        expect(close.left - action.right, greaterThanOrEqualTo(12));
+        if (width == 1700) {
+          expect(action.top < close.bottom, isTrue, reason: 'on its line');
+          expect(json.left - action.right, greaterThanOrEqualTo(12));
+        } else {
+          expect(action.top, greaterThan(close.bottom), reason: 'under it');
+        }
         d.dispose();
       }, variant: onMac);
     }

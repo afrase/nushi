@@ -17,7 +17,6 @@ import 'package:nushi/settings/daemon_choice.dart';
 import 'package:nushi/settings/daemon_settings.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_broken_notice.dart';
-import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_updates.dart';
 import 'package:nushi/spelling/speller.dart';
@@ -51,7 +50,6 @@ class GeneralSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsPage(
     title: 'General',
-    actions: [SettingsFileButton(daemon)],
     children: [
       SettingsBrokenNotice(daemon),
       _ChatsGroup(settings),

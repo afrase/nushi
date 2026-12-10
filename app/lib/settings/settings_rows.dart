@@ -5,6 +5,7 @@ import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/setting_mark.dart';
+import 'package:nushi/settings/settings_corner.dart';
 import 'package:nushi/settings/settings_scroll.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -38,8 +39,13 @@ class SettingsPage extends StatelessWidget {
   /// The content's widest.
   static const maxWidth = 740.0;
 
-  /// How far the modal's Close sits in from the page's top right corner.
+  /// How far the modal's Close sits in from the page's right edge.
   static const closeInset = 12.0;
+
+  /// The title's line: how far down the page it starts, and its height.
+  /// The modal's Close and Edit as JSON sit level with its middle.
+  static const titleTop = 18.0;
+  static const titleHeight = 30.0;
 
   /// The room the modal's Close takes from the page's right edge: its
   /// inset, its 26-point box and a 12-point gap before the title's
@@ -90,22 +96,40 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
           };
-          // Narrow, the actions go under the title rather than cut it.
-          final narrow =
-              box.maxWidth - gutter - right(box.maxWidth) < 520 &&
-              actions.isNotEmpty;
-          // The title's line stays clear of Close in the corner.
-          final heading = Padding(
-            padding: EdgeInsets.only(
-              bottom: 18,
-              right: max(0, closeRoom - right(box.maxWidth)),
+          // The title's line stays clear of Close in the corner, and of
+          // what sits before it (Edit as JSON): its room, less what the
+          // page's margin keeps already.
+          final corner = SettingsCorner.of(context);
+          final closeLess = max(0.0, closeRoom - right(box.maxWidth));
+          final kept = switch (corner) {
+            null => null,
+            final c => CornerRoom(
+              room: c.room,
+              less: max(0, right(box.maxWidth) - closeRoom),
             ),
+          };
+          Widget line(Widget inside) => SizedBox(
+            height: titleHeight,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: inside),
+                ?kept,
+              ],
+            ),
+          );
+          // Narrow, the actions go under the title rather than cut it.
+          final width = box.maxWidth - gutter - right(box.maxWidth);
+          final narrow =
+              width - (corner?.about ?? 0) < 520 && actions.isNotEmpty;
+          final heading = Padding(
+            padding: EdgeInsets.only(bottom: 18, right: closeLess),
             child: narrow
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 10,
                     children: [
-                      SizedBox(height: 30, child: name),
+                      line(name),
                       // Narrower still, they wrap rather than run off the
                       // page's edge (the MCP page's Checking…, Check again
                       // and Add server in a narrow window).
@@ -117,9 +141,8 @@ class SettingsPage extends StatelessWidget {
                       ),
                     ],
                   )
-                : SizedBox(
-                    height: 30,
-                    child: Row(
+                : line(
+                    Row(
                       spacing: 8,
                       children: [
                         Expanded(child: name),
@@ -131,7 +154,7 @@ class SettingsPage extends StatelessWidget {
           if (fill case final body?) {
             return FocusTraversalGroup(
               child: Padding(
-                padding: pad.copyWith(top: 18, bottom: 20),
+                padding: pad.copyWith(top: titleTop, bottom: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -150,7 +173,7 @@ class SettingsPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: pad.copyWith(top: 18),
+                      padding: pad.copyWith(top: titleTop),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [heading, head!],
@@ -176,7 +199,9 @@ class SettingsPage extends StatelessWidget {
                     CustomScrollView(
                       slivers: [
                         SliverPadding(
-                          padding: pad.copyWith(top: pinned == null ? 18 : 0),
+                          padding: pad.copyWith(
+                            top: pinned == null ? titleTop : 0,
+                          ),
                           sliver: SliverList.list(
                             children: [
                               if (pinned == null) heading,

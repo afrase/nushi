@@ -32,7 +32,8 @@ const List<(String?, List<SettingsSection>)> settingsGroups = [
 ];
 
 /// Settings' nav: the modal's title, then the sections in their groups
-/// ([settingsGroups]), [section] selected; a section in [connected] (an
+/// ([settingsGroups]), [section] selected (none while the settings file
+/// shows, which is no page); a section in [connected] (an
 /// integration with an account that works) has a solid dot in the done
 /// color at its end.
 class SettingsNav extends StatelessWidget {
@@ -46,7 +47,7 @@ class SettingsNav extends StatelessWidget {
   /// The nav's width.
   static const width = 200.0;
 
-  final SettingsSection section;
+  final SettingsSection? section;
   final ValueChanged<SettingsSection> onPick;
   final Set<SettingsSection> connected;
 

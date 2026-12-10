@@ -5,7 +5,6 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_broken_notice.dart';
-import 'package:nushi/settings/settings_file_button.dart';
 import 'package:nushi/settings/settings_fonts.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/terminals/terminal_find.dart' show terminalStyle;
@@ -47,7 +46,6 @@ class _TerminalSectionState extends State<TerminalSection> {
       listenable: Listenable.merge([terminalFont, terminalFontSize]),
       builder: (context, _) => SettingsPage(
         title: 'Terminal',
-        actions: [if (widget.daemon case final d?) SettingsFileButton(d)],
         children: [
           if (widget.daemon case final d?) SettingsBrokenNotice(d),
           SettingsGroup(

@@ -359,7 +359,6 @@ void main() {
       );
     final d = await fake.connect(tester);
     await pumpSettings(tester, d, SettingsSection.general);
-    expect(find.byKey(const ValueKey('settings-file-open-in')), findsOneWidget);
     expect(jsonToggle, findsNothing);
     d.openSettings(json: true);
     await tester.pumpAndSettle();

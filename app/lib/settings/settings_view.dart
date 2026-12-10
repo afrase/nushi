@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:nushi/agents/agents_page.dart';
 import 'package:nushi/agents/mcp/mcp.dart';
@@ -17,8 +18,9 @@ import 'package:nushi/settings/logs_section.dart';
 import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/settings_appearance.dart';
 import 'package:nushi/settings/settings_broken_notice.dart';
-import 'package:nushi/settings/settings_file_button.dart';
+import 'package:nushi/settings/settings_corner.dart';
 import 'package:nushi/settings/settings_general.dart';
+import 'package:nushi/settings/settings_json_toggle.dart';
 import 'package:nushi/settings/settings_json_view.dart';
 import 'package:nushi/settings/settings_nav.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -64,17 +66,46 @@ class _SettingsViewState extends State<SettingsView> {
     if (jiraConnectedKnown) _connected.add(.jira);
   }
 
+  /// What Edit as JSON shows, as last built: whether it's there, and
+  /// Unsaved before it.
+  (bool, bool) _corner = (false, false);
+
+  (bool, bool) get _cornerNow =>
+      (SettingsJsonToggle.shows(daemon), daemon.settingsFile.json.unsaved);
+
   @override
   void initState() {
     super.initState();
     _settings = DaemonSettings(daemon);
     _knownConnected();
+    _corner = _cornerNow;
+    if (!daemon.remote) {
+      daemon.settingsFile.addListener(_heard);
+      daemon.settingsFile.json.addListener(_heard);
+    }
   }
 
   @override
   void dispose() {
+    if (!daemon.remote) {
+      daemon.settingsFile.removeListener(_heard);
+      daemon.settingsFile.json.removeListener(_heard);
+    }
     _settings.dispose();
     super.dispose();
+  }
+
+  /// Builds Settings again when Edit as JSON comes or goes, or Unsaved
+  /// before it: after the frame when heard while one is built (the file's
+  /// view reads the file as it's made).
+  void _heard() {
+    if (!mounted || _cornerNow == _corner) return;
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _heard());
+      return;
+    }
+    setState(() => _corner = _cornerNow);
   }
 
   /// The folder MCP servers and Skills show when none was picked.
@@ -118,7 +149,6 @@ class _SettingsViewState extends State<SettingsView> {
     ),
     SettingsSection.github => SettingsPage(
       title: s.title,
-      actions: [SettingsFileButton(daemon)],
       children: [
         SettingsBrokenNotice(daemon),
         GitHubPage(
@@ -140,11 +170,17 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   Widget build(BuildContext context) {
     final section = daemon.settingsOpen?.section ?? daemon.lastSettings;
+    final json = _json;
+    _corner = _cornerNow;
+    final corner = _corner.$1
+        ? SettingsJsonToggle.about(unsaved: !json && _corner.$2)
+        : 0.0;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SettingsNav(
-          section: section,
+          // The file's view is no page: none is picked while it shows.
+          section: json ? null : section,
           connected: _connected,
           onPick: (s) =>
               daemon.leaveSettings(() => daemon.openSettings(section: s)),
@@ -153,25 +189,37 @@ class _SettingsViewState extends State<SettingsView> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: _json
-                    ? SettingsJsonView(
-                        key: const ValueKey('settings-json'),
-                        daemon: daemon,
-                      )
-                    : KeyedSubtree(
-                        key: ValueKey(section),
-                        child: _page(section),
-                      ),
+                child: SettingsCorner(
+                  room: SettingsJsonToggle(daemon, json: json, ghost: true),
+                  about: corner,
+                  child: json
+                      ? SettingsJsonView(
+                          key: const ValueKey('settings-json'),
+                          daemon: daemon,
+                        )
+                      : KeyedSubtree(
+                          key: ValueKey(section),
+                          child: _page(section),
+                        ),
+                ),
               ),
-              // One title: Close sits in the page's corner, not on a bar of
-              // its own over the page's title.
+              // One title: Close sits at the end of the page's title line,
+              // not on a bar of its own over it; Edit as JSON before it, the
+              // same on every page.
               Positioned(
-                top: SettingsPage.closeInset,
+                top: SettingsPage.titleTop,
                 right: SettingsPage.closeInset,
-                child: IconTap(
-                  Icons.close,
-                  tooltip: withKey('Close', 'Esc'),
-                  onTap: daemon.closeSettings,
+                height: SettingsPage.titleHeight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SettingsJsonToggle(daemon, json: json),
+                    IconTap(
+                      Icons.close,
+                      tooltip: withKey('Close', 'Esc'),
+                      onTap: daemon.closeSettings,
+                    ),
+                  ],
                 ),
               ),
             ],
