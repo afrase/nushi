@@ -738,27 +738,36 @@ void main() {
     });
   }
 
-  testWidgets("a busy segment shows a spinner in its label's place, its "
-      'width kept and its name still read', (tester) async {
+  testWidgets('a waiting segment keeps its label, muted, with its mark '
+      "after it, and a busy one a spinner in the mark's place, its width "
+      'kept; a press still reports', (tester) async {
+    final pressed = <int>[];
     Widget segments({int? busy}) => themed(
       Center(
         child: Segmented(
           key: const ValueKey('segments'),
           value: 1,
           segments: const [(1, 'Settings'), (2, 'JSON')],
+          waits: const {2: Icons.restart_alt},
           busy: busy,
-          onChanged: (_) {},
+          onChanged: pressed.add,
         ),
       ),
     );
     await tester.pumpWidget(segments());
     final at = tester.getRect(find.byKey(const ValueKey('segments')));
+    expect(find.byIcon(Icons.restart_alt), findsOne);
     expect(find.byType(Spinner), findsNothing);
+    final t = NushiTheme.of(tester.element(find.text('JSON'))).t;
+    expect(tester.widget<Text>(find.text('JSON')).style?.color, t.textMuted);
+    expect(tester.widget<Text>(find.text('Settings')).style?.color, t.text);
+    await tester.tap(find.text('JSON'));
+    expect(pressed, [2]);
     await tester.pumpWidget(segments(busy: 2));
     await tester.pump();
     expect(find.byType(Spinner), findsOne);
-    expect(find.text('JSON'), findsNothing);
-    expect(find.bySemanticsLabel('JSON'), findsOne);
+    expect(find.byIcon(Icons.restart_alt), findsNothing);
+    expect(find.text('JSON'), findsOne);
     expect(tester.getRect(find.byKey(const ValueKey('segments'))), at);
   });
 }

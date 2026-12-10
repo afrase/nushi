@@ -19,6 +19,7 @@ class Segmented<T> extends StatelessWidget {
     this.onCard = false,
     this.tooltip,
     this.badges = const {},
+    this.waits = const {},
     this.busy,
   });
 
@@ -33,15 +34,21 @@ class Segmented<T> extends StatelessWidget {
   /// small pill in the accent.
   final Map<T, String> badges;
 
-  /// A segment whose pick waits on work started elsewhere (Settings' JSON
-  /// while the daemon restarts): a small spinner in its label's place, the
-  /// label's room kept, so nothing moves.
+  /// Segments that can't be shown yet, each with the icon after its label
+  /// that says what they wait on (Settings' JSON with an older daemon: a
+  /// restart, in `needs`): the label muted, the icon in full. A press
+  /// still calls [onChanged], for what holds it to say why.
+  final Map<T, IconData> waits;
+
+  /// One of [waits] whose wait is under way (the daemon restarting): a
+  /// spinner in its icon's place, as big, so nothing moves.
   final T? busy;
 
   /// The track's padding around its segments.
   static const pad = 3.0;
 
-  /// How wide one of [labels], without badges, sets where [context] is, at
+  /// How wide one of [labels], without badges or waits, sets where
+  /// [context] is, at
   /// [size] (its place's without one): each label as wide as it sets
   /// semibold, as [build] keeps it.
   static double widthOf(
@@ -145,27 +152,27 @@ class Segmented<T> extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (busy != null && v == busy)
-                              Semantics(
-                                label: text,
-                                child: SizedBox.square(
-                                  dimension: size,
-                                  child: Spinner(
-                                    color: picked ? t.text : t.textSecondary,
-                                  ),
-                                ),
-                              )
-                            else
-                              Text(
-                                text,
-                                style: theme.ui(
-                                  picked ? t.text : t.textSecondary,
-                                  size: size,
-                                  weight: picked ? FontWeight.w600 : null,
-                                ),
+                            Text(
+                              text,
+                              style: theme.ui(
+                                waits.containsKey(v)
+                                    ? t.textMuted
+                                    : picked
+                                    ? t.text
+                                    : t.textSecondary,
+                                size: size,
+                                weight: picked ? FontWeight.w600 : null,
                               ),
+                            ),
                           ],
                         ),
+                        if (waits[v] case final icon?)
+                          SizedBox.square(
+                            dimension: size + 1,
+                            child: v == busy
+                                ? Spinner(color: t.needs)
+                                : Icon(icon, size: size + 1, color: t.needs),
+                          ),
                         if (badges[v] case final count?)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6),

@@ -19,10 +19,11 @@ import 'package:nushi/theme/theme.dart';
 ///
 /// With a daemon before the file's text calls (an update waiting for the
 /// daemon's restart, which comes once the chats are idle), or one that
-/// doesn't answer, it is there all the same, faded: a press on either
-/// segment says why, and for an older daemon offers the update bar's
-/// Restart now, the same restart that asks before it stops anything. A
-/// spinner takes JSON's place while the daemon restarts.
+/// doesn't answer, it is there all the same: Settings as ever, JSON
+/// muted with a restart mark (or a warning one) after it. A press on JSON
+/// says why, and for an older daemon offers the update bar's Restart now,
+/// the same restart that asks before it stops anything. A spinner takes
+/// the mark's place while the daemon restarts.
 ///
 /// With [ghost] it is a copy that only keeps its room in a page's title
 /// (`SettingsCorner`): no keys, nothing pressed.
@@ -40,9 +41,12 @@ class SettingsJsonToggle extends StatelessWidget {
   static const gap = 8.0;
 
   /// About its width with the gap, for a page deciding whether its title's
-  /// actions fit beside it (`SettingsPage`); [unsaved] with Unsaved too.
-  /// Measured: the segments 126 wide and Unsaved 85, each with an 8 gap.
-  static double about({required bool unsaved}) => unsaved ? 227 : 134;
+  /// actions fit beside it (`SettingsPage`); [unsaved] with Unsaved too,
+  /// [off] while it doesn't work (JSON's mark after it). Measured: the
+  /// segments 126 wide (145 with the mark) and Unsaved 85, each with an 8
+  /// gap.
+  static double about({required bool unsaved, bool off = false}) =>
+      off ? 153 : (unsaved ? 227 : 134);
 
   /// Whether it shows for [daemon] now: on the Mac, once a daemon answered.
   static bool shows(Daemon daemon) => !daemon.remote && daemon.daemonApi > 0;
@@ -96,42 +100,46 @@ class SettingsJsonToggle extends StatelessWidget {
     );
   }
 
-  /// Faded, with why it can't open the file and the way out: a press on
-  /// either segment opens the menu that says so.
+  /// Settings as ever, JSON muted with a mark of what it waits on (a
+  /// restart, or the daemon's answer): a press on JSON opens the menu that
+  /// says why, ending under the segments' right edge, inside Settings.
   Widget _off(BuildContext context) {
     final old = older(daemon);
     final why = old
         ? "Restart Nushi's daemon to edit settings as JSON"
         : "Nushi's daemon isn't answering, so settings.json can't open";
-    Widget faded(OpenMenu? open) => Opacity(
-      opacity: 0.55,
-      child: Segmented<bool>(
-        key: ghost ? null : const ValueKey('settings-json-toggle'),
-        value: false,
-        segments: _segments,
-        tooltip: (_) => why,
-        // The restart Restart now started: JSON's on its way.
-        busy: daemon.restarting ? true : null,
-        onChanged: (_) => open?.call(),
-      ),
+    Widget segments(OpenMenu? open) => Segmented<bool>(
+      key: ghost ? null : const ValueKey('settings-json-toggle'),
+      value: false,
+      segments: _segments,
+      tooltip: (file) => file ? why : 'Settings as rows',
+      waits: {true: old ? Icons.restart_alt : Icons.error_outline},
+      // The restart Restart now started: JSON's on its way.
+      busy: daemon.restarting ? true : null,
+      onChanged: (file) {
+        if (file) open?.call();
+      },
     );
     return Padding(
       padding: const EdgeInsets.only(right: gap),
       child: ghost
-          ? faded(null)
-          : Menu(
-              entries: [
-                MenuEntry.row((_) => _Why('$why.')),
-                if (old && daemon.updatesWhenIdle) const MenuEntry.row(_waits),
-                if (old && native.install.restartsDaemon)
-                  MenuEntry(
-                    'Restart now',
-                    icon: Icons.restart_alt,
-                    running: '',
-                    onPick: () => restartDaemonAsking(context, daemon),
-                  ),
-              ],
-              builder: (context, open) => faded(open),
+          ? segments(null)
+          : TrailingMenus(
+              child: Menu(
+                entries: [
+                  MenuEntry.row((_) => _Why('$why.')),
+                  if (old && daemon.updatesWhenIdle)
+                    const MenuEntry.row(_waits),
+                  if (old && native.install.restartsDaemon)
+                    MenuEntry(
+                      'Restart now',
+                      icon: Icons.restart_alt,
+                      running: '',
+                      onPick: () => restartDaemonAsking(context, daemon),
+                    ),
+                ],
+                builder: (context, open) => segments(open),
+              ),
             ),
     );
   }

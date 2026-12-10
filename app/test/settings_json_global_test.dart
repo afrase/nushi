@@ -1,9 +1,9 @@
 // Settings' one Settings and JSON (ADR 0166): beside Close on every page,
-// at one place at any width, still as it's pressed; faded with a daemon
-// before the file's text calls; and working once an older daemon's update
-// links, the app's preferences moved into the file. The rows and the
-// JSON view end under the segments' right edge. Renders at 1700, 1100
-// and 720
+// at one place at any width, still as it's pressed; JSON muted with a
+// restart mark with a daemon before the file's text calls; and working
+// once an older daemon's update links, the app's preferences moved into
+// the file. The rows and the JSON view end under the segments' right
+// edge. Renders at 1700, 1100 and 720
 // (`make renders TEST=test/settings_json_global_test.dart`).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
@@ -140,14 +140,23 @@ void main() {
         ..openSettings(section: SettingsSection.general);
       await tester.pumpWidget(NushiApp(daemon: d));
       await tester.pumpAndSettle();
-      expect(tester.getRect(jsonToggle), at, reason: 'in its place');
+      // In its place: its right edge and its line kept, JSON's restart
+      // mark adding to its left.
+      final off = tester.getRect(jsonToggle);
+      expect((off.right, off.top, off.bottom), (at.right, at.top, at.bottom));
+      // Settings as ever; JSON muted, with a restart mark after it.
+      final segments = tester.widget<Segmented<bool>>(jsonToggle);
+      expect(segments.value, isFalse);
+      expect(segments.waits, {true: Icons.restart_alt});
       expect(
-        find.ancestor(of: jsonToggle, matching: find.byType(Opacity)),
-        findsWidgets,
-        reason: 'faded',
+        find.descendant(
+          of: jsonToggle,
+          matching: find.byIcon(Icons.restart_alt),
+        ),
+        findsOne,
       );
       for (final r in _pageInk(tester)) {
-        expect(r.overlaps(at), isFalse, reason: '$r');
+        expect(r.overlaps(off), isFalse, reason: '$r');
       }
       await render(tester, find.byType(NushiApp), 'settings_global_older_$w');
 
@@ -163,6 +172,17 @@ void main() {
         findsWidgets,
       );
       expectTextInside(tester, size.width);
+      // Under the segments, ending under their right edge: inside Settings.
+      final menu = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Restart now').last,
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(menu.right, lessThanOrEqualTo(tester.getRect(jsonToggle).right));
+      expect(menu.right, lessThanOrEqualTo(tester.getRect(_modal).right));
       await render(
         tester,
         find.byType(NushiApp),
@@ -230,8 +250,8 @@ void main() {
     );
     expect(settingsMoved.value, isTrue);
     expect(
-      find.ancestor(of: jsonToggle, matching: find.byType(Opacity)),
-      findsNothing,
+      tester.widget<Segmented<bool>>(jsonToggle).waits,
+      isEmpty,
       reason: 'it works now',
     );
     await openJson(tester);

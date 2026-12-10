@@ -180,7 +180,10 @@ class _SettingsViewState extends State<SettingsView> {
     final json = _json;
     _corner = _cornerNow;
     final corner = _corner.$1
-        ? SettingsJsonToggle.about(unsaved: !json && _corner.$3)
+        ? SettingsJsonToggle.about(
+            unsaved: !json && _corner.$3,
+            off: !_corner.$2,
+          )
         : 0.0;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
