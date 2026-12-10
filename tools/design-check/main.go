@@ -21,8 +21,9 @@
 // folders (BusyWords, BusySpinner or a control's busy look instead), and
 // a view's own spinner (BusySpinner, BusyWords) in a file whose Button has
 // running words (runningLabel:), a second moving cue for its wait, and a
-// BusyWords with no words, a spinner standing in for content (Skeleton
-// instead).
+// spinner standing in for content (Skeleton instead): a BusyWords with no
+// words, or a BusySpinner or PhoneSpinner a build returns whole or
+// centres alone.
 //
 // The controls' and the theme's own files make the pieces, so they're
 // left out: the controls' files but for durations, corners, the type
@@ -205,6 +206,7 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 	var cues []int                                          // the lines of the view's own wait cues, unmarked
 	pressOK := filepath.Base(path) == "controls_press.dart" // it makes the press path
 	marked, cornerMarked := false, false                    // the line above is a marker alone
+	centred := false                                        // the line above ended in Center(
 	for i, line := range strings.Split(string(b), "\n") {
 		trimmed := strings.TrimSpace(line)
 		above, cornerAbove := marked, cornerMarked
@@ -217,6 +219,8 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 		if at := strings.Index(code, " // "); at >= 0 && !inString(code, at) {
 			code = code[:at]
 		}
+		after := centred
+		centred = endsCentre(code)
 		sizes := call.sizes(code) // a marked line's brackets still count
 		isMarked := above || strings.Contains(line, marker)
 		for _, at := range taps.pressLines(code, i+1, isMarked) {
@@ -238,7 +242,7 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 		for _, what := range onLine(code, filepath.Base(path), controls, cornerOK) {
 			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: what})
 		}
-		for _, what := range offLine(code, path, kit, seps[i+1], sizes) {
+		for _, what := range offLine(code, path, kit, after, seps[i+1], sizes) {
 			uses = append(uses, dartcheck.Use{Path: path, Line: i + 1, What: what})
 		}
 	}
@@ -251,14 +255,15 @@ func inFile(path string, controls, kit bool) ([]dartcheck.Use, error) {
 }
 
 // offLine lists what one unmarked line breaks apart from [rules]: a raw
-// Spinner outside the kit, a BusyWords with no words, a separator
-// ([sep]), a size off the scale.
-func offLine(code, path string, kit, sep bool, sizes []string) []string {
+// Spinner outside the kit, a spinner standing in for content ([bare];
+// [centred], the line above ended in Center(), a separator ([sep]), a
+// size off the scale.
+func offLine(code, path string, kit, centred, sep bool, sizes []string) []string {
 	var found []string
 	if !kit && spinnerCall.MatchString(code) {
 		found = append(found, rawSpinner)
 	}
-	if bareWords.MatchString(code) {
+	if bare(code, kit, centred) {
 		found = append(found, bareSpinner)
 	}
 	if sep {

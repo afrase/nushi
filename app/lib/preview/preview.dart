@@ -295,6 +295,7 @@ Widget? previewStatus(
   if (watch.error.isNotEmpty) return PreviewNote(watch.error);
   if (f == null) {
     return Center(
+      // design: a leftover for its own skeleton (ADR 0167)
       child: BusySpinner(size: 16, color: NushiTheme.of(context).t.accent),
     );
   }

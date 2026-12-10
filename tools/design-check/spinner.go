@@ -45,10 +45,37 @@ var (
 
 // bareSpinner is the bare-spinner rule's verdict (docs/design.md's
 // Content on its way is its shape): a spinner with no words standing in
-// for what a view will show says only that something runs; skeletons
-// shaped like what comes say what and where, and keep its room.
+// for what a view will show (a BusyWords with none, a spinner a build
+// returns or centres alone) says only that something runs; skeletons
+// shaped like what comes say what and where, and keep its room. A
+// spinner in an icon's place or a press's own room is neither.
 const bareSpinner = "a spinner with no words standing in for content: Skeleton in a Shimmer (skeleton.dart), " +
-	"shaped like what comes"
+	"shaped like what comes (a press's own wait or a listed leftover takes // design: <why>)"
 
-// bareWords finds BusyWords given no words, a spinner alone.
-var bareWords = regexp.MustCompile(`\bBusyWords(?:\.later)?\(\s*(?:''|"")`)
+var (
+	// bareWords finds BusyWords given no words, a spinner alone.
+	bareWords = regexp.MustCompile(`\bBusyWords(?:\.later)?\(\s*(?:''|"")`)
+	// standIn finds a spinner that is all a build shows: returned whole
+	// (the Worktrees row's oval, 2026-12-10), or centred alone in its room.
+	standIn = regexp.MustCompile(`\breturn\s+(?:const\s+)?(?:BusySpinner|PhoneSpinner)\(|` +
+		`\bCenter\(\s*child:\s*(?:const\s+)?(?:BusySpinner|PhoneSpinner)\(`)
+	// centredChild finds a spinner as the child of a Center( that ended the
+	// line above.
+	centredChild = regexp.MustCompile(`^\s*child:\s*(?:const\s+)?(?:BusySpinner|PhoneSpinner)\(`)
+)
+
+// bare says whether a line of code outside the kit (or in it, for a
+// BusyWords with no words) stands a spinner in for content; [centred],
+// whether the line above ended in Center(.
+func bare(code string, kit, centred bool) bool {
+	if bareWords.MatchString(code) {
+		return true
+	}
+	return !kit && (standIn.MatchString(code) || centred && centredChild.MatchString(code))
+}
+
+// endsCentre says whether a line of code ends in Center(, its child on
+// the next.
+func endsCentre(code string) bool {
+	return strings.HasSuffix(strings.TrimSpace(code), "Center(")
+}

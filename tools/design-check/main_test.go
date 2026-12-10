@@ -128,8 +128,16 @@ func TestCheck(t *testing.T) {
 		// A spinner with no words standing in for content (docs/design.md's
 		// Content on its way is its shape), later or not, either quote; words,
 		// a comment and a marked one pass.
+		// So is one a build returns whole (the Worktrees row's oval,
+		// 2026-12-10) or centres alone, on one line or two; one in an
+		// icon's place, a lead, a builder's result and the controls' folder
+		// pass.
 		"bare.dart": "child: BusyWords('', size: 13),\nBusyWords.later(\"\")\nconst BusyWords('Checking…'),\n" +
-			"// BusyWords('') in a comment\nBusyWords(''), // design: x\n",
+			"// BusyWords('') in a comment\nBusyWords(''), // design: x\n" +
+			"if (s == null) return const BusySpinner(size: 10.5);\nreturn Center(\n  child: BusySpinner(size: 16, color: c),\n);\n" +
+			"child: Center(child: PhoneSpinner()),\nlead: const BusySpinner(),\n(size, color) => BusySpinner(size: size),\n" +
+			"child: Center(child: BusySpinner()), // design: a press's own wait\n",
+		"controls/menu.dart":     "MenuEntry(label, mark: const Center(child: BusySpinner()));\n",
 		"quiet.dart":             "const BusyWords('Reading…'),\nButton(label: 'Refresh', onPressed: f),\n",
 		"controls/ask.dart":      "Button(label: a, runningLabel: r),\nBusySpinner(),\n",
 		"controls/loading.dart":  "child: Spinner(color: c),\n",
@@ -176,8 +184,11 @@ func TestCheck(t *testing.T) {
 	)
 	cornerAt := func(at string) string { return at + ": " + corner }
 	want := []string{
+		"bare.dart:10: " + bareSpinner, // sorted as text
 		"bare.dart:1: " + bareSpinner,
 		"bare.dart:2: " + bareSpinner,
+		"bare.dart:6: " + bareSpinner,
+		"bare.dart:8: " + bareSpinner,
 		"button.dart:1: " + button,
 		"button.dart:2: " + button,
 		"color.dart:1: " + raw,

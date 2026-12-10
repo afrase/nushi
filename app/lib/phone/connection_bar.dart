@@ -101,6 +101,7 @@ class ConnectionBar extends StatelessWidget {
                           const SizedBox(
                             width: touch * 2,
                             height: touch,
+                            // design: Try again's own wait, in its room
                             child: Center(child: PhoneSpinner()),
                           )
                         else
