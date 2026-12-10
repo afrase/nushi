@@ -147,7 +147,7 @@ class _Loading extends StatelessWidget {
   Widget build(BuildContext context) => Shimmer(
     child: Column(
       children: [
-        for (final name in const [0.55, 0.4])
+        for (final (name, state) in const [(0.55, 56.0), (0.4, 64.0)])
           Padding(
             padding: const EdgeInsets.symmetric(vertical: _rowGap),
             child: Row(
@@ -163,7 +163,7 @@ class _Loading extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Expanded(child: Skeleton.line(size: 12, widthFactor: name)),
-                const Skeleton.line(size: 12, width: 56),
+                Skeleton.line(size: 12, width: state),
                 if (switches) ...[
                   const SizedBox(width: 8),
                   Skeleton.block(

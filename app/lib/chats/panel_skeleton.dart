@@ -26,7 +26,8 @@ class PanelRowsLoading extends StatelessWidget {
               // Labels of a couple of widths, as "Uncommitted" and "Files".
               Skeleton.line(width: const [76.0, 40.0][i % 2]),
               const Spacer(),
-              const Skeleton.line(width: 48),
+              // Values too: line counts, then a number of files.
+              Skeleton.line(width: const [48.0, 28.0][i % 2]),
             ],
           ),
       ],

@@ -172,10 +172,12 @@ void main() {
       find.descendant(of: _widget, matching: find.byType(Spinner)),
       findsNothing,
     );
-    // Its own width, at the row's start: not stretched.
+    // Its own width, at the row's start: not stretched; and rows' differ,
+    // as their counts will.
     final first = tester.getRect(skeletons.first);
-    expect(first.width, 96);
+    expect(first.width, inInclusiveRange(64, 112));
     expect(first.left, tester.getRect(_in('parser-rewrite')).left);
+    expect({for (final e in skeletons.evaluate()) e.size!.width}, hasLength(3));
     final height = tester.getSize(_widget).height;
     final name = tester.getRect(_in('cache-layer'));
     final line = tester.getRect(skeletons.last);

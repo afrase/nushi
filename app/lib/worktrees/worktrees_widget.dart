@@ -190,6 +190,7 @@ class _WorktreeRowState extends State<_WorktreeRow> {
                   builder: (context, _) => _Work(
                     widget.chat.related.stats(_key),
                     gone: w.state != 'present',
+                    loading: _workSkeleton(worktreeName(w)),
                   ),
                 ),
               ),
@@ -227,15 +228,24 @@ Widget worktreeMark(Item? run, {required bool gone}) {
   );
 }
 
+/// The width of the skeleton of the work line of the worktree [name]:
+/// rows' counts differ, so do their skeletons, each from its name's
+/// length, so it keeps to its row.
+double _workSkeleton(String name) =>
+    (48 + 4.0 * name.characters.length).clamp(64, 112);
+
 /// "+12 −3, 4 files, 2 ahead", or that its commits are gone; a line's
 /// skeleton of its own height before the stats are in. A [gone]
 /// worktree's is all in muted ink, its counts too: nothing on its row
 /// reads as live work.
 class _Work extends StatelessWidget {
-  const new(this.stats, {required this.gone});
+  const new(this.stats, {required this.gone, this.loading = 96});
 
   final RelatedWorktreeStats? stats;
   final bool gone;
+
+  /// The skeleton's width.
+  final double loading;
 
   @override
   Widget build(BuildContext context) {
@@ -245,10 +255,10 @@ class _Work extends StatelessWidget {
     // A line's skeleton in the counts' room while git counts them, as
     // tall as the counts' line, so they take its place without a move.
     if (s == null) {
-      return const Align(
+      return Align(
         alignment: AlignmentDirectional.centerStart,
         heightFactor: 1,
-        child: Shimmer(child: Skeleton.line(size: 11.5, width: 96)),
+        child: Shimmer(child: Skeleton.line(size: 11.5, width: loading)),
       );
     }
     if (s.commitsGone) return Text('Commits gone', style: muted);
