@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/details_panel.dart';
+import 'package:nushi/chats/panel_skeleton.dart';
 import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart' show NushiApp;
 import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -85,6 +90,66 @@ void main() {
     await tester.pump(Waits.slow);
     await tester.pump(Motion.quick);
     expect(_shown(tester), 1);
+    await closeView(tester, d);
+  });
+
+  testWidgets('past the wait, a folder still being read shows its two '
+      'Changes rows as skeletons, which its rows replace in place', (
+    tester,
+  ) async {
+    final status = Completer<Object>();
+    final fake = FakeDaemon([Chat(id: 'c', agent: 'claude', folder: '/x')])
+      ..answer = (input) => switch (input) {
+        GetFolderStatusRequest() => status.future,
+        _ => null,
+      };
+    final d = await fake.connect(tester);
+    final chat = ChatState('c', '/x')..loaded = true;
+    await tester.pumpWidget(
+      themed(DetailsPanel(chat: chat, daemon: d, onChanges: () {})),
+    );
+    await tester.pump(Waits.slow);
+    await tester.pump(Motion.standard);
+    final changes = find.ancestor(
+      of: find.text('Changes'),
+      matching: find.byType(PanelWidget),
+    );
+    final loading = find.descendant(
+      of: changes,
+      matching: find.byType(PanelRowsLoading),
+    );
+    expect(loading, findsOneWidget);
+    expect(
+      find.descendant(of: loading, matching: find.byType(Skeleton)),
+      findsNWidgets(4),
+    );
+    expect(
+      find.descendant(of: changes, matching: find.byType(Spinner)),
+      findsNothing,
+    );
+    final height = tester.getSize(changes).height;
+    // Within the widget: the Environment widget above may gain the
+    // branch's row as the status comes.
+    final first = tester
+        .getRect(
+          find.descendant(of: loading, matching: find.byType(Skeleton)).first,
+        )
+        .shift(-tester.getTopLeft(changes));
+    status.complete(
+      GetFolderStatusResponse(git: true, branch: 'main', files: 2, added: 9),
+    );
+    await tester.pumpAndSettle();
+    expect(loading, findsNothing);
+    expect(tester.getSize(changes).height, height);
+    final label = tester
+        .getRect(
+          find.descendant(of: changes, matching: find.text('Uncommitted')),
+        )
+        .shift(-tester.getTopLeft(changes));
+    expect(
+      (label.left, label.top, label.height),
+      (first.left, first.top, first.height),
+    );
     await closeView(tester, d);
   });
 

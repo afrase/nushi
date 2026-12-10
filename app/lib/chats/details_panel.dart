@@ -7,6 +7,7 @@ import 'package:nushi/chats/artifacts_widget.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart';
 import 'package:nushi/chats/context_report.dart';
+import 'package:nushi/chats/panel_skeleton.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/loading.dart';
@@ -516,14 +517,9 @@ class _ChatDetailsState extends State<_ChatDetails> {
             if (error != null)
               (null, error)
             else if (status == null)
-              // A spinner in the line's room, where the changes will be.
-              (
-                null,
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: BusyWords('', size: 13),
-                ),
-              )
+              // The two rows to come as skeletons, shown at once: the
+              // panel has waited already (Waits.slow).
+              (null, const PanelRowsLoading(2, later: false))
             else if (!status.git)
               (
                 null,
