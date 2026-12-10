@@ -348,10 +348,25 @@ void main() {
     );
     // Logs & advanced is set apart from Remote access, under no heading.
     expect(words.last.$1 - words[words.length - 2].$1, greaterThan(40));
-    // One title in the modal, the nav's: no bar of its own over the page.
+    // One title in the modal, the nav's: no bar of its own over the page
+    // (the other Settings is the corner's segment, beside JSON).
+    expect(
+      find.descendant(
+        of: find.byType(SettingsNav),
+        matching: find.text('Settings'),
+      ),
+      findsOne,
+    );
     expect(
       find.descendant(
         of: find.byType(SettingsView),
+        matching: find.text('Settings'),
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('settings-json-toggle')),
         matching: find.text('Settings'),
       ),
       findsOne,

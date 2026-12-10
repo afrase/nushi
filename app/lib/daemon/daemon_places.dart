@@ -107,9 +107,9 @@ extension DaemonPlaces on Daemon {
   });
 
   /// Does [then], a move of the user's away from the settings file's view
-  /// (Settings shut, another section, Show rows), once [settingsLeave]
-  /// says it may: it asks about unsaved edits (Save, Discard, Cancel).
-  /// At once when nothing asks.
+  /// (Settings shut, another section, the Settings segment), once
+  /// [settingsLeave] says it may: it asks about unsaved edits (Save,
+  /// Discard, Cancel). At once when nothing asks.
   void leaveSettings(VoidCallback then) {
     final ask = settingsLeave;
     if (ask == null || settingsOpen?.json != true) {

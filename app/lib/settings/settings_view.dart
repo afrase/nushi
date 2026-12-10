@@ -66,8 +66,8 @@ class _SettingsViewState extends State<SettingsView> {
     if (jiraConnectedKnown) _connected.add(.jira);
   }
 
-  /// What Edit as JSON shows, as last built: whether it's there, whether
-  /// it works, Unsaved before it, and the daemon restarting.
+  /// What Settings and JSON show, as last built: whether they're there,
+  /// whether they work, Unsaved before them, and the daemon restarting.
   (bool, bool, bool, bool) _corner = (false, false, false, false);
 
   (bool, bool, bool, bool) get _cornerNow => (
@@ -101,8 +101,8 @@ class _SettingsViewState extends State<SettingsView> {
     super.dispose();
   }
 
-  /// Builds Settings again when Edit as JSON comes, goes or starts to
-  /// work, Unsaved before it, or the daemon's restart: after the frame
+  /// Builds Settings again when Settings and JSON come, go or start to
+  /// work, Unsaved before them, or the daemon's restart: after the frame
   /// when heard while one is built (the file's view reads the file as
   /// it's made).
   void _heard() {
@@ -167,8 +167,8 @@ class _SettingsViewState extends State<SettingsView> {
     SettingsSection.logs => LogsSection(daemon: daemon, settings: _settings),
   };
 
-  /// Whether the settings file shows in place of the rows (Edit as
-  /// JSON): only with a daemon that has its text.
+  /// Whether the settings file shows in place of the rows (the JSON
+  /// segment): only with a daemon that has its text.
   bool get _json =>
       (daemon.settingsOpen?.json ?? false) &&
       !daemon.remote &&
@@ -211,8 +211,8 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
               // One title: Close sits at the end of the page's title line,
-              // not on a bar of its own over it; Edit as JSON before it, the
-              // same on every page.
+              // not on a bar of its own over it; Settings and JSON before it,
+              // the same on every page.
               Positioned(
                 top: SettingsPage.titleTop,
                 right: SettingsPage.closeInset,

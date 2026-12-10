@@ -15,10 +15,10 @@ import 'package:nushi/theme/theme.dart';
 enum _Leave { saved, discard }
 
 /// Asks, while [json] has unsaved edits, whether to save them before the
-/// view is left (Settings shut, another section, Show rows) or the app
-/// quits ([quitting]), as VS Code asks as a changed editor closes: Save,
-/// Discard (the file as it is on disk taken back, unless quitting), or
-/// Cancel. Save runs in the dialog, its words saying so, and the dialog
+/// view is left (Settings shut, another section, the Settings segment) or
+/// the app quits ([quitting]), as VS Code asks as a changed editor closes:
+/// Save, Discard (the file as it is on disk taken back, unless quitting),
+/// or Cancel. Save runs in the dialog, its words saying so, and the dialog
 /// stays on a refusal, the toast saying why; with the file changed on
 /// disk it reads Overwrite with mine, as the bar's. True to go on: saved,
 /// or dropped. Asked once at a time: a quit while it asks (⌘Q over Esc's

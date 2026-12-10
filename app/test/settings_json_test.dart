@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/diff_box.dart';
-import 'package:nushi/controls/controls.dart' show Button;
+import 'package:nushi/controls/controls.dart' show Button, Segmented;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -26,8 +26,8 @@ import 'shown_source.dart' show flushWork;
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('Edit as JSON opens the file in Settings, the button staying '
-      'put as Show rows; ⌘S saves it whole and it applies at once', (
+  testWidgets('JSON opens the file in Settings, Settings and JSON staying '
+      'put, JSON picked; ⌘S saves it whole and it applies at once', (
     tester,
   ) async {
     final fake = fakeWithSize();
@@ -35,7 +35,7 @@ void main() {
     final at = tester.getRect(jsonToggle);
     await openJson(tester);
     expect(find.text('settings.json'), findsWidgets);
-    expect(find.text('Show rows'), findsOneWidget);
+    expect(tester.widget<Segmented<bool>>(jsonToggle).value, isTrue);
     expect(tester.getRect(jsonToggle), at, reason: "a toggle doesn't move");
     expect(jsonText(d), '// mine\n{\n  "terminal.fontSize": 13\n}\n');
     expect(jsonUnsaved, findsNothing);
@@ -52,9 +52,10 @@ void main() {
     expect(jsonUnsaved, findsNothing);
     expect(enterStartsLine.value, isTrue, reason: 'applied at once');
 
-    await tester.tap(jsonToggle);
+    await tester.tap(rowsPick);
     await tester.pumpAndSettle();
-    expect(find.text('Edit as JSON'), findsOneWidget);
+    expect(tester.widget<Segmented<bool>>(jsonToggle).value, isFalse);
+    expect(find.byType(SettingsJsonView), findsNothing);
     expect(tester.getRect(jsonToggle), at);
     await closeView(tester, d);
   }, variant: onMac);
@@ -213,7 +214,7 @@ void main() {
 
     await openJson(tester);
     await typeInJson(tester, d, 2, '"chats.checkSpelling": false, ');
-    await tester.tap(jsonToggle);
+    await tester.tap(rowsPick);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-json-discard')));
     await tester.pumpAndSettle();
@@ -301,7 +302,7 @@ void main() {
     await typeInJson(tester, d, 1, ' ', column: 0);
     await tester.tap(jsonSave);
     await tester.pumpAndSettle();
-    await tester.tap(jsonToggle);
+    await tester.tap(rowsPick);
     await tester.pumpAndSettle();
     expect(find.byKey(notice), findsNothing);
     await closeView(tester, d);
@@ -347,8 +348,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets("a daemon before the text calls: Edit as JSON doesn't open "
-      'the view', (tester) async {
+  testWidgets("a daemon before the text calls: JSON doesn't open the "
+      'view', (tester) async {
     settingsMoved.value = true;
     final fake = settingsFake()
       ..on(

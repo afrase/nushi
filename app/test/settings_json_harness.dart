@@ -1,5 +1,5 @@
 // What the JSON view's tests share (ADR 0166): the Mac app on a fake
-// with Settings open, the view opened by its button, typing into it.
+// with Settings open, the view opened by its segment, typing into it.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -29,14 +29,27 @@ Future<Daemon> jsonApp(
   return d;
 }
 
+/// Settings' Settings and JSON segments, beside Close.
 final Finder jsonToggle = find.byKey(const ValueKey('settings-json-toggle'));
+
+/// Its JSON segment, which shows the file.
+final Finder jsonPick = find.descendant(
+  of: jsonToggle,
+  matching: find.text('JSON'),
+);
+
+/// Its Settings segment, which shows the rows.
+final Finder rowsPick = find.descendant(
+  of: jsonToggle,
+  matching: find.text('Settings'),
+);
 final Finder jsonSave = find.byKey(const ValueKey('settings-json-save'));
 final Finder jsonUnsaved = find.byKey(const ValueKey('settings-json-unsaved'));
 final Finder jsonChanged = find.byKey(const ValueKey('settings-json-changed'));
 
-/// Opens the JSON view by its button, and lets its text in.
+/// Opens the JSON view by its segment, and lets its text in.
 Future<void> openJson(WidgetTester tester) async {
-  await tester.tap(jsonToggle);
+  await tester.tap(jsonPick);
   await tester.pumpAndSettle();
   await flushWork(tester);
 }

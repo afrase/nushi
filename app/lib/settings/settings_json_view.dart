@@ -143,6 +143,9 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
       bindings: {saveKey: _saveByKey},
       child: SettingsPage(
         title: 'settings.json',
+        // A code editor uses the width it has: the bar's Save and the
+        // editor's edge at the page's right gutter, no empty band.
+        wide: true,
         titleNote: switch ((unsaved, _json.missing)) {
           (true, _) => const NotePill(
             'Unsaved',

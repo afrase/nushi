@@ -9,9 +9,10 @@ import 'package:nushi/settings/settings_file.dart';
 /// Over the rows of each page the settings file keeps, while it doesn't
 /// read (ADR 0166): why, that the rows can't change until it's fixed
 /// (the daemon refuses a row's change, as VS Code refuses to write into
-/// a file with errors), and where to fix it: Edit as JSON, the file in
-/// Settings itself, or with a daemon before it your own editor; a file
-/// that can't be read at all, Show in Finder. Nothing while it reads.
+/// a file with errors), and where to fix it: Edit as JSON, which opens
+/// the file in Settings itself, or with a daemon before it your own
+/// editor; a file that can't be read at all, Show in Finder. Nothing while
+/// it reads.
 class SettingsBrokenNotice extends StatelessWidget {
   const new(this.daemon, {super.key});
 

@@ -64,6 +64,10 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 - **Open in…** (Your editor, Show in Finder) leaves the page titles for the file's view: an icon's menu beside Save in its bar, where the tabs, it and Save fit at 720 (its words don't). The editor's right-click menu no longer repeats its two items there. The broken and unreadable notices keep their Edit as JSON, Show in Finder and Open file.
 - While the file shows, the page list picks no page: the file is no page. A page picked there goes back to its rows, asking about unsaved edits as before; Show rows goes back to the page last shown. Keeping that page lit in a second tone was drawn too, and read as that page being open.
 
+## Amended 2026-12-10: Settings and JSON segments; the file's view as wide as the page
+- The corner's button becomes a `Segmented` of two, **Settings** and **JSON**, the one showing picked: "Show rows" read oddly, and a button that renames as it's pressed hides which view shows. Nothing renames or moves; JSON shows the file, Settings goes back to the page last shown (asking about unsaved edits). Unsaved sits before it as before. With a daemon before the text calls it is there, faded, and a press on either segment opens the same menu (why, Restart now); a spinner takes JSON's label's place while the daemon restarts, the one moving cue. The broken-file notice and toast keep their Edit as JSON: an action that opens the view, which reads right there.
+- The file's view is no longer held to the rows' 740-point column: its title, the tabs' bar with Open in… and Save, the editor and Problems run to the page's right gutter, as a code editor uses the width it has. In a wide window Save stopped well short of the corner's controls over it, with an empty band beside the editor. Row pages keep 740 (long rows read badly wider).
+
 ## Alternatives considered
 - The app as the writer: it works before the daemon answers, but needs a new in-place JSON editor in Dart, and the daemon would read the file with a second parser.
 - A reader that reads around errors: a new parser for little gain; the last good read is enough.

@@ -19,6 +19,7 @@ class Segmented<T> extends StatelessWidget {
     this.onCard = false,
     this.tooltip,
     this.badges = const {},
+    this.busy,
   });
 
   final T value;
@@ -31,6 +32,11 @@ class Segmented<T> extends StatelessWidget {
   /// A count after a segment's label (Changes' unsent comments), as a
   /// small pill in the accent.
   final Map<T, String> badges;
+
+  /// A segment whose pick waits on work started elsewhere (Settings' JSON
+  /// while the daemon restarts): a small spinner in its label's place, the
+  /// label's room kept, so nothing moves.
+  final T? busy;
 
   /// The track's padding around its segments.
   static const pad = 3.0;
@@ -139,14 +145,25 @@ class Segmented<T> extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Text(
-                              text,
-                              style: theme.ui(
-                                picked ? t.text : t.textSecondary,
-                                size: size,
-                                weight: picked ? FontWeight.w600 : null,
+                            if (busy != null && v == busy)
+                              Semantics(
+                                label: text,
+                                child: SizedBox.square(
+                                  dimension: size,
+                                  child: Spinner(
+                                    color: picked ? t.text : t.textSecondary,
+                                  ),
+                                ),
+                              )
+                            else
+                              Text(
+                                text,
+                                style: theme.ui(
+                                  picked ? t.text : t.textSecondary,
+                                  size: size,
+                                  weight: picked ? FontWeight.w600 : null,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                         if (badges[v] case final count?)

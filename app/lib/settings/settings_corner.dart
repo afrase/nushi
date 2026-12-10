@@ -3,8 +3,8 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:nushi/flutter_ui.dart';
 
-/// What Settings keeps at its top right, before Close, on every page (the
-/// settings file's Edit as JSON), for each page's title to keep clear of:
+/// What Settings keeps at its top right, before Close, on every page (its
+/// Settings and JSON segments), for each page's title to keep clear of:
 /// [room], a copy of it that is only laid out ([CornerRoom]), and about
 /// how wide it is ([about]), for a page deciding whether its title's
 /// actions fit beside it (0 while there's nothing).

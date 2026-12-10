@@ -69,7 +69,7 @@ void main() {
     }, variant: onMac);
   }
 
-  // A title's actions end a clear gap before Edit as JSON and Close, at
+  // A title's actions end a clear gap before Settings and JSON and Close, at
   // any width: on their line where it holds them, else under it.
   for (final width in [1700.0, 900.0]) {
     for (final (section, last) in [
@@ -77,7 +77,7 @@ void main() {
       (SettingsSection.skills, 'New skill…'),
     ]) {
       testWidgets('${width.toInt()}: ${section.name}’s $last stays 12 '
-          'clear of Edit as JSON and Close', (tester) async {
+          'clear of Settings and JSON and Close', (tester) async {
         final d = await pumpSettingsApp(
           tester,
           settingsFake(),

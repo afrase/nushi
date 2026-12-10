@@ -22,7 +22,9 @@ import 'package:nushi/theme/theme.dart';
 /// search field) goes under the title, and the two then stay in view
 /// while the rest scrolls. A [fill] takes the rest of the page's height
 /// under the title in place of a scroll (the settings file's editor),
-/// in the same column, so the title's actions stay where they are.
+/// in the same column, so the title's actions stay where they are; a
+/// [wide] one runs to the page's right [gutter] rather than stop at
+/// [maxWidth], as a code editor uses the width it has.
 class SettingsPage extends StatelessWidget {
   const new({
     required this.title,
@@ -34,6 +36,7 @@ class SettingsPage extends StatelessWidget {
     this.bottom,
     this.fill,
     this.titleNote,
+    this.wide = false,
   });
 
   /// The content's widest.
@@ -43,7 +46,8 @@ class SettingsPage extends StatelessWidget {
   static const closeInset = 12.0;
 
   /// The title's line: how far down the page it starts, and its height.
-  /// The modal's Close and Edit as JSON sit level with its middle.
+  /// The modal's Close and the Settings and JSON segments sit level with
+  /// its middle.
   static const titleTop = 18.0;
   static const titleHeight = 30.0;
 
@@ -68,6 +72,10 @@ class SettingsPage extends StatelessWidget {
   /// it takes none of the actions' room, so they never move.
   final Widget? titleNote;
 
+  /// Whether [fill] takes the page's whole width, less a [gutter] each
+  /// side, not [maxWidth] at most (the settings file's editor).
+  final bool wide;
+
   /// The right padding that keeps the column at most [maxWidth] wide in
   /// [width].
   static double right(double width) => max(gutter, width - gutter - maxWidth);
@@ -79,7 +87,8 @@ class SettingsPage extends StatelessWidget {
     return SettingsScroll(
       builder: (context, {required scrolled, required room}) => LayoutBuilder(
         builder: (context, box) {
-          final pad = EdgeInsets.only(left: gutter, right: right(box.maxWidth));
+          final margin = wide && fill != null ? gutter : right(box.maxWidth);
+          final pad = EdgeInsets.only(left: gutter, right: margin);
           final words = Text(
             title,
             maxLines: 1,
@@ -97,15 +106,15 @@ class SettingsPage extends StatelessWidget {
             ),
           };
           // The title's line stays clear of Close in the corner, and of
-          // what sits before it (Edit as JSON): its room, less what the
-          // page's margin keeps already.
+          // what sits before it (Settings and JSON): its room, less what
+          // the page's margin keeps already.
           final corner = SettingsCorner.of(context);
-          final closeLess = max(0.0, closeRoom - right(box.maxWidth));
+          final closeLess = max(0.0, closeRoom - margin);
           final kept = switch (corner) {
             null => null,
             final c => CornerRoom(
               room: c.room,
-              less: max(0, right(box.maxWidth) - closeRoom),
+              less: max(0, margin - closeRoom),
             ),
           };
           Widget line(Widget inside) => SizedBox(
@@ -119,7 +128,7 @@ class SettingsPage extends StatelessWidget {
             ),
           );
           // Narrow, the actions go under the title rather than cut it.
-          final width = box.maxWidth - gutter - right(box.maxWidth);
+          final width = box.maxWidth - gutter - margin;
           final narrow =
               width - (corner?.about ?? 0) < 520 && actions.isNotEmpty;
           final heading = Padding(

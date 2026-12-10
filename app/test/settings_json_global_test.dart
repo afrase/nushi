@@ -1,8 +1,9 @@
-// Settings' one Edit as JSON (ADR 0166): beside Close on every page, at
-// one place at any width, still as it's pressed; absent with a daemon
-// before the file's text calls; and there once an older daemon's update
-// links, the app's preferences moved into the file. Renders at 1700 and
-// 720 (`make renders TEST=test/settings_json_global_test.dart`).
+// Settings' one Settings and JSON (ADR 0166): beside Close on every page,
+// at one place at any width, still as it's pressed; faded with a daemon
+// before the file's text calls; and working once an older daemon's update
+// links, the app's preferences moved into the file. The JSON view runs to
+// the page's right gutter. Renders at 1700, 1100 and 720
+// (`make renders TEST=test/settings_json_global_test.dart`).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -22,7 +23,11 @@ import 'settings_harness.dart';
 import 'settings_json_harness.dart';
 import 'shown_source.dart' show flushWork;
 
-const _sizes = [(Size(1700, 1000), 1700), (Size(720, 900), 720)];
+const _sizes = [
+  (Size(1700, 1000), 1700),
+  (Size(1100, 900), 1100),
+  (Size(720, 900), 720),
+];
 
 final Finder _modal = find.byKey(const ValueKey('settings-modal'));
 
@@ -46,7 +51,7 @@ void main() {
   setUpAll(loadFonts);
 
   for (final (size, w) in _sizes) {
-    testWidgets('Edit as JSON is at one place on every page, clear of '
+    testWidgets('Settings and JSON is at one place on every page, clear of '
         "each title's actions, and stays as it's pressed, $w", (tester) async {
       final d = await jsonApp(tester, settingsFake(), size: size);
       final at = tester.getRect(jsonToggle);
@@ -61,13 +66,13 @@ void main() {
         expectTextInside(tester, size.width);
       }
 
-      // Pressed on a page that had no button: the file shows, no page is
-      // picked, and Show rows goes back there, all at one place.
+      // JSON picked on a page that had no button: the file shows, no page
+      // is picked, and Settings goes back there, all at one place.
       d.openSettings(section: SettingsSection.agents);
       await tester.pumpAndSettle();
       await openJson(tester);
       expect(find.byType(SettingsJsonView), findsOneWidget);
-      expect(find.text('Show rows'), findsOneWidget);
+      expect(tester.widget<Segmented<bool>>(jsonToggle).value, isTrue);
       expect(tester.getRect(jsonToggle), at);
       for (final s in SettingsSection.values) {
         final row = tester.widget<Tap>(
@@ -78,7 +83,7 @@ void main() {
       for (final r in _pageInk(tester)) {
         expect(r.overlaps(at), isFalse, reason: 'the JSON view: $r');
       }
-      await tester.tap(jsonToggle);
+      await tester.tap(rowsPick);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsJsonView), findsNothing);
       expect(d.settingsOpen?.section, SettingsSection.agents);
@@ -99,9 +104,9 @@ void main() {
   }
 
   for (final (size, w) in _sizes) {
-    testWidgets('a daemon before the text calls: Edit as JSON is in its '
-        'place, faded, and a press says to restart the daemon, with the '
-        "update bar's Restart now, $w", (tester) async {
+    testWidgets('a daemon before the text calls: Settings and JSON is in '
+        'its place, faded, and a press on JSON says to restart the daemon, '
+        "with the update bar's Restart now, $w", (tester) async {
       Future<(Daemon, Rect)> app(FakeDaemon fake) async {
         final d = await jsonApp(tester, fake, size: size);
         return (d, tester.getRect(jsonToggle));
@@ -145,7 +150,7 @@ void main() {
       }
       await render(tester, find.byType(NushiApp), 'settings_global_older_$w');
 
-      await tester.tap(jsonToggle);
+      await tester.tap(jsonPick);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsJsonView), findsNothing);
       expect(
@@ -174,7 +179,7 @@ void main() {
   }
 
   testWidgets("updating from a daemon before the file: the app's "
-      'preferences move in at the first link, and Edit as JSON shows, '
+      'preferences move in at the first link, and JSON works, '
       'with no restart of the app', (tester) async {
     // A release before the settings file (0.68.0's API) ran last: its
     // app.json has a changed preference, and no move made.
@@ -197,7 +202,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sleep idle chats'), findsOne, reason: 'Settings shows');
     expect(jsonToggle, findsOne, reason: 'there, faded');
-    await tester.tap(jsonToggle);
+    await tester.tap(jsonPick);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsJsonView), findsNothing);
     expect(find.textContaining("Restart Nushi's daemon"), findsOne);
@@ -235,7 +240,7 @@ void main() {
 
   for (final (_, w) in _sizes) {
     testWidgets("a page scrolls under its title's line: the title and "
-        'Edit as JSON stay, and no row shows over the line, $w', (
+        'Settings and JSON stay, and no row shows over the line, $w', (
       tester,
     ) async {
       // Short, so both pages scroll at either width.
@@ -306,10 +311,19 @@ void main() {
       await tester.pumpAndSettle();
       await shot(tester, 'mcp_scrolled');
       await openJson(tester);
+      // A code editor uses the width it has: the bar's Save and the
+      // editor's edge at the page's right gutter, no empty band.
+      final edge =
+          tester.getRect(find.byType(SettingsPage)).right - SettingsPage.gutter;
+      expect(tester.getRect(jsonSave).right, edge);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('settings-json-box'))).right,
+        edge,
+      );
       await shot(tester, 'json');
       await typeInJson(tester, d, 2, '"vim.enable": true, ');
       await shot(tester, 'json_unsaved');
-      // A move the user didn't make keeps the edits: said by the button.
+      // A move the user didn't make keeps the edits: said beside JSON.
       d.openSettings(section: SettingsSection.general);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settings-json-kept')), findsOne);

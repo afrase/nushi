@@ -62,7 +62,7 @@ void main() {
     expect(
       find.byKey(const ValueKey('settings-json-kept')),
       findsOneWidget,
-      reason: 'said where the button leads to them',
+      reason: 'said beside the segment that leads to them',
     );
     d.go(d.place); // a chat picked: Settings shuts, nothing asked
     await tester.pumpAndSettle();
@@ -82,7 +82,7 @@ void main() {
     await openJson(tester);
     await typeInJson(tester, d, 2, '"vim.enable": true, ');
     final mine = jsonText(d);
-    await tester.tap(jsonToggle);
+    await tester.tap(rowsPick);
     await tester.pumpAndSettle();
     // Another editor's save, its watch not in yet.
     fake.settingsText = '{\n  "terminal.fontSize": 18\n}\n';

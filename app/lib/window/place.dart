@@ -47,9 +47,9 @@ final class ChatPlace extends Place {
 /// Settings open over the window at [section] (ADR 0087); [agent] is the
 /// row Settings › Agents marks (a chat that couldn't start it sent you
 /// there). With [json] the settings file shows in place of the section's
-/// rows (Edit as JSON, ADR 0166), the nav still on [section], where Show
-/// rows goes back to; [key] is a setting to show in it (a row's Show in
-/// settings.json).
+/// rows (Settings' JSON segment, ADR 0166), the nav still on [section],
+/// where its Settings segment goes back to; [key] is a setting to show in
+/// it (a row's Show in settings.json).
 @immutable
 final class SettingsAt {
   const new(this.section, {this.agent, this.json = false, this.key});

@@ -217,7 +217,7 @@ void main() {
     final d = await jsonApp(tester, fake);
     await openJson(tester);
     expect(reads, 1);
-    await tester.tap(jsonToggle);
+    await tester.tap(rowsPick);
     await tester.pumpAndSettle();
     expect(d.settingsFile.json.controller, isNull, reason: 'let go');
     fake
@@ -293,7 +293,7 @@ void main() {
     );
     expect(fake.settingsSaves, isEmpty);
 
-    await tester.tap(jsonToggle);
+    await tester.tap(rowsPick);
     await tester.pumpAndSettle();
     final save = find.byKey(const ValueKey('settings-json-leave-save'));
     expect(

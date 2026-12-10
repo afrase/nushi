@@ -22,6 +22,12 @@ import 'shown_source.dart' show flushWork;
 
 final Finder _toggle = find.byKey(const ValueKey('settings-json-toggle'));
 
+/// The toggle's JSON segment.
+final Finder _jsonPick = find.descendant(
+  of: _toggle,
+  matching: find.text('JSON'),
+);
+
 /// A file of a few changed settings, a comment and a key Nushi doesn't
 /// know: the terminal's font at [size], out of bounds over 20 and so
 /// listed; with [comma] false the comma after it is missing, an error
@@ -64,7 +70,7 @@ FakeDaemon _fake({int size = 14, bool comma = true}) {
 
 /// Opens the JSON view and lets its text and colours in.
 Future<void> _json(WidgetTester tester) async {
-  await tester.tap(_toggle);
+  await tester.tap(_jsonPick);
   await tester.pumpAndSettle();
   for (var i = 0; i < 3; i++) {
     await flushWork(tester);

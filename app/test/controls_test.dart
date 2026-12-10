@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -736,4 +737,28 @@ void main() {
       );
     });
   }
+
+  testWidgets("a busy segment shows a spinner in its label's place, its "
+      'width kept and its name still read', (tester) async {
+    Widget segments({int? busy}) => themed(
+      Center(
+        child: Segmented(
+          key: const ValueKey('segments'),
+          value: 1,
+          segments: const [(1, 'Settings'), (2, 'JSON')],
+          busy: busy,
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(segments());
+    final at = tester.getRect(find.byKey(const ValueKey('segments')));
+    expect(find.byType(Spinner), findsNothing);
+    await tester.pumpWidget(segments(busy: 2));
+    await tester.pump();
+    expect(find.byType(Spinner), findsOne);
+    expect(find.text('JSON'), findsNothing);
+    expect(find.bySemanticsLabel('JSON'), findsOne);
+    expect(tester.getRect(find.byKey(const ValueKey('segments'))), at);
+  });
 }

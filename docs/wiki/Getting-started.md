@@ -132,9 +132,9 @@ You can still type while the agent works. ⏎ queues your message until the agen
 
 Your settings are also a file, `settings.json`, as in VS Code. It holds only what you changed, and you can add comments. Change a setting in Settings and the file changes; save the file and Nushi applies it at once.
 
-1. Open **Settings** and click **Edit as JSON** at the top right, beside the ×. It's there on every page. The file opens in Settings, in place of the rows.
+1. Open **Settings** and click **JSON** at the top right, beside the ×. It's there on every page. The file opens in Settings, in place of the rows.
 2. Change a value, for example `"terminal.fontSize": 14`, and press ⌘S. It applies at once.
-3. Click **Show rows**, in the same place, to go back to the rows. Or pick a page on the left.
+3. Click **Settings**, beside JSON, to go back to the rows. Or pick a page on the left.
 
 As you type, a list suggests what can go there, as in VS Code. Type `"` where a setting goes to see every setting you haven't set, each with its default and, for the picked one, what it does; keep typing to narrow it (`"tfs` finds `terminal.fontSize`). After a setting's `:`, it lists the values it takes.
 
