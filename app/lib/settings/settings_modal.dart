@@ -3,6 +3,8 @@ import 'package:nushi/actions/app_actions.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/keys/composing.dart';
+import 'package:nushi/settings/settings_nav.dart';
+import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_view.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/window/panes.dart';
@@ -33,10 +35,18 @@ class SettingsModal extends StatefulWidget {
   final bool open;
   final Widget app;
 
-  /// The modal's largest size: past this width a page's column (at most
-  /// `SettingsPage.maxWidth`) would only leave empty space; no limit on
-  /// its height, so a long page shows more of itself in a tall window.
-  static const maxSize = Size(1120, double.infinity);
+  /// The modal's largest size: its border, the nav, and a page's column at
+  /// its widest with its margins (1020); wider, the column would only leave
+  /// an empty band at its right. No limit on its height, so a long page
+  /// shows more of itself in a tall window.
+  static const maxSize = Size(
+    2 +
+        SettingsNav.width +
+        SettingsPage.gutter +
+        SettingsPage.maxWidth +
+        SettingsPage.edge,
+    double.infinity,
+  );
 
   /// Its least distance from the window's edges.
   static const inset = 40.0;

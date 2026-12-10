@@ -1,8 +1,9 @@
 // Settings' one Settings and JSON (ADR 0166): beside Close on every page,
 // at one place at any width, still as it's pressed; faded with a daemon
 // before the file's text calls; and working once an older daemon's update
-// links, the app's preferences moved into the file. The JSON view runs to
-// the page's right gutter. Renders at 1700, 1100 and 720
+// links, the app's preferences moved into the file. The rows and the
+// JSON view end under the segments' right edge. Renders at 1700, 1100
+// and 720
 // (`make renders TEST=test/settings_json_global_test.dart`).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
@@ -296,6 +297,10 @@ void main() {
     ) async {
       final fake = fakeWithSize();
       final d = await jsonApp(tester, fake, size: size);
+      // Every page ends under the segments' right edge: no empty band
+      // at the right of the rows, and no jump to the JSON view's edge.
+      final edge = tester.getRect(jsonToggle).right;
+      expect(tester.getRect(find.byType(SettingsGroup).first).right, edge);
       await shot(tester, 'general');
       // Scrolled: the rows go under the title's line, cut at its edge.
       await tester.drag(find.text('Notifications'), const Offset(0, -160));
@@ -311,10 +316,8 @@ void main() {
       await tester.pumpAndSettle();
       await shot(tester, 'mcp_scrolled');
       await openJson(tester);
-      // A code editor uses the width it has: the bar's Save and the
-      // editor's edge at the page's right gutter, no empty band.
-      final edge =
-          tester.getRect(find.byType(SettingsPage)).right - SettingsPage.gutter;
+      // The editor uses the page's width: the bar's Save and the editor's
+      // edge under the segments' right edge, as the rows end.
       expect(tester.getRect(jsonSave).right, edge);
       expect(
         tester.getRect(find.byKey(const ValueKey('settings-json-box'))).right,

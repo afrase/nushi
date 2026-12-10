@@ -27,3 +27,6 @@ ADR 0053 made Settings a view in the chat's place, so its pages had room. With t
 
 ## Amendment (2026-12-09): Open in…, and rows that follow the file
 By [0166](0166-settings-in-one-json-file.md): each page whose rows the settings file keeps (General, Appearance, Terminal, Chat history, GitHub, Logs & advanced) has **Open in…** among its title's actions, which opens `User/settings.json` in the user's editor or shows it in Finder. The daemon's rows no longer wait for the next open to see a change made elsewhere: Settings asks again whenever the file changes, a hand edit included. Since 2026-12-10 (0166's last amendment) no page has it: one **Edit as JSON** sits beside Close on every page (since replaced by the **Settings** and **JSON** segments), and Open in… is in the file's view.
+
+## Amendment (2026-12-10): 1020 wide at most
+By [0166](0166-settings-in-one-json-file.md)'s last amendment: 1120 left an empty band of about 150 points right of a page's 740-point column, the corner's controls floating over it. The modal is now as wide as its nav and that column with its margins need (1020), and every page ends under the right edge of the Settings and JSON segments.

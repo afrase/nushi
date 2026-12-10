@@ -143,9 +143,6 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
       bindings: {saveKey: _saveByKey},
       child: SettingsPage(
         title: 'settings.json',
-        // A code editor uses the width it has: the bar's Save and the
-        // editor's edge at the page's right gutter, no empty band.
-        wide: true,
         titleNote: switch ((unsaved, _json.missing)) {
           (true, _) => const NotePill(
             'Unsaved',
@@ -183,40 +180,50 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
   }
 
   /// The tabs, and at their right Open in… and Save: always there, so
-  /// nothing moves.
+  /// nothing moves. Narrower than [_roomForKey] (a window about 720 wide),
+  /// Save's ⌘S goes to its tooltip, so the tabs keep their room.
   Widget _bar() => SizedBox(
     height: 30,
-    child: Row(
-      spacing: 8,
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: PlainTabs<_Tab>(
-              key: const ValueKey('settings-json-tabs'),
-              value: _tab,
-              tabs: const [
-                (_Tab.file, 'settings.json'),
-                (_Tab.defaults, 'Default settings'),
-              ],
-              onChanged: (t) => setState(() => _tab = t),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final key = box.maxWidth >= _roomForKey;
+        return Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PlainTabs<_Tab>(
+                  key: const ValueKey('settings-json-tabs'),
+                  value: _tab,
+                  tabs: const [
+                    (_Tab.file, 'settings.json'),
+                    (_Tab.defaults, 'Default settings'),
+                  ],
+                  onChanged: (t) => setState(() => _tab = t),
+                ),
+              ),
             ),
-          ),
-        ),
-        _openIn(),
-        Button(
-          key: const ValueKey('settings-json-save'),
-          label: 'Save',
-          runningLabel: 'Saving…',
-          roomFor: const ['Save', 'Saving…'],
-          hint: keyLabel(saveKey),
-          guard: _saveGuard,
-          kind: _json.canSave ? ButtonKind.primary : ButtonKind.secondary,
-          onPressed: _json.canSave ? _save : null,
-        ),
-      ],
+            _openIn(),
+            Button(
+              key: const ValueKey('settings-json-save'),
+              label: 'Save',
+              runningLabel: 'Saving…',
+              roomFor: const ['Save', 'Saving…'],
+              hint: key ? keyLabel(saveKey) : null,
+              tooltip: key ? '' : withKey('Save', keyLabel(saveKey)),
+              guard: _saveGuard,
+              kind: _json.canSave ? ButtonKind.primary : ButtonKind.secondary,
+              onPressed: _json.canSave ? _save : null,
+            ),
+          ],
+        );
+      },
     ),
   );
+
+  /// The bar's least width that holds Save's key beside the tabs.
+  static const _roomForKey = 380.0;
 
   /// Open in…: the file in the user's own editor, where a save applies at
   /// once, or in Finder, to copy it to another computer or link it from

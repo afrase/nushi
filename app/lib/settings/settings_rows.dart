@@ -22,9 +22,10 @@ import 'package:nushi/theme/theme.dart';
 /// search field) goes under the title, and the two then stay in view
 /// while the rest scrolls. A [fill] takes the rest of the page's height
 /// under the title in place of a scroll (the settings file's editor),
-/// in the same column, so the title's actions stay where they are; a
-/// [wide] one runs to the page's right [gutter] rather than stop at
-/// [maxWidth], as a code editor uses the width it has.
+/// in the same column, so the title's actions stay where they are. Every
+/// page ends on the right at the corner's [edge], under the right edge of
+/// what sits before Close, and the modal is no wider than a [maxWidth]
+/// column needs, so no page leaves an empty band there.
 class SettingsPage extends StatelessWidget {
   const new({
     required this.title,
@@ -36,7 +37,6 @@ class SettingsPage extends StatelessWidget {
     this.bottom,
     this.fill,
     this.titleNote,
-    this.wide = false,
   });
 
   /// The content's widest.
@@ -56,6 +56,11 @@ class SettingsPage extends StatelessWidget {
   /// actions, so they never crowd it.
   static const double closeRoom = closeInset + 26 + 12;
 
+  /// The least room right of a page's column: Close's inset, its 26-point
+  /// box and the 8 points before it, so the column ends under the right
+  /// edge of the Settings and JSON segments, on every page.
+  static const double edge = closeInset + 26 + 8;
+
   /// The space between the nav and the content, and at least this on the
   /// right.
   static const gutter = 32.0;
@@ -72,13 +77,9 @@ class SettingsPage extends StatelessWidget {
   /// it takes none of the actions' room, so they never move.
   final Widget? titleNote;
 
-  /// Whether [fill] takes the page's whole width, less a [gutter] each
-  /// side, not [maxWidth] at most (the settings file's editor).
-  final bool wide;
-
   /// The right padding that keeps the column at most [maxWidth] wide in
-  /// [width].
-  static double right(double width) => max(gutter, width - gutter - maxWidth);
+  /// [width], and at least [edge].
+  static double right(double width) => max(edge, width - gutter - maxWidth);
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +88,7 @@ class SettingsPage extends StatelessWidget {
     return SettingsScroll(
       builder: (context, {required scrolled, required room}) => LayoutBuilder(
         builder: (context, box) {
-          final margin = wide && fill != null ? gutter : right(box.maxWidth);
+          final margin = right(box.maxWidth);
           final pad = EdgeInsets.only(left: gutter, right: margin);
           final words = Text(
             title,
