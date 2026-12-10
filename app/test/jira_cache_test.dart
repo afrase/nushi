@@ -118,7 +118,7 @@ void main() {
     expect(find.byType(RowsLoading), findsNothing);
     expect(find.text('Nothing here'), findsOneWidget);
     expect(find.byType(Spinner), findsOneWidget);
-    again!.complete(ListJiraIssuesResponse());
+    again.complete(ListJiraIssuesResponse());
     await tester.pumpAndSettle();
     expect(find.text('Nothing here'), findsOneWidget);
     await closeView(tester, d);

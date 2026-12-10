@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
-/// Whether [finder] found something in any frame drawn since it was made,
-/// until [dispose]: what came and went between two pumps (a spinner shown
-/// for a blink) is caught too.
+/// Whether a finder found something in any frame drawn since it was
+/// made ([everShown]), until [dispose]: what came and went between two
+/// pumps (a spinner shown for a blink) is caught too.
 class EverShown {
-  EverShown._(this._finder);
+  new _(this._finder);
 
   final Finder _finder;
   bool _watching = true;
