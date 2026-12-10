@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:connectrpc/connect.dart' show ConnectException;
 import 'package:find/find.dart' show Query;
+import 'package:nushi/changes/change_rows.dart';
 import 'package:nushi/changes/changes_bar.dart';
 import 'package:nushi/changes/changes_place.dart';
 import 'package:nushi/changes/changes_span.dart';
