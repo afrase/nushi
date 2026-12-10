@@ -347,9 +347,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a daemon before the text calls has no Edit as JSON', (
-    tester,
-  ) async {
+  testWidgets("a daemon before the text calls: Edit as JSON doesn't open "
+      'the view', (tester) async {
     settingsMoved.value = true;
     final fake = settingsFake()
       ..on(
@@ -359,7 +358,7 @@ void main() {
       );
     final d = await fake.connect(tester);
     await pumpSettings(tester, d, SettingsSection.general);
-    expect(jsonToggle, findsNothing);
+    expect(jsonToggle, findsOneWidget, reason: 'faded, saying why');
     d.openSettings(json: true);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsJsonView), findsNothing);

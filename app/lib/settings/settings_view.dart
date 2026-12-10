@@ -66,12 +66,16 @@ class _SettingsViewState extends State<SettingsView> {
     if (jiraConnectedKnown) _connected.add(.jira);
   }
 
-  /// What Edit as JSON shows, as last built: whether it's there, and
-  /// Unsaved before it.
-  (bool, bool) _corner = (false, false);
+  /// What Edit as JSON shows, as last built: whether it's there, whether
+  /// it works, Unsaved before it, and the daemon restarting.
+  (bool, bool, bool, bool) _corner = (false, false, false, false);
 
-  (bool, bool) get _cornerNow =>
-      (SettingsJsonToggle.shows(daemon), daemon.settingsFile.json.unsaved);
+  (bool, bool, bool, bool) get _cornerNow => (
+    SettingsJsonToggle.shows(daemon),
+    SettingsJsonToggle.works(daemon),
+    daemon.settingsFile.json.unsaved,
+    daemon.restarting,
+  );
 
   @override
   void initState() {
@@ -80,6 +84,7 @@ class _SettingsViewState extends State<SettingsView> {
     _knownConnected();
     _corner = _cornerNow;
     if (!daemon.remote) {
+      daemon.addListener(_heard);
       daemon.settingsFile.addListener(_heard);
       daemon.settingsFile.json.addListener(_heard);
     }
@@ -88,6 +93,7 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   void dispose() {
     if (!daemon.remote) {
+      daemon.removeListener(_heard);
       daemon.settingsFile.removeListener(_heard);
       daemon.settingsFile.json.removeListener(_heard);
     }
@@ -95,9 +101,10 @@ class _SettingsViewState extends State<SettingsView> {
     super.dispose();
   }
 
-  /// Builds Settings again when Edit as JSON comes or goes, or Unsaved
-  /// before it: after the frame when heard while one is built (the file's
-  /// view reads the file as it's made).
+  /// Builds Settings again when Edit as JSON comes, goes or starts to
+  /// work, Unsaved before it, or the daemon's restart: after the frame
+  /// when heard while one is built (the file's view reads the file as
+  /// it's made).
   void _heard() {
     if (!mounted || _cornerNow == _corner) return;
     final phase = SchedulerBinding.instance.schedulerPhase;
@@ -173,7 +180,7 @@ class _SettingsViewState extends State<SettingsView> {
     final json = _json;
     _corner = _cornerNow;
     final corner = _corner.$1
-        ? SettingsJsonToggle.about(unsaved: !json && _corner.$2)
+        ? SettingsJsonToggle.about(unsaved: !json && _corner.$3)
         : 0.0;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,

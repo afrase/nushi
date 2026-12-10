@@ -3,8 +3,6 @@
 // before the file's text calls; and there once an older daemon's update
 // links, the app's preferences moved into the file. Renders at 1700 and
 // 720 (`make renders TEST=test/settings_json_global_test.dart`).
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -15,10 +13,8 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_view.dart';
-import 'package:nushi/settings/settings_nav.dart';
-import 'package:nushi/settings/settings_rows.dart';
-import 'package:nushi/settings/settings_view.dart';
 
+import 'fake_app_install.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 import 'settings_harness.dart';
@@ -102,48 +98,76 @@ void main() {
   }
 
   for (final (size, w) in _sizes) {
-    testWidgets('a daemon before the text calls has no Edit as JSON, and '
-        "the title's line keeps its room as before, $w", (tester) async {
+    testWidgets('a daemon before the text calls: Edit as JSON is in its '
+        'place, faded, and a press says to restart the daemon, with the '
+        "update bar's Restart now, $w", (tester) async {
+      Future<(Daemon, Rect)> app(FakeDaemon fake) async {
+        final d = await jsonApp(tester, fake, size: size);
+        return (d, tester.getRect(jsonToggle));
+      }
+
+      final (now, at) = await app(settingsFake());
+      await closeView(tester, now);
+
+      fakeInstall.daemon = '/Applications/Nushi.app/nushid';
       settingsMoved.value = true;
-      final fake = settingsFake()
+      viewport(tester, size);
+      final older = settingsFake()
+        // A turn running: Restart now asks before it stops it.
+        ..chats.add(
+          chat(
+            'a',
+            'claude',
+            'Fix the login redirect',
+            status: ChatStatus(busy: true),
+          ),
+        )
         ..on(
           (input) => input is PingRequest
-              ? PingResponse(apiVersion: settingsJsonApi - 1)
+              ? PingResponse(apiVersion: settingsJsonApi - 1, build: 'old')
               : null,
         );
-      final d = await fake.connect(tester);
-      await pumpSettings(tester, d, SettingsSection.mcp, size: size);
-      expect(jsonToggle, findsNothing);
-      final view = tester.getRect(find.byType(SettingsView));
-      final page = view.width - SettingsNav.width;
-      final end =
-          view.right - max(SettingsPage.closeRoom, SettingsPage.right(page));
-      final title = tester.getRect(find.text('MCP servers').last);
-      final add = tester.getRect(find.text('Add server'));
-      if (w == 720) {
-        // Narrow: the actions under the title, which runs to the end.
-        expect(title.right, end);
-        expect(add.top, greaterThan(title.bottom));
-      } else {
-        expect(add.right, lessThanOrEqualTo(end));
-        expect(add.right, greaterThan(end - 20), reason: 'at the end');
-        expect(add.center.dy, closeTo(title.center.dy, 1));
-      }
+      final d = await older.connect(tester)
+        // An update waiting for the daemon to restart into the new one.
+        ..bundled = 'new'
+        ..openSettings(section: SettingsSection.general);
+      await tester.pumpWidget(NushiApp(daemon: d));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(jsonToggle), at, reason: 'in its place');
       expect(
-        tester
-            .getRect(
-              find.ancestor(
-                of: find.byIcon(Icons.close),
-                matching: find.byType(IconTap),
-              ),
-            )
-            .centerRight,
-        view.topRight +
-            const Offset(
-              -SettingsPage.closeInset,
-              SettingsPage.titleTop + SettingsPage.titleHeight / 2,
-            ),
+        find.ancestor(of: jsonToggle, matching: find.byType(Opacity)),
+        findsWidgets,
+        reason: 'faded',
       );
+      for (final r in _pageInk(tester)) {
+        expect(r.overlaps(at), isFalse, reason: '$r');
+      }
+      await render(tester, find.byType(NushiApp), 'settings_global_older_$w');
+
+      await tester.tap(jsonToggle);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsJsonView), findsNothing);
+      expect(
+        find.text("Restart Nushi's daemon to edit settings as JSON."),
+        findsOne,
+      );
+      expect(
+        find.text('Nushi will update its daemon when the chats are idle.'),
+        findsWidgets,
+      );
+      expectTextInside(tester, size.width);
+      await render(
+        tester,
+        find.byType(NushiApp),
+        'settings_global_older_menu_$w',
+      );
+      await tester.tap(find.text('Restart now').last);
+      await tester.pumpAndSettle();
+      // The update bar's restart: it asks before it stops the chats.
+      expect(find.text('Restart the daemon?'), findsOne);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(fakeInstall.stopped, isEmpty);
       await closeView(tester, d);
     }, variant: onMac);
   }
@@ -171,7 +195,16 @@ void main() {
     await tester.pumpWidget(NushiApp(daemon: d));
     await tester.pumpAndSettle();
     expect(find.text('Sleep idle chats'), findsOne, reason: 'Settings shows');
-    expect(jsonToggle, findsNothing);
+    expect(jsonToggle, findsOne, reason: 'there, faded');
+    await tester.tap(jsonToggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsJsonView), findsNothing);
+    expect(find.textContaining("Restart Nushi's daemon"), findsOne);
+    // Shut by a click on the page, Settings left open.
+    await tester.tapAt(tester.getCenter(find.text('Notifications')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Restart Nushi's daemon"), findsNothing);
+    expect(d.settingsOpen, isNotNull);
     expect(fake.calls.whereType<WatchSettingsRequest>(), isEmpty);
 
     // The update's own restart of the daemon: the new one answers.
@@ -189,7 +222,11 @@ void main() {
       [('vim.enable', 'true', true)],
     );
     expect(settingsMoved.value, isTrue);
-    expect(jsonToggle, findsOneWidget);
+    expect(
+      find.ancestor(of: jsonToggle, matching: find.byType(Opacity)),
+      findsNothing,
+      reason: 'it works now',
+    );
     await openJson(tester);
     expect(find.byType(SettingsJsonView), findsOneWidget);
     await closeView(tester, d);
