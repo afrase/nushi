@@ -7,6 +7,7 @@ import 'package:nushi/controls/loading.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/spinner.dart';
 
+import 'ever_shown.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 import 'jira_fixture.dart' show issue, openView;
@@ -68,6 +69,7 @@ void main() {
 
   testWidgets('rows that are coming, with nothing kept', (tester) async {
     final fresh = Completer<ListJiraIssuesResponse>();
+    final spun = everShown(tester, find.byType(Spinner));
     final (_, d) = await openView(
       tester,
       more: (input) => switch (input) {
@@ -77,6 +79,9 @@ void main() {
       },
     );
     await tester.pump(const Duration(milliseconds: 200));
+    // Not before the rows show either: no spinner comes and goes.
+    expect(spun.value, isFalse);
+    spun.dispose();
     expect(find.byType(RowsLoading), findsOneWidget);
     expect(find.text('Nothing here'), findsNothing);
     // The rows' sweep is the wait's one moving cue: the bar's words stand

@@ -122,8 +122,9 @@ class JiraBar extends StatelessWidget {
   /// issue shows, which says its own.
   final Freshness? fresh;
 
-  /// Whether the line's words stand still: the list's skeleton shows, the
-  /// wait's one moving cue.
+  /// Whether the line's words stand still: a first load, whose skeleton
+  /// is the wait's one moving cue (past `Waits.loading`; nothing moves
+  /// before).
   final bool lineStill;
   final void Function(String? id) onSite;
 

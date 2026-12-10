@@ -18,6 +18,7 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
+import 'ever_shown.dart';
 import 'fake_daemon.dart';
 import 'github_fixture.dart' show inboxForTests, item, openView;
 import 'harness.dart';
@@ -132,6 +133,7 @@ void main() {
       'are coming when nothing was kept', (tester) async {
     for (final kept in [true, false]) {
       final fresh = Completer<ListGitHubInboxResponse>();
+      final spun = everShown(tester, find.byType(Spinner));
       final (_, d) = await openView(
         tester,
         more: (input) => switch (input) {
@@ -150,6 +152,9 @@ void main() {
         },
       );
       await tester.pump(const Duration(milliseconds: 200));
+      // Not before the rows show either: no spinner comes and goes.
+      expect(spun.value, kept);
+      spun.dispose();
       expect(find.text('As it was'), kept ? findsOneWidget : findsNothing);
       expect(
         find.text('Updated 5m ago, refreshing'),

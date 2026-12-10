@@ -75,8 +75,9 @@ class GitHubBar extends StatelessWidget {
   /// which says its own.
   final Freshness? fresh;
 
-  /// Whether the line's words stand still: the inbox's skeleton shows, the
-  /// wait's one moving cue.
+  /// Whether the line's words stand still: a first load, whose skeleton
+  /// is the wait's one moving cue (past `Waits.loading`; nothing moves
+  /// before).
   final bool lineStill;
   final ValueChanged<String> onHost;
   final ValueChanged<bool> onKnown;
