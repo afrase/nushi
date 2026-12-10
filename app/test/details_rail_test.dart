@@ -8,6 +8,7 @@ import 'package:nushi/chats/context_report.dart';
 import 'package:nushi/chats/details_panel.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/controls.dart' show Button;
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
@@ -515,6 +516,52 @@ void main() {
       }, variant: onMac);
     }
   }
+
+  testWidgets('while the servers are first read, MCP shows two rows as '
+      'skeletons, which two servers replace in place', (tester) async {
+    final servers = Completer<Object>();
+    final (d, _) = await railApp(
+      tester,
+      // Tall enough that every widget is on screen.
+      size: const Size(1700, 1900),
+      mcp: true,
+      also: (i) => i is ListMcpServersRequest ? servers.future : null,
+    );
+    final mcp = find.ancestor(
+      of: inRail(find.text('MCP')),
+      matching: find.byType(PanelWidget),
+    );
+    final bones = find.descendant(of: mcp, matching: find.byType(Skeleton));
+    // Two rows: a dot, a name, a state and a switch each.
+    expect(bones, findsNWidgets(8));
+    expect(
+      find.descendant(of: mcp, matching: find.byType(Spinner)),
+      findsNothing,
+    );
+    final height = tester.getSize(mcp).height;
+    final dot = tester.getRect(bones.first);
+    final name = tester.getRect(bones.at(1));
+    servers.complete(
+      ListMcpServersResponse(
+        servers: [
+          McpServer(name: 'github', scope: 'user', state: 'connected'),
+          McpServer(name: 'docs', scope: 'user', state: 'connected'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(bones, findsNothing);
+    expect(tester.getSize(mcp).height, height);
+    final github = tester.getRect(
+      find.descendant(of: mcp, matching: find.text('github')),
+    );
+    expect(
+      (github.left, github.top, github.height),
+      (name.left, name.top, name.height),
+    );
+    expect(dot.left, lessThan(name.left));
+    await closeView(tester, d);
+  }, variant: onMac);
 
   testWidgets('MoreRows starts folded', (tester) async {
     await tester.pumpWidget(

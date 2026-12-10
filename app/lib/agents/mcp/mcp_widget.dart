@@ -5,6 +5,7 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_view.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/loading.dart';
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -66,14 +67,7 @@ class _Servers extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!list.loaded && list.checking)
-            // A spinner in the line's room, where the servers will be.
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 3),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: BusySpinner(),
-              ),
-            )
+            _Loading(switches: list.shape.offSwitch)
           else if (list.loaded && list.used.isEmpty)
             Text('No MCP servers', style: muted),
           if (list.error.isNotEmpty && !list.checking) ...[
@@ -88,7 +82,7 @@ class _Servers extends StatelessWidget {
           ],
           for (final s in list.used)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: _rowGap),
               child: Row(
                 children: [
                   McpDot(s),
@@ -135,4 +129,53 @@ class _Servers extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Over and under a server's row.
+const _rowGap = 2.0;
+
+/// The servers' rows while the folder's are first read: a fixed two (how
+/// many is unknown), each a dot, a name, its state's words and, where the
+/// agent has one, a switch, at a row's padding and height, so the first
+/// rows take their place without a move.
+class _Loading extends StatelessWidget {
+  const new({required this.switches});
+
+  final bool switches;
+
+  @override
+  Widget build(BuildContext context) => Shimmer(
+    child: Column(
+      children: [
+        for (final name in const [0.55, 0.4])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: _rowGap),
+            child: Row(
+              children: [
+                // McpDot's: 7 round, 2 round it.
+                const Padding(
+                  padding: EdgeInsets.all(2),
+                  child: Skeleton.block(
+                    width: 7,
+                    height: 7,
+                    radius: NushiTheme.pill,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: Skeleton.line(size: 12, widthFactor: name)),
+                const Skeleton.line(size: 12, width: 56),
+                if (switches) ...[
+                  const SizedBox(width: 8),
+                  Skeleton.block(
+                    width: Toggle.size.width,
+                    height: Toggle.size.height,
+                    radius: NushiTheme.pill,
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }
