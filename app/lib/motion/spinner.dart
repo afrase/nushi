@@ -5,11 +5,14 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
 
 /// What's on its way: an arc of [color] (the accent if not given), its
-/// line [strokeWidth] wide, chasing round a ring that fills the box it's
-/// given (16 square when loose). It turns on [pulseClock], not on a ticker
-/// of its own as Material's spinner does: one can show for as long as a
-/// command a code block ran (a dev server, for hours), and a ticker draws
-/// the whole window every frame. With Reduce Motion, in a still frame, or
+/// line [strokeWidth] wide, chasing round a ring as wide as the box it's
+/// given is on its shorter side, in the box's middle (16 square when
+/// loose): a box stretched wide by its parent (an `Expanded`'s width)
+/// still gets a round ring, never a flat oval the width of a row. It
+/// turns on [pulseClock], not on a ticker of its own as Material's
+/// spinner does: one can show for as long as a command a code block ran
+/// (a dev server, for hours), and a ticker draws the whole window every
+/// frame. With Reduce Motion, in a still frame, or
 /// at rest ([loopMoving]), it's a ring three parts drawn.
 class Spinner extends StatelessWidget {
   const new({super.key, this.strokeWidth = 1.5, this.color});
@@ -57,7 +60,7 @@ class _Arc extends CustomPainter {
           )
         : (0.0, 0.75);
     canvas.drawArc(
-      (Offset.zero & size).deflate(strokeWidth / 2),
+      ring(size).deflate(strokeWidth / 2),
       -pi / 2 + from,
       2 * pi * length,
       false,
@@ -67,6 +70,13 @@ class _Arc extends CustomPainter {
         ..color = color,
     );
   }
+
+  /// The square the ring is drawn in: [size]'s shorter side, centred.
+  static Rect ring(Size size) => Rect.fromCenter(
+    center: size.center(Offset.zero),
+    width: size.shortestSide,
+    height: size.shortestSide,
+  );
 
   @override
   bool shouldRepaint(_Arc old) =>

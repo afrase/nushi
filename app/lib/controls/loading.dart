@@ -7,7 +7,9 @@ import 'package:nushi/theme/theme.dart';
 
 /// A small [Spinner] in [color] (muted if not given), [size] square, for
 /// a wait that has its own words beside it ([BusyWords]) or a place that
-/// holds an icon (a menu's loading row).
+/// holds an icon (a menu's loading row). [size] square under any parent:
+/// one that forces its width (an `Expanded`) gets it in its middle, not a
+/// spinner stretched the row's width.
 class BusySpinner extends StatelessWidget {
   const new({super.key, this.size = 11, this.color});
 
@@ -15,9 +17,13 @@ class BusySpinner extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: Spinner(color: color ?? NushiTheme.of(context).t.textMuted),
+  Widget build(BuildContext context) => Center(
+    widthFactor: 1,
+    heightFactor: 1,
+    child: SizedBox.square(
+      dimension: size,
+      child: Spinner(color: color ?? NushiTheme.of(context).t.textMuted),
+    ),
   );
 }
 

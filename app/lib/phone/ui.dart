@@ -301,17 +301,22 @@ class PhoneHeading extends StatelessWidget {
   }
 }
 
-/// A small spinner, for what's on its way.
+/// A small spinner, for what's on its way: 16 square under any parent,
+/// as `BusySpinner` is.
 class PhoneSpinner extends StatelessWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 16,
-    // design: the phone's own spinner, PhoneSpinner, made here
-    child: Spinner(
-      strokeWidth: 2,
-      color: NushiTheme.of(context).t.textSecondary,
+  Widget build(BuildContext context) => Center(
+    widthFactor: 1,
+    heightFactor: 1,
+    child: SizedBox.square(
+      dimension: 16,
+      // design: the phone's own spinner, PhoneSpinner, made here
+      child: Spinner(
+        strokeWidth: 2,
+        color: NushiTheme.of(context).t.textSecondary,
+      ),
     ),
   );
 }
