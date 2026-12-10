@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:nushi/changes/change_rows.dart';
 import 'package:nushi/changes/commit_box.dart';
+import 'package:nushi/changes/file_list_keys.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -13,11 +14,16 @@ import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/text/text_width.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The changed files as a tree or a flat list ([changesFlat]): ↑/↓ move
-/// between files, and the selected one stays in view. Rows are as wide as
-/// their names, never cut: the list scrolls sideways, as JetBrains' tree
-/// does, when the widest is wider than the pane. With [menu] a file's
-/// right-click opens its rows (Blame, issue #78).
+/// The changed files as a tree or a flat list ([changesFlat]), one stop
+/// for the keyboard ([focusNode]): ↑ and ↓ pick the file before and after
+/// in the order shown, Home and End the first and last, each showing its
+/// diff as a click does (a held arrow's only where it rests, [HeldPick]),
+/// and the picked one stays in view; Space ticks its checkbox. The picked
+/// row is on the accent's tint while the list has the keys, grey
+/// otherwise. Rows are as wide as their names, never cut: the list scrolls
+/// sideways, as JetBrains' tree does, when the widest is wider than the
+/// pane. With [menu] a file's right-click opens its rows (Blame, issue
+/// #78).
 class FileList extends StatefulWidget {
   const new({
     required this.files,
@@ -27,6 +33,7 @@ class FileList extends StatefulWidget {
     this.marks = const {},
     this.onStage,
     this.menu,
+    this.focusNode,
   });
 
   final List<FileChange> files;
@@ -40,6 +47,9 @@ class FileList extends StatefulWidget {
   /// A file's right-click menu's rows; none: no menu.
   final List<MenuEntry> Function(FileChange file)? menu;
 
+  /// The list's focus, for a view that gives it the keys; its own if none.
+  final FocusNode? focusNode;
+
   @override
   State<FileList> createState() => _FileListState();
 }
@@ -49,15 +59,43 @@ class _FileListState extends State<FileList> {
   static const _pad = 6.0; // the list's, each side
   final _scroll = ScrollController();
   final _sideways = ScrollController();
-  final _focus = FocusNode();
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+  late final _held = HeldPick((p) => widget.onSelect(p));
   final _collapsed = <String>{};
   final _widths = <String, double>{}; // rows' widths, by what they show
   List<ChangeRow> _rows = [];
 
+  /// The file picked: the one a held arrow went to, else the one shown.
+  String? get _picked => _held.at ?? widget.selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _take(_focus);
+  }
+
+  /// The list is one stop for Tab, its rows and checkboxes none, and its
+  /// picked row shows whether it has the keys.
+  void _take(FocusNode node) {
+    node
+      ..descendantsAreTraversable = false
+      ..addListener(_focused);
+  }
+
+  void _focused() => setState(() {});
+
   @override
   void didUpdateWidget(FileList old) {
     super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      (old.focusNode ?? _own)?.removeListener(_focused);
+      _take(_focus);
+    }
     if (old.selected != widget.selected) {
+      // A pick from elsewhere (a click, the find, a reload without the
+      // file) leaves no file the keys went to.
+      if (widget.selected != _held.sent) _held.drop();
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
   }
@@ -70,27 +108,62 @@ class _FileListState extends State<FileList> {
 
   @override
   void dispose() {
+    _focus.removeListener(_focused);
+    _held.dispose();
     _scroll.dispose();
     _sideways.dispose();
-    _focus.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
   void _reveal() {
-    final i = _rows.indexWhere((r) => r.file?.path == widget.selected);
+    final i = _rows.indexWhere((r) => r.file?.path == _picked);
     if (i >= 0) revealRowAt(_scroll, i, _row);
   }
 
+  static final Set<LogicalKeyboardKey> _arrows = {
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.home,
+    LogicalKeyboardKey.end,
+  };
+
   KeyEventResult _key(FocusNode _, KeyEvent e) {
-    final down = e.logicalKey == LogicalKeyboardKey.arrowDown;
-    if (e is KeyUpEvent ||
-        !down && e.logicalKey != LogicalKeyboardKey.arrowUp) {
+    final key = e.logicalKey;
+    if (e is KeyUpEvent) {
+      if (_arrows.contains(key)) _held.rest();
       return KeyEventResult.ignored;
     }
+    final keys = HardwareKeyboard.instance;
+    if (keys.isMetaPressed || keys.isControlPressed || keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (keys.isShiftPressed) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.space) {
+      return _tick(repeat: e is! KeyDownEvent);
+    }
+    if (!_arrows.contains(key)) return KeyEventResult.ignored;
     final files = [for (final r in _rows) ?r.file?.path];
-    final i = files.indexOf(widget.selected ?? '');
-    final next = i < 0 ? 0 : (i + (down ? 1 : -1)).clamp(0, files.length - 1);
-    if (files.isNotEmpty) widget.onSelect(files[next]);
+    // At an end, or with no files, the key is still the list's: it
+    // doesn't move the focus out of it.
+    final to = fileListStep(files, _picked, key);
+    if (to != null && to != _picked) {
+      setState(() => _held.go(to, repeat: e is KeyRepeatEvent));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    } else if (to != null) {
+      _held.rest(); // held against an end: the diff comes now
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Space: the picked file's checkbox, where the rows have one (ADR
+  /// 0079: the user's own press, as a click on it).
+  KeyEventResult _tick({required bool repeat}) {
+    final stage = widget.onStage;
+    if (stage == null) return KeyEventResult.ignored;
+    final file = widget.files.where((f) => f.path == _picked).firstOrNull;
+    if (file == null || !stageable(file)) return KeyEventResult.ignored;
+    if (!repeat) stage([file], on: stagedValue([file]) != true);
     return KeyEventResult.handled;
   }
 
@@ -173,7 +246,8 @@ class _FileListState extends State<FileList> {
         row,
         onMenu: onMenu,
         flat: flat,
-        selected: row.file != null && row.path == widget.selected,
+        selected: row.file != null && row.path == _picked,
+        keys: _focus.hasFocus,
         open: !_collapsed.contains(row.path),
         comments: widget.marks[row.file?.path] ?? 0,
         onStage: widget.onStage,
@@ -249,6 +323,7 @@ class _Row extends StatelessWidget {
     this.row, {
     required this.flat,
     required this.selected,
+    required this.keys,
     required this.open,
     required this.comments,
     required this.onTap,
@@ -259,6 +334,9 @@ class _Row extends StatelessWidget {
   final ChangeRow row;
   final bool flat;
   final bool selected;
+
+  /// Whether the list has the keys: its picked row on the accent's tint.
+  final bool keys;
   final bool open;
   final int comments;
   final VoidCallback onTap;
@@ -292,7 +370,7 @@ class _Row extends StatelessWidget {
       onTap: onTap,
       onSecondaryTapUp: onMenu,
       selected: selected,
-      fill: selected ? t.accentSoft : null,
+      fill: selected && keys ? t.accentSoft : null,
       tooltip: file == null
           ? ''
           : file.status == 'renamed'

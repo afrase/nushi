@@ -106,6 +106,15 @@ class _ChangesViewState extends State<ChangesView> {
     const [],
   );
 
+  /// The file list's keys.
+  final _listFocus = FocusNode(debugLabel: 'changed files');
+
+  /// The view opened, and its list hasn't shown yet.
+  bool _opened = true;
+
+  /// Whether the last build showed the file list.
+  bool _listed = false;
+
   @override
   void initState() {
     _take();
@@ -141,7 +150,29 @@ class _ChangesViewState extends State<ChangesView> {
       ..roll = null
       ..removeListener(_findChanged);
     _slow.dispose();
+    _listFocus.dispose();
     super.dispose();
+  }
+
+  /// Gives the file list the keys once it shows: as the view opens (by its
+  /// tab, its key, or back from the chat), unless a text box of the view
+  /// has them, and when it shows again later (a related worktree read, a
+  /// failure gone) only if the keys are nowhere, so typing elsewhere goes
+  /// on. Never under a dialog or a picker.
+  void _keysToList() {
+    if (!mounted || _listFocus.context == null) return;
+    final opening = _opened;
+    _opened = false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final now = FocusManager.instance.primaryFocus;
+    final typing =
+        now?.context?.widget is EditableText ||
+        now?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+    final here =
+        now?.context?.findAncestorStateOfType<_ChangesViewState>() == this;
+    if (now == _listFocus || (typing && here)) return;
+    if (!opening && now != null && now is! FocusScopeNode) return;
+    _listFocus.requestFocus();
   }
 
   /// What each chat's view had read of the related worktree it showed when
@@ -487,6 +518,11 @@ class _ChangesViewState extends State<ChangesView> {
     noteChanges(chat, _path, _commits, _first, _last, read: _span?.related);
     final theme = NushiTheme.of(context);
     final t = theme.t;
+    final listed = _error == null && _unread() == null;
+    if (listed && !_listed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _keysToList());
+    }
+    _listed = listed;
     if (_error != null) {
       // The toolbar stays, so a scope that fails can be left.
       return Column(
@@ -608,6 +644,7 @@ class _ChangesViewState extends State<ChangesView> {
                                   marks: _marks(),
                                   onStage: staging ? _stage : null,
                                   menu: _fileMenu,
+                                  focusNode: _listFocus,
                                 ),
                               ),
                             ),

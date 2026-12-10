@@ -95,8 +95,11 @@ main.go +2''');
     await tester.tap(find.text('README.md  +120 −48', findRichText: true));
     expect(picked, ['README.md']);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    // From the selected one, short.rb, up and down the tree.
+    // From the selected one, short.rb, up the tree; then on from where the
+    // key went, though this pane's owner never shows it.
     expect(picked.last, _long[0]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(picked.last, _long[1]);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     expect(picked.last, _long[2]);
   });

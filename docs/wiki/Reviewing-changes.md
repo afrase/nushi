@@ -10,6 +10,11 @@ Every chat has a **Changes** tab that shows what the agent changed in your code.
 2. Click **Changes** in the chat's header, beside **Chat** (or press ⌃⌘2). To move between the chat's tabs, press ⌃Tab for the next one and ⌃⇧Tab for the one before, as in a browser. ⇧⌘] and ⇧⌘[ work too while those two keep their own keys, and so do **View › Next Tab** and **Previous Tab**.
 3. Pick a file in the list on the left to see its diff.
 
+The keyboard starts in the list when the tab opens. The picked file is tinted in the accent colour while the list has the keys, and grey when it doesn't.
+
+- **↑** and **↓** pick the file above or below and show its diff. Hold one to run down the list: the diff shows once you let go. **Home** and **End** pick the first and last file.
+- **Space** ticks the picked file's checkbox in **Uncommitted**.
+
 The tabs in the bar at the top pick what you see:
 
 - **Uncommitted**: changes not yet committed.
