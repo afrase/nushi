@@ -2,11 +2,14 @@ import 'package:nushi/chats/status.dart' show ChatDot;
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/projects/project_tile.dart';
+import 'package:nushi/settings/settings.dart';
+import 'package:nushi/sidebar/arrangement.dart';
 import 'package:nushi/sidebar/sidebar.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// The sidebar's chats before the daemon has listed them (each launch):
-/// a project's header and [rows] chat rows as skeletons, at a header's
+/// a group's header (none when the chats aren't grouped) and [rows] chat
+/// rows as skeletons, at a header's
 /// and a row's padding and height, on the window's fill. How many chats
 /// there are is unknown, so a fixed few; past `Waits.loading` only, so a
 /// quick list shows with no flash.
@@ -17,33 +20,42 @@ class SidebarLoading extends StatelessWidget {
   static const rows = 5;
 
   @override
-  Widget build(BuildContext context) => Shimmer(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: sidebarGroupBy,
+    builder: (context, _, _) => _rows(context),
+  );
+
+  Widget _rows(BuildContext context) => Shimmer(
     on: NushiTheme.of(context).t.window,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // A project's header: its tile and its name.
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            Sidebar.start + Sidebar.rowPad,
-            10,
-            Sidebar.end + 2,
-            0,
-          ),
-          child: SizedBox(
-            height: 26,
-            child: Row(
-              children: [
-                Skeleton.block(
-                  width: ProjectTile.small,
-                  height: ProjectTile.small,
-                ),
-                SizedBox(width: 6),
-                Skeleton.line(size: 11.5, width: 88),
-              ],
+        // A group's header: a project's tile and its name. Ungrouped, the
+        // gap GroupedChats keeps in its place.
+        if (sidebarGroupBy.value == GroupBy.none)
+          const SizedBox(height: 6)
+        else
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              Sidebar.start + Sidebar.rowPad,
+              10,
+              Sidebar.end + 2,
+              0,
+            ),
+            child: SizedBox(
+              height: 26,
+              child: Row(
+                children: [
+                  Skeleton.block(
+                    width: ProjectTile.small,
+                    height: ProjectTile.small,
+                  ),
+                  SizedBox(width: 6),
+                  Skeleton.line(size: 11.5, width: 88),
+                ],
+              ),
             ),
           ),
-        ),
         for (var i = 0; i < rows; i++)
           Padding(
             padding: const EdgeInsets.fromLTRB(
