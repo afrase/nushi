@@ -187,29 +187,36 @@ func visible(list []model.RelatedWorktree) []model.RelatedWorktree {
 }
 
 // held is how many records the app is sent of each kind, as each has its
-// cap (maxRelated).
-type held struct{ subagents, runs int }
+// cap (maxRelated): the subagents', the workflows' and the chat's own
+// agent's commands' (Own).
+type held struct{ subagents, runs, own int }
 
-// counted is what of list's records the app is sent are subagents', and
-// what workflows'. A hidden record counts for neither; one a later record
-// at its path shows again counts from then, a subagent's later record
-// included, which the run's cap doesn't refuse, or a run would take a
-// subagent's place.
+// counted is what of list's records the app is sent are subagents', what
+// workflows' and what the chat's own agent's. A hidden record counts for
+// none, nor does a removed one with nothing to show: it has no commit of
+// its own, so it costs no git at a look, and a long chat's many such
+// records would otherwise close a cap for good. A merged record with
+// commits still counts: its base is moved on as the default branch moves
+// (moveBase).
 func counted(list []model.RelatedWorktree) held {
 	var h held
 	for _, k := range visible(list) {
-		if k.RunID == "" {
-			h.subagents++
-		} else {
+		switch {
+		case nothingToShow(k):
+		case k.RunID != "":
 			h.runs++
+		case k.Own:
+			h.own++
+		default:
+			h.subagents++
 		}
 	}
 	return h
 }
 
-// full says both kinds are at their cap.
+// full says every kind is at its cap.
 func (h held) full() bool {
-	return h.subagents >= maxRelated && h.runs >= maxRelated
+	return h.subagents >= maxRelated && h.runs >= maxRelated && h.own >= maxRelated
 }
 
 // roomForSubagents says a subagent's new record is under its kind's cap.
@@ -217,6 +224,10 @@ func (h held) roomForSubagents() bool { return h.subagents < maxRelated }
 
 // roomForRuns says a run's new record is under its kind's cap.
 func (h held) roomForRuns() bool { return h.runs < maxRelated }
+
+// roomForOwn says a new record of the chat's own agent's command is under
+// its kind's cap.
+func (h held) roomForOwn() bool { return h.own < maxRelated }
 
 // forgetHidden is list with its oldest hidden records forgotten, past
 // maxHidden of them: the only records ever deleted, each its path's last,

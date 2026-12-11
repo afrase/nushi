@@ -152,10 +152,10 @@ func TestRelatedAFullSubagentsCapResolvesNothing(t *testing.T) {
 }
 
 // A hidden run's record shown again by a subagent's later record at its
-// path counts toward the runs' cap from then, in the same look: with the
-// runs at 63, the run's claim on a worktree git lists after it is
-// refused.
-func TestRelatedAHiddenRecordShownAgainCountsAtOnce(t *testing.T) {
+// path still counts toward no cap: it is removed with nothing to show, so
+// it costs no git at a look. With the runs at 63, the run's claim on a
+// worktree git lists after it takes the 64th place in the same look.
+func TestRelatedAHiddenRecordShownAgainCountsForNoCap(t *testing.T) {
 	repo, f := fakeRepo(t)
 	svc, c := relatedChat(t, testHarness{Name: "claude"}, repo, &memSessions{}, f)
 	p, _ := f.addWorktree(repo, "p")
@@ -180,8 +180,11 @@ func TestRelatedAHiddenRecordShownAgainCountsAtOnce(t *testing.T) {
 	step(t, c, "a1", "a1-s1", shell(t, "ls "+p))
 	eventually(t, c, func() bool { return !c.relating })
 	got := related(t, svc, c)
-	if slices.ContainsFunc(got, func(k model.RelatedWorktree) bool { return k.Path == next }) {
-		t.Error("next listed: the runs were at their cap once the hidden record showed")
+	if !slices.ContainsFunc(got, func(k model.RelatedWorktree) bool { return k.Path == next }) {
+		t.Error("next left out: the record shown again was counted, though it has nothing to show")
+	}
+	if !slices.ContainsFunc(got, func(k model.RelatedWorktree) bool { return k.Path == p && k.State == model.RelatedRemoved }) {
+		t.Error("the run's old record at p isn't sent once a later one at its path is")
 	}
 	if n := counted(got); n.runs != maxRelated || n.subagents != 1 {
 		t.Errorf("sent %+v; want the runs' cap and a1's", n)
@@ -222,5 +225,107 @@ func TestRelatedAHiddenRecordListedAgainKeepsTheCap(t *testing.T) {
 	got = related(t, svc, c)
 	if n := counted(got); n.runs != maxRelated || !isP(got[0]) || got[0].State != model.RelatedPresent || got[0].CallID != "wf0" {
 		t.Errorf("sent %d runs' records, first %+v; want the cap, p back first, present, wf0's", n.runs, got[0])
+	}
+}
+
+// The chat's own agent's records have a cap of their own: with the
+// subagents' full, the worktree its agent made from the repository's top
+// is still found.
+func TestRelatedTheChatsOwnPastTheSubagentsCap(t *testing.T) {
+	repo, folder, f := linkedRepo(t)
+	svc, c := relatedChat(t, testHarness{Name: "claude"}, folder, &memSessions{}, f)
+	startSubagent(t, c, "a1")
+	for i, p := range committedWorktrees(t, f, repo, "sub-", maxRelated) {
+		step(t, c, "a1", fmt.Sprint("a1-s", i), shell(t, "ls "+p))
+	}
+	if got := lookSettled(t, svc, c); len(got) != maxRelated {
+		t.Fatalf("%d records; want the subagents' cap", len(got))
+	}
+	made := filepath.Join(repo, ".worktrees", "tidy-feed")
+	f.worktreeAt(made, "tidy-feed")
+	ownCommand(t, c, "own1", "cd "+repo+" && git worktree add .worktrees/tidy-feed -b tidy-feed")
+	got := lookSettled(t, svc, c)
+	if k := byPath(got)[made]; len(got) != maxRelated+1 || k.CallID != "own1" || !k.Own {
+		t.Errorf("%d records, %+v; want the subagents' cap and own1's", len(got), k)
+	}
+	if n := counted(got); n.subagents != maxRelated || n.own != 1 {
+		t.Errorf("counted %+v", n)
+	}
+}
+
+// The chat's own agent's records stop at their own cap.
+func TestRelatedTheChatsOwnCap(t *testing.T) {
+	repo, f := fakeRepo(t)
+	svc, c := relatedChat(t, testHarness{Name: "claude"}, repo, &memSessions{}, f)
+	var adds []string
+	for i := range maxRelated + 1 {
+		wt, _ := f.addWorktree(repo, fmt.Sprint("own-", i))
+		adds = append(adds, "git worktree add "+wt)
+	}
+	ownCommand(t, c, "own1", strings.Join(adds, " && "))
+	got := related(t, svc, c)
+	if n := counted(got); len(got) != maxRelated || n.own != maxRelated {
+		t.Errorf("%d records, counted %+v; want the own cap's %d", len(got), n, maxRelated)
+	}
+}
+
+// Of the claims on a worktree with no record, owner says which kind's cap
+// turned one away: the chat's own agent's at its cap, and a full kind
+// whose claim comes before a later kind's.
+func TestRelatedOwnerSaysWhichCapRefused(t *testing.T) {
+	path := "/r/.worktrees/tidy-feed"
+	own := ownStep(&model.Item{ID: "own1", Kind: model.ToolCall, ToolKind: "execute", Input: `{"command":"git worktree add ` + path + `"}`})
+	sub := relatedStep{id: "s1", call: "a1", shell: "ls " + path}
+	judge := func(steps ...relatedStep) claimsJudge {
+		return newClaimsJudge(where{folder: "/r"}, steps, nil, nil, func(p string) (string, error) { return p, nil })
+	}
+	for _, tc := range []struct {
+		name          string
+		steps         []relatedStep
+		h             held
+		call, refused string
+	}{
+		{"own with room", []relatedStep{own}, held{}, "own1", ""},
+		{"own at its cap", []relatedStep{own}, held{own: maxRelated}, "", "own"},
+		{"own with the subagents full", []relatedStep{own}, held{subagents: maxRelated}, "own1", ""},
+		{"a subagent's first, its kind full", []relatedStep{own, sub}, held{subagents: maxRelated}, "", "subagents"},
+		{"a subagent's with room", []relatedStep{own, sub}, held{own: maxRelated}, "a1", ""},
+		{"none", nil, held{own: maxRelated}, "", ""},
+	} {
+		call, _, refused := judge(tc.steps...).owner(madeAgain{}, path, tc.h)
+		if call != tc.call || refused != tc.refused {
+			t.Errorf("%s: %q, refused %q; want %q, %q", tc.name, call, refused, tc.call, tc.refused)
+		}
+	}
+}
+
+// A removed record with nothing to show counts toward no cap, a
+// subagent's or the chat's own agent's: with 64 subagents' records, one
+// of them removed with no commit of its own, another subagent's worktree
+// is found.
+func TestRelatedNothingToShowCountsForNoCap(t *testing.T) {
+	repo, f := fakeRepo(t)
+	svc, c := relatedChat(t, testHarness{Name: "claude"}, repo, &memSessions{}, f)
+	startSubagent(t, c, "a1")
+	empty, _ := f.addWorktree(repo, "empty")
+	step(t, c, "a1", "a1-e", shell(t, "ls "+empty))
+	for i, p := range committedWorktrees(t, f, repo, "sub-", maxRelated-1) {
+		step(t, c, "a1", fmt.Sprint("a1-s", i), shell(t, "ls "+p))
+	}
+	if got := lookSettled(t, svc, c); len(got) != maxRelated {
+		t.Fatalf("%d records; want the subagents' cap", len(got))
+	}
+	f.remove(empty)
+	extra := committedWorktrees(t, f, repo, "extra-", 1)[0]
+	step(t, c, "a1", "a1-x", shell(t, "ls "+extra))
+	got := lookSettled(t, svc, c)
+	if _, ok := byPath(got)[extra]; !ok || len(got) != maxRelated+1 {
+		t.Errorf("%d records, extra listed %v; want the removed empty one counted for nothing", len(got), ok)
+	}
+	if n := counted(got); n.subagents != maxRelated {
+		t.Errorf("counted %+v; want the cap's %d, the removed empty one left out", n, maxRelated)
+	}
+	if k := byPath(got)[empty]; k.State != model.RelatedRemoved || !nothingToShow(k) {
+		t.Errorf("the empty one: %+v; want it kept, removed with nothing to show", k)
 	}
 }

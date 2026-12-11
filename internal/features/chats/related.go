@@ -22,11 +22,12 @@ import (
 // filter or a hook, whoever asks for it.
 
 const (
-	// maxRelated is the most worktrees a chat keeps of its subagents', and
-	// the most of its workflows' (counted): each costs a run of git at
-	// every look, and an agent can list as many as it likes. Each kind has
-	// its own, so a big run can't keep a subagent's worktree out, nor the
-	// other way round.
+	// maxRelated is the most worktrees a chat keeps of its subagents', the
+	// most of its workflows' and the most of its own agent's commands'
+	// (counted): each costs a run of git at every look, and an agent can
+	// list as many as it likes. Each kind has its own, so a big run can't
+	// keep a subagent's worktree out, nor many subagents the one the
+	// chat's own agent made, nor the other way round.
 	maxRelated = 64
 	// relatedEvery is how often a subagent's finished steps bring a look;
 	// its end always does.

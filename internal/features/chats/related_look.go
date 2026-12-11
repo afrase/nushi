@@ -81,6 +81,7 @@ func (c *chat) related(ctx context.Context, folder string, known []model.Related
 	j := newClaimsJudge(where{folder: folder, main: r.main, home: home}, steps, given, read.claims, c.gate.resolver())
 	j.handOver(next)
 	held := counted(next)
+	told := false // a cap's refusal is logged once a look
 	for _, e := range list {
 		if held.full() {
 			break
@@ -89,7 +90,11 @@ func (c *chat) related(ctx context.Context, folder string, known []model.Related
 		if e.Main || e.Current || !back && slices.ContainsFunc(next, func(k model.RelatedWorktree) bool { return k.Path == e.Path }) || isOwned(e.Path, owned) {
 			continue
 		}
-		call, run := j.owner(cut, e.Path, held)
+		call, run, refused := j.owner(cut, e.Path, held)
+		if refused != "" && !told {
+			told = true
+			c.log().Info("a related worktree left out: its kind is at its cap", "kind", refused, "cap", maxRelated)
+		}
 		if call == "" {
 			continue
 		}

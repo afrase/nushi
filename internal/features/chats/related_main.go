@@ -106,35 +106,42 @@ func (m madeAgain) ownWhose(path string, at where, steps []relatedStep, of func(
 
 // owner is the call, and its run ("" for a subagent's or the chat's own
 // agent's), that has the worktree at path, of a kind under its cap (h);
-// "" when none. The chat's own agent's commands count with the subagents
-// and go last, after a workflow's claim even where the runs are full. A
-// kind at its cap judges nothing more: a subagent's claim comes before a
-// run's, so with the subagents full theirs are weighed only for a
-// worktree a run claims, to leave it out; and with the runs full a run's
-// claims are weighed only against the chat's own agent's.
-func (j claimsJudge) owner(cut madeAgain, path string, h held) (call, run string) {
-	if !h.roomForSubagents() {
-		if call, run = cut.workflowWhose(path, j.claims, j.reals); call != "" && cut.whose(path, j.where, j.steps, j.given, j.of) != "" {
-			return "", ""
+// "" when none, with the kind whose cap was seen turning a claim away
+// (refused). A subagent's claim comes first, then a workflow's, then a
+// command of the chat's own agent's, each kind under a cap of its own, so
+// a chat full of subagents' worktrees still finds the one its agent made.
+// A kind at its cap judges nothing more, as each judging costs: a full
+// kind's claims are weighed only against a later kind's claim, to leave
+// out what the full kind claims first. The chat's own agent's claims are
+// few and are weighed at its cap too, so its refusal is always seen; a
+// full subagents' or runs' cap is seen only so.
+func (j claimsJudge) owner(cut madeAgain, path string, h held) (call, run, refused string) {
+	subagents := func() string { return cut.whose(path, j.where, j.steps, j.given, j.of) }
+	if h.roomForSubagents() {
+		if call = subagents(); call != "" {
+			return call, "", ""
 		}
-		return call, run
-	}
-	if call = cut.whose(path, j.where, j.steps, j.given, j.of); call != "" {
-		return call, ""
 	}
 	if h.roomForRuns() {
-		if call, run = cut.workflowWhose(path, j.claims, j.reals); call != "" {
-			return call, run
+		call, run = cut.workflowWhose(path, j.claims, j.reals)
+	}
+	if call == "" {
+		if call = cut.ownWhose(path, j.where, j.steps, j.of); call == "" {
+			return "", "", ""
 		}
-		return cut.ownWhose(path, j.where, j.steps, j.of), ""
+		if !h.roomForOwn() {
+			return "", "", "own"
+		}
+		if !h.roomForRuns() {
+			if wf, _ := cut.workflowWhose(path, j.claims, j.reals); wf != "" {
+				return "", "", "runs" // a run's claim comes first, though its kind is full
+			}
+		}
 	}
-	if call = cut.ownWhose(path, j.where, j.steps, j.of); call == "" {
-		return "", ""
+	if !h.roomForSubagents() && subagents() != "" {
+		return "", "", "subagents" // a subagent's claim comes first, though its kind is full
 	}
-	if wf, _ := cut.workflowWhose(path, j.claims, j.reals); wf != "" {
-		return "", "" // a run's claim comes first, though its kind is full
-	}
-	return call, ""
+	return call, run, ""
 }
 
 // handOver gives each present record a command of the chat's own agent

@@ -417,26 +417,3 @@ func TestRelatedARewindCutsTheChatsOwnCommand(t *testing.T) {
 		t.Errorf("once b1 names it: %+v; want it b1's", got)
 	}
 }
-
-// The chat's own agent's records count under the subagents' cap.
-func TestRelatedTheChatsOwnUnderTheSubagentsCap(t *testing.T) {
-	repo, f := fakeRepo(t)
-	svc, c := relatedChat(t, testHarness{Name: "claude"}, repo, &memSessions{}, f)
-	startSubagent(t, c, "a1")
-	c.mu.Lock()
-	for i := range maxRelated - 1 {
-		wt, _ := f.addWorktree(repo, fmt.Sprint("sub-", i))
-		c.addLocked(model.Item{ID: fmt.Sprint("s", i), Kind: model.ToolCall, ToolKind: "execute", Parent: "a1", Input: `{"command":"ls ` + wt + `"}`})
-	}
-	c.mu.Unlock()
-	last, _ := f.addWorktree(repo, "last")
-	over, _ := f.addWorktree(repo, "over")
-	ownCommand(t, c, "own1", "git worktree add "+last+" && git worktree add "+over)
-	got := related(t, svc, c)
-	if len(got) != maxRelated || byPath(got)[last].CallID != "own1" {
-		t.Errorf("%d records, the last %+v; want the cap's %d, the last own1's", len(got), byPath(got)[last], maxRelated)
-	}
-	if _, ok := byPath(got)[over]; ok {
-		t.Errorf("a record past the cap: %+v", byPath(got)[over])
-	}
-}
