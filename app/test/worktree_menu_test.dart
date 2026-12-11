@@ -363,6 +363,26 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
+    testWidgets('its tooltip points to Move chat here only where the bar '
+        'has it', (tester) async {
+      final (_, d) = await _open(tester, const [], worktrees: _repoWorktrees);
+      final c = d.chats['c']!;
+      c.related.pickOther(_repoWorktrees[1]);
+      await tester.pumpAndSettle();
+      String tip() => tester.widget<MenuField>(find.byType(MenuField)).tooltip;
+      expect(find.byType(MoveChatHere), findsOne);
+      expect(tip(), contains('Move chat here'));
+      // Archived, picked again: the bar has no move.
+      c.related.pick(null);
+      await tester.pumpAndSettle();
+      c.archived = true;
+      c.related.pickOther(_repoWorktrees[1]);
+      await tester.pumpAndSettle();
+      expect(find.byType(MoveChatHere), findsNothing);
+      expect(tip(), "Nushi doesn't stage, commit or take comments here");
+      await closeView(tester, d);
+    }, variant: onMac);
+
     testWidgets('a Reload that finds its folder gone turns Move off and '
         'lists the worktrees again', (tester) async {
       final (fake, d) = await _open(

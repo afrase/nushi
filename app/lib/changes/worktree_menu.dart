@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:nushi/changes/chat_changes.dart';
+import 'package:nushi/changes/move_chat_here.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/menu.dart';
@@ -81,14 +82,20 @@ class WorktreeMenu extends StatelessWidget {
     final rows = relatedRows(chat);
     final others = otherRows(chat, changes);
     final branch = plainName(changes?.span?.status.branch ?? '');
+    final daemon = changes?.daemon;
+    final moveHere = daemon != null && offersMoveHere(chat, daemon);
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: width),
       child: MenuField(
         compact: true,
         filter: false,
         tooltip: other != null
-            ? "Nushi doesn't stage, commit or take comments here: Move "
-                  "chat here makes it the chat's folder"
+            ? [
+                "Nushi doesn't stage, commit or take comments here",
+                // Only where the bar offers it: not in an archived or a
+                // side chat.
+                if (moveHere) "Move chat here makes it the chat's folder",
+              ].join(': ')
             : picked == null
             ? 'Show another worktree'
             : "Nushi doesn't stage or commit here; comments go to the "
