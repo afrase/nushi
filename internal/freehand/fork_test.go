@@ -312,19 +312,49 @@ func TestForkWaitsForTheTurn(t *testing.T) {
 	}
 }
 
-// Freehand quitting while it loads the copy, the fork answers with how
-// it quit, as a load does, and the copy is removed.
+// Freehand quitting while it loads the copy on a bridge that holds no
+// other session (Fork chat's and a move's, a new agent of their own), the
+// fork answers with how it quit, as a load does, and the copy is removed.
+// Nushi then ends that agent.
 func TestAForkFreehandQuitLoadingRemovesTheCopy(t *testing.T) {
-	home := t.TempDir()
+	home, from := t.TempDir(), t.TempDir()
+	sid := inventSession(t, home, realpath.Of(from))
 	fake := newFakeFreehand(home)
-	conn, sid, _ := openedSession(t, home, fake, io.Discard)
-	testcheck.Write(t, filepath.Join(home, "sessions", string(sid), "session.json"), `{"id":"`+string(sid)+`"}`)
-	fake.mu.Lock()
 	fake.quitLoad, fake.how = true, "exit 1"
-	fake.mu.Unlock()
-	_, err := conn.ForkSession(t.Context(), &acp.ForkSessionRequest{SessionID: sid, Cwd: t.TempDir()})
+	conn, _, _ := startBridge(t, home, fake, nil, io.Discard)
+	_, err := conn.Initialize(t.Context(), &acp.InitializeRequest{ProtocolVersion: 1})
+	testcheck.NoErr(t, err)
+	_, err = conn.ForkSession(t.Context(), &acp.ForkSessionRequest{SessionID: acp.SessionID(sid), Cwd: t.TempDir()})
 	if e, ok := errors.AsType[*acp.Error](err); !ok || e.Message != "Freehand quit while loading the chat (exit 1), so the chat wasn't copied." {
 		t.Errorf("fork = %v", err)
+	}
+	if inSessions, inHome := sessions(t, home); !slices.Equal(inSessions, []string{sid}) || !slices.Equal(inHome, []string{"sessions"}) {
+		t.Errorf("left: sessions %v, home %v", inSessions, inHome)
+	}
+}
+
+// Freehand quitting while it loads a side chat's copy, on the chat's own
+// agent, the bridge ends with why as its last line, as a pick's reload
+// does: the chat sees its agent quit and reopens it, rather than its
+// prompts failing on a Freehand that is gone. The copy is removed.
+func TestASideChatFreehandQuitLoadingEndsTheBridge(t *testing.T) {
+	stderr := &syncBuffer{}
+	home := t.TempDir()
+	fake := newFakeFreehand(home)
+	conn, sid, served := openedSession(t, home, fake, stderr)
+	testcheck.Write(t, filepath.Join(home, "sessions", string(sid), "session.json"), `{"id":"`+string(sid)+`"}`)
+	fake.mu.Lock()
+	fake.quitLoad, fake.how = true, "exit 0"
+	fake.mu.Unlock()
+	if _, err := conn.ForkSession(t.Context(), &acp.ForkSessionRequest{SessionID: sid, Cwd: t.TempDir()}); err == nil {
+		t.Error("the fork went through")
+	}
+	within(t, conn.Done(), "end of Nushi's connection")
+	within(t, served, "return from Serve")
+	lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+	want := "Freehand quit while loading the chat (exit 0), so the chat wasn't copied. Freehand can fail to load a long chat; it still resumes with freehand --resume in a terminal"
+	if last := lines[len(lines)-1]; last != want {
+		t.Errorf("last stderr line %q", last)
 	}
 	if inSessions, inHome := sessions(t, home); !slices.Equal(inSessions, []string{string(sid)}) || !slices.Equal(inHome, []string{"sessions"}) {
 		t.Errorf("left: sessions %v, home %v", inSessions, inHome)

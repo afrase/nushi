@@ -81,7 +81,7 @@ type bridge struct {
 	mu       sync.Mutex
 	sessions map[string]*openSession
 	closed   bool
-	loading  int // Nushi's session/loads under way, or answered with why Freehand quit (watch)
+	loading  int // Nushi's session/loads, and forks on a bridge of no other session, under way or answered with why Freehand quit (watch)
 }
 
 // Serve runs the bridge on r and w until the client disconnects or the

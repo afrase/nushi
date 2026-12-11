@@ -89,8 +89,13 @@ func (b *bridge) turnRuns(sid string) bool {
 
 // loadCopy loads the copy id of a session in Freehand, in req.Cwd with
 // req's MCP servers, its replay kept from the client, and checks it runs
-// there. Freehand quitting under it, the answer says why and the bridge
-// stays up for it to be read, as LoadSession's.
+// there. Freehand quitting under it, the answer says why. On a bridge
+// with no other session (Fork chat's and a move's, a new agent of their
+// own) the bridge stays up for the answer to be read, as LoadSession's,
+// and Nushi ends it. On one with other sessions (a side chat's fork, on
+// its chat's agent, which Nushi doesn't end) the bridge ends (watch) with
+// why as its last line, as a pick's reload does, so the chat sees its
+// agent quit rather than its prompts failing on a Freehand that is gone.
 func (b *bridge) loadCopy(ctx context.Context, child *acp.AgentConn, id string, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
 	s := &openSession{cwd: req.Cwd, mcp: req.MCPServers, suppressReplay: true}
 	servers := req.MCPServers
@@ -98,18 +103,27 @@ func (b *bridge) loadCopy(ctx context.Context, child *acp.AgentConn, id string, 
 		servers = []acp.MCPServer{} // ACP requires the list
 	}
 	b.mu.Lock()
+	alone := len(b.sessions) == 0
 	b.sessions[id] = s
-	b.loading++
+	if alone {
+		b.loading++
+	}
 	b.mu.Unlock()
 	resp, err := child.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: acp.SessionID(id), Cwd: req.Cwd, MCPServers: servers})
 	if b.quit(child, err) {
 		why := b.quitLoading(", so the chat wasn't copied")
-		b.warn.Warnf("%s", why)
+		if alone {
+			b.warn.Warnf("%s", why)
+		} else {
+			b.warn.Last(why)
+		}
 		return nil, &acp.Error{Code: acp.ErrorCodeInternalError, Message: why + "."}
 	}
-	b.mu.Lock()
-	b.loading--
-	b.mu.Unlock()
+	if alone {
+		b.mu.Lock()
+		b.loading--
+		b.mu.Unlock()
+	}
 	if err == nil {
 		err = b.runsIn(id, req.Cwd)
 	}
