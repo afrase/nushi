@@ -10,6 +10,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/filelock"
 	"github.com/afrase/nushi/internal/realpath"
 )
 
@@ -22,8 +23,9 @@ import (
 // session in its folder only, and its session/load refuses another
 // folder. The original is only read. A copy Freehand doesn't load, or
 // that doesn't run in req.Cwd once loaded, is removed and the fork fails,
-// saying why. A session in the middle of a turn here isn't copied: its
-// files may be half way through it.
+// saying why. A session in the middle of a turn, in this bridge or in
+// another Freehand process (turnRuns), isn't copied: its files may be
+// half way through it.
 func (b *bridge) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
 	sid := string(req.SessionID)
 	if err := validateSessionID(sid); err != nil {
@@ -40,8 +42,11 @@ func (b *bridge) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (
 		working := s.busy || s.configuring
 		s.mu.Unlock()
 		if working {
-			return nil, &acp.Error{Code: -32000, Message: "Freehand is still working in this chat; fork it once that's done."}
+			return nil, stillWorking()
 		}
+	}
+	if b.turnRuns(sid) {
+		return nil, stillWorking()
 	}
 	child, err := b.childConn()
 	if err != nil {
@@ -55,11 +60,31 @@ func (b *bridge) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (
 		return nil, err
 	}
 	resp, err := b.loadCopy(ctx, child, id, req)
+	if err == nil && b.turnRuns(sid) { // it began while the copy was made
+		err = stillWorking()
+	}
 	if err != nil {
 		b.dropCopy(id)
 		return nil, err
 	}
 	return resp, nil
+}
+
+// stillWorking is a fork's answer while a turn runs in the session.
+func stillWorking() error {
+	return &acp.Error{Code: -32000, Message: "Freehand is still working in this chat; fork it once that's done."}
+}
+
+// turnRuns says a Freehand process runs a turn in session sid now, this
+// bridge's `freehand acp` or another's: a Fork chat's or a move's new
+// bridge, a terminal's. Freehand holds an exclusive lock on the session's
+// .state/session.lock through each turn, and its own session/load refuses
+// a session so locked (docs/facts/freehand.md's Moving a session). The
+// lock is looked at, never taken (filelock.Held), so a turn starting
+// meanwhile isn't refused. Freehand takes no lock on Windows: there only
+// this bridge's turns are seen.
+func (b *bridge) turnRuns(sid string) bool {
+	return filelock.Held(filepath.Join(b.cfg.Home, "sessions", sid, ".state", "session.lock"))
 }
 
 // loadCopy loads the copy id of a session in Freehand, in req.Cwd with
