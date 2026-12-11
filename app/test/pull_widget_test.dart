@@ -251,6 +251,30 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
+  testWidgets('asked at once when the chat moves, though it has an open '
+      'pull request the timer skips', (tester) async {
+    final (d, fake) = await _app(tester, whole: pull());
+    await tester.pumpAndSettle();
+    final asked = _asks(fake);
+    fake.emit(
+      EventsResponse(
+        chat: chat(
+          'c',
+          'claude',
+          'Add Sub and Neg',
+          folder: '/Users/me/nushi/.worktrees/negate',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(_asks(fake), asked + 1);
+    // Nothing more once it's asked: the move is seen once.
+    await _later(tester, const Duration(seconds: 5));
+    expect(_asks(fake), asked + 1);
+    d.dispose();
+  }, variant: onMac);
+
   test('the tooltip: when last checked and how often', () {
     final at = DateTime(2026, 10, 29, 12);
     expect(

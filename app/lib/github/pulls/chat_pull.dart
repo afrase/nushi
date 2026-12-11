@@ -86,6 +86,7 @@ class ChatPull extends ChangeNotifier {
   Timer? _soon;
   AppLifecycleListener? _front;
   bool _busy = false;
+  String _folder = ''; // the chat's, as last seen
   final _seen = <String>{};
   final _seenLive = <String>{};
 
@@ -300,6 +301,7 @@ class ChatPull extends ChangeNotifier {
   void follow() {
     if (_followers++ == 0) {
       _busy = chat.busy;
+      _folder = chat.folder;
       _seen.addAll(chat.items.map((i) => i.id));
       _seenLive.addAll([
         for (final i in chat.items)
@@ -343,10 +345,14 @@ class ChatPull extends ChangeNotifier {
   });
 
   /// A turn ended, or a tool call pushed or opened a pull request: ask
-  /// again in a moment (GitHub takes a moment to list a new one).
+  /// again in a moment (GitHub takes a moment to list a new one). The
+  /// chat moved: ask now, as its folder's branch is another, and the move
+  /// may have taken it as pushed (ADR 0150's amendment of 2026-12-11).
   void _chatChanged() {
     final ended = _busy && !chat.busy;
     _busy = chat.busy;
+    final moved = chat.folder != _folder;
+    _folder = chat.folder;
     var pushed = false;
     for (final it in chat.items.reversed.take(8)) {
       if (pushedOrOpened(it) && _seen.add(it.id)) pushed = true;
@@ -360,7 +366,10 @@ class ChatPull extends ChangeNotifier {
         }
       }
     }
-    if (ended || pushed) {
+    if (moved) {
+      _soon?.cancel();
+      unawaited(again());
+    } else if (ended || pushed) {
       _soon?.cancel();
       _soon = Timer(const Duration(seconds: 3), () => unawaited(refresh()));
     }
