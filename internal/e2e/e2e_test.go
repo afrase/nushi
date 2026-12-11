@@ -346,7 +346,7 @@ func anteStores(dataDir string) *antetest.Store {
 	fakesMu.Lock()
 	defer fakesMu.Unlock()
 	if antes[dataDir] == nil {
-		antes[dataDir] = &antetest.Store{Home: filepath.Join(dataDir, "ante")}
+		antes[dataDir] = &antetest.Store{Home: filepath.Join(dataDir, "ante"), ChecksFolder: true}
 	}
 	return antes[dataDir]
 }

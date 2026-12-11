@@ -61,3 +61,49 @@ func TestMoveAnAnteChat(t *testing.T) {
 		t.Errorf("after a restart the moved chat's agent says %q", last)
 	}
 }
+
+// An Ante chat whose folder is gone (a removed worktree) moves too, as
+// its reopen's notice offers: Ante won't resume the session there to fork
+// it, so the bridge copies it into the new folder. The chat goes on there
+// with its whole transcript, and the original session's files stay.
+func TestMoveAnAnteChatWhoseFolderIsGone(t *testing.T) {
+	ctx := context.Background()
+	dataDir, to := t.TempDir(), t.TempDir()
+	from := filepath.Join(t.TempDir(), "gone")
+	if err := os.Mkdir(from, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	d := startDaemon(t, dataDir, &acptest.History{})
+	a := open(t, d)
+	id := a.start(&nushiv1.StartChatRequest{Agent: "ante", Folder: from})
+	a.say(id, "hello")
+	a.say(id, "pwd")
+	original := a.get(id).Chat.SessionId
+	meta := filepath.Join(anteStores(dataDir).Home, "sessions", original, "meta.json")
+	kept, err := os.ReadFile(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.RemoveAll(from); err != nil {
+		t.Fatal(err)
+	}
+	a = d.reopen(t)
+	a.get(id) // opens it
+	until(t, "the chat's reopen failed", func() bool { st := a.get(id).Status; return st.ReopenFailed && !st.Busy })
+	must(a.c.MoveChat(ctx, connect.NewRequest(&nushiv1.MoveChatRequest{ChatId: id, Folder: to})))
+	until(t, "the moved chat reopened", func() bool { st := a.get(id).Status; return !st.ReopenFailed && !st.Busy })
+	snap := a.get(id)
+	if got := transcript(snap.Items); snap.Chat.Folder != to || snap.Chat.SessionId == original ||
+		!strings.Contains(got, "USER_MESSAGE:hello:") || !strings.Contains(got, "cwd: "+from) {
+		t.Fatalf("after the move: %v\n%s", snap.Chat, got)
+	}
+	a.say(id, "pwd again")
+	items := a.get(id).Items
+	if last := items[len(items)-1].Text; last != "cwd: "+to {
+		t.Errorf("the moved chat's agent says %q", last)
+	}
+	if now, _ := os.ReadFile(meta); !bytes.Equal(now, kept) {
+		t.Error("the move changed the original session's meta.json")
+	}
+}

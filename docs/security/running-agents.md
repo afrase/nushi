@@ -178,14 +178,16 @@ An OpenCode chat with messages moves by a fork of its session that opencode itse
 
 ### Moving an Ante chat
 
-An Ante chat with messages moves by forking its session with Ante's own fork, then pointing the fork at the new folder. The bridge writes one key of the fork's `meta.json` and never writes the original.
+An Ante chat with messages moves by forking its session with Ante's own fork, then pointing the fork at the new folder; when the chat's folder is gone, by the bridge's own copy of the session. The bridge writes one key of the fork's `meta.json`, or the copy, and never writes the original.
 
 - **Reads:** the fork's `$ANTE_HOME/sessions/<fork id>/meta.json` (1 MiB at most), inside an `os.Root` of the sessions folder: a regular file only, neither it nor the session's folder a link.
 - **Writes:** that `meta.json`, with only `"dir"` set to the new folder and every other key kept as Ante wrote it, through a temporary file renamed over it in the same folder, with the file's own mode. Before anything resumes the fork, so nothing else writes it meanwhile. The fork's id must be one of Ante's (`ses_` and a ULID) and the new folder an absolute path.
 - **Writes:** when the rewrite fails, or Ante then opens the fork anywhere but the new folder (by real path), the bridge stops the fork's host and removes the fork's session folder; the move fails, saying so, and the chat stays where it was.
+- **Reads:** when the chat's folder is gone (Ante won't resume such a session to fork it), the original's `meta.json` (1 MiB at most), `dialog.json` and `events.jsonl`, each a regular file inside an `os.Root` of the sessions folder, neither it nor the session's folder a link.
+- **Writes:** then a copy of the session as Ante's fork makes one, under a new id (`ses_` and a ULID): `dialog.json` as it is, `events.jsonl` without its `SessionEnd` lines, `meta.json` with `"id"`, `"dir"` (the new folder, an absolute path) and `"forked_from"` set; each file new (never over one), synced, with the original's file's mode, in a folder `.nushi-move-<id>` with the original folder's mode, renamed to the id once whole. A failure removes that folder. When Ante then opens the copy anywhere but the new folder, or without every turn it was copied with, the copy's folder is removed and the move fails, saying so.
 - **Runs:** `ante serve --stdio` in the new folder, as for any fork, which resumes the fork there and loads that folder's `AGENTS.md` and project settings as a new chat there would. When the bridge doesn't have the original open, another `ante serve --stdio` resumes it first to fork it.
-- **Not covered:** resuming the original to fork it is Ante's own resume: it rewrites the original's `meta.json` with zero usage and a new last-active time, as a Fork chat in the same folder always has.
-- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 for Ante, `internal/ante/move.go`, [Ante facts](../facts/ante.md#moving-a-session).
+- **Not covered:** resuming the original to fork it is Ante's own resume: it rewrites the original's `meta.json` with zero usage and a new last-active time, as a Fork chat in the same folder always has. A bridge killed while it copies a session leaves the `.nushi-move-<id>` folder behind; the bridge's list skips it, Ante's own `--resume` list wasn't checked.
+- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 for Ante, `internal/ante/move.go`, `internal/ante/movegone.go`, [Ante facts](../facts/ante.md#moving-a-session).
 
 ## Claude's Go agent
 

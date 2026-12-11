@@ -43,34 +43,55 @@ func (b *bridge) setDir(id, cwd string) error {
 		return err
 	}
 	defer root.Close() //nolint:errcheck // the replace has synced
+	m, _, fi, err := readSessionMeta(root, id)
+	if err != nil {
+		return err
+	}
+	m["dir"], _ = json.Marshal(cwd)
+	out, err := metaJSON(m)
+	if err != nil {
+		return err
+	}
+	return atomicfile.ReplaceIn(root, filepath.Join(id, "meta.json"), out, fi.Mode().Perm())
+}
+
+// readSessionMeta reads the meta.json of session id, inside root (the
+// sessions folder) and never through a link: its keys as Ante wrote them,
+// the folder its "dir" names, and the file's own info.
+func readSessionMeta(root *os.Root, id string) (map[string]json.RawMessage, string, os.FileInfo, error) {
 	if fi, err := root.Lstat(id); err != nil || !fi.IsDir() {
-		return fmt.Errorf("Ante saved no session %s", id)
+		return nil, "", nil, fmt.Errorf("Ante saved no session %s", id)
 	}
 	name := filepath.Join(id, "meta.json")
 	f, fi, err := regularfile.OpenIn(root, name, false)
 	if err != nil {
-		return err
+		return nil, "", nil, err
 	}
 	raw, err := regularfile.ReadAll(f, fi, metaLimit)
 	_ = f.Close()
 	if err != nil {
-		return err
+		return nil, "", nil, err
 	}
 	var m map[string]json.RawMessage
 	var dir string
 	if json.Unmarshal(raw, &m) != nil || m == nil {
-		return fmt.Errorf("Ante's %s isn't JSON", name)
+		return nil, "", nil, fmt.Errorf("Ante's %s isn't JSON", name)
 	}
 	if json.Unmarshal(m["dir"], &dir) != nil || dir == "" {
-		return fmt.Errorf("Ante's %s names no folder", name) // a layout this bridge doesn't know
+		return nil, "", nil, fmt.Errorf("Ante's %s names no folder", name) // a layout this bridge doesn't know
 	}
-	m["dir"], _ = json.Marshal(cwd)
+	return m, dir, fi, nil
+}
+
+// metaJSON is a meta.json as Ante writes it: two spaces, the messages'
+// "<" as they are.
+func metaJSON(m map[string]json.RawMessage) ([]byte, error) {
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
-	enc.SetEscapeHTML(false) // the messages' "<" stay as Ante wrote them
-	enc.SetIndent("", "  ")  // as Ante writes it
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
 	if err := enc.Encode(m); err != nil {
-		return err
+		return nil, err
 	}
-	return atomicfile.ReplaceIn(root, name, out.Bytes(), fi.Mode().Perm())
+	return out.Bytes(), nil
 }

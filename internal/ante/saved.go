@@ -183,13 +183,17 @@ func (s *session) replayLocked(ev event, log []event) []acp.SessionUpdate {
 // first opens the source when this bridge doesn't have it open. A cwd
 // other than the source's moves the fork there (setDir), and the fork
 // must then open in cwd, or it is removed and the fork fails; the source
-// is never written by the bridge.
+// is never written by the bridge. A whole session whose folder is gone,
+// which Ante won't open, moves as the bridge's copy (moveGone).
 func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string) (*acp.ForkSessionResponse, error) {
 	if !isSessionID(string(from)) {
 		return nil, fmt.Errorf("%q isn't one of Ante's sessions", from)
 	}
 	src, err := b.session(from)
 	if err != nil { // not open here: open it, unseen
+		if dir, gone := b.goneFolder(string(from)); gone && after == "" && moving(dir, cwd) {
+			return b.moveGone(ctx, from, cwd)
+		}
 		h, err := startHost(b.spawn, cwd, b.warn)
 		if err != nil {
 			return nil, fmt.Errorf("couldn't start ante: %w", err)
@@ -250,7 +254,8 @@ func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string
 // list reads Ante's saved sessions (it has no op for them): each one's
 // meta.json, newest first, only those in cwd when given (links resolved on
 // both sides: a terminal's Ante keeps the real path), with how many
-// messages each has.
+// messages each has. A folder not named for its session (a moved one
+// being copied, moveGone) isn't one.
 func (b *bridge) list(cwd string) acp.ListSessionsResponse {
 	out := acp.ListSessionsResponse{Sessions: []acp.SessionInfo{}}
 	cwd = realpath.Of(cwd)
@@ -263,7 +268,7 @@ func (b *bridge) list(cwd string) acp.ListSessionsResponse {
 			Messages       int    `json:"message_count"`
 			Active         string `json:"last_active_time"`
 		}
-		if err != nil || json.Unmarshal(raw, &m) != nil || !isSessionID(m.ID) || cwd != "" && realpath.Of(m.Dir) != cwd {
+		if err != nil || json.Unmarshal(raw, &m) != nil || !isSessionID(m.ID) || m.ID != d.Name() || cwd != "" && realpath.Of(m.Dir) != cwd {
 			continue
 		}
 		info := acp.SessionInfo{SessionID: acp.SessionID(m.ID), Cwd: m.Dir, Title: cmp.Or(m.Title, firstLine(skillRun(m.First))), UpdatedAt: m.Active}

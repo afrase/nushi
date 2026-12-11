@@ -42,7 +42,7 @@ Through Nushi's own bridge, `nushid ante-acp`, which runs an `ante serve --stdio
 - It uses Ante's own settings, providers and sign-in (`~/.ante`, or `$ANTE_HOME`), so your default model until you pick another in the chat. A provider's key, such as `FIREWORKS_API_KEY`, comes from the environment.
 - With more than one provider set up, the chat's model menu lists each one's models under its name, and picking a model of another provider moves the chat to it from the next message. A provider is listed when it needs no key, its key is in the environment, or you've stored a key or signed in for it (`ante auth add <provider>`, `ante auth login <provider>`); it shows when you next open a chat or pick a model. A provider you add to Ante's catalog shows after Nushi restarts. Needs Ante 0.3 or newer.
 - An Ante chat resumes in a terminal with `ante --resume <session id>`.
-- An Ante chat with messages moves to another folder as a Claude chat does: Ante forks its session, Nushi points the fork at the new folder, and the original stays in the old folder.
+- An Ante chat with messages moves to another folder as a Claude chat does: Ante forks its session, Nushi points the fork at the new folder, and the original stays in the old folder. When the chat's folder is gone (a removed worktree), Ante won't open the session to fork it, so Nushi copies it into the new folder as Ante's fork would.
 - Ante leaves out a prompt's images when they don't fit what's left of the chat's context, and says nothing. So the bridge scales a big image down first (usually a JPEG of 1568 px at most), smaller as the chat fills. When even that won't fit, a note in the chat says so; `/compact` or a new chat makes room.
 
 ### oh-my-pi

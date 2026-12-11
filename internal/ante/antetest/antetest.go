@@ -1,9 +1,11 @@
 // Package antetest is a fake `ante serve --stdio` for tests, speaking Ante's
 // protocol as 0.2.14 and 0.3.2 were seen to: ops in, events out, each
 // event naming the op it answers. Sessions are kept in a Store, as Ante
-// keeps them in its home (each saved one also as sessions/<id>/meta.json),
-// so a host started later can resume or fork them. Inputs are answered by
-// script, keyed on their text:
+// keeps them in its home (each saved one also as sessions/<id>/ with
+// meta.json, events.jsonl and dialog.json), so a host started later can
+// resume or fork them; a session found only in the home (one the bridge
+// copied) is read from its files. Inputs are answered by script, keyed
+// on their text:
 //
 //   - containing "write": a Write of x.txt that, in mode "strict", waits
 //     for approval first (TurnPause before ToolStart), then a message;
@@ -72,8 +74,16 @@ type Store struct {
 	Ops io.Writer
 	// KeepsFolder has a resume run a session in the folder it was made in,
 	// whatever its meta.json says: an Ante that kept the folder somewhere
-	// else too, which a move can't change.
+	// else too, which a move can't change. A copy read from the home was
+	// made where the session it names in "forked_from" was.
 	KeepsFolder bool
+	// ChecksFolder has a resume refuse a session whose folder isn't there,
+	// as Ante 0.4.1's does ("session cwd does not exist"): off for the
+	// tests whose sessions are in made-up folders.
+	ChecksFolder bool
+	// ForgetsLog has a resume of a session read from the home replay none
+	// of its events: an Ante that didn't take a copy's log.
+	ForgetsLog bool
 
 	mu         sync.Mutex
 	sessions   map[string]*saved
@@ -250,33 +260,7 @@ func (h *Host) op(id string, raw json.RawMessage) (done bool) { //nolint:gocogni
 		h.emit(id, map[string]any{"SessionStart": h.info()}, false)
 		h.refreshed(id)
 	case "ResumeSession":
-		var req struct {
-			ID string `json:"session_id"`
-		}
-		_ = json.Unmarshal(p, &req)
-		h.store.mu.Lock()
-		s := h.store.sessions[req.ID]
-		log := append([]string(nil), s.logOrNil()...)
-		h.store.mu.Unlock()
-		if s == nil {
-			h.emit(id, map[string]any{"Error": "no session " + req.ID}, false)
-			return false
-		}
-		if dir, ok := h.store.dir(req.ID); ok && !h.store.KeepsFolder { // as Ante: the folder meta.json names, not the host's
-			h.store.mu.Lock()
-			if s.cwd != dir { // only a moved fork's, which no other host has open
-				s.cwd = dir
-			}
-			h.store.mu.Unlock()
-		}
-		h.id, h.s = req.ID, s
-		h.emit(id, map[string]any{"SessionStart": h.info()}, false)
-		h.refreshed(id)
-		h.wmu.Lock()
-		for _, l := range log {
-			_, _ = h.w.Write([]byte(l + "\n"))
-		}
-		h.wmu.Unlock()
+		h.resume(id, p)
 	case "UserInput":
 		var text string
 		_ = json.Unmarshal(p, &text)
@@ -349,6 +333,10 @@ func (h *Host) op(id string, raw json.RawMessage) (done bool) { //nolint:gocogni
 		}
 		h.emit(id, map[string]any{"SessionUpdated": h.info()}, false)
 	case "ContextReport":
+		if h.s == nil { // a resume refused
+			h.emit(id, map[string]any{"Error": "no session"}, false)
+			return false
+		}
 		h.emit(id, map[string]any{"ContextReport": map[string]any{"system_prompt_tokens": 100, "messages_tokens": 50,
 			"used_tokens": 150, "limit_tokens": h.limit(), "compact_buffer_tokens": 100}}, false)
 	case "ForkSession":
@@ -380,6 +368,48 @@ func (h *Host) op(id string, raw json.RawMessage) (done bool) { //nolint:gocogni
 		h.emit(id, map[string]any{"Error": "Invalid OpMsg JSON: unknown variant `" + name + "`"}, false)
 	}
 	return false
+}
+
+// resume resumes a saved session for op id, as Ante does: in the folder
+// its meta.json names, its saved events replayed.
+func (h *Host) resume(id string, p json.RawMessage) {
+	var req struct {
+		ID string `json:"session_id"`
+	}
+	_ = json.Unmarshal(p, &req)
+	h.store.mu.Lock()
+	s := h.store.sessions[req.ID]
+	h.store.mu.Unlock()
+	if s == nil {
+		s = h.store.load(req.ID)
+	}
+	h.store.mu.Lock()
+	log := append([]string(nil), s.logOrNil()...)
+	h.store.mu.Unlock()
+	if s == nil {
+		h.emit(id, map[string]any{"Error": "no session " + req.ID}, false)
+		return
+	}
+	dir, ok := h.store.dir(req.ID)
+	if _, err := os.Stat(dir); ok && err != nil && h.store.ChecksFolder {
+		h.emit(id, map[string]any{"Error": "Failed to resume session: session cwd does not exist: " + dir}, false)
+		return
+	}
+	if ok && !h.store.KeepsFolder { // as Ante: the folder meta.json names, not the host's
+		h.store.mu.Lock()
+		if s.cwd != dir { // only a moved fork's, which no other host has open
+			s.cwd = dir
+		}
+		h.store.mu.Unlock()
+	}
+	h.id, h.s = req.ID, s
+	h.emit(id, map[string]any{"SessionStart": h.info()}, false)
+	h.refreshed(id)
+	h.wmu.Lock()
+	for _, l := range log {
+		_, _ = h.w.Write([]byte(l + "\n"))
+	}
+	h.wmu.Unlock()
 }
 
 // compact compacts the session, its summary "the summary"; with the
@@ -506,18 +536,69 @@ func (h *Host) run(turn, text string) {
 	h.emit(turn, map[string]any{"TurnEnd": map[string]any{"turn_id": turn, "status": status, "steps": 1}}, true)
 }
 
-// save writes a session's meta.json whole, as Ante does (a new file renamed
-// over it, docs/facts/ante.md): the bridge's list reads it at any moment and
-// skips what it can't parse. A turn saves before its TurnEnd, so nothing
-// writes behind a test that has seen the turn end.
+// save writes a session's files whole, as Ante does (a new file renamed
+// over each, docs/facts/ante.md): the bridge's list reads meta.json at any
+// moment and skips what it can't parse. events.jsonl holds the events a
+// resume replays, dialog.json stands in for Ante's conversation. A turn
+// saves before its TurnEnd, so nothing writes behind a test that has seen
+// the turn end.
 func (st *Store) save(id string, s *saved) {
 	if st.Home == "" {
 		return
 	}
+	st.mu.Lock()
+	cwd, log := s.cwd, strings.Join(s.log, "\n")
+	st.mu.Unlock()
+	if log != "" {
+		log += "\n"
+	}
 	dir := filepath.Join(st.Home, "sessions", id)
 	_ = os.MkdirAll(dir, 0o700)
-	b, _ := json.Marshal(map[string]any{"id": id, "dir": s.cwd, "first_user_message": "hi", "last_active_time": time.Now().UTC()})
+	_ = atomicfile.Replace(filepath.Join(dir, "events.jsonl"), []byte(log), 0o600)
+	_ = atomicfile.Replace(filepath.Join(dir, "dialog.json"), []byte(`{"messages":[]}`), 0o600)
+	b, _ := json.Marshal(map[string]any{"id": id, "dir": cwd, "first_user_message": "hi", "last_active_time": time.Now().UTC()})
 	_ = atomicfile.Replace(filepath.Join(dir, "meta.json"), b, 0o600)
+}
+
+// load reads a session the Store doesn't hold from its files in the home,
+// as Ante resumes any saved one: its meta.json must name it, and its
+// dialog.json be there. nil when it can't.
+func (st *Store) load(id string) *saved {
+	if st.Home == "" {
+		return nil
+	}
+	dir := filepath.Join(st.Home, "sessions", id)
+	raw, err := os.ReadFile(filepath.Join(dir, "meta.json")) //nolint:gosec // the test's own home
+	var m struct {
+		ID, Dir string
+		From    string `json:"forked_from"`
+	}
+	if err != nil || json.Unmarshal(raw, &m) != nil || m.ID != id {
+		return nil
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dialog.json")); err != nil {
+		return nil
+	}
+	events, err := os.ReadFile(filepath.Join(dir, "events.jsonl")) //nolint:gosec // the test's own home
+	if err != nil {
+		return nil
+	}
+	s := &saved{cwd: m.Dir, mode: "strict"}
+	for l := range strings.Lines(string(events)) {
+		if l = strings.TrimSpace(l); l != "" && !st.ForgetsLog {
+			s.log = append(s.log, l)
+		}
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if from := st.sessions[m.From]; from != nil && st.KeepsFolder {
+		s.cwd = from.cwd
+	}
+	if st.sessions == nil {
+		st.sessions = map[string]*saved{}
+	}
+	st.sessions[id] = s
+	return s
 }
 
 // dir is the folder a saved session's meta.json names, which a resume
