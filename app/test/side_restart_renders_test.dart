@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/composer/drafts.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -87,4 +90,60 @@ void main() {
     await tester.pump(Waits.save);
     await closeView(tester, d);
   }, variant: onMac);
+
+  // The chat left asleep after the restart shows no side chat; ⇧⌘B wakes
+  // it and waits for the side chat it kept, then shows that one.
+  for (final width in [1700.0, 720.0]) {
+    renderTest('side_asked_asleep_${width.toInt()}', (tester) async {
+      viewport(tester, Size(width, 900), brightness: Brightness.dark);
+      showDetails.value = false;
+      final fake = FakeDaemon([
+        chat(
+          'c',
+          'claude',
+          'Bakery till totals',
+          status: ChatStatus(canFork: true, asleep: true),
+        ),
+      ]);
+      fake.chatItems['c'] = [
+        userSays('u1', 'Add a total for the loaves sold today.'),
+        agentSays('a1', 'Done: `Total` sums the loaves at four each.'),
+      ];
+      fake.chatItems['kept1'] = [
+        userSays('u2', 'Why four each and not the price list?'),
+        agentSays('a2', 'The price list has no rye yet, so four stands in.'),
+      ];
+      final answer = Completer<ForkChatResponse>();
+      fake.on((input) => input is ForkChatRequest ? answer.future : null);
+      final d = await fake.connect(tester, drafts: Drafts(_Store()));
+      d.select('c');
+      await tester.pumpWidget(NushiApp(daemon: d));
+      await tester.pumpAndSettle();
+      final c = d.chats['c']!;
+      final asked = toggleSide(tester.element(find.byType(NushiApp)), d, c);
+      await tester.pump();
+      await tester.pump(Motion.standard);
+      expect(find.text('Opening the side chat'), findsOne);
+      await render(tester, find.byType(NushiApp), 'opening-${width.toInt()}');
+
+      fake.sides['kept1'] = 'c';
+      fake.emit(
+        EventsResponse(
+          chatId: 'c',
+          seq: Int64(3),
+          status: ChatStatus(canFork: true, sideChat: 'kept1'),
+        ),
+      ); // awake, its side chat back
+      answer.complete(ForkChatResponse(chatId: 'kept1'));
+      await asked;
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The price list has no rye yet, so four stands in.'),
+        findsOne,
+      );
+      await render(tester, find.byType(NushiApp), 'back-${width.toInt()}');
+      await tester.pump(Waits.save);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 }

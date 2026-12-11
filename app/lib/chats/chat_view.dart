@@ -127,8 +127,11 @@ class _ChatViewState extends State<ChatView> {
                           children: [
                             TurnStatus(
                               chat,
+                              // A new one, or the one the chat keeps
+                              // brought back: waking an asleep chat and
+                              // loading it can take a while.
                               what: chat.forking.value
-                                  ? 'Starting a side chat'
+                                  ? 'Opening the side chat'
                                   : null,
                             ),
                             if (chat.mcpChanged && !chat.archived)
