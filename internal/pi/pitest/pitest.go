@@ -126,6 +126,10 @@ type Store struct {
 	// with --fork is about to read it: what changes it then changes it
 	// under the copy.
 	Forking func(file string)
+	// EndAfterFork, when set, has a pi started with --fork end once it
+	// has written the copy, before it answers anything: as pi does when
+	// the new folder's settings or extensions fail at start.
+	EndAfterFork bool
 
 	mu     sync.Mutex
 	n      int
@@ -181,7 +185,7 @@ func (st *Store) Serve(r io.Reader, w io.Writer, cwd string, args []string) {
 		case i+1 == len(args):
 		case a == "--session":
 			p.load(args[i+1])
-		case a == "--fork" && !p.forkFrom(args[i+1]): // pi says why on stderr and exits 1
+		case a == "--fork" && (!p.forkFrom(args[i+1]) || st.EndAfterFork): // pi says why on stderr and exits 1
 			return
 		}
 	}

@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -21,7 +23,9 @@ import (
 // the original is left as it was (docs/facts/pi.md). It takes the whole
 // session, never a fork at a message. The copy must hold the entry that
 // was last when the move began, and be in cwd: else it is removed and the
-// move fails, the chat staying where it was.
+// move fails, the chat staying where it was. pi writes the copy before it
+// answers anything, so a pi that ends or hangs then (the new folder's
+// extensions failing at start) leaves one too, which is removed as well.
 func (b *bridge) move(ctx context.Context, file, cwd, after string) (*acp.ForkSessionResponse, error) {
 	if after != "" {
 		return nil, errors.New("a fork into another folder takes the whole session")
@@ -33,18 +37,18 @@ func (b *bridge) move(ctx context.Context, file, cwd, after string) (*acp.ForkSe
 	if err != nil {
 		return nil, err
 	}
+	before := b.dirs.files()
 	p, err := startProc(b.spawn, b.log, cwd, "--fork", file)
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
-	var st state
-	if err := p.call(ctx, getState, &st); err != nil {
-		p.abandon()
-		return nil, err
-	}
 	s, opts, err := func() (*session, []acp.SessionConfigOption, error) {
+		var st state
+		if err := p.call(ctx, getState, &st); err != nil {
+			return nil, nil, err
+		}
 		if err := copied(st, file, cwd, last); err != nil {
 			return nil, nil, err
 		}
@@ -52,7 +56,7 @@ func (b *bridge) move(ctx context.Context, file, cwd, after string) (*acp.ForkSe
 	}()
 	if err != nil {
 		p.abandon()
-		dropCopy(st, file)
+		b.dirs.dropCopies(file, before)
 		return nil, err
 	}
 	return &acp.ForkSessionResponse{SessionID: acp.SessionID(s.id), ConfigOptions: opts}, nil
@@ -74,11 +78,32 @@ func copied(st state, source, cwd, last string) error {
 	return nil
 }
 
-// dropCopy removes the file of a fork a move made and didn't keep: only
-// a fork (a parent named), with the id pi gave, and never source.
-func dropCopy(st state, source string) {
-	if h, ok := read(st.SessionFile); ok && h.ID == st.SessionID && h.Parent != "" && st.SessionFile != source {
-		_ = os.Remove(st.SessionFile) // it was never the chat's; a file left is one more fork in Pi's list
+// files are the paths of the session files in the sessions folder now,
+// by name alone: what a move's pi writes is the one not among them.
+func (d Dirs) files() map[string]bool {
+	out := map[string]bool{}
+	_ = filepath.WalkDir(d.Sessions, func(path string, _ fs.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(path, ".jsonl") {
+			out[path] = true
+		}
+		return nil // what can't be read isn't a copy to look for
+	})
+	return out
+}
+
+// dropCopies removes what a move that failed copied of source: a session
+// file in the sessions folder that wasn't among before and names source
+// as its parent. Never source itself, and nothing outside the sessions
+// folder. A copy left would be one more fork in Pi's /resume, never the
+// chat's.
+func (d Dirs) dropCopies(source string, before map[string]bool) {
+	for path := range d.files() {
+		if before[path] || path == source {
+			continue
+		}
+		if h, ok := read(path); ok && h.Parent == source {
+			_ = os.Remove(path)
+		}
 	}
 }
 

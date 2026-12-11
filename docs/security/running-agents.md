@@ -147,7 +147,7 @@ Nushi lists agent sessions you started outside it. It only reads.
 A Pi or PiG chat with messages moves by forking its session into the new folder. The bridge runs your own `pi` or `pig` there to make the copy, and never writes the original.
 
 - **Reads:** the session's file in the agent's sessions folder, to find it and its last entry; then the copy's file, to check it.
-- **Writes:** `pi --fork` writes the copy into the agent's sessions folder, under the new folder's name. The bridge only deletes a copy that fails its check: a file whose header has the id pi gave and a parent, never the original.
+- **Writes:** `pi --fork` writes the copy into the agent's sessions folder, under the new folder's name, before it answers anything. When the move fails after that (the copy fails its check, or pi ends or doesn't answer, say the new folder's extensions fail at start), the bridge deletes the copy: a session file in the sessions folder that wasn't there when the move began and names the original as its parent. Never the original, and nothing outside the sessions folder.
 - **Runs:** `pi --mode rpc --fork <session file>` or `pig --mode rpc --fork <session file>`, in the new folder, with the chat's environment. It loads that folder's settings and extensions as a new chat there would, once you trust the folder.
 - **Limits:** the copy must name the new folder (compared by real path) and hold the entry that was last when the move began; else the move fails and the chat stays where it was.
 - **Limits:** a move takes the whole session; a fork at a message into another folder is refused.

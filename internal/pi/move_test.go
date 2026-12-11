@@ -124,14 +124,25 @@ func TestMoveATornSession(t *testing.T) {
 }
 
 // A move that fails leaves no fork behind and the original as it was:
-// pi can't write the fork (its sessions folder is read only), or the
-// session changes under the copy (here it loses its last turn as pi
-// reads it), so the copy lacks what the chat shows.
+// pi can't write the fork (its sessions folder is read only), pi ends
+// after writing it and before answering (the new folder's extensions
+// failing at start), or the session changes under the copy (here it
+// loses its last turn as pi reads it), so the copy lacks what the chat
+// shows.
 func TestAFailedMoveLeavesNothing(t *testing.T) {
 	t.Run("unwritable", func(t *testing.T) {
 		m := startMoving(t, pitest.PiG080)
 		testcheck.NoErr(t, os.Chmod(m.store.Sessions, 0o500))
 		t.Cleanup(func() { _ = os.Chmod(m.store.Sessions, 0o700) })
+		c := start(t, m.store, io.Discard)
+		if _, err := c.ForkSession(context.Background(), &acp.ForkSessionRequest{SessionID: m.id, Cwd: m.to}); err == nil {
+			t.Fatal("moved")
+		}
+		m.check(t)
+	})
+	t.Run("ended after the copy", func(t *testing.T) {
+		m := startMoving(t, pitest.PiG080)
+		m.store.EndAfterFork = true
 		c := start(t, m.store, io.Discard)
 		if _, err := c.ForkSession(context.Background(), &acp.ForkSessionRequest{SessionID: m.id, Cwd: m.to}); err == nil {
 			t.Fatal("moved")
