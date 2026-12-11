@@ -178,3 +178,35 @@ func (m moving) check(t *testing.T) {
 		t.Error("the original changed")
 	}
 }
+
+// The original is known as a file, whatever its spelling: pi naming it
+// through a link to the sessions folder (macOS's /tmp) didn't copy it,
+// and a failed move removes what is new and names it as its parent by
+// either spelling, but not the original, itself a fork, or another fork.
+func TestAMoveKnowsTheOriginalByEitherSpelling(t *testing.T) {
+	root := t.TempDir()
+	d := Dirs{Sessions: filepath.Join(root, "sessions")}
+	link := filepath.Join(root, "link")
+	testcheck.NoErr(t, os.MkdirAll(filepath.Join(d.Sessions, "--a--"), 0o700))
+	testcheck.NoErr(t, os.Symlink(d.Sessions, link))
+	source := filepath.Join(d.Sessions, "--a--", "s1.jsonl")
+	testcheck.Write(t, source, `{"type":"session","id":"s1","cwd":"/a","parentSession":"/elsewhere/s0.jsonl"}`+"\n")
+	viaLink := filepath.Join(link, "--a--", "s1.jsonl")
+
+	if err := copied(state{SessionID: "s1", SessionFile: viaLink}, source, "/b", "e1"); err == nil || !strings.Contains(err.Error(), "didn't copy") {
+		t.Errorf("the original by another spelling: %v", err)
+	}
+
+	before := d.files()
+	testcheck.NoErr(t, os.MkdirAll(filepath.Join(d.Sessions, "--b--"), 0o700))
+	made := filepath.Join(d.Sessions, "--b--", "s2.jsonl")
+	testcheck.Write(t, made, `{"type":"session","id":"s2","cwd":"/b","parentSession":"`+viaLink+`"}`+"\n")
+	other := filepath.Join(d.Sessions, "--b--", "s3.jsonl")
+	testcheck.Write(t, other, `{"type":"session","id":"s3","cwd":"/b","parentSession":"/elsewhere/s0.jsonl"}`+"\n")
+	d.dropCopies(source, before)
+	for path, want := range map[string]bool{source: true, made: false, other: true} {
+		if _, err := os.Stat(path); (err == nil) != want {
+			t.Errorf("%s kept: %v, want %v", path, err == nil, want)
+		}
+	}
+}

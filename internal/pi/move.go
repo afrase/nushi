@@ -67,7 +67,7 @@ func (b *bridge) move(ctx context.Context, file, cwd, after string) (*acp.ForkSe
 func copied(st state, source, cwd, last string) error {
 	h, ok := read(st.SessionFile)
 	switch {
-	case !ok || h.ID != st.SessionID || st.SessionFile == source:
+	case !ok || h.ID != st.SessionID || sameFile(st.SessionFile, source):
 		return fmt.Errorf("the agent didn't copy the session (%s)", st.SessionFile)
 	case realpath.Of(h.Cwd) != realpath.Of(cwd):
 		return fmt.Errorf("the agent copied the session into %s, not %s", h.Cwd, cwd)
@@ -93,18 +93,33 @@ func (d Dirs) files() map[string]bool {
 
 // dropCopies removes what a move that failed copied of source: a session
 // file in the sessions folder that wasn't among before and names source
-// as its parent. Never source itself, and nothing outside the sessions
-// folder. A copy left would be one more fork in Pi's /resume, never the
-// chat's.
+// as its parent, as the same file whatever its spelling. Never source
+// itself, and nothing outside the sessions folder. A copy left would be
+// one more fork in Pi's /resume, never the chat's.
 func (d Dirs) dropCopies(source string, before map[string]bool) {
 	for path := range d.files() {
-		if before[path] || path == source {
+		if before[path] || sameFile(path, source) {
 			continue
 		}
-		if h, ok := read(path); ok && h.Parent == source {
+		if h, ok := read(path); ok && h.Parent != "" && sameFile(h.Parent, source) {
 			_ = os.Remove(path)
 		}
 	}
+}
+
+// sameFile says whether a and b are one file, by either spelling (a
+// link to the agent's folder, macOS's /tmp): no when either can't be
+// looked at.
+func sameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	fa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	fb, err := os.Stat(b)
+	return err == nil && os.SameFile(fa, fb)
 }
 
 // lastEntry is the id of the last entry of a session's file that reads,
