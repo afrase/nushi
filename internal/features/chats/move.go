@@ -25,7 +25,8 @@ import (
 // messages that leaves the worktree it had removes it, if it holds no work;
 // its empty session is deleted, so the chat never had it. A worktree that
 // holds work, or one a chat with messages leaves, stays on disk, and
-// Delete offers it. A folder inside the chat's worktree keeps it.
+// Delete offers it. A folder inside the chat's worktree keeps it. A chat
+// with messages moved onto a published branch takes it as pushed.
 func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool) error { //nolint:gocognit,gocyclo // the cases in its comment, in order
 	if err := checkFolder(folder); err != nil {
 		return err
@@ -121,13 +122,25 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 	} else if worktree && wt != nil {
 		s.dropWorktree(wt) // only one this move made: an earlier one may have another chat in it
 	}
+	// A chat with messages moved where its branch is published takes that
+	// branch as pushed: the move says the work there is the chat's, so its
+	// pull request is found (ADR 0150's amendment of 2026-12-11). One with
+	// none is as a new chat opened there, which takes none (ADR 0059's
+	// amendment of 2026-11-16); a new worktree's branch isn't published.
+	published := ""
+	if err == nil && !fresh && !worktree && s.worktrees != nil {
+		published = s.worktrees.PublishedBranch(ctx, folder)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err != nil {
 		c.noticeLocked(model.NoticeError, "Couldn't move the chat to "+folder+": "+err.Error())
 		c.logLocked().Warn("chat not moved", "to", folder, "err", err)
 	} else {
-		c.logLocked().Info("chat moved", "from", from, "old", sid, "worktree", wt != nil)
+		if published != "" && c.parent == nil {
+			c.recordPushLocked(published)
+		}
+		c.logLocked().Info("chat moved", "from", from, "old", sid, "worktree", wt != nil, "published", published != "")
 	}
 	if !replay || err != nil || !s.beginReopenLocked(c) {
 		c.endOpLocked()

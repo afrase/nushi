@@ -200,6 +200,20 @@ func PushStatus(ctx context.Context, folder string) (PushState, error) {
 	return PushState{Unpushed: n, Default: t.isDefault && n > 0}, err
 }
 
+// PublishedBranch is the branch folder has checked out when the remote a
+// plain git push sends it to has a copy of it, as last fetched (no
+// network), and it isn't that remote's default branch; "" otherwise, and
+// for a branch Push won't push. A chat moved into the folder takes it as
+// pushed, so its pull request is found (ADR 0150's amendment of
+// 2026-12-11).
+func (Worktrees) PublishedBranch(ctx context.Context, folder string) string {
+	t, err := target(ctx, folder)
+	if err != nil || t.tracked == "" || t.isDefault {
+		return ""
+	}
+	return t.branch
+}
+
 // Push pushes folder's branch, and nothing else, as the user's own git
 // push would, with environ, their shell's: their hooks run (pre-push) and
 // their credential helper answers. It goes where target says, setting the

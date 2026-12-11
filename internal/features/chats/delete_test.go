@@ -49,6 +49,7 @@ func (stuckWorktrees) Merged(context.Context, string, string, []string) ([]strin
 	return nil, nil
 }
 func (stuckWorktrees) Branch(context.Context, string) string              { return "" }
+func (stuckWorktrees) PublishedBranch(context.Context, string) string     { return "" }
 func (stuckWorktrees) Changed(context.Context, string) (int, error)       { return 0, nil }
 func (stuckWorktrees) Switch(context.Context, string, string, bool) error { return nil }
 

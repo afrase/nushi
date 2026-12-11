@@ -298,3 +298,36 @@ func TestPushRefusesAnotherBranch(t *testing.T) {
 		t.Fatalf("pushed: %q", got)
 	}
 }
+
+// PublishedBranch names the branch only while the remote has a copy of it
+// as last fetched, and never the remote's default branch or a detached
+// HEAD.
+func TestPublishedBranch(t *testing.T) {
+	ctx := context.Background()
+	repo, _ := pushRepo(t)
+	var w Worktrees
+	testcheck.Git(t, repo, "switch", "-q", "-c", "feed-pagination")
+	commitIn(t, repo, "two\n")
+	if got := w.PublishedBranch(ctx, repo); got != "" {
+		t.Fatalf("not pushed yet: %q", got)
+	}
+	_, _, err := Push(ctx, repo, ownConfig(), "", false)
+	testcheck.NoErr(t, err)
+	if got := w.PublishedBranch(ctx, repo); got != "feed-pagination" {
+		t.Fatalf("pushed: %q", got)
+	}
+	commitIn(t, repo, "three\n")
+	if got := w.PublishedBranch(ctx, repo); got != "feed-pagination" {
+		t.Fatalf("pushed, a commit since: %q", got)
+	}
+	testcheck.Git(t, repo, "switch", "-q", "main")
+	_, _, err = Push(ctx, repo, ownConfig(), "", true)
+	testcheck.NoErr(t, err)
+	if got := w.PublishedBranch(ctx, repo); got != "" {
+		t.Fatalf("the remote's default branch: %q", got)
+	}
+	testcheck.Git(t, repo, "switch", "-q", "--detach", "feed-pagination")
+	if got := w.PublishedBranch(ctx, repo); got != "" {
+		t.Fatalf("detached: %q", got)
+	}
+}

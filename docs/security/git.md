@@ -386,4 +386,8 @@ Clean-up can delete, restore or re-run things on GitHub, with the user's token.
 Moving a chat writes nothing into Claude's projects folder itself.
 
 - **Writes:** the Go agent's fork writes the new session there. See [Claude's transcripts](running-agents.md#claudes-transcripts).
-- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md), `internal/features/chats/move.go`.
+- **Reads:** after a move, the moved-into folder's branch and its push remote's copy, from git's refs as last fetched. No network.
+- **Writes:** that branch on the chat's record as pushed, so its pull request is found.
+- **Limits:** only for a chat with messages, only when the remote has a copy of the branch, and never the remote's default branch.
+- **Limits:** nothing in the repository changes.
+- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md), [ADR 0150](../adr/0150-a-chat-keeps-one-folder-and-offers-the-move.md), `internal/features/chats/move.go`, `internal/git/push.go`.

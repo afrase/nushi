@@ -68,6 +68,10 @@ type Checkouts interface {
 	Merged(ctx context.Context, folder, base string, tips []string) ([]string, error)
 	// Branch is the branch folder has checked out ("" when detached).
 	Branch(ctx context.Context, folder string) string
+	// PublishedBranch is the branch folder has checked out when its push
+	// remote has a copy of it, as last fetched, and it isn't the remote's
+	// default branch; "" otherwise.
+	PublishedBranch(ctx context.Context, folder string) string
 	// Changed counts folder's uncommitted changes to tracked files.
 	Changed(ctx context.Context, folder string) (int, error)
 	// Switch checks out a local branch in folder (git switch), or a new
