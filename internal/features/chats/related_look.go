@@ -18,6 +18,7 @@ type relatedLook struct {
 	folder string
 	common string                         // the repository's common folder
 	head   string                         // the commit folder has out
+	main   string                         // the repository's main folder, as git lists it
 	tips   []string                       // the default branch's commits (DefaultTips)
 	moved  bool                           // tips aren't the last look's
 	listed map[string]model.WorktreeEntry // git's worktrees, by path
@@ -61,6 +62,9 @@ func (c *chat) related(ctx context.Context, folder string, known []model.Related
 		if e.Current {
 			r.head = e.Head
 		}
+		if e.Main {
+			r.main = e.Path
+		}
 	}
 	next, again, err := r.refreshAll(ctx, known)
 	if err != nil {
@@ -73,7 +77,8 @@ func (c *chat) related(ctx context.Context, folder string, known []model.Related
 	for i, o := range owned {
 		owned[i] = realpath.Of(o) // once a look, not once for each worktree git lists
 	}
-	j := newClaimsJudge(folder, steps, given, read.claims, c.gate.resolver())
+	home, _ := os.UserHomeDir()
+	j := newClaimsJudge(where{folder: folder, main: r.main, home: home}, steps, given, read.claims, c.gate.resolver())
 	j.handOver(next)
 	held := counted(next)
 	for _, e := range list {
@@ -110,7 +115,7 @@ func (c *chat) related(ctx context.Context, folder string, known []model.Related
 // (given), and the workflows' claims, resolving through one resolver
 // (the gate's), each folder once.
 type claimsJudge struct {
-	folder string
+	where  where
 	steps  []relatedStep
 	given  map[string]string
 	claims []workflowClaim
@@ -118,8 +123,8 @@ type claimsJudge struct {
 	of     func(string) string // realpath.Of, through the same resolver
 }
 
-// newClaimsJudge is a claimsJudge for a look of the chat in folder.
-func newClaimsJudge(folder string, steps []relatedStep, given map[string]string, claims []workflowClaim, resolve func(string) (string, error)) claimsJudge {
+// newClaimsJudge is a claimsJudge for a look of the chat in at.folder.
+func newClaimsJudge(at where, steps []relatedStep, given map[string]string, claims []workflowClaim, resolve func(string) (string, error)) claimsJudge {
 	of := func(p string) string {
 		if p == "" {
 			return ""
@@ -129,7 +134,7 @@ func newClaimsJudge(folder string, steps []relatedStep, given map[string]string,
 		}
 		return filepath.Clean(p)
 	}
-	return claimsJudge{folder, steps, given, claims, newRealPaths(resolve), of}
+	return claimsJudge{at, steps, given, claims, newRealPaths(resolve), of}
 }
 
 // refreshAll is known brought up to date with what git lists, and the

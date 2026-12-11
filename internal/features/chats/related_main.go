@@ -96,12 +96,12 @@ func (m madeAgain) counting(steps []relatedStep, own bool) []relatedStep {
 // at path, by the steps that may own it (counting), "" when none: weighed
 // only once no subagent, word or workflow does. With no such command
 // nothing is resolved.
-func (m madeAgain) ownWhose(path, folder string, steps []relatedStep, of func(string) string) string {
+func (m madeAgain) ownWhose(path string, at where, steps []relatedStep, of func(string) string) string {
 	own := m.counting(steps, true)
 	if len(own) == 0 {
 		return ""
 	}
-	return whose(path, folder, own, nil, m.before, of)
+	return whose(path, at, own, nil, m.before, of)
 }
 
 // owner is the call, and its run ("" for a subagent's or the chat's own
@@ -114,21 +114,21 @@ func (m madeAgain) ownWhose(path, folder string, steps []relatedStep, of func(st
 // claims are weighed only against the chat's own agent's.
 func (j claimsJudge) owner(cut madeAgain, path string, h held) (call, run string) {
 	if !h.roomForSubagents() {
-		if call, run = cut.workflowWhose(path, j.claims, j.reals); call != "" && cut.whose(path, j.folder, j.steps, j.given, j.of) != "" {
+		if call, run = cut.workflowWhose(path, j.claims, j.reals); call != "" && cut.whose(path, j.where, j.steps, j.given, j.of) != "" {
 			return "", ""
 		}
 		return call, run
 	}
-	if call = cut.whose(path, j.folder, j.steps, j.given, j.of); call != "" {
+	if call = cut.whose(path, j.where, j.steps, j.given, j.of); call != "" {
 		return call, ""
 	}
 	if h.roomForRuns() {
 		if call, run = cut.workflowWhose(path, j.claims, j.reals); call != "" {
 			return call, run
 		}
-		return cut.ownWhose(path, j.folder, j.steps, j.of), ""
+		return cut.ownWhose(path, j.where, j.steps, j.of), ""
 	}
-	if call = cut.ownWhose(path, j.folder, j.steps, j.of); call == "" {
+	if call = cut.ownWhose(path, j.where, j.steps, j.of); call == "" {
 		return "", ""
 	}
 	if wf, _ := cut.workflowWhose(path, j.claims, j.reals); wf != "" {
@@ -163,7 +163,7 @@ func (j claimsJudge) handOver(next []model.RelatedWorktree) {
 				break
 			}
 		}
-		if call := cut.whose(k.Path, j.folder, j.steps, j.given, j.of); call != "" {
+		if call := cut.whose(k.Path, j.where, j.steps, j.given, j.of); call != "" {
 			k.CallID, k.Own = call, false
 		} else if counted(next).roomForRuns() {
 			if call, run := cut.workflowWhose(k.Path, j.claims, j.reals); call != "" {

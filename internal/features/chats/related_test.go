@@ -847,7 +847,7 @@ func TestRelatedFromRecordings(t *testing.T) {
 				t.Fatalf("worktrees in the steps: %v", named)
 			}
 			for wt, call := range named {
-				if got := whose(wt, folder, steps, nil, nil, realpath.Of); got != call {
+				if got := whose(wt, where{folder: folder}, steps, nil, nil, realpath.Of); got != call {
 					t.Errorf("%s is %q's, says whose: %q", wt, call, got)
 				}
 			}

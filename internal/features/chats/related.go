@@ -352,7 +352,7 @@ func (m madeAgain) over(st relatedStep) bool {
 // rewind that kept no step: a rewind that keeps one moves the point back
 // to it (rewoundLocked), so then every step there now came after
 // the rewind, and all count.
-func (m madeAgain) whose(path, folder string, steps []relatedStep, given map[string]string, of func(string) string) string {
+func (m madeAgain) whose(path string, at where, steps []relatedStep, given map[string]string, of func(string) string) string {
 	mine := given
 	if m.after != "" {
 		mine = map[string]string{}
@@ -362,7 +362,7 @@ func (m madeAgain) whose(path, folder string, steps []relatedStep, given map[str
 			}
 		}
 	}
-	return whose(path, folder, m.counting(steps, false), mine, m.before, of)
+	return whose(path, at, m.counting(steps, false), mine, m.before, of)
 }
 
 // rewoundLocked is a rewind that keeps kept: the related worktrees' points

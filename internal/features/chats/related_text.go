@@ -8,12 +8,19 @@ import (
 	"unicode/utf8"
 )
 
+// where is what a tool call's path may be relative to: the chat's
+// folder, the repository's main folder (an agent in a linked worktree
+// makes a sibling from the repository's top, as Nushi's own .worktrees/
+// layout has it), and the home folder, for a path with ~/. main and home
+// may be "".
+type where struct{ folder, main, home string }
+
 // whose is the tool call of the subagent the worktree at path is for, ""
 // when none shows: the agent's word first, then the first of the steps to
 // name it, in any of the ways a step can, but that a call that had none
 // of the path's records before (their calls, before) goes first. of is
 // realpath.Of, or the look's own.
-func whose(path, folder string, steps []relatedStep, given map[string]string, before []string, of func(string) string) string {
+func whose(path string, at where, steps []relatedStep, given map[string]string, before []string, of func(string) string) string {
 	here := of(path)
 	var named []string
 	for call, p := range given {
@@ -22,7 +29,7 @@ func whose(path, folder string, steps []relatedStep, given map[string]string, be
 		}
 	}
 	slices.Sort(named) // a forged file can name one worktree twice: the same answer each look
-	names := spellings(path, folder, of)
+	names := spellings(path, at, of)
 	for _, st := range steps {
 		if st.names(names) {
 			named = append(named, st.call)
@@ -39,12 +46,30 @@ func whose(path, folder string, steps []relatedStep, given map[string]string, be
 
 // spellings are the ways a tool call may name the worktree at path: git's
 // path, its real path, the same under the chat's folder as the chat spells
-// it, and relative to that folder, as Paths are inside it and as a
-// command in it would say it.
-func spellings(path, folder string, of func(string) string) []string {
-	names := []string{path, of(path)}
-	if rel, err := filepath.Rel(of(folder), of(path)); err == nil {
-		names = append(names, filepath.Join(folder, rel), rel)
+// it, relative to that folder, as Paths are inside it and as a command in
+// it would say it, relative to the repository's main folder, as a command
+// run there (cd, git -C) would, and with ~/ for the home folder. A
+// subagent's steps are read with the same spellings as the chat's own
+// agent's commands.
+func spellings(path string, at where, of func(string) string) []string {
+	resolved := of(path)
+	names := []string{path, resolved}
+	if rel, err := filepath.Rel(of(at.folder), resolved); err == nil {
+		names = append(names, filepath.Join(at.folder, rel), rel)
+	}
+	if at.main != "" {
+		if rel, err := filepath.Rel(of(at.main), resolved); err == nil && rel != "." {
+			names = append(names, rel)
+		}
+	}
+	if at.home != "" {
+		for _, home := range []string{at.home, of(at.home)} {
+			for _, p := range []string{path, resolved} {
+				if rel, ok := strings.CutPrefix(p, strings.TrimSuffix(home, "/")+"/"); ok && rel != "" {
+					names = append(names, "~/"+rel)
+				}
+			}
+		}
 	}
 	slices.Sort(names)
 	return slices.Compact(names)
