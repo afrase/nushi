@@ -1,11 +1,15 @@
 // The Changes bar's worktree menu, looked at full size (ADR 0081's
 // amendments of 2026-12-11): open, in a chat with four related worktrees
 // there, the repository's three others, and removed records that must not
-// show; and one of the others picked, read only. Invented: the repository
+// show; one of the others picked, read only, the menu open on it, gone
+// while shown, and its Move off while the agent works. Invented: the repository
 // atlas and its worktrees.
 
 import 'package:diff_view/diff_view.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/changes/changes_bar.dart';
+import 'package:nushi/changes/move_chat_here.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -111,7 +115,10 @@ void main() {
       Future<void> shot(WidgetTester tester, String name) =>
           render(tester, find.byType(NushiApp), '${name}_${w}_${b.name}');
 
-      Future<ChatState> open(WidgetTester tester) async {
+      Future<(FakeDaemon, ChatState)> open(
+        WidgetTester tester, {
+        ChatStatus? status,
+      }) async {
         showDetails.value = false;
         sidebarHidden.value = width == 1700;
         final (fake, d) = await openFollow(
@@ -120,6 +127,7 @@ void main() {
           worktrees: _worktrees,
           size: Size(width, 900),
           brightness: b,
+          status: status,
         );
         fake.on(
           (input) => input is GetDiffRequest && input.folder == _searchCache
@@ -129,8 +137,23 @@ void main() {
         addTearDown(() => closeView(tester, d));
         final c = d.chats['c']!..tab.value = ChatTab.changes;
         await tester.pumpAndSettle();
-        return c;
+        return (fake, c);
       }
+
+      /// Picks search-cache from the menu, its diff read and coloured.
+      Future<void> pickCache(WidgetTester tester) async {
+        await tester.tap(find.text("Chat's folder"));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('search-cache').last);
+        await tester.pumpAndSettle();
+        await _coloured(tester);
+      }
+
+      /// The bar's label, to open the menu from.
+      Finder label(String name) => find.descendant(
+        of: find.byType(ChangesBar),
+        matching: find.text(name),
+      );
 
       renderTest('the menu open, $w wide, ${b.name}', (tester) async {
         await open(tester);
@@ -141,12 +164,63 @@ void main() {
 
       renderTest('another worktree picked, $w wide, ${b.name}', (tester) async {
         await open(tester);
-        await tester.tap(find.text("Chat's folder"));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('search-cache').last);
-        await tester.pumpAndSettle();
-        await _coloured(tester);
+        await pickCache(tester);
         await shot(tester, 'other_picked');
+      }, variant: onMac);
+
+      renderTest('the menu open on another worktree, $w wide, ${b.name}', (
+        tester,
+      ) async {
+        await open(tester);
+        await pickCache(tester);
+        await tester.tap(label('search-cache'));
+        await tester.pumpAndSettle();
+        await shot(tester, 'menu_other_checked');
+      }, variant: onMac);
+
+      renderTest('another worktree gone while shown, $w wide, ${b.name}', (
+        tester,
+      ) async {
+        final (fake, _) = await open(tester);
+        await pickCache(tester);
+        // Removed: its folder is gone, and git no longer lists it.
+        fake.on(
+          (input) => switch (input) {
+            GetFolderStatusRequest(folder: _searchCache) =>
+              GetFolderStatusResponse(gone: true),
+            ListBranchesRequest() => ListBranchesResponse(
+              worktrees: [
+                for (final w in _worktrees)
+                  if (w.path != _searchCache)
+                    w.deepCopy()..current = w.path == followChatFolder,
+              ],
+            ),
+            _ => null,
+          },
+        );
+        await tester.tap(find.byTooltip('Reload'));
+        await tester.pumpAndSettle();
+        expect(find.text('The folder is gone.'), findsOne);
+        await shot(tester, 'other_gone');
+        await tester.tap(label('search-cache'));
+        await tester.pumpAndSettle();
+        await shot(tester, 'other_gone_menu');
+      }, variant: onMac);
+
+      renderTest('Move chat here off while the agent works, $w wide, '
+          '${b.name}', (tester) async {
+        await open(tester, status: ChatStatus(busy: true));
+        await pickCache(tester);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        await mouse.moveTo(tester.getCenter(find.byType(MoveChatHere)));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('Once the agent is done'), findsOne);
+        await shot(tester, 'move_off_working');
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        await mouse.removePointer();
       }, variant: onMac);
     }
   }
