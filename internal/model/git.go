@@ -60,8 +60,8 @@ type RelatedWorktree struct {
 	RunID string `json:",omitempty"`
 	// Own says CallID is a command of the chat's own agent that made it:
 	// the record goes to a subagent or a run that claims its worktree
-	// later, though a rewind cut the command (ADR 0081). Not sent to the
-	// app, which needs only that no subagent or run has it.
+	// later, though a rewind cut the command (ADR 0081). Sent to the app
+	// (API 169), which says where the chat's own commits are by it.
 	Own   bool `json:",omitempty"`
 	State RelatedState
 	// Merged says git shows LastHead on the chat's branch or its base, and

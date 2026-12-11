@@ -11039,7 +11039,11 @@ type RelatedWorktree struct {
 	// a Workflow call; empty for a subagent's (API 158). A resumed run keeps
 	// its id: the client finds the run's state on the latest Workflow item
 	// with it.
-	RunId         string `protobuf:"bytes,9,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,9,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// call_id is a command of the chat's own agent's that made the worktree,
+	// not a subagent's or a run's (API 169). It goes to a subagent or a run
+	// that claims the worktree later.
+	Own           bool `protobuf:"varint,10,opt,name=own,proto3" json:"own,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11135,6 +11139,13 @@ func (x *RelatedWorktree) GetRunId() string {
 		return x.RunId
 	}
 	return ""
+}
+
+func (x *RelatedWorktree) GetOwn() bool {
+	if x != nil {
+		return x.Own
+	}
+	return false
 }
 
 type GetRelatedWorktreeStatsRequest struct {
@@ -30944,7 +30955,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x1bGetRelatedWorktreesResponse\x127\n" +
 	"\tworktrees\x18\x01 \x03(\v2\x19.nushi.v1.RelatedWorktreeR\tworktrees\"O\n" +
 	"\x14ChatRelatedWorktrees\x127\n" +
-	"\tworktrees\x18\x01 \x03(\v2\x19.nushi.v1.RelatedWorktreeR\tworktrees\"\xfa\x01\n" +
+	"\tworktrees\x18\x01 \x03(\v2\x19.nushi.v1.RelatedWorktreeR\tworktrees\"\x8c\x02\n" +
 	"\x0fRelatedWorktree\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x1f\n" +
@@ -30956,7 +30967,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06merged\x18\a \x01(\bR\x06merged\x12\x1f\n" +
 	"\vpull_merged\x18\b \x01(\bR\n" +
 	"pullMerged\x12\x15\n" +
-	"\x06run_id\x18\t \x01(\tR\x05runId\"O\n" +
+	"\x06run_id\x18\t \x01(\tR\x05runId\x12\x10\n" +
+	"\x03own\x18\n" +
+	" \x01(\bR\x03own\"O\n" +
 	"\x1eGetRelatedWorktreeStatsRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x14\n" +
 	"\x05paths\x18\x02 \x03(\tR\x05paths\"W\n" +

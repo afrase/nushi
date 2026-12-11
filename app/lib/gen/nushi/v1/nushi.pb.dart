@@ -13882,6 +13882,7 @@ class RelatedWorktree extends $pb.GeneratedMessage {
     $core.bool? merged,
     $core.bool? pullMerged,
     $core.String? runId,
+    $core.bool? own,
   }) {
     final result = RelatedWorktree._();
     if (path != null) result.path = path;
@@ -13893,6 +13894,7 @@ class RelatedWorktree extends $pb.GeneratedMessage {
     if (merged != null) result.merged = merged;
     if (pullMerged != null) result.pullMerged = pullMerged;
     if (runId != null) result.runId = runId;
+    if (own != null) result.own = own;
     return result;
   }
 
@@ -13918,6 +13920,7 @@ class RelatedWorktree extends $pb.GeneratedMessage {
     ..aOB(7, _omitFieldNames ? '' : 'merged')
     ..aOB(8, _omitFieldNames ? '' : 'pullMerged')
     ..aOS(9, _omitFieldNames ? '' : 'runId')
+    ..aOB(10, _omitFieldNames ? '' : 'own')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -14039,6 +14042,18 @@ class RelatedWorktree extends $pb.GeneratedMessage {
   $core.bool hasRunId() => $_has(8);
   @$pb.TagNumber(9)
   void clearRunId() => $_clearField(9);
+
+  /// call_id is a command of the chat's own agent's that made the worktree,
+  /// not a subagent's or a run's (API 169). It goes to a subagent or a run
+  /// that claims the worktree later.
+  @$pb.TagNumber(10)
+  $core.bool get own => $_getBF(9);
+  @$pb.TagNumber(10)
+  set own($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasOwn() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearOwn() => $_clearField(10);
 }
 
 class GetRelatedWorktreeStatsRequest extends $pb.GeneratedMessage {

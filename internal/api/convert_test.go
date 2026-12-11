@@ -73,10 +73,16 @@ func TestItemProtoWorksIn(t *testing.T) {
 }
 
 // A related worktree carries its workflow's run id; a subagent's has none.
+// One the chat's own agent's command made says so (API 169); the others
+// don't.
 func TestRelatedProtoRunID(t *testing.T) {
-	got := relatedProto([]model.RelatedWorktree{{Path: "/repo/wt", CallID: "wf", RunID: "wf_1"}, {Path: "/repo/sub", CallID: "toolu_1"}})
+	got := relatedProto([]model.RelatedWorktree{{Path: "/repo/wt", CallID: "wf", RunID: "wf_1"}, {Path: "/repo/sub", CallID: "toolu_1"},
+		{Path: "/repo/.worktrees/tidy-feed", CallID: "toolu_2", Own: true}})
 	if got[0].GetRunId() != "wf_1" || got[0].GetCallId() != "wf" || got[1].GetRunId() != "" {
 		t.Errorf("run ids: %v", got)
+	}
+	if got[0].GetOwn() || got[1].GetOwn() || !got[2].GetOwn() || got[2].GetCallId() != "toolu_2" {
+		t.Errorf("own: %v", got)
 	}
 }
 

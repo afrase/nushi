@@ -2249,6 +2249,10 @@ message RelatedWorktree {
   // its id: the client finds the run's state on the latest Workflow item
   // with it.
   string run_id = 9;
+  // call_id is a command of the chat's own agent's that made the worktree,
+  // not a subagent's or a run's (API 169). It goes to a subagent or a run
+  // that claims the worktree later.
+  bool own = 10;
 }
 
 message GetRelatedWorktreeStatsRequest {
