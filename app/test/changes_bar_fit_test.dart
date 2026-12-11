@@ -88,6 +88,7 @@ Widget _bar(
   bool behind = false,
   bool stale = false,
   GetFolderStatusResponse? status,
+  String base = '',
   Future<void> Function()? onPush,
 }) => Align(
   alignment: Alignment.topLeft,
@@ -117,6 +118,7 @@ Widget _bar(
                   unpushed: 123,
                 ),
             onPush: onPush ?? () async {},
+            base: base,
             short: short,
             bare: bare,
           ),
@@ -125,6 +127,34 @@ Widget _bar(
     ),
   ),
 );
+
+/// A long branch name, for a tip that has to wrap.
+const _longBranch = 'nushi/paginate-the-activity-feed-by-cursor';
+
+/// A bar 470 wide (the pane of a 720 window with the sidebar) with the
+/// related worktrees' menu, its Publish off on [_longBranch] with nothing
+/// past origin/main: Push bare.
+Widget _offPublish() {
+  final chat = ChatState('off', '/x');
+  chat.related.take([
+    RelatedWorktree(
+      path: '/x/.worktrees/feed-pagination',
+      branch: 'feed-pagination',
+      lastHead: 'c' * 40,
+      state: 'present',
+    ),
+  ]);
+  return _bar(
+    chat,
+    470,
+    base: 'origin/main',
+    status: GetFolderStatusResponse(
+      git: true,
+      branch: _longBranch,
+      unpublished: true,
+    ),
+  );
+}
 
 void main() {
   setUpAll(loadFonts);
@@ -191,6 +221,62 @@ void main() {
     expect(button().tooltip, startsWith('Push failed\n\ngit push: no'));
     expect(tester.getRect(push), at, reason: 'failed');
   });
+
+  // Bare, an off Publish is a square that can't be pressed, its label and
+  // why it's off under the pointer.
+  testWidgets('bare, an off Publish says why under the pointer', (
+    tester,
+  ) async {
+    viewport(tester, const Size(720, 240));
+    await tester.pumpWidget(themed(_offPublish()));
+    final push = find.byKey(const ValueKey('push'));
+    final button = tester.widget<Button>(push);
+    expect(button.label, isEmpty);
+    expect(button.onPressed, isNull);
+    expect(
+      button.tooltip,
+      'Publish\n\nNothing to publish: $_longBranch has no commits past '
+      'origin/main',
+    );
+    final at = tester.getRect(push);
+    expect(at.width, at.height);
+  });
+
+  // Bare in the pane of the narrowest designed window (720 wide with the
+  // sidebar), an off Publish and its tip, wrapped whole.
+  for (final b in renderThemes) {
+    renderTest('bare, an off Publish and its tip, ${b.name}', (tester) async {
+      viewport(tester, const Size(720, 240), brightness: b);
+      final mouse = await addMouse(tester);
+      await tester.pumpWidget(
+        themed(
+          tokens: b == Brightness.dark ? Tokens.dark : Tokens.light,
+          banner: false, // the tip's render takes the whole window
+          _offPublish(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final push = find.byKey(const ValueKey('push'));
+      expect(tester.widget<Button>(push).label, isEmpty);
+      await render(
+        tester,
+        find.byType(ChangesBar),
+        'push-publish-off-bare-${b.name}',
+      );
+      await mouse.moveTo(tester.getCenter(push));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nothing to publish'), findsOne);
+      await render(
+        tester,
+        find.byType(Overlay).first,
+        'push-publish-off-bare-tip-${b.name}',
+      );
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    });
+  }
 
   // The bar narrow (the narrowest window's, and a little wider) and wide,
   // Push ahead, pushing, failed and with nothing to push, alone and beside
