@@ -90,14 +90,19 @@ func (s *Service) Pushed(chatID, folder, branch string) error {
 // recordPushLocked notes that branch was pushed now.
 func (c *chat) recordPushLocked(branch string) {
 	now := time.Now()
-	c.saveLocked(func(s *model.ChatRecord) {
-		if i := slices.IndexFunc(s.Pushed, func(p model.BranchPush) bool { return p.Branch == branch }); i >= 0 {
-			s.Pushed[i].Last = now
-			return
-		}
-		s.Pushed = append(s.Pushed, model.BranchPush{Branch: branch, First: now, Last: now})
-		if over := len(s.Pushed) - model.MaxPushed; over > 0 {
-			s.Pushed = slices.Delete(s.Pushed, 0, over)
-		}
-	})
+	c.saveLocked(func(s *model.ChatRecord) { notePush(s, branch, now) })
+}
+
+// notePush notes in record s that branch was pushed at now, keeping at
+// most MaxPushed branches. A save that changes more (a move) calls it, so
+// whoever reads the record sees the push with the rest.
+func notePush(s *model.ChatRecord, branch string, now time.Time) {
+	if i := slices.IndexFunc(s.Pushed, func(p model.BranchPush) bool { return p.Branch == branch }); i >= 0 {
+		s.Pushed[i].Last = now
+		return
+	}
+	s.Pushed = append(s.Pushed, model.BranchPush{Branch: branch, First: now, Last: now})
+	if over := len(s.Pushed) - model.MaxPushed; over > 0 {
+		s.Pushed = slices.Delete(s.Pushed, 0, over)
+	}
 }

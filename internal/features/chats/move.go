@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -71,6 +72,17 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 	default:
 		o, err = s.fork(ctx, c, sid, folder)
 	}
+	// A chat with messages moved where its branch is published takes that
+	// branch as pushed: the move says the work there is the chat's, so its
+	// pull request is found (ADR 0150's amendment of 2026-12-11). One with
+	// none is as a new chat opened there, which takes none (ADR 0059's
+	// amendment of 2026-11-16); a new worktree's branch isn't published.
+	// It's read before the move's save and noted in it, so the app never
+	// sees the new folder without it and its first ask finds the PR.
+	published := ""
+	if err == nil && !fresh && !worktree && s.worktrees != nil {
+		published = s.worktrees.PublishedBranch(ctx, folder)
+	}
 	if err == nil {
 		c.mu.Lock()
 		// The old agent leaves as any does (what ran on it ends with it), the
@@ -90,6 +102,9 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 			s.EarlierWorktrees = slices.DeleteFunc(s.EarlierWorktrees, func(e model.Worktree) bool { return wt != nil && e.Path == wt.Path })
 			// Told where it is with the next prompt; a fresh chat's session starts there.
 			s.Moved, s.BranchFrom = !fresh, ""
+			if published != "" && c.parent == nil {
+				notePush(s, published, time.Now())
+			}
 		})
 		c.movedLocked(from)
 		var forker Agent // the agent that made the fork, which leaves: the reopen below replays it
@@ -122,24 +137,12 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 	} else if worktree && wt != nil {
 		s.dropWorktree(wt) // only one this move made: an earlier one may have another chat in it
 	}
-	// A chat with messages moved where its branch is published takes that
-	// branch as pushed: the move says the work there is the chat's, so its
-	// pull request is found (ADR 0150's amendment of 2026-12-11). One with
-	// none is as a new chat opened there, which takes none (ADR 0059's
-	// amendment of 2026-11-16); a new worktree's branch isn't published.
-	published := ""
-	if err == nil && !fresh && !worktree && s.worktrees != nil {
-		published = s.worktrees.PublishedBranch(ctx, folder)
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err != nil {
 		c.noticeLocked(model.NoticeError, "Couldn't move the chat to "+folder+": "+err.Error())
 		c.logLocked().Warn("chat not moved", "to", folder, "err", err)
 	} else {
-		if published != "" && c.parent == nil {
-			c.recordPushLocked(published)
-		}
 		c.logLocked().Info("chat moved", "from", from, "old", sid, "worktree", wt != nil, "published", published != "")
 	}
 	if !replay || err != nil || !s.beginReopenLocked(c) {
