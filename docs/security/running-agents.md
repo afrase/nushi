@@ -142,6 +142,18 @@ Nushi lists agent sessions you started outside it. It only reads.
 
 - **See:** [ADR 0035](../adr/0035-open-sessions-started-elsewhere.md).
 
+### Moving a Pi or PiG chat
+
+A Pi or PiG chat with messages moves by forking its session into the new folder. The bridge runs your own `pi` or `pig` there to make the copy, and never writes the original.
+
+- **Reads:** the session's file in the agent's sessions folder, to find it and its last entry; then the copy's file, to check it.
+- **Writes:** `pi --fork` writes the copy into the agent's sessions folder, under the new folder's name. The bridge only deletes a copy that fails its check: a file whose header has the id pi gave and a parent, never the original.
+- **Runs:** `pi --mode rpc --fork <session file>` or `pig --mode rpc --fork <session file>`, in the new folder, with the chat's environment. It loads that folder's settings and extensions as a new chat there would, once you trust the folder.
+- **Limits:** the copy must name the new folder (compared by real path) and hold the entry that was last when the move began; else the move fails and the chat stays where it was.
+- **Limits:** a move takes the whole session; a fork at a message into another folder is refused.
+- **Not covered:** Pi 1.9.1 itself appends a newline to a session file whose last line was torn, as it does whenever it reads one, the original's included.
+- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11, `internal/pi/move.go`, [Pi facts](../facts/pi.md#moving-a-session).
+
 ## Claude's Go agent
 
 ### Claude's ACP agent and its process

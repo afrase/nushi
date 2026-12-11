@@ -325,7 +325,8 @@ func (s *session) replay(ctx context.Context) error { //nolint:gocognit // one c
 
 // fork starts pi on the session id and forks it, whole, or after the
 // turn that has the model's message after (pi forks before a message of
-// the user's: the next one); pi then holds the fork, a new session.
+// the user's: the next one); pi then holds the fork, a new session. A
+// fork into another folder than the session's is a move.
 func (b *bridge) fork(ctx context.Context, id acp.SessionID, cwd, after string) (*acp.ForkSessionResponse, error) {
 	file := ""
 	if s, err := b.session(id); err == nil {
@@ -334,9 +335,14 @@ func (b *bridge) fork(ctx context.Context, id acp.SessionID, cwd, after string) 
 		s.mu.Unlock()
 	}
 	if _, err := os.Stat(file); err != nil {
-		if file, err = b.dirs.find(string(id), cwd); err != nil {
+		if file, err = b.dirs.find(string(id), ""); err != nil {
 			return nil, err
 		}
+	}
+	if h, ok := read(file); !ok {
+		return nil, fmt.Errorf("session %s can't be read", id)
+	} else if realpath.Of(h.Cwd) != realpath.Of(cwd) {
+		return b.move(ctx, file, cwd, after)
 	}
 	p, err := startProc(b.spawn, b.log, cwd, "--session", file)
 	if err != nil {

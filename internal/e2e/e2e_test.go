@@ -229,7 +229,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 			spawn := func(cwd string, args ...string) (agentproc.Program, error) {
 				inR, inW := io.Pipe()
 				outR, outW := io.Pipe()
-				go func() { piStore.Serve(inR, outW, cwd, args); _ = outW.Close() }()
+				go func() { piStore.Serve(inR, outW, cwd, args); _, _ = outW.Close(), inR.Close() }() // its end closes its input too, as a process's does
 				return agentproc.Program{In: inW, Out: outR, Kill: func() { _, _ = inR.Close(), outW.Close() }}, nil
 			}
 			pi.Serve(r, w, pi.Config{Flavor: f, Spawn: spawn, Dirs: pi.Dirs{Sessions: piStore.Sessions}, Version: f.Version})

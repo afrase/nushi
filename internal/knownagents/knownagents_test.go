@@ -147,7 +147,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if holds := n == "ante"; info.CacheInInput != holds {
 			t.Errorf("%s: CacheInInput %v, want %v", n, info.CacheInInput, holds)
 		}
-		if moves := n == "claude" || n == "codex"; info.Moves != moves {
+		if moves := n == "claude" || n == "codex" || n == "pi" || n == "pig"; info.Moves != moves {
 			t.Errorf("%s: Moves %v, want %v (ADR 0014)", n, info.Moves, moves)
 		}
 		// Claude's sessions have theirs (its subagents' text comes with

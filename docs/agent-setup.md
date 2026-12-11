@@ -79,6 +79,7 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - **Pi has no permission prompts**: its tools run without asking.
 - A folder's `.pi` settings, extensions and MCP servers load only once you've trusted the folder in Pi (`/trust` in a terminal `pi`).
 - A Pi chat resumes in a terminal with `pi --session <session id>`. Delete moves its session file to the Trash, as Pi does.
+- A Pi chat with messages moves to another folder as a Claude chat does: `pi --fork` copies its session there under a new id, and the original stays in the old folder.
 
 ### PiG
 
@@ -95,6 +96,7 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - A folder's `.pig` settings, extensions and MCP servers load only once you've trusted the folder in PiG (`/trust` in a terminal `pig`).
 - Settings › MCP servers lists and changes PiG's servers, yours and the folder's ([MCP servers and skills](mcp-and-skills.md)).
 - A PiG chat resumes in a terminal with `pig --session <session id>`. Delete moves its session file to the Trash, as PiG does.
+- A PiG chat with messages moves to another folder as a Claude chat does: `pig --fork` copies its session there under a new id, and the original stays in the old folder.
 
 ### Freehand
 

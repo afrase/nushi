@@ -17,20 +17,52 @@ func (p *Program) load(file string) {
 	if err != nil {
 		return
 	}
-	p.file = file
-	for i, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
-		var e map[string]any
-		_ = json.Unmarshal([]byte(line), &e)
-		if i == 0 {
-			p.id, p.cwd = e["id"].(string), e["cwd"].(string)
-			continue
-		}
-		p.entries = append(p.entries, e)
-		p.leaf = e["id"]
+	h := p.read(b)
+	if h == nil {
+		return
+	}
+	p.file, p.id, p.cwd = file, h["id"].(string), h["cwd"].(string)
+	for _, e := range p.entries {
 		if m, _ := e["message"].(map[string]any); m != nil && m["role"] == "system" {
 			p.prompted = true
 		}
 	}
+}
+
+// read takes a session file's entries and answers its header; as Pi's, a
+// line that isn't JSON (a last line torn as it was written) is passed over.
+func (p *Program) read(b []byte) (header map[string]any) {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
+		var e map[string]any
+		if json.Unmarshal([]byte(line), &e) != nil {
+			continue
+		}
+		if e["type"] == "session" {
+			header = e
+			continue
+		}
+		p.entries = append(p.entries, e)
+		p.leaf = e["id"]
+	}
+	return header
+}
+
+// forkFrom starts on a new session in the program's folder, as `pi
+// --fork <file>` does: every entry of file copied, under a new id, its
+// header naming the program's folder and the source's path as parent,
+// written at once. The source isn't changed. It fails, as pi exits then,
+// when file isn't a session or the new file can't be written.
+func (p *Program) forkFrom(file string) bool {
+	if p.st.Forking != nil {
+		p.st.Forking(file)
+	}
+	b, err := os.ReadFile(file) //nolint:gosec // the fake's session file in a test's folder
+	if err != nil || p.read(b) == nil {
+		return false
+	}
+	p.parent = file
+	p.file = filepath.Join(p.st.Sessions, p.id+".jsonl")
+	return p.write() == nil
 }
 
 var clock, greets atomic.Int64
@@ -65,6 +97,11 @@ func (p *Program) save() {
 	}) {
 		return
 	}
+	_ = p.write()
+}
+
+// write writes the session's file whole.
+func (p *Program) write() error {
 	h := map[string]any{"type": "session", "version": 3, "id": p.id, "cwd": p.cwd}
 	if p.parent != "" {
 		h["parentSession"] = p.parent
@@ -74,7 +111,7 @@ func (p *Program) save() {
 		line, _ := json.Marshal(v)
 		b.Write(append(line, '\n'))
 	}
-	_ = os.WriteFile(p.file, []byte(b.String()), 0o600)
+	return os.WriteFile(p.file, []byte(b.String()), 0o600)
 }
 
 // fork switches to a new session: the branch up to before the user's

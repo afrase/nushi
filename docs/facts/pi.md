@@ -17,3 +17,15 @@ Seen from `@earendil-works/pi-coding-agent` 1.4.0 from npm (`--ignore-scripts`) 
 - Project trust came in 0.79.0 (changelog), `get_entries` in 0.80.3, `agent_settled` in 0.80.4.
 
 **Not run:** extensions' dialogs, images, steering, a compaction that compacts, a real model. The protocol is PiG's, and those pass on the fake pi.
+
+## Moving a session
+
+`--fork`, seen with Pi 1.4.0 and 1.9.1 on 2026-12-11 from npm (`--ignore-scripts`, a throwaway prefix), a dev daemon with its data folder, `HOME` and agent folder in throwaway folders, `env -i`, and `tools/fakemodel` behind a logging proxy on loopback with a dummy key; and in 1.4.0's and 1.9.1's `main.js` and `session-manager.js`. A chat's move (ADR 0014) runs it.
+
+- `pi --mode rpc --fork <file>` (since 0.60.0, by its changelog) starts on a copy of the session in the process's own folder: a new id, a header `{type: "session", version, id, timestamp, cwd, parentSession}` with `cwd` the process's folder as Node reads it (its real path: `/private/tmp/…`, not `/tmp/…`) and `parentSession` the source's path, then every entry of every branch, ids kept, written at once (before RPC mode answers anything). The source isn't written (its checksum unchanged), but see the torn line below.
+- `--session <file>` of a session from another folder runs in the header's folder, whatever the process's folder (a `bash pwd` printed the old one), so the move can't be `--session` and `clone`.
+- The fork runs in the new folder: `bash pwd` printed it. Every earlier message reached the model on the first prompt after the move. Pi 1.9.1 appends a new stored `system` message whose `sections.cwd` is `<cwd>…</cwd>` of the new folder on that prompt (the copied one names the old folder); 1.4.0 has no stored system message.
+- The fork later resumes in the new folder with `--session` (after a daemon restart: the whole history, `pwd` the new folder), and the original still resumes in its own folder, without the turns made after the move.
+- A sessions folder that can't be made: pi exits 1 before RPC mode, saying `Error: EACCES: permission denied, mkdir '<sessions folder>'` on stderr; nothing written.
+- A line that isn't JSON is passed over when a session is read (a last line torn as it was written included), so the fork lacks it. **Pi 1.9.1 repairs such a last line as it reads the file**, the `--fork` source's too: it appends `\n` (nothing else) to the source. 1.4.0 doesn't.
+- `--fork` refuses `--session`, `--continue`, `--resume` and `--no-session` beside it; `--fork <id>` (not a path) finds the session in any folder, but Nushi passes the path, as an id prefix could match another.

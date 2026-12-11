@@ -83,7 +83,8 @@ type HarnessInfo struct {
 	// Moves says a chat's session can move to another folder: the agent's
 	// session/fork with the new folder as its cwd finds the session
 	// wherever it is (Claude's Go agent in any folder's history, Codex by
-	// its id), so a moved chat forks it there (ADR 0014).
+	// its id, the Pi bridge by its file, which pi's --fork copies there),
+	// so a moved chat forks it there (ADR 0014).
 	Moves bool
 	// OtherSuffix names the free-text "Other" answer the agent's forms put
 	// after a question with choices: the field `<question's id><suffix>`,

@@ -4,7 +4,8 @@
 // Store.Shape PiG053 gives what 0.5.3 did differently, so the bridge's
 // tests run on both. Sessions are files in a folder, as Pi keeps
 // them (a header line, then entries that make a tree), so a pi started
-// later can open or fork them. Prompts are answered by script, keyed on
+// later can open or fork them; `--fork <file>` copies one into the
+// program's folder, as Pi's does. Prompts are answered by script, keyed on
 // their text:
 //
 //   - "/ask": an extension's select dialog (Red, Blue), then the choice
@@ -37,6 +38,7 @@
 //     input ends (as PiG 0.5.3 after /sprite, docs/facts/pig.md);
 //   - the command compact: a compaction entry ("Summary: <instructions>"),
 //     unless the session has nothing to compact; "slow" waits for abort;
+//   - containing "pwd": "cwd: <the folder the session is in>";
 //   - anything else: "You said: <text>", as two deltas.
 //
 // A session's first prompt brings PiG 0.8.0's system message (a message
@@ -120,6 +122,10 @@ type Store struct {
 	// Ops, when set, gets each line pi reads, as read: the commands a
 	// test pins the bytes of.
 	Ops io.Writer
+	// Forking, when set, is called with the source's path as a pi started
+	// with --fork is about to read it: what changes it then changes it
+	// under the copy.
+	Forking func(file string)
 
 	mu     sync.Mutex
 	n      int
@@ -171,8 +177,12 @@ func (st *Store) Serve(r io.Reader, w io.Writer, cwd string, args []string) {
 	p.id = st.newID()
 	p.file = filepath.Join(st.Sessions, p.id+".jsonl")
 	for i, a := range args {
-		if a == "--session" && i+1 < len(args) {
+		switch {
+		case i+1 == len(args):
+		case a == "--session":
 			p.load(args[i+1])
+		case a == "--fork" && !p.forkFrom(args[i+1]): // pi says why on stderr and exits 1
+			return
 		}
 	}
 	p.greet("startup")

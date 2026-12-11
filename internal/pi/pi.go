@@ -64,9 +64,10 @@ func (f Flavor) AgentName() string { return "nushi-" + f.Name }
 // Harness is a Flavor as Nushi runs it, for the chats feature's interfaces.
 type Harness struct{ Flavor }
 
-// Info is what Harness is.
+// Info is what Harness is. Its sessions move: the bridge's fork into
+// another folder is pi's own `--fork` there (move.go).
 func (h Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: h.Name, Title: h.Title, Resume: h.CLI + " --session"}
+	return model.HarnessInfo{Name: h.Name, Title: h.Title, Resume: h.CLI + " --session", Moves: true}
 }
 
 // Gone says a session/load error means the program no longer has the session: the

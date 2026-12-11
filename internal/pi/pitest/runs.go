@@ -243,7 +243,7 @@ func (p *Program) run(text string) {
 		tell(map[string]any{"role": "user", "content": []map[string]any{textBlock(s)}, "timestamp": stamp()}) // before the next model call
 		say(assistant(textBlock("Steered: " + s)))
 	default:
-		say(assistant(textBlock("You said: " + text)))
+		say(assistant(textBlock(p.answer(text))))
 	}
 	settle(false)
 }
@@ -305,4 +305,15 @@ func (p *Program) held(tell func(map[string]any)) map[string]any {
 		m["stopReason"], m["errorMessage"] = "error", "This operation was aborted"
 	}
 	return m
+}
+
+// answer is the model's plain answer to text: where the session is for
+// "pwd", else what was said.
+func (p *Program) answer(text string) string {
+	if strings.Contains(text, "pwd") {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return "cwd: " + p.cwd
+	}
+	return "You said: " + text
 }

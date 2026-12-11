@@ -53,7 +53,7 @@ func startOn(t *testing.T, store *pitest.Store, log, wire io.Writer) *peer {
 	spawn := func(cwd string, args ...string) (agentproc.Program, error) { //nolint:unparam // a Spawn, which can fail
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
-		go func() { store.Serve(inR, outW, cwd, args); _ = outW.Close() }()
+		go func() { store.Serve(inR, outW, cwd, args); _, _ = outW.Close(), inR.Close() }() // its end closes its input too, as a process's does
 		kill := func() { _, _ = inR.Close(), outW.Close() }
 		progsMu.Lock()
 		progs = append(progs, kill)
