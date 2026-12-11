@@ -56,7 +56,7 @@ func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, er
 	// The fork's session is the new chat's to keep, even if the app went.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
-	o, err := c.openSession(ctx, sid, of.Folder, true, at)
+	o, err := c.openSession(ctx, sid, of.Folder, byFork, at)
 	if err != nil {
 		return "", fmt.Errorf("couldn't fork the chat: %w", err)
 	}

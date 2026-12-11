@@ -19,6 +19,7 @@ type Agent interface { //nolint:interfacebloat // the ACP calls a chat makes of 
 	Initialize(context.Context, *acp.InitializeRequest) (*acp.InitializeResponse, error)
 	NewSession(context.Context, *acp.NewSessionRequest) (*acp.NewSessionResponse, error)
 	LoadSession(context.Context, *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error)
+	ResumeSession(context.Context, *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error)
 	// StartPrompt returns once the prompt is written; wait returns its result.
 	StartPrompt(context.Context, *acp.PromptRequest) (wait func(context.Context) (*acp.PromptResponse, error), err error)
 	SetSessionConfigOption(context.Context, *acp.SetSessionConfigOptionRequest) (*acp.SetSessionConfigOptionResponse, error)
@@ -69,12 +70,26 @@ type opened struct {
 	forkAt func(messageID string) Meta // and forks sessions at a message
 }
 
+// openHow is how openSession opens an existing session.
+type openHow int
+
+const (
+	// byLoad replays it (session/load).
+	byLoad openHow = iota
+	// byFork opens a new one that starts with a copy of it (session/fork).
+	byFork
+	// byResume opens it without a replay (session/resume): a session the
+	// harness moved, whose transcript the chat shows already.
+	byResume
+)
+
 // openSession launches an agent and opens a session in folder: a new one,
-// or, given its id, an existing one, replayed through session/load, or with
-// fork a new one that starts with a copy of it (session/fork): all of it,
-// or up to and with the agent's message at (Forker). The agent
-// stops if that fails.
-func (c *chat) openSession(ctx context.Context, sid, folder string, fork bool, at string) (opened, error) {
+// or, given its id, an existing one as how says: replayed through
+// session/load, resumed without a replay through session/resume, or forked,
+// a new one that starts with a copy of it (session/fork): all of it, or up
+// to and with the agent's message at (Forker). The agent stops if that
+// fails.
+func (c *chat) openSession(ctx context.Context, sid, folder string, how openHow, at string) (opened, error) {
 	c.mu.Lock()
 	clear(c.children) // the last agent's: a replay announces them again
 	clear(c.tasks)    // and its word on background commands, which a replay tells again (ADR 0130)
@@ -102,16 +117,23 @@ func (c *chat) openSession(ctx context.Context, sid, folder string, fork bool, a
 	switch {
 	case sid == "":
 		o.sid, o.config, err = c.newSession(ctx, agent, folder)
-	case fork && !agent.CanFork():
+	case how == byFork && !agent.CanFork():
 		err = errors.New("the agent can't fork sessions")
-	case fork && at != "" && o.forkAt == nil:
+	case how == byFork && at != "" && o.forkAt == nil:
 		err = errors.New("the agent can't fork at a message")
-	case fork:
+	case how == byFork:
 		var meta Meta
 		if at != "" {
 			meta = o.forkAt(at)
 		}
 		o.sid, o.config, err = c.forkSession(ctx, agent, sid, folder, meta)
+	case how == byResume && !resumes(init):
+		err = errors.New("the agent can't resume sessions")
+	case how == byResume:
+		var resp *acp.ResumeSessionResponse
+		if resp, err = agent.ResumeSession(ctx, &acp.ResumeSessionRequest{SessionID: acp.SessionID(sid), Cwd: folder, MCPServers: c.mcpServers(), Meta: c.sessionMeta(nil)}); err == nil {
+			o.config = c.configFrom(resp.ConfigOptions, resp.Modes)
+		}
 	case init.AgentCapabilities == nil || !init.AgentCapabilities.LoadSession:
 		err = errors.New("the agent can't reopen sessions")
 	default:
@@ -127,6 +149,12 @@ func (c *chat) openSession(ctx context.Context, sid, folder string, fork bool, a
 		return opened{}, c.kind.explain(c.kind.signInError(init, err))
 	}
 	return o, nil
+}
+
+// resumes says the agent advertised session/resume when it was initialized.
+func resumes(init *acp.InitializeResponse) bool {
+	caps := init.AgentCapabilities
+	return caps != nil && caps.SessionCapabilities != nil && caps.SessionCapabilities.Resume != nil
 }
 
 // notOpeningLocked gives up on the session being opened, and what it sent.

@@ -240,6 +240,16 @@ func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*
 	return resp, err
 }
 
+// ResumeSession reopens a session without a replay, and logs it.
+func (a *Agent) ResumeSession(ctx context.Context, req *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error) {
+	start := time.Now()
+	resp, err := a.AgentConn.ResumeSession(ctx, req)
+	if err == nil {
+		a.opened("session/resume", req.SessionID, start)
+	}
+	return resp, err
+}
+
 // ForkSession forks a session, and logs the fork.
 func (a *Agent) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
 	start := time.Now()

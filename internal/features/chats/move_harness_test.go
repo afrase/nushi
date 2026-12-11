@@ -107,15 +107,20 @@ func TestAHarnessMoveThatFailsLeavesTheChat(t *testing.T) {
 		h    *moverHarness
 		run  func() (model.AgentRun, error)
 		load error
-		says string
-		drop int
+		// the agent doesn't advertise session/resume, or its resume fails
+		noResume bool
+		resume   error
+		says     string
+		drop     int
 	}{
 		"the harness refuses": {h: &moverHarness{replays: true, err: errors.New("oh-my-pi names this folder /tmp/x")}, run: ompRun, says: "oh-my-pi names this folder /tmp/x"},
 		"the session won't open": {h: &moverHarness{replays: true}, run: ompRun, load: errors.New("ACP session load was cancelled"),
 			says: "ACP session load was cancelled", drop: 1},
-		"no replay": {h: &moverHarness{}, run: ompRun, says: "the agent's moved session can't be opened without session/load", drop: 1},
-		"no CLI":    {h: &moverHarness{replays: true}, run: func() (model.AgentRun, error) { return model.AgentRun{}, errors.New("oh-my-pi isn't installed") }, says: "oh-my-pi isn't installed"},
-		"no run":    {h: &moverHarness{replays: true}, says: "moving this agent's sessions isn't supported here"},
+		"no resume": {h: &moverHarness{}, run: ompRun, noResume: true, says: "the agent can't resume sessions", drop: 1},
+		"the resume fails": {h: &moverHarness{}, run: ompRun, resume: errors.New("session ses_2 does not belong to cwd"),
+			says: "session ses_2 does not belong to cwd", drop: 1},
+		"no CLI": {h: &moverHarness{replays: true}, run: func() (model.AgentRun, error) { return model.AgentRun{}, errors.New("oh-my-pi isn't installed") }, says: "oh-my-pi isn't installed"},
+		"no run": {h: &moverHarness{replays: true}, says: "moving this agent's sessions isn't supported here"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -123,7 +128,7 @@ func TestAHarnessMoveThatFailsLeavesTheChat(t *testing.T) {
 			svc, agent, c := moverChat(t, tc.h, tc.run)
 			from, before := c.record.Folder, texts(c)
 			agent.mu.Lock()
-			agent.loadErr = tc.load
+			agent.loadErr, agent.noResume, agent.resumeErr = tc.load, tc.noResume, tc.resume
 			agent.mu.Unlock()
 			to := t.TempDir()
 			err := svc.Move(t.Context(), c.id, to, false)
@@ -148,7 +153,7 @@ func TestAHarnessMoveThatFailsLeavesTheChat(t *testing.T) {
 				t.Errorf("dropped %d, want %d", dropped, tc.drop)
 			}
 			agent.mu.Lock()
-			agent.loadErr = nil
+			agent.loadErr, agent.noResume, agent.resumeErr = nil, false, nil
 			agent.mu.Unlock()
 			turn(t, svc, c, "three") // the old agent still runs the chat
 			if in := lastPromptIn(agent); in != "s1" {

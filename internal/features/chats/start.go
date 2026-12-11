@@ -61,7 +61,7 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	if err != nil {
 		return "", err
 	}
-	o, err := c.openSession(ctx, "", folder, false, "")
+	o, err := c.openSession(ctx, "", folder, byLoad, "")
 	if err != nil {
 		err = fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)
 		if scratch {

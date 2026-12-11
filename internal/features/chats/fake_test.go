@@ -176,6 +176,9 @@ type fakeAgent struct {
 	entered     chan string
 	forkHook    func() // when set, runs as session/fork reaches it
 	loadErr     error
+	resumeErr   error              // session/resume fails
+	noResume    bool               // it doesn't advertise session/resume
+	resumes     []string           // each session/resume's session and folder: "<id> in <cwd>"
 	forkErr     error              // session/fork fails
 	turnErr     error              // a prompt's turn fails
 	lastWords   *acp.SessionUpdate // sent as it stops
@@ -343,6 +346,9 @@ func (f *fakeAgent) Initialize(context.Context, *acp.InitializeRequest) (*acp.In
 		caps.SessionCapabilities.List = &acp.SessionListCapabilities{}
 	}
 	f.mu.Lock()
+	if !f.noResume {
+		caps.SessionCapabilities.Resume = &acp.SessionResumeCapabilities{}
+	}
 	methods := slices.Clone(f.authMethods)
 	f.mu.Unlock()
 	return &acp.InitializeResponse{ProtocolVersion: acp.LatestProtocolVersion,
@@ -415,6 +421,17 @@ func (f *fakeAgent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest
 		_ = h.SessionUpdate(ctx, &n)
 	}
 	return &acp.LoadSessionResponse{ConfigOptions: f.session.ConfigOptions, Modes: f.session.Modes}, nil
+}
+
+// ResumeSession reopens a session as a load does, with no replay.
+func (f *fakeAgent) ResumeSession(_ context.Context, req *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.resumeErr != nil {
+		return nil, f.resumeErr
+	}
+	f.resumes = append(f.resumes, string(req.SessionID)+" in "+req.Cwd)
+	return &acp.ResumeSessionResponse{ConfigOptions: f.session.ConfigOptions, Modes: f.session.Modes}, nil
 }
 
 func (f *fakeAgent) StartPrompt(_ context.Context, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {

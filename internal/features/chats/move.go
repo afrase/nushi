@@ -68,7 +68,7 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 	switch {
 	case err != nil:
 	case fresh:
-		o, err = c.openSession(ctx, "", folder, false, "")
+		o, err = c.openSession(ctx, "", folder, byLoad, "")
 	default:
 		o, err = s.fork(ctx, c, sid, from, folder)
 	}
@@ -302,7 +302,7 @@ func (s *Service) fork(ctx context.Context, c *chat, sid, from, to string) (open
 	case !c.kind.Moves:
 		return opened{}, errors.New("moving this agent's sessions isn't supported")
 	}
-	return c.openSession(ctx, sid, to, true, "")
+	return c.openSession(ctx, sid, to, byFork, "")
 }
 
 // moveSession has the harness move session sid from folder from to folder
@@ -310,7 +310,9 @@ func (s *Service) fork(ctx context.Context, c *chat, sid, from, to string) (open
 // session that replays opens with session/load, and its replay goes
 // nowhere: until the move is saved the chat knows only the old session's
 // id (routeLocked), and its transcript is already the conversation, as
-// after the agent's own fork. A moved session that won't open fails the
+// after the agent's own fork. One that doesn't opens with session/resume
+// (opencode's: its load would replay the whole conversation, ADR 0014's
+// amendment of 2026-12-11). A moved session that won't open fails the
 // move, and what the harness made is removed. The move goes on when ctx
 // ends (the app went), as forkSession does: a copy left made would be
 // one nobody knows of; the session's load is bounded as a reopen is.
@@ -327,14 +329,13 @@ func (s *Service) moveSession(ctx context.Context, c *chat, sid, from, to string
 	if err != nil {
 		return opened{}, err
 	}
-	var o opened
+	how := byResume
 	if moved.Replays {
-		load, cancel := context.WithTimeout(ctx, reopenTimeout)
-		o, err = c.openSession(load, moved.ID, to, false, "")
-		cancel()
-	} else {
-		err = errors.New("the agent's moved session can't be opened without session/load")
+		how = byLoad
 	}
+	open, cancel := context.WithTimeout(ctx, reopenTimeout)
+	o, err := c.openSession(open, moved.ID, to, how, "")
+	cancel()
 	if err != nil {
 		if moved.Drop != nil {
 			moved.Drop()
