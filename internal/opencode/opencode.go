@@ -107,7 +107,7 @@ const (
 )
 
 // Tested are the opencode versions Nushi was run with.
-var Tested = []string{"2.2.6", "2.4.3"}
+var Tested = []string{"2.2.6", "2.4.3", "2.5.1"}
 
 // ConfigDir is opencode's global config folder, the user's own
 // (opencode.json, skills, plugins), for a user whose home folder is home:
