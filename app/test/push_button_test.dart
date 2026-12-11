@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
+import 'package:diff_view/diff_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_bar.dart';
 import 'package:nushi/changes/changes_span.dart';
@@ -96,6 +97,23 @@ Future<(Daemon, List<Object?>)> _view(
 }
 
 Finder get _push => find.byKey(const ValueKey('push'));
+
+/// Waits for the diff's code colours, which come from an isolate: a
+/// render taken before them draws the diff plain, unlike the next one.
+Future<void> _coloured(WidgetTester tester) async {
+  DiffLineSource lines() {
+    final split = find.byType(SideBySideDiff);
+    return split.evaluate().isNotEmpty
+        ? tester.widget<SideBySideDiff>(split).controller.lines
+        : tester.widget<UnifiedDiff>(find.byType(UnifiedDiff)).controller.lines;
+  }
+
+  await untilReal(
+    tester,
+    () => lines().lineAt(PaneSide.neu, 0)!.syntax.isNotEmpty,
+  );
+  await tester.pump();
+}
 
 String _label(WidgetTester tester) => tester.widget<Button>(_push).label;
 
@@ -488,6 +506,7 @@ void main() {
             push: push,
             send: true,
           );
+          await _coloured(tester);
           return d;
         }
 
