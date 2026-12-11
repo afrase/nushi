@@ -172,7 +172,7 @@ var capabilities = map[string]func(chats.Harness) bool{
 	"OpenFinder": has[chats.OpenFinder], "ForkFinder": has[chats.ForkFinder], "HistoryChecker": has[chats.HistoryChecker], "MessageDater": has[chats.MessageDater], "SentReader": has[chats.SentReader],
 	"TitleMaker": has[chats.TitleMaker], "TerminalCommands": has[chats.TerminalCommands], "WorktreeFinder": has[chats.WorktreeFinder],
 	"SessionSearcher": has[chats.SessionSearcher], "CommandHider": has[chats.CommandHider], "WorkflowReader": has[chats.WorkflowReader],
-	"UsageReader": has[chats.UsageReader], "WorkReader": has[chats.WorkReader],
+	"UsageReader": has[chats.UsageReader], "WorkReader": has[chats.WorkReader], "SessionMover": has[chats.SessionMover],
 }
 
 // Every capability chats declares is in capabilities, so a harness can't

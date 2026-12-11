@@ -70,7 +70,7 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 	case fresh:
 		o, err = c.openSession(ctx, "", folder, false, "")
 	default:
-		o, err = s.fork(ctx, c, sid, folder)
+		o, err = s.fork(ctx, c, sid, from, folder)
 	}
 	// A chat with messages moved where its branch is published takes that
 	// branch as pushed: the move says the work there is the chat's, so its
@@ -291,13 +291,58 @@ func (s *Service) foundWorktree(ctx context.Context, c *chat, folder string) *mo
 	return s.worktrees.Found(ctx, folder)
 }
 
-// fork starts an agent with a fork of session sid in folder to, which the
-// agent finds wherever it is (HarnessInfo.Moves).
-func (s *Service) fork(ctx context.Context, c *chat, sid, to string) (opened, error) {
-	if !c.kind.Moves {
+// fork starts an agent with a fork of session sid, of folder from, in
+// folder to: one the harness makes itself (SessionMover), else the
+// agent's session/fork, which finds the session wherever it is
+// (HarnessInfo.Moves).
+func (s *Service) fork(ctx context.Context, c *chat, sid, from, to string) (opened, error) {
+	switch {
+	case c.kind.mover != nil:
+		return s.moveSession(ctx, c, sid, from, to)
+	case !c.kind.Moves:
 		return opened{}, errors.New("moving this agent's sessions isn't supported")
 	}
 	return c.openSession(ctx, sid, to, true, "")
+}
+
+// moveSession has the harness move session sid from folder from to folder
+// to (SessionMover), then starts an agent on the moved session there. A
+// session that replays opens with session/load, and its replay goes
+// nowhere: until the move is saved the chat knows only the old session's
+// id (routeLocked), and its transcript is already the conversation, as
+// after the agent's own fork. A moved session that won't open fails the
+// move, and what the harness made is removed. The move goes on when ctx
+// ends (the app went), as forkSession does: a copy left made would be
+// one nobody knows of; the session's load is bounded as a reopen is.
+func (s *Service) moveSession(ctx context.Context, c *chat, sid, from, to string) (opened, error) {
+	if c.kind.Run == nil {
+		return opened{}, errors.New("moving this agent's sessions isn't supported here")
+	}
+	run, err := c.kind.Run()
+	if err != nil {
+		return opened{}, err
+	}
+	ctx = context.WithoutCancel(ctx)
+	moved, err := c.kind.mover.MoveSession(ctx, run, sid, from, to) // bounded by the harness
+	if err != nil {
+		return opened{}, err
+	}
+	var o opened
+	if moved.Replays {
+		load, cancel := context.WithTimeout(ctx, reopenTimeout)
+		o, err = c.openSession(load, moved.ID, to, false, "")
+		cancel()
+	} else {
+		err = errors.New("the agent's moved session can't be opened without session/load")
+	}
+	if err != nil {
+		if moved.Drop != nil {
+			moved.Drop()
+		}
+		return opened{}, err
+	}
+	c.log().Info("session moved by the harness", "old", sid, "new", moved.ID)
+	return o, nil
 }
 
 // inUse says whether something but chat c may run in dir: another chat

@@ -278,6 +278,18 @@ type GoneReader interface {
 	Gone(error) bool
 }
 
+// SessionMover moves one of the agent's sessions to another folder itself,
+// outside ACP, where the agent's session/fork can't (a chat moved, ADR
+// 0014): MoveSession moves session sid from folder from to folder to,
+// running the agent's CLI as run says, and returns the moved session,
+// which the chat then opens in to as it says (session/load or
+// session/resume). It checks the moved session is in to, spelled as the
+// chat will name it on every reopen, and removes what it made when it
+// isn't. The original stays as it was.
+type SessionMover interface {
+	MoveSession(ctx context.Context, run model.AgentRun, sid, from, to string) (model.MovedSession, error)
+}
+
 // The agent's own files and processes on this Mac: the interfaces below are
 // met only by an agent package's Local type, never by the Harness tests run,
 // so a test can't read the user's sessions.

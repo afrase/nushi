@@ -125,6 +125,7 @@ type fakeAgent struct {
 	mcp      []acp.MCPServer // the last session/new's
 	newMeta  map[string]any  // and its _meta
 	loadMeta map[string]any  // the last session/load's _meta
+	loads    []string        // each session/load's session and folder: "<id> in <cwd>"
 	updates  []acp.SessionUpdate
 	session  acp.NewSessionResponse
 	set      []string            // config changes asked for, as id=value
@@ -186,7 +187,8 @@ type fakeAgent struct {
 	refuseSteer bool  // steering answers "no turn runs"
 	steerErr    error // steering fails
 	steerable   bool
-	prompts     []string // every prompt's text, and every message steered in
+	prompts     []string        // every prompt's text, and every message steered in
+	promptIn    []acp.SessionID // the session of each prompt
 	steered     []string
 	steerBlocks []acp.ContentBlock // the last message steered in, whole
 	wire        []string           // prompts and cancels, in the order they reach the agent
@@ -401,6 +403,7 @@ func (f *fakeAgent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest
 	f.mu.Lock()
 	history, replay, h := slices.Clone(f.history), slices.Clone(f.replay), f.h
 	f.loadMeta = req.Meta
+	f.loads = append(f.loads, string(req.SessionID)+" in "+req.Cwd)
 	f.mu.Unlock()
 	for _, u := range history {
 		_ = h.SessionUpdate(ctx, &acp.SessionNotification{SessionID: req.SessionID, Update: u})
@@ -422,6 +425,7 @@ func (f *fakeAgent) StartPrompt(_ context.Context, req *acp.PromptRequest) (func
 	f.wire = append(f.wire, "prompt "+req.Prompt[0].Text.Text)
 	f.prompt = req.Prompt
 	f.prompts = append(f.prompts, req.Prompt[0].Text.Text)
+	f.promptIn = append(f.promptIn, req.SessionID)
 	f.history = append(f.history, acp.SessionUpdate{SessionUpdate: "user_message_chunk", UserMessageChunk: &acp.ContentChunk{
 		MessageID: acp.MessageID(fmt.Sprintf("u%d", len(f.prompts))), Content: req.Prompt[0]}})
 	gate := f.gate

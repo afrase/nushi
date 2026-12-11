@@ -12,6 +12,7 @@ import (
 	"github.com/afrase/nushi/internal/features/agents"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/knownagents"
+	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/shellenv"
 )
 
@@ -94,6 +95,7 @@ func chatKinds(dir string, known []knownagents.Agent, agentSvc *agents.Service) 
 			Explain:  signedOut(a.Agent.SignIn, agentSvc.Explain(name)),
 			NoSignIn: a.Agent.NoSignIn,
 			Ready:    func() error { _, err := agentSvc.Run(name); return err },
+			Run:      func() (model.AgentRun, error) { return agentSvc.Run(name) },
 			Launch: func(h acp.Client, log *slog.Logger) (chats.Agent, error) {
 				run, err := agentSvc.Run(name)
 				if err != nil {

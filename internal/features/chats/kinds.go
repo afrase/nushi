@@ -30,6 +30,9 @@ type Kind struct {
 	// Deleted is told each session of a chat Delete removed, for a Launch
 	// that keeps word of its agent's sessions (agy's gate); nil: none.
 	Deleted func(session string)
+	// Run is what starting the agent's CLI takes, for a harness that runs
+	// it outside a chat (SessionMover); nil: it can't.
+	Run func() (model.AgentRun, error)
 }
 
 // kind is a Kind the service runs, with what its harness can do resolved
@@ -73,6 +76,7 @@ type kind struct {
 	workflows      WorkflowReader
 	usageReader    UsageReader
 	workReader     WorkReader
+	mover          SessionMover
 }
 
 // newKind asks k's harness what it can do, once: nothing else in this
@@ -84,7 +88,7 @@ func newKind(k Kind) *kind {
 		childSessions: can[ChildSessions](h), background: can[BackgroundTasks](h), terminalCmds: can[TerminalCommands](h), commandHider: can[CommandHider](h), contextAsker: can[ContextAsker](h), taskStopper: can[TaskStopper](h), takeBacker: can[TakeBacker](h), titleMaker: can[TitleMaker](h), readOnly: can[ReadOnly](h), goneReader: can[GoneReader](h),
 		openFinder: can[OpenFinder](h), forkFinder: can[ForkFinder](h), searcher: can[SessionSearcher](h), historyChecker: can[HistoryChecker](h),
 		messageDater: can[MessageDater](h), sentReader: can[SentReader](h), worktreeFinder: can[WorktreeFinder](h), workflows: can[WorkflowReader](h),
-		usageReader: can[UsageReader](h), workReader: can[WorkReader](h)}
+		usageReader: can[UsageReader](h), workReader: can[WorkReader](h), mover: can[SessionMover](h)}
 }
 
 // can is h as a capability, a nil T when h hasn't it. Harnesses are values,

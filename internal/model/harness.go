@@ -80,11 +80,14 @@ type HarnessInfo struct {
 	// workflows (Claude Code's ultracode). Nil when the agent has none: the
 	// chat then has no Ultracode option.
 	UltracodeMeta Meta
-	// Moves says a chat's session can move to another folder: the agent's
-	// session/fork with the new folder as its cwd finds the session
-	// wherever it is (Claude's Go agent in any folder's history, Codex by
-	// its id, the Pi bridge by its file, which pi's --fork copies there),
-	// so a moved chat forks it there (ADR 0014).
+	// Moves says a chat's session can move to another folder (ADR 0014),
+	// one of three ways: the agent's session/fork with the new folder as
+	// its cwd finds the session wherever it is (Claude's Go agent in any
+	// folder's history, Codex by its id); a bridge's session/fork does
+	// it by the agent's own fork into a folder (the Pi bridge by its
+	// file, which pi's --fork copies there); or the harness moves it
+	// itself, outside ACP, and the chat opens the moved session as the
+	// harness says (chats.SessionMover).
 	Moves bool
 	// OtherSuffix names the free-text "Other" answer the agent's forms put
 	// after a question with choices: the field `<question's id><suffix>`,
@@ -131,6 +134,19 @@ func (n OtherNotes) Replaces(t FieldType) bool {
 
 // Info is i itself, so a HarnessInfo is a harness.
 func (i HarnessInfo) Info() HarnessInfo { return i }
+
+// MovedSession is a session a harness moved to another folder itself
+// (chats.SessionMover): its new id, and how the chat opens it there.
+type MovedSession struct {
+	ID string
+	// Replays says the session opens with session/load, which replays its
+	// transcript; else with session/resume, which doesn't.
+	Replays bool
+	// Drop removes what the move made, for a move that fails after it
+	// (the moved session wouldn't open); nil when there's nothing to
+	// remove.
+	Drop func()
+}
 
 // AgentRun is what starting an agent takes: its CLI, and the environment
 // it starts with.
