@@ -8,6 +8,44 @@ import 'package:nushi/flutter_ui.dart';
 import 'harness.dart';
 
 void main() {
+  testWidgets("a section's name has a line over it and is set apart from "
+      'the rows; a note has neither', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        MenuField(
+          entries: [
+            const MenuEntry.heading('Fruit'),
+            MenuEntry('apple', onPick: () {}),
+            const MenuEntry.heading('Roots'),
+            MenuEntry('beet', onPick: () {}),
+            MenuEntry.divider,
+            const MenuEntry.heading('Leaves'),
+            MenuEntry('chard', onPick: () {}),
+            const MenuEntry.note('Picked in the morning'),
+          ],
+          label: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    // One line of the menu's own for Roots, the caller's for Leaves: none
+    // over the first name, none doubled, none over the note.
+    expect(find.byType(Divider), findsNWidgets(2));
+    final roots = tester.getTopLeft(find.text('Roots')).dy;
+    final lines = tester
+        .widgetList(find.byType(Divider))
+        .map((d) => tester.getCenter(find.byWidget(d)).dy)
+        .toList();
+    expect(lines.first, lessThan(roots));
+    expect(lines.first, greaterThan(tester.getCenter(find.text('apple')).dy));
+    TextStyle of(String s) => tester.widget<Text>(find.text(s)).style!;
+    expect(of('Roots').fontWeight, FontWeight.w600);
+    expect(of('Roots').fontSize, 11);
+    expect(of('Picked in the morning').fontWeight, isNot(FontWeight.w600));
+    expect(of('Picked in the morning').fontSize, 12);
+  });
+
   testWidgets('a long menu filters as you type; arrows and Enter pick', (
     tester,
   ) async {

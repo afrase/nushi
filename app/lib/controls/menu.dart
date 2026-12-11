@@ -55,6 +55,7 @@ class MenuEntry {
     this.guard,
     this.running,
   }) : heading = false,
+       note = false,
        custom = null;
 
   /// A row [custom] draws whole, given what closes the menu, as high as it
@@ -78,7 +79,8 @@ class MenuEntry {
       muted = false,
       guard = null,
       running = null,
-      heading = false;
+      heading = false,
+      note = false;
 
   /// A group's name over its rows.
   const new heading(this.label)
@@ -99,6 +101,31 @@ class MenuEntry {
       guard = null,
       running = null,
       heading = true,
+      note = false,
+      custom = null;
+
+  /// A sentence about the rows near it (why they're off, what they
+  /// do), set as a heading was before sections got their line: no line,
+  /// plain words.
+  const new note(this.label)
+    : detail = '',
+      checked = false,
+      onPick = null,
+      submenu = null,
+      tooltip = '',
+      icon = null,
+      line = null,
+      mark = null,
+      danger = false,
+      shortcut = '',
+      controls = null,
+      lit = false,
+      inTap = false,
+      muted = false,
+      guard = null,
+      running = null,
+      heading = true,
+      note = true,
       custom = null;
 
   /// The line between groups of rows.
@@ -120,6 +147,9 @@ class MenuEntry {
   final List<MenuEntry>? submenu;
   final String tooltip;
   final bool heading;
+
+  /// A [heading] that is a sentence, not a section's name.
+  final bool note;
   final IconData? icon;
 
   /// A drawn icon, in [icon]'s place.
@@ -287,10 +317,13 @@ class _MenuState extends State<Menu> {
     final padded =
         Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
     final row = padded ? Menu._touchRow : Menu._row;
-    return widget.entries.fold(
-      Menu._edges,
-      (h, e) => h + (identical(e, MenuEntry.divider) ? _dividerHeight : row),
-    );
+    final entries = widget.entries;
+    var height = Menu._edges;
+    for (final (i, e) in entries.indexed) {
+      height += identical(e, MenuEntry.divider) ? _dividerHeight : row;
+      if (_ledByLine(entries, i)) height += _dividerHeight;
+    }
+    return height;
   }
 
   /// Whether it was opened at a point (a right-click), not by its opener.
@@ -437,6 +470,16 @@ const _filterPast = 10;
 /// The height of the line between a menu's groups.
 const _dividerHeight = 11.0;
 
+/// Whether entry [i] is a heading that gets a line over it: one with rows
+/// before it that the menu's own divider doesn't already part it from. A
+/// section's name alone, set as its rows are, read as one more row.
+bool _ledByLine(List<MenuEntry> entries, int i) =>
+    entries[i].heading &&
+    !entries[i].note &&
+    i > 0 &&
+    !identical(entries[i - 1], MenuEntry.divider) &&
+    !entries[i - 1].heading;
+
 /// A row's text's inset from the panel's padding (the menu buttons' theme).
 const _rowInset = 10.0;
 
@@ -465,7 +508,13 @@ List<Widget> _rows(
   final icons = entries.any((e) => e._hasIcon);
   final checks = entries.any((e) => e.checked);
   return [
-    for (final e in entries)
+    for (final (i, e) in entries.indexed) ...[
+      if (_ledByLine(entries, i))
+        const Divider(
+          height: _dividerHeight,
+          indent: _rowInset,
+          endIndent: _rowInset,
+        ),
       if (identical(e, MenuEntry.divider))
         // From the rows' text to their end, as Claude's.
         const Divider(
@@ -474,9 +523,16 @@ List<Widget> _rows(
           endIndent: _rowInset,
         )
       else if (e.heading)
+        // A size under the rows and semibold: a name over rows, not one
+        // of them.
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
-          child: Text(e.label, style: theme.ui(t.textMuted, size: 12)),
+          padding: EdgeInsets.fromLTRB(10, e.note ? 8 : 6, 10, 3),
+          child: Text(
+            e.label,
+            style: e.note
+                ? theme.ui(t.textMuted, size: 12)
+                : theme.ui(t.textMuted, size: 11, weight: FontWeight.w600),
+          ),
         )
       else if (e.custom case final custom?)
         custom(close)
@@ -498,6 +554,7 @@ List<Widget> _rows(
               ? '${++n}'
               : '',
         ),
+    ],
   ];
 }
 

@@ -50,7 +50,7 @@ List<MenuEntry> projectSortEntries(String folder) {
       checked: own == null,
       onPick: own == null ? null : () => set(null),
     ),
-    MenuEntry.heading(
+    MenuEntry.note(
       sort == SortBy.manual
           ? 'Drag chats to put them in order'
           : 'The sort sets the order',

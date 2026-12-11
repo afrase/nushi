@@ -71,7 +71,7 @@ class _SentCommentsState extends State<SentComments> {
               onOpen: _focus.requestFocus,
               onClose: _focus.unfocus,
               entries: [
-                const MenuEntry.heading(
+                const MenuEntry.note(
                   'Sent to the agent. The lines changed since.',
                 ),
                 for (final c in sent)

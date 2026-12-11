@@ -304,7 +304,7 @@ AccountRow _hostRow(
     needsOk: h.needsOk,
     onAllow: onAllow,
     more: [
-      if (token.isNotEmpty) MenuEntry.heading(token),
+      if (token.isNotEmpty) MenuEntry.note(token),
       if (h.pasted)
         MenuEntry(
           'Remove token…',

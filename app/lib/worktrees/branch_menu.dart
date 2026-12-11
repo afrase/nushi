@@ -100,7 +100,7 @@ class BranchMenu extends StatelessWidget {
     if (chat.worktree != null) {
       if (list.worktrees.isEmpty) return const [MenuEntry('No worktrees')];
       return [
-        if (working) MenuEntry.heading(why),
+        if (working) MenuEntry.note(why),
         for (final w in list.worktrees)
           MenuEntry(
             w.branch.isEmpty ? 'detached HEAD' : w.branch,
@@ -118,7 +118,7 @@ class BranchMenu extends StatelessWidget {
       ];
     }
     return [
-      if (working) MenuEntry.heading(why),
+      if (working) MenuEntry.note(why),
       for (final b in list.branches)
         MenuEntry(
           b.name,
@@ -334,7 +334,7 @@ class WorktreeMenu extends StatelessWidget {
     final working = chat.busy || chat.waiting;
     return [
       if (working)
-        const MenuEntry.heading(
+        const MenuEntry.note(
           'Once the agent is done: it’s working in this folder',
         ),
       if (onNew case final add?) ...[
