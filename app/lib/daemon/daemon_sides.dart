@@ -60,6 +60,7 @@ extension DaemonSides on Daemon {
     unawaited(_load(side));
     chat.sideHidden.value = false;
     chat.side.value = side;
+    _sideShown(chat, id);
   }
 
   /// Applies [e] to [side]; a turn that ends while it's hidden is unseen

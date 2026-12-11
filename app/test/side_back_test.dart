@@ -1,6 +1,7 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat_looks.dart';
+import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/composer/drafts.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -57,6 +58,33 @@ FakeDaemon _fake({bool named = true}) {
   if (named) fake.sides['side'] = 'c';
   return fake;
 }
+
+/// The daemon after its restart with chat c asleep, so its status names
+/// no side chat yet, though it keeps `kept1`, asked in and answered.
+FakeDaemon _asleep() {
+  final fake = FakeDaemon([
+    chat(
+      'c',
+      'claude',
+      'Bakery till totals',
+      status: ChatStatus(canFork: true, asleep: true),
+    ),
+  ]);
+  fake.chatItems['c'] = [userSays('u1', 'Add a total for the loaves.')];
+  fake.chatItems['kept1'] = [
+    userSays('u2', 'Why four each?'),
+    agentSays('a2', 'The price list has no rye yet.'),
+  ];
+  return fake;
+}
+
+/// The kept side chat named in chat c's status, as the daemon says it
+/// once it's back.
+EventsResponse _named(int seq) => EventsResponse(
+  chatId: 'c',
+  seq: Int64(seq),
+  status: ChatStatus(canFork: true, sideChat: 'kept1'),
+);
 
 /// The app on [fake] with [store]'s drafts, chat c picked.
 Future<Daemon> _launch(
@@ -153,6 +181,64 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(c.side.value, isNull);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the side chat control on a chat asleep after a restart '
+      'shows the kept side conversation', (tester) async {
+    // The daemon wakes the chat and answers ForkChat with the side chat
+    // it kept, its name in the status as it comes back.
+    final fake = _asleep();
+    fake.on((input) {
+      if (input is ArchiveSideChatRequest) return ArchiveSideChatResponse();
+      if (input is! ForkChatRequest) return null;
+      fake.sides['kept1'] = 'c';
+      fake.emit(_named(9));
+      return ForkChatResponse(chatId: 'kept1');
+    });
+    final d = await _launch(tester, fake, _Store());
+    final c = d.chats['c']!;
+    expect(c.side.value, isNull, reason: 'asleep: no side chat named');
+    await toggleSide(tester.element(find.byType(NushiApp)), d, c);
+    await tester.pumpAndSettle();
+    expect(c.side.value?.id, 'kept1');
+    expect(find.text('Why four each?'), findsOne);
+
+    // Its ×, then a status sent before it: it stays closed.
+    await d.archiveSide(c);
+    fake.sides.clear();
+    fake.emit(_named(10));
+    await tester.pumpAndSettle();
+    expect(c.side.value, isNull);
+    await tester.pump(Waits.save);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a side chat named while another shows comes once that one '
+      'is closed', (tester) async {
+    // A daemon that forked a new side chat beside the kept one (before
+    // ForkChat answered the kept one), or a name come while another shows.
+    final fake = _asleep()
+      ..on(
+        (input) =>
+            input is ArchiveSideChatRequest ? ArchiveSideChatResponse() : null,
+      );
+    final d = await _launch(tester, fake, _Store());
+    final c = d.chats['c']!;
+    await d.openSide(c);
+    await tester.pumpAndSettle();
+    expect(c.side.value?.id, 'side');
+    fake.sides['kept1'] = 'c';
+    fake.emit(_named(9));
+    await tester.pumpAndSettle();
+    expect(c.side.value?.id, 'side', reason: 'the one shown stays');
+
+    await d.archiveSide(c);
+    fake.emit(_named(10));
+    await tester.pumpAndSettle();
+    expect(c.side.value?.id, 'kept1');
+    expect(find.text('Why four each?'), findsOne);
+    await tester.pump(Waits.save);
     await closeView(tester, d);
   }, variant: onMac);
 

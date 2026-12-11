@@ -18,16 +18,25 @@ extension DaemonSideBack on Daemon {
   void _sideBack(ChatState chat, ChatStatus s) {
     if (remote) return;
     final id = s.sideChat;
-    final was = _sideNamed[chat];
-    _sideNamed[chat] = id;
     // The same name again is one the app has shown, or closed since (a
-    // status that left before its × was taken); one on its way (Fork's
-    // answer, or Undo's) is that call's.
-    if (id.isEmpty || id == was || chat.forking.value) return;
-    if (chat.side.value != null) return; // the app shows one already
+    // status that left before its × was taken).
+    if (id == _sideNamed[chat]) return;
+    if (id.isEmpty) {
+      _sideNamed[chat] = id;
+      return;
+    }
+    // One on its way (Fork's answer, or Undo's) is that call's, and one
+    // named while another shows waits: neither is taken as shown, so a
+    // later status shows it once the app has none.
+    if (chat.forking.value || chat.side.value != null) return;
+    _sideNamed[chat] = id;
     final side = ChatState(id, chat.folder)..agent = chat.agent;
     chat.side.value = side;
     unawaited(_load(side));
     _changed();
   }
 }
+
+/// Notes that the app shows side chat [id] beside [chat] (`_showSide`),
+/// so a status naming it after its × doesn't show it again.
+void _sideShown(ChatState chat, String id) => _sideNamed[chat] = id;
