@@ -61,4 +61,9 @@ func movePiChat(t *testing.T, agent string) {
 	if !strings.HasPrefix(got, "USER_MESSAGE:hello:") || !strings.Contains(got, "cwd: "+from) || !strings.HasSuffix(got, "cwd: "+to+":") {
 		t.Errorf("after a restart:\n%s", got)
 	}
+	a.say(id, "pwd after the restart")
+	items = a.get(id).Items
+	if last := items[len(items)-1].Text; last != "cwd: "+to {
+		t.Errorf("after a restart the moved chat's agent says %q", last)
+	}
 }

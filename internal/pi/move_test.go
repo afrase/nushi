@@ -93,6 +93,10 @@ func moveForks(t *testing.T, shape pitest.Shape) { //nolint:thelper // a test, r
 	if got := strings.Join(c2.Texts(f.SessionID), " | "); !strings.HasPrefix(got, "user::first | ") || !strings.Contains(got, "user::second | ") || !strings.HasSuffix(got, "cwd: "+m.to) {
 		t.Errorf("the fork's replay = %s", got)
 	}
+	c2.Turn(t, f.SessionID, "pwd")
+	if texts := c2.Texts(f.SessionID); !strings.HasSuffix(texts[len(texts)-1], "cwd: "+m.to) || strings.Count(strings.Join(texts, " | "), "cwd: "+m.to) != 2 {
+		t.Errorf("the fork reopened runs in %q", texts[len(texts)-1])
+	}
 	if _, err := c2.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: m.id, Cwd: m.from}); err != nil {
 		t.Fatal(err)
 	}
