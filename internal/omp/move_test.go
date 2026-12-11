@@ -20,10 +20,9 @@ import (
 // that returns. env adds to its environment.
 func oneShot(t *testing.T, sessions string, env ...string) (model.AgentRun, string) {
 	t.Helper()
-	self, err := os.Executable()
-	testcheck.NoErr(t, err)
+	self, gorace := testcheck.Self(t)
 	ranFile := filepath.Join(t.TempDir(), "ran.json")
-	return model.AgentRun{CLI: self, Env: append([]string{fakeOmpEnv + "=" + sessions, fakeOmpRan + "=" + ranFile}, env...)}, ranFile
+	return model.AgentRun{CLI: self, Env: append([]string{gorace, fakeOmpEnv + "=" + sessions, fakeOmpRan + "=" + ranFile}, env...)}, ranFile
 }
 
 // copies are the files under sessions, by their path from it.
@@ -174,5 +173,18 @@ func TestOnlyTheCopyIsDropped(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("%s removed", path)
 		}
+	}
+}
+
+// The fake one-shot omp, this test program, ends at once even when built
+// with -race: the race detector otherwise sleeps a second each time it
+// exits 0, and make stress's rounds pay it on every move.
+func TestTheFakeOmpEndsWithoutTheRaceDetectorsSleep(t *testing.T) {
+	run, _ := oneShot(t, t.TempDir())
+	if !slices.ContainsFunc(run.Env, func(kv string) bool {
+		v, ok := strings.CutPrefix(kv, "GORACE=")
+		return ok && slices.Contains(strings.Fields(v), "atexit_sleep_ms=0")
+	}) {
+		t.Errorf("env %q", run.Env)
 	}
 }
