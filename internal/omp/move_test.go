@@ -105,17 +105,36 @@ func TestAMoveRefusesACopyElsewhere(t *testing.T) {
 	}
 }
 
-// An omp that ends before it answers fails the move. It named no copy, so
-// none is removed: a copy is only ever found by what omp says.
+// An omp that ends before it answers fails the move, and the copy it
+// wrote first (omp writes it early: one that failed on a flag it didn't
+// know had) is removed with its lock file and artifacts: a fork of the
+// original that wasn't in the sessions folder before the run. The
+// original and an earlier fork of it stay.
 func TestAnOmpThatEndsBeforeItAnswers(t *testing.T) {
 	sessions := t.TempDir()
+	folder := filepath.Join(sessions, "--old-folder--")
+	original := filepath.Join(folder, "2026-01-02T03-04-05-000Z_original-1.jsonl")
+	earlier := filepath.Join(folder, "2026-01-02T03-05-05-000Z_earlier-fork.jsonl")
+	testcheck.Write(t, original, `{"type":"session","id":"original-1","cwd":"/old/folder"}`+"\n")
+	testcheck.Write(t, earlier, `{"type":"session","id":"earlier-fork","cwd":"/old/folder","parentSession":"original-1"}`+"\n")
 	run, _ := oneShot(t, sessions, fakeOmpEnds+"=1")
-	_, err := Mover{}.MoveSession(t.Context(), run, "original-1", "/old/folder", t.TempDir())
+	_, err := Mover{Sessions: sessions}.MoveSession(t.Context(), run, "original-1", "/old/folder", t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "ended at start") {
 		t.Errorf("err %v", err)
 	}
-	if left := copies(t, sessions); len(left) != 5 {
-		t.Errorf("left %q", left)
+	var files []string
+	for _, f := range copies(t, sessions) {
+		if !strings.HasPrefix(f, "--old-folder--") {
+			files = append(files, f)
+		}
+	}
+	if len(files) != 1 { // the folder omp made, empty
+		t.Errorf("left %q", files)
+	}
+	for _, path := range []string{original, earlier} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s removed", path)
+		}
 	}
 }
 

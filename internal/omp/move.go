@@ -2,6 +2,7 @@ package omp
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,6 +33,9 @@ type Mover struct {
 	// with run's environment, ended when ctx ends. nil: the program
 	// itself (startOneShot).
 	Spawn func(ctx context.Context, run model.AgentRun, dir string, args []string) (OneShot, error)
+	// Sessions is omp's sessions folder, where the one-shot writes its
+	// copy; "": the agent folder's (AgentDir).
+	Sessions string
 }
 
 // OneShot is a one-shot omp as a move talks to it: its stdin and stdout,
@@ -60,8 +64,10 @@ func forkArgs(sid string) []string {
 // fork of sid whose header names to, spelled as the chat will pass it
 // on every later session/load (omp compares the strings, and the CLI
 // writes the folder's real path, macOS's /private dropped). A copy that
-// fails the check is removed, and the move fails. A one-shot that ends
-// or hangs before it answers names no copy, so nothing is removed then.
+// fails the check is removed, and the move fails. omp writes the copy
+// before it answers, so one that ends or hangs before it answers can
+// leave one too: a fork of sid that wasn't in the sessions folder before
+// the run is removed then (dropNew).
 func (m Mover) MoveSession(ctx context.Context, run model.AgentRun, sid, _, to string) (model.MovedSession, error) {
 	if !sessionID.MatchString(sid) || strings.HasPrefix(sid, "-") { // never a flag to omp
 		return model.MovedSession{}, fmt.Errorf("%q isn't an omp session id", sid)
@@ -72,6 +78,8 @@ func (m Mover) MoveSession(ctx context.Context, run model.AgentRun, sid, _, to s
 	if start == nil {
 		start = startOneShot
 	}
+	sessions := cmp.Or(m.Sessions, filepath.Join(AgentDir(), "sessions"))
+	before := sessionFiles(sessions)
 	p, err := start(ctx, run, to, forkArgs(sid))
 	if err != nil {
 		return model.MovedSession{}, fmt.Errorf("start omp: %w", err)
@@ -94,9 +102,44 @@ func (m Mover) MoveSession(ctx context.Context, run model.AgentRun, sid, _, to s
 	}
 	if err != nil {
 		f.drop()
+		dropNew(sessions, sid, before)
 		return model.MovedSession{}, err
 	}
 	return model.MovedSession{ID: f.id, Replays: true, Drop: f.drop}, nil
+}
+
+// sessionFiles are the paths of the session files in omp's sessions
+// folder now (<folder>/<time>_<id>.jsonl), by name alone: what a move's
+// omp writes is one not among them.
+func sessionFiles(sessions string) map[string]bool {
+	out := map[string]bool{}
+	dirs, _ := os.ReadDir(sessions)
+	for _, d := range dirs {
+		files, _ := os.ReadDir(filepath.Join(sessions, d.Name()))
+		for _, f := range files {
+			if strings.HasSuffix(f.Name(), ".jsonl") {
+				out[filepath.Join(sessions, d.Name(), f.Name())] = true
+			}
+		}
+	}
+	return out
+}
+
+// dropNew removes what a failed move's omp wrote without naming it: each
+// session file in the sessions folder that wasn't among before and is a
+// fork of sid under the id its name gives (fork.ours), with its lock
+// file and artifacts (fork.drop). Never sid itself, nor an earlier fork.
+// A copy left would be one more session in omp's /resume, never the
+// chat's.
+func dropNew(sessions, sid string, before map[string]bool) {
+	for path := range sessionFiles(sessions) {
+		if before[path] {
+			continue
+		}
+		if _, id, ok := strings.Cut(strings.TrimSuffix(filepath.Base(path), ".jsonl"), "_"); ok {
+			fork{file: path, id: id, of: sid}.drop()
+		}
+	}
 }
 
 // state is what of get_state's answer a move reads.

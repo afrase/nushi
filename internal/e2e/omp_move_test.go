@@ -32,7 +32,7 @@ type ompMoving struct {
 // it finds them.
 func ompMover(dataDir string, history *acptest.History) omp.Mover {
 	fork := acptest.OmpFork{History: history, Sessions: ompSessions(dataDir)}
-	return omp.Mover{Spawn: func(_ context.Context, _ model.AgentRun, dir string, args []string) (omp.OneShot, error) {
+	return omp.Mover{Sessions: ompSessions(dataDir), Spawn: func(_ context.Context, _ model.AgentRun, dir string, args []string) (omp.OneShot, error) {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
 		code := make(chan int, 1)
