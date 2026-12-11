@@ -329,3 +329,40 @@ func TestRelatedNothingToShowCountsForNoCap(t *testing.T) {
 		t.Errorf("the empty one: %+v; want it kept, removed with nothing to show", k)
 	}
 }
+
+// A record the chat's own agent holds goes to a subagent that names its
+// worktree only while the subagents have room: with theirs full it stays
+// the agent's, so an orchestrator's batches of worktrees, each made and
+// then handed to a new subagent, never take the subagents past their cap.
+func TestRelatedHandOverKeepsTheSubagentsCap(t *testing.T) {
+	for _, full := range []bool{false, true} {
+		t.Run(fmt.Sprint("full ", full), func(t *testing.T) {
+			repo, f := fakeRepo(t)
+			svc, c := relatedChat(t, testHarness{Name: "claude"}, repo, &memSessions{}, f)
+			startSubagent(t, c, "a1")
+			if full {
+				for i, p := range committedWorktrees(t, f, repo, "sub-", maxRelated) {
+					step(t, c, "a1", fmt.Sprint("a1-s", i), shell(t, "ls "+p))
+				}
+				if got := lookSettled(t, svc, c); len(got) != maxRelated {
+					t.Fatalf("%d records; want the subagents' cap", len(got))
+				}
+			}
+			mine, _ := f.addWorktree(repo, "mine")
+			ownCommand(t, c, "own1", "git worktree add "+mine)
+			if k := byPath(lookSettled(t, svc, c))[mine]; k.CallID != "own1" || !k.Own {
+				t.Fatalf("mine: %+v; want own1's", k)
+			}
+			startSubagent(t, c, "a2")
+			step(t, c, "a2", "a2-s1", shell(t, "ls "+mine))
+			got := lookSettled(t, svc, c)
+			k, n := byPath(got)[mine], counted(got)
+			if full && (k.CallID != "own1" || !k.Own || n.subagents != maxRelated || n.own != 1) {
+				t.Errorf("mine: %+v, counted %+v; want it own1's still, the subagents at their cap", k, n)
+			}
+			if !full && (k.CallID != "a2" || k.Own || n.subagents != 1 || n.own != 0) {
+				t.Errorf("mine: %+v, counted %+v; want it handed to a2", k, n)
+			}
+		})
+	}
+}

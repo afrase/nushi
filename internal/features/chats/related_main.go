@@ -145,11 +145,11 @@ func (j claimsJudge) owner(cut madeAgain, path string, h held) (call, run, refus
 }
 
 // handOver gives each present record a command of the chat's own agent
-// holds (Own, kept though a rewind cut the command) to a subagent, or a
-// workflow with room under its cap, that claims its worktree by the rules
-// of a new record there (owner), judged from the path's record before it,
-// as it was when the record was made. A record a subagent or a run holds
-// is never handed to the chat's own agent.
+// holds (Own, kept though a rewind cut the command) to a subagent or a
+// workflow, with room under its kind's cap, that claims its worktree by
+// the rules of a new record there (owner), judged from the path's record
+// before it, as it was when the record was made. A record a subagent or a
+// run holds is never handed to the chat's own agent.
 func (j claimsJudge) handOver(next []model.RelatedWorktree) {
 	if !slices.ContainsFunc(j.steps, func(st relatedStep) bool { return !st.own }) && len(j.given) == 0 && len(j.claims) == 0 {
 		return
@@ -171,7 +171,9 @@ func (j claimsJudge) handOver(next []model.RelatedWorktree) {
 			}
 		}
 		if call := cut.whose(k.Path, j.where, j.steps, j.given, j.of); call != "" {
-			k.CallID, k.Own = call, false
+			if counted(next).roomForSubagents() { // full, it stays the agent's: a subagent's claim comes before a run's
+				k.CallID, k.Own = call, false
+			}
 		} else if counted(next).roomForRuns() {
 			if call, run := cut.workflowWhose(k.Path, j.claims, j.reals); call != "" {
 				k.CallID, k.RunID, k.Own = call, run, false
