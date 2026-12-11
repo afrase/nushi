@@ -74,6 +74,9 @@ RelatedWorktree _worktree(String name) => RelatedWorktree(
 /// but in their tests.
 Map<String, String> _files = const {};
 
+/// Chat c's folder when not the default: the chat moved since.
+String? _folder;
+
 /// The fake the app last launched on.
 late FakeDaemon _faked;
 
@@ -82,7 +85,12 @@ late FakeDaemon _faked;
 /// [_related].
 FakeDaemon _fake() =>
     FakeDaemon([
-        chat('c', 'claude', 'Prune the roses')
+        chat(
+            'c',
+            'claude',
+            'Prune the roses',
+            folder: _folder ?? '/Users/me/nushi',
+          )
           ..pull = _link
           ..pulls.add(_link),
       ])
@@ -512,6 +520,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(d.chats['c']!.related.shown, isNull);
       expect(_readsOf('hedge'), 0);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    // An older app kept the worktree shown through a move into it: the
+    // chat's own folder isn't put back as a read-only worktree.
+    testWidgets('moved into since comes back as the chat’s folder', (
+      tester,
+    ) async {
+      var d = await _launch(tester);
+      final c = d.chats['c']!;
+      d.select('c');
+      c.tab.value = ChatTab.changes;
+      await tester.pumpAndSettle();
+      c.related.pick(_worktree('hedge').path);
+      await tester.pumpAndSettle();
+      expect(_readsOf('hedge'), 1);
+      _folder = _worktree('hedge').path;
+      addTearDown(() => _folder = null);
+      d = await _relaunch(tester, d);
+      await tester.pumpAndSettle();
+      expect(d.chats['c']!.folder, _worktree('hedge').path);
+      expect(d.chats['c']!.related.shown, isNull);
       await closeView(tester, d);
     }, variant: onMac);
   });

@@ -164,8 +164,13 @@ void putBackChanges(ChatState chat, ChangesPlace kept) {
   void listed() {
     if (related.list.isEmpty) return; // not listed yet
     related.removeListener(listed);
-    // One gone or removed since isn't read: the chat's folder shows.
-    if (related.shown != null || related.recordOf(key)?.state != 'present') {
+    // One gone or removed since isn't read, nor one the chat was moved
+    // into since, which is its folder now: the chat's folder shows.
+    final w = related.recordOf(key);
+    if (related.shown != null ||
+        w?.state != 'present' ||
+        w?.path == chat.folder ||
+        w?.path == chat.worktree?.path) {
       return;
     }
     related.scope ??= kept.worktreeScope;
