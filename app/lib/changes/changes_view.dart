@@ -178,7 +178,13 @@ class _ChangesViewState extends State<ChangesView> {
     final here =
         now?.context?.findAncestorStateOfType<_ChangesViewState>() == this;
     if (now == _listFocus || (typing && here)) return;
-    if (!opening && now != null && now is! FocusScopeNode) return;
+    // Nowhere: a scope, or left above the list (the window's own Focus,
+    // main.dart's, focused once what had it went, as a pressed control).
+    final nowhere =
+        now == null ||
+        now is FocusScopeNode ||
+        _listFocus.ancestors.contains(now);
+    if (!opening && !nowhere) return;
     _listFocus.requestFocus();
   }
 
@@ -532,7 +538,18 @@ class _ChangesViewState extends State<ChangesView> {
     noteChanges(chat, _path, _commits, _first, _last, read: _span?.related);
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final listed = _error == null && _unread() == null;
+    final commits = _span?.scope == Scope.commits;
+    // The chat's folder has nothing, and its agent's commits are in a
+    // worktree of its own: said where the diff would be. What shows decides,
+    // so a reload doesn't flash the list between.
+    final elsewhere = commitsShownElsewhere(
+      chat,
+      _span,
+      empty: !_readOnly && (commits ? _commits.isEmpty : _files.isEmpty),
+    );
+    // The list takes the keys once it's there: not under the note, so
+    // Show its changes, or the move that ends the note, gives them to it.
+    final listed = _error == null && _unread() == null && elsewhere.isEmpty;
     if (listed && !_listed) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _keysToList());
     }
@@ -575,7 +592,6 @@ class _ChangesViewState extends State<ChangesView> {
     final notShown = file == null
         ? ''
         : 'Not shown: ${plainName(file.path)} is ${file.skipped}';
-    final commits = _span?.scope == Scope.commits;
     final staging = _span?.scope == Scope.uncommitted && !_readOnly;
     final empty = _reloading
         ? ''
@@ -588,14 +604,6 @@ class _ChangesViewState extends State<ChangesView> {
     // diff (its Stage buttons and comments), the commit box, the find bar.
     Widget at(double order, Widget child) =>
         FocusTraversalOrder(order: NumericFocusOrder(order), child: child);
-    // The chat's folder has nothing, and its agent's commits are in a
-    // worktree of its own: said where the diff would be. What shows decides,
-    // so a reload doesn't flash the list between.
-    final elsewhere = commitsShownElsewhere(
-      chat,
-      _span,
-      empty: !_readOnly && (commits ? _commits.isEmpty : _files.isEmpty),
-    );
     if (elsewhere.isNotEmpty) {
       return FocusTraversalGroup(
         policy: OrderedTraversalPolicy(),

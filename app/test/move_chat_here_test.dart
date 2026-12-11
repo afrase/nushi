@@ -100,6 +100,11 @@ void main() {
       [moved.chatId, moved.folder, moved.worktree],
       ['c', followAgentFolder, false],
     );
+    // The note goes with the move, and its files' list takes the keys.
+    _moved(fake);
+    await tester.pumpAndSettle();
+    expect(find.byType(MoveChatHere), findsNothing);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'changed files');
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -127,8 +132,14 @@ void main() {
     );
     expect(label, findsOne);
 
+    await tester.tap(_move(bar: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Move'));
+    await tester.pumpAndSettle();
     _moved(fake);
     await tester.pumpAndSettle();
+    // The keys are the file list's again: the press's control is gone.
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'changed files');
     final c = d.chats['c']!;
     expect(c.folder, followAgentFolder);
     expect(c.related.shown, isNull);
