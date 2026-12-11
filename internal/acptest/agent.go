@@ -305,7 +305,7 @@ func (a *Agent) answer(f frame) {
 		a.mu.Unlock()
 		// Like Claude, a new session is only kept once it has a message.
 		if f.Method == "session/fork" {
-			if err := a.History.fork(p.Cwd, p.SessionID, id); err != nil {
+			if err := a.fork(p.Cwd, p.SessionID, id); err != nil {
 				a.fail(f, err.Error())
 				return
 			}

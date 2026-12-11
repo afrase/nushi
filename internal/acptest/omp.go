@@ -1,10 +1,14 @@
 package acptest
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 // Omp makes an Agent answer as omp 18.12.6 does where Nushi's features
-// follow it: it names itself "fake-omp", forks whole sessions, can't delete
-// one, and its question has an "Other" field named "<id>__other".
+// follow it: it names itself "fake-omp", forks whole sessions but only in
+// their own folder (OmpFork moves one), can't delete one, and its
+// question has an "Other" field named "<id>__other".
 
 func ompInit() map[string]any {
 	return map[string]any{"protocolVersion": 1, "agentInfo": map[string]any{"name": "fake-omp", "title": "omp"},
@@ -22,4 +26,14 @@ func (a *Agent) ompQuestion(session string) {
 		}},
 	})
 	a.say(session, "Answer: "+strings.TrimSpace(string(res)))
+}
+
+// fork forks session from into folder cwd's history as to: as omp's ACP
+// does, only within the session's own folder when it is omp (OmpFork
+// moves one).
+func (a *Agent) fork(cwd, from, to string) error {
+	if a.Omp && !a.History.In(cwd, from) {
+		return errors.New("ACP session fork was cancelled: " + from)
+	}
+	return a.History.fork(cwd, from, to)
 }
