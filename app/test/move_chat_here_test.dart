@@ -186,6 +186,51 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("after the move the chat's old folder is under Other "
+      'worktrees', (tester) async {
+    final (fake, d) = await _open(tester, related: [followFeed]);
+    // As git lists them, the one the folder asked about is current.
+    fake.on(
+      (input) => switch (input) {
+        ListBranchesRequest(folder: final f) => ListBranchesResponse(
+          worktrees: [
+            for (final (path, branch) in [
+              (followRepo, 'main'),
+              (followChatFolder, 'nushi/paginate-feed'),
+              (followAgentFolder, 'feed-pagination'),
+            ])
+              GitWorktree(
+                path: path,
+                branch: branch,
+                main: path == followRepo,
+                current: path == f,
+              ),
+          ],
+        ),
+        _ => null,
+      },
+    );
+    await tester.tap(buttonLabeled('Show its changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(_move(bar: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Move'));
+    await tester.pumpAndSettle();
+    _moved(fake);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Chat's folder"));
+    await tester.pumpAndSettle();
+    final heading = find.text('Other worktrees');
+    final old = find.text('nushi/paginate-feed');
+    expect(heading, findsOne);
+    expect(old, findsOne);
+    expect(
+      tester.getTopLeft(old).dy,
+      greaterThan(tester.getTopLeft(heading).dy),
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a scope picked for the old folder goes with the move: '
       "Changes opens on Branch, the moved-into branch's commits", (
     tester,
