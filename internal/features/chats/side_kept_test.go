@@ -331,3 +331,18 @@ func TestASideChatBackFromARestartArchivesAtItsOwnPart(t *testing.T) {
 		t.Errorf("a state notice was kept: %s", describe(a.items))
 	}
 }
+
+// A side chat closed stops being kept at once, not once the agent has
+// deleted its session (Claude's a moment later again): the chat shown or
+// asked for a side chat meanwhile doesn't open the closed one again.
+func TestAClosedSideChatIsntKeptMeanwhile(t *testing.T) {
+	svc, _, c, side := keptSide(t, true)
+	testcheck.NoErr(t, svc.CloseSide(side.id))
+	testcheck.NoErr(t, svc.Reopen(c.id))
+	c.mu.Lock()
+	kept, open := c.record.Side, len(c.sides)
+	c.mu.Unlock()
+	if kept != nil || open != 0 {
+		t.Errorf("closed, the side chat is kept as %+v, %d open", kept, open)
+	}
+}

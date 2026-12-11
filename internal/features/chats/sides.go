@@ -278,6 +278,9 @@ func (s *Service) CloseSide(id string) error {
 	c.parent.mu.Lock()
 	mine := c.parent.sides[id] == c
 	delete(c.parent.sides, id)
+	if mine { // to delete from now: no longer kept, as the chat shown would open it again (sideBackLocked)
+		c.parent.throwawayLocked([]string{id}, false)
+	}
 	c.parent.mu.Unlock()
 	if !mine {
 		return nil // kept (KeepSide) or dropped (dropSides) meanwhile: theirs
