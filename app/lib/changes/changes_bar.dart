@@ -140,7 +140,7 @@ class ChangesBar extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final related = chat.related;
-    final worktree = related.shown;
+    final worktree = related.showing;
     final n = files.length;
     return ListenableBuilder(
       listenable: Listenable.merge([reviews, chat, chat.side, ?changes]),
@@ -149,7 +149,11 @@ class ChangesBar extends StatelessWidget {
           final unsent = unsentComments(chat.id).length;
           // Kept after a move into its only one, Chat's folder its one
           // row: the bar doesn't shift, and it says what shows now.
-          final menu = related.list.isNotEmpty;
+          // Or the repository has others, or one of them shows.
+          final menu =
+              related.list.isNotEmpty ||
+              related.other != null ||
+              otherRows(chat, changes).isNotEmpty;
           // With a side chat, Send to agent has a ▾ (send_where.dart).
           final split = unsent > 0 && chat.side.value != null;
           final needs = _needs(

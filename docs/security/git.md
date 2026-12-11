@@ -185,6 +185,18 @@ The stats run with no click behind them, so they run with filters off. A related
 - **Not covered:** whatever writes those can write the shared config too.
 - **See:** [ADR 0081](../adr/0081-related-worktrees.md), its amendment of 2026-12-02; `internal/api/git.go`.
 
+### Other worktrees in Changes
+
+The Changes bar's menu lists the repository's other worktrees too, under Other worktrees. Picking one reads it as a related worktree's diff is read: only on the click.
+
+- **Reads:** the paths come from `git worktree list`, the listing the Branch row's menu already reads (`ListBranches`). Listing them runs nothing new.
+- **Runs:** picking one runs `GetFolderStatus` and `GetDiff` in that folder, against the repository's default branch.
+- **Runs:** that `GetDiff` runs the filter drivers the worktree's config has, as a related worktree's does.
+- **Limits:** only on the click. Never for a turn's end, an event, or after a relaunch: the pick isn't kept.
+- **Limits:** read only. Nushi never stages, commits or discards there, and takes no review comments there: it may be another chat's folder, and a comment would ask this chat's agent to edit it.
+- **Not covered:** a forged `.git/worktrees/*/gitdir` could list a folder outside the repository. Whatever can write that can write the shared `config` too, as the stats and diffs entry above accepts.
+- **See:** [ADR 0081](../adr/0081-related-worktrees.md), its amendment of 2026-12-11; `app/lib/changes/worktree_menu.dart`, `ChangeSpan.ofOther`.
+
 ### Related worktrees: how the app shows them
 
 A related worktree's branch and files are the agent's text. The app shows them as plain text and never acts on that worktree.

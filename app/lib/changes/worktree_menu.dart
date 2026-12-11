@@ -33,11 +33,39 @@ List<RelatedWorktree> relatedRows(ChatState chat) {
   ];
 }
 
-/// The Changes bar's pick of what the view shows: [chat]'s folder or a
-/// related worktree, at most [width] wide. A menu, not tabs (ADR 0071):
-/// there can be many, and long-named. In sections, never filtered, so its
-/// headings always show. [changes], the chat's folder as last read, names
-/// its branch.
+/// The repository's other worktrees the menu lists, from [changes]'
+/// listing (ListBranches, read with the chat's folder): all but the one
+/// the chat runs in and those a related row shows ([relatedRows]); the
+/// main folder first, then by name. A related record removed doesn't
+/// keep out a worktree made at its path again.
+List<GitWorktree> otherRows(ChatState chat, ChatChanges? changes) {
+  final listed = changes?.branches?.worktrees ?? const <GitWorktree>[];
+  final related = {for (final w in relatedRows(chat)) w.path};
+  return [
+    for (final w in listed)
+      if (!w.current &&
+          w.path != chat.folder &&
+          w.path != chat.worktree?.path &&
+          !related.contains(w.path))
+        w,
+  ]..sort(
+    (a, b) => a.main != b.main
+        ? (a.main ? -1 : 1)
+        : otherName(a).compareTo(otherName(b)),
+  );
+}
+
+/// The repository's worktree [w]'s name: its branch, else its folder's.
+String otherName(GitWorktree w) {
+  final branch = plainName(w.branch);
+  return branch.isNotEmpty ? branch : plainName(w.path.split('/').last);
+}
+
+/// The Changes bar's pick of what the view shows: [chat]'s folder, a
+/// related worktree or another of the repository's, at most [width] wide.
+/// A menu, not tabs (ADR 0071): there can be many, and long-named. In
+/// sections, never filtered, so its headings always show. [changes], the
+/// chat's folder as last read, names its branch and lists the others.
 class WorktreeMenu extends StatelessWidget {
   const new(this.chat, {required this.width, this.changes, super.key});
 
@@ -49,18 +77,25 @@ class WorktreeMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final related = chat.related;
     final picked = related.picked;
+    final other = related.other;
     final rows = relatedRows(chat);
+    final others = otherRows(chat, changes);
     final branch = plainName(changes?.span?.status.branch ?? '');
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: width),
       child: MenuField(
         compact: true,
         filter: false,
-        tooltip: picked == null
+        tooltip: other != null
+            ? "Nushi doesn't stage, commit or take comments here: Move "
+                  "chat here makes it the chat's folder"
+            : picked == null
             ? 'Show another worktree'
             : "Nushi doesn't stage or commit here; comments go to the "
                   "chat's agent",
         label: switch (picked) {
+          // Kept while shown, though the listing no longer has it.
+          null when other != null => Text(otherName(other)),
           null => const Text(_ownFolder),
           // Gone, it's muted as its widget row is, and says how it went
           // after its name, as the pull request's picker sets its parts.
@@ -109,7 +144,7 @@ class WorktreeMenu extends StatelessWidget {
             _ownFolder,
             detail: branch,
             tooltip: tildePath(chat.folder),
-            checked: picked == null,
+            checked: picked == null && other == null,
             onPick: () => related.pick(null),
           ),
           if (rows.isNotEmpty) const MenuEntry.heading('Related worktrees'),
@@ -123,6 +158,19 @@ class WorktreeMenu extends StatelessWidget {
                 checked: key == related.shown,
                 onPick: () => related.pick(key),
               ),
+          if (others.isNotEmpty) const MenuEntry.heading('Other worktrees'),
+          for (final w in others)
+            MenuEntry(
+              otherName(w),
+              detail: [
+                if (w.main) 'Main folder',
+                if (w.branch.isEmpty) 'detached',
+                if (w.locked) 'locked',
+              ].join(', '),
+              tooltip: tildePath(w.path),
+              checked: w.path == other?.path,
+              onPick: () => related.pickOther(w),
+            ),
         ],
       ),
     );

@@ -85,7 +85,7 @@ class _ChangesViewState extends State<ChangesView> {
   // The related worktree the view last followed, and what it amounted to
   // when read; the one whose commits turned out to be gone. Each by its
   // record's key (RelatedWorktrees.keyOf).
-  late String? _following = chat.related.shown;
+  late String? _following = chat.related.showing;
   String? _readStamp;
   String? _goneOf;
   String? _wanted; // the related worktree whose stats this view follows
@@ -204,7 +204,7 @@ class _ChangesViewState extends State<ChangesView> {
   /// comes back to it. A read still under way has a click behind it that
   /// got no answer: that view reads it.
   void _keep() {
-    final key = chat.related.shown;
+    final key = chat.related.showing;
     if (key == null) return _kept[chat.related] = null;
     if (_answered != _asked) chat.related.unanswered();
     final gone = _goneOf == key;
@@ -227,7 +227,7 @@ class _ChangesViewState extends State<ChangesView> {
   void _restore() {
     final read = _kept[chat.related];
     _kept[chat.related] = null;
-    if (read == null || read.key != chat.related.shown) return;
+    if (read == null || read.key != chat.related.showing) return;
     _span = read.span;
     if (read.span == null) _goneOf = read.key;
     _commits = read.commits;
@@ -268,7 +268,7 @@ class _ChangesViewState extends State<ChangesView> {
   /// A worktree was picked or asked for: read it. Otherwise the list or the
   /// stats moved, which changes the menu and may say what's read is behind.
   void _relatedChanged() {
-    final shown = chat.related.shown;
+    final shown = chat.related.showing;
     _want();
     if (shown != _following || chat.related.asked) {
       _following = shown;
@@ -291,7 +291,7 @@ class _ChangesViewState extends State<ChangesView> {
   /// committed: the span held too, for the moment after switching back to
   /// the chat's folder while a worktree's files still show.
   bool get _readOnly =>
-      chat.related.shown != null || (_span?.readOnly ?? false);
+      chat.related.showing != null || (_span?.readOnly ?? false);
 
   /// The worktree shown has moved on from what was read of it.
   bool get _behind {
@@ -304,7 +304,7 @@ class _ChangesViewState extends State<ChangesView> {
 
   /// A click: reads what's shown again, a related worktree too.
   void _again() {
-    if (chat.related.shown == null) {
+    if (chat.related.showing == null) {
       unawaited(reload());
     } else {
       chat.related.ask();
@@ -320,6 +320,19 @@ class _ChangesViewState extends State<ChangesView> {
     _readStamp = chat.related.stamp(key);
     if (stats?.commitsGone ?? false) return null;
     return await ChangeSpan.ofRelated(daemon, chat, w, key, chat.related.scope);
+  }
+
+  /// The repository's worktree [w]'s span, shown by [key]: a click asked.
+  Future<ChangeSpan> _otherSpan(GitWorktree w, String key) {
+    _readStamp = null; // it has no stats: never behind
+    return ChangeSpan.ofOther(daemon, w, key, chat.related.scope);
+  }
+
+  /// Whether the repository's worktree [w], shown, is gone: git's last
+  /// list of the repository's worktrees no longer has it.
+  bool _otherGone(GitWorktree w) {
+    final listed = _changes.branches?.worktrees ?? const <GitWorktree>[];
+    return listed.isNotEmpty && listed.every((o) => o.path != w.path);
   }
 
   /// The commits picked, as indices: newest, oldest.
@@ -345,9 +358,10 @@ class _ChangesViewState extends State<ChangesView> {
   }
 
   Future<void> _reload(bool fresh) async {
-    final key = chat.related.shown;
+    final key = chat.related.showing;
     final worktree = chat.related.picked;
-    if (worktree != null && !chat.related.takeAsked()) {
+    final other = chat.related.other;
+    if ((worktree != null || other != null) && !chat.related.takeAsked()) {
       if (mounted) setState(() {});
       return;
     }
@@ -360,7 +374,9 @@ class _ChangesViewState extends State<ChangesView> {
     _repick = false;
     _slow.start(); // what's shown dims if it takes a while
     try {
-      final span = worktree == null
+      final span = other != null
+          ? await _otherSpan(other, key!)
+          : worktree == null
           ? await (fresh ? _changes.reload() : _changes.read())
           : await _relatedSpan(worktree, key!);
       if (!mounted || asked != _asked) return; // another load took over
@@ -637,7 +653,7 @@ class _ChangesViewState extends State<ChangesView> {
                           MoveChatHere(
                             chat,
                             daemon,
-                            elsewhere.first,
+                            movable(elsewhere.first),
                             icon: false,
                           ),
                       ],
@@ -845,7 +861,7 @@ class _ChangesViewState extends State<ChangesView> {
   /// click and nothing kept of it) the way to read it.
   Widget? _unread() {
     final theme = NushiTheme.of(context);
-    final key = chat.related.shown;
+    final key = chat.related.showing;
     if (key == null) return null;
     if (_goneOf == key) {
       return Text(
@@ -891,7 +907,10 @@ class _ChangesViewState extends State<ChangesView> {
                   path: file.path,
                   child: DiffBox(
                     file,
-                    key: ValueKey((file.path, _jumps)),
+                    // A new box where comments come or go (another
+                    // of the repository's worktrees has none): its
+                    // comment layer isn't swapped under a live one.
+                    key: ValueKey((file.path, _jumps, _span?.other)),
                     fit: false,
                     sunk: true,
                     line: _line,
@@ -907,8 +926,9 @@ class _ChangesViewState extends State<ChangesView> {
                         : null,
                     // Comments go with changes, not with a
                     // file shown as it is. A related worktree's go
-                    // to the chat's agent too (ADR 0081).
-                    review: _plain == null
+                    // to the chat's agent too (ADR 0081); another
+                    // chat's may be the folder of one of the others.
+                    review: _plain == null && !(_span?.other ?? false)
                         ? (chat: chat.id, where: _where, agent: chat.agentName)
                         : null,
                   ),
@@ -1182,7 +1202,7 @@ class _ChangesViewState extends State<ChangesView> {
 
   Widget _toolbar() {
     final related = chat.related;
-    final worktree = related.shown;
+    final worktree = related.showing;
     // A related worktree not read yet has none of its own to show.
     final unread = worktree != null && _span?.related != worktree;
     final span = unread ? null : _span;
@@ -1206,6 +1226,7 @@ class _ChangesViewState extends State<ChangesView> {
     // (ADR 0150's amendment of 2026-12-11).
     final status = span?.status;
     final shown = related.picked;
+    final other = related.other;
     return ChangesBar(
       chat: chat,
       scopes: scopes,
@@ -1216,9 +1237,18 @@ class _ChangesViewState extends State<ChangesView> {
       reloading: _reloading,
       onAgain: _again,
       changes: _changes,
-      push: shown != null && offersMoveHere(chat, daemon)
-          ? ({required short, required bare}) =>
-                MoveChatHere(chat, daemon, shown, short: short, bare: bare)
+      push: (shown != null || other != null) && offersMoveHere(chat, daemon)
+          ? ({required short, required bare}) => MoveChatHere(
+              chat,
+              daemon,
+              other ?? movable(shown!),
+              // Read as the bar builds, which follows the listing.
+              gone: other != null
+                  ? _otherGone(other)
+                  : shown!.state != 'present',
+              short: short,
+              bare: bare,
+            )
           : status != null && status.git && !_readOnly
           ? ({required short, required bare}) => PushButton(
               status: status,

@@ -5,24 +5,30 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/worktrees/branch_menu.dart';
 
+/// The related worktree [w] as a move takes it.
+GitWorktree movable(RelatedWorktree w) =>
+    GitWorktree(path: w.path, branch: w.branch);
+
 /// Whether [chat] offers Move chat here in Changes: not an archived chat
 /// nor a side chat, whose folder is its chat's (ADR 0150).
 bool offersMoveHere(ChatState chat, Daemon daemon) =>
     !chat.archived && daemon.sideOf(chat.id) == null;
 
-/// Changes' Move chat here for the related worktree [worktree] (ADR 0150's
+/// Changes' Move chat here for the worktree [worktree] (ADR 0150's
 /// amendment of 2026-12-11): the Environment widget's move into a worktree
 /// that's there, its question included, so the chat runs there and its
-/// Changes, Push and pull request follow. In the bar's Push slot while the
-/// worktree shows read only, and beside Show its changes. While the agent
-/// works or waits on the user, or once the worktree is removed, it stays,
-/// off, saying why, so it never comes late or moves. [short]: no icon;
-/// [bare]: its icon alone, the words in its tooltip.
+/// Changes, Push and pull request follow. In the bar's Push slot while a
+/// related or another of the repository's worktrees shows read only, and
+/// beside Show its changes. While the agent works or waits on the user, or
+/// once the worktree is [gone], it stays, off, saying why, so it never
+/// comes late or moves. [short]: no icon; [bare]: its icon alone, the
+/// words in its tooltip.
 class MoveChatHere extends StatelessWidget {
   const new(
     this.chat,
     this.daemon,
     this.worktree, {
+    this.gone = false,
     super.key,
     this.icon = true,
     this.short = false,
@@ -31,7 +37,8 @@ class MoveChatHere extends StatelessWidget {
 
   final ChatState chat;
   final Daemon daemon;
-  final RelatedWorktree worktree;
+  final GitWorktree worktree;
+  final bool gone;
   final bool icon;
   final bool short;
   final bool bare;
@@ -42,8 +49,6 @@ class MoveChatHere extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: chat,
     builder: (context, _) {
-      final w = worktree;
-      final gone = w.state != 'present';
       final working = chat.busy || chat.waiting;
       final why = gone
           ? 'The worktree was removed'
@@ -58,12 +63,7 @@ class MoveChatHere extends StatelessWidget {
         guard: ('move', chat.id),
         onPressed: gone || working
             ? null
-            : () => openWorktree(
-                context,
-                chat,
-                daemon,
-                GitWorktree(path: w.path, branch: w.branch),
-              ),
+            : () => openWorktree(context, chat, daemon, worktree),
       );
     },
   );

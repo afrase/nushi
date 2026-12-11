@@ -167,7 +167,7 @@ void putBackChanges(ChatState chat, ChangesPlace kept) {
     // One gone or removed since isn't read, nor one the chat was moved
     // into since, which is its folder now: the chat's folder shows.
     final w = related.recordOf(key);
-    if (related.shown != null ||
+    if (related.showing != null ||
         w?.state != 'present' ||
         w?.path == chat.folder ||
         w?.path == chat.worktree?.path) {

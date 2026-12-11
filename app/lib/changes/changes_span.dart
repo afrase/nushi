@@ -33,6 +33,7 @@ class ChangeSpan {
     this.related,
     this.head = '',
     this.branchAhead = 0,
+    this.other = false,
   });
 
   final String folder;
@@ -59,8 +60,13 @@ class ChangeSpan {
   /// scope tab.
   final int branchAhead;
 
+  /// Whether [worktree] is one of the repository's not related to the
+  /// chat (Other worktrees): no review comments there, as it may be
+  /// another chat's folder.
+  final bool other;
+
   /// Whether it can only be read: no staging or commits. Review comments
-  /// are made there, its own (ADR 0081).
+  /// are made there, its own (ADR 0081), but in an [other] worktree.
   bool get readOnly => worktree != null;
 
   /// What's staged, as the last [files] read it; Uncommitted's only.
@@ -191,6 +197,54 @@ class ChangeSpan {
     if (scope != Scope.commits) return span(scope);
     final commits = await client.listCommits(
       ListCommitsRequest(folder: folder, base: base, head: head),
+    );
+    return span(scope, commits.commits);
+  }
+
+  /// Reads the repository's worktree [w], not related to the chat, shown
+  /// by [key] (`RelatedWorktrees.showing`), only ever for a click, as a
+  /// related one (ADR 0081's amendment of 2026-12-11). Counted from the
+  /// repository's default branch, as it says it; the scope is [picked],
+  /// else Branch.
+  static Future<ChangeSpan> ofOther(
+    Daemon daemon,
+    GitWorktree w,
+    String key,
+    String? picked,
+  ) async {
+    final client = daemon.client;
+    final folder = w.path;
+    var status = await client.getFolderStatus(
+      GetFolderStatusRequest(folder: folder),
+    );
+    final base = status.defaultBase;
+    ChangeSpan span(Scope scope, [List<Commit> commits = const []]) =>
+        ChangeSpan(
+          folder,
+          scope,
+          base,
+          status,
+          commits: commits,
+          worktree: folder,
+          related: key,
+          other: true,
+        );
+    final scopes = span(Scope.branch).scopes;
+    final asked = Scope.values.where((s) => s.name == picked).firstOrNull;
+    final scope = scopes.contains(asked)
+        ? asked!
+        : scopes.contains(Scope.branch)
+        ? Scope.branch
+        : Scope.uncommitted;
+    if (scope == Scope.branch && status.git) {
+      status = await client.getFolderStatus(
+        GetFolderStatusRequest(folder: folder, base: base),
+      );
+    }
+    if (scope != Scope.commits || !status.git) return span(scope);
+    final onBase = span(scope).onBase;
+    final commits = await client.listCommits(
+      ListCommitsRequest(folder: folder, base: onBase ? '' : base),
     );
     return span(scope, commits.commits);
   }

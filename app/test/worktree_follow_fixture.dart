@@ -93,7 +93,7 @@ GetFolderStatusResponse _status(
       )
     : GetFolderStatusResponse(
         git: true,
-        branch: 'feed-pagination',
+        branch: folder.split('/').last,
         defaultBase: 'origin/main',
         ahead: 3,
         files: 3,
@@ -103,7 +103,8 @@ GetFolderStatusResponse _status(
       );
 
 /// The app on chat c ('Paginate the feed', Claude), in the chat's worktree
-/// or, [moved], in the agent's, with [related] its related worktrees.
+/// or, [moved], in the agent's, with [related] its related worktrees and
+/// [worktrees] the repository's, as git lists them.
 Future<(FakeDaemon, Daemon)> openFollow(
   WidgetTester tester, {
   required List<RelatedWorktree> related,
@@ -113,6 +114,7 @@ Future<(FakeDaemon, Daemon)> openFollow(
   ChatStatus? status,
   int chatAhead = 0,
   int chatFiles = 0,
+  List<GitWorktree> worktrees = const [],
 }) async {
   final folder = moved ? followAgentFolder : followChatFolder;
   final c = chat('c', 'claude', 'Paginate the feed', folder: folder)
@@ -159,7 +161,11 @@ Future<(FakeDaemon, Daemon)> openFollow(
         chatAhead: chatAhead,
         chatFiles: chatFiles,
       ),
-      ListBranchesRequest() => ListBranchesResponse(),
+      ListBranchesRequest() => ListBranchesResponse(
+        worktrees: [
+          for (final w in worktrees) w.deepCopy()..current = w.path == folder,
+        ],
+      ),
       ListCommitsRequest(folder: final f) => ListCommitsResponse(
         commits: f == followChatFolder && chatAhead == 0
             ? const []

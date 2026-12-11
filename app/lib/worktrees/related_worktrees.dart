@@ -43,9 +43,24 @@ class RelatedWorktrees extends ChangeNotifier {
   List<String> _keys = const []; // list's, each record's key
 
   /// The key of the worktree the Changes view shows ([keyOf]), null for
-  /// the chat's own folder.
+  /// the chat's own folder or an [other] worktree.
   String? get shown => _shown;
   String? _shown;
+
+  /// The repository's worktree the Changes view shows that isn't related
+  /// (Other worktrees, ADR 0081's amendment of 2026-12-11), read only and
+  /// without comments. Not of the list, so a new list never resets it:
+  /// only a pick does. Never put back after a relaunch.
+  GitWorktree? get other => _other;
+  GitWorktree? _other;
+
+  /// What the Changes view shows, as one key: [shown], else [other]'s
+  /// ([otherKey]); null for the chat's own folder.
+  String? get showing => switch ((_shown, _other)) {
+    (final key?, _) => key,
+    (null, final o?) => otherKey(o.path),
+    _ => null,
+  };
 
   /// The Scope (by name) picked for a related worktree: the chat's own stays
   /// as it was left. In the app's memory only.
@@ -154,13 +169,23 @@ class RelatedWorktrees extends ChangeNotifier {
   /// Changes view shows, at once if it does.
   void pick(String? key) {
     _shown = key;
+    _other = null;
     _asked = key != null;
+    notifyListeners();
+  }
+
+  /// Shows the repository's worktree [w], a click on its row: read when
+  /// the Changes view shows, as a related one is.
+  void pickOther(GitWorktree w) {
+    _shown = null;
+    _other = w;
+    _asked = true;
     notifyListeners();
   }
 
   /// A click asks for the worktree shown to be read, as it is now.
   void ask() {
-    if (_shown == null) return;
+    if (showing == null) return;
     _asked = true;
     notifyListeners();
   }
@@ -185,7 +210,7 @@ class RelatedWorktrees extends ChangeNotifier {
   /// The read a click asked for got no answer, its view having gone: the
   /// ask stands for the view that comes back. It tells no one, as nothing
   /// shown changes.
-  void unanswered() => _asked = _shown != null;
+  void unanswered() => _asked = showing != null;
 
   /// A row of the worktree of [key] is on screen: its stats are read when
   /// due.
@@ -336,6 +361,11 @@ class RelatedWorktrees extends ChangeNotifier {
 /// path for the first, as nearly every path has one. git refuses a NUL in
 /// a path, so none can be another's.
 String relatedKey(String path, int n) => n == 0 ? path : '$path\u0000$n';
+
+/// The key the Changes view shows the repository's worktree at [path] by
+/// ([RelatedWorktrees.showing]): no related record's, as git refuses a
+/// NUL in a path and a record's key starts with its path.
+String otherKey(String path) => '\u0000other\u0000$path';
 
 /// The folder of the record of [key] ([relatedKey]).
 String relatedPath(String key) => key.split('\u0000').first;

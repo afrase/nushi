@@ -1,6 +1,15 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_bar.dart';
+import 'package:nushi/changes/chat_changes.dart';
+import 'package:nushi/changes/commit_box.dart';
+import 'package:nushi/changes/diff_box.dart';
+import 'package:nushi/changes/move_chat_here.dart';
+import 'package:nushi/changes/push_button.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -44,13 +53,34 @@ final List<RelatedWorktree> _long = [
   ],
 ];
 
+const _searchCache = '$followRepo/.worktrees/search-cache';
+
+/// The repository's worktrees as git lists them: the main folder, the
+/// chat's, the agent's, and two more, one locked.
+final List<GitWorktree> _repoWorktrees = [
+  GitWorktree(
+    path: '$followRepo/.worktrees/billing-export',
+    branch: 'billing-export',
+    locked: true,
+  ),
+  GitWorktree(path: _searchCache, branch: 'search-cache'),
+  GitWorktree(path: followRepo, branch: 'main', main: true),
+  GitWorktree(path: followChatFolder, branch: 'nushi/paginate-feed'),
+  GitWorktree(path: followAgentFolder, branch: 'feed-pagination'),
+];
+
 /// The app on the Changes tab.
 Future<(FakeDaemon, Daemon)> _open(
   WidgetTester tester,
-  List<RelatedWorktree> related,
-) async {
+  List<RelatedWorktree> related, {
+  List<GitWorktree> worktrees = const [],
+}) async {
   showDetails.value = false;
-  final (fake, d) = await openFollow(tester, related: related);
+  final (fake, d) = await openFollow(
+    tester,
+    related: related,
+    worktrees: worktrees,
+  );
   d.chats['c']!.tab.value = ChatTab.changes;
   await tester.pumpAndSettle();
   return (fake, d);
@@ -71,6 +101,39 @@ Finder _row(String label, [String detail = '']) =>
 
 /// The chat's folder's row, which names its branch.
 const _own = "Chat's folder   nushi/paginate-feed";
+
+/// The open menu's panel as a picture (as branch_menu_test's): the
+/// window's layer cut to it.
+Future<ui.Image> _menuImage(WidgetTester tester) {
+  final panel = tester.getRect(
+    find
+        .ancestor(
+          of: find.byType(MenuItemButton).first,
+          matching: find.byType(Material),
+        )
+        .first,
+  );
+  var boundary = tester.renderObject(find.byType(MaterialApp));
+  while (!boundary.isRepaintBoundary) {
+    boundary = boundary.parent!;
+  }
+  final layer = boundary.debugLayer! as OffsetLayer;
+  final ratio = tester.view.devicePixelRatio;
+  // The window's own layer is in physical pixels; a box's, in points.
+  return boundary is RenderBox
+      ? layer.toImage(
+          boundary.globalToLocal(panel.topLeft) & panel.size,
+          pixelRatio: ratio,
+        )
+      : layer.toImage(
+          Rect.fromLTRB(
+            panel.left * ratio,
+            panel.top * ratio,
+            panel.right * ratio,
+            panel.bottom * ratio,
+          ),
+        );
+}
 
 void main() {
   setUpAll(loadFonts);
@@ -137,4 +200,198 @@ void main() {
     expect(find.text('Related worktrees'), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
+
+  group('other worktrees', () {
+    testWidgets("the repository's others, main first then by name: not the "
+        "chat's, nor one a related row shows", (tester) async {
+      final (_, d) = await _open(tester, [
+        followFeed,
+      ], worktrees: _repoWorktrees);
+      await _openMenu(tester, "Chat's folder");
+      expect(find.text('Other worktrees'), findsOne);
+      final tops = [
+        for (final r in [
+          _row('feed-pagination'),
+          _row('main', 'Main folder'),
+          _row('billing-export', 'locked'),
+          _row('search-cache'),
+        ])
+          tester.getTopLeft(r).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+      expect(
+        tester.getTopLeft(find.text('Other worktrees')).dy,
+        inExclusiveRange(tops[0], tops[1]),
+      );
+      // Its related row only; the chat's folder isn't a row of its own.
+      expect(find.textContaining('feed-pagination'), findsOne);
+      expect(find.textContaining('nushi/paginate-feed'), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets("a removed record's path doesn't keep out a worktree made "
+        'there again', (tester) async {
+      final gone = followWorktree('search-cache', state: 'removed', own: false);
+      final (_, d) = await _open(tester, [gone], worktrees: _repoWorktrees);
+      await _openMenu(tester, "Chat's folder");
+      expect(find.text('Related worktrees'), findsNothing);
+      expect(_row('search-cache'), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('only a click reads one; it shows read only, no comment '
+        'boxes, Move chat here in the bar; a new related list keeps it', (
+      tester,
+    ) async {
+      final (fake, d) = await _open(
+        tester,
+        const [],
+        worktrees: _repoWorktrees,
+      );
+      final c = d.chats['c']!;
+      expect(
+        fake.calls.whereType<GetDiffRequest>().where(
+          (r) => r.folder == _searchCache,
+        ),
+        isEmpty,
+      );
+      await _openMenu(tester, "Chat's folder");
+      await tester.tap(_row('search-cache'));
+      await tester.pumpAndSettle();
+      final diff = fake.calls.whereType<GetDiffRequest>().last;
+      expect((diff.folder, diff.base), (_searchCache, 'origin/main'));
+      expect(c.related.other?.path, _searchCache);
+      expect(
+        find.descendant(
+          of: find.byType(ChangesBar),
+          matching: find.text('search-cache'),
+        ),
+        findsOne,
+      );
+      expect(find.byType(CommitBox), findsNothing);
+      expect(find.byType(PushButton), findsNothing);
+      expect(tester.widget<DiffBox>(find.byType(DiffBox)).review, isNull);
+      final move = find.descendant(
+        of: find.byType(ChangesBar),
+        matching: find.byType(MoveChatHere),
+      );
+      expect(move, findsOne);
+      // A look's new list doesn't reset it, nor read it again.
+      final reads = fake.calls.whereType<GetDiffRequest>().length;
+      c.related.take([followFeed]);
+      await tester.pumpAndSettle();
+      expect(c.related.other?.path, _searchCache);
+      expect(fake.calls.whereType<GetDiffRequest>().length, reads);
+      // Moved there, as from any row.
+      await tester.tap(move);
+      await tester.pumpAndSettle();
+      expect(find.text('Move to the worktree of search-cache?'), findsOne);
+      await tester.tap(find.widgetWithText(Button, 'Move'));
+      await tester.pumpAndSettle();
+      final moved = fake.calls.whereType<MoveChatRequest>().single;
+      expect((moved.folder, moved.worktree), (_searchCache, false));
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets("picking the chat's folder or a related row ends it", (
+      tester,
+    ) async {
+      final (_, d) = await _open(tester, [
+        followFeed,
+      ], worktrees: _repoWorktrees);
+      final c = d.chats['c']!;
+      c.related.pickOther(_repoWorktrees[1]);
+      await tester.pumpAndSettle();
+      await _openMenu(tester, 'search-cache');
+      await tester.tap(_row(_own));
+      await tester.pumpAndSettle();
+      expect((c.related.other, c.related.showing), (null, null));
+      c.related.pickOther(_repoWorktrees[1]);
+      await tester.pumpAndSettle();
+      await _openMenu(tester, 'search-cache');
+      await tester.tap(_row('feed-pagination'));
+      await tester.pumpAndSettle();
+      expect(c.related.other, isNull);
+      expect(c.related.picked?.path, followAgentFolder);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('one removed while shown stays on screen, Move off, until '
+        'another is picked', (tester) async {
+      final (fake, d) = await _open(
+        tester,
+        const [],
+        worktrees: _repoWorktrees,
+      );
+      final c = d.chats['c']!;
+      c.related.pickOther(_repoWorktrees[1]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('page.go'), findsOne);
+      fake.on(
+        (input) => input is ListBranchesRequest
+            ? ListBranchesResponse(
+                worktrees: [
+                  for (final w in _repoWorktrees)
+                    if (w.path != _searchCache)
+                      w.deepCopy()..current = w.path == followChatFolder,
+                ],
+              )
+            : null,
+      );
+      await ChatChanges.of(d, c).listBranches();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('page.go'), findsOne);
+      final bar = find.descendant(
+        of: find.byType(ChangesBar),
+        matching: find.text('search-cache'),
+      );
+      expect(bar, findsOne);
+      final button = tester.widget<Button>(
+        find.descendant(
+          of: find.byType(MoveChatHere),
+          matching: find.byType(Button),
+        ),
+      );
+      expect(button.onPressed, isNull);
+      expect(button.tooltip, 'The worktree was removed');
+      await tester.tap(bar);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('search-cache'), findsOne); // the label
+      await tester.tap(_row(_own));
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+      await closeView(tester, d);
+    }, variant: onMac);
+  });
+
+  // The open menu: related worktrees there, the repository's others, and
+  // removed records left out. Its panel is the same at any window width
+  // past its own, so one size.
+  for (final b in Brightness.values) {
+    testWidgets('golden: the menu open, ${b.name}', (tester) async {
+      showDetails.value = false;
+      final (_, d) = await openFollow(
+        tester,
+        related: [
+          _sub('agent-a71c', branch: '', state: 'removed'),
+          _sub('api-retry'),
+          _sub('docs-refresh'),
+          _sub('login-copy', state: 'removed'),
+          _sub('search-index', merged: true),
+          _sub('agent-b204', branch: ''),
+          followFeed,
+        ],
+        worktrees: _repoWorktrees,
+        brightness: b,
+      );
+      d.chats['c']!.tab.value = ChatTab.changes;
+      await tester.pumpAndSettle();
+      await _openMenu(tester, "Chat's folder");
+      await expectLater(
+        _menuImage(tester),
+        matchesGoldenFile('goldens/changes_worktree_menu_${b.name}.png'),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 }
