@@ -37,6 +37,8 @@ import (
 	"github.com/afrase/nushi/internal/events"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/restart"
+	"github.com/afrase/nushi/internal/freehand"
+	"github.com/afrase/nushi/internal/freehand/freehandtest"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/gen/nushi/v1/nushiv1connect"
 	"github.com/afrase/nushi/internal/knownagents"
@@ -277,6 +279,18 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// gate, for what the gate keeps from happening (agy issue 1872).
 	kinds = append(kinds, chats.Kind{Harness: claudeOnFake{projects: filepath.Join(dataDir, "claude", "projects"), history: history, runs: claudehistory.NewRuns()}, Launch: fake(""), MCP: true},
 		chats.Kind{Harness: agyRaw{}, Launch: fake("antigravity")})
+	// "fhbridge" is Freehand's bridge on a fake `freehand acp` that keeps
+	// its sessions on disk as Freehand does (freehandtest), for what the
+	// bridge does with them: a moved chat's copy.
+	fhHome := filepath.Join(dataDir, "freehand")
+	fhInfo := freehand.Harness{}.Info()
+	fhInfo.Name = "fhbridge"
+	kinds = append(kinds, chats.Kind{Harness: fhInfo, Launch: launch(func(r io.Reader, w io.Writer) {
+		store := freehandtest.New(fhHome)
+		freehand.Serve(r, w, freehand.Config{Home: fhHome, StartChild: func(c acp.Client) (freehand.Child, error) {
+			return freehand.Child{Conn: store.Connect(c)}, nil
+		}})
+	})})
 	// "signin" is the fake agent behind a login, offering Codex's ways to
 	// sign in, which Nushi leaves out as it does Codex's.
 	signIn := &acptest.SignIn{Finish: make(chan error, 1), Begun: make(chan string, 4), Ended: make(chan struct{}, 4)}

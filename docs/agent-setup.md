@@ -108,9 +108,10 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - It uses Freehand's own config and login in `~/.freehand` (or `$FREEHAND_HOME`): sign in with `freehand login` in a terminal.
 - **Freehand has no permission prompts and no sandbox**: every command runs with your permissions without asking.
 - Freehand has no project configuration. A folder's `AGENTS.md`, `CLAUDE.md` and project skills load only once you've trusted the folder in a terminal `freehand`.
-- Model and reasoning effort come from Freehand's configured provider (`freehand models`, or the active connection's saved model list) and apply to the chat's session without changing your global Freehand config. Freehand doesn't list, fork or delete sessions over ACP.
+- Model and reasoning effort come from Freehand's configured provider (`freehand models`, or the active connection's saved model list) and apply to the chat's session without changing your global Freehand config. Freehand doesn't list, fork or delete sessions over ACP; the wrapper forks one itself, by copying its folder.
 - A Freehand chat gets Nushi's tools (`show`, the previews, Jira's, reading other chats) and calls them from its `bash` tool, unasked like every command: a page it shows opens, and another chat it reads goes to its model's provider, with nothing asked ([MCP servers and skills](mcp-and-skills.md)).
 - A Freehand chat resumes in a terminal with `freehand --resume <session id>`.
+- A Freehand chat with messages moves to another folder as a Claude chat does, and forks whole (Fork chat, a side chat), not at a message: Nushi copies its session under a new id for the new folder, and the original stays in the old one. The copy keeps the conversation, not the undo checkpoints of earlier turns, and its first message still names the old folder, whose `AGENTS.md` it loaded then.
 
 ### Antigravity
 

@@ -150,7 +150,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		// opencode moves by its Local's mover alone: its ACP fork forks in
 		// place, so Moves would run a chat moved into another worktree of
 		// its repository in the old checkout (docs/facts/opencode.md).
-		if moves := n == "ante" || n == "claude" || n == "codex" || n == "omp" || n == "pi" || n == "pig"; info.Moves != moves {
+		if moves := n == "ante" || n == "claude" || n == "codex" || n == "freehand" || n == "omp" || n == "pi" || n == "pig"; info.Moves != moves {
 			t.Errorf("%s: Moves %v, want %v (ADR 0014)", n, info.Moves, moves)
 		}
 		// Claude's sessions have theirs (its subagents' text comes with

@@ -86,7 +86,8 @@ type HarnessInfo struct {
 	// folder's history, Codex by its id); a bridge's session/fork does
 	// it by the agent's own fork into a folder (the Pi bridge by its
 	// file, which pi's --fork copies there; the Ante bridge by its id, the
-	// fork's saved folder then set to the new one); or the harness moves it
+	// fork's saved folder then set to the new one; the Freehand bridge by
+	// its folder, which it copies); or the harness moves it
 	// itself, outside ACP, and the chat opens the moved session as the
 	// harness says (chats.SessionMover: omp's one-shot `omp --fork`).
 	Moves bool
