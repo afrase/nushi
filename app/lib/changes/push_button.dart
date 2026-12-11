@@ -36,7 +36,7 @@ import 'package:nushi/text/plain_text.dart';
       !status.pushDefault) {
     return (
       label: 'Publish',
-      tip: 'Nothing to publish: $branch has no commits past $base',
+      tip: 'Nothing to publish: $branch has no commits past ${_short(base)}',
       sends: false,
     );
   }
@@ -61,6 +61,11 @@ import 'package:nushi/text/plain_text.dart';
   }
   return (label: 'Push', tip: 'Nothing to push from this branch', sends: false);
 }
+
+/// [base] as a tip names it: a commit's hash (a gone base branch's
+/// commit) shortened, a branch's name whole.
+String _short(String base) =>
+    RegExp(r'^[0-9a-f]{40}$').hasMatch(base) ? base.substring(0, 7) : base;
 
 /// Changes' Push: off with nothing to push, Push (n) with commits the
 /// remote lacks, Publish for a branch it doesn't have; its spinner while

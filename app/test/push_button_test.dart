@@ -163,6 +163,14 @@ void main() {
       contains('past origin/release'),
       reason: 'the base counted, named',
     );
+    expect(
+      pushLook(
+        _status(unpublished: true, branch: 'release'),
+        base: '4f2a9c1e' * 5,
+      ).tip,
+      endsWith('past 4f2a9c1'),
+      reason: "a gone base branch's commit, its hash shortened",
+    );
     // A commit of its own: Publish.
     final ahead = pushLook(
       _status(unpublished: true),
