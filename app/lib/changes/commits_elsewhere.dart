@@ -46,9 +46,14 @@ List<RelatedWorktree> commitsShownElsewhere(
 }
 
 /// Where [worktrees] are, in a sentence: the newest by name, then how many
-/// more.
-String commitsElsewhereLine(List<RelatedWorktree> worktrees) {
-  final name = worktreeName(worktrees.first);
+/// more. [whole]: the name's hyphens don't break, so a narrow line never
+/// splits it into what reads as two words.
+String commitsElsewhereLine(
+  List<RelatedWorktree> worktrees, {
+  bool whole = false,
+}) {
+  final named = worktreeName(worktrees.first);
+  final name = whole ? named.replaceAll('-', '\u2011') : named;
   final more = worktrees.length - 1;
   return more == 0
       ? "This chat's commits are in $name, another worktree."
@@ -84,7 +89,7 @@ class CommitsElsewhereNote extends StatelessWidget {
             style: theme.ui(t.text),
           ),
           Text(
-            commitsElsewhereLine(worktrees),
+            commitsElsewhereLine(worktrees, whole: true),
             textAlign: TextAlign.center,
             style: theme.ui(t.textSecondary),
           ),

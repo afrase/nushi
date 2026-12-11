@@ -89,9 +89,10 @@ void main() {
       related: [followWorktree('search-cache'), followFeed],
     );
     expect(find.text(_title), findsOne);
+    // Its name doesn't break at a hyphen (U+2011).
     expect(
       find.text(
-        "This chat's commits are in feed-pagination and 1 other worktree.",
+        "This chat's commits are in feed\u2011pagination and 1 other worktree.",
       ),
       findsOne,
     );
