@@ -295,3 +295,41 @@ func TestRelatedForgettingLeavesAtMostMaxHidden(t *testing.T) {
 		t.Errorf("records: %+v; want /p's both forgotten, as each was its path's last", got[:2])
 	}
 }
+
+// A subagent's removed record with nothing to show counts for no cap, and
+// once git lists it again as the same worktree, on its branch at its
+// head, it comes back only under the subagents' cap: with theirs at 64 it
+// stays removed, and it comes back at the look after one of them goes
+// removed with nothing to show itself.
+func TestRelatedAnEmptyRecordListedAgainKeepsItsCap(t *testing.T) {
+	repo, f := fakeRepo(t)
+	svc, c := relatedChat(t, testHarness{Name: "claude"}, repo, &memSessions{}, f)
+	startSubagent(t, c, "a1")
+	p, head := f.addWorktree(repo, "p")
+	step(t, c, "a1", "a1-p", shell(t, "ls "+p))
+	lookSettled(t, svc, c)
+	f.remove(p)
+	if got := lookSettled(t, svc, c); len(got) != 1 || !nothingToShow(got[0]) {
+		t.Fatalf("sent: %+v; want p's, removed with nothing to show", got)
+	}
+	empty, _ := f.addWorktree(repo, "empty")
+	step(t, c, "a1", "a1-e", shell(t, "ls "+empty))
+	for i, q := range committedWorktrees(t, f, repo, "sub-", maxRelated-1) {
+		step(t, c, "a1", fmt.Sprint("a1-s", i), shell(t, "ls "+q))
+	}
+	if n := counted(lookSettled(t, svc, c)); n.subagents != maxRelated {
+		t.Fatalf("counted %+v; want the subagents' cap", n)
+	}
+	f.with(func() { // p made again on its branch at its head: the same worktree
+		f.entries = append(f.entries, model.WorktreeEntry{Path: p, Branch: "p", Head: head})
+	})
+	got := lookSettled(t, svc, c)
+	if n, k := counted(got), byPath(got)[p]; n.subagents != maxRelated || k.State != model.RelatedRemoved {
+		t.Fatalf("counted %+v, p %s; want the cap, p still removed", n, k.State)
+	}
+	f.remove(empty)
+	got = lookSettled(t, svc, c)
+	if n, k := counted(got), byPath(got)[p]; n.subagents != maxRelated || k.State != model.RelatedPresent || k.CallID != "a1" {
+		t.Errorf("counted %+v, p %+v; want the cap, p back, present, a1's", n, k)
+	}
+}

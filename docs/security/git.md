@@ -126,7 +126,7 @@ What a subagent names and what git lists are the agent's to write, `.git/worktre
 - **Limits:** and only if `rev-parse` there gives the chat's `--git-common-dir`, and that path as the top, by real path.
 - **Limits:** a path that stops passing is marked removed.
 - **Limits:** a tool call names a listed path absolutely, relative to the chat's folder or the repository's main folder, or with `~/` for the home folder. Matching reads nothing new: the main folder is git's list's, the home folder the daemon's own.
-- **Limits:** at most 64 records each of the subagents', the workflows' and the chat's own agent's commands' worktrees. A removed one with nothing to show counts toward none. A claim a cap turns away is logged once a look, by kind, without the path.
+- **Limits:** at most 64 records each of the subagents', the workflows' and the chat's own agent's commands' worktrees. A removed one with nothing to show counts toward none, and comes back only under its kind's cap. A claim a cap turns away is logged once a look, by kind, without the path.
 - **Reads:** `.meta.json`, as a regular file, 64 KB at most. It only says whose a listed worktree is.
 - **Runs:** a look, automatic or a client's, runs `worktree list`, `rev-parse`, `merge-base` and `rev-list`. No filter, no hook.
 - **Limits:** commits are checked to be object ids. That includes the stored base a present worktree is counted from.

@@ -201,17 +201,36 @@ type held struct{ subagents, runs, own int }
 func counted(list []model.RelatedWorktree) held {
 	var h held
 	for _, k := range visible(list) {
-		switch {
-		case nothingToShow(k):
-		case k.RunID != "":
-			h.runs++
-		case k.Own:
-			h.own++
-		default:
-			h.subagents++
+		if !nothingToShow(k) {
+			h = h.with(k)
 		}
 	}
 	return h
+}
+
+// with is h with k counted under its kind: a run's, the chat's own
+// agent's or a subagent's.
+func (h held) with(k model.RelatedWorktree) held {
+	switch {
+	case k.RunID != "":
+		h.runs++
+	case k.Own:
+		h.own++
+	default:
+		h.subagents++
+	}
+	return h
+}
+
+// roomFor says k's kind is under its cap.
+func (h held) roomFor(k model.RelatedWorktree) bool {
+	switch {
+	case k.RunID != "":
+		return h.roomForRuns()
+	case k.Own:
+		return h.roomForOwn()
+	}
+	return h.roomForSubagents()
 }
 
 // full says every kind is at its cap.

@@ -145,15 +145,15 @@ func newClaimsJudge(at where, steps []relatedStep, given map[string]string, clai
 // refreshAll is known brought up to date with what git lists, and the
 // paths made again (refresh's back), each with what may own its new
 // record. Only a path's latest record is looked at: those before it went
-// for good, and only it can be present. A hidden record git lists again
-// as the same worktree comes back only under the runs' cap (keepHidden).
+// for good, and only it can be present. A record counted for no cap (a
+// removed one with nothing to show, hidden or not) that git lists again
+// as the same worktree comes back only under its kind's cap (keepCapped).
 func (r relatedLook) refreshAll(ctx context.Context, known []model.RelatedWorktree) ([]model.RelatedWorktree, map[string]madeAgain, error) {
 	next := slices.Clone(known)
 	latest := map[string]int{}
 	for i := range next {
 		latest[next[i].Path] = i
 	}
-	hide := hidden(known)
 	var returning []int
 	again := map[string]madeAgain{}
 	for i := range next {
@@ -165,7 +165,7 @@ func (r relatedLook) refreshAll(ctx context.Context, known []model.RelatedWorktr
 			if remade {
 				again[next[i].Path] = madeAgain{after: next[i].RemovedAfter, at: next[i].RemovedAt, before: callsAt(next, next[i].Path), made: madeAt(next[i].Path)}
 			}
-			if hide[i] && next[i].State == model.RelatedPresent {
+			if nothingToShow(known[i]) && next[i].State == model.RelatedPresent {
 				returning = append(returning, i)
 			}
 		} else {
@@ -175,16 +175,17 @@ func (r relatedLook) refreshAll(ctx context.Context, known []model.RelatedWorktr
 			r.moveBase(ctx, &next[i]) // else it would find the base it found last time
 		}
 	}
-	keepHidden(next, known, returning)
+	keepCapped(next, known, returning)
 	return next, again, nil
 }
 
-// keepHidden puts back, as known had them, the hidden records of
-// returning (indexes into next, in list order) that git listed again as the same
-// worktree, past the runs' cap: each comes back only while the runs, the
-// rest of next counted, have room, so its return never takes them past
-// maxRelated. One kept hidden is judged again at the next look.
-func keepHidden(next, known []model.RelatedWorktree, returning []int) {
+// keepCapped puts back, as known had them, the records of returning
+// (indexes into next, in list order) that counted for no cap and that git
+// listed again as the same worktree, past their kind's cap: each comes
+// back only while its kind, the rest of next counted, has room, so its
+// return never takes a kind past maxRelated. One kept back is judged
+// again at the next look.
+func keepCapped(next, known []model.RelatedWorktree, returning []int) {
 	if len(returning) == 0 {
 		return
 	}
@@ -192,13 +193,11 @@ func keepHidden(next, known []model.RelatedWorktree, returning []int) {
 	for n, i := range returning {
 		refreshed[n], next[i] = next[i], known[i]
 	}
-	runs := counted(next).runs
+	h := counted(next)
 	for n, i := range returning {
-		if runs >= maxRelated {
-			return
+		if h.roomFor(refreshed[n]) {
+			next[i], h = refreshed[n], h.with(refreshed[n])
 		}
-		next[i] = refreshed[n]
-		runs++
 	}
 }
 
