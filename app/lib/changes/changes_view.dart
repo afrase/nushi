@@ -604,11 +604,23 @@ class _ChangesViewState extends State<ChangesView> {
           children: [
             at(1, _toolbar()),
             at(2, _cardsWaiting()),
+            // Comments on no file shown stay in sight: Send to agent still
+            // counts them, so each needs a place to read or take it out.
+            at(
+              3,
+              CommentsElsewhere(
+                chat: chat.id,
+                where: _where,
+                paths: const {},
+                maxHeight: MediaQuery.sizeOf(context).height * 0.3,
+                related: chat.related.list,
+              ),
+            ),
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
                   child: at(
-                    3,
+                    4,
                     CommitsElsewhereNote(
                       chat,
                       elsewhere,

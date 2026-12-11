@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_bar.dart';
 import 'package:nushi/changes/commits_elsewhere.dart';
+import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -120,6 +121,28 @@ void main() {
       ),
       findsOne,
     );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a comment on a change since gone stays above it, to read or '
+      'take out', (tester) async {
+    addTearDown(() => setComments('c', []));
+    setComments('c', [
+      ReviewComment(
+        id: 'r1',
+        where: 'uncommitted',
+        path: 'web/feed.ts',
+        old: false,
+        start: 1,
+        end: 1,
+        quote: 'const pageSize = 20;',
+        text: 'Make this a setting?',
+      ),
+    ]);
+    final (_, d) = await _open(tester, related: [followFeed]);
+    expect(find.text(_title), findsOne);
+    expect(find.text('1 comment not on these files'), findsOne);
+    expect(find.text('Make this a setting?'), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 
