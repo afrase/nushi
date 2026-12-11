@@ -344,7 +344,7 @@ Press **⇧⌘B** to open a **side chat** beside the main one. It knows the conv
 
 If Undo can't bring it back (the chat was deleted or archived, or has another side chat open), the toast says so.
 
-An open side chat outlives an update: it comes back beside its chat, as you left it, with what you'd written in its box. If its agent no longer has it, Nushi archives it as **×** would and the chat says so.
+An open side chat outlives an update: it comes back beside its chat, as you left it, with what you'd written in its box. If the chat was asleep, press **⇧⌘B** to wake it and open that side chat again. If its agent no longer has it, Nushi archives it as **×** would and the chat says so.
 
 ## Work in a worktree
 

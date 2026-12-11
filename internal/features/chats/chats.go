@@ -234,6 +234,7 @@ type chat struct {
 	reapplying bool             // its session just opened: its picks aren't back on it yet (reapply)
 	retiring   Agent            // the agent that last left it (disconnectLocked), until a reopen has seen it end
 	woke       chan struct{}    // closed when the reopen or reload under way ends (endOpLocked)
+	loaded     chan struct{}    // a kept side chat brought back (sideBackLocked): closed once its load has ended, back or not
 	active     time.Time        // its last event
 	unsaved    map[string]bool  // items changed since the copy of the transcript last had them (copies.go)
 	tails      map[string]bool  // rows whose running command's output alone changed since: only a turn's or the agent's end writes them (copies.go)

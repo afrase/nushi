@@ -33,6 +33,8 @@ import (
 //     back. One that can't come back ends as its × would (ArchiveSide).
 //   - the chat's status names it once it's open (sideShownLocked), so an
 //     app shows it again.
+//   - a side chat asked for (Fork) while the chat keeps one is that one,
+//     brought back first if need be (keptSideAsked), never a new fork.
 
 // keepOpenSide keeps side, just opened, in its chat's record, unless the
 // chat keeps another.
@@ -186,6 +188,7 @@ func (s *Service) sideBackLocked(p *chat) {
 	side.costFrom, side.project = p.id, p.record.ProjectFolder()
 	side.commands = slices.Clone(p.commands)
 	side.publish = func(model.Event) {} // until it's set up, as openSide's
+	side.loaded = make(chan struct{})
 	p.sides[side.id] = side
 	s.mu.Lock()
 	s.chats[side.id] = side
@@ -198,6 +201,49 @@ func (s *Service) sideBackLocked(p *chat) {
 		s.mu.Unlock()
 	}
 }
+
+// keptSideAsked is the chat's kept side chat, for a side chat asked for
+// (Fork) while the chat keeps one: brought back if it isn't open, as the
+// chat shows it with its agent running (sideBackLocked), and its id once
+// its load has ended. Until it's back the chat's status names none, so the
+// app sees no side chat and asks for one: a new fork then would be blank,
+// the kept conversation hidden beside it. ok is false when the chat keeps
+// none, or kept one that couldn't come back and so ended as its × does
+// (sideNotBack, the chat saying so when it was archived): a new fork is
+// what's asked then.
+func (s *Service) keptSideAsked(ctx context.Context, p *chat) (id string, ok bool, err error) {
+	p.mu.Lock()
+	s.sideBackLocked(p)
+	k := p.record.Side
+	var side *chat
+	if k != nil {
+		side = p.sides[k.SessionID]
+	}
+	p.mu.Unlock()
+	switch {
+	case k == nil:
+		return "", false, nil
+	case side == nil: // the chat's agent doesn't run, or the daemon stops
+		return "", true, errSideNotBack
+	}
+	if side.loaded != nil { // set before it was the chat's, never again
+		select {
+		case <-side.loaded:
+		case <-ctx.Done():
+			return "", true, ctx.Err()
+		}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.sides[side.id] != side {
+		return "", false, nil
+	}
+	return side.id, true, nil
+}
+
+// errSideNotBack refuses a side chat asked for while the chat's kept one
+// can't open: a new fork would hide it.
+var errSideNotBack = errors.New("the chat's side chat can't open until the chat has reopened")
 
 // baseLen is how many of items a side chat that forked after the item id
 // started with: up to and with it, or all when it's gone (a rewind since).
@@ -230,6 +276,7 @@ func ownPart(base, replayed []model.Item) []model.Item {
 //
 //nolint:contextcheck // runs on the service's life, as a chat's reopen does
 func (s *Service) loadSide(p, side *chat, k model.KeptSide, picks map[string]string) {
+	defer close(side.loaded) // after sideNotBack too: its notice is said by then
 	ctx, cancel := context.WithTimeout(s.ctx, reopenTimeout)
 	defer cancel()
 	p.mu.Lock()

@@ -122,11 +122,15 @@ func (c *chat) routeLocked(session acp.SessionID) (*chat, *child) {
 	return nil, nil
 }
 
-// Fork opens a side chat of a chat and returns its id.
+// Fork opens a side chat of a chat and returns its id: the one the chat
+// keeps when it does (keptSideAsked), else a new fork.
 func (s *Service) Fork(ctx context.Context, chatID string) (string, error) {
 	p, err := s.awakeChat(ctx, chatID)
 	if err != nil {
 		return "", err
+	}
+	if id, ok, err := s.keptSideAsked(ctx, p); ok {
+		return id, err
 	}
 	return s.openSide(ctx, p, nil)
 }
