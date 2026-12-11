@@ -88,6 +88,8 @@ class _ChangesViewState extends State<ChangesView> {
   late String? _following = chat.related.showing;
   String? _readStamp;
   String? _goneOf;
+  // The repository's worktree whose last read found its folder gone.
+  String? _otherGoneAt;
   String? _wanted; // the related worktree whose stats this view follows
   // What's shown is of the scope or commits before the ones asked for, and
   // has been for a moment: it's dimmed under a spinner.
@@ -328,9 +330,11 @@ class _ChangesViewState extends State<ChangesView> {
     return ChangeSpan.ofOther(daemon, w, key, chat.related.scope);
   }
 
-  /// Whether the repository's worktree [w], shown, is gone: git's last
-  /// list of the repository's worktrees no longer has it.
+  /// Whether the repository's worktree [w], shown, is gone: its last read
+  /// found no folder, or git's last list of the repository's worktrees no
+  /// longer has it.
   bool _otherGone(GitWorktree w) {
+    if (w.path == _otherGoneAt) return true;
     final listed = _changes.branches?.worktrees ?? const <GitWorktree>[];
     return listed.isNotEmpty && listed.every((o) => o.path != w.path);
   }
@@ -389,9 +393,13 @@ class _ChangesViewState extends State<ChangesView> {
       }
       final status = span.status;
       if (!status.git) {
+        final otherGone = other != null && status.gone;
         setState(() {
+          if (otherGone) _otherGoneAt = other.path;
           _error = status.gone ? 'The folder is gone.' : 'Not a git repository';
         });
+        // Listed again, so the menu leaves it out as it does any gone one.
+        if (otherGone) unawaited(_changes.listBranches());
         return;
       }
       final commits = span.commits;
@@ -413,6 +421,7 @@ class _ChangesViewState extends State<ChangesView> {
         }
         _show(files);
         _error = null;
+        if (other?.path == _otherGoneAt) _otherGoneAt = null;
         _reloading = false; // before _diff takes over
       });
       if (_repick) unawaited(tryOrShow(context, _diff));

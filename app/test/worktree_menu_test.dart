@@ -362,6 +362,54 @@ void main() {
       expect(bar, findsNothing);
       await closeView(tester, d);
     }, variant: onMac);
+
+    testWidgets('a Reload that finds its folder gone turns Move off and '
+        'lists the worktrees again', (tester) async {
+      final (fake, d) = await _open(
+        tester,
+        const [],
+        worktrees: _repoWorktrees,
+      );
+      final c = d.chats['c']!;
+      c.related.pickOther(_repoWorktrees[1]);
+      await tester.pumpAndSettle();
+      Button move() => tester.widget<Button>(
+        find.descendant(
+          of: find.byType(MoveChatHere),
+          matching: find.byType(Button),
+        ),
+      );
+      expect(move().onPressed, isNotNull);
+      // Removed: its folder is gone, and git no longer lists it.
+      fake.on(
+        (input) => switch (input) {
+          GetFolderStatusRequest(folder: _searchCache) =>
+            GetFolderStatusResponse(gone: true),
+          ListBranchesRequest() => ListBranchesResponse(
+            worktrees: [
+              for (final w in _repoWorktrees)
+                if (w.path != _searchCache)
+                  w.deepCopy()..current = w.path == followChatFolder,
+            ],
+          ),
+          _ => null,
+        },
+      );
+      final listings = fake.calls.whereType<ListBranchesRequest>().length;
+      await tester.tap(find.byTooltip('Reload'));
+      await tester.pumpAndSettle();
+      expect(find.text('The folder is gone.'), findsOne);
+      expect(move().onPressed, isNull);
+      expect(move().tooltip, 'The worktree was removed');
+      expect(
+        fake.calls.whereType<ListBranchesRequest>().length,
+        greaterThan(listings),
+      );
+      // Shown still, by name; the menu no longer lists it.
+      await _openMenu(tester, 'search-cache');
+      expect(find.textContaining('search-cache'), findsOne); // the label
+      await closeView(tester, d);
+    }, variant: onMac);
   });
 
   // The open menu: related worktrees there, the repository's others, and
