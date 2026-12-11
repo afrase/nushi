@@ -2,6 +2,7 @@ import 'package:diff_view/diff_view.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_bar.dart';
+import 'package:nushi/changes/changes_span.dart';
 import 'package:nushi/changes/move_chat_here.dart';
 import 'package:nushi/changes/push_button.dart';
 import 'package:nushi/chats/chat.dart';
@@ -182,6 +183,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('docs-refresh'), findsOne);
     expect(find.text('feed-pagination'), findsNWidgets(named));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a scope picked for the old folder goes with the move: '
+      "Changes opens on Branch, the moved-into branch's commits", (
+    tester,
+  ) async {
+    final (fake, d) = await _open(tester, related: [followFeed]);
+    // The agent's worktree has nothing uncommitted, only its commits.
+    fake.on(
+      (input) => switch (input) {
+        GetFolderStatusRequest(folder: followAgentFolder, base: '') =>
+          GetFolderStatusResponse(
+            git: true,
+            branch: 'feed-pagination',
+            defaultBase: 'origin/main',
+          ),
+        GetDiffRequest(folder: followAgentFolder, base: '') =>
+          GetDiffResponse(),
+        _ => null,
+      },
+    );
+    final c = d.chats['c']!..scope = Scope.uncommitted.name;
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled(MoveChatHere.label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Move'));
+    await tester.pumpAndSettle();
+    _moved(fake);
+    await tester.pumpAndSettle();
+    expect(c.scope, isNull);
+    final scopes = tester.widget<Segmented<Scope>>(
+      find.descendant(
+        of: find.byType(ChangesBar),
+        matching: find.byType(Segmented<Scope>),
+      ),
+    );
+    expect(scopes.value, Scope.branch);
+    expect(find.text('No changes'), findsNothing);
+    expect(find.textContaining('page.go'), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 

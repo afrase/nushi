@@ -928,8 +928,11 @@ class ChatState extends ChangeNotifier {
     ];
     folder = to;
     // Changes shows the chat's folder again: a worktree it showed read only
-    // may be the folder now (ADR 0150's amendment of 2026-12-11).
+    // may be the folder now (ADR 0150's amendment of 2026-12-11). The scope
+    // picked for the old folder goes too, so the new one opens on what the
+    // move was for: Branch when its branch has commits (ChangeSpan.of).
     related.pick(null);
+    changeScopes.value = {...changeScopes.value}..remove(id);
     notifyListeners();
   }
 
