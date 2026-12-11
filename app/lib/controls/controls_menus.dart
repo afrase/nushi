@@ -27,9 +27,14 @@ class MenuField extends StatelessWidget {
     this.pill = false,
     this.tooltip = '',
     this.digits = false,
+    this.filter = true,
     this.onOpen,
     this.onClose,
   });
+
+  /// Whether a list longer than ten gets a filter field ([Menu.filter]),
+  /// which swaps its headings and dividers out: false keeps them.
+  final bool filter;
 
   /// The value, usually a [Text]; styled as a field's unless it says.
   final Widget label;
@@ -72,6 +77,7 @@ class MenuField extends StatelessWidget {
     return Menu(
       entries: entries,
       digits: digits,
+      filter: filter,
       onOpen: onOpen,
       onClose: onClose,
       builder: (context, open) => Pressable(

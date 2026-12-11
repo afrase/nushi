@@ -1215,6 +1215,7 @@ class _ChangesViewState extends State<ChangesView> {
       behind: _behind,
       reloading: _reloading,
       onAgain: _again,
+      changes: _changes,
       push: shown != null && offersMoveHere(chat, daemon)
           ? ({required short, required bare}) =>
                 MoveChatHere(chat, daemon, shown, short: short, bare: bare)

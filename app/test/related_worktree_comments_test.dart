@@ -145,10 +145,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> pick(WidgetTester tester, String entry) async {
+  /// Picks [entry] from the menu; [detail]: its row has one after it, as
+  /// the chat's folder's names its branch.
+  Future<void> pick(
+    WidgetTester tester,
+    String entry, {
+    bool detail = false,
+  }) async {
     await tester.tap(find.byType(MenuField));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(entry).last);
+    await tester.tap(
+      detail ? find.textContaining(entry).last : find.text(entry).last,
+    );
     await tester.pumpAndSettle();
   }
 
@@ -175,7 +183,7 @@ void main() {
     await _clickLine(tester, 0);
     await _type(tester, 'Half');
     // A half-written box waits for its own view, not the chat's file.
-    await pick(tester, "Chat's folder");
+    await pick(tester, "Chat's folder", detail: true);
     expect(find.byType(ReviewCommentBox), findsNothing);
     await pick(tester, 'a');
     expect(find.byType(ReviewCommentBox), findsOne);
@@ -215,7 +223,7 @@ void main() {
     expect((chats.outdated, chats.start), (false, 1));
     expect(find.text('Send to agent (2)'), findsOne);
 
-    await pick(tester, "Chat's folder");
+    await pick(tester, "Chat's folder", detail: true);
     expect(_inDiff("The chat's"), findsOne);
     expect(_inDiff('Edited'), findsNothing);
     expect(find.text('a, Uncommitted, same.go, Line 1'), findsOne);

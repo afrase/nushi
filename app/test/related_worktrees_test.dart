@@ -131,6 +131,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Picks the last record of [branch] as its Worktrees widget row's click
+  /// does: a removed one isn't in the menu.
+  Future<void> pickRecord(WidgetTester tester, String branch) async {
+    final related = chatState.related;
+    related.pick(
+      related.keyOf(related.list.lastWhere((w) => w.branch == branch)),
+    );
+    await tester.pumpAndSettle();
+  }
+
   group('the daemon keeps it current', () {
     testWidgets('read as a chat opens, and an unnumbered event moves it', (
       tester,
@@ -325,7 +335,7 @@ void main() {
       expect(find.byType(Checkbox), findsNothing);
       expect(_calls<StageFilesRequest>(fake), isEmpty);
       expect(chatState.scope, 'uncommitted', reason: "the chat's stays");
-      await pickFromMenu(tester, "Chat's folder");
+      await pickFromMenu(tester, "Chat's folder", detail: true);
       expect(find.text('in_chat.txt  +1', findRichText: true), findsOne);
       expect(find.byType(CommitBox), findsOne);
       await closeView(tester, daemon);
@@ -497,7 +507,7 @@ void main() {
       chatState.related.take([_worktree('a', state: 'removed')]);
       await showChanges(tester);
       fake.calls.clear();
-      await pickFromMenu(tester, 'Removed', detail: true);
+      await pickRecord(tester, 'a');
       final diff = _calls<GetDiffRequest>(fake).single;
       expect(diff.folder, '/x');
       expect(diff.after, _base);
@@ -522,7 +532,7 @@ void main() {
       chatState.related.take([a]);
       await showChanges(tester);
       fake.calls.clear();
-      await pickFromMenu(tester, 'Removed', detail: true);
+      await pickRecord(tester, 'a');
       expect(
         find.text("This worktree's commits are gone: git no longer has them."),
         findsOne,
@@ -532,8 +542,8 @@ void main() {
       await closeView(tester, daemon);
     });
 
-    testWidgets("a gone one is muted in the menu, as the widget's row is, "
-        'and picked the bar says how it went', (tester) async {
+    testWidgets('a gone one shown is a muted row in the menu, as the '
+        "widget's row is, and the bar says how it went", (tester) async {
       await setUpChat(tester);
       chatState.related.take([
         _worktree('live'),
@@ -552,12 +562,7 @@ void main() {
         return ink;
       }
 
-      await tester.tap(find.byType(MenuField));
-      await tester.pumpAndSettle();
-      expect(inMenu('live'), t.text);
-      expect(inMenu('gone'), t.textMuted);
-      await tester.tap(find.textContaining('gone', findRichText: true).last);
-      await tester.pumpAndSettle();
+      await pickRecord(tester, 'gone');
       final spans = [
         for (final e
             in find
@@ -569,7 +574,12 @@ void main() {
           ((e.widget as Text).data, (e.widget as Text).style?.color),
       ];
       expect(spans, [('gone', t.textMuted), ('Merged, removed', t.textMuted)]);
-      await pickFromMenu(tester, 'live', detail: true);
+      await tester.tap(find.byType(MenuField));
+      await tester.pumpAndSettle();
+      expect(inMenu('live'), t.text);
+      expect(inMenu('gone'), t.textMuted);
+      await tester.tap(find.textContaining('live', findRichText: true).last);
+      await tester.pumpAndSettle();
       expect(
         find.descendant(
           of: find.byType(MenuField),
@@ -851,7 +861,7 @@ void main() {
       chatState.related.take([old, made]);
       await showChanges(tester);
       fake.calls.clear();
-      await pickFromMenu(tester, 'first-try', detail: true);
+      await pickRecord(tester, 'first-try');
       final diff = _calls<GetDiffRequest>(fake).single;
       expect((diff.folder, diff.commit), ('/x', old.lastHead));
       expect(chatState.related.picked?.branch, 'first-try');
@@ -922,10 +932,11 @@ void main() {
       expect(ChatState('c', '/x').related.tagFor('none'), '');
     });
 
-    test('a detached worktree goes by its commit, then its folder', () {
+    test("a detached worktree goes by its folder's name, so those at one "
+        'commit read apart', () {
       expect(
-        worktreeName(RelatedWorktree(path: '/x/w', lastHead: _head)),
-        'ccccccc',
+        worktreeName(RelatedWorktree(path: '/x/agent-a71c', lastHead: _head)),
+        'agent-a71c',
       );
       expect(worktreeName(RelatedWorktree(path: '/x/w')), 'w');
     });

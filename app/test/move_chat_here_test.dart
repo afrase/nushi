@@ -161,7 +161,8 @@ void main() {
     final named = find.text('feed-pagination').evaluate().length;
     await tester.tap(find.text("Chat's folder"));
     await tester.pumpAndSettle();
-    expect(find.text("Chat's folder"), findsNWidgets(2));
+    // Its row names the branch the chat's folder has now.
+    expect(find.text("Chat's folder   feed-pagination"), findsOne);
     expect(find.text('Related worktrees'), findsNothing);
     expect(find.text('feed-pagination'), findsNWidgets(named));
     await closeView(tester, d);

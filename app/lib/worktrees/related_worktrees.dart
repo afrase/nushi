@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -351,15 +350,11 @@ List<String> relatedKeys(List<RelatedWorktree> list) {
 }
 
 /// [w]'s name to show: its branch as plain text (git takes control and bidi
-/// characters in one, and an agent chooses it), else its last commit, else
-/// its folder's name.
+/// characters in one, and an agent chooses it), else its folder's name:
+/// detached worktrees at one commit read apart.
 String worktreeName(RelatedWorktree w) {
   final branch = plainName(w.branch);
-  if (branch.isNotEmpty) return branch;
-  final head = w.lastHead;
-  return head.isEmpty
-      ? plainName(w.path.split('/').last)
-      : head.substring(0, min(7, head.length));
+  return branch.isNotEmpty ? branch : plainName(w.path.split('/').last);
 }
 
 /// How [w] ended, in the panel's words: "Merged" when its commits are on

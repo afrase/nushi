@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:nushi/changes/changes_span.dart';
+import 'package:nushi/changes/chat_changes.dart';
 import 'package:nushi/changes/diff_box.dart' show oneColumnBelow;
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/changes/worktree_menu.dart';
@@ -111,6 +112,7 @@ class ChangesBar extends StatelessWidget {
     required this.reloading,
     required this.onAgain,
     this.push,
+    this.changes,
     super.key,
   });
 
@@ -127,6 +129,9 @@ class ChangesBar extends StatelessWidget {
   /// whether it's too short for Push's label (bare: its icon alone).
   final Widget Function({required bool short, required bool bare})? push;
 
+  /// The chat's folder as last read, for the worktrees' menu.
+  final ChatChanges? changes;
+
   /// The bar's height.
   static const height = 44.0;
 
@@ -138,7 +143,7 @@ class ChangesBar extends StatelessWidget {
     final worktree = related.shown;
     final n = files.length;
     return ListenableBuilder(
-      listenable: Listenable.merge([reviews, chat, chat.side]),
+      listenable: Listenable.merge([reviews, chat, chat.side, ?changes]),
       builder: (context, _) => LayoutBuilder(
         builder: (context, box) {
           final unsent = unsentComments(chat.id).length;
@@ -239,6 +244,7 @@ class ChangesBar extends StatelessWidget {
                                 child: WorktreeMenu(
                                   chat,
                                   width: roomy ? 220 : 120,
+                                  changes: changes,
                                 ),
                               ),
                             // Whole while it fits, the worktrees' menu
