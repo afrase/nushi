@@ -455,6 +455,11 @@ Nushi runs your `freehand acp`, 0.1.3 or newer, through its thin ACP wrapper `nu
 - **Writes:** on a model or effort pick, only `$FREEHAND_HOME/sessions/<id>/config.json`, written whole and atomically, keeping its mode.
 - **Limits:** the session id is checked first and the session's folder must not be a link; both files are opened, and the change and its rollback written, inside one `os.Root` of `sessions/`, and no link is followed: a `config.json` that is a link counts as no session, a `transcript.json` that is one as a session with turns (a provider switch is refused).
 - **Limits:** the old file is put back if reloading the session in `freehand acp` fails, also when Freehand quits during the reload, before the bridge ends.
+- **Reads:** on a fork (a chat moved, Fork chat, a side chat), the session's whole folder under `$FREEHAND_HOME/sessions/<id>/`, by an allow list: `config.json`, `session.json`, `prompt.md`, `messages.json`, `transcript.json`, `.state/meta.json`, `.state/transcript.last_good.json`, `log/journal.jsonl` and the plain files of `images/` and `log/outputs/`. Never its snapshots, locks, harness log or a file it doesn't know.
+- **Writes:** that fork's copy, a new session under a new id: made in a 0700 folder `$FREEHAND_HOME/.nushi-fork-<random>`, then renamed to `sessions/<new id>`, `session.json` written last. `config.json` keeps every key but `workdir` (the new folder's real path) and, in another folder, `project_instructions` (whether you trusted that folder in Freehand); the journal's command output paths name the copy's own files. The original isn't written.
+- **Limits:** the source is read inside an `os.Root` of `sessions/`, each folder on the way checked not to be a link, and no link is followed: a link where a copied file or folder should be fails the fork. The session id is checked first. A session in the middle of a turn in this bridge isn't copied.
+- **Limits:** the copy is loaded in `freehand acp` before the fork answers, and its `config.json` and `session.json` must then name the new folder; else, or when the load fails or Freehand quits during it, the copy is removed (only that folder, never through a link) and the fork fails, saying why. A failed copy removes its temp folder.
+- **Not covered:** Freehand can't delete sessions, so a forked chat deleted (Undo after Fork chat too) or a side chat closed keeps its copy in Freehand's sessions, listed by `freehand sessions list`, as oh-my-pi keeps its forks.
 - **Sends:** when `freehand acp` quits while loading a chat, how it ended and the line of its stderr that says why, masked and cut as an agent's quit notice is (`agentproc`), in the load's error and the bridge's last stderr line, which the chat shows.
 - **Writes:** never `$FREEHAND_HOME/config.json`. Only the MCP page writes its `mcp_servers` ([Freehand's MCP servers](mcp-and-skills.md#freehands-mcp-servers)).
 - **Writes:** the bridge keeps the chat's tools key in memory as long as it runs, to give it again on its reload.
@@ -470,7 +475,7 @@ Nushi runs your `freehand acp`, 0.1.3 or newer, through its thin ACP wrapper `nu
   - Each call shows as the command it is, after it ran.
 - **Runs:** when the chat's agent stops, the bridge closes `freehand acp`'s input and kills it if it is still running 3 s later (`agentproc.StopGrace`), as the Ante and Pi bridges do their programs: inside the 5 s the daemon gives the bridge, whose process group it then kills, Freehand and what it started included. Before 2026-12-08 Freehand had 5 s, the daemon's whole wait.
 - **Not covered:** a server of your own named `nushi` in Freehand's config makes Freehand refuse the session, so its chats can't start in Nushi. The MCP page refuses to add one by that name; one added in a terminal still does it.
-- **See:** `internal/freehand`, [Freehand facts](../facts/freehand.md).
+- **See:** `internal/freehand` (`copy.go`, `fork.go` for the fork), [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 on Freehand, [Freehand facts](../facts/freehand.md#moving-a-session).
 
 ### Antigravity's process
 

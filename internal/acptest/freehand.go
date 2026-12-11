@@ -5,8 +5,9 @@ import "encoding/json"
 // Freehand makes an Agent answer as `nushid freehand-acp` (wrapping
 // freehand 0.1.3 `freehand acp`) does where Nushi's features follow it
 // (docs/facts/freehand.md): it names itself "fake-freehand", advertises
-// loadSession, image, embeddedContext and http MCP with no
-// sessionCapabilities (no list, fork, delete or close), offers model and
+// loadSession, image, embeddedContext and http MCP, and of the
+// sessionCapabilities only fork (the bridge's copy; no list, delete or
+// close), offers model and
 // reasoning_effort config options, and returns invalid params (-32602)
 // "Session not found." for a session it doesn't have.
 
@@ -34,9 +35,10 @@ func freehandInit() map[string]any {
 		"protocolVersion": 1,
 		"agentInfo":       map[string]any{"name": "fake-freehand", "version": "0.1.3"},
 		"agentCapabilities": map[string]any{
-			"loadSession":        true,
-			"promptCapabilities": map[string]any{"image": true, "embeddedContext": true},
-			"mcpCapabilities":    map[string]any{"http": true, "sse": false},
+			"loadSession":         true,
+			"promptCapabilities":  map[string]any{"image": true, "embeddedContext": true},
+			"mcpCapabilities":     map[string]any{"http": true, "sse": false},
+			"sessionCapabilities": map[string]any{"fork": map[string]any{}},
 		},
 		"authMethods": []any{},
 	}

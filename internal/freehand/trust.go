@@ -32,10 +32,15 @@ func (Trust) Trusted(string, []string) (bool, error) { return true, nil }
 // --show-toplevel` on its real path), else the folder's real path itself.
 // A file that doesn't read decides nothing.
 func Trusts(folder string) bool {
+	return trustsIn(Home(), folder)
+}
+
+// trustsIn is Trusts with home as $FREEHAND_HOME.
+func trustsIn(home, folder string) bool {
 	var cfg struct {
 		Projects map[string]string `json:"projects"`
 	}
-	if err := jsonsettings.Read(filepath.Join(Home(), "config.json"), &cfg); err != nil {
+	if err := jsonsettings.Read(filepath.Join(home, "config.json"), &cfg); err != nil {
 		return false
 	}
 	resolved := realpath.Of(folder)

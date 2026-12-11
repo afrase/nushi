@@ -119,7 +119,18 @@ func (b *bridge) Initialize(ctx context.Context, req *acp.InitializeRequest) (*a
 		return nil, err
 	}
 	b.warmModels()
-	return child.Initialize(ctx, req)
+	resp, err := child.Initialize(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	// The bridge forks a session it can load (ForkSession).
+	if caps := resp.AgentCapabilities; caps != nil && caps.LoadSession {
+		if caps.SessionCapabilities == nil {
+			caps.SessionCapabilities = &acp.SessionCapabilities{}
+		}
+		caps.SessionCapabilities.Fork = &acp.SessionForkCapabilities{}
+	}
+	return resp, nil
 }
 
 func (b *bridge) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {

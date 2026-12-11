@@ -14,8 +14,9 @@ import (
 // A Freehand chat, on the fake shaped like `nushid freehand-acp` wrapping
 // freehand 0.1.3 (`freehand acp`): listed after PiG with its resume and
 // sign-in commands, its MCP servers shown; model and reasoning effort
-// options are offered and remembered across new chats; no fork, rewind,
-// context ask, client MCP or session delete; prompts, tool calls, reopen
+// options are offered and remembered across new chats; the whole chat
+// forks (the bridge's copy), with no rewind, context ask, client MCP or
+// session delete; prompts, tool calls, reopen
 // via session/load and delete work cleanly.
 func TestAFreehandChat(t *testing.T) {
 	ctx := context.Background()
@@ -32,8 +33,8 @@ func TestAFreehandChat(t *testing.T) {
 
 	id := a.start(&nushiv1.StartChatRequest{Agent: "freehand", Folder: t.TempDir()})
 	snap := a.get(id)
-	if st := snap.Status; st.CanFork || st.CanRewind || st.CanAskContext {
-		t.Errorf("status = %v, want no fork, rewind or context ask", st)
+	if st := snap.Status; !st.CanFork || st.CanRewind || st.CanAskContext {
+		t.Errorf("status = %v, want fork, and no rewind or context ask", st)
 	}
 	var optIDs []string
 	for _, o := range snap.Config {
