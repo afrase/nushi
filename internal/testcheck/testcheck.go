@@ -1,6 +1,6 @@
 // Package testcheck is what Go tests share: failing on an error, JSON,
 // writing a file, waiting for a condition, running git without the user's
-// own config, ending a test for want of a program, and a package's tests in a home and config folder of their
+// own config, running the test program as a fake CLI, ending a test for want of a program, and a package's tests in a home and config folder of their
 // own. Only tests import it.
 package testcheck
 
@@ -39,6 +39,18 @@ func Write(t *testing.T, path, text string) {
 	t.Helper()
 	NoErr(t, os.MkdirAll(filepath.Dir(path), 0o700))
 	NoErr(t, os.WriteFile(path, []byte(text), 0o600))
+}
+
+// Self is this test program's path, for a test that runs it as a fake of
+// an agent's CLI, and the GORACE setting that fake's environment needs:
+// the race detector sleeps a second as a -race program exits 0
+// (atexit_sleep_ms), which a test running the fake many times pays each
+// time. The setting keeps the options this program was given.
+func Self(t *testing.T) (path, gorace string) {
+	t.Helper()
+	path, err := os.Executable()
+	NoErr(t, err)
+	return path, "GORACE=" + strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0")
 }
 
 // Lacks ends a test that can't run for want of what, a program or a

@@ -36,6 +36,21 @@ func TestLacks(t *testing.T) {
 	}
 }
 
+// Self's GORACE turns the race detector's exit sleep off and keeps the
+// options this program was given.
+func TestSelfEndsWithoutTheExitSleep(t *testing.T) {
+	for given, want := range map[string]string{
+		"":                "GORACE=atexit_sleep_ms=0",
+		"halt_on_error=1": "GORACE=halt_on_error=1 atexit_sleep_ms=0",
+	} {
+		t.Setenv("GORACE", given)
+		path, gorace := Self(t)
+		if path == "" || gorace != want {
+			t.Errorf("GORACE %q: %q, %q", given, path, gorace)
+		}
+	}
+}
+
 // homes names every variable the daemon's code or its tests read for an
 // agent's or a CLI's own folder, and nothing else: XDG's own aside, which
 // RunInTempHome sets or unsets by name.

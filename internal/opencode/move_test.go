@@ -19,14 +19,13 @@ import (
 // state and log files.
 func fake(t *testing.T, v, from string, env ...string) (run model.AgentRun, state, log string) {
 	t.Helper()
-	self, err := os.Executable()
-	testcheck.NoErr(t, err)
+	self, gorace := testcheck.Self(t)
 	dir := t.TempDir()
 	state, log = filepath.Join(dir, "state.json"), filepath.Join(dir, "log")
 	b, err := json.Marshal(fakeState{Sessions: map[string]fakeSession{"ses_orig1": {Title: "Notes on the parser", Directory: from}}})
 	testcheck.NoErr(t, err)
 	testcheck.Write(t, state, string(b))
-	return model.AgentRun{CLI: self, Env: append([]string{fakeEnv + "=" + state, fakeVersion + "=" + v, fakeLog + "=" + log}, env...)}, state, log
+	return model.AgentRun{CLI: self, Env: append([]string{gorace, fakeEnv + "=" + state, fakeVersion + "=" + v, fakeLog + "=" + log}, env...)}, state, log
 }
 
 // sessions are the fake's sessions now.
@@ -178,6 +177,20 @@ func TestAMoveTakesOnlyOpencodesSessionIDs(t *testing.T) {
 	}
 	if got := ran(t, log); len(got) != 0 {
 		t.Errorf("ran %q", got)
+	}
+}
+
+// The fake opencode, this test program, ends at once even when built with
+// -race: the race detector otherwise sleeps a second each time it exits
+// 0, and a move runs it six times, so make stress's rounds ran out of
+// time.
+func TestTheFakeOpencodeEndsWithoutTheRaceDetectorsSleep(t *testing.T) {
+	run, _, _ := fake(t, "2.5.1", t.TempDir())
+	if !slices.ContainsFunc(run.Env, func(kv string) bool {
+		v, ok := strings.CutPrefix(kv, "GORACE=")
+		return ok && slices.Contains(strings.Fields(v), "atexit_sleep_ms=0")
+	}) {
+		t.Errorf("env %q", run.Env)
 	}
 }
 
