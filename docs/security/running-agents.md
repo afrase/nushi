@@ -154,6 +154,17 @@ A Pi or PiG chat with messages moves by forking its session into the new folder.
 - **Not covered:** Pi 1.9.1 itself appends a newline to a session file whose last line was torn, as it does whenever it reads one, the original's included.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11, `internal/pi/move.go`, [Pi facts](../facts/pi.md#moving-a-session).
 
+### Moving an oh-my-pi chat
+
+An oh-my-pi chat with messages moves by forking its session into the new folder. Nushi runs your own `omp` once there to make the copy, then opens the copy with `session/load` as any reopen does.
+
+- **Runs:** `omp --mode rpc --fork <session id> --no-tools --no-extensions --no-skills --no-rules --no-context-files --no-lsp --no-title`, in the new folder, with the chat's environment, in a process group of its own, killed with what it started when it ends or after a minute. Nushi sends it one `get_state` and closes its input. It calls no model. Seen with omp 19.4.1: with those flags none of the folder's extensions, hooks, tools, MCP servers, skills, rules or context files loaded, though the same run without them loaded each; it still reads the folder's `.omp/config.yml`, whose extensions it then doesn't load. The session id is checked to be one before it goes on the command line.
+- **Reads:** the copy's file that omp names in its answer, its first lines only, to check it.
+- **Writes:** omp writes the copy into its own sessions folder, under the new folder's name; Nushi never writes the original (omp appends its own end-of-session entry when the chat's old agent stops, as at any stop). When the move fails after omp named the copy (the copy names another folder, or another spelling of it, or the copy won't open), Nushi deletes the copy's file, the lock file omp keeps beside it and its artifacts folder, all named from that file, and only when the file's header has the id omp gave and names the original as its parent. Nothing is found by a pattern.
+- **Limits:** the copy's header must name the new folder exactly as the chat names it; else the move fails, saying which spelling to use, and the chat stays where it was.
+- **Not covered:** an omp that ends or hangs before it answers names no copy, so a copy it wrote first stays in its sessions folder, where omp's `/resume` lists it.
+- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 (oh-my-pi), `internal/omp/move.go`, [oh-my-pi facts](../facts/omp.md#moving-a-session).
+
 ## Claude's Go agent
 
 ### Claude's ACP agent and its process

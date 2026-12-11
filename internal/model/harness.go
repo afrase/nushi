@@ -87,7 +87,7 @@ type HarnessInfo struct {
 	// it by the agent's own fork into a folder (the Pi bridge by its
 	// file, which pi's --fork copies there); or the harness moves it
 	// itself, outside ACP, and the chat opens the moved session as the
-	// harness says (chats.SessionMover).
+	// harness says (chats.SessionMover: omp's one-shot `omp --fork`).
 	Moves bool
 	// OtherSuffix names the free-text "Other" answer the agent's forms put
 	// after a question with choices: the field `<question's id><suffix>`,

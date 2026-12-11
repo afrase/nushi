@@ -147,7 +147,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if holds := n == "ante"; info.CacheInInput != holds {
 			t.Errorf("%s: CacheInInput %v, want %v", n, info.CacheInInput, holds)
 		}
-		if moves := n == "claude" || n == "codex" || n == "pi" || n == "pig"; info.Moves != moves {
+		if moves := n == "claude" || n == "codex" || n == "omp" || n == "pi" || n == "pig"; info.Moves != moves {
 			t.Errorf("%s: Moves %v, want %v (ADR 0014)", n, info.Moves, moves)
 		}
 		// Claude's sessions have theirs (its subagents' text comes with
@@ -214,7 +214,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 			[]string{"ForkFinder", "HistoryChecker", "OpenFinder", "SessionSearcher", "WorkflowReader", "WorktreeFinder"}},
 		"codex":       {[]string{"Forker", "GoneReader", "ReadOnly", "ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionSearcher"}},
 		"ante":        {[]string{"ContextAsker", "Forker", "Subagents", "ToolReader", "UsageReader"}, []string{"MessageDater", "OpenFinder"}},
-		"omp":         {[]string{"ToolReader"}, []string{"ForkFinder", "OpenFinder"}},
+		"omp":         {[]string{"ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionMover"}},
 		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, nil},
 		"pi":          {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},

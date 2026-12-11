@@ -19,13 +19,16 @@ import (
 // Nothing here reads omp's files: Local adds that.
 type Harness struct{}
 
-// Local is Harness with what reads omp's files on this Mac (sessions.go).
-// Tests use Harness alone.
-type Local struct{ Harness }
+// Local is Harness with what reads omp's files and runs omp on this Mac
+// (sessions.go, move.go). Tests use Harness alone.
+type Local struct {
+	Harness
+	Mover
+}
 
 // Info is what Harness is.
 func (Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: "omp", Title: "oh-my-pi", Resume: "omp --resume", OneWriter: true,
+	return model.HarnessInfo{Name: "omp", Title: "oh-my-pi", Resume: "omp --resume", OneWriter: true, Moves: true, // by Local's Mover
 		OtherSuffix: "__other",           // "Other (type your own)" after a question
 		OtherNotes:  model.ReplacesOnOne} // its text drops a one-choice question's pick (docs/facts/omp.md)
 }

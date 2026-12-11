@@ -66,8 +66,9 @@ var (
 
 	_ chats.ToolReader = omp.Harness{}
 
-	_ chats.OpenFinder = omp.Local{}
-	_ chats.ForkFinder = omp.Local{}
+	_ chats.OpenFinder   = omp.Local{}
+	_ chats.ForkFinder   = omp.Local{}
+	_ chats.SessionMover = omp.Local{}
 
 	_ chats.GoneReader     = opencode.Harness{}
 	_ chats.CommandHider   = opencode.Harness{}

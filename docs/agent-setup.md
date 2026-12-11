@@ -57,6 +57,7 @@ Nushi runs your `omp --mode acp`. Nothing to set up once `omp` is on your login 
   ```
 
 - An omp chat resumes in a terminal with `omp --resume <session id>`. Nushi can't delete an omp session's history.
+- An omp chat with messages moves to another folder as a Claude chat does: `omp --fork`, run once in the new folder with nothing of the project loaded, copies its session there under a new id, and the original stays in the old folder. The folder must be spelled as omp names it: its real path, `/tmp/x` rather than `/private/tmp/x`, not through a link.
 
 ### OpenCode
 
