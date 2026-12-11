@@ -148,14 +148,19 @@ func TestASideChatAskedForWhileItLoadsIsTheKeptOne(t *testing.T) {
 	if st := statusOf(t, svc2, c.id); st.Side != "" {
 		t.Fatalf("status names the side chat before it loaded: %+v", st)
 	}
-	done := make(chan string, 1)
+	type answer struct {
+		id  string
+		err error
+	}
+	done := make(chan answer, 1)
 	go func() {
 		id, err := svc2.Fork(t.Context(), c.id)
-		testcheck.NoErr(t, err)
-		done <- id
+		done <- answer{id, err}
 	}()
 	close(gate)
-	keptAnswered(t, svc2, side, <-done)
+	a := <-done
+	testcheck.NoErr(t, a.err)
+	keptAnswered(t, svc2, side, a.id)
 }
 
 // The kept side chat open already (an app that missed its name): ForkChat
