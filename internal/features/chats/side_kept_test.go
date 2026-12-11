@@ -269,6 +269,26 @@ func TestTheRestartWaitsForASideChatsTurn(t *testing.T) {
 	svc.Unrest()
 }
 
+// The update's restart waits for a workflow running in a side chat, its
+// turn long over: the workflow would stop with the agent.
+func TestTheRestartWaitsForASideChatsWorkflow(t *testing.T) {
+	svc, _, c, side := keptSide(t, true)
+	side.mu.Lock()
+	side.items = append(side.items, model.Item{ID: "toolu_wf", Kind: model.ToolCall, Status: "completed", Title: "Workflow",
+		Workflow: &model.Workflow{State: model.RunRunning, RunningCount: 2, Running: []string{"map:a", "map:b"}}})
+	side.mu.Unlock()
+	if ok, holding := svc.Rest(); ok || holding != c.id {
+		t.Errorf("Rest = %v, %q with the side chat's workflow running", ok, holding)
+	}
+	side.mu.Lock()
+	side.items[len(side.items)-1].Workflow.State = model.RunDone
+	side.mu.Unlock()
+	if ok, holding := svc.Rest(); !ok {
+		t.Errorf("Rest = %v, %q once the side chat's workflow ended", ok, holding)
+	}
+	svc.Unrest()
+}
+
 // A side chat brought back after a restart, archived as it can't load,
 // takes no running work of its chat's: its base, the chat's items as
 // they stand, is kept as a fork's is, what ran ended and its state
