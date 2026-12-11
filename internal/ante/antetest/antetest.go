@@ -22,6 +22,8 @@
 //     details "the token expired");
 //   - containing "refuse": the input is refused, an Error answering it in
 //     place of its turn;
+//   - containing "pwd": "cwd: <the session's folder>", the folder a resume
+//     takes from the session's meta.json, as Ante's does;
 //   - anything else: "You said: <text>", as two deltas and the whole text.
 //
 // A session has the skill "review" (argument hint "<path>"); SlashCommand
@@ -68,6 +70,10 @@ type Store struct {
 	// Ops, when set, gets each line the hosts read, as read: the ops a
 	// test pins the bytes of.
 	Ops io.Writer
+	// KeepsFolder has a resume run a session in the folder it was made in,
+	// whatever its meta.json says: an Ante that kept the folder somewhere
+	// else too, which a move can't change.
+	KeepsFolder bool
 
 	mu         sync.Mutex
 	sessions   map[string]*saved
@@ -255,6 +261,13 @@ func (h *Host) op(id string, raw json.RawMessage) (done bool) { //nolint:gocogni
 		if s == nil {
 			h.emit(id, map[string]any{"Error": "no session " + req.ID}, false)
 			return false
+		}
+		if dir, ok := h.store.dir(req.ID); ok && !h.store.KeepsFolder { // as Ante: the folder meta.json names, not the host's
+			h.store.mu.Lock()
+			if s.cwd != dir { // only a moved fork's, which no other host has open
+				s.cwd = dir
+			}
+			h.store.mu.Unlock()
 		}
 		h.id, h.s = req.ID, s
 		h.emit(id, map[string]any{"SessionStart": h.info()}, false)
@@ -480,6 +493,8 @@ func (h *Host) run(turn, text string) {
 			h.emit(turn, map[string]any{"AgentMessage": "Steered: " + s}, true)
 		case <-time.After(10 * time.Second):
 		}
+	case strings.Contains(text, "pwd"):
+		h.emit(turn, map[string]any{"AgentMessage": "cwd: " + h.s.cwd}, true)
 	default:
 		h.emit(turn, map[string]any{"MessageDelta": "You said: "}, true)
 		h.emit(turn, map[string]any{"MessageDelta": text}, true)
@@ -503,6 +518,22 @@ func (st *Store) save(id string, s *saved) {
 	_ = os.MkdirAll(dir, 0o700)
 	b, _ := json.Marshal(map[string]any{"id": id, "dir": s.cwd, "first_user_message": "hi", "last_active_time": time.Now().UTC()})
 	_ = atomicfile.Replace(filepath.Join(dir, "meta.json"), b, 0o600)
+}
+
+// dir is the folder a saved session's meta.json names, which a resume
+// runs it in, as Ante's does whatever folder its host is in (the bridge
+// rewrites it to move a fork, docs/facts/ante.md): false when there is
+// no home or no such file.
+func (st *Store) dir(id string) (string, bool) {
+	if st.Home == "" {
+		return "", false
+	}
+	raw, err := os.ReadFile(filepath.Join(st.Home, "sessions", id, "meta.json")) //nolint:gosec // the test's own home
+	var m struct{ Dir string }
+	if err != nil || json.Unmarshal(raw, &m) != nil || m.Dir == "" {
+		return "", false
+	}
+	return m.Dir, true
 }
 
 // Saved says whether a session is still in the home folder.

@@ -176,6 +176,17 @@ An OpenCode chat with messages moves by a fork of its session that opencode itse
 - **Not covered:** a fork whose removal failed stays in opencode's list; on 2.4.3 or 2.4.4 with its move pending.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 (OpenCode), `internal/opencode/move.go`, [OpenCode facts](../facts/opencode.md#moving-a-session-opencode-251-and-243-seen-2026-12-11).
 
+### Moving an Ante chat
+
+An Ante chat with messages moves by forking its session with Ante's own fork, then pointing the fork at the new folder. The bridge writes one key of the fork's `meta.json` and never writes the original.
+
+- **Reads:** the fork's `$ANTE_HOME/sessions/<fork id>/meta.json` (1 MiB at most), inside an `os.Root` of the sessions folder: a regular file only, neither it nor the session's folder a link.
+- **Writes:** that `meta.json`, with only `"dir"` set to the new folder and every other key kept as Ante wrote it, through a temporary file renamed over it in the same folder, with the file's own mode. Before anything resumes the fork, so nothing else writes it meanwhile. The fork's id must be one of Ante's (`ses_` and a ULID) and the new folder an absolute path.
+- **Writes:** when the rewrite fails, or Ante then opens the fork anywhere but the new folder (by real path), the bridge stops the fork's host and removes the fork's session folder; the move fails, saying so, and the chat stays where it was.
+- **Runs:** `ante serve --stdio` in the new folder, as for any fork, which resumes the fork there and loads that folder's `AGENTS.md` and project settings as a new chat there would. When the bridge doesn't have the original open, another `ante serve --stdio` resumes it first to fork it.
+- **Not covered:** resuming the original to fork it is Ante's own resume: it rewrites the original's `meta.json` with zero usage and a new last-active time, as a Fork chat in the same folder always has.
+- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 for Ante, `internal/ante/move.go`, [Ante facts](../facts/ante.md#moving-a-session).
+
 ## Claude's Go agent
 
 ### Claude's ACP agent and its process

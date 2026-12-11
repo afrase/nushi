@@ -180,7 +180,10 @@ func (s *session) replayLocked(ev event, log []event) []acp.SessionUpdate {
 
 // fork copies a session into a new one, whole or up to the end of the
 // turn that has message after, and opens it: on a host of its own, which
-// first opens the source when this bridge doesn't have it open.
+// first opens the source when this bridge doesn't have it open. A cwd
+// other than the source's moves the fork there (setDir), and the fork
+// must then open in cwd, or it is removed and the fork fails; the source
+// is never written by the bridge.
 func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string) (*acp.ForkSessionResponse, error) {
 	if !isSessionID(string(from)) {
 		return nil, fmt.Errorf("%q isn't one of Ante's sessions", from)
@@ -218,11 +221,30 @@ func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string
 		ID string `json:"session_id"`
 	}
 	_ = json.Unmarshal(ev.Payload, &forked)
-	_, opts, err := b.open(ctx, cwd, resume(acp.SessionID(forked.ID)), fresh)
+	if !isSessionID(forked.ID) {
+		return nil, fmt.Errorf("Ante forked the session as %q, not one of its sessions", forked.ID)
+	}
+	id := acp.SessionID(forked.ID)
+	// What fails from here removes the fork: Nushi asked for it, and a
+	// copy left would be one more session in Ante's --resume list.
+	if moving(src.cwd, cwd) {
+		if err := b.setDir(forked.ID, cwd); err != nil {
+			_ = b.delete(id)
+			return nil, fmt.Errorf("couldn't move the session to %s: %w", cwd, err)
+		}
+	}
+	s, opts, err := b.open(ctx, cwd, resume(id), fresh)
 	if err != nil {
+		_ = b.delete(id)
 		return nil, err
 	}
-	return &acp.ForkSessionResponse{SessionID: acp.SessionID(forked.ID), ConfigOptions: opts}, nil
+	// The fork must run in cwd: a later Ante that kept the folder elsewhere
+	// too would run it in the old folder while the chat says the new one.
+	if moving(s.cwd, cwd) {
+		_ = b.delete(id)
+		return nil, fmt.Errorf("Ante opened the moved session in %s, not %s, so nothing was moved", s.cwd, cwd)
+	}
+	return &acp.ForkSessionResponse{SessionID: id, ConfigOptions: opts}, nil
 }
 
 // list reads Ante's saved sessions (it has no op for them): each one's
