@@ -19,6 +19,7 @@ import 'harness.dart';
 
 GetFolderStatusResponse _status({
   int unpushed = 0,
+  int ahead = 0,
   bool unpublished = false,
   bool toDefault = false,
   String branch = 'quiet-retries',
@@ -28,6 +29,7 @@ GetFolderStatusResponse _status({
   branch: branch,
   defaultBase: 'origin/main',
   unpushed: unpushed,
+  ahead: ahead,
   unpublished: unpublished,
   pushDefault: toDefault,
   pushRefused: refused,
@@ -35,11 +37,15 @@ GetFolderStatusResponse _status({
 
 /// A Changes view whose folder's status is [status] (read again at each
 /// look) and whose PushBranch answers [push], with review comments to
-/// send when [send]; the requests made.
+/// send when [send]; the requests made. With [aheadFrom], a status's
+/// `ahead` is what it says for the base asked, and the chat is in a
+/// worktree whose base is [worktreeBase].
 Future<(Daemon, List<Object?>)> _view(
   WidgetTester tester,
   GetFolderStatusResponse Function() status, {
   Object? Function(PushBranchRequest)? push,
+  int Function(String base)? aheadFrom,
+  String worktreeBase = '',
   Size size = const Size(1100, 500),
   Brightness brightness = Brightness.dark,
   bool send = false,
@@ -50,6 +56,8 @@ Future<(Daemon, List<Object?>)> _view(
     ..answer = (input) {
       asked.add(input);
       return switch (input) {
+        GetFolderStatusRequest(:final base) when aheadFrom != null =>
+          status()..ahead = aheadFrom(base),
         GetFolderStatusRequest() => status(),
         GetDiffRequest() => GetDiffResponse(
           index: 'i',
@@ -72,12 +80,15 @@ Future<(Daemon, List<Object?>)> _view(
     };
   final d = await fake.connect(tester);
   if (send) _sendable(); // connecting forgets comments
-  final state = ChatState('c', '/x')..scope = Scope.uncommitted.name;
+  final state = ChatState('c', '/x')
+    ..scope = Scope.uncommitted.name
+    ..worktree = worktreeBase.isEmpty ? null : Worktree(base: worktreeBase);
   addTearDown(() => state.scope = null);
   await tester.pumpWidget(
     themed(
       ChangesView(chat: state, daemon: d),
       tokens: brightness == Brightness.dark ? Tokens.dark : Tokens.light,
+      banner: false, // the tooltip's render takes the whole window
     ),
   );
   await tester.pumpAndSettle();
@@ -115,6 +126,7 @@ void main() {
     expect(pushLook(_status(unpushed: 3)).label, 'Push (3)');
     expect(pushLook(_status(unpushed: 1)).tip, contains('the commit'));
     expect(pushLook(_status(unpublished: true)).label, 'Publish');
+    expect(pushLook(_status(unpublished: true)).sends, isTrue);
     expect(
       pushLook(_status(unpushed: 2, toDefault: true)).tip,
       contains("remote's default branch"),
@@ -130,6 +142,43 @@ void main() {
       "Can't push from here. The branch tracks origin/main, a branch of "
       'another name.',
     );
+  });
+
+  test('Publish is off on a branch with nothing past its base', () {
+    final empty = pushLook(
+      _status(unpublished: true, branch: 'nushi/quiet-otter'),
+      base: 'origin/main',
+    );
+    expect(empty.label, 'Publish', reason: 'the label stays');
+    expect(empty.sends, isFalse);
+    expect(
+      empty.tip,
+      'Nothing to publish: nushi/quiet-otter has no commits past origin/main',
+    );
+    expect(
+      pushLook(
+        _status(unpublished: true, branch: 'release'),
+        base: 'origin/release',
+      ).tip,
+      contains('past origin/release'),
+      reason: 'the base counted, named',
+    );
+    // A commit of its own: Publish.
+    final ahead = pushLook(
+      _status(unpublished: true),
+      base: 'origin/main',
+      branchAhead: 1,
+    );
+    expect((ahead.label, ahead.sends), ('Publish', true));
+    // The remote's default branch, a repository's first push: Publish.
+    final first = pushLook(
+      _status(unpublished: true, toDefault: true, branch: 'main'),
+      base: 'origin/main',
+    );
+    expect((first.label, first.sends), ('Publish', true));
+    // No base known: nothing to count against, so Publish.
+    final unknown = pushLook(_status(unpublished: true));
+    expect((unknown.label, unknown.sends), ('Publish', true));
   });
 
   testWidgets('nothing to push: Push is there and off', (tester) async {
@@ -170,11 +219,62 @@ void main() {
   });
 
   testWidgets('a branch the remote lacks reads Publish', (tester) async {
-    final (d, asked) = await _view(tester, () => _status(unpublished: true));
+    final (d, asked) = await _view(
+      tester,
+      () => _status(unpublished: true, ahead: 2),
+    );
     expect(_label(tester), 'Publish');
     await tester.tap(_push);
     await tester.pumpAndSettle();
     expect(asked.whereType<PushBranchRequest>(), hasLength(1));
+    d.dispose();
+  });
+
+  testWidgets('an empty branch is off to Publish, and says why', (
+    tester,
+  ) async {
+    final (d, asked) = await _view(tester, () => _status(unpublished: true));
+    expect(_label(tester), 'Publish');
+    expect(tester.widget<Button>(_push).onPressed, isNull);
+    expect(
+      tester.widget<Button>(_push).tooltip,
+      'Nothing to publish: quiet-retries has no commits past origin/main',
+    );
+    await tester.tap(_push);
+    await tester.pumpAndSettle();
+    expect(asked.whereType<PushBranchRequest>(), isEmpty);
+    d.dispose();
+  });
+
+  testWidgets("Publish counts from the chat's own base in every scope", (
+    tester,
+  ) async {
+    // Nothing past the worktree's base, though four past the default
+    // branch, which Uncommitted's status is counted from.
+    final (d, _) = await _view(
+      tester,
+      () => _status(unpublished: true),
+      worktreeBase: 'release/2.0',
+      aheadFrom: (base) => base == 'release/2.0' ? 0 : 4,
+    );
+    String tip() => tester.widget<Button>(_push).tooltip;
+    expect(
+      tester.widget<Button>(_push).onPressed,
+      isNull,
+      reason: 'Uncommitted',
+    );
+    expect(tip(), contains('past release/2.0'));
+    for (final scope in [Scope.branch, Scope.commits, Scope.uncommitted]) {
+      await tester.tap(find.text(scope.label).first);
+      await tester.pumpAndSettle();
+      expect(_label(tester), 'Publish', reason: scope.label);
+      expect(
+        tester.widget<Button>(_push).onPressed,
+        isNull,
+        reason: scope.label,
+      );
+      expect(tip(), contains('past release/2.0'), reason: scope.label);
+    }
     d.dispose();
   });
 
@@ -354,6 +454,7 @@ void main() {
 
   for (final b in renderThemes) {
     renderTest('Push in the bar, ${b.name}', (tester) async {
+      final mouse = await addMouse(tester);
       // Short below about 660: Send (2) and Failed.
       for (final (w, name) in [
         (1700.0, 'wide'),
@@ -385,8 +486,23 @@ void main() {
         var d = await view(_status(unpushed: 3));
         await shot('ahead');
         d.dispose();
-        d = await view(_status(unpublished: true));
+        d = await view(_status(unpublished: true, ahead: 2));
         await shot('publish');
+        d.dispose();
+        d = await view(_status(unpublished: true, branch: 'nushi/quiet-otter'));
+        await shot('publish-off');
+        await mouse.moveTo(tester.getCenter(_push));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Nothing to publish'), findsOne);
+        await render(
+          tester,
+          find.byType(Overlay).first,
+          'push-publish-off-tip-$name-${b.name}',
+        );
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle(const Duration(seconds: 1));
         d.dispose();
         d = await view(_status());
         await shot('nothing');

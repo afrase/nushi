@@ -1152,6 +1152,8 @@ class _ChangesViewState extends State<ChangesView> {
           ? ({required short, required bare}) => PushButton(
               status: status,
               onPush: _push,
+              base: span?.base ?? '',
+              branchAhead: span?.branchAhead ?? 0,
               short: short,
               bare: bare,
             )

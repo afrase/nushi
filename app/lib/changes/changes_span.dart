@@ -32,6 +32,7 @@ class ChangeSpan {
     this.worktree,
     this.related,
     this.head = '',
+    this.branchAhead = 0,
   });
 
   final String folder;
@@ -51,6 +52,12 @@ class ChangeSpan {
   /// The commit a removed worktree last had: it has no folder, so its
   /// commits are read in the chat's by this. '' for a folder's HEAD.
   final String head;
+
+  /// The branch's commits past [base] as Branch counts them, whatever
+  /// scope shows: [status]'s own `ahead` is counted from the base the
+  /// scope asked with. Publish reads this, so it never changes with the
+  /// scope tab.
+  final int branchAhead;
 
   /// Whether it can only be read: no staging or commits. Review comments
   /// are made there, its own (ADR 0081).
@@ -95,12 +102,20 @@ class ChangeSpan {
         GetFolderStatusRequest(folder: folder, base: countFrom),
       );
     }
-    final span = ChangeSpan(folder, scope, base, status);
+    final ahead = found.status.ahead;
+    final span = ChangeSpan(folder, scope, base, status, branchAhead: ahead);
     if (scope != Scope.commits || !status.git) return span;
     final commits = await client.listCommits(
       ListCommitsRequest(folder: folder, base: span.onBase ? '' : base),
     );
-    return ChangeSpan(folder, scope, base, status, commits: commits.commits);
+    return ChangeSpan(
+      folder,
+      scope,
+      base,
+      status,
+      commits: commits.commits,
+      branchAhead: ahead,
+    );
   }
 
   /// The branch [chat]'s Branch view counts from, as [of] finds it: its

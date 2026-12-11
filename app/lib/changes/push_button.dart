@@ -9,10 +9,16 @@ import 'package:nushi/text/plain_text.dart';
 /// What Changes' Push says of a folder's [status] (ADR 0079's push
 /// amendment), from git's refs as last fetched: the label and the words
 /// under the pointer, and whether it would send anything. A push the
-/// daemon won't make is off, with its reason under the pointer.
+/// daemon won't make is off, with its reason under the pointer. [base] is
+/// the branch Branch counts from ('' for none) and [branchAhead] the
+/// branch's commits past it: a branch with none of its own isn't offered
+/// to Publish, but for the remote's default branch's first push (ADR
+/// 0079's Publish amendment).
 ({String label, String tip, bool sends}) pushLook(
-  GetFolderStatusResponse status,
-) {
+  GetFolderStatusResponse status, {
+  String base = '',
+  int branchAhead = 0,
+}) {
   final branch = status.branch;
   if (status.pushRefused.isNotEmpty) {
     return (
@@ -24,6 +30,16 @@ import 'package:nushi/text/plain_text.dart';
   final asks = status.pushDefault
       ? " It's the remote's default branch: you'll be asked first."
       : '';
+  if (status.unpublished &&
+      base.isNotEmpty &&
+      branchAhead == 0 &&
+      !status.pushDefault) {
+    return (
+      label: 'Publish',
+      tip: 'Nothing to publish: $branch has no commits past $base',
+      sends: false,
+    );
+  }
   if (status.unpublished) {
     return (
       label: 'Publish',
@@ -56,6 +72,8 @@ class PushButton extends StatefulWidget {
   const new({
     required this.status,
     required this.onPush,
+    this.base = '',
+    this.branchAhead = 0,
     this.short = false,
     this.bare = false,
     super.key,
@@ -63,6 +81,11 @@ class PushButton extends StatefulWidget {
 
   final GetFolderStatusResponse status;
   final Future<void> Function() onPush;
+
+  /// The branch Branch counts from, and the branch's commits past it
+  /// ([pushLook]).
+  final String base;
+  final int branchAhead;
 
   /// In a short bar: no icon, and Failed for Push failed.
   final bool short;
@@ -98,7 +121,7 @@ class _PushButtonState extends State<PushButton> {
 
   Future<void> _push() async {
     setState(() {
-      _pressed = _failed == null ? pushLook(widget.status).label : _pressed;
+      _pressed = _failed == null ? _look.label : _pressed;
       _failed = null;
     });
     try {
@@ -109,9 +132,15 @@ class _PushButtonState extends State<PushButton> {
     }
   }
 
+  ({String label, String tip, bool sends}) get _look => pushLook(
+    widget.status,
+    base: widget.base,
+    branchAhead: widget.branchAhead,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final look = pushLook(widget.status);
+    final look = _look;
     final failed = _failed;
     final short = widget.short;
     final bare = widget.bare;

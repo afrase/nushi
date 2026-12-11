@@ -92,6 +92,7 @@ To stage only part of a file, hover over a change in its diff and click **Stage*
 
 - **Push (3)**: the remote is missing 3 of your commits.
 - **Publish**: the remote doesn't have the branch yet. Publishing pushes it and tracks it there.
+- **Publish**, greyed out: the branch has no commits of its own yet, so there's nothing to publish. Hover over it to see the branch it was counted from.
 - **Push**, greyed out: nothing to push, or a branch Nushi won't push (hover over it to see why; push that one in a terminal).
 
 The counts come from what git last fetched. Nushi never force-pushes and pushes nothing but the chat's branch. If the branch is the remote's default branch (usually main), Nushi asks before it pushes. If git refuses the push, the button reads **Push failed**: hover over it to read what git said, or click it to try again.
