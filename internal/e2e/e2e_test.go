@@ -41,6 +41,7 @@ import (
 	"github.com/afrase/nushi/internal/gen/nushi/v1/nushiv1connect"
 	"github.com/afrase/nushi/internal/knownagents"
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/omp"
 	"github.com/afrase/nushi/internal/pi"
 	"github.com/afrase/nushi/internal/pi/pitest"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -222,7 +223,8 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// (a subagent and its worktree, a workflow). What reads an agent's own
 	// files on this Mac (Agent.Local) is left out, but for Claude's
 	// transcripts' search and workflows, read in the daemon's own Claude
-	// config folder.
+	// config folder, and omp's moves, made by a fake one-shot omp in the
+	// data folder (ompMover).
 	piStore := piStores(t, dataDir)
 	pis := func(f pi.Flavor) chats.Launch {
 		return launch(func(r io.Reader, w io.Writer) {
@@ -257,16 +259,19 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		if l == nil {
 			continue
 		}
-		h := a.Harness
-		if a.Agent.Name == "claude" {
+		h, run := a.Harness, func() (model.AgentRun, error) { return model.AgentRun{CLI: a.Agent.CLI}, nil }
+		switch a.Agent.Name {
+		case "claude":
 			h = claudeSearch{projects: filepath.Join(dataDir, "claude", "projects")}
+		case "omp": // its moves on the fake one-shot omp
+			h = ompMoving{Harness: omp.Harness{}, Mover: ompMover(dataDir, history)}
 		}
 		var deleted func(string)
 		if a.Guard != nil { // agy's gate, with times as short as the fake's
 			gate := &antigravity.Gate{Settle: 300 * time.Millisecond, Hold: 50 * time.Millisecond, Wait: 4 * time.Second}
 			l, deleted = guarded(l, knownagents.Gated(gate)), gate.Forget
 		}
-		kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil, Deleted: deleted})
+		kinds = append(kinds, chats.Kind{Harness: h, Launch: l, MCP: a.MCP != nil, Deleted: deleted, Run: run})
 	}
 	// "agyraw" is agy's harness on the fake shaped like it without the
 	// gate, for what the gate keeps from happening (agy issue 1872).
