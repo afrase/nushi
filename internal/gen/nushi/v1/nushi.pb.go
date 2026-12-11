@@ -11040,9 +11040,10 @@ type RelatedWorktree struct {
 	// its id: the client finds the run's state on the latest Workflow item
 	// with it.
 	RunId string `protobuf:"bytes,9,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// call_id is a command of the chat's own agent's that made the worktree,
-	// not a subagent's or a run's (API 169). It goes to a subagent or a run
-	// that claims the worktree later.
+	// The chat's own agent made the worktree, with one of its own commands
+	// (call_id), not a subagent or a workflow's run (API 169). False once a
+	// subagent or a run claims the worktree later: call_id then names its
+	// call. The app says where the chat's own commits are by it.
 	Own           bool `protobuf:"varint,10,opt,name=own,proto3" json:"own,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

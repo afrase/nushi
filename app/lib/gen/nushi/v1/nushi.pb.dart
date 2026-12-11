@@ -14043,9 +14043,10 @@ class RelatedWorktree extends $pb.GeneratedMessage {
   @$pb.TagNumber(9)
   void clearRunId() => $_clearField(9);
 
-  /// call_id is a command of the chat's own agent's that made the worktree,
-  /// not a subagent's or a run's (API 169). It goes to a subagent or a run
-  /// that claims the worktree later.
+  /// The chat's own agent made the worktree, with one of its own commands
+  /// (call_id), not a subagent or a workflow's run (API 169). False once a
+  /// subagent or a run claims the worktree later: call_id then names its
+  /// call. The app says where the chat's own commits are by it.
   @$pb.TagNumber(10)
   $core.bool get own => $_getBF(9);
   @$pb.TagNumber(10)
