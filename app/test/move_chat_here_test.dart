@@ -6,6 +6,7 @@ import 'package:nushi/changes/move_chat_here.dart';
 import 'package:nushi/changes/push_button.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -88,8 +89,10 @@ void main() {
     expect(find.text('Move to the worktree of feed-pagination?'), findsOne);
     expect(
       find.textContaining(
-        'The agent goes on there in a new session; the current one stays '
-        'as it was.',
+        'The chat goes on in ${tildePath(followAgentFolder)}, on '
+        'feed-pagination, in a '
+        'new session; the current one stays as it was. The agent is told '
+        'with the next message.',
       ),
       findsOne,
     );

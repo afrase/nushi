@@ -269,10 +269,10 @@ Future<void> openWorktree(
     final move = await confirm(
       context,
       w.main ? 'Move to the repository?' : 'Move to the worktree of $name?',
-      'The chat goes on in ${tildePath(w.path)}, on $name; its agent is '
-          'told with the next message. The agent goes on there in a new '
-          'session; the current one stays as it was. Uncommitted changes '
-          'stay where they are.$stays',
+      'The chat goes on in ${tildePath(w.path)}, on $name, in a new '
+          'session; the current one stays as it was. The agent is told '
+          'with the next message. Uncommitted changes stay where they '
+          'are.$stays',
       'Move',
     );
     if (!move || !context.mounted) return;
