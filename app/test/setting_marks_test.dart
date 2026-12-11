@@ -4,6 +4,7 @@
 // same on every row that is one.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/settings_list.dart';
@@ -137,6 +138,16 @@ void main() {
     expect(
       find.byKey(const ValueKey('setting-changed appearance.theme')),
       findsOneWidget,
+    );
+    // On a group's title the pill is the title's size: it keeps clear of
+    // the card under it.
+    final pill = tester.getRect(
+      find.byKey(const ValueKey('setting-changed appearance.theme')),
+    );
+    expect(pill.height, NotePill.smallHeight);
+    expect(
+      tester.getRect(find.text('Mode')).top - pill.bottom,
+      greaterThan(15),
     );
     await closeView(tester, d);
   }, variant: onMac);

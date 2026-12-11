@@ -299,6 +299,7 @@ class SettingsGroup extends StatelessWidget {
                     switch (setting) {
                       final id? => SettingMarks(
                         id: id,
+                        small: true,
                         builder: (context, changed, more) =>
                             _title(theme, title, changed, more),
                       ),
@@ -366,7 +367,7 @@ extension on SettingsGroup {
                     spacing: 8,
                     children: [
                       Flexible(child: words),
-                      level(changed, NotePill.height),
+                      level(changed, NotePill.smallHeight),
                     ],
                   ),
           ),

@@ -187,18 +187,27 @@ class NotePill extends StatelessWidget {
     this.trailing,
     this.icon,
     this.busy = false,
+    this.small = false,
   });
 
   final String label;
   final IconData? icon;
   final bool busy;
   final NoteTone tone;
+
+  /// Beside a small heading (a Settings group's title): [smallHeight]
+  /// high, its word a size down, so it reads as the heading's note and
+  /// keeps clear of what's under it.
+  final bool small;
   final VoidCallback? onTap;
   final String tip;
   final IconData? trailing;
 
   /// Its height.
   static const height = 22.0;
+
+  /// A [small] one's height.
+  static const smallHeight = 18.0;
 
   /// [tone]'s ink and fill.
   static (Color, Color) colors(Tokens t, NoteTone tone) => switch (tone) {
@@ -218,10 +227,10 @@ class NotePill extends StatelessWidget {
     final (ink, fill) = colors(t, tone);
     final round = BorderRadius.circular(NushiTheme.pill);
     Widget pill(ControlLook? look) => Container(
-      height: height,
+      height: small ? smallHeight : height,
       padding: EdgeInsets.only(
-        left: icon == null && !busy ? 9 : 7,
-        right: trailing == null ? 9 : 5,
+        left: (icon == null && !busy ? 9 : 7) - (small ? 2 : 0),
+        right: (trailing == null ? 9 : 5) - (small ? 2 : 0),
       ),
       decoration: BoxDecoration(
         color: look == null ? fill : _over(t, look, fill),
@@ -247,7 +256,11 @@ class NotePill extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: theme.ui(ink, size: 12, weight: FontWeight.w600),
+              style: theme.ui(
+                ink,
+                size: small ? 11 : 12,
+                weight: FontWeight.w600,
+              ),
             ),
           ),
           if (trailing case final icon?) Icon(icon, size: 14, color: ink),

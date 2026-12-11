@@ -92,9 +92,17 @@ List<MenuEntry> settingMenu(
 /// opens the same menu. Only on the Mac, with a daemon that has the
 /// settings file: else [builder] gets neither.
 class SettingMarks extends StatefulWidget {
-  const new({required this.id, required this.builder, super.key});
+  const new({
+    required this.id,
+    required this.builder,
+    super.key,
+    this.small = false,
+  });
 
   final String id;
+
+  /// On a group's title: the Changed pill a size down, the title's.
+  final bool small;
   final Widget Function(BuildContext context, Widget? changed, Widget? more)
   builder;
 
@@ -126,6 +134,7 @@ class _SettingMarksState extends State<SettingMarks> {
                 key: ValueKey('setting-changed ${widget.id}'),
                 tone: NoteTone.accent,
                 tip: 'Set in settings.json',
+                small: widget.small,
               )
             : null;
         final shown = _hover || _focus || _open;
