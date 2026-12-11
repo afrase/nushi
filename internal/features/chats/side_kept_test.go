@@ -2,6 +2,7 @@ package chats
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -125,6 +126,44 @@ func TestAnIdleSideChatOpensAgainWhenShown(t *testing.T) {
 	defer agent.mu.Unlock()
 	if slices.Contains(agent.deleted, acp.SessionID(side.id)) {
 		t.Error("the idle side chat's session was deleted")
+	}
+}
+
+// Closed with no app following while it still loads, the side chat stays
+// kept as it was, its picks too: it isn't on them yet.
+func TestASideChatIdleWhileItLoadsKeepsItsPicks(t *testing.T) {
+	svc, agent, c, side := keptSide(t, true)
+	svc.sideIdle(side.id)
+	agent.mu.Lock()
+	agent.loadGate, agent.entered = make(chan struct{}), make(chan string, 8)
+	gate, entered := agent.loadGate, agent.entered
+	agent.mu.Unlock()
+	testcheck.NoErr(t, svc.Reopen(c.id))
+	<-entered // the side chat's load waits
+	c.mu.Lock()
+	loading := c.sides[side.id]
+	c.mu.Unlock()
+	svc.sideIdle(side.id)
+	c.mu.Lock()
+	kept, picks, open := c.record.Side, maps.Clone(c.record.SidePicks), c.sides[side.id]
+	c.mu.Unlock()
+	if kept == nil || kept.SessionID != side.id {
+		t.Fatalf("the side chat isn't kept: %+v", kept)
+	}
+	if want := map[string]string{"model": "sonnet"}; !maps.Equal(picks, want) {
+		t.Errorf("the side chat kept picks %v, want %v", picks, want)
+	}
+	if open != nil {
+		t.Error("the side chat stays open with no app following")
+	}
+	close(gate)
+	<-loading.loaded // its replay ended: the next load's is the next side chat's
+	agent.mu.Lock()
+	agent.loadGate, agent.entered = nil, nil
+	agent.mu.Unlock()
+	testcheck.NoErr(t, svc.Reopen(c.id))
+	if back := shownSide(t, svc, c); back.id != side.id || !slices.Contains(texts(back), "user:Why four each?") {
+		t.Errorf("the side chat came back as %v, %q", back.id, texts(back))
 	}
 }
 

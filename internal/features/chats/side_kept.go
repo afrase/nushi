@@ -114,7 +114,8 @@ func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 // sideIdle is what closeSides does to side chat id once no app has
 // followed for a while: the kept one's session is closed on the agent (its
 // process, for an agent that runs one a session, ends) and it stays kept,
-// to open again when its chat is next shown; any other ends (CloseSide).
+// to open again when its chat is next shown, as it was kept while it still
+// loads; any other ends (CloseSide).
 //
 //nolint:contextcheck // runs on the service's timer, not a request's
 func (s *Service) sideIdle(id string) {
@@ -128,7 +129,9 @@ func (s *Service) sideIdle(id string) {
 	p.mu.Lock()
 	kept := p.record.Side != nil && p.record.Side.SessionID == id && p.sides[id] == side
 	if kept {
-		p.noteSideLocked(side, true)
+		if !side.isRestoring() { // else kept as it was: it isn't on its picks yet
+			p.noteSideLocked(side, true)
+		}
 		delete(p.sides, id)
 		p.statusChangedLocked()
 	}
