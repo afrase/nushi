@@ -128,6 +128,17 @@ Finder get _widget => find.ancestor(
   matching: find.byType(PanelWidget),
 );
 
+/// Shows the related worktree on [branch] in Changes, as a pick in its
+/// menu does: a removed one is listed in the widget only while shown
+/// (ADR 0081's amendment of 2026-12-11).
+Future<void> _show(WidgetTester tester, Daemon d, String branch) async {
+  final related = d.chats['c']!.related;
+  related.pick(
+    related.keyOf(related.list.firstWhere((w) => w.branch == branch)),
+  );
+  await tester.pumpAndSettle();
+}
+
 /// [branch]'s row in the widget.
 Finder _row(String branch) => find
     .ancestor(
@@ -259,8 +270,7 @@ void main() {
       [stalled],
       [_worktree('worktree-run-9c-1', 'wf2', run: 'run-9c')..state = 'removed'],
     );
-    await tester.tap(find.text('1 removed'));
-    await tester.pumpAndSettle();
+    await _show(tester, d, 'worktree-run-9c-1');
     expect(
       find.descendant(
         of: _row('worktree-run-9c-1'),
@@ -320,9 +330,8 @@ void main() {
       _worktree('worktree-run-9c-1', 'wf2', run: 'run-9c')..state = 'removed',
     ];
     final d = await _app(tester, [_threeItems[0], _threeItems[2]], gone);
-    await tester.tap(find.text('2 removed'));
-    await tester.pumpAndSettle();
     for (final branch in ['docs-pass', 'worktree-run-9c-1']) {
+      await _show(tester, d, branch);
       expect(_dot(branch), findsNothing, reason: branch);
       expect(_mark(tester, branch), 'running', reason: '$branch, its blank');
     }
@@ -334,8 +343,9 @@ void main() {
       2,
     );
     await tester.pumpAndSettle();
-    expect(_mark(tester, 'docs-pass'), 'done');
     expect(_mark(tester, 'worktree-run-9c-1'), 'failed');
+    await _show(tester, d, 'docs-pass');
+    expect(_mark(tester, 'docs-pass'), 'done');
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -357,11 +367,11 @@ void main() {
         _worktree('run-failed', 'wf4', run: 'run-4f'),
       ],
     );
-    await tester.tap(find.text('2 removed'));
-    await tester.pumpAndSettle();
+    await _show(tester, d, 'docs-pass');
     final t = NushiTheme.of(tester.element(_widget)).t;
     expect(_checkColor(tester, 'docs-pass'), t.textMuted);
     expect(_checkColor(tester, 'export-csv'), t.done);
+    await _show(tester, d, 'worktree-run-9c-1');
     expect(
       _iconColor(tester, 'worktree-run-9c-1', Icons.error_outline),
       t.textMuted,
@@ -489,9 +499,9 @@ void main() {
   }
 
   // Every state a row's mark has, at 1700 and 1080 wide: a run running,
-  // done, failed and stalled, a subagent running and done, and removed
-  // worktrees whose run still runs, whose subagent is done and whose run
-  // failed; the folds opened.
+  // done, failed and stalled, a subagent running and done, and a removed
+  // worktree shown in Changes whose run still runs (the others removed
+  // aren't listed); the fold opened.
   for (final width in [1700.0, 1080.0]) {
     for (final brightness in renderThemes) {
       renderTest('every mark, ${width.toInt()} wide, ${brightness.name}', (
@@ -532,9 +542,8 @@ void main() {
           size: Size(width, 1000),
           brightness: brightness,
         );
-        await tester.tap(find.text('1 more'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('3 removed'));
+        await _show(tester, d, 'gone-run-running');
+        await tester.tap(find.text('2 more'));
         await tester.pumpAndSettle();
         expect(_dot('gone-run-running'), findsNothing);
         expect(_dot('run-stalled'), findsNothing);

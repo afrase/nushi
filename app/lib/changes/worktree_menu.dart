@@ -20,28 +20,15 @@ const double _nameLeast = 60;
 /// The switcher's name for what the chat itself runs in.
 const _ownFolder = "Chat's folder";
 
-/// [chat]'s related worktrees the menu lists: those there, newest first,
-/// but the chat's own folder; a removed one isn't listed, but for the one
-/// shown, which stays until another is picked (ADR 0081's amendment of
-/// 2026-12-11).
-List<RelatedWorktree> relatedRows(ChatState chat) {
-  final related = chat.related;
-  return [
-    for (final w in chat.relatedElsewhere)
-      if (w.state == 'present' ||
-          (related.shown != null && related.keyOf(w) == related.shown))
-        w,
-  ];
-}
-
 /// The repository's other worktrees the menu lists, from [changes]'
 /// listing (ListBranches, read with the chat's folder): all but the one
-/// the chat runs in and those a related row shows ([relatedRows]); the
-/// main folder first, then by name. A related record removed doesn't
-/// keep out a worktree made at its path again.
+/// the chat runs in and those a related row shows
+/// ([ChatState.relatedListed]); the main folder first, then by name. A
+/// related record removed doesn't keep out a worktree made at its path
+/// again.
 List<GitWorktree> otherRows(ChatState chat, ChatChanges? changes) {
   final listed = changes?.branches?.worktrees ?? const <GitWorktree>[];
-  final related = {for (final w in relatedRows(chat)) w.path};
+  final related = {for (final w in chat.relatedListed) w.path};
   return [
     for (final w in listed)
       if (!w.current &&
@@ -79,7 +66,7 @@ class WorktreeMenu extends StatelessWidget {
     final related = chat.related;
     final picked = related.picked;
     final other = related.other;
-    final rows = relatedRows(chat);
+    final rows = chat.relatedListed;
     final others = otherRows(chat, changes);
     final branch = plainName(changes?.span?.status.branch ?? '');
     final daemon = changes?.daemon;

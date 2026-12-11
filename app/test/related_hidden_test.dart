@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/changes/review_elsewhere.dart';
 import 'package:nushi/chats/details_panel.dart';
-import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/worktrees/related_worktrees.dart';
@@ -12,8 +11,8 @@ import 'harness.dart';
 
 // A run's removed record with nothing to show is held back by the daemon
 // while it is its path's last, and sent again once a later record at its
-// path is ([relatedSent]; ADR 0081). The Worktrees widget drops its row
-// and brings it back, and no other record's review comments move: each
+// path is ([relatedSent]; ADR 0081). The app's list drops it and brings
+// it back, and no other record's review comments move: each
 // record's key is its place among its path's records, which never moves.
 // Made-up runs and worktrees.
 
@@ -51,26 +50,17 @@ ReviewComment _comment(String id, String key) => ReviewComment(
   text: 'On $id',
 );
 
-/// The Worktrees widget on screen.
-Finder get _widget => find.ancestor(
-  of: find.text('Worktrees'),
-  matching: find.byType(PanelWidget),
-);
-
-/// The branches the widget shows, its folded rows opened.
-List<String> _branches(WidgetTester tester) => [
-  for (final b in ['subagent-docs', 'first-try', 'second-try', 'third-try'])
-    if (find
-        .descendant(of: _widget, matching: find.text(b))
-        .evaluate()
-        .isNotEmpty)
-      b,
+/// The branches of the records the app holds, in the daemon's order. The
+/// Worktrees widget lists no removed one (ADR 0081's amendment of
+/// 2026-12-11), so the records are read, not its rows.
+List<String> _branches(RelatedWorktrees related) => [
+  for (final w in related.list) w.branch,
 ];
 
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets("a hidden record's row goes and comes back, and the comments "
+  testWidgets('a hidden record goes and comes back, and the comments '
       'on the records beside it stay on them', (tester) async {
     showDetails.value = true;
     collapsedWidgets.value = {};
@@ -110,28 +100,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // The gone ones' fold opened, wherever it is.
-      final fold = find.descendant(
-        of: _widget,
-        matching: find.textContaining(RegExp(r'^\d removed')),
-      );
-      if (fold.evaluate().isNotEmpty &&
-          find
-              .descendant(of: _widget, matching: find.text('Removed'))
-              .evaluate()
-              .isEmpty) {
-        await tester.tap(fold);
-        await tester.pumpAndSettle();
-      }
     }
 
     // The first try at the export path, empty and removed: held back.
-    expect(_branches(tester), ['subagent-docs']);
+    expect(_branches(related), ['subagent-docs']);
 
     // A second try is made there: the first is sent again, before it.
     final second = _record(_export, 'second-try', run: 'run-2', call: 'wf2');
     await keeps([...stored, second]);
-    expect(_branches(tester), ['subagent-docs', 'first-try', 'second-try']);
+    expect(_branches(related), ['subagent-docs', 'first-try', 'second-try']);
     final onSecond = relatedKey(_export, 1);
     final onDocs = relatedKey(_docs, 0);
     expect(related.recordOf(onSecond)!.branch, 'second-try');
@@ -152,7 +129,7 @@ void main() {
         ..state = 'removed'
         ..lastHead = 'b' * 40,
     ]);
-    expect(_branches(tester), ['subagent-docs', 'first-try']);
+    expect(_branches(related), ['subagent-docs', 'first-try']);
     expect(related.recordOf(onSecond), isNull);
     expect(label('2'), 'export, Uncommitted'); // its folder's name
     expect(label('docs'), 'subagent-docs, Uncommitted');
@@ -163,7 +140,7 @@ void main() {
       ...stored,
       _record(_export, 'third-try', run: 'run-3', call: 'wf3'),
     ]);
-    expect(_branches(tester), [
+    expect(_branches(related), [
       'subagent-docs',
       'first-try',
       'second-try',

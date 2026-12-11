@@ -18,16 +18,16 @@ import 'package:nushi/worktrees/related_worktrees.dart';
 /// when it refreshes, so the rest wait behind their line.
 const _shown = 5;
 
-/// The panel's Worktrees widget: the chat's related worktrees (ADR 0081).
-/// Those still there are its list; those gone are folded under one line
-/// ([goneLine]), closed, so none reads as still there. A click on a row
-/// opens the Changes tab on it, through [onChanges]. Null (no widget) when
-/// the chat has none but the one it was moved into.
+/// The panel's Worktrees widget: the chat's related worktrees (ADR 0081),
+/// as the Changes menu lists them ([ChatState.relatedListed]): a removed
+/// one isn't listed, but for the one Changes shows until another is
+/// picked. A click on a row opens the Changes tab on it, through
+/// [onChanges]. Null (no widget) when it lists none.
 PanelWidget? worktreesWidget(
   ChatState chat, {
   required VoidCallback onChanges,
 }) {
-  final list = chat.relatedElsewhere;
+  final list = chat.relatedListed;
   if (list.isEmpty) return null;
   // Those running before the loaded page too: a run's item can be far
   // back while it still runs.
@@ -36,73 +36,43 @@ PanelWidget? worktreesWidget(
   // A run's latest Workflow item: a resumed run's state is on its
   // latest, the call that has its worktree maybe not loaded.
   final runs = {for (final it in workflowsOf(items)) it.workflow.runId: it};
-  Widget row(RelatedWorktree w) => _WorktreeRow(
-    chat,
-    w,
-    w.runId.isEmpty ? subs[w.callId] : runs[w.runId],
-    onChanges,
-    key: ValueKey(
-      chat.related.keyOf(w)!,
-    ), // of the list; a path can have several
-  );
-  final there = [
+  final rows = [
     for (final w in list)
-      if (w.state == 'present') row(w),
+      _WorktreeRow(
+        chat,
+        w,
+        w.runId.isEmpty ? subs[w.callId] : runs[w.runId],
+        onChanges,
+        key: ValueKey(
+          chat.related.keyOf(w)!,
+        ), // of the list; a path can have several
+      ),
   ];
-  final gone = list.where((w) => w.state != 'present').toList();
   return PanelWidget(
     title: 'Worktrees',
     summary: Builder(
       builder: (context) {
         final theme = NushiTheme.of(context);
         return Text(
-          [
-            if (there.isNotEmpty) '${there.length}',
-            if (gone.isNotEmpty) '${gone.length} removed',
-          ].join(', '),
+          '${rows.length}',
           style: theme.ui(theme.t.textMuted, size: 12),
         );
       },
     ),
     rows: [
-      for (final r in there.take(_shown)) (null, r),
-      if (there.length > _shown)
+      for (final r in rows.take(_shown)) (null, r),
+      if (rows.length > _shown)
         (
           null,
           MoreRows(
-            '${there.length - _shown} more',
-            there.skip(_shown).toList(),
+            '${rows.length - _shown} more',
+            rows.skip(_shown).toList(),
             open: false,
             key: const ValueKey('more'),
           ),
         ),
-      if (gone.isNotEmpty)
-        (
-          null,
-          MoreRows(
-            goneLine(gone),
-            [for (final w in gone) row(w)],
-            open: false,
-            key: const ValueKey('gone'),
-          ),
-        ),
     ],
   );
-}
-
-/// The line the gone worktrees fold under: how many, and how many of them
-/// were merged ("2 removed", "3 removed, 2 merged", "2 removed, both
-/// merged").
-String goneLine(List<RelatedWorktree> gone) {
-  final n = gone.length;
-  final merged = gone.where((w) => w.merged || w.pullMerged).length;
-  return switch (merged) {
-    0 => '$n removed',
-    _ when merged < n => '$n removed, $merged merged',
-    _ when n == 1 => '1 removed, merged',
-    _ when n == 2 => '2 removed, both merged',
-    _ => '$n removed, all merged',
-  };
 }
 
 /// A related worktree: its branch and its subagent's or workflow's mark,

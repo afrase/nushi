@@ -624,6 +624,15 @@ void main() {
       await tester.pump();
     }
 
+    // Shows the record on [branch] in Changes, as a pick does: a removed
+    // one is a row only while shown (ADR 0081's amendment of 2026-12-11).
+    void show(String branch) {
+      final related = chatState.related;
+      related.pick(
+        related.keyOf(related.list.firstWhere((w) => w.branch == branch)),
+      );
+    }
+
     testWidgets('none without related worktrees', (tester) async {
       await setUpChat(tester);
       expect(worktreesWidget(chatState, onChanges: () {}), isNull);
@@ -664,17 +673,19 @@ void main() {
         isTrue,
       );
       expect(
-        find.descendant(of: row('b'), matching: find.byType(TaskMark)),
-        findsNothing,
-      );
-      expect(
         find.text('+12 −3, 4 files, 2 ahead', findRichText: true),
         findsOne,
       );
-      // How each ended: nothing while it's there; the gone one folded.
+      // How each ended: nothing while it's there; the gone one isn't
+      // listed, but while Changes shows it.
       expect(find.text('b'), findsNothing);
-      await tester.tap(find.text('1 removed'));
-      await tester.pump();
+      expect(find.textContaining('removed'), findsNothing);
+      show('b');
+      await showWidget(tester, onOpen: () => opened++);
+      expect(
+        find.descendant(of: row('b'), matching: find.byType(TaskMark)),
+        findsNothing,
+      );
       expect(
         find.descendant(of: row('b'), matching: find.text('Removed')),
         findsOne,
@@ -698,13 +709,18 @@ void main() {
         _worktree('squashed', state: 'removed', pullMerged: true),
         _worktree('merged', state: 'removed', merged: true),
       ]);
-      await showWidget(tester);
-      await tester.tap(find.text('3 removed, 2 merged'));
-      await tester.pump();
-      // The ends.
-      expect(find.text('Merged, removed'), findsNWidgets(2));
-      expect(find.text('Removed'), findsOne);
-      expect(find.text('Merged'), findsNothing);
+      // The ends, each gone one's while Changes shows it.
+      for (final (branch, end) in [
+        ('dropped', 'Removed'),
+        ('squashed', 'Merged, removed'),
+        ('merged', 'Merged, removed'),
+      ]) {
+        show(branch);
+        await showWidget(tester);
+        expect(find.text(branch), findsOne);
+        expect(find.text(end), findsOne, reason: branch);
+        expect(find.text('Merged'), findsNothing);
+      }
       await closeView(tester, daemon);
     });
 
@@ -819,6 +835,9 @@ void main() {
       await setUpChat(tester);
       fake.answer = byRecord;
       chatState.related.take([old, made]);
+      // The removed one is a row while Changes shows it.
+      final related = chatState.related..pick(chatState.related.keyOf(old));
+      expect(related.picked?.branch, 'first-try');
       final w = worktreesWidget(chatState, onChanges: () {})!;
       await tester.pumpWidget(
         themed(
@@ -828,10 +847,7 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
-      await tester.pump();
-      await tester.tap(find.text('1 removed'));
-      await tester.pumpAndSettle(); // they open
+      await tester.pumpAndSettle();
       Finder row(String name) =>
           find.ancestor(of: find.text(name), matching: find.byType(Tap));
       expect(

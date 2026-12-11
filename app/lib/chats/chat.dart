@@ -162,6 +162,17 @@ class ChatState extends ChangeNotifier {
       if (w.path != folder && w.path != worktree?.path) w,
   ];
 
+  /// Its related worktrees as the Changes menu and the Worktrees widget
+  /// list them: those there, newest first, but the one it runs in itself.
+  /// A removed one isn't listed, but for the one shown in Changes, which
+  /// stays until another is picked (ADR 0081's amendment of 2026-12-11).
+  List<RelatedWorktree> get relatedListed => [
+    for (final w in relatedElsewhere)
+      if (w.state == 'present' ||
+          (related.shown != null && related.keyOf(w) == related.shown))
+        w,
+  ];
+
   /// What a list shows of it, which tells its listeners only when that
   /// changes, not as text streams in ([ChatLook]).
   late final look = ChatLook(this);
