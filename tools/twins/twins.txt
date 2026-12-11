@@ -45,9 +45,10 @@ bridge-end: when a bridge's program dies the turn ends and the bridge ends or re
   freehand: internal/freehand/child.go stopGrace bridge.watch bridge.closeChild bridge.quit
 
 move-copy: a move's copy of a session is checked to be in the new folder before the chat takes it, and a failed move deletes only the copy it can show is its own, never the original
-  seen: f6b6acc0e and 6d54845e8 fixed Pi's move leaving a copy behind and taking the original by its spelling (the review of Pi's move); omp's move came after with the same rule
+  seen: f6b6acc0e and 6d54845e8 fixed Pi's move leaving a copy behind and taking the original by its spelling (the review of Pi's move); omp's and opencode's moves came after with the same rule
   pi: internal/pi/move.go bridge.move copied Dirs.dropCopies sameFile
   omp: internal/omp/move.go Mover.MoveSession fork.ours fork.in fork.drop sessionFiles dropNew
+  opencode: internal/opencode/move.go Mover.MoveSession remove
 
 bridge-reopen: a session whose program died while another session stays open is kept, and its next prompt opens it again on a new program; with nothing saved the bridge ends
   seen: 54966e4e9 gave Pi's bridge it on 2026-11-23 and Ante's got it only on 2026-12-08 (2026-12-08 review, item 1)

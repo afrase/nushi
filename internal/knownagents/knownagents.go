@@ -125,7 +125,7 @@ func All(projects string) []Agent {
 			Skills: ompskills.OMP{}, Trust: omptrust.Trust{},
 		},
 		{
-			Harness: opencode.Harness{}, Local: opencode.Harness{},
+			Harness: opencode.Harness{}, Local: opencode.Local{},
 			Agent:  agents.Agent{CLI: opencode.CLI, Min: opencode.Min, Tested: opencode.Tested},
 			Skills: opencodeskills.OpenCode{}, Trust: opencodetrust.Trust{},
 		},

@@ -71,6 +71,7 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 - Background commands aren't listed, and they end when the chat goes to sleep ([ADR 0032](adr/0032-idle-chats-sleep.md)) or its agent stops.
 - An opencode chat gets Nushi's tools (`show`, the previews, Jira's, reading other chats) and calls them from a script in its `execute` tool, asking nothing: a page it shows opens, and another chat it reads goes to its model's provider, unasked ([MCP servers and skills](mcp-and-skills.md)).
 - An opencode chat resumes in a terminal with `opencode --session <session id>`. Delete deletes its session, as opencode does. New chat's Sessions list also holds its subagents' sessions, which opencode doesn't mark.
+- An opencode chat with messages moves to another folder, a worktree of the same repository included, with opencode 2.4.5 or newer: your opencode forks its session and moves the fork there, and the original stays in the old folder with its subagents' sessions. The moved chat's cost in opencode starts again at 0.
 
 ### Pi
 

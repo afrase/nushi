@@ -46,8 +46,11 @@ type Harness struct{}
 // 0068's amendment of 2026-12-08, docs/facts/opencode.md).
 //
 // The rest is as opencode is: it takes no lock on a session and refuses
-// nobody (no OneWriter), reopens one only from the session's own folder
-// (no Moves), and its session/delete deletes.
+// nobody (no OneWriter), and its session/delete deletes. It reopens a
+// session only from a folder of the session's own project, and its
+// session/fork forks in place, so a fork "into" another worktree of the
+// same repository would run in the old checkout: never Moves, which would
+// fork through it. A chat moves by Local's Mover instead (move.go).
 func (Harness) Info() model.HarnessInfo {
 	return model.HarnessInfo{
 		Name: "opencode", Title: "OpenCode", Resume: "opencode --session",

@@ -147,6 +147,9 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if holds := n == "ante"; info.CacheInInput != holds {
 			t.Errorf("%s: CacheInInput %v, want %v", n, info.CacheInInput, holds)
 		}
+		// opencode moves by its Local's mover alone: its ACP fork forks in
+		// place, so Moves would run a chat moved into another worktree of
+		// its repository in the old checkout (docs/facts/opencode.md).
 		if moves := n == "claude" || n == "codex" || n == "omp" || n == "pi" || n == "pig"; info.Moves != moves {
 			t.Errorf("%s: Moves %v, want %v (ADR 0014)", n, info.Moves, moves)
 		}
@@ -215,7 +218,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 		"codex":       {[]string{"Forker", "GoneReader", "ReadOnly", "ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionSearcher"}},
 		"ante":        {[]string{"ContextAsker", "Forker", "Subagents", "ToolReader", "UsageReader"}, []string{"MessageDater", "OpenFinder"}},
 		"omp":         {[]string{"ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionMover"}},
-		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, nil},
+		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, []string{"SessionMover"}},
 		"pi":          {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"freehand":    {[]string{"GoneReader"}, nil},

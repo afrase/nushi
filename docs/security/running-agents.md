@@ -165,6 +165,17 @@ An oh-my-pi chat with messages moves by forking its session into the new folder.
 - **Not covered:** a fork of the same session that another omp (a terminal's) writes while the move's one-shot runs, and the move then fails, is deleted with the move's own; the window is the one-shot's second or two. The sessions folder looked in is the agent folder's (`PI_CODING_AGENT_DIR`, else `~/.omp/agent`), as Nushi reads it elsewhere; one omp keeps somewhere else isn't.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 (oh-my-pi), `internal/omp/move.go`, [oh-my-pi facts](../facts/omp.md#moving-a-session).
 
+### Moving an OpenCode chat
+
+An OpenCode chat with messages moves by a fork of its session that opencode itself moves to the new folder. Nushi runs your own `opencode` CLI for it, then opens the fork with `session/resume` from the new folder. It never uses opencode's ACP `session/fork` for a move: that forks in place, and from another worktree of the same repository the fork would run in the old checkout.
+
+- **Runs:** `opencode --version`, then `opencode --standalone api` with `session.get` (the original, for its title), `session.fork`, `session.move` (`{"directory": "<new folder>"}`, JSON-encoded), `session.get` (the fork) and `session.update` (the original's title on the fork), each in the daemon's folder with the chat's environment, in a process group of its own killed when the call ends or after a minute. `--standalone` gives each call a private server on 127.0.0.1 that ends with it; opencode's background service is never used. The session id is checked to be opencode's (`ses_` and letters and digits) before it goes on a command line. No model is called.
+- **Reads:** only what those calls print: the version, and each session's id, title and folder. Never `opencode.db`.
+- **Writes:** opencode adds the fork to its own store and moves it there; the original isn't touched. `session.move` loads the new folder's opencode config and plugins, as a new chat there would. When a step after the fork fails, or the fork isn't in the new folder after the move, or it won't resume, Nushi removes the fork with `session.remove`, by the id opencode gave it and never another; a removal that fails is logged and said in the move's error.
+- **Limits:** below opencode 2.4.5 the move is refused before anything is made, saying the version it needs: 2.4.3 and 2.4.4 only queue a move, which would take the fork to the new folder whenever it next ran, from any folder. A version that can't be read goes on, and the check of the fork's folder refuses such a move.
+- **Not covered:** a fork whose removal failed stays in opencode's list; on 2.4.3 or 2.4.4 with its move pending.
+- **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 (OpenCode), `internal/opencode/move.go`, [OpenCode facts](../facts/opencode.md#moving-a-session-opencode-251-and-243-seen-2026-12-11).
+
 ## Claude's Go agent
 
 ### Claude's ACP agent and its process
@@ -403,9 +414,9 @@ Nushi runs your `opencode acp`, 2.0.0 or newer, found and started as every agent
   - So stopping the agent ends its background commands, a chat going to sleep included.
   - Nushi neither lists them nor stops one alone.
 - **Reads:** never opencode's store: `opencode.db` in its data folder, which holds every session and its sign-ins.
-  - Its sessions are listed, loaded, forked and deleted only by asking a running opencode.
+  - Its sessions are listed, loaded, forked and deleted only by asking a running opencode, and moved only through its CLI (Moving an OpenCode chat, above).
   - Delete deletes one for good.
-- **Writes:** the chat's tools key goes in the `session/new` or `session/load` request over opencode's input.
+- **Writes:** the chat's tools key goes in the `session/new`, `session/load` or `session/resume` request over opencode's input.
 - **Limits:** the key ends only in the env of `nushid tools-mcp`, a child of `opencode serve`. No file of opencode's holds it (seen with 2.4.3).
 - **Sends:** Nushi's MCP server, so Nushi's tools, on every session it opens ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
   - opencode calls them from a script in its `execute` tool, and asks nothing; where your rules ask, the ask is for the whole script, never naming the tool.
