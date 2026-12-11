@@ -38,6 +38,7 @@ What the code depends on (`internal/omp*`), from driving `omp --mode acp` and it
 
 **Background commands (2026-10-29; read in oh-my-pi 18.12.6's source, not run)**
 - Bash with `async: true`, or any after 60 s, runs on as a job; omp stops one through `proc://<id>/kill`. Its shell is built into the omp process, so the programs are omp's direct children with no shell between, and their process group isn't known: a group kill could be omp's own. The call stays `in_progress` until the job ends. Nushi has no background row or Stop for omp.
+- Seen with omp 19.4.1 over ACP on 2026-12-11 (raw ACP, throwaway `HOME`, `tools/fakemodel`; `CALL bash {"command":"sleep 40; …","async":true}`): the call goes `completed` with `[backgrounded as bg_1, killed at 300s total; result arrives as follow-up; never poll]` and `details.async.state: "running"`, then back to `in_progress` with the job's output, and `completed` once it ends. **`session/prompt` doesn't answer until the job has ended and the model has answered its result** (40 s here), so the turn stays open, and a chat's Move, rewind and sleep wait as for any turn. A `session/cancel` while the job runs ends the turn at once (`cancelled`) and the job runs on: its file was written 12 s later, with no update after the cancel, not even the call's end, and no turn of omp's own. omp ending (its input closed) ends the job with it. So a job left by a Stop is seen by nothing in Nushi, and whatever stops the chat's agent (a Move, sleep, the update restart) ends it.
 
 ## Moving a session
 
