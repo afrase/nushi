@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	acp "github.com/afrase/acp-go/unstable"
+
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 	"github.com/afrase/nushi/internal/transcripts"
@@ -199,5 +201,59 @@ func TestASideChatAskedForThatCantComeBack(t *testing.T) {
 	archived := slices.ContainsFunc(records(svc), func(r model.ChatRecord) bool { return r.SessionID == side.id && r.Archived })
 	if !archived {
 		t.Error("the side chat that couldn't come back isn't archived")
+	}
+}
+
+// The daemon stopping again while the kept side chat loads keeps it as it
+// was kept, its picks too, not archived as one that can't come back: the
+// next start brings it back with its conversation.
+func TestASideChatLoadingAsTheDaemonStopsStaysKept(t *testing.T) {
+	svc, agent, c, side := keptSide(t, true)
+	svc.Close()
+	svc2 := restartedAt(t, agent, svc, c.id, time.Minute)
+	agent.mu.Lock()
+	agent.loadGate, agent.entered = make(chan struct{}), make(chan string, 8)
+	gate, entered := agent.loadGate, agent.entered
+	agent.mu.Unlock()
+	shows(t, svc2, c.id)
+	<-entered
+	gate <- struct{}{} // the chat's own load
+	<-entered          // the side chat's waits
+	svc2.Close()
+
+	var saved *model.ChatRecord
+	for _, r := range records(svc2) {
+		switch {
+		case r.ID == c.id:
+			saved = &r
+		case r.SessionID == side.id:
+			t.Errorf("the side chat is a chat of its own: %+v", r)
+		}
+	}
+	if saved == nil {
+		t.Fatal("the chat isn't in the store")
+	}
+	if k := saved.Side; k == nil || k.SessionID != side.id || k.Empty || slices.Contains(saved.Throwaway, side.id) {
+		t.Fatalf("the record doesn't keep the side chat: %+v, throwaway %v", k, saved.Throwaway)
+	}
+	if want := map[string]string{"model": "sonnet"}; !maps.Equal(saved.SidePicks, want) {
+		t.Errorf("the side chat kept picks %v, want %v", saved.SidePicks, want)
+	}
+	agent.mu.Lock()
+	agent.loadGate, agent.entered = nil, nil
+	deleted := slices.Clone(agent.deleted)
+	agent.mu.Unlock()
+	if slices.Contains(deleted, acp.SessionID(side.id)) {
+		t.Error("the side chat's session was deleted from the agent's history")
+	}
+
+	svc3 := restartedAt(t, agent, svc2, c.id, time.Minute)
+	shows(t, svc3, c.id)
+	back := shownSide(t, svc3, svc3.opened(c.id))
+	if back == nil || back.id != side.id {
+		t.Fatalf("the side chat isn't back: %v", back)
+	}
+	if got := texts(back); !slices.Equal(got, []string{"user:Why four each?"}) {
+		t.Errorf("the side chat shows %q, want its own part", got)
 	}
 }

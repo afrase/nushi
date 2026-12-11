@@ -76,9 +76,11 @@ func unkept(r *model.ChatRecord, ids []string) {
 }
 
 // sidesLeft is dropSides' end: sides went with the chat's agent, ids their
-// sessions, for discard. As the daemon stops, the kept one stays kept,
-// as it is now, and isn't discarded; otherwise it goes back to Throwaway
-// (an open one or one closed by sideIdle) and is discarded with them.
+// sessions, for discard. As the daemon stops, the kept one stays kept, as
+// it is now (as it was kept while it still loads: its mode, picks and fork
+// point aren't on it yet), and isn't discarded; otherwise it goes back to
+// Throwaway (an open one or one closed by sideIdle) and is discarded with
+// them.
 func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -89,7 +91,7 @@ func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 	id := k.SessionID
 	if s.ending() {
 		for _, side := range sides {
-			if side.id == id {
+			if side.id == id && !side.isRestoring() {
 				c.noteSideLocked(side, true)
 			}
 		}
@@ -154,6 +156,15 @@ func (s *Service) sideIdle(id string) {
 	}
 }
 
+// isRestoring is whether c, a kept side chat brought back, isn't yet on
+// its mode and picks (loadSide): its chat's record keeps it as it was kept
+// until then.
+func (c *chat) isRestoring() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.restoring
+}
+
 // sideShownLocked is the chat's kept side chat's id while it's open and
 // set up, for the chat's status; "".
 func (c *chat) sideShownLocked() string {
@@ -183,7 +194,7 @@ func (s *Service) sideBackLocked(p *chat) {
 	side := s.newChat(p.kind)
 	side.id, side.sid, side.agent, side.parent, side.lastItem = k.SessionID, k.SessionID, p.agent, p, p.lastItem
 	side.base = slices.Clone(p.items[:baseLen(p.items, k.ForkedAt)])
-	side.canImage, side.copies, side.reapplying, side.replaying = p.canImage, nil, true, true
+	side.canImage, side.copies, side.reapplying, side.replaying, side.restoring = p.canImage, nil, true, true, true
 	side.record = model.ChatRecord{ID: side.id, SessionID: side.sid, Agent: p.kind.Name, Folder: p.record.Folder, Title: "Side chat", Created: time.Now(), HasMessages: !k.Empty}
 	side.costFrom, side.project = p.id, p.record.ProjectFolder()
 	side.commands = slices.Clone(p.commands)
@@ -272,7 +283,7 @@ func ownPart(base, replayed []model.Item) []model.Item {
 // replay going to the side chat, then puts back its mode and picks and
 // tells the apps. A load that fails ends it as its × does (ArchiveSide):
 // archived when it may have messages, saying so in the chat, else closed,
-// its session back in Throwaway.
+// its session back in Throwaway. One the daemon's stop ends stays kept.
 //
 //nolint:contextcheck // runs on the service's life, as a chat's reopen does
 func (s *Service) loadSide(p, side *chat, k model.KeptSide, picks map[string]string) {
@@ -296,7 +307,10 @@ func (s *Service) loadSide(p, side *chat, k model.KeptSide, picks map[string]str
 		side.record.HasMessages = side.record.HasMessages || slices.ContainsFunc(side.items, func(it model.Item) bool { return it.Kind == model.UserMessage })
 	}
 	side.mu.Unlock()
-	if err != nil {
+	switch {
+	case err != nil && s.ending(): // Close ended the load: kept for the next start (sidesLeft)
+		return
+	case err != nil:
 		s.sideNotBack(p, side, err)
 		return
 	}
@@ -305,7 +319,7 @@ func (s *Service) loadSide(p, side *chat, k model.KeptSide, picks map[string]str
 	}
 	side.mu.Lock()
 	side.saveLocked(side.modeLocked)
-	side.publish = s.publish
+	side.publish, side.restoring = s.publish, false
 	side.mu.Unlock()
 	p.mu.Lock()
 	defer p.mu.Unlock()
