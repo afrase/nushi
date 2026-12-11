@@ -23,6 +23,12 @@ import 'harness.dart';
 final String _base = 'b' * 40;
 final String _head = 'c' * 40;
 
+/// The bar's Changed, its long words or, beside Move chat here in a bar
+/// that's short of room, its short ones.
+Finder get _changedLine => find.byWidgetPredicate(
+  (w) => w is Text && (w.data == 'Changed: Reload' || w.data == 'Changed'),
+);
+
 RelatedWorktree _worktree(
   String name, {
   String state = 'present',
@@ -359,7 +365,7 @@ void main() {
       chatState.related.take([a]);
       await showChanges(tester);
       await pickFromMenu(tester, 'a');
-      expect(find.text('Changed: Reload'), findsNothing);
+      expect(_changedLine, findsNothing);
       fake.calls.clear();
       counted[a.path] = RelatedWorktreeStats(path: a.path, files: 9, added: 9);
       chatState
@@ -370,12 +376,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(_calls<GetDiffRequest>(fake), isEmpty);
       expect(_calls<GetRelatedWorktreeStatsRequest>(fake), hasLength(1));
-      expect(find.text('Changed: Reload'), findsOne);
+      expect(_changedLine, findsOne);
       expect(find.text('in_worktree.txt  +1', findRichText: true), findsOne);
       await tester.tap(find.byTooltip('Reload'));
       await tester.pumpAndSettle();
       expect(_calls<GetDiffRequest>(fake), hasLength(1));
-      expect(find.text('Changed: Reload'), findsNothing);
+      expect(_changedLine, findsNothing);
       await closeView(tester, daemon);
     });
 
@@ -388,7 +394,7 @@ void main() {
       chatState.related.take([_worktree('a', state: 'removed')]);
       await tester.pumpAndSettle();
       expect(_calls<GetDiffRequest>(fake), isEmpty);
-      expect(find.text('Changed: Reload'), findsOne);
+      expect(_changedLine, findsOne);
       await closeView(tester, daemon);
     });
 
@@ -405,7 +411,7 @@ void main() {
       expect(_calls<GetDiffRequest>(fake), isEmpty);
       expect(find.byType(CommitBox), findsNothing);
       expect(find.text('Show its changes'), findsNothing);
-      expect(find.text('Changed: Reload'), findsNothing);
+      expect(_changedLine, findsNothing);
       expect(find.text('in_worktree.txt  +1', findRichText: true), findsOne);
       await closeView(tester, daemon);
     });
@@ -422,7 +428,7 @@ void main() {
       chatState.related.take([_worktree('a', head: 'd' * 40)]);
       await showChanges(tester);
       expect(_calls<GetDiffRequest>(fake), isEmpty);
-      expect(find.text('Changed: Reload'), findsOne);
+      expect(_changedLine, findsOne);
       expect(find.text('in_worktree.txt  +1', findRichText: true), findsOne);
       await closeView(tester, daemon);
     });

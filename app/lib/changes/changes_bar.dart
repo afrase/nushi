@@ -142,7 +142,7 @@ class ChangesBar extends StatelessWidget {
       builder: (context, _) => LayoutBuilder(
         builder: (context, box) {
           final unsent = unsentComments(chat.id).length;
-          final menu = related.list.isNotEmpty;
+          final menu = chat.relatedElsewhere.isNotEmpty;
           // With a side chat, Send to agent has a ▾ (send_where.dart).
           final split = unsent > 0 && chat.side.value != null;
           final needs = _needs(

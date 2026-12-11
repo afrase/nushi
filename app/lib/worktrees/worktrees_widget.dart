@@ -22,12 +22,12 @@ const _shown = 5;
 /// Those still there are its list; those gone are folded under one line
 /// ([goneLine]), closed, so none reads as still there. A click on a row
 /// opens the Changes tab on it, through [onChanges]. Null (no widget) when
-/// the chat has none.
+/// the chat has none but the one it was moved into.
 PanelWidget? worktreesWidget(
   ChatState chat, {
   required VoidCallback onChanges,
 }) {
-  final list = chat.related.ordered;
+  final list = chat.relatedElsewhere;
   if (list.isEmpty) return null;
   // Those running before the loaded page too: a run's item can be far
   // back while it still runs.

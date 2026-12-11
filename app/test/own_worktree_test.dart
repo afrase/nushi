@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/commit_box.dart';
+import 'package:nushi/changes/move_chat_here.dart';
+import 'package:nushi/changes/push_button.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/details_panel.dart';
 import 'package:nushi/chats/panel_widgets.dart';
@@ -184,7 +186,8 @@ void main() {
   }, variant: onMac);
 
   testWidgets("Changes' menu has it, and it reads there, with no staging or "
-      'commit, and nothing offers to move the chat there', (tester) async {
+      "commit; Move chat here in Push's place offers to move the chat there "
+      "(ADR 0150's amendment of 2026-12-11)", (tester) async {
     final d = await _app(tester, [_subagent, _command()], [_docs, _own]);
     final chat = d.chats['c']!;
     chat.tab.value = ChatTab.changes;
@@ -197,7 +200,8 @@ void main() {
     expect(chat.related.shown, _own.path);
     expect(find.byType(CommitBox), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
-    expect(find.textContaining('Move'), findsNothing);
+    expect(find.byType(MoveChatHere), findsOne);
+    expect(find.byType(PushButton), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 

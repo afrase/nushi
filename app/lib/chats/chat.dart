@@ -927,6 +927,9 @@ class ChatState extends ChangeNotifier {
       for (final p in olderWritten) relativeIn(to, absoluteIn(folder, p)),
     ];
     folder = to;
+    // Changes shows the chat's folder again: a worktree it showed read only
+    // may be the folder now (ADR 0150's amendment of 2026-12-11).
+    related.pick(null);
     notifyListeners();
   }
 

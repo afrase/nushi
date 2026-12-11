@@ -87,7 +87,8 @@ class WorktreeMenu extends StatelessWidget {
             onPick: () => related.pick(null),
           ),
           const MenuEntry.heading('Related worktrees'),
-          for (final w in related.ordered)
+          // Not the one the chat runs in: it's the chat's folder now.
+          for (final w in chat.relatedElsewhere)
             if (related.keyOf(w) case final key?) // each is: of the list
               MenuEntry(
                 worktreeName(w),

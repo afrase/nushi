@@ -17,6 +17,7 @@ import 'package:nushi/changes/diff_keys.dart';
 import 'package:nushi/changes/diff_places.dart';
 import 'package:nushi/changes/file_tree.dart';
 import 'package:nushi/changes/hunk_stage.dart';
+import 'package:nushi/changes/move_chat_here.dart';
 import 'package:nushi/changes/push_button.dart';
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/changes/review_elsewhere.dart';
@@ -606,7 +607,22 @@ class _ChangesViewState extends State<ChangesView> {
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
-                  child: at(3, CommitsElsewhereNote(chat, elsewhere)),
+                  child: at(
+                    3,
+                    CommitsElsewhereNote(
+                      chat,
+                      elsewhere,
+                      actions: [
+                        if (offersMoveHere(chat, daemon))
+                          MoveChatHere(
+                            chat,
+                            daemon,
+                            elsewhere.first,
+                            icon: false,
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1165,8 +1181,11 @@ class _ChangesViewState extends State<ChangesView> {
     final files = _error == null && !_stale && !unread
         ? _files
         : const <FileChange>[];
-    // The chat's own branch: never a related worktree's (ADR 0081).
+    // The chat's own branch: never a related worktree's (ADR 0081). A
+    // related worktree shown read only offers the move there in its place
+    // (ADR 0150's amendment of 2026-12-11).
     final status = span?.status;
+    final shown = related.picked;
     return ChangesBar(
       chat: chat,
       scopes: scopes,
@@ -1176,7 +1195,10 @@ class _ChangesViewState extends State<ChangesView> {
       behind: _behind,
       reloading: _reloading,
       onAgain: _again,
-      push: status != null && status.git && !_readOnly
+      push: shown != null && offersMoveHere(chat, daemon)
+          ? ({required short, required bare}) =>
+                MoveChatHere(chat, daemon, shown, short: short, bare: bare)
+          : status != null && status.git && !_readOnly
           ? ({required short, required bare}) => PushButton(
               status: status,
               onPush: _push,
