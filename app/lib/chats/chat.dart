@@ -153,6 +153,15 @@ class ChatState extends ChangeNotifier {
   /// The worktrees its subagents work in (ADR 0081).
   late final related = RelatedWorktrees(id);
 
+  /// Its related worktrees as listed ([RelatedWorktrees.ordered]), but the
+  /// one it runs in itself: one it was moved into stays in the daemon's
+  /// list, and shows again if it moves away (ADR 0150's amendment of
+  /// 2026-12-11).
+  List<RelatedWorktree> get relatedElsewhere => [
+    for (final w in related.ordered)
+      if (w.path != folder && w.path != worktree?.path) w,
+  ];
+
   /// What a list shows of it, which tells its listeners only when that
   /// changes, not as text streams in ([ChatLook]).
   late final look = ChatLook(this);

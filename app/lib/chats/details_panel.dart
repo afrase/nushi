@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:nushi/agents/mcp/mcp_widget.dart';
 import 'package:nushi/changes/changes_span.dart';
 import 'package:nushi/changes/chat_changes.dart';
+import 'package:nushi/changes/commits_elsewhere.dart';
 import 'package:nushi/chats/artifacts_widget.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart';
@@ -24,6 +25,7 @@ import 'package:nushi/text/clock.dart';
 import 'package:nushi/text/line_counts.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/usage/usage.dart';
+import 'package:nushi/worktrees/related_worktrees.dart';
 import 'package:nushi/worktrees/worktree.dart';
 import 'package:nushi/worktrees/worktrees_widget.dart';
 
@@ -527,13 +529,43 @@ class _ChatDetailsState extends State<_ChatDetails> {
               )
             else ...[
               (scope.label, lines!),
-              if (commits)
-                (
-                  'Number',
-                  spanCommits.isEmpty ? 'None' : '${spanCommits.length}',
-                )
-              else
-                ('Files', status.files == 0 ? 'None' : '${status.files}'),
+              // Where the chat's commits are, when its folder has none,
+              // easing in under the count (commits_elsewhere.dart).
+              (
+                null,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (commits)
+                      PanelRow(
+                        'Number',
+                        spanCommits.isEmpty ? 'None' : '${spanCommits.length}',
+                      )
+                    else
+                      PanelRow(
+                        'Files',
+                        status.files == 0 ? 'None' : '${status.files}',
+                      ),
+                    EaseSize(
+                      child: switch (commitsShownElsewhere(
+                        chat,
+                        span,
+                        empty: commits
+                            ? spanCommits.isEmpty
+                            : status.files == 0,
+                      )) {
+                        [final newest, ...] => Padding(
+                          padding: const EdgeInsets.only(
+                            top: 2 * PanelType.rowGap,
+                          ),
+                          child: PanelRow('Commits in', worktreeName(newest)),
+                        ),
+                        _ => const SizedBox(width: double.infinity),
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ],
           ],
         ),

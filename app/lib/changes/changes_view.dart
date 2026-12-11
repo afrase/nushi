@@ -10,6 +10,7 @@ import 'package:nushi/changes/changes_span.dart';
 import 'package:nushi/changes/chat_changes.dart';
 import 'package:nushi/changes/commit_box.dart';
 import 'package:nushi/changes/commits.dart';
+import 'package:nushi/changes/commits_elsewhere.dart';
 import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/changes/diff_find.dart';
 import 'package:nushi/changes/diff_keys.dart';
@@ -586,6 +587,33 @@ class _ChangesViewState extends State<ChangesView> {
     // diff (its Stage buttons and comments), the commit box, the find bar.
     Widget at(double order, Widget child) =>
         FocusTraversalOrder(order: NumericFocusOrder(order), child: child);
+    // The chat's folder has nothing, and its agent's commits are in a
+    // worktree of its own: said where the diff would be. What shows decides,
+    // so a reload doesn't flash the list between.
+    final elsewhere = commitsShownElsewhere(
+      chat,
+      _span,
+      empty: !_readOnly && (commits ? _commits.isEmpty : _files.isEmpty),
+    );
+    if (elsewhere.isNotEmpty) {
+      return FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            at(1, _toolbar()),
+            at(2, _cardsWaiting()),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: at(3, CommitsElsewhereNote(chat, elsewhere)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final view = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

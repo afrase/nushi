@@ -195,27 +195,46 @@ class PanelWidget extends StatelessWidget {
                     ),
                     child: label == null
                         ? (v is String ? Text(v, style: muted) : v as Widget)
-                        : Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(label, style: theme.ui(t.textSecondary)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: v is String
-                                      ? Text(v, style: theme.ui(t.text))
-                                      : FlushMenus(child: v as Widget),
-                                ),
-                              ),
-                            ],
-                          ),
+                        : PanelRow(label, v),
                   ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// A widget's row of a quiet [label] on the left and its value on the
+/// right: [value] a String in `text`, else a widget (a menu's opener sits
+/// flush with the row). For a row made of two, as the Changes widget's last
+/// with the row that eases in under it.
+class PanelRow extends StatelessWidget {
+  const new(this.label, this.value, {super.key});
+
+  final String label;
+  final Object value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final v = value;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.ui(t.textSecondary)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: v is String
+                ? Text(v, style: theme.ui(t.text))
+                : FlushMenus(child: v as Widget),
+          ),
+        ),
+      ],
     );
   }
 }
