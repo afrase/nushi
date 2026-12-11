@@ -142,7 +142,9 @@ class ChangesBar extends StatelessWidget {
       builder: (context, _) => LayoutBuilder(
         builder: (context, box) {
           final unsent = unsentComments(chat.id).length;
-          final menu = chat.relatedElsewhere.isNotEmpty;
+          // Kept after a move into its only one, Chat's folder its one
+          // row: the bar doesn't shift, and it says what shows now.
+          final menu = related.list.isNotEmpty;
           // With a side chat, Send to agent has a ▾ (send_where.dart).
           final split = unsent > 0 && chat.side.value != null;
           final needs = _needs(

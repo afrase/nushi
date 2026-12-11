@@ -108,6 +108,15 @@ void main() {
     tester,
   ) async {
     final (fake, d) = await _open(tester, related: [followFeed]);
+    double scopes() => tester
+        .getRect(
+          find.descendant(
+            of: find.byType(ChangesBar),
+            matching: find.byWidgetPredicate((w) => w is Segmented),
+          ),
+        )
+        .left;
+    final at = scopes(); // beside the menu's Chat's folder
     await tester.tap(buttonLabeled('Show its changes'));
     await tester.pumpAndSettle();
     expect(_move(bar: true), findsOne);
@@ -127,10 +136,20 @@ void main() {
     // Its own branch's Push again, the agent's commits its own.
     expect(find.byType(PushButton), findsOne);
     expect(find.textContaining('page.go'), findsOne);
-    // The record of the folder it's in now is left out: no menu of one.
+    // The record of the folder it's in now is left out, and the menu
+    // stays where it was, reading the chat's folder: the bar doesn't shift.
     expect(c.relatedElsewhere, isEmpty);
     expect(label, findsNothing);
-    expect(find.text("Chat's folder"), findsNothing);
+    expect(find.text("Chat's folder"), findsOne);
+    expect(scopes(), at);
+    // Open, it holds that row alone. Elsewhere feed-pagination is the
+    // chat's branch now (Environment, the sidebar).
+    final named = find.text('feed-pagination').evaluate().length;
+    await tester.tap(find.text("Chat's folder"));
+    await tester.pumpAndSettle();
+    expect(find.text("Chat's folder"), findsNWidgets(2));
+    expect(find.text('Related worktrees'), findsNothing);
+    expect(find.text('feed-pagination'), findsNWidgets(named));
     await closeView(tester, d);
   }, variant: onMac);
 
