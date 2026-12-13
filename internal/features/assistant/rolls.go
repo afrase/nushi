@@ -125,14 +125,19 @@ func (s *Service) Tick(ctx context.Context, now time.Time) {
 // AGENTS.md aside and writes the new one.
 // restore puts the old one back, for a roll that failed: the old
 // session's next reopen would read the new file and get the latest talk
-// twice.
+// twice. The chats' roll seam carries no context, so its home check
+// runs on its own; the agent switch passes its own through prepareRoll.
 func (s *Service) PrepareRoll(chatID string) (restore func(), err error) {
+	return s.prepareRoll(context.Background(), chatID)
+}
+
+func (s *Service) prepareRoll(ctx context.Context, chatID string) (restore func(), err error) {
 	st := s.current()
 	if chatID != st.Chat {
 		return nil, fmt.Errorf("%s is not the assistant's chat", chatID)
 	}
 	if st.On {
-		s.checkHome(context.Background()) // a home gone is put back before anything is written to it
+		s.checkHome(ctx) // a home gone is put back before anything is written to it
 	}
 	// chat/ first, with every turn in it, so the new AGENTS.md's latest
 	// talk has them all: on the worker, after the turns' ends it holds.

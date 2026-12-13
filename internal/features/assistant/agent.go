@@ -65,7 +65,7 @@ func (s *Service) switchAgent(ctx context.Context, st state, agent string) error
 	case st.DreamInProgress:
 		return errSwitchDream
 	}
-	restore, err := s.PrepareRoll(st.Chat)
+	restore, err := s.prepareRoll(ctx, st.Chat)
 	if err != nil {
 		return err
 	}
