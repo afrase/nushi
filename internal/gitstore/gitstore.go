@@ -194,3 +194,10 @@ func throwawayHome() (home string, done func(), err error) {
 	}
 	return home, func() { _ = os.RemoveAll(home) }, nil
 }
+
+// answers says whether the git at path runs and tells its version.
+func answers(ctx context.Context, path string) bool {
+	cmd := exec.CommandContext(ctx, path, "--version")
+	procgroup.Bound(cmd)
+	return cmd.Run() == nil
+}

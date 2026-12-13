@@ -11,6 +11,7 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 Nushi keeps the assistant's home in a git store of its own, outside the home, so each change to its memory can be looked at and undone. The store's git runs with none of your git setup, so nothing of yours runs or signs there.
 
 - **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree `<data>/assistant/home`: `init` when the store opens, then `add --all`, `diff --cached --quiet`, `commit` and `rev-parse` for each commit.
+- **Runs:** before Turn on, a check that git can run: on a Mac whose git is `/usr/bin/git`, the stub that offers to install the Command Line Tools, `xcode-select -p` first, which opens no dialog; then `git --version`. With no git, nothing is written.
 - **Runs:** with these settings:
 
   ```
