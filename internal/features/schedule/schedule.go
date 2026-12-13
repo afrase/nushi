@@ -46,6 +46,9 @@ type Home interface {
 	Changed(ctx context.Context) error
 	// Write replaces schedules/<file> with data, under the home's lock.
 	Write(file string, data []byte) error
+	// Remove removes schedules/<file>, under the home's lock; one already
+	// gone is no error.
+	Remove(file string) error
 }
 
 // Chat is the assistant's chat (internal/features/chats).
@@ -72,17 +75,40 @@ type Dreamer interface {
 	Dream(ctx context.Context, today bool, updated func()) (string, error)
 }
 
+// Offers are the assistant's offers (internal/features/assistant): its
+// Offers switch, and the missed-run notice in its chat.
+type Offers interface {
+	// OffersOn says offers are on; off, no missed-run notice is posted.
+	OffersOn() bool
+	// AddRunOffer posts the missed-run notice of the schedule file named
+	// name in chatID, with text and Run now, in place of that file's
+	// earlier one.
+	AddRunOffer(chatID, file, name, text string) error
+}
+
+// Stopper stops a scheduled prompt's turn (internal/features/chats).
+type Stopper interface {
+	// StopRun stops chatID's turn only while it is the scheduled run of
+	// name due at due.
+	StopRun(ctx context.Context, chatID, name string, due time.Time) error
+}
+
 // dreamFile is the dream's schedule (ADR 0168): the one file run as a
 // dream rather than sent as a prompt.
 const dreamFile = "dream.md"
 
 // Service is the scheduler.
 type Service struct {
-	clock     Clock
-	home      Home
-	chat      Chat
-	dreamer   Dreamer
-	dir       string
+	clock   Clock
+	home    Home
+	chat    Chat
+	dreamer Dreamer
+	dir     string
+	// offers and stopper are given once the parts are wired (UseOffers,
+	// UseStopper), under mu: nil until then, as in tests that need
+	// neither.
+	offers    Offers
+	stopper   Stopper
 	keepAwake func(why string) (stop func())
 	publish   func(model.Event)
 
@@ -154,6 +180,20 @@ func New(c Clock, h Home, chat Chat, d Dreamer, dir string, keepAwake func(why s
 		files: map[string]entry{}, live: map[string]*run{},
 		refused: map[string]time.Time{}, claims: map[string]claim{}, held: map[string]time.Time{},
 	}
+}
+
+// UseOffers gives the scheduler the assistant's offers.
+func (s *Service) UseOffers(o Offers) {
+	s.mu.Lock()
+	s.offers = o
+	s.mu.Unlock()
+}
+
+// UseStopper gives the scheduler what stops a scheduled prompt's turn.
+func (s *Service) UseStopper(st Stopper) {
+	s.mu.Lock()
+	s.stopper = st
+	s.mu.Unlock()
 }
 
 // Start starts the ticks at the daemon's start, with the assistant on.

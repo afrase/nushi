@@ -115,6 +115,13 @@ func (h *fakeHome) Write(file string, data []byte) error {
 	return nil
 }
 
+func (h *fakeHome) Remove(file string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.files, file)
+	return nil
+}
+
 func (h *fakeHome) put(file, text string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
