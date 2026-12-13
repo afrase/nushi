@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:nushi/agents/agent_words.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/agents/mcp/mcp_home.dart';
 import 'package:nushi/agents/mcp/mcp_pairs.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/controls/folder_button.dart';
@@ -13,7 +14,8 @@ import 'package:nushi/theme/theme.dart';
 /// Opens the form that adds a server to [list]'s folder (for its agent),
 /// or edits [server] (its name and scope stay). The scopes offered, and
 /// SSE, are the agent's McpShape's: Ante's are only yours, and only
-/// Claude speaks SSE.
+/// Claude speaks SSE. In the assistant's home, those it can add in there,
+/// the home's own first and picked (McpHome.addScopes).
 Future<void> mcpForm(
   BuildContext context,
   McpServers list, {
@@ -38,7 +40,11 @@ class _Form extends StatefulWidget {
 
 class _FormState extends State<_Form> {
   late final _nameCtl = TextEditingController(text: widget.server?.name);
-  late String _scope = widget.server?.scope ?? 'user';
+  late String _scope =
+      widget.server?.scope ??
+      (widget.list.inHome
+          ? widget.list.addScopes.firstOrNull ?? 'user'
+          : 'user');
   String _transport = 'stdio';
   final _command = TextEditingController();
   final _args = TextEditingController(); // one per line
@@ -240,10 +246,12 @@ class _FormState extends State<_Form> {
       final c? => ' $c',
       null => '',
     };
+    final offered = list.addScopes;
     final where = switch (_scope) {
       _ when userOnly =>
         'Yours, in every folder: $title reads no project’s MCP servers, so '
             'there’s no other scope.$calls',
+      _ when list.inHome => list.groupOf(_scope).$2,
       'user' => 'Yours, in every folder.',
       'project' =>
         'In ${agentWords(list.agent).mcpProjectFile ?? 'the repository’s '
@@ -378,15 +386,15 @@ class _FormState extends State<_Form> {
             label('Scope'),
             Row(
               children: [
-                if (_editing || userOnly)
-                  Text(scopeOf(list.agent, _scope).$1, style: theme.ui(t.text))
+                if (_editing || userOnly || offered.length == 1)
+                  Text(list.groupOf(_scope).$1, style: theme.ui(t.text))
                 else
                   Segmented(
                     value: _scope,
                     onCard: true,
                     segments: [
-                      for (final scope in shape.scopes)
-                        (scope, scopeOf(list.agent, scope).$1),
+                      for (final scope in offered)
+                        (scope, list.groupOf(scope).$1),
                     ],
                     onChanged: (v) => setState(() => _scope = v),
                   ),

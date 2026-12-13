@@ -1,0 +1,90 @@
+import 'package:nushi/agents/agents.dart';
+import 'package:nushi/agents/mcp/mcp_servers.dart';
+import 'package:nushi/controls/controls.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/theme/theme.dart';
+
+// The assistant's home on the MCP page and in Today's card (ADR 0168,
+// ADR 0021's 2026-12-13 amendment). A project server there goes in the
+// home's own .mcp.json, which only the assistant's chat loads; what would
+// write the agent's own config for the home (a local server, the switch
+// that turns one of yours off for the home's project, a project server of
+// an agent that loads them only behind its own trust) isn't offered, as
+// the daemon refuses it.
+
+/// What the MCP page says under its path bar on the assistant's home.
+const homeLine =
+    'The assistant’s home. Servers in This assistant only reach only the '
+    'assistant; yours reach every chat.';
+
+/// What stands in a server's switch where the home can't have one.
+const homeNoSwitch = 'Turn it off in a terminal, or remove it.';
+
+/// The assistant's home's rules for a list of its servers.
+extension McpHome on McpServers {
+  /// Whether the list is the assistant's home's.
+  bool get inHome => daemon.isAssistantHome(folder);
+
+  /// The scopes a server can be added in here: the agent's, but in the
+  /// home no local one and no project one of an agent that loads them only
+  /// in a folder it trusts (no approval of its own), the home's own first.
+  List<String> get addScopes => !inHome
+      ? shape.scopes
+      : [
+          if (shape.scopes.contains('project') && shape.approval) 'project',
+          for (final s in shape.scopes)
+            if (s != 'project' && s != 'local') s,
+        ];
+
+  /// Whether the page has an empty group for [scope] here: in the home,
+  /// none for a scope it can't add in (a server already there still
+  /// shows, in its group).
+  bool offers(String scope) => !inHome || addScopes.contains(scope);
+
+  /// [scope]'s heading and what it means, in the home's words there.
+  (String, String) groupOf(String scope) => switch (scope) {
+    'project' when inHome => (
+      'This assistant only',
+      'The home’s .mcp.json: only the assistant’s chat loads it.',
+    ),
+    'user' when inHome => (
+      'Yours',
+      'In every folder: every chat loads it, the assistant’s too.',
+    ),
+    _ => scopeOf(agent, scope),
+  };
+
+  /// Whether [s]'s switch would write the agent's own config for the
+  /// home: a local server's, and one of yours whose switch reaches only
+  /// the folder's project (Claude's disabledMcpServers in ~/.claude.json).
+  bool switchHeld(McpServer s) =>
+      inHome &&
+      (s.scope == 'local' ||
+          s.scope == 'user' &&
+              shape.userSwitch == McpUserSwitch.MCP_USER_SWITCH_PROJECT);
+
+  /// Whether [s] is a project server of the home that only a terminal
+  /// asks about: the assistant's chat loads it as it is (docs/facts/
+  /// claude.md), so it's ready, not waiting.
+  bool ready(McpServer s) =>
+      inHome &&
+      shape.approval &&
+      s.scope == 'project' &&
+      s.state == 'pending' &&
+      !s.off &&
+      !s.untrusted;
+
+  /// Why [ready] says Ready.
+  String get readyTip =>
+      '${agentTitle(agent)} asks about project servers only in a terminal. '
+      'The assistant’s chat loads it.';
+
+  /// [s]'s state in words and color, as [stateOf] but Ready for [ready].
+  (String, Color) stateIn(McpServer s, Tokens t) =>
+      ready(s) ? ('Ready', t.done) : stateOf(s, t);
+
+  /// [s]'s state as a pill's tone, as [toneOf] but done for [ready].
+  NoteTone toneIn(McpServer s) => ready(s) ? NoteTone.done : toneOf(s);
+}

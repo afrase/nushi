@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/rendering.dart';
+import 'package:nushi/agents/mcp/mcp_home.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -41,12 +42,14 @@ class McpSummary {
   /// [list]'s summary; null until its servers' states are known (before
   /// the list is read, and while a check runs on servers it hasn't said
   /// of yet), since a count then could be wrong: the plugins' servers and
-  /// claude.ai's connectors come only with the check.
+  /// claude.ai's connectors come only with the check. A server the
+  /// assistant's home's chat loads as it is (McpHome.ready) waits on
+  /// nothing.
   static McpSummary? of(McpServers list) {
     if (!list.loaded) return null;
     final servers = list.servers;
     if (list.checking && servers.any((s) => s.state.isEmpty)) return null;
-    bool used(McpServer s) => !s.untrusted && !s.off;
+    bool used(McpServer s) => !s.untrusted && !s.off && !list.ready(s);
     int counted(bool Function(McpServer) what) =>
         servers.where((s) => used(s) && what(s)).length;
     return McpSummary(

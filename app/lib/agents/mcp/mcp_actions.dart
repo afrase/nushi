@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:nushi/agents/agent_words.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/mcp/mcp_form.dart';
+import 'package:nushi/agents/mcp/mcp_home.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/loading.dart';
@@ -49,7 +50,7 @@ class _McpActionsState extends State<McpActions> {
   Future<void> _setOn(bool on) => _do(() => setServerOn(list, server, on: on));
 
   Future<void> _remove() async {
-    final (scope, about) = scopeOf(list.agent, server.scope);
+    final (scope, about) = list.groupOf(server.scope);
     final ok = await confirm(
       context,
       'Remove ${server.name}?',
@@ -83,11 +84,14 @@ class _McpActionsState extends State<McpActions> {
     final remote = config(server)['url'] != null && !list.shape.noSignIn;
     final menu = [
       if ({'user', 'project', 'local'}.contains(server.scope)) ...[
-        MenuEntry(
-          'Edit…',
-          onPick: () => mcpForm(context, list, server: server),
-          running: '',
-        ),
+        // A local server's edit in the home writes the agent's own config
+        // for it; removing it is the way out ([homeNoSwitch]).
+        if (!(list.inHome && server.scope == 'local'))
+          MenuEntry(
+            'Edit…',
+            onPick: () => mcpForm(context, list, server: server),
+            running: '',
+          ),
         MenuEntry(
           'Remove…',
           onPick: _remove,
@@ -137,6 +141,7 @@ class _McpActionsState extends State<McpActions> {
             ),
           ),
         if (project &&
+            !list.inHome &&
             list.shape.approval &&
             server.state == 'pending' &&
             !server.off &&
@@ -202,8 +207,10 @@ class McpSwitch extends StatelessWidget {
   final McpServer server;
   final bool label;
 
-  /// The words a switch's slot is as wide as the longest of.
+  /// The words a switch's slot is as wide as the longest of; the
+  /// assistant's home's too there.
   static const _words = ['in this project', 'in every folder'];
+  static const List<String> _homeWords = [..._words, 'for the assistant'];
 
   Future<void> _set({required bool on}) async {
     await setServerOn(list, server, on: on);
@@ -216,11 +223,25 @@ class McpSwitch extends StatelessWidget {
     final muted = theme.ui(theme.t.textMuted, size: 11);
     final title = agentTitle(list.agent);
     if (!list.shape.offSwitch) return const SizedBox.shrink();
-    final slot = label ? _slot(context, muted) : 0.0;
+    final slot = label ? _slot(context, muted, home: list.inHome) : 0.0;
     // One the agent doesn't load: its row says why, and there's nothing to
     // turn off until the folder is trusted. Its place stays.
     if (server.untrusted) {
       return SizedBox(width: label ? 14 + slot + Toggle.size.width : 0);
+    }
+    // In the assistant's home, a switch that would write the agent's own
+    // config (McpHome.switchHeld): its room kept, so the states line up
+    // down the page, and [homeNoSwitch] on hover (the page's row says it
+    // under the server too).
+    if (list.switchHeld(server)) {
+      return tooltip(
+        context,
+        homeNoSwitch,
+        SizedBox(
+          width: label ? 14 + slot + Toggle.size.width : Toggle.size.width,
+          height: Toggle.size.height,
+        ),
+      );
     }
     if (!switchable.contains(server.scope)) {
       final command = agentWords(list.agent).mcpCommand;
@@ -258,9 +279,14 @@ class McpSwitch extends StatelessWidget {
         // repository shares (McpShape.project_switch_shared, PiG's).
         : server.scope == 'project' && list.shape.projectSwitchShared
         ? '$now in this project, for everyone on it: set in $file. $restart'
-        : server.scope == 'project' && server.state == 'pending' && !server.off
+        : server.scope == 'project' &&
+              server.state == 'pending' &&
+              !server.off &&
+              !list.ready(server)
         ? 'Approved. $title in a terminal uses it once you trust the folder '
               'there.'
+        : list.inHome
+        ? '$now for the assistant. $restart'
         : '$now in this project. $restart';
     return tooltip(
       context,
@@ -278,6 +304,8 @@ class McpSwitch extends StatelessWidget {
                       ? ''
                       : everywhere
                       ? 'in every folder'
+                      : list.inHome
+                      ? 'for the assistant'
                       : 'in this project',
                   textAlign: TextAlign.end,
                   maxLines: 1,
@@ -296,7 +324,11 @@ class McpSwitch extends StatelessWidget {
 
   /// The slot's width: the longest of [_words] in [style], as a Text
   /// draws it here (over the inherited style, as Text merges it).
-  static double _slot(BuildContext context, TextStyle style) => _words
+  static double _slot(
+    BuildContext context,
+    TextStyle style, {
+    required bool home,
+  }) => (home ? _homeWords : _words)
       .map((w) => textWidth(context, w, style))
       .fold(0.0, max)
       .ceilToDouble();

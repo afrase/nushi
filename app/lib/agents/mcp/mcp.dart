@@ -6,6 +6,7 @@ import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/mcp/mcp_actions.dart';
 import 'package:nushi/agents/mcp/mcp_agent.dart';
 import 'package:nushi/agents/mcp/mcp_form.dart';
+import 'package:nushi/agents/mcp/mcp_home.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/agents/scope_bar.dart';
 import 'package:nushi/controls/loading.dart';
@@ -170,6 +171,15 @@ class _Lists extends StatelessWidget {
           ],
           children: [
             ScopeBar(daemon: daemon, folder: folder, onFolder: daemon.showMcp),
+            // The assistant's home: whom its servers reach.
+            if (daemon.isAssistantHome(folder))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  homeLine,
+                  style: theme.ui(t.textSecondary, size: 12),
+                ),
+              ),
             const SizedBox(height: 8),
             // Each agent's part, even one alone: whose servers these
             // are. One alone doesn't fold: it's all the page holds.
@@ -199,19 +209,20 @@ class _Lists extends StatelessWidget {
 }
 
 /// [list]'s groups: Yours alone for an agent with no project's servers,
-/// else each scope [_shows] in its shape's order.
+/// else each scope [_shows] in its shape's order; in the assistant's home
+/// in its words (McpHome.groupOf).
 List<Widget> _groups(McpServers list) => [
   if (list.userOnly)
     _Group(
       list,
       'user',
-      'User',
+      list.inHome ? 'Yours' : 'User',
       _withCalls(McpView.userOnlyAbout(agentTitle(list.agent)), list.agent),
     )
   else
     for (final scope in scopes.keys)
       if (_shows(list, scope))
-        switch (scopeOf(list.agent, scope)) {
+        switch (list.groupOf(scope)) {
           (final title, final about) => _Group(
             list,
             scope,
@@ -229,9 +240,10 @@ List<Widget> _groups(McpServers list) => [
 /// shape offers, one it lists servers in, and one only the check fills
 /// (McpShape.checked_scopes: Claude's plugins' servers and claude.ai
 /// connectors), which keeps its place while empty, not to move the page
-/// when the check ends.
+/// when the check ends. In the assistant's home, not one it can't add in
+/// unless a server is there (McpHome.offers).
 bool _shows(McpServers list, String scope) =>
-    list.shape.scopes.contains(scope) ||
+    list.shape.scopes.contains(scope) && list.offers(scope) ||
     list.servers.any((s) => s.scope == scope) ||
     list.shape.checkedScopes.contains(scope);
 
@@ -293,7 +305,7 @@ class _Group extends StatelessWidget {
       ? null
       : list.used
             .where((u) => u.name == s.name)
-            .map((u) => scopeOf(list.agent, u.scope).$1)
+            .map((u) => list.groupOf(u.scope).$1)
             .firstOrNull;
 }
 
@@ -328,9 +340,13 @@ class _Row extends StatelessWidget {
     // Why it wasn't checked (Freehand's persistent server), when the
     // daemon says: else "Not checked" looks like a check that broke.
     final unchecked = server.state == 'unknown' && server.detail.isNotEmpty;
-    final (word, _) = stateOf(server, t);
+    final (word, _) = list.stateIn(server, t);
+    // The home's Ready says why on hover.
+    final tip = list.ready(server) ? list.readyTip : '';
     final dim = shadowed || off ? 0.5 : 1.0;
-    final dot = shadowed ? const SizedBox(width: 11) : McpDot(server);
+    final dot = shadowed
+        ? const SizedBox(width: 11)
+        : McpDot(server, ready: list.ready(server));
     final name = Text(
       server.name,
       maxLines: 1,
@@ -356,14 +372,19 @@ class _Row extends StatelessWidget {
         style: theme.code(t.textSecondary, size: 11.5),
       ),
     );
-    final pill = NotePill(word, tone: toneOf(server), busy: checkingOf(server));
+    final pill = NotePill(
+      word,
+      tone: list.toneIn(server),
+      busy: checkingOf(server),
+      tip: tip,
+    );
     // Two lines, a long state ("Approved, folder not trusted") can be cut
     // to leave the switch its room: its words whole on hover.
     final narrowPill = NotePill(
       word,
-      tone: toneOf(server),
+      tone: list.toneIn(server),
       busy: checkingOf(server),
-      tip: word,
+      tip: tip.isEmpty ? word : tip,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -478,9 +499,9 @@ class _Row extends StatelessWidget {
                   ),
           ),
           // Each on its own line: why it isn't used, why its switch can't
-          // act here (the daemon's words), why it failed (its own words,
-          // which can run to several lines) or wasn't checked, its masked
-          // env vars and headers.
+          // act here (the daemon's words, or the assistant's home's), why
+          // it failed (its own words, which can run to several lines) or
+          // wasn't checked, its masked env vars and headers.
           for (final line in [
             if (shadowed)
               Text(
@@ -488,7 +509,9 @@ class _Row extends StatelessWidget {
                 style: theme.ui(t.textMuted, size: 11.5),
               ),
             if (server.held.isNotEmpty)
-              Text(server.held, style: theme.ui(t.textMuted, size: 11.5)),
+              Text(server.held, style: theme.ui(t.textMuted, size: 11.5))
+            else if (list.switchHeld(server))
+              Text(homeNoSwitch, style: theme.ui(t.textMuted, size: 11.5)),
             if (failed)
               Text(server.detail, style: theme.ui(t.crashed, size: 11.5)),
             if (unchecked)

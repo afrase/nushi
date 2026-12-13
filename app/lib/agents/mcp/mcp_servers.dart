@@ -309,16 +309,18 @@ NoteTone toneOf(McpServer s) => switch (s.state) {
 };
 
 /// A server's state as a dot: filled once known, a ring until then or
-/// while it is off.
+/// while it is off. [ready]: a project server of the assistant's home
+/// that only a terminal asks about, which its chat loads (McpHome.ready).
 class McpDot extends StatelessWidget {
-  const new(this.server, {super.key});
+  const new(this.server, {super.key, this.ready = false});
 
   final McpServer server;
+  final bool ready;
 
   @override
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
-    final (word, color) = stateOf(server, t);
+    final (word, color) = ready ? ('Ready', t.done) : stateOf(server, t);
     // Untrusted, it isn't used: a ring, as an off one's.
     final ring =
         server.untrusted ||
@@ -326,7 +328,7 @@ class McpDot extends StatelessWidget {
         ['', 'disabled', 'unknown'].contains(server.state);
     return tooltip(
       context,
-      server.detail.isEmpty || server.untrusted
+      server.detail.isEmpty || server.untrusted || ready
           ? word
           : '$word: ${server.detail}',
       Container(
