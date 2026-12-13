@@ -5,6 +5,18 @@ part of 'daemon.dart';
 /// an older daemon has no assistant, and the app asks it nothing of one.
 const assistantApi = 170;
 
+/// The daemon's API with the assistant's beta 2 calls (SetAssistantAgent,
+/// SetAssistantOffers, ListDreams, UndoDream, RestoreAssistantFile,
+/// SaveSchedule, DeleteSchedule, StopScheduleRun; GetAssistant's dream
+/// steps and Assistant's offers): an older daemon's assistant has none of
+/// them, and the app asks it none.
+const assistantBeta2Api = 171;
+
+/// What a beta 2 control of the assistant says while the daemon running
+/// is below [assistantBeta2Api], beside it or as its error.
+const assistantBeta2Why =
+    'Restart the daemon to use this. The one running is older than the app.';
+
 /// The assistant and its schedules, as the daemon says them: asked for
 /// as each events subscription starts, and again as its two events say
 /// they changed.
@@ -12,13 +24,22 @@ extension DaemonAssistant on Daemon {
   /// Whether the daemon, as last seen, has the assistant's calls.
   bool get hasAssistant => daemonApi >= assistantApi;
 
+  /// Whether the daemon, as last seen, has the assistant's beta 2 calls.
+  bool get hasAssistantBeta2 => daemonApi >= assistantBeta2Api;
+
   /// Asks the daemon for the assistant as it stands into [Daemon.assistant],
   /// and, on the Mac, for its schedules while it's on. Below
   /// [assistantApi] nothing is asked: there's no assistant.
   Future<void> fetchAssistant() async {
     if (!hasAssistant) return _noAssistant();
     final r = await client.getAssistant(GetAssistantRequest());
-    _tookAssistant(r.assistant, instructions: r.instructions);
+    _tookAssistant(
+      r.assistant,
+      instructions: r.instructions,
+      dreamSteps: r.dreamSteps,
+    );
+    // A new subscription (the daemon restarted) may have missed a dream.
+    if (dreamsAsked) fetchDreams().ignore();
   }
 
   /// Turns the assistant on (on [agent], '' for the one it had, with the
@@ -68,19 +89,144 @@ extension DaemonAssistant on Daemon {
     await fetchSchedules();
   }
 
+  /// Switches the assistant to [agent] (its chat carries on in a fresh
+  /// session there); ends once [Daemon.assistant] shows it, Nushi's
+  /// instructions for that agent included. A refusal (a turn running, a
+  /// side chat open) is the call's error, in words to show.
+  Future<AssistantState> setAssistantAgent(String agent) async {
+    _needsBeta2();
+    final r = await client.setAssistantAgent(
+      SetAssistantAgentRequest(agent: agent),
+    );
+    return await _tookAnd(r.assistant);
+  }
+
+  /// Turns the assistant's offers on or off (the home's `options.json`),
+  /// which also writes again one that doesn't read; ends once
+  /// [Daemon.assistant] shows it.
+  Future<AssistantState> setAssistantOffers({required bool on}) async {
+    _needsBeta2();
+    final r = await client.setAssistantOffers(
+      SetAssistantOffersRequest(on: on),
+    );
+    return await _tookAnd(r.assistant);
+  }
+
+  /// Says a page that shows the dreams opened (Memory, Today): they're
+  /// listed now if they aren't yet, and again on each schedules_changed
+  /// until the assistant goes off.
+  void askDreams() {
+    dreamsAsked = true;
+    if (dreams.value == null) fetchDreams().ignore();
+  }
+
+  /// Asks the daemon for the dream runs into [Daemon.dreams]: the Mac's
+  /// only, and only while the assistant is on; null otherwise.
+  Future<void> fetchDreams() async {
+    if (!_dreamsHere) return _noDreams(asked: dreamsAsked);
+    final r = await client.listDreams(ListDreamsRequest());
+    if (!_dreamsHere) return;
+    final now = DreamsState.of(r);
+    if (now != dreams.value) dreams.value = now;
+  }
+
+  /// Undoes the dream [run] (the one [DreamsState.next] names); ends once
+  /// [Daemon.dreams] shows it, and answers the run as it stands (undone,
+  /// or with the folder a clash put its files in).
+  Future<DreamRow> undoDream(String run) async {
+    _needsBeta2();
+    final r = await client.undoDream(UndoDreamRequest(run: run));
+    await fetchDreams();
+    return DreamRow.of(r.dream);
+  }
+
+  /// Brings back [what] as it was before the dream [run]; ends once
+  /// [Daemon.dreams] and [Daemon.schedules] show it.
+  Future<void> restoreAssistantFile(RestoreWhat what, String run) async {
+    _needsBeta2();
+    await client.restoreAssistantFile(
+      RestoreAssistantFileRequest(what: what.name, run: run),
+    );
+    await Future.wait([fetchDreams(), fetchSchedules()]);
+  }
+
+  /// Saves [edit] from the schedule sheet, or with [checkOnly] only reads
+  /// its when, writing nothing; answers the row as it reads (its when in
+  /// words, or its problem), and once saved, ends once [Daemon.schedules]
+  /// shows it.
+  Future<ScheduleRow> saveSchedule(
+    ScheduleEdit edit, {
+    bool checkOnly = false,
+  }) async {
+    _needsBeta2();
+    final r = await client.saveSchedule(edit.request(checkOnly: checkOnly));
+    if (!checkOnly) await fetchSchedules();
+    return ScheduleRow.of(r.schedule);
+  }
+
+  /// Deletes the prompt schedule in [file] (the home's history keeps it);
+  /// ends once [Daemon.schedules] shows it gone.
+  Future<void> deleteSchedule(String file) async {
+    _needsBeta2();
+    await client.deleteSchedule(DeleteScheduleRequest(file: file));
+    await fetchSchedules();
+  }
+
+  /// Stops the run of the schedule in [file] going now (`dream.md`'s is
+  /// the dream); ends once [Daemon.schedules] shows it ended.
+  Future<void> stopScheduleRun(String file) async {
+    _needsBeta2();
+    await client.stopScheduleRun(StopScheduleRunRequest(file: file));
+    await fetchSchedules();
+  }
+
+  /// Fails a beta 2 call to a daemon below [assistantBeta2Api], which
+  /// would refuse it unsaid, with [assistantBeta2Why].
+  void _needsBeta2() {
+    if (!hasAssistantBeta2) {
+      throw connect.ConnectException(
+        connect.Code.unimplemented,
+        assistantBeta2Why,
+      );
+    }
+  }
+
+  /// Takes the assistant [a] a beta 2 call answered, then asks for it
+  /// again for Nushi's instructions, which the answer leaves out and the
+  /// change may have changed (another agent's, offers' Next steps).
+  Future<AssistantState> _tookAnd(Assistant a) async {
+    _tookAssistant(a);
+    if (a.on) await fetchAssistant();
+    return assistant.value ?? AssistantState.of(a);
+  }
+
+  /// Whether the dreams are listed here: the Mac's, from a daemon with the
+  /// call, while the assistant is on.
+  bool get _dreamsHere =>
+      !remote && hasAssistantBeta2 && (assistant.value?.on ?? false);
+
+  /// No dreams: the assistant is off, or the daemon lists none; [asked]
+  /// keeps whether a page asked for them.
+  void _noDreams({bool asked = false}) {
+    dreams.value = null;
+    dreamsAsked = asked;
+  }
+
   /// The assistant as the daemon said it, in GetAssistant's answer, Set
-  /// Assistant's, or its event, which carry no [instructions]: the last
-  /// ones stay. Its schedules are asked for as it comes on, and go as it
-  /// goes off.
-  void _tookAssistant(Assistant a, {String? instructions}) {
+  /// Assistant's, or its event, which carry no [instructions] nor
+  /// [dreamSteps]: the last ones stay. Its schedules are asked for as it
+  /// comes on, and go as it goes off, its dreams with them.
+  void _tookAssistant(Assistant a, {String? instructions, String? dreamSteps}) {
     final was = assistant.value;
     final now = AssistantState.of(
       a,
       instructions: instructions ?? was?.instructions ?? '',
+      dreamSteps: dreamSteps ?? was?.dreamSteps ?? '',
     );
     assistant.value = now;
     if (!now.on) {
       _noSchedules();
+      _noDreams();
       _dropAssistantChat();
       _changed();
       return;
@@ -113,6 +259,7 @@ extension DaemonAssistant on Daemon {
   void _noAssistant() {
     assistant.value = null;
     _noSchedules();
+    _noDreams();
     _dropAssistantChat();
   }
 
@@ -156,6 +303,8 @@ extension DaemonAssistant on Daemon {
       _tookAssistant(e.assistant);
     } else if (e.schedulesChanged) {
       fetchSchedules().ignore();
+      // Every dream's end and every Undo send it too.
+      if (dreamsAsked) fetchDreams().ignore();
     }
   }
 }

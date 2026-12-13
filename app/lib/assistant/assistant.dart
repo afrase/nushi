@@ -3,9 +3,10 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// The assistant as the daemon last said (ADR 0168): on or off, its one
-/// chat, agent and home, why the last Turn on failed, and Nushi's own
-/// instructions for it. `Daemon.assistant` holds it; null there before a
-/// daemon with the assistant's calls has said, or for one without them.
+/// chat, agent and home, why the last Turn on failed, its offers' switch,
+/// and Nushi's own instructions and dream steps for it.
+/// `Daemon.assistant` holds it; null there before a daemon with the
+/// assistant's calls has said, or for one without them.
 @immutable
 final class AssistantState {
   const new({
@@ -14,19 +15,26 @@ final class AssistantState {
     this.agent = '',
     this.home = '',
     this.problem = '',
+    this.offersOff = false,
+    this.offersProblem = '',
     this.instructions = '',
+    this.dreamSteps = '',
   });
 
-  /// [a] as the daemon sends it; [instructions] are GetAssistant's own,
-  /// which its event leaves out.
-  factory of(Assistant a, {String instructions = ''}) => AssistantState(
-    on: a.on,
-    chatId: a.chatId,
-    agent: a.agent,
-    home: a.home,
-    problem: a.problem,
-    instructions: instructions,
-  );
+  /// [a] as the daemon sends it; [instructions] and [dreamSteps] are
+  /// GetAssistant's own, which its event leaves out.
+  factory of(Assistant a, {String instructions = '', String dreamSteps = ''}) =>
+      AssistantState(
+        on: a.on,
+        chatId: a.chatId,
+        agent: a.agent,
+        home: a.home,
+        problem: a.problem,
+        offersOff: a.offersOff,
+        offersProblem: a.offersProblem,
+        instructions: instructions,
+        dreamSteps: dreamSteps,
+      );
 
   final bool on;
 
@@ -42,8 +50,21 @@ final class AssistantState {
   /// Why the last Turn on failed, in plain words; empty when it didn't.
   final String problem;
 
+  /// The home's `options.json` says `"offers": false`, as it last read
+  /// well: replies end without offers (API 171; false from an older
+  /// daemon).
+  final bool offersOff;
+
+  /// Why `options.json` doesn't read now, in words; empty when it reads.
+  /// [offersOff] keeps its last good value meanwhile.
+  final String offersProblem;
+
   /// Nushi's part of the home's AGENTS.md, which Settings shows read only.
   final String instructions;
+
+  /// The dream's built-in steps, which the dream's sheet shows read only;
+  /// empty from a daemon that doesn't say (below API 171).
+  final String dreamSteps;
 
   @override
   bool operator ==(Object other) =>
@@ -53,11 +74,23 @@ final class AssistantState {
       other.agent == agent &&
       other.home == home &&
       other.problem == problem &&
-      other.instructions == instructions;
+      other.offersOff == offersOff &&
+      other.offersProblem == offersProblem &&
+      other.instructions == instructions &&
+      other.dreamSteps == dreamSteps;
 
   @override
-  int get hashCode =>
-      Object.hash(on, chatId, agent, home, problem, instructions);
+  int get hashCode => Object.hash(
+    on,
+    chatId,
+    agent,
+    home,
+    problem,
+    offersOff,
+    offersProblem,
+    instructions,
+    dreamSteps,
+  );
 }
 
 /// How a schedule's run ended, as the daemon says it (`ScheduleRun.outcome`).
@@ -261,6 +294,61 @@ final class ScheduleRow {
     last,
     running,
   );
+}
+
+/// What the schedule sheet saves of a schedule (the daemon's
+/// `SaveScheduleRequest`, API 171): its header's lines and its task. The
+/// sheet edits a file that exists; it makes none.
+@immutable
+final class ScheduleEdit {
+  const new({
+    required this.file,
+    this.name = '',
+    this.when = '',
+    this.task = '',
+    this.on = false,
+    this.late = false,
+  });
+
+  /// Its file name in `schedules/` ("morning-prep.md").
+  final String file;
+  final String name;
+
+  /// Its when as written ("weekdays 08:00").
+  final String when;
+
+  /// The text sent at each run; `dream.md`'s is the user's dream rules.
+  final String task;
+  final bool on;
+
+  /// A missed slot runs once at the first chance (`late: run`); ignored
+  /// for the dream, which always runs late.
+  final bool late;
+
+  /// The request that saves it, or with [checkOnly] only reads its when.
+  SaveScheduleRequest request({bool checkOnly = false}) => SaveScheduleRequest(
+    file: file,
+    name: name,
+    when: when,
+    task: task,
+    on: on,
+    late: late,
+    // Unset when false, as the daemon's default.
+    checkOnly: checkOnly ? true : null,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScheduleEdit &&
+      other.file == file &&
+      other.name == name &&
+      other.when == when &&
+      other.task == task &&
+      other.on == on &&
+      other.late == late;
+
+  @override
+  int get hashCode => Object.hash(file, name, when, task, on, late);
 }
 
 /// A time the daemon sends in Unix milliseconds; null for 0, none.

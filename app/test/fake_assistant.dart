@@ -1,5 +1,7 @@
+import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:nushi/daemon/daemon.dart' show apiVersion, assistantApi;
+import 'package:nushi/daemon/daemon.dart'
+    show apiVersion, assistantApi, assistantBeta2Api;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart' show FakeDaemon, chat;
@@ -14,8 +16,9 @@ const assistantHome = '/Users/me/Nushi/assistant/home';
 
 /// The assistant's side of [FakeDaemon] (ADR 0168): what GetAssistant,
 /// SetAssistant, ListSchedules, SetScheduleOn and RunScheduleNow answer,
-/// what they were asked, and the two events. Never turned on, and at the
-/// app's API, unless a test says otherwise.
+/// and beta 2's calls (API 171: the agent switch, offers, dreams and the
+/// schedule sheet), what they were asked, and the two events. Never
+/// turned on, and at the app's API, unless a test says otherwise.
 mixin FakeAssistant {
   /// The daemon's chats ([FakeDaemon.chats]); the assistant's is one,
   /// listed only while it's on.
@@ -49,6 +52,22 @@ mixin FakeAssistant {
 
   /// What ListSchedules answers, in file name order.
   List<Schedule> schedules = [];
+
+  /// The dream's built-in steps, as GetAssistant answers them while it's
+  /// on (invented).
+  String dreamSteps =
+      '1. Read the day files.\n2. Keep what matters in MEMORY.md.\n'
+      '3. Drop what no longer holds.';
+
+  /// What ListDreams answers: the runs, newest first, and the run the
+  /// next Undo steps back ('' for none). UndoDream marks the run it names
+  /// undone and names the next older one still in place.
+  List<Dream> dreams = [];
+  String nextDream = '';
+
+  /// Each of beta 2's calls asked for, in order (API 171): the agent
+  /// switch, offers, dreams, Restore and the schedule sheet's.
+  final beta2Calls = <Object>[];
 
   /// Turns the assistant on, as Turn on leaves it: on [agent], its chat
   /// [assistantChatId] in [assistantHome] among [chats] (made once, with
@@ -92,13 +111,115 @@ mixin FakeAssistant {
     GetAssistantRequest() => GetAssistantResponse(
       assistant: assistant,
       instructions: assistant.on ? instructions : '',
+      dreamSteps: assistant.on && api >= assistantBeta2Api ? dreamSteps : '',
     ),
     final SetAssistantRequest r => _set(r),
     ListSchedulesRequest() => ListSchedulesResponse(schedules: schedules),
     final SetScheduleOnRequest r => _setOn(r),
     final RunScheduleNowRequest r => _runNow(r),
+    _ when api < assistantBeta2Api => null,
+    final SetAssistantAgentRequest r => _setAgent(r),
+    final SetAssistantOffersRequest r => _setOffers(r),
+    ListDreamsRequest() => ListDreamsResponse(dreams: dreams, next: nextDream),
+    final UndoDreamRequest r => _undo(r),
+    final RestoreAssistantFileRequest r => _restore(r),
+    final SaveScheduleRequest r => _save(r),
+    final DeleteScheduleRequest r => _delete(r),
+    final StopScheduleRunRequest r => _stop(r),
     _ => null,
   };
+
+  /// The switch: the assistant and its chat on [r]'s agent.
+  SetAssistantAgentResponse _setAgent(SetAssistantAgentRequest r) {
+    beta2Calls.add(r);
+    assistant = assistant.deepCopy()..agent = r.agent;
+    for (final c in chats.where((c) => c.id == assistant.chatId)) {
+      c.agent = r.agent;
+    }
+    sendAssistant();
+    return SetAssistantAgentResponse(assistant: assistant);
+  }
+
+  /// Offers on or off, `options.json` written again (no problem left).
+  SetAssistantOffersResponse _setOffers(SetAssistantOffersRequest r) {
+    beta2Calls.add(r);
+    assistant = assistant.deepCopy()
+      ..offersOff = !r.on
+      ..offersProblem = '';
+    sendAssistant();
+    return SetAssistantOffersResponse(assistant: assistant);
+  }
+
+  /// Marks [r]'s run undone now; the next Undo steps back the next older
+  /// run still in place.
+  UndoDreamResponse _undo(UndoDreamRequest r) {
+    beta2Calls.add(r);
+    final at = dreams.indexWhere((d) => d.run == r.run);
+    if (at < 0) {
+      throw ConnectException(
+        Code.failedPrecondition,
+        'Only the newest dream still in place can be undone.',
+      );
+    }
+    final undone = dreams[at]
+      ..undone = Int64(fixtureNow.millisecondsSinceEpoch);
+    nextDream =
+        dreams.skip(at + 1).where((d) => d.undone == 0).firstOrNull?.run ?? '';
+    sendSchedulesChanged();
+    return UndoDreamResponse(dream: undone);
+  }
+
+  RestoreAssistantFileResponse _restore(RestoreAssistantFileRequest r) {
+    beta2Calls.add(r);
+    sendSchedulesChanged();
+    return RestoreAssistantFileResponse();
+  }
+
+  /// [r]'s schedule as the sheet would leave it (its words unchanged:
+  /// the fake reads no when); written unless it only checks.
+  SaveScheduleResponse _save(SaveScheduleRequest r) {
+    beta2Calls.add(r);
+    final at = _scheduleAt(r.file);
+    final saved = schedules[at].deepCopy()
+      ..name = r.name
+      ..when = r.when
+      ..on = r.on
+      ..late = r.late;
+    if (!r.checkOnly) {
+      schedules[at] = saved;
+      sendSchedulesChanged();
+    }
+    return SaveScheduleResponse(schedule: saved);
+  }
+
+  DeleteScheduleResponse _delete(DeleteScheduleRequest r) {
+    beta2Calls.add(r);
+    schedules.removeAt(_scheduleAt(r.file));
+    sendSchedulesChanged();
+    return DeleteScheduleResponse();
+  }
+
+  /// [r]'s run going now ends as interrupted, its last run.
+  StopScheduleRunResponse _stop(StopScheduleRunRequest r) {
+    beta2Calls.add(r);
+    final s = schedules[_scheduleAt(r.file)];
+    if (s.hasRunning()) {
+      s
+        ..last = (s.running.deepCopy()
+          ..outcome = 'interrupted'
+          ..ended = Int64(fixtureNow.millisecondsSinceEpoch))
+        ..clearRunning();
+    }
+    sendSchedulesChanged();
+    return StopScheduleRunResponse();
+  }
+
+  /// Where [file] is in [schedules]; NotFound as the daemon's when none.
+  int _scheduleAt(String file) {
+    final at = schedules.indexWhere((s) => s.file == file);
+    if (at < 0) throw ConnectException(Code.notFound, 'No schedule $file');
+    return at;
+  }
 
   SetAssistantResponse _set(SetAssistantRequest r) {
     assistantSets.add(r);

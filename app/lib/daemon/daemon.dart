@@ -9,6 +9,7 @@ import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/trust_ask.dart';
 import 'package:nushi/app_log.dart';
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/dreams.dart';
 import 'package:nushi/browser/dev_servers.dart';
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
@@ -97,7 +98,8 @@ const apiFloor = 161;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
 // settings file's is `settingsFileApi` (settings_file.dart), the
-// assistant's `assistantApi` (daemon_assistant.dart).
+// assistant's `assistantApi` and `assistantBeta2Api`
+// (daemon_assistant.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older
 // daemon would drop unsaid most of all), and goes with the floor once the
@@ -250,6 +252,15 @@ class Daemon extends ChangeNotifier {
   /// first comes while the assistant is on, so its pages show skeletons
   /// rather than an empty list.
   final schedulesListed = ValueNotifier<bool>(false);
+
+  /// The assistant's dream runs, the Mac's only: null until they're
+  /// listed, while it's off, and for a daemon below [assistantBeta2Api].
+  final dreams = ValueNotifier<DreamsState?>(null);
+
+  /// Whether a page that shows [dreams] (Memory, Today) was opened since
+  /// the assistant came on: they're listed again on each
+  /// schedules_changed from then on.
+  bool dreamsAsked = false;
 
   /// Whether [chats] has been listed once: a chat not in it is gone.
   bool chatsListed = false;
