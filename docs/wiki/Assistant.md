@@ -33,6 +33,8 @@ When the assistant adds, changes or removes a schedule during a turn, a small ch
 
 Its messages offer no Rewind to here or Fork from here, since the assistant keeps one chat that only goes forward. A side chat still opens from a selection, as in any chat.
 
+The assistant's chat is never forked, renamed, pinned, archived, rewound or deleted, so those aren't in its menus. It has no context meter or **Compact**: Nushi moves it to a fresh session on its own.
+
 ## Schedules
 
 ## The dream

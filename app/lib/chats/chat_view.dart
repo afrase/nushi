@@ -75,6 +75,7 @@ class _ChatViewState extends State<ChatView> {
   @override
   Widget build(BuildContext context) {
     final chat = widget.chat;
+    final assistant = widget.daemon.isAssistantChat(chat.id);
     final transcript = DropTarget(
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
@@ -142,7 +143,10 @@ class _ChatViewState extends State<ChatView> {
                               UnsentReview(chat),
                             if (chat.archived)
                               _Archived(chat, widget.daemon)
-                            else if (chat.sessionGone)
+                            // The assistant's next message rolls a gone
+                            // session to a fresh one (ADR 0168): its box
+                            // stays, with no Delete.
+                            else if (chat.sessionGone && !assistant)
                               _Expired(chat, widget.daemon)
                             else
                               Composer(

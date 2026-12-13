@@ -237,8 +237,11 @@ List<AppAction> appActions(BuildContext context, Daemon d) {
       'Rewind…',
       // A long chat's earlier messages may be rewound to once loaded; the
       // chat itself must allow it now, as each message's own check asks.
+      // Never the assistant's (ADR 0168): no seam back to an earlier
+      // session.
       enabled:
           shown != null &&
+          page == null &&
           (rewindChoices(shown).isNotEmpty ||
               (shown.older > 0 &&
                   shown.canRewind &&
@@ -427,6 +430,9 @@ List<AppAction> chatActions(
 }) {
   final live = chat != null && !chat.archived && !chat.sessionGone;
   final comments = chat == null ? 0 : unsentComments(chat.id).length;
+  // The assistant's one chat (ADR 0168) is never forked, renamed,
+  // pinned, archived or deleted: none of those is offered.
+  final mine = chat == null || !d.isAssistantChat(chat.id);
   return [
     AppAction(
       .sideChat,
@@ -445,7 +451,7 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'Fork chat',
       short: 'Fork',
-      enabled: canForkChat(d, chat),
+      enabled: mine && canForkChat(d, chat),
       run: () => forkChat(context, d, chat!),
       running: '', // its own toast says it
     ),
@@ -479,7 +485,7 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'Rename chat',
       short: 'Rename',
-      enabled: chat != null,
+      enabled: chat != null && mine,
       run: onRename ?? () => chat!.renaming.value = true,
     ),
     AppAction(
@@ -487,7 +493,7 @@ List<AppAction> chatActions(
       chat: chat?.id,
       (chat?.pin ?? 0) > 0 ? 'Unpin chat' : 'Pin chat',
       short: (chat?.pin ?? 0) > 0 ? 'Unpin' : 'Pin',
-      enabled: canPinChat(d, chat),
+      enabled: mine && canPinChat(d, chat),
       run: () => toggleChatPin(d, chat!),
       running: (chat?.pin ?? 0) > 0
           ? 'Unpinning the chat…'
@@ -545,7 +551,7 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'Archive chat',
       short: 'Archive',
-      enabled: chat != null && !chat.archived,
+      enabled: chat != null && mine && !chat.archived,
       run: () => archiveChat(context, chat!, d),
       running: 'Archiving the chat…',
     ),
@@ -554,7 +560,7 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'Unarchive chat',
       short: 'Unarchive',
-      enabled: chat != null && chat.archived,
+      enabled: chat != null && mine && chat.archived,
       run: () => archiveChat(context, chat!, d),
       running: 'Unarchiving the chat…',
     ),
@@ -587,7 +593,7 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'Delete chat…',
       short: 'Delete…',
-      enabled: chat != null,
+      enabled: chat != null && mine,
       run: () => showDeleteChat(context, chat!, d),
       running: 'Deleting the chat…',
     ),

@@ -261,7 +261,13 @@ class _ChatDetailsState extends State<_ChatDetails> {
   /// command (Claude's) and the chat isn't archived. It works while the
   /// chat is idle ([_canCompact]).
   bool get _compactable =>
-      !chat.archived && chat.commands.any((c) => c.name == 'compact');
+      !chat.archived &&
+      !_assistant &&
+      chat.commands.any((c) => c.name == 'compact');
+
+  /// Whether it's the assistant's chat (ADR 0168), which shows no context
+  /// and offers no Compact: Nushi rolls it to a fresh session.
+  bool get _assistant => daemon.isAssistantChat(chat.id);
 
   /// Whether Compact works now: it's offered and the chat is idle.
   bool get _canCompact => _compactable && !chat.busy;
@@ -449,65 +455,66 @@ class _ChatDetailsState extends State<_ChatDetails> {
               ),
           ],
         ),
-        PanelWidget(
-          title: 'Context',
-          // Nothing to show yet: one line.
-          note:
-              side == null &&
-                  u.contextSize == 0 &&
-                  cost(u).isEmpty &&
-                  lastTurn(u).isEmpty &&
-                  _context == null &&
-                  !_asking
-              ? 'Not reported yet'
-              : null,
-          summary: ContextMeter(u, breakdown: _context),
-          rows: [
-            if (u.contextSize == 0 && cost(u).isEmpty && _context == null)
-              (null, 'Not reported yet'),
-            // As Claude's rail: the line, the bar, what fills it.
-            if (u.contextSize > 0 || _context != null)
-              (
-                null,
-                ContextReport(
-                  u,
-                  // As last asked, brought up to the agent's latest count.
-                  categories: liveCategories(_context?.categories ?? [], u),
-                  lists: unread ? const [] : _context?.lists ?? const [],
-                  compactable: _compactable,
-                  onCompact: _canCompact ? _compact : null,
+        if (!_assistant)
+          PanelWidget(
+            title: 'Context',
+            // Nothing to show yet: one line.
+            note:
+                side == null &&
+                    u.contextSize == 0 &&
+                    cost(u).isEmpty &&
+                    lastTurn(u).isEmpty &&
+                    _context == null &&
+                    !_asking
+                ? 'Not reported yet'
+                : null,
+            summary: ContextMeter(u, breakdown: _context),
+            rows: [
+              if (u.contextSize == 0 && cost(u).isEmpty && _context == null)
+                (null, 'Not reported yet'),
+              // As Claude's rail: the line, the bar, what fills it.
+              if (u.contextSize > 0 || _context != null)
+                (
+                  null,
+                  ContextReport(
+                    u,
+                    // As last asked, brought up to the agent's latest count.
+                    categories: liveCategories(_context?.categories ?? [], u),
+                    lists: unread ? const [] : _context?.lists ?? const [],
+                    compactable: _compactable,
+                    onCompact: _canCompact ? _compact : null,
+                  ),
                 ),
-              ),
-            // An answer the daemon couldn't read kinds from: as the agent
-            // wrote it, under the line and the bar.
-            if (unread) (null, AgentMarkdown(_context!.markdown)),
-            // Why there's no breakdown yet, for an agent that can say.
-            if (_context == null &&
-                (_asking || u.contextSize > 0 && chat.canAskContext))
-              (
-                null,
-                _asking
-                    ? const BusyWords('Asking what fills it…', size: 13)
-                    : chat.asleep
-                    ? 'What fills it, once the chat is awake'
-                    : chat.busy
-                    ? 'What fills it, after this turn'
-                    : 'What fills it, in a moment',
-              ),
-            if (lastTurn(u).isNotEmpty)
-              (
-                'Last turn',
-                tooltip(
-                  context,
-                  cacheUse(u).isEmpty ? '' : 'Cache: ${cacheUse(u)}',
-                  Text(lastTurn(u), style: theme.ui(t.text, size: 12)),
+              // An answer the daemon couldn't read kinds from: as the agent
+              // wrote it, under the line and the bar.
+              if (unread) (null, AgentMarkdown(_context!.markdown)),
+              // Why there's no breakdown yet, for an agent that can say.
+              if (_context == null &&
+                  (_asking || u.contextSize > 0 && chat.canAskContext))
+                (
+                  null,
+                  _asking
+                      ? const BusyWords('Asking what fills it…', size: 13)
+                      : chat.asleep
+                      ? 'What fills it, once the chat is awake'
+                      : chat.busy
+                      ? 'What fills it, after this turn'
+                      : 'What fills it, in a moment',
                 ),
-              ),
-            if (cost(u).isNotEmpty)
-              ('Cost', Text(cost(u), style: theme.ui(t.text, size: 12))),
-            if (side != null) _sideRow(side),
-          ],
-        ),
+              if (lastTurn(u).isNotEmpty)
+                (
+                  'Last turn',
+                  tooltip(
+                    context,
+                    cacheUse(u).isEmpty ? '' : 'Cache: ${cacheUse(u)}',
+                    Text(lastTurn(u), style: theme.ui(t.text, size: 12)),
+                  ),
+                ),
+              if (cost(u).isNotEmpty)
+                ('Cost', Text(cost(u), style: theme.ui(t.text, size: 12))),
+              if (side != null) _sideRow(side),
+            ],
+          ),
         PanelWidget(
           title: 'Changes',
           note: error == null && status != null && !status.git
