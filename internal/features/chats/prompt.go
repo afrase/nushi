@@ -68,6 +68,13 @@ func (s *Service) uploadThenCommand(ctx context.Context, c *chat, m model.Messag
 
 // prompt is Prompt's, for a message that goes to the agent as it is.
 func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, how Send) error {
+	return s.promptAs(ctx, chatID, m, how, nil)
+}
+
+// promptAs is prompt for the user's message, or with sched a schedule's
+// (PromptScheduled): never steered, never held, never ahead of the held
+// queue.
+func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, how Send, sched *scheduledRun) error {
 	if n := size(m); n > model.MaxAgentMessage-64<<10 {
 		return fmt.Errorf("the message is too large to send: %d MB with its images, and the agent takes about %d MB", n>>20, model.MaxAgentMessage>>20)
 	}
@@ -117,28 +124,44 @@ func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, ho
 		}
 		c.mu.Lock()
 	}
+	sent, err = s.takeLocked(c, m, how, sched)
+	return err
+}
+
+// takeLocked takes m, once the chat may take a prompt: it goes to the
+// agent at once (sent), or waits in the queue, or is refused.
+func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *scheduledRun) (sent bool, err error) {
 	if err := c.toSubagentOfLocked(&m); err != nil {
-		return err
+		return false, err
 	}
 	// A message out for steering as the turn ended starts the next turn
 	// (steerQueue): one sent meanwhile goes after it, however it's sent.
 	// Not when that turn was stopped or failed: the message out goes back to
 	// the held queue, and a new one goes ahead of it, as in any held chat.
-	queue := c.sessionOpLocked() || c.steering && !c.busyLocked() && !c.held || c.busyLocked() && how == SendQueue
+	queue := c.sessionOpLocked() || c.steering && !c.busyLocked() && !c.held || c.busyLocked() && how == SendQueue ||
+		sched != nil && c.steering
 	switch {
+	case sched != nil && !queue && c.agent == nil:
+		return false, errClosing // no reopen could begin
 	case len(m.Images) > 0 && !c.canImage && !c.sessionOpLocked():
 		// Reopening, the agent's answer isn't known yet: the queue checks.
-		return errors.New("the agent doesn't take images")
+		return false, errors.New("the agent doesn't take images")
 	case queue:
 	case c.busyLocked():
-		return errors.New("the agent is still working on the last prompt")
+		return false, errors.New("the agent is still working on the last prompt")
 	}
 	// Taken: its uploads are saved now, under the lock, and nothing refuses
 	// it after them.
 	if err := s.saveUploadsLocked(c, &m); err != nil {
-		return err
+		return false, err
 	}
 	switch {
+	case sched != nil && queue:
+		m.ID = rand.Text()
+		c.queueScheduledLocked(m, sched)
+	case sched != nil:
+		c.sendScheduledLocked(m, sched)
+		return true, nil
 	case c.sessionOpLocked() && c.held:
 		// A new message is the held queue's chance, and goes ahead of it,
 		// as in a chat that's awake: Continue or Try again after a failed
@@ -153,9 +176,9 @@ func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, ho
 		c.queueChangedLocked()
 	default:
 		c.sendLocked(m)
-		sent = true
+		return true, nil
 	}
-	return nil
+	return false, nil
 }
 
 // refusesLocked says why the chat takes no prompt now; nil when it does.
@@ -377,8 +400,10 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	c.copyLocked(true)
 	c.turnEndedLocked(end, failure)
 	// A stopped or failed turn holds the queue until the next one ends: one
-	// the user stopped even when the agent ended it as the stop came.
-	c.held = end != model.TurnDone
+	// the user stopped even when the agent ended it as the stop came. A
+	// schedule's turn leaves a held queue held.
+	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Failure: failure})
+	c.held = end != model.TurnDone || held
 	c.deliverLocked()
 }
 

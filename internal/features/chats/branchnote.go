@@ -270,10 +270,14 @@ func toldBefore(sess *model.ChatRecord) {
 }
 
 // unnotedLocked takes the note of a branch renamed out of a user's
-// message the agent replays: it went before the message, not in it.
+// message the agent replays: it went before the message, not in it. A
+// schedule's note marks the message its run's first (Scheduled).
 func (c *chat) unnotedLocked(it *model.Item) bool {
 	if it.Kind != model.UserMessage {
 		return false
+	}
+	if name := scheduledName(it.Text); name != "" { // a schedule's run, told by its note alone
+		it.Scheduled = name
 	}
 	text, ok := unnoted(it.Text)
 	it.Text = text

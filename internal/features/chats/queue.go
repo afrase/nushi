@@ -19,11 +19,10 @@ func (c *chat) deliverLocked() {
 	switch {
 	case len(c.queue) == 0 || c.steering:
 	case c.mayStartLocked():
-		m := c.queue[0]
-		c.queue = c.queue[1:]
-		c.queueChangedLocked()
-		c.sendLocked(c.imagesTakenLocked(m))
-	case c.mayDeliverLocked() && c.steer && !c.started.IsZero() && !c.stopped && !c.steerFailed:
+		c.sendQueuedLocked(0)
+	case c.held && !c.busyLocked() && c.firstScheduledLocked() >= 0 && c.mayDeliverHeldLocked():
+		c.sendQueuedLocked(c.firstScheduledLocked()) // a schedule's goes past a held queue
+	case c.mayDeliverLocked() && c.steer && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.isScheduledLocked(c.queue[0].ID):
 		c.steering = true
 		go c.steerQueue(c.agent, acp.SessionID(c.sid))
 	}
@@ -37,7 +36,13 @@ func (c *chat) mayStartLocked() bool { return !c.busyLocked() && c.mayDeliverLoc
 // has one that isn't being stopped, the queue isn't held after a stopped
 // or failed turn, and no Send now is on its way, which goes first.
 func (c *chat) mayDeliverLocked() bool {
-	return c.agent != nil && !c.stopping && !c.halting && !c.held && c.sendingNow == 0
+	return !c.held && c.mayDeliverHeldLocked()
+}
+
+// mayDeliverHeldLocked is mayDeliverLocked but for a held queue: what a
+// schedule's message, never held, goes by.
+func (c *chat) mayDeliverHeldLocked() bool {
+	return c.agent != nil && !c.stopping && !c.halting && c.sendingNow == 0
 }
 
 // imagesTakenLocked is a queued message as it goes to the agent: without
@@ -73,7 +78,9 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	defer func() { c.steering = false }()
-	for len(c.queue) > 0 && c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
+	// A schedule's message is never steered: the hand-off stops before it,
+	// and it starts the next turn.
+	for len(c.queue) > 0 && !c.isScheduledLocked(c.queue[0].ID) && c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
 		m := c.imagesTakenLocked(c.queue[0])
 		c.queue = c.queue[1:]
 		c.queueChangedLocked()
@@ -150,6 +157,7 @@ func (c *chat) unqueueLocked(id string) (model.Message, int, error) {
 	}
 	m := c.queue[i]
 	c.queue = slices.Delete(c.queue, i, i+1)
+	c.unqueuedLocked(id)
 	c.queueChangedLocked()
 	return m, i, nil
 }

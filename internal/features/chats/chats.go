@@ -303,6 +303,11 @@ type chat struct {
 	// project is the project folder of a side chat's chat, its turns'.
 	costed                        bool
 	usageModel, costFrom, project string
+
+	// scheduled are the schedules' messages in the queue, by id, and
+	// turnRun the running turn's when one began it (scheduled.go).
+	scheduled map[string]*scheduledRun
+	turnRun   *scheduledRun
 }
 
 // emitLocked numbers and publishes one of the chat's events. Holding the

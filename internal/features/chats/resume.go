@@ -234,6 +234,9 @@ func (s *Service) resume(c *chat) {
 		c.unfinishedNoticeLocked()
 		s.sideBackLocked(c)
 	}
+	if err != nil { // the user's messages wait for the next try; a schedule's run is over
+		c.dropScheduledLocked("Couldn't reopen the chat: " + detail(err))
+	}
 	c.endOpLocked()
 }
 
