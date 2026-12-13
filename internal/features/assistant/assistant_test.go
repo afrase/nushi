@@ -3,6 +3,7 @@ package assistant
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -84,10 +85,13 @@ func TestTurnOnMakesTheHome(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}
-	for _, dir := range []string{"memory", "journal", "chat", "todo"} {
+	for _, dir := range []string{"memory", "journal", "chat"} {
 		if fi, err := os.Stat(filepath.Join(home, dir)); err != nil || !fi.IsDir() {
 			t.Errorf("no %s/: %v", dir, err)
 		}
+	}
+	if _, err := os.Lstat(filepath.Join(home, "todo")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a todo/ folder, which nothing in beta 1 uses: %v", err)
 	}
 	dream, err := schedulefile.Parse([]byte(read(t, r, "schedules/dream.md")))
 	if err != nil || dream.Name != "Dream" || !dream.On || dream.Task != "" {

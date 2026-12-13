@@ -64,7 +64,7 @@ var starters = []starter{
 }
 
 // homeFolders are the home's empty folders at Turn on.
-var homeFolders = []string{"memory", journalDir, chatDir, "todo", schedules, ".claude"}
+var homeFolders = []string{"memory", journalDir, chatDir, schedules, ".claude"}
 
 // soulText is SOUL.md as Turn on writes it, from the sheet's About you.
 func soulText(about string) string {
