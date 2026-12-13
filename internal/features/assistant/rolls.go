@@ -86,16 +86,16 @@ func (s *Service) RollFirst(chatID string, asleep bool) bool {
 	return asleep || !w.busy && !w.side && (w.lastEnd.IsZero() || quiet(w, s.now()))
 }
 
-// Tick is the assistant's tick, as of now: it marks a roll when SOUL.md
-// changed, and rolls a pending one ahead of time once the chat is idle,
-// awake, with no side chat open and quiet for quietRoll. A roll runs
-// here, for as long as the agent takes to open a session.
+// Tick is the assistant's tick, as of now: it rolls a pending roll
+// ahead of time once the chat is idle, awake, with no side chat open and
+// quiet for quietRoll. A roll runs here, for as long as the agent takes
+// to open a session. The home's checks (a change of SOUL.md among them)
+// are Check's, which the daemon calls first in each tick.
 func (s *Service) Tick(ctx context.Context, now time.Time) {
 	st := s.current()
 	if !st.On {
 		return
 	}
-	s.checkSoul()
 	w := s.watch.Load()
 	if !w.pending || w.busy || w.asleep || w.side || !quiet(w, now) {
 		return

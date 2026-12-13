@@ -134,9 +134,9 @@ func (r *rig) side(side bool) {
 	r.status(st)
 }
 
-// A roll is marked when SOUL.md changes (at a turn's end or a tick),
-// when the context passes half its window, and by the dream; the mark
-// outlives a daemon start.
+// A roll is marked when SOUL.md changes (at a turn's end or a tick's
+// Check), when the context passes half its window, and by the dream; the
+// mark outlives a daemon start.
 func TestRollMarks(t *testing.T) {
 	r := newRig(t)
 	r.on(t, "")
@@ -156,9 +156,9 @@ func TestRollMarks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(r.dir, homeDir, soulFile), []byte("# About me\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r.s.Tick(t.Context(), r.clock.now())
+	r.s.Check(t.Context())
 	if p := r.s.current().RollPending; p != rollSoul {
-		t.Errorf("after a tick: %q", p)
+		t.Errorf("after a tick's check: %q", p)
 	}
 	r.s.Rolled("chat-a1", nil)
 	r.s.Follow(model.Event{ChatID: "chat-a1", Usage: &model.Usage{Used: 100, Size: 200}})

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/afrase/nushi/internal/gitstore"
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -21,6 +22,7 @@ type fakeChats struct {
 	slept    []string
 	rolled   []string
 	shown    []bool
+	notices  []string // "kind text"
 	items    []model.Item
 	read     int // Transcript calls
 	nextID   string
@@ -97,6 +99,13 @@ func (f *fakeChats) RunHidden(context.Context, string, string, func()) (string, 
 	return "", errors.ErrUnsupported
 }
 
+func (f *fakeChats) AddNotice(_, kind, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notices = append(f.notices, kind+" "+text)
+	return nil
+}
+
 // fakeGit is git: missing when gone, and a store that records its
 // commits' messages.
 type fakeGit struct {
@@ -122,6 +131,29 @@ func (g *fakeGit) Commit(_ context.Context, msg string) (string, bool, error) {
 	g.commits = append(g.commits, msg)
 	return "c1", true, nil
 }
+
+// The store's reads: an empty store, for tests that need none; a
+// package's tests of them run on a real one (gitstore.Open).
+
+func (g *fakeGit) Head(context.Context) (string, time.Time, error) { return "", time.Time{}, nil }
+
+func (g *fakeGit) Show(context.Context, string, string) ([]byte, bool, error) { return nil, false, nil }
+
+func (g *fakeGit) Log(context.Context, string, int) ([]string, error) { return nil, nil }
+
+func (g *fakeGit) Changes(context.Context, string, string, int) ([]gitstore.Change, error) {
+	return nil, nil
+}
+
+func (g *fakeGit) Lines(context.Context, string, ...string) (int, error) { return 0, nil }
+
+func (g *fakeGit) MergeFile(_ context.Context, ours, _, _ []byte) ([]byte, bool, error) {
+	return ours, true, nil
+}
+
+func (g *fakeGit) Deleted(context.Context) (int, int, error) { return 0, 0, nil }
+
+func (g *fakeGit) RestoreTree(context.Context, string) error { return nil }
 
 func (g *fakeGit) messages() []string {
 	g.mu.Lock()

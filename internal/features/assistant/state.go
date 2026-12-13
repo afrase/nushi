@@ -44,11 +44,28 @@ type state struct {
 	// Dreamed is, by day file (its path in the home, "chat/2026-12-13.md"),
 	// how many of its bytes the dream has taken.
 	Dreamed map[string]int64 `json:"dreamed,omitempty"`
+	// Picks are the chat's picks (config option ids to values) by agent
+	// kind, kept at an agent switch so a switch back takes them up.
+	Picks map[string]map[string]string `json:"picks,omitempty"`
+	// Offers is options.json's "offers" as it last read well; nil is on,
+	// so a first read of {"offers": true} changes nothing.
+	Offers *bool `json:"offers,omitempty"`
 }
 
-// clone is st with its own copy of Dreamed.
+// clone is st with its own copies of Dreamed, Picks and Offers.
 func (st state) clone() state {
 	st.Dreamed = maps.Clone(st.Dreamed)
+	if st.Picks != nil {
+		picks := make(map[string]map[string]string, len(st.Picks))
+		for kind, p := range st.Picks {
+			picks[kind] = maps.Clone(p)
+		}
+		st.Picks = picks
+	}
+	if st.Offers != nil {
+		on := *st.Offers
+		st.Offers = &on
+	}
 	return st
 }
 

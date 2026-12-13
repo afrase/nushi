@@ -72,14 +72,16 @@ func (a *assistantParts) start(ctx context.Context, ticks <-chan chan struct{}, 
 	go a.tick(ctx, ticks, now)
 }
 
-// tick runs each tick: the scheduler's step, then the assistant's own
-// (a roll while its chat is quiet). Both do nothing while it is off.
+// tick runs each tick: the home's checks first (SOUL.md's change, a
+// missing home), then the scheduler's step, then the assistant's own (a
+// roll while its chat is quiet). Each does nothing while it is off.
 func (a *assistantParts) tick(ctx context.Context, ticks <-chan chan struct{}, now func() time.Time) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case done := <-ticks:
+			a.svc.Check(ctx)
 			a.sched.Step(ctx)
 			a.svc.Tick(ctx, now())
 			if done != nil {

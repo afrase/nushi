@@ -30,69 +30,6 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// Chats is what the assistant needs of the chats (chats.Service, through
-// the daemon's wiring).
-type Chats interface {
-	// Start makes the assistant's chat on agent in folder, the home.
-	Start(ctx context.Context, agent, folder string) (string, error)
-	// AssistantChat is an assistant's chat the chats hold already, and
-	// its agent: one a Turn on made but couldn't keep the id of.
-	AssistantChat() (chatID, agent string, ok bool)
-	// Transcript gives yield the chat's items that want picks, newest
-	// first, before the item of id before ("" for the end).
-	Transcript(id, before string, want, yield func(model.Item) bool) (model.ChatRecord, error)
-	// Roll swaps the chat's agent session for a fresh one now.
-	Roll(ctx context.Context, chatID string) error
-	// Stop stops the chat's running turn.
-	Stop(ctx context.Context, chatID string, takeBack bool) (*model.Message, error)
-	// Sleep stops the chat's agent, keeping the chat.
-	Sleep(chatID string) error
-	// Show shows the assistant's chat in every list, or hides it.
-	Show(on bool)
-	// RunHidden runs text in a hidden session in the chat's folder.
-	RunHidden(ctx context.Context, chatID, text string, updated func()) (string, error)
-}
-
-// History is the home's git store (gitstore.Store).
-type History interface {
-	Commit(ctx context.Context, msg string) (hash string, changed bool, err error)
-}
-
-// Git is git for the home's history: whether it can run, and the store.
-type Git interface {
-	// Available says why git can't run, in words the user reads; nil
-	// when it can.
-	Available(ctx context.Context) error
-	// Open opens the store at gitDir for the folder tree, never
-	// committing what exclude matches.
-	Open(ctx context.Context, gitDir, tree string, exclude []string) (History, error)
-}
-
-// Slots is the scheduler, told when the assistant turns on and off.
-type Slots interface {
-	TurnedOn() error
-	// TurnedOff stops the scheduler once what it was doing is done; live
-	// says a scheduled prompt it sent hasn't ended.
-	TurnedOff() (live bool)
-}
-
-// Deps are what the service is built on.
-type Deps struct {
-	// Dir is the assistant's folder, <data>/assistant: nothing is
-	// written there before the first Turn on.
-	Dir string
-	// DataPath is the data folder, kept in the state.
-	DataPath string
-	Chats    Chats
-	Git      Git
-	// Publish sends an event to every client.
-	Publish func(model.Event)
-	// Now is the wall clock (time.Now when nil), and Zone the zone day
-	// files and AGENTS.md read dates in (time.Local when nil).
-	Now  func() time.Time
-	Zone func() *time.Location
-}
-
 // Service is the assistant.
 type Service struct {
 	dir, dataPath string
@@ -133,7 +70,17 @@ type watch struct {
 	pending            bool
 	busy, asleep, side bool
 	lastEnd            time.Time
+	// idle is closed once busy is false: idleNow's answer. A closed one
+	// while no turn runs.
+	idle chan struct{}
 }
+
+// closedIdle is the idle of a watch with no turn running.
+var closedIdle = func() chan struct{} {
+	c := make(chan struct{})
+	close(c)
+	return c
+}()
 
 // New reads the assistant's state from d.Dir. It writes nothing.
 func New(d Deps) (*Service, error) {
@@ -153,7 +100,7 @@ func New(d Deps) (*Service, error) {
 	}
 	s.st = st
 	// Not opened since the daemon started: asleep.
-	s.watch.Store(&watch{chat: st.Chat, pending: st.RollPending != "", asleep: true})
+	s.watch.Store(&watch{chat: st.Chat, pending: st.RollPending != "", asleep: true, idle: closedIdle})
 	s.work = newWorker()
 	return s, nil
 }
@@ -181,6 +128,29 @@ func (s *Service) Start(ctx context.Context) {
 	for _, step := range onStart {
 		step(ctx, s)
 	}
+}
+
+// onCheck are the home's checks the package's other files add (an
+// init's append), which homeChecks runs in order after checkSoul.
+var onCheck []func(ctx context.Context, s *Service)
+
+// homeChecks runs the home's checks: SOUL.md's change first, then
+// onCheck's.
+func (s *Service) homeChecks(ctx context.Context) {
+	s.checkSoul()
+	for _, check := range onCheck {
+		check(ctx, s)
+	}
+}
+
+// Check runs the home's checks while the assistant is on: the daemon
+// calls it first in each tick, before the scheduler's step, and each
+// turn's end runs them too.
+func (s *Service) Check(ctx context.Context) {
+	if !s.current().On {
+		return
+	}
+	s.homeChecks(ctx)
 }
 
 // State is the assistant as it stands.
@@ -343,9 +313,7 @@ func (s *Service) Follow(e model.Event) {
 			s.see(func(w *watch) { w.lastEnd = ended })
 			s.work.add(func() {
 				s.writeTurn(e.ChatID, st, ended)
-				if s.current().On {
-					s.checkSoul()
-				}
+				s.Check(context.Background()) // the worker's job outlives any caller's context
 			})
 		}
 	case e.Usage != nil:
@@ -364,14 +332,26 @@ func (s *Service) saw(st *model.Status) {
 }
 
 // see changes the snapshot with fn: a new one, so a reader holds a
-// whole one.
+// whole one. A turn that starts gets an open idle, closed as it ends.
 func (s *Service) see(fn func(*watch)) {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
-	w := *s.watch.Load()
+	old := s.watch.Load()
+	w := *old
 	fn(&w)
+	switch {
+	case !old.busy && w.busy:
+		w.idle = make(chan struct{})
+	case old.busy && !w.busy:
+		close(old.idle)
+		w.idle = closedIdle
+	}
 	s.watch.Store(&w)
 }
+
+// idleNow is closed once the chat runs no turn, as the events show it:
+// at once when none runs now.
+func (s *Service) idleNow() <-chan struct{} { return s.watch.Load().idle }
 
 // setProblem keeps why the last Turn on failed.
 func (s *Service) setProblem(p string) {

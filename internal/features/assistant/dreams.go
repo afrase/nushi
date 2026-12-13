@@ -30,6 +30,32 @@ type dreamRecord struct {
 	Offsets map[string][2]int64 `json:"offsets"`
 	// Report is the dream's last reply.
 	Report string `json:"report"`
+	// Run is the dream run the turn was part of, shared by its turns'
+	// records (a run takes 3 day files a turn); "" in a record from
+	// before runs were kept, which is a run of its own.
+	Run string `json:"run,omitempty"`
+	// Days are the day files the turn took, by date ("2026-12-13").
+	Days []string `json:"days,omitempty"`
+	// Added and Removed count the turn's changed lines over every tracked
+	// file but chat/, TrackedBefore those files' lines before it; Counted
+	// says they were counted (a record from before has none).
+	Added         int  `json:"added,omitempty"`
+	Removed       int  `json:"removed,omitempty"`
+	TrackedBefore int  `json:"trackedBefore,omitempty"`
+	Counted       bool `json:"counted,omitempty"`
+	// ChatChanged says the turn changed a chat/ file beyond Nushi's own
+	// appends.
+	ChatChanged bool `json:"chatChanged,omitempty"`
+	// RulesHash is dream.md's rules' hash as the turn ran them, to tell
+	// the first run after they changed.
+	RulesHash string `json:"rulesHash,omitempty"`
+	// Undone is when Undo stepped the run back, and UndoCommit its "Undo
+	// dream" commit; zero and "" while it is in place.
+	Undone     time.Time `json:"undone,omitzero"`
+	UndoCommit string    `json:"undoCommit,omitempty"`
+	// Restored is the folder an Undo that clashed put the files from
+	// before the run in ("restored/2026-12-14").
+	Restored string `json:"restored,omitempty"`
 }
 
 // readDreams reads dreams.json; a missing file is none. One that
