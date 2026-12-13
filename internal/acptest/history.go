@@ -26,6 +26,10 @@ type History struct {
 	options  map[string]map[string]string // opencode's, by session (opencode.go)
 	ending   map[string][]func()          // what ends a session's background tasks (opencode_background.go)
 	agy      *agyHome                     // what agy's processes share (antigravity_pickup.go)
+	// failed are the "fail once" lines that failed a prompt, and
+	// failLoads the folders whose next session/load fails (failing.go).
+	failed    map[string]bool
+	failLoads map[string]bool
 }
 
 // Prompts returns the text blocks of each prompt session had.

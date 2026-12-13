@@ -48,6 +48,9 @@
 //     it on Stderr;
 //   - anything else: "You said: <text>", streamed in two chunks.
 //
+// A line holding "fail once" fails its first prompt, and FailLoad a
+// folder's next session/load (failing.go).
+//
 // A line "append to <file>: <text>" in any prompt first adds the line
 // text to file, a path inside the session's cwd, as an agent editing a
 // file (the assistant's dream writing its memory).
@@ -86,8 +89,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
+
+// sessionSerial numbers the sessions the fakes open.
+var sessionSerial atomic.Int64
 
 // Agent is one fake agent process.
 type Agent struct {
@@ -190,7 +197,11 @@ func (a *Agent) Serve(r io.Reader, w io.Writer) {
 		}
 		a.mu.Unlock()
 		if f.ID != nil && !a.signInAnswered(f) {
-			go a.answer(f)
+			go func() {
+				if !a.failsNow(f) { // failing.go
+					a.answer(f)
+				}
+			}()
 		}
 	}
 	if a.Antigravity {
@@ -308,7 +319,9 @@ func (a *Agent) answer(f frame) {
 	case "session/new", "session/fork":
 		a.mu.Lock()
 		a.nextID++
-		id := fmt.Sprintf("fake-%d-%p", a.nextID, a)
+		// Numbered across every fake of the process: a fake started after
+		// another ended may sit at its address.
+		id := fmt.Sprintf("fake-%d-%p", sessionSerial.Add(1), a)
 		a.mu.Unlock()
 		// Like Claude, a new session is only kept once it has a message.
 		if f.Method == "session/fork" {
