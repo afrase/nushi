@@ -115,7 +115,7 @@ func TestBuildFitsAndCutsWhole(t *testing.T) {
 		if !strings.HasSuffix(blockOf(t, text, tailHeading), "tail") {
 			t.Errorf("%s: the latest conversation doesn't end with the newest line", char)
 		}
-		if n := len(blockOf(t, text, memoryHeading)); n < 9<<10 { // about 10 KB, what is left once the others take theirs
+		if n := len(blockOf(t, text, memoryHeading)); n < 8<<10 { // about 9 KB, what is left once the others take theirs
 			t.Errorf("%s: memory got %d bytes", char, n)
 		}
 	}
@@ -173,6 +173,31 @@ func TestInstructions(t *testing.T) {
 	got := r.s.Instructions()
 	if !strings.HasPrefix(got, "<!-- Made by Nushi") || strings.Contains(got, "Next steps") || !strings.Contains(got, "## Compact instructions") {
 		t.Errorf("got %q", got[:80])
+	}
+}
+
+// Nushi's part opens with the assistant's role as a leaning, never as a
+// rule: coding usually goes to the project chats, and nothing forbids it.
+func TestRoleStance(t *testing.T) {
+	stance := `You look after the user's people, priorities, mail, calendar, follow-ups
+and what is going on across their projects, and you read what project
+chats did and report on it. You can write code, but you usually leave
+coding to the project chats, which each focus on one project. When
+coding work comes up, prefer to put it on the list with the project
+named, or offer to start a chat in that project with a prompt you draft.
+`
+	for _, offers := range []bool{false, true} {
+		_, after, _ := strings.Cut(nushiPart(offers), "# Assistant\n\n")
+		opening, _, _ := strings.Cut(after, "\n## ")
+		if !strings.HasSuffix(opening, "\n\n"+stance) {
+			t.Fatalf("the opening doesn't end with the role:\n%s", opening)
+		}
+	}
+	lower := strings.ToLower(stance)
+	for _, rule := range []string{"do not", "don't", "never", "must"} {
+		if strings.Contains(lower, rule) {
+			t.Errorf("the role reads as a rule: %q", rule)
+		}
 	}
 }
 
