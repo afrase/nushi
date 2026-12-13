@@ -19,8 +19,11 @@ const homeLine =
     'The assistant’s home. Servers in This assistant only reach only the '
     'assistant; yours reach every chat.';
 
-/// What stands in a server's switch where the home can't have one.
-const homeNoSwitch = 'Turn it off in a terminal, or remove it.';
+/// What stands in a server's switch where the home can't have one: the
+/// daemon's own way out of its refusal (errSwitchInHome), since turning
+/// it off anywhere, a terminal too, would write the agent's own config
+/// for the home.
+const homeNoSwitch = 'Remove it, or keep it on.';
 
 /// The assistant's home's rules for a list of its servers.
 extension McpHome on McpServers {

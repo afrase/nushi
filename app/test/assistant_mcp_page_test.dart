@@ -75,6 +75,8 @@ void main() {
       ],
     );
     final d = await _page(tester, fake);
+    // The daemon's way out of its refusal, never a terminal.
+    expect(homeNoSwitch, 'Remove it, or keep it on.');
     expect(
       find.descendant(of: _rowOf('mail'), matching: find.text(homeNoSwitch)),
       findsOne,
