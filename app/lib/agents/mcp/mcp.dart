@@ -241,11 +241,12 @@ List<Widget> _groups(McpServers list) => [
 /// (McpShape.checked_scopes: Claude's plugins' servers and claude.ai
 /// connectors), which keeps its place while empty, not to move the page
 /// when the check ends. In the assistant's home, not one it can't add in
-/// unless a server is there (McpHome.offers).
+/// and not claude.ai, unless a server is there (McpHome.offers and
+/// keepsChecked).
 bool _shows(McpServers list, String scope) =>
     list.shape.scopes.contains(scope) && list.offers(scope) ||
     list.servers.any((s) => s.scope == scope) ||
-    list.shape.checkedScopes.contains(scope);
+    list.shape.checkedScopes.contains(scope) && list.keepsChecked(scope);
 
 /// [about] with how [agent]'s plugins are added, in its own command's
 /// words ([agentWords]), as the Skills view's Plugins group says it.

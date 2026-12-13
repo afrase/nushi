@@ -50,13 +50,16 @@ void main() {
     expect(find.text(homeLine), findsOne);
     expect(find.text('This assistant only'), findsOne);
     expect(find.text('Yours'), findsOne);
-    for (final gone in ['Local', 'Project', 'User']) {
+    // No claude.ai group while it's empty: the assistant's data comes
+    // through MCP servers. Plugins stay.
+    for (final gone in ['Local', 'Project', 'User', 'claude.ai']) {
       expect(find.text(gone), findsNothing, reason: gone);
     }
+    expect(find.text('Plugins'), findsOne);
     await tester.pumpWidget(themed(McpView(daemon: d, folder: _elsewhere)));
     await tester.pumpAndSettle();
     expect(find.text(homeLine), findsNothing);
-    for (final shown in ['Local', 'Project', 'User']) {
+    for (final shown in ['Local', 'Project', 'User', 'claude.ai']) {
       expect(find.text(shown), findsOne, reason: shown);
     }
     expect(find.text('This assistant only'), findsNothing);

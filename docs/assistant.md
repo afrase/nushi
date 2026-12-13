@@ -138,7 +138,7 @@ Mail, calendar and the like reach the assistant through MCP servers on its agent
 - **Not offered in the home**: Claude's Local scope and the On/Off switch on Claude's user and local servers, which write `~/.claude.json` under the home, and PiG's project scope, which counts only once PiG trusts the home. Turn one of yours off in a terminal, or remove it.
 - **Per agent**: Claude takes both kinds. PiG, Ante and Freehand: yours only in the home. Codex, OpenCode, oh-my-pi, Pi and Antigravity keep their servers in their own config, which Nushi doesn't show.
 - **Log in** works on a home server as on any other. The sign-in's token stays in the agent's own credential store, and turning a server off doesn't sign out.
-- claude.ai connectors are left out: the assistant's data comes through MCP servers.
+- claude.ai connectors are left out: the assistant's data comes through MCP servers, and the page has no claude.ai group in the home unless the check finds a connector there.
 
 ## Other chats
 

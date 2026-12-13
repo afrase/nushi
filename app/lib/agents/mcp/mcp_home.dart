@@ -43,6 +43,12 @@ extension McpHome on McpServers {
   /// shows, in its group).
   bool offers(String scope) => !inHome || addScopes.contains(scope);
 
+  /// Whether the page keeps an empty group for [scope], which only the
+  /// check fills: in the home, not Claude's claude.ai connectors, which
+  /// Nushi doesn't set up for the assistant (its data comes through MCP
+  /// servers); one the check finds there still shows.
+  bool keepsChecked(String scope) => !inHome || scope != 'claudeai';
+
   /// [scope]'s heading and what it means, in the home's words there.
   (String, String) groupOf(String scope) => switch (scope) {
     'project' when inHome => (
