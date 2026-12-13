@@ -21,3 +21,6 @@ Later the same day: copies are made ahead of the agent's cleanup. A copy was wri
 
 ## Amendment (2026-12-13): the assistant's chat draws no marks
 The assistant's chat ([ADR 0168](0168-the-assistant-one-endless-chat.md)) swaps its agent session under it at each roll, so its copy always runs ahead of the session's replay: "Compacted here" or the history differing would be drawn at every session's start, a seam the chat must not show. A reopen of that chat merges the copy and the replay as any other does and leaves both marks out; the copy, which never had them, is unchanged. Every other chat draws them as before.
+
+## Amendment (2026-12-13): the assistant's copy is always kept
+The assistant's chat ([ADR 0168](0168-the-assistant-one-endless-chat.md)) writes its copy whatever Keep transcripts says, and Clear, Clear all, a clear of those picked and the clean-up by age all skip it. The privacy reason for the setting doesn't hold there: its day files in `chat/` keep every word in plain text anyway. And its sessions roll, so without the copy its transcript after a restart would hold only the talk since the last roll. Settings › Chat history says so in one line; the copy goes with the chat's data if the assistant's data is removed.

@@ -83,6 +83,12 @@ func settled(it *model.Item, last bool) bool {
 	}
 }
 
+// writesCopyLocked says the chat writes its copy now: while copies are
+// on (Keep transcripts), and always for the assistant's chat, whose day
+// files keep every word in plain text anyway and whose Today shows only
+// the talk since its last roll without it (ADR 0168).
+func (c *chat) writesCopyLocked() bool { return c.copiesOn() || c.record.Assistant }
+
 // copyLocked writes the items that changed since the copy last had them
 // and have settled, or with all every one of them (a turn ended, the agent
 // stopped), then holds their images as references (images.go); a row
@@ -93,7 +99,7 @@ func (c *chat) copyLocked(all bool) {
 	if c.copies == nil || len(c.unsaved) == 0 && (!all || len(c.tails) == 0) || c.halting { // being deleted: its items stay unsaved (unhaltLocked)
 		return
 	}
-	if !c.copiesOn() || c.unread {
+	if !c.writesCopyLocked() || c.unread {
 		clear(c.unsaved)
 		clear(c.tails)
 		c.mirrored = false
@@ -221,9 +227,10 @@ func (s *Service) ListCopies() ([]CopyEntry, error) {
 }
 
 // ClearCopies deletes the copies of chats, and returns how many there were
-// and their size. A chat goes on as before, its history from its agent
-// alone; one whose session its agent deleted stays, marked again, with
-// its notice alone once what it held is dropped (gone.go).
+// and their size; the assistant's chat's is never cleared, by hand or by
+// its age (writesCopyLocked). A chat goes on as before, its history from
+// its agent alone; one whose session its agent deleted stays, marked
+// again, with its notice alone once what it held is dropped (gone.go).
 func (s *Service) ClearCopies(ctx context.Context, chats []string) (n int, bytes int64, err error) {
 	if s.copies == nil {
 		return 0, 0, nil
@@ -236,12 +243,13 @@ func (s *Service) ClearCopies(ctx context.Context, chats []string) (n int, bytes
 	if err != nil {
 		return 0, 0, err
 	}
-	known := make(map[string]bool, len(stored))
+	known, kept := make(map[string]bool, len(stored)), map[string]bool{}
 	for _, sess := range stored {
 		known[sess.ID] = true
+		kept[sess.ID] = sess.Assistant // never cleared (writesCopyLocked)
 	}
 	for _, c := range list {
-		if !slices.Contains(chats, c.Chat) {
+		if !slices.Contains(chats, c.Chat) || kept[c.Chat] {
 			continue
 		}
 		s.mu.Lock()

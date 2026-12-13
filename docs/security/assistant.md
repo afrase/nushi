@@ -52,6 +52,15 @@ The scheduler sends a schedule's text to the assistant's chat as the user, with 
 - **Not covered:** the schedule's text is whatever its file says, the agent's own words included.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0084](../adr/0084-a-code-block-runs-in-your-terminal.md)'s amendment of 2026-12-13, `internal/features/chats/scheduled.go`.
 
+### The assistant's transcript copy
+
+Nushi's copy of the assistant's chat's transcript (ADR 0047) is written whatever Keep transcripts says, and no clear removes it.
+
+- **Writes:** `transcripts/<chat id>/` in the data folder, as any chat's copy, with Keep transcripts off too.
+- **Limits:** Clear, Clear all, a clear of those picked and the clean-up by age skip it; while the assistant is off, Settings › Chat history doesn't list it.
+- **Not covered:** it holds every word of the chat in the data folder for good, as the home's `chat/` day files do.
+- **See:** [ADR 0047](../adr/0047-nushis-copy-of-transcripts.md)'s amendment of 2026-12-13, `internal/features/chats/copies.go`.
+
 ## Schedules
 
 ### Scheduled prompts

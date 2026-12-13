@@ -231,7 +231,7 @@ func (c *chat) saveCopyLocked(copied, shown []model.Item) {
 	if c.copies == nil {
 		return
 	}
-	if !c.copiesOn() || c.unread {
+	if !c.writesCopyLocked() || c.unread {
 		c.mirrored = false
 		return
 	}
