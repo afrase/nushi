@@ -202,3 +202,46 @@ func (s *Service) AddNotice(chatID, kind, text string) error {
 	c.noticeLocked(kind, text)
 	return nil
 }
+
+// AddRunOffer adds a missed run's offer to the assistant's chat, after its
+// last item (ADR 0168, beta 2): a notice whose status is
+// model.NoticeMissedRun, Scheduled the schedule's name, text what it says
+// ("Morning prep did not run at 08:47. Run it now?") and one option, Run
+// now, whose ID is the schedule's file. The chat's earlier offer of the
+// same file goes first, so the chat holds one per schedule; older misses
+// are the Schedules page's log rows. As AddNotice's, it is kept in the
+// chat's copy, never sent to the agent (nor in the home's day files:
+// chattext.Readable), and neither reopens nor wakes the chat or marks it
+// unread.
+func (s *Service) AddRunOffer(chatID, file, name, text string) error {
+	if file == "" || name == "" || text == "" {
+		return errors.New("a run offer needs its schedule's file, its name and its text")
+	}
+	c, err := s.stored(chatID)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.halting {
+		return errors.New("the chat is being deleted")
+	}
+	c.itemsBackLocked()
+	var earlier []string
+	for _, it := range c.items {
+		if isRunOffer(it, file) {
+			earlier = append(earlier, it.ID)
+		}
+	}
+	for _, id := range earlier {
+		c.unsendLocked(id)
+	}
+	c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeMissedRun, Text: text, Scheduled: name,
+		Options: []model.Option{{ID: file, Name: "Run now"}}})
+	return nil
+}
+
+// isRunOffer says it is a missed run's offer of the schedule in file.
+func isRunOffer(it model.Item, file string) bool {
+	return it.Kind == model.Notice && it.Status == model.NoticeMissedRun && len(it.Options) == 1 && it.Options[0].ID == file
+}
