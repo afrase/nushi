@@ -3,6 +3,7 @@ package assistant
 import (
 	"bytes"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -63,6 +64,29 @@ func TestBuildGoldens(t *testing.T) {
 	golden(t, "agents-empty.md", empty)
 }
 
+// While offers are on, Nushi's part has Next steps, just before Compact
+// instructions; while off it has none, and is otherwise the same.
+func TestBuildNextSteps(t *testing.T) {
+	p := smallParts()
+	p.Offers = true
+	on := string(Build(p))
+	golden(t, "agents-small-offers.md", []byte(on))
+	if !strings.Contains(on, "\n\n"+nextSteps+"\n"+compactHeading) || strings.Count(on, "## Next steps") != 1 {
+		t.Error("Next steps isn't just before Compact instructions")
+	}
+	if !strings.Contains(on, "No offers when nothing is worth doing") {
+		t.Error("Next steps lost its line on offering nothing")
+	}
+	p.Offers = false
+	off := string(Build(p))
+	if strings.Contains(off, "## Next steps") || strings.Contains(off, "<offer>") {
+		t.Error("Next steps is in while offers are off")
+	}
+	if strings.Replace(on, nextSteps+"\n", "", 1) != off {
+		t.Error("the files differ in more than Next steps")
+	}
+}
+
 // The "where" line names today and the days chat/ and journal/ have.
 func TestWhereLine(t *testing.T) {
 	for _, c := range []struct {
@@ -86,17 +110,18 @@ func TestWhereLine(t *testing.T) {
 // valid UTF-8; each cut part says where the rest is, and Nushi's part
 // is whole.
 func TestBuildFitsAndCutsWhole(t *testing.T) {
-	for _, char := range []string{"é", "パン", "🥖", "a", "`"} {
+	for i, char := range []string{"é", "パン", "🥖", "a", "`"} {
 		long := func(line string) []byte {
 			return []byte(strings.Repeat("- "+strings.Repeat(char, 40)+" "+line+"\n", 2000))
 		}
-		p := Parts{Soul: long("soul"), Memory: long("memory"), Open: long("open"), Tail: long("tail"), Today: monday}
+		offers := i%2 == 0
+		p := Parts{Soul: long("soul"), Memory: long("memory"), Open: long("open"), Tail: long("tail"), Today: monday, Offers: offers}
 		got := Build(p)
 		if len(got) > maxAgents || !utf8.Valid(got) {
 			t.Fatalf("%s: %d bytes, valid %v", char, len(got), utf8.Valid(got))
 		}
 		text := string(got)
-		if !strings.HasPrefix(text, instructions) {
+		if !strings.HasPrefix(text, nushiPart(offers)) {
 			t.Errorf("%s: Nushi's part was cut", char)
 		}
 		for _, marker := range []string{"(cut here; the rest is in SOUL.md)", "(cut here; the rest is in MEMORY.md)",
@@ -160,12 +185,41 @@ func TestTailCutStartsAtAHeading(t *testing.T) {
 	}
 }
 
-// Settings shows Nushi's part as AGENTS.md has it.
+// Settings shows Nushi's part as AGENTS.md has it now: with Next steps
+// while offers are on, without once they are off.
 func TestInstructions(t *testing.T) {
 	r := newRig(t)
 	got := r.s.Instructions()
-	if !strings.HasPrefix(got, "<!-- Made by Nushi") || !strings.Contains(got, "## Compact instructions") {
+	if !strings.HasPrefix(got, "<!-- Made by Nushi") || !strings.Contains(got, "## Compact instructions") ||
+		!strings.Contains(got, "## Next steps") {
 		t.Errorf("got %q", got[:80])
+	}
+	r.on(t, "")
+	if _, err := r.s.SetOffers(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.s.Instructions(); got != instructions {
+		t.Error("Next steps is shown while offers are off")
+	}
+}
+
+// A roll after offers went off writes an AGENTS.md with no Next steps,
+// and one after they came on again has it.
+func TestRollFollowsOffers(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	if !strings.Contains(read(t, r, agentsFile), "## Next steps") {
+		t.Fatal("Turn on's AGENTS.md has no Next steps")
+	}
+	for _, on := range []bool{false, true} {
+		putHome(t, r, optionsFile, fmt.Sprintf(`{"offers": %t}`, on))
+		r.s.Check(t.Context())
+		if _, err := r.s.PrepareRoll("chat-a1"); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(read(t, r, agentsFile), "## Next steps"); got != on {
+			t.Errorf("offers %v: Next steps in AGENTS.md %v", on, got)
+		}
 	}
 }
 
@@ -177,7 +231,7 @@ func TestOnlyWhatBeta2Has(t *testing.T) {
 		text string
 		gone []string
 	}{
-		"instructions": {instructions, []string{"nushi-todo", "focus chat", "to do page", "todo/", "in the app"}},
+		"instructions": {withNextSteps, []string{"nushi-todo", "focus chat", "to do page", "todo/", "in the app"}},
 		"dream":        {dreamText, []string{"offer", "options.json", "nushi-todo", "focus chat", "in the app", "button", "todo/"}},
 	} {
 		lower := strings.ToLower(c.text)
