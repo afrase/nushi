@@ -2,7 +2,7 @@
 
 ## Turn it on
 
-The assistant is one long chat that keeps memory, runs schedules you ask for, and keeps a to-do list. It's off until you turn it on, and nothing of it shows before that.
+The assistant is one long chat that keeps memory, runs schedules you ask for, and keeps your to-do list in a file. It looks after people and priorities more than code, and usually leaves coding to your project chats. It's a beta, off until you turn it on, and nothing of it shows before that.
 
 1. Open **Settings › Assistant**.
 2. Click **Turn on…**.
@@ -14,7 +14,11 @@ It runs in the mode you last picked for that agent; change it in the assistant's
 
 Once it's on, **Settings › Assistant** shows its agent and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
 
-To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the same agent.
+To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the same agent. Times that passed while it was off don't run.
+
+Turning it off deletes nothing. Its home, its history and its chat stay in Nushi's data folder (**Open home in Files** shows where), and its agent keeps its sessions as for any chat. Nushi can't delete them from the app yet; uninstalling with `--zap` deletes them with the rest of Nushi's data.
+
+Nushi keeps every version of the home in a git store beside it, outside the home: it commits before each run, before and after each dream, and when a schedule changes. Your own git settings and hooks aren't used there.
 
 **Settings › Chat history** never lists the assistant's chat: its copy is always kept, and every word is also in its home's `chat/` folder.
 
@@ -31,6 +35,10 @@ The assistant's chat runs for months, so a line across it marks where each day s
 
 When the assistant adds, changes or removes a schedule during a turn, a small chip under its reply says so ("Schedule added: Morning prep"). A scheduled run that found nothing to say leaves nothing in the chat, and the agent's own compaction of the conversation isn't shown: the assistant starts fresh sessions under the same chat instead.
 
+The Mac notifies you as **Assistant** ("Assistant finished", "Assistant needs you"), whichever agent it runs on. Click one to open the place. A scheduled run that stayed quiet sends none.
+
+After Nushi restarts, the assistant's chat stays asleep until you send it something, even with **Keep transcripts** off: its copy is always kept.
+
 Its messages offer no Rewind to here or Fork from here, since the assistant keeps one chat that only goes forward. A side chat still opens from a selection, as in any chat.
 
 The assistant's chat is never forked, renamed, pinned, archived, rewound or deleted, so those aren't in its menus. It has no context meter or **Compact**: Nushi moves it to a fresh session on its own.
@@ -46,7 +54,8 @@ A schedule is a prompt the assistant runs on its own at set times: every weekday
 - **On** turns a schedule off or on. Turning one on never runs a time that already passed today.
 - **Run now** runs it at once. While a run goes, the button stays where it is, greyed with a spinner on it, and **Last run** says **Running 4 min**, or **Waiting for you** when it needs an answer in the chat.
 - A run that finds nothing to say stays quiet: nothing shows in the chat, and **Last run** says **stayed quiet**.
-- A schedule that couldn't run on time doesn't run late by itself. **Last run** says why, for example **Missed 09:00: the Mac was asleep**, and **Run now** beside it runs it. A schedule whose file has a `late: run` line instead runs once at the first chance after; its row says **Runs late if missed**. Ask the assistant to "run it even if I open the laptop late" to get that.
+- A run waits 2 minutes after the Mac wakes or Nushi starts, so the network is back.
+- A schedule that couldn't run on time, within 10 minutes of its time (or inside its "sometime" window), doesn't run late by itself. **Last run** says why, for example **Missed 09:00: the Mac was asleep**, and **Run now** beside it runs it. A schedule whose file has a `late: run` line instead runs once at the first chance after; its row says **Runs late if missed**. Ask the assistant to "run it even if I open the laptop late" to get that.
 - A file that doesn't read shows its error in red in place of **When**, and its switch and **Run now** stay off until it's fixed.
 
 On **Today**, the **Coming up** card in the column lists each schedule's next run ("Tonight 03:00", "Tue 08:00 to 10:00", "Off"). A missed run comes first, with why and **Run now**.
@@ -57,7 +66,7 @@ To change a schedule, ask the assistant, or edit its file.
 
 Each night the assistant tidies its memory from the days of its chat: the dream. It runs in a hidden session in its home, so nothing of it shows in the chat, and commits the home before and after.
 
-- It's the **Dream** row on **Schedules**, at 03:00 unless you ask for another time. If the Mac was asleep or Nushi wasn't running, it runs at the first chance after.
+- It's the **Dream** row on **Schedules**, at 03:00 unless you ask for another time. Unlike your schedules, it may run late: if the Mac was asleep or Nushi wasn't running, it runs at the first chance after. It runs only when there's new chat to dream.
 - **Dream now** on its row runs it at once, today's chat included.
 - On **Today**, the **Last night** card says when the last dream ran and what it reported, or **Failed** with why, or **Stalled** when it has shown no sign of life for a while.
 - With the dream off, **Last night** says **Memory is not tidied**, with **Turn on**. To stop a dream that's running, turn the assistant off.
@@ -68,4 +77,4 @@ While the assistant is on, **Assistant** is the first row in the phone's chat li
 
 The phone has only the chat: **Today**'s column, **Schedules** and its settings are on the Mac. Its **⋯** has no **Rename**, **Fork**, **Pin** or **Archive**, as on the Mac. To change a schedule or your list from the phone, ask in the chat.
 
-The phone's web app is updated with stable releases, so during a beta the phone shows the assistant's chat as a plain chat among the others.
+The phone's web app is updated with stable releases, so during a beta the phone shows the assistant's chat as a plain chat among the others. Its notifications come from your Mac, so they already say **Assistant**, and a run that stayed quiet sends none.
