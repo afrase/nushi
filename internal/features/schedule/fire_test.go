@@ -230,3 +230,37 @@ func TestAnotherChatsEventsAreNotFollowed(t *testing.T) {
 		t.Fatalf("started = %v from another chat's item", got)
 	}
 }
+
+// A clock set back after a slot fired never fires that slot again: the
+// clamp lets a far-ahead handled time go, not a slot already dealt with.
+func TestAClockSetBackDoesNotFireASlotAgain(t *testing.T) {
+	r := morning(t)
+	r.until(at(9, 0))
+	r.end(0, model.ScheduledEnd{End: model.TurnDone})
+	r.tick()
+	r.clock.sleep(-3 * time.Minute) // 09:01 stepped back to 08:58
+	for range 4 {
+		r.tick()
+	}
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts, want the 09:00 slot once", n)
+	}
+	if got := r.outcomes(); !slices.Equal(got, []string{"done"}) {
+		t.Fatalf("outcomes = %q", got)
+	}
+}
+
+// The dream the same way.
+func TestAClockSetBackDoesNotDreamAgain(t *testing.T) {
+	r := dreamy(t)
+	r.until(at(3, 0))
+	r.endDream(<-r.dreams.calls, "", nil)
+	r.tick()
+	r.clock.sleep(-3 * time.Minute)
+	for range 4 {
+		r.tick()
+	}
+	if n := len(r.dreams.calls); n != 0 {
+		t.Fatalf("%d more dreams on the same slot", n)
+	}
+}

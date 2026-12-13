@@ -123,7 +123,10 @@ func (s *Service) missOlderLocked(file, name string, w schedulefile.When, due, n
 		if !ok || !prev.After(st.Handled) || prev.Before(st.NotBefore) {
 			break
 		}
-		older, t = append(older, prev), prev
+		if !s.dealtLocked(file, prev) { // not logged twice after the clock was set back
+			older = append(older, prev)
+		}
+		t = prev
 	}
 	if len(older) == 0 {
 		return false

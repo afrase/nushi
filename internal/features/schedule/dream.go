@@ -26,6 +26,10 @@ func (s *Service) dream(now time.Time) {
 		return
 	}
 	at, ok := due(e.file.When, dreamFile, s.state.Schedules[dreamFile], now, loc)
+	if ok && s.dealtLocked(dreamFile, at) {
+		s.handleLocked(dreamFile, at) // the clock was set back past it
+		ok = false
+	}
 	s.mu.Unlock()
 	if !ok {
 		return

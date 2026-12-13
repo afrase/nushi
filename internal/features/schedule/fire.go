@@ -46,6 +46,10 @@ func (s *Service) claim(file string, f schedulefile.File, now time.Time, loc *ti
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	at, ok := due(f.When, file, s.state.Schedules[file], now, loc)
+	if ok && s.dealtLocked(file, at) {
+		s.handleLocked(file, at) // the clock was set back past it
+		ok = false
+	}
 	if !ok {
 		delete(s.claims, file)
 		return time.Time{}, false, false

@@ -297,6 +297,8 @@ func (s *Service) now() time.Time {
 
 // clampHandled moves a handled time later than now back to now: the
 // clock was set back, and a slot would otherwise wait until it caught up.
+// A slot it frees that was dealt with already never runs again
+// (dealtLocked).
 func (s *Service) clampHandled(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -307,6 +309,18 @@ func (s *Service) clampHandled(now time.Time) {
 			s.state.Schedules[file] = st
 		}
 	}
+}
+
+// dealtLocked says runs.json has a row for file's slot at: it fired, was
+// missed or skipped, and a clock set back past it must not run it again.
+// A slot a restart refused is left for its retry.
+func (s *Service) dealtLocked(file string, at time.Time) bool {
+	for _, r := range s.runs {
+		if r.File == file && r.Due.Equal(at) && r.Outcome != model.OutcomeRefused {
+			return true
+		}
+	}
+	return false
 }
 
 // due is file's slot to deal with now: the latest at or before now that
