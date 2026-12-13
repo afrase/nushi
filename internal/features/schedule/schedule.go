@@ -1,0 +1,248 @@
+// Package schedule runs the assistant's schedules (ADR 0168): it reads
+// the home's schedules/ folder on each tick and at each of the
+// assistant's turn ends, sends a prompt schedule's task into the
+// assistant's chat when its slot comes, and runs the dream. Its state is
+// slots.json and runs.json beside the home, each written only here. It
+// counts time only on ticks, on a Clock a test sets, never with a timer:
+// a timer may not count the time a Mac sleeps.
+package schedule
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/schedulefile"
+)
+
+// Clock is the scheduler's one seam on time.
+type Clock struct {
+	// Now is the wall clock.
+	Now func() time.Time
+	// Mono is a monotonic reading, how long since some start: the real
+	// one is time.Since(start) on a start that keeps its monotonic
+	// reading. It is apart from Now because a test can't build a
+	// time.Time whose wall clock jumps while its monotonic reading does
+	// not (time.Date has none, and Add moves both). On darwin it stops
+	// while the Mac sleeps, which is how a wake is told.
+	Mono func() time.Duration
+	// Zone is the zone slots are placed in: the daemon's local zone in
+	// beta 1.
+	Zone func() *time.Location
+}
+
+// Home is the assistant's home (internal/features/assistant).
+type Home interface {
+	// Active is the assistant's chat, while there is one.
+	Active() (chatID string, ok bool)
+	// Schedules are the files of schedules/ by name ("dream.md"), read
+	// now.
+	Schedules() (map[string][]byte, error)
+	// Before commits the home as "Before <name>", ahead of a run.
+	Before(ctx context.Context, name string) error
+	// Changed commits the home as "Schedules changed".
+	Changed(ctx context.Context) error
+	// Write replaces schedules/<file> with data, under the home's lock.
+	Write(file string, data []byte) error
+}
+
+// Chat is the assistant's chat (internal/features/chats).
+type Chat interface {
+	// PromptScheduled sends a schedule's task into the chat as a turn of
+	// its own: at once when the chat is idle, else right after the turn
+	// that runs. The channel gets how that turn ended, once, and closes,
+	// on every path. While the daemon restarts it refuses (Resting is
+	// true then).
+	PromptScheduled(ctx context.Context, chatID, name, text string, due time.Time) (<-chan model.ScheduledEnd, error)
+	// AddNotice adds a notice item of kind after the chat's last item.
+	AddNotice(chatID, kind, text string) error
+	// Resting says the daemon is restarting: the chat takes no prompts.
+	Resting() bool
+}
+
+// Dreamer runs the dream (internal/features/assistant).
+type Dreamer interface {
+	// Dreamable says there is something to dream: day files past days
+	// grew since the last dream, or, with today, today's.
+	Dreamable(today bool) bool
+	// Dream runs the dream and answers its report. updated is called on
+	// each sign of life from its session.
+	Dream(ctx context.Context, today bool, updated func()) (string, error)
+}
+
+// Service is the scheduler.
+type Service struct {
+	clock     Clock
+	home      Home
+	chat      Chat
+	dreamer   Dreamer
+	dir       string
+	keepAwake func(why string) (stop func())
+	publish   func(model.Event)
+
+	// ctx ends at Close: the calls a turn's end makes, and the dream.
+	ctx    context.Context //nolint:containedctx // the service's own lifetime, for work no caller's context covers
+	cancel context.CancelFunc
+
+	// step orders what reads the folder, commits and fires: a tick, a
+	// turn's end and the app's calls. It is held across that I/O on
+	// purpose, so two of them never read the folder or fire one slot
+	// twice. Never taken under mu.
+	step sync.Mutex
+	// save orders the writes of slots.json and runs.json, before mu.
+	save  sync.Mutex
+	saved saved
+
+	mu     sync.Mutex
+	loaded bool
+	on     bool
+	closed bool
+	state  slotsFile
+	files  map[string]entry // schedules/ as last read
+}
+
+// entry is one schedule file as last read.
+type entry struct {
+	file schedulefile.File
+	err  error // why it doesn't read; it never runs then
+}
+
+// New returns the scheduler, not ticking: Start or TurnedOn starts it.
+// dir is where slots.json and runs.json live. keepAwake, when not nil,
+// keeps the computer awake until the stop it answers is called.
+func New(c Clock, h Home, chat Chat, d Dreamer, dir string, keepAwake func(why string) (stop func()), publish func(model.Event)) *Service {
+	if publish == nil {
+		publish = func(model.Event) {}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Service{
+		clock: c, home: h, chat: chat, dreamer: d, dir: dir,
+		keepAwake: keepAwake, publish: publish,
+		ctx: ctx, cancel: cancel,
+		files: map[string]entry{},
+	}
+}
+
+// Start starts the ticks at the daemon's start, with the assistant on.
+func (s *Service) Start() error {
+	return s.turnOn(false)
+}
+
+// TurnedOn starts the ticks once the assistant is turned on. No slot
+// before now runs: every schedule's notBefore is now.
+func (s *Service) TurnedOn() error {
+	return s.turnOn(true)
+}
+
+// turnOn loads the state once and starts the ticks; fresh says the
+// assistant was just turned on, so no slot of the time it was off runs.
+func (s *Service) turnOn(fresh bool) error {
+	now := s.now()
+	if err := s.load(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil
+	}
+	s.on = true
+	if fresh {
+		for file, st := range s.state.Schedules {
+			st.NotBefore = now
+			s.state.Schedules[file] = st
+		}
+	}
+	s.mu.Unlock()
+	s.persist()
+	return nil
+}
+
+// TurnedOff stops the ticks once the assistant is turned off.
+func (s *Service) TurnedOff() {
+	s.mu.Lock()
+	s.on = false
+	s.mu.Unlock()
+}
+
+// Close stops the scheduler for good, before the chats close.
+func (s *Service) Close() {
+	s.mu.Lock()
+	s.on, s.closed = false, true
+	s.mu.Unlock()
+	s.cancel()
+}
+
+// Run steps on each tick until ctx ends. A tick's channel, when not nil,
+// is closed once its Step is done, so a test's tick waits on it and
+// nothing polls.
+func (s *Service) Run(ctx context.Context, ticks <-chan chan struct{}) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case done := <-ticks:
+			s.Step(ctx)
+			if done != nil {
+				close(done)
+			}
+		}
+	}
+}
+
+// Step is one tick: read the folder, then deal with what is due.
+func (s *Service) Step(ctx context.Context) {
+	s.step.Lock()
+	defer s.step.Unlock()
+	if !s.ticking() {
+		return
+	}
+	now := s.now()
+	s.clampHandled(now)
+	s.read(ctx, now)
+	s.mu.Lock()
+	s.state.LastTick = now
+	s.mu.Unlock()
+	s.persist()
+}
+
+// ticking says ticks run: between Start or TurnedOn and TurnedOff.
+func (s *Service) ticking() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.on && !s.closed
+}
+
+// now is the wall clock with no monotonic reading: every gap the
+// scheduler measures is on the wall clock, since darwin's monotonic clock
+// stops while the Mac sleeps and a slot is a time on the wall.
+func (s *Service) now() time.Time {
+	return s.clock.Now().Round(0)
+}
+
+// clampHandled moves a handled time later than now back to now: the
+// clock was set back, and a slot would otherwise wait until it caught up.
+func (s *Service) clampHandled(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for file, st := range s.state.Schedules {
+		if st.Handled.After(now) {
+			slog.Info("schedule handled later than now, clamped", "file", file, "handled", st.Handled)
+			st.Handled = now
+			s.state.Schedules[file] = st
+		}
+	}
+}
+
+// due is file's slot to deal with now: the latest at or before now that
+// is later than its handled time and not before its notBefore (an edit,
+// or the assistant turned on, after the slot).
+func due(w schedulefile.When, file string, st slot, now time.Time, loc *time.Location) (time.Time, bool) {
+	latest, ok := w.Latest(file, now, loc)
+	if !ok || !latest.After(st.Handled) || latest.Before(st.NotBefore) {
+		return time.Time{}, false
+	}
+	return latest, true
+}
