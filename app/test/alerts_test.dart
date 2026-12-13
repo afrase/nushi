@@ -191,6 +191,9 @@ void main() {
     final fake = withAssistant(
       FakeDaemon([chat('a', 'claude', 'Fix the login')]),
     );
+    // Titled by the first prompt it was ever sent, months ago.
+    fake.chats.firstWhere((c) => c.id == assistantChatId).title =
+        'What needs watering this week?';
     final d = await fake.connect(tester);
     final alerts = ChatAlerts(d);
     fake
@@ -214,6 +217,10 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 3));
     expect(swift.posted(), ['Assistant finished', 'Assistant needs you']);
+    // Not that old prompt under each: the chat has no title of its own.
+    for (final c in swift.calls.where((c) => c.method == 'post')) {
+      expect((c.arguments as Map)['body'], '');
+    }
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           alertsChannel.name,

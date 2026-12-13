@@ -42,7 +42,7 @@ The assistant's chat is an ordinary chat in its home, never archived, moved, for
 - **Day lines**: a line across the chat marks where each day starts.
 - **A scheduled run** shows a clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words.
 - **The transcript copy is always kept**, whatever Settings › Chat history's Keep transcripts says, and no clear removes it. So after Nushi restarts the chat stays asleep until it's used, as any chat with a copy does, and shows its whole history from the copy.
-- **Notifications** say "Assistant" in place of the agent ("Assistant finished", "Assistant needs you"), on the Mac and in pushes. A click opens the Assistant place. A scheduled run that stayed quiet sends none.
+- **Notifications** say "Assistant" in place of the agent ("Assistant finished", "Assistant needs you"), on the Mac and in pushes, with no chat title under them. A click opens the Assistant place. A scheduled run that stayed quiet sends none.
 - **It resumes in a terminal**: its current session, with the agent's own resume command run in the home, which loads the same instruction files.
 
 ## Schedules

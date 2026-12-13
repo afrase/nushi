@@ -223,8 +223,8 @@ class ChatAlerts {
     });
   }
 
-  /// Posts [kind] for chat [id], the chat's title under it, then [detail]
-  /// when there is one.
+  /// Posts [kind] for chat [id], the chat's title under it (none for the
+  /// assistant's), then [detail] when there is one.
   void _post(String id, AlertKind kind, [String detail = '']) {
     final chat = daemon.chatOf(id);
     if (chat == null || chat.archived) return;
@@ -241,14 +241,16 @@ class ChatAlerts {
     if (kind == AlertKind.permission || kind == AlertKind.question) {
       _needs[id] = chat.waiting;
     }
+    // The assistant's one chat has no title of its own (its auto-title is
+    // the first prompt it was ever sent): only the detail, as the
+    // phone's push, which has no body.
+    final about = chat.id == daemon.assistantChat?.id ? '' : chat.shownTitle;
     center
         .post(
           id: '$id/${kind.slot}',
           chat: id,
           title: '${_named(chat)}${kind.words}',
-          body: detail.isEmpty
-              ? chat.shownTitle
-              : '${chat.shownTitle}\n$detail',
+          body: [about, detail].where((s) => s.isNotEmpty).join('\n'),
           sound: alertSound.value,
         )
         .ignore();
