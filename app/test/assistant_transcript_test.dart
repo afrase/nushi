@@ -254,6 +254,27 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("no Rewind or Fork on the assistant's messages; another "
+      'chat keeps both', (tester) async {
+    Finder rewindHere() => find.byTooltip(RegExp('^Rewind to here'));
+    Finder forkHere() =>
+        find.byTooltip('Fork from here: a new chat up to this message');
+    final mouse = await addMouse(tester);
+    Future<void> hover(Finder target) async {
+      await mouse.moveTo(tester.getCenter(target));
+      await tester.pumpAndSettle();
+    }
+
+    for (final assistant in [false, true]) {
+      final d = await _window(tester, _fake(), assistant: assistant);
+      await hover(find.textContaining('Thanks, staking'));
+      expect(rewindHere(), assistant ? findsNothing : findsOne);
+      await hover(find.textContaining('Noted. I will ask'));
+      expect(forkHere(), assistant ? findsNothing : findsOne);
+      await closeView(tester, d);
+    }
+  }, variant: onMac);
+
   testWidgets('on the phone: day lines and the label, in the column', (
     tester,
   ) async {

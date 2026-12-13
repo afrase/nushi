@@ -404,8 +404,12 @@ class _TranscriptState extends State<Transcript> {
   }) {
     final key = _key(e);
     final items = entryItems(e);
-    final rewindable = e is Item && canRewindTo(widget.chat, e);
+    // The assistant's one chat is never rewound or forked (ADR 0168):
+    // its messages offer neither, whatever the daemon says of an item.
+    final own = !widget.daemon.isAssistantChat(widget.chat.id);
+    final rewindable = own && e is Item && canRewindTo(widget.chat, e);
     final forkable =
+        own &&
         widget.items == null &&
         e is Item &&
         e.kind == ItemKind.ITEM_KIND_AGENT_MESSAGE &&
