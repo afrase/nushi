@@ -61,7 +61,7 @@ func TestBuildGoldens(t *testing.T) {
 	if strings.Contains(string(off), "## Next steps") || !strings.Contains(string(on), "## Next steps") {
 		t.Error("Next steps isn't there only with offers")
 	}
-	for _, both := range []string{"## Compact instructions", "## Schedules", "Edit SOUL.md. -->"} {
+	for _, both := range []string{"## Compact instructions", "## Schedules", "Edit SOUL.md. -->", `A line "late: run" before`} {
 		if !strings.Contains(string(off), both) || !strings.Contains(string(on), both) {
 			t.Errorf("%q is missing", both)
 		}
