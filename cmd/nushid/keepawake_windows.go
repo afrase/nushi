@@ -25,13 +25,14 @@ const (
 	esSystemRequired = 0x00000001 // ES_SYSTEM_REQUIRED: no idle sleep
 )
 
-// keepAwake keeps the machine from idle sleep while remote access is on,
-// as caffeinate -i does on the Mac: SetThreadExecutionState's continuous
+// keepAwake keeps the machine from idle sleep until stop, as caffeinate
+// -i does on the Mac: SetThreadExecutionState's continuous
 // system-required state. The state is the calling thread's, so a goroutine
 // locked to its own OS thread sets it and holds it until stop, then clears
 // it; it ends with the daemon too, as the thread does (ADR 0162). Closing
-// the lid or choosing Sleep still sleeps, as on Linux.
-func keepAwake() (stop func()) {
+// the lid or choosing Sleep still sleeps, as on Linux. The reason it is
+// given goes nowhere: SetThreadExecutionState takes none.
+func keepAwake(string) (stop func()) {
 	done := make(chan struct{})
 	set := setExecutionState // read once, here: a test may swap it after
 	go func() {

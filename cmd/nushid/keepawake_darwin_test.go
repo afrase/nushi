@@ -26,7 +26,7 @@ func TestKeepAwake(t *testing.T) {
 	old := caffeinateProgram
 	caffeinateProgram = prog
 	defer func() { caffeinateProgram = old }()
-	stop := keepAwake()
+	stop := keepAwake("A scheduled run of the assistant is working")
 	var got []byte
 	if !testcheck.Eventually(func() bool { got, _ = os.ReadFile(args); return len(got) > 0 }) {
 		t.Fatal("caffeinate never ran")
@@ -45,5 +45,5 @@ func TestKeepAwake(t *testing.T) {
 	}
 
 	caffeinateProgram = filepath.Join(dir, "missing")
-	keepAwake()()
+	keepAwake("Remote access is on")()
 }

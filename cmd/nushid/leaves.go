@@ -53,8 +53,11 @@ func (l *leaves) Jira(st *store.Store) *jira.Service { return newJira(st, l.dev)
 
 func (l *leaves) Remote(st *store.Store, publish func(model.Event)) (*remote.Service, error) {
 	l.channels = newChannels()
-	return remote.New(st, &relay.Dialer{Proxies: sysproxy.For}, l.channels.serve, keepAwake, publish)
+	return remote.New(st, &relay.Dialer{Proxies: sysproxy.For}, l.channels.serve, remoteAwake, publish)
 }
+
+// remoteAwake keeps the computer awake while remote access is on.
+func remoteAwake() (stop func()) { return keepAwake("Remote access is on") }
 
 func (l *leaves) Kinds(known []knownagents.Agent, a *agents.Service) []chats.Kind {
 	return chatKinds(l.dir, known, a)
@@ -101,8 +104,7 @@ func (l *leaves) ServeDevices(devices http.Handler) func() {
 // Assistant is the system's clock, its zone as it is at each call (so a
 // tick after travel places slots in the new one; Windows keeps the zone
 // the daemon started in), a tick a minute and the keep-awake remote
-// access uses. Linux's keep-awake still gives remote access as its
-// reason (ADR 0168).
+// access uses, with the scheduler's reason for it (ADR 0168).
 func (l *leaves) Assistant() daemon.AssistantLeaves {
 	start := time.Now() // keeps its monotonic reading: Mono stops while a Mac sleeps
 	return daemon.AssistantLeaves{
@@ -110,7 +112,7 @@ func (l *leaves) Assistant() daemon.AssistantLeaves {
 		Mono:      func() time.Duration { return time.Since(start) },
 		Zone:      localzone.Zone,
 		Ticks:     everyMinute,
-		KeepAwake: func(string) func() { return keepAwake() },
+		KeepAwake: keepAwake,
 	}
 }
 

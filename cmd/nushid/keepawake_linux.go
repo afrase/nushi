@@ -16,8 +16,9 @@ import (
 // their own.
 var inhibitProgram = "systemd-inhibit"
 
-// keepAwake keeps the machine from idle sleep while remote access is on,
-// as caffeinate -i does on the Mac: systemd-logind's idle and sleep block
+// keepAwake keeps the machine from idle sleep until stop, as caffeinate
+// -i does on the Mac, with why as the lock's reason (what
+// systemd-inhibit --list shows): systemd-logind's idle and sleep block
 // locks, held by a tail that ends with the daemon (caffeinate -w). The
 // sleep lock is what counts on GNOME: gsd-power suspends on its own idle
 // timer through logind, ignoring idle locks, and logind refuses it while a
@@ -25,8 +26,8 @@ var inhibitProgram = "systemd-inhibit"
 // lid still suspends (logind's LidSwitchIgnoreInhibited); a suspend the
 // user asks for may first ask to override the lock. Without systemd-inhibit (no systemd) it does
 // nothing, and says so in the log.
-func keepAwake() (stop func()) {
-	cmd := exec.Command(inhibitProgram, "--what=idle:sleep", "--who=Nushi", "--why=Remote access is on", "--mode=block", //nolint:gosec,noctx // systemd-inhibit with our pid, until stop
+func keepAwake(why string) (stop func()) {
+	cmd := exec.Command(inhibitProgram, "--what=idle:sleep", "--who=Nushi", "--why="+why, "--mode=block", //nolint:gosec,noctx // systemd-inhibit with our pid, until stop
 		"tail", "--pid="+strconv.Itoa(os.Getpid()), "-f", "/dev/null")
 	// What systemd-inhibit says when logind refuses (its policy, polkit, no
 	// session): its exit status alone tells the log nothing. The wait for

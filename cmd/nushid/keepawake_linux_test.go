@@ -26,12 +26,12 @@ func TestKeepAwake(t *testing.T) {
 	old := inhibitProgram
 	inhibitProgram = prog
 	defer func() { inhibitProgram = old }()
-	stop := keepAwake()
+	stop := keepAwake("A scheduled run of the assistant is working")
 	var got []byte
 	if !testcheck.Eventually(func() bool { got, _ = os.ReadFile(args); return len(got) > 0 }) {
 		t.Fatal("systemd-inhibit never ran")
 	}
-	want := "--what=idle:sleep --who=Nushi --why=Remote access is on --mode=block tail --pid=" + strconv.Itoa(os.Getpid()) + " -f /dev/null"
+	want := "--what=idle:sleep --who=Nushi --why=A scheduled run of the assistant is working --mode=block tail --pid=" + strconv.Itoa(os.Getpid()) + " -f /dev/null"
 	if strings.TrimSpace(string(got)) != want {
 		t.Errorf("ran %q", got)
 	}
@@ -39,7 +39,7 @@ func TestKeepAwake(t *testing.T) {
 	stop() // twice is harmless
 
 	inhibitProgram = filepath.Join(dir, "missing")
-	keepAwake()()
+	keepAwake("Remote access is on")()
 }
 
 // A refused lock is logged with what systemd-inhibit said, not just its
@@ -57,7 +57,7 @@ func TestKeepAwakeRefused(t *testing.T) {
 	was := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
 	t.Cleanup(func() { slog.SetDefault(was) })
-	stop := keepAwake()
+	stop := keepAwake("Remote access is on")
 	defer stop()
 	if !testcheck.Eventually(func() bool { return strings.Contains(log.String(), `said="Failed to inhibit: Access denied"`) }) {
 		t.Errorf("logged %q", log.String())

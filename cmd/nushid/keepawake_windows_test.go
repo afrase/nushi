@@ -35,7 +35,7 @@ func TestKeepAwake(t *testing.T) {
 		defer mu.Unlock()
 		return append([]call(nil), calls...)
 	}
-	stop := keepAwake()
+	stop := keepAwake("A scheduled run of the assistant is working")
 	if !testcheck.Eventually(func() bool { return len(seen()) == 1 }) {
 		t.Fatal("never set")
 	}
@@ -51,7 +51,7 @@ func TestKeepAwake(t *testing.T) {
 
 	refused := make(chan struct{})
 	setExecutionState = func(uintptr) (uintptr, error) { close(refused); return 0, errors.New("refused") }
-	keepAwake()()
+	keepAwake("Remote access is on")()
 	select { // the goroutine is done with the stub before the test is
 	case <-refused:
 	case <-time.After(5 * time.Second):
