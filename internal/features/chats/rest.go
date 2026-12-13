@@ -31,6 +31,10 @@ func (s *Service) Rest() (ok bool, holding string) {
 	return true, ""
 }
 
+// Resting says the daemon rests for a restart (Rest): a prompt now is
+// refused with ErrRestarting. The scheduler asks before it fires a run.
+func (s *Service) Resting() bool { return s.resting.Load() }
+
 // Unrest takes prompts again after Rest said every chat was quiet: the
 // restart backs out (a terminal started a command meanwhile).
 func (s *Service) Unrest() {

@@ -196,7 +196,10 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 
 func TestAScheduledPromptIsRefusedWhileResting(t *testing.T) {
 	svc, _, c := newAssistant(t, Options{})
-	if ok, _ := svc.Rest(); !ok {
+	if svc.Resting() {
+		t.Fatal("resting before Rest")
+	}
+	if ok, _ := svc.Rest(); !ok || !svc.Resting() {
 		t.Fatal("an idle chat holds the restart")
 	}
 	if _, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due); !errors.Is(err, ErrRestarting) {
@@ -206,6 +209,10 @@ func TestAScheduledPromptIsRefusedWhileResting(t *testing.T) {
 	defer c.mu.Unlock()
 	if len(c.queue) != 0 || len(c.items) != 0 {
 		t.Errorf("queue %+v, items %+v", c.queue, c.items)
+	}
+	svc.Unrest()
+	if svc.Resting() {
+		t.Error("resting after Unrest")
 	}
 }
 
