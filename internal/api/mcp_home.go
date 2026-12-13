@@ -27,6 +27,19 @@ func (s *server) isAssistantHome(folder string) bool {
 	return home != "" && realpath.Of(folder) == realpath.Of(home)
 }
 
+// homeChecked says a health check of agent's servers in folder skips
+// the trust gate: folder is the assistant's home, the assistant is on,
+// and agent is its own. Another agent there, or any once the assistant
+// is off, waits for trust as in any folder: the home's .mcp.json is
+// written for the assistant's chat, not for them.
+func (s *server) homeChecked(agent, folder string) bool {
+	if !s.isAssistantHome(folder) {
+		return false
+	}
+	st := s.Assistant.State()
+	return st.On && st.Agent != "" && s.agent(agent) == st.Agent
+}
+
 // The refusals, sentences shown to the user as they are.
 var (
 	errLocalInHome          = errors.New("Local servers aren't offered in the assistant's home: one would go into the agent's own settings. Add it for this assistant only, or for you.")                                       //nolint:revive // shown as it is

@@ -236,7 +236,7 @@ The agent ends a reply with `<offer>` lines that the app draws as buttons; the h
 
 The assistant reads mail, calendars and the like through MCP servers its agent runs: the user's own, and those added for the assistant alone in the home's `.mcp.json`. Checking them on the MCP page starts them.
 
-- **Runs:** the agent's MCP check in the home (`claude mcp list` for Claude) when the MCP page lists the home's servers, without the trust card's gate. The home counts by its real path, so a link to it counts too.
+- **Runs:** the agent's MCP check in the home (`claude mcp list` for Claude) when the MCP page lists the home's servers, without the trust card's gate, only while the assistant is on and only for its own agent; another agent's check there, or any once it is off, waits for trust as in any folder. The home counts by its real path, so a link to it counts too.
 - **Limits:** no trust is written and no card shows for the home: only the user and the assistant write it, and the assistant's chat already runs what its `.mcp.json` names.
 - **Limits:** from the home, the API refuses Local scope, PiG's project scope and the switch on Claude's user and local servers: each would write the agent's own config for the home. A project server's switch writes the home's `.claude/settings.local.json`.
 - **Limits:** the home's `.mcp.json` and `.pig/` hold the servers' env and headers, tokens among them, and are never committed, so the dream never reads them from the store.

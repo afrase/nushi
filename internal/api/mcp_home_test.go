@@ -77,6 +77,40 @@ func TestMcpHealthInTheAssistantsHome(t *testing.T) {
 	}
 }
 
+// The home's exemption from the trust gate holds only while the
+// assistant is on, and only for its own agent: another agent's check in
+// the home, or any check with the assistant off, waits for trust as in
+// any other folder.
+func TestMcpHealthInTheHomeOnlyForTheAssistant(t *testing.T) {
+	for _, c := range []struct {
+		name, agent string
+		on, checked bool
+	}{
+		{"on, its agent", "a", true, true},
+		{"on, another agent", "b", true, false},
+		{"off, its agent", "a", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := &countedChecks{}
+			st := store.New(t.TempDir())
+			svc := chats.New(t.Context(), []chats.Kind{{Harness: model.HarnessInfo{Name: "a", Title: "A"}}, {Harness: model.HarnessInfo{Name: "b", Title: "B"}}},
+				chats.Options{Remembered: st, Sessions: st, Scratch: t.TempDir()})
+			home := withMCPJSON(t)
+			client := client(t, New(Services{Chats: svc, Trust: trust.New(map[string]trust.Agent{"a": mcpJSONAgent{}, "b": mcpJSONAgent{}}, st),
+				MCP:       map[string]*mcp.Service{"a": mcp.New("a", cfg, nil), "b": mcp.New("b", cfg, nil)},
+				Assistant: &fakeAssistant{state: model.Assistant{On: c.on, Agent: "a", Home: home}}}))
+			resp, err := client.ListMcpServers(t.Context(), connect.NewRequest(&nushiv1.ListMcpServersRequest{Folder: home, CheckHealth: true, Agent: c.agent}))
+			testcheck.NoErr(t, err)
+			if checked := cfg.checks.Load() == 1; checked != c.checked {
+				t.Errorf("checked %v, want %v (check error %q)", checked, c.checked, resp.Msg.CheckError)
+			}
+			if !c.checked && resp.Msg.CheckError != notCheckedUntrusted {
+				t.Errorf("check error %q, want the trust gate's", resp.Msg.CheckError)
+			}
+		})
+	}
+}
+
 // shapedConfig is an agent's MCP config of the given shape with a server
 // in each scope, which records the changes it is asked for.
 type shapedConfig struct {
