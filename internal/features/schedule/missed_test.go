@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"fmt"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -281,5 +282,30 @@ func TestARunQueuedButNeverStartedIsMissedWhenTooLate(t *testing.T) {
 	}
 	if got := r.missed(); !slices.Equal(got, []string{"09:00 Nushi was not running"}) {
 		t.Fatalf("missed = %q", got)
+	}
+}
+
+// A sometime window that ends in a spring-forward gap ends past the gap,
+// as its slots are placed: 02:30 on 2026-03-08 in New York is 03:30 EDT,
+// not the 01:30 EST time.Date gives, so no slot of the window is found
+// after its own end.
+func TestASometimeWindowEndingInTheSpringGapStaysOpen(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	testcheck.NoErr(t, err)
+	w, err := schedulefile.ParseWhen("daily sometime 01:00-02:30")
+	testcheck.NoErr(t, err)
+	evening := time.Date(2026, 3, 8, 23, 0, 0, 0, ny)
+	for i := range 40 {
+		file := fmt.Sprintf("look-%d.md", i)
+		slot, ok := w.Latest(file, evening, ny)
+		if !ok {
+			t.Fatalf("%s: no slot", file)
+		}
+		if end := limit(w, slot, ny); end.Before(slot) {
+			t.Errorf("%s: the window ends at %v, before its slot at %v", file, end, slot)
+		}
+	}
+	if end := limit(w, time.Date(2026, 3, 8, 1, 10, 0, 0, ny), ny); !end.Equal(time.Date(2026, 3, 8, 3, 30, 0, 0, ny)) {
+		t.Errorf("the window ends at %v, want 03:30 EDT", end)
 	}
 }

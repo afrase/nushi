@@ -77,8 +77,7 @@ func (s *Service) observe(now time.Time) {
 // in it.
 func limit(w schedulefile.When, slot time.Time, loc *time.Location) time.Time {
 	if w.Kind == schedulefile.KindSometime {
-		y, m, d := slot.In(loc).Date()
-		return time.Date(y, m, d, w.To/60, w.To%60, 0, 0, loc)
+		return w.WindowEnd(slot, loc)
 	}
 	return slot.Add(onTime)
 }

@@ -71,6 +71,14 @@ func (w When) Next(file string, now time.Time, loc *time.Location) (start, end t
 	return start, time.Time{}, ok
 }
 
+// WindowEnd is the end of a "sometime" window on slot's day, in loc,
+// placed as its slots are (Date.at): an end in a spring-forward gap moves
+// past it, so it never comes before a slot of its own window.
+func (w When) WindowEnd(slot time.Time, loc *time.Location) time.Time {
+	y, m, d := slot.In(loc).Date()
+	return Date{Year: y, Month: m, Day: d}.at(w.To, loc)
+}
+
 // Sometime is the minute of the day in [from, to) at which a "sometime"
 // schedule runs on day's date: from + FNV-1a of the file's name and the
 // date, mod the window. The same day always gets the same minute, so a
