@@ -1,4 +1,5 @@
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/dream_sheet_parts.dart';
 import 'package:nushi/assistant/schedule_form.dart';
 import 'package:nushi/assistant/schedule_row.dart';
 import 'package:nushi/assistant/schedule_sheet_parts.dart';
@@ -26,7 +27,10 @@ const deleteNote = 'Its file goes; the history keeps it.';
 /// file's header and task as fields ([ScheduleForm]), saved whole by
 /// Save (the daemon's SaveSchedule, which writes only a when that
 /// reads), its On switch, which acts at once as its row's does, its last
-/// and next run, Delete… and Open in Files. A file that doesn't read
+/// and next run, Delete… and Open in Files. The dream's has no name, no
+/// late switch and no Delete…: its task is the user's dream rules, with
+/// its built-in steps to read, Dream now, Restore and its runs in
+/// Memory. A file that doesn't read
 /// shows why over the fields, filled from what it holds, so a save can
 /// mend it. [covers]: it lies over the table where the page is too
 /// narrow for both, a back arrow in place of its ×. Keyed by its file:
@@ -153,7 +157,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
       SheetSwitches([
         (
           label: 'On',
-          note: '',
+          note: row.dream ? dreamOnNote : '',
           toggle: ScheduleOnSwitch(daemon: _daemon, row: row),
         ),
         if (!row.dream)
@@ -167,8 +171,15 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
           ),
       ]),
       const SizedBox(height: 16),
-      SheetLabel(row.dream ? 'Your dream rules' : 'Task'),
+      if (row.dream)
+        const SheetLabel('Your dream rules', note: dreamRulesNote)
+      else
+        const SheetLabel('Task'),
       _taskField(),
+      if (row.dream) ...[
+        const SizedBox(height: 8),
+        DreamSteps(daemon: _daemon),
+      ],
       if (row.added case final added?)
         Padding(
           padding: const EdgeInsets.only(top: 10),
@@ -181,10 +192,14 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
           padding: const EdgeInsets.only(top: 6),
           child: Text(f.saveError, style: theme.ui(t.crashed, size: 12)),
         ),
+      if (row.dream) ...[
+        const SizedBox(height: 16),
+        DreamButtons(daemon: _daemon, row: row),
+      ],
       const SizedBox(height: 16),
       Divider(height: 1, thickness: 1, color: t.line),
       const SizedBox(height: 14),
-      SheetRuns(row),
+      SheetRuns(row, underLast: row.dream ? MemoryLink(daemon: _daemon) : null),
       const SizedBox(height: 12),
       Align(
         alignment: Alignment.centerLeft,

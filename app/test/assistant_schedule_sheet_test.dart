@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant_schedules.dart';
+import 'package:nushi/assistant/dream_sheet_parts.dart';
 import 'package:nushi/assistant/schedule_sheet.dart';
 import 'package:nushi/assistant/schedule_text.dart';
 import 'package:nushi/controls/controls.dart';
@@ -325,6 +326,109 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('the dream’s sheet: its rules, built-in steps folded, Dream '
+      'now, Restore off saying why, its runs in Memory', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Dream');
+    expect(_field('schedule-name'), findsNothing);
+    expect(_inSheet(find.text('Run late if missed')), findsNothing);
+    expect(_inSheet(buttonLabeled('Delete…')), findsNothing);
+    expect(_inSheet(find.text(dreamOnNote)), findsOne);
+    expect(_inSheet(find.text('Your dream rules')), findsOne);
+    expect(_inSheet(find.text(dreamRulesNote)), findsOne);
+    expect(
+      _text(tester, 'schedule-task'),
+      'Never merge or drop lines about the greenhouse plan.',
+    );
+    // The built-in steps, folded, then shown to read; the label stays.
+    expect(find.byKey(const ValueKey('dream-steps')), findsNothing);
+    final show = _inSheet(find.text('Show built-in steps'));
+    final at = tester.getRect(show);
+    await tester.tap(show);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SelectableText>(find.byKey(const ValueKey('dream-steps')))
+          .data,
+      fake.dreamSteps.trim(),
+    );
+    expect(tester.getRect(show), at);
+    // Restore: off while the file reads, saying why.
+    final restore = _inSheet(buttonLabeled('Restore'));
+    expect(tester.widget<Button>(restore).onPressed, isNull);
+    expect(tester.widget<Button>(restore).tooltip, restoreWhy);
+    expect(_inSheet(find.text(restoreWhy)), findsOne);
+    // Dream now: its spinner on itself, held where it is.
+    final now = _inSheet(buttonLabeled('Dream now'));
+    final nowAt = tester.getRect(now);
+    await tester.tap(now);
+    await tester.pumpAndSettle();
+    expect(fake.runsNow.single.file, 'dream.md');
+    expect(tester.widget<Button>(now).onPressed, isNull);
+    expect(tester.widget<Button>(now).running, isTrue);
+    expect(tester.getRect(now), nowAt);
+    expect(_inSheet(find.text('Dreaming')), findsOne);
+    await tester.tap(_inSheet(find.text('See or undo in Memory')));
+    await tester.pumpAndSettle();
+    expect(d.place, const AssistantPlace(AssistantPage.memory));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the dream’s rules saved, with no late line', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Dream');
+    await tester.enterText(_field('schedule-when'), 'daily 05:00');
+    await tester.enterText(
+      _field('schedule-task'),
+      'Never merge lines about the greenhouse plan.',
+    );
+    await tester.pumpAndSettle();
+    expect(_inSheet(find.text('Daily at 05:00')), findsOne);
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    final saved = fake
+        .asked<SaveScheduleRequest>()
+        .where((r) => !r.checkOnly)
+        .single;
+    expect(
+      (saved.file, saved.name, saved.when, saved.task, saved.late),
+      (
+        'dream.md',
+        'Dream',
+        'daily 05:00',
+        'Never merge lines about the greenhouse plan.',
+        false,
+      ),
+    );
+    expect(_inSheet(find.text('Saved')), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a dream file that doesn’t read: why over it, Restore writes '
+      'it back', (tester) async {
+    final fake = _fake();
+    fake.schedules.first
+      ..problem =
+          "Can't read schedules/dream.md: '5am' is not a time like 05:00."
+      ..on = false
+      ..clearNext();
+    fake.scheduleFiles();
+    final d = await _open(tester, fake: fake, open: 'Dream');
+    expect(
+      _inSheet(find.textContaining("Can't read schedules/dream.md")),
+      findsOne,
+    );
+    expect(_inSheet(find.text(restoreWhy)), findsNothing);
+    expect(
+      tester.widget<Button>(_inSheet(buttonLabeled('Dream now'))).onPressed,
+      isNull,
+    );
+    await tester.tap(_inSheet(buttonLabeled('Restore')));
+    await tester.pumpAndSettle();
+    expect(fake.asked<RestoreAssistantFileRequest>().single.what, 'dream');
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Open in Files opens its file beside the page', (tester) async {
     final d = await _open(tester, open: 'Rain check');
     await tester.tap(_inSheet(find.text('Open in Files')));
@@ -386,6 +490,23 @@ void main() {
   });
 
   for (final b in Brightness.values) {
+    testWidgets('the dream’s sheet, ${b.name}', (tester) async {
+      sidebarHidden.value = true;
+      final d = await _open(
+        tester,
+        size: const Size(1500, 900),
+        brightness: b,
+        open: 'Dream',
+      );
+      await tester.tap(_inSheet(find.text('Show built-in steps')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(ScheduleSheet),
+        matchesGoldenFile('goldens/schedule_sheet_dream_${b.name}.png'),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
     testWidgets('the sheet, ${b.name}', (tester) async {
       sidebarHidden.value = true;
       final d = await _open(
@@ -405,7 +526,7 @@ void main() {
   group('renders', () {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
-        for (final name in ['Morning prep', 'Garden log']) {
+        for (final name in ['Morning prep', 'Garden log', 'Dream']) {
           final w = width.toInt();
           final slug = name.toLowerCase().replaceAll(' ', '_');
           renderTest('the sheet of $name, $w wide, ${b.name}', (tester) async {

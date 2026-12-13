@@ -182,11 +182,13 @@ class SheetLine extends StatelessWidget {
   }
 }
 
-/// The schedule's last run (or the one going now) and its next.
+/// The schedule's last run (or the one going now), [underLast] under
+/// it, and its next.
 class SheetRuns extends StatelessWidget {
-  const new(this.row, {super.key});
+  const new(this.row, {super.key, this.underLast});
 
   final ScheduleRow row;
+  final Widget? underLast;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -194,6 +196,7 @@ class SheetRuns extends StatelessWidget {
     spacing: 6,
     children: [
       SheetLine('Last run', lastRunWords(row)),
+      ?underLast,
       SheetLine('Next run', nextRunWords(row)),
     ],
   );

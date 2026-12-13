@@ -82,7 +82,18 @@ Each night the assistant tidies its memory from the days of its chat: the dream.
 - It's the **Dream** row on **Schedules**, at 03:00 unless you ask for another time. Unlike your schedules, it may run late: if the Mac was asleep or Nushi wasn't running, it runs at the first chance after. It runs only when there's new chat to dream.
 - **Dream now** on its row runs it at once, today's chat included.
 - On **Today**, the **Last night** card says when the last dream ran and what it reported, or **Failed** with why, or **Stalled** when it has shown no sign of life for a while.
-- With the dream off, **Last night** says **Memory is not tidied**, with **Turn on**. To stop a dream that's running, turn the assistant off.
+- With the dream off, **Last night** says **Memory is not tidied**, with **Turn on**.
+
+To change the dream, ask the assistant ("dream at 5 instead of 3, and never merge anything about the hiring plan"), or use its sheet:
+
+1. Click the **Dream** row on **Schedules**.
+2. Change **When**, or write **Your dream rules**: plain words that win over the built-in steps. **Show built-in steps** shows those steps, to read.
+3. Click **Save**.
+
+- **On** turns the dream off or on at once.
+- **Dream now** runs it at once, as on its row.
+- If `schedules/dream.md` doesn't read, its sheet says why, and **Restore** writes back the newest version that read (or the default). While the file reads, **Restore** is off: there's nothing to restore.
+- **See or undo in Memory** opens the **Memory** page, where each dream's changes show and the last can be undone. To stop a dream that's running, turn the assistant off.
 
 ## Memory
 
