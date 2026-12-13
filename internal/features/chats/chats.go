@@ -75,6 +75,12 @@ type Service struct {
 	// assistantShown says the assistant is on: its chat is listed
 	// (ShowAssistant).
 	assistantShown atomic.Bool
+	// hiding is the chats whose events stay off the clients while the
+	// assistant is off (Hides), built when first asked; nil until then,
+	// and again once ShowAssistant changes it. hideMu orders its builds
+	// and changes.
+	hiding atomic.Pointer[map[string]bool]
+	hideMu sync.Mutex
 
 	mu        sync.Mutex
 	chats     map[string]*chat

@@ -307,6 +307,9 @@ func (s *server) Events(ctx context.Context, req *connect.Request[nushiv1.Events
 	defer s.Chats.Following(-1)
 	// An empty first message tells the client the subscription is live.
 	behind := s.Hub.Subscribe(ctx, func(e model.Event) bool {
+		if e.ChatID != "" && s.Chats.Hides(e.ChatID) { // the assistant's while it is off (ADR 0168)
+			return true
+		}
 		err = stream.Send(toProto(e, req.Msg.ImageRefs))
 		return err == nil
 	}, func() bool {

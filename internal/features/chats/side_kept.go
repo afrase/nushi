@@ -207,6 +207,9 @@ func (s *Service) sideBackLocked(p *chat) {
 	s.mu.Lock()
 	s.chats[side.id] = side
 	s.mu.Unlock()
+	if p.record.Assistant {
+		s.hideSide(side.id)
+	}
 	kept, picks := *k, maps.Clone(p.record.SidePicks)
 	if !s.later(func() { s.loadSide(p, side, kept, picks) }) {
 		delete(p.sides, side.id) // the daemon stops: kept for the next

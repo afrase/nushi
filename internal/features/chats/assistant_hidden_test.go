@@ -117,3 +117,40 @@ func TestTheAssistantsSideChatsGoWithIt(t *testing.T) {
 		t.Errorf("off: listed %v, copy listed %v, hidden %v", listed(), copied(), hidden())
 	}
 }
+
+// While the assistant is off, as at the start, the events of its chat and
+// of its side chats, open or kept, stay off the clients (Hides); another
+// chat's go. A side chat that opens or is kept while it is off joins
+// them before its first event.
+func TestTheAssistantsEventsAreHiddenWhileOff(t *testing.T) {
+	svc, _, a := newAssistantOn(t, Options{}, &fakeAgent{numberSessions: true})
+	other := startChat(t, svc, t.TempDir())
+	if !svc.Hides(a.id) || svc.Hides(other.id) {
+		t.Errorf("at the start: the assistant's hidden %v, another's %v", svc.Hides(a.id), svc.Hides(other.id))
+	}
+	svc.ShowAssistant(true)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), a.id, model.Message{Text: "hello"}, SendIdle))
+	idle(t, a)
+	open, err := svc.Fork(t.Context(), a.id)
+	testcheck.NoErr(t, err)
+	if svc.Hides(a.id) || svc.Hides(open) {
+		t.Error("hidden while on")
+	}
+	svc.ShowAssistant(false)
+	if !svc.Hides(a.id) || !svc.Hides(open) || svc.Hides(other.id) {
+		t.Errorf("off: the assistant's %v, its side chat's %v, another's %v", svc.Hides(a.id), svc.Hides(open), svc.Hides(other.id))
+	}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), open, model.Message{Text: "aside"}, SendIdle))
+	idle(t, svc.opened(open))
+	kept, err := svc.ArchiveSide(t.Context(), open)
+	testcheck.NoErr(t, err)
+	opened, err := svc.Fork(t.Context(), a.id)
+	testcheck.NoErr(t, err)
+	if !svc.Hides(kept) || !svc.Hides(opened) {
+		t.Errorf("made while off: kept %v, opened %v", svc.Hides(kept), svc.Hides(opened))
+	}
+	svc.ShowAssistant(true)
+	if svc.Hides(a.id) || svc.Hides(kept) || svc.Hides(opened) {
+		t.Error("hidden once on again")
+	}
+}

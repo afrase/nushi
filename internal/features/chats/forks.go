@@ -313,6 +313,9 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 	c.lastItem = lastItem
 	c.forkedLocked(items)
 	c.mu.Unlock()
+	if archive && of.Assistant {
+		s.hideSide(c.id)
+	}
 	s.register(c)
 	c.log().Info("side chat kept", "from", p.id, "archived", archive)
 	return c.id, nil

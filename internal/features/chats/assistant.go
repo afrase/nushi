@@ -2,6 +2,7 @@ package chats
 
 import (
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/afrase/nushi/internal/model"
@@ -84,7 +85,73 @@ func (s *Service) onlyAssistant(id string) error {
 // archived chats, the agents' chats_list and chat_read (otherchats), the
 // usage report and Settings › Chat history. The chat itself, its record
 // and its copy stay.
-func (s *Service) ShowAssistant(shown bool) { s.assistantShown.Store(shown) }
+func (s *Service) ShowAssistant(shown bool) {
+	s.hideMu.Lock()
+	defer s.hideMu.Unlock()
+	s.assistantShown.Store(shown)
+	s.hiding.Store(nil) // built again when next asked while it is off
+}
+
+// Hides says chat id's events stay off the clients now (rule 7 of ADR
+// 0168): while the assistant is off, its chat's and its side chats', open
+// or kept. While it is on, one atomic load: every event the clients get
+// asks. The set is built at the first ask while it is off (the service
+// starts off, with no ShowAssistant(false) to build it then), and a side
+// chat of the assistant's that opens meanwhile joins it (hideSide). The
+// assistant's own follower of the events isn't a client: it hears them.
+func (s *Service) Hides(id string) bool {
+	if s.assistantShown.Load() {
+		return false
+	}
+	if set := s.hiding.Load(); set != nil {
+		return (*set)[id]
+	}
+	return s.hidden()[id]
+}
+
+// hidden builds the set Hides reads, once: the records hider leaves out
+// (the assistant's chat among them), and the side chats open now of the
+// assistant's chat, which have none.
+// A store that can't be read is tried again at the next ask.
+func (s *Service) hidden() map[string]bool {
+	s.hideMu.Lock()
+	defer s.hideMu.Unlock()
+	if set := s.hiding.Load(); set != nil {
+		return *set
+	}
+	stored, err := s.sessions.Sessions()
+	hides := s.hider(stored)
+	set := map[string]bool{}
+	for _, r := range stored {
+		if hides(r) {
+			set[r.ID] = true
+		}
+	}
+	// No chat's lock is taken under hideMu: hideSide is called under one.
+	for _, c := range s.openChats() {
+		if c.parent != nil && set[c.parent.id] { // set before it was listed, never changed
+			set[c.id] = true
+		}
+	}
+	if err == nil {
+		s.hiding.Store(&set)
+	}
+	return set
+}
+
+// hideSide adds a side chat of the assistant's chat, just opened or kept
+// archived, to the set Hides reads, if one is built (else the build finds
+// it), before its events can reach anyone. It may be called under a
+// chat's lock.
+func (s *Service) hideSide(id string) {
+	s.hideMu.Lock()
+	defer s.hideMu.Unlock()
+	if p := s.hiding.Load(); p != nil {
+		set := maps.Clone(*p)
+		set[id] = true
+		s.hiding.Store(&set)
+	}
+}
 
 // hider says which of stored are left out of the lists now: while the
 // assistant is off, its chat and the side chats of it kept archived (by

@@ -233,7 +233,7 @@ func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (stri
 		return "", errOtherSide
 	}
 	// Read now, not before the fork: a change made meanwhile is carried.
-	mode, picks := p.record.Mode, maps.Clone(p.record.Picks)
+	mode, picks, assistant := p.record.Mode, maps.Clone(p.record.Picks), p.record.Assistant
 	if i := modeIndex(p.config); i >= 0 {
 		mode = p.config[i].Current // what the agent says the chat is on
 	}
@@ -247,6 +247,9 @@ func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (stri
 	s.mu.Lock()
 	s.chats[side.id] = side
 	s.mu.Unlock()
+	if assistant { // before its events can reach anyone (side.publish)
+		s.hideSide(side.id)
+	}
 	// It starts on the chat's mode and picks, as a fork does (ForkAsChat):
 	// the mode is the agent's permission control, and an aside asked in a
 	// chat in Manual mustn't run in the agent's default (ADR 0060's
