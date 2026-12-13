@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/actions/app_actions.dart';
 import 'package:nushi/assistant/assistant_header.dart';
+import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_menu.dart';
 import 'package:nushi/chats/details_panel.dart';
 import 'package:nushi/chats/rewind_picker.dart';
+import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/composer/composer.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -196,6 +198,21 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.byType(RewindPicker), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('its side chat has no Keep as chat, only hide and end', (
+    tester,
+  ) async {
+    final d = await _open(tester);
+    d.assistantChat!.side.value = ChatState('s', assistantHome)
+      ..agent = 'claude'
+      ..loaded = true;
+    await tester.pumpAndSettle();
+    expect(find.byType(SideChat), findsOne);
+    expect(find.text('Keep as chat'), findsNothing);
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
+    expect(find.byTooltip('End the side chat'), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 }

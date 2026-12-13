@@ -35,7 +35,7 @@ Find (⌘F) searches the whole chat. The place's ⋯ has Open home in Files, the
 
 ## The one chat
 
-The assistant's chat is an ordinary chat in its home, never archived, moved, forked, rewound, renamed, pinned or deleted: those are left out of its menus, on the phone too, and the daemon refuses them. Its messages have no Rewind to here or Fork from here; a side chat still opens from a selection.
+The assistant's chat is an ordinary chat in its home, never archived, moved, forked, rewound, renamed, pinned or deleted: those are left out of its menus, on the phone too, and the daemon refuses them. Its messages have no Rewind to here or Fork from here; a side chat still opens from a selection, with no Keep as chat.
 
 - **No seams.** There is no context meter and no Compact. Nushi swaps a fresh agent session in under the chat (a roll) instead, and shows nothing of it: no "Compacted here", no "history differs", no compaction item, no line where a session starts.
 - **A roll** is marked pending when `SOUL.md` changes, when the session's context passes half its window, or when a dream changed the home. It happens once the chat has been quiet for 10 minutes since its last turn, or before the next message when the chat is asleep or that quiet. The new session reads the past from the home's `AGENTS.md`, rebuilt for it. The old session stays under the chat as an earlier one.

@@ -268,7 +268,11 @@ List<SidePane> chatPanes(
             daemon: daemon,
             onHide: () => chat.sideHidden.value = true,
             onClose: () => endSide(context, daemon, chat),
-            onKeep: () => keepSide(context, daemon, chat),
+            // The assistant's side chat is never kept: a chat of its
+            // own would hold the assistant's whole conversation.
+            onKeep: daemon.isAssistantChat(chat.id)
+                ? null
+                : () => keepSide(context, daemon, chat),
           ),
           'filesPane' => FilesPane(
             chat: chat,

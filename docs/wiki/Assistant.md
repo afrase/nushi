@@ -39,7 +39,7 @@ The Mac notifies you as **Assistant** ("Assistant finished", "Assistant needs yo
 
 After Nushi restarts, the assistant's chat stays asleep until you send it something, even with **Keep transcripts** off: its copy is always kept.
 
-Its messages offer no Rewind to here or Fork from here, since the assistant keeps one chat that only goes forward. A side chat still opens from a selection, as in any chat.
+Its messages offer no Rewind to here or Fork from here, since the assistant keeps one chat that only goes forward. A side chat still opens from a selection, as in any chat, but it has no **Keep as chat**: it would copy the assistant's whole conversation into a chat of its own.
 
 The assistant's chat is never forked, renamed, pinned, archived, rewound or deleted, so those aren't in its menus. It has no context meter or **Compact**: Nushi moves it to a fresh session on its own.
 

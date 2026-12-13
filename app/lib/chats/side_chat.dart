@@ -44,7 +44,10 @@ class SideChat extends StatelessWidget {
   final Daemon daemon;
   final VoidCallback onHide;
   final FutureOr<void> Function() onClose;
-  final FutureOr<void> Function() onKeep;
+
+  /// Keep as chat; null for a side chat that can't be kept (the
+  /// assistant's, ADR 0168), whose header then has no Keep as chat.
+  final FutureOr<void> Function()? onKeep;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +281,7 @@ class _Row extends StatelessWidget {
   final Daemon daemon;
   final VoidCallback onHide;
   final FutureOr<void> Function() onClose;
-  final FutureOr<void> Function() onKeep;
+  final FutureOr<void> Function()? onKeep;
 
   /// Under this, Keep as chat's words leave the name no room: its icon.
   static const wordsFrom = 240.0;
@@ -297,7 +300,8 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final can = canKeepSide(daemon, side);
+    final keeps = onKeep != null;
+    final can = keeps && canKeepSide(daemon, side);
     const keep = 'Keep as chat: a chat of its own in the sidebar';
     final keepStyle = theme.ui(can ? t.textSecondary : t.textMuted, size: 12);
     return LayoutBuilder(
@@ -335,14 +339,14 @@ class _Row extends StatelessWidget {
                 ),
               ),
             ),
-            if (words)
+            if (keeps && words)
               Tap(
                 tooltip: keep,
                 onTap: can ? onKeep : null,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 child: Text('Keep as chat', style: keepStyle),
               )
-            else if (room >= 2 * _button)
+            else if (keeps && room >= 2 * _button)
               IconTap(
                 Icons.open_in_new,
                 tooltip: keep,
@@ -350,7 +354,7 @@ class _Row extends StatelessWidget {
                 padding: IconTap.header,
                 onTap: can ? onKeep : null,
               ),
-            if (room >= 3 * _button)
+            if (room >= (keeps ? 3 : 2) * _button)
               IconTap(
                 Icons.remove,
                 tooltip: withKey('Hide the side chat', keyLabel(sideChatKey)),
