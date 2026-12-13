@@ -1,8 +1,6 @@
 package chats
 
 import (
-	"slices"
-
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -65,14 +63,6 @@ func (s *Service) mendLater(c *chat, again, failed string) {
 	if !s.later(func() { s.mend(c, again, failed) }) {
 		c.mending = false
 	}
-}
-
-// actedLocked says the running turn made a tool call: an item since its
-// prompt is one. The harness's own compaction is no act.
-func (c *chat) actedLocked() bool {
-	return slices.ContainsFunc(c.items[min(c.turnFrom, len(c.items)):], func(it model.Item) bool {
-		return it.Kind == model.ToolCall && !it.Compaction
-	})
 }
 
 // mend rolls the assistant's chat after a failure (Roll: it waits for

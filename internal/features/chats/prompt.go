@@ -402,7 +402,8 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	c.lookRelatedLocked()
 	end, failure := c.verdictLocked(resp, err, quit)
 	quiet := c.quietEndLocked(end)
-	if failed != "" { // the assistant's chat may go on in a fresh session (assistant_mend.go)
+	acted := c.actedLocked() // read before the turn is said to have ended, as quiet is
+	if failed != "" {        // the assistant's chat may go on in a fresh session (assistant_mend.go)
 		c.svc.mendTurnLocked(c, err, failed)
 	}
 	// The copy has the turn's last items before the turn is said to have
@@ -412,7 +413,7 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// A stopped or failed turn holds the queue until the next one ends: one
 	// the user stopped even when the agent ended it as the stop came. A
 	// schedule's turn leaves a held queue held.
-	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure})
+	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
 	c.held = end != model.TurnDone || held
 	c.deliverLocked()
 }

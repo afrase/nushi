@@ -124,7 +124,10 @@ func (c *chat) sendScheduledLocked(m model.Message, r *scheduledRun) {
 
 // scheduledEndLocked finishes the running turn's run, if a schedule's
 // prompt began it, as the turn ended, and says whether the queue stays
-// held: it was when the run began.
+// held: it was when the run began. Whether the turn made a tool call
+// (Acted) is the caller's to say: a failed run that did may have acted,
+// so the scheduler doesn't try it again. Every run that never got its
+// turn ends with Acted false.
 func (c *chat) scheduledEndLocked(e model.ScheduledEnd) (held bool) {
 	r := c.turnRun
 	if r == nil {
@@ -133,6 +136,14 @@ func (c *chat) scheduledEndLocked(e model.ScheduledEnd) (held bool) {
 	c.turnRun = nil
 	r.finish(e)
 	return r.held
+}
+
+// actedLocked says the running turn made a tool call: an item since its
+// prompt is one. The harness's own compaction is no act.
+func (c *chat) actedLocked() bool {
+	return slices.ContainsFunc(c.items[min(c.turnFrom, len(c.items)):], func(it model.Item) bool {
+		return it.Kind == model.ToolCall && !it.Compaction
+	})
 }
 
 // isScheduledLocked says the queued message id is a schedule's.

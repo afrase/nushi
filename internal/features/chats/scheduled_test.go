@@ -155,6 +155,7 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 	t.Run("unqueued", func(t *testing.T) {
 		svc, agent, c := newAssistant(t, Options{})
 		agent.gate = make(chan struct{})
+		agent.updates = []acp.SessionUpdate{toolCall("t1", "completed")} // the running turn's, not the run's
 		testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
 		end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
 		testcheck.NoErr(t, err)
@@ -164,7 +165,7 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 		if m, err := svc.Unqueue(c.id, id); err != nil || m.Text != "Look at the calendar." {
 			t.Fatalf("Unqueue = %+v, %v", m, err)
 		}
-		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || !e.Unqueued {
+		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || !e.Unqueued || e.Acted {
 			t.Errorf("outcome = %+v, want unqueued", e)
 		}
 		agent.release()
@@ -173,11 +174,12 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 	t.Run("closed", func(t *testing.T) {
 		svc, agent, c := newAssistant(t, Options{})
 		agent.gate = make(chan struct{})
+		agent.updates = []acp.SessionUpdate{toolCall("t1", "completed")}
 		testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
 		end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
 		testcheck.NoErr(t, err)
 		svc.Close()
-		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || e.Unqueued {
+		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || e.Unqueued || e.Acted {
 			t.Errorf("outcome = %+v", e)
 		}
 	})
@@ -189,10 +191,58 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 		agent.loadErr = errors.New("the agent's files are unreadable")
 		end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
 		testcheck.NoErr(t, err)
-		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || e.Unqueued {
+		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || e.Unqueued || e.Acted {
 			t.Errorf("outcome = %+v", e)
 		}
 	})
+}
+
+// A run's end says whether its turn made a tool call, failed or not: one
+// that did may have acted, so the scheduler doesn't try it again.
+func TestAScheduledRunSaysWhetherItActed(t *testing.T) {
+	for name, tc := range map[string]struct {
+		updates []acp.SessionUpdate
+		fails   bool
+		acted   bool
+	}{
+		"text only":           {updates: []acp.SessionUpdate{chunk("a1", "Nothing new today.")}},
+		"a tool call":         {updates: []acp.SessionUpdate{toolCall("t1", "completed"), chunk("a1", "Done.")}, acted: true},
+		"failed, no tool":     {fails: true},
+		"failed after a tool": {updates: []acp.SessionUpdate{toolCall("t1", "completed")}, fails: true, acted: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, agent, c := newAssistant(t, Options{})
+			testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "hello"}, SendIdle))
+			idle(t, c)
+			agent.mu.Lock()
+			agent.updates = tc.updates
+			if tc.fails {
+				agent.turnErr = errors.New("overloaded")
+			}
+			agent.mu.Unlock()
+			end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
+			testcheck.NoErr(t, err)
+			e := scheduledEnd(t, end)
+			if e.Acted != tc.acted || (e.End == model.TurnFailed) != tc.fails {
+				t.Errorf("outcome = %+v", e)
+			}
+			idle(t, c)
+		})
+	}
+}
+
+// A run that went to a chat whose agent had just stopped never ran: no
+// act.
+func TestAScheduledRunWithNoAgentNeverActed(t *testing.T) {
+	_, _, c := newAssistant(t, Options{})
+	r := &scheduledRun{name: "Morning prep", due: due, end: make(chan model.ScheduledEnd, 1)}
+	c.mu.Lock()
+	c.agent = nil
+	c.sendScheduledLocked(model.Message{Text: "Look at the calendar."}, r)
+	c.mu.Unlock()
+	if e := scheduledEnd(t, r.end); e.End != model.NotEnded || e.Failure == "" || e.Acted {
+		t.Errorf("outcome = %+v", e)
+	}
 }
 
 func TestAScheduledPromptIsRefusedWhileResting(t *testing.T) {
