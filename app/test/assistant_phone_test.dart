@@ -1,5 +1,8 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/composer.dart'
+    show assistantHint, assistantPhoneHint;
 import 'package:nushi/daemon/daemon.dart' show assistantApi;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -248,6 +251,28 @@ void main() {
     expect(find.textContaining('Check the rain gauge'), findsNothing);
     expect(find.textContaining('nushi-quiet'), findsNothing);
     await endPhone(tester, phone);
+  });
+
+  testWidgets("its box's hint is the phone's short one, whole on each "
+      'iPhone', (tester) async {
+    for (final name in iPhones.keys) {
+      final (:size, :insets) = iPhones[name]!;
+      final phone = await startPhone(
+        tester,
+        _fake(),
+        size: size,
+        insets: insets,
+        still: true,
+      );
+      await tester.pumpAndSettle();
+      await _open(tester);
+      expect(find.text(assistantHint), findsNothing);
+      final hint = tester.renderObject<RenderParagraph>(
+        find.text(assistantPhoneHint),
+      );
+      expect(hint.didExceedMaxLines, isFalse, reason: name);
+      await endPhone(tester, phone);
+    }
   });
 
   testWidgets('its ⋯ has no Rename, Fork, Pin or Archive; another chat '

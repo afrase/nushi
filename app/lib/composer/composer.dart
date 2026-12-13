@@ -42,6 +42,10 @@ const assistantHint =
     'Ask anything, or ask for a routine: every weekday morning, check my '
     'mail and calendar and offer to prep me.';
 
+/// [assistantHint] on a phone, whose one-row box would cut it off at its
+/// colon.
+const assistantPhoneHint = 'Ask anything, or ask for a routine';
+
 /// The composer (ADR 0111): a card with a hairline and a soft shadow, the
 /// text on top and one row of controls under it, inside the box. In the
 /// row, "+" attaches files or photos (⌘U; ⌘V and dropping work too:
@@ -97,9 +101,11 @@ class Composer extends StatefulWidget {
 
 class _ComposerState extends State<Composer> {
   /// What the box says while the chat is idle: the assistant's chat its
-  /// own words (ADR 0168), never sent; else [Composer.hint].
-  String get _idleHint => widget.daemon.isAssistantChat(widget.chat.id)
-      ? assistantHint
+  /// own words (ADR 0168), never sent, shorter on a phone ([touch]); else
+  /// [Composer.hint].
+  String _idleHint({required bool touch}) =>
+      widget.daemon.isAssistantChat(widget.chat.id)
+      ? (touch ? assistantPhoneHint : assistantHint)
       : widget.hint;
 
   final _focus = FocusNode();
@@ -530,7 +536,7 @@ class _ComposerState extends State<Composer> {
                     hintText: _locked
                         ? rewindHint(chat)
                         : !chat.busy
-                        ? _idleHint
+                        ? _idleHint(touch: touch)
                         : touch
                         ? 'Queue it, or stop and send'
                         : '$sendKeyLabel queues it, '
