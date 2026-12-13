@@ -126,6 +126,7 @@ The assistant ends most replies with up to three things it could do next, as but
 
 - The pressed button fills with a check, on the Mac and the phone, and stays so after a relaunch. The others stay pressable, older ones too: the assistant sees the date.
 - Typing works as well ("the second one, but shorter").
+- A side chat opened from the assistant's chat shows its offers as buttons too, and a press sends into the side chat.
 - A button always shows all its words, wrapped to at most three lines. An offer too long for that shows as plain text under the reply, with no button. One that starts with `/`, or holds hidden or direction-changing characters, gets no button either.
 - A schedule that missed its time leaves one line in the chat ("Friday wrap-up did not run at 16:00. Run it now?") with **Run now**, which runs it. The button shows pressed once the schedule has run. Only its latest miss is offered; older ones are on **Schedules**. The phone shows the line without the button.
 

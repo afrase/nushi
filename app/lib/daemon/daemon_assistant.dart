@@ -269,6 +269,11 @@ extension DaemonAssistant on Daemon {
       id.isNotEmpty &&
       (id == assistantChat?.id || id == assistant.value?.chatId);
 
+  /// Whether [id] is the side chat open beside the assistant's chat: a
+  /// fork of its session in its home, whose replies end in offers too.
+  bool isAssistantSide(String id) =>
+      id.isNotEmpty && assistantChat?.side.value?.id == id;
+
   /// Whether [folder] is the assistant's home, which no list of recent
   /// folders offers.
   bool isAssistantHome(String folder) =>

@@ -256,8 +256,11 @@ class ItemView extends StatelessWidget {
       // ignore: no_default_cases
       default:
         // The assistant's offers (ADR 0168) leave its text for their
-        // buttons under it; in any other chat they're text.
-        final (:text, :offers) = daemon.isAssistantChat(chat.id)
+        // buttons under it, in its side chat too, a fork of its session;
+        // in any other chat they're text.
+        final offering =
+            daemon.isAssistantChat(chat.id) || daemon.isAssistantSide(chat.id);
+        final (:text, :offers) = offering
             ? splitOffers(item.text, live: live)
             : (text: item.text, offers: const <String>[]);
         // A review's findings written as JSON (Claude's /code-review run

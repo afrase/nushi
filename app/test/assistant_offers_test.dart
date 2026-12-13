@@ -2,6 +2,8 @@ import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -295,6 +297,42 @@ void main() {
       ..sendAssistant();
     await tester.pumpAndSettle();
     expect(_pill(prepOffer), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("the assistant's side chat draws its reply's offers as pills "
+      'that send into it', (tester) async {
+    final fake = _fake();
+    final d = await _window(tester, fake);
+    const sideOffer = 'Draft a reply to Ben';
+    final side = ChatState('s', d.assistantChat!.folder)
+      ..agent = 'claude'
+      ..loaded = true;
+    side.items.add(
+      Item(
+        id: 's-m1',
+        kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
+        text: 'Ben asked about the deploy.\n\n<offer>$sideOffer</offer>',
+      ),
+    );
+    d.assistantChat!.side.value = side;
+    await tester.pumpAndSettle();
+    final inSide = find.descendant(
+      of: find.byType(SideChat),
+      matching: _pill(sideOffer),
+    );
+    expect(inSide, findsOne);
+    expect(
+      find.descendant(
+        of: find.byType(SideChat),
+        matching: find.textContaining('<offer>'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(inSide);
+    await tester.pump();
+    final sent = fake.calls.whereType<SendPromptRequest>().single;
+    expect((sent.chatId, sent.text), ('s', sideOffer));
     await closeView(tester, d);
   }, variant: onMac);
 
