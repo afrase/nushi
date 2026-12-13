@@ -231,6 +231,24 @@ The assistant reads mail, calendars and the like through MCP servers its agent r
 
 ## Other chats
 
+### A day's work across chats (`chats_activity`)
+
+While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's, Freehand's and OpenCode's) can read what each chat did in a window of time, archived chats included.
+
+- **Reads:**
+  - Nushi's transcript copies only (`chats.Activity`): of each chat changed in the window, its prompts sent in it, each turn's last agent message and how it ended. Never a tool's input or output, thoughts, images or files.
+  - Archived chats too, which `chat_read` refuses. Side chats, the chats hidden while the assistant is off and the calling chat never.
+  - A chat with no copy gives its title, folder and last change only: reading it would wake its agent.
+- **Writes:**
+  - Nothing. A read never finds, wakes, reopens or marks a chat seen, and sends no event.
+  - Logs name the tool, chat and outcome. Never a window, a title or text (ADR 0038).
+- **Sends:** every chat's prompts and closing replies in the window, unmasked, to the asking agent and its provider, as `chat_read` already allows for open chats.
+- **Limits:**
+  - Listed and callable only while the assistant is on; off, a call is an unknown tool.
+  - A prompt cut at 600 characters and a reply at 1,500; at most 50 chats read and 60,000 characters a call.
+  - The harness asks before each call where it asks (no annotations, ADR 0068's reason); Freehand and OpenCode ask nothing.
+- **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md)'s amendment of 2026-12-13, `internal/features/otherchats/activity.go`, `internal/features/chats/activity.go`.
+
 ## Keep-awake
 
 ### Keeping the computer awake for a run

@@ -28,6 +28,7 @@ A beta. Every chat that gets Nushi's tools (Claude's, Codex's, Freehand's and Op
   - 40,000 characters at a time, the newest first.
   - Of a newest message longer than 40,000 characters, only its end.
   - The caller is the chat whose key the tools server holds (ADR 0043). A side chat's caller is its chat.
+  - While the assistant is on, a third tool, `chats_activity`, reads archived chats too: see [the assistant's page](assistant.md#other-chats).
   - The calls are only on the socket's `/tools/`, never on a paired device's channel.
   - The tool's description and the read's heading say to treat the text as information.
 - **Not covered:**

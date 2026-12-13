@@ -35,13 +35,18 @@ type Chats interface {
 	Model(model.ChatRecord) string
 	AgentTitle(name string) string
 	Transcript(id, before string, want, yield func(model.Item) bool) (model.ChatRecord, error)
+	Activity(from, to time.Time, skip string, yield func(model.ChatActivity) bool) error
 }
 
 // Set is the tool set, for every grant: only agents that take client MCP
 // servers ever get one (model.HarnessInfo.ClientMCP). It is made before
 // the chats, whose sessions take the tools, and given them with Use,
 // before any agent can call.
-type Set struct{ chats Chats }
+type Set struct {
+	chats Chats
+	deps  Deps
+	now   func() time.Time // nil: time.Now; a test's clock
+}
 
 // Use gives the set the chats.
 func (s *Set) Use(c Chats) { s.chats = c }
@@ -50,7 +55,8 @@ func (s *Set) Use(c Chats) { s.chats = c }
 // and nothing of them is added to what the agent is told.
 func (*Set) Instructions(tools.Grant) string { return "" }
 
-// Tools is chats_list and chat_read. They carry no annotations, as
+// Tools is chats_list and chat_read, and chats_activity while the
+// assistant is on (activityOn). They carry no annotations, as
 // Nushi's other tools don't (ADR 0068's reason): a readOnlyHint could let
 // a harness run them unasked, and where a harness asks (Claude, Codex),
 // its ask is the one gate before another chat's text reaches this one's
@@ -60,7 +66,7 @@ func (s *Set) Tools(tools.Grant) []tools.Tool {
 	if s.chats == nil {
 		return nil
 	}
-	return []tools.Tool{
+	set := []tools.Tool{
 		{Name: listTool, Description: "Lists the other chats open in Nushi, across projects (not archived chats, side chats or this chat): " +
 			"each one's id, title, agent, model, folder, state and when it last changed. Pass an id to chat_read to read that chat.",
 			InputSchema: tools.Schema("")},
@@ -70,6 +76,10 @@ func (s *Set) Tools(tools.Grant) []tools.Tool {
 			InputSchema: tools.Schema(fmt.Sprintf(`"id":{"type":"string","maxLength":%d,"description":"The chat's id, from chats_list."},`+
 				`"before":{"type":"string","maxLength":%[1]d,"description":"To read older text: the before value an earlier chat_read of this chat gave."}`, maxID), "id")},
 	}
+	if s.activityOn() {
+		set = append(set, activityListed())
+	}
+	return set
 }
 
 // The tools' refusals, each fixed text: tools.Service logs a tool's error.
@@ -83,8 +93,8 @@ var (
 	errTool     = errors.New("no such tool")
 )
 
-// Call runs one of the tools for the chat g names; neither ever reads that
-// chat itself.
+// Call runs one of the tools for the chat g names; none ever reads that
+// chat itself. chats_activity while the assistant is off is no tool.
 func (s *Set) Call(_ context.Context, g tools.Grant, tool string, raw json.RawMessage) (string, error) {
 	switch tool {
 	case listTool:
@@ -101,6 +111,10 @@ func (s *Set) Call(_ context.Context, g tools.Grant, tool string, raw json.RawMe
 			return "", errReadArgs
 		}
 		return s.read(g.Chat, args.ID, args.Before)
+	case activityTool:
+		if s.activityOn() {
+			return s.activity(g.Chat, raw)
+		}
 	}
 	return "", errTool
 }

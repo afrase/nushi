@@ -28,3 +28,6 @@ One chat's agent can't see what another chat did: a Claude chat can't read what 
 
 ## Amendment (2026-12-13): a schedule sends prompts, nobody starts a chat
 The assistant's schedules ([ADR 0168](0168-the-assistant-one-endless-chat.md)) send prompts into the assistant's one chat with nobody pressing anything, each as a turn of its own (`internal/features/schedule`). They never start a chat: the user still starts chats, and a tool for agents to start one stays turned down.
+
+## Amendment (2026-12-13): chats_activity, while the assistant is on
+The assistant is to say what was done yesterday and what is left, and `chat_read` pages one chat from its end. A third tool, `chats_activity {from, to?}`, joins the set while the assistant is on (listed and callable only then): per chat changed in the window, its prompts sent in it, each turn's last agent message and how it ended, with times, cut to 600 and 1,500 characters, 50 chats and 60,000 characters a call. Archived chats are included, side chats and the caller are not. It reads only Nushi's copies (`chats.Activity`: the copy's heads, then the prompts, replies and notices picked whole), never an agent, and finds, wakes or marks no chat; a chat with no copy gives its record only. Off, nothing changes for anyone who never turns the assistant on.

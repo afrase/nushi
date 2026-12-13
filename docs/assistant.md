@@ -125,6 +125,20 @@ Mail, calendar and the like reach the assistant through MCP servers on its agent
 
 ## Other chats
 
+While the assistant is on, every chat with Nushi's tools (Claude's, Codex's, Freehand's and OpenCode's, the assistant's among them) has a third tool beside `chats_list` and `chat_read`: `chats_activity`, what each chat did between two times, for "what did I do yesterday" and "what is left". It takes `from` and `to` (RFC 3339, or a date `YYYY-MM-DD` for that day's start in the assistant's time zone; `to` is now when left out). For each chat changed in the window, archived ones included, side chats and the asking chat not, it gives the project, title, agent and state, and each turn whose prompt was sent in the window: the prompt (cut at 600 characters), the agent's last message of the turn (cut at 1,500) and how the turn ended. Tool calls and their output never; `chat_read` gives a chat's whole transcript. It reads only Nushi's transcript copies, never an agent, and wakes nothing. At most 50 chats a call are read and 60,000 characters answered; past that it says to narrow the window. While the assistant is off, the tool is not listed.
+
+What the copy keeps, and so what the times mean:
+
+| Item | Its time |
+| --- | --- |
+| A prompt | When Nushi sent it. For a turn replayed from the agent, the agent's own time where it gives one (Claude's), else none. |
+| An agent's message | When it began to arrive, not when it ended. |
+| A tool call | When the daemon saw it start and end. |
+| A notice (stopped, failed, refused, a limit) | None. |
+| A turn's end | Not kept: the best known is its last item's time. A chat's last change is its last turn's end only. |
+
+So a day's prompts and closing replies come with times, and how each turn ended, archived chats included. Not possible: exact end times, anything of a chat with no copy (Keep transcripts off; it is listed with its title and last change only), and a prompt with no time (an old replay), which no window places: it is counted as `untimed`.
+
 ## Switching the agent
 
 Settings › Assistant › Agent moves the assistant to another agent while it is on. A turn, a question, a side chat, a message waiting to go or a running dream refuses the switch, saying why; it goes once that's done.

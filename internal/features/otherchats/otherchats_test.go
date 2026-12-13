@@ -20,6 +20,10 @@ type fakeChats struct {
 	status  map[string]model.Status
 	items   map[string][]model.Item
 	reads   []string // the ids Transcript was asked for
+	// activity is what Activity yields, and windows each window it was
+	// asked for.
+	activity []model.ChatActivity
+	windows  [][2]time.Time
 }
 
 func (f *fakeChats) List() ([]model.ChatRecord, error)      { return f.records, nil }
