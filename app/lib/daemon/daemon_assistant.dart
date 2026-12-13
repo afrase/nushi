@@ -122,10 +122,19 @@ extension DaemonAssistant on Daemon {
 
   /// Asks the daemon for the dream runs into [Daemon.dreams]: the Mac's
   /// only, and only while the assistant is on; null otherwise.
+  /// A failure is kept in [Daemon.dreamsError] too, for the pages to say
+  /// in their place.
   Future<void> fetchDreams() async {
     if (!_dreamsHere) return _noDreams(asked: dreamsAsked);
-    final r = await client.listDreams(ListDreamsRequest());
+    final ListDreamsResponse r;
+    try {
+      r = await client.listDreams(ListDreamsRequest());
+    } on connect.ConnectException catch (e) {
+      if (_dreamsHere) dreamsError.value = e.message;
+      rethrow;
+    }
     if (!_dreamsHere) return;
+    dreamsError.value = '';
     final now = DreamsState.of(r);
     if (now != dreams.value) dreams.value = now;
   }
@@ -209,6 +218,7 @@ extension DaemonAssistant on Daemon {
   /// keeps whether a page asked for them.
   void _noDreams({bool asked = false}) {
     dreams.value = null;
+    dreamsError.value = '';
     dreamsAsked = asked;
   }
 

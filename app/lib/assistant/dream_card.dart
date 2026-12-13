@@ -76,7 +76,7 @@ List<DreamWarning> dreamRowWarnings(Daemon daemon, ScheduleRow? row) {
 /// last dream** and **Dream now**, its report under a fold, then the
 /// earlier dreams. Undone, it says so in a chip and strikes its lines.
 /// Skeletons while the dreams are listed, and in its lines' place while
-/// the dream runs.
+/// the dream runs; why, with Try again, when they couldn't be listed.
 class DreamCard extends StatelessWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -89,6 +89,7 @@ class DreamCard extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
       daemon.dreams,
+      daemon.dreamsError,
       daemon.schedules,
       daemon.schedulesListed,
       minuteClock,
@@ -97,15 +98,46 @@ class DreamCard extends StatelessWidget {
       final dreams = daemon.dreams.value;
       final t = NushiTheme.of(context).t;
       final row = daemon.schedules.value.where((r) => r.dream).firstOrNull;
+      final error = daemon.dreamsError.value;
       return Container(
         decoration: cardBox(t),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: dreams == null || !daemon.schedulesListed.value
-            ? const DreamCardLoading()
-            : _Card(daemon: daemon, chat: chat, dreams: dreams, row: row),
+        child: switch (dreams) {
+          null when error.isNotEmpty => _NotListed(daemon: daemon, why: error),
+          null => const DreamCardLoading(),
+          _ when !daemon.schedulesListed.value => const DreamCardLoading(),
+          final dreams => _Card(
+            daemon: daemon,
+            chat: chat,
+            dreams: dreams,
+            row: row,
+          ),
+        },
       );
     },
   );
+}
+
+/// The card's place when the dreams couldn't be listed: why, and Try
+/// again, which lists them again.
+class _NotListed extends StatelessWidget {
+  const new({required this.daemon, required this.why});
+
+  final Daemon daemon;
+  final String why;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text("The dreams didn't load: $why", style: theme.ui(theme.t.crashed)),
+        LinkText('Try again', onTap: daemon.fetchDreams),
+      ],
+    );
+  }
 }
 
 class _Card extends StatelessWidget {

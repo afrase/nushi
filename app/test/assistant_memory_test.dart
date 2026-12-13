@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant_memory.dart';
 import 'package:nushi/assistant/dream_card.dart';
@@ -329,6 +330,36 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
+    testWidgets("dreams that don't list: why in the card's place, and Try "
+        'again lists them', (tester) async {
+      var fails = true;
+      final fake = _fake()
+        ..on(
+          (i) => i is ListDreamsRequest && fails
+              ? throw ConnectException(
+                  Code.unavailable,
+                  "The home's history can't be opened",
+                )
+              : null,
+        );
+      final d = await _open(tester, fake: fake);
+      expect(_inCard(find.byType(Skeleton)), findsNothing);
+      expect(
+        _inCard(
+          find.text(
+            "The dreams didn't load: The home's history can't be opened",
+          ),
+        ),
+        findsOne,
+      );
+      fails = false;
+      await tester.tap(_inCard(find.text('Try again')));
+      await tester.pumpAndSettle();
+      expect(_inCard(find.text('Try again')), findsNothing);
+      expect(_inCard(find.text('Last dream')), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
     testWidgets('Dream now runs the dream, its spinner on itself, and the '
         'lines give way to skeletons', (tester) async {
       final fake = _fake();
@@ -583,6 +614,31 @@ void main() {
             tester,
             find.byType(NushiApp),
             'memory_undone_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+        renderTest("Memory, dreams that don't list, $w wide, ${b.name}", (
+          tester,
+        ) async {
+          final fake = _fake()
+            ..on(
+              (i) => i is ListDreamsRequest
+                  ? throw ConnectException(
+                      Code.unavailable,
+                      "The home's history can't be opened",
+                    )
+                  : null,
+            );
+          final d = await _open(
+            tester,
+            fake: fake,
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'memory_not_listed_${w}_${b.name}',
           );
           await closeView(tester, d);
         }, variant: onMac);

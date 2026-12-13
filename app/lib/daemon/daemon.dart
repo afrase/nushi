@@ -257,6 +257,9 @@ class Daemon extends ChangeNotifier {
   /// listed, while it's off, and for a daemon below [assistantBeta2Api].
   final dreams = ValueNotifier<DreamsState?>(null);
 
+  /// Why the last listing of [dreams] failed; empty once one goes.
+  final dreamsError = ValueNotifier<String>('');
+
   /// Whether a page that shows [dreams] (Memory, Today) was opened since
   /// the assistant came on: they're listed again on each
   /// schedules_changed from then on.
