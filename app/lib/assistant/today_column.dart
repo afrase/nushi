@@ -1,4 +1,5 @@
 import 'package:nushi/assistant/coming_up.dart';
+import 'package:nushi/assistant/last_night.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -52,7 +53,8 @@ class TodayColumn extends StatelessWidget {
                 daemon.schedulesListed,
                 minuteClock,
               ]),
-              builder: (context, _) => PanelWidgets([comingUp(daemon)]),
+              builder: (context, _) =>
+                  PanelWidgets([comingUp(daemon), lastNight(daemon)]),
             ),
           ),
         ],

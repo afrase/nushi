@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/last_night.dart';
+import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/assistant/today_column.dart';
+import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -57,10 +61,7 @@ void main() {
   ) async {
     final d = await _open(tester);
     expect(_inColumn(find.text('Coming up')), findsOne);
-    expect(
-      _inColumn(find.text('Missed 07:00: the Mac was asleep')),
-      findsOne,
-    );
+    expect(_inColumn(find.text('Missed 07:00: the Mac was asleep')), findsOne);
     expect(_inColumn(buttonLabeled('Run now')), findsOne);
     expect(_inColumn(find.text('Running 4 min')), findsOne);
     expect(_inColumn(find.text('Waiting for you')), findsOne);
@@ -116,6 +117,154 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Last night: the last dream’s time and its report', (
+    tester,
+  ) async {
+    final d = await _open(tester);
+    expect(_inColumn(find.text('Last night')), findsOne);
+    expect(_inColumn(find.text('The dream ran at 05:59.')), findsOne);
+    expect(
+      _inColumn(
+        find.text('Tidied memory/garden.md and moved two old items to done.'),
+      ),
+      findsOne,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Last night: the dream off, or its file gone, tidies nothing', (
+    tester,
+  ) async {
+    final fake = _fake();
+    fake.schedules.first.on = false;
+    final d = await _open(tester, fake: fake);
+    expect(_inColumn(find.text(notTidied)), findsOne);
+    expect(_inColumn(find.textContaining('The dream ran')), findsNothing);
+    // Off, it turns on from here.
+    await tester.tap(_inColumn(buttonLabeled('Turn on')));
+    await tester.pumpAndSettle();
+    final asked = fake.schedulesSetOn.single;
+    expect((asked.file, asked.on), ('dream.md', true));
+    expect(_inColumn(find.text('The dream ran at 05:59.')), findsOne);
+    // Gone: nothing to turn on.
+    fake
+      ..schedules = fake.schedules.skip(1).toList()
+      ..sendSchedulesChanged();
+    await tester.pumpAndSettle();
+    expect(_inColumn(find.text(notTidied)), findsOne);
+    expect(_inColumn(buttonLabeled('Turn on')), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Last night: skeletons until listed', (tester) async {
+    final fake = _fake();
+    final listed = Completer<ListSchedulesResponse>();
+    fake.on((i) => i is ListSchedulesRequest ? listed.future : null);
+    final d = await _open(tester, fake: fake, settle: false);
+    await tester.pump(Waits.loading * 2);
+    final card = find.ancestor(
+      of: _inColumn(find.text('Last night')),
+      matching: find.byType(PanelWidget),
+    );
+    expect(
+      find.descendant(of: card, matching: find.byType(Skeleton)),
+      findsWidgets,
+    );
+    listed.complete(ListSchedulesResponse(schedules: fake.schedules));
+    await tester.pumpAndSettle();
+    expect(_inColumn(find.text('The dream ran at 05:59.')), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  group('Last night’s words', () {
+    final now = DateTime(2026, 10, 29, 9);
+    ScheduleRow dream({
+      bool on = true,
+      String problem = '',
+      ScheduleRunRow? last,
+      ScheduleRunRow? running,
+    }) => ScheduleRow(
+      file: 'dream.md',
+      name: 'Dream',
+      dream: true,
+      on: on,
+      problem: problem,
+      last: last,
+      running: running,
+    );
+    ScheduleRunRow run(
+      DateTime started, {
+      ScheduleOutcome outcome = ScheduleOutcome.done,
+      String note = '',
+      bool ended = true,
+    }) => ScheduleRunRow(
+      id: 'r',
+      file: 'dream.md',
+      name: 'Dream',
+      due: started,
+      started: started,
+      ended: ended ? started.add(const Duration(minutes: 4)) : null,
+      outcome: outcome,
+      note: note,
+    );
+    String? words(ScheduleRow row) => lastNightWords([row], now)?.words;
+    ScheduleTone? tone(ScheduleRow row) => lastNightWords([row], now)?.tone;
+    final tonight = DateTime(2026, 10, 29, 3, 4);
+
+    test('done, at its time; days ago, on its day', () {
+      expect(words(dream(last: run(tonight))), 'The dream ran at 03:04.');
+      expect(
+        words(dream(last: run(DateTime(2026, 10, 26, 3)))),
+        'The dream ran on Mon 03:00.',
+      );
+    });
+
+    test('nothing to dream', () {
+      expect(
+        words(dream(last: run(tonight, outcome: ScheduleOutcome.nothing))),
+        'The dream ran at 03:04: nothing to dream.',
+      );
+    });
+
+    test('failed, with its error, in the error’s ink', () {
+      final row = dream(
+        last: run(
+          tonight,
+          outcome: ScheduleOutcome.failed,
+          note: 'the agent quit',
+        ),
+      );
+      expect(words(row), 'Failed: the agent quit');
+      expect(tone(row), ScheduleTone.crashed);
+    });
+
+    test('going now: dreaming, or stalled', () {
+      final going = run(
+        now.subtract(const Duration(minutes: 6)),
+        outcome: ScheduleOutcome.running,
+        ended: false,
+      );
+      expect(words(dream(running: going)), 'Dreaming 6 min');
+      final stalled = run(
+        now.subtract(const Duration(minutes: 30)),
+        outcome: ScheduleOutcome.stalled,
+        ended: false,
+      );
+      expect(words(dream(running: stalled)), 'Stalled');
+      expect(tone(dream(running: stalled)), ScheduleTone.needs);
+    });
+
+    test('off, gone or broken: memory is not tidied', () {
+      expect(words(dream(on: false, last: run(tonight))), notTidied);
+      expect(words(dream(problem: "Can't read it")), notTidied);
+      expect(lastNightWords(const [], now)?.words, notTidied);
+    });
+
+    test('never ran: nothing to say', () {
+      expect(lastNightWords([dream()], now), isNull);
+    });
+  });
+
   for (final b in Brightness.values) {
     testWidgets('the column, ${b.name}', (tester) async {
       final d = await _open(tester, brightness: b);
@@ -128,6 +277,21 @@ void main() {
   }
 
   group('renders', () {
+    for (final b in renderThemes) {
+      renderTest('Today’s cards with the dream off, ${b.name}', (tester) async {
+        sidebarHidden.value = true;
+        final fake = _fake();
+        fake.schedules.first.on = false;
+        final d = await _open(tester, fake: fake, brightness: b);
+        await render(
+          tester,
+          find.byType(TodayColumn),
+          'assistant_today_cards_dream_off_${b.name}',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
         for (final hidden in [false, true]) {
