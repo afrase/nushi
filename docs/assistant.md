@@ -123,6 +123,13 @@ Mail, calendar and the like reach the assistant through MCP servers on its agent
 
 ## Switching the agent
 
+Settings › Assistant › Agent moves the assistant to another agent while it is on. A turn, a question, a side chat, a message waiting to go or a running dream refuses the switch, saying why; it goes once that's done.
+
+- **What carries over**: the home and all of it: memory, the list, the schedules, `SOUL.md`, and the chat's words, through `chat/` and the `AGENTS.md` Nushi writes for the new agent. The chat shows its whole history as before.
+- **What doesn't**: the old session's context. The next message opens a fresh session on the new agent, as a roll does.
+- **What applies**: the new agent's last mode, its own MCP servers and connectors (mail and calendar work only if it has them), and the model and effort it had the last time the assistant ran on it.
+- **The old agent's sessions** stay in its own history (Claude: under `~/.claude/projects/`); Nushi doesn't delete them.
+
 ## The home
 
 `<data>/assistant/home` is the chat's folder and the agent's working folder. Turn on writes each starter file that is missing and never replaces one.

@@ -89,6 +89,9 @@ type Deps struct {
 	DataPath string
 	Chats    Chats
 	Git      Git
+	// Switcher moves the chat to another agent kind (agent.go); nil: the
+	// agent can't be switched.
+	Switcher Switcher
 	// Publish sends an event to every client.
 	Publish func(model.Event)
 	// Now is the wall clock (time.Now when nil), and Zone the zone day

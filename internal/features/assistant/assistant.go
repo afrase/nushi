@@ -34,6 +34,7 @@ import (
 type Service struct {
 	dir, dataPath string
 	chats         Chats
+	switcher      Switcher
 	git           Git
 	publish       func(model.Event)
 	now           func() time.Time
@@ -90,7 +91,7 @@ var closedIdle = func() chan struct{} {
 
 // New reads the assistant's state from d.Dir. It writes nothing.
 func New(d Deps) (*Service, error) {
-	s := &Service{dir: d.Dir, dataPath: d.DataPath, chats: d.Chats, git: d.Git, publish: d.Publish, now: d.Now, zone: d.Zone}
+	s := &Service{dir: d.Dir, dataPath: d.DataPath, chats: d.Chats, switcher: d.Switcher, git: d.Git, publish: d.Publish, now: d.Now, zone: d.Zone}
 	if s.now == nil {
 		s.now = time.Now
 	}

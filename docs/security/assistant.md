@@ -144,6 +144,17 @@ Nushi writes the home's `AGENTS.md`, which every agent kind loads as instruction
 - **Not covered:** the agent follows `AGENTS.md` beside its own instruction files (Claude's `~/.claude/CLAUDE.md`, Codex's `$CODEX_HOME/AGENTS.md` and the like), which Nushi neither reads nor changes.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/agentsmd.go`, `instructions.md`.
 
+### Switching the agent
+
+Settings › Assistant's agent switch moves the assistant's chat to another agent kind, its home staying. The home's `AGENTS.md`, with `SOUL.md`, memory, the open items and the latest conversation, then goes to the new agent's provider with its first session, as it went to the old one's.
+
+- **Reads:** the chat's items, to write to `chat/` what isn't there, as before a roll; the chat's picks from its record.
+- **Writes:** the `chat/` day files and a new `AGENTS.md`, as a roll does; `assistant.json`'s `agent` and `picks` (each agent's picked options, option ids to values, kept for a switch back); the chat's record: the new agent, no session, the new agent's remembered mode and kept picks, the old session in `Earlier` with its agent.
+- **Sends:** to the old agent, `session/close` for its session and `session/delete` for the forks it left (side chats, hidden runs) not yet deleted, then it stops; to the new agent, `session/new` in the home at the next message.
+- **Limits:** only the assistant's chat switches, and only while it is on; a turn, a question, a side chat, a queued message, another step on its session or a running dream refuses it. A refusal puts the old `AGENTS.md` back byte for byte.
+- **Not covered:** the old agent's sessions stay in its own history: the assistant's chat refuses Delete, and the switch deletes only the forks.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0150](../adr/0150-a-chat-keeps-one-folder-and-offers-the-move.md)'s amendment of 2026-12-13, `internal/features/assistant/agent.go`, `internal/features/chats/switch_agent.go`.
+
 ### The chat/ day files
 
 At each turn's end in the assistant's chat, Nushi appends what was said to the home's `chat/YYYY-MM-DD.md`, word for word, so the agent can search it after a roll. Everything said in the chat, mail the agent quoted included, ends up in plain text there and in the git store's history.
