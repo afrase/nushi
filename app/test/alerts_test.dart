@@ -227,6 +227,32 @@ void main() {
     d.dispose();
   });
 
+  testWidgets("in front on the assistant's Schedules its chat is posted, "
+      "on Today it isn't, and Today clears it", (tester) async {
+    final swift = _fake();
+    final fake = withAssistant(
+      FakeDaemon([chat('a', 'claude', 'Fix the login')]),
+    );
+    final d = await fake.connect(tester);
+    final alerts = ChatAlerts(d);
+    d.go(const AssistantPlace(AssistantPage.schedules));
+    fake.emit(
+      _item(assistantChatId, ItemKind.ITEM_KIND_PERMISSION, 'pending', 'p1'),
+    );
+    await tester.pump();
+    expect(swift.posted(), ['Assistant needs you']);
+    d.go(const AssistantPlace(AssistantPage.today));
+    expect(swift.calls.last.method, 'clear');
+    expect(swift.calls.last.arguments, assistantChatId);
+    fake.emit(
+      _item(assistantChatId, ItemKind.ITEM_KIND_PERMISSION, 'pending', 'p2'),
+    );
+    await tester.pump();
+    expect(swift.posted(), ['Assistant needs you']);
+    alerts.dispose();
+    d.dispose();
+  });
+
   testWidgets("a workflow's end is posted once, from the event the daemon "
       "marks: in its words, in the slot of a turn's end, by the turn "
       "settings; its item again isn't", (tester) async {

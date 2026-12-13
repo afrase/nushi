@@ -108,12 +108,26 @@ void main() {
       fake.calls.whereType<SetDeviceViewRequest>().last.chatId,
       assistantChatId,
     );
-    // Another page: still its chat, the chat behind it kept.
+    // Another page: still its chat, the chat behind it kept, but its
+    // transcript out of sight: the daemon is told the Mac views nothing.
     d.go(_schedules);
+    await tester.pump();
     expect(d.selectedId, assistantChatId);
     expect(d.chatBehindAssistant, 'c');
-    // Left for a chat's place: the chat behind it, shown.
-    d.back();
+    expect((d.chatShows, d.transcriptShows), (true, false));
+    expect(d.macView.showing, '');
+    expect(fake.calls.whereType<SetDeviceViewRequest>().last.chatId, '');
+    d.go(_today);
+    await tester.pump();
+    expect(d.transcriptShows, isTrue);
+    expect(
+      fake.calls.whereType<SetDeviceViewRequest>().last.chatId,
+      assistantChatId,
+    );
+    // Left for a chat's place from Schedules: the chat behind it, shown.
+    d
+      ..go(_schedules)
+      ..back();
     await tester.pump();
     expect(d.place, const ChatPlace());
     expect(d.selectedId, 'c');

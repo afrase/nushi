@@ -7,8 +7,9 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// Tells the daemon which chat the Mac's window shows, as the phone does
 /// (the daemon's ViewLease): the selected chat while the window is focused
-/// or visible and nothing (the trust card, Settings, Jira, GitHub) is in
-/// its place ([DaemonPlaces.chatShows]). Said
+/// or visible and nothing (the trust card, Settings, Jira, GitHub, an
+/// assistant page but Today) is in its place
+/// ([DaemonPlaces.transcriptShows]). Said
 /// when it changes and again every [again] while it shows, so a turn
 /// ending there is seen.
 class MacView {
@@ -37,7 +38,7 @@ class MacView {
 
   /// The chat the window shows, or ''.
   String get showing =>
-      window && daemon.chatShows ? daemon.selectedId ?? '' : '';
+      window && daemon.transcriptShows ? daemon.selectedId ?? '' : '';
 
   /// The daemon (re)started: it knows nothing yet.
   void forget() => _told = null;

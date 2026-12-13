@@ -4,8 +4,8 @@ part of 'daemon.dart';
 extension DaemonPlaces on Daemon {
   /// Whether the selected chat shows in the window: nothing (the trust
   /// card, Jira, GitHub) is in its place and Settings isn't open over it;
-  /// in the assistant's place, its chat (ADR 0168). What the daemon is
-  /// told the Mac views, and what a chat's tabs, files and actions need.
+  /// in the assistant's place, its chat (ADR 0168), on any of its pages.
+  /// What a chat's tabs, files and actions need.
   bool get chatShows =>
       selected != null &&
       trustAsk == null &&
@@ -14,6 +14,18 @@ extension DaemonPlaces on Daemon {
         ChatPlace() => !_assistantPicked,
         AssistantPlace() => _assistantPicked,
         _ => false,
+      };
+
+  /// Whether the selected chat's transcript is in sight: [chatShows], but
+  /// in the assistant's place only on Today, as its other pages take the
+  /// transcript's place (ADR 0168). What the daemon is told the Mac views
+  /// (so a turn ending on Schedules is unseen, notified and pushed), and
+  /// what holds a notification back.
+  bool get transcriptShows =>
+      chatShows &&
+      switch (place) {
+        AssistantPlace(:final page) => page == AssistantPage.today,
+        _ => true,
       };
 
   /// Whether the assistant's chat is the one picked.
