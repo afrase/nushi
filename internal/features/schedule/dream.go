@@ -38,7 +38,11 @@ func (s *Service) dream(now time.Time) {
 	if !ok {
 		return
 	}
-	if !s.dreamer.Dreamable(false) {
+	dreamable := s.dreamer.Dreamable(false)
+	if !s.ticking() {
+		return // turned off meanwhile
+	}
+	if !dreamable {
 		s.mu.Lock()
 		s.handleLocked(dreamFile, at)
 		s.logRunLocked(dreamFile, e.file.Name, at, now, model.OutcomeNothing, "")

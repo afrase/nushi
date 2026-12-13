@@ -125,6 +125,7 @@ func (g *fakeGit) messages() []string {
 type fakeSlots struct {
 	mu      sync.Mutex
 	on, off int
+	live    bool // TurnedOff's answer: a prompt it sent still runs
 }
 
 func (f *fakeSlots) TurnedOn() error {
@@ -134,10 +135,11 @@ func (f *fakeSlots) TurnedOn() error {
 	return nil
 }
 
-func (f *fakeSlots) TurnedOff() {
+func (f *fakeSlots) TurnedOff() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.off++
+	return f.live
 }
 
 // clock is a fake wall clock a test moves.

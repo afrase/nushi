@@ -161,6 +161,20 @@ func TestTurnOffAndOnAgain(t *testing.T) {
 	if len(r.chats.stopped) != 1 {
 		t.Errorf("an idle chat was stopped: %v", r.chats.stopped)
 	}
+	// A prompt the scheduler's last tick sent is stopped, though the
+	// chat's events haven't said it runs yet.
+	if _, err := r.s.Set(t.Context(), true, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	r.slots.mu.Lock()
+	r.slots.live = true
+	r.slots.mu.Unlock()
+	if _, err := r.s.Set(t.Context(), false, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.chats.stopped) != 2 {
+		t.Errorf("the scheduled prompt's turn wasn't stopped: %v", r.chats.stopped)
+	}
 }
 
 // A chat that can't start leaves the assistant off, with the error.

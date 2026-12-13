@@ -86,7 +86,7 @@ func latest(a, b time.Time) time.Time {
 // is tried again on the next tick, until its claim runs out.
 func (s *Service) deal(ctx context.Context, now time.Time, file string, f schedulefile.File, at time.Time) {
 	chatID, ok := s.home.Active()
-	if !ok {
+	if !ok || !s.ticking() { // turned off during the tick
 		return
 	}
 	s.mu.Lock()

@@ -232,3 +232,63 @@ func TestRunStepsOnEachTick(t *testing.T) {
 	cancel()
 	<-ran
 }
+
+// Turn off waits out a tick in flight: a prompt it sent is reported live,
+// for the assistant to stop, and nothing fires after.
+func TestTurnOffWaitsOutATickInFlight(t *testing.T) {
+	r := newRig(t, at(8, 0))
+	r.home.put("morning.md", schedule("Morning prep", "daily 09:00", "Look over the day."))
+	testcheck.NoErr(t, r.s.TurnedOn())
+	r.clock.pass(59 * time.Minute)
+	r.home.hold, r.home.held = make(chan struct{}), make(chan struct{}, 1)
+	stepped := make(chan struct{})
+	go func() {
+		defer close(stepped)
+		r.tick()
+	}()
+	<-r.home.held
+	off := make(chan bool, 1)
+	go func() { off <- r.s.TurnedOff() }()
+	testcheck.Wait(t, "Turn off to begin", func() bool { return !r.s.ticking() })
+	select {
+	case <-off:
+		t.Fatal("Turn off returned while a tick was sending")
+	default:
+	}
+	close(r.home.hold)
+	<-stepped
+	if live := <-off; !live {
+		t.Error("Turn off did not report the prompt the tick sent")
+	}
+	r.tick()
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts, want the one sent before Turn off", n)
+	}
+}
+
+// Turn off during a tick that is about to start the dream: no dream
+// starts.
+func TestTurnOffBeforeTheDreamStartsStopsIt(t *testing.T) {
+	r := newRig(t, at(2, 0))
+	r.home.put(dreamFile, dreamText)
+	testcheck.NoErr(t, r.s.TurnedOn())
+	r.clock.pass(59 * time.Minute)
+	r.dreams.mu.Lock()
+	r.dreams.hold, r.dreams.held = make(chan struct{}), make(chan struct{}, 1)
+	r.dreams.mu.Unlock()
+	stepped := make(chan struct{})
+	go func() {
+		defer close(stepped)
+		r.tick()
+	}()
+	<-r.dreams.held
+	off := make(chan bool, 1)
+	go func() { off <- r.s.TurnedOff() }()
+	testcheck.Wait(t, "Turn off to begin", func() bool { return !r.s.ticking() })
+	close(r.dreams.hold)
+	<-stepped
+	<-off
+	if n := len(r.dreams.calls); n != 0 || r.s.Busy() {
+		t.Fatalf("%d dreams started across Turn off, dreaming %v", n, r.s.Busy())
+	}
+}

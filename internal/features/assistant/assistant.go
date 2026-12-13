@@ -68,7 +68,9 @@ type Git interface {
 // Slots is the scheduler, told when the assistant turns on and off.
 type Slots interface {
 	TurnedOn() error
-	TurnedOff()
+	// TurnedOff stops the scheduler once what it was doing is done; live
+	// says a scheduled prompt it sent hasn't ended.
+	TurnedOff() (live bool)
 }
 
 // Deps are what the service is built on.
@@ -289,14 +291,18 @@ func (s *Service) turnOff(ctx context.Context) error {
 	if !st.On {
 		return nil
 	}
+	// The scheduler first: it waits out a tick in flight, so a prompt that
+	// tick sent is stopped below rather than run unseen.
+	live := false
+	if slots := s.scheduler(); slots != nil {
+		live = slots.TurnedOff()
+	}
 	// Stop reopens an asleep chat to stop it: only a busy one is stopped.
-	if s.watch.Load().busy {
+	// The watch hears of a turn a tick just sent only later: live says it.
+	if s.watch.Load().busy || live {
 		if _, err := s.chats.Stop(ctx, st.Chat, false); err != nil {
 			slog.Warn("the assistant's turn didn't stop", "err", err)
 		}
-	}
-	if slots := s.scheduler(); slots != nil {
-		slots.TurnedOff()
 	}
 	s.chats.Show(false)
 	if err := s.chats.Sleep(st.Chat); err != nil {

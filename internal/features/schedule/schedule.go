@@ -208,14 +208,25 @@ func (s *Service) turnOn(fresh bool) error {
 }
 
 // TurnedOff stops the ticks once the assistant is turned off, and a
-// running dream.
-func (s *Service) TurnedOff() {
+// running dream. It waits out a tick, a turn's end or an app call in
+// flight, which may be past its own check of on: nothing starts after it
+// returns, and a dream that one started is stopped too. live says a
+// prompt run that was sent hasn't ended, for the caller to stop its turn.
+func (s *Service) TurnedOff() (live bool) {
 	s.mu.Lock()
 	s.on, s.notices = false, nil
+	s.mu.Unlock()
+	s.step.Lock()
+	s.mu.Lock()
 	clear(s.claims)
 	clear(s.held)
+	for _, r := range s.live {
+		live = live || !r.dream
+	}
 	s.mu.Unlock()
+	s.step.Unlock()
 	s.stopDream()
+	return live
 }
 
 // Close stops the scheduler for good, before the chats close: a running

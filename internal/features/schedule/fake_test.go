@@ -66,6 +66,9 @@ type fakeHome struct {
 	chat    string
 	files   map[string]string
 	commits []string // "Schedules changed", "Before <name>"
+	// hold, when set, holds Before until it is closed, after saying so on
+	// held.
+	hold, held chan struct{}
 }
 
 func (h *fakeHome) Active() (string, bool) {
@@ -85,6 +88,13 @@ func (h *fakeHome) Schedules() (map[string][]byte, error) {
 }
 
 func (h *fakeHome) Before(_ context.Context, name string) error {
+	h.mu.Lock()
+	hold, held := h.hold, h.held
+	h.mu.Unlock()
+	if hold != nil {
+		held <- struct{}{}
+		<-hold
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.commits = append(h.commits, "Before "+name)
@@ -205,9 +215,19 @@ type fakeDreamer struct {
 	dreamable bool
 	asked     []bool // Dreamable's today, per call
 	calls     chan *dreamCall
+	// hold, when set, holds Dreamable until it is closed, after saying so
+	// on held.
+	hold, held chan struct{}
 }
 
 func (d *fakeDreamer) Dreamable(today bool) bool {
+	d.mu.Lock()
+	hold, held := d.hold, d.held
+	d.mu.Unlock()
+	if hold != nil {
+		held <- struct{}{}
+		<-hold
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.asked = append(d.asked, today)
