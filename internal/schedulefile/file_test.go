@@ -26,6 +26,14 @@ func TestParse(t *testing.T) {
 			Name: "Plant watering", WhenText: "mon,thu 17:00", On: false,
 			When: When{Kind: KindAt, Days: 1<<time.Monday | 1<<time.Thursday, From: 17 * 60}, Task: "Remind me to water the ferns.",
 		}},
+		{"a schedule that runs late", "late-run.md", File{
+			Name: "Plant watering", WhenText: "daily 18:00", On: true, Late: true,
+			When: When{Kind: KindAt, Days: Daily, From: 18 * 60}, Task: "Remind me to water the ferns.",
+		}},
+		{"a schedule that skips a late slot", "late-skip.md", File{
+			Name: "Standup notes", WhenText: "weekdays 09:30", On: true,
+			When: When{Kind: KindAt, Days: Weekdays, From: 9*60 + 30}, Task: "Draft my standup notes.",
+		}},
 		{"front matter, keys out of order, blank lines", "front-matter.md", File{
 			Name: "Ticket sale", WhenText: "once 2026-12-18 09:00", On: true,
 			When: When{Kind: KindOnce, From: 9 * 60, Date: Date{2026, time.December, 18}},
@@ -68,7 +76,11 @@ func TestParseErrors(t *testing.T) {
 		{"no dash line", "name: A\nwhen: daily 07:30\non: true\n", "There is no '---' line between the header and the task."},
 		{"no dash line, no last line break", "name: A\nwhen: daily 07:30\non: true", "There is no '---' line between the header and the task."},
 		{"front matter never closed", "---\nname: A\nwhen: daily 07:30\non: true\n", "There is no '---' line between the header and the task."},
-		{"unknown key", "name: A\nkind: prompt\n---\n", "'kind' is not a header Nushi knows; use name, when and on."},
+		{"unknown key", "name: A\nkind: prompt\n---\n", "'kind' is not a header Nushi knows; use name, when, on and late."},
+		{"late is yes", "name: A\nlate: yes\n---\n", "late must be run or skip, not 'yes'."},
+		{"late is Run", "name: A\nlate: Run\n---\n", "late must be run or skip, not 'Run'."},
+		{"late is empty", "name: A\nlate:\n---\n", "late must be run or skip, not ''."},
+		{"late twice", "name: A\nlate: run\nlate: skip\n---\n", "'late' is given twice."},
 		{"not a key line", "name: A\nevery morning\n---\n", "'every morning' is not a header line like name: Morning prep."},
 		{"a long line is cut", long + "\n---\n", "'" + strings.Repeat("x", 40) + "…' is not a header line like name: Morning prep."},
 		{"name twice", "name: A\nName: B\n---\n", "'name' is given twice."},
@@ -132,6 +144,28 @@ func TestBytes(t *testing.T) {
 	dream := File{Name: "Dream", WhenText: "daily 03:00", On: true}
 	if got := string(dream.Bytes()); got != "name: Dream\nwhen: daily 03:00\non: true\n---\n" {
 		t.Errorf("Bytes of an empty task = %q", got)
+	}
+}
+
+// Only late: run is written: a file with no late line, or with late:
+// skip, comes back without one.
+func TestBytesWritesLateOnlyToRun(t *testing.T) {
+	f := File{Name: "Wrap-up", WhenText: "fri 16:00", On: true, Late: true, Task: "Sum up the week."}
+	want := "name: Wrap-up\nwhen: fri 16:00\non: true\nlate: run\n---\nSum up the week.\n"
+	if got := string(f.Bytes()); got != want {
+		t.Errorf("Bytes = %q, want %q", got, want)
+	}
+	for _, data := range []string{
+		"name: Wrap-up\nwhen: fri 16:00\non: true\n---\nSum up the week.\n",
+		"name: Wrap-up\nwhen: fri 16:00\non: true\nlate: skip\n---\nSum up the week.\n",
+	} {
+		f, err := Parse([]byte(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(f.Bytes()); got != "name: Wrap-up\nwhen: fri 16:00\non: true\n---\nSum up the week.\n" || f.Late {
+			t.Errorf("Bytes of %q = %q", data, got)
+		}
 	}
 }
 

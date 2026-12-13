@@ -1,6 +1,6 @@
 // Package schedulefile reads and writes the assistant's schedule files
-// (schedules/<name>.md in its home): a header of name, when and on, a
-// "---" line, then the task sent at each run. dream.md is one too, whose
+// (schedules/<name>.md in its home): a header of name, when, on and
+// an optional late, a "---" line, then the task sent at each run. dream.md is one too, whose
 // task is the user's dream rules and may be empty. The when's grammar
 // is ParseWhen's, and its slots are When's Latest and Next. It is plain code over
 // bytes and the times it is given: no files, no clock. Reading the folder,
@@ -24,6 +24,10 @@ type File struct {
 	When When
 	// On says whether the schedule runs.
 	On bool
+	// Late says a slot that could not run on time runs once at the first
+	// chance after it ("late: run"), rather than being missed ("late:
+	// skip", or no late line).
+	Late bool
 	// Task is the text after the "---" line, without blank lines around
 	// it: what each run sends, or the dream's rules.
 	Task string
@@ -37,7 +41,7 @@ type File struct {
 func Parse(data []byte) (File, error) {
 	text := strings.TrimPrefix(string(data), "\ufeff")
 	var f File
-	var hasName, hasWhen, hasOn, started bool
+	var hasName, hasWhen, hasOn, hasLate, started bool
 	for {
 		line, rest, more := strings.Cut(text, "\n")
 		text = rest
@@ -81,8 +85,14 @@ func Parse(data []byte) (File, error) {
 				return File{}, err
 			}
 			f.On, seen = on, &hasOn
+		case "late":
+			late, err := parseLate(value)
+			if err != nil {
+				return File{}, err
+			}
+			f.Late, seen = late, &hasLate
 		default:
-			return File{}, ReadError(quote(key) + " is not a header Nushi knows; use name, when and on.")
+			return File{}, ReadError(quote(key) + " is not a header Nushi knows; use name, when, on and late.")
 		}
 		if *seen {
 			return File{}, ReadError(quote(key) + " is given twice.")
@@ -126,14 +136,29 @@ func parseOn(value string) (bool, error) {
 	return false, ReadError(fmt.Sprintf("on must be true or false, not %s.", quote(value)))
 }
 
+// parseLate reads the late line's value: run or skip only.
+func parseLate(value string) (bool, error) {
+	switch value {
+	case "run":
+		return true, nil
+	case "skip":
+		return false, nil
+	}
+	return false, ReadError(fmt.Sprintf("late must be run or skip, not %s.", quote(value)))
+}
+
 // Bytes is the file's text. Parse(f.Bytes()) gives back what Parse gave.
 // A line break in the name or the when becomes a space, so neither can
-// add a header line of its own.
+// add a header line of its own. The late line is written only for run,
+// so a file without one, skip being the default, comes back the same.
 func (f File) Bytes() []byte {
 	var b strings.Builder
 	b.WriteString("name: " + oneLine(f.Name) + "\n")
 	b.WriteString("when: " + oneLine(f.WhenText) + "\n")
 	b.WriteString("on: " + strconv.FormatBool(f.On) + "\n")
+	if f.Late {
+		b.WriteString("late: run\n")
+	}
 	b.WriteString("---\n")
 	if task := cleanTask(f.Task); task != "" {
 		b.WriteString(task + "\n")
