@@ -155,8 +155,17 @@ func (s *Set) list(self string) (string, error) {
 	return string(b), nil
 }
 
-// title is a chat's name, or its title when it has none.
+// assistantTitle is the assistant's chat's title in every answer, as
+// its pushes and notices name it (ADR 0168).
+const assistantTitle = "Assistant"
+
+// title is a chat's name, or its title when it has none; the
+// assistant's chat is "Assistant", whatever its record holds (a record
+// from before it was named, or renamed through the API).
 func title(r model.ChatRecord) string {
+	if r.Assistant {
+		return assistantTitle
+	}
 	return cmp.Or(r.Name, r.Title)
 }
 
