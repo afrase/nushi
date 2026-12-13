@@ -1,0 +1,248 @@
+package assistant
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// undoRig is a rig on a real store whose dream's turns run step, which
+// each test sets before its dream.
+type undoRig struct {
+	*rig
+	step func()
+}
+
+func newUndoRig(t *testing.T) *undoRig {
+	t.Helper()
+	u := &undoRig{}
+	u.rig = storeRig(t, func(context.Context, string) (string, error) {
+		u.step()
+		return "Done.", nil
+	})
+	putHome(t, u.rig, memoryFile, memoryBefore)
+	return u
+}
+
+// dream runs a dream whose turns run step, with the roll it marks taken
+// as done, and answers its run.
+func (u *undoRig) dream(t *testing.T, step func()) string {
+	t.Helper()
+	u.step = step
+	if _, err := u.s.Dream(t.Context(), false, func() {}); err != nil {
+		t.Fatal(err)
+	}
+	u.s.Rolled("chat-a1", nil)
+	recs := readDreamsOf(t, u.rig)
+	return runOf(recs[len(recs)-1])
+}
+
+// talk appends text to the day file of date, as Nushi does.
+func (u *undoRig) talk(t *testing.T, date, text string) {
+	t.Helper()
+	name := "chat/" + date + ".md"
+	was, err := os.ReadFile(filepath.Join(u.dir, homeDir, name))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	putHome(t, u.rig, name, string(was)+text)
+}
+
+// undo undoes run, failing the test on an error.
+func (u *undoRig) undo(t *testing.T, run string) model.Dream {
+	t.Helper()
+	d, err := u.s.Undo(t.Context(), run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// next is the run Dreams names next.
+func (u *undoRig) next(t *testing.T) string {
+	t.Helper()
+	d, err := u.s.Dreams(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d.Next
+}
+
+// schedulesChanged counts the SchedulesChanged events published.
+func (u *undoRig) schedulesChanged() int {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	n := 0
+	for _, e := range u.events {
+		if e.SchedulesChanged {
+			n++
+		}
+	}
+	return n
+}
+
+// A clean Undo puts back each file the run changed (a file it added is
+// removed), commits, moves the offsets back, marks a roll and publishes
+// the change; chat/ stays as the run left it, the dream's edit and the
+// turn Nushi appended while it ran included.
+func TestUndoStepsBackADream(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nCall the mill.\n\n")
+	run := u.dream(t, func() {
+		putHome(t, u.rig, memoryFile, "# Memory\n\n- Mika likes rye bread.\n- Ben calls on Fridays.\n")
+		putHome(t, u.rig, "memory/mill.md", "# The mill\n\n- Cai owns it.\n")
+		putHome(t, u.rig, "chat/2026-12-13.md", "## 10:30 User\nCalled the mill.\n\n")
+		u.talk(t, "2026-12-13", "## 23:59 User\nLate.\n\n")
+	})
+	chatAfter := read(t, u.rig, "chat/2026-12-13.md")
+	events := u.schedulesChanged()
+	d := u.undo(t, run)
+	if got := read(t, u.rig, memoryFile); got != memoryBefore {
+		t.Errorf("MEMORY.md after the undo:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(u.dir, homeDir, "memory", "mill.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the file the dream added is still there: %v", err)
+	}
+	if got := read(t, u.rig, "chat/2026-12-13.md"); got != chatAfter {
+		t.Errorf("chat/ changed by the undo:\n%s", got)
+	}
+	rec := readDreamsOf(t, u.rig)[0]
+	head, _, err := storeOf(t, u.rig).Head(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rec.Undone.Equal(u.clock.now()) || rec.UndoCommit == "" || rec.UndoCommit != head || !d.Undone.Equal(rec.Undone) || d.Run != run {
+		t.Errorf("record %+v, answer %+v, head %s", rec, d, head)
+	}
+	st := u.s.current()
+	if _, ok := st.Dreamed["chat/2026-12-13.md"]; ok || st.RollPending != rollUndo {
+		t.Errorf("dreamed %v, roll %q", st.Dreamed, st.RollPending)
+	}
+	if u.schedulesChanged() != events+1 || u.next(t) != "" {
+		t.Errorf("events %d (were %d), next %q", u.schedulesChanged(), events, u.next(t))
+	}
+}
+
+// A run of two turns is undone at once, both turns' offsets back to
+// where the run found them; the next press undoes the run before, and
+// then none is left.
+func TestUndoStepsBackRunByRun(t *testing.T) {
+	u := newUndoRig(t)
+	days := []string{"2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"}
+	for _, day := range days {
+		u.talk(t, day, "## 09:00 User\nHello.\n\n")
+	}
+	memoryFirst := memoryBefore + "- Dana bakes on Sundays.\n"
+	first := u.dream(t, func() { putHome(t, u.rig, memoryFile, memoryFirst) })
+	took := u.s.current().Dreamed
+	for _, day := range days {
+		u.talk(t, day, "## 10:00 User\nAgain.\n\n")
+	}
+	turn := 0
+	second := u.dream(t, func() {
+		turn++
+		putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+"- Atlas ships in May.\n")
+	})
+	if turn != 2 || second == first || u.next(t) != second {
+		t.Fatalf("%d turns, runs %q and %q, next %q", turn, first, second, u.next(t))
+	}
+
+	u.undo(t, second)
+	if got := read(t, u.rig, memoryFile); got != memoryFirst {
+		t.Errorf("MEMORY.md after the first press:\n%s", got)
+	}
+	if got := u.s.current().Dreamed; len(got) != len(took) || got["chat/2026-12-10.md"] != took["chat/2026-12-10.md"] || got["chat/2026-12-13.md"] != took["chat/2026-12-13.md"] {
+		t.Errorf("offsets %v, want %v", got, took)
+	}
+	for _, rec := range readDreamsOf(t, u.rig) {
+		if (rec.Run == second) == rec.Undone.IsZero() {
+			t.Errorf("a turn's record after the first press: %+v", rec)
+		}
+	}
+	if u.next(t) != first {
+		t.Fatalf("next %q, want the run before, %q", u.next(t), first)
+	}
+
+	u.undo(t, first)
+	if got := read(t, u.rig, memoryFile); got != memoryBefore || len(u.s.current().Dreamed) != 0 || u.next(t) != "" {
+		t.Errorf("after the second press: MEMORY.md\n%s\noffsets %v, next %q", got, u.s.current().Dreamed, u.next(t))
+	}
+}
+
+// A line the chat added since the dream stays through the Undo's merge.
+func TestUndoMergesAroundALaterLine(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	run := u.dream(t, func() {
+		putHome(t, u.rig, memoryFile, "# Memory\n\n- Mika likes rye bread.\n- Ben calls on Fridays.\n")
+	})
+	putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+"- Dana visits in May.\n")
+	u.undo(t, run)
+	if got, want := read(t, u.rig, memoryFile), memoryBefore+"- Dana visits in May.\n"; got != want {
+		t.Errorf("MEMORY.md\n%s\nwant\n%s", got, want)
+	}
+}
+
+// An Undo pressed while a turn runs waits for its end, then goes on.
+func TestUndoWaitsForTheTurn(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	run := u.dream(t, func() { putHome(t, u.rig, memoryFile, memoryBefore+"- Mika likes rye bread.\n") })
+	waiting := make(chan struct{})
+	u.s.undo.waits = func() { close(waiting) }
+	u.status(model.Status{Busy: true})
+	done := make(chan error, 1)
+	go func() {
+		_, err := u.s.Undo(context.Background(), run)
+		done <- err
+	}()
+	<-waiting
+	if got := read(t, u.rig, memoryFile); got == memoryBefore {
+		t.Fatal("the undo wrote while a turn ran")
+	}
+	u.status(model.Status{})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, u.rig, memoryFile); got != memoryBefore {
+		t.Errorf("MEMORY.md:\n%s", got)
+	}
+}
+
+// Undo refuses a run that isn't the newest still in place, one undone
+// already, and any press while a dream runs; the wait for a turn ends
+// with its caller.
+func TestUndoRefusals(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	first := u.dream(t, func() { putHome(t, u.rig, memoryFile, memoryBefore+"- Mika likes rye bread.\n") })
+	u.talk(t, "2026-12-13", "## 11:00 User\nAnd Ben?\n\n")
+	var during error
+	second := u.dream(t, func() {
+		_, during = u.s.Undo(t.Context(), first)
+		putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+"- Ben calls on Mondays now.\n")
+	})
+	if !errors.Is(during, errDreamRuns) {
+		t.Errorf("an undo during the dream: %v", during)
+	}
+	if _, err := u.s.Undo(t.Context(), first); !errors.Is(err, errNotNewest) {
+		t.Errorf("an older run: %v", err)
+	}
+	u.undo(t, second)
+	if _, err := u.s.Undo(t.Context(), second); !errors.Is(err, errNotNewest) {
+		t.Errorf("a run undone already: %v", err)
+	}
+	u.status(model.Status{Busy: true})
+	ctx, cancel := context.WithCancel(t.Context())
+	u.s.undo.waits = cancel
+	if _, err := u.s.Undo(ctx, first); !errors.Is(err, context.Canceled) {
+		t.Errorf("an undo whose caller gave up: %v", err)
+	}
+	if got := read(t, u.rig, memoryFile); got != memoryBefore+"- Mika likes rye bread.\n" {
+		t.Errorf("MEMORY.md:\n%s", got)
+	}
+}

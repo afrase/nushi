@@ -49,6 +49,14 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 	if !st.On || st.Chat == "" {
 		return "", errors.New("the assistant is off")
 	}
+	// The whole run holds Undo off: the days it picks below read offsets
+	// an Undo moves.
+	s.undo.mu.Lock()
+	s.undo.dreaming.Store(true)
+	defer func() {
+		s.undo.dreaming.Store(false)
+		s.undo.mu.Unlock()
+	}()
 	days, err := s.dreamDays(today)
 	if err != nil {
 		return "", fmt.Errorf("reading the day files: %w", err)

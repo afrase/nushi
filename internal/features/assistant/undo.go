@@ -1,0 +1,341 @@
+package assistant
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"sync"
+	"sync/atomic"
+
+	"github.com/afrase/nushi/internal/atomicfile"
+	"github.com/afrase/nushi/internal/model"
+)
+
+// Undo last dream (spec 2.10, 7.7; lean calls 1, 2 and 13 of the beta 2
+// plan): the newest dream run still in place steps back, one run a
+// press, by a line merge of each file it changed outside chat/, once the
+// chat runs no turn. chat/ is left as it is: the run's commits hold
+// Nushi's own appends made while it ran, which a merge back would drop.
+
+// The refusals, in words the app shows.
+var (
+	errNotNewest = errors.New("Only the newest dream still in place can be undone.")     //nolint:revive // shown as it is
+	errDreamRuns = errors.New("The dream is running.")                                   //nolint:revive // shown as it is
+	errUndoClash = errors.New("Memory changed since this dream, so nothing was undone.") //nolint:revive // shown as it is
+)
+
+// undoing holds a dream run and an Undo apart: a dream run holds mu for
+// the whole run, an Undo for its writes, after the wait for a quiet chat. dreaming says a run holds it,
+// so a press then is refused at once instead of waiting the run out.
+// waits, nil but in tests, is called as a press starts waiting for a
+// turn to end.
+type undoing struct {
+	mu       sync.Mutex
+	dreaming atomic.Bool
+	waits    func()
+}
+
+// Undo steps back run, which must be the run Dreams names Next, and
+// answers it as it stands after. It waits for a running turn to end
+// (ctx bounds the wait), then, under the home lock, puts back each file
+// the run changed outside chat/ as it was before the run, keeping what
+// changed since where a line merge allows. Every file clean: written,
+// committed "Undo dream", the run's offsets moved back so the next dream
+// takes its days again, its records marked undone, and a roll marked.
+func (s *Service) Undo(ctx context.Context, run string) (model.Dream, error) {
+	if err := s.undoable(ctx, run); err != nil {
+		return model.Dream{}, err
+	}
+	if err := s.waitQuiet(ctx); err != nil {
+		return model.Dream{}, err
+	}
+	s.undo.mu.Lock()
+	defer s.undo.mu.Unlock()
+	// A dream may have run, or another press undone this run, meanwhile.
+	if err := s.undoable(ctx, run); err != nil {
+		return model.Dream{}, err
+	}
+	d, err := s.undoRun(ctx, run)
+	if err != nil {
+		return model.Dream{}, err
+	}
+	s.publish(model.Event{SchedulesChanged: true})
+	return d, nil
+}
+
+// undoable says why run can't be undone now: a dream runs, or it isn't
+// the newest run still in place. Dreams takes the home lock: never
+// called under it.
+func (s *Service) undoable(ctx context.Context, run string) error {
+	if s.undo.dreaming.Load() || s.current().DreamInProgress {
+		return errDreamRuns
+	}
+	d, err := s.Dreams(ctx)
+	if err != nil {
+		return err
+	}
+	if d.Next == "" || d.Next != run {
+		return errNotNewest
+	}
+	return nil
+}
+
+// waitQuiet waits until the chat runs no turn, as its events show it.
+func (s *Service) waitQuiet(ctx context.Context) error {
+	idle := s.idleNow()
+	select {
+	case <-idle:
+		return nil
+	default:
+	}
+	if s.undo.waits != nil {
+		s.undo.waits()
+	}
+	select {
+	case <-idle:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// fileUndo is one file of an Undo: as the run left it (base), as it was
+// before the run (theirs), as it is now (ours, read once to plan and
+// again right before the write), and what goes in its place.
+type fileUndo struct {
+	path                string
+	ours, theirs        []byte
+	hasOurs, hasTheirs  bool
+	want                []byte
+	remove, same, clash bool
+	written             bool
+}
+
+// undoRun undoes run under the home lock.
+func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) {
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	h, err := s.historyLocked(ctx)
+	if err != nil {
+		return model.Dream{}, err
+	}
+	recs, err := runRecords(s.path(dreamsFile), run)
+	if err != nil {
+		return model.Dream{}, err
+	}
+	before, commit := recs[0].Before, recs[len(recs)-1].Commit
+	changes, err := h.Changes(ctx, before, commit, 0)
+	if err != nil {
+		return model.Dream{}, fmt.Errorf("reading the dream's change: %w", err)
+	}
+	var files []*fileUndo
+	clash := false
+	for _, c := range changes {
+		if inChat(c.Path) {
+			continue
+		}
+		f, err := s.planUndoLocked(ctx, h, before, commit, c.Path)
+		if err != nil {
+			return model.Dream{}, err
+		}
+		clash = clash || f.clash
+		files = append(files, f)
+	}
+	if !clash {
+		if clash, err = s.writeUndoLocked(files); err != nil {
+			return model.Dream{}, err
+		}
+	}
+	if clash {
+		return model.Dream{}, errUndoClash
+	}
+	hash, _, err := h.Commit(ctx, "Undo dream")
+	if err != nil {
+		return model.Dream{}, fmt.Errorf("committing the undo: %w", err)
+	}
+	// The offsets first: a run marked undone whose offsets stayed would
+	// never be dreamed again, while one moved back and not marked is
+	// undone again, changing nothing, at the next press.
+	if err := s.update(func(st *state) { offsetsBack(st, recs) }); err != nil {
+		return model.Dream{}, err
+	}
+	undone := s.now()
+	recs, err = s.markRunLocked(run, func(rec *dreamRecord) { rec.Undone, rec.UndoCommit = undone, hash })
+	if err != nil {
+		return model.Dream{}, err
+	}
+	s.MarkRoll(rollUndo)
+	slog.Info("dream undone", "run", run, "commit", hash)
+	return s.dreamOfLocked(ctx, recs)
+}
+
+// planUndoLocked works out name's Undo: with ours as the run left it,
+// theirs goes in place (a file the run added is removed); with ours as
+// theirs already, nothing; else the line merge of the run's change back
+// onto ours, a clash when it isn't clean, when either side has no file,
+// or when ours can't be read (a link, a folder, a binary file). Under
+// the home lock.
+func (s *Service) planUndoLocked(ctx context.Context, h History, before, commit, name string) (*fileUndo, error) {
+	f := &fileUndo{path: name}
+	base, hasBase, err := h.Show(ctx, commit, name)
+	if err != nil {
+		return nil, err
+	}
+	if f.theirs, f.hasTheirs, err = h.Show(ctx, before, name); err != nil {
+		return nil, err
+	}
+	ours, err := s.readHome(name)
+	f.ours, f.hasOurs = ours, ours != nil
+	switch {
+	case err != nil:
+		f.clash = true
+	case f.hasOurs == f.hasTheirs && bytes.Equal(f.ours, f.theirs):
+		f.same = true
+	case f.hasOurs == hasBase && bytes.Equal(f.ours, base):
+		f.want, f.remove = f.theirs, !f.hasTheirs
+	case f.hasOurs && hasBase && f.hasTheirs:
+		merged, clean, err := h.MergeFile(ctx, f.ours, base, f.theirs)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		f.want, f.clash = merged, err != nil || !clean
+	default:
+		f.clash = true
+	}
+	return f, nil
+}
+
+// writeUndoLocked puts each planned file in place, reading it again
+// right before: one changed since the plan makes the Undo a clash, and
+// the files written so far are put back as they were. Under the home
+// lock.
+func (s *Service) writeUndoLocked(files []*fileUndo) (clash bool, err error) {
+	for _, f := range files {
+		if f.same {
+			continue
+		}
+		if !s.unchangedLocked(f) {
+			s.undoWritesLocked(files)
+			return true, nil
+		}
+		if err := s.placeLocked(f.path, f.want, f.remove); err != nil {
+			s.undoWritesLocked(files)
+			return false, fmt.Errorf("undoing %s: %w", f.path, err)
+		}
+		f.written = true
+	}
+	return false, nil
+}
+
+// unchangedLocked says f's file is as its plan read it: one that can't
+// be read now isn't. Under the home lock.
+func (s *Service) unchangedLocked(f *fileUndo) bool {
+	now, err := s.readHome(f.path)
+	return err == nil && (now != nil) == f.hasOurs && bytes.Equal(now, f.ours)
+}
+
+// undoWritesLocked puts the files an Undo wrote back as it found them.
+// Under the home lock.
+func (s *Service) undoWritesLocked(files []*fileUndo) {
+	for _, f := range files {
+		if !f.written {
+			continue
+		}
+		if err := s.placeLocked(f.path, f.ours, !f.hasOurs); err != nil {
+			slog.Warn("a file an undo wrote wasn't put back", "file", f.path, "err", err)
+		}
+	}
+}
+
+// placeLocked writes the home's file name whole, atomically, or removes
+// it. Under the home lock.
+func (s *Service) placeLocked(name string, data []byte, remove bool) error {
+	if !remove {
+		return s.writeHomeLocked(name, data)
+	}
+	root, err := os.OpenRoot(s.homePath())
+	if err != nil {
+		return err
+	}
+	defer root.Close() //nolint:errcheck // the remove's error is returned
+	if err := root.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// offsetsBack moves each day file a run took back to where its first
+// turn that took it started.
+func offsetsBack(st *state, recs []dreamRecord) {
+	seen := map[string]bool{}
+	for _, rec := range recs {
+		for name, off := range rec.Offsets {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			if off[0] == 0 {
+				delete(st.Dreamed, name)
+				continue
+			}
+			if st.Dreamed == nil {
+				st.Dreamed = map[string]int64{}
+			}
+			st.Dreamed[name] = off[0]
+		}
+	}
+}
+
+// errNoDream is a run dreams.json doesn't hold.
+var errNoDream = errors.New("There is no such dream.") //nolint:revive // shown as it is
+
+// runRecords are run's records in dreams.json at file, oldest first.
+func runRecords(file, run string) ([]dreamRecord, error) {
+	recs, err := readDreams(file)
+	if err != nil {
+		return nil, err
+	}
+	var mine []dreamRecord
+	for _, rec := range recs {
+		if runOf(rec) == run {
+			mine = append(mine, rec)
+		}
+	}
+	if len(mine) == 0 {
+		return nil, errNoDream
+	}
+	return mine, nil
+}
+
+// markRunLocked changes each of run's records in dreams.json with fn
+// and writes the file, answering them. Under the home lock, which
+// orders its writers.
+func (s *Service) markRunLocked(run string, fn func(*dreamRecord)) ([]dreamRecord, error) {
+	file := s.path(dreamsFile)
+	recs, err := readDreams(file)
+	if err != nil {
+		return nil, err
+	}
+	var mine []dreamRecord
+	for i := range recs {
+		if runOf(recs[i]) == run {
+			fn(&recs[i])
+			mine = append(mine, recs[i])
+		}
+	}
+	if len(mine) == 0 {
+		return nil, errNoDream
+	}
+	data, err := json.MarshalIndent(recs, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := atomicfile.Replace(file, append(data, '\n'), 0o600); err != nil {
+		return nil, fmt.Errorf("writing the dreams: %w", err)
+	}
+	return mine, nil
+}
