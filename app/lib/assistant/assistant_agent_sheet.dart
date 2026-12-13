@@ -313,7 +313,7 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
               Button(
                 key: const ValueKey('assistant-switch'),
                 label: 'Switch',
-                runningLabel: 'Switching…',
+                runningLabel: 'Switch',
                 kind: ButtonKind.primary,
                 tooltip: same ? 'It runs on $title now. Pick another.' : '',
                 onPressed: same ? null : _switch,

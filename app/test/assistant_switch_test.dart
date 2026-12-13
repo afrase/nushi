@@ -114,7 +114,8 @@ void main() {
     final before = tester.getRect(find.byKey(_switch));
     await tester.tap(find.byKey(_switch));
     await tester.pump();
-    expect(find.text('Switching…'), findsOneWidget);
+    // Its label kept while it runs (spec 10.9).
+    expect(shownLabel(tester, find.byKey(_switch)), 'Switch');
     expect(find.text(_title), findsOneWidget);
     expect(tester.getRect(find.byKey(_switch)), before);
     held.complete();

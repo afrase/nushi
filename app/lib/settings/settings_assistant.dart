@@ -317,7 +317,7 @@ List<Widget> _offers(
         control: Button(
           key: const ValueKey('assistant-offers-restore'),
           label: 'Restore',
-          runningLabel: 'Restoring…',
+          runningLabel: 'Restore',
           onPressed: () => daemon.setAssistantOffers(on: !a.offersOff),
         ),
       ),

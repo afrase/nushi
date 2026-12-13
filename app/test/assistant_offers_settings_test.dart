@@ -141,7 +141,8 @@ void main() {
     final d = await _settings(tester, fake);
     await tester.tap(find.byKey(_restore));
     await tester.pump();
-    expect(find.text('Restoring…'), findsOneWidget);
+    // Its label kept while it runs (spec 10.9).
+    expect(shownLabel(tester, find.byKey(_restore)), 'Restore');
     held.complete();
     await tester.pumpAndSettle();
     expect(
