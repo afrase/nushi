@@ -153,6 +153,35 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('held, a button running with no press is drawn pressed at '
+      'full strength; at rest or not held, off is faded', (tester) async {
+    const run = ValueKey('run');
+    Widget runNow({required bool running, required bool held}) => Button(
+      key: run,
+      label: 'Run now',
+      runningLabel: 'Run now',
+      running: running,
+      held: held,
+      onPressed: null,
+    );
+    Finder faded() =>
+        find.descendant(of: find.byKey(run), matching: find.byType(Opacity));
+    await tester.pumpWidget(_foot(runNow(running: false, held: true)));
+    final rest = tester.getRect(find.byKey(run));
+    expect(faded(), findsOne, reason: 'off at rest');
+    await tester.pumpWidget(_foot(runNow(running: true, held: false)));
+    expect(faded(), findsOne, reason: 'a form a key submitted');
+    await tester.pumpWidget(_foot(runNow(running: true, held: true)));
+    expect(faded(), findsNothing);
+    expect(find.byType(Spinner), findsOne);
+    expect(find.text('Run now'), findsOne);
+    expect(tester.getRect(find.byKey(run)), rest);
+    // Still no press: a tap does nothing and no focus is taken.
+    await tester.tap(find.byKey(run));
+    await tester.pump();
+    expect(find.byType(Spinner), findsOne);
+  });
+
   for (final (name, label, running) in [
     (
       'longer than its own keeps the button as wide, so the button beside '

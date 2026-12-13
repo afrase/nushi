@@ -147,7 +147,8 @@ class _OnSwitch extends StatelessWidget {
 }
 
 /// A schedule's Run now (Dream now on the dream's): where it is in every
-/// state, disabled with its spinner on itself while its run runs, and
+/// state, held pressed at full strength with its spinner on itself while
+/// its run runs (ADR 0153: the press's effect shows), and
 /// disabled with why while its file doesn't read. Its own label as its
 /// running words keeps its width as it spins; it sits at the end of a
 /// slot of fixed room, so Run now and Dream now leave the switch before
@@ -168,6 +169,7 @@ class _RunNow extends StatelessWidget {
       label: label,
       runningLabel: label,
       running: runs,
+      held: true,
       tooltip: broken ? 'Fix its file first' : '',
       onPressed: runs || broken ? null : () => daemon.runScheduleNow(row.file),
     );

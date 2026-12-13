@@ -70,7 +70,7 @@ Check my mail and calendar for today. If nothing needs me, stay quiet.
 - **Missed runs don't run late.** A run that couldn't go on time, for any reason (asleep, Nushi not running, a restart), is logged as missed and never sent by itself. Its row and Coming up say why ("Missed 09:00: the Mac was asleep") with Run now beside it. With `late: run` in the file, the latest missed slot runs once at the first chance instead, and its row says "Runs late if missed".
 - **Run now** sends it at once. A slot due then counts as run, so it doesn't run twice.
 - **The On switch** writes the file's `on` line. Turning a schedule on, editing its `when`, or turning the assistant on never runs a time that already passed.
-- **One run of a schedule at a time.** A slot that comes while its last run still goes is skipped, and Run now is greyed with a spinner until the run ends.
+- **One run of a schedule at a time.** A slot that comes while its last run still goes is skipped, and Run now is held down with a spinner on it, at full strength, until the run ends (the dream's row and Coming up say Dreaming meanwhile).
 - **Quiet runs**: a run whose reply is only `<nushi-quiet/>` leaves nothing in the chat, the day files, the phone or the Mac's notifications. Its row says "stayed quiet". The agent's session still holds it, so it knows it looked.
 - **Questions and permissions** a run asks wait in the chat for you, as in any chat. Nushi never answers them. Its row says "Waiting for you".
 - **Notices**: a schedule the agent added, changed or removed during a turn gets a chip under that turn's reply ("Schedule added: Morning prep"). It isn't sent to the agent. An edit made while the chat is idle gets none.

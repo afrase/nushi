@@ -119,6 +119,7 @@ class Button extends StatelessWidget {
     this.guard,
     this.runningLabel,
     this.running,
+    this.held = false,
   });
 
   final String label;
@@ -139,6 +140,14 @@ class Button extends StatelessWidget {
   /// shares its column's room with another's words): then only this
   /// shows the words. Left null, its own press's Future does.
   final bool? running;
+
+  /// Whether, while [running], it's drawn pressed at full strength though
+  /// it takes no press (no [onPressed]): what it started outlives the
+  /// press's call (a schedule's Run now, whose run goes on for minutes),
+  /// so it reads as working, not as off. Left false, a button [running]
+  /// without a press of its own is faded as any disabled one (a form a key
+  /// submitted, ADR 0153).
+  final bool held;
 
   /// What a press does; a Future it returns is waited on ([Pressable]).
   final FutureOr<void> Function()? onPressed;
@@ -244,8 +253,11 @@ class Button extends StatelessWidget {
         final own = ownWords ? look.busy : look.running;
         final spinning = (running ?? own) && runningLabel != null;
         final shown = text(spinning: spinning);
+        final drawn = held && (running ?? false) && !look.enabled
+            ? _held
+            : look;
         return _faded(
-          look,
+          drawn,
           Container(
             height: lines > 1 ? null : size.height,
             width: bare ? size.height : null,
@@ -257,13 +269,13 @@ class Button extends StatelessWidget {
               horizontal: bare ? 0 : size.pad - (spinning ? lent : 0),
               vertical: lines > 1 ? 5 : 0,
             ),
-            decoration: _buttonBox(t, kind, look, corners),
-            foregroundDecoration: _ring(t, kind, look, corners),
+            decoration: _buttonBox(t, kind, drawn, corners),
+            foregroundDecoration: _ring(t, kind, drawn, corners),
             // Centred when its parent stretches it (the sidebar's New chat);
             // a value picker is a MenuField, which keeps its value at the left.
             // With its words spinning, no centred spinner doubles them.
             child: busyFace(
-              spinning ? _notBusy(look) : look,
+              spinning ? _notBusy(drawn) : drawn,
               ink: fg,
               size: size.icon,
               Row(
@@ -310,6 +322,17 @@ class Button extends StatelessWidget {
     );
   }
 }
+
+/// A [Button.held] button's look while it runs: pressed and running, at
+/// full strength, out of the keyboard's and the pointer's reach.
+const ControlLook _held = (
+  hover: true,
+  focus: false,
+  pressed: true,
+  enabled: true,
+  running: true,
+  busy: false,
+);
 
 /// [look] without its busy: a button whose running words spin shows no
 /// centred spinner over them.

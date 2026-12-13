@@ -113,8 +113,13 @@ void main() {
       'stays where it is', (tester) async {
     final fake = _fake();
     final d = await _open(tester, fake: fake);
-    // A run going now: disabled, spinning.
+    // A run going now: no press, spinning, held pressed at full strength,
+    // not faded as a button whose file doesn't read.
     expect(_pressOf(tester, 'Morning prep'), isNull);
+    Finder faded(String name) =>
+        find.descendant(of: _button(name), matching: find.byType(Opacity));
+    expect(faded('Morning prep'), findsNothing);
+    expect(faded('Garden log'), findsOne);
     expect(
       find.descendant(
         of: _button('Morning prep'),
@@ -137,6 +142,7 @@ void main() {
     expect(_inRow('Seed order', 'Running'), findsOne);
     expect(_pressOf(tester, 'Seed order'), isNull);
     expect(shownLabel(tester, _button('Seed order')), 'Run now');
+    expect(faded('Seed order'), findsNothing);
     expect(
       find.descendant(
         of: _button('Seed order'),
