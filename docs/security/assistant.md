@@ -178,10 +178,11 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 Each turn of a dream adds a record to `dreams.json`, which the Memory page and Undo read. Besides the dream's commits, times, offsets and reply, it keeps counts and names, not the changed lines.
 
 - **Reads:** the home's git store, as the dream's turn ends and under the home lock: `diff --numstat` and `diff -U0` between "Before dream" and "Dream YYYY-MM-DD", `grep -I -c` at "Before dream", and `cat-file blob` of each changed `chat/` file at both commits.
+- **Reads:** for the Memory page (`ListDreams`), under the home lock: `dreams.json`, its turns taken together by run, and the newest run's lines from the store's diff between its first "Before dream" and its last commit, `chat/` left out, at most 200 lines in all, each cut to 400 bytes.
 - **Writes:** `<data>/assistant/dreams.json`, 0600 and atomically, per turn: the run's id (its start time and 4 random bytes), the dates of the day files it took, the lines it added and removed and the lines tracked before it, all with `chat/` left out, whether it edited a `chat/` file beyond Nushi's appends, and a sha256 of the dream rules it ran with.
-- **Limits:** a count that fails leaves the record uncounted, and the Memory page counts it from the store when it reads it.
+- **Limits:** a count that fails leaves the record uncounted, and the Memory page counts it from the store each time it reads it, writing nothing back.
 - **Not covered:** the rules' hash tells only that the rules changed, not what they were; the store keeps every version of `schedules/dream.md`.
-- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreamcount.go`, `dreams.go`.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreamcount.go`, `dreams.go`, `memory.go`.
 
 ## Offers
 
