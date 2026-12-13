@@ -31,6 +31,7 @@ Everything else Nushi writes is in its data folder (`~/Library/Application Suppo
 | A pull request's head in a repository | `refs/remotes/<remote>/<branch>` or `refs/nushi/pull/<n>`, and a worktree's branch on it | Start work on a pull request: `git fetch` from the folder's remote that is its repository. |
 | A worktree named after an issue | `<repo>/.worktrees/<KEY>-<slug>`, branch `<KEY>-<slug>` | A chat started from an issue, when you pick a worktree. |
 | Ante's prompt images | a private folder in `$TMPDIR` | An image in an Ante prompt, scaled down first when it's big; removed when the bridge ends. |
+| Git's home for the assistant's history | an empty folder in `$TMPDIR` (`nushi-gitstore-*`) | Each git call on the assistant's store (a commit of its home), as git's HOME, so none of your git setup applies; removed after the call, left only if the daemon is killed during one. |
 | A PiG session's file in the Trash | `~/.Trash` | Delete (you asked), and a side chat closed: moved there with `trash`, as PiG's `/resume` deletes. |
 | The Mac kept awake | `caffeinate` (a process, no file) | Remote access on, and while one of the assistant's scheduled runs or its dream works. |
 | Enchant's folder, and a word you teach the spell checker (Linux) | `$XDG_CONFIG_HOME/enchant/` (by default `~/.config/enchant/`), and enchant's personal list there, `<language>.dic` | The folder (0700, empty) when spell check starts with a dictionary in your language, if it isn't there; the list on Learn Spelling on a misspelled word (ADR 0104). |
