@@ -8,10 +8,10 @@ It leans toward people and priorities: mail, calendar, follow-ups and what goes 
 
 - **Turn on**: Settings › Assistant › Turn on… asks for the **Agent** it runs on (Claude first) and, optionally, **About you**, which goes in `SOUL.md`. Turn on makes its home, writes the starter files that are missing, commits the home as "Start" in its git store, starts its chat in the home and opens the Assistant place on Today.
 - **It needs git.** Without it (on a Mac, the Command Line Tools), Turn on says so and writes nothing.
-- **Mode and tools**: the chat runs in the mode last picked for that agent, changed in the chat as in any other. It has the agent's own tools, MCP servers and connectors, mail and calendar included. Nushi adds no approval step to anything it does.
+- **Mode and tools**: the chat runs in the mode last picked for that agent, changed in the chat as in any other. It has the agent's own tools and MCP servers, and reaches mail, calendar and the like through those ([MCP servers](#mcp-servers)). Nushi adds no approval step to anything it does.
 - **When it runs**: only while the computer is awake and Nushi's daemon runs. With Start at login off, the Turn on sheet and Settings › Assistant say that no runs happen until Nushi starts.
-- **Turn off** (Turn off… in Settings › Assistant, or the place's ⋯ › Turn off assistant…) asks first, then stops a running turn, the schedules and a running dream, hides the place and the chat, and lets its agent sleep. While it's off, every list Nushi serves leaves the chat out, and its side chats kept archived: the sidebar, the phone, Settings › Chat history, usage, and the agents' `chats_list` and `chat_read`. Nor does the app or the phone hear anything the chat or its side chats do meanwhile.
-- **Turn on again** takes up the same chat, with everything kept, on the agent picked in its sheet: another one than before switches the chat first ([Switching the agent](#switching-the-agent)). No time that passed while it was off runs.
+- **Turn off** (Turn off… in Settings › Assistant, or the place's ⋯ › Turn off assistant…) asks first, then stops the schedules and a running dream, hides the place and the chat, and only then stops a running turn and lets its agent sleep, so nothing of the stop reaches the app or the phone. While it's off, every list Nushi serves leaves the chat out, and its side chats kept archived: the sidebar, the phone, Settings › Chat history, usage, and the agents' `chats_list` and `chat_read`. Nor does the app or the phone hear anything the chat or its side chats do meanwhile.
+- **Turn on again** takes up the same chat, with everything kept, on the agent picked in its sheet: another one than before switches the chat first ([Switching the agent](#switching-the-agent)). A switch refused there leaves the assistant off, on its old agent, and the sheet says why. No time that passed while it was off runs.
 
 ### What stays on disk
 
@@ -21,11 +21,19 @@ Turn off removes nothing. In Nushi's data folder:
 - `assistant/history.git`: the home's git store, every version Nushi committed;
 - `assistant/assistant.json`, `slots.json`, `runs.json` and `dreams.json`: its state, the schedules' slots, the last 100 runs and every dream;
 - `sessions/<chat id>.json` and `transcripts/<chat id>/`: the chat's record and its transcript copy, hidden while it's off.
-- the same for each side chat of it closed with its ×, kept archived with the conversation up to it, hidden while it's off too.
+- the same for each side chat of it closed with its ×, kept archived: a copy of the conversation up to where it opened, in Nushi's copy and in the agent's own session files. Archived lists it only while the assistant is on, and Delete there removes both.
+
+Outside it, or in older versions:
+
+- **The agent's own sessions** for the home stay in its history, as for any chat (Claude: under `~/.claude/projects/`, and its own entry for the home under `projects` in `~/.claude.json`, which Claude writes for any folder it runs in). After an agent switch the old agent's sessions stay too: the assistant's chat refuses Delete.
+- **An MCP server's sign-in token** stays in the agent's own credential store after Turn off, as it does when the server is turned off.
+- **A home from beta 1** may hold `.mcp.json` or `.pig/`, and with them MCP servers' env and headers, in its store's older commits: the store untracks them now, and the next commit records them as gone, but the older commits keep them.
+- **Claude's `~/.claude/session-env/`** keeps an empty folder for each dream that ran a command: deleting a session leaves it behind, for any chat, until a release of Nushi's Claude library that removes it.
+- **A missed run's line** in the chat keeps the name the schedule had when it was posted; a later rename, in the sheet or the file, doesn't change it.
 
 **A home deleted by hand** while the assistant is on is put back within a minute, or before the next message: from the last version its history saved, and a line in the chat says from when. What reached `chat/` after that version isn't in it; the conversation itself is still in the chat. If `history.git` was deleted too, Nushi makes a new home and a new history, says so in the chat, and writes `chat/` again from the chat's copy; the earlier memory, journal, to-do list, schedules and dreams are lost. Either way the chat goes on in a fresh session. `assistant.json` deleted alone is written again; `SOUL.md`, `MEMORY.md` or `TODO.md` deleted alone is written again as a starter. While the assistant is off nothing is checked; the next Turn on puts the home back from its history the same way.
 
-The agent keeps its own sessions for the home in its history, as for any chat (Claude: under `~/.claude/projects/`). Nushi can't delete the assistant's data from the app in this beta. Open home in Files shows where the home is. Uninstalling with `--zap` deletes the data folder, the assistant's part included ([Installing Nushi](install.md#uninstalling)).
+Nushi can't delete the assistant's data from the app in this beta. Open home in Files shows where the home is. Uninstalling with `--zap` deletes the data folder, the assistant's part included ([Installing Nushi](install.md#uninstalling)).
 
 ## The place
 
@@ -129,8 +137,8 @@ Mail, calendar and the like reach the assistant through MCP servers on its agent
 - **Yours** (user scope) reach every chat of that agent.
 - **Not offered in the home**: Claude's Local scope and the On/Off switch on Claude's user and local servers, which write `~/.claude.json` under the home, and PiG's project scope, which counts only once PiG trusts the home. Turn one of yours off in a terminal, or remove it.
 - **Per agent**: Claude takes both kinds. PiG, Ante and Freehand: yours only in the home. Codex, OpenCode, oh-my-pi, Pi and Antigravity keep their servers in their own config, which Nushi doesn't show.
-- **Sign in** works on a home server as on any other. The sign-in's token stays in the agent's own credential store, and turning a server off doesn't sign out.
-- claude.ai connectors are not covered.
+- **Log in** works on a home server as on any other. The sign-in's token stays in the agent's own credential store, and turning a server off doesn't sign out.
+- claude.ai connectors are left out: the assistant's data comes through MCP servers.
 
 ## Other chats
 
@@ -154,7 +162,7 @@ Settings › Assistant › Agent moves the assistant to another agent while it i
 
 - **What carries over**: the home and all of it: memory, the list, the schedules, `SOUL.md`, and the chat's words, through `chat/` and the `AGENTS.md` Nushi writes for the new agent. The chat shows its whole history as before.
 - **What doesn't**: the old session's context. The next message opens a fresh session on the new agent, as a roll does.
-- **What applies**: the new agent's last mode, its own MCP servers and connectors (mail and calendar work only if it has them), and the model and effort it had the last time the assistant ran on it.
+- **What applies**: the new agent's last mode, its own MCP servers (mail and calendar work only if it has them), and the model and effort it had the last time the assistant ran on it.
 - **The old agent's sessions** stay in its own history (Claude: under `~/.claude/projects/`); Nushi doesn't delete them.
 
 ## The home
@@ -192,7 +200,7 @@ The chat reads as one conversation, but the agent's memory of it isn't perfect:
 
 ## During the beta
 
-- **The phone** gets its web app from the relay, which is updated with stable releases. Until then it shows the assistant's chat as a plain chat among the others, with quiet runs drawn. Its pushes come from the daemon, so they already say "Assistant" and skip quiet runs.
+- **The phone** gets its web app from the relay, which is updated with stable releases. Until then it shows the assistant's chat as a plain chat among the others, with quiet runs drawn, a reply's offers as plain lines of text with no buttons, and a missed run's line with no Run now. Its pushes come from the daemon, so they already say "Assistant" and skip quiet runs.
 - **Going back** to a stable release older than the assistant shows its chat as a plain chat, with the home as its folder, and runs nothing.
 - **Agents**: Nushi knows the no-ask mode and the compaction item of Claude only. With another agent the dream runs in the chat's mode, and that agent's own compaction may show in the chat.
 
@@ -201,7 +209,7 @@ The chat reads as one conversation, but the agent's memory of it isn't perfect:
 What the tests can't show, checked by hand on a real computer:
 
 - that a real model follows its instructions: it searches `chat/` when asked about last month, writes schedule files in the format, answers `<nushi-quiet/>` when nothing is new, keeps `TODO.md`'s format, and dreams well;
-- that claude.ai connectors load for Claude's chat in Nushi;
+- that Log in on an MCP server in the home (Settings › MCP servers on the assistant's home) signs in, and that the chat then uses the server;
 - real sleep: a `once` slot inside a lid-closed sleep is missed, and one found on time waits the 2-minute settle after the wake;
 - a dark wake (Power Nap on), with the ticks logged overnight;
 - `caffeinate` starting with a run and ending with it;

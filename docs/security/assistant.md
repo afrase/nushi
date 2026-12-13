@@ -1,6 +1,6 @@
 # The assistant
 
-The assistant's home and its git store, its chat, the schedules Nushi runs with nobody pressing anything, its generated instructions, the nightly dream, and keeping the computer awake for a run ([ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)).
+The assistant's home and its git store, its chat, the schedules Nushi runs with nobody pressing anything, its generated instructions, the nightly dream, Undo and Restore, the Offers switch, the MCP servers of its home, `chats_activity`, and keeping the computer awake for a run ([ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)).
 
 Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
 
@@ -241,6 +241,7 @@ The assistant reads mail, calendars and the like through MCP servers its agent r
 - **Limits:** from the home, the API refuses Local scope, PiG's project scope and the switch on Claude's user and local servers: each would write the agent's own config for the home. A project server's switch writes the home's `.claude/settings.local.json`.
 - **Limits:** the home's `.mcp.json` and `.pig/` hold the servers' env and headers, tokens among them, and are never committed, so the dream never reads them from the store.
 - **Not covered:** a home whose store committed them before beta 2 keeps them in those older commits; the next commit records them as gone.
+- **Not covered:** a server's sign-in token stays in the agent's own credential store after Turn off, as for any chat's server.
 - **Not covered:** a server the assistant adds to the home's `.mcp.json` starts at the next check, or in its next session, with nobody looking at it first.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/api/mcp_home.go`, `mcp.go`.
 

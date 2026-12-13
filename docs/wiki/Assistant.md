@@ -10,15 +10,21 @@ The assistant is one long chat that keeps memory, runs schedules you ask for, an
 4. Optionally, write a few lines **About you**. They go in `SOUL.md` in its home, which you can edit later.
 5. Click **Turn on**. The **Assistant** place opens on **Today**.
 
-It runs in the mode you last picked for that agent; change it in the assistant's chat. It can use everything its agent's tools reach, mail and calendar included, and its schedules run with nobody pressing anything. It runs only while your Mac is awake and Nushi is running, so if **Start at login** is off, no runs happen until you open Nushi. If git can't run, Turn on says so and changes nothing: install the Command Line Tools first.
+It runs in the mode you last picked for that agent; change it in the assistant's chat. It can use everything its agent's tools reach, and gets mail, calendar and the like through MCP servers on its agent (see [MCP servers](#mcp-servers)). Its schedules run with nobody pressing anything. It runs only while your Mac is awake and Nushi is running, so if **Start at login** is off, no runs happen until you open Nushi. If git can't run, Turn on says so and changes nothing: install the Command Line Tools first.
 
 Once it's on, **Settings › Assistant** shows its agent, with **Change…**, the **Offers** switch (replies end with up to three things it could do next; see [Offers](#offers)), and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
 
-To move it to another agent, click **Change…** beside its agent, pick one, and click **Switch**. The sheet says what changes: that agent's last mode and its MCP servers apply (mail and calendar work only if that agent has them), and the chat carries on, the new agent starting a fresh session with the assistant's memory and the latest talk. While a turn runs, a question waits, a side chat is open, or messages or a scheduled run wait, Switch says what to finish first and changes nothing.
+To move it to another agent:
 
-To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the agent it had or another you pick in the sheet. Times that passed while it was off don't run.
+1. In **Settings › Assistant**, click **Change…** beside its agent.
+2. Pick the **Agent**. The sheet says what changes: that agent's last mode and its MCP servers apply (mail and calendar work only if that agent has them), and the chat carries on, the new agent starting a fresh session with the assistant's memory and the latest talk.
+3. Click **Switch**.
 
-Turning it off deletes nothing. Its home, its history and its chat stay in Nushi's data folder (**Open home in Files** shows where), and its agent keeps its sessions as for any chat. Nushi can't delete them from the app yet; uninstalling with `--zap` deletes them with the rest of Nushi's data.
+While a turn runs, a question waits, a side chat is open, messages or a scheduled run wait, or the dream runs, the sheet says what to finish first and **Switch** changes nothing. The old agent's sessions stay in its own history.
+
+To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the agent it had or another you pick in the sheet. If that other agent can't take it over yet, the sheet says why and the assistant stays off. Times that passed while it was off don't run.
+
+Turning it off deletes nothing. Its home, its history and its chat stay in Nushi's data folder (**Open home in Files** shows where), and its agent keeps its sessions as for any chat. Nushi can't delete them from the app yet; uninstalling with `--zap` deletes them with the rest of Nushi's data. A few things stay outside it too, such as an MCP server's sign-in: [What stays on disk](https://github.com/afrase/nushi/blob/main/docs/assistant.md#what-stays-on-disk) lists them.
 
 Nushi keeps every version of the home in a git store beside it, outside the home: it commits before each run, before and after each dream, and when a schedule changes. Your own git settings and hooks aren't used there.
 
@@ -139,10 +145,18 @@ To add a server for the assistant:
 
 In the home, a Claude server of yours has no switch: turning it off there would change Claude's own settings, so turn it off in a terminal, or remove it. A server in **This assistant only** keeps its switch. **Local** isn't offered in the home, nor PiG's project servers. A Claude server in **This assistant only** reads **Ready**: Claude asks about project servers only in a terminal, and the assistant's chat loads it as it is. **Log in** signs in to a server here as anywhere else; the sign-in stays in the agent's own store.
 
+## Other chats
+
+The assistant can read what your other chats did, to tell you what's left or plan your day. Ask it ("what did I do yesterday?", "what's still open from this week?").
+
+- It reads each chat's prompts and closing replies with their times, archived chats included, from Nushi's own copy of each chat. It doesn't wake a chat or ask its agent.
+- A chat with **Keep transcripts** off shows only its title and when it last changed.
+- While the assistant is on, your Claude, Codex, Freehand and OpenCode chats can read the same, so you can ask there too.
+
 ## On the phone
 
 While the assistant is on, **Assistant** is the first row in the phone's chat list, above **Needs you**. Tap it to open its chat, titled **Assistant**, where you can send it a message and read what it said. Its chat shows on the phone as on the Mac: the day lines, a scheduled run's clock and name, the schedule chips, and nothing of a run that stayed quiet. While it's off, the phone doesn't list it.
 
 The phone has only the chat: **Today**'s column, **Schedules** and its settings are on the Mac. Its **⋯** has no **Rename**, **Fork**, **Pin** or **Archive**, as on the Mac. To change a schedule or your list from the phone, ask in the chat.
 
-The phone's web app is updated with stable releases, so during a beta the phone shows the assistant's chat as a plain chat among the others. Its notifications come from your Mac, so they already say **Assistant**, and a run that stayed quiet sends none.
+The phone's web app is updated with stable releases, so during a beta the phone shows the assistant's chat as a plain chat among the others: offers are lines of text with no buttons, and a missed run's line has no **Run now**. Its notifications come from your Mac, so they already say **Assistant**, and a run that stayed quiet sends none.
