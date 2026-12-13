@@ -13,6 +13,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/transcript/transcript.dart' show Transcript;
 import 'package:nushi/usage/usage.dart';
 
 import 'assistant_fixture.dart';
@@ -174,6 +175,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Composer), findsOne);
     expect(find.text('Delete…'), findsNothing);
+    expect(
+      tester.widget<Transcript>(find.byType(Transcript)).onReply,
+      isNotNull,
+    );
     await closeView(tester, d);
   }, variant: onMac);
 

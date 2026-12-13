@@ -117,7 +117,8 @@ class _ChatViewState extends State<ChatView> {
                       child: Transcript(
                         chat: chat,
                         daemon: widget.daemon,
-                        onReply: chat.archived || chat.sessionGone
+                        onReply:
+                            chat.archived || (chat.sessionGone && !assistant)
                             ? null
                             : chat.draft.addReply,
                         onSide: chat.archived || chat.sessionGone ? null : _ask,

@@ -87,7 +87,7 @@ class ChatScreen extends StatelessWidget {
                       chat: chat,
                       daemon: daemon,
                       header: chat.older > 0 ? Earlier(daemon, chat) : null,
-                      onReply: chat.archived || chat.sessionGone
+                      onReply: chat.archived || (chat.sessionGone && !assistant)
                           ? null
                           : chat.draft.addReply,
                       loading: (percent) =>
@@ -104,7 +104,9 @@ class ChatScreen extends StatelessWidget {
         ),
         bottom: chat.archived
             ? null
-            : chat.sessionGone
+            // The assistant's next message rolls a gone session to a
+            // fresh one (ADR 0168), as on the Mac: its box stays.
+            : chat.sessionGone && !assistant
             ? ExpiredBar(phone, chat)
             : Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),

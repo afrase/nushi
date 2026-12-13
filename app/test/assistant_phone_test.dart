@@ -13,6 +13,7 @@ import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
 import 'package:nushi/transcript/scheduled_label.dart';
+import 'package:nushi/transcript/transcript.dart' show Transcript;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -273,6 +274,25 @@ void main() {
       expect(hint.didExceedMaxLines, isFalse, reason: name);
       await endPhone(tester, phone);
     }
+  });
+
+  testWidgets('its session gone, it keeps its box: its next message '
+      'rolls it', (tester) async {
+    final fake = _fake();
+    fake.chats.firstWhere((c) => c.id == assistantChatId).status = ChatStatus(
+      sessionGone: true,
+    );
+    final phone = await startPhone(tester, fake, still: true);
+    await tester.pumpAndSettle();
+    await _open(tester);
+    expect(find.byType(ExpiredBar), findsNothing);
+    expect(find.text('New chat here'), findsNothing);
+    expect(find.text(assistantPhoneHint), findsOne);
+    expect(
+      tester.widget<Transcript>(find.byType(Transcript)).onReply,
+      isNotNull,
+    );
+    await endPhone(tester, phone);
   });
 
   testWidgets('its ⋯ has no Rename, Fork, Pin or Archive; another chat '
