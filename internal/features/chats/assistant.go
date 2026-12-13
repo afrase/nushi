@@ -54,3 +54,25 @@ func (s *Service) Hidden() ([]model.ChatRecord, error) {
 	stored, err := s.sessions.Sessions()
 	return slices.DeleteFunc(stored, func(r model.ChatRecord) bool { return !s.hides(r) }), err
 }
+
+// AddNotice adds a notice to a chat from outside it, after its last item:
+// kind is its status (model.NoticeSchedule: a schedule the agent added,
+// changed or removed during the turn that just ended), text what it says.
+// It is kept in the chat's copy as its other notices are. The chat isn't
+// reopened, nor woken.
+func (s *Service) AddNotice(chatID, kind, text string) error {
+	if kind == "" || text == "" {
+		return errors.New("a notice needs its kind and its text")
+	}
+	c, err := s.stored(chatID)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.halting {
+		return errors.New("the chat is being deleted")
+	}
+	c.noticeLocked(kind, text)
+	return nil
+}

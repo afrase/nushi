@@ -2,10 +2,13 @@ package chats
 
 import (
 	"errors"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
+	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // newAssistant is a service of a Claude-shaped fake agent with the
@@ -72,5 +75,31 @@ func TestOtherChatsAreNotTheAssistants(t *testing.T) {
 	testcheck.NoErr(t, svc.Archive(c.id, true))
 	if _, err := svc.PlanDelete(t.Context(), c.id); errors.Is(err, ErrAssistant) {
 		t.Errorf("PlanDelete: %v", err)
+	}
+}
+
+// A notice from outside the chat goes after its last item, as an event,
+// and into the chat's copy.
+func TestANoticeFromOutsideTheChat(t *testing.T) {
+	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
+	testcheck.NoErr(t, err)
+	svc, _, c := newAssistant(t, Options{Copies: store})
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Every weekday at nine, look at my calendar."}, SendIdle))
+	idle(t, c)
+	testcheck.NoErr(t, svc.AddNotice(c.id, model.NoticeSchedule, "Added the schedule Morning prep"))
+	c.mu.Lock()
+	last := c.items[len(c.items)-1]
+	c.mu.Unlock()
+	if last.Kind != model.Notice || last.Status != model.NoticeSchedule || last.Text != "Added the schedule Morning prep" {
+		t.Errorf("last item = %+v", last)
+	}
+	if got := copied(t, store, c.id); !strings.HasSuffix(got, "notice:schedule") {
+		t.Errorf("copy = %s", got)
+	}
+	if err := svc.AddNotice(c.id, "", "nothing"); err == nil {
+		t.Error("a notice with no kind was added")
+	}
+	if err := svc.AddNotice("no-such-chat", model.NoticeSchedule, "Added"); err == nil {
+		t.Error("a notice went to no chat")
 	}
 }
