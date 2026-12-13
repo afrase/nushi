@@ -75,6 +75,11 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	}
 	c.mu.Lock()
 	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant}
+	if opts.Assistant {
+		// Named, never renamed: "Assistant" in chats_list and in its side
+		// chats' titles, not its first message's words, whichever agent.
+		c.record.Name = assistantName
+	}
 	s.useLocked(c, o)
 	c.beginOpLocked(opStart) // until reapply: no prompt before its picks are on it
 	c.mu.Unlock()

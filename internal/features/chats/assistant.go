@@ -12,6 +12,9 @@ import (
 // roll under it, so it is the one chat the assistant ever has. What would
 // end it, take it out of its home or split it is refused.
 
+// assistantName is the assistant's chat's name, set at its start.
+const assistantName = "Assistant"
+
 // ErrAssistant refuses Archive, Move, Fork, Rewind and Delete for the
 // assistant's chat, and keeping one of its side chats as a chat of its
 // own. A Stop works as in any chat.

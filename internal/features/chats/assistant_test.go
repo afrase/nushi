@@ -39,7 +39,7 @@ func newAssistantOn(t *testing.T, o Options, agent *fakeAgent) (*Service, *fakeA
 
 func TestTheAssistantsChatStaysInPlace(t *testing.T) {
 	svc, agent, c := newAssistant(t, Options{})
-	if !c.record.Assistant || c.record.Scratch {
+	if !c.record.Assistant || c.record.Scratch || c.record.Name != "Assistant" {
 		t.Fatalf("record = %+v", c.record)
 	}
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "hello"}, SendIdle))
