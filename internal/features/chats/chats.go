@@ -425,6 +425,7 @@ func (s *Service) Status(sess model.ChatRecord) model.Status {
 	if c == nil {
 		st := model.Status{Asleep: !sess.Archived}
 		st.Images, st.CanFork, st.CanRewind = remembered(sess.Took)
+		st.CanRewind = st.CanRewind && !sess.Assistant // refused (ErrAssistant)
 		lastStatus(&st, sess)
 		return st
 	}
@@ -494,6 +495,7 @@ func (c *chat) statusLocked() model.Status {
 	if c.agent == nil && c.parent == nil {
 		images, fork, rewind = remembered(c.record.Took)
 	}
+	rewind = rewind && !c.record.Assistant // refused (ErrAssistant); fork still opens its side chats
 	c.clock.wait(c.waitsLocked(), time.Now())
 	return model.Status{Busy: c.busyLocked(), Started: c.started, Waiting: c.waitsLocked(), CanFork: fork, Images: images,
 		Worked: c.clock.worked, Working: c.clock.working, Timed: c.clock.timed,

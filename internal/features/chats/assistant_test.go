@@ -165,3 +165,23 @@ func TestStopInTheAssistantsChatNeverRewinds(t *testing.T) {
 		t.Errorf("no notice: %s", describe(c.items))
 	}
 }
+
+// The assistant's chat says it can't rewind, as the daemon refuses it,
+// awake or asleep; it still says it can fork, for its side chats.
+func TestTheAssistantsChatSaysItCannotRewind(t *testing.T) {
+	agent := &fakeAgent{numberSessions: true}
+	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
+	svc, _, c := newAssistantOn(t, Options{}, agent)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
+	idle(t, c)
+	c.mu.Lock()
+	st := c.statusLocked()
+	c.mu.Unlock()
+	if st.CanRewind || !st.CanFork {
+		t.Errorf("awake: can rewind %v, can fork %v", st.CanRewind, st.CanFork)
+	}
+	testcheck.NoErr(t, svc.Sleep(c.id))
+	if st := svc.Status(record(t, svc, c.id)); st.CanRewind {
+		t.Error("asleep: it says it can rewind")
+	}
+}
