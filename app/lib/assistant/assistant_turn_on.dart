@@ -251,7 +251,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
               Button(
                 key: const ValueKey('assistant-turn-on'),
                 label: 'Turn on',
-                runningLabel: 'Turning on…',
+                runningLabel: 'Turn on',
                 kind: ButtonKind.primary,
                 autofocus: true,
                 onPressed: none ? null : _turnOn,
