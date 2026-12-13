@@ -226,7 +226,7 @@ class ChatAlerts {
   /// Posts [kind] for chat [id], the chat's title under it, then [detail]
   /// when there is one.
   void _post(String id, AlertKind kind, [String detail = '']) {
-    final chat = daemon.chats[id];
+    final chat = daemon.chatOf(id);
     if (chat == null || chat.archived) return;
     if (!kind.on) {
       // A turn's end the user doesn't want still takes the place of the
@@ -245,7 +245,7 @@ class ChatAlerts {
         .post(
           id: '$id/${kind.slot}',
           chat: id,
-          title: '${chat.agentName}${kind.words}',
+          title: '${_named(chat)}${kind.words}',
           body: detail.isEmpty
               ? chat.shownTitle
               : '${chat.shownTitle}\n$detail',
@@ -254,12 +254,18 @@ class ChatAlerts {
         .ignore();
   }
 
+  /// Who a notification says acted in [chat]: "Assistant" in the
+  /// assistant's chat (ADR 0168), as the phone's pushes say, else its
+  /// agent.
+  String _named(ChatState chat) =>
+      chat.id == daemon.assistantChat?.id ? 'Assistant' : chat.agentName;
+
   /// The daemon changed (a chat picked, listed, gone): the badge, and the
   /// shown chat's notifications cleared, and a gone chat's.
   void _changed() {
     if (_opening case final id? when daemon.chatsListed) {
       _opening = null;
-      if (daemon.chats.containsKey(id)) daemon.select(id);
+      if (daemon.chatOf(id) != null) daemon.select(id);
     }
     _badge();
     _clearShown();
@@ -272,7 +278,7 @@ class ChatAlerts {
   void _clearGone() {
     if (!daemon.chatsListed) return;
     for (final id in [..._posted]) {
-      if (daemon.chats.containsKey(id)) continue;
+      if (daemon.chatOf(id) != null) continue;
       _posted.remove(id);
       center.clear(id).ignore();
     }
@@ -290,14 +296,14 @@ class ChatAlerts {
   /// longer does (answered, cancelled, or its agent stopped: a daemon's
   /// restart) has its "needs you" notifications taken back.
   void _badge() {
-    final n = daemon.chats.values
+    final n = daemon.everyChat
         .where((c) => c.phase == ChatPhase.waiting)
         .length;
     for (final MapEntry(key: id, value: seen) in _needs.entries.toList()) {
-      final waiting = daemon.chats[id]?.waiting ?? false;
+      final waiting = daemon.chatOf(id)?.waiting ?? false;
       if (waiting) {
         _needs[id] = true;
-      } else if (seen || !daemon.chats.containsKey(id)) {
+      } else if (seen || daemon.chatOf(id) == null) {
         _needs.remove(id);
         center.withdraw([
           '$id/${AlertKind.permission.name}',
@@ -322,8 +328,8 @@ class ChatAlerts {
       daemon.openSettings(section: SettingsSection.remote);
       return;
     }
-    if (daemon.chats.containsKey(id)) {
-      daemon.select(id);
+    if (daemon.chatOf(id) != null) {
+      daemon.select(id); // the assistant's opens its place
     } else if (!daemon.chatsListed) {
       _opening = id;
     }

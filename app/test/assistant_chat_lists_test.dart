@@ -182,13 +182,18 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('no notification for it: its question, nor its turn end', (
+  // Unlike the lists, the Mac's notices take it in, as the phone's
+  // pushes do: "Assistant" asks or finished (ADR 0168).
+  testWidgets('its question and its turn end are notified as Assistant', (
     tester,
   ) async {
     final posted = <Object?>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(alertsChannel, (c) async {
-          if (c.method == 'post') posted.add((c.arguments as Map)['chat']);
+          if (c.method == 'post') {
+            final args = c.arguments as Map;
+            posted.add('${args['chat']}: ${args['title']}');
+          }
           return c.method == 'status' ? 'authorized' : null;
         });
     addTearDown(
@@ -220,8 +225,15 @@ void main() {
         );
     }
     await tester.pump(const Duration(seconds: 3));
-    expect(posted, isNotEmpty);
-    expect(posted, everyElement('c'));
+    expect(
+      posted,
+      unorderedEquals([
+        '$assistantChatId: Assistant has a question',
+        '$assistantChatId: Assistant finished',
+        'c: Claude has a question',
+        'c: Claude finished',
+      ]),
+    );
     alerts.dispose();
     d.dispose();
   });

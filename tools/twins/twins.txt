@@ -125,3 +125,8 @@ quiet-run-silent: a turn's end tells nobody when it was a quiet scheduled run, b
   seen: a quiet run (ADR 0168) is skipped in both places, each reading the turn end's quiet mark on its own (assistant beta 1 plan, 2026-12-13)
   daemon: internal/features/remote/push.go Service.Follow
   app: app/lib/alerts/alerts.dart ChatAlerts
+
+assistant-title: a push or a notice from the assistant's chat says "Assistant", whichever agent it runs on, in the phone's pushes and the Mac's notices
+  seen: the phone's pushes and the Mac's notices each name who acted in a chat on their own, and both named the assistant's chat by its agent until 2026-12-13 (assistant beta 1)
+  daemon: internal/daemon/wiring.go pushTitle assistantTitle
+  app: app/lib/alerts/alerts.dart ChatAlerts

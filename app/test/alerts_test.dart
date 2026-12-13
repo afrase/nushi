@@ -10,6 +10,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings.dart';
 
+import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
@@ -180,6 +181,48 @@ void main() {
       ..emit(_status('a'));
     await tester.pump(const Duration(seconds: 3));
     expect(swift.posted(), ['Claude finished']);
+    alerts.dispose();
+    d.dispose();
+  });
+
+  testWidgets("the assistant's chat is notified as Assistant, and a quiet "
+      "run of it isn't; a click opens its place", (tester) async {
+    final swift = _fake();
+    final fake = withAssistant(
+      FakeDaemon([chat('a', 'claude', 'Fix the login')]),
+    );
+    final d = await fake.connect(tester);
+    final alerts = ChatAlerts(d);
+    fake
+      ..emit(_status(assistantChatId, running: true))
+      ..emit(
+        EventsResponse(
+          chatId: assistantChatId,
+          status: ChatStatus(ended: TurnEnd.TURN_END_DONE, quiet: true),
+        ),
+      )
+      ..emit(_status(assistantChatId));
+    await tester.pump(const Duration(seconds: 3));
+    expect(swift.posted(), isEmpty);
+    fake
+      ..emit(_status(assistantChatId, running: true))
+      ..emit(_ended(assistantChatId, TurnEnd.TURN_END_DONE))
+      ..emit(_status(assistantChatId));
+    await tester.pump(const Duration(seconds: 3));
+    fake.emit(
+      _item(assistantChatId, ItemKind.ITEM_KIND_PERMISSION, 'pending', 'p1'),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(swift.posted(), ['Assistant finished', 'Assistant needs you']);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          alertsChannel.name,
+          alertsChannel.codec.encodeMethodCall(
+            const MethodCall('open', assistantChatId),
+          ),
+          (_) {},
+        );
+    expect(d.place, isA<AssistantPlace>());
     alerts.dispose();
     d.dispose();
   });

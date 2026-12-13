@@ -137,7 +137,8 @@ func startServer(argv []string, dir string, env []string) (servers.Process, erro
 }
 
 // usePush gives remote access Web Push (ADR 0054): the daemon's VAPID key,
-// made once and kept in vapid.json (0600), and the chats' agents' names;
+// made once and kept in vapid.json (0600), and who acted in each chat
+// (pushTitle);
 // a push goes through transport (the system's proxy, as the relay link
 // goes, on a company network).
 func usePush(st *store.Store, r *remote.Service, chatSvc *chats.Service, kinds []chats.Kind, transport http.RoundTripper) error {
@@ -156,23 +157,42 @@ func usePush(st *store.Store, r *remote.Service, chatSvc *chats.Service, kinds [
 			return err
 		}
 	}
-	titles := map[string]string{}
-	for _, kind := range kinds {
-		info := kind.Info()
-		titles[info.Name] = info.Title
-	}
 	r.UsePush(remote.Push{
 		Keys: webpush.Keys{Private: k.Private, Public: k.Public},
 		Send: func(ctx context.Context, keys webpush.Keys, subject string, s webpush.Subscription, m webpush.Message) error {
 			return (&webpush.Sender{Keys: keys, Subject: subject, Transport: transport}).Send(ctx, s, m)
 		},
-		Agent: func(chatID string) (string, bool) {
-			sess, err := chatSvc.Session(chatID)
-			if err != nil {
-				return "", false
-			}
-			return titles[sess.Agent], titles[sess.Agent] != ""
-		},
+		Agent: pushTitle(chatSvc, kinds),
 	}, fresh)
 	return nil
+}
+
+// assistantTitle names the assistant's chat in pushes, whichever agent
+// it runs on (ADR 0168), as the Mac's notices name it.
+const assistantTitle = "Assistant"
+
+// sessions are the chats' records, by id (chats.Service).
+type sessions interface {
+	Session(id string) (model.ChatRecord, error)
+}
+
+// pushTitle is who a push says acted in a chat: its agent's title, or
+// "Assistant" in the assistant's chat; none for a side chat or one
+// that's gone.
+func pushTitle(recs sessions, kinds []chats.Kind) func(chatID string) (string, bool) {
+	titles := map[string]string{}
+	for _, kind := range kinds {
+		info := kind.Info()
+		titles[info.Name] = info.Title
+	}
+	return func(chatID string) (string, bool) {
+		sess, err := recs.Session(chatID)
+		if err != nil {
+			return "", false
+		}
+		if sess.Assistant {
+			return assistantTitle, true
+		}
+		return titles[sess.Agent], titles[sess.Agent] != ""
+	}
 }
