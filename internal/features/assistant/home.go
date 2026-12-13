@@ -197,7 +197,7 @@ type guarded struct {
 }
 
 func (g guarded) Commit(ctx context.Context, msg string) (string, bool, error) {
-	if err := g.s.wholeLocked(ctx, g.History); err != nil {
+	if err := g.s.wholeLocked(); err != nil {
 		slog.Warn("the assistant's home wasn't committed", "msg", msg, "err", err)
 		return "", false, err
 	}
@@ -216,15 +216,15 @@ func (g guarded) Commit(ctx context.Context, msg string) (string, bool, error) {
 }
 
 // wholeLocked says why the home looks deleted: a kept starter is
-// missing, or more than half the tracked files are. A store that can't
-// count is left to the commit's own error. Under the home lock.
-func (s *Service) wholeLocked(ctx context.Context, h History) error {
+// missing. A home removed and made again by a stray write always misses
+// them. The share of tracked files gone is no reason on its own: the
+// home's check acts only on a missing starter, so a refusal it never
+// clears would stop every later commit, and a clean-up, a dream that
+// folds files together or an Undo of one that added many remove most
+// files with the starters in place. Under the home lock.
+func (s *Service) wholeLocked() error {
 	if name := s.starterMissing(); name != "" {
 		return fmt.Errorf("%w: its %s is missing", errHomeGone, name)
-	}
-	deleted, tracked, err := h.Deleted(ctx)
-	if err == nil && deleted*2 > tracked {
-		return fmt.Errorf("%w: %d of its %d files are missing", errHomeGone, deleted, tracked)
 	}
 	return nil
 }

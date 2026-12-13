@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -63,8 +64,8 @@ func (r *rig) head(t *testing.T) string {
 
 // A commit that would record the home as deleted is refused, whoever
 // asks (a schedule's Before, the dream's own commit): the home removed
-// and made again by a stray write, more than half its files gone, a
-// kept starter gone. Nothing is committed.
+// and made again by a stray write, a kept starter gone. Nothing is
+// committed.
 func TestCommitNeverRecordsTheHomeDeleted(t *testing.T) {
 	t.Parallel()
 	cases := map[string]func(t *testing.T, r *rig){
@@ -72,11 +73,6 @@ func TestCommitNeverRecordsTheHomeDeleted(t *testing.T) {
 			t.Helper()
 			r.remove(t)
 			r.write(t, "chat/2026-12-14.md", "## 09:14 User\n\nHello\n\n")
-		},
-		// memory/'s 7 files: more than half, whatever starters the home has.
-		"most files gone": func(t *testing.T, r *rig) {
-			t.Helper()
-			r.remove(t, "memory")
 		},
 		"a starter gone": func(t *testing.T, r *rig) {
 			t.Helper()
@@ -126,6 +122,84 @@ func TestCommitTakesAFewRemovals(t *testing.T) {
 	}
 	if r.head(t) == before {
 		t.Error("no commit took the removals")
+	}
+}
+
+// A clean-up that removes most of the home's files while its starters
+// stay (memory/'s topics folded into MEMORY.md) is committed, and so is
+// every commit after it: the home's check never puts such a home back,
+// so a refusal would last for good.
+func TestCommitTakesACleanUp(t *testing.T) {
+	t.Parallel()
+	r := gitRig(t)
+	for _, topic := range []string{"people", "places", "teams", "projects", "travel", "health", "books"} {
+		r.write(t, "memory/"+topic+".md", "# "+topic+"\n\n- 2026-12-14: Dana noted one.\n")
+	}
+	if err := r.s.Changed(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	before := r.head(t)
+	r.remove(t, "memory")
+	r.write(t, memoryFile, "# Memory\n\n- Dana noted seven topics.\n")
+	if err := r.s.Changed(t.Context()); err != nil {
+		t.Fatalf("the clean-up wasn't committed: %v", err)
+	}
+	cleaned := r.head(t)
+	if cleaned == before {
+		t.Error("no commit took the clean-up")
+	}
+	r.write(t, "schedules/standup.md", "name: Standup\nwhen: daily 09:00\non: true\n---\nWhat's on today?\n")
+	if err := r.s.Before(t.Context(), "Standup"); err != nil || r.head(t) == cleaned {
+		t.Errorf("the next commit: %v", err)
+	}
+}
+
+// An Undo of a dream that added more files than the home had is
+// committed, and the home's history goes on after it.
+func TestUndoOfADreamThatAddedMostFiles(t *testing.T) {
+	t.Parallel()
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nCall the mill.\n\n")
+	run := u.dream(t, func() {
+		for i := range 9 {
+			putHome(t, u.rig, fmt.Sprintf("memory/topic%d.md", i), "# A topic\n\n- Cai noted it.\n")
+		}
+	})
+	d := u.undo(t, run)
+	if d.Undone.IsZero() || u.next(t) != "" {
+		t.Errorf("answer %+v, next %q", d, u.next(t))
+	}
+	if _, err := os.Stat(u.home("memory", "topic0.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a file the dream added is still there: %v", err)
+	}
+	if err := u.s.Before(t.Context(), "Morning"); err != nil {
+		t.Errorf("the next commit: %v", err)
+	}
+}
+
+// A dream that removes most of the home's files (one journal file a
+// month, by a rule of the user's) ends: its commit is taken, it is no
+// longer in progress, and Undo reaches it.
+func TestDreamThatRemovesMostFiles(t *testing.T) {
+	t.Parallel()
+	u := newUndoRig(t)
+	for day := 1; day <= 9; day++ {
+		putHome(t, u.rig, fmt.Sprintf("journal/2026-11-%02d.md", day), "# A day\n\n- Ben called.\n")
+	}
+	if err := u.s.Changed(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	u.talk(t, "2026-12-13", "## 10:30 User\nOne journal file a month, please.\n\n")
+	run := u.dream(t, func() {
+		u.remove(t, journalDir)
+		putHome(t, u.rig, "journal/2026-11.md", "# November\n\n- Ben called.\n")
+	})
+	if u.s.current().DreamInProgress || u.next(t) != run {
+		t.Fatalf("in progress %v, next %q, want %q", u.s.current().DreamInProgress, u.next(t), run)
+	}
+	u.undo(t, run)
+	if got := read(t, u.rig, "journal/2026-11-05.md"); got != "# A day\n\n- Ben called.\n" {
+		t.Errorf("a journal file after the undo:\n%s", got)
 	}
 }
 
