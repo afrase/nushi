@@ -13,7 +13,7 @@ type todoItem struct {
 	Done bool
 	// The details: due and done are dates, from where it came ("chat
 	// 2026-12-14", or "assistant" for one the user didn't ask for), note
-	// the file of a focus chat's result.
+	// the file of the item's result note.
 	Due, From, DoneOn, Note string
 	// Line is the item's line as written.
 	Line string
