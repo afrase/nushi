@@ -162,7 +162,7 @@ func TestListedAcrossAPageEdge(t *testing.T) {
 		}
 	}}
 
-	b, err := readList(k.open, readSize)
+	b, err := readList(k.open, readSize, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

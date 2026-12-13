@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 )
@@ -14,10 +15,13 @@ import (
 // elsewhere; and a list that never settles is read at most maxReads
 // times.
 const (
-	readSize  = 64 << 10
 	shiftSize = 2 << 10
 	maxReads  = 8
 )
+
+// readSize is two pages: more than the kernel hands out a read, and no
+// bigger, as Held runs for each session a list of chats shows.
+var readSize = 2 * os.Getpagesize()
 
 // listed reads the lock list open gives, as /proc/locks, and says whether
 // on finds the lock looked for in it.
@@ -36,38 +40,39 @@ const (
 // for byte, the second's page edges about shiftSize from the first's:
 // then the list didn't change under them, or both lost it at different
 // edges and still came out the same. A list that never settles gives
-// what maxReads reads found.
+// what maxReads reads found. A read that matches the last isn't parsed
+// again, and the two reads' buffers are used over.
 func listed(open func() (io.ReadCloser, error), on func([]lock) bool) bool {
-	var last []byte
+	var b, last []byte
 	for i := range maxReads {
 		first := readSize
 		if i%2 == 1 {
 			first = shiftSize
 		}
-		b, err := readList(open, first)
+		var err error
+		b, err = readList(open, first, b[:0])
 		if err != nil {
+			return false
+		}
+		if i > 0 && bytes.Equal(b, last) {
 			return false
 		}
 		if on(parseLocks(b)) {
 			return true
 		}
-		if i > 0 && bytes.Equal(b, last) {
-			return false
-		}
-		last = b
+		b, last = last, b
 	}
 	return false
 }
 
-// readList reads the whole list once, asking for first bytes, then
+// readList reads the whole list once into b, asking for first bytes, then
 // readSize at a time.
-func readList(open func() (io.ReadCloser, error), first int) ([]byte, error) {
+func readList(open func() (io.ReadCloser, error), first int, b []byte) ([]byte, error) {
 	r, err := open()
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close() //nolint:errcheck // read-only
-	var b []byte
 	for n := first; ; n = readSize {
 		b = slices.Grow(b, n)
 		got, err := r.Read(b[len(b) : len(b)+n])
