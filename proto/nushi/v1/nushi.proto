@@ -5178,6 +5178,10 @@ message Schedule {
   // Its last run that ended, and the run going now; unset when none.
   ScheduleRun last = 11;
   ScheduleRun running = 12;
+  // A slot that could not run on time runs once at the first chance
+  // after it: the file's "late: run" line. False for "late: skip" or no
+  // line; the dream runs late whatever its file says.
+  bool late = 13;
 }
 
 // One run of a schedule.

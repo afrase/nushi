@@ -39821,6 +39821,7 @@ class Schedule extends $pb.GeneratedMessage {
     $fixnum.Int64? nextEnd,
     ScheduleRun? last,
     ScheduleRun? running,
+    $core.bool? late,
   }) {
     final result = Schedule._();
     if (file != null) result.file = file;
@@ -39835,6 +39836,7 @@ class Schedule extends $pb.GeneratedMessage {
     if (nextEnd != null) result.nextEnd = nextEnd;
     if (last != null) result.last = last;
     if (running != null) result.running = running;
+    if (late != null) result.late = late;
     return result;
   }
 
@@ -39865,6 +39867,7 @@ class Schedule extends $pb.GeneratedMessage {
         subBuilder: ScheduleRun.$_createMessage)
     ..aOM<ScheduleRun>(12, _omitFieldNames ? '' : 'running',
         subBuilder: ScheduleRun.$_createMessage)
+    ..aOB(13, _omitFieldNames ? '' : 'late')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -40008,6 +40011,18 @@ class Schedule extends $pb.GeneratedMessage {
   void clearRunning() => $_clearField(12);
   @$pb.TagNumber(12)
   ScheduleRun ensureRunning() => $_ensure(11);
+
+  /// A slot that could not run on time runs once at the first chance
+  /// after it: the file's "late: run" line. False for "late: skip" or no
+  /// line; the dream runs late whatever its file says.
+  @$pb.TagNumber(13)
+  $core.bool get late => $_getBF(12);
+  @$pb.TagNumber(13)
+  set late($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasLate() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearLate() => $_clearField(13);
 }
 
 /// One run of a schedule.

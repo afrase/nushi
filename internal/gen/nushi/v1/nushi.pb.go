@@ -30627,8 +30627,12 @@ type Schedule struct {
 	Next    int64 `protobuf:"varint,9,opt,name=next,proto3" json:"next,omitempty"`
 	NextEnd int64 `protobuf:"varint,10,opt,name=next_end,json=nextEnd,proto3" json:"next_end,omitempty"`
 	// Its last run that ended, and the run going now; unset when none.
-	Last          *ScheduleRun `protobuf:"bytes,11,opt,name=last,proto3" json:"last,omitempty"`
-	Running       *ScheduleRun `protobuf:"bytes,12,opt,name=running,proto3" json:"running,omitempty"`
+	Last    *ScheduleRun `protobuf:"bytes,11,opt,name=last,proto3" json:"last,omitempty"`
+	Running *ScheduleRun `protobuf:"bytes,12,opt,name=running,proto3" json:"running,omitempty"`
+	// A slot that could not run on time runs once at the first chance
+	// after it: the file's "late: run" line. False for "late: skip" or no
+	// line; the dream runs late whatever its file says.
+	Late          bool `protobuf:"varint,13,opt,name=late,proto3" json:"late,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -30745,6 +30749,13 @@ func (x *Schedule) GetRunning() *ScheduleRun {
 		return x.Running
 	}
 	return nil
+}
+
+func (x *Schedule) GetLate() bool {
+	if x != nil {
+		return x.Late
+	}
+	return false
 }
 
 // One run of a schedule.
@@ -33264,7 +33275,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\tassistant\x18\x01 \x01(\v2\x13.nushi.v1.AssistantR\tassistant\"\x16\n" +
 	"\x14ListSchedulesRequest\"I\n" +
 	"\x15ListSchedulesResponse\x120\n" +
-	"\tschedules\x18\x01 \x03(\v2\x12.nushi.v1.ScheduleR\tschedules\"\xbd\x02\n" +
+	"\tschedules\x18\x01 \x03(\v2\x12.nushi.v1.ScheduleR\tschedules\"\xd1\x02\n" +
 	"\bSchedule\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -33278,7 +33289,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\bnext_end\x18\n" +
 	" \x01(\x03R\anextEnd\x12)\n" +
 	"\x04last\x18\v \x01(\v2\x15.nushi.v1.ScheduleRunR\x04last\x12/\n" +
-	"\arunning\x18\f \x01(\v2\x15.nushi.v1.ScheduleRunR\arunning\"\xcd\x01\n" +
+	"\arunning\x18\f \x01(\v2\x15.nushi.v1.ScheduleRunR\arunning\x12\x12\n" +
+	"\x04late\x18\r \x01(\bR\x04late\"\xcd\x01\n" +
 	"\vScheduleRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x12\n" +
