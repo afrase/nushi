@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/trust_ask.dart';
 import 'package:nushi/app_log.dart';
+import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/browser/dev_servers.dart';
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
@@ -36,6 +37,7 @@ import 'package:nushi/window/where_you_were.dart';
 export 'package:nushi/jira/issue_chat.dart';
 export 'package:nushi/window/place.dart';
 
+part 'daemon_assistant.dart';
 part 'daemon_events.dart';
 part 'daemon_link.dart';
 part 'daemon_open.dart';
@@ -94,7 +96,8 @@ const apiVersion = 170;
 const apiFloor = 161;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
-// settings file's is `settingsFileApi` (settings_file.dart).
+// settings file's is `settingsFileApi` (settings_file.dart), the
+// assistant's `assistantApi` (daemon_assistant.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older
 // daemon would drop unsaid most of all), and goes with the floor once the
@@ -215,6 +218,13 @@ class Daemon extends ChangeNotifier {
 
   /// Every stored chat, by id.
   final chats = <String, ChatState>{};
+
+  /// The assistant as the daemon last said (ADR 0168); null before it
+  /// has, and for a daemon below [assistantApi], which has none.
+  final assistant = ValueNotifier<AssistantState?>(null);
+
+  /// The assistant's schedules, the Mac's only: none while it's off.
+  final schedules = ValueNotifier<List<ScheduleRow>>(const []);
 
   /// Whether [chats] has been listed once: a chat not in it is gone.
   bool chatsListed = false;

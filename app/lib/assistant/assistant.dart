@@ -1,0 +1,260 @@
+import 'package:flutter/foundation.dart' show immutable;
+
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+
+/// The assistant as the daemon last said (ADR 0168): on or off, its one
+/// chat, agent and home, why the last Turn on failed, and Nushi's own
+/// instructions for it. `Daemon.assistant` holds it; null there before a
+/// daemon with the assistant's calls has said, or for one without them.
+@immutable
+final class AssistantState {
+  const new({
+    this.on = false,
+    this.chatId = '',
+    this.agent = '',
+    this.home = '',
+    this.problem = '',
+    this.instructions = '',
+  });
+
+  /// [a] as the daemon sends it; [instructions] are GetAssistant's own,
+  /// which its event leaves out.
+  factory of(Assistant a, {String instructions = ''}) => AssistantState(
+    on: a.on,
+    chatId: a.chatId,
+    agent: a.agent,
+    home: a.home,
+    problem: a.problem,
+    instructions: instructions,
+  );
+
+  final bool on;
+
+  /// Its one chat's id; empty before it was first turned on.
+  final String chatId;
+
+  /// The agent kind it runs on ("claude").
+  final String agent;
+
+  /// Its home folder, its chat's folder.
+  final String home;
+
+  /// Why the last Turn on failed, in plain words; empty when it didn't.
+  final String problem;
+
+  /// Nushi's part of the home's AGENTS.md, which Settings shows read only.
+  final String instructions;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AssistantState &&
+      other.on == on &&
+      other.chatId == chatId &&
+      other.agent == agent &&
+      other.home == home &&
+      other.problem == problem &&
+      other.instructions == instructions;
+
+  @override
+  int get hashCode =>
+      Object.hash(on, chatId, agent, home, problem, instructions);
+}
+
+/// How a schedule's run ended, as the daemon says it (`ScheduleRun.outcome`).
+enum ScheduleOutcome {
+  /// It hasn't ended: it runs, or waits its turn.
+  running(''),
+  done('done'),
+
+  /// It answered only `<nushi-quiet/>`: nothing to say.
+  quiet('quiet'),
+  missed('missed'),
+  skipped('skipped'),
+  refused('refused'),
+
+  /// It waits on the user: a permission or a question.
+  waiting('waiting'),
+  stalled('stalled'),
+  interrupted('interrupted'),
+  failed('failed'),
+
+  /// A dream that found nothing to dream.
+  nothing('nothing'),
+
+  /// A word this app doesn't know, from a newer daemon.
+  other('?');
+
+  new(this.word);
+
+  /// The daemon's word for it.
+  final String word;
+
+  /// The outcome the daemon's [word] names.
+  static ScheduleOutcome of(String word) => values.firstWhere(
+    (o) => o.word == word,
+    orElse: () => ScheduleOutcome.other,
+  );
+}
+
+/// One run of a schedule (the daemon's `ScheduleRun`).
+@immutable
+final class ScheduleRunRow {
+  const new({
+    required this.id,
+    required this.file,
+    required this.name,
+    this.due,
+    this.started,
+    this.ended,
+    this.outcome = ScheduleOutcome.running,
+    this.note = '',
+    this.report = '',
+  });
+
+  /// [r] as the daemon sends it.
+  factory of(ScheduleRun r) => ScheduleRunRow(
+    id: r.id,
+    file: r.file,
+    name: r.name,
+    due: _time(r.due.toInt()),
+    started: _time(r.started.toInt()),
+    ended: _time(r.ended.toInt()),
+    outcome: ScheduleOutcome.of(r.outcome),
+    note: r.note,
+    report: r.report,
+  );
+
+  final String id;
+
+  /// Its schedule's file name, and the schedule's name as the run began.
+  final String file;
+  final String name;
+
+  /// The slot it was for, when its turn started (null while queued, or
+  /// never started), and when it ended (null while it runs).
+  final DateTime? due;
+  final DateTime? started;
+  final DateTime? ended;
+  final ScheduleOutcome outcome;
+
+  /// The reason for its outcome, or the agent's error.
+  final String note;
+
+  /// A dream's last reply.
+  final String report;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScheduleRunRow &&
+      other.id == id &&
+      other.file == file &&
+      other.name == name &&
+      other.due == due &&
+      other.started == started &&
+      other.ended == ended &&
+      other.outcome == outcome &&
+      other.note == note &&
+      other.report == report;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, file, name, due, started, ended, outcome, note, report);
+}
+
+/// One file of the assistant's `schedules/` folder (the daemon's
+/// `Schedule`), as the Schedules page and Today's Coming up show it.
+@immutable
+final class ScheduleRow {
+  const new({
+    required this.file,
+    this.name = '',
+    this.when = '',
+    this.words = '',
+    this.on = false,
+    this.dream = false,
+    this.problem = '',
+    this.added,
+    this.next,
+    this.nextEnd,
+    this.last,
+    this.running,
+  });
+
+  /// [s] as the daemon sends it.
+  factory of(Schedule s) => ScheduleRow(
+    file: s.file,
+    name: s.name,
+    when: s.when,
+    words: s.words,
+    on: s.on,
+    dream: s.dream,
+    problem: s.problem,
+    added: _time(s.added.toInt()),
+    next: _time(s.next.toInt()),
+    nextEnd: _time(s.nextEnd.toInt()),
+    last: s.hasLast() ? ScheduleRunRow.of(s.last) : null,
+    running: s.hasRunning() ? ScheduleRunRow.of(s.running) : null,
+  );
+
+  /// Its file name in `schedules/`, and its id ("morning-prep.md").
+  final String file;
+  final String name;
+
+  /// Its when as written, and the same in words.
+  final String when;
+  final String words;
+  final bool on;
+
+  /// It is the dream (`dream.md`).
+  final bool dream;
+
+  /// Why its file doesn't read, in words; empty when it reads.
+  final String problem;
+
+  /// When Nushi first saw it.
+  final DateTime? added;
+
+  /// Its next slot, and for "sometime" that slot's window's end.
+  final DateTime? next;
+  final DateTime? nextEnd;
+
+  /// Its last run that ended, and the run going now.
+  final ScheduleRunRow? last;
+  final ScheduleRunRow? running;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScheduleRow &&
+      other.file == file &&
+      other.name == name &&
+      other.when == when &&
+      other.words == words &&
+      other.on == on &&
+      other.dream == dream &&
+      other.problem == problem &&
+      other.added == added &&
+      other.next == next &&
+      other.nextEnd == nextEnd &&
+      other.last == last &&
+      other.running == running;
+
+  @override
+  int get hashCode => Object.hash(
+    file,
+    name,
+    when,
+    words,
+    on,
+    dream,
+    problem,
+    added,
+    next,
+    nextEnd,
+    last,
+    running,
+  );
+}
+
+/// A time the daemon sends in Unix milliseconds; null for 0, none.
+DateTime? _time(int ms) =>
+    ms == 0 ? null : DateTime.fromMillisecondsSinceEpoch(ms);

@@ -31,6 +31,9 @@ extension DaemonEvents on Daemon {
                 }),
               );
               unawaited(_listAgents());
+              // Asked anew on each subscription: its events may have been
+              // missed meanwhile. The next subscription asks again.
+              fetchAssistant().ignore();
               unawaited(
                 client
                     .getRemote(GetRemoteRequest())
@@ -59,6 +62,8 @@ extension DaemonEvents on Daemon {
     onEvent?.call(e);
     if (e.hasRemote()) {
       remoteState.value = e.remote;
+    } else if (e.hasAssistant() || e.schedulesChanged) {
+      _assistantEvent(e);
     } else if (e.hasUpdate()) {
       if (!remote) _sawUpdate(e.update);
     } else if (e.hasTerminals()) {

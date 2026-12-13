@@ -14,9 +14,11 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'agent_facts_fixture.dart';
+import 'fake_assistant.dart';
 import 'fake_refusals.dart';
 import 'fixture_now.dart';
 
+export 'fake_assistant.dart' show assistantChatId, assistantHome;
 export 'fake_refusals.dart' show answersEmpty;
 
 /// The agents as the daemon lists them, installed and ready: each one's
@@ -54,7 +56,7 @@ List<Agent> readyAgents() => [
 
 /// A daemon with [chats] and [agents] for widget tests; it records the
 /// chats asked for in [started], and fails them with [startError] if set.
-class FakeDaemon with Refusals implements Transport {
+class FakeDaemon with Refusals, FakeAssistant implements Transport {
   new(List<Chat> chats) : chats = [for (final c in chats) c.deepCopy()] {
     // Last of the test's teardowns, so a call refused while the app
     // closes counts too.
@@ -66,6 +68,7 @@ class FakeDaemon with Refusals implements Transport {
   /// The daemon's chats: copies of its own, so one it adds (a fork, a new
   /// chat) or drops, or a chat it changes (a pin, a color), isn't in a
   /// list or a chat its test shares with the next.
+  @override
   final List<Chat> chats;
 
   /// What ListAgents answers.
@@ -516,6 +519,9 @@ class FakeDaemon with Refusals implements Transport {
     _send(e);
   }
 
+  @override
+  void send(EventsResponse e) => _send(e);
+
   /// Sends [event] to whoever is subscribed, as the daemon's own changes (a
   /// fork, a pin) go out whether or not anyone listens.
   void _send(EventsResponse event) {
@@ -655,10 +661,14 @@ class FakeDaemon with Refusals implements Transport {
     if (other == null && input is KeepSideChatRequest) _keepSide(input.chatId);
     final out =
         other ??
+        answerAssistant(input) ??
         switch (input) {
-          PingRequest() => PingResponse(apiVersion: apiVersion),
+          PingRequest() => PingResponse(apiVersion: api),
           ListChatsRequest() => ListChatsResponse(
-            chats: [for (final c in chats) sentChat(c)],
+            chats: [
+              for (final c in chats)
+                if (listsChat(c)) sentChat(c),
+            ],
           ),
           ListAgentsRequest(
             :final refreshEnvironment,
