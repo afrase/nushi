@@ -10,6 +10,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/native/conventions.dart' show linuxConventions;
 import 'package:nushi/native/native.dart';
+import 'package:nushi/settings/history_section.dart' show assistantKept;
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_assistant.dart';
 import 'package:nushi/theme/theme.dart';
@@ -45,7 +46,8 @@ class _Login implements LoginItem {
 
 /// Nushi's instructions as a render shows them: a few sections, invented
 /// in their shape.
-const _instructions = '''# Assistant
+const _instructions = '''
+# Assistant
 
 You look after one person: their people, priorities, mail, calendar and
 follow-ups. Prefer leaving code to the project chats.
@@ -387,6 +389,31 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Chat history says the assistant keeps its chat, only while '
+      'it is on', (tester) async {
+    final fake = _fake()
+      ..answer = (input) =>
+          input is ListTranscriptsRequest ? ListTranscriptsResponse() : null;
+    final d = await _settings(tester, fake);
+    d.openSettings(section: SettingsSection.history);
+    await tester.pumpAndSettle();
+    expect(find.text(assistantKept), findsNothing);
+    fake.assistantOn();
+    await d.fetchAssistant();
+    d.openSettings(section: SettingsSection.assistant);
+    await tester.pumpAndSettle();
+    d.openSettings(section: SettingsSection.history);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "The assistant's chat is always kept and never cleared here. Every "
+        "word is also in its home's chat/ folder.",
+      ),
+      findsOneWidget,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
   // Component goldens, both themes: the page off and on, the sheet the
   // first time, and again with a problem.
   for (final (tokens, name) in [
@@ -492,6 +519,11 @@ void main() {
           app,
           'assistant_settings_instructions_${sizeName}_$theme',
         );
+        d.openSettings(section: SettingsSection.history);
+        await tester.pumpAndSettle();
+        expect(find.text(assistantKept), findsOneWidget);
+        expectTextInside(tester, size.width);
+        await render(tester, app, 'assistant_chat_history_${sizeName}_$theme');
         await closeView(tester, d);
       }, variant: onMac);
     }

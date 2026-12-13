@@ -16,6 +16,8 @@ Once it's on, **Settings › Assistant** shows its agent and **Open home in File
 
 To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the same agent.
 
+**Settings › Chat history** never lists the assistant's chat: its copy is always kept, and every word is also in its home's `chat/` folder.
+
 ## Today
 
 ## Schedules

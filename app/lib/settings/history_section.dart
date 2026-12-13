@@ -22,6 +22,11 @@ const _keepFor = {0: 'Never', 30: '30 days', 90: '90 days', 365: '365 days'};
 
 String _chats(int n) => n == 1 ? 'chat' : 'chats';
 
+/// Said under the copies' rows while the assistant is on.
+const assistantKept =
+    "The assistant's chat is always kept and never cleared here. Every "
+    "word is also in its home's chat/ folder.";
+
 /// Settings › Chat history: whether Nushi keeps its own read-only copy of
 /// each chat's transcript (ADR 0047), what they take, and a table of
 /// them, built as it scrolls (the daemon lists them all at once: 5,000
@@ -361,6 +366,10 @@ class _HistorySectionState extends State<HistorySection> {
       children: [
         SettingsBrokenNotice(widget.daemon),
         SettingsGroup(
+          // Its chat's copy is never listed here (ADR 0168).
+          footer: (widget.daemon.assistant.value?.on ?? false)
+              ? const Text(assistantKept)
+              : null,
           children: [
             if (set != null && set.hasKeepTranscripts())
               SettingsRow(
