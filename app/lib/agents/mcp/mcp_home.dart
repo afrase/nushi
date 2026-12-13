@@ -85,10 +85,9 @@ extension McpHome on McpServers {
       !s.off &&
       !s.untrusted;
 
-  /// Why [ready] says Ready.
-  String get readyTip =>
-      '${agentTitle(agent)} asks about project servers only in a terminal. '
-      'The assistant’s chat loads it.';
+  /// Why [ready] says Ready: what the chat does, not where the agent
+  /// would ask, which in the home would write its own config.
+  String get readyTip => 'The assistant’s chat loads it without asking.';
 
   /// [s]'s state in words and color, as [stateOf] but Ready for [ready].
   (String, Color) stateIn(McpServer s, Tokens t) =>
@@ -103,7 +102,7 @@ extension McpHome on McpServers {
   /// and the assistant's chat loads it all the same.
   String detailIn(McpServer s) =>
       inHome && s.state == 'unknown' && s.detail.toLowerCase().contains('trust')
-      ? '${agentTitle(agent)} checks your servers only in a folder trusted '
-            'from a terminal. The assistant’s chat still loads them.'
+      ? '${agentTitle(agent)} checks your servers only in a folder it '
+            'trusts. The assistant’s chat still loads them.'
       : s.detail;
 }

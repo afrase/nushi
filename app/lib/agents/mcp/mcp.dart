@@ -288,7 +288,7 @@ class _Group extends StatelessWidget {
       about: about,
       footer: untrusted
           ? Text(
-              McpServers.untrustedNote(list.agent),
+              McpServers.untrustedNote(list.agent, home: list.inHome),
               style: theme.ui(theme.t.textSecondary, size: 12),
             )
           : null,

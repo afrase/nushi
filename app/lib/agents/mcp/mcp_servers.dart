@@ -106,9 +106,16 @@ class McpServers extends ChangeNotifier {
   /// What the Project group says under it in a folder the agent doesn't
   /// trust ([folderTrusted]), once: the agent loads its servers only once the
   /// folder is trusted in it, which only the agent itself does (Nushi has
-  /// no trust card for it, ADR 0078), in its own program's words.
-  static String untrustedNote(String agent) =>
+  /// no trust card for it, ADR 0078), in its own program's words. In the
+  /// assistant's home ([home]) trusting it would write the agent's own
+  /// config for the home, so the note says why they stay unloaded and
+  /// sends no one to a terminal (the daemon's errTrustedProjectInHome).
+  static String untrustedNote(String agent, {bool home = false}) =>
       switch (agentWords(agent).command) {
+        _ when home =>
+          'Folder not trusted: ${agentTitle(agent)} loads these only in a '
+              'folder it trusts, and trusting the home would change its '
+              'own settings.',
         final command? =>
           'Folder not trusted: run $command here in a terminal and trust '
               'it, then Check again.',

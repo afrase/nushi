@@ -110,17 +110,58 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("nothing on the home's page sends you to a terminal: a "
+      "plugin's server offers its plugin; elsewhere the trust note keeps "
+      'it', (tester) async {
+    final plugin = McpServer(
+      name: 'plugin:sketchbook:draw',
+      scope: 'plugin',
+      configJson: '{"command":"sketch-mcp"}',
+      state: 'connected',
+    );
+    final d = await _page(
+      tester,
+      assistantWithMcp(servers: [mailServer(), calendarServer(), plugin]),
+    );
+    final says = [
+      for (final t in tester.widgetList<Text>(find.byType(Text))) ?t.data,
+      for (final t in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+        ?t.message,
+    ];
+    expect(says.where((s) => s.contains('terminal')), isEmpty);
+    expect(
+      find.descendant(
+        of: _rowOf('plugin:sketchbook:draw'),
+        matching: find.text('Off only with its plugin'),
+      ),
+      findsOne,
+    );
+    expect(
+      find.byTooltip(
+        'In the assistant’s home turning it off would change Claude’s own '
+        'settings. Keep it on, or turn off its whole plugin.',
+      ),
+      findsOne,
+    );
+    expect(
+      McpServers.untrustedNote('pig', home: true),
+      isNot(contains('terminal')),
+    );
+
+    await tester.pumpWidget(themed(McpView(daemon: d, folder: _elsewhere)));
+    await tester.pumpAndSettle();
+    expect(find.text('Off only with its plugin'), findsNothing);
+    expect(McpServers.untrustedNote('pig'), contains('in a terminal'));
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a home server only a terminal asks about is Ready, with no '
       'Approve; elsewhere it waits for approval', (tester) async {
     final d = await _page(tester, assistantWithMcp());
     final list = McpServers.of(d, assistantHome, agent: 'claude');
     expect(find.text('Ready'), findsOne);
     expect(find.byTooltip(list.readyTip), findsWidgets);
-    expect(
-      list.readyTip,
-      'Claude asks about project servers only in a terminal. The '
-      'assistant’s chat loads it.',
-    );
+    expect(list.readyTip, 'The assistant’s chat loads it without asking.');
     expect(find.text('Approve'), findsNothing);
     expect(find.text('Waiting for approval'), findsNothing);
     expect(find.text('1 waiting for approval'), findsNothing);
@@ -143,8 +184,8 @@ void main() {
       assistantWithMcp(servers: [mail, calendarServer()]),
     );
     const line =
-        'Claude checks your servers only in a folder trusted from a '
-        'terminal. The assistant’s chat still loads them.';
+        'Claude checks your servers only in a folder it trusts. The '
+        'assistant’s chat still loads them.';
     expect(
       McpServers.of(d, assistantHome, agent: 'claude').detailIn(mail),
       line,

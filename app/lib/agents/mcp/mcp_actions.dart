@@ -243,6 +243,25 @@ class McpSwitch extends StatelessWidget {
         ),
       );
     }
+    // In the home, the agent's own switch (/mcp) would write its config
+    // for the home too, so the words keep to what's left: its whole
+    // plugin, or keeping it on.
+    if (!switchable.contains(server.scope) && list.inHome) {
+      final plugin = server.scope == 'plugin';
+      final or = plugin ? ', or turn off its whole plugin' : '';
+      return tooltip(
+        context,
+        'In the assistant’s home turning it off would change $title’s own '
+        'settings. Keep it on$or.',
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Text(
+            plugin ? 'Off only with its plugin' : 'Always on here',
+            style: muted,
+          ),
+        ),
+      );
+    }
     if (!switchable.contains(server.scope)) {
       final command = agentWords(list.agent).mcpCommand;
       final withIt = command == null ? '' : ' with $command';
