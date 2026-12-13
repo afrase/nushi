@@ -271,3 +271,25 @@ func TestTurnOnTakesUpAChatItCouldNotKeep(t *testing.T) {
 		t.Errorf("assistant.json %+v, %v", st, err)
 	}
 }
+
+// chats_activity is offered while Turn on starts the chat, whose session
+// may list its tools before the state says on, and not after a Turn on
+// whose chat failed to start.
+func TestActivityOnWhileTheChatStarts(t *testing.T) {
+	r := newRig(t)
+	var during bool
+	r.chats.starting = func() { during = r.s.ActivityOn() }
+	r.on(t, "")
+	if !during || !r.s.ActivityOn() {
+		t.Errorf("offered while starting %v, after %v", during, r.s.ActivityOn())
+	}
+
+	r = newRig(t)
+	r.chats.startErr = errors.New("claude isn't set up")
+	if _, err := r.s.Set(t.Context(), true, "claude", ""); err == nil {
+		t.Fatal("the failed start was answered with no error")
+	}
+	if r.s.ActivityOn() {
+		t.Error("offered after a failed Turn on")
+	}
+}

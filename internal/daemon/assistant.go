@@ -72,9 +72,10 @@ func (a *assistantParts) serve(sv *api.Services) {
 }
 
 // activityOn says the agents' chats_activity is offered: while the
-// assistant is on. It reads the assistant's state under its lock, which
-// no I/O holds, so any goroutine may ask.
-func (a *assistantParts) activityOn() bool { return a.svc.State().On }
+// assistant is on, or starting its chat at Turn on. It reads the
+// assistant's state under its lock, which no I/O holds, so any
+// goroutine may ask.
+func (a *assistantParts) activityOn() bool { return a.svc.ActivityOn() }
 
 // start starts the assistant as the daemon starts: its chat shown in
 // the lists and a dream cut short by the last daemon's end committed,

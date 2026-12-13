@@ -70,6 +70,10 @@ type Service struct {
 	// rollSeen is RollMarks as the last PrepareRoll saw it, before it
 	// wrote AGENTS.md, for Rolled; nil when no roll is under way.
 	rollSeen atomic.Pointer[int]
+
+	// starting says Turn on is starting the chat, whose session may list
+	// Nushi's tools before the state says on (ActivityOn).
+	starting atomic.Bool
 }
 
 // watch is what the assistant knows of its chat, for RollFirst to read
@@ -188,6 +192,13 @@ func (s *Service) State() model.Assistant {
 	return a
 }
 
+// ActivityOn says chats_activity is offered to the agents' chats: while
+// the assistant is on, and while Turn on starts its chat, whose agent may
+// list its tools as its session starts, before the state says on.
+func (s *Service) ActivityOn() bool {
+	return s.starting.Load() || s.State().On
+}
+
 // Set turns the assistant on, on agent with about as SOUL.md for a home
 // made now, or off. A Turn on git can't serve, or whose home can't be
 // written, answers the state with its Problem and no error.
@@ -254,6 +265,8 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 			slog.Info("assistant chat taken up", "chat", id)
 			chat, agent, fresh = id, kept, true
 		} else {
+			s.starting.Store(true)
+			defer s.starting.Store(false) // past the state's write below
 			id, err := s.chats.Start(ctx, agent, s.homePath())
 			if err != nil {
 				return fmt.Errorf("starting the assistant's chat: %w", err)

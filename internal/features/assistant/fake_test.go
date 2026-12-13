@@ -28,6 +28,7 @@ type fakeChats struct {
 	read     int // Transcript calls
 	nextID   string
 	startErr error
+	starting func() // run by Start before it answers, nil for nothing
 	rollFn   func(chatID string) error
 	// kept is an assistant's chat the chats hold already, on keptAgent.
 	kept, keptAgent string
@@ -40,6 +41,9 @@ func (f *fakeChats) AssistantChat() (string, string, bool) {
 }
 
 func (f *fakeChats) Start(_ context.Context, agent, folder string) (string, error) {
+	if f.starting != nil {
+		f.starting()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
