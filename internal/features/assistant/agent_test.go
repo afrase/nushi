@@ -167,3 +167,42 @@ func TestStartTakesTheRecordsAgent(t *testing.T) {
 		t.Errorf("the agent wasn't written: %+v", a)
 	}
 }
+
+// Turning on again with another agent switches the kept chat first,
+// then turns it on; the same agent switches nothing.
+func TestTurnOnAgainWithAnotherAgent(t *testing.T) {
+	r, sw := switching(t)
+	off := func() {
+		t.Helper()
+		if _, err := r.s.Set(t.Context(), false, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	off()
+	a, err := r.s.Set(t.Context(), true, "claude", "")
+	if err != nil || !a.On || a.Agent != "claude" || len(sw.calls()) != 0 {
+		t.Fatalf("on again on the same agent: %+v, %v, %d switches", a, err, len(sw.calls()))
+	}
+	off()
+	a, err = r.s.Set(t.Context(), true, "codex", "")
+	if err != nil || !a.On || a.Agent != "codex" || a.ChatID != "chat-a1" {
+		t.Fatalf("on again on another agent: %+v, %v", a, err)
+	}
+	if calls := sw.calls(); len(calls) != 1 || calls[0].agent != "codex" || calls[0].chat != "chat-a1" {
+		t.Errorf("switches %+v", calls)
+	}
+	r.chats.mu.Lock()
+	started := len(r.chats.started)
+	r.chats.mu.Unlock()
+	if started != 1 {
+		t.Errorf("%d chats started, want the first alone", started)
+	}
+	// A switch refused leaves the assistant off, on its agent.
+	off()
+	sw.mu.Lock()
+	sw.err = errors.New("the assistant is busy; switch its agent once it's done")
+	sw.mu.Unlock()
+	if a, err := r.s.Set(t.Context(), true, "claude", ""); err == nil || a.On || a.Agent != "codex" {
+		t.Errorf("a refused switch at Turn on: %+v, %v", a, err)
+	}
+}

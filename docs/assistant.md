@@ -11,7 +11,7 @@ It leans toward people and priorities: mail, calendar, follow-ups and what goes 
 - **Mode and tools**: the chat runs in the mode last picked for that agent, changed in the chat as in any other. It has the agent's own tools, MCP servers and connectors, mail and calendar included. Nushi adds no approval step to anything it does.
 - **When it runs**: only while the computer is awake and Nushi's daemon runs. With Start at login off, the Turn on sheet and Settings › Assistant say that no runs happen until Nushi starts.
 - **Turn off** (Turn off… in Settings › Assistant, or the place's ⋯ › Turn off assistant…) asks first, then stops a running turn, the schedules and a running dream, hides the place and the chat, and lets its agent sleep. While it's off, every list Nushi serves leaves the chat out, and its side chats kept archived: the sidebar, the phone, Settings › Chat history, usage, and the agents' `chats_list` and `chat_read`.
-- **Turn on again** takes up the same chat on the same agent, with everything kept. No time that passed while it was off runs.
+- **Turn on again** takes up the same chat, with everything kept, on the agent picked in its sheet: another one than before switches the chat first ([Switching the agent](#switching-the-agent)). No time that passed while it was off runs.
 
 ### What stays on disk
 

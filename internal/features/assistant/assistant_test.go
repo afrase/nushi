@@ -141,7 +141,7 @@ func TestTurnOffAndOnAgain(t *testing.T) {
 	if len(r.chats.shown) != 2 {
 		t.Error("an off assistant's chat was shown at a start")
 	}
-	a, err := r.s.Set(t.Context(), true, "codex", "Other words.")
+	a, err := r.s.Set(t.Context(), true, "claude", "Other words.") // another agent switches (TestTurnOnAgainWithAnotherAgent)
 	if err != nil || !a.On || a.ChatID != "chat-a1" || a.Agent != "claude" {
 		t.Fatalf("on again: %+v, %v", a, err)
 	}

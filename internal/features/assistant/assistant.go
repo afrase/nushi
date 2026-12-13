@@ -190,8 +190,8 @@ func (s *Service) Set(ctx context.Context, on bool, agent, about string) (model.
 }
 
 // turnOn makes the home (only its missing files), commits it as
-// "Start", starts the chat or takes up the kept one on its kept agent,
-// and shows it.
+// "Start", starts the chat or takes up the kept one, on its kept agent
+// or switched to the one picked now, and shows it.
 func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	st := s.current()
 	if st.On {
@@ -204,8 +204,14 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 		s.setProblem(err.Error()) // nothing is written
 		return nil
 	}
+	// A kept chat stays on its agent, or moves to the one the sheet
+	// picked, once its home is there (switchTo).
+	switchTo := ""
 	if st.Chat != "" {
-		agent = st.Agent // kept until the agent switch (beta 2)
+		if agent != "" && agent != st.Agent {
+			switchTo = agent
+		}
+		agent = st.Agent
 	}
 	if agent == "" {
 		return errors.New("no agent was picked for the assistant")
@@ -216,6 +222,12 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 		}
 		s.setProblem("Can't make the assistant's home: " + err.Error())
 		return nil
+	}
+	if switchTo != "" {
+		if err := s.switchAgent(ctx, st, switchTo); err != nil {
+			return err // in the app's words, as SetAgent's
+		}
+		agent = switchTo
 	}
 	chat, fresh := st.Chat, false
 	if chat == "" {

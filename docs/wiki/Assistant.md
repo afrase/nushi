@@ -14,7 +14,7 @@ It runs in the mode you last picked for that agent; change it in the assistant's
 
 Once it's on, **Settings › Assistant** shows its agent and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
 
-To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the same agent. Times that passed while it was off don't run.
+To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again. Times that passed while it was off don't run.
 
 Turning it off deletes nothing. Its home, its history and its chat stay in Nushi's data folder (**Open home in Files** shows where), and its agent keeps its sessions as for any chat. Nushi can't delete them from the app yet; uninstalling with `--zap` deletes them with the rest of Nushi's data.
 
