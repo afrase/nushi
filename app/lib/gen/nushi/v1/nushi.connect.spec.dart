@@ -1734,6 +1734,85 @@ abstract final class NushiService {
     nushiv1nushi.RunScheduleNowResponse.new,
   );
 
+  /// Switches the assistant's chat to another agent kind: the switch is a
+  /// roll, so the next prompt opens a fresh session on that agent, and
+  /// the earlier sessions keep their own agent. Refused while a turn, a
+  /// question, a side chat, a queued message or a scheduled run is in the
+  /// chat. The Mac's only. API 171.
+  static const setAssistantAgent = connect.Spec(
+    '/$name/SetAssistantAgent',
+    connect.StreamType.unary,
+    nushiv1nushi.SetAssistantAgentRequest.new,
+    nushiv1nushi.SetAssistantAgentResponse.new,
+  );
+
+  /// Turns the assistant's offers on or off, writing the home's
+  /// options.json; also how a broken options.json is written again. The
+  /// Mac's only. API 171.
+  static const setAssistantOffers = connect.Spec(
+    '/$name/SetAssistantOffers',
+    connect.StreamType.unary,
+    nushiv1nushi.SetAssistantOffersRequest.new,
+    nushiv1nushi.SetAssistantOffersResponse.new,
+  );
+
+  /// The dream runs, newest first, for the Memory page, and the run the
+  /// next Undo steps back. Asked again on schedules_changed, which every
+  /// dream's end and every Undo send. The Mac's only. API 171.
+  static const listDreams = connect.Spec(
+    '/$name/ListDreams',
+    connect.StreamType.unary,
+    nushiv1nushi.ListDreamsRequest.new,
+    nushiv1nushi.ListDreamsResponse.new,
+  );
+
+  /// Steps back one dream run, the newest still in place, by a line merge
+  /// of each file it changed, chat/ left out; on a clash nothing in place
+  /// changes and the files from before it go to restored/. The Mac's
+  /// only. API 171.
+  static const undoDream = connect.Spec(
+    '/$name/UndoDream',
+    connect.StreamType.unary,
+    nushiv1nushi.UndoDreamRequest.new,
+    nushiv1nushi.UndoDreamResponse.new,
+  );
+
+  /// Brings back schedules/dream.md or chat/ as they were before a dream
+  /// run. The Mac's only. API 171.
+  static const restoreAssistantFile = connect.Spec(
+    '/$name/RestoreAssistantFile',
+    connect.StreamType.unary,
+    nushiv1nushi.RestoreAssistantFileRequest.new,
+    nushiv1nushi.RestoreAssistantFileResponse.new,
+  );
+
+  /// Saves a schedule from its sheet, or with check_only only reads its
+  /// when, writing nothing. The Mac's only. API 171.
+  static const saveSchedule = connect.Spec(
+    '/$name/SaveSchedule',
+    connect.StreamType.unary,
+    nushiv1nushi.SaveScheduleRequest.new,
+    nushiv1nushi.SaveScheduleResponse.new,
+  );
+
+  /// Deletes a prompt schedule's file; the home's history keeps it. The
+  /// dream can't be deleted. The Mac's only. API 171.
+  static const deleteSchedule = connect.Spec(
+    '/$name/DeleteSchedule',
+    connect.StreamType.unary,
+    nushiv1nushi.DeleteScheduleRequest.new,
+    nushiv1nushi.DeleteScheduleResponse.new,
+  );
+
+  /// Stops a schedule's running run: the dream, or a prompt run's turn
+  /// while it is that run's. The Mac's only. API 171.
+  static const stopScheduleRun = connect.Spec(
+    '/$name/StopScheduleRun',
+    connect.StreamType.unary,
+    nushiv1nushi.StopScheduleRunRequest.new,
+    nushiv1nushi.StopScheduleRunResponse.new,
+  );
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   static const events = connect.Spec(

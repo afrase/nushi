@@ -521,6 +521,28 @@ const (
 	// NushiServiceRunScheduleNowProcedure is the fully-qualified name of the NushiService's
 	// RunScheduleNow RPC.
 	NushiServiceRunScheduleNowProcedure = "/nushi.v1.NushiService/RunScheduleNow"
+	// NushiServiceSetAssistantAgentProcedure is the fully-qualified name of the NushiService's
+	// SetAssistantAgent RPC.
+	NushiServiceSetAssistantAgentProcedure = "/nushi.v1.NushiService/SetAssistantAgent"
+	// NushiServiceSetAssistantOffersProcedure is the fully-qualified name of the NushiService's
+	// SetAssistantOffers RPC.
+	NushiServiceSetAssistantOffersProcedure = "/nushi.v1.NushiService/SetAssistantOffers"
+	// NushiServiceListDreamsProcedure is the fully-qualified name of the NushiService's ListDreams RPC.
+	NushiServiceListDreamsProcedure = "/nushi.v1.NushiService/ListDreams"
+	// NushiServiceUndoDreamProcedure is the fully-qualified name of the NushiService's UndoDream RPC.
+	NushiServiceUndoDreamProcedure = "/nushi.v1.NushiService/UndoDream"
+	// NushiServiceRestoreAssistantFileProcedure is the fully-qualified name of the NushiService's
+	// RestoreAssistantFile RPC.
+	NushiServiceRestoreAssistantFileProcedure = "/nushi.v1.NushiService/RestoreAssistantFile"
+	// NushiServiceSaveScheduleProcedure is the fully-qualified name of the NushiService's SaveSchedule
+	// RPC.
+	NushiServiceSaveScheduleProcedure = "/nushi.v1.NushiService/SaveSchedule"
+	// NushiServiceDeleteScheduleProcedure is the fully-qualified name of the NushiService's
+	// DeleteSchedule RPC.
+	NushiServiceDeleteScheduleProcedure = "/nushi.v1.NushiService/DeleteSchedule"
+	// NushiServiceStopScheduleRunProcedure is the fully-qualified name of the NushiService's
+	// StopScheduleRun RPC.
+	NushiServiceStopScheduleRunProcedure = "/nushi.v1.NushiService/StopScheduleRun"
 	// NushiServiceEventsProcedure is the fully-qualified name of the NushiService's Events RPC.
 	NushiServiceEventsProcedure = "/nushi.v1.NushiService/Events"
 )
@@ -1188,6 +1210,37 @@ type NushiServiceClient interface {
 	// Runs a schedule now, whatever its slots; dream.md's is Dream now. The
 	// Mac's only. API 170.
 	RunScheduleNow(context.Context, *connect.Request[v1.RunScheduleNowRequest]) (*connect.Response[v1.RunScheduleNowResponse], error)
+	// Switches the assistant's chat to another agent kind: the switch is a
+	// roll, so the next prompt opens a fresh session on that agent, and
+	// the earlier sessions keep their own agent. Refused while a turn, a
+	// question, a side chat, a queued message or a scheduled run is in the
+	// chat. The Mac's only. API 171.
+	SetAssistantAgent(context.Context, *connect.Request[v1.SetAssistantAgentRequest]) (*connect.Response[v1.SetAssistantAgentResponse], error)
+	// Turns the assistant's offers on or off, writing the home's
+	// options.json; also how a broken options.json is written again. The
+	// Mac's only. API 171.
+	SetAssistantOffers(context.Context, *connect.Request[v1.SetAssistantOffersRequest]) (*connect.Response[v1.SetAssistantOffersResponse], error)
+	// The dream runs, newest first, for the Memory page, and the run the
+	// next Undo steps back. Asked again on schedules_changed, which every
+	// dream's end and every Undo send. The Mac's only. API 171.
+	ListDreams(context.Context, *connect.Request[v1.ListDreamsRequest]) (*connect.Response[v1.ListDreamsResponse], error)
+	// Steps back one dream run, the newest still in place, by a line merge
+	// of each file it changed, chat/ left out; on a clash nothing in place
+	// changes and the files from before it go to restored/. The Mac's
+	// only. API 171.
+	UndoDream(context.Context, *connect.Request[v1.UndoDreamRequest]) (*connect.Response[v1.UndoDreamResponse], error)
+	// Brings back schedules/dream.md or chat/ as they were before a dream
+	// run. The Mac's only. API 171.
+	RestoreAssistantFile(context.Context, *connect.Request[v1.RestoreAssistantFileRequest]) (*connect.Response[v1.RestoreAssistantFileResponse], error)
+	// Saves a schedule from its sheet, or with check_only only reads its
+	// when, writing nothing. The Mac's only. API 171.
+	SaveSchedule(context.Context, *connect.Request[v1.SaveScheduleRequest]) (*connect.Response[v1.SaveScheduleResponse], error)
+	// Deletes a prompt schedule's file; the home's history keeps it. The
+	// dream can't be deleted. The Mac's only. API 171.
+	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
+	// Stops a schedule's running run: the dream, or a prompt run's turn
+	// while it is that run's. The Mac's only. API 171.
+	StopScheduleRun(context.Context, *connect.Request[v1.StopScheduleRunRequest]) (*connect.Response[v1.StopScheduleRunResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error)
@@ -2266,6 +2319,54 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("RunScheduleNow")),
 			connect.WithClientOptions(opts...),
 		),
+		setAssistantAgent: connect.NewClient[v1.SetAssistantAgentRequest, v1.SetAssistantAgentResponse](
+			httpClient,
+			baseURL+NushiServiceSetAssistantAgentProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SetAssistantAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		setAssistantOffers: connect.NewClient[v1.SetAssistantOffersRequest, v1.SetAssistantOffersResponse](
+			httpClient,
+			baseURL+NushiServiceSetAssistantOffersProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SetAssistantOffers")),
+			connect.WithClientOptions(opts...),
+		),
+		listDreams: connect.NewClient[v1.ListDreamsRequest, v1.ListDreamsResponse](
+			httpClient,
+			baseURL+NushiServiceListDreamsProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ListDreams")),
+			connect.WithClientOptions(opts...),
+		),
+		undoDream: connect.NewClient[v1.UndoDreamRequest, v1.UndoDreamResponse](
+			httpClient,
+			baseURL+NushiServiceUndoDreamProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("UndoDream")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreAssistantFile: connect.NewClient[v1.RestoreAssistantFileRequest, v1.RestoreAssistantFileResponse](
+			httpClient,
+			baseURL+NushiServiceRestoreAssistantFileProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("RestoreAssistantFile")),
+			connect.WithClientOptions(opts...),
+		),
+		saveSchedule: connect.NewClient[v1.SaveScheduleRequest, v1.SaveScheduleResponse](
+			httpClient,
+			baseURL+NushiServiceSaveScheduleProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SaveSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSchedule: connect.NewClient[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse](
+			httpClient,
+			baseURL+NushiServiceDeleteScheduleProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("DeleteSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		stopScheduleRun: connect.NewClient[v1.StopScheduleRunRequest, v1.StopScheduleRunResponse](
+			httpClient,
+			baseURL+NushiServiceStopScheduleRunProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("StopScheduleRun")),
+			connect.WithClientOptions(opts...),
+		),
 		events: connect.NewClient[v1.EventsRequest, v1.EventsResponse](
 			httpClient,
 			baseURL+NushiServiceEventsProcedure,
@@ -2454,6 +2555,14 @@ type nushiServiceClient struct {
 	listSchedules           *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
 	setScheduleOn           *connect.Client[v1.SetScheduleOnRequest, v1.SetScheduleOnResponse]
 	runScheduleNow          *connect.Client[v1.RunScheduleNowRequest, v1.RunScheduleNowResponse]
+	setAssistantAgent       *connect.Client[v1.SetAssistantAgentRequest, v1.SetAssistantAgentResponse]
+	setAssistantOffers      *connect.Client[v1.SetAssistantOffersRequest, v1.SetAssistantOffersResponse]
+	listDreams              *connect.Client[v1.ListDreamsRequest, v1.ListDreamsResponse]
+	undoDream               *connect.Client[v1.UndoDreamRequest, v1.UndoDreamResponse]
+	restoreAssistantFile    *connect.Client[v1.RestoreAssistantFileRequest, v1.RestoreAssistantFileResponse]
+	saveSchedule            *connect.Client[v1.SaveScheduleRequest, v1.SaveScheduleResponse]
+	deleteSchedule          *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
+	stopScheduleRun         *connect.Client[v1.StopScheduleRunRequest, v1.StopScheduleRunResponse]
 	events                  *connect.Client[v1.EventsRequest, v1.EventsResponse]
 }
 
@@ -3342,6 +3451,46 @@ func (c *nushiServiceClient) RunScheduleNow(ctx context.Context, req *connect.Re
 	return c.runScheduleNow.CallUnary(ctx, req)
 }
 
+// SetAssistantAgent calls nushi.v1.NushiService.SetAssistantAgent.
+func (c *nushiServiceClient) SetAssistantAgent(ctx context.Context, req *connect.Request[v1.SetAssistantAgentRequest]) (*connect.Response[v1.SetAssistantAgentResponse], error) {
+	return c.setAssistantAgent.CallUnary(ctx, req)
+}
+
+// SetAssistantOffers calls nushi.v1.NushiService.SetAssistantOffers.
+func (c *nushiServiceClient) SetAssistantOffers(ctx context.Context, req *connect.Request[v1.SetAssistantOffersRequest]) (*connect.Response[v1.SetAssistantOffersResponse], error) {
+	return c.setAssistantOffers.CallUnary(ctx, req)
+}
+
+// ListDreams calls nushi.v1.NushiService.ListDreams.
+func (c *nushiServiceClient) ListDreams(ctx context.Context, req *connect.Request[v1.ListDreamsRequest]) (*connect.Response[v1.ListDreamsResponse], error) {
+	return c.listDreams.CallUnary(ctx, req)
+}
+
+// UndoDream calls nushi.v1.NushiService.UndoDream.
+func (c *nushiServiceClient) UndoDream(ctx context.Context, req *connect.Request[v1.UndoDreamRequest]) (*connect.Response[v1.UndoDreamResponse], error) {
+	return c.undoDream.CallUnary(ctx, req)
+}
+
+// RestoreAssistantFile calls nushi.v1.NushiService.RestoreAssistantFile.
+func (c *nushiServiceClient) RestoreAssistantFile(ctx context.Context, req *connect.Request[v1.RestoreAssistantFileRequest]) (*connect.Response[v1.RestoreAssistantFileResponse], error) {
+	return c.restoreAssistantFile.CallUnary(ctx, req)
+}
+
+// SaveSchedule calls nushi.v1.NushiService.SaveSchedule.
+func (c *nushiServiceClient) SaveSchedule(ctx context.Context, req *connect.Request[v1.SaveScheduleRequest]) (*connect.Response[v1.SaveScheduleResponse], error) {
+	return c.saveSchedule.CallUnary(ctx, req)
+}
+
+// DeleteSchedule calls nushi.v1.NushiService.DeleteSchedule.
+func (c *nushiServiceClient) DeleteSchedule(ctx context.Context, req *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
+	return c.deleteSchedule.CallUnary(ctx, req)
+}
+
+// StopScheduleRun calls nushi.v1.NushiService.StopScheduleRun.
+func (c *nushiServiceClient) StopScheduleRun(ctx context.Context, req *connect.Request[v1.StopScheduleRunRequest]) (*connect.Response[v1.StopScheduleRunResponse], error) {
+	return c.stopScheduleRun.CallUnary(ctx, req)
+}
+
 // Events calls nushi.v1.NushiService.Events.
 func (c *nushiServiceClient) Events(ctx context.Context, req *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error) {
 	return c.events.CallServerStream(ctx, req)
@@ -4010,6 +4159,37 @@ type NushiServiceHandler interface {
 	// Runs a schedule now, whatever its slots; dream.md's is Dream now. The
 	// Mac's only. API 170.
 	RunScheduleNow(context.Context, *connect.Request[v1.RunScheduleNowRequest]) (*connect.Response[v1.RunScheduleNowResponse], error)
+	// Switches the assistant's chat to another agent kind: the switch is a
+	// roll, so the next prompt opens a fresh session on that agent, and
+	// the earlier sessions keep their own agent. Refused while a turn, a
+	// question, a side chat, a queued message or a scheduled run is in the
+	// chat. The Mac's only. API 171.
+	SetAssistantAgent(context.Context, *connect.Request[v1.SetAssistantAgentRequest]) (*connect.Response[v1.SetAssistantAgentResponse], error)
+	// Turns the assistant's offers on or off, writing the home's
+	// options.json; also how a broken options.json is written again. The
+	// Mac's only. API 171.
+	SetAssistantOffers(context.Context, *connect.Request[v1.SetAssistantOffersRequest]) (*connect.Response[v1.SetAssistantOffersResponse], error)
+	// The dream runs, newest first, for the Memory page, and the run the
+	// next Undo steps back. Asked again on schedules_changed, which every
+	// dream's end and every Undo send. The Mac's only. API 171.
+	ListDreams(context.Context, *connect.Request[v1.ListDreamsRequest]) (*connect.Response[v1.ListDreamsResponse], error)
+	// Steps back one dream run, the newest still in place, by a line merge
+	// of each file it changed, chat/ left out; on a clash nothing in place
+	// changes and the files from before it go to restored/. The Mac's
+	// only. API 171.
+	UndoDream(context.Context, *connect.Request[v1.UndoDreamRequest]) (*connect.Response[v1.UndoDreamResponse], error)
+	// Brings back schedules/dream.md or chat/ as they were before a dream
+	// run. The Mac's only. API 171.
+	RestoreAssistantFile(context.Context, *connect.Request[v1.RestoreAssistantFileRequest]) (*connect.Response[v1.RestoreAssistantFileResponse], error)
+	// Saves a schedule from its sheet, or with check_only only reads its
+	// when, writing nothing. The Mac's only. API 171.
+	SaveSchedule(context.Context, *connect.Request[v1.SaveScheduleRequest]) (*connect.Response[v1.SaveScheduleResponse], error)
+	// Deletes a prompt schedule's file; the home's history keeps it. The
+	// dream can't be deleted. The Mac's only. API 171.
+	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
+	// Stops a schedule's running run: the dream, or a prompt run's turn
+	// while it is that run's. The Mac's only. API 171.
+	StopScheduleRun(context.Context, *connect.Request[v1.StopScheduleRunRequest]) (*connect.Response[v1.StopScheduleRunResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error
@@ -5084,6 +5264,54 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("RunScheduleNow")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceSetAssistantAgentHandler := connect.NewUnaryHandler(
+		NushiServiceSetAssistantAgentProcedure,
+		svc.SetAssistantAgent,
+		connect.WithSchema(nushiServiceMethods.ByName("SetAssistantAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceSetAssistantOffersHandler := connect.NewUnaryHandler(
+		NushiServiceSetAssistantOffersProcedure,
+		svc.SetAssistantOffers,
+		connect.WithSchema(nushiServiceMethods.ByName("SetAssistantOffers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceListDreamsHandler := connect.NewUnaryHandler(
+		NushiServiceListDreamsProcedure,
+		svc.ListDreams,
+		connect.WithSchema(nushiServiceMethods.ByName("ListDreams")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceUndoDreamHandler := connect.NewUnaryHandler(
+		NushiServiceUndoDreamProcedure,
+		svc.UndoDream,
+		connect.WithSchema(nushiServiceMethods.ByName("UndoDream")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceRestoreAssistantFileHandler := connect.NewUnaryHandler(
+		NushiServiceRestoreAssistantFileProcedure,
+		svc.RestoreAssistantFile,
+		connect.WithSchema(nushiServiceMethods.ByName("RestoreAssistantFile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceSaveScheduleHandler := connect.NewUnaryHandler(
+		NushiServiceSaveScheduleProcedure,
+		svc.SaveSchedule,
+		connect.WithSchema(nushiServiceMethods.ByName("SaveSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceDeleteScheduleHandler := connect.NewUnaryHandler(
+		NushiServiceDeleteScheduleProcedure,
+		svc.DeleteSchedule,
+		connect.WithSchema(nushiServiceMethods.ByName("DeleteSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceStopScheduleRunHandler := connect.NewUnaryHandler(
+		NushiServiceStopScheduleRunProcedure,
+		svc.StopScheduleRun,
+		connect.WithSchema(nushiServiceMethods.ByName("StopScheduleRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceEventsHandler := connect.NewServerStreamHandler(
 		NushiServiceEventsProcedure,
 		svc.Events,
@@ -5446,6 +5674,22 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceSetScheduleOnHandler.ServeHTTP(w, r)
 		case NushiServiceRunScheduleNowProcedure:
 			nushiServiceRunScheduleNowHandler.ServeHTTP(w, r)
+		case NushiServiceSetAssistantAgentProcedure:
+			nushiServiceSetAssistantAgentHandler.ServeHTTP(w, r)
+		case NushiServiceSetAssistantOffersProcedure:
+			nushiServiceSetAssistantOffersHandler.ServeHTTP(w, r)
+		case NushiServiceListDreamsProcedure:
+			nushiServiceListDreamsHandler.ServeHTTP(w, r)
+		case NushiServiceUndoDreamProcedure:
+			nushiServiceUndoDreamHandler.ServeHTTP(w, r)
+		case NushiServiceRestoreAssistantFileProcedure:
+			nushiServiceRestoreAssistantFileHandler.ServeHTTP(w, r)
+		case NushiServiceSaveScheduleProcedure:
+			nushiServiceSaveScheduleHandler.ServeHTTP(w, r)
+		case NushiServiceDeleteScheduleProcedure:
+			nushiServiceDeleteScheduleHandler.ServeHTTP(w, r)
+		case NushiServiceStopScheduleRunProcedure:
+			nushiServiceStopScheduleRunHandler.ServeHTTP(w, r)
 		case NushiServiceEventsProcedure:
 			nushiServiceEventsHandler.ServeHTTP(w, r)
 		default:
@@ -6163,6 +6407,38 @@ func (UnimplementedNushiServiceHandler) SetScheduleOn(context.Context, *connect.
 
 func (UnimplementedNushiServiceHandler) RunScheduleNow(context.Context, *connect.Request[v1.RunScheduleNowRequest]) (*connect.Response[v1.RunScheduleNowResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.RunScheduleNow is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SetAssistantAgent(context.Context, *connect.Request[v1.SetAssistantAgentRequest]) (*connect.Response[v1.SetAssistantAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SetAssistantAgent is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SetAssistantOffers(context.Context, *connect.Request[v1.SetAssistantOffersRequest]) (*connect.Response[v1.SetAssistantOffersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SetAssistantOffers is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ListDreams(context.Context, *connect.Request[v1.ListDreamsRequest]) (*connect.Response[v1.ListDreamsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ListDreams is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) UndoDream(context.Context, *connect.Request[v1.UndoDreamRequest]) (*connect.Response[v1.UndoDreamResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.UndoDream is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) RestoreAssistantFile(context.Context, *connect.Request[v1.RestoreAssistantFileRequest]) (*connect.Response[v1.RestoreAssistantFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.RestoreAssistantFile is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SaveSchedule(context.Context, *connect.Request[v1.SaveScheduleRequest]) (*connect.Response[v1.SaveScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SaveSchedule is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.DeleteSchedule is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) StopScheduleRun(context.Context, *connect.Request[v1.StopScheduleRunRequest]) (*connect.Response[v1.StopScheduleRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.StopScheduleRun is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error {

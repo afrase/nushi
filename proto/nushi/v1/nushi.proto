@@ -667,6 +667,37 @@ service NushiService {
   // Runs a schedule now, whatever its slots; dream.md's is Dream now. The
   // Mac's only. API 170.
   rpc RunScheduleNow(RunScheduleNowRequest) returns (RunScheduleNowResponse);
+  // Switches the assistant's chat to another agent kind: the switch is a
+  // roll, so the next prompt opens a fresh session on that agent, and
+  // the earlier sessions keep their own agent. Refused while a turn, a
+  // question, a side chat, a queued message or a scheduled run is in the
+  // chat. The Mac's only. API 171.
+  rpc SetAssistantAgent(SetAssistantAgentRequest) returns (SetAssistantAgentResponse);
+  // Turns the assistant's offers on or off, writing the home's
+  // options.json; also how a broken options.json is written again. The
+  // Mac's only. API 171.
+  rpc SetAssistantOffers(SetAssistantOffersRequest) returns (SetAssistantOffersResponse);
+  // The dream runs, newest first, for the Memory page, and the run the
+  // next Undo steps back. Asked again on schedules_changed, which every
+  // dream's end and every Undo send. The Mac's only. API 171.
+  rpc ListDreams(ListDreamsRequest) returns (ListDreamsResponse);
+  // Steps back one dream run, the newest still in place, by a line merge
+  // of each file it changed, chat/ left out; on a clash nothing in place
+  // changes and the files from before it go to restored/. The Mac's
+  // only. API 171.
+  rpc UndoDream(UndoDreamRequest) returns (UndoDreamResponse);
+  // Brings back schedules/dream.md or chat/ as they were before a dream
+  // run. The Mac's only. API 171.
+  rpc RestoreAssistantFile(RestoreAssistantFileRequest) returns (RestoreAssistantFileResponse);
+  // Saves a schedule from its sheet, or with check_only only reads its
+  // when, writing nothing. The Mac's only. API 171.
+  rpc SaveSchedule(SaveScheduleRequest) returns (SaveScheduleResponse);
+  // Deletes a prompt schedule's file; the home's history keeps it. The
+  // dream can't be deleted. The Mac's only. API 171.
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse);
+  // Stops a schedule's running run: the dream, or a prompt run's turn
+  // while it is that run's. The Mac's only. API 171.
+  rpc StopScheduleRun(StopScheduleRunRequest) returns (StopScheduleRunResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
   rpc Events(EventsRequest) returns (stream EventsResponse);
@@ -2891,6 +2922,12 @@ enum ItemKind {
   // - "schedule" says, at the end of the assistant's turn, that the agent
   //   added, changed or removed a schedule during it (text says which, in
   //   words: "Schedule added: Morning prep"). API 170.
+  // - "missed_run" offers a schedule's missed slot to run now: scheduled
+  //   is the schedule's name, and its one option is {id: the file, name:
+  //   "Run now"} (RunScheduleNow). One a schedule; a later one takes the
+  //   earlier's place. API 171.
+  // - "assistant_home" says the assistant's home was missing and was made
+  //   again. API 171.
   ITEM_KIND_NOTICE = 8;
 }
 
@@ -5118,6 +5155,10 @@ message GetAssistantResponse {
   // AGENTS.md the user can't change, as Settings shows them read only.
   // Empty while it has none to say.
   string instructions = 2;
+  // The dream's built-in steps, the text Nushi sends for a dream with
+  // the user's rules left out, as the dream's sheet shows them read
+  // only. Empty from a daemon that doesn't say. API 171.
+  string dream_steps = 3;
 }
 
 // The assistant as it stands (ADR 0168).
@@ -5132,6 +5173,14 @@ message Assistant {
   // Why the last Turn on failed, in plain words (git missing); empty when
   // it didn't.
   string problem = 5;
+  // The home's options.json says "offers": false, as it last read well:
+  // the agent puts no offers in its replies and no missed-run notice is
+  // posted. API 171.
+  bool offers_off = 6;
+  // Why options.json doesn't read now ("Can't read options.json: ...");
+  // empty when it reads. offers_off keeps its last good value meanwhile.
+  // API 171.
+  string offers_problem = 7;
 }
 
 message SetAssistantRequest {
@@ -5218,3 +5267,129 @@ message RunScheduleNowRequest {
 }
 
 message RunScheduleNowResponse {}
+
+message SetAssistantAgentRequest {
+  // The agent kind to switch to ("codex").
+  string agent = 1;
+}
+
+message SetAssistantAgentResponse {
+  Assistant assistant = 1;
+}
+
+message SetAssistantOffersRequest {
+  bool on = 1;
+}
+
+message SetAssistantOffersResponse {
+  Assistant assistant = 1;
+}
+
+message ListDreamsRequest {}
+
+message ListDreamsResponse {
+  // Newest first.
+  repeated Dream dreams = 1;
+  // The run the next Undo steps back; empty when none can be.
+  string next = 2;
+}
+
+// One dream run, however many turns it took (a run takes 3 day files a
+// turn).
+message Dream {
+  // The run's id.
+  string run = 1;
+  // Its last turn's commit, and the commit before its first: the run's
+  // change is the diff between.
+  string commit = 2;
+  string before = 3;
+  // When it started and ended, in Unix milliseconds.
+  int64 started = 4;
+  int64 ended = 5;
+  // Its turns' reports, joined.
+  string report = 6;
+  // The day files it took, by date ("2026-12-13").
+  repeated string days = 7;
+  // The files it changed, chat/ left out, with their lines: filled for
+  // the newest run only.
+  repeated DreamFile files = 8;
+  // Its changed lines over every tracked file but chat/, and those
+  // files' lines before it.
+  int32 added = 9;
+  int32 removed = 10;
+  int32 tracked_before = 11;
+  // It changed a file of chat/ beyond Nushi's own appends.
+  bool chat_changed = 12;
+  // It is the first run after dream.md's rules changed.
+  bool new_rules = 13;
+  // When Undo stepped it back, in Unix milliseconds; 0 while in place.
+  int64 undone = 14;
+  // The folder an Undo that clashed put the files from before the run
+  // in ("restored/2026-12-14"); empty when none.
+  string restored = 15;
+}
+
+// One file a dream run changed, with the diff's lines: at most 200 a
+// run, each cut to 400 bytes.
+message DreamFile {
+  string path = 1;
+  repeated string added = 2;
+  repeated string removed = 3;
+  // The lines left out.
+  int32 more = 4;
+}
+
+message UndoDreamRequest {
+  // The run to step back: the one ListDreams names next.
+  string run = 1;
+}
+
+message UndoDreamResponse {
+  // The run as it stands after the Undo.
+  Dream dream = 1;
+}
+
+message RestoreAssistantFileRequest {
+  // What to bring back: "dream" (schedules/dream.md) or "chat" (the day
+  // files of chat/).
+  string what = 1;
+  // The dream run before which it is brought back as it was.
+  string run = 2;
+}
+
+message RestoreAssistantFileResponse {}
+
+message SaveScheduleRequest {
+  // The schedule's file name in schedules/; the sheet makes no file.
+  string file = 1;
+  // Its header's lines: name, when, on and late (ignored for dream.md,
+  // which always runs late).
+  string name = 2;
+  string when = 3;
+  bool on = 4;
+  bool late = 5;
+  // The text sent at each run; dream.md's is the user's dream rules.
+  string task = 6;
+  // Only read when and answer the schedule with its words or problem,
+  // writing nothing.
+  bool check_only = 7;
+}
+
+message SaveScheduleResponse {
+  // The schedule as it reads after the save (or would, with check_only).
+  Schedule schedule = 1;
+}
+
+message DeleteScheduleRequest {
+  // The schedule's file name.
+  string file = 1;
+}
+
+message DeleteScheduleResponse {}
+
+message StopScheduleRunRequest {
+  // The schedule's file name; dream.md stops the dream.
+  string file = 1;
+}
+
+message StopScheduleRunResponse {}

@@ -109,3 +109,46 @@ func scheduleFile(file string) error {
 	}
 	return nil
 }
+
+// The assistant's beta 2 calls (API 171), each answering Unimplemented
+// until its service is served.
+
+// SetAssistantAgent switches the assistant's agent.
+func (s *server) SetAssistantAgent(context.Context, *connect.Request[nushiv1.SetAssistantAgentRequest]) (*connect.Response[nushiv1.SetAssistantAgentResponse], error) {
+	return nil, errNoAssistant
+}
+
+// SetAssistantOffers turns the assistant's offers on or off.
+func (s *server) SetAssistantOffers(context.Context, *connect.Request[nushiv1.SetAssistantOffersRequest]) (*connect.Response[nushiv1.SetAssistantOffersResponse], error) {
+	return nil, errNoAssistant
+}
+
+// ListDreams lists the dream runs.
+func (s *server) ListDreams(context.Context, *connect.Request[nushiv1.ListDreamsRequest]) (*connect.Response[nushiv1.ListDreamsResponse], error) {
+	return nil, errNoAssistant
+}
+
+// UndoDream steps back a dream run.
+func (s *server) UndoDream(context.Context, *connect.Request[nushiv1.UndoDreamRequest]) (*connect.Response[nushiv1.UndoDreamResponse], error) {
+	return nil, errNoAssistant
+}
+
+// RestoreAssistantFile brings back dream.md or chat/ as before a run.
+func (s *server) RestoreAssistantFile(context.Context, *connect.Request[nushiv1.RestoreAssistantFileRequest]) (*connect.Response[nushiv1.RestoreAssistantFileResponse], error) {
+	return nil, errNoAssistant
+}
+
+// SaveSchedule saves a schedule from its sheet.
+func (s *server) SaveSchedule(context.Context, *connect.Request[nushiv1.SaveScheduleRequest]) (*connect.Response[nushiv1.SaveScheduleResponse], error) {
+	return nil, errNoAssistant
+}
+
+// DeleteSchedule deletes a prompt schedule's file.
+func (s *server) DeleteSchedule(context.Context, *connect.Request[nushiv1.DeleteScheduleRequest]) (*connect.Response[nushiv1.DeleteScheduleResponse], error) {
+	return nil, errNoAssistant
+}
+
+// StopScheduleRun stops a schedule's running run.
+func (s *server) StopScheduleRun(context.Context, *connect.Request[nushiv1.StopScheduleRunRequest]) (*connect.Response[nushiv1.StopScheduleRunResponse], error) {
+	return nil, errNoAssistant
+}

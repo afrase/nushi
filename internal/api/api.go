@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 170
+const Version = 171
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -208,10 +208,18 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceSaveSettingsTextProcedure: true,
 	// The assistant is turned on, set up and run from the Mac's app; the
 	// phone only follows its chat while it is on (GetAssistant; ADR 0168).
-	nushiv1connect.NushiServiceSetAssistantProcedure:   true,
-	nushiv1connect.NushiServiceListSchedulesProcedure:  true,
-	nushiv1connect.NushiServiceSetScheduleOnProcedure:  true,
-	nushiv1connect.NushiServiceRunScheduleNowProcedure: true,
+	nushiv1connect.NushiServiceSetAssistantProcedure:         true,
+	nushiv1connect.NushiServiceListSchedulesProcedure:        true,
+	nushiv1connect.NushiServiceSetScheduleOnProcedure:        true,
+	nushiv1connect.NushiServiceRunScheduleNowProcedure:       true,
+	nushiv1connect.NushiServiceSetAssistantAgentProcedure:    true,
+	nushiv1connect.NushiServiceSetAssistantOffersProcedure:   true,
+	nushiv1connect.NushiServiceListDreamsProcedure:           true,
+	nushiv1connect.NushiServiceUndoDreamProcedure:            true,
+	nushiv1connect.NushiServiceRestoreAssistantFileProcedure: true,
+	nushiv1connect.NushiServiceSaveScheduleProcedure:         true,
+	nushiv1connect.NushiServiceDeleteScheduleProcedure:       true,
+	nushiv1connect.NushiServiceStopScheduleRunProcedure:      true,
 }
 
 // ForDevices is the API a paired device's channel gets, which the

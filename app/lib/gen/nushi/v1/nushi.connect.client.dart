@@ -3502,6 +3502,165 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Switches the assistant's chat to another agent kind: the switch is a
+  /// roll, so the next prompt opens a fresh session on that agent, and
+  /// the earlier sessions keep their own agent. Refused while a turn, a
+  /// question, a side chat, a queued message or a scheduled run is in the
+  /// chat. The Mac's only. API 171.
+  Future<nushiv1nushi.SetAssistantAgentResponse> setAssistantAgent(
+    nushiv1nushi.SetAssistantAgentRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.setAssistantAgent,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Turns the assistant's offers on or off, writing the home's
+  /// options.json; also how a broken options.json is written again. The
+  /// Mac's only. API 171.
+  Future<nushiv1nushi.SetAssistantOffersResponse> setAssistantOffers(
+    nushiv1nushi.SetAssistantOffersRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.setAssistantOffers,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The dream runs, newest first, for the Memory page, and the run the
+  /// next Undo steps back. Asked again on schedules_changed, which every
+  /// dream's end and every Undo send. The Mac's only. API 171.
+  Future<nushiv1nushi.ListDreamsResponse> listDreams(
+    nushiv1nushi.ListDreamsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.listDreams,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Steps back one dream run, the newest still in place, by a line merge
+  /// of each file it changed, chat/ left out; on a clash nothing in place
+  /// changes and the files from before it go to restored/. The Mac's
+  /// only. API 171.
+  Future<nushiv1nushi.UndoDreamResponse> undoDream(
+    nushiv1nushi.UndoDreamRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.undoDream,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Brings back schedules/dream.md or chat/ as they were before a dream
+  /// run. The Mac's only. API 171.
+  Future<nushiv1nushi.RestoreAssistantFileResponse> restoreAssistantFile(
+    nushiv1nushi.RestoreAssistantFileRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.restoreAssistantFile,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Saves a schedule from its sheet, or with check_only only reads its
+  /// when, writing nothing. The Mac's only. API 171.
+  Future<nushiv1nushi.SaveScheduleResponse> saveSchedule(
+    nushiv1nushi.SaveScheduleRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.saveSchedule,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Deletes a prompt schedule's file; the home's history keeps it. The
+  /// dream can't be deleted. The Mac's only. API 171.
+  Future<nushiv1nushi.DeleteScheduleResponse> deleteSchedule(
+    nushiv1nushi.DeleteScheduleRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.deleteSchedule,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Stops a schedule's running run: the dream, or a prompt run's turn
+  /// while it is that run's. The Mac's only. API 171.
+  Future<nushiv1nushi.StopScheduleRunResponse> stopScheduleRun(
+    nushiv1nushi.StopScheduleRunRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.stopScheduleRun,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   Stream<nushiv1nushi.EventsResponse> events(

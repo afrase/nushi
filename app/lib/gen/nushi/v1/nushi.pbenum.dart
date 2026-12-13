@@ -110,6 +110,12 @@ class ItemKind extends $pb.ProtobufEnum {
   /// - "schedule" says, at the end of the assistant's turn, that the agent
   ///   added, changed or removed a schedule during it (text says which, in
   ///   words: "Schedule added: Morning prep"). API 170.
+  /// - "missed_run" offers a schedule's missed slot to run now: scheduled
+  ///   is the schedule's name, and its one option is {id: the file, name:
+  ///   "Run now"} (RunScheduleNow). One a schedule; a later one takes the
+  ///   earlier's place. API 171.
+  /// - "assistant_home" says the assistant's home was missing and was made
+  ///   again. API 171.
   static const ItemKind ITEM_KIND_NOTICE =
       ItemKind._(8, _omitEnumNames ? '' : 'ITEM_KIND_NOTICE');
 
