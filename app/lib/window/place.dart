@@ -82,8 +82,9 @@ final class GitHubPlace extends Place {
   const new();
 }
 
-/// The assistant's pages (ADR 0168), as its header's tabs list them.
-enum AssistantPage { today, schedules }
+/// The assistant's pages (ADR 0168), as its header's tabs list them;
+/// Memory (beta 2) last, so the tabs before it never move.
+enum AssistantPage { today, schedules, memory }
 
 /// The assistant's place (ADR 0168): its one chat's own view, on [page].
 /// Two on different pages differ, so Back goes between them and a

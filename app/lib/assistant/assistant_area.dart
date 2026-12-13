@@ -1,18 +1,21 @@
 import 'package:nushi/assistant/assistant_header.dart';
+import 'package:nushi/assistant/assistant_memory.dart';
 import 'package:nushi/assistant/assistant_schedules.dart';
 import 'package:nushi/assistant/today_column.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_area.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/theme/theme.dart';
 
 /// The assistant's place (ADR 0168): its one chat's own view, on [page],
 /// under its own header ([AssistantHeader]). Today is the chat's
 /// transcript and composer with Today's column beside it where a chat's
-/// details panel would be; Schedules is a page in the transcript's place.
-/// On both the chat's side panes open right of it (ADR 0123), and its
-/// terminal under it, as in any chat.
-class AssistantArea extends StatelessWidget {
+/// details panel would be; Schedules and Memory are pages in the
+/// transcript's place. On each the chat's side panes open right of it
+/// (ADR 0123), and its terminal under it, as in any chat. Today and
+/// Memory show the dream runs, so either asks for them as it opens.
+class AssistantArea extends StatefulWidget {
   const new({
     required this.chat,
     required this.daemon,
@@ -31,21 +34,85 @@ class AssistantArea extends StatelessWidget {
   final ({Widget bars, Widget card})? notices;
 
   @override
-  Widget build(BuildContext context) => ChatArea(
-    chat,
-    daemon,
-    notices: notices,
-    look: AreaLook(
-      header: AssistantHeader(chat: chat, daemon: daemon, page: page),
-      scene: page,
-      page: switch (page) {
-        AssistantPage.today => null,
-        AssistantPage.schedules => AssistantSchedules(daemon: daemon),
-      },
-      column: switch (page) {
-        AssistantPage.today => TodayColumn(daemon: daemon),
-        AssistantPage.schedules => null,
-      },
-    ),
-  );
+  State<AssistantArea> createState() => _AssistantAreaState();
+}
+
+class _AssistantAreaState extends State<AssistantArea> {
+  @override
+  void initState() {
+    super.initState();
+    _askDreams();
+  }
+
+  @override
+  void didUpdateWidget(AssistantArea old) {
+    super.didUpdateWidget(old);
+    if (old.page != widget.page) _askDreams();
+  }
+
+  void _askDreams() {
+    if (widget.page != AssistantPage.schedules) widget.daemon.askDreams();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AssistantArea(:chat, :daemon, :page) = widget;
+    return ChatArea(
+      chat,
+      daemon,
+      notices: widget.notices,
+      look: AreaLook(
+        header: AssistantHeader(chat: chat, daemon: daemon, page: page),
+        scene: page,
+        page: switch (page) {
+          AssistantPage.today => null,
+          AssistantPage.schedules => AssistantSchedules(daemon: daemon),
+          AssistantPage.memory when !daemon.hasAssistantBeta2 =>
+            const _NeedsBeta2(),
+          AssistantPage.memory => AssistantMemory(daemon: daemon, chat: chat),
+        },
+        column: switch (page) {
+          AssistantPage.today => TodayColumn(daemon: daemon),
+          AssistantPage.schedules || AssistantPage.memory => null,
+        },
+      ),
+    );
+  }
+}
+
+/// The Memory page from a daemon without its calls (below API 171): why
+/// it is empty, in its place.
+class _NeedsBeta2 extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    return ColoredBox(
+      color: t.base,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          NushiTheme.gutter,
+          20,
+          NushiTheme.gutter,
+          NushiTheme.gutter,
+        ),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(
+                'Memory',
+                style: theme.ui(t.text, size: 20, weight: FontWeight.w600),
+              ),
+              Text(assistantBeta2Why, style: theme.ui(t.textSecondary)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

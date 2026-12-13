@@ -154,10 +154,13 @@ void main() {
     expect(d.place, _schedules);
     await act(Act.nextTab).run();
     await tester.pumpAndSettle();
+    expect(d.place, const AssistantPlace(AssistantPage.memory));
+    await act(Act.nextTab).run();
+    await tester.pumpAndSettle();
     expect(d.place, _today);
     await act(Act.previousTab).run();
     await tester.pumpAndSettle();
-    expect(d.place, _schedules);
+    expect(d.place, const AssistantPlace(AssistantPage.memory));
     expect(find.byType(AssistantHeader), findsOne);
     await closeView(tester, d);
   }, variant: onMac);

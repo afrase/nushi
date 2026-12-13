@@ -460,6 +460,7 @@ void main() {
     JiraPlace(),
     AssistantPlace(AssistantPage.today),
     AssistantPlace(AssistantPage.schedules),
+    AssistantPlace(AssistantPage.memory),
   ]) {
     final name = switch (place) {
       AssistantPlace(:final page) => 'AssistantPlace, ${page.name}',

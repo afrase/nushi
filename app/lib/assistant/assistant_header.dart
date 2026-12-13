@@ -17,6 +17,7 @@ import 'package:nushi/window/panes.dart';
 String assistantPageName(AssistantPage page) => switch (page) {
   AssistantPage.today => 'Today',
   AssistantPage.schedules => 'Schedules',
+  AssistantPage.memory => 'Memory',
 };
 
 /// Find in the assistant's [chat], from its place on [page] (its header's
@@ -29,8 +30,8 @@ void findInAssistant(Daemon daemon, ChatState chat, AssistantPage page) {
 }
 
 /// The assistant's header (ADR 0168), over its place: "Assistant", its
-/// pages' tabs (Today, Schedules), then its chat's state as a pill, Find
-/// and ⋯ (Open home in Files, its agent, Turn off). The tabs stay put
+/// pages' tabs (Today, Schedules, Memory), then its chat's state as a
+/// pill, Find and ⋯ ([assistantMenu]). The tabs stay put
 /// and keep their words as they're pressed. Narrower than [narrowUnder]
 /// the tabs are a menu field ("Today ▾") and Find its icon alone.
 class AssistantHeader extends StatelessWidget {
