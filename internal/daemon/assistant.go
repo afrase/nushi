@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/afrase/nushi/internal/api"
 	"github.com/afrase/nushi/internal/features/assistant"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/schedule"
@@ -24,8 +25,9 @@ type AssistantLeaves struct {
 	// Mono is a monotonic reading since some start, which stops while a
 	// Mac sleeps: how the scheduler tells a wake (schedule.Clock).
 	Mono func() time.Duration
-	// Zone is the zone slots and day files are placed in: time.Local in
-	// beta 1.
+	// Zone is the zone slots and day files are placed in: the system's,
+	// read again on each call on the Mac and Linux (localzone), time.Local
+	// on Windows.
 	Zone func() *time.Location
 	// Ticks are the scheduler's ticks until ctx ends, once a minute: a
 	// tick's channel, when not nil, is closed once the tick is done.
@@ -43,20 +45,36 @@ type assistantParts struct {
 
 // newAssistant builds the assistant on <dir>/assistant and its scheduler
 // beside it, and gives the chats the assistant's say over its chat's
-// rolls, which must come before any prompt. It reads only the
-// assistant's state; Start starts them.
+// rolls, which must come before any prompt. The scheduler stops a run
+// through the chats and posts a missed run's notice in the assistant's
+// chat while its offers are on. It reads only the assistant's state;
+// Start starts them.
 func newAssistant(dir string, l AssistantLeaves, chatSvc *chats.Service, publish func(model.Event)) (*assistantParts, error) {
 	home := filepath.Join(dir, "assistant")
 	svc, err := assistant.New(assistant.Deps{Dir: home, DataPath: dir, Chats: assistantChats{chatSvc}, Git: homeGit{},
-		Publish: publish, Now: l.Now, Zone: l.Zone})
+		Switcher: chatSvc, Publish: publish, Now: l.Now, Zone: l.Zone})
 	if err != nil {
 		return nil, err
 	}
 	sched := schedule.New(schedule.Clock{Now: l.Now, Mono: l.Mono, Zone: l.Zone}, svc, chatSvc, svc, home, l.KeepAwake, publish)
+	sched.UseOffers(runOffers{svc, chatSvc})
+	sched.UseStopper(chatSvc)
 	svc.UseSlots(sched)
 	chatSvc.UseRolls(svc)
 	return &assistantParts{svc: svc, sched: sched}, nil
 }
+
+// serve puts the assistant's calls in sv: on and off, its agent and
+// offers, its dreams, and its schedules with their sheet.
+func (a *assistantParts) serve(sv *api.Services) {
+	sv.Assistant, sv.AssistantSettings, sv.Dreams = a.svc, a.svc, a.svc
+	sv.Schedules, sv.ScheduleSheet = a.sched, a.sched
+}
+
+// activityOn says the agents' chats_activity is offered: while the
+// assistant is on. It reads the assistant's state under its lock, which
+// no I/O holds, so any goroutine may ask.
+func (a *assistantParts) activityOn() bool { return a.svc.State().On }
 
 // start starts the assistant as the daemon starts: its chat shown in
 // the lists and a dream cut short by the last daemon's end committed,
@@ -111,6 +129,21 @@ func (c assistantChats) Start(ctx context.Context, agent, folder string) (string
 
 // Show shows the assistant's chat in every list while it is on.
 func (c assistantChats) Show(on bool) { c.ShowAssistant(on) }
+
+// runOffers are the scheduler's offers: the assistant's Offers switch,
+// and the missed-run notice the chats post in its chat.
+type runOffers struct {
+	asst  *assistant.Service
+	chats *chats.Service
+}
+
+// OffersOn says the assistant's offers are on (schedule.Offers).
+func (o runOffers) OffersOn() bool { return o.asst.OffersOn() }
+
+// AddRunOffer posts the missed-run notice of file in chatID (schedule.Offers).
+func (o runOffers) AddRunOffer(chatID, file, name, text string) error {
+	return o.chats.AddRunOffer(chatID, file, name, text)
+}
 
 // homeGit is git for the assistant's home: its own store outside the
 // home (gitstore), with none of the user's git setup.

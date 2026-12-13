@@ -187,7 +187,8 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		Skills: newSkills(known), Terms: termSvc, Trust: trustSvc, Hub: hub, Memory: memory.New(chatSvc), Restart: restarts,
 		Jira: jiraSvc, Remote: remoteSvc, Servers: srvSvc}
 	if asst != nil {
-		sv.Assistant, sv.Schedules = asst.svc, asst.sched
+		asst.serve(&sv)
+		chatTools.UseDeps(otherchats.Deps{Zone: al.Zone, ActivityOn: asst.activityOn})
 		go hub.Follow(follow, asst.svc.Follow)
 		go hub.Follow(follow, asst.sched.Follow)
 	}

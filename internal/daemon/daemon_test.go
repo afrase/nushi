@@ -289,3 +289,43 @@ func TestTheAssistantIsServed(t *testing.T) {
 		t.Errorf("schedules %v", s.Msg.GetSchedules())
 	}
 }
+
+// The assistant's beta 2 calls (API 171) are served: its agent and
+// offers, its dreams, and a schedule's sheet. While it is off each
+// answers or refuses in words of its own, never Unimplemented, which
+// is what a daemon that left one unwired would answer.
+func TestTheAssistantsBeta2IsServed(t *testing.T) {
+	d := started(t, &steps{})
+	srv := httptest.NewServer(d.Socket)
+	t.Cleanup(srv.Close)
+	c := nushiv1connect.NewNushiServiceClient(&http.Client{Transport: bearer{}}, srv.URL)
+	ctx := t.Context()
+	calls := map[string]func() error{
+		"SetAssistantAgent": func() error {
+			_, err := c.SetAssistantAgent(ctx, connect.NewRequest(&nushiv1.SetAssistantAgentRequest{Agent: "fake"}))
+			return err
+		},
+		"SetAssistantOffers": func() error {
+			_, err := c.SetAssistantOffers(ctx, connect.NewRequest(&nushiv1.SetAssistantOffersRequest{On: false}))
+			return err
+		},
+		"ListDreams": func() error {
+			_, err := c.ListDreams(ctx, connect.NewRequest(&nushiv1.ListDreamsRequest{}))
+			return err
+		},
+		"SaveSchedule": func() error {
+			_, err := c.SaveSchedule(ctx, connect.NewRequest(&nushiv1.SaveScheduleRequest{File: "plan.md", Name: "Plan",
+				When: "daily 08:30", On: true, Task: "Plan the day.", CheckOnly: true}))
+			return err
+		},
+		"StopScheduleRun": func() error {
+			_, err := c.StopScheduleRun(ctx, connect.NewRequest(&nushiv1.StopScheduleRunRequest{File: "plan.md"}))
+			return err
+		},
+	}
+	for name, call := range calls {
+		if err := call(); connect.CodeOf(err) == connect.CodeUnimplemented {
+			t.Errorf("%s isn't served: %v", name, err)
+		}
+	}
+}
