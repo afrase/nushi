@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -203,6 +204,39 @@ func TestHomeAndHistoryGone(t *testing.T) {
 	day := r.read(t, "chat/2026-12-14.md")
 	if strings.Count(day, "Plan the week with Cai.") != 1 || strings.Count(day, "Monday: Cai's review.") != 1 {
 		t.Errorf("chat/ written again: %q", day)
+	}
+}
+
+// A new home writes chat/ again from the whole of a chat longer than a
+// turn's end reads back: its first item and its last are both there.
+func TestNewHomeWritesALongChat(t *testing.T) {
+	t.Parallel()
+	r, _ := savedRig(t)
+	items := make([]model.Item, 0, maxScan+10)
+	for i := range maxScan + 10 {
+		text := "Noted."
+		switch i {
+		case 0:
+			text = "Plan the week with Cai."
+		case maxScan + 9:
+			text = "Monday: Cai's review."
+		}
+		items = append(items, model.Item{ID: fmt.Sprintf("i%d", i), Kind: model.AgentMessage, Text: text, Sent: r.clock.now()})
+	}
+	r.say(items...)
+	r.remove(t, soulFile)
+	if err := os.RemoveAll(filepath.Join(r.dir, storeDir)); err != nil {
+		t.Fatal(err)
+	}
+	r.s.Check(t.Context())
+	r.s.work.settle()
+	day := r.read(t, "chat/2026-12-14.md")
+	if !strings.Contains(day, "Plan the week with Cai.") || !strings.Contains(day, "Monday: Cai's review.") {
+		t.Errorf("chat/ written again: %d bytes, first item there %v, last %v", len(day),
+			strings.Contains(day, "Plan the week"), strings.Contains(day, "Monday:"))
+	}
+	if got := r.s.current().Written; got != fmt.Sprintf("i%d", maxScan+9) {
+		t.Errorf("Written %q", got)
 	}
 }
 

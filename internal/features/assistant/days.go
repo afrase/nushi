@@ -100,11 +100,14 @@ var errTurnGone = errors.New("its items are gone from the chat")
 // read back from the end of the chat, so a turn begun since is passed
 // over. When written isn't found within maxScan, they are the turn from
 // first to last alone, as before Written was kept; none with no first.
+// With written fromStart (a new chat, or a new home's chat/ written
+// again) the whole chat is read, however long: no item of it is in
+// chat/, and a new home's chat/ was cleared for it.
 func (s *Service) unwritten(chat, first, last, written string) ([]model.Item, error) {
 	var items []model.Item
 	started, reached, behind, firstAt, scanned := last == "", false, false, 0, 0
 	_, err := s.chats.Transcript(chat, "", func(model.Item) bool { return true }, func(it model.Item) bool {
-		if scanned++; scanned > maxScan {
+		if scanned++; scanned > maxScan && written != fromStart {
 			return false
 		}
 		if started = started || it.ID == last; !started {
@@ -129,7 +132,7 @@ func (s *Service) unwritten(chat, first, last, written string) ([]model.Item, er
 		return nil, nil
 	case !started:
 		return nil, fmt.Errorf("%w (first %s, last %s)", errTurnGone, first, last)
-	case reached, written == fromStart && scanned <= maxScan:
+	case reached, written == fromStart:
 	case firstAt > 0:
 		items = items[:firstAt]
 	case first == "":
