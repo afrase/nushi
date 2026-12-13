@@ -124,6 +124,18 @@ void main() {
       );
     });
 
+    test('one starting with "/" leaves the text but is not drawn', () {
+      // Pressed, it would run as the agent's command, not as a message.
+      expect(
+        splitOffers(
+          '$words\n<offer>Draft the reply to Mika</offer>\n'
+          '<offer>/compact the Atlas thread</offer>',
+        ),
+        _is(words, ['Draft the reply to Mika']),
+      );
+      expect(splitOffers('$words\n<offer>/clear</offer>'), _is(words));
+    });
+
     test('live: an offer line on its way is left out until it ends', () {
       for (final partial in ['<', '<off', '<offer>', '<offer>Prep no']) {
         expect(

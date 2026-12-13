@@ -40,7 +40,10 @@ bool _arriving(String line) {
 /// trailing lines that are each, trimmed, `<offer>text</offer>` (blank
 /// lines between them too) leave the text; the first [maxOffers] of them
 /// are its offers, their text as written. An offer mid-message, one in
-/// other words on its line or one escaped (`\<offer>`) stays text. While
+/// other words on its line or one escaped (`\<offer>`) stays text. One
+/// whose text starts with "/" leaves the text but isn't drawn: pressed, it
+/// would run as the agent's command (Claude's /compact), not go as the
+/// user's message. While
 /// [live], a last line that is an offer on its way is left out too, so it
 /// never flashes as text.
 SplitReply splitOffers(String text, {bool live = false}) {
@@ -64,7 +67,10 @@ SplitReply splitOffers(String text, {bool live = false}) {
   if (found.isEmpty && end == whole) return (text: text, offers: const []);
   return (
     text: lines.take(start).join('\n').trimRight(),
-    offers: found.reversed.take(maxOffers).toList(),
+    offers: found.reversed
+        .where((o) => !o.startsWith('/'))
+        .take(maxOffers)
+        .toList(),
   );
 }
 

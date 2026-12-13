@@ -118,7 +118,7 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 
 ## Offers
 
-The assistant ends most replies with up to three things it could do next, each drawn as a button under the reply; a press sends its text as your message. The switch is the home's `options.json`:
+The assistant ends most replies with up to three things it could do next, each drawn as a button under the reply; a press sends its text as your message. An offer whose text starts with "/" is left out: pressed, it would run as the agent's own command (Claude's `/compact`), not go as a message. The switch is the home's `options.json`:
 
 ```
 {"offers": true}
