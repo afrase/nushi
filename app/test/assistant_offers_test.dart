@@ -158,6 +158,25 @@ void main() {
       }
     });
 
+    test('joiners of words and emoji are drawn: ZWNJ in Persian, ZWJ '
+        'in an emoji sequence', () {
+      for (final joined in [
+        'Ask the \u{1F469}\u200D\u{1F4BB} team about the deploy',
+        'Send the \u0646\u06CC\u0645\u200C\u0641\u0627\u0635\u0644\u0647 note',
+      ]) {
+        expect(
+          splitOffers('$words\n<offer>$joined</offer>'),
+          _is(words, [joined]),
+          reason: joined,
+        );
+      }
+      // A joiner beside a character that isn't drawn is still not drawn.
+      expect(
+        splitOffers('$words\n<offer>Re\u200D\u200Bply</offer>'),
+        _is(words),
+      );
+    });
+
     test('live: an offer line on its way is left out until it ends', () {
       for (final partial in ['<', '<off', '<offer>', '<offer>Prep no']) {
         expect(

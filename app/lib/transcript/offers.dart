@@ -33,6 +33,18 @@ String? _offerOf(String line) {
   return text;
 }
 
+/// Joiners: ZWNJ (U+200C) and ZWJ (U+200D), which ordinary words (a
+/// Persian half-space, Indic scripts) and emoji sequences hold.
+final _joiners = RegExp('[\u200C\u200D]');
+
+/// Whether [offer] holds no control, bidirectional or invisible
+/// character ([plainName] would leave it as it is), joiners aside: they
+/// join what's drawn and hide nothing.
+bool _plain(String offer) {
+  final bare = offer.replaceAll(_joiners, '');
+  return plainName(bare) == bare;
+}
+
 /// Whether [line] is an offer line still arriving: `<offer>` begun and not
 /// closed, or a start of it ("<of").
 bool _arriving(String line) {
@@ -50,8 +62,8 @@ bool _arriving(String line) {
 /// whose text starts with "/" leaves the text but isn't drawn: pressed, it
 /// would run as the agent's command (Claude's /compact), not go as the
 /// user's message. Nor is one holding a control, bidirectional or
-/// invisible character ([plainName] would change it): its button could
-/// show other words than it sends. While
+/// invisible character ([plainName] would change it), joiners aside: its
+/// button could show other words than it sends. While
 /// [live], a last line that is an offer on its way is left out too, so it
 /// never flashes as text.
 SplitReply splitOffers(String text, {bool live = false}) {
@@ -76,7 +88,7 @@ SplitReply splitOffers(String text, {bool live = false}) {
   return (
     text: lines.take(start).join('\n').trimRight(),
     offers: found.reversed
-        .where((o) => !o.startsWith('/') && plainName(o) == o)
+        .where((o) => !o.startsWith('/') && _plain(o))
         .take(maxOffers)
         .toList(),
   );
