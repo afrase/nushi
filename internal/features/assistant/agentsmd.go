@@ -244,6 +244,11 @@ func (s *Service) parts(now time.Time) (Parts, error) {
 	if p.Memory, err = s.readHome(memoryFile); err != nil {
 		return p, err
 	}
+	todo, err := s.readHome(todoFile)
+	if err != nil {
+		return p, err
+	}
+	p.Open = openItems(todo)
 	chats, err := s.dayFiles(chatDir)
 	if err != nil {
 		return p, err
