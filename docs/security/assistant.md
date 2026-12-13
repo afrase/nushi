@@ -183,8 +183,9 @@ The assistant reads mail, calendars and the like through MCP servers its agent r
 
 - **Runs:** the agent's MCP check in the home (`claude mcp list` for Claude) when the MCP page lists the home's servers, without the trust card's gate. The home counts by its real path, so a link to it counts too.
 - **Limits:** no trust is written and no card shows for the home: only the user and the assistant write it, and the assistant's chat already runs what its `.mcp.json` names.
+- **Limits:** from the home, the API refuses Local scope, PiG's project scope and the switch on Claude's user and local servers: each would write the agent's own config for the home. A project server's switch writes the home's `.claude/settings.local.json`.
 - **Not covered:** a server the assistant adds to the home's `.mcp.json` starts at the next check, or in its next session, with nobody looking at it first.
-- **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/api/mcp_home.go`.
+- **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/api/mcp_home.go`, `mcp.go`.
 
 ## Other chats
 

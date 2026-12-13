@@ -74,6 +74,9 @@ func (s *server) AddMcpServer(ctx context.Context, req *connect.Request[nushiv1.
 	if err != nil {
 		return nil, err
 	}
+	if err := s.homeAddRefused(svc, m.Folder, m.Scope); err != nil {
+		return nil, refused(err)
+	}
 	return done[nushiv1.AddMcpServerResponse](svc.Add(ctx, m.Folder, m.Scope, m.Name, m.ConfigJson), refused)
 }
 
@@ -100,6 +103,9 @@ func (s *server) SetMcpServerOn(ctx context.Context, req *connect.Request[nushiv
 	svc, err := s.mcpOf(m.Agent)
 	if err != nil {
 		return nil, err
+	}
+	if err := s.homeSwitchRefused(svc, m.Folder, m.Scope); err != nil {
+		return nil, refused(err)
 	}
 	return done[nushiv1.SetMcpServerOnResponse](svc.SetOn(ctx, m.Folder, m.Scope, m.Name, m.On), refused)
 }

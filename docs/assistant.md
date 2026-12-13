@@ -96,6 +96,15 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 
 ## MCP servers
 
+Mail, calendar and the like reach the assistant through MCP servers on its agent; Nushi adds none of its own. Your own servers apply as in every chat. Settings › MCP servers with the home as its folder shows and changes them:
+
+- **This assistant only**, the default when adding from the home, puts a server in the home's `.mcp.json`, so only the assistant's chat loads it, and nothing goes into the agent's own config. On Claude these are project servers; the chat loads one without asking, and the page checks the home's servers with no trust card.
+- **Yours** (user scope) reach every chat of that agent.
+- **Not offered in the home**: Claude's Local scope and the On/Off switch on Claude's user and local servers, which write `~/.claude.json` under the home, and PiG's project scope, which counts only once PiG trusts the home. Turn one of yours off in a terminal, or remove it.
+- **Per agent**: Claude takes both kinds. PiG, Ante and Freehand: yours only in the home. Codex, OpenCode, oh-my-pi, Pi and Antigravity keep their servers in their own config, which Nushi doesn't show.
+- **Sign in** works on a home server as on any other. The sign-in's token stays in the agent's own credential store, and turning a server off doesn't sign out.
+- claude.ai connectors are not covered.
+
 ## Other chats
 
 ## Switching the agent
