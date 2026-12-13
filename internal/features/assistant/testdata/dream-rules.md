@@ -1,6 +1,6 @@
 <nushi-scheduled name="Dream"/>
 Tidy-up of your memory. Nobody is watching and nobody will reply.
-Only edit files in this folder, then end with a short report. No offers.
+Only edit files in this folder, then end with a short report.
 The user may be talking to you in another session right now, so edit
 lines in place and never rewrite a whole file.
 
@@ -26,16 +26,15 @@ In order:
    journal file.
 5. Tidy. Merge lines that say the same thing (clearer words, earliest
    date). Move details to memory/<topic>.md with one pointer line. Drop
-   lines about finished one-off work. Keep "Declined routine" lines. Aim
-   for 80 lines or fewer in MEMORY.md.
+   lines about finished one-off work. Aim for 80 lines or fewer in
+   MEMORY.md.
 
 Always:
 - Never write passwords, keys or tokens.
 - If the user asked not to keep something, do not write it, and remove it
   if it is there.
 - Leave undated lines as they are: the user wrote them.
-- Do not edit chat/, AGENTS.md, CLAUDE.md, schedules/, SOUL.md or
-  options.json.
+- Do not edit chat/, AGENTS.md, CLAUDE.md, schedules/ or SOUL.md.
 - If nothing is worth changing, change nothing.
 
 Report: counts of lines added, changed, merged, moved to topics and

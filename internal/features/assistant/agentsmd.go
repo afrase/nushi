@@ -47,30 +47,12 @@ const (
 
 // Parts are what AGENTS.md is built from: the user's SOUL.md, MEMORY.md
 // from the top, TODO.md's open items, the end of chat/ (oldest first),
-// today, the first and last days of chat/ and journal/ ("" when they
-// have none), and whether replies end with offers.
+// today, and the first and last days of chat/ and journal/ ("" when
+// they have none).
 type Parts struct {
 	Soul, Memory, Open, Tail []byte
 	Today                    time.Time
 	ChatDays, JournalDays    [2]string
-	Offers                   bool
-}
-
-// nushiPart is Nushi's instructions, without "Next steps" when replies
-// end with no offers.
-func nushiPart(offers bool) string {
-	if offers {
-		return instructions
-	}
-	start := strings.Index(instructions, "\n## Next steps\n")
-	if start < 0 {
-		return instructions
-	}
-	end := strings.Index(instructions[start+1:], "\n## ")
-	if end < 0 {
-		return instructions[:start+1]
-	}
-	return instructions[:start] + instructions[start+1+end:]
 }
 
 // The line above each quoted part, saying what its block holds. Nushi's
@@ -91,7 +73,7 @@ const (
 func Build(p Parts) []byte {
 	where := fmt.Sprintf("Today is %s (%s). %s %s", p.Today.Format(time.DateOnly), p.Today.Weekday(),
 		days(chatDir, p.ChatDays), days(journalDir, p.JournalDays))
-	room := maxAgents - len(nushiPart(p.Offers)) - len(where)
+	room := maxAgents - len(instructions) - len(where)
 	for _, h := range []string{soulHeading, memoryHeading, openHeading, tailHeading, whereHeading} {
 		room -= len("\n" + h + "\n\n" + "\n") // as written below, around each part's body
 	}
@@ -117,7 +99,7 @@ func Build(p Parts) []byte {
 	last := quote(tailLabel, tail, maxAgents, room, end)
 
 	var b strings.Builder
-	b.WriteString(nushiPart(p.Offers))
+	b.WriteString(instructions)
 	for _, part := range []struct{ heading, body string }{
 		{soulHeading, soul}, {memoryHeading, memory}, {openHeading, open}, {tailHeading, last}, {whereHeading, where},
 	} {
@@ -348,6 +330,5 @@ func (s *Service) writeAgentsLocked() error {
 	return s.writeHomeLocked(agentsFile, Build(s.parts(s.now())))
 }
 
-// Instructions is Nushi's part of AGENTS.md, as Settings shows it: in
-// beta 1, without offers.
-func (s *Service) Instructions() string { return nushiPart(false) }
+// Instructions is Nushi's part of AGENTS.md, as Settings shows it.
+func (s *Service) Instructions() string { return instructions }
