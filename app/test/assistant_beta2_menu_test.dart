@@ -176,6 +176,17 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a daemon at 170: MCP servers… stays, off, saying why', (
+    tester,
+  ) async {
+    final fake = _fake()..api = assistantBeta2Api - 1;
+    final d = await _open(tester, fake: fake, bundled: '7-2000');
+    final row = _row(tester, d, 'MCP servers…');
+    expect(row.onPick, isNull);
+    expect(row.tooltip, assistantBeta2Why);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   group('renders', () {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {

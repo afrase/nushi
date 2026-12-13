@@ -18,7 +18,7 @@ const offersOnToast = 'Offers on.';
 /// the home (kept here beside Today's card, as the column can be hidden),
 /// its agent (Settings › Assistant, where it's set), and Turn off, which
 /// asks first. [chat] is the assistant's. A daemon without beta 2's calls
-/// keeps Offers in its place, off, saying why.
+/// keeps Offers and MCP servers… in their places, off, saying why.
 List<MenuEntry> assistantMenu(
   BuildContext context,
   Daemon daemon,
@@ -56,8 +56,16 @@ List<MenuEntry> assistantMenu(
     MenuEntry(
       'MCP servers…',
       icon: Icons.hub_outlined,
-      tooltip: mcp ? '' : 'In ${agentTitle(agent)}’s own config',
-      onPick: mcp ? () => daemon.showMcp(home, agent: agent) : null,
+      // A beta 1 daemon keeps no .mcp.json out of the home's history and
+      // checks its servers through the trust gate: the page waits for 171.
+      tooltip: !daemon.hasAssistantBeta2
+          ? assistantBeta2Why
+          : mcp
+          ? ''
+          : 'In ${agentTitle(agent)}’s own config',
+      onPick: daemon.hasAssistantBeta2 && mcp
+          ? () => daemon.showMcp(home, agent: agent)
+          : null,
     ),
     MenuEntry(
       'Agent: ${chat.agentName}',
