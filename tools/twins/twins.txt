@@ -114,3 +114,9 @@ git-hardening: a git Nushi starts on its own runs with no hooks, fsmonitor, sign
   seen: internal/gitstore copies internal/git's command instead of importing it, because the user's repositories keep their own config and the assistant's store keeps none (assistant beta 1 plan, 2026-12-13)
   git: internal/git/run.go command
   gitstore: internal/gitstore/gitstore.go command
+
+keep-awake: the computer is kept awake from the call until its stop, the stop works once however often it is called, and the hold ends with the daemon, on each system
+  seen: the Mac's stop killed caffeinate on every call while Linux's and Windows's were guarded by a sync.Once (assistant beta 1 plan, 2026-12-13), and the assistant's scheduler stops a run's hold from more than one path
+  darwin: cmd/nushid/keepawake_darwin.go keepAwake
+  linux: cmd/nushid/keepawake_linux.go keepAwake
+  windows: cmd/nushid/keepawake_windows.go keepAwake

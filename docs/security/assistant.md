@@ -105,15 +105,6 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 
-### Keeping the computer awake for a run
-
-While a scheduled run or the dream works, Nushi keeps the computer from sleeping, as it does while remote access is on, so a run isn't cut off halfway. A run that never ends could keep it awake for good, which the stall rule bounds.
-
-- **Runs:** the daemon's keep-awake, once for each run: on macOS `caffeinate -i -w <daemon pid>`, which ends with the daemon.
-- **Limits:** held from the run's fire to its end, and let go while the run waits on the user and after 15 minutes with no sign of life from it; taken again when it goes on.
-- **Limits:** nothing wakes a sleeping computer: a slot it sleeps through is missed.
-- **See:** `internal/features/schedule/awake.go`.
-
 ## Home and instructions
 
 ### The assistant's home
@@ -172,3 +163,13 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreams.go`.
 
 ## Keep-awake
+
+### Keeping the computer awake for a run
+
+While a scheduled run or the dream works, Nushi keeps the computer from idle sleep, as it does while remote access is on, so a run isn't cut off halfway. A run that never ends could keep it awake for good, which the stall rule bounds.
+
+- **Runs:** the daemon's keep-awake, once for each run, the one remote access uses: on macOS `caffeinate -i -w <daemon pid>`; on Linux `systemd-inhibit --what=idle:sleep` around a `tail --pid=<daemon pid>`, whose reason still reads "Remote access is on"; on Windows `SetThreadExecutionState` on a thread of the daemon's. Each ends with the daemon.
+- **Limits:** held from the run's fire to its end, and let go while the run waits on the user and after 15 minutes with no sign of life from it; taken again when it goes on.
+- **Limits:** each hold's stop works once, however often it is called, on every system (the `keep-awake` twins).
+- **Limits:** nothing wakes a sleeping computer: a slot it sleeps through is missed. Closing the lid or choosing Sleep still sleeps.
+- **See:** `internal/features/schedule/awake.go`, `cmd/nushid/keepawake_*.go`.
