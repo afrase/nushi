@@ -84,6 +84,13 @@ Each night the assistant tidies its memory from the days of its chat: the dream.
 
 ## Memory
 
+The **Memory** page shows what the assistant keeps.
+
+1. Open the **Assistant** place and click **Memory**.
+2. On the left are its files: `MEMORY.md` with its line count, each topic in `memory/`, **journal** with its day count (a click shows the newest day), and `SOUL.md`. Click one to read it on the right; **Open in Files** opens it to edit, and **Open home in Files** the whole home.
+
+In a narrow window the files are a menu over the file.
+
 ## Offers
 
 ## MCP servers
