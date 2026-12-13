@@ -168,6 +168,8 @@ class _OfferRowState extends State<OfferRow> {
               PillButton(
                 key: ValueKey(offer),
                 label: offer,
+                // Read whole before it's sent, on the phone too.
+                lines: 3,
                 done:
                     _pressed.contains(offer) ||
                     offerSent(widget.chat, widget.item, offer),

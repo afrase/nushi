@@ -1,5 +1,6 @@
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -307,6 +308,28 @@ void main() {
       await endPhone(tester, phone);
     });
   }
+
+  testWidgets('a long offer wraps on the phone at 375, read whole before '
+      "it's sent", (tester) async {
+    const long =
+        'Draft the follow-up to Dana about moving the Atlas review '
+        'to Friday morning';
+    final fake = FakeDaemon([chat('c', 'claude', 'Prune the roses')])
+      ..morningWithOffers(offers: [long, prepOffer]);
+    final phone = await startPhone(tester, fake, size: const Size(375, 667));
+    phone.opening.value = assistantChatId;
+    await tester.pumpAndSettle();
+    final words = tester.renderObject<RenderParagraph>(
+      find.descendant(of: _pill(long), matching: find.byType(RichText)),
+    );
+    expect(words.didExceedMaxLines, isFalse);
+    expect(
+      tester.getSize(_pill(long)).height,
+      greaterThan(tester.getSize(_pill(prepOffer)).height),
+    );
+    expectTextInside(tester, 375);
+    await endPhone(tester, phone);
+  });
 
   // The reply and its pills on their own, one pressed, on the theme's fill.
   testWidgets('golden of a reply with its offers, both themes', (tester) async {

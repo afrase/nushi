@@ -17,6 +17,7 @@ class PillButton extends StatelessWidget {
     this.small = false,
     this.on = false,
     this.done,
+    this.lines = 1,
   });
 
   final String label;
@@ -35,6 +36,11 @@ class PillButton extends StatelessWidget {
   /// wide either way and nothing beside it moves as it's pressed. Null
   /// for any other pill. It takes no [icon].
   final bool? done;
+
+  /// The most lines its label wraps to before it is cut (an offer's
+  /// words, read whole before they're sent); past one, the pill grows
+  /// from its height to hold them.
+  final int lines;
 
   /// The composer's row's height: its pills, pickers and round buttons.
   static const height = 32.0;
@@ -69,9 +75,14 @@ class PillButton extends StatelessWidget {
       tooltip: tooltip,
       ownBusy: true,
       builder: (context, look) {
+        final tall = small ? smallHeight : height;
         final box = Container(
-          height: small ? smallHeight : height,
-          padding: EdgeInsets.symmetric(horizontal: pad + lent),
+          height: lines > 1 ? null : tall,
+          constraints: lines > 1 ? BoxConstraints(minHeight: tall) : null,
+          padding: EdgeInsets.symmetric(
+            horizontal: pad + lent,
+            vertical: lines > 1 ? 6 : 0,
+          ),
           decoration: BoxDecoration(
             color: finished ? fill : _over(t, look, fill),
             borderRadius: round,
@@ -94,7 +105,7 @@ class PillButton extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    maxLines: 1,
+                    maxLines: lines,
                     overflow: TextOverflow.ellipsis,
                     style: theme.ui(
                       fg,
