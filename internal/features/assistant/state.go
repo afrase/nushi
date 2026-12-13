@@ -1,0 +1,107 @@
+package assistant
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"maps"
+	"os"
+
+	"github.com/afrase/nushi/internal/atomicfile"
+)
+
+// state is assistant.json, beside the home: the assistant's own kept
+// state, written only by this package (ADR 0027, one writer a file) and
+// read only by the daemon. Every field beta 1 needs is here, the dream's
+// too (dream.go), so the file's shape changes in one place.
+type state struct {
+	// On says the assistant is turned on.
+	On bool `json:"on"`
+	// Chat is the assistant's one chat, kept while it is off so Turn on
+	// takes it up again.
+	Chat string `json:"chat,omitempty"`
+	// Agent is the agent kind the chat runs on: fixed once the chat is
+	// made, until the agent switch (beta 2).
+	Agent string `json:"agent,omitempty"`
+	// DataPath is the data folder the home was made in: one that differs
+	// at a start is a copied data folder (beta 2 says so).
+	DataPath string `json:"dataPath,omitempty"`
+	// RollPending says why the chat's next roll is due ("soul",
+	// "context", "dream"); "" when none is.
+	RollPending string `json:"rollPending,omitempty"`
+	// SoulHash is SOUL.md's hash as last seen ("sha256:<hex>", "" for a
+	// missing file): a change marks a roll.
+	SoulHash string `json:"soulHash,omitempty"`
+	// DreamInProgress says a dream started and hasn't ended: found set at
+	// a start, the daemon ended mid-dream.
+	DreamInProgress bool `json:"dreamInProgress,omitempty"`
+	// Dreamed is, by day file (its path in the home, "chat/2026-12-13.md"),
+	// how many of its bytes the dream has taken.
+	Dreamed map[string]int64 `json:"dreamed,omitempty"`
+}
+
+// clone is st with its own copy of Dreamed.
+func (st state) clone() state {
+	st.Dreamed = maps.Clone(st.Dreamed)
+	return st
+}
+
+// readState reads assistant.json at path. A missing file is the zero
+// state (never turned on). One that doesn't parse is set aside and read
+// as the zero state, so the daemon starts; the log says so.
+func readState(path string) (state, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // the assistant's own state file, beside its home
+	if errors.Is(err, fs.ErrNotExist) {
+		return state{}, nil
+	}
+	if err != nil {
+		return state{}, fmt.Errorf("reading the assistant's state: %w", err)
+	}
+	var st state
+	if err := json.Unmarshal(data, &st); err != nil {
+		if _, err := atomicfile.SetAside(path, err); err != nil {
+			return state{}, err
+		}
+		slog.Warn("the assistant's state didn't read; it starts turned off")
+		return state{}, nil
+	}
+	return st, nil
+}
+
+// writeState writes st to path whole.
+func writeState(path string, st state) error {
+	data, _ := json.MarshalIndent(st, "", "  ") // plain fields: it can't fail
+	if err := atomicfile.Replace(path, append(data, '\n'), 0o600); err != nil {
+		return fmt.Errorf("writing the assistant's state: %w", err)
+	}
+	return nil
+}
+
+// update changes the state with fn and writes it, under saveMu (a
+// writer-only lock, held across the write so two changes land in order;
+// taken after the home lock, never inside mu). The memory copy changes
+// only once the file is written.
+func (s *Service) update(fn func(*state)) error {
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
+	s.mu.Lock()
+	next := s.st.clone()
+	s.mu.Unlock()
+	fn(&next)
+	if err := writeState(s.path(stateFile), next); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.st = next
+	s.mu.Unlock()
+	return nil
+}
+
+// current is a copy of the state.
+func (s *Service) current() state {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.clone()
+}

@@ -1,0 +1,277 @@
+package assistant
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/afrase/nushi/internal/atomicfile"
+	"github.com/afrase/nushi/internal/regularfile"
+)
+
+// The assistant's folder under the data folder (ADR 0168): its state
+// files, its git store and its home.
+const (
+	stateFile  = "assistant.json"
+	storeDir   = "history.git"
+	homeDir    = "home"
+	schedules  = "schedules"
+	dreamFile  = "dream.md"
+	chatDir    = "chat"
+	journalDir = "journal"
+)
+
+// The home's files Nushi reads and writes by name.
+const (
+	agentsFile = "AGENTS.md"
+	soulFile   = "SOUL.md"
+	memoryFile = "MEMORY.md"
+	todoFile   = "TODO.md"
+)
+
+// maxHomeFile is the most of one home file Nushi reads: far more than
+// any part of AGENTS.md takes, and a schedule is a few lines.
+const maxHomeFile = 4 << 20
+
+// excluded are the home's files the git store never commits: the ones
+// Nushi makes again whenever it likes, for the agent alone.
+var excluded = []string{"/" + agentsFile, "/CLAUDE.md", "/.claude/"}
+
+// starter is a starter file of the home: its path there and what Turn on
+// writes when it is missing.
+type starter struct{ name, text string }
+
+// defaultDream is the default dream file: nightly at 03:00, no rules of
+// the user's.
+const defaultDream = "name: Dream\nwhen: daily 03:00\non: true\n---\n"
+
+// starters are the home's starter files, but SOUL.md, which takes the
+// sheet's About you. Claude's auto memory is off in the home through its
+// folder settings, so there is one memory, the home's; CLAUDE.md points
+// Claude at AGENTS.md, which it doesn't read by itself.
+var starters = []starter{
+	{memoryFile, "# Memory\n\n"},
+	{todoFile, "# To do\n\n## Done\n"},
+	{path.Join(schedules, dreamFile), defaultDream},
+	{"CLAUDE.md", "@AGENTS.md\n"},
+	{".claude/settings.json", "{\"autoMemoryEnabled\": false}\n"},
+}
+
+// homeFolders are the home's empty folders at Turn on.
+var homeFolders = []string{"memory", journalDir, chatDir, "todo", schedules, ".claude"}
+
+// soulText is SOUL.md as Turn on writes it, from the sheet's About you.
+func soulText(about string) string {
+	about = strings.TrimSpace(about)
+	if about == "" {
+		return "# About me\n"
+	}
+	return "# About me\n\n" + about + "\n"
+}
+
+// soulHash is SOUL.md's hash, "sha256:<hex>", or "" when it is missing
+// or can't be read.
+func (s *Service) soulHash() string {
+	data, err := s.readHome(soulFile)
+	if err != nil || data == nil {
+		return ""
+	}
+	return fmt.Sprintf("sha256:%x", sha256.Sum256(data))
+}
+
+// path is name in the assistant's folder.
+func (s *Service) path(name string) string { return filepath.Join(s.dir, name) }
+
+// homePath is the home folder.
+func (s *Service) homePath() string { return s.path(homeDir) }
+
+// writeStarters makes the home and writes each starter file that is
+// missing, SOUL.md with about; a file there already is left as it is.
+// Under the home lock.
+func (s *Service) writeStartersLocked(about string) error {
+	if err := os.MkdirAll(s.homePath(), 0o700); err != nil {
+		return fmt.Errorf("making the assistant's home: %w", err)
+	}
+	root, err := os.OpenRoot(s.homePath())
+	if err != nil {
+		return fmt.Errorf("opening the assistant's home: %w", err)
+	}
+	defer root.Close() //nolint:errcheck // folders and renames only
+	for _, dir := range homeFolders {
+		if err := root.MkdirAll(dir, 0o700); err != nil {
+			return fmt.Errorf("making the home's %s: %w", dir, err)
+		}
+	}
+	for _, f := range append([]starter{{soulFile, soulText(about)}}, starters...) {
+		if _, err := root.Lstat(f.name); err == nil || !errors.Is(err, fs.ErrNotExist) {
+			continue // there already, whatever it is: never replaced
+		}
+		if err := atomicfile.ReplaceIn(root, f.name, []byte(f.text), 0o600); err != nil {
+			return fmt.Errorf("writing the home's %s: %w", f.name, err)
+		}
+	}
+	return nil
+}
+
+// readHome is the home's file name, at most maxHomeFile of it; nil with
+// no error for a missing file. A link that leads out of the home is
+// refused.
+func (s *Service) readHome(name string) ([]byte, error) {
+	root, err := os.OpenRoot(s.homePath())
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close() //nolint:errcheck // read-only
+	data, err := regularfile.ReadIn(root, name, maxHomeFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return data, err
+}
+
+// writeHome writes the home's file name whole. Under the home lock.
+func (s *Service) writeHomeLocked(name string, data []byte) error {
+	root, err := os.OpenRoot(s.homePath())
+	if err != nil {
+		return err
+	}
+	defer root.Close() //nolint:errcheck // the write's error is returned
+	if err := root.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		return err
+	}
+	return atomicfile.ReplaceIn(root, name, data, 0o600)
+}
+
+// historyLocked is the home's git store, opened the first time it is
+// needed (the store's Open finishes a store a crash left half made, and
+// clears a stale lock). Under the home lock, which covers every call of
+// the store.
+func (s *Service) historyLocked(ctx context.Context) (History, error) {
+	if s.history != nil {
+		return s.history, nil
+	}
+	h, err := s.git.Open(ctx, s.path(storeDir), s.homePath(), excluded)
+	if err != nil {
+		return nil, fmt.Errorf("opening the assistant's history: %w", err)
+	}
+	s.history = h
+	return h, nil
+}
+
+// commitLocked commits the home as it stands with msg. Under the home
+// lock.
+func (s *Service) commitLocked(ctx context.Context, msg string) error {
+	h, err := s.historyLocked(ctx)
+	if err != nil {
+		return err
+	}
+	_, _, err = h.Commit(ctx, msg)
+	return err
+}
+
+// The home as the scheduler (internal/features/schedule) reads and
+// writes it.
+
+// Active is the assistant's chat, and whether the assistant is on.
+func (s *Service) Active() (chatID string, ok bool) {
+	st := s.current()
+	return st.Chat, st.On
+}
+
+// Schedules are the files of the home's schedules/ folder by name (only
+// .md files, and only regular ones; a file too large to be one is left
+// out).
+func (s *Service) Schedules() (map[string][]byte, error) {
+	root, err := os.OpenRoot(s.homePath())
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close() //nolint:errcheck // read-only
+	entries, err := fs.ReadDir(root.FS(), schedules)
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string][]byte{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{}
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		data, err := regularfile.ReadIn(root, path.Join(schedules, e.Name()), maxHomeFile)
+		if errors.Is(err, regularfile.ErrTooLarge) || errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		files[e.Name()] = data
+	}
+	return files, nil
+}
+
+// scheduleName is file's path in the home, or an error for a name that
+// isn't a plain file name.
+func scheduleName(file string) (string, error) {
+	if file == "" || file == "." || file == ".." || file != filepath.Base(file) || strings.ContainsAny(file, `/\`) {
+		return "", fmt.Errorf("%q is not a schedule's file name", file)
+	}
+	return path.Join(schedules, file), nil
+}
+
+// Write writes the schedule file named file whole, under the home lock.
+func (s *Service) Write(file string, data []byte) error {
+	name, err := scheduleName(file)
+	if err != nil {
+		return err
+	}
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	return s.writeHomeLocked(name, data)
+}
+
+// Remove removes the schedule file named file, under the home lock; one
+// already gone is no error.
+func (s *Service) Remove(file string) error {
+	name, err := scheduleName(file)
+	if err != nil {
+		return err
+	}
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	root, err := os.OpenRoot(s.homePath())
+	if err != nil {
+		return err
+	}
+	defer root.Close() //nolint:errcheck // the remove's error is returned
+	if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Before commits the home as "Before <name>", ahead of a run of the
+// schedule called name, so what the run changes can be told apart.
+func (s *Service) Before(ctx context.Context, name string) error {
+	return s.commit(ctx, "Before "+name)
+}
+
+// Changed commits the home as "Schedules changed": the scheduler found a
+// schedule file added, changed or removed.
+func (s *Service) Changed(ctx context.Context) error {
+	return s.commit(ctx, "Schedules changed")
+}
+
+// commit commits the home with msg under the home lock.
+func (s *Service) commit(ctx context.Context, msg string) error {
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	return s.commitLocked(ctx, msg)
+}

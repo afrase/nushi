@@ -1,0 +1,200 @@
+package assistant
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// fakeChats is the chats: it records what was asked of it, and its
+// transcript is items, oldest first.
+type fakeChats struct {
+	mu       sync.Mutex
+	started  []string // agent and folder, joined by a space
+	stopped  []string
+	slept    []string
+	rolled   []string
+	shown    []bool
+	items    []model.Item
+	read     int // Transcript calls
+	nextID   string
+	startErr error
+	rollFn   func(chatID string) error
+}
+
+func (f *fakeChats) Start(_ context.Context, agent, folder string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.startErr != nil {
+		return "", f.startErr
+	}
+	f.started = append(f.started, agent+" "+folder)
+	return f.nextID, nil
+}
+
+func (f *fakeChats) Transcript(_, before string, want, yield func(model.Item) bool) (model.ChatRecord, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.read++
+	end := len(f.items)
+	if before != "" {
+		end = max(0, slices.IndexFunc(f.items, func(it model.Item) bool { return it.ID == before }))
+	}
+	for _, it := range slices.Backward(f.items[:end]) {
+		if want(it) && !yield(it) {
+			break
+		}
+	}
+	return model.ChatRecord{Assistant: true}, nil
+}
+
+func (f *fakeChats) Roll(_ context.Context, chatID string) error {
+	f.mu.Lock()
+	f.rolled = append(f.rolled, chatID)
+	fn := f.rollFn
+	f.mu.Unlock()
+	if fn != nil {
+		return fn(chatID)
+	}
+	return nil
+}
+
+func (f *fakeChats) Stop(_ context.Context, chatID string, _ bool) (*model.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stopped = append(f.stopped, chatID)
+	return nil, nil //nolint:nilnil // as chats' Stop with nothing taken back
+}
+
+func (f *fakeChats) Sleep(chatID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.slept = append(f.slept, chatID)
+	return nil
+}
+
+func (f *fakeChats) Show(on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shown = append(f.shown, on)
+}
+
+func (f *fakeChats) RunHidden(context.Context, string, string, func()) (string, error) {
+	return "", errors.ErrUnsupported
+}
+
+// fakeGit is git: missing when gone, and a store that records its
+// commits' messages.
+type fakeGit struct {
+	mu      sync.Mutex
+	gone    error
+	opened  []string // the stores' folders
+	exclude []string
+	commits []string
+}
+
+func (g *fakeGit) Available(context.Context) error { return g.gone }
+
+func (g *fakeGit) Open(_ context.Context, gitDir, _ string, exclude []string) (History, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.opened, g.exclude = append(g.opened, gitDir), exclude
+	return g, nil
+}
+
+func (g *fakeGit) Commit(_ context.Context, msg string) (string, bool, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.commits = append(g.commits, msg)
+	return "c1", true, nil
+}
+
+func (g *fakeGit) messages() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.commits)
+}
+
+// fakeSlots is the scheduler: it counts Turn on and off.
+type fakeSlots struct {
+	mu      sync.Mutex
+	on, off int
+}
+
+func (f *fakeSlots) TurnedOn() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.on++
+	return nil
+}
+
+func (f *fakeSlots) TurnedOff() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.off++
+}
+
+// clock is a fake wall clock a test moves.
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+// zone is the fixed zone the tests' dates are read in.
+var zone = time.FixedZone("Test", 9*3600)
+
+// rig is a service on fakes in a temp folder, with what it published.
+type rig struct {
+	s      *Service
+	dir    string
+	chats  *fakeChats
+	git    *fakeGit
+	slots  *fakeSlots
+	clock  *clock
+	mu     sync.Mutex
+	events []model.Event
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	r := &rig{dir: filepath.Join(t.TempDir(), "assistant"), chats: &fakeChats{nextID: "chat-a1"}, git: &fakeGit{}, slots: &fakeSlots{},
+		clock: &clock{t: time.Date(2026, 12, 14, 9, 0, 0, 0, zone)}}
+	r.open(t)
+	return r
+}
+
+// open makes the rig's service again on its folder, as a daemon start
+// does.
+func (r *rig) open(t *testing.T) {
+	t.Helper()
+	s, err := New(Deps{Dir: r.dir, DataPath: "/data", Chats: r.chats, Git: r.git, Now: r.clock.now,
+		Zone:    func() *time.Location { return zone },
+		Publish: func(e model.Event) { r.mu.Lock(); r.events = append(r.events, e); r.mu.Unlock() }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.UseSlots(r.slots)
+	r.s = s
+}
+
+// on turns the assistant on, failing the test on an error.
+func (r *rig) on(t *testing.T, about string) model.Assistant {
+	t.Helper()
+	a, err := r.s.Set(t.Context(), true, "claude", about)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}

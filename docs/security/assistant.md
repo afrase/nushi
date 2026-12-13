@@ -56,6 +56,19 @@ The scheduler sends a schedule's text to the assistant's chat as the user, with 
 
 ## Home and instructions
 
+### The assistant's home
+
+Turning the assistant on makes a folder Nushi keeps for it, which its chat works in, and starts its chat there. The home holds what the user and the agent write about the user in plain text, readable by anything that runs as the user.
+
+- **Writes:** nothing under `<data>/assistant/` until the first Turn on; then `assistant.json` (on, the chat, its agent, the data folder's path, a pending roll and why, `SOUL.md`'s hash, the dream's progress), atomically, read by the daemon only.
+- **Writes:** at Turn on, the home `<data>/assistant/home` and each of its starter files that is missing, never one that is there: `SOUL.md` (the sheet's About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `CLAUDE.md` (one line, `@AGENTS.md`), `.claude/settings.json` (`{"autoMemoryEnabled": false}`, so Claude keeps no memory of its own for the home), and the empty `memory/`, `journal/`, `chat/` and `todo/`. These are the home's own files: nothing goes into any agent's own config.
+- **Writes:** for the scheduler, a schedule file in `schedules/` by its plain name, or removes one; a name with a path in it is refused.
+- **Reads:** for the scheduler, the `.md` files of `schedules/`, regular files only and at most 4 MiB each; a link that leads out of the home is refused (`os.Root`).
+- **Runs:** git on the home's store (Git store, above) for "Start" at each Turn on, "Before <name>" before each run and "Schedules changed".
+- **Limits:** Turn off stops a running turn and the scheduler, hides the chat and lets its agent sleep. The home, its chat and its state stay, for the next Turn on, which takes up the same chat on the same agent.
+- **Not covered:** the home's files are as private as the data folder; nothing in them is masked or encrypted.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/home.go`, `assistant.go`.
+
 ## The dream
 
 ## Keep-awake
