@@ -1,4 +1,5 @@
 import 'package:nushi/assistant/assistant_header.dart';
+import 'package:nushi/assistant/assistant_schedules.dart';
 import 'package:nushi/assistant/today_column.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_area.dart';
@@ -39,7 +40,7 @@ class AssistantArea extends StatelessWidget {
       scene: page,
       page: switch (page) {
         AssistantPage.today => null,
-        AssistantPage.schedules => const SizedBox.expand(),
+        AssistantPage.schedules => AssistantSchedules(daemon: daemon),
       },
       column: switch (page) {
         AssistantPage.today => TodayColumn(daemon: daemon),

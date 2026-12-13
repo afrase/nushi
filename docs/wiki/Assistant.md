@@ -37,6 +37,20 @@ The assistant's chat is never forked, renamed, pinned, archived, rewound or dele
 
 ## Schedules
 
+A schedule is a prompt the assistant runs on its own at set times: every weekday morning, every Friday afternoon, once next Tuesday. Ask for one in the chat ("every weekday morning, sometime between 8 and 10, check my mail and offer to prep me") and the assistant writes it as a file in its home's `schedules/` folder.
+
+1. Open the **Assistant** place and click **Schedules**.
+2. Each row shows the schedule's name, **When** it runs in words, its **Last run**, its **Next run**, an **On** switch and **Run now**.
+3. Click a row to open its file in the Files pane, where you can edit it.
+
+- **On** turns a schedule off or on. Turning one on never runs a time that already passed today.
+- **Run now** runs it at once. While a run goes, the button stays where it is, greyed with a spinner on it, and **Last run** says **Running 4 min**, or **Waiting for you** when it needs an answer in the chat.
+- A run that finds nothing to say stays quiet: nothing shows in the chat, and **Last run** says **stayed quiet**.
+- A schedule that couldn't run on time doesn't run late by itself. **Last run** says why, for example **Missed 09:00: the Mac was asleep**, and **Run now** beside it runs it. A schedule whose file has a `late: run` line instead runs once at the first chance after; its row says **Runs late if missed**. Ask the assistant to "run it even if I open the laptop late" to get that.
+- A file that doesn't read shows its error in red in place of **When**, and its switch and **Run now** stay off until it's fixed.
+
+To change a schedule, ask the assistant, or edit its file.
+
 ## The dream
 
 ## On the phone

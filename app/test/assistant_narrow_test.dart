@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/assistant_header.dart';
 import 'package:nushi/assistant/today_column.dart';
 import 'package:nushi/chats/chat_view.dart';
 import 'package:nushi/controls/plain_tabs.dart';
@@ -49,7 +50,12 @@ void main() {
     await tester.tap(find.text('Schedules').last);
     await tester.pumpAndSettle();
     expect(d.place, const AssistantPlace(AssistantPage.schedules));
-    expect(tester.getRect(find.text('Schedules')).topLeft, at.topLeft);
+    // The page's own title says it too; the field is in the header.
+    final shown = find.descendant(
+      of: find.byType(AssistantHeader),
+      matching: find.text('Schedules'),
+    );
+    expect(tester.getRect(shown).topLeft, at.topLeft);
     // Find's icon opens the find bar, on Today.
     await tester.tap(find.byIcon(Icons.search));
     await tester.pumpAndSettle();

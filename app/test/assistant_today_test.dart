@@ -72,7 +72,13 @@ void main() {
 
   testWidgets('its tabs go between its pages and stay put', (tester) async {
     final d = await _open(tester);
-    Rect at(String tab) => tester.getRect(find.text(tab));
+    // In the header: the Schedules page has its own title.
+    Rect at(String tab) => tester.getRect(
+      find.descendant(
+        of: find.byType(AssistantHeader),
+        matching: find.text(tab),
+      ),
+    );
     final today = at('Today');
     final schedules = at('Schedules');
     await tester.tap(find.text('Schedules'));
