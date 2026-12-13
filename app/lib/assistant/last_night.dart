@@ -93,7 +93,9 @@ PanelWidget lastNight(Daemon daemon) {
   final report = dream.running == null ? dream.last?.report.trim() ?? '' : '';
   // Beta 2's dream runs: the newest one's counts and warnings, and the
   // way to its lines and Undo, once the run has ended.
-  final run = dream.running == null ? daemon.dreams.value?.last : null;
+  final run = dream.running == null
+      ? runOfLast(daemon.dreams.value?.last, dream.last)
+      : null;
   return PanelWidget(
     title: title,
     rows: [
@@ -107,6 +109,17 @@ PanelWidget lastNight(Daemon daemon) {
       if (run != null) (null, _ToMemory(daemon: daemon)),
     ],
   );
+}
+
+/// [run], the newest dream run kept, when it is the dream row's [last]
+/// run's own: its last turn ended once that run had started. A night
+/// with nothing to dream, or one that failed before changing anything,
+/// keeps no run, so the one before it would show as its; null then.
+DreamRow? runOfLast(DreamRow? run, ScheduleRunRow? last) {
+  final ran = run?.ended ?? run?.started;
+  final began = last?.started ?? last?.due;
+  if (ran == null || began == null) return null;
+  return ran.isBefore(began) ? null : run;
 }
 
 /// A run warning's ink: new rules are news, the rest want a look.

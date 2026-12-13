@@ -68,8 +68,24 @@ extension U2Fakes on FakeDaemon {
 
   /// Sets ListDreams' answer to [runs], newest first, Undo's next being
   /// [next] (the newest in place with changes when null).
+  /// The dream's schedule row, when there is one, has the newest run as
+  /// its last, as the daemon's would.
   void dreamsAre(List<Dream> runs, {String? next}) {
     dreams = runs;
+    if (runs.firstOrNull case final newest?) {
+      schedules = [
+        for (final s in schedules)
+          if (s.dream)
+            s.deepCopy()
+              ..last = (s.last.deepCopy()
+                ..due = newest.started
+                ..started = newest.started
+                ..ended = newest.ended
+                ..outcome = 'done')
+          else
+            s,
+      ];
+    }
     nextDream =
         next ??
         runs

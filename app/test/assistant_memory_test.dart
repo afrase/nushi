@@ -466,6 +466,51 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
+    for (final (outcome, said) in [
+      ('nothing', 'nothing to dream.'),
+      ('failed', 'Failed: the agent ended'),
+    ]) {
+      testWidgets('a later night that kept no run ($outcome) shows not the '
+          "run before's counts, warnings or link", (tester) async {
+        final fake = _fake(runs: [lastNightRun(removed: 20), quietRun()]);
+        // The run is a day old; the dream's own last run is this
+        // morning's, which kept none.
+        fake.dreams = [
+          for (final r in fake.dreams)
+            r.deepCopy()
+              ..started -= const Duration(days: 1).inMilliseconds
+              ..ended -= const Duration(days: 1).inMilliseconds,
+        ];
+        final d = await _open(
+          tester,
+          fake: fake,
+          at: const AssistantPlace(AssistantPage.today),
+        );
+        final dream = fake.schedules.firstWhere((s) => s.dream);
+        fake.schedules = [
+          for (final s in fake.schedules)
+            if (s == dream)
+              s.deepCopy()
+                ..last = (s.last.deepCopy()
+                  ..outcome = outcome
+                  ..note = outcome == 'failed' ? 'the agent ended' : ''
+                  ..report = '')
+            else
+              s,
+        ];
+        await d.fetchSchedules();
+        await tester.pumpAndSettle();
+        expect(inColumn(find.textContaining(said)), findsOne);
+        expect(inColumn(find.text('2 added, 20 removed')), findsNothing);
+        expect(
+          inColumn(find.text("Last night's dream removed 20 of 44 lines.")),
+          findsNothing,
+        );
+        expect(find.text('See or undo in Memory'), findsNothing);
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+
     testWidgets('no dream run: no counts and no link', (tester) async {
       final d = await _open(
         tester,
