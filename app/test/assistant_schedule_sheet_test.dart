@@ -3,6 +3,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant_schedules.dart';
 import 'package:nushi/assistant/dream_sheet_parts.dart';
+import 'package:nushi/assistant/schedule_form.dart';
 import 'package:nushi/assistant/schedule_sheet.dart';
 import 'package:nushi/assistant/schedule_stop.dart';
 import 'package:nushi/assistant/schedule_text.dart';
@@ -352,6 +353,127 @@ void main() {
     expect(_saveOn(tester), isNotNull);
     await closeView(tester, d);
   }, variant: onMac);
+
+  group('a file changed while its sheet is open', () {
+    /// The agent rewrites friday-wrap-up.md's task, its header as it was.
+    void agentEdits(FakeDaemon fake) => fake.writeSchedule(
+      'friday-wrap-up.md',
+      name: 'Friday wrap-up',
+      when: 'fri 16:00',
+      on: false,
+      task: 'Sum up the week, and also check the forum.',
+    );
+
+    List<SaveScheduleRequest> written(FakeDaemon fake) =>
+        fake.asked<SaveScheduleRequest>().where((r) => !r.checkOnly).toList();
+
+    testWidgets('Save writes nothing over it: it says so and shows its '
+        'new text; a Save after goes', (tester) async {
+      final fake = _fake();
+      final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+      await tester.enterText(_field('schedule-name'), 'Week in review');
+      await tester.pump();
+      agentEdits(fake);
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(written(fake), isEmpty);
+      expect(_inSheet(find.text(changedSinceRead)), findsOne);
+      expect(
+        _text(tester, 'schedule-task'),
+        'Sum up the week, and also check the forum.',
+      );
+      expect(_text(tester, 'schedule-name'), 'Friday wrap-up');
+      await tester.enterText(_field('schedule-name'), 'Week in review');
+      await tester.pump();
+      expect(_inSheet(find.text(changedSinceRead)), findsNothing);
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(
+        (written(fake).single.name, written(fake).single.task),
+        ('Week in review', 'Sum up the week, and also check the forum.'),
+      );
+      expect(_inSheet(find.text('Saved')), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('Run late if missed writes nothing over it either', (
+      tester,
+    ) async {
+      final fake = _fake();
+      final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+      agentEdits(fake);
+      await tester.tap(_inSheet(find.byType(Toggle)).last);
+      await tester.pumpAndSettle();
+      expect(written(fake), isEmpty);
+      expect(_inSheet(find.text(changedSinceRead)), findsOne);
+      expect(
+        _text(tester, 'schedule-task'),
+        'Sum up the week, and also check the forum.',
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    for (final b in renderThemes) {
+      for (final width in [1700.0, 720.0]) {
+        final w = width.toInt();
+        renderTest('Save refused, $w wide, ${b.name}', (tester) async {
+          final fake = _fake();
+          final d = await _open(
+            tester,
+            fake: fake,
+            size: Size(width, 900),
+            brightness: b,
+            open: 'Friday wrap-up',
+          );
+          await tester.enterText(_field('schedule-name'), 'Week in review');
+          await tester.pump();
+          agentEdits(fake);
+          await tester.tap(_save);
+          await tester.pumpAndSettle();
+          expectTextInside(tester, width);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'schedule_sheet_changed_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+      }
+    }
+
+    testWidgets("the sheet's own saves, and On, are no change to it", (
+      tester,
+    ) async {
+      final fake = _fake();
+      final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+      for (final t in ['Sum up the week.', 'Sum up the week in a line.']) {
+        await tester.enterText(_field('schedule-task'), t);
+        await tester.pump();
+        await tester.tap(_save);
+        await tester.pumpAndSettle();
+        expect(written(fake).last.task, t);
+      }
+      await tester.tap(_inSheet(find.byType(Toggle)).last);
+      await tester.pumpAndSettle();
+      expect(written(fake).last.late, isTrue);
+      // On writes its line of the file, as the daemon's switch does.
+      await tester.enterText(_field('schedule-name'), 'Week in review');
+      await tester.pump();
+      fake.writeSchedule(
+        'friday-wrap-up.md',
+        name: 'Friday wrap-up',
+        when: 'fri 16:00',
+        on: true,
+        late: true,
+        task: 'Sum up the week in a line.',
+      );
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(written(fake).last.name, 'Week in review');
+      expect(_inSheet(find.text(changedSinceRead)), findsNothing);
+      await closeView(tester, d);
+    }, variant: onMac);
+  });
 
   testWidgets('a refused save shows the daemon’s words under Save', (
     tester,

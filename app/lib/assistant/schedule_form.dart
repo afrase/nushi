@@ -6,11 +6,16 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show GetFileRequest;
 
+/// What Save says when the file changed since the sheet read it.
+const changedSinceRead =
+    'The file changed since you opened it. Its new text is shown.';
+
 /// What a schedule's sheet edits (ADR 0168): its fields, filled from the
 /// schedule's row and its file, which it reads again as the row changes
 /// unless the fields hold edits; the daemon's reading of the when as
-/// typed; and Save, which writes them. On and Run late if missed aren't
-/// fields: the sheet's switches act at once, as the row's does.
+/// typed; and Save, which writes them only over the file as it was read.
+/// On and Run late if missed aren't fields: the sheet's switches act at
+/// once, as the row's does.
 class ScheduleForm extends ChangeNotifier {
   new(this.daemon, this.file) {
     daemon.schedules.addListener(_rowChanged);
@@ -37,6 +42,10 @@ class ScheduleForm extends ChangeNotifier {
   /// it doesn't read.
   ScheduleSaid? whenSaid;
   var _checkedWhen = '';
+
+  /// What the file said of the fields a write puts, as the sheet last
+  /// read or wrote it; null while unread, or when it didn't read.
+  (String, String, bool, String)? _said;
 
   /// Saved, and nothing edited since; why the last Save was refused.
   bool saved = false;
@@ -116,26 +125,40 @@ class ScheduleForm extends ChangeNotifier {
     _read(r).ignore();
   }
 
-  /// Reads [r]'s file and fills the fields from it: a file that reads
-  /// from its row and its task, one that doesn't from what it holds.
+  /// Reads [r]'s file and fills the fields from it.
   Future<void> _read(ScheduleRow r) async {
     final asked = ++_reads;
-    final path = 'schedules/${r.file}';
-    var text = '';
-    var error = '';
+    final got = await _fetch(r.file);
+    if (_gone || asked != _reads) return;
+    _fill(r, got, keep: dirty);
+  }
+
+  /// The file's text, or why it can't be read.
+  Future<({String text, String error})> _fetch(String file) async {
+    final path = 'schedules/$file';
     try {
       final f = (await daemon.client.getFile(
         GetFileRequest(folder: daemon.assistant.value?.home ?? '', path: path),
       )).file;
-      if (f.skipped.isNotEmpty) error = "Can't read $path: ${f.skipped}.";
-      text = f.newText;
+      return (
+        text: f.newText,
+        error: f.skipped.isEmpty ? '' : "Can't read $path: ${f.skipped}.",
+      );
     } on ConnectException catch (e) {
-      error = "Can't read $path: ${e.message}";
+      return (text: '', error: "Can't read $path: ${e.message}");
     }
-    if (_gone || asked != _reads) return;
-    final said = ScheduleText.of(text);
+  }
+
+  /// Takes [got] as the file's: a file that reads fills the fields from
+  /// its row and its task, one that doesn't from what it holds; [keep]
+  /// leaves typed edits in place.
+  void _fill(
+    ScheduleRow r,
+    ({String text, String error}) got, {
+    required bool keep,
+  }) {
+    final said = ScheduleText.of(got.text);
     final broken = r.problem.isNotEmpty;
-    final keep = dirty;
     base = ScheduleEdit(
       file: r.file,
       name: broken && said.name.isNotEmpty ? said.name : r.name,
@@ -144,7 +167,8 @@ class ScheduleForm extends ChangeNotifier {
       on: broken ? said.on : r.on,
       late: broken ? said.late : r.late,
     );
-    readError = error;
+    readError = got.error;
+    _said = got.error.isEmpty ? _written(got.text) : null;
     if (!keep) {
       name.text = base!.name;
       when.text = base!.when;
@@ -155,6 +179,39 @@ class ScheduleForm extends ChangeNotifier {
     }
     _changed();
     if (broken && !keep) check().ignore();
+  }
+
+  /// What a write would put over in [text]: its name, when, late and
+  /// task. On is left out: its switch writes at once and the sheet saves
+  /// the row's.
+  static (String, String, bool, String) _written(String text) {
+    final s = ScheduleText.of(text);
+    return (s.name, s.when, s.late, s.task);
+  }
+
+  /// Whether the file still says what the sheet read or last wrote. When
+  /// it doesn't (the agent, or an editor, changed it), the fields take
+  /// its new text, what was typed going, and [saveError] says so; nothing
+  /// is written over a change the sheet hasn't shown.
+  Future<bool> _stillAsRead() async {
+    final got = await _fetch(file);
+    if (_gone) return false;
+    if (got.error.isEmpty && _written(got.text) == _said) return true;
+    final r = row;
+    if (r != null) {
+      ++_reads; // an older read's answer is dropped
+      _fill(r, got, keep: false);
+    }
+    saveError = got.error.isEmpty ? changedSinceRead : got.error;
+    _changed();
+    return false;
+  }
+
+  /// After a write of the sheet's own: what the file says now, for the
+  /// next write's check.
+  Future<void> _wrote() async {
+    final got = await _fetch(file);
+    if (!_gone && got.error.isEmpty) _said = _written(got.text);
   }
 
   /// A field was edited: the "Saved" line and a refusal go.
@@ -179,8 +236,12 @@ class ScheduleForm extends ChangeNotifier {
   /// file doesn't say, and typed edits stay for Save. A refusal throws,
   /// for the switch to show.
   Future<void> lateTo({required bool on}) async {
+    if (base == null || !lateSwitches) return;
+    saveError = '';
+    _changed();
+    if (!await _stillAsRead()) return;
     final b = base;
-    if (b == null || !lateSwitches) return;
+    if (b == null) return;
     final e = ScheduleEdit(
       file: file,
       name: b.name,
@@ -194,6 +255,7 @@ class ScheduleForm extends ChangeNotifier {
     base = e;
     late = on;
     _changed();
+    await _wrote();
   }
 
   /// Asks the daemon how the when as typed reads, writing nothing.
@@ -221,6 +283,7 @@ class ScheduleForm extends ChangeNotifier {
     final e = edit;
     saveError = '';
     _changed();
+    if (!await _stillAsRead()) return;
     try {
       await daemon.saveSchedule(e);
     } on ConnectException catch (x) {
@@ -231,5 +294,6 @@ class ScheduleForm extends ChangeNotifier {
     base = e;
     saved = true;
     _changed();
+    await _wrote();
   }
 }

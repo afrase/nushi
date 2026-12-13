@@ -75,6 +75,7 @@ To change a schedule, ask the assistant, edit its file, or use its sheet:
 3. Click **Save**. Only a when that reads is saved. **Saved** shows beside the button until your next change.
 
 - **On** in the sheet acts at once, as the row's switch does, and so does **Run late if missed**. Neither saves what you typed in the fields.
+- If the file changed while the sheet was open (the assistant edited it, say), **Save** and **Run late if missed** write nothing: the sheet says so and shows the file's new text, for you to change again.
 - Closing the sheet, or clicking another row, with changes not saved asks first: **Discard** drops them, **Cancel** keeps the sheet. Leaving **Schedules** drops them without asking.
 - **Delete…** removes a schedule's file after you confirm; the home's history keeps it. The dream has no **Delete…**: turn it off instead.
 - A file that doesn't read shows why at the top of its sheet, with what the file holds in the fields. Fix them and click **Save** to write the file again.
