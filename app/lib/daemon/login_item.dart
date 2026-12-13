@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
@@ -22,6 +24,19 @@ abstract interface class LoginItem {
 /// Whether the daemon starts at login: [needsApproval] is on, until the
 /// user allows it in the system's settings.
 enum LoginItemState { on, needsApproval, off }
+
+/// Whether Settings › General offers Start at login: it starts the
+/// packaged daemon on the usual data folder, so an app run from a build
+/// or on a folder of its own (`NUSHI_DATA`) has none.
+bool get startAtLoginOffered =>
+    native.install.daemon != null && Platform.environment['NUSHI_DATA'] == null;
+
+/// Whether Start at login is offered and off, as the system says now:
+/// what the assistant's Settings and its Turn on sheet warn of (its runs
+/// happen only while Nushi runs). No answer (macOS 12, tests) is not off.
+Future<bool> startAtLoginOff() async =>
+    startAtLoginOffered &&
+    await native.loginItem.status() == LoginItemState.off;
 
 /// "Start at login" in Settings › General: the [LoginItem], which starts
 /// the packaged daemon at login (ADR 0036, 0104), its rows given to

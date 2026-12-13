@@ -30,3 +30,7 @@ By [0166](0166-settings-in-one-json-file.md): each page whose rows the settings 
 
 ## Amendment (2026-12-10): 1020 wide at most
 By [0166](0166-settings-in-one-json-file.md)'s last amendment: 1120 left an empty band of about 150 points right of a page's 740-point column, the corner's controls floating over it. The modal is now as wide as its nav and that column with its margins need (1020), and every page ends under the right edge of the Settings and JSON segments.
+
+## Amendment (2026-12-13): Assistant in the Agents group
+By [0168](0168-the-assistant-one-endless-chat.md): **Assistant** is always listed, after Usage in the Agents group, with no badge or "new" dot: it is the one part of the assistant that exists before Turn on. Off, it holds a paragraph and **Turn on…**, which opens its sheet as a dialog over the modal; once on, Turn on closes both and opens the Assistant place on Today. Its page asks the daemon nothing of its own: it shows what `Daemon.assistant` holds, and a daemon without the assistant's calls gets the words the JSON segment uses for an older daemon.
+

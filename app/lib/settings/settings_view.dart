@@ -17,6 +17,7 @@ import 'package:nushi/settings/history_section.dart';
 import 'package:nushi/settings/logs_section.dart';
 import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/settings_appearance.dart';
+import 'package:nushi/settings/settings_assistant.dart';
 import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_corner.dart';
 import 'package:nushi/settings/settings_general.dart';
@@ -132,8 +133,7 @@ class _SettingsViewState extends State<SettingsView> {
       settings: _settings,
     ),
     SettingsSection.usage => UsageSection(daemon: daemon),
-    // Its page comes with Turn on (settings_assistant.dart).
-    SettingsSection.assistant => SettingsPage(title: s.title),
+    SettingsSection.assistant => AssistantSection(daemon: daemon),
     SettingsSection.remote => SettingsPage(
       title: s.title,
       children: [RemoteSection(daemon.client, daemon: daemon)],

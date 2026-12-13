@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
@@ -12,7 +10,6 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/keys/keys.dart';
 import 'package:nushi/keys/vim_bindings.dart' show vimStopKey;
 import 'package:nushi/keys/vim_key_names.dart' show vimEnterText;
-import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/daemon_choice.dart';
 import 'package:nushi/settings/daemon_settings.dart';
 import 'package:nushi/settings/settings.dart';
@@ -57,8 +54,7 @@ class GeneralSection extends StatelessWidget {
       // Start at login starts the usual data folder's daemon, not chats:
       // it heads the updates' group, which it joins once the system says
       // whether it's on.
-      if (native.install.daemon != null &&
-          Platform.environment['NUSHI_DATA'] == null)
+      if (startAtLoginOffered)
         StartAtLogin(group: _startup)
       else
         _startup(const []),

@@ -26,3 +26,7 @@ The app started `Contents/MacOS/nushid` itself, detached, through the login shel
 - A transient job (`launchctl bootstrap`/`submit` of a plist written at run time): files outside the bundle, and `submit` keeps the job alive.
 - Disclaiming responsibility at spawn (`posix_spawnattr`): private API, and the process would still be in the app's coalition.
 - `LSUIElement`: allows windows and a menu bar; the daemon has neither.
+
+## Amendment (2026-12-13): the assistant warns while it's off
+By [0168](0168-the-assistant-one-endless-chat.md): the assistant's schedules run only while the daemon does, so Settings › Assistant and its Turn on sheet say "Start at login is off, so no runs happen until Nushi starts." with a link to Settings › General whenever Start at login is offered (`startAtLoginOffered`: the packaged app on the usual data folder) and the system says it is off. The setting stays off by default: the assistant does not turn it on.
+
