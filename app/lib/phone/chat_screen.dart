@@ -24,7 +24,8 @@ import 'package:nushi/transcript/turn_status.dart';
 /// A chat on the phone: the Mac's transcript (messages, tool rows
 /// collapsed, plans, subagents, answerable prompts and questions) and its
 /// composer (send, queue, stop and send, stop); Artifacts in its bar lists
-/// the files it wrote, to preview.
+/// the files it wrote, to preview. The assistant's chat (ADR 0168) is
+/// titled "Assistant", as its row is.
 class ChatScreen extends StatelessWidget {
   const new(this.phone, this.chat, {super.key});
 
@@ -35,10 +36,11 @@ class ChatScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final daemon = phone.daemon!;
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final assistant = daemon.isAssistantChat(chat.id);
     return ListenableBuilder(
       listenable: Listenable.merge([chat, daemon]),
       builder: (context, _) => PhoneScreen(
-        title: chat.shownTitle,
+        title: assistant ? 'Assistant' : chat.shownTitle,
         actions: [
           if (chatFilesOf(chat).isNotEmpty)
             ListenableBuilder(
@@ -106,7 +108,8 @@ class ChatScreen extends StatelessWidget {
             ? ExpiredBar(phone, chat)
             : Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                child: Composer(chat: chat, daemon: daemon, folder: true),
+                // Its home is no folder the user picked: not shown.
+                child: Composer(chat: chat, daemon: daemon, folder: !assistant),
               ),
       ),
     );

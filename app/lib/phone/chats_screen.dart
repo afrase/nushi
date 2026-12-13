@@ -15,13 +15,16 @@ import 'package:nushi/phone/new_chat_screen.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/settings_screen.dart';
 import 'package:nushi/phone/ui.dart';
+import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
 import 'package:nushi/sidebar/sidebar_view.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// The chats, grouped by folder as the Mac's sidebar has them, each with
-/// what it's doing; those that need you in a group of their own at the
-/// top, so one is never at the bottom of a long list, then the pinned
-/// ones (the daemon keeps them), as the Mac's Pinned has them.
+/// what it's doing: the assistant's first while it's on (ADR 0168), as
+/// the Mac's sidebar has its row at the top; those that need you in a
+/// group of their own next, so one is never at the bottom of a long list,
+/// then the pinned ones (the daemon keeps them), as the Mac's Pinned has
+/// them.
 class ChatsScreen extends StatelessWidget {
   const new(this.phone, {super.key});
 
@@ -33,6 +36,10 @@ class ChatsScreen extends StatelessWidget {
     return _NeedsYou(
       daemon,
       builder: (context, needs) {
+        // Its chat while the assistant says it's on; never once it's off.
+        final assistant = (daemon.assistant.value?.on ?? false)
+            ? daemon.assistantChat
+            : null;
         final pinned = [
           for (final c in pinnedChats(daemon))
             if (!needs.contains(c)) c,
@@ -68,7 +75,11 @@ class ChatsScreen extends StatelessWidget {
               OldDaemonBar(phone),
               UpdateBar(phone),
               Expanded(
-                child: groups.isEmpty && needs.isEmpty && pinned.isEmpty
+                child:
+                    assistant == null &&
+                        groups.isEmpty &&
+                        needs.isEmpty &&
+                        pinned.isEmpty
                     // "No chats" only once the list has come: connected
                     // comes first, and said then it showed for a moment
                     // before the chats did. Until it comes, a spinner; the
@@ -91,6 +102,13 @@ class ChatsScreen extends StatelessWidget {
                         children: [
                           _Sections(
                             [
+                              // A heading would say its row's word again.
+                              if (assistant != null)
+                                (
+                                  const ValueKey(#assistant),
+                                  const SizedBox(height: 8),
+                                  [assistant],
+                                ),
                               if (needs.isNotEmpty)
                                 (
                                   const ValueKey(#needs),
@@ -110,6 +128,7 @@ class ChatsScreen extends StatelessWidget {
                             row: (c) => ChatRow(
                               c,
                               key: ValueKey(c.id),
+                              assistant: c == assistant,
                               onTap: () => openPhoneChat(context, phone, c),
                             ),
                           ),
@@ -262,12 +281,22 @@ class _Folder extends StatelessWidget {
 
 /// A chat in the list: its state, its agent, its title, and its state in
 /// a word, as the Mac says it ([phaseWord]); its color a chip before that
-/// word ([ColorChip]), as on the Mac, which is where one is set.
+/// word ([ColorChip]), as on the Mac, which is where one is set. The
+/// assistant's chat ([assistant]) shows its icon and its name, as its row
+/// in the Mac's sidebar does.
 class ChatRow extends StatelessWidget {
-  const new(this.chat, {required this.onTap, super.key});
+  const new(
+    this.chat, {
+    required this.onTap,
+    super.key,
+    this.assistant = false,
+  });
 
   final ChatState chat;
   final VoidCallback onTap;
+
+  /// Whether [chat] is the assistant's (ADR 0168).
+  final bool assistant;
 
   @override
   Widget build(BuildContext context) {
@@ -282,14 +311,22 @@ class ChatRow extends StatelessWidget {
             children: [
               ChatDot(chat: chat, sparks: true),
               const SizedBox(width: 10),
-              AgentMark(
-                chat.agent,
-                color: recedes(chat) ? recededColor(t) : null,
-              ),
+              if (assistant)
+                // An agent mark's size, so the titles line up.
+                Icon(
+                  assistantIcon,
+                  size: 14,
+                  color: recedes(chat) ? recededColor(t) : t.textSecondary,
+                )
+              else
+                AgentMark(
+                  chat.agent,
+                  color: recedes(chat) ? recededColor(t) : null,
+                ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  chat.shownTitle,
+                  assistant ? 'Assistant' : chat.shownTitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   // Asleep, it recedes, as on the Mac.

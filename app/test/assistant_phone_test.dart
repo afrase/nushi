@@ -1,0 +1,276 @@
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/daemon/daemon.dart' show assistantApi;
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/phone/chat_screen.dart';
+import 'package:nushi/phone/chats_screen.dart';
+import 'package:nushi/phone/phone_app.dart';
+import 'package:nushi/phone/ui.dart';
+import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
+import 'package:nushi/transcript/scheduled_label.dart';
+
+import 'fake_daemon.dart';
+import 'harness.dart';
+
+// The assistant on the phone (ADR 0168): its chat first in the list
+// while it's on and absent while it's off, titled "Assistant", its
+// transcript as the Mac draws it. Times are made in the machine's own
+// zone, far from midnight, so the clocks read the same wherever the
+// tests run.
+
+/// The other chats (invented): one that waits on the user, one pinned,
+/// one in a folder.
+List<Chat> _chats() => [
+  chat(
+    'w',
+    'codex',
+    'Sort the seed catalogue',
+    age: 3,
+    status: ChatStatus(busy: true, waiting: true, started: msAgo(_minute)),
+  ),
+  chat('p', 'claude', 'Shed shelf measurements', age: 40)..pin = 1,
+  chat('g', 'claude', 'Water the ferns on a timer', age: 90),
+];
+
+const _minute = Duration(minutes: 1);
+
+/// [fixtureNow]'s day at [hour]:[minute], as the daemon sends a time.
+Int64 _today(int hour, int minute) => Int64(
+  DateTime(
+    fixtureNow.year,
+    fixtureNow.month,
+    fixtureNow.day,
+    hour,
+    minute,
+  ).millisecondsSinceEpoch,
+);
+
+/// The assistant chat's morning (invented): a scheduled run that spoke,
+/// a quiet one, and the user's thanks with its reply.
+List<Item> _morning() => [
+  Item(
+    id: 's1',
+    kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+    text: 'Look over the garden log and say what needs doing.',
+    scheduled: 'Morning prep',
+    sent: _today(8, 47),
+  ),
+  Item(
+    id: 'm1',
+    kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
+    text:
+        'Good morning. Three things today:\n\n'
+        '- Water the ferns\n'
+        '- Order the tomato seeds\n'
+        '- Find the shed key\n\n'
+        'The rain gauge read 4 mm overnight, so the beds can wait.',
+    sent: _today(8, 48),
+  ),
+  Item(
+    id: 'q1',
+    kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+    text: 'Check the rain gauge log for anything odd.',
+    scheduled: 'Rain check',
+    quiet: true,
+    sent: _today(9, 30),
+  ),
+  Item(
+    id: 'q2',
+    kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
+    text: '<nushi-quiet/>',
+    quiet: true,
+    sent: _today(9, 30),
+  ),
+  Item(
+    id: 'u1',
+    kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+    text: 'Thanks',
+    sent: _today(10, 5),
+  ),
+  Item(
+    id: 'm2',
+    kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
+    text: 'Any time.',
+    sent: _today(10, 5),
+  ),
+];
+
+/// A daemon with [_chats], and the assistant on with [_morning] unless
+/// [on] is false.
+FakeDaemon _fake({bool on = true}) {
+  final d = FakeDaemon(_chats());
+  if (on) {
+    d
+      ..assistantOn()
+      ..chatItems[assistantChatId] = _morning();
+  }
+  return d;
+}
+
+/// The rows' titles, top to bottom.
+List<String> _rows(WidgetTester tester) => [
+  for (final r in tester.widgetList<ChatRow>(find.byType(ChatRow)))
+    if (r.assistant) 'Assistant' else r.chat.shownTitle,
+];
+
+/// The assistant's row in the list.
+Finder _assistantRow() =>
+    find.byWidgetPredicate((w) => w is ChatRow && w.assistant);
+
+/// Opens the assistant's chat from its row.
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(_assistantRow());
+  await tester.pumpAndSettle();
+  expect(find.byType(ChatScreen), findsOne);
+}
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('on, its chat is first, above Needs you and Pinned', (
+    tester,
+  ) async {
+    final phone = await startPhone(tester, _fake(), still: true);
+    await tester.pumpAndSettle();
+    expect(_rows(tester), [
+      'Assistant',
+      'Sort the seed catalogue',
+      'Shed shelf measurements',
+      'Water the ferns on a timer',
+    ]);
+    // Its icon in its agent's mark's place, as its Mac row has it, and
+    // no heading that says its name again.
+    expect(
+      find.descendant(
+        of: _assistantRow(),
+        matching: find.byIcon(assistantIcon),
+      ),
+      findsOne,
+    );
+    expect(find.widgetWithText(PhoneHeading, 'Assistant'), findsNothing);
+    expect(
+      tester.getRect(_assistantRow()).bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.widgetWithText(PhoneHeading, 'Needs you')).top,
+      ),
+    );
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('off, its chat is not in the list', (tester) async {
+    // Never turned on, then on and turned off: the daemon lists it in
+    // neither, and the phone shows no row of it.
+    for (final turnedOff in [false, true]) {
+      final fake = _fake(on: turnedOff);
+      if (turnedOff) fake.assistantOff();
+      final phone = await startPhone(tester, fake, still: true);
+      await tester.pumpAndSettle();
+      expect(_assistantRow(), findsNothing);
+      expect(find.text('Assistant'), findsNothing);
+      expect(_rows(tester), hasLength(3));
+      await endPhone(tester, phone);
+    }
+  });
+
+  testWidgets('turned off while the list shows, its row goes; on again, it '
+      'comes back first', (tester) async {
+    final fake = _fake();
+    final phone = await startPhone(tester, fake, still: true);
+    await tester.pumpAndSettle();
+    expect(_assistantRow(), findsOne);
+
+    fake
+      ..assistantOff()
+      ..sendAssistant();
+    await tester.pumpAndSettle();
+    expect(_assistantRow(), findsNothing);
+
+    fake
+      ..assistantOn()
+      ..sendAssistant();
+    await tester.pumpAndSettle();
+    expect(_rows(tester).first, 'Assistant');
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('a daemon below the assistant has no row, whatever it lists', (
+    tester,
+  ) async {
+    // An assistant chat in the list of a daemon that never said it's on.
+    final fake = _fake()..api = assistantApi - 1;
+    final phone = await startPhone(tester, fake, still: true);
+    await tester.pumpAndSettle();
+    expect(_assistantRow(), findsNothing);
+    expect(fake.calls.whereType<GetAssistantRequest>(), isEmpty);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('its own: the only row, not "No chats"', (tester) async {
+    final fake = FakeDaemon([])
+      ..assistantOn()
+      ..chatItems[assistantChatId] = _morning();
+    final phone = await startPhone(tester, fake, still: true);
+    await tester.pumpAndSettle();
+    expect(_rows(tester), ['Assistant']);
+    expect(find.text('No chats'), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('its chat: titled Assistant, with its scheduled label and '
+      'nothing of a quiet run', (tester) async {
+    final fake = _fake();
+    fake.chats.firstWhere((c) => c.id == assistantChatId).title =
+        'Look over the garden log';
+    final phone = await startPhone(tester, fake, still: true);
+    await tester.pumpAndSettle();
+    await _open(tester);
+    expect(
+      find.descendant(
+        of: find.byType(PhoneScreen),
+        matching: find.text('Assistant'),
+      ),
+      findsOne,
+    );
+    expect(find.text('Look over the garden log'), findsNothing);
+    expect(
+      find.widgetWithText(ScheduledLabel, 'Morning prep, 08:47'),
+      findsOne,
+    );
+    expect(find.text('Thursday 29 October'), findsOne);
+    expect(find.textContaining('Check the rain gauge'), findsNothing);
+    expect(find.textContaining('nushi-quiet'), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  for (final name in iPhones.keys) {
+    for (final b in renderThemes) {
+      renderTest('render, the list and its chat on $name, ${b.name}', (
+        tester,
+      ) async {
+        final (:size, :insets) = iPhones[name]!;
+        final phone = await startPhone(
+          tester,
+          _fake(),
+          size: size,
+          insets: insets,
+          ratio: 3,
+          brightness: b,
+          still: true,
+        );
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(PhoneApp),
+          'assistant_phone_list_${name}_${b.name}',
+        );
+        await _open(tester);
+        await render(
+          tester,
+          find.byType(PhoneApp),
+          'assistant_phone_chat_${name}_${b.name}',
+        );
+        await endPhone(tester, phone);
+      });
+    }
+  }
+}
