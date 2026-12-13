@@ -261,7 +261,7 @@ While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's
 - **Sends:** every chat's prompts and closing replies in the window, unmasked, to the asking agent and its provider, as `chat_read` already allows for open chats.
 - **Limits:**
   - Listed and callable only while the assistant is on; off, a call is an unknown tool.
-  - A prompt cut at 600 characters and a reply at 1,500; at most 50 chats read and 60,000 characters a call.
+  - A prompt cut at 600 characters and a reply at 1,500; at most 50 chats with turns in the window given and 60,000 characters a call. A chat read and found with none doesn't count, so every chat changed since the window's start may be read.
   - The harness asks before each call where it asks (no annotations, ADR 0068's reason); Freehand and OpenCode ask nothing.
 - **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md)'s amendment of 2026-12-13, `internal/features/otherchats/activity.go`, `internal/features/chats/activity.go`.
 

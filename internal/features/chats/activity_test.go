@@ -292,6 +292,24 @@ func TestActivityReadsAtMostFiftyChats(t *testing.T) {
 	}
 }
 
+// Chats changed after the window with no turn in it don't count toward
+// maxActivityChats: a chat with turns in the window, changed before them
+// all, still comes with its turns.
+func TestActivityCountsOnlyChatsWithTurns(t *testing.T) {
+	f := newActivityFixture(t)
+	f.chat(t, model.ChatRecord{ID: "old", Title: "Old", Created: at(0, 0), Updated: at(2, 0)},
+		userAt("o1", "bake the rye", at(1, 0)))
+	for i := range maxActivityChats {
+		id := fmt.Sprintf("chat%02d", i)
+		f.chat(t, model.ChatRecord{ID: id, Title: id, Created: at(-20, 0), Updated: at(30, i)},
+			userAt(id+"a", "the day before", at(-5, 0)), userAt(id+"b", "the day after", at(30, i)))
+	}
+	got := activity(t, f.svc, "")
+	if len(got) != 1 || got[0].Record.ID != "old" || got[0].Unread || len(got[0].Turns) != 1 {
+		t.Errorf("%+v", got)
+	}
+}
+
 // An open chat whose items were let go is read from its copy, picking
 // only what it shows: it stays asleep and let go, and nothing is sent.
 func TestActivityOfALetGoChat(t *testing.T) {
