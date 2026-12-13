@@ -18,7 +18,7 @@ Settings › Remote access connects the daemon to a relay you name (`wss://…`)
 
 The phone is Nushi's web app, added to the Home Screen ([ADR 0054](adr/0054-the-phone-is-a-web-app-with-web-push.md)). It has:
 
-- the chats with what each is doing: those that need you first, as a group at the top, then the pinned (Pin and Unpin in a chat's ⋯);
+- the chats with what each is doing: the [assistant](assistant.md)'s first while it's on, then those that need you, as a group at the top, then the pinned (Pin and Unpin in a chat's ⋯);
 - a chat's transcript and composer: send, Queue and Stop and send while a turn runs, Stop;
 - its prompts and questions, answered with a tap;
 - a file the agent wrote, previewed full screen (its tool row's Preview, or Artifacts in the chat's bar). An HTML page or a Mermaid diagram shows in a sandboxed frame, a page without the files beside it; a PDF only on the Mac;
@@ -37,6 +37,8 @@ On an iPhone with iOS 16.4 or later:
 
 A notification says only what happened ("Claude finished", "Claude's turn failed", "Codex needs you", "Claude has a question", and for a Claude workflow "Claude's workflow finished", "…failed" or "…stopped", once, as it ends); tapping it opens that chat. A workflow's end and the turn's end after it take one place, the newer replacing the older, as two turns' ends do. None comes for the chat you have open, nor for a turn that was stopped (by you, or by Nushi putting the agent to sleep or archiving the chat). A turn whose agent quit or crashed mid-turn counts as failed.
 
+The assistant's chat is named "Assistant" in place of its agent ("Assistant finished", "Assistant needs you"), whichever agent it runs on. A scheduled run of the assistant's that answered only `<nushi-quiet/>` sends nothing, and the Mac posts no notice for it either.
+
 Forget this Mac (Settings) forgets the pairing and the device's key on the phone; revoke the device on the Mac too. The web app works the same way in a desktop browser, and Chrome on a Mac gets notifications too.
 
 ### Using it
@@ -44,7 +46,7 @@ Forget this Mac (Settings) forgets the pairing and the device's key on the phone
 - When the Mac can't be reached the app says so quietly ("Reconnecting…") and keeps trying. After a couple of tries it says why ("It's asleep or offline, or its remote access is off") and, on a line of its own, when it last answered ("Last seen 10:42"), with Try again.
 - A long chat opens with its latest part; older parts come as you scroll up, and the round ↓ at the bottom right takes you back to the latest (amber when the agent needs you).
 - Scrolling a chat while you type keeps the keyboard up; a tap on the transcript puts it away.
-- A chat's ⋯ shows its folder, branch and model, with Rename, Sleep (Wake while it sleeps), Archive and Stop for what runs in the background. Pin, Sleep and Archive close it at once, their question (if any) asked on the chat's screen; Wake and Stop show a spinner until they're done. Moving a chat into a folder whose code needs approving can't be done from the phone: it says so, to do it from the computer.
+- A chat's ⋯ shows its folder, branch and model, with Rename, Sleep (Wake while it sleeps), Archive and Stop for what runs in the background. The assistant's has no Rename, Fork, Pin or Archive. Pin, Sleep and Archive close it at once, their question (if any) asked on the chat's screen; Wake and Stop show a spinner until they're done. Moving a chat into a folder whose code needs approving can't be done from the phone: it says so, to do it from the computer.
 - An expired chat is read-only, with New chat here.
 - After the first visit the app starts from its own cache. A new version shows "Nushi was updated", with Reload.
 - A daemon below the app's API floor (ADR 0004; the phone's floor is the one built into the relay's web app, so it moves when the relay is updated) gets a bar, "Open Nushi on your Mac to update its daemon"; the phone keeps working, and a call the older daemon lacks fails with those words. The phone assumes the floor as the Mac does: what came after the older daemon's API may not work until it's updated. Only the Mac's app updates the daemon.

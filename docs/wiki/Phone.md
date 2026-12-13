@@ -45,13 +45,15 @@ Don't scan the code with the iPhone's own Camera app. That opens Safari, and pai
 1. On your phone, tap **Settings** (the gear on the **Chats** screen).
 2. Turn on **Notifications**, and tap **Allow** when iOS asks.
 
-You get a notification when a chat finishes, when its turn fails, when the agent has a question, when it needs your permission, or when one of Claude's workflows finishes, fails or stops. It says only what happened, such as "Claude finished" or "Codex needs you". It never shows what's in the chat. Tap it to open that chat. You don't get one for the chat you have open.
+You get a notification when a chat finishes, when its turn fails, when the agent has a question, when it needs your permission, or when one of Claude's workflows finishes, fails or stops. It says only what happened, such as "Claude finished" or "Codex needs you". It never shows what's in the chat. For the [assistant](Assistant)'s chat it says **Assistant** in place of the agent ("Assistant finished"), and a scheduled run that found nothing to say sends none. Tap it to open that chat. You don't get one for the chat you have open.
 
 To check notifications work, click **Send a test notification** next to your phone in **Settings › Remote access** on your computer.
 
 ## Follow your chats
 
 The **Chats** screen lists your chats. Chats waiting on you come first, under **Needs you**. Then come your **Pinned** chats, then the rest by folder.
+
+While the [assistant](Assistant#on-the-phone) is on, its chat is the first row, **Assistant**, above **Needs you**.
 
 Tap a chat to see its transcript. When the agent asks for permission, answer it with a tap. When it asks a question, tap an option, add context in the box if you like, then tap **Send**.
 
@@ -93,7 +95,7 @@ If you still have the phone, or erased it, click **Revoke** in the dialog instea
 - When the phone app has a new version, it shows **Nushi was updated**. Tap **Reload**.
 - If the Nushi daemon on your computer is much older than the phone app, the phone says **Open Nushi on your Mac to update its daemon** (or **computer**). The phone keeps working, and in a chat the bar steps aside while you type. Open Nushi on the computer, and if it offers an update, click **Update**: the app may be as old as the daemon, as when the relay was updated first. The daemon moves to the new version once no chat is working. Anything the old daemon can't do yet fails with the same words, or may not work until it's updated.
 - If the browser won't open the phone app's storage, it shows **Couldn’t open this app’s storage**. Tap **Reload**. Don't pair again: that replaces this phone's key, and the pairing is likely still there.
-- A chat's **⋯** menu shows its folder, branch, model and agent, with actions such as **Rename…**, **Fork**, **Pin**, **Sleep** (or **Wake** for a sleeping chat, which starts its agent without sending anything) and **Archive**.
+- A chat's **⋯** menu shows its folder, branch, model and agent, with actions such as **Rename…**, **Fork**, **Pin**, **Sleep** (or **Wake** for a sleeping chat, which starts its agent without sending anything) and **Archive**. The assistant's chat has no **Rename…**, **Fork**, **Pin** or **Archive**.
 - A pull request or issue link in a message is a chip with its state and title. Tap it to open it on GitHub.
 - Files the agent wrote open full screen from **Artifacts** at the top of the chat. More on these in [Previews and terminals](Previews-and-terminals).
 - The phone app also works in a desktop browser. Chrome on a Mac gets notifications too.
