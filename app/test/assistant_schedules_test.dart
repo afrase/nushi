@@ -38,6 +38,8 @@ Future<Daemon> _open(
   viewport(tester, size, brightness: brightness);
   final d = await (fake ?? _fake()).connect(tester);
   d
+    // An older daemon's own build, so the app asks for no restart.
+    ..bundled = '7-2000'
     ..select('c')
     ..go(_schedules);
   await tester.pumpWidget(NushiApp(daemon: d));
@@ -206,8 +208,9 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a row’s press opens its file in the Files pane', (tester) async {
-    final d = await _open(tester);
+  testWidgets('a row’s press opens its file in the Files pane, from a daemon '
+      'without its sheet', (tester) async {
+    final d = await _open(tester, fake: _fake()..beforeBeta2());
     expect(find.byType(FilesPane), findsNothing);
     await tester.tap(find.text('Rain check'));
     await tester.pumpAndSettle();

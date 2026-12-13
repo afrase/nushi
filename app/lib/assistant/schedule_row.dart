@@ -130,10 +130,10 @@ class _When extends StatelessWidget {
   }
 }
 
-/// A schedule's On switch: off and fixed while its file doesn't read,
-/// saying why.
-class _OnSwitch extends StatelessWidget {
-  const new({required this.daemon, required this.row});
+/// A schedule's On switch, in its row and its sheet: off and fixed while
+/// its file doesn't read, saying why.
+class ScheduleOnSwitch extends StatelessWidget {
+  const new({required this.daemon, required this.row, super.key});
 
   final Daemon daemon;
   final ScheduleRow row;
@@ -183,18 +183,23 @@ class _RunNow extends StatelessWidget {
 }
 
 /// One schedule: a table row, or a block of lines where the page is
-/// narrow. A press opens its file in the Files pane.
+/// narrow. A press does [onTap] (opens its sheet); [selected] while its
+/// sheet shows.
 class ScheduleRowView extends StatelessWidget {
   const new({
     required this.daemon,
     required this.row,
     required this.table,
+    required this.onTap,
     super.key,
+    this.selected = false,
   });
 
   final Daemon daemon;
   final ScheduleRow row;
   final bool table;
+  final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -206,13 +211,14 @@ class ScheduleRowView extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: theme.ui(t.text, weight: FontWeight.w600),
     );
-    final on = _OnSwitch(daemon: daemon, row: row);
+    final on = ScheduleOnSwitch(daemon: daemon, row: row);
     final run = _RunNow(daemon: daemon, row: row);
     final last = _Said(lastRunWords(row));
     final next = _Said(nextRunWords(row));
     return Tap(
       radius: 0,
-      onTap: () => openScheduleFile(daemon, row),
+      selected: selected,
+      onTap: onTap,
       child: table
           ? ScheduleLine(
               name: name,

@@ -64,11 +64,13 @@ On **Today**, the **Coming up** card in the column lists each schedule's next ru
 
 To change a schedule, ask the assistant, edit its file, or use its sheet:
 
-1. Click its row on **Schedules**.
-2. Change **When** (its reading in words shows under it, or why it doesn't read), the **On** switch, **Run late if missed** or the **Task**.
-3. Click **Save**. Only a when that reads is saved.
+1. Click its row on **Schedules**. Its sheet opens on the right; in a narrow window it covers the table, and the back arrow returns to it.
+2. Change its **Name**, **When** (its reading in words shows under it as you type, or why it doesn't read), **Run late if missed** or the **Task**.
+3. Click **Save**. Only a when that reads is saved. **Saved** shows beside the button until your next change.
 
-- **Delete** removes a schedule's file after you confirm; the home's history keeps it. The dream has no **Delete**: turn it off instead.
+- **On** in the sheet acts at once, as the row's switch does.
+- **Delete…** removes a schedule's file after you confirm; the home's history keeps it. The dream has no **Delete…**: turn it off instead.
+- A file that doesn't read shows why at the top of its sheet, with what the file holds in the fields. Fix them and click **Save** to write the file again.
 - **Stop** stops the run going now, or the dream. A run still waiting behind another turn can't be stopped yet: it starts after that turn.
 - **Open in Files** opens the file itself.
 - A change saved in the sheet gets no notice in the chat, and a time already past today doesn't run because of it.

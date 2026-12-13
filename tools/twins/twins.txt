@@ -130,3 +130,8 @@ assistant-title: a push or a notice from the assistant's chat says "Assistant", 
   seen: the phone's pushes and the Mac's notices each name who acted in a chat on their own, and both named the assistant's chat by its agent until 2026-12-13 (assistant beta 1)
   daemon: internal/daemon/wiring.go pushTitle assistantTitle
   app: app/lib/alerts/alerts.dart ChatAlerts
+
+schedule-task: where a schedule file's task begins (after the dash line that ends its header, past a front matter's opening one) and how its blank ends are trimmed, in the daemon and in the app's schedule sheet
+  seen: the schedule sheet reads the task from the file, which the daemon's row leaves out, and saves it back whole, so a task the two read differently is saved changed (assistant beta 2, 2026-12-13)
+  daemon: internal/schedulefile/file.go Parse cleanTask
+  app: app/lib/assistant/schedule_text.dart ScheduleText _cleanTask

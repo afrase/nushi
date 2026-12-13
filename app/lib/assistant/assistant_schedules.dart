@@ -1,4 +1,6 @@
+import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/schedule_row.dart';
+import 'package:nushi/assistant/schedule_sheet.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -15,16 +17,123 @@ const schedulesFoot =
 
 /// The assistant's Schedules page (ADR 0168): its schedules in a table,
 /// each row's name, when, last run, next run, its On switch and Run now
-/// (Dream now on the dream's); a row's press opens its file in the
-/// Files pane. Narrower than [tableFrom] each row is a block of lines.
-/// Until the daemon has listed them, skeleton rows in their place.
-class AssistantSchedules extends StatelessWidget {
+/// (Dream now on the dream's). A row's press opens its sheet
+/// ([ScheduleSheet]) at the page's right, or over the table where the
+/// page is narrower than [sheetBesideFrom]; from a daemon without the
+/// sheet's calls (below API 171) it opens the row's file in the Files
+/// pane, as before them. Narrower than [tableFrom] each row is a block
+/// of lines. Until the daemon has listed them, skeleton rows in their
+/// place.
+class AssistantSchedules extends StatefulWidget {
   const new({required this.daemon, super.key});
 
   final Daemon daemon;
 
   /// The page's width from which its rows are a table's.
   static const tableFrom = 760.0;
+
+  /// The page's width from which a row's sheet shows beside the rows,
+  /// not over them.
+  static const sheetBesideFrom = 1000.0;
+
+  @override
+  State<AssistantSchedules> createState() => _AssistantSchedulesState();
+}
+
+class _AssistantSchedulesState extends State<AssistantSchedules> {
+  /// The file whose sheet shows; null for none.
+  String? _open;
+
+  Daemon get _daemon => widget.daemon;
+
+  @override
+  void initState() {
+    super.initState();
+    _daemon.schedules.addListener(_gone);
+  }
+
+  @override
+  void dispose() {
+    _daemon.schedules.removeListener(_gone);
+    super.dispose();
+  }
+
+  /// Closes the sheet of a schedule no longer listed (deleted).
+  void _gone() {
+    final open = _open;
+    if (open == null || !_daemon.schedulesListed.value) return;
+    if (_daemon.schedules.value.any((r) => r.file == open)) return;
+    setState(() => _open = null);
+  }
+
+  /// A row's press: its sheet, or its file before the sheet's calls.
+  void _pressed(ScheduleRow row) {
+    if (!_daemon.hasAssistantBeta2) return openScheduleFile(_daemon, row);
+    setState(() => _open = row.file);
+  }
+
+  void _close() => setState(() => _open = null);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    return ColoredBox(
+      color: t.base,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final open = _open;
+          if (open == null) return _rows();
+          if (box.maxWidth < AssistantSchedules.sheetBesideFrom) {
+            return RepaintBoundary(
+              child: ScheduleSheet(
+                key: ValueKey(open),
+                daemon: _daemon,
+                file: open,
+                onClose: _close,
+                covers: true,
+              ),
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _rows()),
+              VerticalDivider(width: 1, thickness: 1, color: t.line),
+              // The sheet repaints on its own as its fields are typed in.
+              SizedBox(
+                width: scheduleSheetWidth,
+                child: RepaintBoundary(
+                  child: ScheduleSheet(
+                    key: ValueKey(open),
+                    daemon: _daemon,
+                    file: open,
+                    onClose: _close,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// The title, the table and the line under it.
+  Widget _rows() => _Rows(daemon: _daemon, open: _open, onPressed: _pressed);
+}
+
+/// The page's title, its table of rows and the line under it, the row
+/// [open] shows as selected.
+class _Rows extends StatelessWidget {
+  const new({
+    required this.daemon,
+    required this.open,
+    required this.onPressed,
+  });
+
+  final Daemon daemon;
+  final String? open;
+  final ValueChanged<ScheduleRow> onPressed;
 
   /// The table's widest.
   static const _widest = 1100.0;
@@ -33,46 +142,47 @@ class AssistantSchedules extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    return ColoredBox(
-      color: t.base,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final table = box.maxWidth >= tableFrom;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              NushiTheme.gutter,
-              20,
-              NushiTheme.gutter,
-              NushiTheme.gutter,
-            ),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _widest),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Title(inLine: table),
-                    const SizedBox(height: 16),
-                    // Its running times tick by the minute.
-                    ListenableBuilder(
-                      listenable: Listenable.merge([
-                        daemon.schedules,
-                        daemon.schedulesListed,
-                        minuteClock,
-                      ]),
-                      builder: (context, _) =>
-                          _Table(daemon: daemon, table: table),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final table = box.maxWidth >= AssistantSchedules.tableFrom;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            NushiTheme.gutter,
+            20,
+            NushiTheme.gutter,
+            NushiTheme.gutter,
+          ),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _widest),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Title(inLine: table),
+                  const SizedBox(height: 16),
+                  // Its running times tick by the minute.
+                  ListenableBuilder(
+                    listenable: Listenable.merge([
+                      daemon.schedules,
+                      daemon.schedulesListed,
+                      minuteClock,
+                    ]),
+                    builder: (context, _) => _Table(
+                      daemon: daemon,
+                      table: table,
+                      open: open,
+                      onPressed: onPressed,
                     ),
-                    const SizedBox(height: 10),
-                    Text(schedulesFoot, style: theme.ui(t.textMuted, size: 12)),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(schedulesFoot, style: theme.ui(t.textMuted, size: 12)),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -115,10 +225,17 @@ class _Title extends StatelessWidget {
 /// The card of rows: a header and a row per schedule as a table, or a
 /// block per schedule; skeletons until listed; "No schedules" for none.
 class _Table extends StatelessWidget {
-  const new({required this.daemon, required this.table});
+  const new({
+    required this.daemon,
+    required this.table,
+    required this.open,
+    required this.onPressed,
+  });
 
   final Daemon daemon;
   final bool table;
+  final String? open;
+  final ValueChanged<ScheduleRow> onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -147,6 +264,8 @@ class _Table extends StatelessWidget {
                   daemon: daemon,
                   row: row,
                   table: table,
+                  selected: row.file == open,
+                  onTap: () => onPressed(row),
                 ),
               ],
           ],

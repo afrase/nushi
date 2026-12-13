@@ -52,6 +52,11 @@ String _date(DateTime at, DateTime now) {
   return at.year == now.year ? d : '$d ${at.year}';
 }
 
+/// A moment with its date and time: "Fri 11 Dec 16:12", with the year
+/// when it isn't [now]'s.
+String dateTimeWords(DateTime at, [DateTime? now]) =>
+    '${_date(at, now ?? clock())} ${clockWords(at)}';
+
 /// When a run was, as its row says it: the day's short name and the time
 /// within the last week ("Mon 08:47"), the date before it ("Fri 4 Dec").
 String pastWords(DateTime at, [DateTime? now]) {

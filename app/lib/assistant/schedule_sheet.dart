@@ -1,0 +1,256 @@
+import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/schedule_form.dart';
+import 'package:nushi/assistant/schedule_row.dart';
+import 'package:nushi/assistant/schedule_sheet_parts.dart';
+import 'package:nushi/assistant/schedule_words.dart';
+import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/text/clock.dart';
+import 'package:nushi/theme/theme.dart';
+
+/// The sheet's width beside the Schedules table.
+const scheduleSheetWidth = 420.0;
+
+/// The words under Run late if missed.
+const lateNote =
+    'Runs once at the first chance if the computer was asleep or Nushi '
+    'was closed';
+
+/// What Delete… asks, and the line under it.
+String deleteQuestion(String name) => 'Delete $name?';
+const deleteNote = 'Its file goes; the history keeps it.';
+
+/// A schedule's sheet on the Schedules page (spec 10.4, ADR 0168): its
+/// file's header and task as fields ([ScheduleForm]), saved whole by
+/// Save (the daemon's SaveSchedule, which writes only a when that
+/// reads), its On switch, which acts at once as its row's does, its last
+/// and next run, Delete… and Open in Files. A file that doesn't read
+/// shows why over the fields, filled from what it holds, so a save can
+/// mend it. [covers]: it lies over the table where the page is too
+/// narrow for both, a back arrow in place of its ×. Keyed by its file:
+/// another schedule's sheet is another sheet.
+class ScheduleSheet extends StatefulWidget {
+  const new({
+    required this.daemon,
+    required this.file,
+    required this.onClose,
+    super.key,
+    this.covers = false,
+  });
+
+  final Daemon daemon;
+
+  /// The schedule's file name in `schedules/`.
+  final String file;
+  final VoidCallback onClose;
+  final bool covers;
+
+  @override
+  State<ScheduleSheet> createState() => _ScheduleSheetState();
+}
+
+class _ScheduleSheetState extends State<ScheduleSheet> {
+  late final _form = ScheduleForm(widget.daemon, widget.file);
+
+  Daemon get _daemon => widget.daemon;
+
+  @override
+  void dispose() {
+    _form.dispose();
+    super.dispose();
+  }
+
+  /// Asks, then deletes its file; the sheet goes with its row.
+  Future<void> _delete(ScheduleRow row) async {
+    final name = row.name.isEmpty ? row.file : row.name;
+    final sure = await confirm(
+      context,
+      deleteQuestion(name),
+      deleteNote,
+      'Delete',
+      destructive: true,
+    );
+    if (sure) await _daemon.deleteSchedule(row.file);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    return ColoredBox(
+      color: t.base,
+      // Its run's minutes tick by the minute.
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_form, _daemon.schedules, minuteClock]),
+        builder: (context, _) {
+          final row = _form.row;
+          if (row == null) return const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SheetHead(
+                title: row.name.isEmpty ? row.file : row.name,
+                covers: widget.covers,
+                onClose: widget.onClose,
+              ),
+              Divider(height: 1, thickness: 1, color: t.line),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _parts(row),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// The sheet's parts, top to bottom.
+  List<Widget> _parts(ScheduleRow row) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final small = theme.ui(t.textMuted, size: 12);
+    final f = _form;
+    return [
+      if (row.problem.isNotEmpty) ...[
+        SheetProblem(row.problem),
+        const SizedBox(height: 16),
+      ],
+      if (!row.dream) ...[
+        const SheetLabel('Name'),
+        TextField(
+          key: const ValueKey('schedule-name'),
+          controller: f.name,
+          style: theme.ui(t.text),
+          onChanged: (_) => f.edited(),
+        ),
+        const SizedBox(height: 14),
+      ],
+      const SheetLabel('When'),
+      TextField(
+        key: const ValueKey('schedule-when'),
+        controller: f.when,
+        style: theme.ui(t.text),
+        decoration: const InputDecoration(hintText: 'weekdays 08:00'),
+        onChanged: (_) => f.whenEdited(),
+      ),
+      if (f.whenSaid case final said?)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            said.words,
+            key: const ValueKey('schedule-when-words'),
+            style: theme.ui(said.tone.ink(t), size: 12),
+          ),
+        ),
+      const SizedBox(height: 14),
+      SheetSwitches([
+        (
+          label: 'On',
+          note: '',
+          toggle: ScheduleOnSwitch(daemon: _daemon, row: row),
+        ),
+        if (!row.dream)
+          (
+            label: 'Run late if missed',
+            note: lateNote,
+            toggle: Toggle(
+              value: f.late,
+              onChanged: (on) => f.lateTo(on: on),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 16),
+      SheetLabel(row.dream ? 'Your dream rules' : 'Task'),
+      _taskField(),
+      if (row.added case final added?)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text('Added ${dateTimeWords(added)}', style: small),
+        ),
+      const SizedBox(height: 16),
+      _saveRow(row),
+      if (f.saveError.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(f.saveError, style: theme.ui(t.crashed, size: 12)),
+        ),
+      const SizedBox(height: 16),
+      Divider(height: 1, thickness: 1, color: t.line),
+      const SizedBox(height: 14),
+      SheetRuns(row),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: LinkText(
+          'Open in Files',
+          onTap: () => openScheduleFile(_daemon, row),
+        ),
+      ),
+    ];
+  }
+
+  /// The task's field, skeleton while its file is read, or why it
+  /// couldn't be.
+  Widget _taskField() {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    if (_form.base == null) {
+      return const Shimmer(
+        child: Skeleton.block(
+          width: double.infinity,
+          height: 96,
+          radius: NushiTheme.control,
+        ),
+      );
+    }
+    if (_form.readError.isNotEmpty) {
+      return Text(_form.readError, style: theme.ui(t.crashed, size: 12));
+    }
+    return TextField(
+      key: const ValueKey('schedule-task'),
+      controller: _form.task,
+      minLines: 4,
+      maxLines: 14,
+      style: theme.ui(t.text),
+      onChanged: (_) => _form.edited(),
+    );
+  }
+
+  /// Save, "Saved" beside it once written, and Delete… at the end for a
+  /// prompt schedule.
+  Widget _saveRow(ScheduleRow row) {
+    final theme = NushiTheme.of(context);
+    final why = _form.saveWhy;
+    return Row(
+      children: [
+        Button(
+          label: 'Save',
+          runningLabel: 'Save',
+          kind: ButtonKind.primary,
+          tooltip: why ?? '',
+          onPressed: why == null ? _form.save : null,
+        ),
+        const SizedBox(width: 10),
+        if (_form.saved) ...[
+          Icon(Icons.check, size: 14, color: theme.t.textMuted),
+          const SizedBox(width: 4),
+          Text('Saved', style: theme.ui(theme.t.textMuted)),
+        ],
+        const Spacer(),
+        if (!row.dream)
+          Button(
+            label: 'Delete…',
+            kind: ButtonKind.destructive,
+            onPressed: () => _delete(row),
+          ),
+      ],
+    );
+  }
+}

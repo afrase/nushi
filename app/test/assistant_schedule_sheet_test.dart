@@ -1,0 +1,430 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/assistant_schedules.dart';
+import 'package:nushi/assistant/schedule_sheet.dart';
+import 'package:nushi/assistant/schedule_text.dart';
+import 'package:nushi/controls/controls.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/files/files_pane.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
+import 'package:nushi/settings/settings.dart';
+import 'package:nushi/theme/theme.dart';
+
+import 'assistant/u3_fakes.dart';
+import 'assistant_fixture.dart';
+import 'fake_daemon.dart';
+import 'harness.dart';
+
+// A schedule's sheet on the Schedules page (spec 10.4, ADR 0168): opened
+// from its row, its fields filled from the row and its file, the when
+// read as typed, Save, Delete… and a file that doesn't read.
+
+const _schedules = AssistantPlace(AssistantPage.schedules);
+
+/// Chat c and the assistant on, its schedules in every state, each with
+/// its file, the daemon reading whens.
+FakeDaemon _fake() =>
+    withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')]))
+      ..scheduleFiles()
+      ..readsWhens();
+
+/// The window at [size] on the Schedules page, the sheet of [open] shown
+/// when given.
+Future<Daemon> _open(
+  WidgetTester tester, {
+  Size size = const Size(1700, 900),
+  Brightness? brightness,
+  FakeDaemon? fake,
+  String? open,
+}) async {
+  viewport(tester, size, brightness: brightness);
+  final d = await (fake ?? _fake()).connect(tester);
+  d
+    // An older daemon's own build, so the app asks for no restart.
+    ..bundled = '7-2000'
+    ..select('c')
+    ..go(_schedules);
+  await tester.pumpWidget(NushiApp(daemon: d));
+  await tester.pumpAndSettle();
+  if (open != null) {
+    await tester.tap(_rowNamed(open));
+    await tester.pumpAndSettle();
+  }
+  return d;
+}
+
+/// The table's row of the schedule named [name].
+Finder _rowNamed(String name) => find
+    .ancestor(
+      of: find.text(name),
+      matching: find.byWidgetPredicate((w) => w is Tap),
+    )
+    .first;
+
+/// [of] within the sheet.
+Finder _inSheet(Finder of) =>
+    find.descendant(of: find.byType(ScheduleSheet), matching: of);
+
+/// The sheet's field keyed [key].
+Finder _field(String key) => find.byKey(ValueKey(key));
+
+/// What the sheet's field keyed [key] holds.
+String _text(WidgetTester tester, String key) =>
+    tester.widget<TextField>(_field(key)).controller!.text;
+
+/// The sheet's Save.
+Finder get _save => _inSheet(buttonLabeled('Save'));
+
+/// Save's press, or null while it's disabled.
+Object? _saveOn(WidgetTester tester) => tester.widget<Button>(_save).onPressed;
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('a row opens its sheet beside the table, × closes it', (
+    tester,
+  ) async {
+    final d = await _open(tester);
+    expect(find.byType(ScheduleSheet), findsNothing);
+    final table = tester.getRect(find.text(schedulesFoot));
+    await tester.tap(_rowNamed('Morning prep'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleSheet), findsOne);
+    // At the page's right, the table still shown; no file opened.
+    final sheet = tester.getRect(find.byType(ScheduleSheet));
+    expect(sheet.width, scheduleSheetWidth);
+    expect(sheet.left, greaterThan(table.left));
+    expect(find.text(schedulesFoot), findsOne);
+    expect(find.byType(FilesPane), findsNothing);
+    final row = tester.widget<Tap>(_rowNamed('Morning prep'));
+    expect(row.selected, isTrue);
+    // Another row's press shows its sheet in its place.
+    await tester.tap(_rowNamed('Rain check'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, 'schedule-name'), 'Rain check');
+    expect(tester.widget<Tap>(_rowNamed('Morning prep')).selected, isFalse);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleSheet), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('narrow, the sheet covers the table, its back arrow returns', (
+    tester,
+  ) async {
+    final d = await _open(
+      tester,
+      size: const Size(720, 900),
+      open: 'Morning prep',
+    );
+    expect(find.byType(ScheduleSheet), findsOne);
+    expect(find.text(schedulesFoot), findsNothing);
+    expect(find.byTooltip('Close'), findsNothing);
+    expectTextInside(tester, 720);
+    await tester.tap(find.byTooltip('Back to Schedules'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleSheet), findsNothing);
+    expect(find.text(schedulesFoot), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the row’s Run now and switch still work with the sheet open', (
+    tester,
+  ) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    final runNow = find.descendant(
+      of: _rowNamed('Seed order'),
+      matching: find.byType(Button),
+    );
+    await tester.tap(runNow);
+    await tester.pumpAndSettle();
+    expect(fake.runsNow.single.file, 'seed-order.md');
+    await tester.tap(
+      find.descendant(
+        of: _rowNamed('Seed order'),
+        matching: find.byType(Toggle),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(fake.schedulesSetOn.single.file, 'seed-order.md');
+    // Neither press opened that row's sheet.
+    expect(_text(tester, 'schedule-name'), 'Friday wrap-up');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('its fields hold the row and its file’s task', (tester) async {
+    final d = await _open(tester, open: 'Rain check');
+    expect(_text(tester, 'schedule-name'), 'Rain check');
+    expect(_text(tester, 'schedule-when'), 'daily every 3h 06:00-21:00');
+    expect(
+      _text(tester, 'schedule-task'),
+      'Check the rain gauge log for anything odd.',
+    );
+    expect(
+      _inSheet(find.text('Daily, every 3 hours from 06:00 to 21:00')),
+      findsOne,
+    );
+    expect(
+      tester.widget<Toggle>(_inSheet(find.byType(Toggle)).last).value,
+      isTrue,
+    );
+    expect(_inSheet(find.text(lateNote)), findsOne);
+    expect(_inSheet(find.textContaining('Added ')), findsOne);
+    expect(_inSheet(find.text('Thu 09:59, stayed quiet')), findsOne);
+    expect(_inSheet(find.text('Today 13:00')), findsOne);
+    // Nothing changed: Save says so.
+    expect(_saveOn(tester), isNull);
+    expect(tester.widget<Button>(_save).tooltip, 'Nothing changed yet.');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the when read as typed; one that doesn’t read blocks Save '
+      'with its words', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    await tester.enterText(_field('schedule-when'), 'daily 06:30');
+    await tester.pumpAndSettle();
+    expect(_inSheet(find.text('Daily at 06:30')), findsOne);
+    final check = fake.asked<SaveScheduleRequest>().last;
+    expect((check.checkOnly, check.when), (true, 'daily 06:30'));
+    expect(_saveOn(tester), isNotNull);
+    await tester.enterText(_field('schedule-when'), 'daily 6am');
+    await tester.pumpAndSettle();
+    final words = _inSheet(find.text("'6am' is not a time like 05:00."));
+    expect(words, findsOne);
+    final t = NushiTheme.of(tester.element(words)).t;
+    expect(tester.widget<Text>(words).style!.color, t.crashed);
+    expect(_saveOn(tester), isNull);
+    expect(tester.widget<Button>(_save).tooltip, 'Fix the when first.');
+    // Nothing written.
+    expect(
+      fake.asked<SaveScheduleRequest>().where((r) => !r.checkOnly),
+      isEmpty,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Save writes the fields, keeps its label, says Saved until '
+      'the next edit', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    await tester.enterText(_field('schedule-name'), 'Week in review');
+    await tester.enterText(
+      _field('schedule-task'),
+      'Sum up the week in three lines.',
+    );
+    await tester.tap(_inSheet(find.byType(Toggle)).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsNothing);
+    final at = tester.getRect(_save);
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    final saved = fake
+        .asked<SaveScheduleRequest>()
+        .where((r) => !r.checkOnly)
+        .single;
+    expect(
+      (saved.file, saved.name, saved.when, saved.task, saved.on, saved.late),
+      (
+        'friday-wrap-up.md',
+        'Week in review',
+        'fri 16:00',
+        'Sum up the week in three lines.',
+        false,
+        true,
+      ),
+    );
+    expect(shownLabel(tester, _save), 'Save');
+    expect(tester.getRect(_save), at);
+    expect(_inSheet(find.text('Saved')), findsOne);
+    // The row took the new name; the file reads back as saved.
+    expect(_inSheet(find.text('Week in review')), findsWidgets);
+    expect(
+      ScheduleText.of(
+        String.fromCharCodes(fake.files['schedules/friday-wrap-up.md']!),
+      ).late,
+      isTrue,
+    );
+    expect(_saveOn(tester), isNull);
+    await tester.enterText(_field('schedule-task'), 'Sum up the week.');
+    await tester.pump();
+    expect(find.text('Saved'), findsNothing);
+    expect(_saveOn(tester), isNotNull);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a refused save shows the daemon’s words under Save', (
+    tester,
+  ) async {
+    final fake = _fake()..readsWhens(refuse: 'The assistant is off.');
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    await tester.enterText(_field('schedule-task'), 'Sum up the week.');
+    await tester.pump();
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    expect(_inSheet(find.text('The assistant is off.')), findsOne);
+    expect(find.text('Saved'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Delete… asks, then the file goes and the sheet with it', (
+    tester,
+  ) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    await tester.tap(_inSheet(buttonLabeled('Delete…')));
+    await tester.pumpAndSettle();
+    expect(find.text(deleteQuestion('Friday wrap-up')), findsOne);
+    expect(find.text(deleteNote), findsOne);
+    await tester.tap(buttonLabeled('Cancel'));
+    await tester.pumpAndSettle();
+    expect(fake.asked<DeleteScheduleRequest>(), isEmpty);
+    await tester.tap(_inSheet(buttonLabeled('Delete…')));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      fake.asked<DeleteScheduleRequest>().single.file,
+      'friday-wrap-up.md',
+    );
+    expect(find.byType(ScheduleSheet), findsNothing);
+    expect(find.text('Friday wrap-up'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a file that doesn’t read: why over its fields, filled from '
+      'what it holds, saved to mend it', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Garden log');
+    expect(
+      _inSheet(find.textContaining("Can't read schedules/garden-log.md")),
+      findsOne,
+    );
+    expect(_text(tester, 'schedule-when'), 'daily 5am');
+    expect(_text(tester, 'schedule-task'), 'Add one line on what grew today.');
+    expect(_inSheet(find.text("'5am' is not a time like 05:00.")), findsOne);
+    // Its On is fixed until the file reads, saying why.
+    final on = _inSheet(find.byType(Toggle)).first;
+    expect(tester.widget<Toggle>(on).onChanged, isNull);
+    expect(_saveOn(tester), isNull);
+    await tester.enterText(_field('schedule-when'), 'daily 05:00');
+    await tester.pumpAndSettle();
+    expect(_saveOn(tester), isNotNull);
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    final saved = fake
+        .asked<SaveScheduleRequest>()
+        .where((r) => !r.checkOnly)
+        .single;
+    expect(
+      (saved.when, saved.task),
+      ('daily 05:00', 'Add one line on what grew today.'),
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Open in Files opens its file beside the page', (tester) async {
+    final d = await _open(tester, open: 'Rain check');
+    await tester.tap(_inSheet(find.text('Open in Files')));
+    await tester.pumpAndSettle();
+    expect(find.byType(FilesPane), findsOne);
+    expect(d.assistantChat!.files.shown.value?.path, 'schedules/rain-check.md');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a daemon without the sheet: a row opens its file', (
+    tester,
+  ) async {
+    final fake = _fake()..beforeBeta2();
+    final d = await _open(tester, fake: fake);
+    await tester.tap(_rowNamed('Rain check'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleSheet), findsNothing);
+    expect(d.assistantChat!.files.shown.value?.path, 'schedules/rain-check.md');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  test('a file’s text read as the daemon reads it', () {
+    final cases = {
+      'name: A\nwhen: daily 07:30\non: true\n---\nWater the ferns.\n':
+          const ScheduleText(
+            name: 'A',
+            when: 'daily 07:30',
+            on: true,
+            task: 'Water the ferns.',
+          ),
+      // A front matter's dashes, a late line, the task's indent and a
+      // second dash line kept.
+      '\u{feff}---\nName: B\nwhen: fri 16:00\non: false\nlate: run\n---\n\n'
+          '  - first\n---\nmore\n\n': const ScheduleText(
+        name: 'B',
+        when: 'fri 16:00',
+        late: true,
+        task: '  - first\n---\nmore',
+      ),
+      // A line that isn't a header line is passed over; the first of a
+      // key twice kept.
+      'name: C\nevery morning\nwhen: daily 5am\nwhen: daily 06:00\n---\nX':
+          const ScheduleText(name: 'C', when: 'daily 5am', task: 'X'),
+      // No dash line: no task.
+      'name: D\nwhen: daily 07:30\n': const ScheduleText(
+        name: 'D',
+        when: 'daily 07:30',
+      ),
+      '': const ScheduleText(),
+    };
+    for (final MapEntry(key: text, value: want) in cases.entries) {
+      final got = ScheduleText.of(text);
+      expect(
+        (got.name, got.when, got.on, got.late, got.task),
+        (want.name, want.when, want.on, want.late, want.task),
+        reason: text,
+      );
+    }
+  });
+
+  for (final b in Brightness.values) {
+    testWidgets('the sheet, ${b.name}', (tester) async {
+      sidebarHidden.value = true;
+      final d = await _open(
+        tester,
+        size: const Size(1500, 900),
+        brightness: b,
+        open: 'Rain check',
+      );
+      await expectLater(
+        find.byType(ScheduleSheet),
+        matchesGoldenFile('goldens/schedule_sheet_${b.name}.png'),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
+
+  group('renders', () {
+    for (final b in renderThemes) {
+      for (final width in [1700.0, 720.0]) {
+        for (final name in ['Morning prep', 'Garden log']) {
+          final w = width.toInt();
+          final slug = name.toLowerCase().replaceAll(' ', '_');
+          renderTest('the sheet of $name, $w wide, ${b.name}', (tester) async {
+            final d = await _open(
+              tester,
+              size: Size(width, 900),
+              brightness: b,
+              open: name,
+            );
+            expectTextInside(tester, width);
+            await render(
+              tester,
+              find.byType(NushiApp),
+              'schedule_sheet_${slug}_${w}_${b.name}',
+            );
+            await closeView(tester, d);
+          }, variant: onMac);
+        }
+      }
+    }
+  });
+}
