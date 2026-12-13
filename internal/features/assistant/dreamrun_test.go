@@ -32,10 +32,11 @@ func (h *hiddenChats) RunHidden(ctx context.Context, _, text string, updated fun
 }
 
 // numberedGit is git whose store numbers its commits (c1, c2, ...) and
-// says whether each changed anything by unchanged.
+// says whether each changed anything by unchanged; a message fail
+// matches fails.
 type numberedGit struct {
 	*fakeGit
-	unchanged func(msg string) bool
+	unchanged, fail func(msg string) bool
 }
 
 func (g *numberedGit) Open(context.Context, string, string, []string) (History, error) { return g, nil }
@@ -43,6 +44,9 @@ func (g *numberedGit) Open(context.Context, string, string, []string) (History, 
 func (g *numberedGit) Commit(_ context.Context, msg string) (string, bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.fail != nil && g.fail(msg) {
+		return "", false, errors.New("git failed")
+	}
 	g.commits = append(g.commits, msg)
 	return fmt.Sprintf("c%d", len(g.commits)), g.unchanged == nil || !g.unchanged(msg), nil
 }
@@ -154,8 +158,9 @@ func TestDreamTakesThreeAtATime(t *testing.T) {
 	}
 }
 
-// A dream that fails or is stopped moves no offset and keeps no record;
-// the next one takes the same days.
+// A dream that fails or is stopped moves no offset and keeps no record,
+// and what it changed is committed as interrupted; the next one takes
+// the same days.
 func TestDreamCutMovesNothing(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -180,8 +185,8 @@ func TestDreamCutMovesNothing(t *testing.T) {
 			if got := readDreamsOf(t, r); len(got) != 0 {
 				t.Errorf("dreams.json %+v", got)
 			}
-			if slices.Contains(g.messages(), "Dream 2026-12-14") {
-				t.Errorf("commits %v", g.messages())
+			if got, want := g.messages(), []string{"Start", "Before dream", "Dream, interrupted"}; !slices.Equal(got, want) {
+				t.Errorf("commits %v, want %v", got, want)
 			}
 			if !r.s.Dreamable(false) {
 				t.Error("the day isn't dreamable again")
@@ -264,5 +269,54 @@ func TestDreamsFileThatDoesNotRead(t *testing.T) {
 	var dreams []dreamRecord
 	if err := json.Unmarshal(data, &dreams); err != nil || len(dreams) != 1 {
 		t.Errorf("dreams.json %s: %v", data, err)
+	}
+}
+
+// A dream whose own commit fails is cut short: its offsets stay and
+// what it changed is committed as interrupted.
+func TestDreamCommitFails(t *testing.T) {
+	r, _, g := dreamRig(t, func(context.Context, string) (string, error) { return "Done.", nil })
+	g.fail = func(msg string) bool { return strings.HasPrefix(msg, "Dream 2") }
+	putHome(t, r, "chat/2026-12-13.md", "## 10:30 User\nCall the mill.\n\n")
+	if _, err := r.s.Dream(t.Context(), false, func() {}); err == nil {
+		t.Fatal("no error")
+	}
+	if got, want := g.messages(), []string{"Start", "Before dream", "Dream, interrupted"}; !slices.Equal(got, want) {
+		t.Errorf("commits %v, want %v", got, want)
+	}
+	if st := r.s.current(); st.DreamInProgress || len(st.Dreamed) != 0 {
+		t.Errorf("state %+v", st)
+	}
+}
+
+// A dream in progress as the service starts was cut short by the
+// daemon's end: Start commits it as interrupted and ends it. A commit
+// that fails keeps it in progress, for the next start.
+func TestDreamCutByACrash(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	if err := r.s.update(func(st *state) { st.DreamInProgress = true }); err != nil {
+		t.Fatal(err)
+	}
+	r.open(t)
+	g := &numberedGit{fakeGit: r.git, fail: func(string) bool { return true }}
+	r.s.git = g
+	r.s.Start(t.Context())
+	if !r.s.current().DreamInProgress {
+		t.Error("ended though its commit failed")
+	}
+	r.open(t)
+	r.s.Start(t.Context())
+	if got := r.git.messages(); got[len(got)-1] != "Dream, interrupted" {
+		t.Errorf("commits %v", got)
+	}
+	if r.s.current().DreamInProgress {
+		t.Error("still in progress")
+	}
+	before := len(r.git.messages())
+	r.open(t)
+	r.s.Start(t.Context())
+	if got := r.git.messages(); len(got) != before {
+		t.Errorf("a start with no dream in progress committed %v", got[before:])
 	}
 }

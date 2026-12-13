@@ -148,7 +148,7 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 - **Reads:** `schedules/dream.md`, whose text after `---` goes into the turn as the user's dream rules; with none, "(none)".
 - **Sends:** to the chat's agent, in a hidden session in the home, Nushi's fixed dream text (`internal/features/assistant/dreamtext.md`), the day files' names and the user's rules. The agent reads the files itself.
 - **Runs:** the turn in the agent's no-ask mode where Nushi knows it (Claude's), else the chat's mode, with no time limit; a permission request is answered "cancelled" and a question declined (the chats' `RunHidden`).
-- **Runs:** git on the home's store: "Before dream" ahead of each turn, taking in the user's own edits, and "Dream YYYY-MM-DD" after it.
+- **Runs:** git on the home's store: "Before dream" ahead of each turn, taking in the user's own edits, and "Dream YYYY-MM-DD" after it; "Dream, interrupted" after a turn that failed or was stopped, or at the next start after a daemon that ended mid-dream, so what it changed is told apart from the user's edits.
 - **Writes:** the agent edits the home's files as its mode allows: the text asks it to edit only `MEMORY.md`, `memory/`, `journal/` and `TODO.md`, never `chat/`, `SOUL.md`, `schedules/` or the instruction files, and to never write passwords, keys or tokens. Nothing enforces it.
 - **Writes:** `assistant.json`: the dream in progress, then how many bytes of each day file it took, which move only when its turn ends normally.
 - **Writes:** `<data>/assistant/dreams.json`, 0600 and atomically: each dream's commits, start and end, offsets and its last reply, kept for good.

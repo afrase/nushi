@@ -77,7 +77,8 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 // turn, without it (the chats may call back into the home); then, on a
 // normal end, "Dream YYYY-MM-DD" committed, the day files' offsets
 // moved, a roll marked when the dream changed the home, and the dream
-// kept in dreams.json. A turn that fails or is stopped moves nothing.
+// kept in dreams.json. A turn that fails or is stopped moves nothing,
+// and what it changed is committed as "Dream, interrupted".
 func (s *Service) dreamTurn(ctx context.Context, chat string, days []dreamDay, updated func()) (string, error) {
 	text, err := s.dreamPrompt(days)
 	if err != nil {
@@ -94,7 +95,7 @@ func (s *Service) dreamTurn(ctx context.Context, chat string, days []dreamDay, u
 		err = ctx.Err() // stopped as it ended: not a dream to keep
 	}
 	if err != nil {
-		s.dreamCut()
+		s.dreamCut(ctx)
 		return "", err
 	}
 	return report, s.endDream(ctx, days, before, started, report)
@@ -133,7 +134,7 @@ func (s *Service) endDream(ctx context.Context, days []dreamDay, before string, 
 	}
 	commit, changed, err := h.Commit(ctx, "Dream "+started.In(s.zone()).Format(time.DateOnly))
 	if err != nil {
-		s.dreamCut()
+		s.dreamCutLocked(ctx)
 		return fmt.Errorf("committing the dream: %w", err)
 	}
 	offsets := make(map[string][2]int64, len(days))
@@ -160,9 +161,44 @@ func (s *Service) endDream(ctx context.Context, days []dreamDay, before string, 
 	return nil
 }
 
-// dreamCut ends a dream that didn't end normally: no longer in
-// progress, its offsets unmoved.
-func (s *Service) dreamCut() {
+// cutTime bounds the "Dream, interrupted" commit, which runs after the
+// dream's own context ended.
+const cutTime = time.Minute
+
+func init() { //nolint:gochecknoinits // adds the dream's step to Start through onStart, the seam assistant.go keeps for it
+	// A dream still in progress as the daemon starts was cut short by
+	// its end: what it changed so far is committed as interrupted.
+	onStart = append(onStart, func(ctx context.Context, s *Service) {
+		if !s.current().DreamInProgress {
+			return
+		}
+		slog.Info("a dream was cut short by the daemon's end")
+		s.homeMu.Lock()
+		defer s.homeMu.Unlock()
+		s.dreamCutLocked(ctx)
+	})
+}
+
+// dreamCut ends a dream that didn't end normally, under the home lock.
+func (s *Service) dreamCut(ctx context.Context) {
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	s.dreamCutLocked(ctx)
+}
+
+// dreamCutLocked commits what a dream that didn't end normally changed
+// as "Dream, interrupted", so it is told apart from the user's edits,
+// and ends the dream's progress; its offsets don't move. The commit
+// runs past ctx's end, for at most cutTime. A commit that fails keeps
+// the dream in progress, for the next start to try again. Under the
+// home lock.
+func (s *Service) dreamCutLocked(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cutTime)
+	defer cancel()
+	if err := s.commitLocked(ctx, "Dream, interrupted"); err != nil {
+		slog.Warn("the cut-short dream wasn't committed", "err", err)
+		return
+	}
 	if err := s.update(func(st *state) { st.DreamInProgress = false }); err != nil {
 		slog.Warn("the dream's end wasn't kept", "err", err)
 	}
