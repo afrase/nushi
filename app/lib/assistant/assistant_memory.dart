@@ -1,3 +1,4 @@
+import 'package:nushi/assistant/dream_card.dart';
 import 'package:nushi/assistant/memory_file_list.dart';
 import 'package:nushi/assistant/memory_files.dart';
 import 'package:nushi/chats/chat.dart';
@@ -8,10 +9,11 @@ import 'package:nushi/theme/theme.dart';
 
 /// The assistant's Memory page (spec 10.5): its memory files at its left
 /// (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`), and beside
-/// them the picked file, read only as Markdown. Narrower than
-/// [AssistantMemory.listFrom] the list is a menu over the file. [chat] is
-/// the assistant's, whose files it reads as the Files pane does. Its
-/// place asks for [Daemon.dreams] as it opens (`assistant_area.dart`).
+/// them the last dream's card with Undo ([DreamCard]) over the picked
+/// file, read only as Markdown. Narrower than [AssistantMemory.listFrom]
+/// the list is a menu over the card. [chat] is the assistant's, whose
+/// files it reads as the Files pane does. Its place asks for
+/// [Daemon.dreams] as it opens (`assistant_area.dart`).
 class AssistantMemory extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -129,6 +131,8 @@ class _AssistantMemoryState extends State<AssistantMemory> {
                       ),
                       const SizedBox(height: 12),
                     ],
+                    DreamCard(daemon: widget.daemon, chat: widget.chat),
+                    const SizedBox(height: 24),
                     MemoryFileView(
                       key: ValueKey(path),
                       chat: widget.chat,

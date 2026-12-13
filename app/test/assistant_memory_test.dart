@@ -1,27 +1,35 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/dream_card.dart';
+import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/memory_file_list.dart';
-import 'package:nushi/assistant/memory_files.dart';
 import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/files/files_pane.dart' show FilesPane;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
+import 'package:nushi/settings/settings.dart';
 
 import 'assistant/u2_fakes.dart';
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
-// The assistant's Memory page (beta 2, spec 10.5): its files.
+// The assistant's Memory page (beta 2, spec 10.5): its files, the last
+// dream's card with its lines, warnings, Undo and Dream now, and the
+// earlier dreams.
 
 const _memory = AssistantPlace(AssistantPage.memory);
 
-FakeDaemon _fake() =>
+FakeDaemon _fake({List<Dream>? runs}) =>
     withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')]))
-      ..memoryHome();
+      ..memoryHome()
+      ..dreamsAre(runs ?? [lastNightRun(), nightBeforeRun(), quietRun()]);
 
 Future<Daemon> _open(
   WidgetTester tester, {
@@ -39,6 +47,12 @@ Future<Daemon> _open(
   await tester.pumpAndSettle();
   return d;
 }
+
+Finder _inCard(Finder f) =>
+    find.descendant(of: find.byType(DreamCard), matching: f);
+
+List<RestoreAssistantFileRequest> _restores(FakeDaemon f) =>
+    f.beta2Calls.whereType<RestoreAssistantFileRequest>().toList();
 
 void main() {
   setUpAll(loadFonts);
@@ -111,10 +125,7 @@ void main() {
       expect(find.byType(MemoryFileList), findsNothing);
       expect(find.byType(MemoryFileMenu), findsOne);
       final menu = tester.getRect(find.byType(MemoryFileMenu));
-      expect(
-        menu.bottom,
-        lessThan(tester.getRect(find.byType(MemoryFileView)).top),
-      );
+      expect(menu.bottom, lessThan(tester.getRect(find.byType(DreamCard)).top));
       await tester.tap(
         find.descendant(
           of: find.byType(MemoryFileMenu),
@@ -151,6 +162,290 @@ void main() {
     }, variant: onMac);
   });
 
+  group('the last dream', () {
+    testWidgets('its time and counts, its days, its lines under the file', (
+      tester,
+    ) async {
+      final d = await _open(tester);
+      expect(_inCard(find.text('Thu 29 Oct 03:04')), findsOne);
+      expect(_inCard(find.text('2 added, 1 removed')), findsOne);
+      expect(
+        _inCard(find.text('From chat, Tue 27 Oct to Wed 28 Oct')),
+        findsOne,
+      );
+      expect(_inCard(find.text('MEMORY.md')), findsOne);
+      expect(
+        _inCard(find.text('The seed order goes out on Friday.')),
+        findsOne,
+      );
+      final removed = tester.widget<Text>(
+        _inCard(find.text('Ben is on call next week.')),
+      );
+      expect(removed.style?.decoration, TextDecoration.lineThrough);
+      expect(_inCard(find.text('Undone')), findsNothing);
+      // No warning for a run that removed little.
+      expect(_inCard(find.textContaining('removed 1 of')), findsNothing);
+      // The earlier dreams, each a line.
+      expect(_inCard(find.text('Earlier dreams')), findsOne);
+      expect(_inCard(find.text('Wed 28 Oct 03:02, 1 added')), findsOne);
+      expect(_inCard(find.text('Tue 27 Oct 03:05, nothing changed')), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('the report under its fold', (tester) async {
+      final d = await _open(tester);
+      expect(_inCard(find.textContaining('Merged the two')), findsNothing);
+      final fold = tester.getRect(find.text("The dream's report"));
+      await tester.tap(find.text("The dream's report"));
+      await tester.pumpAndSettle();
+      expect(_inCard(find.textContaining('Merged the two')), findsOne);
+      expect(tester.getRect(find.text("The dream's report")), fold);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    for (final (removed, warns) in [(11, false), (12, true)]) {
+      testWidgets('removed $removed of 44: warned $warns', (tester) async {
+        final d = await _open(
+          tester,
+          fake: _fake(runs: [lastNightRun(removed: removed)]),
+        );
+        expect(
+          _inCard(
+            find.text("Last night's dream removed $removed of 44 lines."),
+          ),
+          warns ? findsOne : findsNothing,
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+
+    testWidgets('chat/ changed: Restore brings back chat/ before the run', (
+      tester,
+    ) async {
+      final fake = _fake(runs: [lastNightRun(chatChanged: true)]);
+      final d = await _open(tester, fake: fake);
+      expect(_inCard(find.text(chatChangedWords)), findsOne);
+      await tester.tap(_inCard(buttonLabeled('Restore')));
+      await tester.pumpAndSettle();
+      expect(_restores(fake).single.what, 'chat');
+      expect(_restores(fake).single.run, 'dream-3');
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('new rules, said in a line', (tester) async {
+      final d = await _open(
+        tester,
+        fake: _fake(runs: [lastNightRun(newRules: true)]),
+      );
+      expect(_inCard(find.text(newRulesWords)), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('dream.md that does not read: its words and Restore', (
+      tester,
+    ) async {
+      final fake = _fake();
+      final dream = fake.schedules.firstWhere((s) => s.dream)
+        ..problem = "Can't read schedules/dream.md: 'nightly' is not a when.";
+      final d = await _open(tester, fake: fake);
+      expect(_inCard(find.text(dream.problem)), findsOne);
+      expect(
+        tester.widget<Button>(_inCard(buttonLabeled('Dream now'))).onPressed,
+        isNull,
+      );
+      await tester.tap(_inCard(buttonLabeled('Restore')));
+      await tester.pumpAndSettle();
+      expect(_restores(fake).single.what, 'dream');
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('the dream off: not tidied, with Turn on', (tester) async {
+      final fake = _fake();
+      fake.schedules.firstWhere((s) => s.dream).on = false;
+      final d = await _open(tester, fake: fake);
+      expect(_inCard(find.text('Memory is not tidied')), findsOne);
+      await tester.tap(_inCard(buttonLabeled('Turn on')));
+      await tester.pumpAndSettle();
+      expect(fake.schedulesSetOn.single.on, isTrue);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('the last dream failed: says so', (tester) async {
+      final fake = _fake();
+      fake.schedules.firstWhere((s) => s.dream).last
+        ..outcome = 'failed'
+        ..note = 'the agent stopped answering';
+      final d = await _open(tester, fake: fake);
+      expect(
+        _inCard(find.text('Failed: the agent stopped answering')),
+        findsOne,
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('no dream yet: when the first runs', (tester) async {
+      final d = await _open(tester, fake: _fake(runs: []));
+      expect(
+        _inCard(find.textContaining('No dream yet. The first runs ')),
+        findsOne,
+      );
+      expect(_inCard(find.text('Earlier dreams')), findsNothing);
+      final undo = tester.widget<Button>(
+        _inCard(buttonLabeled('Undo last dream')),
+      );
+      expect(undo.onPressed, isNull);
+      expect(undo.tooltip, 'No dream with changes to undo.');
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('skeletons until the dreams are listed', (tester) async {
+      final fake = _fake()
+        ..on(
+          (i) => i is ListDreamsRequest
+              ? Completer<ListDreamsResponse>().future
+              : null,
+        );
+      final d = await _open(tester, fake: fake);
+      expect(_inCard(find.byType(Skeleton)), findsWidgets);
+      expect(_inCard(find.text('Last dream')), findsNothing);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('Dream now runs the dream, its spinner on itself, and the '
+        'lines give way to skeletons', (tester) async {
+      final fake = _fake();
+      final d = await _open(tester, fake: fake);
+      final before = tester.getRect(_inCard(buttonLabeled('Dream now')));
+      await tester.tap(_inCard(buttonLabeled('Dream now')));
+      await tester.pumpAndSettle();
+      expect(fake.runsNow.single.file, 'dream.md');
+      expect(tester.getRect(_inCard(buttonLabeled('Dream now'))), before);
+      expect(
+        find.descendant(
+          of: _inCard(buttonLabeled('Dream now')),
+          matching: find.byType(Spinner),
+        ),
+        findsOne,
+      );
+      expect(_inCard(find.byType(Skeleton)), findsWidgets);
+      expect(
+        tester
+            .widget<Button>(_inCard(buttonLabeled('Undo last dream')))
+            .tooltip,
+        'The dream is running.',
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  });
+
+  group('Undo', () {
+    testWidgets('its spinner while it waits, then the toast, the run marked '
+        'undone and the next named', (tester) async {
+      final fake = _fake();
+      final gate = Completer<void>();
+      fake.on(
+        (i) => i is UndoDreamRequest
+            ? gate.future.then((_) => fake.answerAssistant(i))
+            : null,
+      );
+      final d = await _open(tester, fake: fake);
+      final undo = _inCard(buttonLabeled('Undo last dream'));
+      final at = tester.getRect(undo);
+      await tester.tap(undo);
+      await tester.pump(Waits.loading * 2);
+      expect(
+        find.descendant(of: undo, matching: find.byType(Spinner)),
+        findsOne,
+      );
+      expect(tester.getRect(undo), at);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        fake.beta2Calls.whereType<UndoDreamRequest>().single.run,
+        'dream-3',
+      );
+      expect(
+        find.text(
+          'Undid the dream of Thu 29 Oct. Memory is back to how it was '
+          'at 03:04.',
+        ),
+        findsOne,
+      );
+      expect(_inCard(find.text('Undone')), findsOne);
+      final added = tester.widget<Text>(
+        _inCard(find.text('The seed order goes out on Friday.')),
+      );
+      expect(added.style?.decoration, TextDecoration.lineThrough);
+      expect(
+        _inCard(find.text('Pressing it again undoes the dream of Wed 28 Oct.')),
+        findsOne,
+      );
+      expect(tester.getRect(undo), at);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('nothing earlier: Undo off, saying why', (tester) async {
+      final d = await _open(
+        tester,
+        fake: _fake(
+          runs: [lastNightRun(undone: true), nightBeforeRun(undone: true)],
+        ),
+      );
+      final undo = tester.widget<Button>(
+        _inCard(buttonLabeled('Undo last dream')),
+      );
+      expect(undo.onPressed, isNull);
+      expect(undo.tooltip, 'No earlier dream to undo.');
+      expect(_inCard(find.text('No earlier dream to undo.')), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('a clash: where the files went, with Open in Files', (
+      tester,
+    ) async {
+      final fake = _fake(
+        runs: [
+          lastNightRun(restored: 'restored/2026-10-29'),
+          quietRun(),
+        ],
+      );
+      final d = await _open(tester, fake: fake);
+      expect(
+        _inCard(
+          find.text(
+            'Memory changed since this dream. Its earlier files are in '
+            'restored/2026-10-29.',
+          ),
+        ),
+        findsOne,
+      );
+      await tester.tap(_inCard(find.text('Open in Files')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FilesPane), findsOne);
+      // Its button stays: a press again writes the same files.
+      expect(
+        tester
+            .widget<Button>(_inCard(buttonLabeled('Undo last dream')))
+            .onPressed,
+        isNotNull,
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  });
+
+  // Memory's window golden, the sidebar hidden (it has its own).
+  for (final b in Brightness.values) {
+    testWidgets('the window on Memory, ${b.name}', (tester) async {
+      sidebarHidden.value = true;
+      final d = await _open(tester, brightness: b);
+      await expectLater(
+        find.byType(NushiApp),
+        matchesGoldenFile('goldens/assistant_memory_1700_${b.name}.png'),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
+
   group('renders', () {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
@@ -158,6 +453,31 @@ void main() {
         renderTest('Memory, $w wide, ${b.name}', (tester) async {
           final d = await _open(tester, size: Size(width, 900), brightness: b);
           await render(tester, find.byType(NushiApp), 'memory_${w}_${b.name}');
+          await closeView(tester, d);
+        }, variant: onMac);
+        renderTest('Memory undone with a clash before, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final fake = _fake(
+            runs: [
+              lastNightRun(undone: true, chatChanged: true, removed: 20),
+              nightBeforeRun(),
+              quietRun(),
+            ],
+          );
+          final d = await _open(
+            tester,
+            fake: fake,
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await tester.tap(find.text("The dream's report"));
+          await tester.pumpAndSettle();
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'memory_undone_${w}_${b.name}',
+          );
           await closeView(tester, d);
         }, variant: onMac);
       }

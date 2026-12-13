@@ -84,12 +84,19 @@ Each night the assistant tidies its memory from the days of its chat: the dream.
 
 ## Memory
 
-The **Memory** page shows what the assistant keeps.
+The **Memory** page shows what the assistant keeps and what the last dream changed in it, and steps a dream back when it got something wrong.
 
 1. Open the **Assistant** place and click **Memory**.
 2. On the left are its files: `MEMORY.md` with its line count, each topic in `memory/`, **journal** with its day count (a click shows the newest day), and `SOUL.md`. Click one to read it on the right; **Open in Files** opens it to edit, and **Open home in Files** the whole home.
+3. Over the file, the **Last dream** card shows when it ran, how many lines it added and removed, the days of chat it took, and each line under its file's name: added with a plus, removed struck through. **The dream's report** opens what the dream said it did. **Earlier dreams** lists the ones before.
 
-In a narrow window the files are a menu over the file.
+- **Undo last dream** puts memory back as it was before that dream. If a turn is running, it waits for the turn to end, with a spinner on the button. The card then shows **Undone**, strikes its lines, and names the dream the next press steps back ("Pressing it again undoes the dream of Sun 13 Dec."). The next dream does those days again.
+- If memory changed since in a way the undo can't merge, nothing is changed: the files from before the dream go to `restored/` and the card says where, with **Open in Files**.
+- Undo leaves `chat/`, the conversation record, alone. When a dream changed `chat/` itself, the card says so with **Restore**, which puts those files back and keeps what was said since.
+- **Dream now** runs the dream at once; its lines show as placeholders until it ends.
+- The card warns when a dream removed more than a quarter of memory's lines, when it was the first with new dream rules, when the last dream failed or stalled, and when `schedules/dream.md` is off (**Turn on**), missing or can't be read (**Restore** brings back its last good version).
+
+In a narrow window the files are a menu over the card.
 
 ## Offers
 

@@ -1,0 +1,143 @@
+import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/dreams.dart';
+import 'package:nushi/assistant/schedule_words.dart';
+import 'package:nushi/text/clock.dart';
+
+// What the Memory page's dream card and Today's Last night say of a dream
+// run (spec 7.6, 10.5; lean call 3), in one place, so the two never word
+// one run two ways.
+
+/// The days' short names, Monday first, as `DateTime.weekday` counts.
+const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// [at]'s date, short: "Mon 14 Dec", with the year when it isn't [now]'s.
+String dreamDate(DateTime at, [DateTime? now]) {
+  final d =
+      '${_days[at.weekday - 1]} ${at.day} '
+      '${months[at.month - 1].substring(0, 3)}';
+  return at.year == (now ?? clock()).year ? d : '$d ${at.year}';
+}
+
+/// When [d] ran: its start, or its end for a record without one.
+DateTime? dreamAt(DreamRow d) => d.started ?? d.ended;
+
+/// [d]'s date and time: "Mon 14 Dec 03:04"; '' unknown.
+String dreamWhen(DreamRow d) => switch (dreamAt(d)) {
+  final at? => '${dreamDate(at)} ${clockWords(at)}',
+  null => '',
+};
+
+/// [d]'s count of changed lines, `chat/` left out: "2 added, 1 removed",
+/// "1 added", or "nothing changed".
+String dreamCounts(DreamRow d) {
+  final parts = [
+    if (d.added > 0) '${d.added} added',
+    if (d.removed > 0) '${d.removed} removed',
+  ];
+  return parts.isEmpty ? 'nothing changed' : parts.join(', ');
+}
+
+/// [s] with its first letter a capital.
+String capitalFirst(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// The day files [d] took: "From chat, Fri 11 Dec", "From chat, Fri 11
+/// Dec to Sat 12 Dec"; '' for none.
+String dreamDays(DreamRow d) {
+  final days = [for (final s in d.days) ?DateTime.tryParse(s)]..sort();
+  return switch (days) {
+    [] => '',
+    [final one] => 'From chat, ${dreamDate(one)}',
+    [final first, ..., final last] when first == last =>
+      'From chat, ${dreamDate(first)}',
+    [final first, ..., final last] =>
+      'From chat, ${dreamDate(first)} to ${dreamDate(last)}',
+  };
+}
+
+/// Whether [d] removed more than a quarter of the lines every tracked
+/// file but `chat/` had before it (spec 7.6). Nothing is refused for it.
+bool largeRemoval(DreamRow d) =>
+    d.removed > 0 && d.removed * 4 > d.trackedBefore;
+
+/// The large removal's line.
+String largeRemovalWords(DreamRow d) =>
+    "Last night's dream removed ${d.removed} of ${d.trackedBefore} lines.";
+
+/// The line for a dream that changed `chat/` beyond Nushi's own appends,
+/// with Restore beside it.
+const chatChangedWords = 'The dream changed the conversation record in chat/.';
+
+/// The line for the first dream after `dream.md`'s rules changed.
+const newRulesWords = 'First dream with your new rules';
+
+/// What a dream run warns of, each a line: a large removal and new rules
+/// while it is in place, `chat/` changed whether or not (Undo leaves
+/// `chat/` to Restore).
+List<String> runWarnings(DreamRow d) => [
+  if (d.undone == null && largeRemoval(d)) largeRemovalWords(d),
+  if (d.chatChanged) chatChangedWords,
+  if (d.undone == null && d.newRules) newRulesWords,
+];
+
+/// The toast after Undo stepped [d] back.
+String undidWords(DreamRow d) {
+  final at = dreamAt(d);
+  if (at == null) return 'Undid the dream.';
+  return 'Undid the dream of ${dreamDate(at)}. Memory is back to how it '
+      'was at ${clockWords(at)}.';
+}
+
+/// The line for an Undo that clashed, its files from before the dream
+/// kept aside in [restored] ("restored/2026-12-14").
+String clashWords(String restored) =>
+    'Memory changed since this dream. Its earlier files are in $restored.';
+
+/// Why Undo can't step back now: nothing to undo, or the dream running;
+/// null when it can.
+String? undoRefused(DreamsState dreams, {required bool dreaming}) {
+  if (dreaming) return 'The dream is running.';
+  if (dreams.next.isNotEmpty) return null;
+  return dreams.list.any((d) => d.undone != null)
+      ? 'No earlier dream to undo.'
+      : 'No dream with changes to undo.';
+}
+
+/// What the card says the next Undo steps back, when it isn't the dream
+/// the card shows: "Pressing it again undoes the dream of Sun 13 Dec."
+/// once a newer one is undone. Null when it's the dream shown, or none.
+String? nextUndoWords(DreamsState dreams) {
+  final next = dreams.list.where((d) => d.run == dreams.next).firstOrNull;
+  final last = dreams.last;
+  if (next == null || last == null || next.run == last.run) return null;
+  final at = dreamAt(next);
+  final of = at == null ? 'an earlier dream' : 'the dream of ${dreamDate(at)}';
+  final again = dreams.list
+      .takeWhile((d) => d.run != next.run)
+      .any((d) => d.undone != null);
+  return again ? 'Pressing it again undoes $of.' : 'It undoes $of.';
+}
+
+/// The run whose Undo clashed and is still the next to step back: its
+/// files from before it are in its [DreamRow.restored]. Null for none.
+DreamRow? clashed(DreamsState dreams) => dreams.list
+    .where(
+      (d) => d.run == dreams.next && d.undone == null && d.restored.isNotEmpty,
+    )
+    .firstOrNull;
+
+/// "No dream yet." and when the first runs, from the dream's row: "The
+/// first runs tonight at 03:00."
+String noDreamWords(ScheduleRow? row) {
+  final next = row?.next;
+  if (row == null || !row.on || row.problem.isNotEmpty || next == null) {
+    return 'No dream yet.';
+  }
+  final slot = slotWords(next);
+  final cut = slot.lastIndexOf(' ');
+  final day = slot.substring(0, cut);
+  final lower = const {'Tonight', 'Today', 'Tomorrow'}.contains(day)
+      ? day.toLowerCase()
+      : day;
+  return 'No dream yet. The first runs $lower at ${slot.substring(cut + 1)}.';
+}

@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import '../fake_daemon.dart';
+import '../fixture_now.dart';
 
 // The Memory page's states (beta 2's U2) on FakeDaemon: the assistant's
-// home as its files list reads it. Invented data only.
+// home as its files list reads it, and dream runs in each state its card
+// shows. Invented data only.
 
 /// `MEMORY.md` in the invented home: a heading and six lines.
 const memoryText =
@@ -18,6 +21,9 @@ const memoryText =
     '- Dana runs onboarding; wants numbers weekly.\n'
     '- Cai leads hiring.\n'
     '- Ben is on call from 2 to 6 November.\n';
+
+/// A time [ago] before [fixtureNow], in Unix milliseconds.
+Int64 _ms(Duration ago) => msAgo(ago);
 
 /// The home's folders as WatchChatFolder lists them, by path.
 FolderListing _listing(String path, List<String> files) => FolderListing(
@@ -59,4 +65,83 @@ extension U2Fakes on FakeDaemon {
       return was?.call(input);
     };
   }
+
+  /// Sets ListDreams' answer to [runs], newest first, Undo's next being
+  /// [next] (the newest in place with changes when null).
+  void dreamsAre(List<Dream> runs, {String? next}) {
+    dreams = runs;
+    nextDream =
+        next ??
+        runs
+            .where((d) => d.undone == 0 && d.added + d.removed > 0)
+            .firstOrNull
+            ?.run ??
+        '';
+  }
 }
+
+/// Last night's run: two lines added and one removed in `MEMORY.md`, from
+/// two days of chat, at 03:04 today; [undone], [restored], [chatChanged]
+/// and [newRules] as given, [removed] and [trackedBefore] for a large
+/// removal.
+Dream lastNightRun({
+  bool undone = false,
+  String restored = '',
+  bool chatChanged = false,
+  bool newRules = false,
+  int removed = 1,
+  int trackedBefore = 44,
+}) => Dream(
+  run: 'dream-3',
+  commit: 'c3',
+  before: 'c2',
+  started: _ms(const Duration(hours: 8, minutes: 56)),
+  ended: _ms(const Duration(hours: 8, minutes: 52)),
+  report:
+      'Merged the two on-call lines and added the seed order date. '
+      'Moved the hiring note to memory/people.md.',
+  days: ['2026-10-27', '2026-10-28'],
+  files: [
+    DreamFile(
+      path: 'MEMORY.md',
+      added: [
+        'Ben is on call from 2 to 6 November.',
+        'The seed order goes out on Friday.',
+      ],
+      removed: ['Ben is on call next week.'],
+    ),
+  ],
+  added: 2,
+  removed: removed,
+  trackedBefore: trackedBefore,
+  chatChanged: chatChanged,
+  newRules: newRules,
+  undone: undone ? _ms(const Duration(minutes: 1)) : Int64.ZERO,
+  restored: restored,
+);
+
+/// The night before's: one line added, still in place.
+Dream nightBeforeRun({bool undone = false}) => Dream(
+  run: 'dream-2',
+  commit: 'c2',
+  before: 'c1',
+  started: _ms(const Duration(days: 1, hours: 8, minutes: 58)),
+  ended: _ms(const Duration(days: 1, hours: 8, minutes: 55)),
+  report: 'Added the seed order.',
+  days: ['2026-10-27'],
+  added: 1,
+  trackedBefore: 43,
+  undone: undone ? _ms(const Duration(minutes: 1)) : Int64.ZERO,
+);
+
+/// Two nights before: nothing changed.
+Dream quietRun() => Dream(
+  run: 'dream-1',
+  commit: 'c1',
+  before: 'c0',
+  started: _ms(const Duration(days: 2, hours: 8, minutes: 55)),
+  ended: _ms(const Duration(days: 2, hours: 8, minutes: 54)),
+  report: 'Nothing to change.',
+  days: ['2026-10-26'],
+  trackedBefore: 43,
+);
