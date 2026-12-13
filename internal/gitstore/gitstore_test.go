@@ -218,6 +218,10 @@ func TestAParentRepositoryIsLeftAlone(t *testing.T) {
 	needGit(t)
 	parent := t.TempDir()
 	testcheck.Git(t, parent, "init", "--quiet")
+	// The parent's own commit would start git's maintenance in the
+	// background, whose lock comes and goes while the test compares.
+	testcheck.Git(t, parent, "config", "maintenance.auto", "false")
+	testcheck.Git(t, parent, "config", "gc.auto", "0")
 	testcheck.Write(t, filepath.Join(parent, "notes.txt"), "invented\n")
 	testcheck.Git(t, parent, "add", "notes.txt")
 	testcheck.Git(t, parent, "commit", "--quiet", "-m", "dotfiles")
