@@ -18,7 +18,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -208,7 +211,7 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	if agent == "" {
 		return errors.New("no agent was picked for the assistant")
 	}
-	if err := s.makeHome(ctx, about); err != nil {
+	if err := s.makeHome(ctx, about, st.Chat == ""); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -246,13 +249,22 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	return nil
 }
 
-// makeHome writes the home's missing starter files and commits the home
-// as "Start", under the home lock.
-func (s *Service) makeHome(ctx context.Context, about string) error {
+// makeHome writes the home's missing starter files, AGENTS.md for a new
+// chat or when it is missing, and commits the home as "Start", under the
+// home lock.
+func (s *Service) makeHome(ctx context.Context, about string, fresh bool) error {
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
 	if err := s.writeStartersLocked(about); err != nil {
 		return err
+	}
+	// A kept chat's session keeps the AGENTS.md of its last roll: one
+	// written now would reach it at its next reopen and repeat the
+	// latest talk it has already (ADR 0168).
+	if _, err := os.Lstat(filepath.Join(s.homePath(), agentsFile)); fresh || errors.Is(err, fs.ErrNotExist) {
+		if err := s.writeAgentsLocked(); err != nil {
+			return err
+		}
 	}
 	return s.commitLocked(ctx, "Start")
 }

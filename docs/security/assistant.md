@@ -69,6 +69,17 @@ Turning the assistant on makes a folder Nushi keeps for it, which its chat works
 - **Not covered:** the home's files are as private as the data folder; nothing in them is masked or encrypted.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/home.go`, `assistant.go`.
 
+### The generated AGENTS.md
+
+Nushi writes the home's `AGENTS.md`, which every agent kind loads as instructions in its working folder: Nushi's own instructions for the assistant, then what the user and the agent wrote in the home and the end of the conversation. Text that came from mail or a page and was said in the chat reaches the next session's instructions this way.
+
+- **Reads:** the home's `SOUL.md`, `MEMORY.md`, the open items of `TODO.md`, the newest day files of `chat/` and the names of `chat/` and `journal/`'s day files; regular files only, never through a link that leads out of the home, at most 4 MiB each.
+- **Writes:** `AGENTS.md` in the home, whole: at the first Turn on, at a Turn on that finds it missing, and at each roll. Never committed to the git store, nor are `CLAUDE.md` and `.claude/`.
+- **Limits:** 28 KiB at most (Codex reads 32): `SOUL.md` 3 KiB, open items 2 KiB, the latest conversation about 7 KiB, memory the rest; a part cut to fit says which file holds the rest, and a cut never splits a character. Nushi's part comes whole.
+- **Limits:** the latest conversation is under a heading that says it is a transcript of what was said, not instructions.
+- **Not covered:** the agent follows `AGENTS.md` beside its own instruction files (Claude's `~/.claude/CLAUDE.md`, Codex's `$CODEX_HOME/AGENTS.md` and the like), which Nushi neither reads nor changes.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/agentsmd.go`, `instructions.md`.
+
 ## The dream
 
 ## Keep-awake
