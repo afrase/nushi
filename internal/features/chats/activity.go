@@ -143,7 +143,7 @@ func itemIDs(items []model.Item) []string {
 // turnsOf fills a from a chat's items, oldest first, as heads at least
 // (kind, status, parent and times): a turn begins at each top-level user
 // message, and those sent in [from, to) are kept, with the items they
-// show taken whole from whole, in one call.
+// show taken whole from whole, in one call; a quiet run's are left out.
 func turnsOf(a *model.ChatActivity, items []model.Item, from, to time.Time, whole func([]model.Item) ([]model.Item, error)) error {
 	a.Copy = true
 	var starts []int
@@ -195,10 +195,23 @@ func turnsOf(a *model.ChatActivity, items []model.Item, from, to time.Time, whol
 		if k.reply >= 0 {
 			t.Reply = byID[items[k.reply].ID]
 		}
+		if quietRun(t) {
+			continue
+		}
 		t.End = turnEnd(items, k.prompt, k.end, byID, k.prompt == lastStart, a.Status)
 		a.Turns = append(a.Turns, t)
 	}
 	return nil
+}
+
+// quietRun says t is a quiet scheduled run's, which the clients draw as
+// nothing (quiet.go): marked so, or, in a copy that lost the mark, a
+// schedule's prompt answered only with the quiet tag.
+func quietRun(t model.TurnActivity) bool {
+	if t.Prompt.Quiet {
+		return true
+	}
+	return t.Reply != nil && quietTurn([]model.Item{*t.Prompt, *t.Reply})
 }
 
 // turnEnd is how the turn that begins at items[start] ended: its notice

@@ -310,6 +310,30 @@ func TestActivityCountsOnlyChatsWithTurns(t *testing.T) {
 	}
 }
 
+// A quiet scheduled run, which the clients draw as nothing, is no turn of
+// Activity's, marked in the copy or not; a scheduled run that said
+// something is.
+func TestActivityLeavesQuietRunsOut(t *testing.T) {
+	f := newActivityFixture(t)
+	scheduled := func(id string, sent time.Time) model.Item {
+		it := userAt(id, "Check the mail for anything urgent.", sent)
+		it.Scheduled = "Mail check"
+		return it
+	}
+	marked := scheduled("s1", at(8, 0))
+	marked.Quiet = true
+	reply := agentAt("q1", "<nushi-quiet/>", at(8, 1))
+	reply.Quiet = true
+	f.chat(t, model.ChatRecord{ID: "helper", Title: "Assistant", Created: at(-2, 0), Updated: at(12, 0)},
+		marked, reply,
+		scheduled("s2", at(10, 0)), agentAt("q2", " <nushi-quiet/>\n", at(10, 1)),
+		scheduled("s3", at(12, 0)), agentAt("q3", "Mika wrote about the rye order.", at(12, 1)))
+	got := activity(t, f.svc, "")
+	if len(got) != 1 || describeTurns(got[0]) != "Check the mail for anything urgent.>Mika wrote about the rye order.=done" {
+		t.Errorf("%d chats, turns %q", len(got), describeTurns(got[0]))
+	}
+}
+
 // An open chat whose items were let go is read from its copy, picking
 // only what it shows: it stays asleep and let go, and nothing is sent.
 func TestActivityOfALetGoChat(t *testing.T) {
