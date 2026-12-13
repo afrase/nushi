@@ -139,9 +139,9 @@ Nushi writes the home's `AGENTS.md`, which every agent kind loads as instruction
 
 At each turn's end in the assistant's chat, Nushi appends what was said to the home's `chat/YYYY-MM-DD.md`, word for word, so the agent can search it after a roll. Everything said in the chat, mail the agent quoted included, ends up in plain text there and in the git store's history.
 
-- **Reads:** the turn's items through the chats, from its last item back to its first (its prompt), newest first, at most 5,000 items back; never a transcript file.
+- **Reads:** the chat's items through the chats, newest first, from the turn's last item back to the last item already written (kept in `assistant.json` as `written`), at most 5,000 items back; never a transcript file. The same read runs at the daemon's start and before each roll, from the newest item, so a turn a crash cut short or whose end came late is written then.
 - **Writes:** appends to `chat/YYYY-MM-DD.md` in the home, by each message's own day in the Mac's zone: a heading of the time and the writer (`## 09:14 User`, `## 09:15 Assistant`, a schedule's name for its run), the message's text, and a tool call's title as one line, never its input or output. Bare `<nushi-.../>` tags, thoughts, a subagent's steps, notices, compaction items and a quiet run's turn are left out. Never through a link that leads out of the home.
-- **Limits:** a turn whose items are no longer in the chat is logged and passed over; nothing already written is changed.
+- **Limits:** a turn whose items are no longer in the chat is logged and passed over; nothing already written is changed or written twice. Without the last written item in reach, only the ended turn is written.
 - **Not covered:** the day files are never pruned.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0008](../adr/0008-chats-belong-to-the-agent.md), `internal/features/assistant/days.go`.
 

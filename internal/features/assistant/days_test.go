@@ -132,3 +132,35 @@ func TestAMessageWithNoTime(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A turn cut short by a crash, with no end, is written at the next start;
+// one whose end never came is written with the next turn's; nothing is
+// written twice.
+func TestATurnWithNoEndIsWrittenLater(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(
+		model.Item{ID: "u1", Kind: model.UserMessage, Text: "Order rye.", Sent: at(0, 9, 0)},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "Ordering", Sent: at(0, 9, 1)},
+	)
+	r.s.Close()
+	r.open(t) // the daemon started again, the turn's end never sent
+	r.s.Start(t.Context())
+	r.s.work.settle()
+	want := "## 09:00 User\nOrder rye.\n\n## 09:01 Assistant\nOrdering\n\n"
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Fatalf("after the start\n%s\nwant\n%s", got, want)
+	}
+	r.say(
+		model.Item{ID: "u2", Kind: model.UserMessage, Text: "And oats?", Sent: at(0, 9, 5)},
+		model.Item{ID: "a2", Kind: model.AgentMessage, Text: "Both", Sent: at(0, 9, 6)},
+		model.Item{ID: "u3", Kind: model.UserMessage, Text: "Thanks.", Sent: at(0, 9, 7)},
+		model.Item{ID: "a3", Kind: model.AgentMessage, Text: "Done.", Sent: at(0, 9, 8)},
+	)
+	r.ended("u3", "a3", false) // u2's turn ended unseen
+	want += "## 09:05 User\nAnd oats?\n\n## 09:06 Assistant\nBoth\n\n## 09:07 User\nThanks.\n\n## 09:08 Assistant\nDone.\n\n"
+	r.ended("u2", "a2", false) // its end, late: nothing again
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("after the next turn\n%s\nwant\n%s", got, want)
+	}
+}

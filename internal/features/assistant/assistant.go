@@ -167,10 +167,13 @@ func (s *Service) UseSlots(slots Slots) {
 var onStart []func(ctx context.Context, s *Service)
 
 // Start shows the assistant's chat in the lists when the assistant is
-// on, as the daemon starts, then runs onStart's steps.
+// on, as the daemon starts, and writes to chat/ what the last daemon
+// left out (a turn a crash cut short, or whose end came after it stopped
+// listening), then runs onStart's steps.
 func (s *Service) Start(ctx context.Context) {
-	if s.current().On {
+	if st := s.current(); st.On {
 		s.chats.Show(true)
+		s.work.add(func() { s.catchUp(st.Chat, "", "", s.now()) })
 	}
 	for _, step := range onStart {
 		step(ctx, s)
@@ -248,7 +251,7 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	if err := s.update(func(st *state) {
 		st.On, st.Chat, st.Agent, st.DataPath = true, chat, agent, s.dataPath
 		if fresh {
-			st.SoulHash = soul
+			st.SoulHash, st.Written = soul, fromStart
 		}
 	}); err != nil {
 		return err

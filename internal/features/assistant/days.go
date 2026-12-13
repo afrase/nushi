@@ -33,49 +33,90 @@ const assistantWho = "Assistant"
 // <nushi-quiet/>): never written to a day file.
 var tag = regexp.MustCompile(`<nushi-[a-z-]+(?:\s+[a-z]+="[^"]*")*\s*/>`)
 
-// writeTurn appends the turn that ended with st to the day files. It
-// reads the turn's items through the chats first, then writes under the
-// home lock, never holding it across the read.
+// fromStart is Written for a chat none of whose items are in chat/ yet.
+const fromStart = "<start>"
+
+// writeTurn appends the turn that ended with st to the day files, with
+// every turn before it that isn't there yet: one a crash cut short, or
+// whose end came after the assistant stopped listening.
 func (s *Service) writeTurn(chat string, st model.Status, ended time.Time) {
-	if st.Quiet || st.TurnLast == "" {
-		return // a quiet run is never written; a turn with no items has nothing
+	if st.TurnLast == "" {
+		return // a turn with no items has nothing
 	}
-	items, err := s.turnItems(chat, st.TurnFirst, st.TurnLast)
+	s.catchUp(chat, st.TurnFirst, st.TurnLast, ended)
+}
+
+// catchUp appends the chat's items after the last one written (Written)
+// up to last ("" for its newest) to the day files, and keeps the newest
+// as Written. A quiet run's items are passed over (entries). Without a
+// Written found, only the turn from first is written, or nothing with no
+// first. It runs on the worker alone, so two never race; it reads
+// through the chats first, then writes under the home lock, never
+// holding it across the read.
+func (s *Service) catchUp(chat, first, last string, ended time.Time) {
+	items, err := s.unwritten(chat, first, last, s.current().Written)
 	if err != nil {
 		slog.Warn("a turn of the assistant's chat wasn't written to chat/", "chat", chat, "err", err)
 		return
 	}
+	if len(items) == 0 {
+		return
+	}
 	s.homeMu.Lock()
-	defer s.homeMu.Unlock()
-	if err := s.appendDaysLocked(items, ended); err != nil {
+	err = s.appendDaysLocked(items, ended)
+	s.homeMu.Unlock()
+	if err != nil {
 		slog.Warn("a turn of the assistant's chat wasn't written to chat/", "chat", chat, "err", err)
+		return
+	}
+	newest := items[len(items)-1].ID
+	if err := s.update(func(st *state) { st.Written = newest }); err != nil {
+		slog.Warn("where chat/ was written to wasn't kept", "err", err)
 	}
 }
 
 // errTurnGone is a turn whose items aren't in the chat any more.
 var errTurnGone = errors.New("its items are gone from the chat")
 
-// turnItems are the turn's items, oldest first, from first (its prompt,
-// or the agent's own turn's first step) to last: read back from the end
-// of the chat, so a turn begun since is passed over.
-func (s *Service) turnItems(chat, first, last string) ([]model.Item, error) {
+// unwritten are the chat's items after written up to last, oldest first,
+// read back from the end of the chat, so a turn begun since is passed
+// over. When written isn't found within maxScan, they are the turn from
+// first to last alone, as before Written was kept; none with no first.
+func (s *Service) unwritten(chat, first, last, written string) ([]model.Item, error) {
 	var items []model.Item
-	found, whole, scanned := false, false, 0
+	started, reached, behind, firstAt, scanned := last == "", false, false, 0, 0
 	_, err := s.chats.Transcript(chat, "", func(model.Item) bool { return true }, func(it model.Item) bool {
 		if scanned++; scanned > maxScan {
 			return false
 		}
-		if found = found || it.ID == last; !found {
-			return true // a later turn's
+		if started = started || it.ID == last; !started {
+			// A later turn's; written among them, last is written already.
+			behind = written != "" && it.ID == written
+			return !behind
+		}
+		if written != "" && it.ID == written {
+			reached = true
+			return false
 		}
 		items = append(items, it)
-		whole = it.ID == first
-		return !whole
+		if it.ID == first && firstAt == 0 {
+			firstAt = len(items)
+		}
+		return true
 	})
-	if err != nil {
+	switch {
+	case err != nil:
 		return nil, err
-	}
-	if !whole {
+	case behind:
+		return nil, nil
+	case !started:
+		return nil, fmt.Errorf("%w (first %s, last %s)", errTurnGone, first, last)
+	case reached, written == fromStart && scanned <= maxScan:
+	case firstAt > 0:
+		items = items[:firstAt]
+	case first == "":
+		return nil, nil
+	default:
 		return nil, fmt.Errorf("%w (first %s, last %s)", errTurnGone, first, last)
 	}
 	slices.Reverse(items)

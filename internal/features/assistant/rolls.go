@@ -106,8 +106,9 @@ func (s *Service) Tick(ctx context.Context, now time.Time) {
 	}
 }
 
-// PrepareRoll readies the home for chatID's roll: it writes the starter
-// files that are missing, keeps AGENTS.md aside and writes the new one.
+// PrepareRoll readies the home for chatID's roll: it writes to chat/
+// what isn't there yet, writes the starter files that are missing, keeps
+// AGENTS.md aside and writes the new one.
 // restore puts the old one back, for a roll that failed: the old
 // session's next reopen would read the new file and get the latest talk
 // twice.
@@ -116,6 +117,10 @@ func (s *Service) PrepareRoll(chatID string) (restore func(), err error) {
 	if chatID != st.Chat {
 		return nil, fmt.Errorf("%s is not the assistant's chat", chatID)
 	}
+	// chat/ first, with every turn in it, so the new AGENTS.md's latest
+	// talk has them all: on the worker, after the turns' ends it holds.
+	s.work.add(func() { s.catchUp(chatID, "", "", s.now()) })
+	s.work.settle()
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
 	if st.On {

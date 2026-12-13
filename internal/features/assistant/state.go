@@ -37,6 +37,10 @@ type state struct {
 	// DreamInProgress says a dream started and hasn't ended: found set at
 	// a start, the daemon ended mid-dream.
 	DreamInProgress bool `json:"dreamInProgress,omitempty"`
+	// Written is the id of the chat's last item written to chat/, or
+	// fromStart for a chat none of whose items were; "" in a state from
+	// before it was kept, when only each turn as it ends is written.
+	Written string `json:"written,omitempty"`
 	// Dreamed is, by day file (its path in the home, "chat/2026-12-13.md"),
 	// how many of its bytes the dream has taken.
 	Dreamed map[string]int64 `json:"dreamed,omitempty"`
