@@ -222,8 +222,11 @@ class Daemon extends ChangeNotifier {
   /// through [chatOf], which sees both.
   final chats = <String, ChatState>{};
 
-  /// The assistant's one chat (ADR 0168) while the daemon lists it: kept
-  /// apart from [chats], shown only in the assistant's place.
+  /// The assistant's one chat (ADR 0168) while it's on: kept apart from
+  /// [chats], shown only in the assistant's place. Null whenever
+  /// [assistant] isn't on, even as its record still comes, so what shows
+  /// it (the sidebar's row, the palette, the View menu) needs no check of
+  /// its own.
   ChatState? assistantChat;
 
   /// The chat [id], the assistant's included; null for none.

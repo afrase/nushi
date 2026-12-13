@@ -134,9 +134,11 @@ extension DaemonEvents on Daemon {
     try {
       final resp = await client.listChats(ListChatsRequest());
       if (!identical(_events, sub)) return;
-      final listed = resp.chats..forEach(_chat);
+      // The assistant as it stands first: its chat is held only while
+      // it's on.
       await assistantAsked;
       if (!identical(_events, sub)) return;
+      final listed = resp.chats..forEach(_chat);
       // Turned off while the app was away: its chat is no longer listed.
       if (!listed.any((c) => c.assistant)) _dropAssistantChat();
       // Chats deleted meanwhile go; side chats the daemon lost (it
@@ -215,7 +217,10 @@ extension DaemonEvents on Daemon {
     }
   }
 
-  ChatState _chat(Chat c) {
+  void _chat(Chat c) {
+    // The assistant's chat while it's off: its record can still come
+    // (a run ending after Turn off saves it), and Turn on asks for it.
+    if (c.assistant && !(assistant.value?.on ?? false)) return;
     final chat = c.assistant
         ? _assistantChat(c)
         : chats[c.id] ??= ChatState(c.id, c.folder);
@@ -246,6 +251,5 @@ extension DaemonEvents on Daemon {
     if (!remote && !chat.archived && !chat.scratch && !c.assistant) {
       keepProject(chat.home);
     }
-    return chat;
   }
 }

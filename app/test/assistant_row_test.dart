@@ -78,6 +78,31 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('its chat’s record coming after Turn off brings nothing '
+      'back', (tester) async {
+    final fake = withAssistant(_off());
+    final d = await _open(tester, fake);
+    expect(_row, findsOne);
+    fake
+      ..assistantOff()
+      ..sendAssistant();
+    await tester.pumpAndSettle();
+    // A run ending after Turn off saves the chat's record, which the
+    // daemon still sends.
+    fake.send(
+      EventsResponse(
+        chatId: assistantChatId,
+        chat: fake.chats.firstWhere((c) => c.id == assistantChatId),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(d.assistantChat, isNull);
+    expect(_row, findsNothing);
+    expect(_action(tester, d).enabled, isFalse);
+    expect(_inView(tester), isFalse);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a press opens its place on Today, the row filled while it '
       'shows', (tester) async {
     final d = await _open(tester, withAssistant(_off()));
