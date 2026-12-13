@@ -65,7 +65,7 @@ func (s *Service) switchAgent(ctx context.Context, st state, agent string) error
 	case st.DreamInProgress:
 		return errSwitchDream
 	}
-	restore, err := s.prepareRoll(ctx, st.Chat)
+	restore, marks, err := s.prepareRoll(ctx, st.Chat)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func (s *Service) switchAgent(ctx context.Context, st state, agent string) error
 	}
 	// The chat's record names the agent now: a state not written says
 	// otherwise until the next start, which takes the record's.
-	if err := s.update(func(n *state) { n.Agent, n.RollPending = agent, "" }); err != nil {
+	if err := s.update(func(n *state) { n.Agent = agent; rollDone(n, &marks) }); err != nil {
 		return err
 	}
 	slog.Info("assistant agent switched", "chat", st.Chat, "from", st.Agent, "to", agent)

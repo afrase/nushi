@@ -373,3 +373,42 @@ func TestImmediateReasonTakesThePlace(t *testing.T) {
 		t.Errorf("after a start: pending %v, immediate %v", w.pending, w.now)
 	}
 }
+
+// A roll marked while a roll runs, after PrepareRoll wrote AGENTS.md (an
+// Undo while the fresh session opens), stays pending when that roll is
+// done, whatever reason was pending before: the new session read the
+// home from before the change.
+func TestMarkDuringARollStays(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.s.MarkRoll(rollContext)
+	if _, err := r.s.PrepareRoll("chat-a1"); err != nil {
+		t.Fatal(err)
+	}
+	r.s.MarkRoll(rollUndo)
+	r.s.Rolled("chat-a1", nil)
+	if p := r.s.current().RollPending; p == "" {
+		t.Error("the mark made during the roll was cleared")
+	}
+	if _, err := r.s.PrepareRoll("chat-a1"); err != nil {
+		t.Fatal(err)
+	}
+	r.s.Rolled("chat-a1", nil)
+	if p := r.s.current().RollPending; p != "" {
+		t.Errorf("a roll with no mark during it left %q pending", p)
+	}
+}
+
+// The same holds for the agent switch: a mark made while the chats
+// switch the agent stays pending.
+func TestMarkDuringASwitchStays(t *testing.T) {
+	r, sw := switching(t)
+	r.s.MarkRoll(rollSoul)
+	sw.during = func() { r.s.MarkRoll(rollUndo) }
+	if _, err := r.s.SetAgent(t.Context(), "codex"); err != nil {
+		t.Fatal(err)
+	}
+	if p := r.s.current().RollPending; p == "" {
+		t.Error("the mark made during the switch was cleared")
+	}
+}

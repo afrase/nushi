@@ -19,6 +19,7 @@ type fakeSwitcher struct {
 	mu       sync.Mutex
 	picks    map[string]string // what Picks answers
 	err      error             // what SwitchAgent answers
+	during   func()            // run by SwitchAgent, nil for nothing
 	switched []switchCall
 }
 
@@ -31,6 +32,9 @@ type switchCall struct {
 
 func (f *fakeSwitcher) SwitchAgent(_ context.Context, chatID, agent string, picks map[string]string) error {
 	md, _ := f.r.s.readHome(agentsFile)
+	if f.during != nil {
+		f.during()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.switched = append(f.switched, switchCall{chatID, agent, maps.Clone(picks), string(md)})

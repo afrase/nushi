@@ -41,9 +41,11 @@ func immediate(reason string) bool { return reason == rollFailed || reason == ro
 
 // MarkRoll marks a roll pending for reason, unless one is already, but
 // for an immediate reason, which takes a waiting one's place: the dream
-// calls it once it committed a change.
+// calls it once it committed a change. It counts the mark either way, so
+// a roll under way whose AGENTS.md was written before it stays pending.
 func (s *Service) MarkRoll(reason string) {
 	if err := s.update(func(st *state) {
+		st.RollMarks++
 		if st.RollPending == "" || immediate(reason) && !immediate(st.RollPending) {
 			st.RollPending = reason
 		}
@@ -128,13 +130,20 @@ func (s *Service) Tick(ctx context.Context, now time.Time) {
 // twice. The chats' roll seam carries no context, so its home check
 // runs on its own; the agent switch passes its own through prepareRoll.
 func (s *Service) PrepareRoll(chatID string) (restore func(), err error) {
-	return s.prepareRoll(context.Background(), chatID)
+	restore, marks, err := s.prepareRoll(context.Background(), chatID)
+	if err == nil {
+		s.rollSeen.Store(&marks)
+	}
+	return restore, err
 }
 
-func (s *Service) prepareRoll(ctx context.Context, chatID string) (restore func(), err error) {
+// prepareRoll is PrepareRoll's steps, and RollMarks as they stood before
+// AGENTS.md was written: a roll marked after that one is still due once
+// the session rolled.
+func (s *Service) prepareRoll(ctx context.Context, chatID string) (restore func(), marks int, err error) {
 	st := s.current()
 	if chatID != st.Chat {
-		return nil, fmt.Errorf("%s is not the assistant's chat", chatID)
+		return nil, 0, fmt.Errorf("%s is not the assistant's chat", chatID)
 	}
 	if st.On {
 		s.checkHome(ctx) // a home gone is put back before anything is written to it
@@ -147,17 +156,18 @@ func (s *Service) prepareRoll(ctx context.Context, chatID string) (restore func(
 	defer s.homeMu.Unlock()
 	if st.On {
 		if err := s.writeStartersLocked(""); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 	_, statErr := os.Lstat(filepath.Join(s.homePath(), agentsFile))
 	had := !errors.Is(statErr, fs.ErrNotExist)
 	old, err := s.readHome(agentsFile)
 	if err != nil {
-		return nil, fmt.Errorf("keeping AGENTS.md aside: %w", err)
+		return nil, 0, fmt.Errorf("keeping AGENTS.md aside: %w", err)
 	}
+	marks = s.current().RollMarks
 	if err := s.writeAgentsLocked(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	return func() {
 		s.homeMu.Lock()
@@ -171,19 +181,29 @@ func (s *Service) prepareRoll(ctx context.Context, chatID string) (restore func(
 		if err != nil {
 			slog.Warn("the assistant's AGENTS.md wasn't put back", "err", err)
 		}
-	}, nil
+	}, marks, nil
 }
 
 // Rolled hears how chatID's roll went: done, the roll is no longer
-// pending; failed, it stays pending for the next chance.
+// pending, unless one was marked since PrepareRoll wrote AGENTS.md;
+// failed, it stays pending for the next chance.
 func (s *Service) Rolled(chatID string, err error) {
+	seen := s.rollSeen.Swap(nil)
 	if err != nil {
 		slog.Warn("the assistant's chat didn't roll", "chat", chatID, "err", err)
 		return
 	}
-	if uerr := s.update(func(st *state) { st.RollPending = "" }); uerr != nil {
+	if uerr := s.update(func(st *state) { rollDone(st, seen) }); uerr != nil {
 		slog.Warn("the assistant's roll wasn't kept as done", "err", uerr)
 		return
 	}
 	slog.Info("assistant rolled", "chat", chatID)
+}
+
+// rollDone clears st's pending roll, unless a roll was marked since seen
+// (RollMarks as the roll's AGENTS.md was written; nil when not known).
+func rollDone(st *state, seen *int) {
+	if seen == nil || st.RollMarks == *seen {
+		st.RollPending = ""
+	}
 }

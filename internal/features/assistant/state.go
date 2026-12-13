@@ -32,6 +32,10 @@ type state struct {
 	// RollPending says why the chat's next roll is due ("soul",
 	// "context", "dream"); "" when none is.
 	RollPending string `json:"rollPending,omitempty"`
+	// RollMarks counts the rolls marked, a reason already pending
+	// included: a roll done clears RollPending only when none was marked
+	// since it wrote AGENTS.md.
+	RollMarks int `json:"rollMarks,omitempty"`
 	// SoulHash is SOUL.md's hash as last seen ("sha256:<hex>", "" for a
 	// missing file): a change marks a roll.
 	SoulHash string `json:"soulHash,omitempty"`

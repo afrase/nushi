@@ -66,6 +66,10 @@ type Service struct {
 
 	// undo holds a dream run and an Undo or a chat/ Restore apart (undo.go).
 	undo undoing
+
+	// rollSeen is RollMarks as the last PrepareRoll saw it, before it
+	// wrote AGENTS.md, for Rolled; nil when no roll is under way.
+	rollSeen atomic.Pointer[int]
 }
 
 // watch is what the assistant knows of its chat, for RollFirst to read
