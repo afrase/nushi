@@ -190,3 +190,29 @@ func TestADreamOffNeverRuns(t *testing.T) {
 		t.Fatal("a dream that is off ran")
 	}
 }
+
+// A turn's end that comes after Turn off, while the scheduler no longer
+// follows the chat, doesn't leave it busy: the dream still runs after
+// Turn on.
+func TestATurnEndMissedAcrossTurnOffDoesNotHoldTheDream(t *testing.T) {
+	r := newRig(t, at(1, 0))
+	r.home.put(dreamFile, dreamText)
+	testcheck.NoErr(t, r.s.TurnedOn())
+	r.working()
+	r.s.TurnedOff()
+	r.home.mu.Lock()
+	r.home.chat = ""
+	r.home.mu.Unlock()
+	r.done()
+	r.home.mu.Lock()
+	r.home.chat = "c_test"
+	r.home.mu.Unlock()
+	testcheck.NoErr(t, r.s.TurnedOn())
+	r.until(at(3, 0))
+	select {
+	case c := <-r.dreams.calls:
+		r.endDream(c, "", nil)
+	default:
+		t.Fatal("no dream at 03:00: the scheduler still thinks a turn runs")
+	}
+}

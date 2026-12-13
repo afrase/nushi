@@ -188,7 +188,10 @@ func (s *Service) turnOn(fresh bool) error {
 		s.mu.Unlock()
 		return nil
 	}
-	s.on, s.prev = true, tickMark{}
+	// No turn runs at Turn on or a daemon's start: a turn's end that came
+	// while the scheduler was off, and wasn't followed, must not hold the
+	// dream until the next turn.
+	s.on, s.prev, s.busy, s.notices = true, tickMark{}, false, nil
 	if !fresh {
 		s.down = span{from: s.state.LastTick, to: now}
 		s.settle = now.Add(settleFor)
@@ -214,7 +217,7 @@ func (s *Service) turnOn(fresh bool) error {
 // prompt run that was sent hasn't ended, for the caller to stop its turn.
 func (s *Service) TurnedOff() (live bool) {
 	s.mu.Lock()
-	s.on, s.notices = false, nil
+	s.on, s.notices, s.busy = false, nil, false
 	s.mu.Unlock()
 	s.step.Lock()
 	s.mu.Lock()
