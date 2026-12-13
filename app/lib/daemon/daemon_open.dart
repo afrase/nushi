@@ -80,19 +80,35 @@ extension DaemonOpen on Daemon {
   }
 
   void select(String chatId) {
+    // The assistant's chat shows only in its place, on the Mac; the
+    // phone has no places.
+    if (!remote && chatId == assistantChat?.id) {
+      return go(
+        place is AssistantPlace
+            ? place
+            : const AssistantPlace(AssistantPage.today),
+      );
+    }
     _leaveTrust();
+    chatBehindAssistant = null;
+    place = const ChatPlace();
+    settingsOpen = null; // picking a chat leaves Settings (ADR 0087)
+    _pick(chatId);
+    _changed();
+  }
+
+  /// Picks chat [chatId] wherever it shows: loaded, its items kept among
+  /// the last picked, reopened if it should run.
+  void _pick(String chatId) {
     selectedId = chatId;
     chatOpened.value = {
       ...chatOpened.value,
       chatId: DateTime.now().millisecondsSinceEpoch,
     };
-    place = const ChatPlace();
-    settingsOpen = null; // picking a chat leaves Settings (ADR 0087)
     final chat = chatOf(chatId);
     if (chat != null) unawaited(_load(chat));
     _letGo();
     shown();
-    _changed();
   }
 
   /// Lets the items of chats not among the last [Daemon.keptChats] picked

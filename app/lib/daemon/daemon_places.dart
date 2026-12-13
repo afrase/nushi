@@ -3,23 +3,59 @@ part of 'daemon.dart';
 /// What shows in the chat's place, and moving between those.
 extension DaemonPlaces on Daemon {
   /// Whether the selected chat shows in the window: nothing (the trust
-  /// card, Jira, GitHub) is in its place and Settings isn't open over it.
-  /// What the daemon is told the Mac views, and what a chat's tabs and
-  /// actions need.
+  /// card, Jira, GitHub) is in its place and Settings isn't open over it;
+  /// in the assistant's place, its chat (ADR 0168). What the daemon is
+  /// told the Mac views, and what a chat's tabs, files and actions need.
   bool get chatShows =>
       selected != null &&
       trustAsk == null &&
-      place is ChatPlace &&
-      settingsOpen == null;
+      settingsOpen == null &&
+      switch (place) {
+        ChatPlace() => !_assistantPicked,
+        AssistantPlace() => _assistantPicked,
+        _ => false,
+      };
+
+  /// Whether the assistant's chat is the one picked.
+  bool get _assistantPicked =>
+      selectedId != null && selectedId == assistantChat?.id;
 
   /// Shows [to] in the chat's place (picking a chat goes there too);
   /// Settings shuts, as for anything that takes the user elsewhere. A
-  /// trust card asking is left: that's a no.
+  /// trust card asking is left: that's a no. The assistant's place picks
+  /// its chat, and leaving it picks again the chat picked before.
   void go(Place to) {
     _leaveTrust();
     settingsOpen = null;
+    final from = place;
     place = to;
+    if (to is AssistantPlace) {
+      _pickAssistant();
+    } else if (from is AssistantPlace) {
+      _leaveAssistant(show: to is ChatPlace);
+    }
     _changed();
+  }
+
+  /// Picks the assistant's chat, keeping the chat picked before it.
+  void _pickAssistant() {
+    final chat = assistantChat;
+    if (chat == null || selectedId == chat.id) return;
+    chatBehindAssistant = selectedId;
+    _pick(chat.id);
+  }
+
+  /// Picks again the chat picked before the assistant's place opened, if
+  /// it's still there, [show]n when it's what the window shows next.
+  void _leaveAssistant({required bool show}) {
+    final behind = chatBehindAssistant;
+    chatBehindAssistant = null;
+    if (!_assistantPicked && selectedId != null) return;
+    selectedId = chats.containsKey(behind) ? behind : null;
+    if (selected case final chat? when show) {
+      unawaited(_load(chat));
+      shown();
+    }
   }
 
   /// Whether Back and Forward have somewhere to go (ADR 0119).

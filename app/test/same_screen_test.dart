@@ -366,6 +366,8 @@ Future<void> Function(WidgetTester) _place(Place place) => switch (place) {
     d = await _relaunch(tester, d);
     expect(d.place, AssistantPlace(page));
     expect(find.byType(AssistantArea), findsOne);
+    expect(d.selectedId, assistantChatId);
+    expect(d.chatShows, isTrue);
     d.back();
     await tester.pumpAndSettle();
     expect(d.selectedId, 'c');

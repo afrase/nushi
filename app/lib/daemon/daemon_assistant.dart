@@ -134,6 +134,10 @@ extension DaemonAssistant on Daemon {
   void _dropAssistantChat() {
     final chat = assistantChat;
     if (chat == null) return;
+    if (place is AssistantPlace) {
+      place = const ChatPlace();
+      _leaveAssistant(show: true);
+    }
     assistantChat = null;
     if (selectedId == chat.id) selectedId = null;
     _letChatGo(chat);

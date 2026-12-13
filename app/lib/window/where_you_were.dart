@@ -183,7 +183,8 @@ void noteWhere(Daemon d) {
   final visits = d.visits.list;
   final from = visits.length > Where.most ? visits.length - Where.most : 0;
   final now = Where(
-    chat: d.selectedId,
+    // The assistant's place picks its chat: the chat behind it is kept.
+    chat: d.place is AssistantPlace ? d.chatBehindAssistant : d.selectedId,
     view: d.place,
     settings: d.settingsOpen?.section,
     visits: visits.sublist(from),

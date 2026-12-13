@@ -261,8 +261,13 @@ class Daemon extends ChangeNotifier {
     return null;
   }
 
+  /// The chat picked: in the assistant's place, its chat.
   String? selectedId;
   ChatState? get selected => chatOf(selectedId);
+
+  /// The chat picked before the assistant's place opened, picked again
+  /// as it's left; null when none was, or outside that place.
+  String? chatBehindAssistant;
 
   /// The places visited, for Back and Forward (ADR 0119): what shows is
   /// noted each time this notifies.
