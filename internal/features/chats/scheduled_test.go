@@ -313,3 +313,47 @@ func TestAStopNeverTakesAScheduledMessageBack(t *testing.T) {
 		t.Errorf("items = %+v", c.items)
 	}
 }
+
+// StopRun stops a schedule's turn only while it is that run: another
+// schedule's or slot's name is refused, and so is the run once it ended
+// and a turn of the user's since, which runs on.
+func TestStopRunStopsOnlyItsRun(t *testing.T) {
+	svc, agent, c := newAssistant(t, Options{})
+	agent.gate = make(chan struct{})
+	end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
+	testcheck.NoErr(t, err)
+	eventually(t, c, func() bool { return c.turnRun != nil })
+	for _, other := range []struct {
+		name string
+		due  time.Time
+	}{{"Weekly review", due}, {"Morning prep", due.Add(24 * time.Hour)}} {
+		if err := svc.StopRun(t.Context(), c.id, other.name, other.due); !errors.Is(err, ErrRunEnded) {
+			t.Errorf("%s at %s: %v", other.name, other.due, err)
+		}
+	}
+	runPending(t, end)
+	testcheck.NoErr(t, svc.StopRun(t.Context(), c.id, "Morning prep", due))
+	if e := scheduledEnd(t, end); e.End != model.TurnStopped {
+		t.Errorf("outcome = %+v", e)
+	}
+	idle(t, c)
+	if err := svc.StopRun(t.Context(), c.id, "Morning prep", due); !errors.Is(err, ErrRunEnded) {
+		t.Errorf("after its end: %v", err)
+	}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
+	eventually(t, c, func() bool { return !c.started.IsZero() })
+	if err := svc.StopRun(t.Context(), c.id, "Morning prep", due); !errors.Is(err, ErrRunEnded) {
+		t.Errorf("during the user's turn: %v", err)
+	}
+	c.mu.Lock()
+	stopped := c.stopped
+	c.mu.Unlock()
+	if stopped {
+		t.Error("the user's turn was stopped")
+	}
+	agent.release()
+	idle(t, c)
+	if err := svc.StopRun(t.Context(), "no-such-chat", "Morning prep", due); err == nil {
+		t.Error("a run stopped in no chat")
+	}
+}

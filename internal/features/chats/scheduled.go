@@ -2,6 +2,7 @@ package chats
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -191,4 +192,38 @@ func (c *chat) sendQueuedLocked(i int) {
 		return
 	}
 	c.sendLocked(c.imagesTakenLocked(m))
+}
+
+// ErrRunEnded refuses StopRun once the run it names no longer runs.
+var ErrRunEnded = errors.New("that run has already ended")
+
+// StopRun stops the chat's running turn as Stop does, the message not
+// taken back, only while that turn is the run of the schedule name due
+// at due (schedule.Stopper, the schedule sheet's Stop): checked and
+// stopped under one hold of the chat, so a turn that began since (the
+// user's, another schedule's) is never the one stopped. It waits for the
+// turn's end as Stop does, up to stopGrace or ctx.
+func (s *Service) StopRun(ctx context.Context, chatID, name string, due time.Time) error {
+	c, err := s.find(chatID)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	r := c.turnRun
+	if r == nil || r.name != name || !r.due.Equal(due) || c.started.IsZero() {
+		c.mu.Unlock()
+		return ErrRunEnded
+	}
+	done := c.done
+	err = c.cancelLocked()
+	c.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+	case <-time.After(s.timing.stopGrace()):
+	}
+	return nil
 }
