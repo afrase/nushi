@@ -122,6 +122,8 @@ The assistant ends most replies with up to three things it could do next, as but
 - Typing works as well ("the second one, but shorter").
 - A schedule that missed its time leaves one line in the chat ("Friday wrap-up did not run at 16:00. Run it now?") with **Run now**, which runs it. The button shows pressed once the schedule has run. Only its latest miss is offered; older ones are on **Schedules**. The phone shows the line without the button.
 
+To stop offers, uncheck **Offers** in the place's **⋯**, turn off its switch in **Settings › Assistant**, or ask ("stop offering things"). The buttons go at once, on the Mac and the phone, and from its next session the assistant ends replies without them. While they're off, **Today**'s column starts with an **Offers** card saying so, with **Turn on**; asking ("offer things again") works too. The switch is kept in `options.json` in the assistant's home. If that file can't be read, the card says why, with **Restore**, which writes it again as it last read.
+
 ## MCP servers
 
 Mail, calendar and the like reach the assistant through MCP servers on its agent. Your own servers apply as in every chat; one added for **This assistant only** goes in the home's `.mcp.json` and reaches only the assistant.

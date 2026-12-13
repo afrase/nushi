@@ -53,7 +53,13 @@ MenuEntry _row(WidgetTester tester, Daemon d, String label) =>
 Future<void> _pick(WidgetTester tester, String label) async {
   await tester.tap(find.byTooltip('Assistant menu'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(label));
+  // The menu's row: with offers off, Today's Offers card says Offers too.
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AssistantHeader),
+      matching: find.text(label),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -113,7 +119,14 @@ void main() {
       ..sendAssistant();
     await tester.pumpAndSettle();
     await open();
-    expect(find.text('Offers'), findsOne);
+    // The menu's row (Today's card says Offers too, as they're off).
+    expect(
+      find.descendant(
+        of: find.byType(AssistantHeader),
+        matching: find.text('Offers'),
+      ),
+      findsOne,
+    );
     expect(find.byIcon(Icons.check), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
