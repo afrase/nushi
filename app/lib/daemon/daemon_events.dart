@@ -31,9 +31,6 @@ extension DaemonEvents on Daemon {
                 }),
               );
               unawaited(_listAgents());
-              // Asked anew on each subscription: its events may have been
-              // missed meanwhile. The next subscription asks again.
-              fetchAssistant().ignore();
               unawaited(
                 client
                     .getRemote(GetRemoteRequest())
@@ -70,15 +67,17 @@ extension DaemonEvents on Daemon {
       terminals.apply(e.chatId, e.terminals.terminals);
     } else if (e.hasRelatedWorktrees()) {
       // Unnumbered, so not for ChatState.apply, and only the Mac shows them.
-      if (!remote) chats[e.chatId]?.related.take(e.relatedWorktrees.worktrees);
+      if (!remote) {
+        chatOf(e.chatId)?.related.take(e.relatedWorktrees.worktrees);
+      }
     } else if (e.hasServersChanged()) {
       if (!remote) devServers.changed(e.serversChanged);
     } else if (e.hasShow()) {
       // The phone offers Preview on the tool row; it opens nothing itself.
-      if (!remote) chats[e.chatId]?.showAsked.value = ShowFile(e.show);
+      if (!remote) chatOf(e.chatId)?.showAsked.value = ShowFile(e.show);
     } else if (e.hasShowUrl()) {
       // A page on the Mac's loopback (ADR 0100): nothing the phone opens.
-      if (!remote) chats[e.chatId]?.showAsked.value = ShowPage(e.showUrl);
+      if (!remote) chatOf(e.chatId)?.showAsked.value = ShowPage(e.showUrl);
     } else if (sideOf(e.chatId) case final side?) {
       e.removed ? _sideGone(side) : _applySide(side, e);
     } else if (e.hasChat()) {
@@ -87,7 +86,7 @@ extension DaemonEvents on Daemon {
     } else if (e.removed) {
       _forget({e.chatId});
       _changed();
-    } else if (chats[e.chatId] case final chat?) {
+    } else if (chatOf(e.chatId) case final chat?) {
       final failed = chat.reopenFailed;
       chat.apply(e);
       if (e.hasStatus()) _sideBack(chat, e.status);
@@ -111,15 +110,20 @@ extension DaemonEvents on Daemon {
     StreamSubscription<EventsResponse> sub,
     VoidCallback release,
   ) async {
-    for (final c in [...chats.values, ...sides]) {
+    for (final c in [...everyChat, ...sides]) {
       c.unload(); // events may have been missed while disconnected
     }
+    // Asked beside the list, as its events may have been missed too, and
+    // waited for before what's kept is forgotten: the assistant's chat,
+    // which the list leaves out while it's off, keeps what's kept for it.
+    final assistantAsked = fetchAssistant().then((_) {}, onError: (_) {});
     terminals.stale();
     devServers.reload(); // its events may have been missed too
     // What's kept for chats deleted while the app was away: the stores
     // keep the chats of the app's whole life.
     final kept = {
       ...chats.keys,
+      ?assistantChat?.id,
       if (!remote) ...[
         ...chatsKept(),
         ...reviews.value.keys,
@@ -131,12 +135,21 @@ extension DaemonEvents on Daemon {
       final resp = await client.listChats(ListChatsRequest());
       if (!identical(_events, sub)) return;
       final listed = resp.chats..forEach(_chat);
+      await assistantAsked;
+      if (!identical(_events, sub)) return;
+      // Turned off while the app was away: its chat is no longer listed.
+      if (!listed.any((c) => c.assistant)) _dropAssistantChat();
       // Chats deleted meanwhile go; side chats the daemon lost (it
       // restarted) end, the others catch up. A chat whose record the
       // daemon couldn't read isn't gone: what's kept for it stays (API
       // 144; an older daemon names none).
       final ids = {for (final c in listed) c.id, ...resp.unreadable};
-      _forget(kept.difference(ids).difference({for (final s in sides) s.id}));
+      _forget(
+        kept
+            .difference(ids)
+            .difference({for (final s in sides) s.id})
+            .difference({?assistant.value?.chatId}),
+      );
       // An unreadable chat already listed (its record stopped reading
       // across a restart) leaves the list: the daemon has no such chat.
       for (final id in resp.unreadable) {
@@ -151,7 +164,7 @@ extension DaemonEvents on Daemon {
       release();
     }
     if (!identical(_events, sub)) return;
-    if (!chats.containsKey(selectedId)) selectedId = null;
+    if (chatOf(selectedId) == null) selectedId = null;
     // The first list: where the window was as the app last quit.
     restoreWhere(this);
     // Side chats load as an opened one does: one the daemon lost (it
@@ -172,13 +185,8 @@ extension DaemonEvents on Daemon {
   /// daemon's.)
   void _forget(Set<String> ids) {
     for (final id in ids) {
-      if (chats.remove(id) case final chat?) {
-        chat.runs.close();
-        // Its views go with this frame; then what it owns.
-        WidgetsBinding.instance
-          ..addPostFrameCallback((_) => chat.dispose())
-          ..ensureVisualUpdate();
-      }
+      if (chats.remove(id) case final chat?) _letChatGo(chat);
+      if (id == assistantChat?.id) _dropAssistantChat();
       drafts?.forget(id);
       if (commentsOf(id).isNotEmpty) setComments(id, []);
       if (!remote) forgetContext(id);
@@ -187,6 +195,15 @@ extension DaemonEvents on Daemon {
     }
     forgetChats(ids);
     if (ids.contains(selectedId)) selectedId = null;
+  }
+
+  /// Ends [chat], no longer held: its runs now, the rest once its views
+  /// go with this frame.
+  void _letChatGo(ChatState chat) {
+    chat.runs.close();
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => chat.dispose())
+      ..ensureVisualUpdate();
   }
 
   Future<void> _listAgents() async {
@@ -199,7 +216,9 @@ extension DaemonEvents on Daemon {
   }
 
   ChatState _chat(Chat c) {
-    final chat = chats[c.id] ??= ChatState(c.id, c.folder);
+    final chat = c.assistant
+        ? _assistantChat(c)
+        : chats[c.id] ??= ChatState(c.id, c.folder);
     if (chat.archived && !c.archived) {
       // Unarchived: the daemon replays it from scratch.
       chat.unload();
@@ -224,7 +243,9 @@ extension DaemonEvents on Daemon {
     // The sidebar (not the phone's list) keeps its folder as a project,
     // with chats or none ([sidebarProjects]); archived, it brings none
     // back.
-    if (!remote && !chat.archived && !chat.scratch) keepProject(chat.home);
+    if (!remote && !chat.archived && !chat.scratch && !c.assistant) {
+      keepProject(chat.home);
+    }
     return chat;
   }
 }

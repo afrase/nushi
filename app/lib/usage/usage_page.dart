@@ -275,13 +275,15 @@ class _UsageSectionState extends State<UsageSection> {
       actions: [UsageColumnsHead(measure)],
       children: [
         for (final c in chats)
-          UsageChatRow(
-            c,
-            measure: measure,
-            onOpen: daemon.chats.containsKey(c.chatId)
-                ? () => daemon.select(c.chatId)
-                : null,
-          ),
+          // The assistant's chat shows only in its own place (ADR 0168).
+          if (!daemon.isAssistantChat(c.chatId))
+            UsageChatRow(
+              c,
+              measure: measure,
+              onOpen: daemon.chats.containsKey(c.chatId)
+                  ? () => daemon.select(c.chatId)
+                  : null,
+            ),
       ],
     );
   }

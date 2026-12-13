@@ -45,7 +45,7 @@ Future<void> _undo(
   String archived, {
   ChatState? was,
 }) async {
-  final why = switch (daemon.chats[chat.id]) {
+  final why = switch (daemon.chatOf(chat.id)) {
     null => 'the chat it came from was deleted',
     final c when c.archived => 'the chat it came from is archived',
     final c when c.side.value != null => 'the chat has another side chat open',

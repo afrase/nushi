@@ -216,8 +216,25 @@ class Daemon extends ChangeNotifier {
 
   StreamSubscription<EventsResponse>? _events;
 
-  /// Every stored chat, by id.
+  /// Every stored chat, by id, but the assistant's ([assistantChat]): so
+  /// no list made from it (the sidebar, recent folders, the status bar,
+  /// notifications, Restart's ask) shows that one. A lookup by id goes
+  /// through [chatOf], which sees both.
   final chats = <String, ChatState>{};
+
+  /// The assistant's one chat (ADR 0168) while the daemon lists it: kept
+  /// apart from [chats], shown only in the assistant's place.
+  ChatState? assistantChat;
+
+  /// The chat [id], the assistant's included; null for none.
+  ChatState? chatOf(String? id) =>
+      chats[id] ??
+      (id != null && id == assistantChat?.id ? assistantChat : null);
+
+  /// Every chat held, the assistant's too: for what follows each chat's
+  /// own state (its side chat, files being edited, its look), never for
+  /// a list the user sees.
+  Iterable<ChatState> get everyChat => [...chats.values, ?assistantChat];
 
   /// The assistant as the daemon last said (ADR 0168); null before it
   /// has, and for a daemon below [assistantApi], which has none.
@@ -234,8 +251,7 @@ class Daemon extends ChangeNotifier {
 
   /// The open side chats: not in the chats' list. Each is its chat's
   /// [ChatState.side], the one place the link is kept.
-  Iterable<ChatState> get sides =>
-      chats.values.map((c) => c.side.value).nonNulls;
+  Iterable<ChatState> get sides => everyChat.map((c) => c.side.value).nonNulls;
 
   /// The open side chat [id], if one is.
   ChatState? sideOf(String id) {
@@ -246,7 +262,7 @@ class Daemon extends ChangeNotifier {
   }
 
   String? selectedId;
-  ChatState? get selected => chats[selectedId];
+  ChatState? get selected => chatOf(selectedId);
 
   /// The places visited, for Back and Forward (ADR 0119): what shows is
   /// noted each time this notifies.
@@ -297,7 +313,10 @@ class Daemon extends ChangeNotifier {
   }();
 
   /// The chats' folders' dev servers (ADR 0098), the Mac's only.
-  late final devServers = DevServers(client, listed: chats.containsKey);
+  late final devServers = DevServers(
+    client,
+    listed: (id) => chatOf(id) != null,
+  );
 
   /// A folder's code waiting for the user's word before a chat starts or
   /// moves there (see TrustCard).

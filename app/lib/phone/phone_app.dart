@@ -84,7 +84,7 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
     _watch(daemon);
     final context = _navigator.currentContext;
     if (id == null || daemon == null || context == null) return;
-    final chat = daemon.chats[id];
+    final chat = daemon.chatOf(id);
     if (chat == null) {
       if (daemon.chatsListed) phone.opening.value = null;
       return;

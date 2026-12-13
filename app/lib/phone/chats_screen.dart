@@ -210,7 +210,7 @@ Future<void> openPhoneChat(
   final selected = d?.selectedId;
   if (selected != null && selected != chat.id) return; // another opened since
   if (phone.onScreen.lastOrNull case final under?
-      when d?.chats.containsKey(under) ?? false) {
+      when d?.chatOf(under) != null) {
     phone.open(under);
     return;
   }

@@ -23,7 +23,7 @@ bool _pinnable(Item item) =>
 /// ([live]), whose title would be made from its first words. Not in a
 /// side chat, which isn't one of the daemon's chats and keeps none.
 bool canPinMessage(Daemon d, ChatState chat, Item item, {required bool live}) =>
-    identical(d.chats[chat.id], chat) &&
+    identical(d.chatOf(chat.id), chat) &&
     _pinnable(item) &&
     !live &&
     !chat.outbox.sending.contains(item);

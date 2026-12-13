@@ -69,7 +69,7 @@ class _NothingOpenState extends State<NothingOpen> {
     final recent = {
       ...recentFolders(d.chats.values),
       ..._sessionFolders,
-    }.take(5).toList();
+    }.where((f) => !d.isAssistantHome(f)).take(5).toList();
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

@@ -70,7 +70,7 @@ extension DaemonSides on Daemon {
     side.apply(e);
     if (was &&
         !side.busy &&
-        chats.values.any((c) => c.side.value == side && c.sideHidden.value)) {
+        everyChat.any((c) => c.side.value == side && c.sideHidden.value)) {
       side.done = true;
     }
   }
@@ -78,7 +78,7 @@ extension DaemonSides on Daemon {
   /// A side chat the daemon ended (its chat reloaded, moved or archived,
   /// or its agent quit).
   void _sideGone(ChatState side) {
-    for (final chat in chats.values) {
+    for (final chat in everyChat) {
       if (chat.side.value == side) chat.side.value = null;
     }
     _changed();

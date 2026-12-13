@@ -423,7 +423,7 @@ typedef FileVersion = ({String text, String sha, FileCodec codec});
 /// the back, quitting); gives those left unsaved.
 Future<List<FileEdit>> saveEdits(Daemon d) async {
   final all = [
-    for (final c in d.chats.values) ...c.edits.values.where((e) => e.unsaved),
+    for (final c in d.everyChat) ...c.edits.values.where((e) => e.unsaved),
   ];
   await Future.wait([for (final e in all) e.save()]);
   return [

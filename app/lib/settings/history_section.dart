@@ -231,7 +231,9 @@ class _HistorySectionState extends State<HistorySection> {
       _chatsChanged = false;
       final rows = _rows = [
         for (final c in list?.copies ?? const <TranscriptCopy>[])
-          HistoryRow(c, widget.daemon.chats[c.chatId]),
+          // The assistant's copy is never cleared here (ADR 0168).
+          if (!widget.daemon.isAssistantChat(c.chatId))
+            HistoryRow(c, widget.daemon.chats[c.chatId]),
       ];
       _counts = {
         HistoryFilter.all: rows.length,

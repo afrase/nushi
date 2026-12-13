@@ -213,7 +213,7 @@ class _NushiAppState extends State<NushiApp> {
         .timeout(const Duration(seconds: 3), onTimeout: () => []);
     // Those a save left unsaved, or that a save still waits on.
     final left = [
-      for (final c in widget.daemon.chats.values)
+      for (final c in widget.daemon.everyChat)
         ...c.edits.values.where((e) => e.unsaved),
     ];
     final context = _navigator.currentContext;

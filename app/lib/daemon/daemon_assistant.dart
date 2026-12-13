@@ -80,15 +80,63 @@ extension DaemonAssistant on Daemon {
     assistant.value = now;
     if (!now.on) {
       schedules.value = const [];
-    } else if (!(was?.on ?? false)) {
-      fetchSchedules().ignore();
+      _dropAssistantChat();
+      _changed();
+      return;
     }
+    if (!(was?.on ?? false)) fetchSchedules().ignore();
+    // Turned on while the app runs: its chat, which the next list would
+    // bring, is asked for now (the first list brings it itself).
+    if (chatsListed &&
+        now.chatId.isNotEmpty &&
+        assistantChat?.id != now.chatId) {
+      _fetchAssistantChat(now.chatId).ignore();
+    }
+  }
+
+  /// Takes the assistant's chat [id] from the daemon, as a list would.
+  Future<void> _fetchAssistantChat(String id) async {
+    final r = await client.getChat(GetChatRequest(chatId: id, recent: 1));
+    if (!r.chat.assistant || assistant.value?.chatId != id) return;
+    _chat(r.chat);
+    _changed();
   }
 
   /// The daemon has no assistant (it's older than [assistantApi]).
   void _noAssistant() {
     assistant.value = null;
     schedules.value = const [];
+    _dropAssistantChat();
+  }
+
+  /// Whether [id] is the assistant's chat, held or not: a list the daemon
+  /// sends of every chat (Chat history, usage) leaves it out.
+  bool isAssistantChat(String id) =>
+      id.isNotEmpty &&
+      (id == assistantChat?.id || id == assistant.value?.chatId);
+
+  /// Whether [folder] is the assistant's home, which no list of recent
+  /// folders offers.
+  bool isAssistantHome(String folder) =>
+      folder.isNotEmpty &&
+      (folder == assistant.value?.home || folder == assistantChat?.folder);
+
+  /// The assistant's chat [c] as listed: the one held, or a new one in its
+  /// place.
+  ChatState _assistantChat(Chat c) {
+    if (assistantChat case final held? when held.id == c.id) return held;
+    _dropAssistantChat();
+    return assistantChat = ChatState(c.id, c.folder);
+  }
+
+  /// Lets the assistant's chat go (turned off, or gone): what's kept for
+  /// it (its draft, its look) stays, for when it's on again.
+  void _dropAssistantChat() {
+    final chat = assistantChat;
+    if (chat == null) return;
+    assistantChat = null;
+    if (selectedId == chat.id) selectedId = null;
+    _letChatGo(chat);
   }
 
   /// The assistant's two events, which name no chat.

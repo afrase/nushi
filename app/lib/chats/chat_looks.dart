@@ -305,7 +305,7 @@ void keepLooks(Daemon d) {
   keepScrolls(); // and where the pages showing were scrolled
   final was = chatLooks.value;
   final changed = <String, KeptLook?>{};
-  for (final chat in d.chats.values) {
+  for (final chat in d.everyChat) {
     if (!(_back[chat] ?? false)) continue;
     final look = lookOf(d, chat);
     final now = look.isEmpty ? null : look;

@@ -71,7 +71,7 @@ extension DaemonOpen on Daemon {
     _loadRetries[chat.id] = Timer(wait, () {
       _loadRetries.remove(chat.id);
       final shows =
-          chats[chat.id] == chat && chat.id == selectedId ||
+          chatOf(chat.id) == chat && chat.id == selectedId ||
           sideOf(chat.id) == chat;
       if (chat.loaded || !shows) return;
       if (!connected) return _retryLoad(chat, tries + 1); // relinking
@@ -88,7 +88,7 @@ extension DaemonOpen on Daemon {
     };
     place = const ChatPlace();
     settingsOpen = null; // picking a chat leaves Settings (ADR 0087)
-    final chat = chats[chatId];
+    final chat = chatOf(chatId);
     if (chat != null) unawaited(_load(chat));
     _letGo();
     shown();
@@ -105,7 +105,7 @@ extension DaemonOpen on Daemon {
         ..add(id);
     }
     if (_picked.length > Daemon.keptChats) _picked.removeAt(0);
-    for (final c in chats.values) {
+    for (final c in everyChat) {
       if ((c.loaded || c.items.isNotEmpty) && !_picked.contains(c.id)) {
         c.letGo();
       }

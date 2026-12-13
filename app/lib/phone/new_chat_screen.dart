@@ -43,7 +43,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
   late final List<String> _recent = {
     if (widget.folder case final f? when f.isNotEmpty) f,
     ...recentFolders(_daemon.chats.values),
-  }.toList();
+  }.where((f) => !_daemon.isAssistantHome(f)).toList();
   late String _folder = widget.folder ?? _recent.firstOrNull ?? '';
   String? _picked; // the agent tapped
 

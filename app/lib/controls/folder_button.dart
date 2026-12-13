@@ -44,7 +44,7 @@ List<MenuEntry> folderEntries(
   String? checked,
 }) {
   final recent = recentFolders(daemon.chats.values)
-      .where((f) => f != skip)
+      .where((f) => f != skip && !daemon.isAssistantHome(f))
       .take(8);
   return [
     for (final f in recent)

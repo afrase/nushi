@@ -96,7 +96,7 @@ final class KeptByFile<T extends Object, C extends ChatKept<T>> {
     final was = pref.value;
     final changed = <String, Map<String, T>?>{};
     final most = mostFiles;
-    for (final chat in d.chats.values) {
+    for (final chat in d.everyChat) {
       final kept = _byChat[chat];
       if (kept == null) continue;
       final names = {

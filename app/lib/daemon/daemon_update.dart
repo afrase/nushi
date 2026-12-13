@@ -44,7 +44,7 @@ class _Waiting extends StatelessWidget {
     final style = theme.ui(t.textSecondary, size: 12);
     final holds = [
       for (final h in daemon.restartHolds)
-        if (daemon.chats[h.chatId] case final c?) (h, c),
+        if (daemon.chatOf(h.chatId) case final c?) (h, c),
     ];
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -102,7 +102,7 @@ class OutdatedScreen extends StatelessWidget {
     final waits = daemon.updating && daemon.restartsWhenIdle;
     final holds = [
       for (final h in daemon.restartHolds)
-        if (daemon.chats[h.chatId] case final c?)
+        if (daemon.chatOf(h.chatId) case final c?)
           if (h.terminal)
             'a terminal ${h.why} in ${c.shownTitle}'
           else
