@@ -22,7 +22,7 @@ To turn it off, click **Turn off…** there. Schedules stop and the place hides.
 
 While the assistant is on, **Assistant** sits at the top of the sidebar, under **New chat**. Click it, or choose **View › Assistant**, to open its place. It opens on **Today**: the assistant's one chat, with today's date and its cards in a column on the right. A dot on the row means it's working, waiting on you, or has a reply you haven't read.
 
-- **Today** and **Schedules** at the top switch pages.
+- **Today** and **Schedules** at the top switch pages. In a narrow window they become a menu (**Today ▾**), and the column on the right hides.
 - **Find** (⌘F) searches the whole chat. From Schedules it goes back to Today first.
 - **⋯** has **Open home in Files**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
 - Files, a side chat and the browser open on the right, as in any chat, and stay there when you switch pages.

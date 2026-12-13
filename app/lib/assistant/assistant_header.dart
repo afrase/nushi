@@ -2,6 +2,7 @@ import 'package:nushi/actions/acts.dart' show findKey;
 import 'package:nushi/assistant/assistant_menu.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/phase_pill.dart';
+import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -30,7 +31,8 @@ void findInAssistant(Daemon daemon, ChatState chat, AssistantPage page) {
 /// The assistant's header (ADR 0168), over its place: "Assistant", its
 /// pages' tabs (Today, Schedules), then its chat's state as a pill, Find
 /// and ⋯ (Open home in Files, its agent, Turn off). The tabs stay put
-/// and keep their words as they're pressed.
+/// and keep their words as they're pressed. Narrower than [narrowUnder]
+/// the tabs are a menu field ("Today ▾") and Find its icon alone.
 class AssistantHeader extends StatelessWidget {
   const new({
     required this.chat,
@@ -44,6 +46,10 @@ class AssistantHeader extends StatelessWidget {
   final Daemon daemon;
   final AssistantPage page;
 
+  /// The header's width under which its tabs fold into a menu field and
+  /// Find into its icon.
+  static const narrowUnder = 600.0;
+
   void _go(AssistantPage to) => daemon.go(AssistantPlace(to));
 
   void _find() => findInAssistant(daemon, chat, page);
@@ -52,67 +58,95 @@ class AssistantHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final findTip = withKey('Find in the chat', keyLabel(findKey));
-    return PaneHeader(
-      plain: true,
-      end: PaneHeader.buttonsEnd,
-      lead: Row(
-        children: [
-          Text(
-            'Assistant',
-            maxLines: 1,
-            style: theme.ui(t.text, size: 14, weight: FontWeight.w600),
-          ),
-          const SizedBox(width: 20),
-          Flexible(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: PlainTabs(
-                value: page,
-                fill: true,
-                tabs: [
-                  for (final p in AssistantPage.values)
-                    (p, assistantPageName(p)),
-                ],
-                onChanged: _go,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final narrow = box.maxWidth < narrowUnder;
+        final findTip = withKey('Find in the chat', keyLabel(findKey));
+        return PaneHeader(
+          plain: true,
+          end: PaneHeader.buttonsEnd,
+          lead: Row(
+            children: [
+              Text(
+                'Assistant',
+                maxLines: 1,
+                style: theme.ui(t.text, size: 14, weight: FontWeight.w600),
               ),
+              SizedBox(width: narrow ? NushiTheme.barGap : 20),
+              if (narrow)
+                MenuField(
+                  compact: true,
+                  tooltip: 'Pages',
+                  entries: [
+                    for (final p in AssistantPage.values)
+                      MenuEntry(
+                        assistantPageName(p),
+                        checked: p == page,
+                        onPick: () => _go(p),
+                      ),
+                  ],
+                  label: Text(assistantPageName(page)),
+                )
+              else
+                Flexible(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: PlainTabs(
+                      value: page,
+                      fill: true,
+                      tabs: [
+                        for (final p in AssistantPage.values)
+                          (p, assistantPageName(p)),
+                      ],
+                      onChanged: _go,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          // The rest ends where the panes beside the place start: it
+          // glides with them as they come and go (ADR 0123).
+          child: Glide(
+            token: Beside.glideOf(context),
+            scene: Beside.sceneOf(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: NushiTheme.barGap),
+                // Only its state rebuilds it, not every item.
+                ListenableBuilder(
+                  listenable: chat.look,
+                  builder: (context, _) => PhasePill(chat.phase),
+                ),
+                SizedBox(width: narrow ? 6 : NushiTheme.barGap),
+                if (narrow)
+                  IconTap(
+                    Icons.search,
+                    tooltip: findTip,
+                    padding: IconTap.header,
+                    onTap: _find,
+                  )
+                else
+                  Button(
+                    label: 'Find',
+                    icon: Icons.search,
+                    hint: keyLabel(findKey),
+                    tooltip: findTip,
+                    onPressed: _find,
+                  ),
+                const SizedBox(width: NushiTheme.iconGap),
+                MenuIcon.line(
+                  LineIcon.more,
+                  tooltip: 'Assistant menu',
+                  padding: IconTap.header,
+                  filter: false,
+                  entries: assistantMenu(context, daemon, chat),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-      // The rest ends where the panes beside the place start: it
-      // glides with them as they come and go (ADR 0123).
-      child: Glide(
-        token: Beside.glideOf(context),
-        scene: Beside.sceneOf(context),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(width: NushiTheme.barGap),
-            // Only its state rebuilds it, not every item.
-            ListenableBuilder(
-              listenable: chat.look,
-              builder: (context, _) => PhasePill(chat.phase),
-            ),
-            const SizedBox(width: NushiTheme.barGap),
-            Button(
-              label: 'Find',
-              icon: Icons.search,
-              hint: keyLabel(findKey),
-              tooltip: findTip,
-              onPressed: _find,
-            ),
-            const SizedBox(width: NushiTheme.iconGap),
-            MenuIcon.line(
-              LineIcon.more,
-              tooltip: 'Assistant menu',
-              padding: IconTap.header,
-              filter: false,
-              entries: assistantMenu(context, daemon, chat),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 }

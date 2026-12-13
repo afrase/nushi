@@ -163,6 +163,18 @@ void main() {
             '${width.toInt()} wide, $name', (tester) async {
           final d = await _open(tester, size: Size(width, 900), brightness: b);
           final w = width.toInt();
+          // The narrow header's pages menu, open.
+          if (width < 1000) {
+            await tester.tap(find.text('Today'));
+            await tester.pumpAndSettle();
+            await render(
+              tester,
+              find.byType(NushiApp),
+              'assistant_pages_menu_${w}_$name',
+            );
+            await tester.tapAt(Offset.zero);
+            await tester.pumpAndSettle();
+          }
           await tester.tap(find.byTooltip('Assistant menu'));
           await tester.pumpAndSettle();
           await render(
