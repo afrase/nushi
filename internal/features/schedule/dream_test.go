@@ -209,12 +209,12 @@ func TestATurnEndMissedAcrossTurnOffDoesNotHoldTheDream(t *testing.T) {
 	r.home.mu.Unlock()
 	testcheck.NoErr(t, r.s.TurnedOn())
 	r.until(at(3, 0))
-	select {
-	case c := <-r.dreams.calls:
-		r.endDream(c, "", nil)
-	default:
+	// The tick starts the dream before it returns, but the dream's call
+	// reaches the fake from its own goroutine, maybe later.
+	if r.s.Running() == nil {
 		t.Fatal("no dream at 03:00: the scheduler still thinks a turn runs")
 	}
+	r.endDream(<-r.dreams.calls, "", nil)
 }
 
 // A prompt held for the dream, then run by Run now, leaves no stale
