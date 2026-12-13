@@ -13,14 +13,34 @@ import (
 // goes anyway. Ordering, not a cap.
 const dreamWait = 20 * time.Minute
 
+// dreamRetries are how long after a failed dream it starts again: after
+// its slot's first failure, then its second. After a third it waits for
+// its next slot.
+var dreamRetries = [...]time.Duration{15 * time.Minute, time.Hour}
+
+// dreamTry is a failed dream's slot and its retries, in memory only: a
+// daemon's restart forgets them, and the next slot dreams the same days,
+// whose offsets the failure did not move.
+type dreamTry struct {
+	slot time.Time
+	// fails is how many runs of the slot failed; at is when it starts
+	// again, zero when it doesn't.
+	fails int
+	at    time.Time
+}
+
 // dream starts the dream when its slot is due: at its time or any time
 // after, with no age limit, once the chat has no turn running and
-// something is dreamable. One dream at a time; a tick deals with it
-// before the prompt schedules, so on a shared tick it goes first.
+// something is dreamable; or a failed dream's retry once its time comes.
+// One dream at a time; a tick deals with it before the prompt schedules,
+// so on a shared tick it goes first.
 func (s *Service) dream(now time.Time) {
 	loc := s.clock.Zone()
 	s.mu.Lock()
 	e, ok := s.files[dreamFile]
+	if !ok || e.err != nil || !e.file.On {
+		s.dreamTry = dreamTry{} // turned off or broken: no retry when it is back
+	}
 	if !ok || e.err != nil || !e.file.On || s.dreaming != nil || s.busyLocked() || now.Before(s.settle) {
 		s.mu.Unlock()
 		return
@@ -29,6 +49,9 @@ func (s *Service) dream(now time.Time) {
 	if ok && s.dealtLocked(dreamFile, at) {
 		s.handleLocked(dreamFile, at) // the clock was set back past it
 		ok = false
+	}
+	if !ok {
+		at, ok = s.dreamAgainLocked(now)
 	}
 	s.mu.Unlock()
 	if !ok {
@@ -109,14 +132,50 @@ func (s *Service) dreamRun(ctx context.Context, r *run, today bool) {
 	switch {
 	case err == nil:
 		r.rec.Outcome, r.rec.Report = model.OutcomeDone, report
+		s.dreamTry = dreamTry{}
 	case ctx.Err() != nil:
 		r.rec.Outcome, r.rec.Note = model.OutcomeInterrupted, "the dream was stopped"
 	default:
 		r.rec.Outcome, r.rec.Note = model.OutcomeFailed, err.Error()
+		if !today {
+			s.dreamFailedLocked(r.rec.Due, now)
+		}
 	}
 	s.mu.Unlock()
 	slog.Info("dream ended", "outcome", r.rec.Outcome)
 	s.changed()
+}
+
+// dreamFailedLocked counts a failure of the dream's slot and sets when
+// it starts again, if it does. Dream now's failures are the user's to
+// press again and are not counted.
+func (s *Service) dreamFailedLocked(slot, now time.Time) {
+	t := s.dreamTry
+	if !t.slot.Equal(slot) {
+		t = dreamTry{slot: slot}
+	}
+	t.fails++
+	t.at = time.Time{}
+	if t.fails <= len(dreamRetries) {
+		t.at = now.Add(dreamRetries[t.fails-1])
+	}
+	s.dreamTry = t
+}
+
+// dreamAgainLocked is the failed dream's slot to start again now, if its
+// time has come: once, so a retry that finds nothing to dream, or no
+// chat, is not tried again. A slot from before an edit of dream.md's
+// when or on, or before Turn on, is let go.
+func (s *Service) dreamAgainLocked(now time.Time) (time.Time, bool) {
+	t := s.dreamTry
+	if t.at.IsZero() || now.Before(t.at) {
+		return time.Time{}, false
+	}
+	s.dreamTry.at = time.Time{}
+	if t.slot.Before(s.state.Schedules[dreamFile].NotBefore) {
+		return time.Time{}, false
+	}
+	return t.slot, true
 }
 
 // updated is a sign of life from the dream's session.

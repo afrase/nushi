@@ -168,6 +168,7 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 - **Writes:** `assistant.json`: the dream in progress, then how many bytes of each day file it took, which move only when its turn ends normally.
 - **Writes:** `<data>/assistant/dreams.json`, 0600 and atomically: each dream's commits, start and end, offsets and its last reply, kept for good.
 - **Limits:** a turn that fails or is stopped moves no offset, so the next dream takes the same days; one at a time, and only once the chat has no turn running.
+- **Limits:** a scheduled dream that failed starts again 15 minutes after, then an hour after a second failure, then not until its next slot; never after a stop.
 - **Limits:** a dream that changed the home marks a roll, so the chat's next session reads the new memory.
 - **Not covered:** in a no-ask mode the agent can run any tool, outside the home too; the text asks it not to, nothing stops it.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreams.go`.

@@ -152,9 +152,11 @@ type Service struct {
 	wake, down span
 
 	// dreaming is the dream while it runs; held when each prompt
-	// schedule's claimed slot first waited for it.
+	// schedule's claimed slot first waited for it; dreamTry a failed
+	// dream's retries.
 	dreaming *run
 	held     map[string]time.Time
+	dreamTry dreamTry
 
 	// followers are the goroutines that wait for a prompt run's end;
 	// dreamers the dream's.
