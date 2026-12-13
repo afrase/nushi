@@ -24,6 +24,7 @@ import 'package:nushi/motion/motion.dart';
 import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
+import 'package:nushi/transcript/day_line.dart';
 import 'package:nushi/transcript/folds.dart';
 import 'package:nushi/transcript/items.dart';
 import 'package:nushi/transcript/jump_chip.dart';
@@ -382,6 +383,10 @@ class _TranscriptState extends State<Transcript> {
   /// The id of the call offering Move chat here, as of this build.
   String? _offer;
 
+  /// The entries a day line goes above, as of this build: the assistant's
+  /// chat's only (ADR 0168); null in any other, which has none.
+  Map<Object, DateTime>? _days;
+
   /// An entry's widget, the one built before if its items are the same:
   /// only its place (its insets, which follow the window's width, and the
   /// gap above it) is new, so a sidebar's slide moves the rows and
@@ -504,14 +509,32 @@ class _TranscriptState extends State<Transcript> {
             ),
           );
     _built[key] = (from, view);
+    // On the phone a user message's band goes edge to edge.
+    final edge = edgeToEdge(e) && TouchTargets.of(context);
     // Keyed, the item's state follows it as items arrive.
     return Padding(
       key: ValueKey(key),
-      // On the phone a user message's band goes edge to edge.
-      padding: isBand(e) && TouchTargets.of(context)
+      padding: edge
           ? EdgeInsets.only(top: top)
           : EdgeInsets.fromLTRB(sides.left, top, sides.right, 0),
-      child: view,
+      child: switch (_days) {
+        null => view,
+        // The same column with a day line or without, so the entry keeps
+        // its state as one comes above it (an older page read in).
+        final days => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (days[e] case final day?)
+              Padding(
+                padding: edge
+                    ? EdgeInsets.fromLTRB(sides.left, 0, sides.right, 20)
+                    : const EdgeInsets.only(bottom: 20),
+                child: DayLine(day),
+              ),
+            KeyedSubtree(key: const ValueKey('entry'), child: view),
+          ],
+        ),
+      },
     );
   }
 
@@ -978,6 +1001,9 @@ class _TranscriptState extends State<Transcript> {
           [...chat.items, ...chat.asksBefore, ...chat.outbox.sending],
       alone: _offer,
     );
+    _days = widget.items == null && widget.daemon.isAssistantChat(chat.id)
+        ? dayLines(entries)
+        : null;
     final query = widget.items == null ? chat.find.query ?? '' : '';
     final header =
         widget.header ??

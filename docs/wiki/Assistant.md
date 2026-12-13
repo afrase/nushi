@@ -20,6 +20,8 @@ To turn it off, click **Turn off…** there. Schedules stop and the place hides.
 
 ## Today
 
+The assistant's chat runs for months, so a line across it marks where each day starts ("Monday 14 December"). A turn a schedule started shows a small clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words, which are in its file.
+
 ## Schedules
 
 ## The dream

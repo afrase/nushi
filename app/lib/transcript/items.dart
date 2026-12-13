@@ -26,6 +26,7 @@ import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/message_pins.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/questions/question_card.dart';
+import 'package:nushi/transcript/scheduled_label.dart';
 import 'package:nushi/transcript/stop_label.dart';
 import 'package:nushi/transcript/thinking.dart';
 import 'package:nushi/transcript/tool_calls.dart';
@@ -81,6 +82,9 @@ class ItemView extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     switch (item.kind) {
+      // A schedule's message, on the Mac and the phone (ADR 0168).
+      case ItemKind.ITEM_KIND_USER_MESSAGE when item.scheduled.isNotEmpty:
+        return ScheduledLabel(item);
       case ItemKind.ITEM_KIND_USER_MESSAGE:
         final phone = TouchTargets.of(context);
         if (!phone) return _bubble(context);

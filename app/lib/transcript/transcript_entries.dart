@@ -8,6 +8,7 @@ import 'package:nushi/motion/motion.dart';
 import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/tasks/workflows.dart';
 import 'package:nushi/transcript/message_actions.dart';
+import 'package:nushi/transcript/scheduled_label.dart';
 
 // The transcript's entries: its items grouped into runs and subagents,
 // their keys and the room above each, and a message on its way.
@@ -106,6 +107,10 @@ class SendingEntry extends StatelessWidget {
 /// Whether [e] is a message of yours, which shows as a band.
 bool isBand(Object e) => e is Item && e.kind == ItemKind.ITEM_KIND_USER_MESSAGE;
 
+/// Whether [e] goes edge to edge on the phone: a message of yours, but a
+/// schedule's, whose label keeps to the column ([ScheduledLabel]).
+bool edgeToEdge(Object e) => isBand(e) && !isScheduled(e);
+
 /// A user message's band, the agent starting on its own, or where a
 /// reopened chat's history comes from changes.
 bool _opens(Object e) =>
@@ -122,6 +127,8 @@ double entryGap(
   required bool header,
   required bool phone,
 }) {
+  // A schedule's label heads what its turn said, close above it.
+  if (i > 0 && isScheduled(entries[i - 1])) return 8;
   final gap = _opens(entries[i])
       ? (i == 0 && !header
             ? 8.0
