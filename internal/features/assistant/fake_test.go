@@ -186,6 +186,7 @@ func (r *rig) open(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.UseSlots(r.slots)
+	t.Cleanup(s.Close)
 	r.s = s
 }
 
@@ -197,4 +198,18 @@ func (r *rig) on(t *testing.T, about string) model.Assistant {
 		t.Fatal(err)
 	}
 	return a
+}
+
+// ended sends the service the end of the turn from first to last of
+// the rig's chat, and waits until it is written.
+func (r *rig) ended(first, last string, quiet bool) {
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Ended: model.TurnDone, TurnFirst: first, TurnLast: last, Quiet: quiet}})
+	r.s.work.settle()
+}
+
+// say puts items at the end of the rig's chat.
+func (r *rig) say(items ...model.Item) {
+	r.chats.mu.Lock()
+	defer r.chats.mu.Unlock()
+	r.chats.items = append(r.chats.items, items...)
 }

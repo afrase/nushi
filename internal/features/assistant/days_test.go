@@ -1,0 +1,134 @@
+package assistant
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// at is a time on 2026-12-14 in the tests' zone, day days later.
+func at(day, hour, minute int) time.Time {
+	return time.Date(2026, 12, 14+day, hour, minute, 0, 0, zone)
+}
+
+// dayFile is the home's chat/ file of date, "" when there is none.
+func dayFile(t *testing.T, r *rig, date string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(r.dir, homeDir, "chat", date+".md"))
+	if errors.Is(err, os.ErrNotExist) {
+		return ""
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// A turn's messages and tool calls go to the day file under headings of
+// their time and writer; thoughts, a subagent's steps, notices,
+// compaction items and bare tags are left out, and so is a turn that
+// began since.
+func TestATurnIsWritten(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(
+		model.Item{ID: "u1", Kind: model.UserMessage, Text: "What's on today?", Sent: at(0, 9, 14)},
+		model.Item{ID: "t1", Kind: model.Thought, Text: "Let me look."},
+		model.Item{ID: "c1", Kind: model.ToolCall, Title: "Read calendar", RawOutput: "15:00 tasting", Sent: at(0, 9, 15)},
+		model.Item{ID: "c2", Kind: model.ToolCall, Title: "Grep notes", Parent: "c9"},
+		model.Item{ID: "k1", Kind: model.ToolCall, Title: "Compact", Compaction: true},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "Two deliveries and a tasting at 15:00.\n", Sent: at(0, 9, 15)},
+		model.Item{ID: "a2", Kind: model.AgentMessage, Text: "<nushi-quiet/>", Sent: at(0, 9, 16)},
+		model.Item{ID: "n1", Kind: model.Notice, Text: "The turn ended."},
+		model.Item{ID: "u2", Kind: model.UserMessage, Text: "And tomorrow?", Sent: at(0, 9, 20)},
+	)
+	r.ended("u1", "n1", false)
+	want := "## 09:14 User\nWhat's on today?\n\n## 09:15 Assistant\n- Tool call: Read calendar\n\nTwo deliveries and a tasting at 15:00.\n\n"
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	r.say(model.Item{ID: "a3", Kind: model.AgentMessage, Text: "Nothing booked.", Sent: at(0, 9, 21)})
+	r.ended("u2", "a3", false)
+	want += "## 09:20 User\nAnd tomorrow?\n\n## 09:21 Assistant\nNothing booked.\n\n"
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("after the next turn\n%s", got)
+	}
+}
+
+// A turn across midnight writes each message to its own day's file.
+func TestATurnAcrossMidnight(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(
+		model.Item{ID: "u1", Kind: model.UserMessage, Text: "Plan tomorrow's bake.", Sent: at(0, 23, 58)},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "Rye first.", Sent: at(1, 0, 1)},
+	)
+	r.ended("u1", "a1", false)
+	if got := dayFile(t, r, "2026-12-14"); got != "## 23:58 User\nPlan tomorrow's bake.\n\n" {
+		t.Errorf("the first day: %q", got)
+	}
+	if got := dayFile(t, r, "2026-12-15"); got != "## 00:01 Assistant\nRye first.\n\n" {
+		t.Errorf("the second day: %q", got)
+	}
+}
+
+// A scheduled turn's prompt is headed with the schedule's name and holds
+// its text, without the tag; a quiet run is not written at all.
+func TestScheduledAndQuietTurns(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(
+		model.Item{ID: "u1", Kind: model.UserMessage, Scheduled: "Morning prep", Sent: at(0, 8, 47),
+			Text: "<nushi-scheduled name=\"Morning prep\" due=\"2026-12-14T08:47:00+09:00\"/>\nCheck the deliveries."},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "One delivery at 10:00.", Sent: at(0, 8, 48)},
+		model.Item{ID: "u2", Kind: model.UserMessage, Scheduled: "Evening check", Sent: at(0, 18, 0), Quiet: true, Text: "Check the oven."},
+		model.Item{ID: "a2", Kind: model.AgentMessage, Text: "<nushi-quiet/>", Quiet: true, Sent: at(0, 18, 1)},
+	)
+	r.ended("u1", "a1", false)
+	r.ended("u2", "a2", true)
+	if got := dayFile(t, r, "2026-12-14"); got != "## 08:47 Morning prep\nCheck the deliveries.\n\n## 08:48 Assistant\nOne delivery at 10:00.\n\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// A turn is written from its first item to its last; the agent's own
+// turn starts after the prompt before it; ids that aren't in the chat
+// write nothing.
+func TestTurnBoundaries(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(
+		model.Item{ID: "u1", Kind: model.UserMessage, Text: "Hello.", Sent: at(0, 10, 0)},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "Hi.", Sent: at(0, 10, 1)},
+	)
+	r.ended("u1", "a1", false)
+	r.say(model.Item{ID: "a2", Kind: model.AgentMessage, Text: "Anything else?", Sent: at(0, 10, 2)})
+	r.ended("a2", "a2", false) // the agent's own turn
+	r.ended("x1", "x2", false)
+	r.ended("u1", "gone", false)
+	want := "## 10:00 User\nHello.\n\n## 10:01 Assistant\nHi.\n\n## 10:02 Assistant\nAnything else?\n\n"
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("got %q", got)
+	}
+	// Another chat's turn, and one that made no items, write nothing.
+	r.s.Follow(model.Event{ChatID: "chat-b2", Status: &model.Status{Ended: model.TurnDone, TurnFirst: "u1", TurnLast: "a1"}})
+	r.ended("", "", false)
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("the file changed: %q", got)
+	}
+}
+
+// A message with no time is dated by the turn's end.
+func TestAMessageWithNoTime(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(model.Item{ID: "u1", Kind: model.UserMessage, Text: "Replayed."})
+	r.ended("u1", "u1", false)
+	if got := dayFile(t, r, "2026-12-14"); got != "## 09:00 User\nReplayed.\n\n" {
+		t.Errorf("got %q", got)
+	}
+}

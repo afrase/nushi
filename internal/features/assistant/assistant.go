@@ -111,6 +111,10 @@ type Service struct {
 	// lock (RollFirst); watchMu orders its writers.
 	watchMu sync.Mutex
 	watch   atomic.Pointer[watch]
+
+	// work runs what a turn's end calls for (writing the day files)
+	// in order, away from the event hub, which a slow subscriber holds up.
+	work *worker
 }
 
 // watch is what the assistant knows of its chat from the events it
@@ -137,6 +141,7 @@ func New(d Deps) (*Service, error) {
 	}
 	s.st = st
 	s.watch.Store(&watch{asleep: true}) // not opened since the daemon started
+	s.work = newWorker()
 	return s, nil
 }
 
@@ -304,8 +309,16 @@ func (s *Service) Follow(e model.Event) {
 	}
 	if e.Status != nil {
 		s.saw(e.Status)
+		if e.Status.Ended != model.NotEnded {
+			st, ended := *e.Status, s.now()
+			s.work.add(func() { s.writeTurn(e.ChatID, st, ended) })
+		}
 	}
 }
+
+// Close runs what the turns' ends left to do, then stops. Calling it
+// again does nothing.
+func (s *Service) Close() { s.work.close() }
 
 // saw keeps what a status of the chat says: busy, asleep, a side chat
 // open.
