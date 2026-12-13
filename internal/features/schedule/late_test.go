@@ -162,3 +162,35 @@ func TestListCarriesLate(t *testing.T) {
 		t.Fatalf("late = %q, want late.md alone", got)
 	}
 }
+
+// An edit of a schedule's task alone keeps a due slot: only when and on
+// set notBefore (spec 6.4), so a late slot still fires once.
+func TestEditingOnlyTheTaskKeepsALateSlot(t *testing.T) {
+	r := lateMorning(t, "run")
+	r.until(at(8, 50))
+	r.wakeAt(at(11, 0))
+	r.home.put("morning.md", "name: Morning prep\nwhen: daily 09:00\non: true\nlate: run\n---\nLook over the day, and the mail.\n")
+	r.settled()
+	r.tick()
+	sent := r.chat.sent()
+	if len(sent) != 1 || !sent[0].due.Equal(at(9, 0)) || sent[0].text != "Look over the day, and the mail." {
+		t.Fatalf("prompts = %+v, want the 09:00 slot with the new task", sent)
+	}
+	if got := r.home.committed(); !slices.Contains(got, "Schedules changed") {
+		t.Fatalf("commits = %q: the edit is still committed", got)
+	}
+}
+
+// An edit of when still sets notBefore: 09:00 moved to 10:00 at 11:00
+// doesn't fire 10:00.
+func TestEditingWhenStillSetsNotBefore(t *testing.T) {
+	r := lateMorning(t, "run")
+	r.until(at(8, 50))
+	r.wakeAt(at(11, 0))
+	r.home.put("morning.md", "name: Morning prep\nwhen: daily 10:00\non: true\nlate: run\n---\nLook over the day.\n")
+	r.settled()
+	r.tick()
+	if sent := r.chat.sent(); len(sent) != 0 {
+		t.Fatalf("prompts = %+v after moving the time", sent)
+	}
+}

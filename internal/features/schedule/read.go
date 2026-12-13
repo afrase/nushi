@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,8 +25,10 @@ type change struct {
 // read reads schedules/ and compares it with the last read, by each
 // file's hash in slots.json, so an edit made while the daemon was down
 // counts too. A new, edited or removed file is committed as "Schedules
-// changed" and sets that schedule's notBefore to now (a new one's added
-// too): moving 09:00 to 08:00 at 08:30 doesn't fire 08:00. No file
+// changed". A new file, or an edit of its when or on, sets that
+// schedule's notBefore to now (a new one's added too): moving 09:00 to
+// 08:00 at 08:30 doesn't fire 08:00. An edit of the task, the dream's
+// rules or the late line keeps a slot that is due (spec 6.4). No file
 // watcher: a tick and each turn's end are enough at a minute's
 // resolution (ADR 0168).
 func (s *Service) read(ctx context.Context, now time.Time) []change {
@@ -43,11 +46,14 @@ func (s *Service) read(ctx context.Context, now time.Time) []change {
 		if known && st.Sum == sum {
 			continue
 		}
-		kind := "changed"
+		kind, key := "changed", keyOf(files[file])
 		if !known {
 			kind, st.Added = "added", now
 		}
-		st.Sum, st.NotBefore = sum, now
+		if !known || st.Key != key {
+			st.NotBefore = now
+		}
+		st.Sum, st.Key = sum, key
 		s.state.Schedules[file] = st
 		changes = append(changes, change{file: file, kind: kind, name: nameOf(file, files[file])})
 	}
@@ -90,6 +96,20 @@ func (s *Service) baselineLocked(data map[string][]byte, now time.Time) {
 		s.state.Schedules[file] = st
 	}
 	s.files = parseAll(data)
+	for file, e := range s.files {
+		st := s.state.Schedules[file]
+		st.Key = keyOf(e)
+		s.state.Schedules[file] = st
+	}
+}
+
+// keyOf is what of a schedule decides its slots: its when and its on
+// line, "" for a file that doesn't read.
+func keyOf(e entry) string {
+	if e.err != nil {
+		return ""
+	}
+	return e.file.WhenText + "|" + strconv.FormatBool(e.file.On)
 }
 
 // parseAll parses each file of schedules/.

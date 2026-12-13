@@ -69,7 +69,7 @@ Check my mail and calendar for today. If nothing needs me, stay quiet.
 - **On time** means within 10 minutes of its slot, or anywhere inside a `sometime` window. After a wake and after the daemon starts, Nushi waits 2 minutes before sending anything, so the network and the agent are back.
 - **Missed runs don't run late.** A run that couldn't go on time, for any reason (asleep, Nushi not running, a restart), is logged as missed and never sent by itself. Its row and Coming up say why ("Missed 09:00: the Mac was asleep") with Run now beside it. With `late: run` in the file, the latest missed slot runs once at the first chance instead, and its row says "Runs late if missed".
 - **Run now** sends it at once. A slot due then counts as run, so it doesn't run twice.
-- **The On switch** writes the file's `on` line. Turning a schedule on, editing its `when`, or turning the assistant on never runs a time that already passed.
+- **The On switch** writes the file's `on` line. Turning a schedule on, editing its `when`, or turning the assistant on never runs a time that already passed. Editing only its text (or the dream's rules) keeps a run that is due.
 - **One run of a schedule at a time.** A slot that comes while its last run still goes is skipped, and Run now is held down with a spinner on it, at full strength, until the run ends (the dream's row and Coming up say Dreaming meanwhile).
 - **Quiet runs**: a run whose reply is only `<nushi-quiet/>` leaves nothing in the chat, the day files, the phone or the Mac's notifications. Its row says "stayed quiet". The agent's session still holds it, so it knows it looked.
 - **Questions and permissions** a run asks wait in the chat for you, as in any chat. Nushi never answers them. Its row says "Waiting for you".

@@ -28,12 +28,15 @@ type slot struct {
 	Added time.Time `json:"added,omitzero"`
 	// Handled is the last slot dealt with: fired, missed or skipped.
 	Handled time.Time `json:"handled,omitzero"`
-	// NotBefore is the last change to the file, or the assistant's Turn
-	// on: no slot before it runs.
+	// NotBefore is the last change to the file's when or on, or the
+	// assistant's Turn on: no slot before it runs.
 	NotBefore time.Time `json:"notBefore,omitzero"`
 	// Sum is the file's hash as last read, so an edit made while the
 	// daemon was down is seen as one at its start.
 	Sum string `json:"sum,omitempty"`
+	// Key is the file's when and on as last read (keyOf): only a change
+	// to it moves NotBefore.
+	Key string `json:"key,omitempty"`
 }
 
 // saved is what persist last wrote, so a file is written only when it
