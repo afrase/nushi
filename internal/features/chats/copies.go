@@ -187,7 +187,8 @@ type CopyEntry struct {
 	Title, Agent string // "" for a chat Nushi no longer has
 }
 
-// ListCopies returns every chat's copy, largest first.
+// ListCopies returns every chat's copy, largest first, but the
+// assistant's while it is off (ShowAssistant).
 func (s *Service) ListCopies() ([]CopyEntry, error) {
 	if s.copies == nil {
 		return nil, nil
@@ -205,12 +206,16 @@ func (s *Service) ListCopies() ([]CopyEntry, error) {
 	for _, sess := range stored {
 		byID[sess.ID] = sess
 	}
-	out := make([]CopyEntry, len(list))
-	for i, c := range list {
-		out[i].TranscriptCopy = c
+	out := make([]CopyEntry, 0, len(list))
+	for _, c := range list {
+		e := CopyEntry{TranscriptCopy: c}
 		if sess, ok := byID[c.Chat]; ok {
-			out[i].Title, out[i].Agent = cmp.Or(sess.Name, sess.Title), sess.Agent
+			if s.hides(sess) {
+				continue
+			}
+			e.Title, e.Agent = cmp.Or(sess.Name, sess.Title), sess.Agent
 		}
+		out = append(out, e)
 	}
 	return out, nil
 }

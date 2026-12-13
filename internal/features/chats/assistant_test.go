@@ -10,15 +10,19 @@ import (
 
 // newAssistant is a service of a Claude-shaped fake agent with the
 // assistant's chat started in a home of the test's, as the assistant
-// starts it.
+// starts it; its records are kept as saved unless o says.
 func newAssistant(t *testing.T, o Options) (*Service, *fakeAgent, *chat) {
 	t.Helper()
+	if o.Sessions == nil {
+		o.Sessions = &liveSessions{}
+	}
 	agent := &fakeAgent{}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}}, o)
 	t.Cleanup(svc.Close)
 	id, err := svc.StartOn(t.Context(), "", t.TempDir(), StartOptions{Assistant: true})
 	testcheck.NoErr(t, err)
-	return svc, agent, svc.opened(id)
+	c := svc.opened(id)
+	return svc, agent, c
 }
 
 func TestTheAssistantsChatStaysInPlace(t *testing.T) {

@@ -1,0 +1,76 @@
+package chats
+
+import (
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
+	"github.com/afrase/nushi/internal/transcripts"
+)
+
+// While the assistant is off, as at the start, no list has its chat: the
+// chats (ListChats, its archived ones, otherchats' chats_list and
+// chat_read all read List), Settings › Chat history (ListCopies) and the
+// usage report (Hidden). Turned on, it is listed like any chat; off
+// again, it goes again.
+func TestTheAssistantsChatIsHiddenWhileOff(t *testing.T) {
+	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
+	testcheck.NoErr(t, err)
+	svc, _, a := newAssistant(t, Options{Copies: store})
+	other := startChat(t, svc, t.TempDir())
+	for _, c := range []*chat{a, other} {
+		testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "hello"}, SendIdle))
+		idle(t, c)
+	}
+	lists := func() (chats, copies, hidden []string) {
+		t.Helper()
+		list, err := svc.List()
+		testcheck.NoErr(t, err)
+		for _, r := range list {
+			chats = append(chats, r.ID)
+		}
+		entries, err := svc.ListCopies()
+		testcheck.NoErr(t, err)
+		for _, e := range entries {
+			copies = append(copies, e.Chat)
+		}
+		h, err := svc.Hidden()
+		testcheck.NoErr(t, err)
+		for _, r := range h {
+			hidden = append(hidden, r.ID)
+		}
+		return chats, copies, hidden
+	}
+	check := func(shown bool) {
+		t.Helper()
+		chats, copies, hidden := lists()
+		if !slices.Contains(chats, other.id) || !slices.Contains(copies, other.id) || slices.Contains(hidden, other.id) {
+			t.Errorf("the other chat: listed %v, copies %v, hidden %v", chats, copies, hidden)
+		}
+		if slices.Contains(chats, a.id) != shown || slices.Contains(copies, a.id) != shown || slices.Contains(hidden, a.id) == shown {
+			t.Errorf("shown %v: the assistant's listed %v, copies %v, hidden %v", shown, chats, copies, hidden)
+		}
+	}
+	check(false)
+	svc.ShowAssistant(true)
+	check(true)
+	svc.ShowAssistant(false)
+	check(false)
+	// The chat itself is still there to the assistant.
+	if _, err := svc.Get(a.id); err != nil {
+		t.Errorf("Get: %v", err)
+	}
+}
+
+// The agent's Find and its search never list the assistant's sessions:
+// they are a chat's own, whether it is shown or not.
+func TestTheAssistantsSessionsAreItsChats(t *testing.T) {
+	svc, _, a := newAssistant(t, Options{})
+	own, err := svc.ownSessions()
+	testcheck.NoErr(t, err)
+	if !own[a.sid] {
+		t.Errorf("own sessions %v lack the assistant's %s", own, a.sid)
+	}
+}

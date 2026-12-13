@@ -71,6 +71,10 @@ type Service struct {
 	// of, by id (ahead.go). Only the hourly loop reads or writes it.
 	aheadTried map[string]aheadTry
 
+	// assistantShown says the assistant is on: its chat is listed
+	// (ShowAssistant).
+	assistantShown atomic.Bool
+
 	mu        sync.Mutex
 	chats     map[string]*chat
 	closing   bool        // Close began: no agent starts any more
@@ -394,9 +398,11 @@ func (s *Service) newChat(k *kind) *chat {
 		mirrored: true} // a new chat's copy is as empty as its transcript
 }
 
-// List returns every stored chat.
+// List returns every stored chat, but the assistant's while it is off
+// (ShowAssistant).
 func (s *Service) List() ([]model.ChatRecord, error) {
 	list, err := s.sessions.Sessions()
+	list = slices.DeleteFunc(list, s.hides)
 	for i := range list {
 		list[i].Scratch = s.isScratch(list[i].Folder)
 	}

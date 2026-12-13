@@ -28,7 +28,31 @@ func (s *server) GetUsage(ctx context.Context, req *connect.Request[nushiv1.GetU
 	if err != nil {
 		return nil, refused(err) // not Unavailable: the app takes that for the daemon gone
 	}
+	if s.Chats != nil {
+		hidden, err := s.Chats.Hidden()
+		if err != nil {
+			return nil, refused(err)
+		}
+		r = withoutChats(r, hidden)
+	}
 	return connect.NewResponse(reportProto(r)), nil
+}
+
+// withoutChats is r without the rows of chats no list shows now (the
+// assistant's while it is off, ADR 0168): their own rows and their
+// folders'. The totals and the days still count them, as they count a
+// deleted chat's turns.
+func withoutChats(r model.UsageReport, hidden []model.ChatRecord) model.UsageReport {
+	if len(hidden) == 0 {
+		return r
+	}
+	ids, folders := map[string]bool{}, map[string]bool{}
+	for _, h := range hidden {
+		ids[h.ID], folders[h.ProjectFolder()] = true, true
+	}
+	r.Chats = slices.DeleteFunc(slices.Clone(r.Chats), func(c model.UsageChat) bool { return ids[c.ID] })
+	r.Folders = slices.DeleteFunc(slices.Clone(r.Folders), func(g model.UsageGroup) bool { return folders[g.Key] })
+	return r
 }
 
 // msTime is a time the API gives in ms; 0 is none.
