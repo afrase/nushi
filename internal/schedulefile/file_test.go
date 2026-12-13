@@ -1,0 +1,148 @@
+package schedulefile
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestParse(t *testing.T) {
+	tests := []struct {
+		name, file string
+		want       File
+	}{
+		{"a prompt schedule", "morning-prep.md", File{
+			Name: "Morning prep", WhenText: "weekdays sometime 08:00-10:00", On: true,
+			Task: "Look over today's calendar and the open items in TODO.md.\nOffer to prep me for what's coming up.\nStay quiet when there is nothing to prep.",
+		}},
+		{"the dream with no rules", "dream.md", File{Name: "Dream", WhenText: "daily 03:00", On: true}},
+		{"CRLF line ends", "crlf.md", File{
+			Name: "Plant watering", WhenText: "mon,thu 17:00", On: false, Task: "Remind me to water the ferns.",
+		}},
+		{"front matter, keys out of order, blank lines", "front-matter.md", File{
+			Name: "Ticket sale", WhenText: "once 2026-12-18 09:00", On: true,
+			Task: "Remind me that the concert tickets go on sale at ten.",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Parse(data)
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("Parse = %#v\nwant   %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseKeepsTheTaskAsWritten(t *testing.T) {
+	data := "name: Notes\nwhen: daily 07:30\non: true\n---\n\n  - indented first line\n\n---\nmore after a second dash line\n\n"
+	got, err := Parse([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "  - indented first line\n\n---\nmore after a second dash line"
+	if got.Task != want {
+		t.Errorf("Task = %q, want %q", got.Task, want)
+	}
+}
+
+func TestParseErrors(t *testing.T) {
+	long := strings.Repeat("x", 50)
+	tests := []struct{ name, data, want string }{
+		{"empty file", "", "There is no '---' line between the header and the task."},
+		{"no dash line", "name: A\nwhen: daily 07:30\non: true\n", "There is no '---' line between the header and the task."},
+		{"no dash line, no last line break", "name: A\nwhen: daily 07:30\non: true", "There is no '---' line between the header and the task."},
+		{"front matter never closed", "---\nname: A\nwhen: daily 07:30\non: true\n", "There is no '---' line between the header and the task."},
+		{"unknown key", "name: A\nkind: prompt\n---\n", "'kind' is not a header Nushi knows; use name, when and on."},
+		{"not a key line", "name: A\nevery morning\n---\n", "'every morning' is not a header line like name: Morning prep."},
+		{"a long line is cut", long + "\n---\n", "'" + strings.Repeat("x", 40) + "…' is not a header line like name: Morning prep."},
+		{"name twice", "name: A\nName: B\n---\n", "'name' is given twice."},
+		{"empty name", "name:  \n---\n", "The name is empty."},
+		{"empty when", "name: A\nwhen:\n---\n", "The when is empty."},
+		{"on is yes", "name: A\non: yes\n---\n", "on must be true or false, not 'yes'."},
+		{"on is True", "name: A\non: True\n---\n", "on must be true or false, not 'True'."},
+		{"no name", "when: daily 07:30\non: true\n---\n", "There is no name line, like name: Morning prep."},
+		{"no when", "name: A\non: true\n---\n", "There is no when line, like when: weekdays 09:00."},
+		{"no on", "name: A\nwhen: daily 07:30\n---\n", "There is no on line; write on: true or on: false."},
+		{"only a dash line", "---\n", "There is no '---' line between the header and the task."},
+		{"two dash lines", "---\n---\n", "There is no name line, like name: Morning prep."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.data))
+			if err == nil {
+				t.Fatalf("Parse(%q) took it", tt.data)
+			}
+			if err.Error() != tt.want {
+				t.Errorf("Parse(%q) = %q\nwant %q", tt.data, err, tt.want)
+			}
+			if _, ok := errors.AsType[ReadError](err); !ok {
+				t.Errorf("Parse(%q) = %T, want a ReadError", tt.data, err)
+			}
+		})
+	}
+}
+
+func TestBytesRoundTrips(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("testdata", "*.md"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("testdata: %v, %d files", err, len(files))
+	}
+	for _, path := range files {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := Parse(data)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		again, err := Parse(f.Bytes())
+		if err != nil {
+			t.Fatalf("%s: Parse(Bytes): %v\n%s", path, err, f.Bytes())
+		}
+		if again != f {
+			t.Errorf("%s: Parse(Bytes) = %#v\nwant %#v", path, again, f)
+		}
+	}
+}
+
+func TestBytes(t *testing.T) {
+	f := File{Name: "Wrap-up", WhenText: "fri 16:00", On: false, Task: "\n\nSum up the week.\n\n"}
+	want := "name: Wrap-up\nwhen: fri 16:00\non: false\n---\nSum up the week.\n"
+	if got := string(f.Bytes()); got != want {
+		t.Errorf("Bytes = %q, want %q", got, want)
+	}
+	dream := File{Name: "Dream", WhenText: "daily 03:00", On: true}
+	if got := string(dream.Bytes()); got != "name: Dream\nwhen: daily 03:00\non: true\n---\n" {
+		t.Errorf("Bytes of an empty task = %q", got)
+	}
+}
+
+func TestBytesKeepsTheHeaderToItsLines(t *testing.T) {
+	f := File{Name: "Sneaky\non: true", WhenText: "daily 07:30\r\nkind: x", On: false, Task: "Hello."}
+	got, err := Parse(f.Bytes())
+	if err != nil {
+		t.Fatalf("Parse(Bytes): %v\n%s", err, f.Bytes())
+	}
+	want := File{Name: "Sneaky on: true", WhenText: "daily 07:30 kind: x", On: false, Task: "Hello."}
+	if got != want {
+		t.Errorf("Parse(Bytes) = %#v\nwant %#v", got, want)
+	}
+}
+
+func TestParseSkipsAByteOrderMark(t *testing.T) {
+	got, err := Parse([]byte("\ufeffname: A\nwhen: daily 07:30\non: true\n---\n"))
+	if err != nil || got.Name != "A" {
+		t.Errorf("Parse = %#v, %v", got, err)
+	}
+}
