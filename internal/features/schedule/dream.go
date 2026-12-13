@@ -84,6 +84,10 @@ func (s *Service) startDream(chatID, name string, due, now time.Time, today bool
 	s.addRunLocked(r.rec)
 	s.live[r.rec.ID] = r
 	s.dreaming = r
+	// Each dream's waits count from its own start: a mark left by a held
+	// claim that went another way (Run now, an edit) would let a prompt
+	// skip this dream at once.
+	clear(s.held)
 	s.mu.Unlock()
 	slog.Info("dream started", "due", due, "today", today)
 	s.changed()

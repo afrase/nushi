@@ -216,3 +216,27 @@ func TestATurnEndMissedAcrossTurnOffDoesNotHoldTheDream(t *testing.T) {
 		t.Fatal("no dream at 03:00: the scheduler still thinks a turn runs")
 	}
 }
+
+// A prompt held for the dream, then run by Run now, leaves no stale
+// mark: the next day's slot waits for that day's dream again.
+func TestAHeldPromptRunByHandWaitsForTheNextDream(t *testing.T) {
+	r := dreamy(t)
+	r.home.put(dreamFile, "name: Dream\nwhen: daily 09:00\non: true\n---\n")
+	r.home.put("morning.md", schedule("Morning prep", "daily 09:00", "Look over the day."))
+	r.tick()
+	r.until(at(9, 0))
+	c := <-r.dreams.calls
+	r.tick()
+	testcheck.NoErr(t, r.s.RunNow(t.Context(), "morning.md"))
+	r.end(0, model.ScheduledEnd{End: model.TurnDone})
+	r.endDream(c, "", nil)
+	r.until(at(9, 0).AddDate(0, 0, 1))
+	c = <-r.dreams.calls
+	for range 3 {
+		r.tick()
+	}
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts, want the next day's to wait for its dream", n)
+	}
+	r.endDream(c, "", nil)
+}
