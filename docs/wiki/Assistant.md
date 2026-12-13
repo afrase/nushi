@@ -71,7 +71,7 @@ To change a schedule, ask the assistant, edit its file, or use its sheet:
 - **On** in the sheet acts at once, as the row's switch does.
 - **Delete…** removes a schedule's file after you confirm; the home's history keeps it. The dream has no **Delete…**: turn it off instead.
 - A file that doesn't read shows why at the top of its sheet, with what the file holds in the fields. Fix them and click **Save** to write the file again.
-- **Stop** stops the run going now, or the dream. A run still waiting behind another turn can't be stopped yet: it starts after that turn.
+- **Stop**, at the end of **Last run**, stops the run going now, with a spinner on itself while it does. It's off while nothing runs, and while a run waits behind another turn (the sheet says **Waits for the current turn**): that run starts after the turn. If the run ended just as you pressed it, the sheet says so and nothing else is stopped.
 - **Open in Files** opens the file itself.
 - A change saved in the sheet gets no notice in the chat, and a time already past today doesn't run because of it.
 
@@ -93,7 +93,8 @@ To change the dream, ask the assistant ("dream at 5 instead of 3, and never merg
 - **On** turns the dream off or on at once.
 - **Dream now** runs it at once, as on its row.
 - If `schedules/dream.md` doesn't read, its sheet says why, and **Restore** writes back the newest version that read (or the default). While the file reads, **Restore** is off: there's nothing to restore.
-- **See or undo in Memory** opens the **Memory** page, where each dream's changes show and the last can be undone. To stop a dream that's running, turn the assistant off.
+- **See or undo in Memory** opens the **Memory** page, where each dream's changes show and the last can be undone.
+- **Stop** at the end of its **Last run** stops a dream that's running. Its days of chat are dreamed again next time.
 
 ## Memory
 

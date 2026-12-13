@@ -1,6 +1,8 @@
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/schedule_stop.dart';
 import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -182,11 +184,12 @@ class SheetLine extends StatelessWidget {
   }
 }
 
-/// The schedule's last run (or the one going now), [underLast] under
-/// it, and its next.
+/// The schedule's last run (or the one going now) with Stop, [underLast]
+/// under it, and its next.
 class SheetRuns extends StatelessWidget {
-  const new(this.row, {super.key, this.underLast});
+  const new(this.daemon, this.row, {super.key, this.underLast});
 
+  final Daemon daemon;
   final ScheduleRow row;
   final Widget? underLast;
 
@@ -195,7 +198,7 @@ class SheetRuns extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 6,
     children: [
-      SheetLine('Last run', lastRunWords(row)),
+      LastRunLine(daemon: daemon, row: row),
       ?underLast,
       SheetLine('Next run', nextRunWords(row)),
     ],

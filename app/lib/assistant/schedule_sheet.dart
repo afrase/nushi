@@ -199,7 +199,11 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
       const SizedBox(height: 16),
       Divider(height: 1, thickness: 1, color: t.line),
       const SizedBox(height: 14),
-      SheetRuns(row, underLast: row.dream ? MemoryLink(daemon: _daemon) : null),
+      SheetRuns(
+        _daemon,
+        row,
+        underLast: row.dream ? MemoryLink(daemon: _daemon) : null,
+      ),
       const SizedBox(height: 12),
       Align(
         alignment: Alignment.centerLeft,

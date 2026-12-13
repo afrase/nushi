@@ -1,7 +1,10 @@
+import 'package:connectrpc/connect.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant_schedules.dart';
 import 'package:nushi/assistant/dream_sheet_parts.dart';
 import 'package:nushi/assistant/schedule_sheet.dart';
+import 'package:nushi/assistant/schedule_stop.dart';
 import 'package:nushi/assistant/schedule_text.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -426,6 +429,100 @@ void main() {
     await tester.tap(_inSheet(buttonLabeled('Restore')));
     await tester.pumpAndSettle();
     expect(fake.asked<RestoreAssistantFileRequest>().single.what, 'dream');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  /// The sheet's Stop.
+  Finder stop() => _inSheet(buttonLabeled('Stop'));
+
+  testWidgets('Stop a started run: its spinner on itself, then how it '
+      'ended', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Morning prep');
+    expect(_inSheet(find.text('Running 4 min')), findsOne);
+    final at = tester.getRect(stop());
+    await tester.tap(stop());
+    await tester.pumpAndSettle();
+    expect(fake.asked<StopScheduleRunRequest>().single.file, 'morning-prep.md');
+    expect(_inSheet(find.textContaining('interrupted')), findsOne);
+    // Stop stays where it was, its label kept, off now nothing runs.
+    expect(tester.getRect(stop()), at);
+    expect(shownLabel(tester, stop()), 'Stop');
+    expect(tester.widget<Button>(stop()).onPressed, isNull);
+    expect(tester.widget<Button>(stop()).tooltip, idleWhy);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Stop the dream', (tester) async {
+    final fake = _fake();
+    fake.schedules.first.running = ScheduleRun(
+      id: 'dream-now',
+      file: 'dream.md',
+      name: 'Dream',
+      started: msAgo(const Duration(minutes: 2)),
+    );
+    final d = await _open(tester, fake: fake, open: 'Dream');
+    expect(_inSheet(find.text('Dreaming 2 min')), findsOne);
+    await tester.tap(stop());
+    await tester.pumpAndSettle();
+    expect(fake.asked<StopScheduleRunRequest>().single.file, 'dream.md');
+    expect(_inSheet(find.textContaining('interrupted')), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a run waiting behind another turn: Stop off, saying why', (
+    tester,
+  ) async {
+    final fake = _fake();
+    fake.schedules
+        .firstWhere((s) => s.file == 'rain-check.md')
+        .running = ScheduleRun(
+      id: 'rain-now',
+      file: 'rain-check.md',
+      name: 'Rain check',
+      due: Int64(fixtureNow.millisecondsSinceEpoch),
+    );
+    final d = await _open(tester, fake: fake, open: 'Rain check');
+    expect(_inSheet(find.text('Queued')), findsOne);
+    expect(_inSheet(find.text(queuedWhy)), findsOne);
+    expect(tester.widget<Button>(stop()).onPressed, isNull);
+    expect(tester.widget<Button>(stop()).tooltip, queuedWhy);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a run that ended as Stop was pressed: the daemon’s words', (
+    tester,
+  ) async {
+    final fake = _fake()
+      ..on(
+        (i) => i is StopScheduleRunRequest
+            ? throw ConnectException(
+                Code.failedPrecondition,
+                'That run has ended. Nothing was stopped.',
+              )
+            : null,
+      );
+    final d = await _open(tester, fake: fake, open: 'Morning prep');
+    await tester.tap(stop());
+    await tester.pumpAndSettle();
+    final words = _inSheet(
+      find.text('That run has ended. Nothing was stopped.'),
+    );
+    expect(words, findsOne);
+    // The run ends: the words stay; nothing else was asked.
+    fake.schedules
+        .firstWhere((s) => s.file == 'morning-prep.md')
+        .clearRunning();
+    fake.sendSchedulesChanged();
+    await tester.pumpAndSettle();
+    expect(words, findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('nothing runs: Stop off, saying why', (tester) async {
+    final d = await _open(tester, open: 'Friday wrap-up');
+    expect(tester.widget<Button>(stop()).onPressed, isNull);
+    expect(tester.widget<Button>(stop()).tooltip, idleWhy);
     await closeView(tester, d);
   }, variant: onMac);
 
