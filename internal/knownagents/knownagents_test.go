@@ -176,6 +176,7 @@ var capabilities = map[string]func(chats.Harness) bool{
 	"TitleMaker": has[chats.TitleMaker], "TerminalCommands": has[chats.TerminalCommands], "WorktreeFinder": has[chats.WorktreeFinder],
 	"SessionSearcher": has[chats.SessionSearcher], "CommandHider": has[chats.CommandHider], "WorkflowReader": has[chats.WorkflowReader],
 	"UsageReader": has[chats.UsageReader], "WorkReader": has[chats.WorkReader], "SessionMover": has[chats.SessionMover],
+	"NoAsk": has[chats.NoAsk], "CompactionReader": has[chats.CompactionReader],
 }
 
 // Every capability chats declares is in capabilities, so a harness can't
@@ -213,7 +214,7 @@ func listed(h chats.Harness) []string {
 // tests run Harness, so they can never read the user's files.
 func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 	want := map[string]struct{ harness, local []string }{
-		"claude": {[]string{"BackgroundTasks", "ContextAsker", "DefaultReader", "Forker", "GoneReader", "ReadOnly", "SentReader", "SubagentMessages", "SubagentOutput", "Subagents", "TakeBacker", "TaskStopper", "TerminalCommands", "TitleMaker", "ToolReader", "Transcript", "UsageReader", "WorkReader"},
+		"claude": {[]string{"BackgroundTasks", "CompactionReader", "ContextAsker", "DefaultReader", "Forker", "GoneReader", "NoAsk", "ReadOnly", "SentReader", "SubagentMessages", "SubagentOutput", "Subagents", "TakeBacker", "TaskStopper", "TerminalCommands", "TitleMaker", "ToolReader", "Transcript", "UsageReader", "WorkReader"},
 			[]string{"ForkFinder", "HistoryChecker", "OpenFinder", "SessionSearcher", "WorkflowReader", "WorktreeFinder"}},
 		"codex":       {[]string{"Forker", "GoneReader", "ReadOnly", "ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionSearcher"}},
 		"ante":        {[]string{"ContextAsker", "Forker", "Subagents", "ToolReader", "UsageReader"}, []string{"MessageDater", "OpenFinder"}},

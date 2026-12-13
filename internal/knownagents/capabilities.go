@@ -38,6 +38,8 @@ var (
 	_ chats.UsageReader      = claude.Harness{}
 	_ chats.SentReader       = claude.Harness{}
 	_ chats.WorkReader       = claude.Harness{}
+	_ chats.NoAsk            = claude.Harness{}
+	_ chats.CompactionReader = claude.Harness{}
 
 	_ chats.OpenFinder      = claudehistory.Local{}
 	_ chats.ForkFinder      = claudehistory.Local{}
