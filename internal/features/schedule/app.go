@@ -39,7 +39,7 @@ func (s *Service) List() ([]model.Schedule, error) {
 		if e.err != nil {
 			sc.Problem = problem(file, e.err)
 		} else {
-			sc.When, sc.Words, sc.On = e.file.WhenText, e.file.When.Words(), e.file.On
+			sc.When, sc.Words, sc.On, sc.Late = e.file.WhenText, e.file.When.Words(), e.file.On, e.file.Late
 			if sc.On {
 				sc.Next, sc.NextEnd, _ = e.file.When.Next(file, now, loc)
 			}

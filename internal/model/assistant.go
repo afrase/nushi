@@ -20,7 +20,11 @@ type Assistant struct {
 type Schedule struct {
 	File, Name, When, Words string
 	On, Dream               bool
-	Problem                 string
+	// Late says a slot that could not run on time runs once at the first
+	// chance after it: the file's "late: run" line. The dream runs late
+	// whatever its file says.
+	Late    bool
+	Problem string
 	// Added is when the scheduler first saw the file. Next is its next
 	// slot, and NextEnd that slot's window's end for "sometime" (zero
 	// otherwise); both zero when it has none (off, a problem, a once

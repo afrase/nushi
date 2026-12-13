@@ -43,8 +43,12 @@ type tickMark struct {
 
 // claim is a slot found on time that waits to fire: through the settle
 // after a wake or a start, or while the dream runs. until is how long it
-// may wait.
-type claim struct{ slot, until time.Time }
+// may wait; late says it may wait as long as it takes ("late: run"), as
+// the dream does.
+type claim struct {
+	slot, until time.Time
+	late        bool
+}
 
 // observe tells a wake from the two clocks: darwin's monotonic clock
 // stops while the Mac sleeps, so a wall clock that ran ahead of it by
