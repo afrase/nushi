@@ -277,6 +277,41 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a queued offer whose message is removed can be pressed '
+      'again', (tester) async {
+    final fake = _fake();
+    fake.chats.firstWhere((c) => c.id == assistantChatId).status = ChatStatus(
+      busy: true,
+    );
+    final d = await _window(tester, fake);
+    await tester.tap(_pill(prepOffer));
+    await tester.pumpAndSettle();
+    var seq = 100;
+    void queued(List<String> texts) => fake.emit(
+      EventsResponse(
+        chatId: assistantChatId,
+        seq: Int64(seq++),
+        queue: ChatQueue(
+          messages: [
+            for (final (i, t) in texts.indexed)
+              QueuedMessage(id: 'q$i', text: t),
+          ],
+        ),
+      ),
+    );
+    queued([prepOffer]);
+    await tester.pumpAndSettle();
+    expect(_pressed(tester, prepOffer), isTrue);
+    // The user takes it out of the queue: nothing is sent.
+    queued([]);
+    await tester.pumpAndSettle();
+    expect(_pressed(tester, prepOffer), isFalse);
+    await tester.tap(_pill(prepOffer));
+    await tester.pump();
+    expect(fake.calls.whereType<SendPromptRequest>(), hasLength(2));
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a send that fails leaves the pill as it was', (tester) async {
     final fake = _fake()
       ..on(

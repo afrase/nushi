@@ -160,8 +160,19 @@ class OfferRow extends StatefulWidget {
 }
 
 class _OfferRowState extends State<OfferRow> {
-  /// Offers pressed here whose message the chat doesn't show yet.
+  /// Offers pressed here whose message the chat doesn't show yet: once it
+  /// does (sent, sending or queued), the chat alone says pressed, so a
+  /// queued message taken out frees its pill.
   final _pressed = <String>{};
+
+  /// Whether [offer] shows pressed.
+  bool _done(String offer) {
+    if (offerSent(widget.chat, widget.item, offer)) {
+      _pressed.remove(offer); // the chat says so from here
+      return true;
+    }
+    return _pressed.contains(offer);
+  }
 
   Future<void> _send(String offer) async {
     setState(() => _pressed.add(offer));
@@ -200,9 +211,7 @@ class _OfferRowState extends State<OfferRow> {
                     key: ValueKey(offer),
                     label: offer,
                     lines: offerLines,
-                    done:
-                        _pressed.contains(offer) ||
-                        offerSent(widget.chat, widget.item, offer),
+                    done: _done(offer),
                     onPressed: () => _send(offer),
                   )
                 else
