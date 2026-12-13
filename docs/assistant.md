@@ -36,12 +36,13 @@ Nushi can't delete the assistant's data from the app in this beta. Open home in 
 
 ## The place
 
-While the assistant is on, **Assistant** sits at the top of the sidebar, under New chat, and in View › Assistant. Its place has two pages:
+While the assistant is on, **Assistant** sits at the top of the sidebar, under New chat, and in View › Assistant. Its place has three pages:
 
 - **Today**: the chat, with a column on the right holding **Coming up** (each schedule's next run, missed runs first with Run now) and **Last night** (the last dream's report, or why it failed). A narrow window hides the column and turns the page tabs into a menu.
-- **Schedules**: a table of every schedule: name, When, Last run, Next run, an On switch and Run now. A row opens its file in the Files pane.
+- **Schedules**: a table of every schedule: name, When, Last run, Next run, an On switch and Run now. A row opens its sheet: name, when, On, Run late if missed and the task (the dream's rules for the dream), with Save, Delete… (not for the dream), Stop at the end of Last run, and Open in Files. In a narrow window the sheet covers the table. With a daemon too old for the sheet, a row opens its file in the Files pane instead.
+- **Memory**: the memory files (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`) as Markdown, read only, beside the last dream's card with Undo ([Memory and Undo](#memory-and-undo)).
 
-Find (⌘F) searches the whole chat. The place's ⋯ has Open home in Files, the agent (opens Settings › Assistant) and Turn off assistant….
+Find (⌘F) searches the whole chat. The place's ⋯ has Offers ([Offers](#offers)), Open home in Files, MCP servers… ([MCP servers](#mcp-servers)), the agent (opens Settings › Assistant) and Turn off assistant….
 
 ## The one chat
 
