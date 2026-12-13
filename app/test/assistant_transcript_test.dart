@@ -240,7 +240,14 @@ void main() {
     );
     expect(find.widgetWithIcon(NotePill, Icons.schedule), findsOne);
     expect(find.byType(ScheduledLabel), findsOne);
-    expect(find.textContaining('Rain check'), findsNothing);
+    // In the transcript: Today's Coming up names the schedule.
+    expect(
+      find.descendant(
+        of: find.byType(Transcript),
+        matching: find.textContaining('Rain check'),
+      ),
+      findsNothing,
+    );
     expect(find.text('Read rain-gauge.md'), findsNothing);
     expect(find.textContaining('nushi-quiet'), findsNothing);
     expect(find.text('Compact the conversation'), findsNothing);

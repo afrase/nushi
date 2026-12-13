@@ -49,6 +49,8 @@ A schedule is a prompt the assistant runs on its own at set times: every weekday
 - A schedule that couldn't run on time doesn't run late by itself. **Last run** says why, for example **Missed 09:00: the Mac was asleep**, and **Run now** beside it runs it. A schedule whose file has a `late: run` line instead runs once at the first chance after; its row says **Runs late if missed**. Ask the assistant to "run it even if I open the laptop late" to get that.
 - A file that doesn't read shows its error in red in place of **When**, and its switch and **Run now** stay off until it's fixed.
 
+On **Today**, the **Coming up** card in the column lists each schedule's next run ("Tonight 03:00", "Tue 08:00 to 10:00", "Off"). A missed run comes first, with why and **Run now**.
+
 To change a schedule, ask the assistant, or edit its file.
 
 ## The dream

@@ -1,3 +1,4 @@
+import 'package:nushi/assistant/coming_up.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -42,8 +43,18 @@ class TodayColumn extends StatelessWidget {
               ),
             ),
           ),
-          // Its cards: Coming up and Last night.
-          const Expanded(child: PanelWidgets([])),
+          // Its cards, worded again as the schedules change and as the
+          // minute turns (a run's time, tonight's slot).
+          Expanded(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                daemon.schedules,
+                daemon.schedulesListed,
+                minuteClock,
+              ]),
+              builder: (context, _) => PanelWidgets([comingUp(daemon)]),
+            ),
+          ),
         ],
       ),
     );

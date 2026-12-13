@@ -1,0 +1,167 @@
+import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/schedule_row.dart' show runNowLabel;
+import 'package:nushi/assistant/schedule_words.dart';
+import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/theme/theme.dart';
+
+/// Where [row] stands in Coming up: what needs the user first (a missed
+/// run, a run going now), then the slots to come in their order, then
+/// those with none, off, and those whose file doesn't read.
+(int, DateTime?) _rank(ScheduleRow row) => switch (row) {
+  _ when row.problem.isNotEmpty => (5, null),
+  _ when missedNow(row) => (0, null),
+  _ when row.running != null => (1, null),
+  _ when !row.on => (4, null),
+  _ when row.next == null => (3, null),
+  _ => (2, row.next),
+};
+
+/// [rows] in Coming up's order, the file name breaking ties.
+List<ScheduleRow> comingUpOrder(List<ScheduleRow> rows) =>
+    [...rows]..sort((a, b) {
+      final (ra, ta) = _rank(a);
+      final (rb, tb) = _rank(b);
+      if (ra != rb) return ra.compareTo(rb);
+      if (ta != null && tb != null && ta != tb) return ta.compareTo(tb);
+      return a.file.compareTo(b.file);
+    });
+
+/// What Coming up says of [row] when it isn't missed: its run going now,
+/// its next slot ("Tonight 03:00", "Tue 08:00 to 10:00"), "Off", or that
+/// its file doesn't read.
+ScheduleSaid comingUpWords(ScheduleRow row) => switch (row) {
+  _ when row.problem.isNotEmpty => (
+    words: "Can't read its file",
+    tone: ScheduleTone.crashed,
+  ),
+  ScheduleRow(:final running?) => runningWords(running),
+  _ => nextRunWords(row),
+};
+
+/// Today's Coming up card (ADR 0168): each schedule's next run, by when,
+/// in the details' widget look; a run missed first, saying why with Run
+/// now beside it, as its row on Schedules does. Skeleton lines until the
+/// daemon has listed them.
+PanelWidget comingUp(Daemon daemon) {
+  final rows = comingUpOrder(daemon.schedules.value);
+  final missed = rows.where(missedNow).length;
+  return PanelWidget(
+    title: 'Coming up',
+    note: daemon.schedulesListed.value && rows.isEmpty ? 'No schedules' : null,
+    summary: missed > 0 ? _Folded('$missed missed') : null,
+    rows: [
+      if (!daemon.schedulesListed.value)
+        (null, const _Loading())
+      else
+        for (final row in rows)
+          if (missedNow(row))
+            (null, _Missed(key: ValueKey(row.file), daemon: daemon, row: row))
+          else
+            (
+              row.name.isEmpty ? row.file : row.name,
+              _Words(comingUpWords(row)),
+            ),
+    ],
+  );
+}
+
+/// The folded card's word for what it holds that needs the user.
+class _Folded extends StatelessWidget {
+  const new(this.words);
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    return Text(words, style: theme.ui(theme.t.needs));
+  }
+}
+
+/// A row's value in its tone's ink, its whole words in its tooltip.
+class _Words extends StatelessWidget {
+  const new(this.said);
+
+  final ScheduleSaid said;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    return tooltip(
+      context,
+      said.words,
+      Text(
+        said.words,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: theme.ui(said.tone.ink(theme.t)),
+      ),
+    );
+  }
+}
+
+/// A missed run's row: its name and Run now on one line, why it was
+/// missed under them ("Missed 09:00: the Mac was asleep").
+class _Missed extends StatelessWidget {
+  const new({required this.daemon, required this.row, super.key});
+
+  final Daemon daemon;
+  final ScheduleRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final label = runNowLabel(row);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                row.name.isEmpty ? row.file : row.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.ui(t.textSecondary),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Button(
+              label: label,
+              runningLabel: label,
+              onPressed: () => daemon.runScheduleNow(row.file),
+            ),
+          ],
+        ),
+        Text(
+          missedWords(row.last!),
+          style: theme.ui(t.needs, size: PanelType.detail),
+        ),
+      ],
+    );
+  }
+}
+
+/// Three lines' shapes while the daemon lists the schedules.
+class _Loading extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => const Shimmer(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Skeleton.line(widthFactor: 0.9),
+        Skeleton.line(widthFactor: 0.7),
+        Skeleton.line(widthFactor: 0.8),
+      ],
+    ),
+  );
+}
