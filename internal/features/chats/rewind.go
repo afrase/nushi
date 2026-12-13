@@ -203,8 +203,8 @@ func (c *chat) indexLocked(id string) int {
 // takes it out of its history in place first: the same session, its
 // background work running on, the transcript cut before the message
 // (takeBack). Failing that, the chat is rewound to just before it by a
-// fork, or, when it can't be, it stays in the transcript and the agent's
-// history, with a notice saying so. A fork can't be while a subagent, a
+// fork, or, when it can't be (the assistant's chat never is), it stays in
+// the transcript and the agent's history, with a notice saying so. A fork can't be while a subagent, a
 // background command or a workflow still runs: it ends the session they
 // run in (workingLocked), and a Stop leaves them running. Nor when a
 // subagent's steps came after the message: the fork would cut them, and
@@ -267,7 +267,7 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 		switch {
 		case i < 0:
 			return true, nil // rewound or reloaded meanwhile
-		case !c.rewindableLocked(i):
+		case !c.rewindableLocked(i) || c.record.Assistant: // the assistant's chat has no rewind: no seam in its one chat (ADR 0168)
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history.")
 		case c.backgroundLocked(0) || c.commandRunsLocked() || c.workflowLiveLocked():
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would stop its background work.")

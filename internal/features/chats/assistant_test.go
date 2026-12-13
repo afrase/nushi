@@ -1,10 +1,14 @@
 package chats
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -127,5 +131,37 @@ func TestTheAssistantsSideChatIsNotKept(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if r := record(t, svc, kept); !r.Archived || r.Assistant || r.SideOf == nil || r.SideOf.Chat != a.id {
 		t.Errorf("the archived side chat: %+v", r)
+	}
+}
+
+// Stop's take-back in the assistant's chat never falls back to a rewind
+// by fork, which would be a seam in its one chat: with no take-back in
+// place, the message comes back to the box and stays in the agent's
+// history, with a notice.
+func TestStopInTheAssistantsChatNeverRewinds(t *testing.T) {
+	agent := &fakeAgent{numberSessions: true}
+	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
+	svc, agent, c := newAssistantOn(t, Options{}, agent)
+	c.mu.Lock()
+	c.kind.takeBacker = nil // as an agent without one, or one whose take-back failed
+	c.mu.Unlock()
+	agent.updates = []acp.SessionUpdate{chunk("m1", "ok")}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
+	idle(t, c)
+	agent.updates, agent.gate = nil, make(chan struct{})
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "two"}, SendIdle))
+	m, err := svc.Stop(t.Context(), c.id, true)
+	if err != nil || m == nil || m.Text != "two" {
+		t.Fatalf("Stop = %+v, %v", m, err)
+	}
+	idle(t, c)
+	r := record(t, svc, c.id)
+	if r.SessionID != "s1" || len(r.Earlier) != 0 {
+		t.Errorf("the chat was rewound: session %s, earlier %+v", r.SessionID, r.Earlier)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.Notice && it.Status == model.NoticeTakenBack }) {
+		t.Errorf("no notice: %s", describe(c.items))
 	}
 }
