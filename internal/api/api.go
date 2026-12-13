@@ -92,6 +92,12 @@ type Services struct {
 	// Unimplemented.
 	Assistant Assistant
 	Schedules Schedules
+	// AssistantSettings, Dreams and ScheduleSheet are the assistant's
+	// beta 2 calls (API 171): its agent and offers, its dream runs, and a
+	// schedule's sheet; each nil one's calls answer Unimplemented.
+	AssistantSettings AssistantSettings
+	Dreams            Dreams
+	ScheduleSheet     ScheduleSheet
 }
 
 // ChatFiles is the chats' records on disk (internal/store): the ids of

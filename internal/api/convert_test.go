@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -122,9 +123,11 @@ func TestAssistantFieldsProto(t *testing.T) {
 	if !st.GetQuiet() || st.GetTurnFirst() != "u1" || st.GetTurnLast() != "a3" {
 		t.Errorf("a quiet turn's end: %v", st)
 	}
-	a := model.Assistant{On: true, ChatID: "c_8f2a", Agent: "claude", Home: "/data/assistant/home", Problem: "Install git first."}
+	a := model.Assistant{On: true, ChatID: "c_8f2a", Agent: "claude", Home: "/data/assistant/home", Problem: "Install git first.",
+		OffersOff: true, OffersProblem: "Can't read options.json: bad JSON"}
 	got := toProto(model.Event{Assistant: &a}, false).GetAssistant()
-	if got.GetOn() != a.On || got.GetChatId() != a.ChatID || got.GetAgent() != a.Agent || got.GetHome() != a.Home || got.GetProblem() != a.Problem {
+	if got.GetOn() != a.On || got.GetChatId() != a.ChatID || got.GetAgent() != a.Agent || got.GetHome() != a.Home || got.GetProblem() != a.Problem ||
+		got.GetOffersOff() != a.OffersOff || got.GetOffersProblem() != a.OffersProblem {
 		t.Errorf("the assistant's event: %v", got)
 	}
 	if e := toProto(model.Event{SchedulesChanged: true}, false); !e.GetSchedulesChanged() || e.GetChatId() != "" {
@@ -159,5 +162,30 @@ func TestScheduleProto(t *testing.T) {
 	queued := scheduleProto(&model.Schedule{File: "weekly.md", Running: &model.ScheduleRun{ID: "r2", Due: at(7)}})
 	if queued.GetNext() != 0 || queued.GetLate() || queued.GetLast() != nil || queued.GetRunning().GetStarted() != 0 || queued.GetRunning().GetOutcome() != "" {
 		t.Errorf("a queued run: %v", queued)
+	}
+}
+
+// A dream run goes out with every field, its times in Unix milliseconds
+// (0 for one not undone), and its files' lines as they are.
+func TestDreamProto(t *testing.T) {
+	at := func(m int64) time.Time { return time.UnixMilli(1_765_000_000_000 + m) }
+	d := model.Dream{Run: "run-1", Commit: "c2", Before: "c0", Started: at(1), Ended: at(2), Report: "Added 3 lines, journal for Sat 12 Dec.",
+		Days: []string{"2026-12-12", "2026-12-13"}, Added: 3, Removed: 1, TrackedBefore: 120, ChatChanged: true, NewRules: true,
+		Undone: at(3), Restored: "restored/2026-12-14",
+		Files: []model.DreamFile{{Path: "MEMORY.md", Added: []string{"- 2026-12-12 Mika prefers short 1:1s"}, Removed: []string{"- Mika likes long 1:1s"}, More: 2}}}
+	got := dreamProto(&d)
+	if got.GetRun() != d.Run || got.GetCommit() != d.Commit || got.GetBefore() != d.Before || got.GetStarted() != at(1).UnixMilli() ||
+		got.GetEnded() != at(2).UnixMilli() || got.GetReport() != d.Report || !slices.Equal(got.GetDays(), d.Days) ||
+		got.GetAdded() != 3 || got.GetRemoved() != 1 || got.GetTrackedBefore() != 120 || !got.GetChatChanged() || !got.GetNewRules() ||
+		got.GetUndone() != at(3).UnixMilli() || got.GetRestored() != d.Restored {
+		t.Errorf("the dream: %v", got)
+	}
+	f := got.GetFiles()
+	if len(f) != 1 || f[0].GetPath() != "MEMORY.md" || !slices.Equal(f[0].GetAdded(), d.Files[0].Added) ||
+		!slices.Equal(f[0].GetRemoved(), d.Files[0].Removed) || f[0].GetMore() != 2 {
+		t.Errorf("its files: %v", f)
+	}
+	if in := dreamProto(&model.Dream{Run: "run-2"}); in.GetUndone() != 0 || len(in.GetFiles()) != 0 || in.GetRestored() != "" {
+		t.Errorf("a dream in place with no files: %v", in)
 	}
 }
