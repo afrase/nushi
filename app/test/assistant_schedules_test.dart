@@ -98,6 +98,17 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Dream now: Dreaming in its Last run', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake);
+    await tester.tap(_button('Dream'));
+    await tester.pumpAndSettle();
+    expect(fake.runsNow.single.file, 'dream.md');
+    expect(_inRow('Dream', 'Dreaming'), findsOne);
+    expect(_inRow('Dream', 'Running'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Run now: its spinner on itself, Running in Last run, and it '
       'stays where it is', (tester) async {
     final fake = _fake();

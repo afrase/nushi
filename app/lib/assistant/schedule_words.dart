@@ -97,12 +97,17 @@ String _with(String base, String note) => note.isEmpty ? base : '$base: $note';
 
 /// What a run going now says: "Waiting for you" while it waits on the
 /// user, "Stalled" with no sign of life, "Queued" before its turn starts,
-/// else "Running 4 min".
-ScheduleSaid runningWords(ScheduleRunRow run, [DateTime? now]) {
+/// else "Running 4 min", or "Dreaming 4 min" for the [dream]'s run.
+ScheduleSaid runningWords(
+  ScheduleRunRow run, {
+  DateTime? now,
+  bool dream = false,
+}) {
   final started = run.started;
   final minutes = started == null
       ? 0
       : (now ?? clock()).difference(started).inMinutes;
+  final doing = dream ? 'Dreaming' : 'Running';
   return switch (run.outcome) {
     ScheduleOutcome.waiting => (
       words: 'Waiting for you',
@@ -110,8 +115,8 @@ ScheduleSaid runningWords(ScheduleRunRow run, [DateTime? now]) {
     ),
     ScheduleOutcome.stalled => (words: 'Stalled', tone: ScheduleTone.needs),
     _ when started == null => (words: 'Queued', tone: ScheduleTone.plain),
-    _ when minutes < 1 => (words: 'Running', tone: ScheduleTone.plain),
-    _ => (words: 'Running $minutes min', tone: ScheduleTone.plain),
+    _ when minutes < 1 => (words: doing, tone: ScheduleTone.plain),
+    _ => (words: '$doing $minutes min', tone: ScheduleTone.plain),
   };
 }
 
@@ -132,7 +137,9 @@ String missedWords(ScheduleRunRow run, [DateTime? now]) {
 /// the Mac was asleep").
 ScheduleSaid lastRunWords(ScheduleRow row, [DateTime? now]) {
   final n = now ?? clock();
-  if (row.running case final run?) return runningWords(run, n);
+  if (row.running case final run?) {
+    return runningWords(run, now: n, dream: row.dream);
+  }
   final last = row.last;
   if (last == null) return (words: 'Not run yet', tone: ScheduleTone.muted);
   final at = last.started ?? last.due ?? last.ended;

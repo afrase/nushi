@@ -34,13 +34,7 @@ ScheduleSaid? lastNightWords(List<ScheduleRow> rows, [DateTime? now]) {
     return (words: notTidied, tone: ScheduleTone.muted);
   }
   if (dream.running case final run?) {
-    final said = runningWords(run, now);
-    return said.tone == ScheduleTone.plain
-        ? (
-            words: said.words.replaceFirst('Running', 'Dreaming'),
-            tone: said.tone,
-          )
-        : said;
+    return runningWords(run, now: now, dream: true);
   }
   final last = dream.last;
   if (last == null) return null;

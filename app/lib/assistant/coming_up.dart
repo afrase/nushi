@@ -38,7 +38,7 @@ ScheduleSaid comingUpWords(ScheduleRow row) => switch (row) {
     words: "Can't read its file",
     tone: ScheduleTone.crashed,
   ),
-  ScheduleRow(:final running?) => runningWords(running),
+  ScheduleRow(:final running?) => runningWords(running, dream: row.dream),
   _ => nextRunWords(row),
 };
 

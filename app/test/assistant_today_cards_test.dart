@@ -100,6 +100,16 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a dream started with Dream now says Dreaming, in Coming up '
+      'and Last night', (tester) async {
+    final d = await _open(tester);
+    await d.runScheduleNow('dream.md');
+    await tester.pumpAndSettle();
+    expect(_inColumn(find.text('Dreaming')), findsNWidgets(2));
+    expect(_inColumn(find.text('Running')), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Coming up: skeletons until listed, and none said', (
     tester,
   ) async {

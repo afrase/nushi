@@ -52,7 +52,7 @@ A schedule is a prompt the assistant runs on its own at set times: every weekday
 3. Click a row to open its file in the Files pane, where you can edit it.
 
 - **On** turns a schedule off or on. Turning one on never runs a time that already passed today.
-- **Run now** runs it at once. While a run goes, the button stays where it is, greyed with a spinner on it, and **Last run** says **Running 4 min**, or **Waiting for you** when it needs an answer in the chat.
+- **Run now** runs it at once. While a run goes, the button stays where it is, greyed with a spinner on it, and **Last run** says **Running 4 min** (the dream's **Dreaming 4 min**, in Today's **Coming up** too), or **Waiting for you** when it needs an answer in the chat.
 - A run that finds nothing to say stays quiet: nothing shows in the chat, and **Last run** says **stayed quiet**.
 - A run waits 2 minutes after the Mac wakes or Nushi starts, so the network is back.
 - A schedule that couldn't run on time, within 10 minutes of its time (or inside its "sometime" window), doesn't run late by itself. **Last run** says why, for example **Missed 09:00: the Mac was asleep**, and **Run now** beside it runs it. A schedule whose file has a `late: run` line instead runs once at the first chance after; its row says **Runs late if missed**. Ask the assistant to "run it even if I open the laptop late" to get that.
