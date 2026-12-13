@@ -224,6 +224,8 @@ func (c *chat) closedLocked() error {
 	switch {
 	case c.record.Archived:
 		return errors.New("the chat is archived")
+	case c.switched: // before halting, which it sets too
+		return errSwitched
 	case c.halting:
 		return errors.New("the chat is being deleted")
 	case c.stopping:

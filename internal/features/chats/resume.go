@@ -66,6 +66,10 @@ func (s *Service) find(id string) (*chat, error) {
 	if c.asleep = s.dormant(sess, k, copied); c.asleep {
 		c.logLocked().Info("chat asleep", "why", "unused before the daemon started")
 	}
+	if seq, ok := s.switchedSeq[id]; ok { // moved to this kind just now: asleep, its events after the last object's
+		c.seq, c.asleep = seq, true
+		delete(s.switchedSeq, id)
+	}
 	s.chats[id] = c
 	return c, nil
 }

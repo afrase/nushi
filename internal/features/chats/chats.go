@@ -85,6 +85,11 @@ type Service struct {
 	signingIn map[string]*signIn // the sign-in SignIn runs of each agent, by name
 	following int                // apps following the events (Following)
 	idle      *time.Timer        // closes the side chats once none has for Timing.SidesGrace
+
+	// switchedSeq is, by chat id, the last event a chat that moved to
+	// another agent kind sent before its object went: the next object
+	// numbers its events after it (switch_agent.go). Under mu.
+	switchedSeq map[string]int64
 }
 
 // Terminals are the shells beside chats (internal/features/terminals).
@@ -179,6 +184,7 @@ type chat struct {
 	following    map[string]*follow              // workflows followed, by their call (workflows.go)
 	op           chatOp                          // what it is busy with: a turn or a step on its session (ops.go)
 	halting      bool                            // being deleted: never reopens
+	switched     bool                            // and halted for good: its chat moved to another agent kind (switch_agent.go)
 	historyStays bool                            // the last PlanDelete said the agent's history stays (delete.go)
 	stopping     bool                            // its agent is being stopped: nothing more goes to it
 	folder       string                          // what a git step does to its folder ("worktree is being removed"; holdFolder): it takes no prompts and doesn't reopen
