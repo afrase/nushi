@@ -22,7 +22,9 @@ func (s *Service) Follow(e model.Event) {
 	changed, ended := false, false
 	s.mu.Lock()
 	for _, r := range s.live {
-		r.last = now
+		if !r.dream {
+			r.last = now
+		}
 	}
 	if it := e.Item; it != nil && it.Scheduled != "" && !e.Append {
 		if r := s.queuedLocked(it.Scheduled); r != nil {

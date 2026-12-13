@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"path/filepath"
@@ -34,6 +35,9 @@ type run struct {
 	// last is the last sign of life: its fire, then each event of the
 	// chat, or the dream's updated.
 	last time.Time
+	// dream says it is the dream; cancel stops it.
+	dream  bool
+	cancel context.CancelFunc
 }
 
 // loadRunsLocked reads runs.json into memory.

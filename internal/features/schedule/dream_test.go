@@ -1,0 +1,192 @@
+package schedule
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+const dreamText = "name: Dream\nwhen: daily 03:00\non: true\n---\n"
+
+// dreamy is a rig with the default dream, started at 01:00 and read once.
+func dreamy(t *testing.T) *rig {
+	t.Helper()
+	r := newRig(t, at(1, 0))
+	r.home.put(dreamFile, dreamText)
+	testcheck.NoErr(t, r.s.Start())
+	r.tick()
+	return r
+}
+
+// endDream ends the running dream's call and waits for the scheduler to
+// keep it.
+func (r *rig) endDream(c *dreamCall, report string, err error) {
+	c.end <- dreamEnd{report: report, err: err}
+	r.s.dreamers.Wait()
+}
+
+func TestTheDreamRunsAtItsTime(t *testing.T) {
+	r := dreamy(t)
+	r.until(at(2, 59))
+	if r.s.Busy() {
+		t.Fatal("dreaming before 03:00")
+	}
+	r.tick()
+	c := <-r.dreams.calls
+	if c.today {
+		t.Fatal("a scheduled dream took today")
+	}
+	if !r.s.Busy() {
+		t.Fatal("Busy is false while the dream runs: a restart would stop it")
+	}
+	if got := r.s.Running(); !slices.Equal(got, []model.Hold{{ChatID: "c_test", Why: "dreaming"}}) {
+		t.Fatalf("Running = %+v", got)
+	}
+	r.clock.pass(5 * time.Minute)
+	r.endDream(c, "Merged two notes.", nil)
+	row := r.runs()[0]
+	if row.Outcome != model.OutcomeDone || row.Report != "Merged two notes." || !row.Started.Equal(at(3, 0)) || !row.Ended.Equal(at(3, 5)) {
+		t.Fatalf("run = %+v", row)
+	}
+	if r.s.Busy() || r.s.Running() != nil {
+		t.Fatal("still busy after the dream ended")
+	}
+	r.tick()
+	if len(r.dreams.calls) != 0 {
+		t.Fatal("a second dream on the same slot")
+	}
+}
+
+func TestTheDreamRunsLateWithNoAgeLimit(t *testing.T) {
+	r := dreamy(t)
+	r.wakeAt(at(9, 0))
+	r.tick()
+	if len(r.dreams.calls) != 0 {
+		t.Fatal("dreaming during the settle")
+	}
+	r.tick()
+	c := <-r.dreams.calls
+	r.endDream(c, "", nil)
+	if got := r.outcomes(); !slices.Equal(got, []string{"done"}) {
+		t.Fatalf("outcomes = %q", got)
+	}
+}
+
+func TestNothingToDreamIsLoggedAndHandled(t *testing.T) {
+	r := dreamy(t)
+	r.dreams.set(false)
+	r.until(at(3, 0))
+	r.tick()
+	if len(r.dreams.calls) != 0 {
+		t.Fatal("dreamed with nothing to dream")
+	}
+	if got := r.outcomes(); !slices.Equal(got, []string{"nothing"}) {
+		t.Fatalf("outcomes = %q", got)
+	}
+	if got := r.slots().Schedules[dreamFile].Handled; !got.Equal(at(3, 0)) {
+		t.Fatalf("handled = %v", got)
+	}
+}
+
+func TestTheDreamWaitsForATurnToEnd(t *testing.T) {
+	r := dreamy(t)
+	r.working()
+	r.until(at(3, 0))
+	r.tick()
+	if r.s.Busy() {
+		t.Fatal("the dream started during a turn")
+	}
+	r.done()
+	r.tick()
+	if !r.s.Busy() {
+		t.Fatal("the dream didn't start once the turn ended")
+	}
+	r.endDream(<-r.dreams.calls, "", nil)
+}
+
+func TestTheDreamGoesFirstAndThePromptWaits(t *testing.T) {
+	r := dreamy(t)
+	r.home.put(dreamFile, "name: Dream\nwhen: daily 09:00\non: true\n---\n")
+	r.home.put("morning.md", schedule("Morning prep", "daily 09:00", "Look over the day."))
+	r.tick()
+	r.until(at(9, 0))
+	c := <-r.dreams.calls
+	for range 5 {
+		r.tick()
+	}
+	if n := len(r.chat.sent()); n != 0 {
+		t.Fatalf("%d prompts while the dream ran", n)
+	}
+	r.endDream(c, "", nil)
+	r.tick()
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts after the dream, want 1", n)
+	}
+}
+
+func TestAPromptWaitsForTheDreamTwentyMinutesAtMost(t *testing.T) {
+	r := dreamy(t)
+	r.home.put(dreamFile, "name: Dream\nwhen: daily 09:00\non: true\n---\n")
+	r.home.put("morning.md", schedule("Morning prep", "daily 09:00", "Look over the day."))
+	r.tick()
+	r.until(at(9, 0))
+	c := <-r.dreams.calls
+	r.until(at(9, 19))
+	if n := len(r.chat.sent()); n != 0 {
+		t.Fatalf("%d prompts before 20 minutes", n)
+	}
+	r.tick()
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts at 09:20, want 1: it goes anyway", n)
+	}
+	if got := r.missed(); len(got) != 0 {
+		t.Fatalf("missed = %q: the wait is the dream's, not late", got)
+	}
+	r.endDream(c, "", nil)
+}
+
+func TestTurningOffStopsTheDream(t *testing.T) {
+	r := dreamy(t)
+	r.until(at(3, 0))
+	<-r.dreams.calls
+	r.s.TurnedOff()
+	r.s.dreamers.Wait()
+	if r.s.Busy() {
+		t.Fatal("busy after Turn off")
+	}
+	if row := r.runs()[0]; row.Outcome != model.OutcomeInterrupted {
+		t.Fatalf("run = %+v", row)
+	}
+}
+
+func TestClosingStopsTheDream(t *testing.T) {
+	r := dreamy(t)
+	r.until(at(3, 0))
+	<-r.dreams.calls
+	r.s.Close()
+	if row := r.runs()[0]; row.Outcome != model.OutcomeInterrupted {
+		t.Fatalf("run = %+v", row)
+	}
+}
+
+func TestAFailedDreamKeepsItsError(t *testing.T) {
+	r := dreamy(t)
+	r.until(at(3, 0))
+	r.endDream(<-r.dreams.calls, "", errors.New("the session could not start"))
+	if row := r.runs()[0]; row.Outcome != model.OutcomeFailed || row.Note != "the session could not start" {
+		t.Fatalf("run = %+v", row)
+	}
+}
+
+func TestADreamOffNeverRuns(t *testing.T) {
+	r := dreamy(t)
+	r.home.put(dreamFile, "name: Dream\nwhen: daily 03:00\non: false\n---\n")
+	r.until(at(4, 0))
+	if r.s.Busy() || len(r.dreams.calls) != 0 {
+		t.Fatal("a dream that is off ran")
+	}
+}

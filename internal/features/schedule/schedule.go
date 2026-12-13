@@ -123,8 +123,14 @@ type Service struct {
 	// not running before this start: why a slot in them was missed.
 	wake, down span
 
-	// followers are the goroutines that wait for a prompt run's end.
-	followers sync.WaitGroup
+	// dreaming is the dream while it runs; held when each prompt
+	// schedule's claimed slot first waited for it.
+	dreaming *run
+	held     map[string]time.Time
+
+	// followers are the goroutines that wait for a prompt run's end;
+	// dreamers the dream's.
+	followers, dreamers sync.WaitGroup
 }
 
 // entry is one schedule file as last read.
@@ -146,7 +152,7 @@ func New(c Clock, h Home, chat Chat, d Dreamer, dir string, keepAwake func(why s
 		keepAwake: keepAwake, publish: publish,
 		ctx: ctx, cancel: cancel,
 		files: map[string]entry{}, live: map[string]*run{},
-		refused: map[string]time.Time{}, claims: map[string]claim{},
+		refused: map[string]time.Time{}, claims: map[string]claim{}, held: map[string]time.Time{},
 	}
 }
 
@@ -191,20 +197,25 @@ func (s *Service) turnOn(fresh bool) error {
 	return nil
 }
 
-// TurnedOff stops the ticks once the assistant is turned off.
+// TurnedOff stops the ticks once the assistant is turned off, and a
+// running dream.
 func (s *Service) TurnedOff() {
 	s.mu.Lock()
 	s.on, s.notices = false, nil
 	clear(s.claims)
+	clear(s.held)
 	s.mu.Unlock()
+	s.stopDream()
 }
 
-// Close stops the scheduler for good, before the chats close.
+// Close stops the scheduler for good, before the chats close: a running
+// dream is stopped and waited for.
 func (s *Service) Close() {
 	s.mu.Lock()
 	s.on, s.closed = false, true
 	s.mu.Unlock()
 	s.cancel()
+	s.dreamers.Wait()
 }
 
 // Run steps on each tick until ctx ends. A tick's channel, when not nil,
@@ -235,6 +246,7 @@ func (s *Service) Step(ctx context.Context) {
 	s.observe(now)
 	s.clampHandled(now)
 	s.keepNotices(s.read(ctx, now))
+	s.dream(now) //nolint:contextcheck // the dream outlives the tick: it runs on the service's own context, which Close ends
 	s.prompts(ctx, now)
 	s.mu.Lock()
 	s.state.LastTick = now

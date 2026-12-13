@@ -186,6 +186,51 @@ func (c *fakeChat) setResting(on bool, refuse error) {
 	c.resting, c.refuse = on, refuse
 }
 
+// dreamCall is one Dream call, waiting for the test to end it.
+type dreamCall struct {
+	today   bool
+	updated func()
+	end     chan dreamEnd
+}
+
+type dreamEnd struct {
+	report string
+	err    error
+}
+
+// fakeDreamer dreams what the test says: each Dream call comes through
+// calls and returns once the test ends it, or its context does.
+type fakeDreamer struct {
+	mu        sync.Mutex
+	dreamable bool
+	asked     []bool // Dreamable's today, per call
+	calls     chan *dreamCall
+}
+
+func (d *fakeDreamer) Dreamable(today bool) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.asked = append(d.asked, today)
+	return d.dreamable
+}
+
+func (d *fakeDreamer) Dream(ctx context.Context, today bool, updated func()) (string, error) {
+	c := &dreamCall{today: today, updated: updated, end: make(chan dreamEnd, 1)}
+	d.calls <- c
+	select {
+	case e := <-c.end:
+		return e.report, e.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+func (d *fakeDreamer) set(dreamable bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.dreamable = dreamable
+}
+
 // schedule is a schedule file's text.
 func schedule(name, when, task string) string {
 	return "name: " + name + "\nwhen: " + when + "\non: true\n---\n" + task + "\n"
@@ -197,6 +242,7 @@ type rig struct {
 	clock  *fakeClock
 	home   *fakeHome
 	chat   *fakeChat
+	dreams *fakeDreamer
 	dir    string
 	s      *Service
 	events int
@@ -206,11 +252,12 @@ type rig struct {
 func newRig(t *testing.T, start time.Time) *rig {
 	t.Helper()
 	r := &rig{
-		t:     t,
-		clock: &fakeClock{wall: start},
-		home:  &fakeHome{chat: "c_test", files: map[string]string{}},
-		chat:  &fakeChat{},
-		dir:   filepath.Join(t.TempDir(), "assistant"),
+		t:      t,
+		clock:  &fakeClock{wall: start},
+		home:   &fakeHome{chat: "c_test", files: map[string]string{}},
+		chat:   &fakeChat{},
+		dreams: &fakeDreamer{dreamable: true, calls: make(chan *dreamCall, 8)},
+		dir:    filepath.Join(t.TempDir(), "assistant"),
 	}
 	r.s = r.build()
 	t.Cleanup(r.s.Close)
@@ -220,7 +267,7 @@ func newRig(t *testing.T, start time.Time) *rig {
 // build makes a scheduler on the rig's fakes and folder: a second one is
 // the daemon started again.
 func (r *rig) build() *Service {
-	return New(r.clock.clock(), r.home, r.chat, nil, r.dir, nil, func(e model.Event) {
+	return New(r.clock.clock(), r.home, r.chat, r.dreams, r.dir, nil, func(e model.Event) {
 		if e.SchedulesChanged {
 			r.evMu.Lock()
 			r.events++

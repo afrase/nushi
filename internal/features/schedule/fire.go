@@ -32,7 +32,7 @@ func (s *Service) prompts(ctx context.Context, now time.Time) {
 		if changed {
 			s.changed()
 		}
-		if fire {
+		if fire && !s.heldByDream(file, now) {
 			s.deal(ctx, now, file, e.file, at)
 		}
 	}
