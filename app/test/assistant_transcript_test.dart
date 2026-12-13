@@ -1,11 +1,15 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/phone/phone_app.dart';
+import 'package:nushi/theme/tokens.dart';
 import 'package:nushi/transcript/day_line.dart';
 import 'package:nushi/transcript/scheduled_label.dart';
+import 'package:nushi/transcript/transcript.dart';
 import 'package:nushi/transcript/transcript_entries.dart';
 
 import 'assistant_fixture.dart';
@@ -185,6 +189,21 @@ void main() {
     expect(isScheduled(Item(kind: _user, text: 'Hi')), isFalse);
   });
 
+  test('a quiet run is left out of every chat, the compaction out of the '
+      "assistant's", () {
+    List<String> ids(List<Object> entries) => [
+      for (final e in entries) ...entryItems(e).map((it) => it.id),
+    ];
+    final mine = ids(transcriptEntries(_days()));
+    expect(mine, isNot(contains('s2')));
+    expect(mine, isNot(contains('q1')));
+    expect(mine, isNot(contains('q2')));
+    expect(mine, contains('c1'));
+    final its = ids(transcriptEntries(_days(), assistant: true));
+    expect(its, isNot(contains('c1')));
+    expect(its, [...mine]..remove('c1'));
+  });
+
   testWidgets("the assistant's chat: day lines, and a schedule's label in "
       'its message’s place', (tester) async {
     final d = await _window(tester, _fake());
@@ -209,10 +228,29 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a schedule notice is a chip; a quiet run and the compaction '
+      'are drawn as nothing', (tester) async {
+    final d = await _window(tester, _fake());
+    expect(
+      find.widgetWithText(NotePill, 'Schedule added: Morning prep'),
+      findsOne,
+    );
+    expect(find.widgetWithIcon(NotePill, Icons.schedule), findsOne);
+    expect(find.byType(ScheduledLabel), findsOne);
+    expect(find.textContaining('Rain check'), findsNothing);
+    expect(find.text('Read rain-gauge.md'), findsNothing);
+    expect(find.textContaining('nushi-quiet'), findsNothing);
+    expect(find.text('Compact the conversation'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('another chat has no day lines', (tester) async {
     final d = await _window(tester, _fake(), assistant: false);
     expect(find.textContaining('Every weekday morning'), findsOne);
     expect(find.byType(DayLine), findsNothing);
+    // The harness's compaction shows here as any call; a quiet run never.
+    expect(find.text('Compact the conversation'), findsOne);
+    expect(find.textContaining('nushi-quiet'), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -231,4 +269,72 @@ void main() {
     expect(label.left, message.left);
     await endPhone(tester, phone);
   });
+
+  for (final brightness in renderThemes) {
+    final name = brightness.name;
+    for (final width in [1700.0, 720.0]) {
+      renderTest('render, the place at ${width.round()}, $name', (
+        tester,
+      ) async {
+        final d = await _window(
+          tester,
+          _fake(),
+          size: Size(width, 1000),
+          brightness: brightness,
+        );
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'assistant_transcript_${width.round()}_$name',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+    for (final size in [const Size(390, 844), const Size(430, 932)]) {
+      renderTest('render, the phone at ${size.width.round()}, $name', (
+        tester,
+      ) async {
+        final phone = await startPhone(
+          tester,
+          _fake(),
+          size: size,
+          ratio: 3,
+          brightness: brightness,
+        );
+        phone.opening.value = assistantChatId;
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(PhoneApp),
+          'assistant_transcript_phone_${size.width.round()}_$name',
+        );
+        await endPhone(tester, phone);
+      });
+    }
+  }
+
+  // The transcript on its own, on the theme's fill, so the place's
+  // header and column around it change nothing here.
+  testWidgets('golden of its transcript, both themes', (tester) async {
+    for (final (b, tokens) in [
+      (Brightness.dark, Tokens.dark),
+      (Brightness.light, Tokens.light),
+    ]) {
+      final d = await _window(tester, _fake(), brightness: b);
+      viewport(tester, const Size(720, 560), brightness: b);
+      await tester.pumpWidget(
+        themed(
+          Transcript(chat: d.assistantChat!, daemon: d, onReply: null),
+          tokens: tokens,
+          banner: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile('goldens/assistant_transcript_${b.name}.png'),
+      );
+      await closeView(tester, d);
+    }
+  }, variant: onMac);
 }

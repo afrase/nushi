@@ -996,14 +996,15 @@ class _TranscriptState extends State<Transcript> {
     _offer = widget.daemon.remote
         ? null
         : moveOffer(chat, side: widget.daemon.sideOf(chat.id) != null)?.id;
+    final assistant =
+        widget.items == null && widget.daemon.isAssistantChat(chat.id);
     final entries = transcriptEntries(
       widget.items ??
           [...chat.items, ...chat.asksBefore, ...chat.outbox.sending],
       alone: _offer,
+      assistant: assistant,
     );
-    _days = widget.items == null && widget.daemon.isAssistantChat(chat.id)
-        ? dayLines(entries)
-        : null;
+    _days = assistant ? dayLines(entries) : null;
     final query = widget.items == null ? chat.find.query ?? '' : '';
     final header =
         widget.header ??

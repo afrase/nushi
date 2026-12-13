@@ -30,6 +30,7 @@ import 'package:nushi/transcript/scheduled_label.dart';
 import 'package:nushi/transcript/stop_label.dart';
 import 'package:nushi/transcript/thinking.dart';
 import 'package:nushi/transcript/tool_calls.dart';
+import 'package:nushi/transcript/transcript_entries.dart';
 import 'package:nushi/transcript/turn_retry.dart';
 
 /// The widest a user message's bubble goes (ADR 0076).
@@ -81,6 +82,11 @@ class ItemView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
+    // What the transcript leaves out (transcriptEntries), wherever an item
+    // is drawn on its own.
+    if (!shownItem(item, assistant: daemon.isAssistantChat(chat.id))) {
+      return const SizedBox.shrink();
+    }
     switch (item.kind) {
       // A schedule's message, on the Mac and the phone (ADR 0168).
       case ItemKind.ITEM_KIND_USER_MESSAGE when item.scheduled.isNotEmpty:
@@ -143,6 +149,13 @@ class ItemView extends StatelessWidget {
         return ThoughtView(item, live: live);
       case ItemKind.ITEM_KIND_PLAN:
         return PlanView(item, chat, pinnable: true);
+      // The agent added, changed or removed a schedule in that turn
+      // (ADR 0168): a chip, as small as what it says.
+      case ItemKind.ITEM_KIND_NOTICE when item.status == 'schedule':
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: NotePill(item.text, icon: Icons.schedule, tip: item.text),
+        );
       case ItemKind.ITEM_KIND_NOTICE
           when item.status == 'compacted' || item.status == 'history_differs':
         return HistoryMark(item, agent: chat.agentName);

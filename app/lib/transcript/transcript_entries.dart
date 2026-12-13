@@ -24,13 +24,28 @@ bool _row(Object? e, String? alone) =>
     !isWorkflow(e) &&
     e.id != alone;
 
+/// Whether [it] is drawn at all: none of a scheduled turn that stayed
+/// quiet, and in the [assistant]'s chat none of the harness's compaction
+/// (ADR 0168), which its rolls stand in for.
+bool shownItem(Item it, {bool assistant = false}) =>
+    !it.quiet && !(assistant && it.compaction);
+
 /// The items, with each run of tool calls as one list, and each subagent
 /// as one [SubagentRun] with what it did; the call [alone] names (the
-/// Mac's [moveOffer]) never joins a run.
-List<Object> transcriptEntries(List<Item> items, {String? alone}) {
-  final subs = {for (final s in subagentsOf(items)) s.call.id: s};
+/// Mac's [moveOffer]) never joins a run. Items not [shownItem] are left
+/// out, in the [assistant]'s chat by its rules.
+List<Object> transcriptEntries(
+  List<Item> items, {
+  String? alone,
+  bool assistant = false,
+}) {
+  final shown = [
+    for (final it in items)
+      if (shownItem(it, assistant: assistant)) it,
+  ];
+  final subs = {for (final s in subagentsOf(shown)) s.call.id: s};
   final out = <Object>[];
-  for (final it in items) {
+  for (final it in shown) {
     final last = out.lastOrNull;
     if (subs.containsKey(it.parent)) continue;
     if (subs[it.id] case final sub?) {
