@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -38,6 +39,12 @@ const (
 // maxHomeFile is the most of one home file Nushi reads: far more than
 // any part of AGENTS.md takes, and a schedule is a few lines.
 const maxHomeFile = 4 << 20
+
+// keptStarters are the starter files a home always has that the store
+// holds too (CLAUDE.md and .claude/ are excluded): one missing says the
+// home was removed, or made again by a stray write, or that one was
+// deleted by hand.
+var keptStarters = []string{soulFile, memoryFile, todoFile}
 
 // excluded are the home's files the git store never commits: the ones
 // Nushi makes again whenever it likes, for the agent alone, and the MCP
@@ -170,8 +177,67 @@ func (s *Service) historyLocked(ctx context.Context) (History, error) {
 	if err != nil {
 		return nil, fmt.Errorf("opening the assistant's history: %w", err)
 	}
-	s.history = h
-	return h, nil
+	s.history = guarded{History: h, s: s}
+	return s.history, nil
+}
+
+// errHomeGone is a commit refused because the home looks deleted.
+var errHomeGone = errors.New("the assistant's home looks deleted, so nothing was committed")
+
+// guarded is the store as the service commits to it, whoever commits
+// (the dream calls Commit itself). A commit that would record the home
+// as deleted is refused: whatever made the folder again first (the
+// agent writing in its cwd, the store's own Open) would otherwise get
+// every file recorded as gone, and the home's check puts it back from
+// the commit before. A commit that fails because the store itself
+// vanished drops it and opens a new one, once.
+type guarded struct {
+	History
+	s *Service
+}
+
+func (g guarded) Commit(ctx context.Context, msg string) (string, bool, error) {
+	if err := g.s.wholeLocked(ctx, g.History); err != nil {
+		slog.Warn("the assistant's home wasn't committed", "msg", msg, "err", err)
+		return "", false, err
+	}
+	hash, changed, err := g.History.Commit(ctx, msg)
+	if _, serr := os.Lstat(g.s.path(storeDir)); err == nil || !errors.Is(serr, fs.ErrNotExist) {
+		return hash, changed, err
+	}
+	slog.Warn("the assistant's history was gone; a new one starts", "err", err)
+	g.s.history = nil
+	h, oerr := g.s.git.Open(ctx, g.s.path(storeDir), g.s.homePath(), excluded)
+	if oerr != nil {
+		return "", false, errors.Join(err, oerr)
+	}
+	g.s.history = guarded{History: h, s: g.s}
+	return h.Commit(ctx, msg) // the home passed the check above; Open is tried once
+}
+
+// wholeLocked says why the home looks deleted: a kept starter is
+// missing, or more than half the tracked files are. A store that can't
+// count is left to the commit's own error. Under the home lock.
+func (s *Service) wholeLocked(ctx context.Context, h History) error {
+	if name := s.starterMissing(); name != "" {
+		return fmt.Errorf("%w: its %s is missing", errHomeGone, name)
+	}
+	deleted, tracked, err := h.Deleted(ctx)
+	if err == nil && deleted*2 > tracked {
+		return fmt.Errorf("%w: %d of its %d files are missing", errHomeGone, deleted, tracked)
+	}
+	return nil
+}
+
+// starterMissing is a kept starter missing from the home, the home
+// itself gone included; "" when each is there.
+func (s *Service) starterMissing() string {
+	for _, name := range keptStarters {
+		if _, err := os.Lstat(filepath.Join(s.homePath(), name)); errors.Is(err, fs.ErrNotExist) {
+			return name
+		}
+	}
+	return ""
 }
 
 // commitLocked commits the home as it stands with msg. Under the home
