@@ -144,6 +144,10 @@ func SignedIn(run func(args ...string) ([]byte, error)) string {
 // ReadOnlyMode is Claude's plan mode (docs/facts/claude.md).
 func (Harness) ReadOnlyMode() string { return "plan" }
 
+// NoAskMode is Claude's Bypass permissions mode, which asks nothing
+// (docs/facts/claude.md): the assistant's dream runs in it (ADR 0168).
+func (Harness) NoAskMode() string { return "bypassPermissions" }
+
 // OwnTurnEnded says a usage update ends Claude's own turn: its result's,
 // the one with the cost. Claude sends one without after each model call
 // in the turn too (claude-acp-go's contextUsed).

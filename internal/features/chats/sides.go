@@ -47,21 +47,30 @@ func (c *chat) SessionUpdate(_ context.Context, n *acp.SessionNotification) erro
 	return nil
 }
 
-// probe takes an update of a throwaway fork (see CommitMessage): its
-// message text goes to its silent run, and nothing else of it is kept.
+// probe takes an update of a throwaway session (see CommitMessage and
+// RunHidden): its message text goes to its silent run, which is told of
+// it, and nothing else of it is kept.
 func (c *chat) probe(n *acp.SessionNotification) bool {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	run := c.probes[string(n.SessionID)]
 	if run == nil {
+		c.mu.Unlock()
 		return false
 	}
 	if m := n.Update.AgentMessageChunk; m != nil && m.Content.Text != nil {
 		run.add(m)
 	}
-	if n.Update.ToolCall != nil && run.tool != nil {
-		run.toolCalled = true
-		run.tool()
+	if n.Update.ToolCall != nil {
+		run.stepped = true
+		if run.tool != nil {
+			run.toolCalled = true
+			run.tool()
+		}
+	}
+	updated := run.updated
+	c.mu.Unlock()
+	if updated != nil {
+		updated()
 	}
 	return true
 }
@@ -91,6 +100,9 @@ func (c *chat) CreateElicitation(ctx context.Context, req *acp.CreateElicitation
 		session = req.Form.SessionID
 	case req.URL != nil:
 		session = req.URL.SessionID
+	}
+	if session != "" && c.probing(session) { // nobody sees a throwaway session to answer
+		return &acp.CreateElicitationResponse{Decline: true}, nil
 	}
 	to := c.route(session)
 	if to == nil {

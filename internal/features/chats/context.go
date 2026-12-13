@@ -11,8 +11,8 @@ import (
 )
 
 // silentRun is the agent's reply to a prompt Nushi sends on its own in a
-// throwaway fork (a commit message's), kept out of the transcript: its
-// messages' text, by message id, in order.
+// throwaway session (a commit message's fork, a hidden turn's new one),
+// kept out of the transcript: its messages' text, by message id, in order.
 type silentRun struct {
 	ids  []string
 	text map[string]string
@@ -20,6 +20,12 @@ type silentRun struct {
 	// (commit_message.go).
 	tool       func()
 	toolCalled bool
+	// stepped says a tool call came since the last text: a message with no
+	// id after it is a new one, not more of the one before.
+	stepped bool
+	// updated, if set, is told of each of the session's updates, with no
+	// lock held (hidden.go).
+	updated func()
 }
 
 // ContextUsage asks the agent what fills the chat's context
@@ -60,9 +66,11 @@ func (c *chat) canAskContextLocked() error {
 
 func (run *silentRun) add(m *acp.ContentChunk) {
 	id := string(m.MessageID)
-	if _, ok := run.text[id]; !ok {
+	if _, ok := run.text[id]; !ok || id == "" && run.stepped {
 		run.ids = append(run.ids, id)
+		run.text[id] = ""
 	}
+	run.stepped = false
 	run.text[id] += m.Content.Text.Text
 }
 

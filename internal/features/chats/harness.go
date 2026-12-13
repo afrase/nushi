@@ -216,6 +216,13 @@ type ReadOnly interface {
 	ReadOnlyMode() string
 }
 
+// NoAsk is an agent with a mode that asks nothing, which a hidden turn
+// runs in (RunHidden): nobody sees its session to answer. Its name is the
+// value of its mode option.
+type NoAsk interface {
+	NoAskMode() string
+}
+
 // TerminalCommands are slash commands only the agent's terminal runs (its
 // headless CLI refuses them) that set one of the chat's options, which Nushi
 // runs in its place: Claude's /plan (docs/facts/claude.md, ADR 0088).

@@ -212,6 +212,7 @@ type fakeAgent struct {
 	// session/close closed, in order.
 	numberSessions bool
 	newSessions    int
+	newIn          []string // each session/new's folder
 	newErr         error
 	closedSessions []acp.SessionID
 	// afterCall are the updates it sends, on the call's session, just after
@@ -379,6 +380,7 @@ func (f *fakeAgent) NewSession(ctx context.Context, req *acp.NewSessionRequest) 
 		return nil, f.newErr
 	}
 	f.mcp, f.newMeta = req.MCPServers, req.Meta
+	f.newIn = append(f.newIn, req.Cwd)
 	early := slices.Clone(f.early)
 	f.newSessions++
 	sid := acp.SessionID("s1")

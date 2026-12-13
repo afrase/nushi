@@ -62,6 +62,20 @@ A roll swaps the assistant's chat's agent session for a fresh one in the home, u
 - **Limits:** a prompt rolls first at once when the chat's session or home is gone, and otherwise only when the assistant says a pending roll goes first. Nothing is written in the transcript about it.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/chats/roll.go`.
 
+### A hidden turn
+
+The assistant's dream runs as a turn of Nushi's own in a new session of the chat's agent in the home, which nobody watches. It runs in the agent's mode that asks nothing, so its tools run as the user with no approval.
+
+- **Runs:** `session/new` in the chat's folder on the chat's running agent, beside the chat's own session; an asleep chat's session is loaded first.
+- **Runs:** the hidden session in the agent's no-ask mode (Claude's `bypassPermissions`), or the chat's mode for an agent with none, with the chat's picks: set on that session only, never remembered as the agent's.
+- **Sends:** the dream's text as the session's one prompt.
+- **Writes:** the chat's record: the session under `Throwaway` from when it is made until the agent deletes it, so a crash leaves it for the next open to delete.
+- **Limits:** a permission the agent asks anyway is answered cancelled, and a question is declined.
+- **Limits:** no time cut; the caller's context ends it, cancelling the turn. Refused once the daemon rests for a restart, which waits for one that runs.
+- **Limits:** the session is deleted when its turn ends, as a side chat's is.
+- **Not covered:** what the agent does in the home is whatever the dream's text and the home's files lead it to, through any tool the no-ask mode allows.
+- **See:** [ADR 0007](../adr/0007-harness-owns-permissions.md) and [ADR 0079](../adr/0079-stage-and-commit-from-changes.md)'s amendments of 2026-12-13, `internal/features/chats/hidden.go`.
+
 ### The assistant's transcript copy
 
 Nushi's copy of the assistant's chat's transcript (ADR 0047) is written whatever Keep transcripts says, and no clear removes it.
