@@ -315,6 +315,10 @@ type chat struct {
 	// turnRun the running turn's when one began it (scheduled.go).
 	scheduled map[string]*scheduledRun
 	turnRun   *scheduledRun
+
+	// mending says a roll of the assistant's chat after a failure is under
+	// way (assistant_mend.go): no second one begins meanwhile.
+	mending bool
 }
 
 // emitLocked numbers and publishes one of the chat's events. Holding the

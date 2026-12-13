@@ -25,3 +25,6 @@ Sleep is unchanged for the assistant's chat ([0168](0168-the-assistant-one-endle
 
 ## Amendment (2026-12-13): a quiet run is no use of the chat
 A schedule's run in the assistant's chat that answers only `<nushi-quiet/>` ([ADR 0168](0168-the-assistant-one-endless-chat.md)) leaves the chat's last use (`Updated`) where it was, and so does a schedule's message as it is sent; a run that says something updates it at its end, as any turn does. So a night of quiet runs doesn't keep the chat from being left asleep after a daemon start, nor does it mark the chat done.
+
+## Amendment (2026-12-13, beta 2): the assistant's chat goes on after a failure
+While the assistant is on, a reopen of its chat that fails for any reason rolls it at once, not only a gone session or folder; the messages that waited on the reopen go to the new session unchanged. An agent not ready or signed out keeps its notice, which says what helps: a fresh session can't mend those. One roll per failure, and a roll that fails leaves the notice.

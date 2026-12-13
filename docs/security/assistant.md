@@ -65,6 +65,7 @@ A roll swaps the assistant's chat's agent session for a fresh one in the home, u
 - **Writes:** the chat's record: the old session goes to `Earlier`, where Delete would find it if the chat were ever deleted.
 - **Limits:** only the assistant's chat rolls; a roll waits for a running turn or reopen and is refused while a question waits or work runs in the background, since closing the session would end it. A failed `session/new` keeps the old session, and the home's `AGENTS.md` is put back.
 - **Limits:** a prompt rolls first at once when the chat's session or home is gone, and otherwise only when the assistant says a pending roll goes first. Nothing is written in the transcript about it.
+- **Limits:** while the assistant is on, a reopen of its chat that fails rolls it once at once, unless the agent isn't ready or wants signing in; the messages that waited on the reopen then go to the new session, unchanged, as a reopen sends them. A roll that fails too leaves the reopen's notice and tries nothing more.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/chats/roll.go`.
 
 ### A hidden turn

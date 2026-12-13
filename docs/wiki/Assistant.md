@@ -41,7 +41,7 @@ After Nushi restarts, the assistant's chat stays asleep until you send it someth
 
 Its messages offer no Rewind to here or Fork from here, since the assistant keeps one chat that only goes forward. A side chat still opens from a selection, as in any chat, but it has no **Keep as chat**: it would copy the assistant's whole conversation into a chat of its own.
 
-The assistant's chat is never forked, renamed, pinned, archived, rewound or deleted, so those aren't in its menus. It has no context meter or **Compact**: Nushi moves it to a fresh session on its own.
+The assistant's chat is never forked, renamed, pinned, archived, rewound or deleted, so those aren't in its menus. It has no context meter or **Compact**: Nushi moves it to a fresh session on its own, and does so at once when its session can't be opened again.
 
 ## Schedules
 
