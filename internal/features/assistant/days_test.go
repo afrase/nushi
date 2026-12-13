@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -162,5 +163,28 @@ func TestATurnWithNoEndIsWrittenLater(t *testing.T) {
 	r.ended("u2", "a2", false) // its end, late: nothing again
 	if got := dayFile(t, r, "2026-12-14"); got != want {
 		t.Errorf("after the next turn\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A failed prompt that goes again to a fresh session keeps its place in
+// the chat while its turn's notice is taken back: the day file holds the
+// prompt once, and the new reply after the failed one.
+func TestAPromptSentAgainIsWrittenOnce(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(
+		model.Item{ID: "u1", Kind: model.UserMessage, Text: "Where is the rye order?", Sent: at(0, 9, 0)},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "API Error: 400", Sent: at(0, 9, 0)},
+		model.Item{ID: "n1", Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed."},
+	)
+	r.ended("u1", "n1", false)
+	r.chats.mu.Lock()
+	r.chats.items = slices.DeleteFunc(r.chats.items, func(it model.Item) bool { return it.ID == "n1" })
+	r.chats.mu.Unlock()
+	r.say(model.Item{ID: "a2", Kind: model.AgentMessage, Text: "It ships Friday.", Sent: at(0, 9, 1)})
+	r.ended("u1", "a2", false)
+	want := "## 09:00 User\nWhere is the rye order?\n\n## 09:00 Assistant\nAPI Error: 400\n\n## 09:01 Assistant\nIt ships Friday.\n\n"
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

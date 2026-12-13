@@ -69,10 +69,28 @@ func (s *Service) catchUp(chat, first, last string, ended time.Time) {
 		slog.Warn("a turn of the assistant's chat wasn't written to chat/", "chat", chat, "err", err)
 		return
 	}
-	newest := items[len(items)-1].ID
+	newest := lastKept(items)
+	if newest == "" {
+		return
+	}
 	if err := s.update(func(st *state) { st.Written = newest }); err != nil {
 		slog.Warn("where chat/ was written to wasn't kept", "err", err)
 	}
+}
+
+// lastKept is the newest of items that stays in the chat for good, the
+// one Written names: a notice is passed over, since a chat may take one
+// back (a failed prompt's, once it went again to a fresh session), and
+// with Written gone the next turn would be written again from its first
+// item. A notice after it is read again at the next turn's end and left
+// out of the day files as ever. "" when items are all notices.
+func lastKept(items []model.Item) string {
+	for _, it := range slices.Backward(items) {
+		if it.Kind != model.Notice {
+			return it.ID
+		}
+	}
+	return ""
 }
 
 // errTurnGone is a turn whose items aren't in the chat any more.
