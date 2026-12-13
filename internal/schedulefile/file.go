@@ -1,7 +1,8 @@
 // Package schedulefile reads and writes the assistant's schedule files
 // (schedules/<name>.md in its home): a header of name, when and on, a
 // "---" line, then the task sent at each run. dream.md is one too, whose
-// task is the user's dream rules and may be empty. It is plain code over
+// task is the user's dream rules and may be empty. The when's grammar
+// is ParseWhen's, and its slots are When's Latest and Next. It is plain code over
 // bytes and the times it is given: no files, no clock. Reading the folder,
 // deciding what is due and firing runs are internal/features/schedule's.
 package schedulefile
@@ -19,6 +20,8 @@ type File struct {
 	Name string
 	// WhenText is the when line as written, which Bytes writes back.
 	WhenText string
+	// When is WhenText, read.
+	When When
 	// On says whether the schedule runs.
 	On bool
 	// Task is the text after the "---" line, without blank lines around
@@ -67,10 +70,11 @@ func Parse(data []byte) (File, error) {
 			}
 			f.Name, seen = value, &hasName
 		case "when":
-			if value == "" {
-				return File{}, ReadError("The when is empty.")
+			when, err := ParseWhen(value)
+			if err != nil {
+				return File{}, err
 			}
-			f.WhenText, seen = value, &hasWhen
+			f.WhenText, f.When, seen = value, when, &hasWhen
 		case "on":
 			on, err := parseOn(value)
 			if err != nil {

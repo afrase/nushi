@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParse(t *testing.T) {
@@ -15,14 +16,19 @@ func TestParse(t *testing.T) {
 	}{
 		{"a prompt schedule", "morning-prep.md", File{
 			Name: "Morning prep", WhenText: "weekdays sometime 08:00-10:00", On: true,
+			When: When{Kind: KindSometime, Days: Weekdays, From: 8 * 60, To: 10 * 60},
 			Task: "Look over today's calendar and the open items in TODO.md.\nOffer to prep me for what's coming up.\nStay quiet when there is nothing to prep.",
 		}},
-		{"the dream with no rules", "dream.md", File{Name: "Dream", WhenText: "daily 03:00", On: true}},
+		{"the dream with no rules", "dream.md", File{
+			Name: "Dream", WhenText: "daily 03:00", When: When{Kind: KindAt, Days: Daily, From: 3 * 60}, On: true,
+		}},
 		{"CRLF line ends", "crlf.md", File{
-			Name: "Plant watering", WhenText: "mon,thu 17:00", On: false, Task: "Remind me to water the ferns.",
+			Name: "Plant watering", WhenText: "mon,thu 17:00", On: false,
+			When: When{Kind: KindAt, Days: 1<<time.Monday | 1<<time.Thursday, From: 17 * 60}, Task: "Remind me to water the ferns.",
 		}},
 		{"front matter, keys out of order, blank lines", "front-matter.md", File{
 			Name: "Ticket sale", WhenText: "once 2026-12-18 09:00", On: true,
+			When: When{Kind: KindOnce, From: 9 * 60, Date: Date{2026, time.December, 18}},
 			Task: "Remind me that the concert tickets go on sale at ten.",
 		}},
 	}
@@ -72,6 +78,7 @@ func TestParseErrors(t *testing.T) {
 		{"on is True", "name: A\non: True\n---\n", "on must be true or false, not 'True'."},
 		{"no name", "when: daily 07:30\non: true\n---\n", "There is no name line, like name: Morning prep."},
 		{"no when", "name: A\non: true\n---\n", "There is no when line, like when: weekdays 09:00."},
+		{"a when that doesn't read", "name: A\nwhen: daily 5am\non: true\n---\n", "'5am' is not a time like 05:00."},
 		{"no on", "name: A\nwhen: daily 07:30\n---\n", "There is no on line; write on: true or on: false."},
 		{"only a dash line", "---\n", "There is no '---' line between the header and the task."},
 		{"two dash lines", "---\n---\n", "There is no name line, like name: Morning prep."},
@@ -129,14 +136,17 @@ func TestBytes(t *testing.T) {
 }
 
 func TestBytesKeepsTheHeaderToItsLines(t *testing.T) {
-	f := File{Name: "Sneaky\non: true", WhenText: "daily 07:30\r\nkind: x", On: false, Task: "Hello."}
+	f := File{Name: "Sneaky\non: true", WhenText: "daily 07:30", On: false, Task: "Hello."}
 	got, err := Parse(f.Bytes())
 	if err != nil {
 		t.Fatalf("Parse(Bytes): %v\n%s", err, f.Bytes())
 	}
-	want := File{Name: "Sneaky on: true", WhenText: "daily 07:30 kind: x", On: false, Task: "Hello."}
-	if got != want {
-		t.Errorf("Parse(Bytes) = %#v\nwant %#v", got, want)
+	bad := File{Name: "A", WhenText: "daily 07:30\r\non: true", On: false}
+	if _, err := Parse(bad.Bytes()); err == nil || err.Error() != "'on: true' is left over after the time." {
+		t.Errorf("Parse of a when with a line break = %v\n%s", err, bad.Bytes())
+	}
+	if got.Name != "Sneaky on: true" || got.On || got.Task != "Hello." {
+		t.Errorf("Parse(Bytes) = %#v", got)
 	}
 }
 
