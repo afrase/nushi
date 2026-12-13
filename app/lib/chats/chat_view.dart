@@ -152,7 +152,9 @@ class _ChatViewState extends State<ChatView> {
                               Composer(
                                 chat: chat,
                                 daemon: widget.daemon,
-                                folder: true,
+                                // The assistant's home is no folder the
+                                // user picked, and its chat never moves.
+                                folder: !assistant,
                               ),
                           ],
                         ),

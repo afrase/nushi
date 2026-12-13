@@ -14,6 +14,7 @@ import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/transcript/day_line.dart' show dayWords;
+import 'package:nushi/worktrees/worktree.dart' show NewChatBar;
 
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
@@ -67,6 +68,16 @@ void main() {
     );
     expect(find.text(assistantHint), findsOne);
     expect(find.text('Idle'), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a fresh chat shows no folder under its box', (tester) async {
+    // Turned on just now: its chat has no message yet.
+    final fake = _fake()..chatItems[assistantChatId] = [];
+    final d = await _open(tester, fake: fake);
+    expect(d.assistantChat!.likelyFresh, isTrue);
+    expect(find.text(assistantHint), findsOne);
+    expect(find.byType(NewChatBar), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
