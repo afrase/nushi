@@ -1,0 +1,139 @@
+# The assistant
+
+The assistant is one chat that doesn't end: a conversation with an agent that runs for months, keeps its memory in plain files in a folder of its own, sends prompts on a schedule, and tidies its memory each night ([ADR 0168](adr/0168-the-assistant-one-endless-chat.md)). It's a beta, and off until turned on: nothing of it shows before that. The guide's [Assistant](https://github.com/afrase/nushi/wiki/Assistant) page has the steps; [security/assistant.md](security/assistant.md) has what it reads, writes and runs.
+
+It leans toward people and priorities: mail, calendar, follow-ups and what goes on across projects. It can write code, but usually leaves coding to project chats. That is a leaning in Nushi's instructions to it, not a rule, and your own instructions in `SOUL.md` can change it.
+
+## Turning it on and off
+
+- **Turn on**: Settings › Assistant › Turn on… asks for the **Agent** it runs on (Claude first) and, optionally, **About you**, which goes in `SOUL.md`. Turn on makes its home, writes the starter files that are missing, commits the home as "Start" in its git store, starts its chat in the home and opens the Assistant place on Today.
+- **It needs git.** Without it (on a Mac, the Command Line Tools), Turn on says so and writes nothing.
+- **Mode and tools**: the chat runs in the mode last picked for that agent, changed in the chat as in any other. It has the agent's own tools, MCP servers and connectors, mail and calendar included. Nushi adds no approval step to anything it does.
+- **When it runs**: only while the computer is awake and Nushi's daemon runs. With Start at login off, the Turn on sheet and Settings › Assistant say that no runs happen until Nushi starts.
+- **Turn off** (Turn off… in Settings › Assistant, or the place's ⋯ › Turn off assistant…) asks first, then stops a running turn, the schedules and a running dream, hides the place and the chat, and lets its agent sleep. While it's off, every list Nushi serves leaves the chat out: the sidebar, the phone, Settings › Chat history, usage, and the agents' `chats_list` and `chat_read`.
+- **Turn on again** takes up the same chat on the same agent, with everything kept. No time that passed while it was off runs.
+
+### What stays on disk
+
+Turn off removes nothing. In Nushi's data folder:
+
+- `assistant/home/`: the home, its files and your memory;
+- `assistant/history.git`: the home's git store, every version Nushi committed;
+- `assistant/assistant.json`, `slots.json`, `runs.json` and `dreams.json`: its state, the schedules' slots, the last 100 runs and every dream;
+- `sessions/<chat id>.json` and `transcripts/<chat id>/`: the chat's record and its transcript copy, hidden while it's off.
+
+The agent keeps its own sessions for the home in its history, as for any chat (Claude: under `~/.claude/projects/`). Nushi can't delete the assistant's data from the app in this beta. Open home in Files shows where the home is. Uninstalling with `--zap` deletes the data folder, the assistant's part included ([Installing Nushi](install.md#uninstalling)).
+
+## The place
+
+While the assistant is on, **Assistant** sits at the top of the sidebar, under New chat, and in View › Assistant. Its place has two pages:
+
+- **Today**: the chat, with a column on the right holding **Coming up** (each schedule's next run, missed runs first with Run now) and **Last night** (the last dream's report, or why it failed). A narrow window hides the column and turns the page tabs into a menu.
+- **Schedules**: a table of every schedule: name, When, Last run, Next run, an On switch and Run now. A row opens its file in the Files pane.
+
+Find (⌘F) searches the whole chat. The place's ⋯ has Open home in Files, the agent (opens Settings › Assistant) and Turn off assistant….
+
+## The one chat
+
+The assistant's chat is an ordinary chat in its home, never archived, moved, forked, rewound, renamed, pinned or deleted: those are left out of its menus, on the phone too, and the daemon refuses them. Its messages have no Rewind to here or Fork from here; a side chat still opens from a selection.
+
+- **No seams.** There is no context meter and no Compact. Nushi swaps a fresh agent session in under the chat (a roll) instead, and shows nothing of it: no "Compacted here", no "history differs", no compaction item, no line where a session starts.
+- **A roll** is marked pending when `SOUL.md` changes, when the session's context passes half its window, or when a dream changed the home. It happens once the chat has been quiet for 10 minutes since its last turn, or before the next message when the chat is asleep or that quiet. The new session reads the past from the home's `AGENTS.md`, rebuilt for it. The old session stays under the chat as an earlier one.
+- **Day lines**: a line across the chat marks where each day starts.
+- **A scheduled run** shows a clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words.
+- **The transcript copy is always kept**, whatever Settings › Chat history's Keep transcripts says, and no clear removes it. So after Nushi restarts the chat stays asleep until it's used, as any chat with a copy does, and shows its whole history from the copy.
+- **Notifications** say "Assistant" in place of the agent ("Assistant finished", "Assistant needs you"), on the Mac and in pushes. A click opens the Assistant place. A scheduled run that stayed quiet sends none.
+- **It resumes in a terminal**: its current session, with the agent's own resume command run in the home, which loads the same instruction files.
+
+## Schedules
+
+A schedule is a file in the home's `schedules/` folder. The agent writes one when asked ("every weekday morning, sometime between 8 and 10, check my mail"), and anyone can edit it. Nushi reads the folder once a minute and at each of the chat's turn ends, and sends each run's text into the chat with nobody pressing anything.
+
+```
+name: Morning prep
+when: weekdays sometime 08:00-10:00
+on: true
+late: run
+---
+Check my mail and calendar for today. If nothing needs me, stay quiet.
+```
+
+- **The header**: `name`, `when` and `on` (`true` or `false`) are required, in any order; `late` (`run` or `skip`) is optional, `skip` by default. Then a `---` line, then the text sent at each run.
+- **`when`**, in the computer's 24-hour local time:
+  - `daily 07:30`, `weekdays 09:00`, `weekends 10:00`, `mon,thu 17:00`;
+  - `weekdays sometime 08:00-10:00`: one run a day at a minute inside the window, the same minute all day, a different one each day;
+  - `daily every 3h 09:00-18:00`: 09:00, 12:00, 15:00 and 18:00;
+  - `once 2026-12-18 09:00`.
+- **A file that doesn't read** shows why in red on its row in place of When ("There is no when line, like when: weekdays 09:00."). It doesn't run until fixed.
+- **A run is its own turn.** The message is a bare `<nushi-scheduled name="…" due="…"/>` tag, then the file's text, sent as words (a `/compact` in it is not run as a command). It never goes into a running turn: it waits for the chat to be idle, then goes. Stop never puts it back in your box.
+- **On time** means within 10 minutes of its slot, or anywhere inside a `sometime` window. After a wake and after the daemon starts, Nushi waits 2 minutes before sending anything, so the network and the agent are back.
+- **Missed runs don't run late.** A run that couldn't go on time, for any reason (asleep, Nushi not running, a restart), is logged as missed and never sent by itself. Its row and Coming up say why ("Missed 09:00: the Mac was asleep") with Run now beside it. With `late: run` in the file, the latest missed slot runs once at the first chance instead, and its row says "Runs late if missed".
+- **Run now** sends it at once. A slot due then counts as run, so it doesn't run twice.
+- **The On switch** writes the file's `on` line. Turning a schedule on, editing its `when`, or turning the assistant on never runs a time that already passed.
+- **One run of a schedule at a time.** A slot that comes while its last run still goes is skipped, and Run now is greyed with a spinner until the run ends.
+- **Quiet runs**: a run whose reply is only `<nushi-quiet/>` leaves nothing in the chat, the day files, the phone or the Mac's notifications. Its row says "stayed quiet". The agent's session still holds it, so it knows it looked.
+- **Questions and permissions** a run asks wait in the chat for you, as in any chat. Nushi never answers them. Its row says "Waiting for you".
+- **Notices**: a schedule the agent added, changed or removed during a turn gets a chip under that turn's reply ("Schedule added: Morning prep"). It isn't sent to the agent. An edit made while the chat is idle gets none.
+- **Keep-awake**: while a run works, Nushi keeps the computer from idle sleep, as remote access does. It lets go while the run waits for you, and after 15 minutes with no sign of life from it. Nothing wakes a sleeping computer, and closing the lid still sleeps it.
+- **Commits**: a change to the folder is committed as "Schedules changed", and the home as "Before <name>" ahead of each run.
+
+## The dream
+
+The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` at first. It runs in a hidden session of the chat's agent in the home, so nothing of it shows in the chat. It reads the days of `chat/` it hasn't read yet and, from them, writes a journal per day, updates `MEMORY.md`, `memory/` and `TODO.md`, and ends with a short report.
+
+- **Late is fine.** If the computer slept or Nushi wasn't running at its time, it runs at the first chance after. It runs only when a day file grew since the last dream; otherwise it's logged as nothing to dream.
+- **Dream now** on its Schedules row runs it at once, today's chat included. A scheduled dream takes past days only, at most 3 a turn, oldest first.
+- **Your dream rules**: the text after the file's `---` line. Ask the assistant to change how memory is tidied, and it adds a rule there. Retime it or turn it off like any schedule. With it off, Last night says "Memory is not tidied".
+- **Its mode**: the agent's mode that asks nothing (Claude's `bypassPermissions`), set on that session only. An agent whose no-ask mode Nushi doesn't know runs it in the chat's mode, and a permission it asks there is answered cancelled. The text asks it to edit only the memory files; nothing enforces it.
+- **Commits**: "Before dream" ahead of it, taking in your own edits, and "Dream YYYY-MM-DD" after it. One cut short (Turn off, a failure, the daemon ending) is committed as "Dream, interrupted", and its days are dreamed again next time.
+- **After it**: a dream that changed the home marks a roll, so the chat's next session reads the new memory. A prompt run due while it runs waits up to 20 minutes for it.
+- **Last night** on Today says when it last ran and what it reported, "Failed" with why, or "Stalled" after 15 minutes with no sign of life.
+
+## The home
+
+`<data>/assistant/home` is the chat's folder and the agent's working folder. Turn on writes each starter file that is missing and never replaces one.
+
+| File | What it holds | Written by |
+|---|---|---|
+| `SOUL.md` | Your own instructions, starting from About you. They win over Nushi's. | You, or the agent when asked |
+| `MEMORY.md`, `memory/` | One dated line per fact, details in a file per topic. | The agent and the dream |
+| `TODO.md` | Your list: `- [ ] <task> (due YYYY-MM-DD; from: chat YYYY-MM-DD)`, done items under `## Done`. Nushi reads its open items into `AGENTS.md`. | You, the agent and the dream |
+| `journal/YYYY-MM-DD.md` | A summary of each day. | The dream |
+| `chat/YYYY-MM-DD.md` | Every day of the chat, word for word. | Nushi, at each turn's end |
+| `schedules/*.md` | The schedules, `dream.md` among them. | The agent, or you |
+| `AGENTS.md` | Nushi's instructions and what it carries from the files above. | Nushi, at each new session |
+| `CLAUDE.md`, `.claude/settings.json` | `@AGENTS.md`, so Claude reads it; Claude's own auto memory off for this folder. | Nushi, at Turn on |
+
+- **`AGENTS.md`** is rebuilt for each new session and at no other time, so a running session never sees it change. It holds Nushi's instructions, then `SOUL.md`, `MEMORY.md`, the open items of `TODO.md` and the end of the conversation from `chat/`, each quoted in a fenced block under a line saying what it holds, then where things are. 28 KiB at most; a part cut to fit says which file holds the rest. Edits to it are lost: edit `SOUL.md`. **Settings › Assistant › Instructions › Show** shows Nushi's part.
+- **`chat/` day files** get each turn's messages at its end, by each message's own day: a heading of the time and who wrote it (`## 09:14 User`, `## 09:15 Assistant`, or the schedule's name for its run), then the text. A tool call is one line with its title, never its input or output. Thoughts, notices, Nushi's tags and quiet runs are left out. They're never pruned.
+- **The git store** is `<data>/assistant/history.git`, outside the home, with the home as its work tree. It runs with none of your git setup (no config, hooks or signing). It keeps every version Nushi committed ("Start", "Schedules changed", "Before <name>", "Before dream", "Dream YYYY-MM-DD") and never prunes. `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed. Look at it with `git --git-dir=<data>/assistant/history.git --work-tree=<data>/assistant/home log`.
+
+## The time zone
+
+Schedules and day files go by the zone the daemon started in. After a change of zone (travel, or a change in System Settings), they follow the new one from the daemon's next start. Daylight saving moves with the clock: a time inside a spring-forward gap runs where the clock lands (02:30 becomes 03:30), and a repeated fall-back hour runs once.
+
+## What can't be promised
+
+The chat reads as one conversation, but the agent's memory of it isn't perfect:
+
+- The agent has to choose to look. Models sometimes skip their memory files; asking it to check helps.
+- Words older than the end of the conversation carried into `AGENTS.md` are in `chat/`, for the agent to find, not in what it sees at once.
+- Old tool output is gone after a roll: the day files keep a tool call's title only.
+- If the agent compacts its own session before a roll, detail is lost until the next roll.
+
+## During the beta
+
+- **The phone** gets its web app from the relay, which is updated with stable releases. Until then it shows the assistant's chat as a plain chat among the others, with quiet runs drawn. Its pushes come from the daemon, so they already say "Assistant" and skip quiet runs.
+- **Going back** to a stable release older than the assistant shows its chat as a plain chat, with the home as its folder, and runs nothing.
+- **Agents**: Nushi knows the no-ask mode and the compaction item of Claude only. With another agent the dream runs in the chat's mode, and that agent's own compaction may show in the chat.
+
+## Manual checks
+
+What the tests can't show, checked by hand on a real computer:
+
+- that a real model follows its instructions: it searches `chat/` when asked about last month, writes schedule files in the format, answers `<nushi-quiet/>` when nothing is new, keeps `TODO.md`'s format, and dreams well;
+- that claude.ai connectors load for Claude's chat in Nushi;
+- real sleep: a `once` slot inside a lid-closed sleep is missed, and one found on time waits the 2-minute settle after the wake;
+- a dark wake (Power Nap on), with the ticks logged overnight;
+- `caffeinate` starting with a run and ending with it;
+- an agent CLI's behaviour after its update, beside the per-release check.
