@@ -42,7 +42,7 @@ func TestRewindForksBeforeTheMessage(t *testing.T) {
 	}
 	fork := agent.forkMeta["jetbrains"].(map[string]any)["air"].(map[string]any)["fork"].(map[string]any)
 	if fork["messageId"] != "m1" || len(c.items) != 2 || c.sid != "fork1" || c.record.SessionID != "fork1" ||
-		len(c.record.Earlier) != 1 || c.record.Earlier[0].ID != "s1" {
+		len(c.record.Earlier) != 1 || c.record.Earlier[0] != (model.AgentSession{ID: "s1", Folder: c.record.Folder, Agent: c.record.Agent}) || c.record.Agent == "" {
 		t.Errorf("fork %v, items %+v, session %+v", fork, c.items, c.record)
 	}
 

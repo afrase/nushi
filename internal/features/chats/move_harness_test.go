@@ -86,7 +86,7 @@ func TestAHarnessMovesTheChatsSession(t *testing.T) {
 	c.mu.Lock()
 	rec := c.record
 	c.mu.Unlock()
-	if rec.Folder != to || rec.SessionID != "moved-1" || !slices.Equal(rec.Earlier, []model.AgentSession{{ID: "s1", Folder: from}}) {
+	if rec.Folder != to || rec.SessionID != "moved-1" || !slices.Equal(rec.Earlier, []model.AgentSession{{ID: "s1", Folder: from, Agent: "omp"}}) {
 		t.Errorf("record: folder %s, session %s, earlier %+v", rec.Folder, rec.SessionID, rec.Earlier)
 	}
 	agent.updates = []acp.SessionUpdate{chunk("m3", "noted three")}

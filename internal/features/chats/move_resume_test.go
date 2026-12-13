@@ -77,7 +77,7 @@ func TestAMovedSessionThatDoesntReplayIsResumed(t *testing.T) {
 	c.mu.Lock()
 	rec := c.record
 	c.mu.Unlock()
-	if rec.Folder != to || rec.SessionID != "moved-1" || !slices.Equal(rec.Earlier, []model.AgentSession{{ID: "s1", Folder: from}}) || rec.Mode != "plan" || rec.Picks["model"] != "sonnet" {
+	if rec.Folder != to || rec.SessionID != "moved-1" || !slices.Equal(rec.Earlier, []model.AgentSession{{ID: "s1", Folder: from, Agent: "opencode"}}) || rec.Mode != "plan" || rec.Picks["model"] != "sonnet" {
 		t.Errorf("record: folder %s, session %s, earlier %+v, mode %s, picks %v", rec.Folder, rec.SessionID, rec.Earlier, rec.Mode, rec.Picks)
 	}
 	agent.updates = []acp.SessionUpdate{chunk("m3", "noted three")}

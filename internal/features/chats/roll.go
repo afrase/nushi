@@ -167,7 +167,7 @@ func (c *chat) roll(ctx context.Context, r rollStart) error {
 	}
 	c.saveLocked(func(s *model.ChatRecord) {
 		if s.SessionID != "" {
-			s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder})
+			s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder, Agent: s.Agent})
 		}
 		s.SessionID = o.sid
 	})

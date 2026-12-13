@@ -97,7 +97,7 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 		c.held = held
 		c.saveLocked(func(s *model.ChatRecord) {
 			if !fresh { // an empty session is just dropped, not something the chat had
-				s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder})
+				s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder, Agent: s.Agent})
 			}
 			s.Folder, s.SessionID, s.Worktree, s.Scratch = folder, o.sid, wt, false
 			// Back in one it ran in before: it's the chat's own again.

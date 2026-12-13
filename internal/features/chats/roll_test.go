@@ -116,7 +116,7 @@ func TestARollOpensAFreshSession(t *testing.T) {
 	if made != 2 || r.SessionID != "s2" || !slices.Equal(closed, []acp.SessionID{"s1"}) {
 		t.Errorf("sessions made %d, closed %v, the chat's %s", made, closed, r.SessionID)
 	}
-	if !slices.Equal(r.Earlier, []model.AgentSession{{ID: "s1", Folder: r.Folder}}) {
+	if !slices.Equal(r.Earlier, []model.AgentSession{{ID: "s1", Folder: r.Folder, Agent: "claude"}}) {
 		t.Errorf("earlier = %+v", r.Earlier)
 	}
 	agent.mu.Lock()
