@@ -118,6 +118,7 @@ Turning the assistant on makes a folder Nushi keeps for it, which its chat works
 - **Runs:** git on the home's store (Git store, above) for "Start" at each Turn on, "Before <name>" before each run and "Schedules changed".
 - **Limits:** Turn off stops a running turn and the scheduler, hides the chat and lets its agent sleep. The home, its chat and its state stay, for the next Turn on, which takes up the same chat on the same agent.
 - **Not covered:** the home's files are as private as the data folder; nothing in them is masked or encrypted.
+- **Not covered:** nothing in the app deletes the assistant's data: Turn off leaves the home, the store, the state files, the chat's record and its transcript copy in the data folder, and the agent's sessions in its own history. Uninstalling with `--zap` removes the data folder's part.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/home.go`, `assistant.go`.
 
 ### The generated AGENTS.md
