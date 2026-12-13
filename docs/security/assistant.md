@@ -168,6 +168,14 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 - **Not covered:** in a no-ask mode the agent can run any tool, outside the home too; the text asks it not to, nothing stops it.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreams.go`.
 
+## Memory and Undo
+
+## Offers
+
+## MCP servers
+
+## Other chats
+
 ## Keep-awake
 
 ### Keeping the computer awake for a run

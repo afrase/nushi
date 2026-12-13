@@ -90,6 +90,16 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 - **After it**: a dream that changed the home marks a roll, so the chat's next session reads the new memory. A prompt run due while it runs waits up to 20 minutes for it.
 - **Last night** on Today says when it last ran and what it reported, "Failed" with why, or "Stalled" after 15 minutes with no sign of life.
 
+## Memory and Undo
+
+## Offers
+
+## MCP servers
+
+## Other chats
+
+## Switching the agent
+
 ## The home
 
 `<data>/assistant/home` is the chat's folder and the agent's working folder. Turn on writes each starter file that is missing and never replaces one.

@@ -29,3 +29,14 @@ A coding chat ends when its task does. An assistant that knows the user for mont
 - **A chat per run**: splits the one conversation; every scheduled prompt lands in the one chat.
 - **ACP `systemPrompt`**: Claude only, and frozen at the first one recorded until a compaction.
 - **A folder watcher on `schedules/`**: a tick and each turn's end read the folder, which is enough at a minute's resolution.
+
+## Amendment (2026-12-13): beta 2
+- **Rolls at once**: a failed reopen, and a failed prompt that ran no tool, roll with no quiet wait, and that prompt goes again, unchanged, to the new session; two failed turns in a row that ran tools roll at once and resend nothing.
+- **The agent can be switched**: the switch is the roll; each earlier session in `Earlier` keeps its own agent, and the picks are kept per agent in `assistant.json`.
+- **Memory page and Undo**: Undo steps back one dream run by a line merge of each file it changed; `chat/` is left to Restore, and a clash puts the files from before the run in `restored/` and changes nothing in place. Restore brings back `dream.md` or `chat/` as they were before a run.
+- **Offers**: `<offer>` lines in a reply, drawn by the app as buttons, switched by the home's `options.json` and carried as `Assistant.offers_off`.
+- **Missed runs**: one notice per schedule in the chat, with Run now, and none while offers are off. A failed prompt run is tried once more within its 10 minutes; the dream again after 15 minutes and after an hour.
+- **The zone** is read on every tick, so schedules follow a time zone change.
+- **Other chats**: `chats_activity` reads a day's work across chats from Nushi's copies, listed while the assistant is on.
+- **MCP servers** come through the agent's own config; for Claude, a server for the assistant alone goes in the home's `.mcp.json`.
+- **Hidden while off**: the assistant's events reach no client and send no push while it is off.

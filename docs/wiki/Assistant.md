@@ -71,6 +71,12 @@ Each night the assistant tidies its memory from the days of its chat: the dream.
 - On **Today**, the **Last night** card says when the last dream ran and what it reported, or **Failed** with why, or **Stalled** when it has shown no sign of life for a while.
 - With the dream off, **Last night** says **Memory is not tidied**, with **Turn on**. To stop a dream that's running, turn the assistant off.
 
+## Memory
+
+## Offers
+
+## MCP servers
+
 ## On the phone
 
 While the assistant is on, **Assistant** is the first row in the phone's chat list, above **Needs you**. Tap it to open its chat, titled **Assistant**, where you can send it a message and read what it said. Its chat shows on the phone as on the Mac: the day lines, a scheduled run's clock and name, the schedule chips, and nothing of a run that stayed quiet. While it's off, the phone doesn't list it.
