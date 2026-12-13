@@ -421,6 +421,7 @@ void main() {
             kind: kinds[it['kind']],
             parent: it['parent'] as String? ?? '',
             steered: it['steered'] as bool? ?? false,
+            scheduled: it['scheduled'] as String? ?? '',
           ),
         );
       }

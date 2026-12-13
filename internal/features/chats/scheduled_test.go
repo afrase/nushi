@@ -232,3 +232,26 @@ func TestAReplayedScheduledMessage(t *testing.T) {
 		}
 	}
 }
+
+// A Stop never takes a schedule's message back: the turn stops, the
+// message stays in the transcript, and nothing goes to the user's box.
+func TestAStopNeverTakesAScheduledMessageBack(t *testing.T) {
+	svc, agent, c := newAssistant(t, Options{})
+	agent.gate = make(chan struct{})
+	end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
+	testcheck.NoErr(t, err)
+	eventually(t, c, func() bool { return c.turnRun != nil })
+	m, err := svc.Stop(t.Context(), c.id, true)
+	if err != nil || m != nil {
+		t.Errorf("Stop = %+v, %v", m, err)
+	}
+	if e := scheduledEnd(t, end); e.End != model.TurnStopped {
+		t.Errorf("outcome = %+v", e)
+	}
+	idle(t, c)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.items[0].Scheduled != "Morning prep" {
+		t.Errorf("items = %+v", c.items)
+	}
+}

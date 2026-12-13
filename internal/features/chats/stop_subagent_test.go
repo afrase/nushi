@@ -199,8 +199,8 @@ func TestLastUnanswered(t *testing.T) {
 		Cases []struct {
 			Name  string
 			Items []struct {
-				Kind, Parent string
-				Steered      bool
+				Kind, Parent, Scheduled string
+				Steered                 bool
 			}
 			Unanswered bool
 		}
@@ -217,7 +217,7 @@ func TestLastUnanswered(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s: no kind %q", tc.Name, it.Kind)
 			}
-			items = append(items, model.Item{Kind: k, Parent: it.Parent, Steered: it.Steered})
+			items = append(items, model.Item{Kind: k, Parent: it.Parent, Steered: it.Steered, Scheduled: it.Scheduled})
 		}
 		got := lastUnanswered(items)
 		if (got >= 0) != tc.Unanswered || got >= 0 && items[got].Kind != model.UserMessage {

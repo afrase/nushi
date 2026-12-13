@@ -308,12 +308,14 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 // running turn they are that turn's work (Ante's subagents run within
 // their call), as its own steps are. The app's unanswered (rewind.dart)
 // keeps the same rule; both sides' tests read testdata/unanswered.json.
+// A schedule's message (Scheduled) is never taken back: it isn't the
+// user's to edit, and a Stop leaves their box empty (ADR 0168).
 func lastUnanswered(items []model.Item) int {
 	i := len(items) - 1
 	for i >= 0 && items[i].Kind != model.UserMessage {
 		i--
 	}
-	if i < 0 {
+	if i < 0 || items[i].Scheduled != "" {
 		return -1
 	}
 	steered := items[i].Steered

@@ -39,7 +39,8 @@ Future<void> whileRewinding(
 /// reads it (lastUnanswered). A subagent's steps after a message that began
 /// its own turn aren't an answer: a background one goes on working past the
 /// turn that started it. After a steered message they are the running
-/// turn's work, as its own steps are.
+/// turn's work, as its own steps are. A schedule's message is never taken
+/// back: it isn't the user's to edit.
 /// Both sides' tests read internal/features/chats/testdata/unanswered.json.
 bool unanswered(ChatState chat) {
   final items = chat.items;
@@ -47,7 +48,7 @@ bool unanswered(ChatState chat) {
   while (i >= 0 && items[i].kind != ItemKind.ITEM_KIND_USER_MESSAGE) {
     i--;
   }
-  if (i < 0) return false;
+  if (i < 0 || items[i].scheduled.isNotEmpty) return false;
   final steered = items[i].steered;
   return !items
       .skip(i + 1)
