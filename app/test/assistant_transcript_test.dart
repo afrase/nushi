@@ -207,12 +207,15 @@ void main() {
   testWidgets("the assistant's chat: day lines, and a schedule's label in "
       'its message’s place', (tester) async {
     final d = await _window(tester, _fake());
+    // The day's words in its line (Today's column heads the day too).
+    Finder line(String day) =>
+        find.descendant(of: find.byType(DayLine), matching: find.text(day));
     expect(find.byType(DayLine), findsNWidgets(2));
-    expect(find.text('Tuesday 27 October'), findsOne);
-    expect(find.text('Thursday 29 October'), findsOne);
+    expect(line('Tuesday 27 October'), findsOne);
+    expect(line('Thursday 29 October'), findsOne);
     // Each day's line is above its first message.
     expect(
-      tester.getRect(find.text('Thursday 29 October')).bottom,
+      tester.getRect(line('Thursday 29 October')).bottom,
       lessThan(tester.getRect(find.text('Morning prep, 08:47')).top),
     );
     expect(

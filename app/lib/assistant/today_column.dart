@@ -1,0 +1,51 @@
+import 'package:nushi/chats/panel_widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/text/clock.dart';
+import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/day_line.dart' show dayWords;
+
+/// Today's column (ADR 0168), in the place a chat's details panel takes
+/// beside the assistant's transcript, at its width and under its rule
+/// (it goes under 804, and tucks away for the panes): today's date, then
+/// its cards on the pane's fill, as the details' widgets, each folding by
+/// its title and dragged into its order.
+class TodayColumn extends StatelessWidget {
+  const new({required this.daemon, super.key});
+
+  final Daemon daemon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    return ColoredBox(
+      color: t.base,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              PanelType.side,
+              14,
+              PanelType.side,
+              2,
+            ),
+            // The day turns over at midnight with the window open.
+            child: ListenableBuilder(
+              listenable: minuteClock,
+              builder: (context, _) => Text(
+                dayWords(clock()),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.ui(t.text, size: 14, weight: FontWeight.w600),
+              ),
+            ),
+          ),
+          // Its cards: Coming up and Last night.
+          const Expanded(child: PanelWidgets([])),
+        ],
+      ),
+    );
+  }
+}

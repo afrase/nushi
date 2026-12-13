@@ -1,12 +1,16 @@
+import 'package:nushi/assistant/assistant_header.dart';
+import 'package:nushi/assistant/today_column.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_area.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 
 /// The assistant's place (ADR 0168): its one chat's own view, on [page],
-/// with the chat's side panes right of it as in any chat (ADR 0123). For
-/// now the chat's area on every page; its header, Today and Schedules
-/// come next.
+/// under its own header ([AssistantHeader]). Today is the chat's
+/// transcript and composer with Today's column beside it where a chat's
+/// details panel would be; Schedules is a page in the transcript's place.
+/// On both the chat's side panes open right of it (ADR 0123), and its
+/// terminal under it, as in any chat.
 class AssistantArea extends StatelessWidget {
   const new({
     required this.chat,
@@ -26,6 +30,21 @@ class AssistantArea extends StatelessWidget {
   final ({Widget bars, Widget card})? notices;
 
   @override
-  Widget build(BuildContext context) =>
-      ChatArea(chat, daemon, notices: notices);
+  Widget build(BuildContext context) => ChatArea(
+    chat,
+    daemon,
+    notices: notices,
+    look: AreaLook(
+      header: AssistantHeader(chat: chat, daemon: daemon, page: page),
+      scene: page,
+      page: switch (page) {
+        AssistantPage.today => null,
+        AssistantPage.schedules => const SizedBox.expand(),
+      },
+      column: switch (page) {
+        AssistantPage.today => TodayColumn(daemon: daemon),
+        AssistantPage.schedules => null,
+      },
+    ),
+  );
 }

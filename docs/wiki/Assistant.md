@@ -20,6 +20,13 @@ To turn it off, click **Turn off…** there. Schedules stop and the place hides.
 
 ## Today
 
+While the assistant is on, **Assistant** sits at the top of the sidebar, under **New chat**. Click it, or choose **View › Assistant**, to open its place. It opens on **Today**: the assistant's one chat, with today's date and its cards in a column on the right. A dot on the row means it's working, waiting on you, or has a reply you haven't read.
+
+- **Today** and **Schedules** at the top switch pages.
+- **Find** (⌘F) searches the whole chat. From Schedules it goes back to Today first.
+- **⋯** has **Open home in Files**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
+- Files, a side chat and the browser open on the right, as in any chat, and stay there when you switch pages.
+
 The assistant's chat runs for months, so a line across it marks where each day starts ("Monday 14 December"). A turn a schedule started shows a small clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words, which are in its file.
 
 When the assistant adds, changes or removes a schedule during a turn, a small chip under its reply says so ("Schedule added: Morning prep"). A scheduled run that found nothing to say leaves nothing in the chat, and the agent's own compaction of the conversation isn't shown: the assistant starts fresh sessions under the same chat instead.

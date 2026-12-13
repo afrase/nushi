@@ -7,6 +7,7 @@ import 'package:nushi/actions/acts.dart';
 import 'package:nushi/actions/palette.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/assistant/assistant_header.dart' show findInAssistant;
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_files.dart';
@@ -74,9 +75,16 @@ List<AppAction> appActions(BuildContext context, Daemon d) {
   // chat's or Changes', not under a pane expanded over the transcript,
   // where its bar would open unseen.
   final preview = shown == null ? null : focusedPreviewFind();
+  // The assistant's page, while its place shows its chat (ADR 0168): it
+  // has its pages for tabs, and finds in its chat from any of them.
+  final page = switch (d.place) {
+    AssistantPlace(:final page) when shown != null => page,
+    _ => null,
+  };
   final chatFinds =
       shown != null &&
-      (shown.shownTab == ChatTab.chat && shown.covered == null ||
+      (page != null && page != AssistantPage.today ||
+          shown.shownTab == ChatTab.chat && shown.covered == null ||
           shown.shownTab == ChatTab.changes);
   return [
     AppAction(
@@ -153,6 +161,8 @@ List<AppAction> appActions(BuildContext context, Daemon d) {
         void own() {
           if (preview != null) {
             preview.open();
+          } else if (page != null && chatFinds) {
+            findInAssistant(d, shown, page);
           } else if (chatFinds) {
             shown.shownTab == ChatTab.changes
                 ? shown.changesFind.open()
@@ -172,32 +182,32 @@ List<AppAction> appActions(BuildContext context, Daemon d) {
     AppAction(
       .chat,
       'Show chat',
-      enabled: shown != null,
+      enabled: shown != null && page == null,
       run: () => tab(.chat),
     ),
     AppAction(
       .changes,
       'Show changes',
-      enabled: shown != null,
+      enabled: shown != null && page == null,
       run: () => tab(.changes),
     ),
     AppAction(
       .pull,
       'Show pull request',
-      enabled: shown?.pull != null,
+      enabled: shown?.pull != null && page == null,
       run: () => tab(.pull),
     ),
     AppAction(
       .previousTab,
       'Previous tab',
       enabled: shown != null,
-      run: () => stepTab(shown!, -1),
+      run: () => page != null ? _stepPage(d, page, -1) : stepTab(shown!, -1),
     ),
     AppAction(
       .nextTab,
       'Next tab',
       enabled: shown != null,
-      run: () => stepTab(shown!, 1),
+      run: () => page != null ? _stepPage(d, page, 1) : stepTab(shown!, 1),
     ),
     AppAction(
       .sidebar,
@@ -333,10 +343,18 @@ List<AppAction> appActions(BuildContext context, Daemon d) {
     details: AppAction(
       .details,
       details ? 'Hide details' : 'Show details',
-      enabled: chat?.shownTab == ChatTab.chat,
+      // The assistant's place has its column there, always shown.
+      enabled: chat?.shownTab == ChatTab.chat && !d.isAssistantChat(chat!.id),
       run: () => showDetails.value = !details,
     ),
   );
+}
+
+/// Goes [step] pages on from [page] in the assistant's place, round from
+/// the last to the first: its Previous and Next tab.
+void _stepPage(Daemon d, AssistantPage page, int step) {
+  const pages = AssistantPage.values;
+  d.go(AssistantPlace(pages[(page.index + step) % pages.length]));
 }
 
 /// Quits the app, where no menu bar's Quit does: what would be lost asks
