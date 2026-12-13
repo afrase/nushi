@@ -34,6 +34,18 @@ class _LastRunLineState extends State<LastRunLine> {
   var _refused = '';
   String? _refusedFor;
 
+  @override
+  void didUpdateWidget(LastRunLine old) {
+    super.didUpdateWidget(old);
+    // Another run going lets the refusal go for good, so its end
+    // doesn't bring it back.
+    final run = widget.row.running?.id;
+    if (run != null && run != _refusedFor) {
+      _refused = '';
+      _refusedFor = null;
+    }
+  }
+
   Future<void> _stop() async {
     final run = widget.row.running?.id;
     setState(() => _refused = '');
@@ -59,10 +71,6 @@ class _LastRunLineState extends State<LastRunLine> {
       _ when queued => queuedWhy,
       _ => '',
     };
-    // A refusal holds until another run starts.
-    final refused = running == null || running.id == _refusedFor
-        ? _refused
-        : '';
     final said = lastRunWords(widget.row);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,10 +100,10 @@ class _LastRunLineState extends State<LastRunLine> {
             padding: const EdgeInsets.only(left: 72),
             child: Text(queuedWhy, style: theme.ui(t.textMuted, size: 12)),
           ),
-        if (refused.isNotEmpty)
+        if (_refused.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(left: 72),
-            child: Text(refused, style: theme.ui(t.crashed, size: 12)),
+            child: Text(_refused, style: theme.ui(t.crashed, size: 12)),
           ),
       ],
     );

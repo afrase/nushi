@@ -726,12 +726,21 @@ void main() {
     );
     expect(words, findsOne);
     // The run ends: the words stay; nothing else was asked.
-    fake.schedules
-        .firstWhere((s) => s.file == 'morning-prep.md')
-        .clearRunning();
+    final row = fake.schedules.firstWhere((s) => s.file == 'morning-prep.md');
+    final ran = row.running.deepCopy();
+    row.clearRunning();
     fake.sendSchedulesChanged();
     await tester.pumpAndSettle();
     expect(words, findsOne);
+    // A later run starts and ends: the old refusal is not its.
+    row.running = ran.deepCopy()..id = 'morning-prep-later';
+    fake.sendSchedulesChanged();
+    await tester.pumpAndSettle();
+    expect(words, findsNothing);
+    row.clearRunning();
+    fake.sendSchedulesChanged();
+    await tester.pumpAndSettle();
+    expect(words, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
