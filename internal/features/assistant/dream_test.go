@@ -102,27 +102,27 @@ func TestDreamPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text, err := r.s.dreamPrompt(days)
+	text, _, err := r.s.dreamPrompt(days)
 	if err != nil {
 		t.Fatal(err)
 	}
 	golden(t, "dream-none.md", []byte(text))
 
 	putHome(t, r, "schedules/dream.md", "name: Dream\nwhen: daily 03:00\non: true\n---\n\nKeep recipes in memory/recipes.md.\nNever journal weekends.\n")
-	text, err = r.s.dreamPrompt(days)
+	text, _, err = r.s.dreamPrompt(days)
 	if err != nil {
 		t.Fatal(err)
 	}
 	golden(t, "dream-rules.md", []byte(text))
 
 	putHome(t, r, "schedules/dream.md", "when: daily 03:00\n")
-	if _, err := r.s.dreamPrompt(days); err == nil || !strings.Contains(err.Error(), "schedules/dream.md") {
+	if _, _, err := r.s.dreamPrompt(days); err == nil || !strings.Contains(err.Error(), "schedules/dream.md") {
 		t.Errorf("a dream file that doesn't read: %v", err)
 	}
 	if err := os.Remove(filepath.Join(r.dir, homeDir, "schedules", "dream.md")); err != nil {
 		t.Fatal(err)
 	}
-	if text, err := r.s.dreamPrompt(days); err != nil || !strings.HasSuffix(text, "\n(none)\n") {
+	if text, _, err := r.s.dreamPrompt(days); err != nil || !strings.HasSuffix(text, "\n(none)\n") {
 		t.Errorf("a missing dream file: %v, %q", err, text[len(text)-20:])
 	}
 }

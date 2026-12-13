@@ -84,13 +84,12 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 // moves nothing, and what it changed is committed as "Dream,
 // interrupted".
 func (s *Service) dreamTurn(ctx context.Context, chat, run string, days []dreamDay, updated func()) (string, error) {
-	text, err := s.dreamPrompt(days)
+	text, rules, err := s.dreamPrompt(days)
 	if err != nil {
 		return "", err
 	}
-	started := s.now()
-	before, err := s.beginDream(ctx)
-	if err != nil {
+	rec := dreamRecord{Run: run, Started: s.now(), Days: dayDates(days), RulesHash: rulesHash(rules)}
+	if rec.Before, err = s.beginDream(ctx); err != nil {
 		return "", err
 	}
 	slog.Info("dream turn", "days", len(days))
@@ -102,7 +101,8 @@ func (s *Service) dreamTurn(ctx context.Context, chat, run string, days []dreamD
 		s.dreamCut(ctx)
 		return "", err
 	}
-	return report, s.endDream(ctx, run, days, before, started, report)
+	rec.Report = report
+	return report, s.endDream(ctx, days, rec)
 }
 
 // newDreamRun is a dream run's id: when it started, then 4 random bytes,
@@ -134,19 +134,21 @@ func (s *Service) beginDream(ctx context.Context) (string, error) {
 	return before, nil
 }
 
-// endDream keeps a dream's turn of run that ended normally: its commit,
-// its day files' new offsets, a roll when it changed the home, and its
-// record.
-// A commit that fails leaves the offsets where they were, so the next
-// dream takes the same days.
-func (s *Service) endDream(ctx context.Context, run string, days []dreamDay, before string, started time.Time, report string) error {
+// endDream keeps a dream's turn that ended normally: its commit, its day
+// files' new offsets, a roll when it changed the home, and its record,
+// rec (its run, start, "Before dream" commit, days, rules and report)
+// filled with the rest: the commit, the end, the offsets and the count
+// of its change. A commit that fails leaves the offsets where they
+// were, so the next dream takes the same days. A count that fails
+// leaves the record uncounted, to be counted when it is read.
+func (s *Service) endDream(ctx context.Context, days []dreamDay, rec dreamRecord) error {
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
 	h, err := s.historyLocked(ctx)
 	if err != nil {
 		return err
 	}
-	commit, changed, err := h.Commit(ctx, "Dream "+started.In(s.zone()).Format(time.DateOnly))
+	commit, changed, err := h.Commit(ctx, "Dream "+rec.Started.In(s.zone()).Format(time.DateOnly))
 	if err != nil {
 		s.dreamCutLocked(ctx)
 		return fmt.Errorf("committing the dream: %w", err)
@@ -167,7 +169,13 @@ func (s *Service) endDream(ctx context.Context, run string, days []dreamDay, bef
 	if changed {
 		s.MarkRoll("dream")
 	}
-	rec := dreamRecord{Commit: commit, Before: before, Started: started, Ended: s.now(), Offsets: offsets, Report: report, Run: run}
+	rec.Commit, rec.Ended, rec.Offsets = commit, s.now(), offsets
+	if n, err := countDream(ctx, h, rec.Before, commit); err != nil {
+		slog.Warn("the dream's change wasn't counted", "err", err)
+	} else {
+		rec.Added, rec.Removed, rec.TrackedBefore, rec.ChatChanged = n.added, n.removed, n.trackedBefore, n.chatChanged
+		rec.Counted = true
+	}
 	if err := s.addDreamLocked(rec); err != nil {
 		slog.Warn("the dream wasn't kept in dreams.json", "err", err) // it ran and is committed
 	}
@@ -279,8 +287,8 @@ func (s *Service) Dreamable(today bool) bool {
 
 // dreamPrompt is the dream's text for days: each day file, with the
 // line its new part starts on for one dreamed before, and the user's
-// rules from schedules/dream.md, or "(none)".
-func (s *Service) dreamPrompt(days []dreamDay) (string, error) {
+// rules from schedules/dream.md, or "(none)"; rules are those rules.
+func (s *Service) dreamPrompt(days []dreamDay) (text, rules string, err error) {
 	listed := make([]string, 0, len(days))
 	for _, d := range days {
 		if d.from == 0 {
@@ -289,15 +297,14 @@ func (s *Service) dreamPrompt(days []dreamDay) (string, error) {
 		}
 		line, err := s.lineAt(d.name, d.from)
 		if err != nil {
-			return "", fmt.Errorf("reading %s: %w", d.name, err)
+			return "", "", fmt.Errorf("reading %s: %w", d.name, err)
 		}
 		listed = append(listed, fmt.Sprintf("%s from line %d", d.name, line))
 	}
-	rules, err := s.dreamRules()
-	if err != nil {
-		return "", err
+	if rules, err = s.dreamRules(); err != nil {
+		return "", "", err
 	}
-	return strings.NewReplacer("{days}", strings.Join(listed, ", "), "{rules}", rules).Replace(dreamText), nil
+	return strings.NewReplacer("{days}", strings.Join(listed, ", "), "{rules}", rules).Replace(dreamText), rules, nil
 }
 
 // dreamRules are the user's dream rules: the task of
