@@ -2,6 +2,7 @@ package chats
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -46,7 +47,7 @@ func newActivityFixture(t *testing.T) *activityFixture {
 	testcheck.NoErr(t, err)
 	f := &activityFixture{store: store, copies: &readCounter{Copies: store}, sessions: &memSessions{}, agent: agent}
 	f.svc = newService(t, []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch}},
-		Options{Scratch: t.TempDir(), Copies: f.copies, Sessions: f.sessions})
+		Options{Scratch: t.TempDir(), Copies: &headsFailing{Copies: f.copies, chat: "unreadable"}, Sessions: f.sessions})
 	t.Cleanup(f.svc.Close)
 	return f
 }
@@ -242,6 +243,31 @@ func TestActivityChatWithNoCopy(t *testing.T) {
 	f.sessions.mu.Unlock()
 	if got := activity(t, f.svc, ""); len(got) != 0 {
 		t.Errorf("empty chat listed: %+v", got)
+	}
+}
+
+// headsFailing is copies whose heads of chat can't be read.
+type headsFailing struct {
+	Copies
+	chat string
+}
+
+func (h *headsFailing) Heads(chat string) ([]model.Item, error) {
+	if chat == h.chat {
+		return nil, errors.New("input/output error")
+	}
+	return h.Copies.Heads(chat)
+}
+
+// A copy that can't be read gives its chat's record only, and the other
+// chats still come.
+func TestActivityCopyNotRead(t *testing.T) {
+	f := newActivityFixture(t)
+	f.chat(t, model.ChatRecord{ID: "unreadable", Title: "Broken disk", Created: at(-1, 0), Updated: at(10, 0)}, userAt("u1", "one", at(9, 0)))
+	f.chat(t, model.ChatRecord{ID: "fine", Title: "Fine", Created: at(-1, 0), Updated: at(9, 0)}, userAt("u1", "two", at(8, 0)))
+	got := activity(t, f.svc, "")
+	if len(got) != 2 || got[0].Copy || got[0].Turns != nil || describeTurns(got[1]) != "two>-=done" {
+		t.Errorf("%+v", got)
 	}
 }
 

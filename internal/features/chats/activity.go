@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"log/slog"
 	"slices"
 	"time"
 
@@ -35,7 +36,8 @@ var endWords = map[string]string{
 // from its copy's heads with only the items it shows picked whole. A chat
 // kept by its times but with no turn in the window is left out; one whose
 // items can't be read without its agent comes with its record only
-// (Copy false), and past maxActivityChats every chat does (Unread). It
+// (Copy false), as does one whose copy can't be read now, and past
+// maxActivityChats every chat does (Unread). It
 // never reopens, wakes or marks a chat, nor adds one to those found.
 func (s *Service) Activity(from, to time.Time, skip string, yield func(model.ChatActivity) bool) error {
 	records, err := s.List()
@@ -57,8 +59,9 @@ func (s *Service) Activity(from, to time.Time, skip string, yield func(model.Cha
 			continue
 		}
 		read++
-		if err := s.activityOf(&a, from, to); err != nil {
-			return err
+		if err := s.activityOf(&a, from, to); err != nil { // one copy that can't be read leaves the rest
+			slog.Warn("transcript copy not read for activity", "chat", r.ID, "err", err)
+			a.Copy, a.Turns, a.Untimed = false, nil, 0
 		}
 		if a.Copy && len(a.Turns) == 0 && a.Untimed == 0 || !a.Copy && !r.HasMessages {
 			continue
@@ -105,6 +108,8 @@ func (s *Service) activityOf(a *model.ChatActivity, from, to time.Time) error {
 			return found, err
 		})
 	}
+	// Held across the copy's read, as Transcript holds it: let-go items
+	// read back meanwhile would leave the heads read here stale.
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.inCopy {
