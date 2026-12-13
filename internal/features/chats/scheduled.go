@@ -143,7 +143,7 @@ func (c *chat) isScheduledLocked(id string) bool { return c.scheduled[id] != nil
 func (c *chat) unqueuedLocked(id string) {
 	if r := c.scheduled[id]; r != nil {
 		delete(c.scheduled, id)
-		r.finish(model.ScheduledEnd{Failure: "It was taken out of the queue."})
+		r.finish(model.ScheduledEnd{Failure: "It was taken out of the queue.", Unqueued: true})
 	}
 }
 

@@ -148,8 +148,9 @@ func TestAScheduledPromptIsNeverHeld(t *testing.T) {
 	}
 }
 
-// A run that never gets its turn says why, once: taken out of the queue,
-// the chat closed, a reopen that failed.
+// A run that never gets its turn says why, once: taken out of the queue
+// (the user's doing, so the scheduler never tries it again), the chat
+// closed, a reopen that failed.
 func TestAScheduledPromptThatNeverRan(t *testing.T) {
 	t.Run("unqueued", func(t *testing.T) {
 		svc, agent, c := newAssistant(t, Options{})
@@ -163,8 +164,8 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 		if m, err := svc.Unqueue(c.id, id); err != nil || m.Text != "Look at the calendar." {
 			t.Fatalf("Unqueue = %+v, %v", m, err)
 		}
-		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" {
-			t.Errorf("outcome = %+v", e)
+		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || !e.Unqueued {
+			t.Errorf("outcome = %+v, want unqueued", e)
 		}
 		agent.release()
 		idle(t, c)
@@ -176,7 +177,7 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 		end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
 		testcheck.NoErr(t, err)
 		svc.Close()
-		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" {
+		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || e.Unqueued {
 			t.Errorf("outcome = %+v", e)
 		}
 	})
@@ -188,7 +189,7 @@ func TestAScheduledPromptThatNeverRan(t *testing.T) {
 		agent.loadErr = errors.New("the agent's files are unreadable")
 		end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
 		testcheck.NoErr(t, err)
-		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" {
+		if e := scheduledEnd(t, end); e.End != model.NotEnded || e.Failure == "" || e.Unqueued {
 			t.Errorf("outcome = %+v", e)
 		}
 	})

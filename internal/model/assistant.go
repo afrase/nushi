@@ -141,10 +141,13 @@ const (
 // channel chats' PromptScheduled returns: the chat's verdict, whether it
 // stayed quiet, and, with TurnFailed or a turn that never ran, why.
 // Acted says the turn made a tool call: it may have done something, so
-// a failed one is never tried again.
+// a failed one is never tried again. Unqueued says the user took the
+// message out of the queue (Unqueue, Send now): it never ran, and is
+// never tried again either.
 type ScheduledEnd struct {
-	End     TurnEnd
-	Quiet   bool
-	Acted   bool
-	Failure string
+	End      TurnEnd
+	Quiet    bool
+	Acted    bool
+	Unqueued bool
+	Failure  string
 }
