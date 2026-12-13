@@ -262,3 +262,24 @@ func TestCommitEndsWithItsContext(t *testing.T) {
 		t.Fatalf("Commit with its context ended: %v, want context.Canceled", err)
 	}
 }
+
+// A crash while git commit moves the branch leaves its ref locks too:
+// Open clears them as it clears index.lock, so later commits go.
+func TestOpenRemovesStaleRefLocks(t *testing.T) {
+	needGit(t)
+	data := t.TempDir()
+	s, gitDir, tree := open(t, data)
+	testcheck.Write(t, filepath.Join(tree, "SOUL.md"), "# About me\n")
+	commit(t, s, "Start")
+	testcheck.Write(t, filepath.Join(gitDir, "HEAD.lock"), "")
+	testcheck.Write(t, filepath.Join(gitDir, "refs", "heads", "main.lock"), "")
+	testcheck.Write(t, filepath.Join(tree, "TODO.md"), "# To do\n\n## Done\n")
+	if _, _, err := s.Commit(t.Context(), "Before dream"); err == nil {
+		t.Fatal("Commit succeeded over the ref locks; the test proves nothing")
+	}
+
+	s, _, _ = open(t, data)
+	if _, changed := commit(t, s, "Before dream"); !changed {
+		t.Fatal("nothing committed after Open")
+	}
+}

@@ -33,7 +33,7 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   ```
 
 - **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed.
-- **Writes:** removes the store's `index.lock` when it opens: one daemon holds the data folder, so one found then was left by a crash.
+- **Writes:** removes the store's `index.lock`, `HEAD.lock` and the `.lock` files under its `refs/` when it opens: one daemon holds the data folder, so one found then was left by a crash.
 - **Limits:** the home holds no `.git`, so the agent's own git in the home finds no repository of the store's.
 - **Limits:** every call ends with the daemon's context, with what it started (`procgroup`).
 - **Not covered:** if the data folder sits inside a git repository (a home folder kept in git), the agent's own git calls in the home find that repository, and so does Nushi's worktree check. The store's own calls never touch it.

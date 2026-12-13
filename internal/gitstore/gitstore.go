@@ -36,8 +36,8 @@ type Store struct{ gitDir, tree string }
 
 // Open makes the store at gitDir for the folder tree if it is missing (and
 // tree too), writes exclude into the store's info/exclude, one pattern a
-// line, and removes a stale index.lock. The caller holds its own lock
-// around every call.
+// line, and removes stale locks (index.lock, HEAD.lock, the refs'). The
+// caller holds its own lock around every call.
 func Open(ctx context.Context, gitDir, tree string, exclude []string) (*Store, error) {
 	for _, dir := range []string{gitDir, tree} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -45,12 +45,8 @@ func Open(ctx context.Context, gitDir, tree string, exclude []string) (*Store, e
 		}
 	}
 	s := &Store{gitDir: gitDir, tree: tree}
-	// A crash in the middle of a commit leaves index.lock behind, and every
-	// later call that writes the index fails on it. One daemon holds the
-	// data folder (ADR 0056) and the caller's lock covers every call, so a
-	// lock found here is always stale.
-	if err := os.Remove(filepath.Join(gitDir, "index.lock")); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("removing the git store's stale lock: %w", err)
+	if err := clearLocks(gitDir); err != nil {
+		return nil, err
 	}
 	home, done, err := throwawayHome()
 	if err != nil {
@@ -76,6 +72,34 @@ func Open(ctx context.Context, gitDir, tree string, exclude []string) (*Store, e
 		return nil, fmt.Errorf("writing the git store's excludes: %w", err)
 	}
 	return s, nil
+}
+
+// clearLocks removes the locks a crash in the middle of a commit leaves
+// behind: index.lock, which fails every later call that writes the
+// index, and HEAD.lock and refs/**/*.lock, taken while the branch moves,
+// which fail every later commit. One daemon holds the data folder (ADR
+// 0056) and the caller's lock covers every call, so a lock found here is
+// always stale.
+func clearLocks(gitDir string) error {
+	locks := []string{filepath.Join(gitDir, "index.lock"), filepath.Join(gitDir, "HEAD.lock")}
+	err := filepath.WalkDir(filepath.Join(gitDir, "refs"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() && strings.HasSuffix(d.Name(), ".lock") {
+			locks = append(locks, path)
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("looking for the git store's stale locks: %w", err)
+	}
+	for _, lock := range locks {
+		if err := os.Remove(lock); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("removing the git store's stale lock: %w", err)
+		}
+	}
+	return nil
 }
 
 // Commit adds everything in the tree that isn't excluded and commits it
