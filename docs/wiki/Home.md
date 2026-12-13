@@ -17,5 +17,6 @@ Nushi is a Mac and Linux app for working with coding agents. It runs the agents 
 - [Jira](Jira): your issues and sprints, and starting work on one.
 - [Phone](Phone): keep an agent going from your phone.
 - [Skills and MCP servers](Skills-and-MCP-servers): what your agents can use, and which agents Nushi found.
+- [Assistant](Assistant): one long chat that remembers, runs your schedules and tidies its memory each night (a beta).
 
 Something wrong or missing? [Open an issue](https://github.com/afrase/nushi/issues).
