@@ -330,3 +330,50 @@ func TestUndoRefusals(t *testing.T) {
 		t.Errorf("MEMORY.md:\n%s", got)
 	}
 }
+
+// A file the run added and that was edited since has no earlier version
+// to put back: it stays as it is, edits and all, and is no clash; the
+// rest of the run is undone.
+func TestUndoKeepsAnAddedFileEditedSince(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	run := u.dream(t, func() {
+		putHome(t, u.rig, memoryFile, memoryBefore+"- Mika likes rye bread.\n")
+		putHome(t, u.rig, "memory/people.md", "# People\n\n- Mika bakes.\n")
+	})
+	edited := "# People\n\n- Mika bakes.\n- Ben joined the mill.\n"
+	putHome(t, u.rig, "memory/people.md", edited)
+	d := u.undo(t, run)
+	if d.Restored != "" || d.Undone.IsZero() {
+		t.Errorf("answer %+v", d)
+	}
+	if got := read(t, u.rig, memoryFile); got != memoryBefore {
+		t.Errorf("MEMORY.md:\n%s", got)
+	}
+	if got := read(t, u.rig, "memory/people.md"); got != edited {
+		t.Errorf("memory/people.md:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(u.dir, homeDir, restoredDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("restored/ was made: %v", err)
+	}
+}
+
+// A clash with no file from before the run to keep aside (a file the
+// run added, changed between the plan and the write) names no folder:
+// the press fails and the run stays as it was.
+func TestUndoClashWithNothingToKeepAside(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	run := u.dream(t, func() { putHome(t, u.rig, "memory/mill.md", "# The mill\n") })
+	recs := readDreamsOf(t, u.rig)
+	h := storeOf(t, u.rig)
+	u.s.homeMu.Lock()
+	_, err := u.s.keepAsideLocked(t.Context(), h, run, recs, []*fileUndo{{path: "memory/mill.md", clash: true}})
+	u.s.homeMu.Unlock()
+	if !errors.Is(err, errUndoRace) {
+		t.Errorf("keepAside: %v", err)
+	}
+	if rec := readDreamsOf(t, u.rig)[0]; rec.Restored != "" {
+		t.Errorf("record %+v", rec)
+	}
+}

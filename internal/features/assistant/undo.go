@@ -26,8 +26,9 @@ import (
 
 // The refusals, in words the app shows.
 var (
-	errNotNewest = errors.New("Only the newest dream still in place can be undone.") //nolint:revive // shown as it is
-	errDreamRuns = errors.New("The dream is running.")                               //nolint:revive // shown as it is
+	errNotNewest = errors.New("Only the newest dream still in place can be undone.")         //nolint:revive // shown as it is
+	errDreamRuns = errors.New("The dream is running.")                                       //nolint:revive // shown as it is
+	errUndoRace  = errors.New("Memory changed while the dream was being undone. Try again.") //nolint:revive // shown as it is
 )
 
 // undoing holds a dream run and an Undo or a chat/ Restore apart: a
@@ -180,10 +181,11 @@ func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) 
 
 // planUndoLocked works out name's Undo: with ours as the run left it,
 // theirs goes in place (a file the run added is removed); with ours as
-// theirs already, nothing; else the line merge of the run's change back
-// onto ours, a clash when it isn't clean, when either side has no file,
-// or when ours can't be read (a link, a folder, a binary file). Under
-// the home lock.
+// theirs already, nothing; a file the run added and that changed since
+// stays as it is, as there is no earlier version to put back or keep
+// aside; else the line merge of the run's change back onto ours, a clash
+// when it isn't clean, when ours has no file, or when ours can't be read
+// (a link, a folder, a binary file). Under the home lock.
 func (s *Service) planUndoLocked(ctx context.Context, h History, before, commit, name string) (*fileUndo, error) {
 	f := &fileUndo{path: name}
 	base, hasBase, err := h.Show(ctx, commit, name)
@@ -196,12 +198,15 @@ func (s *Service) planUndoLocked(ctx context.Context, h History, before, commit,
 	ours, err := s.readHome(name)
 	f.ours, f.hasOurs = ours, ours != nil
 	switch {
+	case err == nil && f.hasOurs == f.hasTheirs && bytes.Equal(f.ours, f.theirs):
+		f.same = true
+	case err == nil && f.hasOurs == hasBase && bytes.Equal(f.ours, base):
+		f.want, f.remove = f.theirs, !f.hasTheirs
+	case !f.hasTheirs:
+		f.same = true
+		slog.Info("a file a dream added stays: it changed since", "file", name)
 	case err != nil:
 		f.clash = true
-	case f.hasOurs == f.hasTheirs && bytes.Equal(f.ours, f.theirs):
-		f.same = true
-	case f.hasOurs == hasBase && bytes.Equal(f.ours, base):
-		f.want, f.remove = f.theirs, !f.hasTheirs
 	case f.hasOurs && hasBase && f.hasTheirs:
 		merged, clean, err := h.MergeFile(ctx, f.ours, base, f.theirs)
 		if ctx.Err() != nil {
@@ -359,9 +364,12 @@ func (s *Service) restoredFor(recs []dreamRecord) string {
 // each file as it was before the run goes to restored/<date>/, over an
 // earlier attempt's, committed "Undo dream, kept aside", and the run's
 // records name the folder. Its offsets and the roll stay as they are.
-// Under the home lock.
+// With no such file (only a file the run added changed between the plan
+// and the write) nothing is kept and no folder named: errUndoRace, and
+// the next press plans again. Under the home lock.
 func (s *Service) keepAsideLocked(ctx context.Context, h History, run string, recs []dreamRecord, files []*fileUndo) (model.Dream, error) {
 	dir := s.restoredFor(recs)
+	kept := 0
 	for _, f := range files {
 		if !f.hasTheirs {
 			continue // the run made it: nothing was there before
@@ -369,6 +377,10 @@ func (s *Service) keepAsideLocked(ctx context.Context, h History, run string, re
 		if err := s.writeHomeLocked(path.Join(dir, f.path), f.theirs); err != nil {
 			return model.Dream{}, fmt.Errorf("keeping %s aside: %w", f.path, err)
 		}
+		kept++
+	}
+	if kept == 0 {
+		return model.Dream{}, errUndoRace
 	}
 	if _, _, err := h.Commit(ctx, "Undo dream, kept aside"); err != nil {
 		return model.Dream{}, fmt.Errorf("committing the files kept aside: %w", err)
