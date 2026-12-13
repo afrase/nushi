@@ -93,6 +93,14 @@ func merge(copied, replay []model.Item, t Transcript) []model.Item {
 	})
 }
 
+// mergeMark says an item is one of the marks merge draws ("Compacted
+// here", the history differing), before the chat gives it an id: what the
+// assistant's chat leaves out (ADR 0168), as one conversation with no
+// seams.
+func mergeMark(it model.Item) bool {
+	return it.ID == "" && it.Kind == model.Notice && (it.Status == model.NoticeCompacted || it.Status == model.NoticeHistoryDiffers)
+}
+
 // conversation says an item is part of the conversation the agent keeps
 // and replays: a message or tool call of its own, a user message that
 // isn't a command (the agent may answer one itself and keep nothing), not

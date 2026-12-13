@@ -104,7 +104,7 @@ func (c *chat) restoreLocked(replayed []model.Item, times map[string]time.Time) 
 	for i := range replayed {
 		date(&replayed[i]) // the copy's may go by an id of Nushi's: pick takes it from here
 	}
-	items := merge(copied, replayed, c.kind.transcript)
+	items := c.mergedLocked(copied, replayed)
 	markQuiet(items)
 	var compacted, differs bool
 	for i := range items {
@@ -158,6 +158,17 @@ func (c *chat) restoreLocked(replayed []model.Item, times map[string]time.Time) 
 	c.saveCopyLocked(copied, items)
 	c.followWorkflowsLocked()
 	c.logLocked().Info("transcript restored", "copy", len(copied), "replay", len(replayed), "shown", len(items), "compacted", compacted, "differs", differs)
+}
+
+// mergedLocked is the copy and the replay merged (merge), without the
+// marks in the assistant's chat: its sessions roll under it, so where one
+// starts is no news.
+func (c *chat) mergedLocked(copied, replayed []model.Item) []model.Item {
+	items := merge(copied, replayed, c.kind.transcript)
+	if c.record.Assistant {
+		items = slices.DeleteFunc(items, mergeMark)
+	}
+	return items
 }
 
 // showLocked makes items the transcript. What stays, in the order it was,
