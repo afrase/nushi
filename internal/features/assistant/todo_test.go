@@ -81,7 +81,7 @@ func TestOpenItems(t *testing.T) {
 	if err != nil || string(p.Open) != want {
 		t.Errorf("parts' open items %q, %v", p.Open, err)
 	}
-	if !strings.Contains(string(Build(p)), "# Open items\n\n"+want) {
+	if blockOf(t, string(Build(p)), openHeading) != strings.TrimSpace(want) {
 		t.Error("AGENTS.md lacks them")
 	}
 }

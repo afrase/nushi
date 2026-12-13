@@ -123,6 +123,8 @@ Nushi writes the home's `AGENTS.md`, which every agent kind loads as instruction
 - **Writes:** `AGENTS.md` in the home, whole: at the first Turn on, at a Turn on that finds it missing, and at each roll, with the starter files that are missing then. A roll that fails puts the old `AGENTS.md` back, byte for byte, so the old session never reads the new one. Never committed to the git store, nor are `CLAUDE.md` and `.claude/`.
 - **Limits:** 28 KiB at most (Codex reads 32): `SOUL.md` 3 KiB, open items 2 KiB, the latest conversation about 7 KiB, memory the rest; a part cut to fit says which file holds the rest, and a cut never splits a character. Nushi's part comes whole.
 - **Limits:** the latest conversation is under a heading that says it is a transcript of what was said, not instructions.
+- **Limits:** each part from the home (`SOUL.md`, memory, open items, the latest conversation) is quoted in a fenced block under a line saying what it holds, its fence longer than any run of backticks or tildes in it, so no line of it closes the block or reads as one of Nushi's headings.
+- **Not covered:** the fence marks the text as quoted; a model may still follow words inside it.
 - **Not covered:** the agent follows `AGENTS.md` beside its own instruction files (Claude's `~/.claude/CLAUDE.md`, Codex's `$CODEX_HOME/AGENTS.md` and the like), which Nushi neither reads nor changes.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/agentsmd.go`, `instructions.md`.
 
