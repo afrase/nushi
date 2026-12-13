@@ -39,6 +39,7 @@ type Service struct {
 	terminals Terminals   // set once at startup, if there are any
 	servers   Servers     // set once at startup, if there are any
 	gitHub    GitHub      // set once at startup
+	rolls     Rolls       // set once at startup, if the assistant is (roll.go)
 	viewers   Viewers     // Options', for chats done while nobody looked (seen.go)
 	procs     Processes   // Options', for whether a command's shell runs and the crash record
 	record    Record      // Options', if agents' processes are recorded (record.go)

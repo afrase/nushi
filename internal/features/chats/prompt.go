@@ -78,6 +78,8 @@ func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, 
 	if n := size(m); n > model.MaxAgentMessage-64<<10 {
 		return fmt.Errorf("the message is too large to send: %d MB with its images, and the agent takes about %d MB", n>>20, model.MaxAgentMessage>>20)
 	}
+	// The assistant's chat may roll first, before its lock is taken (roll.go).
+	s.rollFirst(ctx, chatID)
 	c, err := s.unopened(chatID) // reopened below, under the lock the checks hold
 	if err != nil {
 		return err

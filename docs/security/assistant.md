@@ -52,6 +52,16 @@ The scheduler sends a schedule's text to the assistant's chat as the user, with 
 - **Not covered:** the schedule's text is whatever its file says, the agent's own words included.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0084](../adr/0084-a-code-block-runs-in-your-terminal.md)'s amendment of 2026-12-13, `internal/features/chats/scheduled.go`.
 
+### A roll
+
+A roll swaps the assistant's chat's agent session for a fresh one in the home, under the same chat. The agent starts it as it starts any session, with the home's `AGENTS.md` as its only past.
+
+- **Runs:** `session/new` in the home on the chat's agent, then the chat's mode and picks put back on it, then `session/close` of the old one; with no agent running (its session gone, its home gone), the agent is started first, as for a new chat.
+- **Writes:** the chat's record: the old session goes to `Earlier`, where Delete would find it if the chat were ever deleted.
+- **Limits:** only the assistant's chat rolls; a roll waits for a running turn or reopen and is refused while a question waits or work runs in the background, since closing the session would end it. A failed `session/new` keeps the old session, and the home's `AGENTS.md` is put back.
+- **Limits:** a prompt rolls first at once when the chat's session or home is gone, and otherwise only when the assistant says a pending roll goes first. Nothing is written in the transcript about it.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/chats/roll.go`.
+
 ### The assistant's transcript copy
 
 Nushi's copy of the assistant's chat's transcript (ADR 0047) is written whatever Keep transcripts says, and no clear removes it.

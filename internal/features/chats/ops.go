@@ -3,8 +3,8 @@ package chats
 import "fmt"
 
 // chatOp is what a chat is busy with: a turn, or one of the steps on its
-// session (a reopen, a reload, an open, a start, a fork, a move or a
-// rewind). They exclude each other: each begins only on a chat busy with
+// session (a reopen, a reload, an open, a start, a fork, a move, a
+// rewind or a roll). They exclude each other: each begins only on a chat busy with
 // none (busyLocked), but a Move whose session must be replayed hands its
 // own to the reopen that does it. The teardown flags (stopping, halting,
 // held, retiring) are another axis, and stay apart.
@@ -20,6 +20,7 @@ const (
 	opFork          // a fork put on the chat's picks (ForkAsChat)
 	opMove          // Move, until the chat runs in its new folder
 	opRewind        // Rewind, until the fork is on the chat's picks
+	opRoll          // Roll, until the fresh session is on the chat's picks
 )
 
 // busyLocked says the chat is busy with an op: a message waits, and what
@@ -73,6 +74,8 @@ func (o chatOp) doing() string {
 		return "moving"
 	case opRewind:
 		return "rewinding"
+	case opRoll:
+		return "rolling to a fresh session"
 	}
 	return "busy"
 }

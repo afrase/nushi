@@ -16,10 +16,15 @@ import (
 // starts it; its records are kept as saved unless o says.
 func newAssistant(t *testing.T, o Options) (*Service, *fakeAgent, *chat) {
 	t.Helper()
+	return newAssistantOn(t, o, &fakeAgent{})
+}
+
+// newAssistantOn is newAssistant on agent, set up as the test wants.
+func newAssistantOn(t *testing.T, o Options, agent *fakeAgent) (*Service, *fakeAgent, *chat) {
+	t.Helper()
 	if o.Sessions == nil {
 		o.Sessions = &liveSessions{}
 	}
-	agent := &fakeAgent{}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}}, o)
 	t.Cleanup(svc.Close)
 	id, err := svc.StartOn(t.Context(), "", t.TempDir(), StartOptions{Assistant: true})

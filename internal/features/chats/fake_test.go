@@ -207,6 +207,13 @@ type fakeAgent struct {
 	answers map[string]string
 	called  []any
 	callErr error
+	// numberSessions makes each session/new's id s<n>, not always s1;
+	// newErr fails session/new; closedSessions are the sessions
+	// session/close closed, in order.
+	numberSessions bool
+	newSessions    int
+	newErr         error
+	closedSessions []acp.SessionID
 	// afterCall are the updates it sends, on the call's session, just after
 	// it answers an extension of this method: claude's task updates for a
 	// stop_task, which may reach the client after its {}
@@ -367,14 +374,23 @@ func (f *fakeAgent) NewSession(ctx context.Context, req *acp.NewSessionRequest) 
 		return nil, ctx.Err()
 	}
 	f.mu.Lock()
+	if f.newErr != nil {
+		f.mu.Unlock()
+		return nil, f.newErr
+	}
 	f.mcp, f.newMeta = req.MCPServers, req.Meta
 	early := slices.Clone(f.early)
+	f.newSessions++
+	sid := acp.SessionID("s1")
+	if f.numberSessions {
+		sid = acp.SessionID(fmt.Sprintf("s%d", f.newSessions))
+	}
 	f.mu.Unlock()
 	for _, u := range early {
-		_ = f.h.SessionUpdate(ctx, &acp.SessionNotification{SessionID: "s1", Update: u})
+		_ = f.h.SessionUpdate(ctx, &acp.SessionNotification{SessionID: sid, Update: u})
 	}
 	resp := f.session
-	resp.SessionID = "s1"
+	resp.SessionID = sid
 	return &resp, nil
 }
 
@@ -601,7 +617,10 @@ func (f *fakeAgent) ForkSession(ctx context.Context, req *acp.ForkSessionRequest
 	return &acp.ForkSessionResponse{SessionID: sid, ConfigOptions: f.session.ConfigOptions, Modes: f.session.Modes}, nil
 }
 
-func (f *fakeAgent) CloseSession(context.Context, *acp.CloseSessionRequest) (*acp.CloseSessionResponse, error) {
+func (f *fakeAgent) CloseSession(_ context.Context, req *acp.CloseSessionRequest) (*acp.CloseSessionResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closedSessions = append(f.closedSessions, req.SessionID)
 	return &acp.CloseSessionResponse{}, nil
 }
 
