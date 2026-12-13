@@ -76,7 +76,7 @@ Check my mail and calendar for today. If nothing needs me, stay quiet.
 - **Questions and permissions** a run asks wait in the chat for you, as in any chat. Nushi never answers them. Its row says "Waiting for you".
 - **Notices**: a schedule the agent added, changed or removed during a turn gets a chip under that turn's reply ("Schedule added: Morning prep"). It isn't sent to the agent. An edit made while the chat is idle gets none.
 - **Keep-awake**: while a run works, Nushi keeps the computer from idle sleep, as remote access does. It lets go while the run waits for you, and after 15 minutes with no sign of life from it. Nothing wakes a sleeping computer, and closing the lid still sleeps it.
-- **Commits**: a change to the folder is committed as "Schedules changed", and the home as "Before <name>" ahead of each run.
+- **Commits**: a change to the folder is committed as "Schedules changed", and the home as "Before <name>" ahead of each run when anything changed since the last commit (git makes no empty commit, so a run with nothing new has none).
 
 ## The dream
 
@@ -86,7 +86,7 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 - **Dream now** on its Schedules row runs it at once, today's chat included. A scheduled dream takes past days only, at most 3 a turn, oldest first.
 - **Your dream rules**: the text after the file's `---` line. Ask the assistant to change how memory is tidied, and it adds a rule there. Retime it or turn it off like any schedule. With it off, Last night says "Memory is not tidied".
 - **Its mode**: the agent's mode that asks nothing (Claude's `bypassPermissions`), set on that session only. An agent whose no-ask mode Nushi doesn't know runs it in the chat's mode, and a permission it asks there is answered cancelled. The text asks it to edit only the memory files; nothing enforces it.
-- **Commits**: "Before dream" ahead of it, taking in your own edits, and "Dream YYYY-MM-DD" after it. One cut short (Turn off, a failure, the daemon ending) is committed as "Dream, interrupted", and its days are dreamed again next time.
+- **Commits**: "Before dream" ahead of it when anything changed since the last commit, taking in your own edits, and "Dream YYYY-MM-DD" after it when it changed something. One cut short (Turn off, a failure, the daemon ending) is committed as "Dream, interrupted", and its days are dreamed again next time.
 - **After it**: a dream that changed the home marks a roll, so the chat's next session reads the new memory. A prompt run due while it runs waits up to 20 minutes for it.
 - **Last night** on Today says when it last ran and what it reported, "Failed" with why, or "Stalled" after 15 minutes with no sign of life.
 
@@ -107,7 +107,7 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 
 - **`AGENTS.md`** is rebuilt for each new session and at no other time, so a running session never sees it change. It holds Nushi's instructions, then `SOUL.md`, `MEMORY.md`, the open items of `TODO.md` and the end of the conversation from `chat/`, each quoted in a fenced block under a line saying what it holds, then where things are. 28 KiB at most; a part cut to fit says which file holds the rest. Edits to it are lost: edit `SOUL.md`. **Settings › Assistant › Instructions › Show** shows Nushi's part.
 - **`chat/` day files** get each turn's messages at its end (a turn a crash cut short, at the next start), by each message's own day: a heading of the time and who wrote it (`## 09:14 User`, `## 09:15 Assistant`, or the schedule's name for its run), then the text. A tool call is one line with its title, never its input or output. Thoughts, notices, Nushi's tags and quiet runs are left out. They're never pruned.
-- **The git store** is `<data>/assistant/history.git`, outside the home, with the home as its work tree. It runs with none of your git setup (no config, hooks or signing). It keeps every version Nushi committed ("Start", "Schedules changed", "Before <name>", "Before dream", "Dream YYYY-MM-DD") and never prunes. `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed. Look at it with `git --git-dir=<data>/assistant/history.git --work-tree=<data>/assistant/home log`.
+- **The git store** is `<data>/assistant/history.git`, outside the home, with the home as its work tree. It runs with none of your git setup (no config, hooks or signing). It keeps every version Nushi committed ("Start", "Schedules changed", "Before <name>", "Before dream", "Dream YYYY-MM-DD"), each only when the home changed since the last, and never prunes. `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed. Look at it with `git --git-dir=<data>/assistant/history.git --work-tree=<data>/assistant/home log`.
 
 ## The time zone
 

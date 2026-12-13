@@ -95,7 +95,7 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Reads:** `<data>/assistant/home/schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
 - **Writes:** `<data>/assistant/slots.json` and `runs.json`, 0600 and atomically: each schedule's slot times and a hash of its file, then the last 100 runs.
 - **Writes:** a schedule's file, whole, when its row's switch is pressed (`SetScheduleOn`): only its `on` line changes, under the home's lock.
-- **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run.
+- **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run when the home changed since the last commit (no empty commits).
 - **Sends:** the schedule's text as a turn of the chat's agent, after a bare `<nushi-scheduled/>` tag, with no approval step. The agent's mode decides what it may do.
 - **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped", and Run now (`RunScheduleNow`) is refused.
 - **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
@@ -116,7 +116,7 @@ Turning the assistant on makes a folder Nushi keeps for it, which its chat works
 - **Writes:** at Turn on, the home `<data>/assistant/home` and each of its starter files that is missing, never one that is there: `SOUL.md` (the sheet's About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `CLAUDE.md` (one line, `@AGENTS.md`), `.claude/settings.json` (`{"autoMemoryEnabled": false}`, so Claude keeps no memory of its own for the home), and the empty `memory/`, `journal/`, `chat/` and `todo/`. These are the home's own files: nothing goes into any agent's own config.
 - **Writes:** for the scheduler, a schedule file in `schedules/` by its plain name, or removes one; a name with a path in it is refused.
 - **Reads:** for the scheduler, the `.md` files of `schedules/`, regular files only and at most 4 MiB each; a link that leads out of the home is refused (`os.Root`).
-- **Runs:** git on the home's store (Git store, above) for "Start" at each Turn on, "Before <name>" before each run and "Schedules changed".
+- **Runs:** git on the home's store (Git store, above) for "Start" at each Turn on, "Before <name>" before each run and "Schedules changed", each only when the home changed since the last commit.
 - **Limits:** Turn off stops a running turn and the scheduler, hides the chat and lets its agent sleep. The home, its chat and its state stay, for the next Turn on, which takes up the same chat on the same agent.
 - **Not covered:** the home's files are as private as the data folder; nothing in them is masked or encrypted.
 - **Not covered:** nothing in the app deletes the assistant's data: Turn off leaves the home, the store, the state files, the chat's record and its transcript copy in the data folder, and the agent's sessions in its own history. Uninstalling with `--zap` removes the data folder's part.
@@ -155,7 +155,7 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 - **Reads:** `schedules/dream.md`, whose text after `---` goes into the turn as the user's dream rules; with none, "(none)".
 - **Sends:** to the chat's agent, in a hidden session in the home, Nushi's fixed dream text (`internal/features/assistant/dreamtext.md`), the day files' names and the user's rules. The agent reads the files itself.
 - **Runs:** the turn in the agent's no-ask mode where Nushi knows it (Claude's), else the chat's mode, with no time limit; a permission request is answered "cancelled" and a question declined (the chats' `RunHidden`).
-- **Runs:** git on the home's store: "Before dream" ahead of each turn, taking in the user's own edits, and "Dream YYYY-MM-DD" after it; "Dream, interrupted" after a turn that failed or was stopped, or at the next start after a daemon that ended mid-dream, so what it changed is told apart from the user's edits.
+- **Runs:** git on the home's store: "Before dream" ahead of each turn when the home changed since the last commit, taking in the user's own edits, and "Dream YYYY-MM-DD" after it; "Dream, interrupted" after a turn that failed or was stopped, or at the next start after a daemon that ended mid-dream, so what it changed is told apart from the user's edits.
 - **Writes:** the agent edits the home's files as its mode allows: the text asks it to edit only `MEMORY.md`, `memory/`, `journal/` and `TODO.md`, never `chat/`, `SOUL.md`, `schedules/` or the instruction files, and to never write passwords, keys or tokens. Nothing enforces it.
 - **Writes:** `assistant.json`: the dream in progress, then how many bytes of each day file it took, which move only when its turn ends normally.
 - **Writes:** `<data>/assistant/dreams.json`, 0600 and atomically: each dream's commits, start and end, offsets and its last reply, kept for good.
