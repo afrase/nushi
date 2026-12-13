@@ -46,6 +46,13 @@ List<Chat> _chats() => [
 
 const _minute = Duration(minutes: 1);
 
+/// The iPhones phone tests run on, and the narrowest the phone serves,
+/// 375 points wide (an SE's), where the box's hint must still be whole.
+const Map<String, ({Size size, EdgeInsets insets})> _screens = {
+  ...iPhones,
+  '375': (size: Size(375, 667), insets: EdgeInsets.only(top: 20)),
+};
+
 /// [fixtureNow]'s day at [hour]:[minute], as the daemon sends a time.
 Int64 _today(int hour, int minute) => Int64(
   DateTime(
@@ -255,9 +262,9 @@ void main() {
   });
 
   testWidgets("its box's hint is the phone's short one, whole on each "
-      'iPhone', (tester) async {
-    for (final name in iPhones.keys) {
-      final (:size, :insets) = iPhones[name]!;
+      'iPhone and at 375 points', (tester) async {
+    for (final name in _screens.keys) {
+      final (:size, :insets) = _screens[name]!;
       final phone = await startPhone(
         tester,
         _fake(),
@@ -333,12 +340,12 @@ void main() {
     await endPhone(tester, phone);
   });
 
-  for (final name in iPhones.keys) {
+  for (final name in _screens.keys) {
     for (final b in renderThemes) {
       renderTest('render, the list and its chat on $name, ${b.name}', (
         tester,
       ) async {
-        final (:size, :insets) = iPhones[name]!;
+        final (:size, :insets) = _screens[name]!;
         final phone = await startPhone(
           tester,
           _fake(),
