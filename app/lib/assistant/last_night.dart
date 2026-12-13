@@ -1,4 +1,6 @@
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/dream_words.dart';
+import 'package:nushi/assistant/dreams.dart';
 import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/skeleton.dart';
@@ -62,8 +64,9 @@ ScheduleSaid? lastNightWords(List<ScheduleRow> rows, [DateTime? now]) {
 /// Today's Last night card (ADR 0168): the last dream's time and its
 /// report, the dream going now, "Stalled" or "Failed:" and its error; "Memory
 /// is not tidied" while the dream is off (with Turn on) or its file is
-/// missing or doesn't read. Skeleton lines until the daemon has listed the
-/// schedules.
+/// missing or doesn't read. From beta 2 the newest run's counts and its
+/// warnings (spec 7.6), a line each, and **See or undo in Memory**.
+/// Skeleton lines until the daemon has listed the schedules.
 PanelWidget lastNight(Daemon daemon) {
   const title = 'Last night';
   if (!daemon.schedulesListed.value) {
@@ -88,11 +91,65 @@ PanelWidget lastNight(Daemon daemon) {
   }
   if (dream == null) return const PanelWidget(title: title, rows: []);
   final report = dream.running == null ? dream.last?.report.trim() ?? '' : '';
+  // Beta 2's dream runs: the newest one's counts and warnings, and the
+  // way to its lines and Undo, once the run has ended.
+  final run = dream.running == null ? daemon.dreams.value?.last : null;
   return PanelWidget(
     title: title,
-    rows: [(null, _Line(said)), if (report.isNotEmpty) (null, _Report(report))],
+    rows: [
+      (null, _Line(said)),
+      if (run != null) ...[
+        (null, _Counts(run)),
+        for (final w in runWarnings(run))
+          (null, _Line((words: w, tone: _toneOf(w)))),
+      ],
+      if (report.isNotEmpty) (null, _Report(report)),
+      if (run != null) (null, _ToMemory(daemon: daemon)),
+    ],
   );
 }
+
+/// A run warning's ink: new rules are news, the rest want a look.
+ScheduleTone _toneOf(String warning) =>
+    warning == newRulesWords ? ScheduleTone.plain : ScheduleTone.needs;
+
+/// The run's counts: "2 added, 1 removed", "Nothing changed", and
+/// "undone" once Undo stepped it back.
+class _Counts extends StatelessWidget {
+  const new(this.run);
+
+  final DreamRow run;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final words = [
+      capitalFirst(dreamCounts(run)),
+      if (run.undone != null) 'undone',
+    ].join(', ');
+    return Text(words, style: theme.ui(theme.t.textSecondary));
+  }
+}
+
+/// **See or undo in Memory**: the Memory page, with the run's lines and
+/// Undo.
+class _ToMemory extends StatelessWidget {
+  const new({required this.daemon});
+
+  final Daemon daemon;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: LinkText(
+      seeInMemory,
+      onTap: () => daemon.go(const AssistantPlace(AssistantPage.memory)),
+    ),
+  );
+}
+
+/// Last night's link to the Memory page.
+const seeInMemory = 'See or undo in Memory';
 
 /// "Memory is not tidied" and Turn on, for a dream that's off.
 class _TurnOn extends StatelessWidget {

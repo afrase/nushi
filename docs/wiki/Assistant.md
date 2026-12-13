@@ -96,6 +96,8 @@ The **Memory** page shows what the assistant keeps and what the last dream chang
 - **Dream now** runs the dream at once; its lines show as placeholders until it ends.
 - The card warns when a dream removed more than a quarter of memory's lines, when it was the first with new dream rules, when the last dream failed or stalled, and when `schedules/dream.md` is off (**Turn on**), missing or can't be read (**Restore** brings back its last good version).
 
+On **Today**, **Last night** shows the same counts and warnings, with **See or undo in Memory**.
+
 In a narrow window the files are a menu over the card.
 
 ## Offers
