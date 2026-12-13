@@ -205,44 +205,6 @@ func outcome(end model.ScheduledEnd, ok bool) (model.RunOutcome, string) {
 	return model.OutcomeFailed, "it never started"
 }
 
-// Follow follows the assistant's chat: a scheduled prompt starting its
-// turn, and each sign of life of a run.
-func (s *Service) Follow(e model.Event) {
-	if e.ChatID == "" {
-		return
-	}
-	if chatID, ok := s.home.Active(); !ok || e.ChatID != chatID {
-		return
-	}
-	now := s.now()
-	changed := false
-	s.mu.Lock()
-	for _, r := range s.live {
-		r.last = now
-	}
-	if it := e.Item; it != nil && it.Scheduled != "" && !e.Append {
-		if r := s.queuedLocked(it.Scheduled); r != nil {
-			r.rec.Started, changed = now, true
-		}
-	}
-	s.mu.Unlock()
-	if changed {
-		s.changed()
-	}
-}
-
-// queuedLocked is the oldest prompt run of the schedule named name that
-// hasn't started its turn.
-func (s *Service) queuedLocked(name string) *run {
-	var first *run
-	for _, r := range s.live {
-		if r.rec.Name == name && r.rec.Started.IsZero() && (first == nil || r.rec.Due.Before(first.rec.Due)) {
-			first = r
-		}
-	}
-	return first
-}
-
 // liveLocked says a run of file hasn't ended.
 func (s *Service) liveLocked(file string) bool {
 	for _, r := range s.live {

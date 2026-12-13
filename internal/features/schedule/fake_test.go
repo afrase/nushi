@@ -174,6 +174,12 @@ func (c *fakeChat) sent() []*prompt {
 	return append([]*prompt(nil), c.prompts...)
 }
 
+func (c *fakeChat) noticed() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]string(nil), c.notices...)
+}
+
 func (c *fakeChat) setResting(on bool, refuse error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -289,6 +295,15 @@ func (r *rig) outcomes() []string {
 func (r *rig) started(i int) {
 	p := r.chat.sent()[i]
 	r.s.Follow(model.Event{ChatID: p.chatID, Item: &model.Item{ID: "u" + p.name, Kind: model.UserMessage, Scheduled: p.name}})
+}
+
+// working is a turn of the chat starting; done its end.
+func (r *rig) working() {
+	r.s.Follow(model.Event{ChatID: "c_test", Status: &model.Status{Busy: true, Started: r.clock.Now()}})
+}
+
+func (r *rig) done() {
+	r.s.Follow(model.Event{ChatID: "c_test", Status: &model.Status{Ended: model.TurnDone}})
 }
 
 func (r *rig) published() int {

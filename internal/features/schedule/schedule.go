@@ -110,6 +110,10 @@ type Service struct {
 	// refused is the slot each schedule last had refused by a restart,
 	// so a restart that waits logs it once.
 	refused map[string]time.Time
+	// busy says a turn of the chat runs; notices are the changes ticks
+	// found during it, for its end.
+	busy    bool
+	notices []string
 	// claims are the slots found on time that wait to fire, by file.
 	claims map[string]claim
 	prev   tickMark
@@ -190,7 +194,7 @@ func (s *Service) turnOn(fresh bool) error {
 // TurnedOff stops the ticks once the assistant is turned off.
 func (s *Service) TurnedOff() {
 	s.mu.Lock()
-	s.on = false
+	s.on, s.notices = false, nil
 	clear(s.claims)
 	s.mu.Unlock()
 }
@@ -230,7 +234,7 @@ func (s *Service) Step(ctx context.Context) {
 	now := s.now()
 	s.observe(now)
 	s.clampHandled(now)
-	s.read(ctx, now)
+	s.keepNotices(s.read(ctx, now))
 	s.prompts(ctx, now)
 	s.mu.Lock()
 	s.state.LastTick = now
