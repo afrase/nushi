@@ -17,12 +17,15 @@ import (
 // and the Jira issue or GitHub pull request or issue it's on, which it
 // remembers. Check, when given, looks at the new worktree before the
 // agent starts there: an error drops the worktree and is StartOn's.
+// Assistant makes it the assistant's one chat (ADR 0168), in folder, its
+// home: one never archived, moved, forked, rewound or deleted.
 type StartOptions struct {
 	Worktree     bool
 	Branch, From string
 	Issue        *model.ChatIssue
 	GitHub       *model.ChatGitHub
 	Check        func(folder string) error
+	Assistant    bool
 }
 
 // ErrStart is a new chat whose agent didn't start: "couldn't start Codex:
@@ -71,7 +74,7 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 		return "", err
 	}
 	c.mu.Lock()
-	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub}
+	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant}
 	s.useLocked(c, o)
 	c.beginOpLocked(opStart) // until reapply: no prompt before its picks are on it
 	c.mu.Unlock()

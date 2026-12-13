@@ -36,6 +36,9 @@ func Forkable(it model.Item) bool {
 // marked as a fork. With at, one of the agent's messages (Forkable), the
 // conversation up to it, it included; else all that has finished.
 func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, error) {
+	if err := s.notAssistant(chatID); err != nil {
+		return "", err
+	}
 	p, err := s.awakeChat(ctx, chatID)
 	if err != nil {
 		return "", err

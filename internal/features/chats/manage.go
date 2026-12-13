@@ -76,6 +76,10 @@ func (s *Service) Archive(chatID string, archived bool) error {
 		return err
 	}
 	c.mu.Lock()
+	if archived && c.record.Assistant {
+		c.mu.Unlock()
+		return ErrAssistant
+	}
 	if archived {
 		c.yieldAheadLocked()
 	}

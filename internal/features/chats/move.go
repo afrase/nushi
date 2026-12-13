@@ -42,6 +42,8 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 	// the moved session is reopened, which replays it.
 	replay := !fresh && c.agent == nil && !c.outlived
 	switch {
+	case c.record.Assistant: // its folder is its home, for good
+		err = ErrAssistant
 	case c.closedLocked() != nil:
 		err = c.closedLocked()
 	default: // moving stops the agent, and with it what it runs or asks

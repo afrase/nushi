@@ -56,6 +56,9 @@ type WorktreeOptions struct {
 // agent to learn whether it can delete its history (probeDeletes). A plan
 // that says the history stays is remembered for the chat's Delete.
 func (s *Service) PlanDelete(ctx context.Context, chatID string) (DeletePlan, error) {
+	if err := s.notAssistant(chatID); err != nil {
+		return DeletePlan{}, err
+	}
 	c, err := s.listed(chatID)
 	if err != nil {
 		return DeletePlan{}, err
@@ -156,6 +159,9 @@ func (s *Service) startDeleter(ctx context.Context, c *chat) (Agent, bool, error
 //
 //nolint:contextcheck // a deletion shouldn't stop halfway because the app went away
 func (s *Service) Delete(ctx context.Context, chatID string, opts DeleteOptions) error {
+	if err := s.notAssistant(chatID); err != nil {
+		return err
+	}
 	c, err := s.listed(chatID)
 	if err != nil {
 		return err
