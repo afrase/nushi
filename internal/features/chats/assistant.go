@@ -13,7 +13,8 @@ import (
 // end it, take it out of its home or split it is refused.
 
 // ErrAssistant refuses Archive, Move, Fork, Rewind and Delete for the
-// assistant's chat. A Stop works as in any chat.
+// assistant's chat, and keeping one of its side chats as a chat of its
+// own. A Stop works as in any chat.
 var ErrAssistant = errors.New("the assistant's chat can't be archived, moved, forked, rewound or deleted")
 
 // notAssistant refuses chat id with ErrAssistant when it is the

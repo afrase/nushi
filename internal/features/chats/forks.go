@@ -232,6 +232,10 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 	base := slices.Clone(side.base)
 	side.mu.Unlock()
 	switch {
+	case of.Assistant && !archive:
+		// A chat of its own would be the fork of the assistant's chat that
+		// ForkAsChat refuses; closing it keeps it archived (ADR 0168).
+		return "", ErrAssistant
 	case !canLoad:
 		return "", errors.New("the agent can't reopen sessions, so the side chat can't be kept")
 	case working != nil && !archive:

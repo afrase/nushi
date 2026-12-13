@@ -108,3 +108,24 @@ func TestANoticeFromOutsideTheChat(t *testing.T) {
 		t.Error("a notice went to no chat")
 	}
 }
+
+// A side chat of the assistant's chat isn't kept as a chat of its own: it
+// would be a listed fork of the assistant's whole conversation, the fork
+// ForkAsChat refuses. Its x still keeps it archived.
+func TestTheAssistantsSideChatIsNotKept(t *testing.T) {
+	svc, _, a := newAssistantOn(t, Options{}, &fakeAgent{numberSessions: true})
+	testcheck.NoErr(t, svc.Prompt(t.Context(), a.id, model.Message{Text: "hello"}, SendIdle))
+	idle(t, a)
+	side, err := svc.Fork(t.Context(), a.id)
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), side, model.Message{Text: "aside"}, SendIdle))
+	idle(t, svc.opened(side))
+	if _, err := svc.KeepSide(t.Context(), side); !errors.Is(err, ErrAssistant) {
+		t.Fatalf("KeepSide: %v, want ErrAssistant", err)
+	}
+	kept, err := svc.ArchiveSide(t.Context(), side)
+	testcheck.NoErr(t, err)
+	if r := record(t, svc, kept); !r.Archived || r.Assistant || r.SideOf == nil || r.SideOf.Chat != a.id {
+		t.Errorf("the archived side chat: %+v", r)
+	}
+}
