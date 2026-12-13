@@ -516,7 +516,10 @@ class _Row extends StatelessWidget {
             if (failed)
               Text(server.detail, style: theme.ui(t.crashed, size: 11.5)),
             if (unchecked)
-              Text(server.detail, style: theme.ui(t.textMuted, size: 11.5)),
+              Text(
+                list.detailIn(server),
+                style: theme.ui(t.textMuted, size: 11.5),
+              ),
             if (hidden.isNotEmpty)
               Text(hidden, style: theme.code(t.textMuted, size: 11)),
           ])

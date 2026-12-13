@@ -93,4 +93,14 @@ extension McpHome on McpServers {
 
   /// [s]'s state as a pill's tone, as [toneOf] but done for [ready].
   NoteTone toneIn(McpServer s) => ready(s) ? NoteTone.done : toneOf(s);
+
+  /// Why [s] wasn't checked, in the home's words where the agent left it
+  /// unchecked for want of trust: its own words send the user to run it
+  /// in the home, which writes trust into its own config (~/.claude.json),
+  /// and the assistant's chat loads it all the same.
+  String detailIn(McpServer s) =>
+      inHome && s.state == 'unknown' && s.detail.toLowerCase().contains('trust')
+      ? '${agentTitle(agent)} checks your servers only in a folder trusted '
+            'from a terminal. The assistant’s chat still loads them.'
+      : s.detail;
 }

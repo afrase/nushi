@@ -131,6 +131,41 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("one of yours Claude didn't check for want of trust says the "
+      "chat loads it, never to run Claude in the home; elsewhere Claude's "
+      'words stay', (tester) async {
+    const words = 'Not checked (folder not trusted; run `claude` here)';
+    final mail = mailServer(state: 'unknown')..detail = words;
+    final d = await _page(
+      tester,
+      assistantWithMcp(servers: [mail, calendarServer()]),
+    );
+    const line =
+        'Claude checks your servers only in a folder trusted from a '
+        'terminal. The assistant’s chat still loads them.';
+    expect(
+      McpServers.of(d, assistantHome, agent: 'claude').detailIn(mail),
+      line,
+    );
+    expect(McpServers.of(d, _elsewhere, agent: 'claude').detailIn(mail), words);
+    for (final width in [1700.0, 720.0]) {
+      viewport(tester, Size(width, 900));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: _rowOf('mail'), matching: find.text(line)),
+        findsOne,
+      );
+      expect(find.textContaining('run `claude`'), findsNothing);
+      expectTextInside(tester, width);
+      await render(
+        tester,
+        find.byType(MaterialApp),
+        'assistant_mcp_unchecked_${width.toInt()}',
+      );
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('the form in the home: This assistant only first and picked, '
       'Yours, no Local; it adds to the home', (tester) async {
     final fake = assistantWithMcp();
