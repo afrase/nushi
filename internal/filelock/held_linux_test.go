@@ -1,10 +1,14 @@
 package filelock
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -59,5 +63,55 @@ func fcntlLock(t *testing.T, path string, cmd int) {
 	lk := unix.Flock_t{Type: unix.F_WRLCK}
 	if err := unix.FcntlFlock(f.Fd(), cmd, &lk); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Held sees a lock held throughout while other locks are taken and let go
+// quickly beside it, the list longer than a page: then a read of
+// /proc/locks loses the lines at its page edges that a lock let go moved
+// across them (issue 166). Bounded to a second of looking.
+func TestHeldUnderChurn(t *testing.T) {
+	dir := t.TempDir()
+	lockFile := func(name string) *os.File {
+		t.Helper()
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Close() })
+		return f
+	}
+	var targets []string
+	for i := range 160 { // about 9 KB of /proc/locks
+		f := lockFile(fmt.Sprintf("held-%d", i))
+		if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
+			t.Fatal(err)
+		}
+		if i%10 == 0 {
+			targets = append(targets, f.Name())
+		}
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	var wg sync.WaitGroup
+	t.Cleanup(func() { stop(); wg.Wait() }) // before the files close
+	for w := range 3 {
+		fd := lockFile(fmt.Sprintf("churn-%d", w)).Fd()
+		wg.Go(func() {
+			for ctx.Err() == nil {
+				_ = unix.Flock(int(fd), unix.LOCK_EX)
+				_ = unix.Flock(int(fd), unix.LOCK_UN)
+				lk := unix.Flock_t{Type: unix.F_WRLCK}
+				_ = unix.FcntlFlock(fd, unix.F_SETLK, &lk)
+				lk.Type = unix.F_UNLCK
+				_ = unix.FcntlFlock(fd, unix.F_SETLK, &lk)
+			}
+		})
+	}
+	for end := time.Now().Add(time.Second); time.Now().Before(end); {
+		for _, path := range targets {
+			if !Held(path) {
+				t.Fatalf("%s, held throughout, wasn't seen", filepath.Base(path))
+			}
+		}
 	}
 }

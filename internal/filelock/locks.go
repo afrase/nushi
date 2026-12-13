@@ -2,8 +2,84 @@ package filelock
 
 import (
 	"bytes"
+	"errors"
+	"io"
+	"slices"
 	"strconv"
 )
+
+// How the list is read (listed): each read(2) asks for more than a
+// kernel page, so the kernel's page decides where a read ends; the first
+// read of every other pass asks for less, so that pass's page edges fall
+// elsewhere; and a list that never settles is read at most maxReads
+// times.
+const (
+	readSize  = 64 << 10
+	shiftSize = 2 << 10
+	maxReads  = 8
+)
+
+// listed reads the lock list open gives, as /proc/locks, and says whether
+// on finds the lock looked for in it.
+//
+// The kernel hands the list out a page at most per read(2) (fs/seq_file.c),
+// each page one look at the list, and the next read starts at the next
+// line's place on the list as it is then. So a lock let go between two
+// reads moves every line after it up one, and the line that crosses the
+// page's edge is in neither read (one taken repeats one): a lock held
+// throughout can be missing from a whole read. Under the nightly stress
+// run's lock churn a Codex lock held by the test itself was missing so
+// (issue 166); os.ReadFile made it likelier, its first reads 512 bytes.
+//
+// So a lock found in any read counts (it was held when that page was
+// read), and one missing is believed once two reads in a row match byte
+// for byte, the second's page edges about shiftSize from the first's:
+// then the list didn't change under them, or both lost it at different
+// edges and still came out the same. A list that never settles gives
+// what maxReads reads found.
+func listed(open func() (io.ReadCloser, error), on func([]lock) bool) bool {
+	var last []byte
+	for i := range maxReads {
+		first := readSize
+		if i%2 == 1 {
+			first = shiftSize
+		}
+		b, err := readList(open, first)
+		if err != nil {
+			return false
+		}
+		if on(parseLocks(b)) {
+			return true
+		}
+		if i > 0 && bytes.Equal(b, last) {
+			return false
+		}
+		last = b
+	}
+	return false
+}
+
+// readList reads the whole list once, asking for first bytes, then
+// readSize at a time.
+func readList(open func() (io.ReadCloser, error), first int) ([]byte, error) {
+	r, err := open()
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close() //nolint:errcheck // read-only
+	var b []byte
+	for n := first; ; n = readSize {
+		b = slices.Grow(b, n)
+		got, err := r.Read(b[len(b) : len(b)+n])
+		b = b[:len(b)+got]
+		if errors.Is(err, io.EOF) || err == nil && got == 0 {
+			return b, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+}
 
 // lock is a lock /proc/locks lists as held (proc_locks(5)): the pid of the
 // process that took it (-1 for an open file description's, which names

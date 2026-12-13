@@ -1,8 +1,12 @@
 package filelock
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -55,4 +59,148 @@ func TestOnFile(t *testing.T) {
 			t.Errorf("%s: onFile = %v, want %v", c.name, got, c.want)
 		}
 	}
+}
+
+// kernel plays /proc/locks as Linux serves it (fs/seq_file.c's
+// seq_read_iter): a read(2) first hands out what the last one left, then,
+// with room left, takes lines from its place on the list as the list is
+// then, until the read is full or a page is (a line that won't fit waits
+// for the next read), and keeps what the read had no room for. churn
+// changes the list before each read, told whether it's an open's first.
+type kernel struct {
+	list  []string
+	churn func(k *kernel, first bool)
+	opens int
+}
+
+const page = 4096
+
+func (k *kernel) open() (io.ReadCloser, error) {
+	k.opens++
+	return &procLocks{k: k}, nil
+}
+
+type procLocks struct {
+	k     *kernel
+	place int
+	left  []byte
+	reads int
+}
+
+func (r *procLocks) Read(p []byte) (int, error) {
+	if r.k.churn != nil {
+		r.k.churn(r.k, r.reads == 0)
+	}
+	r.reads++
+	n := copy(p, r.left)
+	r.left = r.left[n:]
+	if len(r.left) > 0 || n == len(p) {
+		return n, nil
+	}
+	var buf []byte
+	for r.place < len(r.k.list) {
+		line := fmt.Sprintf("%d: %s\n", r.place+1, r.k.list[r.place])
+		if len(buf) > 0 && len(buf)+len(line) > page {
+			break
+		}
+		buf = append(buf, line...)
+		r.place++
+		if len(buf) >= len(p)-n {
+			break
+		}
+	}
+	if n == 0 && len(buf) == 0 {
+		return 0, io.EOF
+	}
+	m := copy(p[n:], buf)
+	r.left = buf[m:]
+	return n + m, nil
+}
+
+func (*procLocks) Close() error { return nil }
+
+// flockLine is a FLOCK line of /proc/locks without its number.
+func flockLine(pid int, inode uint64) string {
+	return fmt.Sprintf("FLOCK  ADVISORY  WRITE %d 00:1f:%d 0 EOF", pid, inode)
+}
+
+// manyLocks is a list of 150 locks, about 8 KB, none on inode 7.
+func manyLocks() []string {
+	var out []string
+	for i := range 150 {
+		out = append(out, flockLine(2000+i, uint64(5000+i)))
+	}
+	return out
+}
+
+// onSeven finds a lock on inode 7 of device 00:1f.
+func onSeven(locks []lock) bool { return onFile(locks, 0, 0x1f, 7, func(int) bool { return false }) }
+
+// A lock held throughout is found though a lock let go between two reads
+// drops it from every read whose page ends where the first pass's do (as
+// a process taking and letting go one lock in a loop can): a second pass
+// with its page edges elsewhere finds it. Issue 166.
+func TestListedAcrossAPageEdge(t *testing.T) {
+	churner := flockLine(1500, 9000)
+	list := append([]string{churner}, manyLocks()...)
+	edge, size := 0, 0 // the first line the first page has no room for
+	for i, l := range list {
+		size += len(fmt.Sprintf("%d: %s\n", i+1, l))
+		if size > page {
+			edge = i
+			break
+		}
+	}
+	list = slices.Insert(list, edge, flockLine(1999, 7))
+	k := &kernel{list: list, churn: func(k *kernel, first bool) {
+		has := k.list[0] == churner
+		switch {
+		case first && !has:
+			k.list = slices.Insert(k.list, 0, churner) // taken again
+		case !first && has:
+			k.list = k.list[1:] // let go
+		}
+	}}
+
+	b, err := readList(k.open, readSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if onSeven(parseLocks(b)) {
+		t.Fatal("one read found it: the fake kernel doesn't drop the line at the page's edge")
+	}
+	if !listed(k.open, onSeven) {
+		t.Error("a lock held throughout wasn't found")
+	}
+}
+
+func TestListed(t *testing.T) {
+	held := append(manyLocks(), flockLine(1999, 7))
+	t.Run("held, a quiet list", func(t *testing.T) {
+		k := &kernel{list: held}
+		if !listed(k.open, onSeven) || k.opens != 1 {
+			t.Errorf("listed after %d reads: want held after 1", k.opens)
+		}
+	})
+	t.Run("not held, a quiet list", func(t *testing.T) {
+		k := &kernel{list: manyLocks()}
+		if listed(k.open, onSeven) || k.opens != 2 {
+			t.Errorf("listed after %d reads: want not held after 2 that match", k.opens)
+		}
+	})
+	t.Run("not held, a list that never settles", func(t *testing.T) {
+		k := &kernel{list: manyLocks(), churn: func(k *kernel, first bool) {
+			if first {
+				k.list = append(k.list, flockLine(3000+len(k.list), 4))
+			}
+		}}
+		if listed(k.open, onSeven) || k.opens != maxReads {
+			t.Errorf("listed after %d reads: want not held after %d", k.opens, maxReads)
+		}
+	})
+	t.Run("no list", func(t *testing.T) {
+		if listed(func() (io.ReadCloser, error) { return nil, errors.New("no /proc") }, onSeven) {
+			t.Error("held without a list")
+		}
+	})
 }

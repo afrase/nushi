@@ -1,6 +1,7 @@
 package filelock
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -28,15 +29,16 @@ func held(f *os.File) bool {
 	if !ok {
 		return false
 	}
-	b, err := os.ReadFile("/proc/locks")
-	if err != nil {
-		return false
-	}
 	dev := uint64(st.Dev) //nolint:unconvert // Dev's type differs by architecture
-	return onFile(parseLocks(b), unix.Major(dev), unix.Minor(dev), st.Ino, func(pid int) bool {
-		return hasOpen(pid, fi)
+	return listed(openProcLocks, func(locks []lock) bool {
+		return onFile(locks, unix.Major(dev), unix.Minor(dev), st.Ino, func(pid int) bool {
+			return hasOpen(pid, fi)
+		})
 	})
 }
+
+// openProcLocks opens the kernel's list of every lock held.
+func openProcLocks() (io.ReadCloser, error) { return os.Open("/proc/locks") }
 
 // hasOpen says process pid has fi's file open, by its descriptors' links in
 // /proc, each stat'd: the device and inode stat gives, whatever the path.
