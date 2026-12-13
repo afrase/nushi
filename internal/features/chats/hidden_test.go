@@ -26,16 +26,38 @@ const hiddenSession = `{"sessionId":"s1",
 var dreamUpdates = []acp.SessionUpdate{chunk("m1", "Reading the day."), {SessionUpdate: "tool_call", ToolCall: &acp.ToolCall{ToolCallID: "t1", Title: "Read notes"}},
 	chunk("m2", "Dreamed: two notes kept.")}
 
-// hiddenChat is a chat of h's in a folder of its own, its agent numbering
-// its sessions (the chat's is s1) and deleting them.
+// hiddenChat is the assistant's chat, of h's, in a folder of its own, its
+// agent numbering its sessions (the chat's is s1) and deleting them.
 func hiddenChat(t *testing.T, h Harness) (*Service, *fakeAgent, *chat, *memModes) {
 	t.Helper()
 	agent := &fakeAgent{numberSessions: true, deletes: true, updates: dreamUpdates}
 	testcheck.NoErr(t, json.Unmarshal([]byte(hiddenSession), &agent.session))
 	modes := &memModes{}
-	svc := newService(t, []Kind{{Harness: h, Launch: agent.launch}}, Options{Remembered: modes})
+	svc := newService(t, []Kind{{Harness: h, Launch: agent.launch}}, Options{Remembered: modes, Sessions: &liveSessions{}})
 	t.Cleanup(svc.Close)
-	return svc, agent, startChat(t, svc, t.TempDir()), modes
+	id, err := svc.StartOn(t.Context(), "", t.TempDir(), StartOptions{Assistant: true})
+	testcheck.NoErr(t, err)
+	c := svc.opened(id)
+	return svc, agent, c, modes
+}
+
+// A project chat runs no hidden turn: it opens no session and sends
+// nothing, the chat left as it was.
+func TestRunHiddenIsRefusedOutsideTheAssistantsChat(t *testing.T) {
+	svc, agent, _, _ := hiddenChat(t, claudeLike)
+	c := startChat(t, svc, t.TempDir())
+	_, err := svc.RunHidden(t.Context(), c.id, "Dream.", nil)
+	if !errors.Is(err, ErrNotAssistant) {
+		t.Errorf("RunHidden = %v", err)
+	}
+	if _, err := svc.RunHidden(t.Context(), "no-such-chat", "Dream.", nil); err == nil || errors.Is(err, ErrNotAssistant) {
+		t.Errorf("an unknown chat: %v", err)
+	}
+	agent.mu.Lock()
+	defer agent.mu.Unlock()
+	if agent.newSessions != 2 || len(agent.prompts) != 0 {
+		t.Errorf("%d sessions made, prompts %v", agent.newSessions, agent.prompts)
+	}
 }
 
 // claudeLike is Claude's harness, its no-ask mode included, deleting a

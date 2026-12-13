@@ -27,10 +27,15 @@ import (
 // amendment). A permission the agent asks anyway is cancelled and a
 // question declined: nobody sees the session to answer. updated is told
 // of each of the session's updates, with no lock held. ctx ends it, the
-// turn cancelled; a turn that ends other than as done is an error.
+// turn cancelled; a turn that ends other than as done is an error. Only
+// the assistant's chat runs one (ErrNotAssistant): a turn in the no-ask
+// mode that nobody sees is the dream's, never a project chat's.
 func (s *Service) RunHidden(ctx context.Context, chatID, text string, updated func()) (string, error) {
 	if s.resting.Load() {
 		return "", ErrRestarting
+	}
+	if err := s.onlyAssistant(chatID); err != nil {
+		return "", err
 	}
 	c, err := s.awakeChat(ctx, chatID)
 	if err != nil {

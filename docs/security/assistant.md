@@ -70,6 +70,7 @@ The assistant's dream runs as a turn of Nushi's own in a new session of the chat
 - **Runs:** the hidden session in the agent's no-ask mode (Claude's `bypassPermissions`), or the chat's mode for an agent with none, with the chat's picks: set on that session only, never remembered as the agent's.
 - **Sends:** the dream's text as the session's one prompt.
 - **Writes:** the chat's record: the session under `Throwaway` from when it is made until the agent deletes it, so a crash leaves it for the next open to delete.
+- **Limits:** only a chat whose record is the assistant's runs one; any other is refused before a session is made, so no project chat gets a turn in the no-ask mode nobody watches. Nothing in the API asks for one: the dream is its only caller.
 - **Limits:** a permission the agent asks anyway is answered cancelled, and a question is declined.
 - **Limits:** no time cut; the caller's context ends it, cancelling the turn. Refused once the daemon rests for a restart, which waits for one that runs.
 - **Limits:** the session is deleted when its turn ends, as a side chat's is.

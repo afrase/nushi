@@ -33,6 +33,26 @@ func (s *Service) notAssistant(id string) error {
 	return nil
 }
 
+// ErrNotAssistant refuses a hidden turn (RunHidden) in a chat that isn't
+// the assistant's.
+var ErrNotAssistant = errors.New("only the assistant's chat runs a hidden turn")
+
+// onlyAssistant refuses chat id with ErrNotAssistant unless it is the
+// assistant's, without reopening it; as notAssistant's, the answer holds
+// after the lock is let go.
+func (s *Service) onlyAssistant(id string) error {
+	c, err := s.find(id)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.record.Assistant {
+		return ErrNotAssistant
+	}
+	return nil
+}
+
 // ShowAssistant says whether the assistant is on (ADR 0168): while it is
 // off (shown false, as at the service's start), every list of chats the
 // daemon serves leaves the assistant's chat out: ListChats and its
