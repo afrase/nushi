@@ -24,6 +24,7 @@ import 'package:nushi/transcript/findings_card.dart';
 import 'package:nushi/transcript/history_mark.dart';
 import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/message_pins.dart';
+import 'package:nushi/transcript/missed_run.dart';
 import 'package:nushi/transcript/offers.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/questions/question_card.dart';
@@ -157,6 +158,10 @@ class ItemView extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: NotePill(item.text, icon: Icons.schedule, tip: item.text),
         );
+      // A schedule's run that was missed, offered (ADR 0168): its chip
+      // and Run now.
+      case ItemKind.ITEM_KIND_NOTICE when item.status == 'missed_run':
+        return MissedRunOffer(item, chat, daemon);
       case ItemKind.ITEM_KIND_NOTICE
           when item.status == 'compacted' || item.status == 'history_differs':
         return HistoryMark(item, agent: chat.agentName);
