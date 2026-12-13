@@ -105,9 +105,12 @@ func readJSON(path string, v any) (fresh bool, err error) {
 	return true, nil
 }
 
-// persist writes slots.json and runs.json as memory holds them now,
+// persist writes runs.json and slots.json as memory holds them now,
 // each when it changed since the last write. save keeps the writes in
-// the order of their copies.
+// the order of their copies. runs.json goes first: a crash between the
+// two then leaves a run's row with its slot not yet handled, which the
+// next start sorts out (recoverLocked, dealtLocked), never a slot
+// handled with no row, which would be lost with no trace.
 func (s *Service) persist() {
 	s.save.Lock()
 	defer s.save.Unlock()
@@ -115,8 +118,8 @@ func (s *Service) persist() {
 	st := slotsFile{LastTick: s.state.LastTick, Schedules: maps.Clone(s.state.Schedules)}
 	runs := s.runRowsLocked()
 	s.mu.Unlock()
-	s.write(slotsName, st, &s.saved.slots)
 	s.write(runsName, runs, &s.saved.runs)
+	s.write(slotsName, st, &s.saved.slots)
 }
 
 // write writes v as name, atomically, unless last says it is there
