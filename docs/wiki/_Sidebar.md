@@ -8,3 +8,4 @@
 - [Jira](Jira)
 - [Phone](Phone)
 - [Skills and MCP servers](Skills-and-MCP-servers)
+- [Assistant](Assistant)
