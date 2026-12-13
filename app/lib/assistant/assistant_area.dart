@@ -72,7 +72,7 @@ class _AssistantAreaState extends State<AssistantArea> {
           AssistantPage.memory => AssistantMemory(daemon: daemon, chat: chat),
         },
         column: switch (page) {
-          AssistantPage.today => TodayColumn(daemon: daemon),
+          AssistantPage.today => TodayColumn(daemon: daemon, chat: chat),
           AssistantPage.schedules || AssistantPage.memory => null,
         },
       ),
