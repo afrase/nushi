@@ -44,7 +44,7 @@ func (s *Service) find(id string) (*chat, error) {
 	// copies store may be busy with another chat's long copy, and every
 	// call of the service would wait. The record is read under it, so a
 	// chat deleted meanwhile is no chat rather than one brought back.
-	copied := s.copies != nil && s.copiesOn() && s.copies.Has(id)
+	has := s.copies != nil && s.copies.Has(id)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c := s.chats[id]; c != nil { // found by another lookup meanwhile
@@ -54,6 +54,10 @@ func (s *Service) find(id string) (*chat, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The assistant's copy is kept with Keep transcripts off too
+	// (writesCopyLocked), so its chat stays asleep on it as any chat
+	// does with copies on.
+	copied := has && (s.copiesOn() || sess.Assistant)
 	c = s.newChat(k)
 	c.id, c.sid, c.record, c.issue = id, sess.SessionID, sess, sess.Issue
 	c.ultracode.Store(sess.Ultracode)

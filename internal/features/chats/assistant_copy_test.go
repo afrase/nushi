@@ -48,3 +48,37 @@ func TestTheAssistantsCopyIsAlwaysKept(t *testing.T) {
 		t.Error("the clean-up by age took the assistant's copy")
 	}
 }
+
+// With Keep transcripts off, the assistant's chat last used long before
+// the daemon started stays asleep when shown, on its copy, as any chat
+// does with copies on: no agent starts until a message.
+func TestTheAssistantsChatStaysAsleepWithoutCopies(t *testing.T) {
+	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
+	testcheck.NoErr(t, err)
+	off := func() bool { return false }
+	sessions := &memSessions{}
+	agent := &fakeAgent{}
+	o := Options{Sessions: sessions, Scratch: t.TempDir(), Copies: store, CopiesOn: off}
+	kinds := []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch}}
+	svc := newService(t, kinds, o)
+	id, err := svc.StartOn(t.Context(), "", t.TempDir(), StartOptions{Assistant: true})
+	testcheck.NoErr(t, err)
+	turn(t, svc, svc.opened(id), "one")
+	svc.Close()
+
+	svc = newService(t, kinds, o)
+	t.Cleanup(svc.Close)
+	svc.ShowAssistant(true)
+	rec := sessions.saved[len(sessions.saved)-1]
+	rec.Updated = svc.begun.Add(-2 * time.Hour)
+	sessions.stored = []model.ChatRecord{rec}
+	before, _, _ := agent.count()
+	shows(t, svc, id)
+	c := svc.opened(id)
+	if launches, _, _ := agent.count(); launches != before || c.agent != nil {
+		t.Fatalf("shown, %d launches", launches-before)
+	}
+	if st := statusOf(t, svc, id); !st.Asleep {
+		t.Fatalf("status %+v", st)
+	}
+}
