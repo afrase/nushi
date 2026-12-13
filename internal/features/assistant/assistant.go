@@ -42,11 +42,14 @@ type Service struct {
 	setMu  sync.Mutex // one Turn on or off at a time
 	homeMu sync.Mutex // the home lock: its files and the git store
 	saveMu sync.Mutex // writing assistant.json (state.go's update)
-	mu     sync.Mutex // st, problem, slots
+	mu     sync.Mutex // st, problem, offersProblem, slots
 	st     state
 	// problem is why the last Turn on failed, in plain words.
 	problem string
-	slots   Slots
+	// offersProblem is why options.json didn't read at the last check
+	// (offers.go); "" when it read.
+	offersProblem string
+	slots         Slots
 	// history is the git store, once opened (under homeMu).
 	history History
 
@@ -160,7 +163,8 @@ func (s *Service) Check(ctx context.Context) {
 func (s *Service) State() model.Assistant {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	a := model.Assistant{On: s.st.On, ChatID: s.st.Chat, Agent: s.st.Agent, Problem: s.problem}
+	a := model.Assistant{On: s.st.On, ChatID: s.st.Chat, Agent: s.st.Agent, Problem: s.problem,
+		OffersOff: !offersOn(s.st), OffersProblem: s.offersProblem}
 	if s.st.On || s.st.Chat != "" {
 		a.Home = s.homePath()
 	}

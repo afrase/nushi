@@ -55,9 +55,10 @@ type starter struct{ name, text string }
 const defaultDream = "name: Dream\nwhen: daily 03:00\non: true\n---\n"
 
 // starters are the home's starter files, but SOUL.md, which takes the
-// sheet's About you. Claude's auto memory is off in the home through its
-// folder settings, so there is one memory, the home's; CLAUDE.md points
-// Claude at AGENTS.md, which it doesn't read by itself.
+// sheet's About you, and options.json, which takes the Offers switch.
+// Claude's auto memory is off in the home through its folder settings,
+// so there is one memory, the home's; CLAUDE.md points Claude at
+// AGENTS.md, which it doesn't read by itself.
 var starters = []starter{
 	{memoryFile, "# Memory\n\n"},
 	{todoFile, "# To do\n\n## Done\n"},
@@ -114,7 +115,10 @@ func (s *Service) writeStartersLocked(about string) error {
 			return fmt.Errorf("making the home's %s: %w", dir, err)
 		}
 	}
-	for _, f := range append([]starter{{soulFile, soulText(about)}}, starters...) {
+	// options.json is written with the switch as it last read well (on
+	// in a home beta 1 made, which has none).
+	firsts := []starter{{soulFile, soulText(about)}, {optionsFile, optionsText(s.OffersOn())}}
+	for _, f := range append(firsts, starters...) {
 		if _, err := root.Lstat(f.name); err == nil || !errors.Is(err, fs.ErrNotExist) {
 			continue // there already, whatever it is: never replaced
 		}

@@ -94,6 +94,17 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 
 ## Offers
 
+The assistant ends most replies with up to three things it could do next, each drawn as a button under the reply; a press sends its text as your message. The switch is the home's `options.json`:
+
+```
+{"offers": true}
+```
+
+- **Switch them off** with the Offers switch in Settings › Assistant or the place's ⋯ menu, or ask the assistant ("stop offering things"): it writes `"offers": false` itself. Your asking is the yes it needs for that file.
+- **When it applies**: the buttons hide at once, on the Mac and the phone. Nushi reads the file at each turn's end and once a minute, and a change marks a roll, so the agent stops (or starts) writing offers from its next session.
+- **A file that doesn't read** keeps the last value that did, and Today and Settings say "Can't read options.json" with why and **Restore**, which writes the file again with that value. A missing file is on, and Nushi writes it again at the next roll.
+- Per-topic wishes ("no offers about hiring") go in `SOUL.md`, in your words, with the switch left on.
+
 ## MCP servers
 
 Mail, calendar and the like reach the assistant through MCP servers on its agent; Nushi adds none of its own. Your own servers apply as in every chat. Settings › MCP servers with the home as its folder shows and changes them:
@@ -121,6 +132,7 @@ Mail, calendar and the like reach the assistant through MCP servers on its agent
 | `journal/YYYY-MM-DD.md` | A summary of each day. | The dream |
 | `chat/YYYY-MM-DD.md` | Every day of the chat, word for word. | Nushi, at each turn's end |
 | `schedules/*.md` | The schedules, `dream.md` among them. | The agent, or you |
+| `options.json` | The Offers switch, `{"offers": true}`. | You, through the switch, or the agent when asked |
 | `AGENTS.md` | Nushi's instructions and what it carries from the files above. | Nushi, at each new session |
 | `CLAUDE.md`, `.claude/settings.json` | `@AGENTS.md`, so Claude reads it; Claude's own auto memory off for this folder. | Nushi, at Turn on |
 

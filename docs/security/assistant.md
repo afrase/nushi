@@ -120,7 +120,7 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 Turning the assistant on makes a folder Nushi keeps for it, which its chat works in, and starts its chat there. The home holds what the user and the agent write about the user in plain text, readable by anything that runs as the user.
 
 - **Writes:** nothing under `<data>/assistant/` until the first Turn on; then `assistant.json` (on, the chat, its agent, the data folder's path, a pending roll and why, `SOUL.md`'s hash, the dream's progress), atomically, read by the daemon only.
-- **Writes:** at Turn on, the home `<data>/assistant/home` and each of its starter files that is missing, never one that is there: `SOUL.md` (the sheet's About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `CLAUDE.md` (one line, `@AGENTS.md`), `.claude/settings.json` (`{"autoMemoryEnabled": false}`, so Claude keeps no memory of its own for the home), and the empty `memory/`, `journal/` and `chat/`. These are the home's own files: nothing goes into any agent's own config.
+- **Writes:** at Turn on, the home `<data>/assistant/home` and each of its starter files that is missing, never one that is there: `SOUL.md` (the sheet's About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `options.json` (the Offers switch, below), `CLAUDE.md` (one line, `@AGENTS.md`), `.claude/settings.json` (`{"autoMemoryEnabled": false}`, so Claude keeps no memory of its own for the home), and the empty `memory/`, `journal/` and `chat/`. These are the home's own files: nothing goes into any agent's own config.
 - **Writes:** for the scheduler, a schedule file in `schedules/` by its plain name, or removes one; a name with a path in it is refused.
 - **Reads:** for the scheduler, the `.md` files of `schedules/`, regular files only and at most 4 MiB each; a link that leads out of the home is refused (`os.Root`).
 - **Runs:** git on the home's store (Git store, above) for "Start" at each Turn on, "Before <name>" before each run and "Schedules changed", each only when the home changed since the last commit.
@@ -174,6 +174,17 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 ## Memory and Undo
 
 ## Offers
+
+### The Offers switch
+
+The agent ends a reply with `<offer>` lines that the app draws as buttons; the home's `options.json` says whether it should. The agent may flip the switch itself, as it may edit any home file: a reply or a mail it read can lead it to.
+
+- **Reads:** the home's `options.json`, a regular file of at most 4 MiB, never through a link that leads out of the home, at each turn's end and each tick while the assistant is on. Only its `"offers"` key is read.
+- **Writes:** `options.json` whole (`{"offers": true}` or `false`), atomically: at Turn on and at a roll when it is missing, with the value last read, and when the app's switch or Restore is pressed; never while the assistant is off. A changed value is kept in `assistant.json` (`offers`) and marks a roll.
+- **Sends:** nothing by itself. An offer's text goes to the agent only when the user presses its button, as the user's own message; the daemon never parses or sends one.
+- **Limits:** a file that doesn't read keeps the last good value and says why; it is never replaced unasked.
+- **Not covered:** offers off is a request in the agent's instructions (the "Next steps" part left out of `AGENTS.md`), not a filter on what it writes: `<offer>` lines it writes anyway stay in its replies and in `chat/`, hidden in the app while offers are off.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/offers.go`.
 
 ## MCP servers
 

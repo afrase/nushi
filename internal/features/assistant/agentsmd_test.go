@@ -169,17 +169,26 @@ func TestInstructions(t *testing.T) {
 	}
 }
 
-// Nushi's part and the dream's text speak only of what beta 1 has: no
-// list shown in the app, no offers or their buttons, no options file,
-// no focus chats or their tags.
-func TestOnlyWhatBeta1Has(t *testing.T) {
-	for name, text := range map[string]string{"instructions": instructions, "dream": dreamText} {
-		lower := strings.ToLower(text)
-		for _, gone := range []string{"offer", "options.json", "nushi-todo", "focus chat", "in the app", "button", "todo/"} {
+// Nushi's part speaks only of what beta 2 has: offers and options.json,
+// but no To do page, focus chats or their tags. The dream's text has no
+// offers either.
+func TestOnlyWhatBeta2Has(t *testing.T) {
+	for name, c := range map[string]struct {
+		text string
+		gone []string
+	}{
+		"instructions": {instructions, []string{"nushi-todo", "focus chat", "to do page", "todo/", "in the app"}},
+		"dream":        {dreamText, []string{"offer", "options.json", "nushi-todo", "focus chat", "in the app", "button", "todo/"}},
+	} {
+		lower := strings.ToLower(c.text)
+		for _, gone := range c.gone {
 			if strings.Contains(lower, gone) {
 				t.Errorf("the %s text still says %q", name, gone)
 			}
 		}
+	}
+	if !strings.Contains(instructions, "chats, which each focus on one project") {
+		t.Error("the role's line about project chats is gone")
 	}
 }
 
