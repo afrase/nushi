@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/afrase/nushi/internal/chattext"
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -45,7 +46,7 @@ func newest(items []model.Item, before string) iter.Seq[model.Item] {
 func readOf(items []model.Item, before string) iter.Seq[model.Item] {
 	return func(yield func(model.Item) bool) {
 		for it := range newest(items, before) {
-			if readable(it) && !yield(it) {
+			if chattext.Readable(it) && !yield(it) {
 				return
 			}
 		}

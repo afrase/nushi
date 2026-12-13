@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/afrase/nushi/internal/chattext"
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -21,16 +22,6 @@ import (
 // most: about 10,000 tokens, enough for the last few turns of a chat
 // without filling the reader's context.
 const maxText = 40_000
-
-// maxTitle is how many characters of a tool call's title its line keeps.
-const maxTitle = 200
-
-// readable says an item is part of a transcript as text: the user's and
-// the agent's messages and the agent's own tool calls, not a subagent's
-// steps (Parent), thoughts, plans, prompts, questions or notices.
-func readable(it model.Item) bool {
-	return it.Parent == "" && (it.Kind == model.UserMessage || it.Kind == model.AgentMessage || it.Kind == model.ToolCall)
-}
 
 // errBefore is a before that gives nothing: it names no message or tool
 // call of the chat, or nothing is left before it.
@@ -53,8 +44,8 @@ func textPage(newest iter.Seq[model.Item], agent string, limit int) page {
 	var picked []string // newest first
 	size, last := 0, ""
 	for it := range newest {
-		e := entry(it, agent)
-		n := utf8.RuneCountInString(e) + 1 // the line between
+		e := chattext.Entry(it, agent, time.Local) //nolint:gosmopolitan // the Mac's clock, as the app shows a message's time
+		n := utf8.RuneCountInString(e) + 1         // the line between
 		if size+n > limit && len(picked) > 0 {
 			p.older = last
 			break
@@ -69,33 +60,6 @@ func textPage(newest iter.Seq[model.Item], agent string, limit int) page {
 	return p
 }
 
-// entry is an item as text, as the chat shows it (nothing masked: the
-// reading agent could read the transcript's file anyway): a message under
-// a heading that says whose it is and when it was sent; a tool call as
-// one line, its title alone.
-func entry(it model.Item, agent string) string {
-	if it.Kind == model.ToolCall {
-		title := oneLine(cmpOr(it.Title, it.Tool, "a tool"))
-		if utf8.RuneCountInString(title) > maxTitle {
-			title = string([]rune(title)[:maxTitle]) + "…"
-		}
-		line := "- Tool call: " + title
-		if it.Status == "failed" {
-			line += " (failed)"
-		}
-		return line + "\n"
-	}
-	who := agent
-	if it.Kind == model.UserMessage {
-		who = "User"
-	}
-	head := "## " + who
-	if !it.Sent.IsZero() {
-		head += " (" + it.Sent.Local().Format(time.DateOnly+" 15:04") + ")" //nolint:gosmopolitan // the Mac's clock, as the app shows a message's time
-	}
-	return head + "\n" + strings.TrimSpace(it.Text) + "\n"
-}
-
 // tail is the end of an entry too long for limit: its heading, a line
 // saying what was left out, and as much of its end as fits.
 func tail(e string, limit int) string {
@@ -106,19 +70,4 @@ func tail(e string, limit int) string {
 		return e
 	}
 	return fmt.Sprintf("%s\n[The first %d characters of this message are left out.]\n…%s", head, len(runes)-keep, string(runes[len(runes)-keep:]))
-}
-
-// oneLine is s with its line breaks and tabs as spaces.
-func oneLine(s string) string {
-	return strings.Join(strings.Fields(s), " ")
-}
-
-// cmpOr is the first of ss that isn't empty after trimming.
-func cmpOr(ss ...string) string {
-	for _, s := range ss {
-		if strings.TrimSpace(s) != "" {
-			return s
-		}
-	}
-	return ""
 }

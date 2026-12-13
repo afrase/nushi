@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/afrase/nushi/internal/chattext"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/tools"
 )
@@ -197,7 +198,7 @@ func (s *Set) read(self, id, before string) (string, error) {
 	agent := s.chats.AgentTitle(records[i].Agent)
 	var rec model.ChatRecord
 	p := textPage(func(yield func(model.Item) bool) {
-		rec, err = s.chats.Transcript(id, before, readable, yield)
+		rec, err = s.chats.Transcript(id, before, chattext.Readable, yield)
 	}, agent, maxText)
 	switch {
 	case err != nil && rec.ID == "":
