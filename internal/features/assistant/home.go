@@ -40,8 +40,11 @@ const (
 const maxHomeFile = 4 << 20
 
 // excluded are the home's files the git store never commits: the ones
-// Nushi makes again whenever it likes, for the agent alone.
-var excluded = []string{"/" + agentsFile, "/CLAUDE.md", "/.claude/"}
+// Nushi makes again whenever it likes, for the agent alone, and the MCP
+// configs of the servers added for the assistant alone (Claude's
+// .mcp.json, PiG's .pig/), whose env and headers hold tokens the dream
+// must never read from a commit.
+var excluded = []string{"/" + agentsFile, "/CLAUDE.md", "/.claude/", "/.mcp.json", "/.pig/"}
 
 // starter is a starter file of the home: its path there and what Turn on
 // writes when it is missing.

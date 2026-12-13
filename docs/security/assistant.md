@@ -35,7 +35,7 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   init --template=           no sample hooks
   ```
 
-- **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed. A file already tracked that the list now names leaves the store's index then (`ls-files --cached --ignored`, `update-index --force-remove`): it stays in the home and in the older commits, and the next commit records it as gone. A `.gitignore` in the home untracks nothing.
+- **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json` and `.pig/` are never committed. A file already tracked that the list now names leaves the store's index then (`ls-files --cached --ignored`, `update-index --force-remove`): it stays in the home and in the older commits, and the next commit records it as gone. A `.gitignore` in the home untracks nothing.
 - **Writes:** the home's tracked files as an earlier commit holds them (`checkout <commit> -- .`), over what is there, making the home folder first when it is gone; files that commit doesn't hold are left as they are.
 - **Writes:** removes the store's `index.lock`, `HEAD.lock` and the `.lock` files under its `refs/` when it opens: one daemon holds the data folder, so one found then was left by a crash.
 - **Limits:** the home holds no `.git`, so the agent's own git in the home finds no repository of the store's.
@@ -184,6 +184,8 @@ The assistant reads mail, calendars and the like through MCP servers its agent r
 - **Runs:** the agent's MCP check in the home (`claude mcp list` for Claude) when the MCP page lists the home's servers, without the trust card's gate. The home counts by its real path, so a link to it counts too.
 - **Limits:** no trust is written and no card shows for the home: only the user and the assistant write it, and the assistant's chat already runs what its `.mcp.json` names.
 - **Limits:** from the home, the API refuses Local scope, PiG's project scope and the switch on Claude's user and local servers: each would write the agent's own config for the home. A project server's switch writes the home's `.claude/settings.local.json`.
+- **Limits:** the home's `.mcp.json` and `.pig/` hold the servers' env and headers, tokens among them, and are never committed, so the dream never reads them from the store.
+- **Not covered:** a home whose store committed them before beta 2 keeps them in those older commits; the next commit records them as gone.
 - **Not covered:** a server the assistant adds to the home's `.mcp.json` starts at the next check, or in its next session, with nobody looking at it first.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/api/mcp_home.go`, `mcp.go`.
 
