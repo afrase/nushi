@@ -9,8 +9,8 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show GetFileRequest;
 /// What a schedule's sheet edits (ADR 0168): its fields, filled from the
 /// schedule's row and its file, which it reads again as the row changes
 /// unless the fields hold edits; the daemon's reading of the when as
-/// typed; and Save, which writes them. On isn't a field: the sheet's
-/// switch acts at once, as the row's does.
+/// typed; and Save, which writes them. On and Run late if missed aren't
+/// fields: the sheet's switches act at once, as the row's does.
 class ScheduleForm extends ChangeNotifier {
   new(this.daemon, this.file) {
     daemon.schedules.addListener(_rowChanged);
@@ -170,10 +170,30 @@ class ScheduleForm extends ChangeNotifier {
     check().ignore();
   }
 
-  /// Run late if missed was switched.
-  void lateTo({required bool on}) {
+  /// Whether Run late if missed can be switched now: its file read, and
+  /// read whole, so a write keeps its task.
+  bool get lateSwitches => base != null && readError.isEmpty && !_broken;
+
+  /// Run late if missed was switched: written at once, as On is, with the
+  /// file's other fields as last read, so the switch never shows what the
+  /// file doesn't say, and typed edits stay for Save. A refusal throws,
+  /// for the switch to show.
+  Future<void> lateTo({required bool on}) async {
+    final b = base;
+    if (b == null || !lateSwitches) return;
+    final e = ScheduleEdit(
+      file: file,
+      name: b.name,
+      when: b.when,
+      task: b.task,
+      on: edit.on,
+      late: on,
+    );
+    await daemon.saveSchedule(e);
+    if (_gone) return;
+    base = e;
     late = on;
-    edited();
+    _changed();
   }
 
   /// Asks the daemon how the when as typed reads, writing nothing.

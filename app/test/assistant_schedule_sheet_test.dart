@@ -219,8 +219,7 @@ void main() {
       _field('schedule-task'),
       'Sum up the week in three lines.',
     );
-    await tester.tap(_inSheet(find.byType(Toggle)).last);
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Saved'), findsNothing);
     final at = tester.getRect(_save);
     await tester.tap(_save);
@@ -237,7 +236,7 @@ void main() {
         'fri 16:00',
         'Sum up the week in three lines.',
         false,
-        true,
+        false,
       ),
     );
     expect(shownLabel(tester, _save), 'Save');
@@ -248,13 +247,47 @@ void main() {
     expect(
       ScheduleText.of(
         String.fromCharCodes(fake.files['schedules/friday-wrap-up.md']!),
-      ).late,
-      isTrue,
+      ).task,
+      'Sum up the week in three lines.',
     );
     expect(_saveOn(tester), isNull);
     await tester.enterText(_field('schedule-task'), 'Sum up the week.');
     await tester.pump();
     expect(find.text('Saved'), findsNothing);
+    expect(_saveOn(tester), isNotNull);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Run late if missed writes at once, as On does, and leaves '
+      'typed edits for Save', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    final task = _text(tester, 'schedule-task');
+    await tester.enterText(_field('schedule-name'), 'Week in review');
+    await tester.pump();
+    await tester.tap(_inSheet(find.byType(Toggle)).last);
+    await tester.pumpAndSettle();
+    final saved = fake
+        .asked<SaveScheduleRequest>()
+        .where((r) => !r.checkOnly)
+        .single;
+    // The file's own name and task, the switch's new late.
+    expect(
+      (saved.name, saved.when, saved.task, saved.late),
+      ('Friday wrap-up', 'fri 16:00', task, true),
+    );
+    expect(
+      tester.widget<Toggle>(_inSheet(find.byType(Toggle)).last).value,
+      isTrue,
+    );
+    expect(
+      ScheduleText.of(
+        String.fromCharCodes(fake.files['schedules/friday-wrap-up.md']!),
+      ).late,
+      isTrue,
+    );
+    // The name typed still waits for Save.
+    expect(_text(tester, 'schedule-name'), 'Week in review');
     expect(_saveOn(tester), isNotNull);
     await closeView(tester, d);
   }, variant: onMac);

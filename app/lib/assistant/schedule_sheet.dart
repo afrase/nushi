@@ -8,6 +8,7 @@ import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/settings/settings_rows.dart' show SettingsSwitch;
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -26,7 +27,8 @@ const deleteNote = 'Its file goes; the history keeps it.';
 /// A schedule's sheet on the Schedules page (spec 10.4, ADR 0168): its
 /// file's header and task as fields ([ScheduleForm]), saved whole by
 /// Save (the daemon's SaveSchedule, which writes only a when that
-/// reads), its On switch, which acts at once as its row's does, its last
+/// reads), its On switch, which acts at once as its row's does, and Run
+/// late if missed, which writes at once too, its last
 /// and next run, Delete… and Open in Files. The dream's has no name, no
 /// late switch and no Delete…: its task is the user's dream rules, with
 /// its built-in steps to read, Dream now, Restore and its runs in
@@ -164,10 +166,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
           (
             label: 'Run late if missed',
             note: lateNote,
-            toggle: Toggle(
-              value: f.late,
-              onChanged: (on) => f.lateTo(on: on),
-            ),
+            toggle: _lateSwitch(row),
           ),
       ]),
       const SizedBox(height: 16),
@@ -213,6 +212,18 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
         ),
       ),
     ];
+  }
+
+  /// Run late if missed, which writes at once as On does; off, saying
+  /// why, while its file is read, or doesn't read.
+  Widget _lateSwitch(ScheduleRow row) {
+    final f = _form;
+    final toggle = SettingsSwitch(
+      value: f.late,
+      run: f.lateSwitches ? f.lateTo : null,
+    );
+    if (f.lateSwitches || f.base == null) return toggle;
+    return tooltip(context, 'Fix its file first', toggle);
   }
 
   /// The task's field, skeleton while its file is read, or why it
