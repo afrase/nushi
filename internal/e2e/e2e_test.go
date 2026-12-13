@@ -78,6 +78,11 @@ type daemon struct {
 	// dieHosts ends every fake Ante host started so far, as if their
 	// processes died under Ante's bridge.
 	dieHosts func()
+
+	// clock is the assistant's clock, which a daemon started again on
+	// the same data folder keeps, and awake its keep-awake.
+	clock *daemontest.Clock
+	awake *keptAwake
 }
 
 // reopen stops d and starts it again in its place, on the same data folder
@@ -311,8 +316,9 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		f(&chatTiming)
 	}
 	var devices string
+	clock, awake := assistantClock(dataDir)
 	d, err := nushid.Start(t.Context(), dataDir, "tok", &daemontest.Leaves{Dir: dataDir, ChatKinds: kinds, Terminal: startSh, ShellName: "sh",
-		ChatTiming: chatTiming, OnDevices: func(url string) { devices = url }, Known: known})
+		ChatTiming: chatTiming, OnDevices: func(url string) { devices = url }, Known: known, Clock: clock, KeepAwake: awake.keep})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +339,8 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	}
 	t.Cleanup(stop)
 	return &daemon{url: srv.URL, devices: devices, stop: stop, chats: d.Chats, restart: d.Restart, looks: looks, lapsed: lapsed, claudes: cls, codexes: cxs,
-		tools: d.Tools, hub: d.Hub, settings: d.Settings, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn, kill: func() {
+		tools: d.Tools, hub: d.Hub, settings: d.Settings, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn,
+		clock: clock, awake: awake, kill: func() {
 			mu.Lock()
 			defer mu.Unlock()
 			kill()
@@ -346,13 +353,59 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		}}
 }
 
-// The fake Ante's and pi's sessions by data folder, under fakesMu: tests
-// run at once.
+// The fake Ante's and pi's sessions, and the assistant's clocks, by data
+// folder, under fakesMu: tests run at once.
 var (
 	fakesMu sync.Mutex
 	antes   = map[string]*antetest.Store{}
 	piFakes = map[string]*pitest.Store{}
+	clocks  = map[string]*daemontest.Clock{}
+	awakes  = map[string]*keptAwake{}
 )
+
+// assistantClock is the assistant's clock and keep-awake for a data
+// folder: a daemon started again on it goes on from where the last one
+// left them. The clock starts a day ahead of the real one, at 09:00: the
+// chats date a message by the real clock, so its day file is always a
+// past day to the assistant's.
+func assistantClock(dataDir string) (*daemontest.Clock, *keptAwake) {
+	fakesMu.Lock()
+	defer fakesMu.Unlock()
+	if clocks[dataDir] == nil {
+		y, m, day := time.Now().Date()
+		clocks[dataDir] = daemontest.NewClock(time.Date(y, m, day+1, 9, 0, 0, 0, time.Local)) //nolint:gosmopolitan // the zone main's clock has
+		awakes[dataDir] = &keptAwake{}
+	}
+	return clocks[dataDir], awakes[dataDir]
+}
+
+// keptAwake counts the keep-awakes held, and how many were ever taken.
+type keptAwake struct {
+	mu          sync.Mutex
+	held, taken int
+}
+
+func (k *keptAwake) keep(string) func() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.held++
+	k.taken++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			k.held--
+		})
+	}
+}
+
+// count is how many are held now, and were ever taken.
+func (k *keptAwake) count() (held, taken int) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.held, k.taken
+}
 
 // anteStores is the fake Ante's sessions for a data folder: a daemon
 // started again on it finds them.

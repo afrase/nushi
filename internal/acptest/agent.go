@@ -5,6 +5,8 @@
 // behind a login with Agent.SignIn (signin.go). It answers
 // prompts by script, keyed on the prompt's text:
 //
+//   - containing "answer quietly": only "<nushi-quiet/>", as the
+//     assistant's agent answers a scheduled run with nothing to say;
 //   - containing "permission": a tool call that asks permission (options
 //     "allow" and "reject"), then a message naming the option picked, or
 //     the turn ends "cancelled" if the prompt was cancelled;
@@ -46,6 +48,10 @@
 //     it on Stderr;
 //   - anything else: "You said: <text>", streamed in two chunks.
 //
+// A line "append to <file>: <text>" in any prompt first adds the line
+// text to file, a path inside the session's cwd, as an agent editing a
+// file (the assistant's dream writing its memory).
+//
 // A line "title: <title>" in any prompt first names the session, as
 // Claude does (session_info_update); "late title: <title>" names it 100 ms
 // after the turn has ended, as Claude may after a short first turn.
@@ -76,6 +82,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -411,6 +418,9 @@ func (a *Agent) prompt(session string, blocks []string) string { //nolint:gocogn
 		_, _ = fmt.Fprintln(a.Stderr, "auth: using the key sk-ant-api03-Zr8fakeFAKEfake0123456789 from the environment")
 	}
 	for line := range strings.Lines(text) {
+		if edit, ok := strings.CutPrefix(strings.TrimSpace(line), "append to "); ok {
+			appendTo(cwd, edit)
+		}
 		if title, ok := strings.CutPrefix(strings.TrimSpace(line), "title: "); ok {
 			a.update(session, map[string]any{"sessionUpdate": "session_info_update", "title": title})
 		}
@@ -427,6 +437,8 @@ func (a *Agent) prompt(session string, blocks []string) string { //nolint:gocogn
 		return stop
 	}
 	switch {
+	case strings.Contains(text, "answer quietly"):
+		a.say(session, "<nushi-quiet/>")
 	case a.Omp && strings.Contains(text, "question"):
 		a.ompQuestion(session)
 	case strings.Contains(text, "permission"):
@@ -551,6 +563,26 @@ func (a *Agent) prompt(session string, blocks []string) string { //nolint:gocogn
 		a.say(session, text)
 	}
 	return "end_turn"
+}
+
+// appendTo adds a line to a file inside cwd, as "<file>: <text>" says;
+// a path that leads out of cwd, or a write that fails, does nothing.
+func appendTo(cwd, edit string) {
+	file, line, ok := strings.Cut(edit, ": ")
+	if !ok || cwd == "" {
+		return
+	}
+	root, err := os.OpenRoot(cwd)
+	if err != nil {
+		return
+	}
+	defer root.Close() //nolint:errcheck // an append the test reads back
+	f, err := root.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_, _ = f.WriteString(line + "\n")
+	_ = f.Close()
 }
 
 // usage reports the turn's usage as Claude's agent does: the session's

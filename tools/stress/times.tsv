@@ -64,6 +64,7 @@ internal/e2e	TestRelatedWorktreeStatsOfOnePath	0.99
 internal/e2e	TestRelatedWorktrees	0.75
 internal/e2e	TestRestartWaitsForATerminalsCommand	0.52
 internal/e2e	TestSwitchBranchAndOpenAWorktree	1.44
+internal/e2e	TestTheAssistant	1.40
 internal/e2e	TestTheMacEditsAFile	1.15
 internal/e2e	TestWorktreeMovesKeepTheWork	0.92
 internal/events	*	1.25
