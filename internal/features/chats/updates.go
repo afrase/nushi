@@ -44,6 +44,9 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 		// Its work after a turn of the user's starts a chapter of its own in
 		// the transcript; an update to a call it made before (a late
 		// result) doesn't.
+		if !c.ownTurn {
+			c.turnFrom = len(c.items) // its notice, or its first step
+		}
 		if !c.ownNoted && n.Update.SessionUpdate != "tool_call_update" &&
 			slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage }) {
 			c.ownNoted = true

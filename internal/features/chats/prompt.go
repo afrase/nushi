@@ -260,7 +260,8 @@ func (c *chat) startLocked(prompt []acp.ContentBlock) {
 	c.beginOpLocked(opTurn)
 	c.started, c.done, c.sent, c.held = time.Now(), done, sent, false
 	c.clock.start(c.started)
-	c.turnFrom, c.stopped, c.steerFailed = len(c.items), false, false
+	// The turn's first item is its prompt, just added.
+	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
 	c.endOwnTurnLocked(model.NotEnded, "") // the prompt supersedes the agent's own turn
 	c.answeredLocked()                     // and brings an ended task's result to the model with it
 	c.statusChangedLocked()

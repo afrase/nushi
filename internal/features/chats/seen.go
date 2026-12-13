@@ -46,14 +46,16 @@ func (s *Service) Seen(chatID string) error {
 // by Last updated), and a done or failed turn marks it done unless a client
 // shows it (a failure is one to look at), before the status, so a client
 // has the mark as the turn ends; the status carries the verdict, which
-// push and the clients go by rather than guessing from the events. A side
-// chat isn't stored, nor one being deleted.
+// push and the clients go by rather than guessing from the events, and
+// the turn's first and last items. A side chat isn't stored, nor one
+// being deleted.
 func (c *chat) turnEndedLocked(end model.TurnEnd, failure string) {
 	if c.endCallsLocked() {
 		c.copyLocked(true) // the copy has their end, as it has the rest of the turn
 	}
 	st := c.statusLocked()
 	st.Ended = end
+	st.TurnFirst, st.TurnLast = c.turnSpanLocked()
 	if end == model.TurnFailed {
 		st.Failure = failure
 	}
@@ -68,6 +70,16 @@ func (c *chat) turnEndedLocked(end model.TurnEnd, failure string) {
 		})
 	}
 	c.emitLocked(model.Event{ChatID: c.id, Status: &st})
+}
+
+// turnSpanLocked is the ids of the ended turn's first item (its prompt,
+// for a turn of Nushi's) and its last, what the assistant's day files take
+// from it; "" for a turn that made none.
+func (c *chat) turnSpanLocked() (first, last string) {
+	if c.turnFrom >= len(c.items) {
+		return "", ""
+	}
+	return c.items[c.turnFrom].ID, c.items[len(c.items)-1].ID
 }
 
 // verdictLocked judges how a turn ended from the prompt's answer (resp, or
