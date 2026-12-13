@@ -209,13 +209,21 @@ func (s *Service) TurnedOff() {
 }
 
 // Close stops the scheduler for good, before the chats close: a running
-// dream is stopped and waited for.
+// dream is stopped and waited for, and the time kept as the last tick.
 func (s *Service) Close() {
+	now := s.now()
 	s.mu.Lock()
+	keep := s.on && s.loaded
+	if keep {
+		s.state.LastTick = now
+	}
 	s.on, s.closed = false, true
 	s.mu.Unlock()
 	s.cancel()
 	s.dreamers.Wait()
+	if keep {
+		s.persist()
+	}
 }
 
 // Run steps on each tick until ctx ends. A tick's channel, when not nil,
@@ -250,10 +258,18 @@ func (s *Service) Step(ctx context.Context) {
 	s.dream(now) //nolint:contextcheck // the dream outlives the tick: it runs on the service's own context, which Close ends
 	s.prompts(ctx, now)
 	s.mu.Lock()
-	s.state.LastTick = now
+	if now.Sub(s.state.LastTick) >= lastTickEvery || now.Before(s.state.LastTick) {
+		s.state.LastTick = now
+	}
 	s.mu.Unlock()
 	s.persist()
 }
+
+// lastTickEvery is how often a tick that changed nothing else writes
+// slots.json for its lastTick alone: the time the daemon stopped is then
+// known to within it after a crash, which only words a missed run's
+// reason, at the cost of a disk write a minute.
+const lastTickEvery = 5 * time.Minute
 
 // ticking says ticks run: between Start or TurnedOn and TurnedOff.
 func (s *Service) ticking() bool {
