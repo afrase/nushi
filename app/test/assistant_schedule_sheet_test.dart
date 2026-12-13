@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,8 @@ import 'package:nushi/files/files_pane.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
+import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -83,6 +87,34 @@ Finder get _save => _inSheet(buttonLabeled('Save'));
 
 /// Save's press, or null while it's disabled.
 Object? _saveOn(WidgetTester tester) => tester.widget<Button>(_save).onPressed;
+
+/// Holds the fake's [T] call until the returned gate completes, then
+/// answers it as the fake does.
+Completer<void> _hold<T>(FakeDaemon fake) {
+  final gate = Completer<void>();
+  fake.on(
+    (i) => i is T ? gate.future.then((_) => fake.answerAssistant(i)) : null,
+  );
+  return gate;
+}
+
+/// [button] while its call runs: its own [label] kept, a spinner on it,
+/// where it was ([at]) (ADR 0153).
+void _expectRunning(WidgetTester tester, Finder button, String label, Rect at) {
+  expect(shownLabel(tester, button), label);
+  final spinner = find.descendant(of: button, matching: find.byType(Spinner));
+  expect(spinner, findsOne);
+  // Beside its words, not over them in their place.
+  expect(
+    tester.getRect(spinner).right,
+    lessThanOrEqualTo(
+      tester
+          .getRect(find.descendant(of: button, matching: find.text(label)))
+          .left,
+    ),
+  );
+  expect(tester.getRect(button), at);
+}
 
 void main() {
   setUpAll(loadFonts);
@@ -501,9 +533,16 @@ void main() {
     await tester.tap(buttonLabeled('Cancel'));
     await tester.pumpAndSettle();
     expect(fake.asked<DeleteScheduleRequest>(), isEmpty);
-    await tester.tap(_inSheet(buttonLabeled('Delete…')));
+    final gate = _hold<DeleteScheduleRequest>(fake);
+    final delete = _inSheet(buttonLabeled('Delete…'));
+    final at = tester.getRect(delete);
+    await tester.tap(delete);
     await tester.pumpAndSettle();
     await tester.tap(buttonLabeled('Delete'));
+    await tester.pump(Waits.loading * 2);
+    await tester.pumpAndSettle();
+    _expectRunning(tester, delete, 'Delete…', at);
+    gate.complete();
     await tester.pumpAndSettle();
     expect(
       fake.asked<DeleteScheduleRequest>().single.file,
@@ -642,7 +681,13 @@ void main() {
       tester.widget<Button>(_inSheet(buttonLabeled('Dream now'))).onPressed,
       isNull,
     );
-    await tester.tap(_inSheet(buttonLabeled('Restore')));
+    final gate = _hold<RestoreAssistantFileRequest>(fake);
+    final restore = _inSheet(buttonLabeled('Restore'));
+    final at = tester.getRect(restore);
+    await tester.tap(restore);
+    await tester.pump(Waits.loading * 2);
+    _expectRunning(tester, restore, 'Restore', at);
+    gate.complete();
     await tester.pumpAndSettle();
     expect(fake.asked<RestoreAssistantFileRequest>().single.what, 'dream');
     await closeView(tester, d);

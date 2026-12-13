@@ -265,6 +265,7 @@ class _OnState extends State<_On> {
               control: Button(
                 key: const ValueKey('assistant-turn-off'),
                 label: 'Turn off…',
+                runningLabel: 'Turn off…',
                 onPressed: () => turnOffAssistant(context, daemon),
               ),
             ),

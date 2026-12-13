@@ -8,6 +8,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
+import 'package:nushi/settings/settings_rows.dart' show SettingsPage;
 
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
@@ -33,6 +34,18 @@ Completer<void> _holdSet(FakeDaemon fake) {
         : null,
   );
   return gate;
+}
+
+/// [button]'s spinner beside its words [label], not over them in their
+/// place as a busy button's with no running words.
+void _expectSpinnerBeside(WidgetTester tester, Finder button, String label) {
+  final spinner = find.descendant(of: button, matching: find.byType(Spinner));
+  expect(spinner, findsOne);
+  final words = find.descendant(of: button, matching: find.text(label));
+  expect(
+    tester.getRect(spinner).right,
+    lessThanOrEqualTo(tester.getRect(words).left),
+  );
 }
 
 /// The Turn on sheet open over Settings › Assistant, Turn on pressed and
@@ -72,10 +85,7 @@ void main() {
     final button = find.byKey(_turnOn);
     expect(shownLabel(tester, button), 'Turn on');
     expect(find.textContaining('Turning'), findsNothing);
-    expect(
-      find.descendant(of: button, matching: find.byType(Spinner)),
-      findsOne,
-    );
+    _expectSpinnerBeside(tester, button, 'Turn on');
     expect(tester.getRect(button), before);
     expectOneSpinner(tester, find.byType(Dialog), reason: 'Turn on runs');
     gate.complete();
@@ -85,24 +95,18 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Turn off… keeps its place while it runs, a spinner on it '
-      'and no other words', (tester) async {
+  testWidgets('Turn off… keeps its words and place while it runs, a '
+      'spinner on it', (tester) async {
     final fake = withAssistant(settingsFake());
     final gate = _holdSet(fake);
     final d = await pumpSettingsApp(tester, fake, SettingsSection.assistant);
     final before = await _pressTurnOff(tester);
     final button = find.byKey(_turnOff);
+    expect(shownLabel(tester, button), 'Turn off…');
     expect(find.textContaining('Turning'), findsNothing);
-    expect(
-      find.descendant(of: button, matching: find.byType(Spinner)),
-      findsOne,
-    );
+    _expectSpinnerBeside(tester, button, 'Turn off…');
     expect(tester.getRect(button), before);
-    expect(
-      find.descendant(of: button, matching: find.byType(Text)),
-      findsOne,
-      reason: 'only its own label, laid out under the spinner',
-    );
+    expectOneSpinner(tester, find.byType(SettingsPage), reason: 'Turn off');
     gate.complete();
     await tester.pumpAndSettle();
     expect(fake.assistantSets.single.on, isFalse);

@@ -276,6 +276,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
         if (!row.dream)
           Button(
             label: 'Delete…',
+            runningLabel: 'Delete…',
             kind: ButtonKind.destructive,
             onPressed: () => _delete(row),
           ),

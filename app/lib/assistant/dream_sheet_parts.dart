@@ -117,6 +117,7 @@ class DreamButtons extends StatelessWidget {
             ),
             Button(
               label: 'Restore',
+              runningLabel: 'Restore',
               tooltip: broken ? '' : restoreWhy,
               onPressed: broken
                   ? () => daemon.restoreAssistantFile(RestoreWhat.dream, '')
