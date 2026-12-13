@@ -13,6 +13,7 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
 - **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree `<data>/assistant/home`: `init` when the store opens, then `add --all`, `diff --cached --quiet`, `commit` and `rev-parse` for each commit.
 - **Runs:** reads of the store for the assistant's memory pages, Undo, Restore and the missing-home check, with the same settings, in the store's folder so they work while the home is gone: `rev-list` (the last commit and a file's commits), `ls-tree` and `cat-file blob` (a file as it was), `diff --numstat` and `diff -U0` with `--no-ext-diff --no-textconv --no-renames` (what changed between two commits), `grep -I -c` (how many lines the files hold). Revisions come after `--end-of-options` and paths as `:(literal)` pathspecs, so neither is read as an option or a pattern.
 - **Runs:** `merge-file -p` on three versions of one file, written to the call's throwaway home and removed with it.
+- **Runs:** `ls-files` and `ls-files --deleted`, to count the home's tracked files and those gone from it.
 - **Runs:** before Turn on, a check that git can run: on a Mac whose git is `/usr/bin/git`, the stub that offers to install the Command Line Tools, `xcode-select -p` first, which opens no dialog; then `git --version`. With no git, nothing is written.
 - **Runs:** with these settings:
 
@@ -35,6 +36,7 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   ```
 
 - **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed.
+- **Writes:** the home's tracked files as an earlier commit holds them (`checkout <commit> -- .`), over what is there, making the home folder first when it is gone; files that commit doesn't hold are left as they are.
 - **Writes:** removes the store's `index.lock`, `HEAD.lock` and the `.lock` files under its `refs/` when it opens: one daemon holds the data folder, so one found then was left by a crash.
 - **Limits:** the home holds no `.git`, so the agent's own git in the home finds no repository of the store's.
 - **Limits:** every call ends with the daemon's context, with what it started (`procgroup`).
