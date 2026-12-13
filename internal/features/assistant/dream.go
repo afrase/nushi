@@ -3,7 +3,9 @@ package assistant
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	_ "embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -38,10 +40,10 @@ var errNothingToDream = errors.New("there was nothing to dream")
 
 // Dream runs the dream: with today (Dream now) on today's day file too,
 // up to its size now. Its day files go 3 at a time, oldest first, each
-// three in a hidden turn of their own (dreamTurn); the reports are
-// joined, a blank line between. updated is called on each sign of life
-// from the turn. The scheduler runs one dream at a time, and only once
-// the chat has no turn running.
+// three in a hidden turn of their own (dreamTurn), whose records share
+// the run's id; the reports are joined, a blank line between. updated
+// is called on each sign of life from the turn. The scheduler runs one
+// dream at a time, and only once the chat has no turn running.
 func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string, error) {
 	st := s.current()
 	if !st.On || st.Chat == "" {
@@ -54,13 +56,14 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 	if len(days) == 0 {
 		return "", errNothingToDream
 	}
+	run := newDreamRun(s.now())
 	var reports []string
 	for len(days) > 0 {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
 		n := min(len(days), maxDreamDays)
-		report, err := s.dreamTurn(ctx, st.Chat, days[:n], updated)
+		report, err := s.dreamTurn(ctx, st.Chat, run, days[:n], updated)
 		if err != nil {
 			return "", err
 		}
@@ -77,9 +80,10 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 // turn, without it (the chats may call back into the home); then, on a
 // normal end, "Dream YYYY-MM-DD" committed, the day files' offsets
 // moved, a roll marked when the dream changed the home, and the dream
-// kept in dreams.json. A turn that fails or is stopped moves nothing,
-// and what it changed is committed as "Dream, interrupted".
-func (s *Service) dreamTurn(ctx context.Context, chat string, days []dreamDay, updated func()) (string, error) {
+// kept in dreams.json as a turn of run. A turn that fails or is stopped
+// moves nothing, and what it changed is committed as "Dream,
+// interrupted".
+func (s *Service) dreamTurn(ctx context.Context, chat, run string, days []dreamDay, updated func()) (string, error) {
 	text, err := s.dreamPrompt(days)
 	if err != nil {
 		return "", err
@@ -98,7 +102,16 @@ func (s *Service) dreamTurn(ctx context.Context, chat string, days []dreamDay, u
 		s.dreamCut(ctx)
 		return "", err
 	}
-	return report, s.endDream(ctx, days, before, started, report)
+	return report, s.endDream(ctx, run, days, before, started, report)
+}
+
+// newDreamRun is a dream run's id: when it started, then 4 random bytes,
+// so two runs never share one, even on a clock that stands still. The
+// Memory page and Undo take a run's records together by it (ADR 0168).
+func newDreamRun(started time.Time) string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b) // never fails (crypto/rand)
+	return started.UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(b)
 }
 
 // beginDream commits the home as "Before dream", taking in the user's
@@ -121,11 +134,12 @@ func (s *Service) beginDream(ctx context.Context) (string, error) {
 	return before, nil
 }
 
-// endDream keeps a dream whose turn ended normally: its commit, its day
-// files' new offsets, a roll when it changed the home, and its record.
+// endDream keeps a dream's turn of run that ended normally: its commit,
+// its day files' new offsets, a roll when it changed the home, and its
+// record.
 // A commit that fails leaves the offsets where they were, so the next
 // dream takes the same days.
-func (s *Service) endDream(ctx context.Context, days []dreamDay, before string, started time.Time, report string) error {
+func (s *Service) endDream(ctx context.Context, run string, days []dreamDay, before string, started time.Time, report string) error {
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
 	h, err := s.historyLocked(ctx)
@@ -153,7 +167,7 @@ func (s *Service) endDream(ctx context.Context, days []dreamDay, before string, 
 	if changed {
 		s.MarkRoll("dream")
 	}
-	rec := dreamRecord{Commit: commit, Before: before, Started: started, Ended: s.now(), Offsets: offsets, Report: report}
+	rec := dreamRecord{Commit: commit, Before: before, Started: started, Ended: s.now(), Offsets: offsets, Report: report, Run: run}
 	if err := s.addDreamLocked(rec); err != nil {
 		slog.Warn("the dream wasn't kept in dreams.json", "err", err) // it ran and is committed
 	}
