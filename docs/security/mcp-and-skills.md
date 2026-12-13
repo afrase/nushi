@@ -76,7 +76,8 @@ The check runs `claude mcp list` in the folder, which can start what the folder 
   - It runs only when the trust card's check finds nothing untrusted there for Claude.
   - Otherwise, or when that check fails, the servers come unchecked with the reason.
   - That holds whichever client asks: the Settings page for a folder another agent's card passed, or a paired phone.
-- **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [`internal/claudemcp`](../../internal/claudemcp/).
+  - The assistant's home is checked without the trust card: it is Nushi's own folder, and its chat already runs what it holds ([The assistant](assistant.md#mcp-servers)).
+- **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [`internal/claudemcp`](../../internal/claudemcp/), [`internal/api/mcp_home.go`](../../internal/api/mcp_home.go).
 
 ### PiG: the health check
 

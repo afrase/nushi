@@ -36,10 +36,11 @@ func (s *server) ListMcpServers(ctx context.Context, req *connect.Request[nushiv
 		return nil, err
 	}
 	check, why := req.Msg.CheckHealth, ""
-	if check && m.ChecksInFolder() {
+	if check && m.ChecksInFolder() && !s.isAssistantHome(req.Msg.Folder) {
 		// The daemon decides, not the app: Settings may name a folder only
 		// another agent's card passed, and the phone any folder at all.
-		// An agent whose check runs elsewhere (Ante's) reads nothing here.
+		// An agent whose check runs elsewhere (Ante's) reads nothing here,
+		// and the assistant's home is Nushi's own (mcp_home.go).
 		switch runs, key, err := s.Trust.Check(s.agent(req.Msg.Agent), req.Msg.Folder); {
 		case err != nil:
 			check, why = false, "Not checked: "+err.Error()
