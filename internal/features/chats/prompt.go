@@ -396,14 +396,15 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	}
 	c.lookRelatedLocked()
 	end, failure := c.verdictLocked(resp, err, quit)
+	quiet := c.quietEndLocked(end)
 	// The copy has the turn's last items before the turn is said to have
 	// ended: whoever reads it then reads them.
 	c.copyLocked(true)
-	c.turnEndedLocked(end, failure)
+	c.turnEndedLocked(end, failure, quiet)
 	// A stopped or failed turn holds the queue until the next one ends: one
 	// the user stopped even when the agent ended it as the stop came. A
 	// schedule's turn leaves a held queue held.
-	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Failure: failure})
+	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure})
 	c.held = end != model.TurnDone || held
 	c.deliverLocked()
 }

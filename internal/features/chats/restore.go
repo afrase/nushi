@@ -105,6 +105,7 @@ func (c *chat) restoreLocked(replayed []model.Item, times map[string]time.Time) 
 		date(&replayed[i]) // the copy's may go by an id of Nushi's: pick takes it from here
 	}
 	items := merge(copied, replayed, c.kind.transcript)
+	markQuiet(items)
 	var compacted, differs bool
 	for i := range items {
 		it := &items[i]

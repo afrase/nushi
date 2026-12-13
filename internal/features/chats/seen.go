@@ -47,22 +47,25 @@ func (s *Service) Seen(chatID string) error {
 // shows it (a failure is one to look at), before the status, so a client
 // has the mark as the turn ends; the status carries the verdict, which
 // push and the clients go by rather than guessing from the events, and
-// the turn's first and last items. A side chat isn't stored, nor one
-// being deleted.
-func (c *chat) turnEndedLocked(end model.TurnEnd, failure string) {
+// the turn's first and last items. A quiet run's end (quiet.go) says so,
+// and neither marks the chat done nor updates it. A side chat isn't
+// stored, nor one being deleted.
+func (c *chat) turnEndedLocked(end model.TurnEnd, failure string, quiet bool) {
 	if c.endCallsLocked() {
 		c.copyLocked(true) // the copy has their end, as it has the rest of the turn
 	}
 	st := c.statusLocked()
-	st.Ended = end
+	st.Ended, st.Quiet = end, quiet
 	st.TurnFirst, st.TurnLast = c.turnSpanLocked()
 	if end == model.TurnFailed {
 		st.Failure = failure
 	}
 	if c.parent == nil && !c.halting {
-		mark := end != model.TurnStopped && c.svc.viewers != nil && !c.svc.viewers.Shown(c.id)
+		mark := end != model.TurnStopped && !quiet && c.svc.viewers != nil && !c.svc.viewers.Shown(c.id)
 		c.saveLocked(func(s *model.ChatRecord) {
-			s.Updated = time.Now()
+			if !quiet {
+				s.Updated = time.Now()
+			}
 			s.Last = c.lastTurnLocked()
 			if mark {
 				s.Done = true

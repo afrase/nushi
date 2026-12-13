@@ -493,6 +493,6 @@ func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
 		}
 		c.statusChangedLocked()
 	default:
-		c.turnEndedLocked(end, failure)
+		c.turnEndedLocked(end, failure, false)
 	}
 }

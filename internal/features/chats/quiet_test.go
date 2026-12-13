@@ -1,0 +1,152 @@
+package chats
+
+import (
+	"testing"
+
+	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+// runQuietly has the assistant's chat run a schedule whose turn sends
+// updates, and returns its outcome and the turn's end.
+func runQuietly(t *testing.T, updates ...acp.SessionUpdate) (*Service, *chat, model.ScheduledEnd, model.Status) {
+	t.Helper()
+	ends := &turnEnds{}
+	svc, agent, c := newAssistant(t, Options{Publish: ends.publish, Viewers: &viewers{}})
+	agent.updates = updates
+	end, err := svc.PromptScheduled(t.Context(), c.id, "Inbox check", "Anything new in the inbox?", due)
+	testcheck.NoErr(t, err)
+	e := scheduledEnd(t, end)
+	idle(t, c)
+	return svc, c, e, ends.last(t)
+}
+
+// quietItems says which of the chat's items are quiet.
+func quietItems(c *chat) []bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]bool, len(c.items))
+	for i, it := range c.items {
+		out[i] = it.Quiet
+	}
+	return out
+}
+
+func allQuiet(q []bool, want bool) bool {
+	for _, v := range q {
+		if v != want {
+			return false
+		}
+	}
+	return len(q) > 0
+}
+
+// The tag alone after tool calls is a quiet run: every item of its turn
+// is quiet, its end says so, the chat isn't marked done or updated, and
+// find skips it.
+func TestAQuietRunStaysHidden(t *testing.T) {
+	svc, c, e, st := runQuietly(t, toolCall("t1", "in_progress"), toolDone("t1"), chunk("a1", "  <nushi-quiet/>\n"))
+	if !e.Quiet || e.End != model.TurnDone || !st.Quiet {
+		t.Errorf("outcome %+v, status quiet %v", e, st.Quiet)
+	}
+	if q := quietItems(c); !allQuiet(q, true) || len(q) != 3 {
+		t.Errorf("quiet items %v", q)
+	}
+	sess, err := svc.Session(c.id)
+	testcheck.NoErr(t, err)
+	if sess.Done || !sess.Updated.IsZero() {
+		t.Errorf("done %v, updated %v", sess.Done, sess.Updated)
+	}
+	found, _, err := svc.FindText(t.Context(), c.id, "inbox", "")
+	testcheck.NoErr(t, err)
+	if len(found) != 0 {
+		t.Errorf("find found %+v", found)
+	}
+}
+
+func TestARunThatSaysSomethingIsNotQuiet(t *testing.T) {
+	svc, c, e, st := runQuietly(t, chunk("a1", "Two new messages. <nushi-quiet/>"))
+	if e.Quiet || st.Quiet {
+		t.Errorf("outcome %+v, status quiet %v", e, st.Quiet)
+	}
+	if q := quietItems(c); !allQuiet(q, false) {
+		t.Errorf("quiet items %v", q)
+	}
+	sess, err := svc.Session(c.id)
+	testcheck.NoErr(t, err)
+	if !sess.Done || sess.Updated.IsZero() {
+		t.Errorf("done %v, updated %v", sess.Done, sess.Updated)
+	}
+	found, _, err := svc.FindText(t.Context(), c.id, "inbox", "")
+	testcheck.NoErr(t, err)
+	if len(found) != 1 {
+		t.Errorf("find found %+v", found)
+	}
+}
+
+// The user's own turn is never quiet, whatever the agent answers.
+func TestAUsersTurnIsNeverQuiet(t *testing.T) {
+	ends := &turnEnds{}
+	svc, agent, c := newAssistant(t, Options{Publish: ends.publish})
+	agent.updates = []acp.SessionUpdate{chunk("a1", "<nushi-quiet/>")}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Say nothing."}, SendIdle))
+	idle(t, c)
+	if ends.last(t).Quiet || !allQuiet(quietItems(c), false) {
+		t.Errorf("a user's turn went quiet: %v", quietItems(c))
+	}
+}
+
+// A reopen with no copy reads the turn back from the agent's replay,
+// which has no marks (nor the schedule's name but in its note): they are
+// made again from the replay alone.
+func TestAReplayedQuietRunIsQuietAgain(t *testing.T) {
+	svc, c, e, _ := runQuietly(t, toolCall("t1", "in_progress"), toolDone("t1"), chunk("a1", "<nushi-quiet/>"))
+	if !e.Quiet {
+		t.Fatalf("outcome %+v", e)
+	}
+	c.mu.Lock()
+	for i := range c.items { // as a daemon restart with no copy finds them
+		c.items[i].Quiet = false
+	}
+	c.mu.Unlock()
+	testcheck.NoErr(t, svc.Reload(c.id))
+	eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() })
+	c.mu.Lock()
+	first := c.items[0]
+	c.mu.Unlock()
+	if q := quietItems(c); !allQuiet(q, true) || first.Scheduled != "Inbox check" {
+		t.Errorf("after the replay: quiet %v, first %+v", q, first)
+	}
+}
+
+func TestQuietTurns(t *testing.T) {
+	sched := model.Item{Kind: model.UserMessage, Scheduled: "Inbox check", Text: "Anything new?"}
+	user := model.Item{Kind: model.UserMessage, Text: "Hello"}
+	agent := func(text string) model.Item { return model.Item{Kind: model.AgentMessage, Text: text} }
+	tool := model.Item{Kind: model.ToolCall, Title: "ls"}
+	sub := model.Item{Kind: model.AgentMessage, Parent: "t1", Text: "Found two."}
+	cases := []struct {
+		name  string
+		items []model.Item
+		quiet []bool
+	}{
+		{"tag after a tool", []model.Item{sched, tool, agent("<nushi-quiet/>")}, []bool{true, true, true}},
+		{"a subagent's text is not the answer", []model.Item{sched, agent("<nushi-quiet/>"), sub}, []bool{true, true, true}},
+		{"words and the tag", []model.Item{sched, agent("None. <nushi-quiet/>")}, []bool{false, false}},
+		{"no answer", []model.Item{sched, tool}, []bool{false, false}},
+		{"the user's turn", []model.Item{user, agent("<nushi-quiet/>")}, []bool{false, false}},
+		{"a message steered in", []model.Item{sched, agent("Looking."), {Kind: model.UserMessage, Text: "And mail?", Steered: true}, agent("<nushi-quiet/>")}, []bool{false, false, false, false}},
+		{"a quiet run between talk", []model.Item{user, agent("Hi."), sched, agent("<nushi-quiet/>"), user, agent("Yes.")}, []bool{false, false, true, true, false, false}},
+	}
+	for _, tc := range cases {
+		items := append([]model.Item(nil), tc.items...)
+		markQuiet(items)
+		for i, it := range items {
+			if it.Quiet != tc.quiet[i] {
+				t.Errorf("%s: item %d quiet %v", tc.name, i, it.Quiet)
+			}
+		}
+	}
+}

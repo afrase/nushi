@@ -189,6 +189,9 @@ func (t itemText) count(q textfind.Query) int {
 // Codex's {server, tool, arguments} wrapper (shownInput), as ADR 0144
 // accepts.
 func findText(it model.Item) []string {
+	if it.Quiet { // a quiet run's, which shows nothing
+		return nil
+	}
 	switch it.Kind {
 	case model.ToolCall, model.Permission:
 		out := []string{it.Title, it.Text}

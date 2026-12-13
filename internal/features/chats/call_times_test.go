@@ -81,7 +81,7 @@ func TestCallsStillRunningEnd(t *testing.T) {
 		send(c, toolCall("t2", "in_progress"))
 		time.Sleep(5 * time.Second)
 		c.mu.Lock()
-		c.turnEndedLocked(model.TurnStopped, "")
+		c.turnEndedLocked(model.TurnStopped, "", false)
 		c.mu.Unlock()
 		if got, want := times(c.items[0], from), [2]time.Duration{0, 5 * time.Second}; got != want || c.items[0].Status != "in_progress" {
 			t.Errorf("at the turn's end: %v %s, want %v, its status the agent's", got, c.items[0].Status, want)

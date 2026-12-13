@@ -22,3 +22,6 @@ Claude Code 2.1.334 kills its background commands, Monitors and subagents as its
 
 ## Amendment (2026-12-13): the assistant's chat rolls when quiet
 Sleep is unchanged for the assistant's chat ([0168](0168-the-assistant-one-endless-chat.md)). A roll to a fresh session is marked pending when its `SOUL.md` changes, its context passes half the window or a dream changed memory; it happens once the chat has been idle, awake and with no side chat open for 10 minutes since its last turn's end, on the wall clock, or else before the next prompt when the chat is asleep or that quiet. A prompt in a lively back and forth goes to the current session. A failed reopen of the assistant's chat rolls at once (from beta 1 for a gone session or folder).
+
+## Amendment (2026-12-13): a quiet run is no use of the chat
+A schedule's run in the assistant's chat that answers only `<nushi-quiet/>` ([ADR 0168](0168-the-assistant-one-endless-chat.md)) leaves the chat's last use (`Updated`) where it was, and so does a schedule's message as it is sent; a run that says something updates it at its end, as any turn does. So a night of quiet runs doesn't keep the chat from being left asleep after a daemon start, nor does it mark the chat done.
