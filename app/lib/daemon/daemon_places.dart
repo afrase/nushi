@@ -112,8 +112,9 @@ extension DaemonPlaces on Daemon {
 
   /// Opens Settings over the window at [section] (the one showing, else
   /// the last one shown, when null), or moves it there; a [folder] for MCP
-  /// servers or Skills, an [agent] for Skills (whose skills) or Agents
-  /// (the row marked). A trust card asking is left: that's a no.
+  /// servers or Skills, an [agent] for Skills (whose skills), MCP servers
+  /// (whose part is unfolded) or Agents (the row marked). A trust card
+  /// asking is left: that's a no.
   ///
   /// With [json] the settings file shows in place of the rows (ADR 0166),
   /// at the setting [key] when given; a move elsewhere from here never
@@ -134,6 +135,9 @@ extension DaemonPlaces on Daemon {
     if (folder != null && s == SettingsSection.mcp) mcpFolder = folder;
     if (folder != null && s == SettingsSection.skills) skillsFolder = folder;
     if (agent != null && s == SettingsSection.skills) skillsAgent = agent;
+    if (agent != null && s == SettingsSection.mcp) {
+      mcpFolded.value = {...mcpFolded.value}..remove(agent);
+    }
     _leaveTrust();
     lastSettings = s;
     settingsOpen = SettingsAt(
@@ -178,8 +182,11 @@ extension DaemonPlaces on Daemon {
   void toggleSettings() =>
       settingsOpen == null ? openSettings() : closeSettings();
 
-  void showMcp(String folder) =>
-      openSettings(section: SettingsSection.mcp, folder: folder);
+  /// Settings › MCP servers on [folder]; with [agent], that agent's part
+  /// unfolded, so the page opens on it (the assistant's menu, on its
+  /// agent).
+  void showMcp(String folder, {String? agent}) =>
+      openSettings(section: SettingsSection.mcp, folder: folder, agent: agent);
 
   void showSkills(String folder, {String? agent}) => openSettings(
     section: SettingsSection.skills,

@@ -136,12 +136,16 @@ class AssistantHeader extends StatelessWidget {
                     onPressed: _find,
                   ),
                 const SizedBox(width: NushiTheme.iconGap),
-                MenuIcon.line(
-                  LineIcon.more,
-                  tooltip: 'Assistant menu',
-                  padding: IconTap.header,
-                  filter: false,
-                  entries: assistantMenu(context, daemon, chat),
+                // Its Offers row follows the assistant as it changes.
+                ValueListenableBuilder(
+                  valueListenable: daemon.assistant,
+                  builder: (context, _, _) => MenuIcon.line(
+                    LineIcon.more,
+                    tooltip: 'Assistant menu',
+                    padding: IconTap.header,
+                    filter: false,
+                    entries: assistantMenu(context, daemon, chat),
+                  ),
                 ),
               ],
             ),
