@@ -172,6 +172,7 @@ final class ScheduleRow {
     this.words = '',
     this.on = false,
     this.dream = false,
+    this.late = false,
     this.problem = '',
     this.added,
     this.next,
@@ -188,6 +189,7 @@ final class ScheduleRow {
     words: s.words,
     on: s.on,
     dream: s.dream,
+    late: s.late,
     problem: s.problem,
     added: _time(s.added.toInt()),
     next: _time(s.next.toInt()),
@@ -207,6 +209,10 @@ final class ScheduleRow {
 
   /// It is the dream (`dream.md`).
   final bool dream;
+
+  /// A slot that couldn't run on time runs once at the first chance
+  /// after it: its file's `late: run` line (the dream runs late anyway).
+  final bool late;
 
   /// Why its file doesn't read, in words; empty when it reads.
   final String problem;
@@ -231,6 +237,7 @@ final class ScheduleRow {
       other.words == words &&
       other.on == on &&
       other.dream == dream &&
+      other.late == late &&
       other.problem == problem &&
       other.added == added &&
       other.next == next &&
@@ -246,6 +253,7 @@ final class ScheduleRow {
     words,
     on,
     dream,
+    late,
     problem,
     added,
     next,

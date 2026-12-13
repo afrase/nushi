@@ -243,6 +243,11 @@ class Daemon extends ChangeNotifier {
   /// The assistant's schedules, the Mac's only: none while it's off.
   final schedules = ValueNotifier<List<ScheduleRow>>(const []);
 
+  /// Whether [schedules] holds a list the daemon sent: false until the
+  /// first comes while the assistant is on, so its pages show skeletons
+  /// rather than an empty list.
+  final schedulesListed = ValueNotifier<bool>(false);
+
   /// Whether [chats] has been listed once: a chat not in it is gone.
   bool chatsListed = false;
 

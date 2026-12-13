@@ -40,6 +40,7 @@ void main() {
     expect(d.hasAssistant, isTrue);
     expect(d.assistant.value, const AssistantState());
     expect(d.schedules.value, isEmpty);
+    expect(d.schedulesListed.value, isFalse);
     expect(fake.calls.whereType<ListSchedulesRequest>(), isEmpty);
     await closeView(tester, d);
   });
@@ -56,6 +57,7 @@ void main() {
     expect(a.home, assistantHome);
     expect(a.instructions, fake.instructions);
     final rows = d.schedules.value;
+    expect(d.schedulesListed.value, isTrue);
     expect(rows.map((s) => s.file), [
       'dream.md',
       'friday-wrap-up.md',
@@ -80,7 +82,8 @@ void main() {
     expect(byFile['rain-check.md']!.last!.outcome, ScheduleOutcome.quiet);
     expect(byFile['seed-order.md']!.last!.outcome, ScheduleOutcome.missed);
     expect(byFile['seed-order.md']!.last!.started, isNull);
-    expect(byFile['shed-key.md']!.last!.outcome, ScheduleOutcome.waiting);
+    expect(byFile['shed-key.md']!.running!.outcome, ScheduleOutcome.waiting);
+    expect(byFile['rain-check.md']!.late, isTrue);
     await closeView(tester, d);
   });
 
@@ -113,12 +116,14 @@ void main() {
     // Kept: the event carries none.
     expect(d.assistant.value!.instructions, fake.instructions);
     expect(d.schedules.value, isEmpty);
+    expect(d.schedulesListed.value, isFalse);
     fake
       ..assistantOn()
       ..sendAssistant();
     await _settle(tester);
     expect(d.assistant.value!.on, isTrue);
     expect(d.schedules.value, hasLength(7));
+    expect(d.schedulesListed.value, isTrue);
     await closeView(tester, d);
   });
 
@@ -186,9 +191,9 @@ void main() {
     ScheduleRow row(String file) =>
         d.schedules.value.firstWhere((s) => s.file == file);
     expect(row('rain-check.md').on, isFalse);
-    await d.runScheduleNow('shed-key.md');
-    expect(fake.runsNow.single.file, 'shed-key.md');
-    expect(row('shed-key.md').running, isNotNull);
+    await d.runScheduleNow('seed-order.md');
+    expect(fake.runsNow.single.file, 'seed-order.md');
+    expect(row('seed-order.md').running, isNotNull);
     await closeView(tester, d);
   });
 

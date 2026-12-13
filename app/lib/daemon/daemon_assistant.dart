@@ -45,12 +45,13 @@ extension DaemonAssistant on Daemon {
   /// otherwise.
   Future<void> fetchSchedules() async {
     if (remote || !hasAssistant || !(assistant.value?.on ?? false)) {
-      schedules.value = const [];
+      _noSchedules();
       return;
     }
     final r = await client.listSchedules(ListSchedulesRequest());
     final rows = [for (final s in r.schedules) ScheduleRow.of(s)];
     if (!listEquals(rows, schedules.value)) schedules.value = rows;
+    schedulesListed.value = true;
   }
 
   /// Turns the schedule in [file] on or off; ends once [Daemon.schedules]
@@ -79,7 +80,7 @@ extension DaemonAssistant on Daemon {
     );
     assistant.value = now;
     if (!now.on) {
-      schedules.value = const [];
+      _noSchedules();
       _dropAssistantChat();
       _changed();
       return;
@@ -102,10 +103,16 @@ extension DaemonAssistant on Daemon {
     _changed();
   }
 
+  /// No schedules: the assistant is off, or there's none.
+  void _noSchedules() {
+    schedules.value = const [];
+    schedulesListed.value = false;
+  }
+
   /// The daemon has no assistant (it's older than [assistantApi]).
   void _noAssistant() {
     assistant.value = null;
-    schedules.value = const [];
+    _noSchedules();
     _dropAssistantChat();
   }
 

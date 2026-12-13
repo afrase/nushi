@@ -97,7 +97,7 @@ ScheduleRun _ran(
 
 /// The assistant's schedules, in file name order: the dream, one off,
 /// one whose file doesn't read, one running now, one that stayed quiet,
-/// one missed and one waiting on the user.
+/// one that runs late if missed, one missed and one waiting on the user.
 List<Schedule> schedulesInEveryState() => [
   Schedule(
     file: 'dream.md',
@@ -161,6 +161,7 @@ List<Schedule> schedulesInEveryState() => [
     when: 'daily every 3h 06:00-21:00',
     words: 'Daily, every 3 hours from 06:00 to 21:00',
     on: true,
+    late: true,
     added: _ms(const Duration(days: 5)),
     next: _msAhead(const Duration(hours: 1)),
     last: _ran(
@@ -180,7 +181,7 @@ List<Schedule> schedulesInEveryState() => [
     last: _ran(
       'seed-order.md',
       'Seed order',
-      const Duration(hours: 5),
+      const Duration(hours: 4, minutes: 59),
       'missed',
       note: 'the Mac was asleep',
     ),
@@ -188,16 +189,24 @@ List<Schedule> schedulesInEveryState() => [
   Schedule(
     file: 'shed-key.md',
     name: 'Shed key',
-    when: 'mon 07:30',
-    words: 'Mondays at 07:30',
+    when: 'daily 11:00',
+    words: 'Daily at 11:00',
     on: true,
     added: _ms(const Duration(days: 4)),
-    next: _msAhead(const Duration(days: 6)),
+    next: _msAhead(const Duration(hours: 23)),
     last: _ran(
       'shed-key.md',
       'Shed key',
-      const Duration(minutes: 50),
-      'waiting',
+      const Duration(hours: 24, minutes: 58),
+      'done',
+    ),
+    running: ScheduleRun(
+      id: 'shed-key.md-now',
+      file: 'shed-key.md',
+      name: 'Shed key',
+      due: _ms(const Duration(hours: 1)),
+      started: _ms(const Duration(hours: 1)),
+      outcome: 'waiting',
       note: 'a permission waits for you',
     ),
   ),
