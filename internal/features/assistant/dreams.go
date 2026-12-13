@@ -56,6 +56,9 @@ type dreamRecord struct {
 	// Restored is the folder an Undo that clashed put the files from
 	// before the run in ("restored/2026-12-14").
 	Restored string `json:"restored,omitempty"`
+	// ChatRestored is when Restore put back the run's edits of chat/,
+	// zero while they are in place.
+	ChatRestored time.Time `json:"chatRestored,omitzero"`
 }
 
 // readDreams reads dreams.json; a missing file is none. One that

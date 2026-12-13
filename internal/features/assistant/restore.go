@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/afrase/nushi/internal/model"
@@ -23,6 +24,7 @@ import (
 var (
 	errReadsFine   = errors.New("Nothing to restore. This file reads fine.")           //nolint:revive // shown as it is
 	errChatAsItWas = errors.New("Nothing to restore. The dream left chat/ as it was.") //nolint:revive // shown as it is
+	errChatBack    = errors.New("Nothing to restore. chat/ was restored already.")     //nolint:revive // shown as it is
 )
 
 // Restore brings back what: dream.md as its newest version that reads
@@ -103,6 +105,9 @@ func (s *Service) restoreChat(ctx context.Context, run string) error {
 	if err != nil {
 		return err
 	}
+	if chatRestored(recs) {
+		return errChatBack
+	}
 	before, commit := recs[0].Before, recs[len(recs)-1].Commit
 	changes, err := h.Changes(ctx, before, commit, 0)
 	if err != nil {
@@ -144,7 +149,19 @@ func (s *Service) restoreChat(ctx context.Context, run string) error {
 	if len(aside) > 0 {
 		return errors.New(strings.Join(aside, " "))
 	}
+	// Restored whole: the run no longer says it changed chat/, so its
+	// Restore isn't offered again (a second one would find the files
+	// changed since the dream and keep a stale copy aside).
+	if _, err := s.markRunLocked(run, func(rec *dreamRecord) { rec.ChatRestored = s.now() }); err != nil {
+		return err
+	}
 	return nil
+}
+
+// chatRestored says Restore put back the edits of chat/ of the run of
+// recs.
+func chatRestored(recs []dreamRecord) bool {
+	return slices.ContainsFunc(recs, func(rec dreamRecord) bool { return !rec.ChatRestored.IsZero() })
 }
 
 // planChatLocked works out the chat/ file name's Restore, nil when run

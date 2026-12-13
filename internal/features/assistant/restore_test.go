@@ -94,6 +94,31 @@ func TestRestoreChat(t *testing.T) {
 	}
 }
 
+// Once restored, the run no longer says it changed chat/, and a second
+// Restore is refused without keeping anything aside.
+func TestRestoreChatOnce(t *testing.T) {
+	u, run := chatDream(t, func(s string) string { return strings.Replace(s, "Call the mill.", "Called the mill.", 1) })
+	dreams, err := u.s.Dreams(t.Context())
+	if err != nil || len(dreams.List) != 1 || !dreams.List[0].ChatChanged {
+		t.Fatalf("before the restore: %+v, %v", dreams, err)
+	}
+	if err := u.s.Restore(t.Context(), model.RestoreChat, run); err != nil {
+		t.Fatal(err)
+	}
+	if dreams, err = u.s.Dreams(t.Context()); err != nil || dreams.List[0].ChatChanged {
+		t.Errorf("after the restore: %+v, %v", dreams.List, err)
+	}
+	if err := u.s.Restore(t.Context(), model.RestoreChat, run); !errors.Is(err, errChatBack) {
+		t.Errorf("the second restore: %v", err)
+	}
+	if got, want := read(t, u.rig, "chat/2026-12-13.md"), dayBefore+dayDuring+dayAfter; got != want {
+		t.Errorf("chat/2026-12-13.md\n%s\nwant\n%s", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(u.dir, homeDir, restoredDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("restored/ was made: %v", err)
+	}
+}
+
 // An edit the diff can't tell apart from the turn Nushi appended while
 // the dream ran leaves the day file as it is: its text from before the
 // dream goes to restored/, and the error says where.

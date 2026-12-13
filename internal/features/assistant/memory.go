@@ -113,6 +113,8 @@ func (s *Service) dreamOfLocked(ctx context.Context, run []dreamRecord) (model.D
 		}
 	}
 	d.Report = strings.Join(reports, "\n\n")
+	restored := chatRestored(run) // what it changed in chat/ is back
+	d.ChatChanged = d.ChatChanged && !restored
 	if counted {
 		return d, nil
 	}
@@ -127,7 +129,7 @@ func (s *Service) dreamOfLocked(ctx context.Context, run []dreamRecord) (model.D
 		d.Added, d.Removed, d.TrackedBefore, d.ChatChanged = 0, 0, 0, false
 		return d, nil
 	}
-	d.Added, d.Removed, d.TrackedBefore, d.ChatChanged = n.added, n.removed, n.trackedBefore, n.chatChanged
+	d.Added, d.Removed, d.TrackedBefore, d.ChatChanged = n.added, n.removed, n.trackedBefore, n.chatChanged && !restored
 	return d, nil
 }
 
