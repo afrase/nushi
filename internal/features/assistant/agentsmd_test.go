@@ -246,6 +246,29 @@ func TestOnlyWhatBeta2Has(t *testing.T) {
 	}
 }
 
+// Nushi's part names chats_activity for a day's work across chats, under
+// its own heading just after Working, and tells the agent to leave
+// restored/ alone.
+func TestOtherChatsAndRestored(t *testing.T) {
+	_, after, ok := strings.Cut(instructions, "\n## Working\n")
+	if !ok {
+		t.Fatal("no Working section")
+	}
+	_, other, ok := strings.Cut(after, "\n## ")
+	if !ok || !strings.HasPrefix(other, "Other chats\n") {
+		t.Fatalf("the section after Working is %q", other[:min(len(other), 40)])
+	}
+	section, _, _ := strings.Cut(other, "\n## ")
+	for _, want := range []string{"chats_activity", `"what did I do yesterday"`, "\"what is\n  left\"", "chat_read"} {
+		if !strings.Contains(section, want) {
+			t.Errorf("Other chats doesn't say %q", want)
+		}
+	}
+	if !strings.Contains(instructions, "- restored/ is Nushi's: earlier memory files put aside by an Undo.") {
+		t.Error("restored/ isn't named")
+	}
+}
+
 // Nushi's part opens with the assistant's role as a leaning, never as a
 // rule: coding usually goes to the project chats, and nothing forbids it.
 func TestRoleStance(t *testing.T) {

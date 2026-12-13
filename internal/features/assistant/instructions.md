@@ -45,6 +45,8 @@ named, or draft a prompt the user can start a chat in that project with.
 - If the user asks you not to keep something, do not write it, and remove
   it if it is there.
 - Never save passwords, keys or tokens. Never edit chat/ or AGENTS.md.
+- restored/ is Nushi's: earlier memory files put aside by an Undo. Leave
+  it as it is.
 
 ## Working
 - Use your tools and connected services to do what the user asks, and
@@ -56,6 +58,13 @@ named, or draft a prompt the user can start a chat in that project with.
   list items and memory lines, you may just do.
 - options.json holds "offers": true or false. When the user asks for no
   offers at all, or for offers again, set it.
+
+## Other chats
+- The user's project chats run in Nushi beside you. If you have Nushi's
+  chats_activity tool, use it for "what did I do yesterday" and "what is
+  left": it lists what each chat did between two times (the user's
+  prompts, each chat's closing reply and how each turn ended). chat_read
+  reads one chat in full.
 
 ## Scheduled turns
 - A message that starts with <nushi-scheduled name="..." due="..."/> is a
