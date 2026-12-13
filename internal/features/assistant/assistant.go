@@ -147,9 +147,11 @@ func (s *Service) Start(ctx context.Context) {
 // init's append), which homeChecks runs in order after checkSoul.
 var onCheck []func(ctx context.Context, s *Service)
 
-// homeChecks runs the home's checks: SOUL.md's change first, then
-// onCheck's.
+// homeChecks runs the home's checks: a missing home put back first
+// (recover.go), so no other check reads a home that is gone, then
+// SOUL.md's change, then onCheck's.
 func (s *Service) homeChecks(ctx context.Context) {
+	s.checkHome(ctx)
 	s.checkSoul()
 	for _, check := range onCheck {
 		check(ctx, s)
@@ -274,12 +276,17 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	return nil
 }
 
-// makeHome writes the home's missing starter files, AGENTS.md for a new
-// chat or when it is missing, and commits the home as "Start", under the
-// home lock.
+// makeHome puts back a kept chat's home deleted while off, writes the
+// home's missing starter files, AGENTS.md for a new chat or when it is
+// missing, and commits the home as "Start", under the home lock.
 func (s *Service) makeHome(ctx context.Context, about string, fresh bool) error {
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
+	if !fresh {
+		if err := s.putBackKeptLocked(ctx); err != nil {
+			return err
+		}
+	}
 	if err := s.writeStartersLocked(about); err != nil {
 		return err
 	}

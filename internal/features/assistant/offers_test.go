@@ -192,7 +192,7 @@ func TestOffersMissingFile(t *testing.T) {
 	if err := os.Rename(home, home+"-gone"); err != nil {
 		t.Fatal(err)
 	}
-	r.s.Check(t.Context())
+	r.s.checkOffers() // alone: Check's first step puts the home back
 	if r.s.OffersOn() || r.s.State().OffersProblem != "" {
 		t.Fatalf("a gone home changed the switch: %+v", r.s.State())
 	}

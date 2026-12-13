@@ -23,6 +23,8 @@ Turn off removes nothing. In Nushi's data folder:
 - `sessions/<chat id>.json` and `transcripts/<chat id>/`: the chat's record and its transcript copy, hidden while it's off.
 - the same for each side chat of it closed with its ×, kept archived with the conversation up to it, hidden while it's off too.
 
+**A home deleted by hand** while the assistant is on is put back within a minute, or before the next message: from the last version its history saved, and a line in the chat says from when. What reached `chat/` after that version isn't in it; the conversation itself is still in the chat. If `history.git` was deleted too, Nushi makes a new home and a new history, says so in the chat, and writes `chat/` again from the chat's copy; the earlier memory, journal, to-do list, schedules and dreams are lost. Either way the chat goes on in a fresh session. `assistant.json` deleted alone is written again; `SOUL.md`, `MEMORY.md` or `TODO.md` deleted alone is written again as a starter. While the assistant is off nothing is checked; the next Turn on puts the home back from its history the same way.
+
 The agent keeps its own sessions for the home in its history, as for any chat (Claude: under `~/.claude/projects/`). Nushi can't delete the assistant's data from the app in this beta. Open home in Files shows where the home is. Uninstalling with `--zap` deletes the data folder, the assistant's part included ([Installing Nushi](install.md#uninstalling)).
 
 ## The place

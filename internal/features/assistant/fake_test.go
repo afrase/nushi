@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -121,6 +122,9 @@ func (g *fakeGit) Available(context.Context) error { return g.gone }
 func (g *fakeGit) Open(_ context.Context, gitDir, _ string, exclude []string) (History, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if err := os.MkdirAll(gitDir, 0o700); err != nil { // as a store's Open makes its folder
+		return nil, err
+	}
 	g.opened, g.exclude = append(g.opened, gitDir), exclude
 	return g, nil
 }

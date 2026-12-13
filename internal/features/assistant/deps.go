@@ -40,6 +40,8 @@ type History interface {
 	Commit(ctx context.Context, msg string) (hash string, changed bool, err error)
 	// Head is the last commit and its time; "" for a store with none.
 	Head(ctx context.Context) (hash string, when time.Time, err error)
+	// When is when commit was committed.
+	When(ctx context.Context, commit string) (time.Time, error)
 	// Show is path's content at commit; ok is false where it has none.
 	Show(ctx context.Context, commit, path string) (data []byte, ok bool, err error)
 	// Log is the commits that touched path ("" for any), newest first,
