@@ -32,15 +32,43 @@ import 'package:nushi/window/panes.dart' show Pane;
 /// bars, the newer release's card and the toasts' place, the toasts over
 /// the transcript and the card in the area's bottom right corner, above
 /// the bars at the foot of whatever is there (ADR 0128).
+///
+/// With a [look] it's a chat shown in a place of its own (the assistant's,
+/// ADR 0168): its header, its page and its column in the details' place;
+/// the chat's panes, terminal and notices are as in any chat.
 class ChatArea extends StatefulWidget {
-  const new(this.chat, this.daemon, {super.key, this.notices});
+  const new(this.chat, this.daemon, {super.key, this.notices, this.look});
 
   final ChatState chat;
   final Daemon daemon;
   final ({Widget bars, Widget card})? notices;
 
+  /// How the chat looks in its own place; null for a chat's own area.
+  final AreaLook? look;
+
   @override
   State<ChatArea> createState() => _ChatAreaState();
+}
+
+/// How a chat shown in a place of its own looks (ADR 0168): [header] in
+/// the chat's header's place; [page] in its transcript's (none: the
+/// transcript, on its Chat tab), each page its own [scene]; [column] in
+/// the details panel's place, at its width and under its rule (it goes
+/// where the details would, and tucks away for the panes as they do),
+/// with no button to show or hide it. Its side panes open right of it on
+/// every page, as on a chat's Chat tab; it has no other tab.
+class AreaLook {
+  const new({
+    required this.header,
+    required this.scene,
+    this.page,
+    this.column,
+  });
+
+  final Widget header;
+  final Object scene;
+  final Widget? page;
+  final Widget? column;
 }
 
 class _ChatAreaState extends State<ChatArea> {
@@ -146,7 +174,7 @@ class _ChatAreaState extends State<ChatArea> {
   /// it, on the Chat tab.
   bool _coverable(String? name) {
     final chat = widget.chat;
-    if (name == null || chat.shownTab != ChatTab.chat) return false;
+    if (name == null || _shownTab != ChatTab.chat) return false;
     return switch (name) {
       'filesPane' => filesOpen(chat),
       'browser' => chat.pane.value == null && chat.browser.shown.value != null,
@@ -225,7 +253,7 @@ class _ChatAreaState extends State<ChatArea> {
   void _showAsked() {
     final chat = widget.chat;
     final asked = chat.showAsked.value;
-    if (asked == null || chat.shownTab != ChatTab.chat) return;
+    if (asked == null || _shownTab != ChatTab.chat) return;
     chat.showAsked.value = null;
     switch (asked) {
       case ShowFile(:final path) when _filesFit():
@@ -279,14 +307,21 @@ class _ChatAreaState extends State<ChatArea> {
   /// A file to show (ChatState.showFile, from a review's finding) shows in
   /// the Changes view.
   void _showFile() {
+    if (widget.look != null) return; // its place has no Changes
     if (widget.chat.openPath != null) _tab.value = ChatTab.changes;
   }
+
+  /// The tab that shows: a chat in its own place ([ChatArea.look]) has
+  /// only its pages, each in the Chat tab's place.
+  ChatTab get _shownTab =>
+      widget.look == null ? widget.chat.shownTab : ChatTab.chat;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       _width = box.maxWidth;
       final chat = widget.chat;
+      final look = widget.look;
       return Pane(
         child: TerminalKeys(
           focus: _keys,
@@ -301,25 +336,32 @@ class _ChatAreaState extends State<ChatArea> {
               final fits = box.maxWidth >= _railFrom;
               chat.panelFits = _panelFits;
               // The pull request's tab goes with its link.
-              final tab = chat.shownTab;
+              final tab = _shownTab;
               final onChat = tab == ChatTab.chat;
-              final panel = show && fits && onChat;
+              // Its own place's column shows wherever it fits, with no
+              // button to hide it.
+              final panel = look == null
+                  ? show && fits && onChat
+                  : fits && look.column != null;
               // Made here, once a change of these, so a pane opening or
               // closing doesn't build them again.
-              final head = ListenableBuilder(
-                listenable: chat,
-                builder: (context, _) => ChatHeader(
-                  chat,
-                  widget.daemon,
-                  tab: chat.shownTab,
-                  onTab: (t) => _tab.value = t,
-                  panel: panel,
-                  onPanel: fits && onChat
-                      ? () => showDetails.value = !show
-                      : null,
-                ),
-              );
+              final head =
+                  look?.header ??
+                  ListenableBuilder(
+                    listenable: chat,
+                    builder: (context, _) => ChatHeader(
+                      chat,
+                      widget.daemon,
+                      tab: chat.shownTab,
+                      onTab: (t) => _tab.value = t,
+                      panel: panel,
+                      onPanel: fits && onChat
+                          ? () => showDetails.value = !show
+                          : null,
+                    ),
+                  );
               final main = switch (tab) {
+                _ when look?.page != null => look!.page!,
                 ChatTab.changes => ChangesView(
                   chat: chat,
                   daemon: widget.daemon,
@@ -345,13 +387,15 @@ class _ChatAreaState extends State<ChatArea> {
                   ? SidePane.fixed(
                       'details',
                       width: DetailsPanel.width,
-                      child: DetailsPanel(
-                        key: _details,
-                        chat: chat,
-                        daemon: widget.daemon,
-                        onChanges: () => _tab.value = ChatTab.changes,
-                        onPull: () => _tab.value = ChatTab.pull,
-                      ),
+                      child:
+                          look?.column ??
+                          DetailsPanel(
+                            key: _details,
+                            chat: chat,
+                            daemon: widget.daemon,
+                            onChanges: () => _tab.value = ChatTab.changes,
+                            onPull: () => _tab.value = ChatTab.pull,
+                          ),
                     )
                   : null;
               return Previews(
@@ -424,14 +468,17 @@ class _ChatAreaState extends State<ChatArea> {
     // One is dragged as wide as it's wanted (PaneSpec.wide).
     final wide = panes.any((p) => p.wide);
     final cover = _coverable(_cover.value) ? _cover.value : null;
+    final look = widget.look;
     return Beside(
-      scene: tab,
+      scene: look?.scene ?? tab,
       head: head,
       main: main,
       foot: foot,
       keep: _keys,
       // The text's column glides as a pane opens or closes beside it.
-      columnSides: onChat ? (width) => chatSides(context, width) : null,
+      columnSides: onChat && look?.page == null
+          ? (width) => chatSides(context, width)
+          : null,
       // The least the transcript keeps beside the panes, and beside the
       // details too (ADR 0092): narrower, the rail tucks away, and
       // narrower than that the panes lie over it ([chatFit]).
