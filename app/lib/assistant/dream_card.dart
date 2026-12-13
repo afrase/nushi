@@ -17,8 +17,9 @@ import 'package:nushi/theme/theme.dart';
 typedef DreamWarning = ({String words, ScheduleTone tone, Widget? action});
 
 /// What the dream's own row warns of (spec 3.5, 7.6): its last run
-/// stalled or failed; its file off ("Memory is not tidied" with Turn on),
-/// missing (with Restore) or not reading (its words, with Restore).
+/// stalled, failed, or was interrupted (Stop, or Nushi quit during it);
+/// its file off ("Memory is not tidied" with Turn on), missing (with
+/// Restore) or not reading (its words, with Restore).
 List<DreamWarning> dreamRowWarnings(Daemon daemon, ScheduleRow? row) {
   Widget restore() => Button(
     label: 'Restore',
@@ -50,6 +51,13 @@ List<DreamWarning> dreamRowWarnings(Daemon daemon, ScheduleRow? row) {
         ScheduleOutcome.failed => (
           words: last.note.isEmpty ? 'Failed' : 'Failed: ${last.note}',
           tone: ScheduleTone.crashed,
+          action: null,
+        ),
+        ScheduleOutcome.interrupted => (
+          words: last.note.isEmpty
+              ? 'Interrupted'
+              : 'Interrupted: ${last.note}',
+          tone: ScheduleTone.needs,
           action: null,
         ),
         ScheduleOutcome.stalled => (

@@ -284,6 +284,23 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
+    for (final (note, said) in [
+      ('the dream was stopped', 'Interrupted: the dream was stopped'),
+      ('', 'Interrupted'),
+    ]) {
+      testWidgets('the last dream interrupted: says so ($said)', (
+        tester,
+      ) async {
+        final fake = _fake();
+        fake.schedules.firstWhere((s) => s.dream).last
+          ..outcome = 'interrupted'
+          ..note = note;
+        final d = await _open(tester, fake: fake);
+        expect(_inCard(find.text(said)), findsOne);
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+
     testWidgets('no dream yet: when the first runs', (tester) async {
       final d = await _open(tester, fake: _fake(runs: []));
       expect(
