@@ -148,6 +148,11 @@ func (Harness) ReadOnlyMode() string { return "plan" }
 // (docs/facts/claude.md): the assistant's dream runs in it (ADR 0168).
 func (Harness) NoAskMode() string { return "bypassPermissions" }
 
+// Compaction says a tool call is Claude's own compaction (/compact or an
+// automatic one): claude-acp-go names its tool "compact" in
+// _meta.claudeCode.toolName (docs/facts/claude.md).
+func (Harness) Compaction(m meta) bool { return readClaudeCode(m).ToolName == "compact" }
+
 // OwnTurnEnded says a usage update ends Claude's own turn: its result's,
 // the one with the cost. Claude sends one without after each model call
 // in the turn too (claude-acp-go's contextUsed).

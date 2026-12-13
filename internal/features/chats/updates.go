@@ -81,6 +81,7 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 				item.WorksIn = it.WorksIn
 			}
 			item.Started, item.Ended, item.Totals = it.Started, it.Ended, cmp.Or(item.Totals, it.Totals)
+			item.Compaction = item.Compaction || it.Compaction
 			if it.Workflow != nil {
 				item.Workflow, item.TaskID = it.Workflow, it.TaskID
 			}
@@ -361,6 +362,9 @@ func (c *chat) agentNoticeLocked(n model.AgentNotice) {
 func (c *chat) toolCallLocked(it *model.Item, meta Meta, input json.RawMessage) (ownText bool) {
 	own := c.kind.toolReader != nil && c.kind.toolReader.ToolCall(it, meta, input)
 	c.worksInLocked(it, meta)
+	if c.kind.compactions != nil && c.kind.compactions.Compaction(meta) {
+		it.Compaction = true // for good: a later update's _meta needn't say it again
+	}
 	return own
 }
 
