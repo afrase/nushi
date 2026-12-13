@@ -140,9 +140,11 @@ type Service struct {
 	// found during it, for its end.
 	busy    bool
 	notices []string
-	// claims are the slots found on time that wait to fire, by file.
-	claims map[string]claim
-	prev   tickMark
+	// claims are the slots found on time that wait to fire, by file;
+	// retries the failed runs' slots that wait to be tried again.
+	claims  map[string]claim
+	retries map[string]retry
+	prev    tickMark
 	// settle is when firing may start again after a wake or a start.
 	settle time.Time
 	// wake is the last sleep a tick found; down the time the daemon was

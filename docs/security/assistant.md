@@ -108,6 +108,7 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
 - **Limits:** a run is sent only within 10 minutes of its slot, or inside a "sometime" window. Later, asleep or with Nushi down, it is logged "missed" and never sent by itself, unless the file has the line `late: run`: then the latest missed slot alone is sent once at the first chance, as the dream is.
 - **Limits:** a run that started its turn before a crash is never sent again on its own.
+- **Limits:** a run that failed is sent again once, 2 minutes later and only while still on time, and only when it made no tool call: a turn that ended with an error, or a send or reopen that failed. Never after a run that used a tool, after Stop, after the user took it out of the queue, or after Run now.
 - **Limits:** a schedule added, changed or removed during a turn gets a notice at that turn's end ("Schedule added: <name>"), drawn by the app and never sent to the agent. An edit made while the chat is idle gets none.
 - **Limits:** the dream (`schedules/dream.md`) runs at its time or later, once the chat has no turn running and only when a day file grew; one dream at a time, and a restart waits for it.
 - **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.

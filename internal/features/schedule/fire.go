@@ -16,11 +16,13 @@ import (
 // it is claimed and fires once the settle after a wake or a start is
 // over; found later, for any reason, it is missed and never fired,
 // unless its file says "late: run", when it fires at the first chance
-// as the dream does.
+// as the dream does. A failed run's slot waiting to be tried again goes
+// once its time comes (retry.go).
 func (s *Service) prompts(ctx context.Context, now time.Time) {
 	loc := s.clock.Zone()
 	s.mu.Lock()
 	files := maps.Clone(s.files)
+	s.dropRetriesLocked()
 	s.mu.Unlock()
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		e := files[file]
@@ -37,6 +39,7 @@ func (s *Service) prompts(ctx context.Context, now time.Time) {
 		if fire && !s.heldByDream(file, now) {
 			s.deal(ctx, now, file, e.file, at)
 		}
+		s.again(ctx, now, file, e.file)
 	}
 }
 
@@ -105,25 +108,33 @@ func (s *Service) deal(ctx context.Context, now time.Time, file string, f schedu
 		s.refuse(file, f.Name, at, now)
 		return
 	}
-	_ = s.fire(ctx, now, chatID, file, f, at)
+	_ = s.send(ctx, now, chatID, file, f, at, trySlot)
 }
 
-// fire sends a prompt schedule's task into the chat as its own turn.
-// The slot is marked handled and the run kept in runs.json before the
-// send, so a crash right after it doesn't send it twice. due is the slot,
-// or now for Run now: any slot up to it counts as handled then, so no
-// catch-up runs it again.
+// fire is Run now's send: due is now, so any slot up to it counts as
+// handled and no catch-up runs it again. Its run is never tried again.
 func (s *Service) fire(ctx context.Context, now time.Time, chatID, file string, f schedulefile.File, due time.Time) error {
+	return s.send(ctx, now, chatID, file, f, due, tryNow)
+}
+
+// send sends a prompt schedule's task into the chat as its own turn,
+// for slot due, as try. The slot is marked handled and the run kept in
+// runs.json before the send, so a crash right after it doesn't send it
+// twice. A retry of file still waiting is dropped: this run takes its
+// place.
+func (s *Service) send(ctx context.Context, now time.Time, chatID, file string, f schedulefile.File, due time.Time, how try) error {
 	r := &run{
 		rec:    &model.ScheduleRun{ID: newID(), File: file, Name: f.Name, Due: due},
-		chatID: chatID, last: now, awake: s.newAwake("A scheduled run of the assistant is working"),
+		chatID: chatID, last: now, try: how, awake: s.newAwake("A scheduled run of the assistant is working"),
 	}
 	s.syncAwake(r)
+	loc := s.clock.Zone()
 	s.mu.Lock()
 	before := s.state.Schedules[file].Handled
 	s.handleLocked(file, due)
 	s.addRunLocked(r.rec)
 	s.live[r.rec.ID] = r
+	delete(s.retries, file)
 	s.mu.Unlock()
 	s.persist()
 	s.publish(model.Event{SchedulesChanged: true})
@@ -145,7 +156,9 @@ func (s *Service) fire(ctx context.Context, now time.Time, chatID, file string, 
 			s.refused[file] = due
 			r.rec.Outcome, r.rec.Note = model.OutcomeRefused, "Nushi was restarting"
 		} else {
+			// The send failed before the agent had it: worth one more try.
 			r.rec.Outcome, r.rec.Note = model.OutcomeFailed, err.Error()
+			s.failedLocked(r, r.rec.Note, now, loc)
 		}
 		s.mu.Unlock()
 		s.letGo(r)
@@ -175,11 +188,13 @@ func (s *Service) refuse(file, name string, at, now time.Time) {
 }
 
 // follow waits for a prompt run's turn to end and keeps how it ended.
+// A run that failed before it did anything is tried again once while it
+// is still on time (retry.go).
 func (s *Service) follow(r *run, ended <-chan model.ScheduledEnd) {
 	defer s.followers.Done()
 	defer s.letGo(r)
 	end, ok := <-ended
-	now := s.now()
+	now, loc := s.now(), s.clock.Zone()
 	s.mu.Lock()
 	delete(s.live, r.rec.ID)
 	switch {
@@ -193,6 +208,9 @@ func (s *Service) follow(r *run, ended <-chan model.ScheduledEnd) {
 		r.rec.Outcome, r.rec.Note = outcome(end, ok)
 		if r.rec.Started.IsZero() && ok && end.End != model.NotEnded {
 			r.rec.Started = now // its start went by unseen
+		}
+		if r.rec.Outcome == model.OutcomeFailed && retryable(end, ok) {
+			s.failedLocked(r, r.rec.Note, now, loc)
 		}
 	}
 	s.mu.Unlock()

@@ -38,6 +38,9 @@ type run struct {
 	// dream says it is the dream; cancel stops it.
 	dream  bool
 	cancel context.CancelFunc
+	// try is how a prompt run came to be sent: a slot, its retry or Run
+	// now.
+	try try
 	// waiting says it waits on the user (a permission or a question);
 	// stalled that it gave no sign of life for stallAfter; ended that it
 	// is over. Each lets the computer sleep.

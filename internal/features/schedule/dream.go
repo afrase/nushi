@@ -137,9 +137,21 @@ func (s *Service) updated(r *run) {
 func (s *Service) heldByDream(file string, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	held, until := s.holdLocked(file, now)
+	if held {
+		c := s.claims[file]
+		c.until = latest(c.until, until)
+		s.claims[file] = c
+	}
+	return held
+}
+
+// holdLocked says file's run waits for the running dream, and until
+// when at most: dreamWait from the tick that first held it.
+func (s *Service) holdLocked(file string, now time.Time) (held bool, until time.Time) {
 	if s.dreaming == nil {
 		delete(s.held, file)
-		return false
+		return false, time.Time{}
 	}
 	since, ok := s.held[file]
 	if !ok {
@@ -148,12 +160,9 @@ func (s *Service) heldByDream(file string, now time.Time) bool {
 	}
 	if now.Sub(since) >= dreamWait {
 		delete(s.held, file)
-		return false
+		return false, time.Time{}
 	}
-	c := s.claims[file]
-	c.until = latest(c.until, since.Add(dreamWait))
-	s.claims[file] = c
-	return true
+	return true, since.Add(dreamWait)
 }
 
 // Busy says the dream runs, which a restart waits for (ADR 0056); not
