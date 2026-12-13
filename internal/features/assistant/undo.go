@@ -21,7 +21,8 @@ import (
 // plan): the newest dream run still in place steps back, one run a
 // press, by a line merge of each file it changed outside chat/, once the
 // chat runs no turn. chat/ is left as it is: the run's commits hold
-// Nushi's own appends made while it ran, which a merge back would drop.
+// Nushi's own appends made while it ran, which a merge back would drop;
+// Restore (restore.go) is its way back.
 
 // The refusals, in words the app shows.
 var (
@@ -29,8 +30,9 @@ var (
 	errDreamRuns = errors.New("The dream is running.")                               //nolint:revive // shown as it is
 )
 
-// undoing holds a dream run and an Undo apart: a dream run holds mu for
-// the whole run, an Undo for its writes, after the wait for a quiet chat. dreaming says a run holds it,
+// undoing holds a dream run and an Undo or a chat/ Restore apart: a
+// dream run holds mu for the whole run, an Undo and a Restore for their
+// writes, after the wait for a quiet chat. dreaming says a run holds it,
 // so a press then is refused at once instead of waiting the run out.
 // waits, nil but in tests, is called as a press starts waiting for a
 // turn to end.
@@ -344,7 +346,7 @@ func (s *Service) markRunLocked(run string, fn func(*dreamRecord)) ([]dreamRecor
 }
 
 // restoredDir is the home's folder for the files from before a dream
-// run that an Undo couldn't put in place.
+// run that an Undo or a Restore couldn't put in place.
 const restoredDir = "restored"
 
 // restoredFor is the folder of run's files kept aside,

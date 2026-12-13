@@ -9,7 +9,7 @@
 // and the dream runs in it (dream.go).
 //
 // Locks, in the order they are taken: setMu (one Turn on or off at a
-// time), undo.mu (a dream run or an Undo), homeMu
+// time), undo.mu (a dream run, an Undo or a chat/ Restore), homeMu
 // (the home's files and the git store), saveMu (writing
 // assistant.json), then mu (memory) or watchMu (the snapshot RollFirst
 // reads, which takes no lock). homeMu is never held across a call
@@ -64,7 +64,7 @@ type Service struct {
 	// in order, away from the event hub, which a slow subscriber holds up.
 	work *worker
 
-	// undo holds a dream run and an Undo apart (undo.go).
+	// undo holds a dream run and an Undo or a chat/ Restore apart (undo.go).
 	undo undoing
 }
 
