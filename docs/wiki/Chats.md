@@ -313,6 +313,8 @@ Skipped questions open the same way. Nothing in the open card can be clicked to 
 
 Nushi notifies you when a chat needs you, a turn ends, or a turn fails, and when one of Claude's workflows finishes, fails or stops. Click one to open its chat. Pick which you get, and the sound, in **Settings › General › Notifications**: a workflow that finishes goes with **A turn ends**, one that fails or stops with **A turn fails**.
 
+The [assistant](Assistant)'s chat notifies as **Assistant** ("Assistant finished"), and a click opens its place. A scheduled run that found nothing to say sends no notification.
+
 ## Rewind a message
 
 Rewinding takes the chat back to just before one of your messages.
