@@ -74,3 +74,46 @@ func TestTheAssistantsSessionsAreItsChats(t *testing.T) {
 		t.Errorf("own sessions %v lack the assistant's %s", own, a.sid)
 	}
 }
+
+// A side chat of the assistant's chat closed with its x is kept archived,
+// with the assistant's conversation up to it: it is hidden with the
+// assistant's chat while the assistant is off.
+func TestTheAssistantsSideChatsGoWithIt(t *testing.T) {
+	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
+	testcheck.NoErr(t, err)
+	svc, _, a := newAssistantOn(t, Options{Copies: store}, &fakeAgent{numberSessions: true})
+	svc.ShowAssistant(true)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), a.id, model.Message{Text: "hello"}, SendIdle))
+	idle(t, a)
+	side, err := svc.Fork(t.Context(), a.id)
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), side, model.Message{Text: "aside"}, SendIdle))
+	idle(t, svc.opened(side))
+	kept, err := svc.ArchiveSide(t.Context(), side)
+	testcheck.NoErr(t, err)
+	listed := func() bool {
+		t.Helper()
+		list, err := svc.List()
+		testcheck.NoErr(t, err)
+		return slices.ContainsFunc(list, func(r model.ChatRecord) bool { return r.ID == kept })
+	}
+	copied := func() bool {
+		t.Helper()
+		entries, err := svc.ListCopies()
+		testcheck.NoErr(t, err)
+		return slices.ContainsFunc(entries, func(e CopyEntry) bool { return e.Chat == kept })
+	}
+	hidden := func() bool {
+		t.Helper()
+		h, err := svc.Hidden()
+		testcheck.NoErr(t, err)
+		return slices.ContainsFunc(h, func(r model.ChatRecord) bool { return r.ID == kept })
+	}
+	if !listed() || hidden() {
+		t.Error("the archived side chat isn't listed while the assistant is on")
+	}
+	svc.ShowAssistant(false)
+	if listed() || copied() || !hidden() {
+		t.Errorf("off: listed %v, copy listed %v, hidden %v", listed(), copied(), hidden())
+	}
+}

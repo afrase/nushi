@@ -208,6 +208,7 @@ func (s *Service) ListCopies() ([]CopyEntry, error) {
 		return nil, err
 	}
 	// By id: thousands of chats would make a search per copy quadratic.
+	hides := s.hider(stored)
 	byID := make(map[string]model.ChatRecord, len(stored))
 	for _, sess := range stored {
 		byID[sess.ID] = sess
@@ -216,7 +217,7 @@ func (s *Service) ListCopies() ([]CopyEntry, error) {
 	for _, c := range list {
 		e := CopyEntry{TranscriptCopy: c}
 		if sess, ok := byID[c.Chat]; ok {
-			if s.hides(sess) {
+			if hides(sess) {
 				continue
 			}
 			e.Title, e.Agent = cmp.Or(sess.Name, sess.Title), sess.Agent

@@ -10,7 +10,7 @@ It leans toward people and priorities: mail, calendar, follow-ups and what goes 
 - **It needs git.** Without it (on a Mac, the Command Line Tools), Turn on says so and writes nothing.
 - **Mode and tools**: the chat runs in the mode last picked for that agent, changed in the chat as in any other. It has the agent's own tools, MCP servers and connectors, mail and calendar included. Nushi adds no approval step to anything it does.
 - **When it runs**: only while the computer is awake and Nushi's daemon runs. With Start at login off, the Turn on sheet and Settings › Assistant say that no runs happen until Nushi starts.
-- **Turn off** (Turn off… in Settings › Assistant, or the place's ⋯ › Turn off assistant…) asks first, then stops a running turn, the schedules and a running dream, hides the place and the chat, and lets its agent sleep. While it's off, every list Nushi serves leaves the chat out: the sidebar, the phone, Settings › Chat history, usage, and the agents' `chats_list` and `chat_read`.
+- **Turn off** (Turn off… in Settings › Assistant, or the place's ⋯ › Turn off assistant…) asks first, then stops a running turn, the schedules and a running dream, hides the place and the chat, and lets its agent sleep. While it's off, every list Nushi serves leaves the chat out, and its side chats kept archived: the sidebar, the phone, Settings › Chat history, usage, and the agents' `chats_list` and `chat_read`.
 - **Turn on again** takes up the same chat on the same agent, with everything kept. No time that passed while it was off runs.
 
 ### What stays on disk
@@ -21,6 +21,7 @@ Turn off removes nothing. In Nushi's data folder:
 - `assistant/history.git`: the home's git store, every version Nushi committed;
 - `assistant/assistant.json`, `slots.json`, `runs.json` and `dreams.json`: its state, the schedules' slots, the last 100 runs and every dream;
 - `sessions/<chat id>.json` and `transcripts/<chat id>/`: the chat's record and its transcript copy, hidden while it's off.
+- the same for each side chat of it closed with its ×, kept archived with the conversation up to it, hidden while it's off too.
 
 The agent keeps its own sessions for the home in its history, as for any chat (Claude: under `~/.claude/projects/`). Nushi can't delete the assistant's data from the app in this beta. Open home in Files shows where the home is. Uninstalling with `--zap` deletes the data folder, the assistant's part included ([Installing Nushi](install.md#uninstalling)).
 
@@ -35,7 +36,7 @@ Find (⌘F) searches the whole chat. The place's ⋯ has Open home in Files, the
 
 ## The one chat
 
-The assistant's chat is an ordinary chat in its home, never archived, moved, forked, rewound, renamed, pinned or deleted: those are left out of its menus, on the phone too, and the daemon refuses them. Its messages have no Rewind to here or Fork from here; a side chat still opens from a selection, with no Keep as chat.
+The assistant's chat is an ordinary chat in its home, never archived, moved, forked, rewound, renamed, pinned or deleted: those are left out of its menus, on the phone too, and the daemon refuses them. Its messages have no Rewind to here or Fork from here; a side chat still opens from a selection, with no Keep as chat (the daemon refuses it too), and closing it keeps it archived.
 
 - **No seams.** There is no context meter and no Compact. Nushi swaps a fresh agent session in under the chat (a roll) instead, and shows nothing of it: no "Compacted here", no "history differs", no compaction item, no line where a session starts.
 - **A roll** is marked pending when `SOUL.md` changes, when the session's context passes half its window, or when a dream changed the home. It happens once the chat has been quiet for 10 minutes since its last turn, or before the next message when the chat is asleep or that quiet. The new session reads the past from the home's `AGENTS.md`, rebuilt for it. The old session stays under the chat as an earlier one.

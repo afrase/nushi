@@ -404,11 +404,11 @@ func (s *Service) newChat(k *kind) *chat {
 		mirrored: true} // a new chat's copy is as empty as its transcript
 }
 
-// List returns every stored chat, but the assistant's while it is off
-// (ShowAssistant).
+// List returns every stored chat, but the assistant's and its kept side
+// chats while it is off (ShowAssistant).
 func (s *Service) List() ([]model.ChatRecord, error) {
 	list, err := s.sessions.Sessions()
-	list = slices.DeleteFunc(list, s.hides)
+	list = slices.DeleteFunc(list, s.hider(list))
 	for i := range list {
 		list[i].Scratch = s.isScratch(list[i].Folder)
 	}

@@ -56,24 +56,39 @@ func (s *Service) onlyAssistant(id string) error {
 
 // ShowAssistant says whether the assistant is on (ADR 0168): while it is
 // off (shown false, as at the service's start), every list of chats the
-// daemon serves leaves the assistant's chat out: ListChats and its
+// daemon serves leaves the assistant's chat, and the side chats of it
+// kept archived, out: ListChats and its
 // archived chats, the agents' chats_list and chat_read (otherchats), the
 // usage report and Settings › Chat history. The chat itself, its record
 // and its copy stay.
 func (s *Service) ShowAssistant(shown bool) { s.assistantShown.Store(shown) }
 
-// hides says a record is left out of the lists now: the assistant's while
-// the assistant is off.
-func (s *Service) hides(r model.ChatRecord) bool {
-	return r.Assistant && !s.assistantShown.Load()
+// hider says which of stored are left out of the lists now: while the
+// assistant is off, its chat and the side chats of it kept archived (by
+// their x), which hold its conversation. Not Assistant on those: that
+// would let a roll or a hidden turn reach them.
+func (s *Service) hider(stored []model.ChatRecord) func(model.ChatRecord) bool {
+	if s.assistantShown.Load() {
+		return func(model.ChatRecord) bool { return false }
+	}
+	assistant := map[string]bool{}
+	for _, r := range stored {
+		if r.Assistant {
+			assistant[r.ID] = true
+		}
+	}
+	return func(r model.ChatRecord) bool {
+		return r.Assistant || r.SideOf != nil && assistant[r.SideOf.Chat]
+	}
 }
 
-// Hidden is the chats every list leaves out now (the assistant's while it
-// is off), for a list made elsewhere from what the chats did (the usage
-// report).
+// Hidden is the chats every list leaves out now (the assistant's and its
+// kept side chats while it is off), for a list made elsewhere from what
+// the chats did (the usage report).
 func (s *Service) Hidden() ([]model.ChatRecord, error) {
 	stored, err := s.sessions.Sessions()
-	return slices.DeleteFunc(stored, func(r model.ChatRecord) bool { return !s.hides(r) }), err
+	hides := s.hider(stored)
+	return slices.DeleteFunc(stored, func(r model.ChatRecord) bool { return !hides(r) }), err
 }
 
 // AddNotice adds a notice to a chat from outside it, after its last item:
