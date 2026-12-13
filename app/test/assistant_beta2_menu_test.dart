@@ -16,17 +16,11 @@ import 'harness.dart';
 // and MCP servers… on the home and the assistant's agent, in the order
 // Offers, Open home in Files, MCP servers…, Agent, Turn off.
 
-FakeDaemon _fake({String agent = 'claude'}) {
-  final fake = withAssistant(
-    FakeDaemon([chat('c', 'claude', 'Prune the roses')]),
-    agent: agent,
-  );
-  // Nushi reads Claude's MCP servers, not Codex's.
-  for (final a in fake.agents) {
-    a.mcp = a.name == 'claude';
-  }
-  return fake;
-}
+/// Nushi reads Claude's MCP servers, not Codex's.
+FakeDaemon _fake({String agent = 'claude'}) => withAssistant(
+  FakeDaemon([chat('c', 'claude', 'Prune the roses')]),
+  agent: agent,
+)..readsMcpOf({'claude'});
 
 Future<Daemon> _open(
   WidgetTester tester, {

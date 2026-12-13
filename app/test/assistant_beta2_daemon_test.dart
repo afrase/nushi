@@ -56,8 +56,8 @@ void main() {
     tester,
   ) async {
     final fake = _fake()
-      ..api = assistantBeta2Api - 1
-      ..assistant.offersOff = true;
+      ..beforeBeta2()
+      ..offers(on: false);
     final d = await fake.connect(tester);
     expect(d.hasAssistant, isTrue);
     expect(d.hasAssistantBeta2, isFalse);
@@ -91,10 +91,11 @@ void main() {
   });
 
   testWidgets('offers and dream steps come with the assistant', (tester) async {
-    final fake = _fake();
-    fake.assistant
-      ..offersOff = true
-      ..offersProblem = "Can't read options.json: a comma is missing";
+    final fake = _fake()
+      ..offers(
+        on: false,
+        problem: "Can't read options.json: a comma is missing",
+      );
     final d = await fake.connect(tester);
     final a = d.assistant.value!;
     expect(a.offersOff, isTrue);

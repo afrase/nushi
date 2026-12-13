@@ -27,6 +27,12 @@ mixin FakeAssistant {
   /// Sends [e] to whoever is subscribed, as the daemon does.
   void send(EventsResponse e);
 
+  /// What GetChat answers for each chat ([FakeDaemon.chatItems]).
+  Map<String, List<Item>> get chatItems;
+
+  /// What ListAgents answers ([FakeDaemon.agents]).
+  List<Agent> get agents;
+
   /// The daemon's API, as Ping answers it: an older daemon's for a test
   /// of one without the assistant (`assistantApi - 1`).
   int api = apiVersion;
@@ -69,6 +75,35 @@ mixin FakeAssistant {
   /// switch, offers, dreams, Restore and the schedule sheet's.
   final beta2Calls = <Object>[];
 
+  /// What ListMcpServers answers for a folder, by folder (the assistant's
+  /// home, [assistantHome], most of all), whatever agent is asked; a
+  /// folder not in it goes on to the test's own answer.
+  final mcpServersIn = <String, List<McpServer>>{};
+
+  /// A daemon of beta 1 (API 170): the assistant, without beta 2's calls.
+  void beforeBeta2() => api = assistantBeta2Api - 1;
+
+  /// The home's `options.json` as the daemon last read it: offers [on],
+  /// or with [problem] unreadable (offers keep [on], the last good
+  /// value). Sends nothing: [sendAssistant] tells the app.
+  void offers({required bool on, String problem = ''}) =>
+      assistant = assistant.deepCopy()
+        ..offersOff = !on
+        ..offersProblem = problem;
+
+  /// The assistant's chat's items, as GetChat answers them.
+  List<Item> get assistantChatItems => chatItems[assistantChatId] ?? [];
+  set assistantChatItems(List<Item> items) =>
+      chatItems[assistantChatId] = items;
+
+  /// Says Nushi reads the MCP servers of the agents in [kinds] and of no
+  /// other (the agents' `mcp`, which the fake's list leaves unset).
+  void readsMcpOf(Set<String> kinds) {
+    for (final a in agents) {
+      a.mcp = kinds.contains(a.name);
+    }
+  }
+
   /// Turns the assistant on, as Turn on leaves it: on [agent], its chat
   /// [assistantChatId] in [assistantHome] among [chats] (made once, with
   /// [title]), listed from now on. Sends nothing: the app, once
@@ -107,6 +142,9 @@ mixin FakeAssistant {
   /// daemon older than [assistantApi] has none of them: the fake then
   /// refuses them, and fails the test that asks.
   Object? answerAssistant(Object input) => switch (input) {
+    ListMcpServersRequest(:final folder)
+        when mcpServersIn.containsKey(folder) =>
+      ListMcpServersResponse(servers: mcpServersIn[folder]),
     _ when api < assistantApi => null,
     GetAssistantRequest() => GetAssistantResponse(
       assistant: assistant,

@@ -211,3 +211,42 @@ List<Schedule> schedulesInEveryState() => [
     ),
   ),
 ];
+
+/// The assistant's dream runs for ListDreams, newest first: last night's,
+/// which added two lines, removed one and took two days of chat, still in
+/// place (the next Undo's, as the fake's `nextDream` says once set),
+/// and the night before's, which changed nothing.
+List<Dream> dreamRuns() => [
+  Dream(
+    run: 'dream-2',
+    commit: 'b2',
+    before: 'b1',
+    started: _ms(const Duration(hours: 7)),
+    ended: _ms(const Duration(hours: 7) - const Duration(minutes: 4)),
+    report: 'Merged the two on-call lines and added the seed order date.',
+    days: ['2026-10-27', '2026-10-28'],
+    files: [
+      DreamFile(
+        path: 'MEMORY.md',
+        added: [
+          'Ben is on call from 2 to 6 November.',
+          'The seed order goes out on Friday.',
+        ],
+        removed: ['Ben is on call next week.'],
+      ),
+    ],
+    added: 2,
+    removed: 1,
+    trackedBefore: 44,
+  ),
+  Dream(
+    run: 'dream-1',
+    commit: 'b1',
+    before: 'b0',
+    started: _ms(const Duration(days: 1, hours: 7)),
+    ended: _ms(const Duration(days: 1, hours: 7) - const Duration(minutes: 2)),
+    report: 'Nothing to change.',
+    days: ['2026-10-27'],
+    trackedBefore: 44,
+  ),
+];

@@ -72,6 +72,7 @@ class FakeDaemon with Refusals, FakeAssistant implements Transport {
   final List<Chat> chats;
 
   /// What ListAgents answers.
+  @override
   List<Agent> agents = readyAgents();
 
   /// How reading the shell's environment went, as ListAgents tells it
@@ -342,6 +343,7 @@ class FakeDaemon with Refusals, FakeAssistant implements Transport {
   /// chat, its status and the last seq sent for it, with these items if
   /// any (internal/api/chats.go); for any other id it's NotFound, as the
   /// daemon's. [answer] goes first.
+  @override
   final chatItems = <String, List<Item>>{};
 
   /// The side chats the daemon has open (ForkChat, RestoreSideChat), by
