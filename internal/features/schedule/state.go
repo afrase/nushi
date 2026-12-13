@@ -55,6 +55,7 @@ func (s *Service) load() error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return fmt.Errorf("schedule state folder: %w", err)
 	}
+	now := s.now()
 	var st slotsFile
 	fresh, err := readJSON(filepath.Join(s.dir, slotsName), &st)
 	if err != nil {
@@ -75,6 +76,7 @@ func (s *Service) load() error {
 		return fmt.Errorf("schedule runs: %w", err)
 	}
 	s.state, s.loaded = st, true
+	s.recoverLocked(now)
 	return nil
 }
 

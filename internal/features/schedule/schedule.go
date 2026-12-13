@@ -110,6 +110,14 @@ type Service struct {
 	// refused is the slot each schedule last had refused by a restart,
 	// so a restart that waits logs it once.
 	refused map[string]time.Time
+	// claims are the slots found on time that wait to fire, by file.
+	claims map[string]claim
+	prev   tickMark
+	// settle is when firing may start again after a wake or a start.
+	settle time.Time
+	// wake is the last sleep a tick found; down the time the daemon was
+	// not running before this start: why a slot in them was missed.
+	wake, down span
 
 	// followers are the goroutines that wait for a prompt run's end.
 	followers sync.WaitGroup
@@ -133,11 +141,14 @@ func New(c Clock, h Home, chat Chat, d Dreamer, dir string, keepAwake func(why s
 		clock: c, home: h, chat: chat, dreamer: d, dir: dir,
 		keepAwake: keepAwake, publish: publish,
 		ctx: ctx, cancel: cancel,
-		files: map[string]entry{}, live: map[string]*run{}, refused: map[string]time.Time{},
+		files: map[string]entry{}, live: map[string]*run{},
+		refused: map[string]time.Time{}, claims: map[string]claim{},
 	}
 }
 
 // Start starts the ticks at the daemon's start, with the assistant on.
+// Nothing fires for settleFor; a slot that passed while the daemon was
+// down is missed.
 func (s *Service) Start() error {
 	return s.turnOn(false)
 }
@@ -160,7 +171,11 @@ func (s *Service) turnOn(fresh bool) error {
 		s.mu.Unlock()
 		return nil
 	}
-	s.on = true
+	s.on, s.prev = true, tickMark{}
+	if !fresh {
+		s.down = span{from: s.state.LastTick, to: now}
+		s.settle = now.Add(settleFor)
+	}
 	if fresh {
 		for file, st := range s.state.Schedules {
 			st.NotBefore = now
@@ -176,6 +191,7 @@ func (s *Service) turnOn(fresh bool) error {
 func (s *Service) TurnedOff() {
 	s.mu.Lock()
 	s.on = false
+	clear(s.claims)
 	s.mu.Unlock()
 }
 
@@ -212,6 +228,7 @@ func (s *Service) Step(ctx context.Context) {
 		return
 	}
 	now := s.now()
+	s.observe(now)
 	s.clampHandled(now)
 	s.read(ctx, now)
 	s.prompts(ctx, now)

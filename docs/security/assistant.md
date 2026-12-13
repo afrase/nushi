@@ -64,6 +64,8 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Sends:** the schedule's text as a turn of the chat's agent, after a bare `<nushi-scheduled/>` tag, with no approval step. The agent's mode decides what it may do.
 - **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped".
 - **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
+- **Limits:** a run is sent only within 10 minutes of its slot, or inside a "sometime" window. Later, asleep or with Nushi down, it is logged "missed" and never sent by itself.
+- **Limits:** a run that started its turn before a crash is never sent again on its own.
 - **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 

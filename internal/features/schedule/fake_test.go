@@ -49,6 +49,13 @@ func (c *fakeClock) pass(d time.Duration) {
 	c.mono += d
 }
 
+// sleep moves the wall clock alone: the computer slept.
+func (c *fakeClock) sleep(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.wall = c.wall.Add(d)
+}
+
 func (c *fakeClock) clock() Clock {
 	return Clock{Now: c.Now, Mono: c.Mono, Zone: func() *time.Location { return zone }}
 }
@@ -220,6 +227,22 @@ func (r *rig) build() *Service {
 func (r *rig) tick() {
 	r.clock.pass(time.Minute)
 	r.s.Step(context.Background())
+}
+
+// step steps without moving the clock.
+func (r *rig) step() {
+	r.s.Step(context.Background())
+}
+
+// restart is the daemon started again on the same folder, the clock
+// moved by d while it was down.
+func (r *rig) restart(d time.Duration) {
+	r.t.Helper()
+	r.s.Close()
+	r.clock.pass(d)
+	r.s = r.build()
+	r.t.Cleanup(r.s.Close)
+	testcheck.NoErr(r.t, r.s.Start())
 }
 
 // slots reads slots.json as written.

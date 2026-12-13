@@ -11,7 +11,10 @@ import (
 	"github.com/afrase/nushi/internal/schedulefile"
 )
 
-// prompts deals with each prompt schedule that has a slot due.
+// prompts deals with each prompt schedule that has a slot due. A slot
+// is judged when a tick first finds it: found within its on-time limit
+// it is claimed and fires once the settle after a wake or a start is
+// over; found later, for any reason, it is missed and never fired.
 func (s *Service) prompts(ctx context.Context, now time.Time) {
 	loc := s.clock.Zone()
 	s.mu.Lock()
@@ -20,18 +23,61 @@ func (s *Service) prompts(ctx context.Context, now time.Time) {
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		e := files[file]
 		if file == dreamFile || e.err != nil || !e.file.On {
+			s.mu.Lock()
+			delete(s.claims, file)
+			s.mu.Unlock()
 			continue
 		}
-		s.mu.Lock()
-		at, ok := due(e.file.When, file, s.state.Schedules[file], now, loc)
-		s.mu.Unlock()
-		if ok {
+		at, fire, changed := s.claim(file, e.file, now, loc)
+		if changed {
+			s.changed()
+		}
+		if fire {
 			s.deal(ctx, now, file, e.file, at)
 		}
 	}
 }
 
-// deal fires a prompt schedule's due slot, or logs why it doesn't.
+// claim is file's slot to fire now, if any: due, found on time, and
+// past the settle. changed says it logged a missed slot.
+func (s *Service) claim(file string, f schedulefile.File, now time.Time, loc *time.Location) (at time.Time, fire, changed bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at, ok := due(f.When, file, s.state.Schedules[file], now, loc)
+	if !ok {
+		delete(s.claims, file)
+		return time.Time{}, false, false
+	}
+	changed = s.missOlderLocked(file, f.Name, f.When, at, now, loc)
+	c, claimed := s.claims[file]
+	if !claimed || !c.slot.Equal(at) {
+		if now.After(limit(f.When, at, loc)) {
+			s.missLocked(file, f.Name, at, limit(f.When, at, loc), now)
+			return at, false, true
+		}
+		c = claim{slot: at, until: latest(limit(f.When, at, loc), s.settle)}
+		s.claims[file] = c
+	}
+	if now.After(c.until) {
+		// Held past what its claim allows: the restart refused it, or the
+		// chat was not there, until too late.
+		s.missLocked(file, f.Name, at, c.until, now)
+		return at, false, true
+	}
+	return at, !now.Before(s.settle), changed
+}
+
+// latest is the later of two times.
+func latest(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+// deal fires a prompt schedule's claimed slot, or logs why it doesn't.
+// A slot the restart refuses, or that finds no chat, stays claimed and
+// is tried again on the next tick, until its claim runs out.
 func (s *Service) deal(ctx context.Context, now time.Time, file string, f schedulefile.File, at time.Time) {
 	chatID, ok := s.home.Active()
 	if !ok {
