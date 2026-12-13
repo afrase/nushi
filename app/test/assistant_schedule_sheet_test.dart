@@ -114,6 +114,67 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('typed edits: × and another row ask before they go', (
+    tester,
+  ) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Morning prep');
+    await tester.enterText(_field('schedule-task'), 'Also check the forum.');
+    await tester.pump();
+    final question = find.text(discardQuestion('Morning prep'));
+    // Kept: the sheet stays with what was typed.
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(question, findsOne);
+    expect(find.text(discardNote), findsOne);
+    await tester.tap(buttonLabeled('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, 'schedule-task'), 'Also check the forum.');
+    await tester.tap(_rowNamed('Rain check'));
+    await tester.pumpAndSettle();
+    expect(question, findsOne);
+    await tester.tap(buttonLabeled('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, 'schedule-name'), 'Morning prep');
+    expect(_text(tester, 'schedule-task'), 'Also check the forum.');
+    // Discarded: the other row's sheet, nothing written.
+    await tester.tap(_rowNamed('Rain check'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled('Discard'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, 'schedule-name'), 'Rain check');
+    // Back on Morning prep, its file's task, and no question to close.
+    await tester.tap(_rowNamed('Morning prep'));
+    await tester.pumpAndSettle();
+    expect(question, findsNothing);
+    expect(_text(tester, 'schedule-task'), isNot('Also check the forum.'));
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleSheet), findsNothing);
+    expect(
+      fake.asked<SaveScheduleRequest>().where((r) => !r.checkOnly),
+      isEmpty,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('narrow, typed edits: the back arrow asks too', (tester) async {
+    final d = await _open(
+      tester,
+      size: const Size(720, 900),
+      open: 'Morning prep',
+    );
+    await tester.enterText(_field('schedule-task'), 'Also check the forum.');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back to Schedules'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleSheet), findsNothing);
+    expect(find.text(schedulesFoot), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('narrow, the sheet covers the table, its back arrow returns', (
     tester,
   ) async {
@@ -675,6 +736,35 @@ void main() {
             await closeView(tester, d);
           }, variant: onMac);
         }
+        final w = width.toInt();
+        renderTest('typed edits asked about, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final d = await _open(
+            tester,
+            size: Size(width, 900),
+            brightness: b,
+            open: 'Morning prep',
+          );
+          await tester.enterText(
+            _field('schedule-task'),
+            'Also check the forum.',
+          );
+          await tester.pump();
+          await tester.tap(
+            find.byTooltip(width < 1000 ? 'Back to Schedules' : 'Close'),
+          );
+          await tester.pumpAndSettle();
+          expectTextInside(tester, width);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'schedule_sheet_discard_${w}_${b.name}',
+          );
+          await tester.tap(buttonLabeled('Cancel'));
+          await tester.pumpAndSettle();
+          await closeView(tester, d);
+        }, variant: onMac);
       }
     }
   });

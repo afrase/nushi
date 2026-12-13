@@ -20,6 +20,10 @@ const lateNote =
     'Runs once at the first chance if the computer was asleep or Nushi '
     'was closed';
 
+/// What closing a sheet with typed edits asks, and the line under it.
+String discardQuestion(String name) => 'Discard your changes to $name?';
+const discardNote = 'What you typed goes. Its file stays as it is.';
+
 /// What Delete… asks, and the line under it.
 String deleteQuestion(String name) => 'Delete $name?';
 const deleteNote = 'Its file goes; the history keeps it.';
@@ -36,11 +40,12 @@ const deleteNote = 'Its file goes; the history keeps it.';
 /// shows why over the fields, filled from what it holds, so a save can
 /// mend it. [covers]: it lies over the table where the page is too
 /// narrow for both, a back arrow in place of its ×. Keyed by its file:
-/// another schedule's sheet is another sheet.
+/// another schedule's sheet is another sheet. The page keeps its [form],
+/// so a close or another row's press asks before typed edits go.
 class ScheduleSheet extends StatefulWidget {
   const new({
     required this.daemon,
-    required this.file,
+    required this.form,
     required this.onClose,
     super.key,
     this.covers = false,
@@ -48,8 +53,8 @@ class ScheduleSheet extends StatefulWidget {
 
   final Daemon daemon;
 
-  /// The schedule's file name in `schedules/`.
-  final String file;
+  /// Its fields, which the page keeps and ends.
+  final ScheduleForm form;
   final VoidCallback onClose;
   final bool covers;
 
@@ -58,15 +63,9 @@ class ScheduleSheet extends StatefulWidget {
 }
 
 class _ScheduleSheetState extends State<ScheduleSheet> {
-  late final _form = ScheduleForm(widget.daemon, widget.file);
+  ScheduleForm get _form => widget.form;
 
   Daemon get _daemon => widget.daemon;
-
-  @override
-  void dispose() {
-    _form.dispose();
-    super.dispose();
-  }
 
   /// Asks, then deletes its file; the sheet goes with its row.
   Future<void> _delete(ScheduleRow row) async {

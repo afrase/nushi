@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/schedule_form.dart';
 import 'package:nushi/assistant/schedule_row.dart';
 import 'package:nushi/assistant/schedule_sheet.dart';
 import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/text/clock.dart';
@@ -41,8 +45,12 @@ class AssistantSchedules extends StatefulWidget {
 }
 
 class _AssistantSchedulesState extends State<AssistantSchedules> {
+  /// The open sheet's fields, kept here so a close or another row's
+  /// press asks before typed edits go; null for no sheet.
+  ScheduleForm? _form;
+
   /// The file whose sheet shows; null for none.
-  String? _open;
+  String? get _open => _form?.file;
 
   Daemon get _daemon => widget.daemon;
 
@@ -55,7 +63,18 @@ class _AssistantSchedulesState extends State<AssistantSchedules> {
   @override
   void dispose() {
     _daemon.schedules.removeListener(_gone);
+    _form?.dispose();
     super.dispose();
+  }
+
+  /// Shows [file]'s sheet, fresh, or none. The old fields end after the
+  /// frame that drops their sheet, which still listens to them until then.
+  void _show(String? file) {
+    final old = _form;
+    _form = file == null ? null : ScheduleForm(_daemon, file);
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
   }
 
   /// Closes the sheet of a schedule no longer listed (deleted).
@@ -63,16 +82,39 @@ class _AssistantSchedulesState extends State<AssistantSchedules> {
     final open = _open;
     if (open == null || !_daemon.schedulesListed.value) return;
     if (_daemon.schedules.value.any((r) => r.file == open)) return;
-    setState(() => _open = null);
+    setState(() => _show(null));
   }
 
   /// A row's press: its sheet, or its file before the sheet's calls.
   void _pressed(ScheduleRow row) {
     if (!_daemon.hasAssistantBeta2) return openScheduleFile(_daemon, row);
-    setState(() => _open = row.file);
+    if (row.file == _open) return;
+    // design: waits on the user's answer, not on work
+    unawaited(_leave(then: row.file));
   }
 
-  void _close() => setState(() => _open = null);
+  /// × or the back arrow.
+  // design: waits on the user's answer, not on work
+  void _close() => unawaited(_leave());
+
+  /// Shows [then]'s sheet, or none, once the open one's typed edits may
+  /// go: at once when it has none, else when the user says so.
+  Future<void> _leave({String? then}) async {
+    final f = _form;
+    if (f != null && f.dirty) {
+      final row = f.row;
+      final name = row == null || row.name.isEmpty ? f.file : row.name;
+      final sure = await confirm(
+        context,
+        discardQuestion(name),
+        discardNote,
+        'Discard',
+        destructive: true,
+      );
+      if (!sure || !mounted || _form != f) return;
+    }
+    setState(() => _show(then));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +130,7 @@ class _AssistantSchedulesState extends State<AssistantSchedules> {
               child: ScheduleSheet(
                 key: ValueKey(open),
                 daemon: _daemon,
-                file: open,
+                form: _form!,
                 onClose: _close,
                 covers: true,
               ),
@@ -106,7 +148,7 @@ class _AssistantSchedulesState extends State<AssistantSchedules> {
                   child: ScheduleSheet(
                     key: ValueKey(open),
                     daemon: _daemon,
-                    file: open,
+                    form: _form!,
                     onClose: _close,
                   ),
                 ),
