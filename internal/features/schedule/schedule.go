@@ -72,6 +72,10 @@ type Dreamer interface {
 	Dream(ctx context.Context, today bool, updated func()) (string, error)
 }
 
+// dreamFile is the dream's schedule (ADR 0168): the one file run as a
+// dream rather than sent as a prompt.
+const dreamFile = "dream.md"
+
 // Service is the scheduler.
 type Service struct {
 	clock     Clock
@@ -101,6 +105,14 @@ type Service struct {
 	closed bool
 	state  slotsFile
 	files  map[string]entry // schedules/ as last read
+	runs   []*model.ScheduleRun
+	live   map[string]*run // runs not ended, by id
+	// refused is the slot each schedule last had refused by a restart,
+	// so a restart that waits logs it once.
+	refused map[string]time.Time
+
+	// followers are the goroutines that wait for a prompt run's end.
+	followers sync.WaitGroup
 }
 
 // entry is one schedule file as last read.
@@ -121,7 +133,7 @@ func New(c Clock, h Home, chat Chat, d Dreamer, dir string, keepAwake func(why s
 		clock: c, home: h, chat: chat, dreamer: d, dir: dir,
 		keepAwake: keepAwake, publish: publish,
 		ctx: ctx, cancel: cancel,
-		files: map[string]entry{},
+		files: map[string]entry{}, live: map[string]*run{}, refused: map[string]time.Time{},
 	}
 }
 
@@ -202,6 +214,7 @@ func (s *Service) Step(ctx context.Context) {
 	now := s.now()
 	s.clampHandled(now)
 	s.read(ctx, now)
+	s.prompts(ctx, now)
 	s.mu.Lock()
 	s.state.LastTick = now
 	s.mu.Unlock()

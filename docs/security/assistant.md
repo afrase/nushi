@@ -54,6 +54,19 @@ The scheduler sends a schedule's text to the assistant's chat as the user, with 
 
 ## Schedules
 
+### Scheduled prompts
+
+A schedule is a file in the home's `schedules/` folder, which the agent writes when asked. At each of its slots Nushi sends the file's text into the assistant's chat with nobody pressing anything, so whatever wrote the file decides what the agent is asked to do, in the chat's own mode.
+
+- **Reads:** `<data>/assistant/home/schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
+- **Writes:** `<data>/assistant/slots.json` and `runs.json`, 0600 and atomically: each schedule's slot times and a hash of its file, then the last 100 runs.
+- **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run.
+- **Sends:** the schedule's text as a turn of the chat's agent, after a bare `<nushi-scheduled/>` tag, with no approval step. The agent's mode decides what it may do.
+- **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped".
+- **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
+- **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
+
 ## Home and instructions
 
 ### The assistant's home

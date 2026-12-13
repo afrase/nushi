@@ -1,0 +1,231 @@
+package schedule
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+// morning is a rig with a daily 09:00 schedule, started at 07:00 and
+// read once, the clock at 07:01.
+func morning(t *testing.T) *rig {
+	t.Helper()
+	r := newRig(t, at(7, 0))
+	r.home.put("morning.md", schedule("Morning prep", "daily 09:00", "Look over the day."))
+	testcheck.NoErr(t, r.s.Start())
+	r.tick()
+	return r
+}
+
+// until moves the clock a minute short of t, then ticks into it.
+func (r *rig) until(t time.Time) {
+	r.clock.pass(t.Sub(r.clock.Now()) - time.Minute)
+	r.tick()
+}
+
+func TestASlotFiresItsPromptAndFollowsItsTurn(t *testing.T) {
+	r := morning(t)
+	r.until(at(8, 59))
+	if n := len(r.chat.sent()); n != 0 {
+		t.Fatalf("%d prompts before 09:00", n)
+	}
+	r.tick()
+	sent := r.chat.sent()
+	if len(sent) != 1 {
+		t.Fatalf("%d prompts at 09:00, want 1", len(sent))
+	}
+	p := sent[0]
+	if p.chatID != "c_test" || p.name != "Morning prep" || p.text != "Look over the day." || !p.due.Equal(at(9, 0)) {
+		t.Fatalf("prompt = %+v", p)
+	}
+	if got := r.home.committed(); !slices.Equal(got, []string{"Schedules changed", "Before Morning prep"}) {
+		t.Fatalf("commits = %q", got)
+	}
+	if got := r.slots().Schedules["morning.md"].Handled; !got.Equal(at(9, 0)) {
+		t.Fatalf("handled = %v before the send's end, want 09:00", got)
+	}
+	rows := r.runs()
+	if len(rows) != 1 || !rows[0].Due.Equal(at(9, 0)) || !rows[0].Started.IsZero() || !rows[0].Ended.IsZero() || rows[0].Outcome != "" {
+		t.Fatalf("runs = %+v, want one queued", rows)
+	}
+
+	r.clock.pass(10 * time.Second)
+	r.started(0)
+	if got := r.runs()[0].Started; !got.Equal(at(9, 0).Add(10 * time.Second)) {
+		t.Fatalf("started = %v", got)
+	}
+	r.clock.pass(time.Minute)
+	r.end(0, model.ScheduledEnd{End: model.TurnDone})
+	row := r.runs()[0]
+	if row.Outcome != model.OutcomeDone || !row.Ended.Equal(at(9, 1).Add(10*time.Second)) {
+		t.Fatalf("run = %+v, want done", row)
+	}
+	r.tick()
+	r.tick()
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts after the run, want 1", n)
+	}
+}
+
+func TestATurnsEndGivesTheRunsOutcome(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		end  model.ScheduledEnd
+		want model.RunOutcome
+		note string
+	}{
+		{"done", model.ScheduledEnd{End: model.TurnDone}, model.OutcomeDone, ""},
+		{"quiet", model.ScheduledEnd{End: model.TurnDone, Quiet: true}, model.OutcomeQuiet, ""},
+		{"failed", model.ScheduledEnd{End: model.TurnFailed, Failure: "the model is overloaded"}, model.OutcomeFailed, "the model is overloaded"},
+		{"stopped", model.ScheduledEnd{End: model.TurnStopped}, model.OutcomeFailed, "it was stopped"},
+		{"unqueued", model.ScheduledEnd{Failure: "taken out of the queue"}, model.OutcomeFailed, "taken out of the queue"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := morning(t)
+			r.until(at(9, 0))
+			r.started(0)
+			r.end(0, c.end)
+			row := r.runs()[0]
+			if row.Outcome != c.want || row.Note != c.note {
+				t.Fatalf("run = %+v, want %s %q", row, c.want, c.note)
+			}
+		})
+	}
+}
+
+func TestARunStillGoingSkipsTheNextSlot(t *testing.T) {
+	r := newRig(t, at(7, 0))
+	r.home.put("hourly.md", schedule("Inbox", "daily every 1h 09:00-12:00", "Check the inbox."))
+	testcheck.NoErr(t, r.s.Start())
+	r.tick()
+	r.until(at(9, 0))
+	r.started(0)
+	r.until(at(10, 0))
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts, want 1: the 10:00 slot fired over a running one", n)
+	}
+	if got := r.outcomes(); !slices.Equal(got, []string{"", "skipped"}) {
+		t.Fatalf("outcomes = %q", got)
+	}
+	if got := r.slots().Schedules["hourly.md"].Handled; !got.Equal(at(10, 0)) {
+		t.Fatalf("handled = %v, want 10:00", got)
+	}
+	r.end(0, model.ScheduledEnd{End: model.TurnDone})
+	r.until(at(11, 0))
+	if n := len(r.chat.sent()); n != 2 {
+		t.Fatalf("%d prompts at 11:00, want 2", n)
+	}
+	r.started(1)
+	r.end(1, model.ScheduledEnd{End: model.TurnDone})
+	if got := r.outcomes(); !slices.Equal(got, []string{"done", "skipped", "done"}) {
+		t.Fatalf("outcomes = %q", got)
+	}
+}
+
+func TestARestingDaemonRefusesOnceAndKeepsTheSlot(t *testing.T) {
+	r := morning(t)
+	r.chat.setResting(true, nil)
+	r.until(at(9, 0))
+	r.tick()
+	r.tick()
+	if n := len(r.chat.sent()); n != 0 {
+		t.Fatalf("%d prompts while resting", n)
+	}
+	if got := r.outcomes(); !slices.Equal(got, []string{"refused"}) {
+		t.Fatalf("outcomes = %q, want one refused", got)
+	}
+	if got := r.slots().Schedules["morning.md"].Handled; !got.IsZero() {
+		t.Fatalf("handled = %v, want the slot left unhandled", got)
+	}
+}
+
+func TestASendTheRestartRefusesGivesTheSlotBack(t *testing.T) {
+	r := morning(t)
+	r.chat.mu.Lock()
+	r.chat.refuse, r.chat.restOnRefuse = errors.New("restarting"), true
+	r.chat.mu.Unlock()
+	r.until(at(9, 0))
+	if got := r.outcomes(); !slices.Equal(got, []string{"refused"}) {
+		t.Fatalf("outcomes = %q", got)
+	}
+	if got := r.slots().Schedules["morning.md"].Handled; !got.IsZero() {
+		t.Fatalf("handled = %v, want it given back", got)
+	}
+	r.tick()
+	if got := r.outcomes(); !slices.Equal(got, []string{"refused"}) {
+		t.Fatalf("outcomes = %q after another tick, want the refusal once", got)
+	}
+}
+
+func TestAFailedSendIsAFailedRun(t *testing.T) {
+	r := morning(t)
+	r.chat.setResting(false, errors.New("the chat is gone"))
+	r.until(at(9, 0))
+	rows := r.runs()
+	if len(rows) != 1 || rows[0].Outcome != model.OutcomeFailed || rows[0].Note != "the chat is gone" {
+		t.Fatalf("runs = %+v", rows)
+	}
+	if got := r.slots().Schedules["morning.md"].Handled; !got.Equal(at(9, 0)) {
+		t.Fatalf("handled = %v, want 09:00", got)
+	}
+}
+
+func TestAScheduleOffOrUnreadableNeverFires(t *testing.T) {
+	r := newRig(t, at(7, 0))
+	r.home.put("off.md", "name: Off\nwhen: daily 09:00\non: false\n---\nNothing.\n")
+	r.home.put("broken.md", "name: Broken\nwhen: daily 5am\non: true\n---\nNothing.\n")
+	testcheck.NoErr(t, r.s.Start())
+	r.tick()
+	r.until(at(9, 1))
+	if n := len(r.chat.sent()); n != 0 {
+		t.Fatalf("%d prompts", n)
+	}
+}
+
+func TestClosingWithARunQueuedLeavesItOpen(t *testing.T) {
+	r := morning(t)
+	r.until(at(9, 0))
+	r.s.Close()
+	r.end(0, model.ScheduledEnd{Failure: "the daemon is closing"})
+	row := r.runs()[0]
+	if !row.Ended.IsZero() || row.Outcome != "" {
+		t.Fatalf("run = %+v, want it left open for the next start", row)
+	}
+}
+
+func TestClosingMidRunInterruptsIt(t *testing.T) {
+	r := morning(t)
+	r.until(at(9, 0))
+	r.started(0)
+	r.s.Close()
+	r.end(0, model.ScheduledEnd{End: model.TurnStopped})
+	if row := r.runs()[0]; row.Outcome != model.OutcomeInterrupted {
+		t.Fatalf("run = %+v, want interrupted", row)
+	}
+}
+
+func TestOnlyTheLastHundredRunsAreKept(t *testing.T) {
+	r := morning(t)
+	r.s.mu.Lock()
+	for range keptRuns + 5 {
+		r.s.logRunLocked("morning.md", "Morning prep", at(9, 0), at(9, 0), model.OutcomeMissed, "")
+	}
+	r.s.mu.Unlock()
+	r.s.persist()
+	if n := len(r.runs()); n != keptRuns {
+		t.Fatalf("%d runs kept, want %d", n, keptRuns)
+	}
+}
+
+func TestAnotherChatsEventsAreNotFollowed(t *testing.T) {
+	r := morning(t)
+	r.until(at(9, 0))
+	r.s.Follow(model.Event{ChatID: "c_other", Item: &model.Item{ID: "u1", Kind: model.UserMessage, Scheduled: "Morning prep"}})
+	if got := r.runs()[0].Started; !got.IsZero() {
+		t.Fatalf("started = %v from another chat's item", got)
+	}
+}

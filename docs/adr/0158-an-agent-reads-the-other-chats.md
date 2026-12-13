@@ -25,3 +25,6 @@ One chat's agent can't see what another chat did: a Claude chat can't read what 
 - A transcript card or a mark of its own in the app: the calls are plain reads, and an ordinary MCP row already shows the call and its result.
 - Reading through the client token's API: it opens everything, terminals included (ADR 0043's reason).
 - Wrapping each read between random marks, as Jira's reads are: the heading and the description already say it is information, and a transcript's own Markdown is easier to read without.
+
+## Amendment (2026-12-13): a schedule sends prompts, nobody starts a chat
+The assistant's schedules ([ADR 0168](0168-the-assistant-one-endless-chat.md)) send prompts into the assistant's one chat with nobody pressing anything, each as a turn of its own (`internal/features/schedule`). They never start a chat: the user still starts chats, and a tool for agents to start one stays turned down.

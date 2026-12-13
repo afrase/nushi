@@ -38,7 +38,7 @@ type slot struct {
 
 // saved is what persist last wrote, so a file is written only when it
 // changed.
-type saved struct{ slots []byte }
+type saved struct{ slots, runs []byte }
 
 const slotsName = "slots.json"
 
@@ -71,6 +71,9 @@ func (s *Service) load() error {
 	if s.loaded {
 		return nil
 	}
+	if err := s.loadRunsLocked(); err != nil {
+		return fmt.Errorf("schedule runs: %w", err)
+	}
 	s.state, s.loaded = st, true
 	return nil
 }
@@ -97,16 +100,18 @@ func readJSON(path string, v any) (fresh bool, err error) {
 	return true, nil
 }
 
-// persist writes slots.json as memory holds it now, when it changed
-// since the last write. save keeps the writes in the order of their
-// copies.
+// persist writes slots.json and runs.json as memory holds them now,
+// each when it changed since the last write. save keeps the writes in
+// the order of their copies.
 func (s *Service) persist() {
 	s.save.Lock()
 	defer s.save.Unlock()
 	s.mu.Lock()
 	st := slotsFile{LastTick: s.state.LastTick, Schedules: maps.Clone(s.state.Schedules)}
+	runs := s.runRowsLocked()
 	s.mu.Unlock()
 	s.write(slotsName, st, &s.saved.slots)
+	s.write(runsName, runs, &s.saved.runs)
 }
 
 // write writes v as name, atomically, unless last says it is there

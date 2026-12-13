@@ -116,6 +116,63 @@ func (h *fakeHome) committed() []string {
 	return append([]string(nil), h.commits...)
 }
 
+// prompt is one PromptScheduled call.
+type prompt struct {
+	chatID, name, text string
+	due                time.Time
+	end                chan model.ScheduledEnd
+}
+
+// fakeChat is the assistant's chat: each scheduled prompt waits for the
+// test to end it.
+type fakeChat struct {
+	mu      sync.Mutex
+	prompts []*prompt
+	notices []string
+	resting bool
+	refuse  error // PromptScheduled's error, when set
+	// restOnRefuse makes a refused prompt start the rest, as a restart
+	// that decided between Resting and the send.
+	restOnRefuse bool
+}
+
+func (c *fakeChat) PromptScheduled(_ context.Context, chatID, name, text string, due time.Time) (<-chan model.ScheduledEnd, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refuse != nil {
+		c.resting = c.restOnRefuse
+		return nil, c.refuse
+	}
+	p := &prompt{chatID: chatID, name: name, text: text, due: due, end: make(chan model.ScheduledEnd, 1)}
+	c.prompts = append(c.prompts, p)
+	return p.end, nil
+}
+
+func (c *fakeChat) AddNotice(chatID, kind, text string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.notices = append(c.notices, chatID+" "+kind+" "+text)
+	return nil
+}
+
+func (c *fakeChat) Resting() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.resting
+}
+
+func (c *fakeChat) sent() []*prompt {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]*prompt(nil), c.prompts...)
+}
+
+func (c *fakeChat) setResting(on bool, refuse error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.resting, c.refuse = on, refuse
+}
+
 // schedule is a schedule file's text.
 func schedule(name, when, task string) string {
 	return "name: " + name + "\nwhen: " + when + "\non: true\n---\n" + task + "\n"
@@ -126,6 +183,7 @@ type rig struct {
 	t      *testing.T
 	clock  *fakeClock
 	home   *fakeHome
+	chat   *fakeChat
 	dir    string
 	s      *Service
 	events int
@@ -138,6 +196,7 @@ func newRig(t *testing.T, start time.Time) *rig {
 		t:     t,
 		clock: &fakeClock{wall: start},
 		home:  &fakeHome{chat: "c_test", files: map[string]string{}},
+		chat:  &fakeChat{},
 		dir:   filepath.Join(t.TempDir(), "assistant"),
 	}
 	r.s = r.build()
@@ -148,7 +207,7 @@ func newRig(t *testing.T, start time.Time) *rig {
 // build makes a scheduler on the rig's fakes and folder: a second one is
 // the daemon started again.
 func (r *rig) build() *Service {
-	return New(r.clock.clock(), r.home, nil, nil, r.dir, nil, func(e model.Event) {
+	return New(r.clock.clock(), r.home, r.chat, nil, r.dir, nil, func(e model.Event) {
 		if e.SchedulesChanged {
 			r.evMu.Lock()
 			r.events++
@@ -171,6 +230,42 @@ func (r *rig) slots() slotsFile {
 	testcheck.NoErr(r.t, err)
 	testcheck.NoErr(r.t, json.Unmarshal(data, &st))
 	return st
+}
+
+// end ends the i-th scheduled prompt's turn, and waits until the
+// scheduler has kept it.
+func (r *rig) end(i int, end model.ScheduledEnd) {
+	r.t.Helper()
+	p := r.chat.sent()[i]
+	p.end <- end
+	close(p.end)
+	r.s.followers.Wait()
+}
+
+// runs reads runs.json as written.
+func (r *rig) runs() []runRow {
+	r.t.Helper()
+	var rows []runRow
+	data, err := os.ReadFile(filepath.Join(r.dir, runsName))
+	testcheck.NoErr(r.t, err)
+	testcheck.NoErr(r.t, json.Unmarshal(data, &rows))
+	return rows
+}
+
+// outcomes are runs.json's outcomes, oldest first, "" for a run that
+// hasn't ended.
+func (r *rig) outcomes() []string {
+	var out []string
+	for _, row := range r.runs() {
+		out = append(out, string(row.Outcome))
+	}
+	return out
+}
+
+// started says the chat started the i-th prompt's turn.
+func (r *rig) started(i int) {
+	p := r.chat.sent()[i]
+	r.s.Follow(model.Event{ChatID: p.chatID, Item: &model.Item{ID: "u" + p.name, Kind: model.UserMessage, Scheduled: p.name}})
 }
 
 func (r *rig) published() int {
