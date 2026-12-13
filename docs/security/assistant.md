@@ -60,9 +60,10 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 
 - **Reads:** `<data>/assistant/home/schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
 - **Writes:** `<data>/assistant/slots.json` and `runs.json`, 0600 and atomically: each schedule's slot times and a hash of its file, then the last 100 runs.
+- **Writes:** a schedule's file, whole, when its row's switch is pressed (`SetScheduleOn`): only its `on` line changes, under the home's lock.
 - **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run.
 - **Sends:** the schedule's text as a turn of the chat's agent, after a bare `<nushi-scheduled/>` tag, with no approval step. The agent's mode decides what it may do.
-- **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped".
+- **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped", and Run now (`RunScheduleNow`) is refused.
 - **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
 - **Limits:** a run is sent only within 10 minutes of its slot, or inside a "sometime" window. Later, asleep or with Nushi down, it is logged "missed" and never sent by itself.
 - **Limits:** a run that started its turn before a crash is never sent again on its own.

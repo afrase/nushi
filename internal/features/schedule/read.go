@@ -16,6 +16,7 @@ import (
 
 // change is one schedule file that changed since the last read.
 type change struct {
+	file string
 	kind string // "added", "changed" or "removed"
 	name string // the schedule's name, or its file's for one that doesn't read
 }
@@ -52,14 +53,14 @@ func (s *Service) read(ctx context.Context, now time.Time) []change {
 		}
 		st.Sum, st.NotBefore = sum, now
 		s.state.Schedules[file] = st
-		changes = append(changes, change{kind: kind, name: nameOf(file, files[file])})
+		changes = append(changes, change{file: file, kind: kind, name: nameOf(file, files[file])})
 	}
 	for _, file := range slices.Sorted(maps.Keys(s.state.Schedules)) {
 		if _, ok := data[file]; ok {
 			continue
 		}
 		delete(s.state.Schedules, file)
-		changes = append(changes, change{kind: "removed", name: nameOf(file, s.files[file])})
+		changes = append(changes, change{file: file, kind: "removed", name: nameOf(file, s.files[file])})
 	}
 	s.files = files
 	s.mu.Unlock()
