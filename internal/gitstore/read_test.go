@@ -288,3 +288,25 @@ func TestReadsWhileTheTreeIsGone(t *testing.T) {
 	}
 	noneRan(t, marker)
 }
+
+func TestWhen(t *testing.T) {
+	needGit(t)
+	data, marker := hostile(t)
+	s, _, tree := open(t, data)
+	ctx := t.Context()
+	before := time.Now().Add(-time.Second).Truncate(time.Second)
+	first := committed(t, s, tree, "Start", map[string]string{"SOUL.md": "# About me\n"})
+	committed(t, s, tree, "Dream", map[string]string{"SOUL.md": "# About me\n\nLikes tea.\n"})
+	testcheck.NoErr(t, os.RemoveAll(tree)) // read from the store alone
+	when, err := s.When(ctx, first)
+	testcheck.NoErr(t, err)
+	if when.Before(before) || when.After(time.Now()) {
+		t.Errorf("When = %v; want about now", when)
+	}
+	for _, commit := range []string{"0123456789abcdef0123456789abcdef01234567", "--output=x", ""} {
+		if _, err := s.When(ctx, commit); err == nil {
+			t.Errorf("When(%q) succeeded; want an error", commit)
+		}
+	}
+	noneRan(t, marker)
+}

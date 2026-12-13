@@ -35,6 +35,25 @@ func (s *Store) Head(ctx context.Context) (hash string, when time.Time, err erro
 	return hash, time.Unix(secs, 0), nil
 }
 
+// When is when commit was committed: the time of a commit Log gave, as
+// Head gives HEAD's. An unknown commit is an error.
+func (s *Store) When(ctx context.Context, commit string) (time.Time, error) {
+	if err := checkRev(commit); err != nil {
+		return time.Time{}, err
+	}
+	out, err := s.read(ctx, "rev-list", "-n", "1", "--timestamp", "--end-of-options", commit)
+	if err != nil {
+		return time.Time{}, err
+	}
+	line := strings.TrimSpace(string(out))
+	stamp, _, ok := strings.Cut(line, " ")
+	secs, perr := strconv.ParseInt(stamp, 10, 64)
+	if !ok || perr != nil {
+		return time.Time{}, fmt.Errorf("git rev-list: unexpected output %q", line)
+	}
+	return time.Unix(secs, 0), nil
+}
+
 // Show is the file at path (slash-separated, from the tree's root) as it
 // was at commit; ok is false when commit holds no file there (a folder
 // there is no file either). An unknown commit is an error.
