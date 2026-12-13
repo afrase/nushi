@@ -12,9 +12,11 @@ The assistant is one long chat that keeps memory, runs schedules you ask for, an
 
 It runs in the mode you last picked for that agent; change it in the assistant's chat. It can use everything its agent's tools reach, mail and calendar included, and its schedules run with nobody pressing anything. It runs only while your Mac is awake and Nushi is running, so if **Start at login** is off, no runs happen until you open Nushi. If git can't run, Turn on says so and changes nothing: install the Command Line Tools first.
 
-Once it's on, **Settings › Assistant** shows its agent and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
+Once it's on, **Settings › Assistant** shows its agent, with **Change…**, and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
 
-To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again. Times that passed while it was off don't run.
+To move it to another agent, click **Change…** beside its agent, pick one, and click **Switch**. The sheet says what changes: that agent's last mode and its MCP servers apply (mail and calendar work only if that agent has them), and the chat carries on, the new agent starting a fresh session with the assistant's memory and the latest talk. While a turn runs, a question waits, a side chat is open, or messages or a scheduled run wait, Switch says what to finish first and changes nothing.
+
+To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the agent it had or another you pick in the sheet. Times that passed while it was off don't run.
 
 Turning it off deletes nothing. Its home, its history and its chat stay in Nushi's data folder (**Open home in Files** shows where), and its agent keeps its sessions as for any chat. Nushi can't delete them from the app yet; uninstalling with `--zap` deletes them with the rest of Nushi's data.
 

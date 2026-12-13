@@ -1,0 +1,400 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/assistant_agent_sheet.dart';
+import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
+import 'package:nushi/theme/theme.dart';
+
+import 'assistant/u1_fakes.dart';
+import 'assistant_fixture.dart';
+import 'fake_daemon.dart';
+import 'harness.dart';
+import 'settings_harness.dart';
+
+// Settings › Assistant's agent switch (spec 5.6): Change… and its sheet,
+// each refusal in its words, the notes per agent kind, and turning on
+// again on another agent.
+
+const ValueKey<String> _change = ValueKey('assistant-agent-change');
+const ValueKey<String> _switch = ValueKey('assistant-switch');
+const ValueKey<String> _menu = ValueKey('assistant-switch-agent');
+const _title = "Switch the assistant's agent";
+
+/// The assistant on Claude, with no schedule's run going.
+FakeDaemon _fake() =>
+    withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')]))
+      ..noRuns();
+
+/// Settings on Assistant over the whole app.
+Future<Daemon> _settings(
+  WidgetTester tester,
+  FakeDaemon fake, {
+  Size size = const Size(1700, 1000),
+  bool bundled = false,
+}) async {
+  viewport(tester, size);
+  final d = await fake.connect(tester);
+  // A daemon of beta 1 updates once the chats are idle: the app bundles
+  // a newer one.
+  d
+    ..bundled = bundled ? '7-2000' : null
+    ..select('c');
+  await tester.pumpWidget(NushiApp(daemon: d));
+  await tester.pumpAndSettle();
+  d.openSettings(section: SettingsSection.assistant);
+  await tester.pumpAndSettle();
+  return d;
+}
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.byKey(_change));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pick(WidgetTester tester, String title) async {
+  await tester.tap(find.byKey(_menu));
+  await tester.pumpAndSettle();
+  // The one it runs on now reads "<title>   Now".
+  await tester.tap(find.textContaining(title, findRichText: true).last);
+  await tester.pumpAndSettle();
+}
+
+/// The agent Settings › Assistant's Agent row shows.
+Finder _rowSays(String title) => find.descendant(
+  of: find.byKey(const ValueKey('assistant-agent-text')),
+  matching: find.text(title),
+);
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('Change… opens the sheet on the agent it runs on, which it '
+      "doesn't switch to", (tester) async {
+    final d = await _settings(tester, _fake());
+    expect(_rowSays('Claude'), findsOneWidget);
+    await _open(tester);
+    expect(find.text(_title), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(_menu), matching: find.text('Claude')),
+      findsOneWidget,
+    );
+    final sw = tester.widget<Button>(find.byKey(_switch));
+    expect(sw.onPressed, isNull);
+    expect(sw.tooltip, 'It runs on Claude now. Pick another.');
+    // The menu offers every installed agent, the one now marked.
+    await tester.tap(find.byKey(_menu));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Now', findRichText: true), findsOneWidget);
+    expect(find.text('Codex'), findsOneWidget);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("the lines for the agent picked; Switch's spinner on itself, "
+      'then the sheet closes and the row says the new agent', (tester) async {
+    final fake = _fake();
+    final d = await _settings(tester, fake);
+    await _open(tester);
+    await _pick(tester, 'Codex');
+    const mcp =
+        "Codex's MCP servers apply. Mail and calendar work only if Codex has "
+        'them.';
+    for (final line in [
+      "Codex's last mode applies. Change it in the assistant's chat.",
+      mcp,
+      switchCarriesOn,
+    ]) {
+      expect(find.text(line), findsOneWidget);
+    }
+    final held = fake.holdSwitch();
+    final before = tester.getRect(find.byKey(_switch));
+    await tester.tap(find.byKey(_switch));
+    await tester.pump();
+    expect(find.text('Switching…'), findsOneWidget);
+    expect(find.text(_title), findsOneWidget);
+    expect(tester.getRect(find.byKey(_switch)), before);
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsNothing);
+    final asked = fake.beta2Calls.whereType<SetAssistantAgentRequest>();
+    expect(asked.single.agent, 'codex');
+    expect(d.assistant.value!.agent, 'codex');
+    expect(_rowSays('Codex'), findsOneWidget);
+    expect(d.settingsOpen?.section, SettingsSection.assistant);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  group('each refusal in its words, with nothing asked', () {
+    final cases = <String, void Function(FakeDaemon, ChatState)>{
+      switchBusy: (_, c) => c.busy = true,
+      switchSideChat: (_, c) => c.side.value = ChatState('side', assistantHome),
+      switchQueued: (_, c) => c.queue = [QueuedMessage(text: 'And the shed')],
+      switchQuestion: (_, c) => c
+        ..busy = true
+        ..waiting = true,
+    };
+    for (final MapEntry(key: words, value: set) in cases.entries) {
+      testWidgets(words, (tester) async {
+        final fake = _fake();
+        final d = await _settings(tester, fake);
+        set(fake, d.assistantChat!);
+        await _open(tester);
+        await _pick(tester, 'Codex');
+        await tester.tap(find.byKey(_switch));
+        await tester.pumpAndSettle();
+        expect(find.text(words), findsOneWidget);
+        expect(find.text(_title), findsOneWidget);
+        expect(fake.beta2Calls, isEmpty);
+        // Picking again clears it.
+        await _pick(tester, 'Claude');
+        expect(find.text(words), findsNothing);
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+  });
+
+  testWidgets('a scheduled run going, or the dream, refuses', (tester) async {
+    final fake = withAssistant(
+      FakeDaemon([chat('c', 'claude', 'Prune the roses')]),
+    );
+    final d = await _settings(tester, fake);
+    await _open(tester);
+    await _pick(tester, 'Codex');
+    await tester.tap(find.byKey(_switch));
+    await tester.pumpAndSettle();
+    expect(find.text(switchQueued), findsOneWidget);
+    fake.dreamGoing();
+    await d.fetchSchedules();
+    await tester.tap(find.byKey(_switch));
+    await tester.pumpAndSettle();
+    expect(find.text(switchDream), findsOneWidget);
+    expect(fake.beta2Calls, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a permission waiting is the turn's", (tester) async {
+    final d = await _settings(tester, _fake());
+    final chat = d.assistantChat!
+      ..busy = true
+      ..waiting = true;
+    expect(switchRefusal(d), switchQuestion);
+    chat.items.add(
+      Item(
+        id: 'a-p1',
+        kind: ItemKind.ITEM_KIND_PERMISSION,
+        title: 'Write TODO.md',
+        status: 'pending',
+      ),
+    );
+    expect(switchRefusal(d), switchBusy);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a refusal the app didn't see coming: the daemon's words", (
+    tester,
+  ) async {
+    final fake = _fake()
+      ..refuseSwitch(
+        'a message is waiting to go to the assistant; send or remove it, '
+        'then switch its agent',
+      );
+    final d = await _settings(tester, fake);
+    await _open(tester);
+    await _pick(tester, 'Codex');
+    await tester.tap(find.byKey(_switch));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'A message is waiting to go to the assistant; send or remove it, '
+        'then switch its agent.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(_title), findsOneWidget);
+    expect(d.assistant.value!.agent, 'claude');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("each kind's note: Freehand's with Copy path, oh-my-pi's, "
+      "none for Claude; an MCP agent's page from the sheet", (tester) async {
+    final fake = _fake()..readsMcpOf({'claude', 'freehand'});
+    final d = await _settings(tester, fake);
+    await _open(tester);
+    const copy = ValueKey('assistant-copy-home');
+    const mcp = ValueKey('assistant-switch-mcp-link');
+    expect(find.byKey(copy), findsNothing);
+    expect(find.textContaining('session list'), findsNothing);
+    await _pick(tester, 'Freehand');
+    expect(find.textContaining('Run freehand once in a terminal'), findsOne);
+    expect(find.byKey(copy), findsOneWidget);
+    await _pick(tester, 'oh-my-pi');
+    expect(
+      find.text("Each dream leaves one session in oh-my-pi's session list."),
+      findsOneWidget,
+    );
+    expect(find.byKey(copy), findsNothing);
+    // oh-my-pi's servers are in its own config: no page.
+    expect(find.byKey(mcp), findsNothing);
+    await _pick(tester, 'Freehand');
+    await tester.tap(find.byKey(mcp));
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsNothing);
+    expect(d.settingsOpen?.section, SettingsSection.mcp);
+    expect(d.mcpFolder, assistantHome);
+    expect(fake.beta2Calls, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a daemon of beta 1: Change… off, saying why', (tester) async {
+    final d = await _settings(tester, _fake()..beforeBeta2(), bundled: true);
+    final change = tester.widget<Button>(find.byKey(_change));
+    expect(change.onPressed, isNull);
+    expect(change.tooltip, assistantBeta2Why);
+    expect(find.text(assistantBeta2Why), findsOneWidget);
+    expect(_rowSays('Claude'), findsOneWidget);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('turning on again on another agent switches as it turns on', (
+    tester,
+  ) async {
+    final fake = _fake()
+      ..assistantOn(agent: 'codex')
+      ..assistantOff();
+    final d = await _settings(tester, fake);
+    await tester.tap(find.byKey(const ValueKey('assistant-turn-on-open')));
+    await tester.pumpAndSettle();
+    const agent = ValueKey('assistant-agent');
+    expect(
+      find.descendant(of: find.byKey(agent), matching: find.text('Codex')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Your memory, list, schedules and chat are kept.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(agent));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Freehand').last);
+    await tester.pumpAndSettle();
+    // Freehand's note, with its home's path to copy.
+    expect(find.byKey(const ValueKey('assistant-copy-home')), findsOneWidget);
+    expect(
+      find.text('Your memory, list, schedules and chat are kept.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-turn-on')));
+    await tester.pumpAndSettle();
+    expect(fake.assistantSets.single.agent, 'freehand');
+    expect(d.assistant.value!.agent, 'freehand');
+    expect(d.place, const AssistantPlace(AssistantPage.today));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('turning on again, a refused switch shows beside Turn on', (
+    tester,
+  ) async {
+    final fake = _fake()
+      ..assistantOn(agent: 'codex')
+      ..assistantOff()
+      ..on(
+        (input) => input is SetAssistantRequest
+            ? Future<Object?>.error(
+                Exception(
+                  'the dream is running; switch the agent once '
+                  "it's done",
+                ),
+              )
+            : null,
+      );
+    final d = await _settings(tester, fake);
+    await tester.tap(find.byKey(const ValueKey('assistant-turn-on-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('assistant-turn-on')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('assistant-problem')), findsOneWidget);
+    expect(find.text('Turn on the assistant'), findsOneWidget);
+    expect(d.assistant.value!.on, isFalse);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  // Component goldens, both themes: the sheet on Freehand.
+  for (final (tokens, name) in [
+    (Tokens.dark, 'dark'),
+    (Tokens.light, 'light'),
+  ]) {
+    testWidgets('golden ($name)', (tester) async {
+      final fake = _fake()..readsMcpOf({'claude', 'freehand'});
+      final d = await fake.connect(tester);
+      await pumpSettings(
+        tester,
+        d,
+        SettingsSection.assistant,
+        tokens: tokens,
+        size: const Size(1000, 640),
+      );
+      await tester.tap(find.byKey(_change));
+      await tester.pumpAndSettle();
+      await _pick(tester, 'Freehand');
+      d.assistantChat!.busy = true;
+      await tester.tap(find.byKey(_switch));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(Dialog),
+        matchesGoldenFile('goldens/assistant_agent_switch_$name.png'),
+      );
+      await tester.pumpWidget(const SizedBox());
+      d.dispose();
+    }, variant: onMac);
+  }
+
+  // The sheet over the whole window, wide and narrow, on Codex and on
+  // Freehand with a refusal.
+  for (final (size, sizeName) in [
+    (const Size(1700, 1000), '1700'),
+    (const Size(720, 900), '720'),
+  ]) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness.name;
+      renderTest('renders $sizeName $theme', (tester) async {
+        final fake = withAssistant(settingsFake())
+          ..noRuns()
+          ..readsMcpOf({'claude', 'freehand'});
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.assistant,
+          size: size,
+          brightness: brightness,
+        );
+        final app = find.byType(NushiApp);
+        expectTextInside(tester, size.width);
+        await render(
+          tester,
+          app,
+          'assistant_settings_agent_${sizeName}_$theme',
+        );
+        await _open(tester);
+        await _pick(tester, 'Codex');
+        expectTextInside(tester, size.width);
+        await render(tester, app, 'assistant_switch_${sizeName}_$theme');
+        await _pick(tester, 'Freehand');
+        d.assistantChat!.side.value = ChatState('side', assistantHome);
+        await tester.tap(find.byKey(_switch));
+        await tester.pumpAndSettle();
+        expectTextInside(tester, size.width);
+        await render(
+          tester,
+          app,
+          'assistant_switch_refused_${sizeName}_$theme',
+        );
+        d.assistantChat!.side.value = null;
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+  }
+}

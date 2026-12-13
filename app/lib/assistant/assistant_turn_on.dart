@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/assistant_agent_sheet.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -32,7 +34,8 @@ Future<void> turnOnAssistant(BuildContext context, Daemon daemon) async {
 }
 
 /// The Turn on sheet: the agent (installed ones, Claude picked; turning
-/// on again, the agent it had, fixed until the agent switch ships), the
+/// on again, the agent it had, and another picked switches to it, from a
+/// daemon with the switch; an older one keeps it fixed), the
 /// mode it runs in, About you for a home made now, the plain note, and
 /// the Start at login line while that's off. Turn on shows its spinner on
 /// itself; a problem the user can fix (git missing) shows beside it.
@@ -86,23 +89,37 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
       if (installed(a)) a.name,
   ];
 
-  /// The agent it turns on with: the kept one, else the one picked, else
-  /// Claude when it's installed, else the one a new chat would pick.
+  /// Whether turning on again keeps the agent it had, fixed: a daemon
+  /// without the agent switch can't move the kept chat to another.
+  bool get _fixed => _kept.isNotEmpty && !daemon.hasAssistantBeta2;
+
+  /// The agent it turns on with: the kept one while [_fixed], else the
+  /// one picked, else the kept one, else Claude when it's installed, else
+  /// the one a new chat would pick.
   String get _agent {
-    if (_kept.isNotEmpty) return _kept;
+    if (_fixed) return _kept;
     final offered = _installed;
     if (_picked case final p? when offered.contains(p)) return p;
+    if (_kept.isNotEmpty) return _kept;
     if (offered.contains('claude')) return 'claude';
     return defaultAgent(daemon, offered);
   }
 
   Future<void> _turnOn() async {
     final again = _kept.isNotEmpty;
-    final now = await daemon.setAssistant(
-      on: true,
-      agent: again ? '' : _agent,
-      about: again ? '' : _about.text.trim(),
-    );
+    final AssistantState now;
+    try {
+      now = await daemon.setAssistant(
+        on: true,
+        // The kept one, or another the daemon switches the chat to.
+        agent: _fixed ? '' : _agent,
+        about: again ? '' : _about.text.trim(),
+      );
+    } on Exception catch (e) {
+      // A switch refused as it turns on again, in the daemon's words.
+      if (mounted) setState(() => _problem = errorText(e));
+      return;
+    }
     if (!now.on) {
       if (mounted) setState(() => _problem = now.problem);
       return;
@@ -125,6 +142,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
     final again = _kept.isNotEmpty;
     final agent = _agent;
     final none = !again && _installed.isEmpty;
+    final fixed = _fixed;
     final title = agentTitle(agent);
     Widget label(String text, {bool first = false}) => Padding(
       padding: EdgeInsets.only(top: first ? 0 : 14, bottom: 4),
@@ -132,8 +150,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
     );
     final note = theme.ui(t.textMuted, size: 12);
     final body = theme.ui(t.textSecondary);
-    final agentNote = again ? null : _agentNote(agent);
-    final problem = _problem;
+    final home = daemon.assistant.value?.home ?? '';
     return nushiDialog(
       'Turn on the assistant',
       SingleChildScrollView(
@@ -144,14 +161,17 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
             label('Agent', first: true),
             if (none)
               Text('No agents found. Install one first.', style: body)
-            else if (again)
-              _AgentName(agent, key: const ValueKey('assistant-agent-kept'))
+            else if (fixed)
+              AssistantAgentName(
+                agent,
+                key: const ValueKey('assistant-agent-kept'),
+              )
             else
               Align(
                 alignment: Alignment.centerLeft,
                 child: MenuField(
                   key: const ValueKey('assistant-agent'),
-                  label: _AgentName(agent),
+                  label: AssistantAgentName(agent),
                   entries: [
                     for (final a in _installed)
                       MenuEntry(
@@ -171,10 +191,10 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
                   style: body,
                 ),
               ),
-            if (agentNote case final n?)
+            if (!fixed && assistantAgentNote(agent) != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(n, style: note),
+                child: AssistantAgentNote(agent, home: home),
               ),
             if (!none)
               Padding(
@@ -222,29 +242,10 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
       [
         SizedBox(
           width: TurnOnSheet.width,
-          // A problem left of the buttons, beside them: the sheet keeps
-          // its height as it comes (two lines at most), so nothing moves.
           child: Row(
             spacing: 8,
             children: [
-              Expanded(
-                child: problem == null || problem.isEmpty
-                    ? const SizedBox()
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 6,
-                        children: [
-                          Icon(Icons.error_outline, size: 15, color: t.crashed),
-                          Expanded(
-                            child: Text(
-                              problem,
-                              key: const ValueKey('assistant-problem'),
-                              style: theme.ui(t.crashed, size: 12),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
+              Expanded(child: SheetProblem(_problem)),
               const SizedBox(width: 4),
               Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
               Button(
@@ -263,38 +264,6 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
     );
   }
 }
-
-/// An agent's mark and name, as the sheet shows the one picked.
-class _AgentName extends StatelessWidget {
-  const new(this.agent, {super.key});
-
-  final String agent;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        AgentMark(agent, size: 16, ink: theme.t.text),
-        Text(agentTitle(agent), style: theme.ui(theme.t.text)),
-      ],
-    );
-  }
-}
-
-/// The note shown beside an agent with a real gap for the assistant
-/// (spec 11.2); none for the others.
-String? _agentNote(String agent) => switch (agent) {
-  'freehand' =>
-    "Run freehand once in a terminal in the assistant's home, or it "
-        'forgets between sessions. Each dream leaves one session in '
-        "${agentTitle(agent)}'s session list.",
-  'omp' =>
-    "Each dream leaves one session in ${agentTitle(agent)}'s session list.",
-  _ => null,
-};
 
 /// "Start at login is off, …" with Settings › General, where it's turned
 /// on, as a link.

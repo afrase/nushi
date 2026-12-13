@@ -206,13 +206,13 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the sheet again: the kept agent, fixed, and no About you', (
-    tester,
-  ) async {
+  testWidgets('the sheet again from a daemon of beta 1: the kept agent, '
+      'fixed, and no About you', (tester) async {
     final fake = _fake()
+      ..beforeBeta2()
       ..assistantOn(agent: 'codex')
       ..assistantOff();
-    final d = await _settings(tester, fake);
+    final d = await _settings(tester, fake, bundled: '7-2000');
     await _openSheet(tester);
     expect(find.byKey(const ValueKey('assistant-agent')), findsNothing);
     expect(

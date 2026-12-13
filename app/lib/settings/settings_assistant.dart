@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:nushi/agents/agent_mark.dart';
-import 'package:nushi/agents/agents.dart';
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/assistant_agent_sheet.dart';
 import 'package:nushi/assistant/assistant_turn_off.dart';
 import 'package:nushi/assistant/assistant_turn_on.dart';
 import 'package:nushi/controls/folder_button.dart' show tildePath;
@@ -27,10 +26,10 @@ const assistantAbout =
 
 /// Settings › Assistant (ADR 0168), always listed: the only part of the
 /// assistant there is before Turn on. Off, the paragraph and Turn on…;
-/// on, its agent, its home, the Start at login line while that's off, its
-/// instructions, and Turn off…. A daemon without the assistant's calls
-/// gets the usual words for an older daemon, and Turn on waits for its
-/// restart.
+/// on, its agent with Change…, its home, the Start at login line while
+/// that's off, its instructions, and Turn off…. A daemon without the
+/// assistant's calls gets the usual words for an older daemon, and Turn
+/// on waits for its restart.
 class AssistantSection extends StatelessWidget {
   const new({required this.daemon, super.key});
 
@@ -158,9 +157,9 @@ class _Loading extends StatelessWidget {
   );
 }
 
-/// The page while it's on: its agent, its home, the Start at login line
-/// while that's off, Nushi's instructions and the user's, then Turn
-/// off….
+/// The page while it's on: its agent and the switch's Change…, its
+/// home, the Start at login line while that's off, Nushi's instructions
+/// and the user's, then Turn off….
 class _On extends StatefulWidget {
   const new(this.daemon, this.state);
 
@@ -191,6 +190,7 @@ class _OnState extends State<_On> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final a = widget.state;
+    final beta2 = daemon.hasAssistantBeta2;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -199,13 +199,26 @@ class _OnState extends State<_On> {
             SettingsRow(
               'Agent',
               description: 'Its chat and every scheduled run use it.',
+              // A daemon without the switch keeps Change… in its place,
+              // off, saying why.
+              note: beta2 ? null : assistantBeta2Why,
               control: Row(
-                key: const ValueKey('assistant-agent-text'),
                 mainAxisSize: MainAxisSize.min,
-                spacing: 8,
+                spacing: 12,
                 children: [
-                  AgentMark(a.agent, size: 16, ink: theme.t.text),
-                  Text(agentTitle(a.agent), style: theme.ui(theme.t.text)),
+                  AssistantAgentName(
+                    a.agent,
+                    key: const ValueKey('assistant-agent-text'),
+                  ),
+                  Button(
+                    key: const ValueKey('assistant-agent-change'),
+                    label: 'Change…',
+                    tooltip: beta2 ? '' : assistantBeta2Why,
+                    // design: the sheet opening is the press's effect
+                    onPressed: beta2
+                        ? () => unawaited(switchAssistantAgent(context, daemon))
+                        : null,
+                  ),
                 ],
               ),
             ),
