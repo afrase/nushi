@@ -171,14 +171,19 @@ func usePush(st *store.Store, r *remote.Service, chatSvc *chats.Service, kinds [
 // it runs on (ADR 0168), as the Mac's notices name it.
 const assistantTitle = "Assistant"
 
-// sessions are the chats' records, by id (chats.Service).
+// sessions are the chats' records, by id, and which chats the clients
+// don't hear of now (chats.Service).
 type sessions interface {
 	Session(id string) (model.ChatRecord, error)
+	Hides(id string) bool
 }
 
 // pushTitle is who a push says acted in a chat: its agent's title, or
-// "Assistant" in the assistant's chat; none for a side chat or one
-// that's gone.
+// "Assistant" in the assistant's chat; none for a side chat, one that's
+// gone, or one the clients don't hear of now (the assistant's while it
+// is off, ADR 0168), so nothing is pushed for it. It is asked as the
+// push goes, so a turn's end that waited while the assistant was turned
+// off pushes nothing either.
 func pushTitle(recs sessions, kinds []chats.Kind) func(chatID string) (string, bool) {
 	titles := map[string]string{}
 	for _, kind := range kinds {
@@ -186,6 +191,9 @@ func pushTitle(recs sessions, kinds []chats.Kind) func(chatID string) (string, b
 		titles[info.Name] = info.Title
 	}
 	return func(chatID string) (string, bool) {
+		if recs.Hides(chatID) {
+			return "", false
+		}
 		sess, err := recs.Session(chatID)
 		if err != nil {
 			return "", false
