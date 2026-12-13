@@ -37,6 +37,26 @@ func (s *Service) notAssistant(id string) error {
 	return nil
 }
 
+// AssistantChat is the newest stored chat marked the assistant's, and
+// its agent: the assistant takes up one a Turn on made but couldn't
+// keep the id of, rather than start a second.
+func (s *Service) AssistantChat() (chatID, agent string, ok bool) {
+	stored, err := s.sessions.Sessions()
+	if err != nil {
+		return "", "", false
+	}
+	var found *model.ChatRecord
+	for i, r := range stored {
+		if r.Assistant && (found == nil || r.Created.After(found.Created)) {
+			found = &stored[i]
+		}
+	}
+	if found == nil {
+		return "", "", false
+	}
+	return found.ID, found.Agent, true
+}
+
 // ErrNotAssistant refuses a hidden turn (RunHidden) in a chat that isn't
 // the assistant's.
 var ErrNotAssistant = errors.New("only the assistant's chat runs a hidden turn")

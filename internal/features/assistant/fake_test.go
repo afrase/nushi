@@ -26,6 +26,14 @@ type fakeChats struct {
 	nextID   string
 	startErr error
 	rollFn   func(chatID string) error
+	// kept is an assistant's chat the chats hold already, on keptAgent.
+	kept, keptAgent string
+}
+
+func (f *fakeChats) AssistantChat() (string, string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.kept, f.keptAgent, f.kept != ""
 }
 
 func (f *fakeChats) Start(_ context.Context, agent, folder string) (string, error) {

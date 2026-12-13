@@ -250,3 +250,20 @@ func TestTheSchedulersHome(t *testing.T) {
 		t.Errorf("commits %q", got)
 	}
 }
+
+// A chat the last Turn on made but couldn't keep the id of (it crashed,
+// or assistant.json couldn't be written) is taken up by the next Turn
+// on, on its own agent, rather than left listed and undeletable beside
+// a second one.
+func TestTurnOnTakesUpAChatItCouldNotKeep(t *testing.T) {
+	r := newRig(t)
+	r.chats.kept, r.chats.keptAgent = "chat-z9", "codex"
+	a := r.on(t, "")
+	if a.ChatID != "chat-z9" || a.Agent != "codex" || len(r.chats.started) != 0 {
+		t.Errorf("turned on %+v, started %v", a, r.chats.started)
+	}
+	st, err := readState(filepath.Join(r.dir, stateFile))
+	if err != nil || st.Chat != "chat-z9" || st.Written != fromStart {
+		t.Errorf("assistant.json %+v, %v", st, err)
+	}
+}

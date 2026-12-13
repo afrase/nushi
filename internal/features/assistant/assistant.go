@@ -35,6 +35,9 @@ import (
 type Chats interface {
 	// Start makes the assistant's chat on agent in folder, the home.
 	Start(ctx context.Context, agent, folder string) (string, error)
+	// AssistantChat is an assistant's chat the chats hold already, and
+	// its agent: one a Turn on made but couldn't keep the id of.
+	AssistantChat() (chatID, agent string, ok bool)
 	// Transcript gives yield the chat's items that want picks, newest
 	// first, before the item of id before ("" for the end).
 	Transcript(id, before string, want, yield func(model.Item) bool) (model.ChatRecord, error)
@@ -238,11 +241,19 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	}
 	chat, fresh := st.Chat, false
 	if chat == "" {
-		id, err := s.chats.Start(ctx, agent, s.homePath())
-		if err != nil {
-			return fmt.Errorf("starting the assistant's chat: %w", err)
+		// A chat the last Turn on made before it could keep its id (a crash,
+		// a failed write) is taken up: one left would be listed for good,
+		// and refuse Delete as the assistant's.
+		if id, kept, ok := s.chats.AssistantChat(); ok {
+			slog.Info("assistant chat taken up", "chat", id)
+			chat, agent, fresh = id, kept, true
+		} else {
+			id, err := s.chats.Start(ctx, agent, s.homePath())
+			if err != nil {
+				return fmt.Errorf("starting the assistant's chat: %w", err)
+			}
+			chat, fresh = id, true
 		}
-		chat, fresh = id, true
 	}
 	soul := ""
 	if fresh {

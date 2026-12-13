@@ -185,3 +185,17 @@ func TestTheAssistantsChatSaysItCannotRewind(t *testing.T) {
 		t.Error("asleep: it says it can rewind")
 	}
 }
+
+// AssistantChat finds the assistant's chat among the stored ones, and
+// none where there is none.
+func TestAssistantChatIsFound(t *testing.T) {
+	svc, _, a := newAssistant(t, Options{})
+	startChat(t, svc, t.TempDir())
+	if id, agent, ok := svc.AssistantChat(); !ok || id != a.id || agent != a.record.Agent {
+		t.Errorf("found %q on %q, %v; want %q", id, agent, ok, a.id)
+	}
+	plain, _, _ := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	if id, _, ok := plain.AssistantChat(); ok {
+		t.Errorf("found %q with none made", id)
+	}
+}
