@@ -146,18 +146,39 @@ type exitError struct {
 
 func (e *exitError) Error() string { return fmt.Sprintf("git %s: %s", e.what, e.msg) }
 
-// git runs git on the store with args and returns what it printed.
+// git runs git on the store with args, in the tree, and returns what it
+// printed.
 func (s *Store) git(ctx context.Context, home string, args ...string) ([]byte, error) {
+	return s.run(ctx, home, s.tree, args...)
+}
+
+// run runs git on the store with args in the folder dir and returns what
+// it printed: on an *exitError too, as git merge-file prints its result
+// and exits with its conflicts' count. A read runs in the store's folder,
+// so it works while the tree is gone.
+func (s *Store) run(ctx context.Context, home, dir string, args ...string) ([]byte, error) {
 	cmd := command(ctx, s.gitDir, s.tree, home, args...)
+	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		if exit, ok := errors.AsType[*exec.ExitError](err); ok && ctx.Err() == nil {
-			return nil, &exitError{what: subcommand(args), code: exit.ExitCode(), msg: strings.TrimSpace(stderr.String())}
+			return stdout.Bytes(), &exitError{what: subcommand(args), code: exit.ExitCode(), msg: strings.TrimSpace(stderr.String())}
 		}
 		return nil, fmt.Errorf("git %s: %w", subcommand(args), errors.Join(ctx.Err(), err))
 	}
 	return stdout.Bytes(), nil
+}
+
+// read runs git on the store with args in the store's folder, with a
+// throwaway home of its own, and returns what it printed.
+func (s *Store) read(ctx context.Context, args ...string) ([]byte, error) {
+	home, done, err := throwawayHome()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	return s.run(ctx, home, s.gitDir, args...)
 }
 
 // subcommand is the git subcommand args run, past their -c settings.

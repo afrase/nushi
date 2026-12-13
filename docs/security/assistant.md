@@ -11,6 +11,8 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 Nushi keeps the assistant's home in a git store of its own, outside the home, so each change to its memory can be looked at and undone. The store's git runs with none of your git setup, so nothing of yours runs or signs there.
 
 - **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree `<data>/assistant/home`: `init` when the store opens, then `add --all`, `diff --cached --quiet`, `commit` and `rev-parse` for each commit.
+- **Runs:** reads of the store for the assistant's memory pages, Undo, Restore and the missing-home check, with the same settings, in the store's folder so they work while the home is gone: `rev-list` (the last commit and a file's commits), `ls-tree` and `cat-file blob` (a file as it was), `diff --numstat` and `diff -U0` with `--no-ext-diff --no-textconv --no-renames` (what changed between two commits), `grep -I -c` (how many lines the files hold). Revisions come after `--end-of-options` and paths as `:(literal)` pathspecs, so neither is read as an option or a pattern.
+- **Runs:** `merge-file -p` on three versions of one file, written to the call's throwaway home and removed with it.
 - **Runs:** before Turn on, a check that git can run: on a Mac whose git is `/usr/bin/git`, the stub that offers to install the Command Line Tools, `xcode-select -p` first, which opens no dialog; then `git --version`. With no git, nothing is written.
 - **Runs:** with these settings:
 
