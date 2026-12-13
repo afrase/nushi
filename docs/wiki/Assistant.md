@@ -86,6 +86,19 @@ Each night the assistant tidies its memory from the days of its chat: the dream.
 
 ## MCP servers
 
+Mail, calendar and the like reach the assistant through MCP servers on its agent. Your own servers apply as in every chat; one added for **This assistant only** goes in the home's `.mcp.json` and reaches only the assistant.
+
+The **MCP servers** card in **Today**'s column lists the servers its agent uses in the home, each with its state. For an agent whose MCP config Nushi doesn't read, it says the servers are in that agent's own config.
+
+To add a server for the assistant:
+
+1. In **Today**'s **MCP servers** card, click **Add…** (or **Manage…** once it has some), or choose **MCP servers…** in the assistant's **⋯**.
+2. Settings › **MCP servers** opens on the assistant's home and its agent. Click **Add server**.
+3. **This assistant only** is picked. Choose **Yours** instead for a server every chat should have.
+4. Fill in the server and click **Add**.
+
+In the home, a Claude server of yours has no switch: turning it off there would change Claude's own settings, so turn it off in a terminal, or remove it. A server in **This assistant only** keeps its switch. **Local** isn't offered in the home, nor PiG's project servers. A Claude server in **This assistant only** reads **Ready**: Claude asks about project servers only in a terminal, and the assistant's chat loads it as it is. **Log in** signs in to a server here as anywhere else; the sign-in stays in the agent's own store.
+
 ## On the phone
 
 While the assistant is on, **Assistant** is the first row in the phone's chat list, above **Needs you**. Tap it to open its chat, titled **Assistant**, where you can send it a message and read what it said. Its chat shows on the phone as on the Mac: the day lines, a scheduled run's clock and name, the schedule chips, and nothing of a run that stayed quiet. While it's off, the phone doesn't list it.

@@ -1,5 +1,6 @@
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/mcp/mcp_actions.dart';
+import 'package:nushi/agents/mcp/mcp_home.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_view.dart';
@@ -18,31 +19,35 @@ import 'package:nushi/theme/theme.dart';
 /// Ante can't turn one off) and PiG's; an agent whose MCP config Nushi
 /// doesn't read gets a note, and so does one that isn't installed (its
 /// CLI gone, its config perhaps not), which MCP servers has no part for:
-/// no check that can't run, no Manage… to a page without it.
-PanelWidget mcpWidget(ChatState chat, Daemon daemon) {
+/// no check that can't run, no Manage… to a page without it. Titled
+/// [title] (Today's column says "MCP servers"); in the assistant's home
+/// in its words (McpHome), Manage… opening the page on its agent.
+PanelWidget mcpWidget(ChatState chat, Daemon daemon, {String title = 'MCP'}) {
   final known = knownAgents[chat.agent];
   if (known?.mcp == false) {
     return PanelWidget(
-      title: 'MCP',
+      title: title,
       rows: const [],
       note: "In ${chat.agentName}'s own config",
     );
   }
   if (known != null && !installed(known)) {
     return PanelWidget(
-      title: 'MCP',
+      title: title,
       rows: const [],
       note: '${chat.agentName} isn’t installed',
     );
   }
   final list = McpServers.of(daemon, chat.folder, agent: chat.agent);
   return PanelWidget(
-    title: 'MCP',
+    title: title,
     summary: ListenableBuilder(
       listenable: list,
       builder: (context, _) => Row(
         mainAxisSize: MainAxisSize.min,
-        children: [for (final s in list.used.take(12)) McpDot(s)],
+        children: [
+          for (final s in list.used.take(12)) McpDot(s, ready: list.ready(s)),
+        ],
       ),
     ),
     rows: [(null, _Servers(list, daemon, chat))],
@@ -61,6 +66,11 @@ class _Servers extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final muted = theme.ui(t.textMuted, size: 12);
+    final home = list.inHome;
+    // The home's page opens on the assistant's agent, the part these are.
+    void manage() => home
+        ? daemon.showMcp(list.folder, agent: list.agent)
+        : daemon.showMcp(list.folder);
     return ListenableBuilder(
       listenable: list,
       builder: (context, _) => Column(
@@ -69,7 +79,13 @@ class _Servers extends StatelessWidget {
           if (!list.loaded && list.checking)
             _Loading(switches: list.shape.offSwitch)
           else if (list.loaded && list.used.isEmpty)
-            Text('No MCP servers', style: muted),
+            Text(
+              home
+                  ? 'No MCP servers. Mail, calendar and the like come from '
+                        'MCP servers you add.'
+                  : 'No MCP servers',
+              style: muted,
+            ),
           if (list.error.isNotEmpty && !list.checking) ...[
             Text(list.error, style: theme.ui(t.crashed, size: 12)),
             Padding(
@@ -85,7 +101,7 @@ class _Servers extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: _rowGap),
               child: Row(
                 children: [
-                  McpDot(s),
+                  McpDot(s, ready: list.ready(s)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -96,9 +112,13 @@ class _Servers extends StatelessWidget {
                     ),
                   ),
                   if (checkingOf(s))
-                    BusyWords(stateOf(s, t).$1)
+                    BusyWords(list.stateIn(s, t).$1)
                   else
-                    Text(stateOf(s, t).$1, style: muted),
+                    tooltip(
+                      context,
+                      list.ready(s) ? list.readyTip : '',
+                      Text(list.stateIn(s, t).$1, style: muted),
+                    ),
                   // Toggle has no side padding of its own.
                   const SizedBox(width: 8),
                   McpSwitch(list, s, label: false),
@@ -120,9 +140,12 @@ class _Servers extends StatelessWidget {
           const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerLeft,
+            // In the home with none, the way to add one.
             child: Button(
-              label: 'Manage…',
-              onPressed: () => daemon.showMcp(list.folder),
+              label: home && list.loaded && list.used.isEmpty
+                  ? 'Add…'
+                  : 'Manage…',
+              onPressed: manage,
             ),
           ),
         ],

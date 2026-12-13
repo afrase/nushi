@@ -10,8 +10,8 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 
 // Today's column in beta 2: its cards in their order, a card with
-// nothing to show (Offers while they're on, MCP servers until its
-// package fills it) left out rather than drawn empty.
+// nothing to show (Offers while they're on) left out rather than drawn
+// empty; MCP servers last.
 
 void main() {
   setUpAll(loadFonts);
@@ -35,7 +35,11 @@ void main() {
           find.descendant(of: column, matching: find.byType(PanelWidgets)),
         )
         .widgets;
-    expect(cards.map((c) => c.title), ['Coming up', 'Last night']);
+    expect(cards.map((c) => c.title), [
+      'Coming up',
+      'Last night',
+      'MCP servers',
+    ]);
     await closeView(tester, d);
   }, variant: onMac);
 }
