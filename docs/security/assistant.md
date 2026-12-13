@@ -66,6 +66,7 @@ A roll swaps the assistant's chat's agent session for a fresh one in the home, u
 - **Limits:** only the assistant's chat rolls; a roll waits for a running turn or reopen and is refused while a question waits or work runs in the background, since closing the session would end it. A failed `session/new` keeps the old session, and the home's `AGENTS.md` is put back.
 - **Limits:** a prompt rolls first at once when the chat's session or home is gone, and otherwise only when the assistant says a pending roll goes first. Nothing is written in the transcript about it.
 - **Limits:** while the assistant is on, a reopen of its chat that fails rolls it once at once, unless the agent isn't ready or wants signing in; the messages that waited on the reopen then go to the new session, unchanged, as a reopen sends them. A roll that fails too leaves the reopen's notice and tries nothing more.
+- **Sends:** again, once, a user's prompt of the assistant's chat whose turn failed before any tool call: the chat rolls, and the same message goes unchanged to the new session. A turn that made a tool call may have acted and is never sent again, nor is a schedule's run (the scheduler retries those), a stopped turn, a refusal or a limit reached; a second failure keeps its notice.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/chats/roll.go`.
 
 ### A hidden turn

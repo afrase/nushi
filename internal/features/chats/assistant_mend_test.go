@@ -156,3 +156,116 @@ func TestAFailedReopenRollsOnlyTheShownAssistant(t *testing.T) {
 		t.Errorf("sessions made %d", made)
 	}
 }
+
+// failedIn are the notices of a failed turn among items.
+func failedIn(items []model.Item) []model.Item {
+	return slices.DeleteFunc(slices.Clone(items), func(it model.Item) bool { return it.Status != model.NoticeTurnFailed })
+}
+
+func promptsSent(t *testing.T, agent *fakeAgent, n int) {
+	t.Helper()
+	testcheck.Wait(t, "the agent's prompts", func() bool { prompts, _ := agent.texts(); return len(prompts) == n })
+}
+
+// A user's prompt whose turn failed before any tool call rolls the
+// assistant's chat and goes again, unchanged, to the new session, once;
+// the failed turn's notice goes once it has.
+func TestAFailedPromptGoesAgainInAFreshSession(t *testing.T) {
+	svc, agent, c, rolls := newMending(t)
+	agent.mu.Lock()
+	agent.gate, agent.turnErr = make(chan struct{}), errors.New("overloaded")
+	agent.mu.Unlock()
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "plan my day"}, SendIdle))
+	promptsSent(t, agent, 2)
+	agent.release()
+	promptsSent(t, agent, 3)
+	agent.mu.Lock()
+	agent.turnErr = nil
+	agent.mu.Unlock()
+	agent.release()
+	eventually(t, c, func() bool { return !c.busyLocked() && !c.mending && c.started.IsZero() })
+	prompts, _ := agent.texts()
+	agent.mu.Lock()
+	in := slices.Clone(agent.promptIn)
+	agent.mu.Unlock()
+	if !slices.Equal(prompts, []string{"hello", "plan my day", "plan my day"}) || !slices.Equal(in, []acp.SessionID{"s1", "s1", "s2"}) {
+		t.Errorf("prompts %v in %v", prompts, in)
+	}
+	if got := texts(c); !slices.Equal(got, []string{"user:hello", "agent:Hello.", "user:plan my day"}) {
+		t.Errorf("transcript %q", got)
+	}
+	if prepared, _, rolled := rolls.state(); prepared != 1 || !slices.Equal(rolled, []error{nil}) {
+		t.Errorf("prepared %d, rolled %v", prepared, rolled)
+	}
+	if r := record(t, svc, c.id); r.SessionID != "s2" {
+		t.Errorf("the chat's session %s", r.SessionID)
+	}
+}
+
+// The prompt goes again once: a second failure leaves its notice, and
+// rolls nothing more.
+func TestAFailedPromptGoesAgainOnce(t *testing.T) {
+	svc, agent, c, rolls := newMending(t)
+	agent.mu.Lock()
+	agent.turnErr = errors.New("overloaded")
+	agent.mu.Unlock()
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "plan my day"}, SendIdle))
+	promptsSent(t, agent, 3)
+	eventually(t, c, func() bool {
+		return !c.busyLocked() && !c.mending && len(c.items) > 0 && c.items[len(c.items)-1].Status == model.NoticeTurnFailed
+	})
+	c.mu.Lock()
+	n := failedIn(c.items)
+	c.mu.Unlock()
+	if len(n) != 1 {
+		t.Errorf("notices %s", describe(n))
+	}
+	if prepared, _, rolled := rolls.state(); prepared != 1 || len(rolled) != 1 {
+		t.Errorf("prepared %d, rolled %v", prepared, rolled)
+	}
+	if made, _, in := agent.sessionsMade(); made != 2 || in != "s2" {
+		t.Errorf("made %d, the last prompt in %s", made, in)
+	}
+}
+
+// What may have acted, or has its own retry, or isn't the shown
+// assistant's, keeps its failed turn's notice and goes nowhere again: a
+// turn that made a tool call, a schedule's run, the assistant off.
+func TestAFailedPromptStaysWhenItMayHaveActed(t *testing.T) {
+	for name, tc := range map[string]struct {
+		updates   []acp.SessionUpdate
+		scheduled bool
+		hidden    bool
+	}{
+		"a tool call": {updates: []acp.SessionUpdate{toolCall("t1", "completed")}},
+		"a schedule":  {scheduled: true},
+		"hidden":      {hidden: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, agent, c, rolls := newMending(t)
+			svc.ShowAssistant(!tc.hidden)
+			agent.mu.Lock()
+			agent.updates, agent.turnErr = tc.updates, errors.New("overloaded")
+			agent.mu.Unlock()
+			if tc.scheduled {
+				end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
+				testcheck.NoErr(t, err)
+				if e := scheduledEnd(t, end); e.End != model.TurnFailed {
+					t.Errorf("end %+v", e)
+				}
+			} else {
+				testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "plan my day"}, SendIdle))
+			}
+			eventually(t, c, func() bool { return !c.busyLocked() && c.started.IsZero() && len(failedIn(c.items)) == 1 })
+			c.mu.Lock()
+			mending := c.mending
+			c.mu.Unlock()
+			if prepared, _, _ := rolls.state(); prepared != 0 || mending {
+				t.Errorf("prepared %d, mending %v", prepared, mending)
+			}
+			if prompts, _ := agent.texts(); len(prompts) != 2 {
+				t.Errorf("prompts %v", prompts)
+			}
+		})
+	}
+}

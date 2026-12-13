@@ -385,9 +385,10 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// Between turns, before the next one starts, and before how this one
 	// ended: Try again sits on a failed turn's notice while it is last.
 	c.nameBranchLocked()
+	var failed string // the failed turn's notice
 	switch {
 	case err != nil && !quit:
-		c.noticeLocked(model.NoticeTurnFailed, "The turn failed: "+err.Error())
+		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + err.Error()})
 	case err != nil:
 	case resp.StopReason == "cancelled":
 		c.noticeLocked(model.NoticeCancelled, "Stopped")
@@ -401,6 +402,9 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	c.lookRelatedLocked()
 	end, failure := c.verdictLocked(resp, err, quit)
 	quiet := c.quietEndLocked(end)
+	if failed != "" { // the assistant's chat may go on in a fresh session (assistant_mend.go)
+		c.svc.mendTurnLocked(c, err, failed)
+	}
 	// The copy has the turn's last items before the turn is said to have
 	// ended: whoever reads it then reads them.
 	c.copyLocked(true)

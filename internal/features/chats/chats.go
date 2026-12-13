@@ -317,8 +317,11 @@ type chat struct {
 	turnRun   *scheduledRun
 
 	// mending says a roll of the assistant's chat after a failure is under
-	// way (assistant_mend.go): no second one begins meanwhile.
+	// way (assistant_mend.go): no second one begins meanwhile; again is
+	// the user message last sent again after its turn failed, never sent
+	// a third time.
 	mending bool
+	again   string
 }
 
 // emitLocked numbers and publishes one of the chat's events. Holding the
