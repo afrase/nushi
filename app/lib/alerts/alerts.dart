@@ -99,16 +99,15 @@ enum AlertKind {
 /// daemon's pushes to the phone are (`features/remote`'s notifier): a
 /// permission prompt or a question when it comes, and a turn's end
 /// [finishedWait] later as the daemon judged it (ChatStatus.ended):
-/// "finished", "failed" with what ended it, nothing for a stopped one, and
-/// none if the agent went straight on; and a workflow's end, done, failed
-/// or stopped, on the one event the daemon marks (ADR 0141). A
-/// notification is
-/// posted unless Nushi is the app in front *and* shows that chat: in the
-/// background every chat's; in front, the other chats'. A click opens its
-/// chat, and a "needs you" goes once its chat no longer does. Nothing
-/// leaves the Mac: macOS shows them. The badge is the number of chats that
-/// need you. macOS asks for permission on the first
-/// notification, not at launch.
+/// "finished", "failed" with what ended it, nothing for a stopped one or
+/// a quiet scheduled run, and none if the agent went straight on; and a
+/// workflow's end, done, failed or stopped, on the one event the daemon
+/// marks (ADR 0141). A notification is posted unless Nushi is the app in
+/// front *and* shows that chat: in the background every chat's; in front,
+/// the other chats'. A click opens its chat, and a "needs you" goes once
+/// its chat no longer does. Nothing leaves the Mac: macOS shows them. The
+/// badge is the number of chats that need you. macOS asks for permission
+/// on the first notification, not at launch.
 class ChatAlerts {
   new(this.daemon) {
     daemon
@@ -178,10 +177,11 @@ class ChatAlerts {
           _asked.remove(id);
           _finishing.remove(id)?.cancel();
         }
-        // A stopped turn, or a status that isn't an end: nothing.
-        if (s.ended == TurnEnd.TURN_END_DONE) {
+        // A stopped turn, a status that isn't an end, or a quiet
+        // scheduled run (ADR 0168), which found nothing to say: nothing.
+        if (!s.quiet && s.ended == TurnEnd.TURN_END_DONE) {
           _finish(id, AlertKind.finished);
-        } else if (s.ended == TurnEnd.TURN_END_FAILED) {
+        } else if (!s.quiet && s.ended == TurnEnd.TURN_END_FAILED) {
           _finish(id, AlertKind.failed, s.failure);
         }
       }

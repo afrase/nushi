@@ -319,6 +319,23 @@ func TestNoFinishedForAStopOrAQueue(t *testing.T) {
 	})
 }
 
+// A scheduled run that answered only <nushi-quiet/> (ADR 0168) is
+// pushed to nobody; the chat's next turn that ends as usual is.
+func TestNoPushForAQuietRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, p, _, _ := pushing(t)
+		s.Follow(model.Event{ChatID: "c1", Status: &model.Status{Busy: true, Started: time.Now()}})
+		s.Follow(model.Event{ChatID: "c1", Status: &model.Status{Ended: model.TurnDone, Quiet: true}})
+		if got := p.settle(); len(got) != 0 {
+			t.Fatalf("pushed %+v for a quiet run", got)
+		}
+		turn(s, "c1")
+		if got := p.settle(); len(got) != 1 || got[0].Kind != "finished" {
+			t.Fatalf("pushed %+v", got)
+		}
+	})
+}
+
 // An open chat counts only while the device keeps saying so.
 func TestTheViewLapses(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

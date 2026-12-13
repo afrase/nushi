@@ -248,6 +248,7 @@ Each push goes to a third-party push service. That service sees some metadata in
   - Through the Mac's proxy.
   - No redirects followed.
 - **Sends:** the payload is the title, the kind, the agent and the chat's id. Nothing of the chat's.
+- **Sends:** nothing for a scheduled run of the assistant's that answered only `<nushi-quiet/>` (ADR 0168); the Mac posts no notice for it either.
 - **Sends:** a new pairing's push has kind `paired` and goes to the other devices.
   - Its title carries the new device's name.
   - Its topic is a hash of that device's id.

@@ -232,8 +232,8 @@ func subjectOf(relay string) string {
 }
 
 // notifier turns chats' events into pushes: a turn's end as the chat
-// judged it, "finished" or "failed" (none for a stopped one), unless the
-// agent went straight on, and each permission prompt or question when it
+// judged it, "finished" or "failed" (none for a stopped one or a quiet
+// scheduled run), unless the agent went straight on, and each permission prompt or question when it
 // comes.
 type notifier struct {
 	mu        sync.Mutex
@@ -286,7 +286,8 @@ func (s *Service) Follow(e model.Event) {
 		delete(n.asked, chat)
 		n.unfinishLocked(chat)
 		kind := map[model.TurnEnd]string{model.TurnDone: "finished", model.TurnFailed: "failed"}[e.Status.Ended]
-		if kind != "" {
+		// A quiet run (ADR 0168) found nothing to say: nobody is told.
+		if kind != "" && !e.Status.Quiet {
 			off := make(chan struct{})
 			n.finishing[chat] = off
 			if !s.spawn(func() { s.finish(chat, kind, off) }) { // closed

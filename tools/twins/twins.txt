@@ -120,3 +120,8 @@ keep-awake: the computer is kept awake from the call until its stop, the stop wo
   darwin: cmd/nushid/keepawake_darwin.go keepAwake
   linux: cmd/nushid/keepawake_linux.go keepAwake
   windows: cmd/nushid/keepawake_windows.go keepAwake
+
+quiet-run-silent: a turn's end tells nobody when it was a quiet scheduled run, by one rule in the phone's pushes and the Mac's notices
+  seen: a quiet run (ADR 0168) is skipped in both places, each reading the turn end's quiet mark on its own (assistant beta 1 plan, 2026-12-13)
+  daemon: internal/features/remote/push.go Service.Follow
+  app: app/lib/alerts/alerts.dart ChatAlerts

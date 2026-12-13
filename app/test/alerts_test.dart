@@ -159,6 +159,31 @@ void main() {
     d.dispose();
   });
 
+  testWidgets("a quiet scheduled run's end is posted to nobody; the next "
+      'turn that ends as usual is', (tester) async {
+    final swift = _fake();
+    final (fake, d, alerts) = await _connect(tester);
+    fake
+      ..emit(_status('a', running: true))
+      ..emit(
+        EventsResponse(
+          chatId: 'a',
+          status: ChatStatus(ended: TurnEnd.TURN_END_DONE, quiet: true),
+        ),
+      )
+      ..emit(_status('a'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(swift.posted(), isEmpty);
+    fake
+      ..emit(_status('a', running: true))
+      ..emit(_ended('a', TurnEnd.TURN_END_DONE))
+      ..emit(_status('a'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(swift.posted(), ['Claude finished']);
+    alerts.dispose();
+    d.dispose();
+  });
+
   testWidgets("a workflow's end is posted once, from the event the daemon "
       "marks: in its words, in the slot of a turn's end, by the turn "
       "settings; its item again isn't", (tester) async {
