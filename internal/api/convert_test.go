@@ -103,3 +103,61 @@ func TestStatusProtoWorked(t *testing.T) {
 		t.Errorf("not known: worked %v, since %d", st.Worked, st.WorkingSince)
 	}
 }
+
+// The assistant's fields go out as the daemon has them (API 170): the
+// chat's mark, an item's schedule, quiet and compaction flags, a turn
+// end's quiet flag and item range, and the two events with no chat.
+func TestAssistantFieldsProto(t *testing.T) {
+	if !chatProto(model.ChatRecord{ID: "c", Assistant: true}).GetAssistant() || chatProto(model.ChatRecord{ID: "c"}).GetAssistant() {
+		t.Error("the chat's assistant mark")
+	}
+	it := itemProto(&model.Item{ID: "u", Kind: model.UserMessage, Scheduled: "Morning prep", Quiet: true}, false)
+	if it.GetScheduled() != "Morning prep" || !it.GetQuiet() || it.GetCompaction() {
+		t.Errorf("a scheduled message: %v", it)
+	}
+	if it := itemProto(&model.Item{ID: "t", Kind: model.ToolCall, Compaction: true}, false); !it.GetCompaction() || it.GetQuiet() || it.GetScheduled() != "" {
+		t.Errorf("a compaction: %v", it)
+	}
+	st := statusProto(model.Status{Ended: model.TurnDone, Quiet: true, TurnFirst: "u1", TurnLast: "a3"})
+	if !st.GetQuiet() || st.GetTurnFirst() != "u1" || st.GetTurnLast() != "a3" {
+		t.Errorf("a quiet turn's end: %v", st)
+	}
+	a := model.Assistant{On: true, ChatID: "c_8f2a", Agent: "claude", Home: "/data/assistant/home", Problem: "Install git first."}
+	got := toProto(model.Event{Assistant: &a}, false).GetAssistant()
+	if got.GetOn() != a.On || got.GetChatId() != a.ChatID || got.GetAgent() != a.Agent || got.GetHome() != a.Home || got.GetProblem() != a.Problem {
+		t.Errorf("the assistant's event: %v", got)
+	}
+	if e := toProto(model.Event{SchedulesChanged: true}, false); !e.GetSchedulesChanged() || e.GetChatId() != "" {
+		t.Errorf("the schedules' event: %v", e)
+	}
+}
+
+// A schedule goes out with its times in Unix milliseconds (0 for none),
+// and its last and running runs only when it has them.
+func TestScheduleProto(t *testing.T) {
+	at := func(m int64) time.Time { return time.UnixMilli(1_765_000_000_000 + m) }
+	last := model.ScheduleRun{ID: "r1", File: "morning-prep.md", Name: "Morning prep", Due: at(1), Started: at(2), Ended: at(3),
+		Outcome: model.OutcomeQuiet, Note: "nothing to prep", Report: "Tidied 4 notes."}
+	sc := model.Schedule{File: "morning-prep.md", Name: "Morning prep", When: "weekdays sometime 08:00-10:00",
+		Words: "Weekdays, sometime 08:00 to 10:00", On: true, Dream: true, Problem: "Can't read schedules/morning-prep.md: no when.",
+		Added: at(4), Next: at(5), NextEnd: at(6), Last: &last}
+	got := scheduleProto(&sc)
+	if got.GetFile() != sc.File || got.GetName() != sc.Name || got.GetWhen() != sc.When || got.GetWords() != sc.Words ||
+		!got.GetOn() || !got.GetDream() || got.GetProblem() != sc.Problem ||
+		got.GetAdded() != at(4).UnixMilli() || got.GetNext() != at(5).UnixMilli() || got.GetNextEnd() != at(6).UnixMilli() {
+		t.Errorf("the schedule: %v", got)
+	}
+	r := got.GetLast()
+	if r.GetId() != "r1" || r.GetFile() != last.File || r.GetName() != last.Name || r.GetDue() != at(1).UnixMilli() ||
+		r.GetStarted() != at(2).UnixMilli() || r.GetEnded() != at(3).UnixMilli() || r.GetOutcome() != "quiet" ||
+		r.GetNote() != last.Note || r.GetReport() != last.Report {
+		t.Errorf("its last run: %v", r)
+	}
+	if got.GetRunning() != nil {
+		t.Errorf("a running run it doesn't have: %v", got.GetRunning())
+	}
+	queued := scheduleProto(&model.Schedule{File: "weekly.md", Running: &model.ScheduleRun{ID: "r2", Due: at(7)}})
+	if queued.GetNext() != 0 || queued.GetLast() != nil || queued.GetRunning().GetStarted() != 0 || queued.GetRunning().GetOutcome() != "" {
+		t.Errorf("a queued run: %v", queued)
+	}
+}

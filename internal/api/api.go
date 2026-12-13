@@ -87,6 +87,11 @@ type Services struct {
 	Usage Usage
 	// ChatFiles says which chats' records didn't read.
 	ChatFiles ChatFiles
+	// Assistant is the assistant and Schedules its schedules (ADR 0168);
+	// nil: the daemon serves neither, and their calls answer
+	// Unimplemented.
+	Assistant Assistant
+	Schedules Schedules
 }
 
 // ChatFiles is the chats' records on disk (internal/store): the ids of

@@ -100,6 +100,10 @@ func toProto(e model.Event, refs bool) *nushiv1.EventsResponse {
 		out.Kind = &nushiv1.EventsResponse_Terminals{Terminals: &nushiv1.ChatTerminals{Terminals: terminalsProto(*e.Terminals)}}
 	case e.Related != nil:
 		out.Kind = &nushiv1.EventsResponse_RelatedWorktrees{RelatedWorktrees: &nushiv1.ChatRelatedWorktrees{Worktrees: relatedProto(*e.Related)}}
+	case e.Assistant != nil:
+		out.Kind = &nushiv1.EventsResponse_Assistant{Assistant: assistantProto(*e.Assistant)}
+	case e.SchedulesChanged:
+		out.Kind = &nushiv1.EventsResponse_SchedulesChanged{SchedulesChanged: true}
 	}
 	return out
 }
@@ -113,7 +117,7 @@ func itemProto(it *model.Item, refs bool) *nushiv1.Item {
 		ToSubagent: it.ToSubagent, ToSubagentState: it.ToSubagentState, ToSubagentStop: it.ToSubagentStop,
 		Rewindable: it.Rewindable, Steered: it.Steered, Forkable: chats.Forkable(*it), Report: it.Report, Sent: unixMs(it.Sent), Started: unixMs(it.Started), Ended: unixMs(it.Ended),
 		Input: it.Input, RawOutput: it.RawOutput, Files: it.Files, ServerCommand: it.ServerCommand,
-		McpServer: it.MCPServer, McpTool: it.MCPTool}
+		McpServer: it.MCPServer, McpTool: it.MCPTool, Scheduled: it.Scheduled, Quiet: it.Quiet, Compaction: it.Compaction}
 	if sh := it.BackgroundCommand; sh != nil {
 		out.BackgroundCommand = &nushiv1.BackgroundCommand{Id: sh.ID, State: string(sh.State), Started: unixMs(sh.Started), Ended: unixMs(sh.Ended), Output: sh.Output, End: sh.End}
 	}
@@ -171,7 +175,8 @@ func usageProto(u model.Usage) *nushiv1.Usage {
 func statusProto(st model.Status) *nushiv1.ChatStatus {
 	out := &nushiv1.ChatStatus{Busy: st.Busy, Waiting: st.Waiting, CanFork: st.CanFork, CanWriteCommit: st.CanWriteCommit, Images: st.Images, CanRewind: st.CanRewind,
 		McpChanged: st.MCPChanged, Started: unixMs(st.Started), CanAskContext: st.CanAskContext, Asleep: st.Asleep, CanSleep: st.CanSleep, ReopenFailed: st.ReopenFailed, SessionGone: st.SessionGone,
-		Background: int32(st.Background), Ended: turnEndProto[st.Ended], Failure: st.Failure, Workflows: int32(st.Workflows), OwnTurn: st.OwnTurn, SideChat: st.Side}
+		Background: int32(st.Background), Ended: turnEndProto[st.Ended], Failure: st.Failure, Workflows: int32(st.Workflows), OwnTurn: st.OwnTurn, SideChat: st.Side,
+		Quiet: st.Quiet, TurnFirst: st.TurnFirst, TurnLast: st.TurnLast}
 	if st.Timed { // unset when not known, as the proto says
 		out.Worked, out.WorkingSince = new(st.Worked.Milliseconds()), unixMs(st.Working)
 	}
@@ -217,7 +222,7 @@ func configProto(opts []model.ConfigOption) []*nushiv1.ConfigOption {
 
 func chatProto(s model.ChatRecord) *nushiv1.Chat {
 	out := &nushiv1.Chat{Id: s.ID, Agent: s.Agent, Folder: s.Folder, Title: cmp.Or(s.Name, s.Title),
-		CreatedUnixMs: s.Created.UnixMilli(), Archived: s.Archived, SessionId: s.SessionID, Scratch: s.Scratch, Done: s.Done, Pin: int32(s.Pin), Color: s.Color, ArchivedUnixMs: unixMs(s.ArchivedAt)}
+		CreatedUnixMs: s.Created.UnixMilli(), Archived: s.Archived, SessionId: s.SessionID, Scratch: s.Scratch, Done: s.Done, Pin: int32(s.Pin), Color: s.Color, ArchivedUnixMs: unixMs(s.ArchivedAt), Assistant: s.Assistant}
 	if !s.Updated.IsZero() {
 		out.UpdatedUnixMs = s.Updated.UnixMilli()
 	}
@@ -252,4 +257,25 @@ func worktreeStateProto(st model.WorktreeState, err error) *nushiv1.WorktreeStat
 		out.Error = err.Error()
 	}
 	return out
+}
+
+// assistantProto is the assistant for the API.
+func assistantProto(a model.Assistant) *nushiv1.Assistant {
+	return &nushiv1.Assistant{On: a.On, ChatId: a.ChatID, Agent: a.Agent, Home: a.Home, Problem: a.Problem}
+}
+
+// scheduleProto is a schedule for the API.
+func scheduleProto(sc *model.Schedule) *nushiv1.Schedule {
+	return &nushiv1.Schedule{File: sc.File, Name: sc.Name, When: sc.When, Words: sc.Words, On: sc.On, Dream: sc.Dream,
+		Problem: sc.Problem, Added: unixMs(sc.Added), Next: unixMs(sc.Next), NextEnd: unixMs(sc.NextEnd),
+		Last: scheduleRunProto(sc.Last), Running: scheduleRunProto(sc.Running)}
+}
+
+// scheduleRunProto is a schedule's run for the API; nil for none.
+func scheduleRunProto(r *model.ScheduleRun) *nushiv1.ScheduleRun {
+	if r == nil {
+		return nil
+	}
+	return &nushiv1.ScheduleRun{Id: r.ID, File: r.File, Name: r.Name, Due: unixMs(r.Due), Started: unixMs(r.Started), Ended: unixMs(r.Ended),
+		Outcome: string(r.Outcome), Note: r.Note, Report: r.Report}
 }
