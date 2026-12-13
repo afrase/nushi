@@ -1685,6 +1685,55 @@ abstract final class NushiService {
     nushiv1nushi.GetUsageResponse.new,
   );
 
+  /// The assistant as it stands (ADR 0168): on or off, its chat, agent and
+  /// home, and Nushi's own instructions for it. Open to a device, whose
+  /// app shows its chat only while it is on. API 170.
+  static const getAssistant = connect.Spec(
+    '/$name/GetAssistant',
+    connect.StreamType.unary,
+    nushiv1nushi.GetAssistantRequest.new,
+    nushiv1nushi.GetAssistantResponse.new,
+  );
+
+  /// Turns the assistant on, on an agent and with the user's words about
+  /// himself for a home made now, or off; a home that exists keeps its
+  /// files either way. A Turn on that fails answers the assistant with its
+  /// problem, not an error. The Mac's only. API 170.
+  static const setAssistant = connect.Spec(
+    '/$name/SetAssistant',
+    connect.StreamType.unary,
+    nushiv1nushi.SetAssistantRequest.new,
+    nushiv1nushi.SetAssistantResponse.new,
+  );
+
+  /// The assistant's schedules, the files of its home's schedules/ folder,
+  /// each with its next slot and its last and running runs. The Mac's
+  /// only: the phone shows none. API 170.
+  static const listSchedules = connect.Spec(
+    '/$name/ListSchedules',
+    connect.StreamType.unary,
+    nushiv1nushi.ListSchedulesRequest.new,
+    nushiv1nushi.ListSchedulesResponse.new,
+  );
+
+  /// Turns a schedule on or off, writing its file's on line. The Mac's
+  /// only. API 170.
+  static const setScheduleOn = connect.Spec(
+    '/$name/SetScheduleOn',
+    connect.StreamType.unary,
+    nushiv1nushi.SetScheduleOnRequest.new,
+    nushiv1nushi.SetScheduleOnResponse.new,
+  );
+
+  /// Runs a schedule now, whatever its slots; dream.md's is Dream now. The
+  /// Mac's only. API 170.
+  static const runScheduleNow = connect.Spec(
+    '/$name/RunScheduleNow',
+    connect.StreamType.unary,
+    nushiv1nushi.RunScheduleNowRequest.new,
+    nushiv1nushi.RunScheduleNowResponse.new,
+  );
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   static const events = connect.Spec(

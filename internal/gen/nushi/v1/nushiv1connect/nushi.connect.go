@@ -506,6 +506,21 @@ const (
 	NushiServiceLinkChatPullProcedure = "/nushi.v1.NushiService/LinkChatPull"
 	// NushiServiceGetUsageProcedure is the fully-qualified name of the NushiService's GetUsage RPC.
 	NushiServiceGetUsageProcedure = "/nushi.v1.NushiService/GetUsage"
+	// NushiServiceGetAssistantProcedure is the fully-qualified name of the NushiService's GetAssistant
+	// RPC.
+	NushiServiceGetAssistantProcedure = "/nushi.v1.NushiService/GetAssistant"
+	// NushiServiceSetAssistantProcedure is the fully-qualified name of the NushiService's SetAssistant
+	// RPC.
+	NushiServiceSetAssistantProcedure = "/nushi.v1.NushiService/SetAssistant"
+	// NushiServiceListSchedulesProcedure is the fully-qualified name of the NushiService's
+	// ListSchedules RPC.
+	NushiServiceListSchedulesProcedure = "/nushi.v1.NushiService/ListSchedules"
+	// NushiServiceSetScheduleOnProcedure is the fully-qualified name of the NushiService's
+	// SetScheduleOn RPC.
+	NushiServiceSetScheduleOnProcedure = "/nushi.v1.NushiService/SetScheduleOn"
+	// NushiServiceRunScheduleNowProcedure is the fully-qualified name of the NushiService's
+	// RunScheduleNow RPC.
+	NushiServiceRunScheduleNowProcedure = "/nushi.v1.NushiService/RunScheduleNow"
 	// NushiServiceEventsProcedure is the fully-qualified name of the NushiService's Events RPC.
 	NushiServiceEventsProcedure = "/nushi.v1.NushiService/Events"
 )
@@ -1154,6 +1169,25 @@ type NushiServiceClient interface {
 	// limits agents reported. The Mac's only: it names project folders and
 	// chats' titles, which the phone has no page for. API 126.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// The assistant as it stands (ADR 0168): on or off, its chat, agent and
+	// home, and Nushi's own instructions for it. Open to a device, whose
+	// app shows its chat only while it is on. API 170.
+	GetAssistant(context.Context, *connect.Request[v1.GetAssistantRequest]) (*connect.Response[v1.GetAssistantResponse], error)
+	// Turns the assistant on, on an agent and with the user's words about
+	// himself for a home made now, or off; a home that exists keeps its
+	// files either way. A Turn on that fails answers the assistant with its
+	// problem, not an error. The Mac's only. API 170.
+	SetAssistant(context.Context, *connect.Request[v1.SetAssistantRequest]) (*connect.Response[v1.SetAssistantResponse], error)
+	// The assistant's schedules, the files of its home's schedules/ folder,
+	// each with its next slot and its last and running runs. The Mac's
+	// only: the phone shows none. API 170.
+	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
+	// Turns a schedule on or off, writing its file's on line. The Mac's
+	// only. API 170.
+	SetScheduleOn(context.Context, *connect.Request[v1.SetScheduleOnRequest]) (*connect.Response[v1.SetScheduleOnResponse], error)
+	// Runs a schedule now, whatever its slots; dream.md's is Dream now. The
+	// Mac's only. API 170.
+	RunScheduleNow(context.Context, *connect.Request[v1.RunScheduleNowRequest]) (*connect.Response[v1.RunScheduleNowResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error)
@@ -2202,6 +2236,36 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("GetUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		getAssistant: connect.NewClient[v1.GetAssistantRequest, v1.GetAssistantResponse](
+			httpClient,
+			baseURL+NushiServiceGetAssistantProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("GetAssistant")),
+			connect.WithClientOptions(opts...),
+		),
+		setAssistant: connect.NewClient[v1.SetAssistantRequest, v1.SetAssistantResponse](
+			httpClient,
+			baseURL+NushiServiceSetAssistantProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SetAssistant")),
+			connect.WithClientOptions(opts...),
+		),
+		listSchedules: connect.NewClient[v1.ListSchedulesRequest, v1.ListSchedulesResponse](
+			httpClient,
+			baseURL+NushiServiceListSchedulesProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ListSchedules")),
+			connect.WithClientOptions(opts...),
+		),
+		setScheduleOn: connect.NewClient[v1.SetScheduleOnRequest, v1.SetScheduleOnResponse](
+			httpClient,
+			baseURL+NushiServiceSetScheduleOnProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SetScheduleOn")),
+			connect.WithClientOptions(opts...),
+		),
+		runScheduleNow: connect.NewClient[v1.RunScheduleNowRequest, v1.RunScheduleNowResponse](
+			httpClient,
+			baseURL+NushiServiceRunScheduleNowProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("RunScheduleNow")),
+			connect.WithClientOptions(opts...),
+		),
 		events: connect.NewClient[v1.EventsRequest, v1.EventsResponse](
 			httpClient,
 			baseURL+NushiServiceEventsProcedure,
@@ -2385,6 +2449,11 @@ type nushiServiceClient struct {
 	findChatPull            *connect.Client[v1.FindChatPullRequest, v1.FindChatPullResponse]
 	linkChatPull            *connect.Client[v1.LinkChatPullRequest, v1.LinkChatPullResponse]
 	getUsage                *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	getAssistant            *connect.Client[v1.GetAssistantRequest, v1.GetAssistantResponse]
+	setAssistant            *connect.Client[v1.SetAssistantRequest, v1.SetAssistantResponse]
+	listSchedules           *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
+	setScheduleOn           *connect.Client[v1.SetScheduleOnRequest, v1.SetScheduleOnResponse]
+	runScheduleNow          *connect.Client[v1.RunScheduleNowRequest, v1.RunScheduleNowResponse]
 	events                  *connect.Client[v1.EventsRequest, v1.EventsResponse]
 }
 
@@ -3248,6 +3317,31 @@ func (c *nushiServiceClient) GetUsage(ctx context.Context, req *connect.Request[
 	return c.getUsage.CallUnary(ctx, req)
 }
 
+// GetAssistant calls nushi.v1.NushiService.GetAssistant.
+func (c *nushiServiceClient) GetAssistant(ctx context.Context, req *connect.Request[v1.GetAssistantRequest]) (*connect.Response[v1.GetAssistantResponse], error) {
+	return c.getAssistant.CallUnary(ctx, req)
+}
+
+// SetAssistant calls nushi.v1.NushiService.SetAssistant.
+func (c *nushiServiceClient) SetAssistant(ctx context.Context, req *connect.Request[v1.SetAssistantRequest]) (*connect.Response[v1.SetAssistantResponse], error) {
+	return c.setAssistant.CallUnary(ctx, req)
+}
+
+// ListSchedules calls nushi.v1.NushiService.ListSchedules.
+func (c *nushiServiceClient) ListSchedules(ctx context.Context, req *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error) {
+	return c.listSchedules.CallUnary(ctx, req)
+}
+
+// SetScheduleOn calls nushi.v1.NushiService.SetScheduleOn.
+func (c *nushiServiceClient) SetScheduleOn(ctx context.Context, req *connect.Request[v1.SetScheduleOnRequest]) (*connect.Response[v1.SetScheduleOnResponse], error) {
+	return c.setScheduleOn.CallUnary(ctx, req)
+}
+
+// RunScheduleNow calls nushi.v1.NushiService.RunScheduleNow.
+func (c *nushiServiceClient) RunScheduleNow(ctx context.Context, req *connect.Request[v1.RunScheduleNowRequest]) (*connect.Response[v1.RunScheduleNowResponse], error) {
+	return c.runScheduleNow.CallUnary(ctx, req)
+}
+
 // Events calls nushi.v1.NushiService.Events.
 func (c *nushiServiceClient) Events(ctx context.Context, req *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error) {
 	return c.events.CallServerStream(ctx, req)
@@ -3897,6 +3991,25 @@ type NushiServiceHandler interface {
 	// limits agents reported. The Mac's only: it names project folders and
 	// chats' titles, which the phone has no page for. API 126.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// The assistant as it stands (ADR 0168): on or off, its chat, agent and
+	// home, and Nushi's own instructions for it. Open to a device, whose
+	// app shows its chat only while it is on. API 170.
+	GetAssistant(context.Context, *connect.Request[v1.GetAssistantRequest]) (*connect.Response[v1.GetAssistantResponse], error)
+	// Turns the assistant on, on an agent and with the user's words about
+	// himself for a home made now, or off; a home that exists keeps its
+	// files either way. A Turn on that fails answers the assistant with its
+	// problem, not an error. The Mac's only. API 170.
+	SetAssistant(context.Context, *connect.Request[v1.SetAssistantRequest]) (*connect.Response[v1.SetAssistantResponse], error)
+	// The assistant's schedules, the files of its home's schedules/ folder,
+	// each with its next slot and its last and running runs. The Mac's
+	// only: the phone shows none. API 170.
+	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
+	// Turns a schedule on or off, writing its file's on line. The Mac's
+	// only. API 170.
+	SetScheduleOn(context.Context, *connect.Request[v1.SetScheduleOnRequest]) (*connect.Response[v1.SetScheduleOnResponse], error)
+	// Runs a schedule now, whatever its slots; dream.md's is Dream now. The
+	// Mac's only. API 170.
+	RunScheduleNow(context.Context, *connect.Request[v1.RunScheduleNowRequest]) (*connect.Response[v1.RunScheduleNowResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error
@@ -4941,6 +5054,36 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("GetUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceGetAssistantHandler := connect.NewUnaryHandler(
+		NushiServiceGetAssistantProcedure,
+		svc.GetAssistant,
+		connect.WithSchema(nushiServiceMethods.ByName("GetAssistant")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceSetAssistantHandler := connect.NewUnaryHandler(
+		NushiServiceSetAssistantProcedure,
+		svc.SetAssistant,
+		connect.WithSchema(nushiServiceMethods.ByName("SetAssistant")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceListSchedulesHandler := connect.NewUnaryHandler(
+		NushiServiceListSchedulesProcedure,
+		svc.ListSchedules,
+		connect.WithSchema(nushiServiceMethods.ByName("ListSchedules")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceSetScheduleOnHandler := connect.NewUnaryHandler(
+		NushiServiceSetScheduleOnProcedure,
+		svc.SetScheduleOn,
+		connect.WithSchema(nushiServiceMethods.ByName("SetScheduleOn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceRunScheduleNowHandler := connect.NewUnaryHandler(
+		NushiServiceRunScheduleNowProcedure,
+		svc.RunScheduleNow,
+		connect.WithSchema(nushiServiceMethods.ByName("RunScheduleNow")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceEventsHandler := connect.NewServerStreamHandler(
 		NushiServiceEventsProcedure,
 		svc.Events,
@@ -5293,6 +5436,16 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceLinkChatPullHandler.ServeHTTP(w, r)
 		case NushiServiceGetUsageProcedure:
 			nushiServiceGetUsageHandler.ServeHTTP(w, r)
+		case NushiServiceGetAssistantProcedure:
+			nushiServiceGetAssistantHandler.ServeHTTP(w, r)
+		case NushiServiceSetAssistantProcedure:
+			nushiServiceSetAssistantHandler.ServeHTTP(w, r)
+		case NushiServiceListSchedulesProcedure:
+			nushiServiceListSchedulesHandler.ServeHTTP(w, r)
+		case NushiServiceSetScheduleOnProcedure:
+			nushiServiceSetScheduleOnHandler.ServeHTTP(w, r)
+		case NushiServiceRunScheduleNowProcedure:
+			nushiServiceRunScheduleNowHandler.ServeHTTP(w, r)
 		case NushiServiceEventsProcedure:
 			nushiServiceEventsHandler.ServeHTTP(w, r)
 		default:
@@ -5990,6 +6143,26 @@ func (UnimplementedNushiServiceHandler) LinkChatPull(context.Context, *connect.R
 
 func (UnimplementedNushiServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.GetUsage is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) GetAssistant(context.Context, *connect.Request[v1.GetAssistantRequest]) (*connect.Response[v1.GetAssistantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.GetAssistant is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SetAssistant(context.Context, *connect.Request[v1.SetAssistantRequest]) (*connect.Response[v1.SetAssistantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SetAssistant is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ListSchedules is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SetScheduleOn(context.Context, *connect.Request[v1.SetScheduleOnRequest]) (*connect.Response[v1.SetScheduleOnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SetScheduleOn is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) RunScheduleNow(context.Context, *connect.Request[v1.RunScheduleNowRequest]) (*connect.Response[v1.RunScheduleNowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.RunScheduleNow is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error {

@@ -1126,6 +1126,7 @@ class Chat extends $pb.GeneratedMessage {
     $core.Iterable<MessagePin>? messagePins,
     $core.Iterable<GitHubLink>? pulls,
     $fixnum.Int64? archivedUnixMs,
+    $core.bool? assistant,
   }) {
     final result = Chat._();
     if (id != null) result.id = id;
@@ -1150,6 +1151,7 @@ class Chat extends $pb.GeneratedMessage {
     if (messagePins != null) result.messagePins.addAll(messagePins);
     if (pulls != null) result.pulls.addAll(pulls);
     if (archivedUnixMs != null) result.archivedUnixMs = archivedUnixMs;
+    if (assistant != null) result.assistant = assistant;
     return result;
   }
 
@@ -1194,6 +1196,7 @@ class Chat extends $pb.GeneratedMessage {
     ..pPM<GitHubLink>(22, _omitFieldNames ? '' : 'pulls',
         subBuilder: GitHubLink.$_createMessage)
     ..aInt64(23, _omitFieldNames ? '' : 'archivedUnixMs')
+    ..aOB(24, _omitFieldNames ? '' : 'assistant')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1440,6 +1443,18 @@ class Chat extends $pb.GeneratedMessage {
   $core.bool hasArchivedUnixMs() => $_has(21);
   @$pb.TagNumber(23)
   void clearArchivedUnixMs() => $_clearField(23);
+
+  /// It is the assistant's one chat (ADR 0168): its folder is the
+  /// assistant's home, and it is never archived, moved, forked, rewound or
+  /// deleted. A client shows it only in the assistant's place. API 170.
+  @$pb.TagNumber(24)
+  $core.bool get assistant => $_getBF(22);
+  @$pb.TagNumber(24)
+  set assistant($core.bool value) => $_setBool(22, value);
+  @$pb.TagNumber(24)
+  $core.bool hasAssistant() => $_has(22);
+  @$pb.TagNumber(24)
+  void clearAssistant() => $_clearField(24);
 }
 
 /// A pinned message: its item, and the title a client lists it by. The
@@ -18180,6 +18195,8 @@ enum EventsResponse_Kind {
   relatedWorktrees,
   serversChanged,
   showUrl,
+  assistant,
+  schedulesChanged,
   notSet
 }
 
@@ -18205,6 +18222,8 @@ class EventsResponse extends $pb.GeneratedMessage {
     ChatRelatedWorktrees? relatedWorktrees,
     $core.String? serversChanged,
     $core.String? showUrl,
+    Assistant? assistant,
+    $core.bool? schedulesChanged,
   }) {
     final result = EventsResponse._();
     if (chatId != null) result.chatId = chatId;
@@ -18227,6 +18246,8 @@ class EventsResponse extends $pb.GeneratedMessage {
     if (relatedWorktrees != null) result.relatedWorktrees = relatedWorktrees;
     if (serversChanged != null) result.serversChanged = serversChanged;
     if (showUrl != null) result.showUrl = showUrl;
+    if (assistant != null) result.assistant = assistant;
+    if (schedulesChanged != null) result.schedulesChanged = schedulesChanged;
     return result;
   }
 
@@ -18259,13 +18280,36 @@ class EventsResponse extends $pb.GeneratedMessage {
     18: EventsResponse_Kind.relatedWorktrees,
     19: EventsResponse_Kind.serversChanged,
     20: EventsResponse_Kind.showUrl,
+    21: EventsResponse_Kind.assistant,
+    22: EventsResponse_Kind.schedulesChanged,
     0: EventsResponse_Kind.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EventsResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
       createEmptyInstance: EventsResponse.$_createMessage)
-    ..oo(0, [2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+    ..oo(0, [
+      2,
+      3,
+      4,
+      5,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+    ])
     ..aOS(1, _omitFieldNames ? '' : 'chatId')
     ..aOM<ItemEvent>(2, _omitFieldNames ? '' : 'item',
         subBuilder: ItemEvent.$_createMessage)
@@ -18298,6 +18342,9 @@ class EventsResponse extends $pb.GeneratedMessage {
         subBuilder: ChatRelatedWorktrees.$_createMessage)
     ..aOS(19, _omitFieldNames ? '' : 'serversChanged')
     ..aOS(20, _omitFieldNames ? '' : 'showUrl')
+    ..aOM<Assistant>(21, _omitFieldNames ? '' : 'assistant',
+        subBuilder: Assistant.$_createMessage)
+    ..aOB(22, _omitFieldNames ? '' : 'schedulesChanged')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -18340,6 +18387,8 @@ class EventsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(18)
   @$pb.TagNumber(19)
   @$pb.TagNumber(20)
+  @$pb.TagNumber(21)
+  @$pb.TagNumber(22)
   EventsResponse_Kind whichKind() =>
       _EventsResponse_KindByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(2)
@@ -18360,6 +18409,8 @@ class EventsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(18)
   @$pb.TagNumber(19)
   @$pb.TagNumber(20)
+  @$pb.TagNumber(21)
+  @$pb.TagNumber(22)
   void clearKind() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -18593,6 +18644,30 @@ class EventsResponse extends $pb.GeneratedMessage {
   $core.bool hasShowUrl() => $_has(19);
   @$pb.TagNumber(20)
   void clearShowUrl() => $_clearField(20);
+
+  /// The assistant as it stands, when it changed: turned on or off, its
+  /// agent, a problem (chat_id is empty; API 170).
+  @$pb.TagNumber(21)
+  Assistant get assistant => $_getN(20);
+  @$pb.TagNumber(21)
+  set assistant(Assistant value) => $_setField(21, value);
+  @$pb.TagNumber(21)
+  $core.bool hasAssistant() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearAssistant() => $_clearField(21);
+  @$pb.TagNumber(21)
+  Assistant ensureAssistant() => $_ensure(20);
+
+  /// The assistant's schedules or their runs changed: a client showing
+  /// them lists them again (ListSchedules; chat_id is empty; API 170).
+  @$pb.TagNumber(22)
+  $core.bool get schedulesChanged => $_getBF(21);
+  @$pb.TagNumber(22)
+  set schedulesChanged($core.bool value) => $_setBool(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasSchedulesChanged() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearSchedulesChanged() => $_clearField(22);
 }
 
 /// A chat's config options, all of them.
@@ -18928,6 +19003,9 @@ class Item extends $pb.GeneratedMessage {
     $core.String? mcpServer,
     $core.String? mcpTool,
     WorksIn? worksIn,
+    $core.String? scheduled,
+    $core.bool? quiet,
+    $core.bool? compaction,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -18973,6 +19051,9 @@ class Item extends $pb.GeneratedMessage {
     if (mcpServer != null) result.mcpServer = mcpServer;
     if (mcpTool != null) result.mcpTool = mcpTool;
     if (worksIn != null) result.worksIn = worksIn;
+    if (scheduled != null) result.scheduled = scheduled;
+    if (quiet != null) result.quiet = quiet;
+    if (compaction != null) result.compaction = compaction;
     return result;
   }
 
@@ -19043,6 +19124,9 @@ class Item extends $pb.GeneratedMessage {
     ..aOS(44, _omitFieldNames ? '' : 'mcpTool')
     ..aOM<WorksIn>(45, _omitFieldNames ? '' : 'worksIn',
         subBuilder: WorksIn.$_createMessage)
+    ..aOS(46, _omitFieldNames ? '' : 'scheduled')
+    ..aOB(47, _omitFieldNames ? '' : 'quiet')
+    ..aOB(48, _omitFieldNames ? '' : 'compaction')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19499,6 +19583,39 @@ class Item extends $pb.GeneratedMessage {
   void clearWorksIn() => $_clearField(45);
   @$pb.TagNumber(45)
   WorksIn ensureWorksIn() => $_ensure(42);
+
+  /// For a user message a schedule sent (ADR 0168): the schedule's name;
+  /// the text is the schedule's own, its tag left out. API 170.
+  @$pb.TagNumber(46)
+  $core.String get scheduled => $_getSZ(43);
+  @$pb.TagNumber(46)
+  set scheduled($core.String value) => $_setString(43, value);
+  @$pb.TagNumber(46)
+  $core.bool hasScheduled() => $_has(43);
+  @$pb.TagNumber(46)
+  void clearScheduled() => $_clearField(46);
+
+  /// The item is part of a scheduled turn that answered only
+  /// <nushi-quiet/>: a client shows none of it. API 170.
+  @$pb.TagNumber(47)
+  $core.bool get quiet => $_getBF(44);
+  @$pb.TagNumber(47)
+  set quiet($core.bool value) => $_setBool(44, value);
+  @$pb.TagNumber(47)
+  $core.bool hasQuiet() => $_has(44);
+  @$pb.TagNumber(47)
+  void clearQuiet() => $_clearField(47);
+
+  /// For a tool call: it is the harness's own compaction of the
+  /// conversation, which the assistant's chat doesn't show. API 170.
+  @$pb.TagNumber(48)
+  $core.bool get compaction => $_getBF(45);
+  @$pb.TagNumber(48)
+  set compaction($core.bool value) => $_setBool(45, value);
+  @$pb.TagNumber(48)
+  $core.bool hasCompaction() => $_has(45);
+  @$pb.TagNumber(48)
+  void clearCompaction() => $_clearField(48);
 }
 
 /// Where an agent's tool call says it works once it completes: a worktree
@@ -21484,6 +21601,9 @@ class ChatStatus extends $pb.GeneratedMessage {
     $fixnum.Int64? worked,
     $fixnum.Int64? workingSince,
     $core.String? sideChat,
+    $core.bool? quiet,
+    $core.String? turnFirst,
+    $core.String? turnLast,
   }) {
     final result = ChatStatus._();
     if (busy != null) result.busy = busy;
@@ -21507,6 +21627,9 @@ class ChatStatus extends $pb.GeneratedMessage {
     if (worked != null) result.worked = worked;
     if (workingSince != null) result.workingSince = workingSince;
     if (sideChat != null) result.sideChat = sideChat;
+    if (quiet != null) result.quiet = quiet;
+    if (turnFirst != null) result.turnFirst = turnFirst;
+    if (turnLast != null) result.turnLast = turnLast;
     return result;
   }
 
@@ -21545,6 +21668,9 @@ class ChatStatus extends $pb.GeneratedMessage {
     ..aInt64(20, _omitFieldNames ? '' : 'worked')
     ..aInt64(21, _omitFieldNames ? '' : 'workingSince')
     ..aOS(22, _omitFieldNames ? '' : 'sideChat')
+    ..aOB(23, _omitFieldNames ? '' : 'quiet')
+    ..aOS(24, _omitFieldNames ? '' : 'turnFirst')
+    ..aOS(25, _omitFieldNames ? '' : 'turnLast')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -21798,6 +21924,38 @@ class ChatStatus extends $pb.GeneratedMessage {
   $core.bool hasSideChat() => $_has(20);
   @$pb.TagNumber(22)
   void clearSideChat() => $_clearField(22);
+
+  /// With ended: the turn was a scheduled one that answered only
+  /// <nushi-quiet/> (ADR 0168), so it marks nothing unread and notifies
+  /// nobody. API 170.
+  @$pb.TagNumber(23)
+  $core.bool get quiet => $_getBF(21);
+  @$pb.TagNumber(23)
+  set quiet($core.bool value) => $_setBool(21, value);
+  @$pb.TagNumber(23)
+  $core.bool hasQuiet() => $_has(21);
+  @$pb.TagNumber(23)
+  void clearQuiet() => $_clearField(23);
+
+  /// With ended: the ids of the ended turn's first and last items; empty
+  /// for a turn that made none. API 170.
+  @$pb.TagNumber(24)
+  $core.String get turnFirst => $_getSZ(22);
+  @$pb.TagNumber(24)
+  set turnFirst($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(24)
+  $core.bool hasTurnFirst() => $_has(22);
+  @$pb.TagNumber(24)
+  void clearTurnFirst() => $_clearField(24);
+
+  @$pb.TagNumber(25)
+  $core.String get turnLast => $_getSZ(23);
+  @$pb.TagNumber(25)
+  set turnLast($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(25)
+  $core.bool hasTurnLast() => $_has(23);
+  @$pb.TagNumber(25)
+  void clearTurnLast() => $_clearField(25);
 }
 
 /// A shell the user runs beside a chat, in the daemon.
@@ -39178,6 +39336,1058 @@ class UsageLimit extends $pb.GeneratedMessage {
   void clearSeen() => $_clearField(6);
 }
 
+class GetAssistantRequest extends $pb.GeneratedMessage {
+  factory GetAssistantRequest() => GetAssistantRequest._();
+
+  GetAssistantRequest._();
+
+  factory GetAssistantRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAssistantRequest()..mergeFromBuffer(data, registry);
+  factory GetAssistantRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAssistantRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetAssistantRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: GetAssistantRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAssistantRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAssistantRequest copyWith(void Function(GetAssistantRequest) updates) =>
+      super.copyWith((message) => updates(message as GetAssistantRequest))
+          as GetAssistantRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use GetAssistantRequest() / GetAssistantRequest.new instead')
+  static GetAssistantRequest create() => GetAssistantRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetAssistantRequest._();
+  @$core.override
+  GetAssistantRequest createEmptyInstance() => GetAssistantRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetAssistantRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAssistantRequest>(
+          GetAssistantRequest.$_createMessage);
+  static GetAssistantRequest? _defaultInstance;
+}
+
+class GetAssistantResponse extends $pb.GeneratedMessage {
+  factory GetAssistantResponse({
+    Assistant? assistant,
+    $core.String? instructions,
+  }) {
+    final result = GetAssistantResponse._();
+    if (assistant != null) result.assistant = assistant;
+    if (instructions != null) result.instructions = instructions;
+    return result;
+  }
+
+  GetAssistantResponse._();
+
+  factory GetAssistantResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAssistantResponse()..mergeFromBuffer(data, registry);
+  factory GetAssistantResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAssistantResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetAssistantResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: GetAssistantResponse.$_createMessage)
+    ..aOM<Assistant>(1, _omitFieldNames ? '' : 'assistant',
+        subBuilder: Assistant.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'instructions')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAssistantResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAssistantResponse copyWith(void Function(GetAssistantResponse) updates) =>
+      super.copyWith((message) => updates(message as GetAssistantResponse))
+          as GetAssistantResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetAssistantResponse() / GetAssistantResponse.new instead')
+  static GetAssistantResponse create() => GetAssistantResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetAssistantResponse._();
+  @$core.override
+  GetAssistantResponse createEmptyInstance() => GetAssistantResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetAssistantResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAssistantResponse>(
+          GetAssistantResponse.$_createMessage);
+  static GetAssistantResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Assistant get assistant => $_getN(0);
+  @$pb.TagNumber(1)
+  set assistant(Assistant value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAssistant() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAssistant() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Assistant ensureAssistant() => $_ensure(0);
+
+  /// Nushi's own instructions for the assistant, the part of its home's
+  /// AGENTS.md the user can't change, as Settings shows them read only.
+  /// Empty while it has none to say.
+  @$pb.TagNumber(2)
+  $core.String get instructions => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set instructions($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasInstructions() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearInstructions() => $_clearField(2);
+}
+
+/// The assistant as it stands (ADR 0168).
+class Assistant extends $pb.GeneratedMessage {
+  factory Assistant({
+    $core.bool? on,
+    $core.String? chatId,
+    $core.String? agent,
+    $core.String? home,
+    $core.String? problem,
+  }) {
+    final result = Assistant._();
+    if (on != null) result.on = on;
+    if (chatId != null) result.chatId = chatId;
+    if (agent != null) result.agent = agent;
+    if (home != null) result.home = home;
+    if (problem != null) result.problem = problem;
+    return result;
+  }
+
+  Assistant._();
+
+  factory Assistant.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Assistant()..mergeFromBuffer(data, registry);
+  factory Assistant.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Assistant()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Assistant',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: Assistant.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'on')
+    ..aOS(2, _omitFieldNames ? '' : 'chatId')
+    ..aOS(3, _omitFieldNames ? '' : 'agent')
+    ..aOS(4, _omitFieldNames ? '' : 'home')
+    ..aOS(5, _omitFieldNames ? '' : 'problem')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Assistant clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Assistant copyWith(void Function(Assistant) updates) =>
+      super.copyWith((message) => updates(message as Assistant)) as Assistant;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Assistant() / Assistant.new instead')
+  static Assistant create() => Assistant._();
+  static $pb.GeneratedMessage $_createMessage() => Assistant._();
+  @$core.override
+  Assistant createEmptyInstance() => Assistant._();
+  @$core.pragma('dart2js:noInline')
+  static Assistant getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Assistant>(Assistant.$_createMessage);
+  static Assistant? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get on => $_getBF(0);
+  @$pb.TagNumber(1)
+  set on($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOn() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOn() => $_clearField(1);
+
+  /// Its one chat's id; empty before it was first turned on.
+  @$pb.TagNumber(2)
+  $core.String get chatId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set chatId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasChatId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearChatId() => $_clearField(2);
+
+  /// The agent kind it runs on ("claude").
+  @$pb.TagNumber(3)
+  $core.String get agent => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set agent($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAgent() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAgent() => $_clearField(3);
+
+  /// Its home folder, <data>/assistant/home: its chat's folder.
+  @$pb.TagNumber(4)
+  $core.String get home => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set home($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasHome() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearHome() => $_clearField(4);
+
+  /// Why the last Turn on failed, in plain words (git missing); empty when
+  /// it didn't.
+  @$pb.TagNumber(5)
+  $core.String get problem => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set problem($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProblem() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProblem() => $_clearField(5);
+}
+
+class SetAssistantRequest extends $pb.GeneratedMessage {
+  factory SetAssistantRequest({
+    $core.bool? on,
+    $core.String? agent,
+    $core.String? about,
+  }) {
+    final result = SetAssistantRequest._();
+    if (on != null) result.on = on;
+    if (agent != null) result.agent = agent;
+    if (about != null) result.about = about;
+    return result;
+  }
+
+  SetAssistantRequest._();
+
+  factory SetAssistantRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetAssistantRequest()..mergeFromBuffer(data, registry);
+  factory SetAssistantRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetAssistantRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetAssistantRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SetAssistantRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'on')
+    ..aOS(2, _omitFieldNames ? '' : 'agent')
+    ..aOS(3, _omitFieldNames ? '' : 'about')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetAssistantRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetAssistantRequest copyWith(void Function(SetAssistantRequest) updates) =>
+      super.copyWith((message) => updates(message as SetAssistantRequest))
+          as SetAssistantRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SetAssistantRequest() / SetAssistantRequest.new instead')
+  static SetAssistantRequest create() => SetAssistantRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetAssistantRequest._();
+  @$core.override
+  SetAssistantRequest createEmptyInstance() => SetAssistantRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetAssistantRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetAssistantRequest>(
+          SetAssistantRequest.$_createMessage);
+  static SetAssistantRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get on => $_getBF(0);
+  @$pb.TagNumber(1)
+  set on($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOn() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOn() => $_clearField(1);
+
+  /// The agent kind to turn it on with; empty keeps the one it had.
+  @$pb.TagNumber(2)
+  $core.String get agent => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set agent($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAgent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAgent() => $_clearField(2);
+
+  /// The user's words about himself, for SOUL.md in a home made now;
+  /// unused when the home has one.
+  @$pb.TagNumber(3)
+  $core.String get about => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set about($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAbout() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAbout() => $_clearField(3);
+}
+
+class SetAssistantResponse extends $pb.GeneratedMessage {
+  factory SetAssistantResponse({
+    Assistant? assistant,
+  }) {
+    final result = SetAssistantResponse._();
+    if (assistant != null) result.assistant = assistant;
+    return result;
+  }
+
+  SetAssistantResponse._();
+
+  factory SetAssistantResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetAssistantResponse()..mergeFromBuffer(data, registry);
+  factory SetAssistantResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetAssistantResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetAssistantResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SetAssistantResponse.$_createMessage)
+    ..aOM<Assistant>(1, _omitFieldNames ? '' : 'assistant',
+        subBuilder: Assistant.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetAssistantResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetAssistantResponse copyWith(void Function(SetAssistantResponse) updates) =>
+      super.copyWith((message) => updates(message as SetAssistantResponse))
+          as SetAssistantResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetAssistantResponse() / SetAssistantResponse.new instead')
+  static SetAssistantResponse create() => SetAssistantResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetAssistantResponse._();
+  @$core.override
+  SetAssistantResponse createEmptyInstance() => SetAssistantResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetAssistantResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetAssistantResponse>(
+          SetAssistantResponse.$_createMessage);
+  static SetAssistantResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Assistant get assistant => $_getN(0);
+  @$pb.TagNumber(1)
+  set assistant(Assistant value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAssistant() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAssistant() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Assistant ensureAssistant() => $_ensure(0);
+}
+
+class ListSchedulesRequest extends $pb.GeneratedMessage {
+  factory ListSchedulesRequest() => ListSchedulesRequest._();
+
+  ListSchedulesRequest._();
+
+  factory ListSchedulesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSchedulesRequest()..mergeFromBuffer(data, registry);
+  factory ListSchedulesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSchedulesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSchedulesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListSchedulesRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSchedulesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSchedulesRequest copyWith(void Function(ListSchedulesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSchedulesRequest))
+          as ListSchedulesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSchedulesRequest() / ListSchedulesRequest.new instead')
+  static ListSchedulesRequest create() => ListSchedulesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSchedulesRequest._();
+  @$core.override
+  ListSchedulesRequest createEmptyInstance() => ListSchedulesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSchedulesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSchedulesRequest>(
+          ListSchedulesRequest.$_createMessage);
+  static ListSchedulesRequest? _defaultInstance;
+}
+
+class ListSchedulesResponse extends $pb.GeneratedMessage {
+  factory ListSchedulesResponse({
+    $core.Iterable<Schedule>? schedules,
+  }) {
+    final result = ListSchedulesResponse._();
+    if (schedules != null) result.schedules.addAll(schedules);
+    return result;
+  }
+
+  ListSchedulesResponse._();
+
+  factory ListSchedulesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSchedulesResponse()..mergeFromBuffer(data, registry);
+  factory ListSchedulesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSchedulesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSchedulesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListSchedulesResponse.$_createMessage)
+    ..pPM<Schedule>(1, _omitFieldNames ? '' : 'schedules',
+        subBuilder: Schedule.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSchedulesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSchedulesResponse copyWith(
+          void Function(ListSchedulesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSchedulesResponse))
+          as ListSchedulesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSchedulesResponse() / ListSchedulesResponse.new instead')
+  static ListSchedulesResponse create() => ListSchedulesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListSchedulesResponse._();
+  @$core.override
+  ListSchedulesResponse createEmptyInstance() => ListSchedulesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSchedulesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSchedulesResponse>(
+          ListSchedulesResponse.$_createMessage);
+  static ListSchedulesResponse? _defaultInstance;
+
+  /// In file name order.
+  @$pb.TagNumber(1)
+  $pb.PbList<Schedule> get schedules => $_getList(0);
+}
+
+/// One file of the assistant's schedules/ folder.
+class Schedule extends $pb.GeneratedMessage {
+  factory Schedule({
+    $core.String? file,
+    $core.String? name,
+    $core.String? when,
+    $core.String? words,
+    $core.bool? on,
+    $core.bool? dream,
+    $core.String? problem,
+    $fixnum.Int64? added,
+    $fixnum.Int64? next,
+    $fixnum.Int64? nextEnd,
+    ScheduleRun? last,
+    ScheduleRun? running,
+  }) {
+    final result = Schedule._();
+    if (file != null) result.file = file;
+    if (name != null) result.name = name;
+    if (when != null) result.when = when;
+    if (words != null) result.words = words;
+    if (on != null) result.on = on;
+    if (dream != null) result.dream = dream;
+    if (problem != null) result.problem = problem;
+    if (added != null) result.added = added;
+    if (next != null) result.next = next;
+    if (nextEnd != null) result.nextEnd = nextEnd;
+    if (last != null) result.last = last;
+    if (running != null) result.running = running;
+    return result;
+  }
+
+  Schedule._();
+
+  factory Schedule.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Schedule()..mergeFromBuffer(data, registry);
+  factory Schedule.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Schedule()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Schedule',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: Schedule.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'file')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'when')
+    ..aOS(4, _omitFieldNames ? '' : 'words')
+    ..aOB(5, _omitFieldNames ? '' : 'on')
+    ..aOB(6, _omitFieldNames ? '' : 'dream')
+    ..aOS(7, _omitFieldNames ? '' : 'problem')
+    ..aInt64(8, _omitFieldNames ? '' : 'added')
+    ..aInt64(9, _omitFieldNames ? '' : 'next')
+    ..aInt64(10, _omitFieldNames ? '' : 'nextEnd')
+    ..aOM<ScheduleRun>(11, _omitFieldNames ? '' : 'last',
+        subBuilder: ScheduleRun.$_createMessage)
+    ..aOM<ScheduleRun>(12, _omitFieldNames ? '' : 'running',
+        subBuilder: ScheduleRun.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Schedule clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Schedule copyWith(void Function(Schedule) updates) =>
+      super.copyWith((message) => updates(message as Schedule)) as Schedule;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Schedule() / Schedule.new instead')
+  static Schedule create() => Schedule._();
+  static $pb.GeneratedMessage $_createMessage() => Schedule._();
+  @$core.override
+  Schedule createEmptyInstance() => Schedule._();
+  @$core.pragma('dart2js:noInline')
+  static Schedule getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Schedule>(Schedule.$_createMessage);
+  static Schedule? _defaultInstance;
+
+  /// Its file name there, and its id ("morning-prep.md").
+  @$pb.TagNumber(1)
+  $core.String get file => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set file($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFile() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  /// Its when as written, and the same in words ("Weekdays, sometime 08:00
+  /// to 10:00").
+  @$pb.TagNumber(3)
+  $core.String get when => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set when($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWhen() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWhen() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get words => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set words($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWords() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWords() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get on => $_getBF(4);
+  @$pb.TagNumber(5)
+  set on($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOn() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOn() => $_clearField(5);
+
+  /// It is the dream (dream.md).
+  @$pb.TagNumber(6)
+  $core.bool get dream => $_getBF(5);
+  @$pb.TagNumber(6)
+  set dream($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDream() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDream() => $_clearField(6);
+
+  /// Why its file doesn't read, in words ("Can't read schedules/x.md:
+  /// ..."): it never runs until fixed. Empty when it reads.
+  @$pb.TagNumber(7)
+  $core.String get problem => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set problem($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasProblem() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearProblem() => $_clearField(7);
+
+  /// When Nushi first saw it, in Unix milliseconds.
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get added => $_getI64(7);
+  @$pb.TagNumber(8)
+  set added($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAdded() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAdded() => $_clearField(8);
+
+  /// Its next slot, and for "sometime" that slot's window's end, in Unix
+  /// milliseconds; 0 when it has none.
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get next => $_getI64(8);
+  @$pb.TagNumber(9)
+  set next($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNext() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNext() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get nextEnd => $_getI64(9);
+  @$pb.TagNumber(10)
+  set nextEnd($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasNextEnd() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearNextEnd() => $_clearField(10);
+
+  /// Its last run that ended, and the run going now; unset when none.
+  @$pb.TagNumber(11)
+  ScheduleRun get last => $_getN(10);
+  @$pb.TagNumber(11)
+  set last(ScheduleRun value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLast() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLast() => $_clearField(11);
+  @$pb.TagNumber(11)
+  ScheduleRun ensureLast() => $_ensure(10);
+
+  @$pb.TagNumber(12)
+  ScheduleRun get running => $_getN(11);
+  @$pb.TagNumber(12)
+  set running(ScheduleRun value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasRunning() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearRunning() => $_clearField(12);
+  @$pb.TagNumber(12)
+  ScheduleRun ensureRunning() => $_ensure(11);
+}
+
+/// One run of a schedule.
+class ScheduleRun extends $pb.GeneratedMessage {
+  factory ScheduleRun({
+    $core.String? id,
+    $core.String? file,
+    $core.String? name,
+    $fixnum.Int64? due,
+    $fixnum.Int64? started,
+    $fixnum.Int64? ended,
+    $core.String? outcome,
+    $core.String? note,
+    $core.String? report,
+  }) {
+    final result = ScheduleRun._();
+    if (id != null) result.id = id;
+    if (file != null) result.file = file;
+    if (name != null) result.name = name;
+    if (due != null) result.due = due;
+    if (started != null) result.started = started;
+    if (ended != null) result.ended = ended;
+    if (outcome != null) result.outcome = outcome;
+    if (note != null) result.note = note;
+    if (report != null) result.report = report;
+    return result;
+  }
+
+  ScheduleRun._();
+
+  factory ScheduleRun.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ScheduleRun()..mergeFromBuffer(data, registry);
+  factory ScheduleRun.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ScheduleRun()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ScheduleRun',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ScheduleRun.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'file')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..aInt64(4, _omitFieldNames ? '' : 'due')
+    ..aInt64(5, _omitFieldNames ? '' : 'started')
+    ..aInt64(6, _omitFieldNames ? '' : 'ended')
+    ..aOS(7, _omitFieldNames ? '' : 'outcome')
+    ..aOS(8, _omitFieldNames ? '' : 'note')
+    ..aOS(9, _omitFieldNames ? '' : 'report')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ScheduleRun clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ScheduleRun copyWith(void Function(ScheduleRun) updates) =>
+      super.copyWith((message) => updates(message as ScheduleRun))
+          as ScheduleRun;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ScheduleRun() / ScheduleRun.new instead')
+  static ScheduleRun create() => ScheduleRun._();
+  static $pb.GeneratedMessage $_createMessage() => ScheduleRun._();
+  @$core.override
+  ScheduleRun createEmptyInstance() => ScheduleRun._();
+  @$core.pragma('dart2js:noInline')
+  static ScheduleRun getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ScheduleRun>(
+          ScheduleRun.$_createMessage);
+  static ScheduleRun? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get file => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set file($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFile() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFile() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+
+  /// The slot it was for, when its turn started (0 while queued, or never
+  /// started), and when it ended (0 while it runs), in Unix milliseconds.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get due => $_getI64(3);
+  @$pb.TagNumber(4)
+  set due($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDue() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDue() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get started => $_getI64(4);
+  @$pb.TagNumber(5)
+  set started($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasStarted() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearStarted() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get ended => $_getI64(5);
+  @$pb.TagNumber(6)
+  set ended($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasEnded() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearEnded() => $_clearField(6);
+
+  /// How it ended, empty while it runs: "done", "quiet", "missed",
+  /// "skipped", "refused", "waiting", "stalled", "interrupted", "failed" or
+  /// "nothing" (a dream with nothing to dream).
+  @$pb.TagNumber(7)
+  $core.String get outcome => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set outcome($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasOutcome() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearOutcome() => $_clearField(7);
+
+  /// The reason, or the agent's error.
+  @$pb.TagNumber(8)
+  $core.String get note => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set note($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasNote() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearNote() => $_clearField(8);
+
+  /// A dream's last reply.
+  @$pb.TagNumber(9)
+  $core.String get report => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set report($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasReport() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearReport() => $_clearField(9);
+}
+
+class SetScheduleOnRequest extends $pb.GeneratedMessage {
+  factory SetScheduleOnRequest({
+    $core.String? file,
+    $core.bool? on,
+  }) {
+    final result = SetScheduleOnRequest._();
+    if (file != null) result.file = file;
+    if (on != null) result.on = on;
+    return result;
+  }
+
+  SetScheduleOnRequest._();
+
+  factory SetScheduleOnRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetScheduleOnRequest()..mergeFromBuffer(data, registry);
+  factory SetScheduleOnRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetScheduleOnRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetScheduleOnRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SetScheduleOnRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'file')
+    ..aOB(2, _omitFieldNames ? '' : 'on')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetScheduleOnRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetScheduleOnRequest copyWith(void Function(SetScheduleOnRequest) updates) =>
+      super.copyWith((message) => updates(message as SetScheduleOnRequest))
+          as SetScheduleOnRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetScheduleOnRequest() / SetScheduleOnRequest.new instead')
+  static SetScheduleOnRequest create() => SetScheduleOnRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetScheduleOnRequest._();
+  @$core.override
+  SetScheduleOnRequest createEmptyInstance() => SetScheduleOnRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetScheduleOnRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetScheduleOnRequest>(
+          SetScheduleOnRequest.$_createMessage);
+  static SetScheduleOnRequest? _defaultInstance;
+
+  /// The schedule's file name.
+  @$pb.TagNumber(1)
+  $core.String get file => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set file($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFile() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get on => $_getBF(1);
+  @$pb.TagNumber(2)
+  set on($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOn() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOn() => $_clearField(2);
+}
+
+class SetScheduleOnResponse extends $pb.GeneratedMessage {
+  factory SetScheduleOnResponse() => SetScheduleOnResponse._();
+
+  SetScheduleOnResponse._();
+
+  factory SetScheduleOnResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetScheduleOnResponse()..mergeFromBuffer(data, registry);
+  factory SetScheduleOnResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetScheduleOnResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetScheduleOnResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SetScheduleOnResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetScheduleOnResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetScheduleOnResponse copyWith(
+          void Function(SetScheduleOnResponse) updates) =>
+      super.copyWith((message) => updates(message as SetScheduleOnResponse))
+          as SetScheduleOnResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetScheduleOnResponse() / SetScheduleOnResponse.new instead')
+  static SetScheduleOnResponse create() => SetScheduleOnResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetScheduleOnResponse._();
+  @$core.override
+  SetScheduleOnResponse createEmptyInstance() => SetScheduleOnResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetScheduleOnResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetScheduleOnResponse>(
+          SetScheduleOnResponse.$_createMessage);
+  static SetScheduleOnResponse? _defaultInstance;
+}
+
+class RunScheduleNowRequest extends $pb.GeneratedMessage {
+  factory RunScheduleNowRequest({
+    $core.String? file,
+  }) {
+    final result = RunScheduleNowRequest._();
+    if (file != null) result.file = file;
+    return result;
+  }
+
+  RunScheduleNowRequest._();
+
+  factory RunScheduleNowRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunScheduleNowRequest()..mergeFromBuffer(data, registry);
+  factory RunScheduleNowRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunScheduleNowRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunScheduleNowRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: RunScheduleNowRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'file')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunScheduleNowRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunScheduleNowRequest copyWith(
+          void Function(RunScheduleNowRequest) updates) =>
+      super.copyWith((message) => updates(message as RunScheduleNowRequest))
+          as RunScheduleNowRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RunScheduleNowRequest() / RunScheduleNowRequest.new instead')
+  static RunScheduleNowRequest create() => RunScheduleNowRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RunScheduleNowRequest._();
+  @$core.override
+  RunScheduleNowRequest createEmptyInstance() => RunScheduleNowRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RunScheduleNowRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RunScheduleNowRequest>(
+          RunScheduleNowRequest.$_createMessage);
+  static RunScheduleNowRequest? _defaultInstance;
+
+  /// The schedule's file name; dream.md is Dream now.
+  @$pb.TagNumber(1)
+  $core.String get file => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set file($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFile() => $_clearField(1);
+}
+
+class RunScheduleNowResponse extends $pb.GeneratedMessage {
+  factory RunScheduleNowResponse() => RunScheduleNowResponse._();
+
+  RunScheduleNowResponse._();
+
+  factory RunScheduleNowResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunScheduleNowResponse()..mergeFromBuffer(data, registry);
+  factory RunScheduleNowResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunScheduleNowResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunScheduleNowResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: RunScheduleNowResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunScheduleNowResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunScheduleNowResponse copyWith(
+          void Function(RunScheduleNowResponse) updates) =>
+      super.copyWith((message) => updates(message as RunScheduleNowResponse))
+          as RunScheduleNowResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RunScheduleNowResponse() / RunScheduleNowResponse.new instead')
+  static RunScheduleNowResponse create() => RunScheduleNowResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RunScheduleNowResponse._();
+  @$core.override
+  RunScheduleNowResponse createEmptyInstance() => RunScheduleNowResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RunScheduleNowResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RunScheduleNowResponse>(
+          RunScheduleNowResponse.$_createMessage);
+  static RunScheduleNowResponse? _defaultInstance;
+}
+
 class NushiServiceApi {
   final $pb.RpcClient _client;
 
@@ -40489,6 +41699,45 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, GetUsageRequest request) =>
       _client.invoke<GetUsageResponse>(
           ctx, 'NushiService', 'GetUsage', request, GetUsageResponse());
+
+  /// The assistant as it stands (ADR 0168): on or off, its chat, agent and
+  /// home, and Nushi's own instructions for it. Open to a device, whose
+  /// app shows its chat only while it is on. API 170.
+  $async.Future<GetAssistantResponse> getAssistant(
+          $pb.ClientContext? ctx, GetAssistantRequest request) =>
+      _client.invoke<GetAssistantResponse>(
+          ctx, 'NushiService', 'GetAssistant', request, GetAssistantResponse());
+
+  /// Turns the assistant on, on an agent and with the user's words about
+  /// himself for a home made now, or off; a home that exists keeps its
+  /// files either way. A Turn on that fails answers the assistant with its
+  /// problem, not an error. The Mac's only. API 170.
+  $async.Future<SetAssistantResponse> setAssistant(
+          $pb.ClientContext? ctx, SetAssistantRequest request) =>
+      _client.invoke<SetAssistantResponse>(
+          ctx, 'NushiService', 'SetAssistant', request, SetAssistantResponse());
+
+  /// The assistant's schedules, the files of its home's schedules/ folder,
+  /// each with its next slot and its last and running runs. The Mac's
+  /// only: the phone shows none. API 170.
+  $async.Future<ListSchedulesResponse> listSchedules(
+          $pb.ClientContext? ctx, ListSchedulesRequest request) =>
+      _client.invoke<ListSchedulesResponse>(ctx, 'NushiService',
+          'ListSchedules', request, ListSchedulesResponse());
+
+  /// Turns a schedule on or off, writing its file's on line. The Mac's
+  /// only. API 170.
+  $async.Future<SetScheduleOnResponse> setScheduleOn(
+          $pb.ClientContext? ctx, SetScheduleOnRequest request) =>
+      _client.invoke<SetScheduleOnResponse>(ctx, 'NushiService',
+          'SetScheduleOn', request, SetScheduleOnResponse());
+
+  /// Runs a schedule now, whatever its slots; dream.md's is Dream now. The
+  /// Mac's only. API 170.
+  $async.Future<RunScheduleNowResponse> runScheduleNow(
+          $pb.ClientContext? ctx, RunScheduleNowRequest request) =>
+      _client.invoke<RunScheduleNowResponse>(ctx, 'NushiService',
+          'RunScheduleNow', request, RunScheduleNowResponse());
 
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.

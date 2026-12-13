@@ -107,6 +107,9 @@ class ItemKind extends $pb.ProtobufEnum {
   /// - "tasks_unfinished" names, as a chat reopens, the background tasks
   ///   its agent's last stop cut short (still running, or ended and not
   ///   yet answered); it shows once.
+  /// - "schedule" says, at the end of the assistant's turn, that the agent
+  ///   added, changed or removed a schedule during it (text says which, in
+  ///   words: "Schedule added: Morning prep"). API 170.
   static const ItemKind ITEM_KIND_NOTICE =
       ItemKind._(8, _omitEnumNames ? '' : 'ITEM_KIND_NOTICE');
 

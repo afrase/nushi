@@ -648,6 +648,25 @@ service NushiService {
   // limits agents reported. The Mac's only: it names project folders and
   // chats' titles, which the phone has no page for. API 126.
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  // The assistant as it stands (ADR 0168): on or off, its chat, agent and
+  // home, and Nushi's own instructions for it. Open to a device, whose
+  // app shows its chat only while it is on. API 170.
+  rpc GetAssistant(GetAssistantRequest) returns (GetAssistantResponse);
+  // Turns the assistant on, on an agent and with the user's words about
+  // himself for a home made now, or off; a home that exists keeps its
+  // files either way. A Turn on that fails answers the assistant with its
+  // problem, not an error. The Mac's only. API 170.
+  rpc SetAssistant(SetAssistantRequest) returns (SetAssistantResponse);
+  // The assistant's schedules, the files of its home's schedules/ folder,
+  // each with its next slot and its last and running runs. The Mac's
+  // only: the phone shows none. API 170.
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse);
+  // Turns a schedule on or off, writing its file's on line. The Mac's
+  // only. API 170.
+  rpc SetScheduleOn(SetScheduleOnRequest) returns (SetScheduleOnResponse);
+  // Runs a schedule now, whatever its slots; dream.md's is Dream now. The
+  // Mac's only. API 170.
+  rpc RunScheduleNow(RunScheduleNowRequest) returns (RunScheduleNowResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
   rpc Events(EventsRequest) returns (stream EventsResponse);
@@ -847,6 +866,10 @@ message Chat {
   // for one archived before the daemon kept the time. The sidebar lists
   // the archived by it, the latest first. API 125.
   int64 archived_unix_ms = 23;
+  // It is the assistant's one chat (ADR 0168): its folder is the
+  // assistant's home, and it is never archived, moved, forked, rewound or
+  // deleted. A client shows it only in the assistant's place. API 170.
+  bool assistant = 24;
 }
 
 // A pinned message: its item, and the title a client lists it by. The
@@ -2775,6 +2798,12 @@ message EventsResponse {
     // 0100); http or https to this Mac's loopback only. As show, no seq,
     // and only the Mac's app acts on it (API 111).
     string show_url = 20;
+    // The assistant as it stands, when it changed: turned on or off, its
+    // agent, a problem (chat_id is empty; API 170).
+    Assistant assistant = 21;
+    // The assistant's schedules or their runs changed: a client showing
+    // them lists them again (ListSchedules; chat_id is empty; API 170).
+    bool schedules_changed = 22;
   }
 }
 
@@ -2859,6 +2888,9 @@ enum ItemKind {
   // - "tasks_unfinished" names, as a chat reopens, the background tasks
   //   its agent's last stop cut short (still running, or ended and not
   //   yet answered); it shows once.
+  // - "schedule" says, at the end of the assistant's turn, that the agent
+  //   added, changed or removed a schedule during it (text says which, in
+  //   words: "Schedule added: Morning prep"). API 170.
   ITEM_KIND_NOTICE = 8;
 }
 
@@ -2994,6 +3026,15 @@ message Item {
   // for any other call. The call that entered one offers Move chat here
   // (MoveChat with that path; ADR 0150). Unset from a daemon below API 152.
   WorksIn works_in = 45;
+  // For a user message a schedule sent (ADR 0168): the schedule's name;
+  // the text is the schedule's own, its tag left out. API 170.
+  string scheduled = 46;
+  // The item is part of a scheduled turn that answered only
+  // <nushi-quiet/>: a client shows none of it. API 170.
+  bool quiet = 47;
+  // For a tool call: it is the harness's own compaction of the
+  // conversation, which the assistant's chat doesn't show. API 170.
+  bool compaction = 48;
 }
 
 // Where an agent's tool call says it works once it completes: a worktree
@@ -3333,6 +3374,14 @@ message ChatStatus {
   // GetChat answers it; only the Mac's app shows side chats. Empty when it
   // has none open.
   string side_chat = 22;
+  // With ended: the turn was a scheduled one that answered only
+  // <nushi-quiet/> (ADR 0168), so it marks nothing unread and notifies
+  // nobody. API 170.
+  bool quiet = 23;
+  // With ended: the ids of the ended turn's first and last items; empty
+  // for a turn that made none. API 170.
+  string turn_first = 24;
+  string turn_last = 25;
 }
 
 // How a turn ended, as the daemon judged it (ChatStatus.ended).
@@ -5060,3 +5109,108 @@ message UsageLimit {
   // When the agent reported it (ms).
   int64 seen = 6;
 }
+
+message GetAssistantRequest {}
+
+message GetAssistantResponse {
+  Assistant assistant = 1;
+  // Nushi's own instructions for the assistant, the part of its home's
+  // AGENTS.md the user can't change, as Settings shows them read only.
+  // Empty while it has none to say.
+  string instructions = 2;
+}
+
+// The assistant as it stands (ADR 0168).
+message Assistant {
+  bool on = 1;
+  // Its one chat's id; empty before it was first turned on.
+  string chat_id = 2;
+  // The agent kind it runs on ("claude").
+  string agent = 3;
+  // Its home folder, <data>/assistant/home: its chat's folder.
+  string home = 4;
+  // Why the last Turn on failed, in plain words (git missing); empty when
+  // it didn't.
+  string problem = 5;
+}
+
+message SetAssistantRequest {
+  bool on = 1;
+  // The agent kind to turn it on with; empty keeps the one it had.
+  string agent = 2;
+  // The user's words about himself, for SOUL.md in a home made now;
+  // unused when the home has one.
+  string about = 3;
+}
+
+message SetAssistantResponse {
+  Assistant assistant = 1;
+}
+
+message ListSchedulesRequest {}
+
+message ListSchedulesResponse {
+  // In file name order.
+  repeated Schedule schedules = 1;
+}
+
+// One file of the assistant's schedules/ folder.
+message Schedule {
+  // Its file name there, and its id ("morning-prep.md").
+  string file = 1;
+  string name = 2;
+  // Its when as written, and the same in words ("Weekdays, sometime 08:00
+  // to 10:00").
+  string when = 3;
+  string words = 4;
+  bool on = 5;
+  // It is the dream (dream.md).
+  bool dream = 6;
+  // Why its file doesn't read, in words ("Can't read schedules/x.md:
+  // ..."): it never runs until fixed. Empty when it reads.
+  string problem = 7;
+  // When Nushi first saw it, in Unix milliseconds.
+  int64 added = 8;
+  // Its next slot, and for "sometime" that slot's window's end, in Unix
+  // milliseconds; 0 when it has none.
+  int64 next = 9;
+  int64 next_end = 10;
+  // Its last run that ended, and the run going now; unset when none.
+  ScheduleRun last = 11;
+  ScheduleRun running = 12;
+}
+
+// One run of a schedule.
+message ScheduleRun {
+  string id = 1;
+  string file = 2;
+  string name = 3;
+  // The slot it was for, when its turn started (0 while queued, or never
+  // started), and when it ended (0 while it runs), in Unix milliseconds.
+  int64 due = 4;
+  int64 started = 5;
+  int64 ended = 6;
+  // How it ended, empty while it runs: "done", "quiet", "missed",
+  // "skipped", "refused", "waiting", "stalled", "interrupted", "failed" or
+  // "nothing" (a dream with nothing to dream).
+  string outcome = 7;
+  // The reason, or the agent's error.
+  string note = 8;
+  // A dream's last reply.
+  string report = 9;
+}
+
+message SetScheduleOnRequest {
+  // The schedule's file name.
+  string file = 1;
+  bool on = 2;
+}
+
+message SetScheduleOnResponse {}
+
+message RunScheduleNowRequest {
+  // The schedule's file name; dream.md is Dream now.
+  string file = 1;
+}
+
+message RunScheduleNowResponse {}

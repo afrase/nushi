@@ -3403,6 +3403,105 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The assistant as it stands (ADR 0168): on or off, its chat, agent and
+  /// home, and Nushi's own instructions for it. Open to a device, whose
+  /// app shows its chat only while it is on. API 170.
+  Future<nushiv1nushi.GetAssistantResponse> getAssistant(
+    nushiv1nushi.GetAssistantRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.getAssistant,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Turns the assistant on, on an agent and with the user's words about
+  /// himself for a home made now, or off; a home that exists keeps its
+  /// files either way. A Turn on that fails answers the assistant with its
+  /// problem, not an error. The Mac's only. API 170.
+  Future<nushiv1nushi.SetAssistantResponse> setAssistant(
+    nushiv1nushi.SetAssistantRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.setAssistant,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The assistant's schedules, the files of its home's schedules/ folder,
+  /// each with its next slot and its last and running runs. The Mac's
+  /// only: the phone shows none. API 170.
+  Future<nushiv1nushi.ListSchedulesResponse> listSchedules(
+    nushiv1nushi.ListSchedulesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.listSchedules,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Turns a schedule on or off, writing its file's on line. The Mac's
+  /// only. API 170.
+  Future<nushiv1nushi.SetScheduleOnResponse> setScheduleOn(
+    nushiv1nushi.SetScheduleOnRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.setScheduleOn,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Runs a schedule now, whatever its slots; dream.md's is Dream now. The
+  /// Mac's only. API 170.
+  Future<nushiv1nushi.RunScheduleNowResponse> runScheduleNow(
+    nushiv1nushi.RunScheduleNowRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.runScheduleNow,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   Stream<nushiv1nushi.EventsResponse> events(

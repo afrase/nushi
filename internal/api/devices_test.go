@@ -119,7 +119,7 @@ var deviceMay = []string{
 	"GetGitHubJobLog", "ReplyGitHubThread", "ResolveGitHubThread", "AddGitHubComment", "SubmitGitHubReview", "EditGitHubPull",
 	"RerunGitHubChecks", "GetGitHubMergeText", "MergeGitHubPull", "EnableGitHubAutoMerge", "DisableGitHubAutoMerge",
 	"EnqueueGitHubPull", "DequeueGitHubPull", "GetCleanUp", "RemoveChatWorktree", "DeleteChatBranch",
-	"DeleteGitHubBranch", "RestoreGitHubBranch", "FindChatPull", "LinkChatPull", "Events",
+	"DeleteGitHubBranch", "RestoreGitHubBranch", "FindChatPull", "LinkChatPull", "GetAssistant", "Events",
 }
 
 // Every call of the API is either this computer's only or reviewed as one
