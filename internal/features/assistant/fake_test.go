@@ -152,6 +152,12 @@ func (c *clock) now() time.Time {
 	return c.t
 }
 
+func (c *clock) add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(d)
+}
+
 // zone is the fixed zone the tests' dates are read in.
 var zone = time.FixedZone("Test", 9*3600)
 

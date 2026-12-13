@@ -10,7 +10,8 @@
 //
 // Locks, in the order they are taken: setMu (one Turn on or off at a
 // time), homeMu (the home's files and the git store), saveMu (writing
-// assistant.json), then mu (memory). homeMu is never held across a call
+// assistant.json), then mu (memory) or watchMu (the snapshot RollFirst
+// reads, which takes no lock). homeMu is never held across a call
 // into the chats, which may call back (PrepareRoll).
 package assistant
 
@@ -117,10 +118,16 @@ type Service struct {
 	work *worker
 }
 
-// watch is what the assistant knows of its chat from the events it
-// follows.
+// watch is what the assistant knows of its chat, for RollFirst to read
+// without a lock: its id and whether a roll is pending (the state's),
+// and from the events it follows, whether it runs a turn, sleeps or has
+// a side chat open, and when its last turn ended (on the service's
+// clock; zero when none was seen since the daemon started).
 type watch struct {
+	chat               string
+	pending            bool
 	busy, asleep, side bool
+	lastEnd            time.Time
 }
 
 // New reads the assistant's state from d.Dir. It writes nothing.
@@ -140,7 +147,8 @@ func New(d Deps) (*Service, error) {
 		return nil, err
 	}
 	s.st = st
-	s.watch.Store(&watch{asleep: true}) // not opened since the daemon started
+	// Not opened since the daemon started: asleep.
+	s.watch.Store(&watch{chat: st.Chat, pending: st.RollPending != "", asleep: true})
 	s.work = newWorker()
 	return s, nil
 }
@@ -307,12 +315,21 @@ func (s *Service) Follow(e model.Event) {
 	if e.ChatID == "" || e.ChatID != s.current().Chat {
 		return
 	}
-	if e.Status != nil {
+	switch {
+	case e.Status != nil:
 		s.saw(e.Status)
 		if e.Status.Ended != model.NotEnded {
 			st, ended := *e.Status, s.now()
-			s.work.add(func() { s.writeTurn(e.ChatID, st, ended) })
+			s.see(func(w *watch) { w.lastEnd = ended })
+			s.work.add(func() {
+				s.writeTurn(e.ChatID, st, ended)
+				if s.current().On {
+					s.checkSoul()
+				}
+			})
 		}
+	case e.Usage != nil:
+		s.sawUsage(*e.Usage)
 	}
 }
 
@@ -323,10 +340,16 @@ func (s *Service) Close() { s.work.close() }
 // saw keeps what a status of the chat says: busy, asleep, a side chat
 // open.
 func (s *Service) saw(st *model.Status) {
+	s.see(func(w *watch) { w.busy, w.asleep, w.side = st.Busy, st.Asleep, st.Side != "" })
+}
+
+// see changes the snapshot with fn: a new one, so a reader holds a
+// whole one.
+func (s *Service) see(fn func(*watch)) {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
 	w := *s.watch.Load()
-	w.busy, w.asleep, w.side = st.Busy, st.Asleep, st.Side != ""
+	fn(&w)
 	s.watch.Store(&w)
 }
 

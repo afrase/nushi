@@ -81,8 +81,8 @@ func writeState(path string, st state) error {
 
 // update changes the state with fn and writes it, under saveMu (a
 // writer-only lock, held across the write so two changes land in order;
-// taken after the home lock, never inside mu). The memory copy changes
-// only once the file is written.
+// taken after the home lock, never inside mu). The memory copy, and the
+// snapshot RollFirst reads, change only once the file is written.
 func (s *Service) update(fn func(*state)) error {
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
@@ -96,6 +96,7 @@ func (s *Service) update(fn func(*state)) error {
 	s.mu.Lock()
 	s.st = next
 	s.mu.Unlock()
+	s.see(func(w *watch) { w.chat, w.pending = next.Chat, next.RollPending != "" })
 	return nil
 }
 

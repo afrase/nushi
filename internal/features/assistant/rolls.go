@@ -1,0 +1,161 @@
+package assistant
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// A roll swaps the assistant chat's agent session for a fresh one under
+// the same chat (ADR 0168), which learns the past from a new AGENTS.md.
+// The chats do the swap (their Roll, and before a prompt when RollFirst
+// says so); this side says when one is due, writes the new AGENTS.md
+// (PrepareRoll) and hears how it went (Rolled).
+
+// quietRoll is how long the chat is quiet after a turn's end before a
+// pending roll happens ahead of the next message (a guess, tuned in use).
+const quietRoll = 10 * time.Minute
+
+// Why a roll is pending (assistant.json's rollPending).
+const (
+	rollSoul    = "soul"    // SOUL.md changed
+	rollContext = "context" // the session's context passed half its window
+)
+
+// MarkRoll marks a roll pending for reason, unless one is already: the
+// dream calls it once it committed a change.
+func (s *Service) MarkRoll(reason string) {
+	if err := s.update(func(st *state) {
+		if st.RollPending == "" {
+			st.RollPending = reason
+		}
+	}); err != nil {
+		slog.Warn("the assistant's roll wasn't marked", "why", reason, "err", err)
+		return
+	}
+	slog.Info("assistant roll pending", "why", reason)
+}
+
+// checkSoul marks a roll when SOUL.md's hash differs from the one last
+// seen, keeping the new hash.
+func (s *Service) checkSoul() {
+	hash := s.soulHash()
+	if hash == s.current().SoulHash {
+		return
+	}
+	if err := s.update(func(st *state) { st.SoulHash = hash }); err != nil {
+		slog.Warn("SOUL.md's change wasn't kept", "err", err)
+		return
+	}
+	s.MarkRoll(rollSoul)
+}
+
+// sawUsage marks a roll once the session's context passes half its
+// window, where the agent says how full it is.
+func (s *Service) sawUsage(u model.Usage) {
+	if u.Size > 0 && u.Used*2 > u.Size && !s.watch.Load().pending {
+		s.work.add(func() { s.MarkRoll(rollContext) })
+	}
+}
+
+// quiet says the chat's last turn ended quietRoll or longer before now.
+// It is measured on the wall clock (Round(0) drops the monotonic
+// reading), so time the Mac slept counts as quiet.
+func quiet(w *watch, now time.Time) bool {
+	return !w.lastEnd.IsZero() && now.Round(0).Sub(w.lastEnd.Round(0)) >= quietRoll
+}
+
+// RollFirst says a prompt to chatID should roll its session first: a
+// roll is pending, and the chat is asleep, or awake with no side chat
+// open and quiet since its last turn's end (or none was seen since the
+// daemon started). It reads the last snapshot only, taking no lock, so
+// the chats may ask it at any time.
+func (s *Service) RollFirst(chatID string, asleep bool) bool {
+	w := s.watch.Load()
+	if w.chat != chatID || !w.pending {
+		return false
+	}
+	return asleep || !w.side && (w.lastEnd.IsZero() || quiet(w, s.now()))
+}
+
+// Tick is the assistant's tick, as of now: it marks a roll when SOUL.md
+// changed, and rolls a pending one ahead of time once the chat is idle,
+// awake, with no side chat open and quiet for quietRoll. A roll runs
+// here, for as long as the agent takes to open a session.
+func (s *Service) Tick(ctx context.Context, now time.Time) {
+	st := s.current()
+	if !st.On {
+		return
+	}
+	s.checkSoul()
+	w := s.watch.Load()
+	if !w.pending || w.busy || w.asleep || w.side || !quiet(w, now) {
+		return
+	}
+	slog.Info("assistant roll while quiet", "chat", st.Chat)
+	if err := s.chats.Roll(ctx, st.Chat); err != nil {
+		slog.Warn("the assistant's chat didn't roll", "chat", st.Chat, "err", err)
+	}
+}
+
+// PrepareRoll readies the home for chatID's roll: it writes the starter
+// files that are missing, keeps AGENTS.md aside and writes the new one.
+// restore puts the old one back, for a roll that failed: the old
+// session's next reopen would read the new file and get the latest talk
+// twice.
+func (s *Service) PrepareRoll(chatID string) (restore func(), err error) {
+	st := s.current()
+	if chatID != st.Chat {
+		return nil, fmt.Errorf("%s is not the assistant's chat", chatID)
+	}
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	if st.On {
+		if err := s.writeStartersLocked(""); err != nil {
+			return nil, err
+		}
+	}
+	_, statErr := os.Lstat(filepath.Join(s.homePath(), agentsFile))
+	had := !errors.Is(statErr, fs.ErrNotExist)
+	old, err := s.readHome(agentsFile)
+	if err != nil {
+		return nil, fmt.Errorf("keeping AGENTS.md aside: %w", err)
+	}
+	if err := s.writeAgentsLocked(); err != nil {
+		return nil, err
+	}
+	return func() {
+		s.homeMu.Lock()
+		defer s.homeMu.Unlock()
+		var err error
+		if had {
+			err = s.writeHomeLocked(agentsFile, old)
+		} else {
+			err = os.Remove(filepath.Join(s.homePath(), agentsFile))
+		}
+		if err != nil {
+			slog.Warn("the assistant's AGENTS.md wasn't put back", "err", err)
+		}
+	}, nil
+}
+
+// Rolled hears how chatID's roll went: done, the roll is no longer
+// pending; failed, it stays pending for the next chance.
+func (s *Service) Rolled(chatID string, err error) {
+	if err != nil {
+		slog.Warn("the assistant's chat didn't roll", "chat", chatID, "err", err)
+		return
+	}
+	if uerr := s.update(func(st *state) { st.RollPending = "" }); uerr != nil {
+		slog.Warn("the assistant's roll wasn't kept as done", "err", uerr)
+		return
+	}
+	slog.Info("assistant rolled", "chat", chatID)
+}
