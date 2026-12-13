@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -246,9 +246,16 @@ func runeStart(b []byte, n int) int {
 // dayName is a day file's name: its date and .md.
 var dayName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\.md$`)
 
-// dayFiles are the day files of the home's folder dir, oldest first.
+// dayFiles are the day files of the home's folder dir, oldest first,
+// listed through the home's root, so a folder that is a link out of the
+// home is refused as its files' reads are.
 func (s *Service) dayFiles(dir string) ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(s.homePath(), dir))
+	root, err := os.OpenRoot(s.homePath())
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close() //nolint:errcheck // read-only
+	entries, err := fs.ReadDir(root.FS(), dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -275,14 +282,11 @@ func span(names []string) [2]string {
 
 // latest is the end of chat/: its newest day files, oldest first, each
 // after a line naming it, until there is more than AGENTS.md takes.
-func (s *Service) latest(names []string) ([]byte, error) {
+func (s *Service) latest(names []string) []byte {
 	var parts [][]byte
 	size := 0
 	for _, name := range slices.Backward(names) {
-		data, err := s.readHome(path.Join(chatDir, name))
-		if err != nil {
-			return nil, err
-		}
+		data := s.readPart(path.Join(chatDir, name))
 		data = bytes.TrimSpace(data)
 		if len(data) == 0 {
 			continue
@@ -293,45 +297,55 @@ func (s *Service) latest(names []string) ([]byte, error) {
 		}
 	}
 	slices.Reverse(parts)
-	return bytes.Join(parts, []byte("\n\n")), nil
+	return bytes.Join(parts, []byte("\n\n"))
 }
 
 // parts reads what AGENTS.md is built from in the home, today being now.
-func (s *Service) parts(now time.Time) (Parts, error) {
+// A file or folder that can't be read (a link out of the home, a file
+// over maxHomeFile, not a regular file) leaves its part saying so rather
+// than failing the build: else one such file would fail every roll, and
+// no change of SOUL.md or the dream would reach the agent again.
+func (s *Service) parts(now time.Time) Parts {
 	p := Parts{Today: now.In(s.zone())}
-	var err error
-	if p.Soul, err = s.readHome(soulFile); err != nil {
-		return p, err
-	}
-	if p.Memory, err = s.readHome(memoryFile); err != nil {
-		return p, err
-	}
-	todo, err := s.readHome(todoFile)
-	if err != nil {
-		return p, err
-	}
-	p.Open = openItems(todo)
+	p.Soul, p.Memory = s.readPart(soulFile), s.readPart(memoryFile)
+	p.Open = openItems(s.readPart(todoFile))
 	chats, err := s.dayFiles(chatDir)
 	if err != nil {
-		return p, err
+		slog.Warn("the assistant's day files weren't listed", "folder", chatDir, "err", err)
+		p.Tail = unread(chatDir+"/", err)
 	}
 	journal, err := s.dayFiles(journalDir)
 	if err != nil {
-		return p, err
+		slog.Warn("the assistant's day files weren't listed", "folder", journalDir, "err", err)
 	}
 	p.ChatDays, p.JournalDays = span(chats), span(journal)
-	p.Tail, err = s.latest(chats)
-	return p, err
+	if len(chats) > 0 {
+		p.Tail = s.latest(chats)
+	}
+	return p
+}
+
+// readPart is the home's file name for AGENTS.md, or a line saying it
+// couldn't be read and why.
+func (s *Service) readPart(name string) []byte {
+	data, err := s.readHome(name)
+	if err != nil {
+		slog.Warn("a home file wasn't read for AGENTS.md", "file", name, "err", err)
+		return unread(name, err)
+	}
+	return data
+}
+
+// unread is what AGENTS.md says of a home file or folder Nushi couldn't
+// read.
+func unread(name string, err error) []byte {
+	return fmt.Appendf(nil, "(Nushi couldn't read %s for this file: %v.)", name, err)
 }
 
 // writeAgentsLocked builds the home's AGENTS.md as of now and writes it.
 // Under the home lock.
 func (s *Service) writeAgentsLocked() error {
-	p, err := s.parts(s.now())
-	if err != nil {
-		return fmt.Errorf("reading the home for AGENTS.md: %w", err)
-	}
-	return s.writeHomeLocked(agentsFile, Build(p))
+	return s.writeHomeLocked(agentsFile, Build(s.parts(s.now())))
 }
 
 // Instructions is Nushi's part of AGENTS.md, as Settings shows it: in

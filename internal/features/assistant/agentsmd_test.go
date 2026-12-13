@@ -250,10 +250,7 @@ func TestPartsFromTheHome(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p, err := r.s.parts(monday)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := r.s.parts(monday)
 	if p.ChatDays != [2]string{"2026-12-12", "2026-12-14"} || p.JournalDays != [2]string{"2026-12-12", "2026-12-12"} {
 		t.Errorf("days %v, %v", p.ChatDays, p.JournalDays)
 	}

@@ -77,9 +77,9 @@ func TestOpenItems(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(r.dir, homeDir, todoFile), []byte(sampleTodo), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := r.s.parts(monday)
-	if err != nil || string(p.Open) != want {
-		t.Errorf("parts' open items %q, %v", p.Open, err)
+	p := r.s.parts(monday)
+	if string(p.Open) != want {
+		t.Errorf("parts' open items %q", p.Open)
 	}
 	if blockOf(t, string(Build(p)), openHeading) != strings.TrimSpace(want) {
 		t.Error("AGENTS.md lacks them")

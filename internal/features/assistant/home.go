@@ -104,6 +104,9 @@ func (s *Service) writeStartersLocked(about string) error {
 	}
 	defer root.Close() //nolint:errcheck // folders and renames only
 	for _, dir := range homeFolders {
+		if _, err := root.Lstat(dir); err == nil {
+			continue // there already, whatever it is (a link out of the home too)
+		}
 		if err := root.MkdirAll(dir, 0o700); err != nil {
 			return fmt.Errorf("making the home's %s: %w", dir, err)
 		}

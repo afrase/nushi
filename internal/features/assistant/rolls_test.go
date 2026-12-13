@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // rolls is how many rolls the rig's chats were asked for.
@@ -251,4 +252,35 @@ func TestRollFirstWhileFollowing(t *testing.T) {
 	})
 	wg.Wait()
 	r.s.work.settle()
+}
+
+// A home file that can't be read (here MEMORY.md and chat/ as links out
+// of the home) leaves its part out of AGENTS.md, saying so, and the roll
+// still goes: one such file failed every roll for good. Nothing is read
+// through the links.
+func TestARollGoesWithAFileThatCannotBeRead(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "Keeps bees.")
+	home := filepath.Join(r.dir, homeDir)
+	outside := t.TempDir()
+	testcheck.Write(t, filepath.Join(outside, "notes.md"), "Outside notes.\n")
+	testcheck.Write(t, filepath.Join(outside, "chat", "2026-12-01.md"), "## 09:00 User\nOutside talk.\n")
+	testcheck.NoErr(t, os.Remove(filepath.Join(home, memoryFile)))
+	testcheck.Link(t, filepath.Join(outside, "notes.md"), filepath.Join(home, memoryFile))
+	testcheck.NoErr(t, os.RemoveAll(filepath.Join(home, chatDir)))
+	testcheck.Link(t, filepath.Join(outside, "chat"), filepath.Join(home, chatDir))
+	if _, err := r.s.PrepareRoll("chat-a1"); err != nil {
+		t.Fatalf("PrepareRoll: %v", err)
+	}
+	got := read(t, r, agentsFile)
+	for _, want := range []string{"Keeps bees.", "couldn't read MEMORY.md", "couldn't read chat/"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("AGENTS.md lacks %q:\n%s", want, got)
+		}
+	}
+	for _, leak := range []string{"Outside notes.", "Outside talk."} {
+		if strings.Contains(got, leak) {
+			t.Errorf("AGENTS.md read %q through a link out of the home", leak)
+		}
+	}
 }
