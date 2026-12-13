@@ -1,11 +1,13 @@
 package chats
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -197,22 +199,31 @@ func TestAPendingRollGoesFirst(t *testing.T) {
 	}
 }
 
-// A busy chat rolls once its turn has ended.
-func TestARollWaitsForTheTurn(t *testing.T) {
-	svc, agent, c, _ := newRolling(t)
+// A roll never waits out a running turn: Roll refuses it, and a prompt
+// queued with a roll pending returns at once and goes after the turn in
+// the same session, the roll left for the next quiet point. Waiting held
+// the send, Send now and the scheduler's tick for the whole turn.
+func TestARollLeavesARunningTurnAlone(t *testing.T) {
+	svc, agent, c, rolls := newRolling(t)
 	agent.gate = make(chan struct{})
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
-	rolled := make(chan error, 1)
-	go func() { rolled <- svc.Roll(t.Context(), c.id) }()
-	if made, _, _ := agent.sessionsMade(); made != 1 {
-		t.Fatalf("rolled during the turn: %d sessions", made)
+	eventually(t, c, func() bool { return c.op == opTurn })
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := svc.Roll(ctx, c.id); err == nil || ctx.Err() != nil {
+		t.Fatalf("a roll during the turn: %v, waited %v", err, ctx.Err())
 	}
+	rolls.mu.Lock()
+	rolls.pending = true
+	rolls.mu.Unlock()
+	testcheck.NoErr(t, svc.Prompt(ctx, c.id, model.Message{Text: "two"}, SendQueue))
 	agent.release()
-	testcheck.NoErr(t, <-rolled)
-	if made, _, in := agent.sessionsMade(); made != 2 || in != "s1" {
-		t.Errorf("made %d, the turn in %s", made, in)
-	}
+	eventually(t, c, func() bool { return len(c.queue) == 0 && c.op == opTurn })
+	agent.release()
 	idle(t, c)
+	if made, _, in := agent.sessionsMade(); made != 1 || in != "s1" {
+		t.Errorf("made %d, the queued prompt in %s", made, in)
+	}
 }
 
 // An asleep chat is loaded first, then rolled; RollFirst hears it slept.

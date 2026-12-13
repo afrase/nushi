@@ -46,7 +46,8 @@ type rollStart struct {
 }
 
 // Roll rolls the assistant's chat to a fresh session now. An asleep chat
-// is loaded first; a busy one is waited for, till ctx ends. Without a
+// is loaded first; a running turn refuses it, as a reopen is waited for,
+// till ctx ends. Without a
 // running agent (its session gone, its home gone), a new agent opens the
 // fresh session. If that fails, the chat keeps its session, the home's
 // AGENTS.md is put back (PrepareRoll's restore), and the roll stays the
@@ -90,10 +91,12 @@ func (s *Service) Roll(ctx context.Context, chatID string) error {
 	return err
 }
 
-// beginRoll waits for the chat to be done with its turn or reopen, then
-// holds it for the roll (opRoll). What a roll would cut short (a question
+// beginRoll waits for the chat to be done with a reopen, then holds it
+// for the roll (opRoll). What a roll would cut short (a turn, a question
 // waiting, work in the background, another step on its session) refuses
-// it.
+// it: waiting out a turn would hold the prompt, Send now or tick that
+// asked for the roll for as long as the turn runs, and the roll would
+// miss the turn's own talk in AGENTS.md. The next quiet point rolls.
 func (s *Service) beginRoll(ctx context.Context, c *chat) (rollStart, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -105,14 +108,10 @@ func (s *Service) beginRoll(ctx context.Context, c *chat) (rollStart, error) {
 			return rollStart{}, ErrRestarting
 		}
 		var wait <-chan struct{}
-		switch c.op {
-		case opTurn:
-			wait = c.done
-		case opReopen, opReload:
+		if c.op == opReopen || c.op == opReload {
 			wait = c.woke
-		default: // none to wait out: workingLocked refuses another step
 		}
-		if wait == nil {
+		if wait == nil { // none to wait out: workingLocked refuses a turn or another step
 			break
 		}
 		c.mu.Unlock()
@@ -204,9 +203,12 @@ func (s *Service) rollFirst(ctx context.Context, chatID string) {
 	}
 	c.mu.Lock()
 	rec, asleep, gone, running := c.record, c.asleep, c.sessionGone, c.agent != nil
+	// Read here, under the lock, rather than from the assistant's watch,
+	// which hears of a turn only through the hub, later.
+	busy := c.busyLocked() || !c.started.IsZero() || c.ownTurn
 	c.mu.Unlock()
-	if !rec.Assistant {
-		return
+	if !rec.Assistant || busy && !gone {
+		return // a busy chat's prompt goes after its turn, in the same session
 	}
 	gone = gone || !running && s.folderGone(rec) != nil // a stat: not under the lock
 	if !gone && !s.rolls.RollFirst(chatID, asleep) {

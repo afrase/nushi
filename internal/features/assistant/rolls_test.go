@@ -94,6 +94,10 @@ func TestRollFirst(t *testing.T) {
 	if !r.s.RollFirst("chat-a1", false) {
 		t.Error("no turn end seen since the start: the chat is as quiet as can be told")
 	}
+	r.status(model.Status{Busy: true})
+	if r.s.RollFirst("chat-a1", false) {
+		t.Error("a turn runs: its end isn't in chat/ yet")
+	}
 	r.status(model.Status{})
 	r.ended("", "", false)
 	for _, c := range []struct {

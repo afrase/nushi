@@ -73,16 +73,17 @@ func quiet(w *watch, now time.Time) bool {
 }
 
 // RollFirst says a prompt to chatID should roll its session first: a
-// roll is pending, and the chat is asleep, or awake with no side chat
-// open and quiet since its last turn's end (or none was seen since the
-// daemon started). It reads the last snapshot only, taking no lock, so
+// roll is pending, and the chat is asleep, or awake with no turn running,
+// no side chat open and quiet since its last turn's end (or none was
+// seen since the daemon started). A turn whose end the watch hasn't heard
+// yet keeps it busy, so a roll never misses that turn in AGENTS.md. It reads the last snapshot only, taking no lock, so
 // the chats may ask it at any time.
 func (s *Service) RollFirst(chatID string, asleep bool) bool {
 	w := s.watch.Load()
 	if w.chat != chatID || !w.pending {
 		return false
 	}
-	return asleep || !w.side && (w.lastEnd.IsZero() || quiet(w, s.now()))
+	return asleep || !w.busy && !w.side && (w.lastEnd.IsZero() || quiet(w, s.now()))
 }
 
 // Tick is the assistant's tick, as of now: it marks a roll when SOUL.md
