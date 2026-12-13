@@ -29,6 +29,7 @@ internal/api	TestPushThroughTheAPI	0.66
 internal/api	TestStageHunksThroughTheAPI	0.60
 internal/atomicfile	*	1.32
 internal/batchfile	*	1.30
+internal/chattext	*	1.23
 internal/claude	*	1.40
 internal/claudehistory	*	8.76
 internal/claudehistory	TestJournalRewindAndLimits	4.33
@@ -67,6 +68,7 @@ internal/e2e	TestTheMacEditsAFile	1.15
 internal/e2e	TestWorktreeMovesKeepTheWork	0.92
 internal/events	*	1.25
 internal/features/agents	*	2.29
+internal/features/assistant	*	4.54
 internal/features/chats	*	74.49
 internal/features/chats	TestASideChatThatCantComeBack	3.07
 internal/features/chats	TestClaudeMerge	13.28
@@ -123,6 +125,7 @@ internal/features/remote	TestRevokeMovesTheID	1.94
 internal/features/remote	TestRevokesInARowWaitOnlyWhereDevicesAre	0.69
 internal/features/remote	TestWaitsAgain	1.77
 internal/features/restart	*	1.39
+internal/features/schedule	*	7.08
 internal/features/servers	*	11.20
 internal/features/servers	TestAServerAnswersAndStops	0.73
 internal/features/servers	TestAServerThatAnswersLate	0.53
@@ -169,6 +172,7 @@ internal/git	TestStageHunksNoNewlineAtEnd	0.87
 internal/git	TestStageHunksTwiceAndGuard	0.77
 internal/git	TestWorktrees	0.96
 internal/githubapi	*	2.27
+internal/gitstore	*	3.07
 internal/homebrew	*	2.64
 internal/homebrew	TestReleaseCasksYieldToANewerOne	0.56
 internal/imagefit	*	11.04
@@ -209,6 +213,7 @@ internal/projecticon	TestPassedOver	0.65
 internal/realpath	*	1.27
 internal/regularfile	*	1.26
 internal/relayupdate	*	2.87
+internal/schedulefile	*	1.25
 internal/secrets	*	18.57
 internal/secrets	TestMaskInputHeadOfJSON	0.50
 internal/secrets	TestMaskInputHeadReadsOnlyTheHead	1.82
