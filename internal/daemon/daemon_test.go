@@ -134,6 +134,11 @@ func (r recorder) ServeDevices(h http.Handler) func() {
 	}
 }
 
+func (r recorder) Assistant() daemon.AssistantLeaves {
+	r.steps.add("assistant")
+	return r.Leaves.Assistant()
+}
+
 // stopped is the fake agent over pipes, noting its stop.
 type stopped struct {
 	*agentproc.Agent
@@ -180,7 +185,7 @@ func started(t *testing.T, s *steps) *daemon.Daemon {
 func TestStartOrder(t *testing.T) {
 	s := &steps{}
 	started(t, s)
-	want := []string{"agents", "jira", "remote", "kinds", "processes", "tools", "timing", "shell", "debug", "updates", "github", "push", "devices"}
+	want := []string{"agents", "jira", "remote", "kinds", "processes", "tools", "timing", "shell", "assistant", "debug", "updates", "github", "push", "devices"}
 	if got := s.list(); !slices.Equal(got, want) {
 		t.Errorf("started %q, want %q", got, want)
 	}
@@ -263,5 +268,24 @@ func TestDebugLinesByHand(t *testing.T) {
 	d.Settings.Look()
 	if got, want := s.list()[start:], []string{"debug on"}; !slices.Equal(got, want) {
 		t.Errorf("set the level %q, want %q", got, want)
+	}
+}
+
+// The daemon serves the assistant and its schedules (ADR 0168): off
+// until Turn on, with nothing written for it, and no schedule.
+func TestTheAssistantIsServed(t *testing.T) {
+	d := started(t, &steps{})
+	srv := httptest.NewServer(d.Socket)
+	t.Cleanup(srv.Close)
+	c := nushiv1connect.NewNushiServiceClient(&http.Client{Transport: bearer{}}, srv.URL)
+	a, err := c.GetAssistant(t.Context(), connect.NewRequest(&nushiv1.GetAssistantRequest{}))
+	testcheck.NoErr(t, err)
+	if a.Msg.GetAssistant().GetOn() || a.Msg.GetInstructions() == "" {
+		t.Errorf("assistant %v", a.Msg)
+	}
+	s, err := c.ListSchedules(t.Context(), connect.NewRequest(&nushiv1.ListSchedulesRequest{}))
+	testcheck.NoErr(t, err)
+	if len(s.Msg.GetSchedules()) != 0 {
+		t.Errorf("schedules %v", s.Msg.GetSchedules())
 	}
 }

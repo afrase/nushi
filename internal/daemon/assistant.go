@@ -1,0 +1,125 @@
+package daemon
+
+import (
+	"context"
+	"log/slog"
+	"path/filepath"
+	"time"
+
+	"github.com/afrase/nushi/internal/features/assistant"
+	"github.com/afrase/nushi/internal/features/chats"
+	"github.com/afrase/nushi/internal/features/schedule"
+	"github.com/afrase/nushi/internal/gitstore"
+	"github.com/afrase/nushi/internal/model"
+)
+
+// AssistantLeaves are what the assistant and its scheduler (ADR 0168)
+// reach outside the daemon for: the clock, its ticks and keeping the
+// computer awake. main's are the system's (cmd/nushid), the e2e tests' a
+// clock the test moves (daemontest.Clock).
+type AssistantLeaves struct {
+	// Now is the wall clock, in the zone Zone gives: the chats write a
+	// scheduled prompt's due time without a zone.
+	Now func() time.Time
+	// Mono is a monotonic reading since some start, which stops while a
+	// Mac sleeps: how the scheduler tells a wake (schedule.Clock).
+	Mono func() time.Duration
+	// Zone is the zone slots and day files are placed in: time.Local in
+	// beta 1.
+	Zone func() *time.Location
+	// Ticks are the scheduler's ticks until ctx ends, once a minute: a
+	// tick's channel, when not nil, is closed once the tick is done.
+	Ticks func(ctx context.Context) <-chan chan struct{}
+	// KeepAwake keeps the computer awake until the stop it answers is
+	// called, for why.
+	KeepAwake func(why string) (stop func())
+}
+
+// assistantParts are the assistant and its scheduler, wired to the chats.
+type assistantParts struct {
+	svc   *assistant.Service
+	sched *schedule.Service
+}
+
+// newAssistant builds the assistant on <dir>/assistant and its scheduler
+// beside it, and gives the chats the assistant's say over its chat's
+// rolls, which must come before any prompt. It reads only the
+// assistant's state; Start starts them.
+func newAssistant(dir string, l AssistantLeaves, chatSvc *chats.Service, publish func(model.Event)) (*assistantParts, error) {
+	home := filepath.Join(dir, "assistant")
+	svc, err := assistant.New(assistant.Deps{Dir: home, DataPath: dir, Chats: assistantChats{chatSvc}, Git: homeGit{},
+		Publish: publish, Now: l.Now, Zone: l.Zone})
+	if err != nil {
+		return nil, err
+	}
+	sched := schedule.New(schedule.Clock{Now: l.Now, Mono: l.Mono, Zone: l.Zone}, svc, chatSvc, svc, home, l.KeepAwake, publish)
+	svc.UseSlots(sched)
+	chatSvc.UseRolls(svc)
+	return &assistantParts{svc: svc, sched: sched}, nil
+}
+
+// start starts the assistant as the daemon starts: its chat shown in
+// the lists and a dream cut short by the last daemon's end committed,
+// when it is on, then the scheduler's ticks, which do nothing while it
+// is off (Turn on starts them then). The ticks end with ctx.
+func (a *assistantParts) start(ctx context.Context, ticks <-chan chan struct{}, now func() time.Time) {
+	a.svc.Start(ctx)
+	if a.svc.State().On {
+		if err := a.sched.Start(); err != nil {
+			slog.Warn("the assistant's schedules didn't start", "err", err)
+		}
+	}
+	go a.tick(ctx, ticks, now)
+}
+
+// tick runs each tick: the scheduler's step, then the assistant's own
+// (a roll while its chat is quiet). Both do nothing while it is off.
+func (a *assistantParts) tick(ctx context.Context, ticks <-chan chan struct{}, now func() time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case done := <-ticks:
+			a.sched.Step(ctx)
+			a.svc.Tick(ctx, now())
+			if done != nil {
+				close(done)
+			}
+		}
+	}
+}
+
+// close stops the scheduler, before the chats close: a running dream
+// stops, and the time is kept as its last tick.
+func (a *assistantParts) close() { a.sched.Close() }
+
+// closed ends the assistant once the chats closed: what their last
+// turns' ends left to write in the day files is written first.
+func (a *assistantParts) closed() { a.svc.Close() }
+
+// assistantChats are the chats as the assistant uses them: its chat
+// started in its home as the assistant's, and shown in the lists or
+// hidden.
+type assistantChats struct{ *chats.Service }
+
+// Start starts the assistant's chat on agent in folder, its home.
+func (c assistantChats) Start(ctx context.Context, agent, folder string) (string, error) {
+	return c.StartOn(ctx, agent, folder, chats.StartOptions{Assistant: true})
+}
+
+// Show shows the assistant's chat in every list while it is on.
+func (c assistantChats) Show(on bool) { c.ShowAssistant(on) }
+
+// homeGit is git for the assistant's home: its own store outside the
+// home (gitstore), with none of the user's git setup.
+type homeGit struct{}
+
+func (homeGit) Available(ctx context.Context) error { return gitstore.Available(ctx) }
+
+func (homeGit) Open(ctx context.Context, gitDir, tree string, exclude []string) (assistant.History, error) {
+	st, err := gitstore.Open(ctx, gitDir, tree, exclude)
+	if err != nil {
+		return nil, err // not a nil *Store in the interface
+	}
+	return st, nil
+}

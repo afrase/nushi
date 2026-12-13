@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/afrase/nushi/internal/daemon"
 	"github.com/afrase/nushi/internal/features/agents"
@@ -55,7 +56,17 @@ type Leaves struct {
 	// field the test sets, such as Trust, and nothing that reads this
 	// Mac's own agents.
 	Known []knownagents.Agent
+	// Clock is the assistant's clock; nil: one that stands at
+	// ClockStart, which Assistant puts here.
+	Clock *Clock
+	// KeepAwake keeps nothing awake and tells the test; nil: it does
+	// nothing.
+	KeepAwake func(why string) (stop func())
 }
+
+// ClockStart is where a Clock the test didn't give stands: a weekday
+// morning far from a change of daylight saving time.
+var ClockStart = time.Date(2026, 12, 14, 9, 0, 0, 0, time.Local) //nolint:gosmopolitan // the zone main's clock has
 
 var _ daemon.Leaves = (*Leaves)(nil)
 
@@ -148,6 +159,18 @@ func (l *Leaves) ServeDevices(devices http.Handler) func() {
 		srv.CloseClientConnections()
 		srv.Close()
 	}
+}
+
+// Assistant is Clock, and KeepAwake.
+func (l *Leaves) Assistant() daemon.AssistantLeaves {
+	if l.Clock == nil {
+		l.Clock = NewClock(ClockStart)
+	}
+	awake := l.KeepAwake
+	if awake == nil {
+		awake = func(string) func() { return func() {} }
+	}
+	return l.Clock.leaves(awake)
 }
 
 // keychain holds no token and keeps none.

@@ -6,6 +6,7 @@ package daemon
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"sync"
@@ -73,6 +74,8 @@ type Leaves interface { //nolint:interfacebloat // every part that reaches outsi
 	Push() http.RoundTripper
 	// ServeDevices serves the API for paired devices' channels until stop.
 	ServeDevices(devices http.Handler) (stop func())
+	// Assistant is the assistant's clock, its ticks and keep-awake.
+	Assistant() AssistantLeaves
 }
 
 // Processes are this computer's processes as the chats and the dev
@@ -98,8 +101,9 @@ type Daemon struct {
 	close      func()
 }
 
-// CloseChats ends the terminals and the dev servers, then the chats, then
-// usage, once. The terminals and the dev servers end first: a restart
+// CloseChats ends the terminals and the dev servers, then the
+// assistant's scheduler, then the chats, then the assistant (what their
+// last turns left for its day files) and usage, once. The terminals and the dev servers end first: a restart
 // found none running a moment ago, and ending them before the agents
 // (which take up to stopGrace) leaves none the time to start. A stop
 // for the update (the app's Restart now while it asks for the restart)
@@ -160,16 +164,33 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	serverTools.Use(srvSvc)
 	go hub.Follow(follow, srvSvc.Follow)
 	agentSvc.UseChats(chatSvc)
+	// The assistant (ADR 0168), before any prompt: the chats ask it
+	// whether its chat rolls first. One whose state can't be read is
+	// left out, and its calls answer Unimplemented: the chats go on.
+	al := l.Assistant()
+	asst, err := newAssistant(dir, al, chatSvc, hub.Publish)
+	if err != nil {
+		slog.Error("the assistant isn't served", "err", err)
+	}
 	// The API, on the socket for the app (with the token) and on each
 	// paired device's channel (ADR 0034).
 	l.Debug(set.DebugLog())
 	updateSvc := l.Updates(set, hub.Publish, agentSvc.Environ)
 	set.OnChange(settingsChanged(l.Debug, updateSvc))
 	go set.Run(follow)
-	restarts := restart.New(chatSvc, restart.Together{termSvc, srvSvc, updateSvc})
+	runners := restart.Together{termSvc, srvSvc, updateSvc}
+	if asst != nil {
+		runners = append(runners, asst.sched) // a dream holds the restart
+	}
+	restarts := restart.New(chatSvc, runners)
 	sv := api.Services{Settings: set, SettingsFile: set, ChatFiles: st, Chats: chatSvc, Agents: agentSvc, MCP: newMCP(known, agentSvc, chatSvc.MCPChanged),
 		Skills: newSkills(known), Terms: termSvc, Trust: trustSvc, Hub: hub, Memory: memory.New(chatSvc), Restart: restarts,
 		Jira: jiraSvc, Remote: remoteSvc, Servers: srvSvc}
+	if asst != nil {
+		sv.Assistant, sv.Schedules = asst.svc, asst.sched
+		go hub.Follow(follow, asst.svc.Follow)
+		go hub.Follow(follow, asst.sched.Follow)
+	}
 	sv.GitHub = l.GitHub(st)
 	chatSvc.UseGitHub(sv.GitHub)
 	sv.Updates = updateSvc
@@ -179,6 +200,9 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		return nil, err
 	}
 	chatSvc.Run() // once the chats have all that is set after New
+	if asst != nil {
+		asst.start(follow, al.Ticks(follow), al.Now)
+	}
 	go hub.Follow(follow, remoteSvc.Follow)
 	socket, devices := api.Handlers(sv, toolSvc, token)
 	stopDevices := l.ServeDevices(devices)
@@ -191,7 +215,13 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		}
 		termSvc.CloseAll()
 		srvSvc.CloseAll()
+		if asst != nil {
+			asst.close() // no run starts as the chats close
+		}
 		chatSvc.Close()
+		if asst != nil {
+			asst.closed() // the last turns' ends written
+		}
 		closeUsage()
 	})
 	return &Daemon{Chats: chatSvc, Restart: restarts, Tools: toolSvc, Hub: hub, Settings: set, Socket: socket, closeChats: closeChats,

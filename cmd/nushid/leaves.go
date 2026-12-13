@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/afrase/nushi/internal/api"
 	"github.com/afrase/nushi/internal/daemon"
@@ -93,4 +95,42 @@ func (l *leaves) ServeDevices(devices http.Handler) func() {
 	// Serve returns once srv.Close closes channels.
 	go func() { _ = srv.Serve(l.channels) }()
 	return func() { _ = srv.Close() }
+}
+
+// Assistant is the system's clock in its local zone, a tick a minute and
+// the keep-awake remote access uses. In beta 1 the zone is the one the
+// daemon started in, and Linux's keep-awake still gives remote access as
+// its reason (ADR 0168).
+func (l *leaves) Assistant() daemon.AssistantLeaves {
+	start := time.Now() // keeps its monotonic reading: Mono stops while a Mac sleeps
+	return daemon.AssistantLeaves{
+		Now:       time.Now,
+		Mono:      func() time.Duration { return time.Since(start) },
+		Zone:      func() *time.Location { return time.Local }, //nolint:gosmopolitan // the Mac's own zone, as the app shows a time
+		Ticks:     everyMinute,
+		KeepAwake: func(string) func() { return keepAwake() },
+	}
+}
+
+// everyMinute ticks once a minute until ctx ends; ticks a slow one held
+// up never pile up (a Ticker keeps one).
+func everyMinute(ctx context.Context) <-chan chan struct{} {
+	ticks := make(chan chan struct{})
+	go func() {
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				select {
+				case ticks <- nil:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+	}()
+	return ticks
 }
