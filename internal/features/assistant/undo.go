@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/afrase/nushi/internal/atomicfile"
 	"github.com/afrase/nushi/internal/model"
@@ -23,9 +25,8 @@ import (
 
 // The refusals, in words the app shows.
 var (
-	errNotNewest = errors.New("Only the newest dream still in place can be undone.")     //nolint:revive // shown as it is
-	errDreamRuns = errors.New("The dream is running.")                                   //nolint:revive // shown as it is
-	errUndoClash = errors.New("Memory changed since this dream, so nothing was undone.") //nolint:revive // shown as it is
+	errNotNewest = errors.New("Only the newest dream still in place can be undone.") //nolint:revive // shown as it is
+	errDreamRuns = errors.New("The dream is running.")                               //nolint:revive // shown as it is
 )
 
 // undoing holds a dream run and an Undo apart: a dream run holds mu for
@@ -46,6 +47,8 @@ type undoing struct {
 // changed since where a line merge allows. Every file clean: written,
 // committed "Undo dream", the run's offsets moved back so the next dream
 // takes its days again, its records marked undone, and a roll marked.
+// A clash changes nothing in place and keeps the files from before the
+// run aside (keepAsideLocked).
 func (s *Service) Undo(ctx context.Context, run string) (model.Dream, error) {
 	if err := s.undoable(ctx, run); err != nil {
 		return model.Dream{}, err
@@ -151,7 +154,7 @@ func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) 
 		}
 	}
 	if clash {
-		return model.Dream{}, errUndoClash
+		return s.keepAsideLocked(ctx, h, run, recs, files)
 	}
 	hash, _, err := h.Commit(ctx, "Undo dream")
 	if err != nil {
@@ -338,4 +341,40 @@ func (s *Service) markRunLocked(run string, fn func(*dreamRecord)) ([]dreamRecor
 		return nil, fmt.Errorf("writing the dreams: %w", err)
 	}
 	return mine, nil
+}
+
+// restoredDir is the home's folder for the files from before a dream
+// run that an Undo couldn't put in place.
+const restoredDir = "restored"
+
+// restoredFor is the folder of run's files kept aside,
+// "restored/<the run's date>", its start's date in the service's zone.
+func (s *Service) restoredFor(recs []dreamRecord) string {
+	return restoredDir + "/" + recs[0].Started.In(s.zone()).Format(time.DateOnly)
+}
+
+// keepAsideLocked is an Undo that clashed: nothing in place changes;
+// each file as it was before the run goes to restored/<date>/, over an
+// earlier attempt's, committed "Undo dream, kept aside", and the run's
+// records name the folder. Its offsets and the roll stay as they are.
+// Under the home lock.
+func (s *Service) keepAsideLocked(ctx context.Context, h History, run string, recs []dreamRecord, files []*fileUndo) (model.Dream, error) {
+	dir := s.restoredFor(recs)
+	for _, f := range files {
+		if !f.hasTheirs {
+			continue // the run made it: nothing was there before
+		}
+		if err := s.writeHomeLocked(path.Join(dir, f.path), f.theirs); err != nil {
+			return model.Dream{}, fmt.Errorf("keeping %s aside: %w", f.path, err)
+		}
+	}
+	if _, _, err := h.Commit(ctx, "Undo dream, kept aside"); err != nil {
+		return model.Dream{}, fmt.Errorf("committing the files kept aside: %w", err)
+	}
+	recs, err := s.markRunLocked(run, func(rec *dreamRecord) { rec.Restored = dir })
+	if err != nil {
+		return model.Dream{}, err
+	}
+	slog.Info("dream undo clashed; its files were kept aside", "run", run, "folder", dir)
+	return s.dreamOfLocked(ctx, recs)
 }

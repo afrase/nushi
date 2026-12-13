@@ -103,7 +103,7 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 
 - **What it does**: each file the dream changed outside `chat/` goes back to how it was before the dream, keeping what you or the assistant changed since where the lines don't meet (a line merge, as `git merge-file`). A file the dream added is removed. It's committed as "Undo dream", the dream's days are dreamed again next time, and the chat rolls, so its next session reads the memory as it is now.
 - **It waits** for a running turn to end, with a spinner on the button, and is refused while the dream runs ("The dream is running.") or for a dream that isn't the newest still in place ("Only the newest dream still in place can be undone.").
-- **A clash**: when a file changed since in the same lines, nothing is undone, and the answer says so.
+- **A clash**: when a file changed since in the same lines, or changes while Undo writes, nothing in place changes. The files from before the dream go to `restored/<the dream's date>/` instead, committed as "Undo dream, kept aside", and the dream stays in place; pressing again writes the same files. Copy back what you want from there, or ask the assistant to.
 - **`chat/` is left alone**: Nushi keeps writing turns to the day files while the dream runs, and the dream's commit holds them, so an undo would take them out.
 - An undo can itself be undone by asking the assistant, or by the next dream; every version stays in the history.
 

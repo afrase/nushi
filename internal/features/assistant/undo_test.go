@@ -187,6 +187,90 @@ func TestUndoMergesAroundALaterLine(t *testing.T) {
 	}
 }
 
+// An Undo that clashes changes nothing in place: the files from before
+// the run go to restored/<its date>/, the run names that folder, its
+// offsets and the roll stay, and it is still the next to undo; a second
+// press writes the same files again.
+func TestUndoClashKeepsFilesAside(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	run := u.dream(t, func() {
+		putHome(t, u.rig, memoryFile, "# Memory\n\n- Mika likes rye bread.\n- Ben calls on Fridays.\n")
+		putHome(t, u.rig, "memory/mill.md", "# The mill\n")
+	})
+	edited := "# Memory\n\n- Mika likes rye bread, not white.\n- Ben calls on Fridays.\n"
+	putHome(t, u.rig, memoryFile, edited)
+	took := u.s.current().Dreamed
+	for press := range 2 {
+		d := u.undo(t, run)
+		if d.Restored != "restored/2026-12-14" || !d.Undone.IsZero() {
+			t.Errorf("press %d: answer %+v", press, d)
+		}
+		if got := read(t, u.rig, memoryFile); got != edited {
+			t.Errorf("press %d: MEMORY.md changed:\n%s", press, got)
+		}
+		if got := read(t, u.rig, "restored/2026-12-14/MEMORY.md"); got != memoryBefore {
+			t.Errorf("press %d: restored MEMORY.md:\n%s", press, got)
+		}
+		if _, err := os.Stat(filepath.Join(u.dir, homeDir, "restored", "2026-12-14", "memory")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("press %d: a file the run added was kept aside: %v", press, err)
+		}
+		if read(t, u.rig, "memory/mill.md") != "# The mill\n" {
+			t.Errorf("press %d: memory/mill.md changed", press)
+		}
+	}
+	st := u.s.current()
+	if st.Dreamed["chat/2026-12-13.md"] != took["chat/2026-12-13.md"] || st.RollPending != "" || u.next(t) != run {
+		t.Errorf("offsets %v (were %v), roll %q, next %q", st.Dreamed, took, st.RollPending, u.next(t))
+	}
+	if recs := readDreamsOf(t, u.rig); recs[0].Restored != "restored/2026-12-14" || !recs[0].Undone.IsZero() {
+		t.Errorf("record %+v", recs[0])
+	}
+}
+
+// editingStore is the store, but its merge runs edit once it merged:
+// a file written between an Undo's plan and its writes.
+type editingStore struct {
+	History
+	edit func()
+}
+
+func (e editingStore) MergeFile(ctx context.Context, ours, base, theirs []byte) ([]byte, bool, error) {
+	merged, clean, err := e.History.MergeFile(ctx, ours, base, theirs)
+	e.edit()
+	return merged, clean, err
+}
+
+// A file that changes between the Undo's plan and its write makes it a
+// clash, and a file it wrote already is put back as it was.
+func TestUndoFileChangedBeforeTheWrite(t *testing.T) {
+	u := newUndoRig(t)
+	putHome(t, u.rig, todoFile, "# To do\n\n- Call Ben.\n- Book the mill.\n\n## Done\n")
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	run := u.dream(t, func() {
+		putHome(t, u.rig, memoryFile, memoryBefore+"- Mika likes rye bread.\n")
+		putHome(t, u.rig, todoFile, "# To do\n\n- Call Ben today.\n- Book the mill.\n\n## Done\n")
+	})
+	memoryAfter := read(t, u.rig, memoryFile)
+	todoNow := read(t, u.rig, todoFile) + "- Ask Cai about flour.\n" // a merge, so the plan merges
+	putHome(t, u.rig, todoFile, todoNow)
+	todoLater := "# To do\n\n- Ask Cai about flour.\n"
+	h := storeOf(t, u.rig)
+	u.s.homeMu.Lock()
+	u.s.history = editingStore{History: h, edit: func() { putHome(t, u.rig, todoFile, todoLater) }}
+	u.s.homeMu.Unlock()
+	d := u.undo(t, run)
+	if d.Restored == "" || !d.Undone.IsZero() {
+		t.Errorf("answer %+v", d)
+	}
+	if got := read(t, u.rig, todoFile); got != todoLater {
+		t.Errorf("TODO.md:\n%s", got)
+	}
+	if got := read(t, u.rig, memoryFile); got != memoryAfter {
+		t.Errorf("MEMORY.md wasn't put back as the undo found it:\n%s", got)
+	}
+}
+
 // An Undo pressed while a turn runs waits for its end, then goes on.
 func TestUndoWaitsForTheTurn(t *testing.T) {
 	u := newUndoRig(t)
