@@ -34,20 +34,25 @@ func (s *Service) List() ([]model.Schedule, error) {
 	defer s.mu.Unlock()
 	out := make([]model.Schedule, 0, len(s.files))
 	for _, file := range slices.Sorted(maps.Keys(s.files)) {
-		e := s.files[file]
-		sc := model.Schedule{File: file, Name: nameOf(file, e), Dream: file == dreamFile, Added: s.state.Schedules[file].Added}
-		if e.err != nil {
-			sc.Problem = problem(file, e.err)
-		} else {
-			sc.When, sc.Words, sc.On, sc.Late = e.file.WhenText, e.file.When.Words(), e.file.On, e.file.Late
-			if sc.On {
-				sc.Next, sc.NextEnd, _ = e.file.When.Next(file, now, loc)
-			}
-		}
-		sc.Last, sc.Running = s.lastLocked(file)
-		out = append(out, sc)
+		out = append(out, s.rowLocked(file, now, loc))
 	}
 	return out, nil
+}
+
+// rowLocked is file's row as the app shows it, from the last read.
+func (s *Service) rowLocked(file string, now time.Time, loc *time.Location) model.Schedule {
+	e := s.files[file]
+	sc := model.Schedule{File: file, Name: nameOf(file, e), Dream: file == dreamFile, Added: s.state.Schedules[file].Added}
+	if e.err != nil {
+		sc.Problem = problem(file, e.err)
+	} else {
+		sc.When, sc.Words, sc.On, sc.Late = e.file.WhenText, e.file.When.Words(), e.file.On, e.file.Late
+		if sc.On {
+			sc.Next, sc.NextEnd, _ = e.file.When.Next(file, now, loc)
+		}
+	}
+	sc.Last, sc.Running = s.lastLocked(file)
+	return sc
 }
 
 // lastLocked is file's newest run that ended and its run going now, as
@@ -101,6 +106,15 @@ func (s *Service) SetOn(ctx context.Context, file string, on bool) error {
 	if err := s.home.Write(file, f.Bytes()); err != nil {
 		return fmt.Errorf("write schedules/%s: %w", file, err)
 	}
+	s.readBack(ctx, file)
+	return nil
+}
+
+// readBack reads schedules/ after the app wrote or removed file, as a
+// tick would: the change is committed and sets notBefore as any edit's.
+// It earns no notice, since it was the user's own; what else changed
+// keeps the notices a tick would give it.
+func (s *Service) readBack(ctx context.Context, file string) {
 	var others []change
 	for _, c := range s.read(ctx, s.now()) {
 		if c.file != file {
@@ -108,7 +122,6 @@ func (s *Service) SetOn(ctx context.Context, file string, on bool) error {
 		}
 	}
 	s.keepNotices(others)
-	return nil
 }
 
 // RunNow runs a schedule at once, whatever its slots and its on line:

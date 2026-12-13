@@ -49,7 +49,7 @@ A schedule is a prompt the assistant runs on its own at set times: every weekday
 
 1. Open the **Assistant** place and click **Schedules**.
 2. Each row shows the schedule's name, **When** it runs in words, its **Last run**, its **Next run**, an **On** switch and **Run now**.
-3. Click a row to open its file in the Files pane, where you can edit it.
+3. Click a row to open its sheet on the right.
 
 - **On** turns a schedule off or on. Turning one on never runs a time that already passed today.
 - **Run now** runs it at once. While a run goes, the button stays where it is, held down with a spinner on it, and **Last run** says **Running 4 min** (the dream's **Dreaming 4 min**, in Today's **Coming up** too), or **Waiting for you** when it needs an answer in the chat.
@@ -60,7 +60,16 @@ A schedule is a prompt the assistant runs on its own at set times: every weekday
 
 On **Today**, the **Coming up** card in the column lists each schedule's next run ("Tonight 03:00", "Tue 08:00 to 10:00", "Off"). A missed run comes first, with why and **Run now**.
 
-To change a schedule, ask the assistant, or edit its file.
+To change a schedule, ask the assistant, edit its file, or use its sheet:
+
+1. Click its row on **Schedules**.
+2. Change **When** (its reading in words shows under it, or why it doesn't read), the **On** switch, **Run late if missed** or the **Task**.
+3. Click **Save**. Only a when that reads is saved.
+
+- **Delete** removes a schedule's file after you confirm; the home's history keeps it. The dream has no **Delete**: turn it off instead.
+- **Stop** stops the run going now, or the dream. A run still waiting behind another turn can't be stopped yet: it starts after that turn.
+- **Open in Files** opens the file itself.
+- A change saved in the sheet gets no notice in the chat, and a time already past today doesn't run because of it.
 
 ## The dream
 
