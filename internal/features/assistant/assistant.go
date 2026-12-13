@@ -77,6 +77,12 @@ type watch struct {
 	now                bool
 	busy, asleep, side bool
 	lastEnd            time.Time
+	// failed counts the turns in a row that ended TurnFailed on session,
+	// the agent session the chat's record last showed: the second marks
+	// a roll (a failed turn that ran no tool was rolled and sent again
+	// already), and a new session, a roll's, starts the count again.
+	failed  int
+	session string
 	// idle is closed once busy is false: idleNow's answer. A closed one
 	// while no turn runs.
 	idle chan struct{}
@@ -320,7 +326,9 @@ func (s *Service) turnOff(ctx context.Context) error {
 }
 
 // Follow sees every event (the hub's subscriber): what it says of the
-// assistant's chat.
+// assistant's chat. A turn's end is written to chat/ and runs the home's
+// checks on the worker; the second turn in a row that failed marks a
+// roll there too.
 func (s *Service) Follow(e model.Event) {
 	if e.ChatID == "" || e.ChatID != s.current().Chat {
 		return
@@ -330,14 +338,30 @@ func (s *Service) Follow(e model.Event) {
 		s.saw(e.Status)
 		if e.Status.Ended != model.NotEnded {
 			st, ended := *e.Status, s.now()
-			s.see(func(w *watch) { w.lastEnd = ended })
+			var failedTwice bool
+			s.see(func(w *watch) {
+				w.lastEnd = ended
+				if st.Ended == model.TurnFailed {
+					w.failed++
+				} else {
+					w.failed = 0
+				}
+				failedTwice = w.failed >= 2
+			})
 			s.work.add(func() {
+				if failedTwice {
+					s.MarkRoll(rollFailed)
+				}
 				s.writeTurn(e.ChatID, st, ended)
 				s.Check(context.Background()) // the worker's job outlives any caller's context
 			})
 		}
 	case e.Usage != nil:
 		s.sawUsage(*e.Usage)
+	case e.Record != nil:
+		if sid := e.Record.SessionID; sid != s.watch.Load().session {
+			s.see(func(w *watch) { w.session, w.failed = sid, 0 })
+		}
 	}
 }
 

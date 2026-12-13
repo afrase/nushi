@@ -40,6 +40,7 @@ The assistant's chat is an ordinary chat in its home, never archived, moved, for
 
 - **No seams.** There is no context meter and no Compact. Nushi swaps a fresh agent session in under the chat (a roll) instead, and shows nothing of it: no "Compacted here", no "history differs", no compaction item, no line where a session starts.
 - **A roll** is marked pending when `SOUL.md` changes, when the session's context passes half its window, or when a dream changed the home. It happens once the chat has been quiet for 10 minutes since its last turn, or before the next message when the chat is asleep or that quiet. The new session reads the past from the home's `AGENTS.md`, rebuilt for it. The old session stays under the chat as an earlier one.
+- **Two failed turns in a row** (the agent's error ended both) move the chat to a fresh session at once, with no quiet wait, before the next message. Nothing is sent again: a turn that ran tools may have done part of its work.
 - **Day lines**: a line across the chat marks where each day starts.
 - **A scheduled run** shows a clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words.
 - **The transcript copy is always kept**, whatever Settings › Chat history's Keep transcripts says, and no clear removes it. So after Nushi restarts the chat stays asleep until it's used, as any chat with a copy does, and shows its whole history from the copy.
