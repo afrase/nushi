@@ -3,6 +3,7 @@ package schedule
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -90,5 +91,32 @@ func TestATurnsEndWhileOffReadsNothing(t *testing.T) {
 	}
 	if got := r.home.committed(); len(got) != 0 {
 		t.Fatalf("commits = %q while off", got)
+	}
+}
+
+// Turn on takes schedules/ as it finds it: the starter dream.md is no
+// change, so the first turn's end, before any tick, adds no notice and
+// commits nothing.
+func TestTurnOnTakesTheStarterFilesAsTheyAre(t *testing.T) {
+	r := newRig(t, at(7, 0))
+	r.home.put("dream.md", schedule("Dream", "daily 03:00", "Dream."))
+	testcheck.NoErr(t, r.s.TurnedOn())
+	r.working()
+	r.clock.pass(30 * time.Second)
+	r.done()
+	if got := r.chat.noticed(); len(got) != 0 {
+		t.Fatalf("notices = %q for a starter file", got)
+	}
+	if got := r.home.committed(); len(got) != 0 {
+		t.Fatalf("commits = %q for a starter file", got)
+	}
+	st := r.slots().Schedules["dream.md"]
+	if !st.Added.Equal(at(7, 0)) || !st.NotBefore.Equal(at(7, 0)) || st.Sum == "" {
+		t.Fatalf("slot = %+v, want added and notBefore at Turn on", st)
+	}
+	r.home.put("dream.md", schedule("Dream", "daily 04:00", "Dream."))
+	r.tick()
+	if got := r.home.committed(); !slices.Equal(got, []string{"Schedules changed"}) {
+		t.Fatalf("commits = %q after an edit", got)
 	}
 }

@@ -185,9 +185,10 @@ func TestTicksRunOnlyWhileOn(t *testing.T) {
 		t.Fatalf("a tick after Turn off read the folder: %q", got)
 	}
 	testcheck.NoErr(t, r.s.TurnedOn())
+	r.home.put("morning.md", schedule("Morning prep", "daily 08:00", "Look over the day."))
 	r.tick()
 	if got := r.home.committed(); len(got) != 1 {
-		t.Fatalf("commits = %q after Turn on, want one", got)
+		t.Fatalf("commits = %q for an edit after Turn on, want one", got)
 	}
 }
 

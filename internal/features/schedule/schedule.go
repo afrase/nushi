@@ -176,6 +176,13 @@ func (s *Service) turnOn(fresh bool) error {
 	if err := s.load(); err != nil {
 		return err
 	}
+	var found map[string][]byte
+	if fresh {
+		var err error
+		if found, err = s.home.Schedules(); err != nil {
+			slog.Warn("schedules not read at Turn on", "err", err) // the first read takes them as new
+		}
+	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -190,6 +197,9 @@ func (s *Service) turnOn(fresh bool) error {
 		for file, st := range s.state.Schedules {
 			st.NotBefore = now
 			s.state.Schedules[file] = st
+		}
+		if found != nil {
+			s.baselineLocked(found, now)
 		}
 	}
 	s.mu.Unlock()

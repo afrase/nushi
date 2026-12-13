@@ -34,11 +34,7 @@ func (s *Service) read(ctx context.Context, now time.Time) []change {
 		slog.Warn("schedules not read", "err", err)
 		return nil
 	}
-	files := make(map[string]entry, len(data))
-	for file, b := range data {
-		f, err := schedulefile.Parse(b)
-		files[file] = entry{file: f, err: err}
-	}
+	files := parseAll(data)
 	var changes []change
 	s.mu.Lock()
 	for _, file := range slices.Sorted(maps.Keys(data)) {
@@ -73,6 +69,37 @@ func (s *Service) read(ctx context.Context, now time.Time) []change {
 	s.persist()
 	s.publish(model.Event{SchedulesChanged: true})
 	return changes
+}
+
+// baselineLocked takes schedules/ as Turn on finds it as the last read,
+// with no commit and no notice: the starter dream.md, or what changed
+// while the assistant was off, is no change of a turn's (the Start
+// commit holds it). Every slot before now stays unrun.
+func (s *Service) baselineLocked(data map[string][]byte, now time.Time) {
+	for file := range s.state.Schedules {
+		if _, ok := data[file]; !ok {
+			delete(s.state.Schedules, file)
+		}
+	}
+	for file, b := range data {
+		st, known := s.state.Schedules[file]
+		if !known {
+			st.Added = now
+		}
+		st.Sum, st.NotBefore = hash(b), now
+		s.state.Schedules[file] = st
+	}
+	s.files = parseAll(data)
+}
+
+// parseAll parses each file of schedules/.
+func parseAll(data map[string][]byte) map[string]entry {
+	files := make(map[string]entry, len(data))
+	for file, b := range data {
+		f, err := schedulefile.Parse(b)
+		files[file] = entry{file: f, err: err}
+	}
+	return files
 }
 
 // nameOf is a schedule's name for a notice: the one its file gives, or
