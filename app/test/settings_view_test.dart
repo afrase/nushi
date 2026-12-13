@@ -339,6 +339,7 @@ void main() {
         'Skills',
         'Chat history',
         'Usage',
+        'Assistant',
         'Connections',
         'GitHub',
         'Jira',

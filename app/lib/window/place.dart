@@ -9,6 +9,7 @@ enum SettingsSection {
   shortcuts('Keyboard shortcuts'),
   history('Chat history'),
   usage('Usage'),
+  assistant('Assistant'),
   remote('Remote access'),
   agents('Agents'),
   mcp('MCP servers'),
@@ -79,4 +80,23 @@ final class JiraPlace extends Place {
 /// The GitHub view (⌘G).
 final class GitHubPlace extends Place {
   const new();
+}
+
+/// The assistant's pages (ADR 0168), as its header's tabs list them.
+enum AssistantPage { today, schedules }
+
+/// The assistant's place (ADR 0168): its one chat's own view, on [page].
+/// Two on different pages differ, so Back goes between them and a
+/// relaunch comes back on the page.
+final class AssistantPlace extends Place {
+  const new(this.page);
+
+  final AssistantPage page;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AssistantPlace && other.page == page;
+
+  @override
+  int get hashCode => Object.hash(AssistantPlace, page);
 }

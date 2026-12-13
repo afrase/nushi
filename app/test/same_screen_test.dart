@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/mcp/mcp.dart';
+import 'package:nushi/assistant/assistant_area.dart';
 import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/changes/diff_places.dart';
 import 'package:nushi/chats/chat.dart';
@@ -25,6 +26,7 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/tasks/workflow_pane.dart';
 import 'package:sumi/sumi.dart';
 
+import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'github_fixture.dart' show item, pull, pullCommits, ref;
 import 'harness.dart';
@@ -81,69 +83,46 @@ String? _folder;
 late FakeDaemon _faked;
 
 /// The daemon: chat c in a git folder with two commits, GitHub's pull
-/// request 1 (the chat's too) and issue 2, Jira's issues, and
-/// [_related].
-FakeDaemon _fake() =>
-    FakeDaemon([
-        chat(
-            'c',
-            'claude',
-            'Prune the roses',
-            folder: _folder ?? '/Users/me/nushi',
-          )
-          ..pull = _link
-          ..pulls.add(_link),
-      ])
-      ..chatItems['c'] = [
-        userSays('u', 'Plan the beds'),
-        Item(
-          id: 'w',
-          kind: ItemKind.ITEM_KIND_TOOL_CALL,
-          title: 'Workflow',
-          status: 'completed',
-          workflow: Workflow(name: 'beds', state: 'done'),
-        ),
-      ]
-      ..streams = _watchFiles
-      ..answer = (input) => switch (input) {
-        GetRelatedWorktreesRequest() => GetRelatedWorktreesResponse(
-          worktrees: _related,
-        ),
-        GetRelatedWorktreeStatsRequest(:final paths) =>
-          GetRelatedWorktreeStatsResponse(
-            stats: [
-              for (final p in paths)
-                RelatedWorktreeStats(path: p, files: 1, added: 1, removed: 1),
-            ],
-          ),
-        GetDiffRequest(:final folder) when folder.contains('/worktrees/') =>
-          GetDiffResponse(
-            files: [
-              FileChange(
-                path: 'hedge.txt',
-                oldText: _long.replaceAll('0', 'o'),
-                newText: _long,
-                added: 1,
-                removed: 1,
-              ),
-            ],
-          ),
-        GetFolderStatusRequest() => GetFolderStatusResponse(
-          git: true,
-          branch: 'feature',
-          defaultBase: 'main',
-        ),
-        ListCommitsRequest() => ListCommitsResponse(
-          commits: [
-            for (final n in ['two', 'one'])
-              Commit(hash: n, short: n, subject: 'Commit $n'),
+/// request 1 (the chat's too) and issue 2, Jira's issues, [_related],
+/// and the assistant on.
+FakeDaemon _fake() => withAssistant(
+  FakeDaemon([
+      chat(
+          'c',
+          'claude',
+          'Prune the roses',
+          folder: _folder ?? '/Users/me/nushi',
+        )
+        ..pull = _link
+        ..pulls.add(_link),
+    ])
+    ..chatItems['c'] = [
+      userSays('u', 'Plan the beds'),
+      Item(
+        id: 'w',
+        kind: ItemKind.ITEM_KIND_TOOL_CALL,
+        title: 'Workflow',
+        status: 'completed',
+        workflow: Workflow(name: 'beds', state: 'done'),
+      ),
+    ]
+    ..streams = _watchFiles
+    ..answer = (input) => switch (input) {
+      GetRelatedWorktreesRequest() => GetRelatedWorktreesResponse(
+        worktrees: _related,
+      ),
+      GetRelatedWorktreeStatsRequest(:final paths) =>
+        GetRelatedWorktreeStatsResponse(
+          stats: [
+            for (final p in paths)
+              RelatedWorktreeStats(path: p, files: 1, added: 1, removed: 1),
           ],
         ),
-        GetDiffRequest(:final commit) when commit == 'one' => GetDiffResponse(
+      GetDiffRequest(:final folder) when folder.contains('/worktrees/') =>
+        GetDiffResponse(
           files: [
-            FileChange(path: 'mulch.txt', newText: 'mulch\n', added: 1),
             FileChange(
-              path: 'beds.txt',
+              path: 'hedge.txt',
               oldText: _long.replaceAll('0', 'o'),
               newText: _long,
               added: 1,
@@ -151,56 +130,78 @@ FakeDaemon _fake() =>
             ),
           ],
         ),
-        GetDiffRequest(:final commit) when commit == 'two' => GetDiffResponse(
-          files: [FileChange(path: 'two.txt', newText: 'two\n', added: 1)],
-        ),
-        GetWorkflowRequest() => GetWorkflowResponse(
-          agents: [
-            WorkflowAgent(id: 'w1', label: 'Weeder', state: 'done'),
-            WorkflowAgent(id: 'w2', label: 'Waterer', state: 'done'),
-          ],
-        ),
-        GetWorkflowAgentRequest() => GetWorkflowAgentResponse(),
-        FindChatPullRequest() => FindChatPullResponse(
-          host: 'github.com',
-          repo: pull().item.ref.repo,
-          branch: pull().head,
-          pull: _link,
-        ),
-        ListGitHubHostsRequest() => ListGitHubHostsResponse(
-          hosts: [
-            GitHubHost(host: 'github.com', login: 'afrase', source: 'gh'),
-          ],
-        ),
-        ListGitHubInboxRequest() => ListGitHubInboxResponse(
-          mine: [for (var n = 1; n <= _more; n++) item(100 + n, 'Bed $n')],
-          mineTotal: _more,
-        ),
-        GetGitHubPullRequest() => GetGitHubPullResponse(pull: pull()),
-        GetGitHubCommitsRequest() => pullCommits(),
-        GetGitHubViewedRequest() => GetGitHubViewedResponse(viewed: _viewed),
-        GetGitHubFilesRequest() => GetGitHubFilesResponse(
-          files: [
-            FileChange(path: 'sub.go', newText: 'package add\n', added: 1),
-            FileChange(path: 'FAIL', newText: _long, added: 400),
-          ],
-        ),
-        ListJiraSitesRequest() => ListJiraSitesResponse(sites: [testSite]),
-        ListJiraIssuesRequest() => ListJiraIssuesResponse(
-          issues: [
-            issue('ACME-12', 'Log in with a passkey', 'In Progress', 'new'),
-            issue('ACME-9', 'The sidebar flickers', 'To Do', 'new'),
-            for (var n = 1; n <= _more; n++)
-              issue('ACME-${100 + n}', 'Weed bed $n', 'To Do', 'new'),
-          ],
-        ),
-        GetJiraIssueRequest(:final key) => GetJiraIssueResponse(
-          issue: issue(key, 'The sidebar flickers', 'To Do', 'new'),
-        ),
-        FindChatFilesRequest(:final paths) when _files.isNotEmpty =>
-          FindChatFilesResponse(found: paths),
-        _ => null,
-      };
+      GetFolderStatusRequest() => GetFolderStatusResponse(
+        git: true,
+        branch: 'feature',
+        defaultBase: 'main',
+      ),
+      ListCommitsRequest() => ListCommitsResponse(
+        commits: [
+          for (final n in ['two', 'one'])
+            Commit(hash: n, short: n, subject: 'Commit $n'),
+        ],
+      ),
+      GetDiffRequest(:final commit) when commit == 'one' => GetDiffResponse(
+        files: [
+          FileChange(path: 'mulch.txt', newText: 'mulch\n', added: 1),
+          FileChange(
+            path: 'beds.txt',
+            oldText: _long.replaceAll('0', 'o'),
+            newText: _long,
+            added: 1,
+            removed: 1,
+          ),
+        ],
+      ),
+      GetDiffRequest(:final commit) when commit == 'two' => GetDiffResponse(
+        files: [FileChange(path: 'two.txt', newText: 'two\n', added: 1)],
+      ),
+      GetWorkflowRequest() => GetWorkflowResponse(
+        agents: [
+          WorkflowAgent(id: 'w1', label: 'Weeder', state: 'done'),
+          WorkflowAgent(id: 'w2', label: 'Waterer', state: 'done'),
+        ],
+      ),
+      GetWorkflowAgentRequest() => GetWorkflowAgentResponse(),
+      FindChatPullRequest() => FindChatPullResponse(
+        host: 'github.com',
+        repo: pull().item.ref.repo,
+        branch: pull().head,
+        pull: _link,
+      ),
+      ListGitHubHostsRequest() => ListGitHubHostsResponse(
+        hosts: [GitHubHost(host: 'github.com', login: 'afrase', source: 'gh')],
+      ),
+      ListGitHubInboxRequest() => ListGitHubInboxResponse(
+        mine: [for (var n = 1; n <= _more; n++) item(100 + n, 'Bed $n')],
+        mineTotal: _more,
+      ),
+      GetGitHubPullRequest() => GetGitHubPullResponse(pull: pull()),
+      GetGitHubCommitsRequest() => pullCommits(),
+      GetGitHubViewedRequest() => GetGitHubViewedResponse(viewed: _viewed),
+      GetGitHubFilesRequest() => GetGitHubFilesResponse(
+        files: [
+          FileChange(path: 'sub.go', newText: 'package add\n', added: 1),
+          FileChange(path: 'FAIL', newText: _long, added: 400),
+        ],
+      ),
+      ListJiraSitesRequest() => ListJiraSitesResponse(sites: [testSite]),
+      ListJiraIssuesRequest() => ListJiraIssuesResponse(
+        issues: [
+          issue('ACME-12', 'Log in with a passkey', 'In Progress', 'new'),
+          issue('ACME-9', 'The sidebar flickers', 'To Do', 'new'),
+          for (var n = 1; n <= _more; n++)
+            issue('ACME-${100 + n}', 'Weed bed $n', 'To Do', 'new'),
+        ],
+      ),
+      GetJiraIssueRequest(:final key) => GetJiraIssueResponse(
+        issue: issue(key, 'The sidebar flickers', 'To Do', 'new'),
+      ),
+      FindChatFilesRequest(:final paths) when _files.isNotEmpty =>
+        FindChatFilesResponse(found: paths),
+      _ => null,
+    },
+);
 
 /// Chat c's file of [_files] a Files pane tab watches; closed after the
 /// test.
@@ -354,6 +355,22 @@ Future<void> Function(WidgetTester) _place(Place place) => switch (place) {
     expect(_diffScroll(tester).pixels, closeTo(at, 1));
     await closeView(tester, d);
   },
+  // The page, and the chat picked behind it.
+  AssistantPlace(:final page) => (tester) async {
+    var d = await _launch(tester);
+    d
+      ..select('c')
+      ..go(AssistantPlace(page));
+    await tester.pumpAndSettle();
+    expect(find.byType(AssistantArea), findsOne);
+    d = await _relaunch(tester, d);
+    expect(d.place, AssistantPlace(page));
+    expect(find.byType(AssistantArea), findsOne);
+    d.back();
+    await tester.pumpAndSettle();
+    expect(d.selectedId, 'c');
+    await closeView(tester, d);
+  },
   JiraPlace() => (tester) async {
     var d = await _launch(tester);
     showIssue(d, testSite.id, 'ACME-9');
@@ -435,8 +452,18 @@ Future<void> Function(WidgetTester) _tab(ChatTab tab) => switch (tab) {
 void main() {
   setUpAll(loadFonts);
 
-  for (final place in const <Place>[ChatPlace(), GitHubPlace(), JiraPlace()]) {
-    testWidgets('the same screen in ${place.runtimeType}', (tester) async {
+  for (final place in const <Place>[
+    ChatPlace(),
+    GitHubPlace(),
+    JiraPlace(),
+    AssistantPlace(AssistantPage.today),
+    AssistantPlace(AssistantPage.schedules),
+  ]) {
+    final name = switch (place) {
+      AssistantPlace(:final page) => 'AssistantPlace, ${page.name}',
+      _ => '${place.runtimeType}',
+    };
+    testWidgets('the same screen in $name', (tester) async {
       await _place(place)(tester);
     }, variant: onMac);
   }

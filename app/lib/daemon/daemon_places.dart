@@ -42,10 +42,12 @@ extension DaemonPlaces on Daemon {
     }
   }
 
-  /// Whether [v] can still be gone to: its chat is there, unarchived.
-  bool isLive(Visit v) => switch (v.chat) {
-    null => true,
-    final id => chats[id]?.archived == false,
+  /// Whether [v] can still be gone to: its chat is there, unarchived;
+  /// the assistant's place while it has its chat (it's on).
+  bool isLive(Visit v) => switch (v) {
+    Visit(place: AssistantPlace()) => assistantChat != null,
+    Visit(chat: null) => true,
+    Visit(:final chat?) => chats[chat]?.archived == false,
   };
 
   /// Leaves Jira or GitHub for the chat.

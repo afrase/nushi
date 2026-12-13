@@ -69,8 +69,8 @@ final class Where {
     );
   }
 
-  /// What `app.json` keeps of it: a visit is its chat's id, or `#jira`
-  /// or `#github`.
+  /// What `app.json` keeps of it: a visit is its chat's id, or `#jira`,
+  /// `#github` or `#assistant/<page>`.
   Map<String, Object?> get json => {
     'chat': ?chat,
     'view': ?_name(view),
@@ -136,12 +136,19 @@ final class Where {
   static Place? _place(Object? name) => switch (name) {
     'jira' => const JiraPlace(),
     'github' => const GitHubPlace(),
+    final String n when n.startsWith('assistant/') => switch (AssistantPage
+        .values
+        .asNameMap()[n.substring(10)]) {
+      final page? => AssistantPlace(page),
+      null => null,
+    },
     _ => null,
   };
 
   static String? _name(Place place) => switch (place) {
     JiraPlace() => 'jira',
     GitHubPlace() => 'github',
+    AssistantPlace(:final page) => 'assistant/${page.name}',
     ChatPlace() => null,
   };
 }
@@ -155,7 +162,7 @@ final _settled = Expando<bool>();
 /// it costs a comparison.
 final _seen =
     Expando<
-      (String?, Type, SettingsSection?, int, String?, String?, String?)
+      (String?, Place, SettingsSection?, int, String?, String?, String?)
     >();
 
 /// Notes where [d]'s window is in [whereYouWere], when it changed: each
@@ -164,7 +171,7 @@ void noteWhere(Daemon d) {
   if (d.remote || !(_settled[d] ?? false)) return;
   final key = (
     d.selectedId,
-    d.place.runtimeType,
+    d.place,
     d.settingsOpen?.section,
     d.visits.revision,
     d.mcpFolder,

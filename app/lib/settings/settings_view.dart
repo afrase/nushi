@@ -132,6 +132,8 @@ class _SettingsViewState extends State<SettingsView> {
       settings: _settings,
     ),
     SettingsSection.usage => UsageSection(daemon: daemon),
+    // Its page comes with Turn on (settings_assistant.dart).
+    SettingsSection.assistant => SettingsPage(title: s.title),
     SettingsSection.remote => SettingsPage(
       title: s.title,
       children: [RemoteSection(daemon.client, daemon: daemon)],

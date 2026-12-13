@@ -13,6 +13,7 @@ import 'package:nushi/agents/trust_card.dart';
 import 'package:nushi/alerts/alerts.dart';
 import 'package:nushi/alerts/pairing_alerts.dart';
 import 'package:nushi/app_log.dart';
+import 'package:nushi/assistant/assistant_area.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_area.dart';
 import 'package:nushi/chats/chat_looks.dart';
@@ -718,8 +719,14 @@ class _Shell extends StatelessWidget {
     // Made here, outside the layout's builder, as the bars are: a new
     // layout (the window resized) leaves it as it was.
     final card = UpdateToast(daemon);
+    final assistantChat = daemon.assistantChat;
     final inChat =
-        daemon.trustAsk == null && daemon.place is ChatPlace && chat != null;
+        daemon.trustAsk == null &&
+        switch (daemon.place) {
+          ChatPlace() => chat != null,
+          AssistantPlace() => assistantChat != null,
+          _ => false,
+        };
     final app = LayoutBuilder(
       // The sidebar slides in and out over the view, which keeps its
       // state either way.
@@ -770,6 +777,16 @@ class _Shell extends StatelessWidget {
                               : switch (daemon.place) {
                                   JiraPlace() => pane(JiraView(daemon)),
                                   GitHubPlace() => pane(GitHubView(daemon)),
+                                  AssistantPlace(:final page) =>
+                                    assistantChat == null
+                                        ? pane(const SizedBox(), header: true)
+                                        : AssistantArea(
+                                            key: ValueKey(assistantChat.id),
+                                            chat: assistantChat,
+                                            daemon: daemon,
+                                            page: page,
+                                            notices: (bars: bars, card: card),
+                                          ),
                                   // Not "nothing open" before the chats
                                   // are listed: the one last open may be
                                   // among them.
