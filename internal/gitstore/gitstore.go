@@ -1,0 +1,196 @@
+// Package gitstore keeps a folder's history in a git store outside it: the
+// store's git directory and its work tree are apart, so the folder holds no
+// .git and git run inside it finds no repository of the store's. Every git
+// call runs with none of the user's git setup: no global or system config,
+// hooks, signing, fsmonitor, templates or git variables from the
+// environment, and a home of its own. internal/git is not used, because it
+// serves the user's repositories and keeps their config on purpose; its
+// command's hardening is copied here (the git-hardening twins).
+package gitstore
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/afrase/nushi/internal/atomicfile"
+	"github.com/afrase/nushi/internal/procgroup"
+)
+
+// The name and email on every commit the store makes: Nushi's own, never
+// the user's.
+const (
+	authorName  = "Nushi"
+	authorEmail = "nushi@localhost"
+)
+
+// Store is a git store at gitDir whose work tree is tree. Its calls are not
+// safe to run at once: the caller holds its own lock around every call.
+type Store struct{ gitDir, tree string }
+
+// Open makes the store at gitDir for the folder tree if it is missing (and
+// tree too), writes exclude into the store's info/exclude, one pattern a
+// line, and removes a stale index.lock. The caller holds its own lock
+// around every call.
+func Open(ctx context.Context, gitDir, tree string, exclude []string) (*Store, error) {
+	for _, dir := range []string{gitDir, tree} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, fmt.Errorf("making the git store: %w", err)
+		}
+	}
+	s := &Store{gitDir: gitDir, tree: tree}
+	// A crash in the middle of a commit leaves index.lock behind, and every
+	// later call that writes the index fails on it. One daemon holds the
+	// data folder (ADR 0056) and the caller's lock covers every call, so a
+	// lock found here is always stale.
+	if err := os.Remove(filepath.Join(gitDir, "index.lock")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("removing the git store's stale lock: %w", err)
+	}
+	home, done, err := throwawayHome()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	// init on an existing store only adds what is missing, so it also
+	// finishes a store a crash left half made. With no template, the store
+	// gets no sample hooks or info folder of git's.
+	if _, err := s.git(ctx, home, "-c", "init.defaultBranch=main", "init", "--quiet", "--template="); err != nil {
+		return nil, err
+	}
+	info := filepath.Join(gitDir, "info")
+	if err := os.MkdirAll(info, 0o700); err != nil {
+		return nil, fmt.Errorf("making the git store: %w", err)
+	}
+	var b strings.Builder
+	b.WriteString("# Written by Nushi each time it opens the store.\n")
+	for _, pattern := range exclude {
+		b.WriteString(pattern + "\n")
+	}
+	if err := atomicfile.Replace(filepath.Join(info, "exclude"), []byte(b.String()), 0o600); err != nil {
+		return nil, fmt.Errorf("writing the git store's excludes: %w", err)
+	}
+	return s, nil
+}
+
+// Commit adds everything in the tree that isn't excluded and commits it
+// with msg. hash is the commit HEAD names afterwards: the new one when
+// changed, else the one before ("" when the store has none yet).
+func (s *Store) Commit(ctx context.Context, msg string) (hash string, changed bool, err error) {
+	home, done, err := throwawayHome()
+	if err != nil {
+		return "", false, err
+	}
+	defer done()
+	if _, err := s.git(ctx, home, "add", "--all"); err != nil {
+		return "", false, err
+	}
+	// --quiet exits 1 when the index differs from HEAD, or from nothing
+	// before the first commit.
+	_, err = s.git(ctx, home, "diff", "--cached", "--quiet", "--no-ext-diff", "--no-textconv")
+	if exit, ok := errors.AsType[*exitError](err); ok && exit.code == 1 {
+		changed = true
+	} else if err != nil {
+		return "", false, err
+	}
+	if changed {
+		if _, err := s.git(ctx, home, "commit", "--quiet", "--no-verify", "--no-gpg-sign", "-m", msg); err != nil {
+			return "", false, err
+		}
+	}
+	out, err := s.git(ctx, home, "rev-parse", "--verify", "--quiet", "HEAD")
+	if exit, ok := errors.AsType[*exitError](err); ok && exit.code == 1 && !changed {
+		return "", false, nil // nothing committed yet
+	} else if err != nil {
+		return "", false, err
+	}
+	return strings.TrimSpace(string(out)), changed, nil
+}
+
+// exitError is git ending with a status other than 0: what it said, and
+// its status.
+type exitError struct {
+	what string
+	code int
+	msg  string
+}
+
+func (e *exitError) Error() string { return fmt.Sprintf("git %s: %s", e.what, e.msg) }
+
+// git runs git on the store with args and returns what it printed.
+func (s *Store) git(ctx context.Context, home string, args ...string) ([]byte, error) {
+	cmd := command(ctx, s.gitDir, s.tree, home, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok && ctx.Err() == nil {
+			return nil, &exitError{what: subcommand(args), code: exit.ExitCode(), msg: strings.TrimSpace(stderr.String())}
+		}
+		return nil, fmt.Errorf("git %s: %w", subcommand(args), errors.Join(ctx.Err(), err))
+	}
+	return stdout.Bytes(), nil
+}
+
+// subcommand is the git subcommand args run, past their -c settings.
+func subcommand(args []string) string {
+	for i := 0; i < len(args); i++ {
+		if args[i] == "-c" {
+			i++
+			continue
+		}
+		return args[i]
+	}
+	return ""
+}
+
+// command is git run on the store at gitDir with the work tree tree, in
+// tree, as internal/git's command hardens it and more: the environment's
+// git variables dropped (a GIT_CONFIG_PARAMETERS, GIT_INDEX_FILE or
+// GIT_AUTHOR_NAME the daemon inherited would reach in), no global or
+// system config, home and XDG_CONFIG_HOME a throwaway folder (no
+// excludesFile, attributes or credentials of the user's), hooks, signing,
+// fsmonitor and lazy fetching off, git's messages in English, no optional
+// locks, and Nushi's own name on commits. It is killed with what it
+// started when ctx ends.
+func command(ctx context.Context, gitDir, tree, home string, args ...string) *exec.Cmd {
+	global := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false",
+		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false"}
+	cmd := exec.CommandContext(ctx, "git", append(global, args...)...) //nolint:gosec // the store's own calls, words of ours
+	cmd.Dir = tree
+	cmd.Env = append(withoutGitVariables(os.Environ()),
+		"GIT_DIR="+gitDir, "GIT_WORK_TREE="+tree,
+		"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=0",
+		"HOME="+home, "XDG_CONFIG_HOME="+home,
+		"LC_ALL=", "LANGUAGE=", "LC_MESSAGES=C",
+		"GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1",
+		"GIT_AUTHOR_NAME="+authorName, "GIT_AUTHOR_EMAIL="+authorEmail,
+		"GIT_COMMITTER_NAME="+authorName, "GIT_COMMITTER_EMAIL="+authorEmail)
+	procgroup.Bound(cmd)
+	return cmd
+}
+
+// withoutGitVariables is env without the variables git reads by the GIT_
+// prefix, matched in any case for Windows.
+func withoutGitVariables(env []string) []string {
+	kept := env[:0:0]
+	for _, kv := range env {
+		if !strings.HasPrefix(strings.ToUpper(kv), "GIT_") {
+			kept = append(kept, kv)
+		}
+	}
+	return kept
+}
+
+// throwawayHome makes an empty folder for git's HOME, and done removes it.
+func throwawayHome() (home string, done func(), err error) {
+	home, err = os.MkdirTemp("", "nushi-gitstore-")
+	if err != nil {
+		return "", nil, fmt.Errorf("making git's home: %w", err)
+	}
+	return home, func() { _ = os.RemoveAll(home) }, nil
+}

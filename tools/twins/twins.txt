@@ -109,3 +109,8 @@ stop-take-back: a Stop takes back the last user message while the agent hasn't a
   seen: both sides skipped a subagent's steps after a steered message too, so a Stop rewound past Ante's foreground subagent and cut its steps and the turn's tool calls (2026-12-09)
   daemon: internal/features/chats/rewind.go lastUnanswered
   app: app/lib/chats/rewind.dart unanswered
+
+git-hardening: a git Nushi starts on its own runs with no hooks, fsmonitor, signature checks, lazy fetching or optional locks, config from the environment's GIT_CONFIG_COUNT blanked and git's messages in English
+  seen: internal/gitstore copies internal/git's command instead of importing it, because the user's repositories keep their own config and the assistant's store keeps none (assistant beta 1 plan, 2026-12-13)
+  git: internal/git/run.go command
+  gitstore: internal/gitstore/gitstore.go command
