@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/assistant_agent_sheet.dart';
+import 'package:nushi/assistant/assistant_menu.dart'
+    show offersOffToast, offersOnToast;
 import 'package:nushi/assistant/assistant_turn_off.dart';
 import 'package:nushi/assistant/assistant_turn_on.dart';
 import 'package:nushi/controls/folder_button.dart' show tildePath;
@@ -24,9 +26,14 @@ const assistantAbout =
     'A personal assistant in one long chat. It keeps memory, runs '
     'schedules you ask for, and keeps a to-do list.';
 
+/// What the Offers switch turns on and off (spec 9.3).
+const offersAbout =
+    'Replies end with up to three things the assistant could do next.';
+
 /// Settings › Assistant (ADR 0168), always listed: the only part of the
 /// assistant there is before Turn on. Off, the paragraph and Turn on…;
-/// on, its agent with Change…, its home, the Start at login line while
+/// on, its agent with Change…, its Offers switch, its home, the Start at
+/// login line while
 /// that's off, its instructions, and Turn off…. A daemon without the
 /// assistant's calls gets the usual words for an older daemon, and Turn
 /// on waits for its restart.
@@ -158,6 +165,7 @@ class _Loading extends StatelessWidget {
 }
 
 /// The page while it's on: its agent and the switch's Change…, its
+/// Offers switch (and Restore while `options.json` doesn't read), its
 /// home, the Start at login line while that's off, Nushi's instructions
 /// and the user's, then Turn off….
 class _On extends StatefulWidget {
@@ -200,8 +208,7 @@ class _OnState extends State<_On> {
               'Agent',
               description: 'Its chat and every scheduled run use it.',
               // A daemon without the switch keeps Change… in its place,
-              // off, saying why.
-              note: beta2 ? null : assistantBeta2Why,
+              // off, saying why (and the row under Offers).
               control: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 12,
@@ -222,6 +229,7 @@ class _OnState extends State<_On> {
                 ],
               ),
             ),
+            ..._offers(context, daemon, a, beta2: beta2),
             SettingsRow(
               'Home',
               description: tildePath(a.home),
@@ -265,6 +273,69 @@ class _OnState extends State<_On> {
       ],
     );
   }
+}
+
+/// The Offers row: its switch, which writes the home's `options.json`
+/// and says so in a toast; while that file doesn't read, a row under it
+/// with why and Restore, which writes it again with the last value that
+/// read. A daemon without beta 2's calls keeps the switch in its place,
+/// off, and a row under it says why, for Change… too.
+List<Widget> _offers(
+  BuildContext context,
+  Daemon daemon,
+  AssistantState a, {
+  required bool beta2,
+}) {
+  final t = NushiTheme.of(context).t;
+  final toasts = Toasts.maybeOf(context);
+  Future<void> set({required bool on}) async {
+    await daemon.setAssistantOffers(on: on);
+    showToast(toasts, on ? offersOnToast : offersOffToast);
+  }
+
+  return [
+    SettingsRow(
+      'Offers',
+      key: const ValueKey('assistant-offers'),
+      description: offersAbout,
+      control: SettingsSwitch(
+        key: const ValueKey('assistant-offers-switch'),
+        value: beta2 && !a.offersOff,
+        run: beta2 ? set : null,
+      ),
+    ),
+    if (beta2 && a.offersProblem.isNotEmpty)
+      SettingsRow(
+        'options.json',
+        key: const ValueKey('assistant-offers-problem'),
+        description: a.offersProblem,
+        descriptionColor: t.crashed,
+        note:
+            'Offers stay ${a.offersOff ? 'off' : 'on'} until it reads. '
+            'Restore writes it again with them ${a.offersOff ? 'off' : 'on'}.',
+        stackBelow: 420,
+        control: Button(
+          key: const ValueKey('assistant-offers-restore'),
+          label: 'Restore',
+          runningLabel: 'Restoring…',
+          onPressed: () => daemon.setAssistantOffers(on: !a.offersOff),
+        ),
+      ),
+    // Why Change… and the switch are off, once for both, with the
+    // daemon's restart where the app can do it.
+    if (!beta2)
+      SettingsRow(
+        assistantBeta2Why,
+        key: const ValueKey('assistant-beta2-older'),
+        description: daemon.updatesWhenIdle
+            ? 'Nushi will update its daemon when the chats are idle.'
+            : null,
+        descriptionColor: t.textMuted,
+        control: native.install.restartsDaemon
+            ? RestartDaemonButton(daemon, label: 'Restart now')
+            : null,
+      ),
+  ];
 }
 
 /// Opens the Assistant place on Today with its Files pane showing its
