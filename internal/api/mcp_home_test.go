@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -178,6 +179,11 @@ func TestMcpChangesFromTheAssistantsHome(t *testing.T) {
 		var ce *connect.Error
 		if !errors.As(refused.err, &ce) || ce.Code() != connect.CodeFailedPrecondition || ce.Message() != refused.want.Error() {
 			t.Errorf("%s: %v, want %v", refused.what, refused.err, refused.want)
+		}
+		// Any step in a terminal in the home would write the agent's own
+		// config, the very write each refusal avoids.
+		if strings.Contains(refused.want.Error(), "terminal") {
+			t.Errorf("%s: the refusal sends the user to a terminal: %v", refused.what, refused.want)
 		}
 	}
 	testcheck.NoErr(t, on("claude", home, "project", "p"))

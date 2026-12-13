@@ -144,7 +144,7 @@ To add a server for the assistant:
 3. **This assistant only** is picked. Choose **Yours** instead for a server every chat should have.
 4. Fill in the server and click **Add**.
 
-In the home, a Claude server of yours has no switch: turning it off there would change Claude's own settings, so turn it off in a terminal, or remove it. A server in **This assistant only** keeps its switch. **Local** isn't offered in the home, nor PiG's project servers. A Claude server in **This assistant only** reads **Ready**: Claude asks about project servers only in a terminal, and the assistant's chat loads it as it is. **Log in** signs in to a server here as anywhere else; the sign-in stays in the agent's own store.
+In the home, a Claude server of yours has no switch: turning it off there, in Nushi or in a terminal, would change Claude's own settings, so remove it or keep it on. A server in **This assistant only** keeps its switch. **Local** isn't offered in the home, nor PiG's project servers. A Claude server in **This assistant only** reads **Ready**: Claude asks about project servers only in a terminal, and the assistant's chat loads it as it is. **Log in** signs in to a server here as anywhere else; the sign-in stays in the agent's own store.
 
 ## Other chats
 
