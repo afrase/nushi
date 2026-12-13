@@ -318,14 +318,17 @@ func (s *Service) turnOff(ctx context.Context) error {
 	if slots := s.scheduler(); slots != nil {
 		live = slots.TurnedOff()
 	}
-	// Stop reopens an asleep chat to stop it: only a busy one is stopped.
-	// The watch hears of a turn a tick just sent only later: live says it.
+	// Hidden before it stops, so the clients hear nothing of the stop
+	// and the sleep (rule 7 of ADR 0168), the stopped turn's notice
+	// included. Stop reopens an asleep chat to stop it: only a busy one is
+	// stopped. The watch hears of a turn a tick just sent only later:
+	// live says it.
+	s.chats.Show(false)
 	if s.watch.Load().busy || live {
 		if _, err := s.chats.Stop(ctx, st.Chat, false); err != nil {
 			slog.Warn("the assistant's turn didn't stop", "err", err)
 		}
 	}
-	s.chats.Show(false)
 	if err := s.chats.Sleep(st.Chat); err != nil {
 		slog.Debug("the assistant's chat didn't sleep", "err", err) // asleep already, as it often is
 	}
