@@ -136,9 +136,14 @@ func TestExcludedFilesAreNeverCommitted(t *testing.T) {
 		t.Fatalf("tracked:\n%s\nwant:\n%s", got, want)
 	}
 
-	// Opening again writes the list given now.
+	// Opening again writes the list given now: what it names leaves the
+	// next commit, and a new file there is never committed.
 	s, err := Open(t.Context(), gitDir, tree, []string{"/AGENTS.md", "/CLAUDE.md", "/.claude/", "/memory/"})
 	testcheck.NoErr(t, err)
+	hash, _ := commit(t, s, "Schedules changed")
+	if got := inStore(t, gitDir, tree, "ls-tree", "-r", "--name-only", hash); got != "SOUL.md\nchat/2026-12-13.md" {
+		t.Fatalf("tracked after the list named memory/:\n%s", got)
+	}
 	testcheck.Write(t, filepath.Join(tree, "memory", "walks.md"), "invented text\n")
 	if _, changed := commit(t, s, "Schedules changed"); changed {
 		t.Fatal("a newly excluded file was committed")
@@ -282,4 +287,44 @@ func TestOpenRemovesStaleRefLocks(t *testing.T) {
 	if _, changed := commit(t, s, "Before dream"); !changed {
 		t.Fatal("nothing committed after Open")
 	}
+}
+
+// A file committed before the exclude list named it leaves the index at
+// the next Open, stays on disk and in the older commits, and the next
+// commit records it as gone. A .gitignore in the tree untracks nothing.
+func TestOpenUntracksANewlyExcludedFile(t *testing.T) {
+	needGit(t)
+	data, marker := hostile(t)
+	s, gitDir, tree := open(t, data)
+	mcp := `{"mcpServers": {"mail": {"command": "invented-mail-server"}}}` + "\n"
+	first := committed(t, s, tree, "Start", map[string]string{
+		".mcp.json": mcp, "SOUL.md": "# About me\n", "notes.md": "Atlas launch notes\n", "skills/a.md": "a\n",
+	})
+	testcheck.Write(t, filepath.Join(tree, ".gitignore"), "notes.md\n")
+
+	s, err := Open(t.Context(), gitDir, tree, []string{"/AGENTS.md", "/CLAUDE.md", "/.claude/", "/.mcp.json", "/skills/"})
+	testcheck.NoErr(t, err)
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull) // the test's own reads
+	t.Setenv("GIT_CONFIG_PARAMETERS", "")
+	t.Setenv("GIT_EXTERNAL_DIFF", "")
+	if got := inStore(t, gitDir, tree, "ls-files"); got != "SOUL.md\nnotes.md" {
+		t.Fatalf("tracked after Open:\n%s", got)
+	}
+	if got, err := os.ReadFile(filepath.Join(tree, ".mcp.json")); err != nil || string(got) != mcp {
+		t.Fatalf(".mcp.json on disk = %q, %v; want it kept", got, err)
+	}
+	second, changed := commit(t, s, "Schedules changed")
+	if !changed {
+		t.Fatal("the untracked files' removal was not committed")
+	}
+	if got := inStore(t, gitDir, tree, "ls-tree", "-r", "--name-only", second); got != ".gitignore\nSOUL.md\nnotes.md" {
+		t.Fatalf("the new commit holds:\n%s", got)
+	}
+	if got, ok, err := s.Show(t.Context(), first, ".mcp.json"); err != nil || !ok || string(got) != mcp {
+		t.Fatalf("the older commit's .mcp.json = %q, %v, %v; want it kept", got, ok, err)
+	}
+	if _, err := Open(t.Context(), gitDir, tree, []string{"/.mcp.json"}); err != nil {
+		t.Fatalf("Open again, with nothing to untrack: %v", err)
+	}
+	noneRan(t, marker)
 }

@@ -35,7 +35,7 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   init --template=           no sample hooks
   ```
 
-- **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed.
+- **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md` and `.claude/` are never committed. A file already tracked that the list now names leaves the store's index then (`ls-files --cached --ignored`, `update-index --force-remove`): it stays in the home and in the older commits, and the next commit records it as gone. A `.gitignore` in the home untracks nothing.
 - **Writes:** the home's tracked files as an earlier commit holds them (`checkout <commit> -- .`), over what is there, making the home folder first when it is gone; files that commit doesn't hold are left as they are.
 - **Writes:** removes the store's `index.lock`, `HEAD.lock` and the `.lock` files under its `refs/` when it opens: one daemon holds the data folder, so one found then was left by a crash.
 - **Limits:** the home holds no `.git`, so the agent's own git in the home finds no repository of the store's.

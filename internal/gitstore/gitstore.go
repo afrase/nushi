@@ -36,8 +36,9 @@ type Store struct{ gitDir, tree string }
 
 // Open makes the store at gitDir for the folder tree if it is missing (and
 // tree too), writes exclude into the store's info/exclude, one pattern a
-// line, and removes stale locks (index.lock, HEAD.lock, the refs'). The
-// caller holds its own lock around every call.
+// line, stops tracking the files it now names, and removes stale locks
+// (index.lock, HEAD.lock, the refs'). The caller holds its own lock
+// around every call.
 func Open(ctx context.Context, gitDir, tree string, exclude []string) (*Store, error) {
 	for _, dir := range []string{gitDir, tree} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -68,10 +69,39 @@ func Open(ctx context.Context, gitDir, tree string, exclude []string) (*Store, e
 	for _, pattern := range exclude {
 		b.WriteString(pattern + "\n")
 	}
-	if err := atomicfile.Replace(filepath.Join(info, "exclude"), []byte(b.String()), 0o600); err != nil {
+	excludes := filepath.Join(info, "exclude")
+	if err := atomicfile.Replace(excludes, []byte(b.String()), 0o600); err != nil {
 		return nil, fmt.Errorf("writing the git store's excludes: %w", err)
 	}
+	if err := s.untrack(ctx, home, excludes); err != nil {
+		return nil, err
+	}
 	return s, nil
+}
+
+// untrack takes the tracked files the exclude list at excludes names out
+// of the index, leaving them in the tree: a file committed before the
+// list named it (a beta 1 home's .mcp.json) would otherwise stay tracked
+// for good, as git keeps tracking what it already tracks. The next commit
+// records them as removed; older commits keep them. Only Nushi's list
+// counts, not a .gitignore the agent wrote in the tree.
+func (s *Store) untrack(ctx context.Context, home, excludes string) error {
+	out, err := s.git(ctx, home, "ls-files", "-z", "--cached", "--ignored", "--exclude-from="+excludes)
+	if err != nil {
+		return err
+	}
+	var names []string
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	// update-index reads plain paths, never pathspecs.
+	_, err = s.git(ctx, home, append([]string{"update-index", "--force-remove", "--"}, names...)...)
+	return err
 }
 
 // clearLocks removes the locks a crash in the middle of a commit leaves
