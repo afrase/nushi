@@ -130,7 +130,8 @@ class _When extends StatelessWidget {
   }
 }
 
-/// A schedule's On switch: off and fixed while its file doesn't read.
+/// A schedule's On switch: off and fixed while its file doesn't read,
+/// saying why.
 class _OnSwitch extends StatelessWidget {
   const new({required this.daemon, required this.row});
 
@@ -138,12 +139,17 @@ class _OnSwitch extends StatelessWidget {
   final ScheduleRow row;
 
   @override
-  Widget build(BuildContext context) => SettingsSwitch(
-    value: row.on && row.problem.isEmpty,
-    run: row.problem.isNotEmpty
-        ? null
-        : ({required on}) => daemon.setScheduleOn(row.file, on: on),
-  );
+  Widget build(BuildContext context) {
+    final broken = row.problem.isNotEmpty;
+    final toggle = SettingsSwitch(
+      value: row.on && !broken,
+      run: broken
+          ? null
+          : ({required on}) => daemon.setScheduleOn(row.file, on: on),
+    );
+    // Disabled, it says why, as Run now beside it does.
+    return broken ? tooltip(context, 'Fix its file first', toggle) : toggle;
+  }
 }
 
 /// A schedule's Run now (Dream now on the dream's): where it is in every

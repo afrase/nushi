@@ -190,6 +190,14 @@ void main() {
     );
     expect(_inRow('Garden log', 'None'), findsOne);
     expect(tester.widget<Toggle>(_switch('Garden log')).onChanged, isNull);
+    final why = find.byWidgetPredicate(
+      (w) => w is Tooltip && w.message == 'Fix its file first',
+    );
+    expect(find.ancestor(of: _switch('Garden log'), matching: why), findsOne);
+    expect(
+      find.ancestor(of: _switch('Rain check'), matching: why),
+      findsNothing,
+    );
     expect(_pressOf(tester, 'Garden log'), isNull);
     expect(
       tester.widget<Button>(_button('Garden log')).tooltip,
