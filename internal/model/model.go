@@ -83,6 +83,10 @@ type ChatRecord struct {
 	// Ultracode is the chat's Ultracode option (its agent's standing
 	// multi-agent workflows), off by default.
 	Ultracode bool `json:",omitempty"`
+	// Assistant says the chat is the assistant's one chat (ADR 0168): its
+	// folder is the assistant's home, its agent sessions roll under it, and
+	// it is never archived, moved, forked, rewound or deleted.
+	Assistant bool `json:",omitempty"`
 	// Picks are the chat's options the user picked, other than the mode
 	// and Ultracode (the model, the effort, ...), by option ID, at what the
 	// agent is on now: put back whenever its session opens again.
@@ -323,6 +327,14 @@ type Status struct {
 	// Failure is, with TurnFailed, what ended the turn: the agent's error,
 	// or that it quit.
 	Failure string
+	// Quiet is set, with Ended, on the end of a scheduled turn that
+	// answered only <nushi-quiet/> (ADR 0168): no unread mark, notice or
+	// push comes of it.
+	Quiet bool
+	// TurnFirst and TurnLast are, with Ended, the ids of the ended turn's
+	// first and last items: what the assistant's day files take from it.
+	// "" for a turn that made none.
+	TurnFirst, TurnLast string
 }
 
 // TurnEnd is how a chat judged a turn that just ended.

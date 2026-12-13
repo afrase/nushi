@@ -1,9 +1,9 @@
 package model
 
-// Event is a change to one chat, or, with ChatID "", to remote access or
-// the update check. Exactly one of Record, Item, Status, Config, Commands,
-// Removed, Usage, Queue, Cut, Dropped, Terminals, Remote, Update, Show and
-// Servers is set.
+// Event is a change to one chat, or, with ChatID "", to remote access,
+// the update check or the assistant. Exactly one of Record, Item, Status,
+// Config, Commands, Removed, Usage, Queue, Cut, Dropped, Terminals,
+// Remote, Update, Show, Servers, Assistant and SchedulesChanged is set.
 type Event struct {
 	ChatID string
 	// Seq numbers the chat's events from 1; a Chat snapshot says which
@@ -57,6 +57,12 @@ type Event struct {
 	// Update, when not nil, is what the check for a newer release found,
 	// as it stands; ChatID is "".
 	Update *Update
+	// Assistant, when not nil, is the assistant as it stands, once it
+	// changed (turned on or off, its agent, a problem); ChatID is "".
+	Assistant *Assistant
+	// SchedulesChanged says the assistant's schedules or their runs
+	// changed: a client that shows them lists them again; ChatID is "".
+	SchedulesChanged bool
 }
 
 // Terminal is a shell the user runs beside a chat, in the daemon.

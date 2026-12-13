@@ -46,7 +46,8 @@ const StoppedBySafeguards = "stopped_by_safeguards"
 // daemon ran in the agent's place, a message the user sent taken back to
 // edit, the agent's own notice and warning (AgentNotice), and the
 // background tasks the agent's last stop cut short, shown as the chat
-// reopens (NoticeUnfinished).
+// reopens (NoticeUnfinished), and a schedule the agent added, changed or
+// removed during the turn (NoticeSchedule, ADR 0168).
 const (
 	NoticeCancelled       = "cancelled"
 	NoticeRefusal         = "refusal"
@@ -68,6 +69,7 @@ const (
 	NoticeAgent           = "agent_notice"
 	NoticeAgentWarning    = "agent_warning"
 	NoticeUnfinished      = "tasks_unfinished"
+	NoticeSchedule        = "schedule"
 )
 
 // AgentNotice is a notice of the agent's own that it sends as message
@@ -179,6 +181,15 @@ type Item struct {
 	// (the agent was steered), not the prompt a turn began with. Only
 	// Nushi's copy knows it: a replay doesn't say.
 	Steered bool `json:",omitzero"`
+	// Scheduled is, for a user message a schedule sent (ADR 0168), the
+	// schedule's name; "" for any other.
+	Scheduled string `json:",omitempty"`
+	// Quiet says the item is part of a scheduled turn that answered only
+	// <nushi-quiet/>: the app shows none of it, and find skips it.
+	Quiet bool `json:",omitempty"`
+	// Compaction says a tool call is the harness's own compaction of the
+	// conversation, as its kind reads it: hidden in the assistant's chat.
+	Compaction bool `json:",omitempty"`
 	// Sent is when a message was sent: a user message through Nushi, an
 	// agent's as it began to arrive, else what the replay (SentMeta, or
 	// the harness's own replay meta read by chats' SentReader) or the
