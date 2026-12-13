@@ -91,7 +91,13 @@ func steps(folder string) (lanes [][]step, after []step) {
 		rest = append(rest, makeStep("test-window"))
 	}
 	build := buildTarget()
-	return [][]step{app, rest}, []step{{name: "flutter build " + build, dir: "app", cmd: []string{"flutter", "build", build}}}
+	after = []step{{name: "flutter build " + build, dir: "app", cmd: []string{"flutter", "build", build}}}
+	if runtime.GOOS == "darwin" {
+		// The Release build has the installed app's bundle id: left in Launch
+		// Services, Homebrew's reopen after an upgrade can open it.
+		after = append(after, step{name: "forget the build", cmd: []string{"tools/forget-build.sh"}})
+	}
+	return [][]step{app, rest}, after
 }
 
 func makeStep(target string) step {

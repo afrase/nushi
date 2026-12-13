@@ -40,7 +40,7 @@ tools/linux-smoke.sh dist/nushi-1.2.0-linux-amd64.tar.gz  # install and start it
 ```
 
 - With `make run`, start and stop the daemon yourself.
-- Debug and Profile builds of the Mac app are `com.nushihq.Nushi.dev`, so Homebrew's reopen after an upgrade (`open -b com.nushihq.Nushi`) opens the installed release, not a build in `app/build`. Their settings (`~/Library/Preferences`) are the dev id's.
+- Debug and Profile builds of the Mac app are `com.nushihq.Nushi.dev`, so Homebrew's reopen after an upgrade (`open -b com.nushihq.Nushi`) opens the installed release, not a build in `app/build`. Their settings (`~/Library/Preferences`) are the dev id's. A Release build has the release's id: `make check` takes the one it builds out of Launch Services again (`tools/forget-build.sh`), so a worktree's `app/build` never answers that reopen; after a `flutter build macos` by hand, run the script.
 - `make package` checks the bundle's layout and signatures (`tools/check-bundle.sh`); `make package-linux` the Linux package's layout, nushid's version against the app's, and the newest glibc it needs (no newer than `NUSHI_GLIBC` when set).
 - To try a build beside a Nushi that's in use, give both another data folder: `NUSHI_DATA=/tmp/nd1 make run` builds `bin/nushid`, starts it on that folder unless one runs there, then `flutter run`s the app; `NUSHI_DATA=/tmp/nd1 make stop`. Keep the path short (the socket's path has a length limit). Without `NUSHI_DATA` both use the real data. Driving its API without the app: Working notes, below. On Linux the usual folder is `$XDG_DATA_HOME/nushi` (else `~/.local/share/nushi`), `make run` is the same (`make app` runs `flutter run -d linux`), and `make stop` needs psmisc's `fuser`.
 
