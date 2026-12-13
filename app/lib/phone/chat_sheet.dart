@@ -26,7 +26,9 @@ import 'package:nushi/theme/theme.dart';
 /// stays the Mac's. Each press shows something at once (ADR 0153): Pin,
 /// Sleep and Archive close the sheet first, the chat's screen asking
 /// their questions and showing their errors; Wake and Stop are busy until
-/// done, then close it.
+/// done, then close it. The assistant's one chat (ADR 0168) is never
+/// renamed, forked, pinned or archived: it offers none of those, as on the
+/// Mac.
 Future<void> showChatSheet(
   BuildContext context,
   Daemon daemon,
@@ -150,6 +152,7 @@ class _ChatSheetState extends State<ChatSheet> {
         : model.currentName;
     final (name, parent) = folderParts(chat.folder, scratch: chat.scratch);
     final running = _running;
+    final mine = !d.isAssistantChat(chat.id);
     Widget info(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       child: Row(
@@ -175,8 +178,9 @@ class _ChatSheetState extends State<ChatSheet> {
             info('Agent', chat.agentName),
             const SizedBox(height: 12),
             for (final (label, run, destructive) in [
-              ('Rename…', _rename, false),
-              if (widget.onFork case final fork? when canForkChat(d, chat))
+              if (mine) ('Rename…', _rename, false),
+              if (widget.onFork case final fork?
+                  when mine && canForkChat(d, chat))
                 (
                   'Fork',
                   // Closed first: the fork's screen goes over the chat's.
@@ -186,7 +190,7 @@ class _ChatSheetState extends State<ChatSheet> {
                   },
                   false,
                 ),
-              if (canPinChat(d, chat))
+              if (mine && canPinChat(d, chat))
                 (
                   chat.pin > 0 ? 'Unpin' : 'Pin',
                   () => _after((_) => toggleChatPin(d, chat)),
@@ -212,11 +216,12 @@ class _ChatSheetState extends State<ChatSheet> {
                   ),
                   true,
                 ),
-              (
-                chat.archived ? 'Unarchive' : 'Archive',
-                () => _after((screen) => archiveChat(screen, chat, d)),
-                false,
-              ),
+              if (mine)
+                (
+                  chat.archived ? 'Unarchive' : 'Archive',
+                  () => _after((screen) => archiveChat(screen, chat, d)),
+                  false,
+                ),
             ])
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),

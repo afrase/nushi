@@ -1,8 +1,10 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart' show assistantApi;
+import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
+import 'package:nushi/phone/chat_sheet.dart';
 import 'package:nushi/phone/chats_screen.dart';
 import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/phone/ui.dart';
@@ -14,9 +16,9 @@ import 'harness.dart';
 
 // The assistant on the phone (ADR 0168): its chat first in the list
 // while it's on and absent while it's off, titled "Assistant", its
-// transcript as the Mac draws it. Times are made in the machine's own
-// zone, far from midnight, so the clocks read the same wherever the
-// tests run.
+// transcript as the Mac draws it, and a ⋯ with nothing that renames,
+// forks, pins or archives it. Times are made in the machine's own zone,
+// far from midnight, so the clocks read the same wherever the tests run.
 
 /// The other chats (invented): one that waits on the user, one pinned,
 /// one in a folder.
@@ -29,7 +31,13 @@ List<Chat> _chats() => [
     status: ChatStatus(busy: true, waiting: true, started: msAgo(_minute)),
   ),
   chat('p', 'claude', 'Shed shelf measurements', age: 40)..pin = 1,
-  chat('g', 'claude', 'Water the ferns on a timer', age: 90),
+  chat(
+    'g',
+    'claude',
+    'Water the ferns on a timer',
+    age: 90,
+    status: ChatStatus(canFork: true),
+  ),
 ];
 
 const _minute = Duration(minutes: 1);
@@ -239,6 +247,44 @@ void main() {
     expect(find.text('Thursday 29 October'), findsOne);
     expect(find.textContaining('Check the rain gauge'), findsNothing);
     expect(find.textContaining('nushi-quiet'), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('its ⋯ has no Rename, Fork, Pin or Archive; another chat '
+      'keeps them', (tester) async {
+    // Its agent could fork it: the phone still offers no Fork.
+    final fake = _fake();
+    fake.chats.firstWhere((c) => c.id == assistantChatId).status.canFork = true;
+    final phone = await startPhone(
+      tester,
+      fake,
+      size: const Size(390, 760),
+      still: true,
+    );
+    await tester.pumpAndSettle();
+    const mine = ['Rename…', 'Fork', 'Pin', 'Archive'];
+
+    await _open(tester);
+    await tester.tap(find.bySemanticsLabel('Chat'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatSheet), findsOne);
+    for (final label in mine) {
+      expect(find.widgetWithText(PhoneButton, label), findsNothing);
+    }
+    expect(find.text('Agent'), findsOne);
+    await tester.tapAt(const Offset(195, 40)); // above the sheet
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatSheet), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Water the ferns on a timer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Chat'));
+    await tester.pumpAndSettle();
+    for (final label in mine) {
+      expect(find.widgetWithText(PhoneButton, label), findsOne);
+    }
     await endPhone(tester, phone);
   });
 

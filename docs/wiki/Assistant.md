@@ -43,6 +43,6 @@ The assistant's chat is never forked, renamed, pinned, archived, rewound or dele
 
 While the assistant is on, **Assistant** is the first row in the phone's chat list, above **Needs you**. Tap it to open its chat, titled **Assistant**, where you can send it a message and read what it said. Its chat shows on the phone as on the Mac: the day lines, a scheduled run's clock and name, the schedule chips, and nothing of a run that stayed quiet. While it's off, the phone doesn't list it.
 
-The phone has only the chat: **Today**'s column, **Schedules** and its settings are on the Mac. To change a schedule or your list from the phone, ask in the chat.
+The phone has only the chat: **Today**'s column, **Schedules** and its settings are on the Mac. Its **⋯** has no **Rename**, **Fork**, **Pin** or **Archive**, as on the Mac. To change a schedule or your list from the phone, ask in the chat.
 
 The phone's web app is updated with stable releases, so during a beta the phone shows the assistant's chat as a plain chat among the others.
