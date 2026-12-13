@@ -66,6 +66,9 @@ func TestAPromptAsItsPiDiesRunsOnTheReopenedSession(t *testing.T) {
 	inWindow, failed, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var mu sync.Mutex
 	var kills []func()
+	// Said is asked by the pump and by a call whose write failed (as a
+	// Piped's, it may be asked more than once): the window opens once.
+	var opened sync.Once
 	spawn := func(cwd string, args ...string) (agentproc.Program, error) {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
@@ -76,7 +79,7 @@ func TestAPromptAsItsPiDiesRunsOnTheReopenedSession(t *testing.T) {
 		if len(kills) == 0 {
 			p.In = &failsOnce{WriteCloser: inW, failed: failed}
 			p.Said = func() string { // the pump's, once the output ended
-				close(inWindow)
+				opened.Do(func() { close(inWindow) })
 				<-release
 				return ""
 			}
