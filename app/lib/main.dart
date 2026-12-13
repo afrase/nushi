@@ -242,6 +242,10 @@ class _NushiAppState extends State<NushiApp> {
   bool _back = false;
   bool _forward = false;
 
+  /// Whether the assistant is on (the app holds its chat): View ›
+  /// Assistant shows only then.
+  bool _assistant = false;
+
   /// View › Show/Hide File Tree as last built: it follows the shown chat
   /// and its tab ([_tabOf]), the daemon's tree and the prefs.
   String? _treeLabel;
@@ -264,15 +268,18 @@ class _NushiAppState extends State<NushiApp> {
     final back = d.canGoBack;
     final forward = d.canGoForward;
     final tree = viewMenuLabel(Act.fileTree, d.selected, d);
+    final assistant = d.assistantChat != null;
     if (pinned != _pinned ||
         back != _back ||
         forward != _forward ||
-        tree != _treeLabel) {
+        tree != _treeLabel ||
+        assistant != _assistant) {
       setState(() {
         _pinned = pinned;
         _back = back;
         _forward = forward;
         _treeLabel = tree;
+        _assistant = assistant;
       });
     }
   }
@@ -416,7 +423,8 @@ class _NushiAppState extends State<NushiApp> {
 
   List<PlatformMenuItem> _items(ActMenu menu) => [
     for (final a in Act.values)
-      if (a.menu == menu)
+      // View › Assistant only while it's on (ADR 0168).
+      if (a.menu == menu && (a != Act.assistant || _assistant))
         if (viewChoiceOf(a) case final choice?) _choice(choice) else _item(a),
   ];
 

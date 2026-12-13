@@ -266,6 +266,13 @@ List<AppAction> appActions(BuildContext context, Daemon d) {
       d.place is GitHubPlace ? 'Close GitHub' : 'GitHub',
       run: () => d.toggle(const GitHubPlace()),
     ),
+    // Only while it's on (ADR 0168): the palette lists none otherwise.
+    AppAction(
+      .assistant,
+      'Assistant',
+      enabled: d.assistantChat != null,
+      run: () => d.go(const AssistantPlace(AssistantPage.today)),
+    ),
     AppAction(
       .restart,
       'Restart daemon',

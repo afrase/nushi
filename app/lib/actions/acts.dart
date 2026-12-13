@@ -261,6 +261,8 @@ enum Act {
     menuLabel: 'GitHub',
     keyName: 'GitHub',
   ),
+  // Only while the assistant is on (ADR 0168), and with no key in v1.
+  assistant(menu: ActMenu.view, menuLabel: 'Assistant'),
   restart,
   checkUpdates(menu: ActMenu.nushi, menuLabel: 'Check for Updates…'),
   // The menu bar's in View, written there (main.dart); Linux's palette has

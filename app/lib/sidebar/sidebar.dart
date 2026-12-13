@@ -16,6 +16,7 @@ import 'package:nushi/projects/project_tile.dart';
 import 'package:nushi/projects/project_tile_dialog.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/sidebar/arrangement.dart';
+import 'package:nushi/sidebar/assistant_row.dart';
 import 'package:nushi/sidebar/sidebar_arrange.dart';
 import 'package:nushi/sidebar/sidebar_button.dart';
 import 'package:nushi/sidebar/sidebar_chats.dart';
@@ -382,6 +383,8 @@ class _SidebarState extends State<Sidebar> {
             onPressed: starting == null ? () => _new('') : null,
           ),
         ),
+        // Only while the assistant is on (ADR 0168).
+        AssistantRow(daemon),
         // With no line over the links under it (ADR 0111), the list's
         // last rows fade into the window's background rather than stop
         // at a cut.
