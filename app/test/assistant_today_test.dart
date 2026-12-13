@@ -131,6 +131,32 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('⋯’s Turn off asks first, then turns it off and leaves the '
+      'place', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake);
+    Future<void> ask() async {
+      await tester.tap(find.byTooltip('Assistant menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn off assistant…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn off the assistant?'), findsOne);
+    }
+
+    await ask();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(fake.assistantSets, isEmpty);
+    expect(d.place, _today);
+    await ask();
+    await tester.tap(find.text('Turn off'));
+    await tester.pumpAndSettle();
+    expect(fake.assistantSets.single.on, isFalse);
+    expect(d.place, const ChatPlace());
+    expect(find.byType(AssistantArea), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('⋯’s agent opens Settings › Assistant', (tester) async {
     final d = await _open(tester);
     await tester.tap(find.byTooltip('Assistant menu'));

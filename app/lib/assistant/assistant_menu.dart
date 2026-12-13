@@ -1,3 +1,4 @@
+import 'package:nushi/assistant/assistant_turn_off.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -27,6 +28,6 @@ List<MenuEntry> assistantMenu(
   MenuEntry(
     'Turn off assistant…',
     icon: Icons.power_settings_new,
-    onPick: () => daemon.openSettings(section: SettingsSection.assistant),
+    onPick: () => turnOffAssistant(context, daemon),
   ),
 ];
