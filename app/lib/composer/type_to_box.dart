@@ -60,7 +60,7 @@ KeyEventResult typeIntoBox(Daemon d, FocusNode root, KeyEvent e) {
       !(ModalRoute.of(context)?.isCurrent ?? true)) {
     return KeyEventResult.ignored;
   }
-  final chat = d.chatShows ? d.selected : null;
+  final chat = d.transcriptShows ? d.selected : null;
   if (chat == null || chat.shownTab != ChatTab.chat) {
     return KeyEventResult.ignored;
   }

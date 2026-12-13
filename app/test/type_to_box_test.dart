@@ -8,11 +8,13 @@ import 'package:nushi/controls/widgets.dart' show confirm;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/native/window_drag_windows.dart';
 import 'package:nushi/settings/settings.dart';
 
+import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
@@ -230,6 +232,50 @@ void main() {
     await tester.pumpAndSettle();
     await _type(tester, LogicalKeyboardKey.keyQ);
     expect(_boxText(tester), '');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  // The assistant's Schedules page takes the transcript's place (ADR
+  // 0168), so a letter typed there is not the chat's: it never goes on to
+  // the chat's box. The page builds no box, so a stand-in for one catches
+  // anything handed on.
+  testWidgets('on the assistant’s Schedules page a letter doesn’t reach '
+      'its box; on Today it does', (tester) async {
+    viewport(tester, const Size(1700, 900));
+    final d = await withAssistant(
+      FakeDaemon([chat('c', 'claude', 'Prune the roses')]),
+    ).connect(tester);
+    d
+      ..select('c')
+      ..go(const AssistantPlace(AssistantPage.today));
+    await tester.pumpWidget(NushiApp(daemon: d));
+    await tester.pumpAndSettle();
+    d.go(const AssistantPlace(AssistantPage.schedules));
+    await tester.pumpAndSettle();
+    final draft = d.assistantChat!.draft;
+    final handed = <String>[];
+    draft.typed = (c) {
+      handed.add(c);
+      return true;
+    };
+    await _type(tester, LogicalKeyboardKey.keyW);
+    expect(handed, isEmpty);
+    expect(draft.text.text, '');
+
+    d.go(const AssistantPlace(AssistantPage.today));
+    await tester.pumpAndSettle();
+    final said = find.textContaining('the seed order', findRichText: true);
+    final click = await tester.startGesture(
+      tester.getCenter(said.last),
+      kind: PointerDeviceKind.mouse,
+    );
+    await click.up();
+    await tester.pumpAndSettle();
+    expect(_boxFocused(tester), isFalse);
+    await _type(tester, LogicalKeyboardKey.keyW);
+    expect(draft.text.text, 'w');
+    expect(_boxFocused(tester), isTrue);
+    expect(handed, isEmpty);
     await closeView(tester, d);
   }, variant: onMac);
 }

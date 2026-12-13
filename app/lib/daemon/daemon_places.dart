@@ -19,8 +19,9 @@ extension DaemonPlaces on Daemon {
   /// Whether the selected chat's transcript is in sight: [chatShows], but
   /// in the assistant's place only on Today, as its other pages take the
   /// transcript's place (ADR 0168). What the daemon is told the Mac views
-  /// (so a turn ending on Schedules is unseen, notified and pushed), and
-  /// what holds a notification back.
+  /// (so a turn ending on Schedules is unseen, notified and pushed), what
+  /// holds a notification back, and when a character typed goes on to the
+  /// chat's box (`type_to_box.dart`).
   bool get transcriptShows =>
       chatShows &&
       switch (place) {
