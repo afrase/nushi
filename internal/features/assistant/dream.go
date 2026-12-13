@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -26,6 +27,146 @@ import (
 //
 //go:embed dreamtext.md
 var dreamText string
+
+// maxDreamDays is the most day files one dream's turn takes, so a long
+// gap doesn't make one turn read weeks of talk; the rest go in the next
+// turn, at once.
+const maxDreamDays = 3
+
+// errNothingToDream is a dream started with no day file grown.
+var errNothingToDream = errors.New("there was nothing to dream")
+
+// Dream runs the dream: with today (Dream now) on today's day file too,
+// up to its size now. Its day files go 3 at a time, oldest first, each
+// three in a hidden turn of their own (dreamTurn); the reports are
+// joined, a blank line between. updated is called on each sign of life
+// from the turn. The scheduler runs one dream at a time, and only once
+// the chat has no turn running.
+func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string, error) {
+	st := s.current()
+	if !st.On || st.Chat == "" {
+		return "", errors.New("the assistant is off")
+	}
+	days, err := s.dreamDays(today)
+	if err != nil {
+		return "", fmt.Errorf("reading the day files: %w", err)
+	}
+	if len(days) == 0 {
+		return "", errNothingToDream
+	}
+	var reports []string
+	for len(days) > 0 {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		n := min(len(days), maxDreamDays)
+		report, err := s.dreamTurn(ctx, st.Chat, days[:n], updated)
+		if err != nil {
+			return "", err
+		}
+		if report = strings.TrimSpace(report); report != "" {
+			reports = append(reports, report)
+		}
+		days = days[n:]
+	}
+	return strings.Join(reports, "\n\n"), nil
+}
+
+// dreamTurn is one turn of the dream on days: "Before dream" committed
+// and the dream marked in progress, under the home lock; the hidden
+// turn, without it (the chats may call back into the home); then, on a
+// normal end, "Dream YYYY-MM-DD" committed, the day files' offsets
+// moved, a roll marked when the dream changed the home, and the dream
+// kept in dreams.json. A turn that fails or is stopped moves nothing.
+func (s *Service) dreamTurn(ctx context.Context, chat string, days []dreamDay, updated func()) (string, error) {
+	text, err := s.dreamPrompt(days)
+	if err != nil {
+		return "", err
+	}
+	started := s.now()
+	before, err := s.beginDream(ctx)
+	if err != nil {
+		return "", err
+	}
+	slog.Info("dream turn", "days", len(days))
+	report, err := s.chats.RunHidden(ctx, chat, text, updated)
+	if err == nil {
+		err = ctx.Err() // stopped as it ended: not a dream to keep
+	}
+	if err != nil {
+		s.dreamCut()
+		return "", err
+	}
+	return report, s.endDream(ctx, days, before, started, report)
+}
+
+// beginDream commits the home as "Before dream", taking in the user's
+// own edits since the last commit, and marks the dream in progress. It
+// answers the commit's hash.
+func (s *Service) beginDream(ctx context.Context) (string, error) {
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	h, err := s.historyLocked(ctx)
+	if err != nil {
+		return "", err
+	}
+	before, _, err := h.Commit(ctx, "Before dream")
+	if err != nil {
+		return "", fmt.Errorf("committing before the dream: %w", err)
+	}
+	if err := s.update(func(st *state) { st.DreamInProgress = true }); err != nil {
+		return "", err
+	}
+	return before, nil
+}
+
+// endDream keeps a dream whose turn ended normally: its commit, its day
+// files' new offsets, a roll when it changed the home, and its record.
+// A commit that fails leaves the offsets where they were, so the next
+// dream takes the same days.
+func (s *Service) endDream(ctx context.Context, days []dreamDay, before string, started time.Time, report string) error {
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	h, err := s.historyLocked(ctx)
+	if err != nil {
+		return err
+	}
+	commit, changed, err := h.Commit(ctx, "Dream "+started.In(s.zone()).Format(time.DateOnly))
+	if err != nil {
+		s.dreamCut()
+		return fmt.Errorf("committing the dream: %w", err)
+	}
+	offsets := make(map[string][2]int64, len(days))
+	if err := s.update(func(st *state) {
+		st.DreamInProgress = false
+		if st.Dreamed == nil {
+			st.Dreamed = map[string]int64{}
+		}
+		for _, d := range days {
+			st.Dreamed[d.name] = d.to
+			offsets[d.name] = [2]int64{d.from, d.to}
+		}
+	}); err != nil {
+		return err
+	}
+	if changed {
+		s.MarkRoll("dream")
+	}
+	rec := dreamRecord{Commit: commit, Before: before, Started: started, Ended: s.now(), Offsets: offsets, Report: report}
+	if err := s.addDreamLocked(rec); err != nil {
+		slog.Warn("the dream wasn't kept in dreams.json", "err", err) // it ran and is committed
+	}
+	slog.Info("dream kept", "commit", commit, "changed", changed)
+	return nil
+}
+
+// dreamCut ends a dream that didn't end normally: no longer in
+// progress, its offsets unmoved.
+func (s *Service) dreamCut() {
+	if err := s.update(func(st *state) { st.DreamInProgress = false }); err != nil {
+		slog.Warn("the dream's end wasn't kept", "err", err)
+	}
+}
 
 // dreamDay is a day file a dream takes: its path in the home
 // ("chat/2026-12-13.md"), the bytes the last dream took (from) and its

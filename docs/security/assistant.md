@@ -140,4 +140,21 @@ At each turn's end in the assistant's chat, Nushi appends what was said to the h
 
 ## The dream
 
+### The nightly dream
+
+Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent in its home, with nobody watching, that reads the conversation of the days it hasn't taken yet and edits the memory files from it. Whatever the conversation held, mail and pages the agent quoted included, reaches that turn as data.
+
+- **Reads:** the home's `chat/YYYY-MM-DD.md` files that grew since the last dream: past days only for a scheduled dream, today's too for Dream now, up to its size then; at most 3 a turn, oldest first, then the next 3 at once.
+- **Reads:** `schedules/dream.md`, whose text after `---` goes into the turn as the user's dream rules; with none, "(none)".
+- **Sends:** to the chat's agent, in a hidden session in the home, Nushi's fixed dream text (`internal/features/assistant/dreamtext.md`), the day files' names and the user's rules. The agent reads the files itself.
+- **Runs:** the turn in the agent's no-ask mode where Nushi knows it (Claude's), else the chat's mode, with no time limit; a permission request is answered "cancelled" and a question declined (the chats' `RunHidden`).
+- **Runs:** git on the home's store: "Before dream" ahead of each turn, taking in the user's own edits, and "Dream YYYY-MM-DD" after it.
+- **Writes:** the agent edits the home's files as its mode allows: the text asks it to edit only `MEMORY.md`, `memory/`, `journal/` and `TODO.md`, never `chat/`, `SOUL.md`, `schedules/` or the instruction files, and to never write passwords, keys or tokens. Nothing enforces it.
+- **Writes:** `assistant.json`: the dream in progress, then how many bytes of each day file it took, which move only when its turn ends normally.
+- **Writes:** `<data>/assistant/dreams.json`, 0600 and atomically: each dream's commits, start and end, offsets and its last reply, kept for good.
+- **Limits:** a turn that fails or is stopped moves no offset, so the next dream takes the same days; one at a time, and only once the chat has no turn running.
+- **Limits:** a dream that changed the home marks a roll, so the chat's next session reads the new memory.
+- **Not covered:** in a no-ask mode the agent can run any tool, outside the home too; the text asks it not to, nothing stops it.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreams.go`.
+
 ## Keep-awake
