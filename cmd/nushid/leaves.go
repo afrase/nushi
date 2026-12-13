@@ -17,6 +17,7 @@ import (
 	"github.com/afrase/nushi/internal/features/terminals"
 	"github.com/afrase/nushi/internal/features/updates"
 	"github.com/afrase/nushi/internal/knownagents"
+	"github.com/afrase/nushi/internal/localzone"
 	"github.com/afrase/nushi/internal/logs"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/proctree"
@@ -97,16 +98,17 @@ func (l *leaves) ServeDevices(devices http.Handler) func() {
 	return func() { _ = srv.Close() }
 }
 
-// Assistant is the system's clock in its local zone, a tick a minute and
-// the keep-awake remote access uses. In beta 1 the zone is the one the
-// daemon started in, and Linux's keep-awake still gives remote access as
-// its reason (ADR 0168).
+// Assistant is the system's clock, its zone as it is at each call (so a
+// tick after travel places slots in the new one; Windows keeps the zone
+// the daemon started in), a tick a minute and the keep-awake remote
+// access uses. Linux's keep-awake still gives remote access as its
+// reason (ADR 0168).
 func (l *leaves) Assistant() daemon.AssistantLeaves {
 	start := time.Now() // keeps its monotonic reading: Mono stops while a Mac sleeps
 	return daemon.AssistantLeaves{
 		Now:       time.Now,
 		Mono:      func() time.Duration { return time.Since(start) },
-		Zone:      func() *time.Location { return time.Local }, //nolint:gosmopolitan // the Mac's own zone, as the app shows a time
+		Zone:      localzone.Zone,
 		Ticks:     everyMinute,
 		KeepAwake: func(string) func() { return keepAwake() },
 	}

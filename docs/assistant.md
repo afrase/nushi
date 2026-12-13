@@ -111,7 +111,7 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 
 ## The time zone
 
-Schedules and day files go by the zone the daemon started in. After a change of zone (travel, or a change in System Settings), they follow the new one from the daemon's next start. Daylight saving moves with the clock: a time inside a spring-forward gap runs where the clock lands (02:30 becomes 03:30), and a repeated fall-back hour runs once.
+Schedules and day files go by the computer's zone as it is now. After a change of zone (travel, or a change in System Settings), they follow the new one from the scheduler's next tick on the Mac and Linux, within a minute; on Windows, from the daemon's next start. With `TZ` set, or on a Linux system whose `/etc/localtime` is a copy and not a link, they keep the zone the daemon started in, as on Windows. Daylight saving moves with the clock: a time inside a spring-forward gap runs where the clock lands (02:30 becomes 03:30), and a repeated fall-back hour runs once.
 
 ## What can't be promised
 
