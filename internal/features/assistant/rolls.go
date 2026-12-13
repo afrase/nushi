@@ -23,17 +23,28 @@ import (
 // pending roll happens ahead of the next message (a guess, tuned in use).
 const quietRoll = 10 * time.Minute
 
-// Why a roll is pending (assistant.json's rollPending).
+// Why a roll is pending (assistant.json's rollPending). The dream's is
+// "dream", which it passes itself.
 const (
 	rollSoul    = "soul"    // SOUL.md changed
 	rollContext = "context" // the session's context passed half its window
+	rollFailed  = "failed"  // the session failed: a reopen, or two failed turns that ran tools
+	rollHome    = "home"    // the home was missing and was made again
+	rollOffers  = "offers"  // options.json's offers changed
+	rollUndo    = "undo"    // Undo stepped a dream back
 )
 
-// MarkRoll marks a roll pending for reason, unless one is already: the
-// dream calls it once it committed a change.
+// immediate says a roll for reason skips the quiet wait: the session
+// failed or its home was gone, so waiting helps nothing. It still waits
+// for a running turn and a side chat open.
+func immediate(reason string) bool { return reason == rollFailed || reason == rollHome }
+
+// MarkRoll marks a roll pending for reason, unless one is already, but
+// for an immediate reason, which takes a waiting one's place: the dream
+// calls it once it committed a change.
 func (s *Service) MarkRoll(reason string) {
 	if err := s.update(func(st *state) {
-		if st.RollPending == "" {
+		if st.RollPending == "" || immediate(reason) && !immediate(st.RollPending) {
 			st.RollPending = reason
 		}
 	}); err != nil {
@@ -75,21 +86,24 @@ func quiet(w *watch, now time.Time) bool {
 // RollFirst says a prompt to chatID should roll its session first: a
 // roll is pending, and the chat is asleep, or awake with no turn running,
 // no side chat open and quiet since its last turn's end (or none was
-// seen since the daemon started). A turn whose end the watch hasn't heard
-// yet keeps it busy, so a roll never misses that turn in AGENTS.md. It reads the last snapshot only, taking no lock, so
-// the chats may ask it at any time.
+// seen since the daemon started, or the reason is immediate). A turn
+// whose end the watch hasn't heard yet keeps it busy, so a roll never
+// misses that turn in AGENTS.md. It reads the last snapshot only, taking
+// no lock, so the chats may ask it at any time.
 func (s *Service) RollFirst(chatID string, asleep bool) bool {
 	w := s.watch.Load()
 	if w.chat != chatID || !w.pending {
 		return false
 	}
-	return asleep || !w.busy && !w.side && (w.lastEnd.IsZero() || quiet(w, s.now()))
+	return asleep || !w.busy && !w.side && (w.now || w.lastEnd.IsZero() || quiet(w, s.now()))
 }
 
 // Tick is the assistant's tick, as of now: it rolls a pending roll
 // ahead of time once the chat is idle, awake, with no side chat open and
-// quiet for quietRoll. A roll runs here, for as long as the agent takes
-// to open a session. The home's checks (a change of SOUL.md among them)
+// quiet for quietRoll, or at once for an immediate reason. An asleep
+// chat rolls at its next prompt instead (RollFirst), so no agent is
+// started for it. A roll runs here, for as long as the agent takes to
+// open a session. The home's checks (a change of SOUL.md among them)
 // are Check's, which the daemon calls first in each tick.
 func (s *Service) Tick(ctx context.Context, now time.Time) {
 	st := s.current()
@@ -97,7 +111,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) {
 		return
 	}
 	w := s.watch.Load()
-	if !w.pending || w.busy || w.asleep || w.side || !quiet(w, now) {
+	if !w.pending || w.busy || w.asleep || w.side || !w.now && !quiet(w, now) {
 		return
 	}
 	slog.Info("assistant roll while quiet", "chat", st.Chat)

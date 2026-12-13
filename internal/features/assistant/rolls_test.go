@@ -284,3 +284,92 @@ func TestARollGoesWithAFileThatCannotBeRead(t *testing.T) {
 		}
 	}
 }
+
+// awakeAfterTurn is a rig whose assistant is on, its chat awake and idle
+// after a turn that ended at the clock's time, with no roll pending.
+func awakeAfterTurn(t *testing.T) *rig {
+	t.Helper()
+	r := newRig(t)
+	r.on(t, "")
+	r.status(model.Status{})
+	r.ended("", "", false)
+	r.chats.rollFn = func(chat string) error { r.s.Rolled(chat, nil); return nil }
+	return r
+}
+
+// A failed session or a home made again rolls with no quiet wait, at the
+// next prompt or tick, but still never while a turn runs or a side chat
+// is open; an asleep chat rolls at its next prompt, not on a tick.
+func TestImmediateRoll(t *testing.T) {
+	for _, reason := range []string{rollFailed, rollHome} {
+		t.Run(reason, func(t *testing.T) {
+			r := awakeAfterTurn(t)
+			r.s.MarkRoll(reason)
+			now := r.clock.now()
+			for _, st := range []model.Status{{Busy: true}, {Side: "side-1"}, {Asleep: true}} {
+				r.status(st)
+				if !st.Asleep && r.s.RollFirst("chat-a1", false) {
+					t.Errorf("rolls first with %+v", st)
+				}
+				r.s.Tick(t.Context(), now)
+				if r.rolls() != 0 {
+					t.Fatalf("a tick rolled with %+v", st)
+				}
+			}
+			if !r.s.RollFirst("chat-a1", true) {
+				t.Error("an asleep chat's next prompt doesn't roll first")
+			}
+			r.status(model.Status{})
+			if !r.s.RollFirst("chat-a1", false) {
+				t.Error("a prompt right after the turn's end doesn't roll first")
+			}
+			r.s.Tick(t.Context(), now)
+			if r.rolls() != 1 || r.s.current().RollPending != "" {
+				t.Errorf("%d rolls on the tick right after the turn; pending %q", r.rolls(), r.s.current().RollPending)
+			}
+		})
+	}
+}
+
+// Offers' and Undo's rolls wait for 10 quiet minutes, as beta 1's
+// reasons do.
+func TestQuietRollReasonsWait(t *testing.T) {
+	for _, reason := range []string{rollOffers, rollUndo} {
+		t.Run(reason, func(t *testing.T) {
+			r := awakeAfterTurn(t)
+			r.s.MarkRoll(reason)
+			if r.s.RollFirst("chat-a1", false) {
+				t.Error("a prompt right after the turn's end rolls first")
+			}
+			r.s.Tick(t.Context(), r.clock.now().Add(9*time.Minute))
+			if r.rolls() != 0 {
+				t.Fatal("rolled at 9 minutes")
+			}
+			r.s.Tick(t.Context(), r.clock.now().Add(10*time.Minute))
+			if r.rolls() != 1 {
+				t.Errorf("%d rolls at 10 minutes", r.rolls())
+			}
+		})
+	}
+}
+
+// An immediate reason takes a waiting reason's place, so it doesn't wait
+// behind it; a waiting reason never takes an immediate one's, and the
+// first immediate one stays. The reason outlives a daemon start.
+func TestImmediateReasonTakesThePlace(t *testing.T) {
+	r := awakeAfterTurn(t)
+	r.s.MarkRoll("dream")
+	r.s.MarkRoll(rollHome)
+	if p := r.s.current().RollPending; p != rollHome || !r.s.RollFirst("chat-a1", false) {
+		t.Errorf("pending %q after the home's mark; rolls first %v", p, r.s.RollFirst("chat-a1", false))
+	}
+	r.s.MarkRoll(rollSoul)
+	r.s.MarkRoll(rollFailed)
+	if p := r.s.current().RollPending; p != rollHome {
+		t.Errorf("pending %q, want the first immediate reason kept", p)
+	}
+	r.open(t)
+	if w := r.s.watch.Load(); !w.pending || !w.now {
+		t.Errorf("after a start: pending %v, immediate %v", w.pending, w.now)
+	}
+}

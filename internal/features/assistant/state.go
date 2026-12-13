@@ -117,7 +117,9 @@ func (s *Service) update(fn func(*state)) error {
 	s.mu.Lock()
 	s.st = next
 	s.mu.Unlock()
-	s.see(func(w *watch) { w.chat, w.pending = next.Chat, next.RollPending != "" })
+	s.see(func(w *watch) {
+		w.chat, w.pending, w.now = next.Chat, next.RollPending != "", immediate(next.RollPending)
+	})
 	return nil
 }
 

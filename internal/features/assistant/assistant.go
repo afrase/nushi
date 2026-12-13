@@ -66,8 +66,11 @@ type Service struct {
 // a side chat open, and when its last turn ended (on the service's
 // clock; zero when none was seen since the daemon started).
 type watch struct {
-	chat               string
-	pending            bool
+	chat    string
+	pending bool
+	// now says the pending roll's reason skips the quiet wait
+	// (immediate).
+	now                bool
 	busy, asleep, side bool
 	lastEnd            time.Time
 	// idle is closed once busy is false: idleNow's answer. A closed one
@@ -100,7 +103,7 @@ func New(d Deps) (*Service, error) {
 	}
 	s.st = st
 	// Not opened since the daemon started: asleep.
-	s.watch.Store(&watch{chat: st.Chat, pending: st.RollPending != "", asleep: true, idle: closedIdle})
+	s.watch.Store(&watch{chat: st.Chat, pending: st.RollPending != "", now: immediate(st.RollPending), asleep: true, idle: closedIdle})
 	s.work = newWorker()
 	return s, nil
 }
