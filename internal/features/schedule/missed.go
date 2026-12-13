@@ -108,10 +108,12 @@ func (s *Service) missLocked(file, name string, slot, end, now time.Time) {
 	delete(s.claims, file)
 }
 
-// missedLocked logs file's slot as missed for why and marks it handled.
+// missedLocked logs file's slot as missed for why and marks it handled,
+// and keeps it to offer in the chat.
 func (s *Service) missedLocked(file, name string, slot, now time.Time, why string) {
 	s.handleLocked(file, slot)
 	s.logRunLocked(file, name, slot, now, model.OutcomeMissed, why)
+	s.offerLocked(file, name, slot)
 	slog.Info("schedule missed", "file", file, "slot", slot, "why", why)
 }
 

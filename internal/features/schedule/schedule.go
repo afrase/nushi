@@ -144,6 +144,9 @@ type Service struct {
 	// retries the failed runs' slots that wait to be tried again.
 	claims  map[string]claim
 	retries map[string]retry
+	// offered are the missed slots a tick or a run's end found, to offer
+	// in the chat once mu is let go (offerMissed), by file.
+	offered map[string]missOffer
 	prev    tickMark
 	// settle is when firing may start again after a wake or a start.
 	settle time.Time
@@ -331,6 +334,7 @@ func (s *Service) Step(ctx context.Context) {
 	}
 	s.mu.Unlock()
 	s.persist()
+	s.offerMissed()
 }
 
 // lastTickEvery is how often a tick that changed nothing else writes

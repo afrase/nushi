@@ -73,6 +73,9 @@ func (s *Service) claim(file string, f schedulefile.File, now time.Time, loc *ti
 		s.missLocked(file, f.Name, at, c.until, now)
 		return at, false, true
 	}
+	// Its due slot fires, late or not: the older ones it missed are not
+	// offered, since it runs now.
+	delete(s.offered, file)
 	return at, !now.Before(s.settle), changed
 }
 
@@ -216,6 +219,7 @@ func (s *Service) follow(r *run, ended <-chan model.ScheduledEnd) {
 	s.mu.Unlock()
 	slog.Info("scheduled run ended", "file", r.rec.File, "outcome", r.rec.Outcome)
 	s.changed()
+	s.offerMissed()
 }
 
 // outcome is a run's outcome and note from how its turn ended.
