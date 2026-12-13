@@ -53,7 +53,7 @@ func (s *Service) checkHome(ctx context.Context) {
 	if err := s.update(func(st *state) {
 		st.SoulHash = soul // the version put back is no change of the user's
 		if fresh {
-			st.Dreamed, st.DreamInProgress = nil, false
+			st.Dreamed, st.DreamInProgress, st.DreamTurn = nil, false, nil
 		}
 	}); err != nil {
 		slog.Warn("the assistant's state wasn't kept after its home came back", "err", err)

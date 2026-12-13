@@ -33,6 +33,7 @@ Always:
 - Never write passwords, keys or tokens.
 - If the user asked not to keep something, do not write it, and remove it
   if it is there.
+- Before adding a line, check that it is not already there.
 - Leave undated lines as they are: the user wrote them.
 - Do not edit chat/, AGENTS.md, CLAUDE.md, schedules/ or SOUL.md.
 - If nothing is worth changing, change nothing.

@@ -158,9 +158,9 @@ func TestDreamTakesThreeAtATime(t *testing.T) {
 	}
 }
 
-// A dream that fails or is stopped moves no offset and keeps no record,
-// and what it changed is committed as interrupted; the next one takes
-// the same days.
+// A dream that fails or is stopped moves no offset, what it changed is
+// committed and kept as interrupted, and the next one takes the same
+// days.
 func TestDreamCutMovesNothing(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -182,7 +182,7 @@ func TestDreamCutMovesNothing(t *testing.T) {
 			if st.DreamInProgress || len(st.Dreamed) != 0 || st.RollPending != "" {
 				t.Errorf("state %+v", st)
 			}
-			if got := readDreamsOf(t, r); len(got) != 0 {
+			if got := readDreamsOf(t, r); len(got) != 1 || !got[0].Interrupted || len(got[0].Offsets) != 0 || got[0].Commit != "c3" {
 				t.Errorf("dreams.json %+v", got)
 			}
 			if got, want := g.messages(), []string{"Start", "Before dream", "Dream, interrupted"}; !slices.Equal(got, want) {

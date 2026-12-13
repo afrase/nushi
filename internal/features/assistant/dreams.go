@@ -12,9 +12,10 @@ import (
 	"github.com/afrase/nushi/internal/atomicfile"
 )
 
-// dreamsFile is dreams.json beside the home: every dream that ended,
-// newest last, which Undo steps back through (beta 2). Written only by
-// this package, under the home lock.
+// dreamsFile is dreams.json beside the home: every dream turn that
+// ended, or was cut short after it changed something, newest last,
+// which Undo steps back through (beta 2). Written only by this package,
+// under the home lock.
 const dreamsFile = "dreams.json"
 
 // dreamRecord is one dream in dreams.json.
@@ -28,8 +29,12 @@ type dreamRecord struct {
 	Ended   time.Time `json:"ended"`
 	// Offsets are, by day file, the bytes the dream took: from, to.
 	Offsets map[string][2]int64 `json:"offsets"`
-	// Report is the dream's last reply.
+	// Report is the dream's last reply, or interruptedReport.
 	Report string `json:"report"`
+	// Interrupted says the turn was cut short, by an error, a stop or
+	// the daemon's end: Commit is its "Dream, interrupted" commit and
+	// Offsets are none, as its days are dreamed again.
+	Interrupted bool `json:"interrupted,omitempty"`
 	// Run is the dream run the turn was part of, shared by its turns'
 	// records (a run takes 3 day files a turn); "" in a record from
 	// before runs were kept, which is a run of its own.

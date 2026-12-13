@@ -98,7 +98,7 @@ func TestCommitNeverRecordsTheHomeDeleted(t *testing.T) {
 			if err := r.s.Before(t.Context(), "Morning prep"); !errors.Is(err, errHomeGone) {
 				t.Errorf("Before: %v, want errHomeGone", err)
 			}
-			if _, err := r.s.beginDream(t.Context()); !errors.Is(err, errHomeGone) {
+			if _, err := r.s.beginDream(t.Context(), dreamRecord{}); !errors.Is(err, errHomeGone) {
 				t.Errorf("the dream's commit: %v, want errHomeGone", err)
 			}
 			if head := r.head(t); head != kept {

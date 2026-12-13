@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"slices"
 
 	"github.com/afrase/nushi/internal/atomicfile"
 )
@@ -37,6 +38,10 @@ type state struct {
 	// DreamInProgress says a dream started and hasn't ended: found set at
 	// a start, the daemon ended mid-dream.
 	DreamInProgress bool `json:"dreamInProgress,omitempty"`
+	// DreamTurn is the dream's turn in progress as its record starts
+	// (run, start, days, rules, "Before dream"), so a turn cut short,
+	// by an error or by the daemon's end, is kept as interrupted.
+	DreamTurn *dreamRecord `json:"dreamTurn,omitempty"`
 	// Written is the id of the chat's last item written to chat/, or
 	// fromStart for a chat none of whose items were; "" in a state from
 	// before it was kept, when only each turn as it ends is written.
@@ -52,9 +57,15 @@ type state struct {
 	Offers *bool `json:"offers,omitempty"`
 }
 
-// clone is st with its own copies of Dreamed, Picks and Offers.
+// clone is st with its own copies of Dreamed, DreamTurn, Picks and
+// Offers.
 func (st state) clone() state {
 	st.Dreamed = maps.Clone(st.Dreamed)
+	if st.DreamTurn != nil {
+		turn := *st.DreamTurn
+		turn.Days, turn.Offsets = slices.Clone(turn.Days), maps.Clone(turn.Offsets)
+		st.DreamTurn = &turn
+	}
 	if st.Picks != nil {
 		picks := make(map[string]map[string]string, len(st.Picks))
 		for kind, p := range st.Picks {
@@ -93,7 +104,10 @@ func readState(path string) (state, error) {
 
 // writeState writes st to path whole.
 func writeState(path string, st state) error {
-	data, _ := json.MarshalIndent(st, "", "  ") // plain fields: it can't fail
+	data, err := json.MarshalIndent(st, "", "  ")
+	if err != nil { // a time out of JSON's range, in DreamTurn
+		return fmt.Errorf("writing the assistant's state: %w", err)
+	}
 	if err := atomicfile.Replace(path, append(data, '\n'), 0o600); err != nil {
 		return fmt.Errorf("writing the assistant's state: %w", err)
 	}
