@@ -1,9 +1,11 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/actions/app_actions.dart';
 import 'package:nushi/assistant/assistant_header.dart';
 import 'package:nushi/chats/chat_menu.dart';
 import 'package:nushi/chats/details_panel.dart';
+import 'package:nushi/chats/rewind_picker.dart';
 import 'package:nushi/composer/composer.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -170,6 +172,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Composer), findsOne);
     expect(find.text('Delete…'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Esc Esc in its box opens no rewind list', (tester) async {
+    final d = await _open(tester);
+    final chat = d.assistantChat!;
+    for (final it in chat.items) {
+      it.rewindable = true;
+    }
+    // What the daemon says of a Claude chat: it could be rewound.
+    expect(rewindChoices(chat), isNotEmpty);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Composer),
+        matching: find.byType(EditableText),
+      ),
+    );
+    await tester.pump();
+    for (var i = 0; i < 2; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(RewindPicker), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 }

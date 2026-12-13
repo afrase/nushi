@@ -222,7 +222,9 @@ class _ComposerState extends State<Composer> {
     if (_completions.onKey(e, shift: shift)) return KeyEventResult.handled;
     if (vimBoxEsc(widget.chat, e) case final r?) return r; // ADR 0157
     if (esc && !TouchTargets.of(context)) {
-      if (second) {
+      // Never in the assistant's chat (ADR 0168): no seam back to an
+      // earlier session, as Rewind is offered nowhere else for it.
+      if (second && !widget.daemon.isAssistantChat(widget.chat.id)) {
         unawaited(pickRewind(context, widget.daemon, widget.chat));
         return KeyEventResult.handled;
       }
