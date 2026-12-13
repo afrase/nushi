@@ -15,6 +15,7 @@ import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/files/files_open.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/native.dart';
+import 'package:nushi/settings/assistant_instructions.dart';
 import 'package:nushi/settings/settings.dart' show filesTree;
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
@@ -26,9 +27,10 @@ const assistantAbout =
 
 /// Settings › Assistant (ADR 0168), always listed: the only part of the
 /// assistant there is before Turn on. Off, the paragraph and Turn on…;
-/// on, its agent, its home, the Start at login line while that's off, and
-/// Turn off…. A daemon without the assistant's calls gets the usual words
-/// for an older daemon, and Turn on waits for its restart.
+/// on, its agent, its home, the Start at login line while that's off, its
+/// instructions, and Turn off…. A daemon without the assistant's calls
+/// gets the usual words for an older daemon, and Turn on waits for its
+/// restart.
 class AssistantSection extends StatelessWidget {
   const new({required this.daemon, super.key});
 
@@ -157,7 +159,8 @@ class _Loading extends StatelessWidget {
 }
 
 /// The page while it's on: its agent, its home, the Start at login line
-/// while that's off, then Turn off….
+/// while that's off, Nushi's instructions and the user's, then Turn
+/// off….
 class _On extends StatefulWidget {
   const new(this.daemon, this.state);
 
@@ -231,6 +234,7 @@ class _OnState extends State<_On> {
               ),
           ],
         ),
+        AssistantInstructions(daemon: daemon, instructions: a.instructions),
         SettingsGroup(
           children: [
             SettingsRow(
@@ -255,13 +259,7 @@ class _OnState extends State<_On> {
 void openAssistantHome(Daemon daemon) {
   final chat = daemon.assistantChat;
   if (chat == null) return;
-  daemon.go(_inPlace(daemon));
+  daemon.go(assistantPlaceNow(daemon));
   filesTree.value = true;
   if (!filesShown(chat)) showOrHideFiles(chat);
 }
-
-/// The assistant's place as it shows, else on Today.
-Place _inPlace(Daemon daemon) => switch (daemon.place) {
-  final AssistantPlace p => p,
-  _ => const AssistantPlace(AssistantPage.today),
-};

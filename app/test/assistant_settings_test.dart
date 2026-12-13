@@ -43,6 +43,24 @@ class _Login implements LoginItem {
   Future<LoginItemState?> openSettings() async => state;
 }
 
+/// Nushi's instructions as a render shows them: a few sections, invented
+/// in their shape.
+const _instructions = '''# Assistant
+
+You look after one person: their people, priorities, mail, calendar and
+follow-ups. Prefer leaving code to the project chats.
+
+## Remembering
+
+Search chat/ and memory/ before saying you don't know something.
+Keep MEMORY.md short; put detail in memory/<topic>.md.
+
+## Scheduled turns
+
+A turn that starts with <nushi-scheduled/> is a schedule's run. With
+nothing worth saying, answer only <nushi-quiet/>.
+''';
+
 FakeDaemon _fake() => FakeDaemon([chat('c', 'claude', 'Prune the roses')]);
 
 const ValueKey<String> _turnOnOpen = ValueKey('assistant-turn-on-open');
@@ -288,6 +306,56 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets("Nushi's instructions: folded, read only, shown on a press "
+      'that keeps its place', (tester) async {
+    final fake = withAssistant(_fake());
+    final d = await _settings(tester, fake);
+    expect(
+      find.text(
+        'Nushi keeps these. Your instructions come after them and win '
+        'where they differ.',
+      ),
+      findsOneWidget,
+    );
+    const fold = ValueKey('assistant-instructions-fold');
+    const text = ValueKey('assistant-instructions-text');
+    expect(find.byKey(text), findsNothing);
+    final before = tester.getRect(find.byKey(fold));
+    await tester.tap(find.byKey(fold));
+    await tester.pumpAndSettle();
+    expect(find.byKey(text), findsOneWidget);
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      fake.instructions.trimRight(),
+    );
+    // Read only: nothing there takes typing.
+    expect(
+      find.descendant(of: find.byKey(text), matching: find.byType(TextField)),
+      findsNothing,
+    );
+    expect(tester.getRect(find.byKey(fold)), before);
+    expect(shownLabel(tester, find.byKey(fold)), 'Hide');
+    await tester.tap(find.byKey(fold));
+    await tester.pumpAndSettle();
+    expect(find.byKey(text), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Edit your instructions opens SOUL.md in the place, as its '
+      'source', (tester) async {
+    final d = await _settings(tester, withAssistant(_fake()));
+    await tester.tap(find.byKey(const ValueKey('assistant-edit-soul')));
+    await tester.pumpAndSettle();
+    expect(d.settingsOpen, isNull);
+    expect(d.place, const AssistantPlace(AssistantPage.today));
+    final chat = d.assistantChat!;
+    final tab = chat.files.shown.value!;
+    expect(tab.path, 'SOUL.md');
+    expect(chat.files.sources, contains('SOUL.md'));
+    expect(filesShown(chat), isTrue);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Turn off… asks first; a no leaves it on, Turn off turns it '
       'off and the page offers Turn on… again', (tester) async {
     final fake = withAssistant(_fake());
@@ -407,11 +475,23 @@ void main() {
         await render(tester, app, 'assistant_turn_on_${sizeName}_$theme');
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
-        fake.assistantOn();
+        fake
+          ..instructions = _instructions
+          ..assistantOn();
         await d.fetchAssistant();
         await tester.pumpAndSettle();
         expectTextInside(tester, size.width);
         await render(tester, app, 'assistant_settings_on_${sizeName}_$theme');
+        await tester.tap(
+          find.byKey(const ValueKey('assistant-instructions-fold')),
+        );
+        await tester.pumpAndSettle();
+        expectTextInside(tester, size.width);
+        await render(
+          tester,
+          app,
+          'assistant_settings_instructions_${sizeName}_$theme',
+        );
         await closeView(tester, d);
       }, variant: onMac);
     }

@@ -12,7 +12,7 @@ The assistant is one long chat that keeps memory, runs schedules you ask for, an
 
 It runs in the mode you last picked for that agent; change it in the assistant's chat. It can use everything its agent's tools reach, mail and calendar included, and its schedules run with nobody pressing anything. It runs only while your Mac is awake and Nushi is running, so if **Start at login** is off, no runs happen until you open Nushi. If git can't run, Turn on says so and changes nothing: install the Command Line Tools first.
 
-Once it's on, **Settings › Assistant** shows its agent and **Open home in Files**.
+Once it's on, **Settings › Assistant** shows its agent and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
 
 To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the same agent.
 
