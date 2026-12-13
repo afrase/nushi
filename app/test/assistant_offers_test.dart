@@ -7,6 +7,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/theme/tokens.dart';
 import 'package:nushi/transcript/offers.dart';
@@ -135,6 +136,24 @@ void main() {
         _is(words, ['Draft the reply to Mika']),
       );
       expect(splitOffers('$words\n<offer>/clear</offer>'), _is(words));
+    });
+
+    test('one holding a control, bidirectional or invisible character '
+        'leaves the text but is not drawn', () {
+      // Its button could show other words than a press sends.
+      for (final odd in [
+        'Pay \u202Eneb ot\u202C now',
+        'Call\u2066 Mika\u2069',
+        'Ring\u0007 the bell',
+        'Send\tit',
+        'Re\u200Bply',
+      ]) {
+        expect(
+          splitOffers('$words\n<offer>Prep notes</offer>\n<offer>$odd</offer>'),
+          _is(words, ['Prep notes']),
+          reason: odd,
+        );
+      }
     });
 
     test('live: an offer line on its way is left out until it ends', () {
@@ -330,6 +349,61 @@ void main() {
     expectTextInside(tester, 375);
     await endPhone(tester, phone);
   });
+
+  // Words three lines can't hold show as plain text, never a cut button;
+  // the others stay buttons, each whole.
+  const tooLong =
+      'Draft the follow-up to Dana about moving the Atlas review to Friday '
+      'morning, copy Ben and Mika, attach the plot plan from Tuesday, and '
+      'ask whether the greenhouse order can wait until the frost has passed '
+      'and the seed trays are back from the shed, then book the van for '
+      'the market on Saturday, tell Cai the stall moves to the east gate, '
+      'and remind everyone that the cider press needs a new seal first';
+  for (final size in [
+    const Size(1700, 1000),
+    const Size(720, 1000),
+    const Size(390, 844),
+    const Size(375, 667),
+  ]) {
+    final phone = size.width < 400;
+    testWidgets('an offer too long for three lines is plain text at '
+        '${size.width.round()}, the others whole buttons', (tester) async {
+      final fake = FakeDaemon([chat('c', 'claude', 'Prune the roses')])
+        ..morningWithOffers(offers: [prepOffer, tooLong]);
+      Phone? opened;
+      Daemon? d;
+      if (phone) {
+        opened = await startPhone(tester, fake, size: size);
+        opened.opening.value = assistantChatId;
+        await tester.pumpAndSettle();
+      } else {
+        d = await _window(tester, fake, size: size);
+      }
+      expect(_pill(tooLong), findsNothing);
+      expect(find.text(tooLong), findsOne);
+      expect(_pill(prepOffer), findsOne);
+      for (final words
+          in find
+              .descendant(
+                of: find.byType(PillButton),
+                matching: find.byType(RichText),
+              )
+              .evaluate()) {
+        expect(
+          (words.renderObject! as RenderParagraph).didExceedMaxLines,
+          isFalse,
+        );
+      }
+      expectTextInside(tester, size.width);
+      await render(
+        tester,
+        find.byType(phone ? PhoneApp : NushiApp),
+        'assistant_offer_too_long_${size.width.round()}',
+      );
+      if (opened != null) await endPhone(tester, opened);
+      if (d != null) await closeView(tester, d);
+    }, variant: phone ? const DefaultTestVariant() : onMac);
+  }
 
   // The reply and its pills on their own, one pressed, on the theme's fill.
   testWidgets('golden of a reply with its offers, both themes', (tester) async {

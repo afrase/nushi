@@ -48,6 +48,33 @@ class PillButton extends StatelessWidget {
   /// A [small] pill's height.
   static const smallHeight = 24.0;
 
+  /// Whether [label] fits whole, in at most [lines] lines, in a pill no
+  /// wider than [width] that has a [done] state (its ends keep the check's
+  /// room): words that don't fit are cut, so a caller that must show them
+  /// whole (an offer) draws them otherwise. A pixel is kept spare for the
+  /// rounding between this measure and the pill's own.
+  static bool fits(
+    BuildContext context,
+    String label,
+    double width, {
+    required int lines,
+  }) {
+    final theme = NushiTheme.of(context);
+    const room = 2 * 12.0 + 15 + 6 + 1; // its pads, the check and its gap
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: theme.ui(theme.t.text, size: 13, weight: FontWeight.w500),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: lines,
+    )..layout(maxWidth: (width - room).clamp(0, double.infinity));
+    final fit = !painter.didExceedMaxLines;
+    painter.dispose();
+    return fit;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);

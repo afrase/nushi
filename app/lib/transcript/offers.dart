@@ -3,6 +3,12 @@ import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/text/plain_text.dart';
+import 'package:nushi/theme/theme.dart';
+
+/// The most lines an offer's button grows to: words that need more show
+/// as plain text in its place, never as a cut button.
+const offerLines = 3;
 
 /// The most offers drawn under one reply (spec 9.1): Nushi's instructions
 /// ask for up to three, and more are left out of the text but not drawn.
@@ -43,7 +49,9 @@ bool _arriving(String line) {
 /// other words on its line or one escaped (`\<offer>`) stays text. One
 /// whose text starts with "/" leaves the text but isn't drawn: pressed, it
 /// would run as the agent's command (Claude's /compact), not go as the
-/// user's message. While
+/// user's message. Nor is one holding a control, bidirectional or
+/// invisible character ([plainName] would change it): its button could
+/// show other words than it sends. While
 /// [live], a last line that is an offer on its way is left out too, so it
 /// never flashes as text.
 SplitReply splitOffers(String text, {bool live = false}) {
@@ -68,7 +76,7 @@ SplitReply splitOffers(String text, {bool live = false}) {
   return (
     text: lines.take(start).join('\n').trimRight(),
     offers: found.reversed
-        .where((o) => !o.startsWith('/'))
+        .where((o) => !o.startsWith('/') && plainName(o) == o)
         .take(maxOffers)
         .toList(),
   );
@@ -114,7 +122,9 @@ Future<void> sendAsTyped(Daemon daemon, ChatState chat, String text) async {
 }
 
 /// The offers under an assistant's reply [item] (ADR 0168, spec 9.1 and
-/// 9.2): a wrapping row of pills, each holding its offer's words. A press
+/// 9.2): a wrapping row of pills, each holding its offer's words whole,
+/// wrapped to at most [offerLines] lines; words that need more are plain
+/// text in their place, with no button, never a cut one. A press
 /// sends them as the user's message and the pill fills with a check at
 /// once; pressed (a later message of its words) it takes no press again,
 /// and the others stay pressable. None while the assistant's offers are
@@ -158,24 +168,39 @@ class _OfferRowState extends State<OfferRow> {
       if (widget.daemon.assistant.value?.offersOff ?? false) {
         return const SizedBox.shrink();
       }
+      final theme = NushiTheme.of(context);
       return Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final offer in widget.offers)
-              PillButton(
-                key: ValueKey(offer),
-                label: offer,
+        child: LayoutBuilder(
+          builder: (context, box) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final offer in widget.offers)
                 // Read whole before it's sent, on the phone too.
-                lines: 3,
-                done:
-                    _pressed.contains(offer) ||
-                    offerSent(widget.chat, widget.item, offer),
-                onPressed: () => _send(offer),
-              ),
-          ],
+                if (PillButton.fits(
+                  context,
+                  offer,
+                  box.maxWidth,
+                  lines: offerLines,
+                ))
+                  PillButton(
+                    key: ValueKey(offer),
+                    label: offer,
+                    lines: offerLines,
+                    done:
+                        _pressed.contains(offer) ||
+                        offerSent(widget.chat, widget.item, offer),
+                    onPressed: () => _send(offer),
+                  )
+                else
+                  Text(
+                    offer,
+                    key: ValueKey(offer),
+                    style: theme.ui(theme.t.textSecondary, size: 13),
+                  ),
+            ],
+          ),
         ),
       );
     },

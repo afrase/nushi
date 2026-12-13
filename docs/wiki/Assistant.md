@@ -126,6 +126,7 @@ The assistant ends most replies with up to three things it could do next, as but
 
 - The pressed button fills with a check, on the Mac and the phone, and stays so after a relaunch. The others stay pressable, older ones too: the assistant sees the date.
 - Typing works as well ("the second one, but shorter").
+- A button always shows all its words, wrapped to at most three lines. An offer too long for that shows as plain text under the reply, with no button. One that starts with `/`, or holds hidden or direction-changing characters, gets no button either.
 - A schedule that missed its time leaves one line in the chat ("Friday wrap-up did not run at 16:00. Run it now?") with **Run now**, which runs it. The button shows pressed once the schedule has run. Only its latest miss is offered; older ones are on **Schedules**. The phone shows the line without the button.
 
 To stop offers, uncheck **Offers** in the place's **⋯**, turn off its switch in **Settings › Assistant**, or ask ("stop offering things"). The buttons go at once, on the Mac and the phone, and from its next session the assistant ends replies without them. While they're off, **Today**'s column starts with an **Offers** card saying so, with **Turn on**; asking ("offer things again") works too. The switch is kept in `options.json` in the assistant's home. If that file can't be read, the card says why, with **Restore**, which writes it again as it last read.
