@@ -20,22 +20,34 @@ func (s *Service) Follow(e model.Event) {
 	}
 	now := s.now()
 	changed, ended := false, false
+	var runs []*run
 	s.mu.Lock()
-	for _, r := range s.live {
-		if !r.dream {
-			r.last = now
-		}
-	}
 	if it := e.Item; it != nil && it.Scheduled != "" && !e.Append {
 		if r := s.queuedLocked(it.Scheduled); r != nil {
 			r.rec.Started, changed = now, true
 		}
+	}
+	for _, r := range s.live {
+		if r.dream {
+			continue
+		}
+		changed = s.livelyLocked(r, now) || changed
+		if st := e.Status; st != nil {
+			// While the chat waits on the user the run lets the computer
+			// sleep: nothing happens until the user answers.
+			r.waiting = st.Waiting
+		}
+		changed = r.showLocked() || changed
+		runs = append(runs, r)
 	}
 	if st := e.Status; st != nil {
 		s.busy = st.Busy || st.Waiting
 		ended = st.Ended != model.NotEnded
 	}
 	s.mu.Unlock()
+	for _, r := range runs {
+		s.syncAwake(r)
+	}
 	if changed {
 		s.changed()
 	}

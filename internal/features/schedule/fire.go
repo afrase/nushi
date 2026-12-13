@@ -108,7 +108,11 @@ func (s *Service) deal(ctx context.Context, now time.Time, file string, f schedu
 // or now for Run now: any slot up to it counts as handled then, so no
 // catch-up runs it again.
 func (s *Service) fire(ctx context.Context, now time.Time, chatID, file string, f schedulefile.File, due time.Time) error {
-	r := &run{rec: &model.ScheduleRun{ID: newID(), File: file, Name: f.Name, Due: due}, chatID: chatID, last: now}
+	r := &run{
+		rec:    &model.ScheduleRun{ID: newID(), File: file, Name: f.Name, Due: due},
+		chatID: chatID, last: now, awake: s.newAwake("A scheduled run of the assistant is working"),
+	}
+	s.syncAwake(r)
 	s.mu.Lock()
 	before := s.state.Schedules[file].Handled
 	s.handleLocked(file, due)
@@ -138,6 +142,7 @@ func (s *Service) fire(ctx context.Context, now time.Time, chatID, file string, 
 			r.rec.Outcome, r.rec.Note = model.OutcomeFailed, err.Error()
 		}
 		s.mu.Unlock()
+		s.letGo(r)
 		slog.Warn("scheduled prompt not sent", "file", file, "refused", resting, "err", err)
 		s.changed()
 		return err
@@ -166,6 +171,7 @@ func (s *Service) refuse(file, name string, at, now time.Time) {
 // follow waits for a prompt run's turn to end and keeps how it ended.
 func (s *Service) follow(r *run, ended <-chan model.ScheduledEnd) {
 	defer s.followers.Done()
+	defer s.letGo(r)
 	end, ok := <-ended
 	now := s.now()
 	s.mu.Lock()

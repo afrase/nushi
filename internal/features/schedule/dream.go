@@ -68,7 +68,9 @@ func (s *Service) startDream(chatID, name string, due, now time.Time, today bool
 	r := &run{
 		rec:    &model.ScheduleRun{ID: newID(), File: dreamFile, Name: name, Due: due, Started: now},
 		chatID: chatID, last: now, dream: true, cancel: cancel,
+		awake: s.newAwake("The assistant is dreaming"),
 	}
+	s.syncAwake(r)
 	s.mu.Lock()
 	s.handleLocked(dreamFile, due)
 	s.addRunLocked(r.rec)
@@ -85,6 +87,7 @@ func (s *Service) startDream(chatID, name string, due, now time.Time, today bool
 func (s *Service) dreamRun(ctx context.Context, r *run, today bool) {
 	defer s.dreamers.Done()
 	defer r.cancel()
+	defer s.letGo(r)
 	report, err := s.dreamer.Dream(ctx, today, func() { s.updated(r) })
 	now := s.now()
 	s.mu.Lock()
@@ -108,8 +111,12 @@ func (s *Service) dreamRun(ctx context.Context, r *run, today bool) {
 func (s *Service) updated(r *run) {
 	now := s.now()
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	r.last = now
+	back := s.livelyLocked(r, now)
+	s.mu.Unlock()
+	if back {
+		s.syncAwake(r)
+		s.changed()
+	}
 }
 
 // heldByDream says file's claimed slot waits for the running dream: for
@@ -137,18 +144,19 @@ func (s *Service) heldByDream(file string, now time.Time) bool {
 	return true
 }
 
-// Busy says the dream runs, which a restart waits for (ADR 0056).
+// Busy says the dream runs, which a restart waits for (ADR 0056); not
+// once it stalled.
 func (s *Service) Busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.dreaming != nil
+	return s.dreaming != nil && !s.dreaming.stalled
 }
 
 // Running is the dream while it runs, as a restart's hold.
 func (s *Service) Running() []model.Hold {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.dreaming == nil {
+	if s.dreaming == nil || s.dreaming.stalled {
 		return nil
 	}
 	return []model.Hold{{ChatID: s.dreaming.chatID, Why: "dreaming"}}

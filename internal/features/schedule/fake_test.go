@@ -247,6 +247,44 @@ type rig struct {
 	s      *Service
 	events int
 	evMu   sync.Mutex
+	awake  awakeCount
+}
+
+// awakeCount counts the keep-awake holds: how many are held now, and
+// how many were taken in all. A stop called twice fails the test.
+type awakeCount struct {
+	mu            sync.Mutex
+	held, started int
+	twice         bool
+}
+
+func (a *awakeCount) keepAwake(string) func() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.held++
+	a.started++
+	stopped := false
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if stopped {
+			a.twice = true
+			return
+		}
+		stopped = true
+		a.held--
+	}
+}
+
+// holds are the holds held now and taken in all.
+func (r *rig) holds() (held, started int) {
+	r.t.Helper()
+	r.awake.mu.Lock()
+	defer r.awake.mu.Unlock()
+	if r.awake.twice {
+		r.t.Fatal("a keep-awake was stopped twice")
+	}
+	return r.awake.held, r.awake.started
 }
 
 func newRig(t *testing.T, start time.Time) *rig {
@@ -267,7 +305,7 @@ func newRig(t *testing.T, start time.Time) *rig {
 // build makes a scheduler on the rig's fakes and folder: a second one is
 // the daemon started again.
 func (r *rig) build() *Service {
-	return New(r.clock.clock(), r.home, r.chat, r.dreams, r.dir, nil, func(e model.Event) {
+	return New(r.clock.clock(), r.home, r.chat, r.dreams, r.dir, r.awake.keepAwake, func(e model.Event) {
 		if e.SchedulesChanged {
 			r.evMu.Lock()
 			r.events++

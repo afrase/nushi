@@ -108,7 +108,8 @@ func TestARunStillGoingSkipsTheNextSlot(t *testing.T) {
 	if n := len(r.chat.sent()); n != 1 {
 		t.Fatalf("%d prompts, want 1: the 10:00 slot fired over a running one", n)
 	}
-	if got := r.outcomes(); !slices.Equal(got, []string{"", "skipped"}) {
+	// An hour with no sign of life: the first run shows stalled.
+	if got := r.outcomes(); !slices.Equal(got, []string{"stalled", "skipped"}) {
 		t.Fatalf("outcomes = %q", got)
 	}
 	if got := r.slots().Schedules["hourly.md"].Handled; !got.Equal(at(10, 0)) {

@@ -245,6 +245,7 @@ func (s *Service) Step(ctx context.Context) {
 	now := s.now()
 	s.observe(now)
 	s.clampHandled(now)
+	s.stalls(now)
 	s.keepNotices(s.read(ctx, now))
 	s.dream(now) //nolint:contextcheck // the dream outlives the tick: it runs on the service's own context, which Close ends
 	s.prompts(ctx, now)

@@ -71,6 +71,15 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 
+### Keeping the computer awake for a run
+
+While a scheduled run or the dream works, Nushi keeps the computer from sleeping, as it does while remote access is on, so a run isn't cut off halfway. A run that never ends could keep it awake for good, which the stall rule bounds.
+
+- **Runs:** the daemon's keep-awake, once for each run: on macOS `caffeinate -i -w <daemon pid>`, which ends with the daemon.
+- **Limits:** held from the run's fire to its end, and let go while the run waits on the user and after 15 minutes with no sign of life from it; taken again when it goes on.
+- **Limits:** nothing wakes a sleeping computer: a slot it sleeps through is missed.
+- **See:** `internal/features/schedule/awake.go`.
+
 ## Home and instructions
 
 ### The assistant's home
