@@ -5,7 +5,8 @@ part of 'controls.dart';
 /// (Queue, Stop and send); [small], in a tool call's row (Preview, Open),
 /// where [on] fills it with the accent's soft tint while what it opens is
 /// the one open. Busy, the spinner takes its content's place
-/// ([busyFace], ADR 0153).
+/// ([busyFace], ADR 0153). [done] makes it a pill pressed once for good
+/// (an assistant's offer sent, a missed run run).
 class PillButton extends StatelessWidget {
   const new({
     required this.label,
@@ -15,6 +16,7 @@ class PillButton extends StatelessWidget {
     this.tooltip = '',
     this.small = false,
     this.on = false,
+    this.done,
   });
 
   final String label;
@@ -27,6 +29,13 @@ class PillButton extends StatelessWidget {
   final bool small;
   final bool on;
 
+  /// Set for a pill that is pressed once for good: true, it's on the
+  /// accent's fill with a check before its label, at full strength and
+  /// taking no press; false, its ends keep the check's room, so it is as
+  /// wide either way and nothing beside it moves as it's pressed. Null
+  /// for any other pill. It takes no [icon].
+  final bool? done;
+
   /// The composer's row's height: its pills, pickers and round buttons.
   static const height = 32.0;
 
@@ -37,20 +46,34 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final fg = on ? t.accentInk : t.text;
-    final fill = on ? t.accentSoft : t.lifted;
+    final finished = done ?? false;
+    final fg = finished
+        ? t.onAccent
+        : on
+        ? t.accentInk
+        : t.text;
+    final fill = finished
+        ? t.accent
+        : on
+        ? t.accentSoft
+        : t.lifted;
     final round = BorderRadius.circular(NushiTheme.pill);
+    final mark = small ? 13.0 : 15.0;
+    final gap = small ? 5.0 : 6.0;
+    final pad = small ? 10.0 : 12.0;
+    // Not done yet, its ends hold the check's room.
+    final lent = done == false ? (mark + gap) / 2 : 0.0;
+    final shownIcon = finished ? Icons.check : icon;
     return Pressable(
-      onTap: onPressed,
+      onTap: finished ? null : onPressed,
       tooltip: tooltip,
       ownBusy: true,
-      builder: (context, look) => _faded(
-        look,
-        Container(
+      builder: (context, look) {
+        final box = Container(
           height: small ? smallHeight : height,
-          padding: EdgeInsets.symmetric(horizontal: small ? 10 : 12),
+          padding: EdgeInsets.symmetric(horizontal: pad + lent),
           decoration: BoxDecoration(
-            color: _over(t, look, fill),
+            color: finished ? fill : _over(t, look, fill),
             borderRadius: round,
           ),
           foregroundDecoration: focusRing(t, look, radius: round),
@@ -60,13 +83,13 @@ class PillButton extends StatelessWidget {
             size: small ? 12 : 14,
             Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: small ? 5 : 6,
+              spacing: gap,
               children: [
-                if (icon != null)
+                if (shownIcon != null)
                   Icon(
-                    icon,
-                    size: small ? 13 : 15,
-                    color: on ? fg : t.textSecondary,
+                    shownIcon,
+                    size: mark,
+                    color: on || finished ? fg : t.textSecondary,
                   ),
                 Flexible(
                   child: Text(
@@ -83,8 +106,10 @@ class PillButton extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
+        );
+        // Done is a state, not off: at full strength.
+        return finished ? box : _faded(look, box);
+      },
     );
   }
 }

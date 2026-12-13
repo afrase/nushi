@@ -116,6 +116,11 @@ In a narrow window the files are a menu over the card.
 
 ## Offers
 
+The assistant ends most replies with up to three things it could do next, as buttons under the reply ("Prep notes for the 1:1 with Ben"). Press one to send its words as your message, just as if you had typed them.
+
+- The pressed button fills with a check, on the Mac and the phone, and stays so after a relaunch. The others stay pressable, older ones too: the assistant sees the date.
+- Typing works as well ("the second one, but shorter").
+
 ## MCP servers
 
 Mail, calendar and the like reach the assistant through MCP servers on its agent. Your own servers apply as in every chat; one added for **This assistant only** goes in the home's `.mcp.json` and reaches only the assistant.

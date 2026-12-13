@@ -24,6 +24,7 @@ import 'package:nushi/transcript/findings_card.dart';
 import 'package:nushi/transcript/history_mark.dart';
 import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/message_pins.dart';
+import 'package:nushi/transcript/offers.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/questions/question_card.dart';
 import 'package:nushi/transcript/scheduled_label.dart';
@@ -249,16 +250,21 @@ class ItemView extends StatelessWidget {
       // a protobuf enum, so a switch on it can't be exhaustive.
       // ignore: no_default_cases
       default:
+        // The assistant's offers (ADR 0168) leave its text for their
+        // buttons under it; in any other chat they're text.
+        final (:text, :offers) = daemon.isAssistantChat(chat.id)
+            ? splitOffers(item.text, live: live)
+            : (text: item.text, offers: const <String>[]);
         // A review's findings written as JSON (Claude's /code-review run
         // in a terminal, without ReportFindings: ADR 0035) show as their
         // card.
-        final found = findingsInText(item.text);
+        final found = findingsInText(text);
         final message = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 4,
           children: [
             if (found == null)
-              LinkedMarkdown(item.text, chat, daemon, live: live)
+              LinkedMarkdown(text, chat, daemon, live: live)
             else ...[
               if (found.before.isNotEmpty)
                 LinkedMarkdown(found.before, chat, daemon, live: false),
@@ -276,13 +282,15 @@ class ItemView extends StatelessWidget {
             ],
             if (item.images.isNotEmpty)
               Thumbnails(item.images, size: 240, refs: _refs),
+            if (offers.isNotEmpty)
+              OfferRow(offers: offers, item: item, chat: chat, daemon: daemon),
           ],
         );
         if (TouchTargets.of(context)) return message;
         return MessageActions(
           actions: () => [
             // As Claude's: Copy, Fork, then the pin.
-            CopyAction(item.text),
+            CopyAction(text),
             if (onFork case final fork?)
               IconTap(
                 Icons.call_split,
