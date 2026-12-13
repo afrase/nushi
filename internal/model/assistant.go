@@ -9,7 +9,79 @@ import "time"
 type Assistant struct {
 	On                           bool
 	ChatID, Agent, Home, Problem string
+	// OffersOff says the home's options.json says "offers": false, as it
+	// last read well: the agent puts no offers in its replies and no
+	// missed-run notice is posted.
+	OffersOff bool
+	// OffersProblem is why options.json doesn't read now ("Can't read
+	// options.json: ..."); "" when it reads. OffersOff keeps its last
+	// good value meanwhile.
+	OffersProblem string
 }
+
+// ScheduleEdit is a schedule as the app's sheet saves it: File is the
+// schedule's file in schedules/ (the sheet makes none), the rest its
+// header's lines and its task, the text sent at each run (dream.md's:
+// the user's dream rules).
+type ScheduleEdit struct {
+	File, Name, When, Task string
+	On, Late               bool
+}
+
+// Dream is one dream run, however many turns it took (a run takes 3 day
+// files a turn), as the Memory page shows it.
+type Dream struct {
+	// Run is the run's id. Commit is its last turn's commit, Before the
+	// commit before its first: the run's change is the diff between.
+	Run, Commit, Before string
+	Started, Ended      time.Time
+	// Report is its turns' reports, joined.
+	Report string
+	// Days are the day files it took, by date ("2026-12-13").
+	Days []string
+	// Files are the files it changed, chat/ left out, with their lines:
+	// filled for the newest run only.
+	Files []DreamFile
+	// Added and Removed count its changed lines over every tracked file
+	// but chat/, and TrackedBefore those files' lines before it.
+	Added, Removed, TrackedBefore int
+	// ChatChanged says it changed a file of chat/ beyond Nushi's own
+	// appends: some chat/ file at Before is not a byte prefix of the same
+	// file at Commit.
+	ChatChanged bool
+	// NewRules says it is the first run after dream.md's rules changed.
+	NewRules bool
+	// Undone is when Undo stepped it back; zero while it is in place.
+	Undone time.Time
+	// Restored is the folder an Undo that clashed put the files from
+	// before the run in ("restored/2026-12-14"); "" when none.
+	Restored string
+}
+
+// DreamFile is one file a dream run changed, with the diff's lines: at
+// most 200 a run, each cut to 400 bytes. More counts the lines left out.
+type DreamFile struct {
+	Path           string
+	Added, Removed []string
+	More           int
+}
+
+// Dreams are the dream runs, newest first, and Next, the Run the next
+// Undo steps back ("" when none can be).
+type Dreams struct {
+	List []Dream
+	Next string
+}
+
+// RestoreWhat is what Restore brings back as it was before a dream run.
+// They are wire values (RestoreAssistantFileRequest.what): never renamed.
+type RestoreWhat string
+
+// What Restore brings back.
+const (
+	RestoreDream RestoreWhat = "dream" // schedules/dream.md
+	RestoreChat  RestoreWhat = "chat"  // the day files of chat/
+)
 
 // Schedule is one file of the home's schedules/ folder as the scheduler
 // last read it. File is its name there and its id ("morning-prep.md");
@@ -68,8 +140,11 @@ const (
 // ScheduledEnd is how a scheduled prompt's turn ended, sent once on the
 // channel chats' PromptScheduled returns: the chat's verdict, whether it
 // stayed quiet, and, with TurnFailed or a turn that never ran, why.
+// Acted says the turn made a tool call: it may have done something, so
+// a failed one is never tried again.
 type ScheduledEnd struct {
 	End     TurnEnd
 	Quiet   bool
+	Acted   bool
 	Failure string
 }

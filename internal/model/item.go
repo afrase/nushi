@@ -46,8 +46,12 @@ const StoppedBySafeguards = "stopped_by_safeguards"
 // daemon ran in the agent's place, a message the user sent taken back to
 // edit, the agent's own notice and warning (AgentNotice), and the
 // background tasks the agent's last stop cut short, shown as the chat
-// reopens (NoticeUnfinished), and a schedule the agent added, changed or
-// removed during the turn (NoticeSchedule, ADR 0168).
+// reopens (NoticeUnfinished), a schedule the agent added, changed or
+// removed during the turn (NoticeSchedule, ADR 0168), a missed slot of
+// a schedule offered to run now (NoticeMissedRun: Scheduled is the
+// schedule's name, and its one option {ID: the file, Name: "Run now"}),
+// and the assistant's home found missing and made again
+// (NoticeAssistantHome).
 const (
 	NoticeCancelled       = "cancelled"
 	NoticeRefusal         = "refusal"
@@ -70,6 +74,8 @@ const (
 	NoticeAgentWarning    = "agent_warning"
 	NoticeUnfinished      = "tasks_unfinished"
 	NoticeSchedule        = "schedule"
+	NoticeMissedRun       = "missed_run"
+	NoticeAssistantHome   = "assistant_home"
 )
 
 // AgentNotice is a notice of the agent's own that it sends as message

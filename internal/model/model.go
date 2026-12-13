@@ -255,9 +255,13 @@ type SideOf struct {
 	Base int
 }
 
-// AgentSession is one of the agent's sessions: its id and folder (cwd).
+// AgentSession is one of the agent's sessions: its id and folder (cwd),
+// and the agent kind it ran on, for the assistant's chat, whose agent
+// can be switched; "" is the record's own agent, as in every record
+// from before the switch.
 type AgentSession struct {
 	ID, Folder string
+	Agent      string `json:",omitempty"`
 }
 
 // Chat is a snapshot of a chat: everything its events have built so far.
