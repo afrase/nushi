@@ -401,6 +401,7 @@ class _TodoRowViewState extends State<TodoRowView> {
               show: shown && !done,
               child: Button(
                 label: 'Do it',
+                icon: doItIcon(r.entry),
                 roomFor: const ['Do it', 'Undo'],
                 runningLabel: 'Do it',
                 tooltip: withKey(doItTip(daemon, r.entry), cmdEnterLabel),

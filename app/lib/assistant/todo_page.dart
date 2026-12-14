@@ -23,8 +23,8 @@ final Set<TodoSection> todoFoldsOpen = runSet();
 
 /// The To do page's last line.
 const todoFooter =
-    'Do it and Open give the item its own chat. Your main chat gets its '
-    'result.';
+    "Do it starts work in the item's own chat. Open opens that chat so you "
+    'can talk about it first. Your main chat gets its result.';
 
 /// The assistant's To do page (the Mac's, API 173): one calm list of its
 /// home's TODO.md, as the daemon lists it ([Daemon.todo]). The box to add

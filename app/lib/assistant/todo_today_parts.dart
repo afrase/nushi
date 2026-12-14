@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:nushi/assistant/schedule_words.dart' show clockWords;
 import 'package:nushi/assistant/todo_entry.dart';
+import 'package:nushi/assistant/todo_focus.dart' show doItIcon;
 import 'package:nushi/assistant/todo_row.dart' show TodoTickBox;
 import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/assistant/two_lines.dart';
@@ -177,7 +178,7 @@ class TodoLitPick extends StatelessWidget {
                   Button(
                     label: 'Do it',
                     kind: ButtonKind.primary,
-                    icon: Icons.play_arrow,
+                    icon: doItIcon(entry, plain: Icons.play_arrow),
                     roomFor: const ['Do it', 'Undo'],
                     runningLabel: 'Do it',
                     tooltip: doItTip,

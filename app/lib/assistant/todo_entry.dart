@@ -58,7 +58,7 @@ final class TodoEntry {
 
   /// Another chat added it (todo_add): its words are that chat's, so its
   /// Do it never starts the assistant's focus chat on them.
-  /// ("chat <day>" alone is the assistant's own chat).
+  /// (`chat <day>` alone is the assistant's own chat).
   bool get byAChat => e.fromChat.isNotEmpty || e.from.startsWith('chat "');
 
   @override

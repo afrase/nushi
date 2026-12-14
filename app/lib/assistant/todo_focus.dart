@@ -33,10 +33,17 @@ String doItTip(Daemon daemon, TodoEntry e) {
   final why = focusWhy(daemon, e, doIt: true);
   if (why.isNotEmpty) return why;
   if (e.project.isNotEmpty) return 'New chat in ${e.project}';
-  if (e.byAChat)
-    return 'Another chat added this, so its own chat opens without starting. Read it first.';
+  if (e.byAChat) {
+    return 'Another chat added this, so its own chat opens without '
+        'starting. Read it first.';
+  }
   return 'Start on it in its own chat';
 }
+
+/// Do it's icon on [e]: a new folder on a project item, whose Do it opens
+/// a new chat in its project instead of starting its own chat.
+IconData? doItIcon(TodoEntry e, {IconData? plain}) =>
+    e.project.isNotEmpty ? Icons.create_new_folder_outlined : plain;
 
 /// Open's tooltip on [e].
 String openTip(Daemon daemon, TodoEntry e) {

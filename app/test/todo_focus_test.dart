@@ -7,6 +7,7 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/chats/side_slot.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/transcript/todo_items.dart' show todoNoticeParts;
 
@@ -73,6 +74,8 @@ void main() {
       inTodoRow(row, find.widgetWithText(Button, 'Do it')),
     );
     expect(doIt(_coupons).tooltip, startsWith('New chat in bakery-site'));
+    expect(doIt(_coupons).icon, Icons.create_new_folder_outlined);
+    expect(doIt(_rosa).icon, isNull);
     expect(doIt('Order 20 kg of rye flour').onPressed, isNull);
     expect(
       doIt('Order 20 kg of rye flour').tooltip,
