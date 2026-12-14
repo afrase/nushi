@@ -24,6 +24,17 @@ extension DaemonTodo on Daemon {
   /// from a daemon with [todoApi].
   bool get showsTodo => !remote && hasTodo;
 
+  /// The assistant's pages its header offers: To do only where it shows.
+  List<AssistantPage> get assistantPages => [
+    for (final p in AssistantPage.values)
+      if (p != AssistantPage.todo || showsTodo) p,
+  ];
+
+  /// The page [page] shows as: To do where it doesn't show is Today (a
+  /// relaunch onto it from an older daemon, or on the phone).
+  AssistantPage shownPage(AssistantPage page) =>
+      page == AssistantPage.todo && !showsTodo ? AssistantPage.today : page;
+
   /// The list as it stands.
   Future<TodoList> listTodo() async =>
       TodoList(await client.listTodo(ListTodoRequest()));

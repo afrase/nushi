@@ -1,0 +1,169 @@
+import 'package:nushi/assistant/todo_entry.dart';
+
+// Where the To do page's rows stand while it shows: each listing places
+// the items again by their groups, but a row the user changed on this
+// visit stays where it was, in its new state with an Undo, and what he
+// added on this visit stays under Just added, until he leaves the page.
+
+/// The page's sections, top to bottom.
+enum TodoSection { added, today, next, waiting, later, done }
+
+/// What the user did to a row on this visit, which it shows in place.
+enum TodoMark { ticked, unticked, snoozed, someday, removed }
+
+/// A row of the page: an item as last listed, and what was done to it here.
+class TodoRow {
+  new(this.id, this.entry);
+
+  /// Its own, for the page's selection, keys and focus.
+  final int id;
+
+  /// The item as last listed; as it was before, once it's gone.
+  TodoEntry entry;
+
+  /// What the user did to it here; null for nothing.
+  TodoMark? mark;
+
+  /// When it was ticked here, for "Done 09:31".
+  DateTime? at;
+
+  /// The change's id for its Undo; empty while the change is on its way.
+  String undo = '';
+
+  /// The day it was snoozed to here.
+  String snoozed = '';
+
+  /// Its text once an edit made here is answered: how the next listing
+  /// finds it.
+  String? edited;
+
+  /// Whether the user added it on this visit.
+  bool added = false;
+
+  String get _text => edited ?? entry.text;
+}
+
+/// The section an item lists in, by its group.
+TodoSection sectionOf(TodoEntry e) => switch (e.group) {
+  TodoGroup.today => TodoSection.today,
+  TodoGroup.next => TodoSection.next,
+  TodoGroup.waiting => TodoSection.waiting,
+  TodoGroup.later => TodoSection.later,
+  TodoGroup.done => TodoSection.done,
+};
+
+/// The rows the page shows, section by section, placed again from each
+/// listing ([take]).
+class TodoRows {
+  /// The rows of each section, in order.
+  final sections = <TodoSection, List<TodoRow>>{
+    for (final s in TodoSection.values) s: <TodoRow>[],
+  };
+
+  /// The list the rows were last placed from.
+  TodoList? list;
+
+  int _ids = 0;
+
+  /// Every row, top to bottom.
+  Iterable<TodoRow> get all => [
+    for (final s in TodoSection.values) ...sections[s]!,
+  ];
+
+  /// The row [id]; null when it's gone.
+  TodoRow? byId(int? id) => all.where((r) => r.id == id).firstOrNull;
+
+  /// The section [row] is in.
+  TodoSection? sectionOfRow(TodoRow row) {
+    for (final MapEntry(:key, :value) in sections.entries) {
+      if (value.contains(row)) return key;
+    }
+    return null;
+  }
+
+  /// Places [now]'s items. A row marked here keeps its section and place,
+  /// showing the item it became (or as it was, once gone); what was added
+  /// here stays under Just added, the newest first; the rest go to their
+  /// groups in the list's order. [added] is the line of an item just
+  /// added, which joins Just added.
+  void take(TodoList now, {int? added}) {
+    list = now;
+    final old = all.toList();
+    final found = _match(old, now.entries);
+    final byEntry = {
+      for (final MapEntry(:key, :value) in found.entries) value: key,
+    };
+    final placed = <TodoSection, List<TodoRow>>{
+      for (final s in TodoSection.values) s: <TodoRow>[],
+    };
+    for (final e in now.entries) {
+      final row = (byEntry[e] ?? TodoRow(_ids++, e))
+        ..entry = e
+        ..edited = null;
+      if (added != null && e.index == added && !row.added) {
+        row.added = true;
+        placed[TodoSection.added]!.insert(0, row);
+        continue;
+      }
+      if (row.mark != null && found.containsKey(row)) continue;
+      if (row.added) continue;
+      placed[sectionOf(e)]!.add(row);
+    }
+    // What was added here, in the order it was shown: still listed, or
+    // marked (a removal shows in place).
+    final addedRows = [
+      for (final r in sections[TodoSection.added]!)
+        if (found.containsKey(r) || r.mark != null) r,
+    ];
+    placed[TodoSection.added]!.addAll(addedRows);
+    // Marked rows where they were, found or gone.
+    for (final s in TodoSection.values) {
+      if (s == TodoSection.added) continue;
+      final was = sections[s]!;
+      for (final (at, r) in was.indexed) {
+        if (r.mark == null) continue;
+        final into = placed[s]!;
+        into.insert(at.clamp(0, into.length), r);
+      }
+    }
+    for (final s in TodoSection.values) {
+      sections[s]!
+        ..clear()
+        ..addAll(placed[s]!);
+    }
+  }
+
+  /// Which item each of [rows] is now: first the same line at the same
+  /// index, then the same line, then the same note, then the same text,
+  /// the nearest to where it was.
+  Map<TodoRow, TodoEntry> _match(List<TodoRow> rows, List<TodoEntry> now) {
+    final found = <TodoRow, TodoEntry>{};
+    final taken = <TodoEntry>{};
+    void pass(bool Function(TodoRow r, TodoEntry e) same) {
+      for (final r in rows) {
+        if (found.containsKey(r)) continue;
+        TodoEntry? best;
+        for (final e in now) {
+          if (taken.contains(e) || !same(r, e)) continue;
+          final d = (e.index - r.entry.index).abs();
+          if (best == null || d < (best.index - r.entry.index).abs()) best = e;
+        }
+        if (best != null) {
+          found[r] = best;
+          taken.add(best);
+        }
+      }
+    }
+
+    pass(
+      (r, e) =>
+          r.edited == null &&
+          e.line == r.entry.line &&
+          e.index == r.entry.index,
+    );
+    pass((r, e) => r.edited == null && e.line == r.entry.line);
+    pass((r, e) => r.entry.note.isNotEmpty && e.note == r.entry.note);
+    pass((r, e) => e.text == r._text);
+    return found;
+  }
+}

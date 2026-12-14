@@ -142,7 +142,8 @@ void main() {
       tester.getRect(find.byType(FilesPane)).left,
       greaterThanOrEqualTo(tester.getRect(find.byType(ChatView)).right),
     );
-    await tester.tap(find.text('Schedules'));
+    // The pane narrows the header to the tabs' menu.
+    d.go(_schedules);
     await tester.pumpAndSettle();
     expect(find.byType(FilesPane), findsOne);
     await closeView(tester, d);

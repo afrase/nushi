@@ -356,8 +356,9 @@ List<AppAction> appActions(BuildContext context, Daemon d) {
 /// Goes [step] pages on from [page] in the assistant's place, round from
 /// the last to the first: its Previous and Next tab.
 void _stepPage(Daemon d, AssistantPage page, int step) {
-  const pages = AssistantPage.values;
-  d.go(AssistantPlace(pages[(page.index + step) % pages.length]));
+  final pages = d.assistantPages;
+  final at = pages.indexOf(d.shownPage(page));
+  d.go(AssistantPlace(pages[(at + step) % pages.length]));
 }
 
 /// Quits the app, where no menu bar's Quit does: what would be lost asks

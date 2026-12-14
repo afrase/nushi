@@ -151,6 +151,9 @@ void main() {
         appActions(_context(tester), d).firstWhere((x) => x.act == a);
     await act(Act.nextTab).run();
     await tester.pumpAndSettle();
+    expect(d.place, const AssistantPlace(AssistantPage.todo));
+    await act(Act.nextTab).run();
+    await tester.pumpAndSettle();
     expect(d.place, _schedules);
     await act(Act.nextTab).run();
     await tester.pumpAndSettle();

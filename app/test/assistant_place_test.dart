@@ -57,11 +57,16 @@ void main() {
     expect(const Where(view: memory, visits: [Visit(memory)]).json['visits'], [
       '#assistant/memory',
     ]);
-    // A page this app doesn't know comes back as no place.
-    expect(Where.read({'view': 'assistant/todo'})!.view, const ChatPlace());
+    // To do (API 173) comes back too; a page this app doesn't know comes
+    // back as no place.
+    expect(
+      Where.read({'view': 'assistant/todo'})!.view,
+      const AssistantPlace(AssistantPage.todo),
+    );
+    expect(Where.read({'view': 'assistant/inbox'})!.view, const ChatPlace());
     expect(
       Where.read({
-        'visits': ['#assistant/todo', 'c'],
+        'visits': ['#assistant/inbox', 'c'],
       })!.visits,
       [const Visit(ChatPlace(), chat: 'c')],
     );

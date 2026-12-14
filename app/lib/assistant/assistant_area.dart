@@ -2,6 +2,7 @@ import 'package:nushi/assistant/assistant_header.dart';
 import 'package:nushi/assistant/assistant_memory.dart';
 import 'package:nushi/assistant/assistant_schedules.dart';
 import 'package:nushi/assistant/today_column.dart';
+import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_area.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -11,8 +12,9 @@ import 'package:nushi/theme/theme.dart';
 /// The assistant's place (ADR 0168): its one chat's own view, on [page],
 /// under its own header ([AssistantHeader]). Today is the chat's
 /// transcript and composer with Today's column beside it where a chat's
-/// details panel would be; Schedules and Memory are pages in the
-/// transcript's place. On each the chat's side panes open right of it
+/// details panel would be; To do, Schedules and Memory are pages in
+/// the transcript's place (To do on the Mac only, from a daemon with
+/// it). On each the chat's side panes open right of it
 /// (ADR 0123), and its terminal under it, as in any chat. Today and
 /// Memory show the dream runs, so either asks for them as it opens.
 class AssistantArea extends StatefulWidget {
@@ -56,7 +58,8 @@ class _AssistantAreaState extends State<AssistantArea> {
 
   @override
   Widget build(BuildContext context) {
-    final AssistantArea(:chat, :daemon, :page) = widget;
+    final AssistantArea(:chat, :daemon) = widget;
+    final page = daemon.shownPage(widget.page);
     return ChatArea(
       chat,
       daemon,
@@ -66,6 +69,7 @@ class _AssistantAreaState extends State<AssistantArea> {
         scene: page,
         page: switch (page) {
           AssistantPage.today => null,
+          AssistantPage.todo => TodoPage(daemon: daemon, chat: chat),
           AssistantPage.schedules => AssistantSchedules(daemon: daemon),
           AssistantPage.memory when !daemon.hasAssistantBeta2 =>
             const _NeedsBeta2(),
@@ -73,7 +77,9 @@ class _AssistantAreaState extends State<AssistantArea> {
         },
         column: switch (page) {
           AssistantPage.today => TodayColumn(daemon: daemon, chat: chat),
-          AssistantPage.schedules || AssistantPage.memory => null,
+          AssistantPage.todo ||
+          AssistantPage.schedules ||
+          AssistantPage.memory => null,
         },
       ),
     );

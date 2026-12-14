@@ -41,7 +41,11 @@ extension DaemonPlaces on Daemon {
     _leaveTrust();
     settingsOpen = null;
     final from = place;
-    place = to;
+    place = switch (to) {
+      AssistantPlace(:final page) when shownPage(page) != page =>
+        AssistantPlace(shownPage(page)),
+      _ => to,
+    };
     if (to is AssistantPlace) {
       _pickAssistant();
     } else if (from is AssistantPlace) {

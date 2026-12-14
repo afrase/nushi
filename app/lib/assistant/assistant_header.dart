@@ -16,6 +16,7 @@ import 'package:nushi/window/panes.dart';
 /// The words of the assistant's pages, as its tabs say them.
 String assistantPageName(AssistantPage page) => switch (page) {
   AssistantPage.today => 'Today',
+  AssistantPage.todo => 'To do',
   AssistantPage.schedules => 'Schedules',
   AssistantPage.memory => 'Memory',
 };
@@ -30,10 +31,11 @@ void findInAssistant(Daemon daemon, ChatState chat, AssistantPage page) {
 }
 
 /// The assistant's header (ADR 0168), over its place: "Assistant", its
-/// pages' tabs (Today, Schedules, Memory), then its chat's state as a
-/// pill, Find and ⋯ ([assistantMenu]). The tabs stay put
-/// and keep their words as they're pressed. Narrower than [narrowUnder]
-/// the tabs are a menu field ("Today ▾") and Find its icon alone.
+/// pages' tabs (Today, To do where it shows, Schedules, Memory), then its
+/// chat's state as a pill, Find and ⋯ ([assistantMenu]). The tabs stay
+/// put and keep their words as they're pressed. Narrower than
+/// [narrowUnder] the tabs are a menu field ("Today ▾") and Find its icon
+/// alone.
 class AssistantHeader extends StatelessWidget {
   const new({
     required this.chat,
@@ -48,8 +50,9 @@ class AssistantHeader extends StatelessWidget {
   final AssistantPage page;
 
   /// The header's width under which its tabs fold into a menu field and
-  /// Find into its icon.
-  static const narrowUnder = 600.0;
+  /// Find into its icon: the four tabs and the state's widest pill need
+  /// about 610.
+  static const narrowUnder = 640.0;
 
   void _go(AssistantPage to) => daemon.go(AssistantPlace(to));
 
@@ -59,6 +62,8 @@ class AssistantHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
+    final pages = daemon.assistantPages;
+    final page = daemon.shownPage(this.page);
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < narrowUnder;
@@ -79,7 +84,7 @@ class AssistantHeader extends StatelessWidget {
                   compact: true,
                   tooltip: 'Pages',
                   entries: [
-                    for (final p in AssistantPage.values)
+                    for (final p in pages)
                       MenuEntry(
                         assistantPageName(p),
                         checked: p == page,
@@ -95,10 +100,7 @@ class AssistantHeader extends StatelessWidget {
                     child: PlainTabs(
                       value: page,
                       fill: true,
-                      tabs: [
-                        for (final p in AssistantPage.values)
-                          (p, assistantPageName(p)),
-                      ],
+                      tabs: [for (final p in pages) (p, assistantPageName(p))],
                       onChanged: _go,
                     ),
                   ),
