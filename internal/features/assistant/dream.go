@@ -48,6 +48,11 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 	if !st.On || st.Chat == "" {
 		return "", errors.New("the assistant is off")
 	}
+	// A focus chat's turn changes the list and notes the dream tidies: it
+	// ends first, as the chat's own turn does (the scheduler waits for that).
+	if err := s.waitQuiet(ctx); err != nil {
+		return "", err
+	}
 	// The whole run holds Undo off: the days it picks below read offsets
 	// an Undo moves.
 	s.undo.mu.Lock()

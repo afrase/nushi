@@ -3,6 +3,8 @@ package assistant
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,6 +42,17 @@ type fakeChats struct {
 	rehomed         []string
 	// projects are Projects' answer.
 	projects []string
+	// side is the chat's open side chat and sideTodo its item's note;
+	// archived its archived focus chats by note, restoreErr what
+	// RestoreSide fails with; focusN numbers the focus chats it opens.
+	side, sideTodo string
+	archived       map[string]string
+	restoreErr     error
+	focusN         int
+	// prompted are PromptTodo's calls ("<id> <note> <text>"), told
+	// NoteTodoResult's notes, todoNotices AddTodoNotice's
+	// ("<status>|<text>|<note>").
+	prompted, told, todoNotices []string
 }
 
 func (f *fakeChats) Projects() []string {
@@ -304,4 +317,64 @@ func (r *rig) say(items ...model.Item) {
 	r.chats.mu.Lock()
 	defer r.chats.mu.Unlock()
 	r.chats.items = append(r.chats.items, items...)
+}
+
+func (f *fakeChats) SideNow(context.Context, string) (string, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.side, f.sideTodo, nil
+}
+
+func (f *fakeChats) OpenFocus(_ context.Context, _, note, _ string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.side != "" {
+		return "", errors.New("the chat has another side chat open")
+	}
+	f.focusN++
+	f.side, f.sideTodo = fmt.Sprintf("focus-%d", f.focusN), note
+	return f.side, nil
+}
+
+func (f *fakeChats) RestoreSide(_ context.Context, id string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.restoreErr != nil {
+		return "", f.restoreErr
+	}
+	for note, a := range f.archived {
+		if a == id {
+			delete(f.archived, note)
+			f.side, f.sideTodo = "back-"+id, note
+			return f.side, nil
+		}
+	}
+	return "", errors.New("no such archived chat")
+}
+
+func (f *fakeChats) ArchivedFocus(string) map[string]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return maps.Clone(f.archived)
+}
+
+func (f *fakeChats) PromptTodo(_ context.Context, sideID, note, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.prompted = append(f.prompted, sideID+" "+note+" "+text)
+	return nil
+}
+
+func (f *fakeChats) NoteTodoResult(_, note string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.told = append(f.told, note)
+	return nil
+}
+
+func (f *fakeChats) AddTodoNotice(_, status, text, note string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.todoNotices = append(f.todoNotices, status+"|"+text+"|"+note)
+	return nil
 }

@@ -38,6 +38,24 @@ type Chats interface { //nolint:interfacebloat // what the assistant asks of the
 	// Projects are the folders of the chats' projects, open or archived,
 	// the most recently used first.
 	Projects() []string
+	// SideNow is the chat's side chat, open or kept (brought back), and
+	// its item's note when it is a focus chat; "" for none.
+	SideNow(ctx context.Context, chatID string) (id, todo string, err error)
+	// OpenFocus opens a focus chat beside the chat for the item of note
+	// and text: a fresh session of its agent.
+	OpenFocus(ctx context.Context, chatID, note, text string) (string, error)
+	// RestoreSide brings an archived side chat back beside its chat.
+	RestoreSide(ctx context.Context, id string) (string, error)
+	// ArchivedFocus is the chat's newest archived focus chat by note.
+	ArchivedFocus(chatID string) map[string]string
+	// PromptTodo starts the focus chat sideID on its item (Do it).
+	PromptTodo(ctx context.Context, sideID, note, text string) error
+	// NoteTodoResult tells the chat's agent, before its next prompt, that
+	// a focus chat wrote a result to note.
+	NoteTodoResult(chatID, note string) error
+	// AddTodoNotice adds what a focus chat did to the chat: a notice of
+	// status with text and Open for note.
+	AddTodoNotice(chatID, status, text, note string) error
 }
 
 // History is the home's git store (gitstore.Store): its commits, and the

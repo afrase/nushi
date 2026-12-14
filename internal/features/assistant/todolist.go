@@ -31,7 +31,29 @@ func (s *Service) TodoList() (model.TodoList, error) {
 	}
 	s.addNotes(list.Entries)
 	s.addProjects(list.Entries)
+	s.addFocus(list.Entries)
 	return list, nil
+}
+
+// addFocus fills each entry's focus chat: the one open beside the
+// assistant's chat on its note, as the events last showed it, and its
+// newest archived one.
+func (s *Service) addFocus(entries []model.TodoEntry) {
+	if !slices.ContainsFunc(entries, func(e model.TodoEntry) bool { return e.Note != "" }) {
+		return
+	}
+	w := s.watch.Load()
+	archived := s.chats.ArchivedFocus(s.current().Chat)
+	for i := range entries {
+		e := &entries[i]
+		if e.Note == "" {
+			continue
+		}
+		if e.Note == w.focusNote {
+			e.FocusChat = w.focus
+		}
+		e.ArchivedFocus = archived[e.Note]
+	}
 }
 
 // todoEntries are d's items as entries, grouped and in the page's

@@ -52,6 +52,9 @@ type TodoEntry struct {
 	// ProjectFolder is its project resolved to a folder Nushi knows, and
 	// ProjectWhy why a chat can't be opened there ("" when it can).
 	ProjectFolder, ProjectWhy string
+	// FocusChat is its focus chat open beside the assistant's chat, and
+	// ArchivedFocus its newest archived one; "" for none.
+	FocusChat, ArchivedFocus string
 }
 
 // TodoQuestion is the day's stale question: an item that has waited
@@ -95,4 +98,29 @@ type TodoOutcome struct {
 	Changed bool
 	// Refused says why the change was refused, in words the app shows.
 	Refused string
+}
+
+// TodoFocusAsk asks for an item's focus chat: the item named as a change
+// names it (Version, Index, Line), or by its Note alone (a notice's
+// Open); Do starts it on the item.
+type TodoFocusAsk struct {
+	Version string
+	Index   int
+	Line    string
+	Note    string
+	Do      bool
+}
+
+// TodoFocus is the focus chat an ask opened or showed.
+type TodoFocus struct {
+	// ChatID is the side chat's id.
+	ChatID string
+	// Picked says it is a fresh one though an archived one was there
+	// (its agent can't bring that back): it picks up from the item's
+	// notes.
+	Picked bool
+	// Changed says the item can't be found as it was listed: List is
+	// the list as it is now, and nothing opened.
+	Changed bool
+	List    TodoList
 }

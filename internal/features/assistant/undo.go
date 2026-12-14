@@ -90,22 +90,28 @@ func (s *Service) undoable(ctx context.Context, run string) error {
 	return nil
 }
 
-// waitQuiet waits until the chat runs no turn, as its events show it.
+// waitQuiet waits until the chat and its focus chat run no turn, as
+// their events show it.
 func (s *Service) waitQuiet(ctx context.Context) error {
-	idle := s.idleNow()
-	select {
-	case <-idle:
-		return nil
-	default:
-	}
-	if s.undo.waits != nil {
-		s.undo.waits()
-	}
-	select {
-	case <-idle:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+	told := false
+	for {
+		w := s.watch.Load()
+		if !w.busy && !w.focusBusy {
+			return nil
+		}
+		if !told && s.undo.waits != nil {
+			s.undo.waits()
+		}
+		told = true
+		idle := w.idle
+		if !w.busy {
+			idle = w.focusIdle
+		}
+		select {
+		case <-idle:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 }
 

@@ -13,7 +13,9 @@
 // (the home's files and the git store), saveMu (writing
 // assistant.json), then mu (memory) or watchMu (the snapshot RollFirst
 // reads, which takes no lock). homeMu is never held across a call
-// into the chats, which may call back (PrepareRoll).
+// into the chats, which may call back (PrepareRoll). focus.mu (the
+// flow-back's memory) is taken before homeMu, and held across the chats'
+// calls that tell the main chat, which never call back into it.
 package assistant
 
 import (
@@ -81,6 +83,9 @@ type Service struct {
 
 	// The To do list as the service keeps it in memory (todowrite.go).
 	todo todoMemory
+	// The items its focus chats work on, as the flow-back last saw them
+	// (flowback.go).
+	focus focusMemory
 
 	// rollSeen is RollMarks as the last PrepareRoll saw it, before it
 	// wrote AGENTS.md, for Rolled; nil when no roll is under way.
@@ -113,6 +118,12 @@ type watch struct {
 	// idle is closed once busy is false: idleNow's answer. A closed one
 	// while no turn runs.
 	idle chan struct{}
+	// focus is the chat's focus chat open now and focusNote its item's
+	// note ("" for none); focusBusy says it runs a turn, and focusIdle is
+	// closed once it doesn't, as idle is for the chat (focus.go).
+	focus, focusNote string
+	focusBusy        bool
+	focusIdle        chan struct{}
 }
 
 // closedIdle is the idle of a watch with no turn running.
@@ -148,7 +159,7 @@ func New(d Deps) (*Service, error) {
 	}
 	s.st = st
 	// Not opened since the daemon started: asleep.
-	s.watch.Store(&watch{chat: st.Chat, pending: st.RollPending != "", now: immediate(st.RollPending), asleep: true, idle: closedIdle})
+	s.watch.Store(&watch{chat: st.Chat, pending: st.RollPending != "", now: immediate(st.RollPending), asleep: true, idle: closedIdle, focusIdle: closedIdle})
 	s.work = newWorker()
 	return s, nil
 }
@@ -405,7 +416,11 @@ func (s *Service) turnOff(ctx context.Context) error {
 // checks on the worker; the second turn in a row that failed marks a
 // roll there too.
 func (s *Service) Follow(e model.Event) {
-	if e.ChatID == "" || e.ChatID != s.current().Chat {
+	if e.ChatID == "" {
+		return
+	}
+	if e.ChatID != s.current().Chat {
+		s.followFocus(e)
 		return
 	}
 	switch {
@@ -456,9 +471,18 @@ func (s *Service) Close() {
 func (s *Service) held() bool { return s.home.Load().held != "" }
 
 // saw keeps what a status of the chat says: busy, asleep, a side chat
-// open.
+// open, and which is its focus chat when it is one. A focus chat holds
+// no roll: its session is its own.
 func (s *Service) saw(st *model.Status) {
-	s.see(func(w *watch) { w.busy, w.asleep, w.side = st.Busy, st.Asleep, st.Side != "" })
+	s.see(func(w *watch) {
+		w.busy, w.asleep, w.side = st.Busy, st.Asleep, st.Side != "" && st.SideTodo == ""
+		if w.focus, w.focusNote = "", ""; st.SideTodo != "" {
+			w.focus, w.focusNote = st.Side, st.SideTodo
+		}
+		if w.focus == "" {
+			w.focusBusy = false
+		}
+	})
 }
 
 // see changes the snapshot with fn: a new one, so a reader holds a
@@ -469,14 +493,23 @@ func (s *Service) see(fn func(*watch)) {
 	old := s.watch.Load()
 	w := *old
 	fn(&w)
-	switch {
-	case !old.busy && w.busy:
-		w.idle = make(chan struct{})
-	case old.busy && !w.busy:
-		close(old.idle)
-		w.idle = closedIdle
-	}
+	w.idle = idleOf(old.busy, w.busy, old.idle)
+	w.focusIdle = idleOf(old.focusBusy, w.focusBusy, old.focusIdle)
 	s.watch.Store(&w)
+}
+
+// idleOf is the idle channel of a watch busy now that was busy before
+// with idle: a new open one as a turn starts, the old one closed as it
+// ends.
+func idleOf(was, busy bool, idle chan struct{}) chan struct{} {
+	switch {
+	case !was && busy:
+		return make(chan struct{})
+	case was && !busy:
+		close(idle)
+		return closedIdle
+	}
+	return idle
 }
 
 // idleNow is closed once the chat runs no turn, as the events show it:
