@@ -236,7 +236,7 @@ mixin FakeTodo {
   /// OpenTodoFocus as the daemon answers it, roughly: the item's note
   /// made when missing, its focus chat open already, else a new one
   /// beside the assistant's chat (refused while another side chat is
-  /// there), a Do it's item in it.
+  /// there), a Do it's item in it unless a test put its own.
   OpenTodoFocusResponse _focus(OpenTodoFocusRequest r) {
     todoFocusAsks.add(r);
     var note = r.note;
@@ -272,7 +272,7 @@ mixin FakeTodo {
     focusNotes[id] = note;
     focusTitles[id] = 'To do: ${e?.text ?? ''}';
     if (r.do_5 && e != null && !e.done) {
-      chatItems[id] = [
+      chatItems[id] ??= [
         Item(
           id: '$id-do',
           kind: ItemKind.ITEM_KIND_USER_MESSAGE,
