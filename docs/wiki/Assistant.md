@@ -12,7 +12,7 @@ The assistant is one long chat that keeps memory, runs schedules you ask for, an
 
 It runs in the mode you last picked for that agent; change it in the assistant's chat. It can use everything its agent's tools reach, and gets mail, calendar and the like through MCP servers on its agent (see [MCP servers](#mcp-servers)). Its schedules run with nobody pressing anything. It runs only while your Mac is awake and Nushi is running, so if **Start at login** is off, no runs happen until you open Nushi. If git can't run, Turn on says so and changes nothing: install the Command Line Tools first.
 
-Once it's on, **Settings › Assistant** shows its agent, with **Change…**, the **Offers** switch (replies end with up to three things it could do next; see [Offers](#offers)), and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
+Once it's on, **Settings › Assistant** shows its agent, with **Change…**, the **Offers** switch (replies end with up to three things it could do next; see [Offers](#offers)), and **Open home in Files**. Under **Instructions**, **Show** opens Nushi's own instructions for it, read only, then the rules it reads for your list and for focus chats: Nushi keeps them and updates them with the app. **Edit your instructions** opens `SOUL.md` in the assistant's Files pane. Your instructions come after Nushi's and win where they differ, so you can change any behaviour there.
 
 To move it to another agent:
 
@@ -36,7 +36,7 @@ Nushi keeps every version of the home in a git store in its data folder, outside
 
 While the assistant is on, **Assistant** sits at the top of the sidebar, under **New chat**. Click it, or choose **View › Assistant**, to open its place. It opens on **Today**: the assistant's one chat, with today's date and its cards in a column on the right. A dot on the row means it's working, waiting on you, or has a reply you haven't read.
 
-- **Today** and **Schedules** at the top switch pages. In a narrow window they become a menu (**Today ▾**), and the column on the right hides.
+- **Today**, **To do**, **Schedules** and **Memory** at the top switch pages. In a narrow window they become a menu (**Today ▾**), and the column on the right hides.
 - The column's first card, **To do today**, shows one of today's three picks with its first step, and the other two under it. Click one to bring it forward; **See all** opens the To do page. Drag the column's left edge to make it wider or narrower; a double click puts it back.
 - **Find** (⌘F) searches the whole chat. From Schedules it goes back to Today first.
 - **⋯** has **Open home in Files**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
@@ -61,6 +61,30 @@ After Nushi restarts, the assistant's chat stays asleep until you send it someth
 Its messages offer no Rewind to here or Fork from here, since the assistant keeps one chat that only goes forward. A side chat still opens from a selection, as in any chat, but it has no **Keep as chat**: it would copy the assistant's whole conversation into a chat of its own.
 
 The assistant's chat is never forked, renamed, pinned, archived, rewound or deleted, so those aren't in its menus. It has no context meter or **Compact**: Nushi moves it to a fresh session on its own, and does so at once when its session can't be opened again, or when a reply fails before the agent ran any tool (your message then goes once more).
+
+## To do
+
+The assistant keeps your list in `TODO.md` in its home, plain Markdown you can also edit by hand. The **To do** page shows it, and the number beside **Assistant** in the sidebar is how many of today's three are still open.
+
+1. Open the **Assistant** place and click **To do**.
+2. Type in **Add to your list** and press Enter.
+3. Tick an item when it's done. It stays where it was, struck, with **Undo**, until you leave the page.
+
+- **Today** holds the day's three picks, each with its first step. Nushi picks them each morning when nobody has (the dream may pick them the night before); after that they change only when you, or the assistant when you ask, change them. Use **Today** or **Not today** in a row's **⋯**, or **Pick three**.
+- **Next** lists the rest, overdue first. **Waiting**, **Later and Someday** and **Done** are folded; click one to open it.
+- Click a row for its details, its text to edit it. **⋯** has **Later**, **Due date…**, **Waiting on…**, **Open notes** and **Remove**. The keyboard works too: arrows, Space ticks, E edits, L for Later, T for Today, Delete removes.
+- Once a day a card may ask about an old item: **Keep**, **Someday**, **Remove** or **Not now**.
+- The day starts at 04:00, so late at night it's still the day before.
+- The assistant adds what you said you'd do and says so in one line; it asks when it's unsure. Your project chats can add an item too, when you ask them or when their work waits on you: the row says **From a chat**, and a click opens that chat.
+- If the list changed while you looked (you edited the file, or the assistant did), Nushi says "The list changed. Here it is again." and changes nothing.
+
+**Do it** and **Open** give an item its own chat, a focus chat, beside the assistant's chat:
+
+1. Click **Do it** on an item (on the page, or on **To do today** in Today's column). Its chat opens on the right and starts on the item.
+2. Watch it work, or leave it. When it finishes, ticks the item or needs someone, a notice in the assistant's main chat says so, with the result and **Open**, and the assistant knows it at your next message.
+3. Click **Open** on the item any time to see its chat again.
+
+An item that belongs to a project is coding work: its **Do it** opens **New chat** in that project with the item in the box, for you to send. One focus chat or side chat shows at a time; opening another asks first. The phone has no To do page and no focus chats: ask in the chat.
 
 ## Schedules
 
@@ -173,6 +197,6 @@ The assistant can read what your other chats did, to tell you what's left or pla
 
 While the assistant is on, **Assistant** is the first row in the phone's chat list, above **Needs you**. Tap it to open its chat, titled **Assistant**, where you can send it a message and read what it said. Its chat shows on the phone as on the Mac: the day lines, a scheduled run's clock and name, the schedule chips, and nothing of a run that stayed quiet. While it's off, the phone doesn't list it.
 
-The phone has only the chat: **Today**'s column, **Schedules** and its settings are on the Mac. Its **⋯** has no **Rename**, **Fork**, **Pin** or **Archive**, as on the Mac. To change a schedule or your list from the phone, ask in the chat.
+The phone has only the chat: **Today**'s column, **To do**, **Schedules** and its settings are on the Mac. Its **⋯** has no **Rename**, **Fork**, **Pin** or **Archive**, as on the Mac. To change a schedule or your list from the phone, ask in the chat.
 
 The phone's web app is updated with stable releases, so during a beta the phone shows the assistant's chat as a plain chat among the others: offers are lines of text with no buttons, and a missed run's line has no **Run now**. Its notifications come from your Mac, so they already say **Assistant**, and a run that stayed quiet sends none.

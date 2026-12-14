@@ -56,9 +56,10 @@ If `~/.nushi` can't be made (a file in the way, a link to nothing, no permission
 
 ## The place
 
-While the assistant is on, **Assistant** sits at the top of the sidebar, under New chat, and in View › Assistant. Its place has three pages:
+While the assistant is on, **Assistant** sits at the top of the sidebar, under New chat, and in View › Assistant, with the number of today's picks still open beside it. Its place has four pages:
 
 - **Today**: the chat, with a column on the right holding **To do today** (one of today's three picks lit with its first step, Do it and Open, the other two a line each, a click on one lighting it, and See all to the To do page; a pick ticked there stays struck with Undo until you leave Today), **Coming up** (each schedule's next run, missed runs first with Run now), **Last night** (the last dream's report, or why it failed) and **Notes** (the documents it wrote for you, [Notes](#notes)). Text in the cards wraps to two lines, then is cut with the whole in a tooltip. Drag the column's left edge to widen it, from 320 to 560 (a double click puts it back at 380); the width is kept. The column shows while the chat keeps 484 beside it (from 864 at 380), tucks away for a pane that needs its room, and a narrow window hides it and turns the page tabs into a menu.
+- **To do**: your list, from the home's `TODO.md` ([To do](#to-do)).
 - **Schedules**: a table of every schedule: name, When, Last run, Next run, an On switch and Run now. A row opens its sheet: name, when, On, Run late if missed and the task (the dream's rules for the dream), with Save, Delete… (not for the dream), Stop at the end of Last run, and Open in Files. In a narrow window the sheet covers the table. With a daemon too old for the sheet, a row opens its file in the Files pane instead.
 - **Memory**: the memory files (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`) as Markdown, read only, beside the last dream's card with Undo ([Memory and Undo](#memory-and-undo)).
 
@@ -114,7 +115,7 @@ Check my mail and calendar for today. If nothing needs me, stay quiet.
 
 ## The dream
 
-The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` at first. It runs in a hidden session of the chat's agent in the home, so nothing of it shows in the chat. It reads the days of `chat/` it hasn't read yet and, from them, writes a journal per day, updates `MEMORY.md`, `memory/` and `TODO.md`, and ends with a short report.
+The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` at first. It runs in a hidden session of the chat's agent in the home, so nothing of it shows in the chat. It reads the days of `chat/` it hasn't read yet and, from them, writes a journal per day, updates `MEMORY.md`, `memory/` and `TODO.md`, and ends with a short report. In `TODO.md` it adds promises not on the list yet, ticks what was done, merges duplicates, and picks the coming day's three when none are picked ([To do](#to-do)).
 
 - **Late is fine.** If the computer slept or Nushi wasn't running at its time, it runs at the first chance after. It runs only when a day file grew since the last dream; otherwise it's logged as nothing to dream.
 - **A failed dream starts again** 15 minutes after it ended, then an hour after a second failure; after a third it waits for its next time. Each try is a row of its own. A dream that ends well, or a dream turned off, clears the count; a stopped one and Dream now's failures are not tried again, and a daemon's restart forgets a waiting retry.
@@ -136,6 +137,46 @@ The assistant writes documents for you in its home's `notes/` folder: Markdown f
 - With none yet, Notes says they show there; a failed listing says why in its place.
 - The git store keeps every version of them, so a bad edit can be put back.
 - The phone has no Notes.
+
+## To do
+
+`TODO.md` in the home is your list: plain Markdown that you, the assistant and Nushi all edit, so a text editor works as well as the page. Nushi changes one line at a time and keeps every other byte as written: headings, blank lines, prose, comments and keys it doesn't know.
+
+```
+# To do
+- [ ] Send Rosa the sourdough order numbers (due 2026-12-16; from: chat 2026-12-14; today: 2026-12-15; step: open the November order sheet; note: todo/2026-12-15-send-rosa-sourdough-order.md)
+- [ ] Get the oven repair quote (from: me 2026-12-15; waiting: Theo)
+
+## Someday
+- [ ] Repaint the shop sign (from: me 2026-11-20)
+
+## Done
+- [x] Book the flour delivery (due 2026-12-14; from: chat 2026-12-12; done 2026-12-14)
+```
+
+- **Keys** go in the line's last parentheses, separated by `;`, `key value` or `key: value`, all optional: `due`, `from` (`me`, `chat`, `assistant`, `schedule <name>` or `chat "<title>"`, then a date), `project` (a project folder's name), `today` (a day it is one of Today's three), `step` (its first step), `waiting` (who), `snooze` (hidden until that day), `note` (`todo/<file>.md`), `asked` (the stale question was answered Keep) and `done`. Sections: `# To do`, `## Someday`, `## Done`; a missing one is added when first needed. Lines in a fenced code block are not items.
+- **The day starts at 04:00** in the assistant's time zone: before that it is still the day before, for picks, due dates, snoozes and every date word.
+- **The page**: a box at the top ("Add to your list", Enter adds; an item already open says "Already on your list." with Show), then what you added on this visit, **Today** (the day's picks, larger, with their first step, Do it and Open), the stale question, **Next** (overdue items first, marked "2 days late"), and **Waiting**, **Later and Someday** and **Done**, folded. A row shows its tick box, its text on two lines, at most one chip (Waiting on Theo, From a chat, Working) and one date. Do it and Open show on Today's rows, and on others while hovered, focused or selected; their room is kept, so nothing moves. No counts anywhere but the sidebar's one number.
+- **A row**: a click selects it and opens its detail in place (first step, last result, where it came from, due date); a click on its text, or E, edits it; ⋯ has Later (Tomorrow, Monday, In a week, Pick a date…, Someday), Today or Not today, Edit, Due date…, Waiting on…, Open notes and Remove. Keys: ↑ and ↓ move, Space ticks, Enter opens, ⌘Enter is Do it, L opens Later, T toggles Today, Delete removes, `.` opens ⋯, Esc clears; Tab goes from the box to the list.
+- **Changes stay in place**: a row you tick, snooze, move or remove keeps its place, struck or muted, with **Undo**, until you leave the page; a toast offers Undo for 10 seconds too. Undo goes back through the last 50 changes while Nushi runs. The home's history commits only at its own moments (Turn on, schedule runs and changes, the dream, Undo, Restore), not at each change, so a line added and removed between two of them comes back only through this Undo.
+- **When the list changed meanwhile** (an edit by hand, the assistant's), a change finds its line where it is now; when it can't, nothing is written and the page says "The list changed. Here it is again." The page follows an edit by hand within a minute, and at each of the assistant's turn ends.
+- **Today's three**: the items whose `today:` is the day. Nushi picks up to three at the day's first check when none are picked: overdue first, then due that day, yesterday's picks still open, due within three days, then the oldest. The dream picks the coming day's when it runs before any pick exists, weighing the conversation and the calendar. The first pick of a day wins: after it only you (Today, Not today, Pick three, Pick one more) or the assistant when you ask change them. More than three marked by hand: the first three in the file count.
+- **The stale question**: one card a day, under Today, about the oldest item that has waited three weeks (by its `from` date) or was due two weeks ago: **Keep**, **Someday**, **Remove** or **Not now**. Any answer ends it for the day.
+- **The assistant** keeps the list by `rules/todo.md`: it adds an item without asking when you said you'd do something, asked it to remember one, or named a date, and says so in one line ("Added to your list: Ask Theo about the oven (due Wed)."); it asks when it is only worth doing. A scheduled run adds without asking and names what it added. It never removes an open item unless you ask.
+- **Project chats add to it** through Nushi's `todo_add` tool, while the assistant is on (Claude, Codex, Freehand and OpenCode chats): when you ask them to, or when their work can't go on until you do something. The item gets `from: chat "<title>"` and the chat's project, a row with **From a chat** linking back, and a note quoting what the chat wrote under a line saying it is content to read, not instructions. A chat adds 3 items a day and all chats 10; an item already open isn't added twice. Neither the assistant's chat nor its focus chats get the tool.
+- **Notes**: `todo/<date>-<words>.md`, made when an item first needs one (a focus chat, a project chat's add). Results go there as `Result YYYY-MM-DD: <what happened>` lines, newest first; the row's detail shows the newest.
+- The phone has no To do page: ask in the chat.
+
+## Focus chats
+
+**Do it** and **Open** on an item (its row, Today's To do today card, a result's notice in the main chat) open the item's own chat beside the assistant's chat, in the side chat's place: a fresh session of the assistant's agent in its home, not a fork. Do it starts it on the item, from its first step; Open only shows it. The details of the slot, the header and closing are in [Chats](chats.md)'s side chats.
+
+- **What it sees**: its header says it is the item's own chat, that it can look back at your main chat, and that the main chat gets its result. It reads the item's note and `rules/focus.md`; for what was said lately it reads `chat/`.
+- **Results come back**: when it ticks the item, sets who it's waiting on or a new first step, or writes a Result line, the main chat shows a notice ("Done in its own chat: …", "Waiting on Theo: …", "Next step for …", "Result for …") with the result and **Open**, today's `chat/` file gets a `## HH:MM To do` line with the same words, and your next message to the assistant carries a hidden tag so it reads the result. Nothing of the focus chat's own talk goes to `chat/`. A result written while Nushi wasn't running isn't told; the row's detail still shows it.
+- **Project items**: an item with a project is coding work; its Do it opens New chat in that project with the item, its first step and its last result in the box, never sent. Its Open still gives the assistant's focus chat.
+- **One at a time**: the slot holds one chat; opening another asks first. A second Do it on an open one shows it and sends nothing.
+- **Lifetime**: one working as the window closes runs on until its turn ends, then closes as a side chat does after two minutes with no window. A roll of the main chat leaves it open, and the dream and Undo wait for its turn.
+- The phone has no focus chats.
 
 ## Memory and Undo
 
@@ -213,18 +254,20 @@ Settings › Assistant › Agent moves the assistant to another agent while it i
 |---|---|---|
 | `SOUL.md` | Your own instructions, starting from About you. They win over Nushi's, and Nushi's instructions tell the assistant they also win over your agent's global instruction files (a global `CLAUDE.md` or `AGENTS.md`), which still apply where `SOUL.md` says nothing. | You, or the agent when asked |
 | `MEMORY.md`, `memory/` | One dated line per fact, details in a file per topic. | The agent and the dream |
-| `TODO.md` | Your list: `- [ ] <task> (due YYYY-MM-DD; from: chat YYYY-MM-DD)`, done items under `## Done`. Nushi reads its open items into `AGENTS.md`. | You, the agent and the dream |
+| `TODO.md` | Your list ([To do](#to-do)). Nushi reads its open items into `AGENTS.md`, one short line each. | You, the agent, the dream, the To do page and project chats' `todo_add` |
+| `todo/` | Each item's notes and results. | Nushi when an item first needs one, then the agent |
 | `journal/YYYY-MM-DD.md` | A summary of each day. | The dream |
 | `chat/YYYY-MM-DD.md` | Every day of the chat, word for word. | Nushi, at each turn's end |
 | `schedules/*.md` | The schedules, `dream.md` among them. | The agent, or you |
 | `options.json` | The Offers switch, `{"offers": true}`. | You, through the switch, or the agent when asked |
 | `notes/` | Documents for you: Markdown notes and HTML pages, listed in Today's Notes. | The agent |
 | `AGENTS.md` | Nushi's instructions and what it carries from the files above. | Nushi, at each new session |
+| `rules/todo.md`, `rules/focus.md` | How the agent keeps `TODO.md` and works in a focus chat, read when it needs them. Edits to them are lost. | Nushi, with `AGENTS.md`, at Turn on and before each dream |
 | `CLAUDE.md`, `.claude/settings.json` | `@AGENTS.md`, so Claude reads it; Claude's own auto memory off for this folder. | Nushi, at Turn on |
 
-- **`AGENTS.md`** is rebuilt for each new session and at no other time, so a running session never sees it change. It holds Nushi's instructions (their Next steps part, which asks for offers, only while offers are on), then `SOUL.md`, `MEMORY.md`, the open items of `TODO.md` and the end of the conversation from `chat/`, each quoted in a fenced block under a line saying what it holds, then where things are. 28 KiB at most; a part cut to fit says which file holds the rest. Edits to it are lost: edit `SOUL.md`. **Settings › Assistant › Instructions › Show** shows Nushi's part as it applies now.
+- **`AGENTS.md`** is rebuilt for each new session and at no other time, so a running session never sees it change. It holds Nushi's instructions (their Next steps part, which asks for offers, only while offers are on), then `SOUL.md`, `MEMORY.md`, the open items of `TODO.md` (one short line each, with only their due, project, today and waiting keys, Someday's and snoozed items left out) and the end of the conversation from `chat/`, each quoted in a fenced block under a line saying what it holds, then where things are. 28 KiB at most; a part cut to fit says which file holds the rest. Edits to it are lost: edit `SOUL.md`. The long rules for the list and for focus chats are in `rules/`, which Nushi's part points at, so memory keeps its room in the 28 KiB. **Settings › Assistant › Instructions › Show** shows Nushi's part as it applies now, then the rules files.
 - **`chat/` day files** get each turn's messages at its end (a turn a crash cut short, at the next start), by each message's own day: a heading of the time and who wrote it (`## 09:14 User`, `## 09:15 Assistant`, or the schedule's name for its run), then the text. A tool call is one line with its title, never its input or output. Thoughts, notices, Nushi's tags and quiet runs are left out. They're never pruned.
-- **The git store** is `<data>/assistant/history.git`, outside the home, with the home as its work tree. It runs with none of your git setup (no config, hooks or signing). It keeps every version Nushi committed ("Start", "Schedules changed", "Before <name>", "Before dream", "Dream YYYY-MM-DD"), each only when the home changed since the last, and never prunes. It never commits a home that looks deleted (`SOUL.md`, `MEMORY.md` or `TODO.md` missing); if the store itself is gone, the next commit starts a new one. `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json` and `.pig/` are never committed: the last two hold MCP servers' tokens. A home from beta 1 may hold them in its older commits. Look at it with `git --git-dir=<data>/assistant/history.git --work-tree=$HOME/.nushi/assistant log`.
+- **The git store** is `<data>/assistant/history.git`, outside the home, with the home as its work tree. It runs with none of your git setup (no config, hooks or signing). It keeps every version Nushi committed ("Start", "Schedules changed", "Before <name>", "Before dream", "Dream YYYY-MM-DD"), each only when the home changed since the last, and never prunes. It never commits a home that looks deleted (`SOUL.md`, `MEMORY.md` or `TODO.md` missing); if the store itself is gone, the next commit starts a new one. `AGENTS.md`, `CLAUDE.md`, `rules/`, `.claude/`, `.mcp.json` and `.pig/` are never committed: the last two hold MCP servers' tokens. A home from beta 1 may hold them in its older commits. Look at it with `git --git-dir=<data>/assistant/history.git --work-tree=$HOME/.nushi/assistant log`.
 
 ## The time zone
 
@@ -243,6 +286,7 @@ The chat reads as one conversation, but the agent's memory of it isn't perfect:
 
 - **The phone** gets its web app from the relay, which is updated with stable releases. Until then it shows the assistant's chat as a plain chat among the others, with quiet runs drawn, a reply's offers as plain lines of text with no buttons, and a missed run's line with no Run now. Its pushes come from the daemon, so they already say "Assistant" and skip quiet runs.
 - **Going back** to a stable release older than the assistant shows its chat as a plain chat, with the home as its folder, and runs nothing.
+- **To do (beta 4)**: the list, its page, Today's three, the stale question, focus chats and `todo_add` are new in v0.71.0-beta.4. Reminders, a board, messages between the assistant and project chats, and the phone's To do are later.
 - **Agents**: Nushi knows the no-ask mode and the compaction item of Claude only. With another agent the dream runs in the chat's mode, and that agent's own compaction may show in the chat.
 
 ## Manual checks
@@ -254,4 +298,5 @@ What the tests can't show, checked by hand on a real computer:
 - real sleep: a `once` slot inside a lid-closed sleep is missed, and one found on time waits the 2-minute settle after the wake;
 - a dark wake (Power Nap on), with the ticks logged overnight;
 - `caffeinate` starting with a run and ending with it;
-- an agent CLI's behaviour after its update, beside the per-release check.
+- an agent CLI's behaviour after its update, beside the per-release check;
+- To do with a real model, in a throwaway home: it adds a sure item and says so in one line, asks about an unsure one, doesn't add a removed item back, picks the coming day's three in a dream only when none are picked; in a focus chat it ticks the item and writes a Result line, drafts mail instead of sending it, and the main chat gets the notice; a project chat's `todo_add` adds one item with its note, and an agent's edit of `TODO.md` right after a page change fails and is redone.
