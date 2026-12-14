@@ -72,7 +72,7 @@ func todoListProto(l *model.TodoList) *nushiv1.ListTodoResponse {
 			Group: e.Group, Due: e.Due, From: e.From, Project: e.Project, Today: e.Today, Step: e.Step, Waiting: e.Waiting,
 			Snooze: e.Snooze, Note: e.Note, Asked: e.Asked, DoneOn: e.DoneOn, Someday: e.Someday, Overdue: e.Overdue,
 			Result: e.Result, ResultOn: e.ResultOn, FromChat: e.FromChat, FromTitle: e.FromTitle, ProjectFolder: e.ProjectFolder,
-			ProjectWhy: e.ProjectWhy})
+			ProjectWhy: e.ProjectWhy, FocusChat: e.FocusChat, ArchivedFocus: e.ArchivedFocus})
 	}
 	if q := l.Question; q != nil {
 		out.Question = &nushiv1.TodoQuestion{Index: int32(q.Index), Line: q.Line, Text: q.Text, Since: q.Since, Due: q.Due, Words: q.Words}

@@ -1852,6 +1852,16 @@ abstract final class NushiService {
     nushiv1nushi.ChangeTodoResponse.new,
   );
 
+  /// Opens an item's focus chat beside the assistant's chat: its open
+  /// one, its archived one brought back, or a fresh one; with do, starts
+  /// it on the item. The Mac's only. API 173.
+  static const openTodoFocus = connect.Spec(
+    '/$name/OpenTodoFocus',
+    connect.StreamType.unary,
+    nushiv1nushi.OpenTodoFocusRequest.new,
+    nushiv1nushi.OpenTodoFocusResponse.new,
+  );
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   static const events = connect.Spec(

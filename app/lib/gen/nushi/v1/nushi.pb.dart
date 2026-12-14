@@ -1127,6 +1127,7 @@ class Chat extends $pb.GeneratedMessage {
     $core.Iterable<GitHubLink>? pulls,
     $fixnum.Int64? archivedUnixMs,
     $core.bool? assistant,
+    $core.String? todo,
   }) {
     final result = Chat._();
     if (id != null) result.id = id;
@@ -1152,6 +1153,7 @@ class Chat extends $pb.GeneratedMessage {
     if (pulls != null) result.pulls.addAll(pulls);
     if (archivedUnixMs != null) result.archivedUnixMs = archivedUnixMs;
     if (assistant != null) result.assistant = assistant;
+    if (todo != null) result.todo = todo;
     return result;
   }
 
@@ -1197,6 +1199,7 @@ class Chat extends $pb.GeneratedMessage {
         subBuilder: GitHubLink.$_createMessage)
     ..aInt64(23, _omitFieldNames ? '' : 'archivedUnixMs')
     ..aOB(24, _omitFieldNames ? '' : 'assistant')
+    ..aOS(25, _omitFieldNames ? '' : 'todo')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1455,6 +1458,19 @@ class Chat extends $pb.GeneratedMessage {
   $core.bool hasAssistant() => $_has(22);
   @$pb.TagNumber(24)
   void clearAssistant() => $_clearField(24);
+
+  /// For a focus chat (a side chat of the assistant's chat on one To do
+  /// item), open or archived: the item's note in the home,
+  /// "todo/<file>.md"; its title is "To do: <the item>". Empty for any
+  /// other chat. API 173.
+  @$pb.TagNumber(25)
+  $core.String get todo => $_getSZ(23);
+  @$pb.TagNumber(25)
+  set todo($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(25)
+  $core.bool hasTodo() => $_has(23);
+  @$pb.TagNumber(25)
+  void clearTodo() => $_clearField(25);
 }
 
 /// A pinned message: its item, and the title a client lists it by. The
@@ -19026,6 +19042,7 @@ class Item extends $pb.GeneratedMessage {
     $core.String? scheduled,
     $core.bool? quiet,
     $core.bool? compaction,
+    $core.String? todo,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19074,6 +19091,7 @@ class Item extends $pb.GeneratedMessage {
     if (scheduled != null) result.scheduled = scheduled;
     if (quiet != null) result.quiet = quiet;
     if (compaction != null) result.compaction = compaction;
+    if (todo != null) result.todo = todo;
     return result;
   }
 
@@ -19147,6 +19165,7 @@ class Item extends $pb.GeneratedMessage {
     ..aOS(46, _omitFieldNames ? '' : 'scheduled')
     ..aOB(47, _omitFieldNames ? '' : 'quiet')
     ..aOB(48, _omitFieldNames ? '' : 'compaction')
+    ..aOS(49, _omitFieldNames ? '' : 'todo')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19636,6 +19655,18 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasCompaction() => $_has(45);
   @$pb.TagNumber(48)
   void clearCompaction() => $_clearField(48);
+
+  /// For a user message in a focus chat that was only Nushi's Do it tag:
+  /// the To do item's text, which a client shows as a chip; text is empty.
+  /// API 173.
+  @$pb.TagNumber(49)
+  $core.String get todo => $_getSZ(46);
+  @$pb.TagNumber(49)
+  set todo($core.String value) => $_setString(46, value);
+  @$pb.TagNumber(49)
+  $core.bool hasTodo() => $_has(46);
+  @$pb.TagNumber(49)
+  void clearTodo() => $_clearField(49);
 }
 
 /// Where an agent's tool call says it works once it completes: a worktree
@@ -21624,6 +21655,7 @@ class ChatStatus extends $pb.GeneratedMessage {
     $core.bool? quiet,
     $core.String? turnFirst,
     $core.String? turnLast,
+    $core.String? sideTodo,
   }) {
     final result = ChatStatus._();
     if (busy != null) result.busy = busy;
@@ -21650,6 +21682,7 @@ class ChatStatus extends $pb.GeneratedMessage {
     if (quiet != null) result.quiet = quiet;
     if (turnFirst != null) result.turnFirst = turnFirst;
     if (turnLast != null) result.turnLast = turnLast;
+    if (sideTodo != null) result.sideTodo = sideTodo;
     return result;
   }
 
@@ -21691,6 +21724,7 @@ class ChatStatus extends $pb.GeneratedMessage {
     ..aOB(23, _omitFieldNames ? '' : 'quiet')
     ..aOS(24, _omitFieldNames ? '' : 'turnFirst')
     ..aOS(25, _omitFieldNames ? '' : 'turnLast')
+    ..aOS(26, _omitFieldNames ? '' : 'sideTodo')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -21976,6 +22010,17 @@ class ChatStatus extends $pb.GeneratedMessage {
   $core.bool hasTurnLast() => $_has(23);
   @$pb.TagNumber(25)
   void clearTurnLast() => $_clearField(25);
+
+  /// With side_chat: that side chat's To do item note when it is a focus
+  /// chat; empty for a plain side chat. API 173.
+  @$pb.TagNumber(26)
+  $core.String get sideTodo => $_getSZ(24);
+  @$pb.TagNumber(26)
+  set sideTodo($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(26)
+  $core.bool hasSideTodo() => $_has(24);
+  @$pb.TagNumber(26)
+  void clearSideTodo() => $_clearField(26);
 }
 
 /// A shell the user runs beside a chat, in the daemon.
@@ -42493,7 +42538,8 @@ class TodoEntry extends $pb.GeneratedMessage {
   @$pb.TagNumber(22)
   void clearProjectWhy() => $_clearField(22);
 
-  /// Its open focus chat's id (later).
+  /// Its focus chat open beside the assistant's chat, as the daemon last
+  /// saw it; empty for none.
   @$pb.TagNumber(23)
   $core.String get focusChat => $_getSZ(22);
   @$pb.TagNumber(23)
@@ -42503,7 +42549,7 @@ class TodoEntry extends $pb.GeneratedMessage {
   @$pb.TagNumber(23)
   void clearFocusChat() => $_clearField(23);
 
-  /// Its archived focus chat's id (later).
+  /// Its newest archived focus chat; empty for none.
   @$pb.TagNumber(24)
   $core.String get archivedFocus => $_getSZ(23);
   @$pb.TagNumber(24)
@@ -43025,6 +43071,219 @@ class ChangeTodoResponse extends $pb.GeneratedMessage {
   $core.bool hasRefused() => $_has(3);
   @$pb.TagNumber(4)
   void clearRefused() => $_clearField(4);
+}
+
+class OpenTodoFocusRequest extends $pb.GeneratedMessage {
+  factory OpenTodoFocusRequest({
+    $core.String? version,
+    $core.int? index,
+    $core.String? line,
+    $core.String? note,
+    $core.bool? do_5,
+  }) {
+    final result = OpenTodoFocusRequest._();
+    if (version != null) result.version = version;
+    if (index != null) result.index = index;
+    if (line != null) result.line = line;
+    if (note != null) result.note = note;
+    if (do_5 != null) result.do_5 = do_5;
+    return result;
+  }
+
+  OpenTodoFocusRequest._();
+
+  factory OpenTodoFocusRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTodoFocusRequest()..mergeFromBuffer(data, registry);
+  factory OpenTodoFocusRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTodoFocusRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OpenTodoFocusRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: OpenTodoFocusRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'version')
+    ..aI(2, _omitFieldNames ? '' : 'index')
+    ..aOS(3, _omitFieldNames ? '' : 'line')
+    ..aOS(4, _omitFieldNames ? '' : 'note')
+    ..aOB(5, _omitFieldNames ? '' : 'do')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTodoFocusRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTodoFocusRequest copyWith(void Function(OpenTodoFocusRequest) updates) =>
+      super.copyWith((message) => updates(message as OpenTodoFocusRequest))
+          as OpenTodoFocusRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use OpenTodoFocusRequest() / OpenTodoFocusRequest.new instead')
+  static OpenTodoFocusRequest create() => OpenTodoFocusRequest._();
+  static $pb.GeneratedMessage $_createMessage() => OpenTodoFocusRequest._();
+  @$core.override
+  OpenTodoFocusRequest createEmptyInstance() => OpenTodoFocusRequest._();
+  @$core.pragma('dart2js:noInline')
+  static OpenTodoFocusRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<OpenTodoFocusRequest>(
+          OpenTodoFocusRequest.$_createMessage);
+  static OpenTodoFocusRequest? _defaultInstance;
+
+  /// The item as listed (ChangeTodo's three), or note alone: a notice's
+  /// Open, for an item that may be gone.
+  @$pb.TagNumber(1)
+  $core.String get version => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set version($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get index => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set index($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIndex() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIndex() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get line => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set line($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLine() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLine() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get note => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set note($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNote() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNote() => $_clearField(4);
+
+  /// Starts the focus chat on the item (Do it); not when it was open
+  /// already, or the item is done or gone.
+  @$pb.TagNumber(5)
+  $core.bool get do_5 => $_getBF(4);
+  @$pb.TagNumber(5)
+  set do_5($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDo_5() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDo_5() => $_clearField(5);
+}
+
+class OpenTodoFocusResponse extends $pb.GeneratedMessage {
+  factory OpenTodoFocusResponse({
+    $core.String? chatId,
+    $core.bool? picked,
+    $core.bool? changed,
+    ListTodoResponse? list,
+  }) {
+    final result = OpenTodoFocusResponse._();
+    if (chatId != null) result.chatId = chatId;
+    if (picked != null) result.picked = picked;
+    if (changed != null) result.changed = changed;
+    if (list != null) result.list = list;
+    return result;
+  }
+
+  OpenTodoFocusResponse._();
+
+  factory OpenTodoFocusResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTodoFocusResponse()..mergeFromBuffer(data, registry);
+  factory OpenTodoFocusResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTodoFocusResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OpenTodoFocusResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: OpenTodoFocusResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'chatId')
+    ..aOB(2, _omitFieldNames ? '' : 'picked')
+    ..aOB(3, _omitFieldNames ? '' : 'changed')
+    ..aOM<ListTodoResponse>(4, _omitFieldNames ? '' : 'list',
+        subBuilder: ListTodoResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTodoFocusResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTodoFocusResponse copyWith(
+          void Function(OpenTodoFocusResponse) updates) =>
+      super.copyWith((message) => updates(message as OpenTodoFocusResponse))
+          as OpenTodoFocusResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use OpenTodoFocusResponse() / OpenTodoFocusResponse.new instead')
+  static OpenTodoFocusResponse create() => OpenTodoFocusResponse._();
+  static $pb.GeneratedMessage $_createMessage() => OpenTodoFocusResponse._();
+  @$core.override
+  OpenTodoFocusResponse createEmptyInstance() => OpenTodoFocusResponse._();
+  @$core.pragma('dart2js:noInline')
+  static OpenTodoFocusResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<OpenTodoFocusResponse>(
+          OpenTodoFocusResponse.$_createMessage);
+  static OpenTodoFocusResponse? _defaultInstance;
+
+  /// The focus chat's id: a side chat of the assistant's chat.
+  @$pb.TagNumber(1)
+  $core.String get chatId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set chatId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChatId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChatId() => $_clearField(1);
+
+  /// A fresh chat though an archived one was there (its agent can't
+  /// bring that back): it picks up from the item's notes.
+  @$pb.TagNumber(2)
+  $core.bool get picked => $_getBF(1);
+  @$pb.TagNumber(2)
+  set picked($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPicked() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPicked() => $_clearField(2);
+
+  /// Refused: the item can't be found as it was listed; list is the list
+  /// as it is now, and nothing opened.
+  @$pb.TagNumber(3)
+  $core.bool get changed => $_getBF(2);
+  @$pb.TagNumber(3)
+  set changed($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChanged() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChanged() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  ListTodoResponse get list => $_getN(3);
+  @$pb.TagNumber(4)
+  set list(ListTodoResponse value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasList() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearList() => $_clearField(4);
+  @$pb.TagNumber(4)
+  ListTodoResponse ensureList() => $_ensure(3);
 }
 
 class NushiServiceApi {
@@ -44471,6 +44730,14 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, ChangeTodoRequest request) =>
       _client.invoke<ChangeTodoResponse>(
           ctx, 'NushiService', 'ChangeTodo', request, ChangeTodoResponse());
+
+  /// Opens an item's focus chat beside the assistant's chat: its open
+  /// one, its archived one brought back, or a fresh one; with do, starts
+  /// it on the item. The Mac's only. API 173.
+  $async.Future<OpenTodoFocusResponse> openTodoFocus(
+          $pb.ClientContext? ctx, OpenTodoFocusRequest request) =>
+      _client.invoke<OpenTodoFocusResponse>(ctx, 'NushiService',
+          'OpenTodoFocus', request, OpenTodoFocusResponse());
 
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.

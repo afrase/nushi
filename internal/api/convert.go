@@ -119,7 +119,7 @@ func itemProto(it *model.Item, refs bool) *nushiv1.Item {
 		ToSubagent: it.ToSubagent, ToSubagentState: it.ToSubagentState, ToSubagentStop: it.ToSubagentStop,
 		Rewindable: it.Rewindable, Steered: it.Steered, Forkable: chats.Forkable(*it), Report: it.Report, Sent: unixMs(it.Sent), Started: unixMs(it.Started), Ended: unixMs(it.Ended),
 		Input: it.Input, RawOutput: it.RawOutput, Files: it.Files, ServerCommand: it.ServerCommand,
-		McpServer: it.MCPServer, McpTool: it.MCPTool, Scheduled: it.Scheduled, Quiet: it.Quiet, Compaction: it.Compaction}
+		McpServer: it.MCPServer, McpTool: it.MCPTool, Scheduled: it.Scheduled, Quiet: it.Quiet, Compaction: it.Compaction, Todo: it.Todo}
 	if sh := it.BackgroundCommand; sh != nil {
 		out.BackgroundCommand = &nushiv1.BackgroundCommand{Id: sh.ID, State: string(sh.State), Started: unixMs(sh.Started), Ended: unixMs(sh.Ended), Output: sh.Output, End: sh.End}
 	}
@@ -177,7 +177,7 @@ func usageProto(u model.Usage) *nushiv1.Usage {
 func statusProto(st model.Status) *nushiv1.ChatStatus {
 	out := &nushiv1.ChatStatus{Busy: st.Busy, Waiting: st.Waiting, CanFork: st.CanFork, CanWriteCommit: st.CanWriteCommit, Images: st.Images, CanRewind: st.CanRewind,
 		McpChanged: st.MCPChanged, Started: unixMs(st.Started), CanAskContext: st.CanAskContext, Asleep: st.Asleep, CanSleep: st.CanSleep, ReopenFailed: st.ReopenFailed, SessionGone: st.SessionGone,
-		Background: int32(st.Background), Ended: turnEndProto[st.Ended], Failure: st.Failure, Workflows: int32(st.Workflows), OwnTurn: st.OwnTurn, SideChat: st.Side,
+		Background: int32(st.Background), Ended: turnEndProto[st.Ended], Failure: st.Failure, Workflows: int32(st.Workflows), OwnTurn: st.OwnTurn, SideChat: st.Side, SideTodo: st.SideTodo,
 		Quiet: st.Quiet, TurnFirst: st.TurnFirst, TurnLast: st.TurnLast}
 	if st.Timed { // unset when not known, as the proto says
 		out.Worked, out.WorkingSince = new(st.Worked.Milliseconds()), unixMs(st.Working)
@@ -224,7 +224,7 @@ func configProto(opts []model.ConfigOption) []*nushiv1.ConfigOption {
 
 func chatProto(s model.ChatRecord) *nushiv1.Chat {
 	out := &nushiv1.Chat{Id: s.ID, Agent: s.Agent, Folder: s.Folder, Title: cmp.Or(s.Name, s.Title),
-		CreatedUnixMs: s.Created.UnixMilli(), Archived: s.Archived, SessionId: s.SessionID, Scratch: s.Scratch, Done: s.Done, Pin: int32(s.Pin), Color: s.Color, ArchivedUnixMs: unixMs(s.ArchivedAt), Assistant: s.Assistant}
+		CreatedUnixMs: s.Created.UnixMilli(), Archived: s.Archived, SessionId: s.SessionID, Scratch: s.Scratch, Done: s.Done, Pin: int32(s.Pin), Color: s.Color, ArchivedUnixMs: unixMs(s.ArchivedAt), Assistant: s.Assistant, Todo: s.Todo}
 	if !s.Updated.IsZero() {
 		out.UpdatedUnixMs = s.Updated.UnixMilli()
 	}

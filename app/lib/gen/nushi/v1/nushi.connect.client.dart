@@ -3740,6 +3740,26 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Opens an item's focus chat beside the assistant's chat: its open
+  /// one, its archived one brought back, or a fresh one; with do, starts
+  /// it on the item. The Mac's only. API 173.
+  Future<nushiv1nushi.OpenTodoFocusResponse> openTodoFocus(
+    nushiv1nushi.OpenTodoFocusRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.openTodoFocus,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   Stream<nushiv1nushi.EventsResponse> events(

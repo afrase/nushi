@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // The To do list through the daemon: an item's project resolves to a
@@ -49,4 +50,54 @@ func TestTheTodoList(t *testing.T) {
 	as.write("TODO.md", as.read("TODO.md")+"- [ ] The agent's own\n")
 	as.tick()
 	as.a.waitFor("the hand edit's todo_changed", func(e *nushiv1.EventsResponse) bool { return e.GetTodoChanged() })
+}
+
+// A focus chat through the daemon (the fake agent): Do it opens a fresh
+// session beside the assistant's chat, sends the item's tag alone, and
+// the chat survives a roll of the main chat and a daemon restart, still
+// answering; a Result it writes comes back to the main chat as a notice.
+func TestAFocusChat(t *testing.T) {
+	as := turnOn(t)
+	as.a.say(as.chat, "good morning")
+	as.write("TODO.md", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13)\n")
+	ctx := t.Context()
+	l := must(as.a.c.ListTodo(ctx, connect.NewRequest(&nushiv1.ListTodoRequest{})))
+	e := l.GetEntries()[0]
+	f := must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Version: l.GetVersion(), Index: e.GetIndex(),
+		Line: e.GetLine(), Do: true})))
+	focus := f.GetChatId()
+	if focus == "" || f.GetChanged() {
+		t.Fatalf("opened %v", f)
+	}
+	until(t, "the Do it turn", func() bool {
+		got := as.a.get(focus)
+		return !got.Status.Busy && len(got.Items) > 0 && got.Items[0].GetTodo() == "Send Rosa the sourdough order numbers"
+	})
+	note := as.a.get(focus).Chat.GetTodo()
+	if !strings.HasPrefix(note, "todo/") || as.sentTo(as.a.get(focus).Chat.SessionId, `<nushi-todo-do note="`+note+`"/>`) != 1 {
+		t.Fatalf("focus chat on %q", note)
+	}
+	if st := as.a.get(as.chat).Status; st.GetSideChat() != focus || st.GetSideTodo() != note {
+		t.Errorf("main status %v", st)
+	}
+	testcheck.NoErr(t, as.d.chats.Roll(ctx, as.chat))
+	as.a.say(focus, "after the roll")
+	as.a.say(as.chat, "the main chat after the roll") // the fake reopens a session with messages only
+	as.a = as.d.reopen(t)
+	// Open from the notice or the row brings the kept one back, not a new one.
+	back := must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Note: note})))
+	if back.GetChatId() != focus || back.GetPicked() {
+		t.Fatalf("after the restart, opened %v", back)
+	}
+	until(t, "the focus chat back", func() bool { return as.a.get(as.chat).Status.GetSideTodo() == note })
+	as.write(note, as.read(note)+"Result 2026-12-14: sent the numbers\n")
+	as.a.say(focus, "after the restart")
+	until(t, "the result's notice", func() bool {
+		for _, it := range as.a.get(as.chat).Items {
+			if it.GetStatus() == "todo_result" && strings.Contains(it.GetText(), "Result: sent the numbers") {
+				return true
+			}
+		}
+		return false
+	})
 }

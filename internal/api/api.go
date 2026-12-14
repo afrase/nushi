@@ -104,6 +104,9 @@ type Services struct {
 	// AssistantTodo is the assistant's To do list (API 173); nil: its
 	// calls answer Unimplemented.
 	AssistantTodo AssistantTodo
+	// AssistantFocus opens To do items' focus chats (API 173); nil:
+	// OpenTodoFocus answers Unimplemented.
+	AssistantFocus AssistantFocus
 }
 
 // ChatFiles is the chats' records on disk (internal/store): the ids of
@@ -236,6 +239,7 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceListTodoProcedure:             true,
 	nushiv1connect.NushiServiceAddTodoProcedure:              true,
 	nushiv1connect.NushiServiceChangeTodoProcedure:           true,
+	nushiv1connect.NushiServiceOpenTodoFocusProcedure:        true,
 }
 
 // ForDevices is the API a paired device's channel gets, which the

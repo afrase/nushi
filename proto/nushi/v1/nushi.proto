@@ -713,6 +713,10 @@ service NushiService {
   // made since the list was read; or picks, or undoes a change. The Mac's
   // only. API 173.
   rpc ChangeTodo(ChangeTodoRequest) returns (ChangeTodoResponse);
+  // Opens an item's focus chat beside the assistant's chat: its open
+  // one, its archived one brought back, or a fresh one; with do, starts
+  // it on the item. The Mac's only. API 173.
+  rpc OpenTodoFocus(OpenTodoFocusRequest) returns (OpenTodoFocusResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
   rpc Events(EventsRequest) returns (stream EventsResponse);
@@ -916,6 +920,11 @@ message Chat {
   // assistant's home, and it is never archived, moved, forked, rewound or
   // deleted. A client shows it only in the assistant's place. API 170.
   bool assistant = 24;
+  // For a focus chat (a side chat of the assistant's chat on one To do
+  // item), open or archived: the item's note in the home,
+  // "todo/<file>.md"; its title is "To do: <the item>". Empty for any
+  // other chat. API 173.
+  string todo = 25;
 }
 
 // A pinned message: its item, and the title a client lists it by. The
@@ -2947,6 +2956,12 @@ enum ItemKind {
   //   earlier's place. API 171.
   // - "assistant_home" says the assistant's home was missing and was made
   //   again. API 171.
+  // - "todo_done", "todo_waiting" and "todo_result" say, in the
+  //   assistant's chat, what a focus chat did with its To do item: ticked
+  //   it, set who it waits on, or wrote a step or a result. text's first
+  //   line says which, and a second, "Result: <text>", the result when
+  //   there is one; its one option is {id: the item's note, name: "Open"}
+  //   (OpenTodoFocus with that note). API 173.
   ITEM_KIND_NOTICE = 8;
 }
 
@@ -3091,6 +3106,10 @@ message Item {
   // For a tool call: it is the harness's own compaction of the
   // conversation, which the assistant's chat doesn't show. API 170.
   bool compaction = 48;
+  // For a user message in a focus chat that was only Nushi's Do it tag:
+  // the To do item's text, which a client shows as a chip; text is empty.
+  // API 173.
+  string todo = 49;
 }
 
 // Where an agent's tool call says it works once it completes: a worktree
@@ -3438,6 +3457,9 @@ message ChatStatus {
   // for a turn that made none. API 170.
   string turn_first = 24;
   string turn_last = 25;
+  // With side_chat: that side chat's To do item note when it is a focus
+  // chat; empty for a plain side chat. API 173.
+  string side_todo = 26;
 }
 
 // How a turn ended, as the daemon judged it (ChatStatus.ended).
@@ -5499,9 +5521,10 @@ message TodoEntry {
   string project_folder = 21;
   // Why a chat can't be opened in its project; empty when it can.
   string project_why = 22;
-  // Its open focus chat's id (later).
+  // Its focus chat open beside the assistant's chat, as the daemon last
+  // saw it; empty for none.
   string focus_chat = 23;
-  // Its archived focus chat's id (later).
+  // Its newest archived focus chat; empty for none.
   string archived_focus = 24;
   // The date of result.
   string result_on = 25;
@@ -5561,4 +5584,28 @@ message ChangeTodoResponse {
   bool changed = 3;
   // A refusal in words ("Today holds three. Take one off first.").
   string refused = 4;
+}
+
+message OpenTodoFocusRequest {
+  // The item as listed (ChangeTodo's three), or note alone: a notice's
+  // Open, for an item that may be gone.
+  string version = 1;
+  int32 index = 2;
+  string line = 3;
+  string note = 4;
+  // Starts the focus chat on the item (Do it); not when it was open
+  // already, or the item is done or gone.
+  bool do = 5;
+}
+
+message OpenTodoFocusResponse {
+  // The focus chat's id: a side chat of the assistant's chat.
+  string chat_id = 1;
+  // A fresh chat though an archived one was there (its agent can't
+  // bring that back): it picks up from the item's notes.
+  bool picked = 2;
+  // Refused: the item can't be found as it was listed; list is the list
+  // as it is now, and nothing opened.
+  bool changed = 3;
+  ListTodoResponse list = 4;
 }

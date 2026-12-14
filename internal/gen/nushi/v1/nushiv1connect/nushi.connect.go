@@ -552,6 +552,9 @@ const (
 	NushiServiceAddTodoProcedure = "/nushi.v1.NushiService/AddTodo"
 	// NushiServiceChangeTodoProcedure is the fully-qualified name of the NushiService's ChangeTodo RPC.
 	NushiServiceChangeTodoProcedure = "/nushi.v1.NushiService/ChangeTodo"
+	// NushiServiceOpenTodoFocusProcedure is the fully-qualified name of the NushiService's
+	// OpenTodoFocus RPC.
+	NushiServiceOpenTodoFocusProcedure = "/nushi.v1.NushiService/OpenTodoFocus"
 	// NushiServiceEventsProcedure is the fully-qualified name of the NushiService's Events RPC.
 	NushiServiceEventsProcedure = "/nushi.v1.NushiService/Events"
 )
@@ -1265,6 +1268,10 @@ type NushiServiceClient interface {
 	// made since the list was read; or picks, or undoes a change. The Mac's
 	// only. API 173.
 	ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error)
+	// Opens an item's focus chat beside the assistant's chat: its open
+	// one, its archived one brought back, or a fresh one; with do, starts
+	// it on the item. The Mac's only. API 173.
+	OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error)
@@ -2415,6 +2422,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("ChangeTodo")),
 			connect.WithClientOptions(opts...),
 		),
+		openTodoFocus: connect.NewClient[v1.OpenTodoFocusRequest, v1.OpenTodoFocusResponse](
+			httpClient,
+			baseURL+NushiServiceOpenTodoFocusProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("OpenTodoFocus")),
+			connect.WithClientOptions(opts...),
+		),
 		events: connect.NewClient[v1.EventsRequest, v1.EventsResponse](
 			httpClient,
 			baseURL+NushiServiceEventsProcedure,
@@ -2615,6 +2628,7 @@ type nushiServiceClient struct {
 	listTodo                *connect.Client[v1.ListTodoRequest, v1.ListTodoResponse]
 	addTodo                 *connect.Client[v1.AddTodoRequest, v1.AddTodoResponse]
 	changeTodo              *connect.Client[v1.ChangeTodoRequest, v1.ChangeTodoResponse]
+	openTodoFocus           *connect.Client[v1.OpenTodoFocusRequest, v1.OpenTodoFocusResponse]
 	events                  *connect.Client[v1.EventsRequest, v1.EventsResponse]
 }
 
@@ -3563,6 +3577,11 @@ func (c *nushiServiceClient) ChangeTodo(ctx context.Context, req *connect.Reques
 	return c.changeTodo.CallUnary(ctx, req)
 }
 
+// OpenTodoFocus calls nushi.v1.NushiService.OpenTodoFocus.
+func (c *nushiServiceClient) OpenTodoFocus(ctx context.Context, req *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error) {
+	return c.openTodoFocus.CallUnary(ctx, req)
+}
+
 // Events calls nushi.v1.NushiService.Events.
 func (c *nushiServiceClient) Events(ctx context.Context, req *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error) {
 	return c.events.CallServerStream(ctx, req)
@@ -4277,6 +4296,10 @@ type NushiServiceHandler interface {
 	// made since the list was read; or picks, or undoes a change. The Mac's
 	// only. API 173.
 	ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error)
+	// Opens an item's focus chat beside the assistant's chat: its open
+	// one, its archived one brought back, or a fresh one; with do, starts
+	// it on the item. The Mac's only. API 173.
+	OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error
@@ -5423,6 +5446,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("ChangeTodo")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceOpenTodoFocusHandler := connect.NewUnaryHandler(
+		NushiServiceOpenTodoFocusProcedure,
+		svc.OpenTodoFocus,
+		connect.WithSchema(nushiServiceMethods.ByName("OpenTodoFocus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceEventsHandler := connect.NewServerStreamHandler(
 		NushiServiceEventsProcedure,
 		svc.Events,
@@ -5809,6 +5838,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceAddTodoHandler.ServeHTTP(w, r)
 		case NushiServiceChangeTodoProcedure:
 			nushiServiceChangeTodoHandler.ServeHTTP(w, r)
+		case NushiServiceOpenTodoFocusProcedure:
+			nushiServiceOpenTodoFocusHandler.ServeHTTP(w, r)
 		case NushiServiceEventsProcedure:
 			nushiServiceEventsHandler.ServeHTTP(w, r)
 		default:
@@ -6574,6 +6605,10 @@ func (UnimplementedNushiServiceHandler) AddTodo(context.Context, *connect.Reques
 
 func (UnimplementedNushiServiceHandler) ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ChangeTodo is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.OpenTodoFocus is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error {
