@@ -22,12 +22,15 @@ import 'harness.dart';
 
 const _path = 'notes/garden.md';
 
+const _peas =
+    '**Sweet peas** climb the north fence; water them with `drip.slow` '
+    'every morning.';
+
 /// A garden's notes: a heading, a paragraph with bold and code, and
 /// enough beds after them to scroll past.
-final _notes = [
+final String _notes = [
   '# Spring beds',
-  '**Sweet peas** climb the north fence; water them with `drip.slow` '
-      'every morning.',
+  _peas,
   for (var i = 1; i <= 60; i++)
     'Bed $i holds ferns and marigolds, mulched in the autumn.',
 ].join('\n\n');
@@ -93,7 +96,6 @@ Future<void> _wheel(WidgetTester tester, double dy) async {
     PointerScrollEvent(
       position: tester.getCenter(_area),
       scrollDelta: Offset(0, dy),
-      kind: PointerDeviceKind.mouse,
     ),
   );
   await tester.pump();

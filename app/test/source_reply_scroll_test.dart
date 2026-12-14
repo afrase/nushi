@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/editor/source_reply.dart';
-import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/main.dart' show NushiApp;
 
 import 'fake_daemon.dart' show loadFonts;
 import 'file_edit_helpers.dart';
@@ -18,16 +18,22 @@ import 'shown_source.dart';
 // once it's out of view, and goes only with the selection.
 
 /// A long file of garden beds, a line each.
-final _source = [
+final String _source = [
   for (var i = 1; i <= 160; i++) "bed_$i = plant('fern', row=$i)\n",
 ].join();
 
-Future<Daemon> _open(WidgetTester tester) async {
+Future<Daemon> _open(
+  WidgetTester tester, {
+  double width = 1700,
+  Brightness brightness = Brightness.light,
+}) async {
   final (d, _) = await openEditor(
     tester,
     {'beds.py': utf8.encode(_source)},
     open: ['beds.py'],
     readOnly: {'beds.py'},
+    width: width,
+    brightness: brightness,
   );
   await settleSpans(tester);
   return d;
@@ -53,7 +59,6 @@ Future<void> _wheel(WidgetTester tester, double dy) async {
     PointerScrollEvent(
       position: tester.getCenter(find.byType(SourceReply)),
       scrollDelta: Offset(0, dy),
-      kind: PointerDeviceKind.mouse,
     ),
   );
   await tester.pump();
@@ -160,4 +165,25 @@ void main() {
     );
     await endEditor(tester, d);
   }, variant: onMac);
+
+  for (final brightness in renderThemes) {
+    for (final width in [1700.0, 720.0]) {
+      final name = '${width.toInt()}_${brightness.name}';
+      renderTest('renders: Quote over a selection in a file, scrolled a '
+          'little, then past the top, $name', (tester) async {
+        final d = await _open(tester, width: width, brightness: brightness);
+        final app = find.byType(NushiApp);
+        await _select(tester, 'bed_20 = ');
+        await flushWork(tester);
+        await render(tester, app, 'source_quote_scroll_${name}_1_selected');
+        await _wheel(tester, 60);
+        await flushWork(tester);
+        await render(tester, app, 'source_quote_scroll_${name}_2_scrolled');
+        await _wheel(tester, _view(tester).height * 2);
+        await flushWork(tester);
+        await render(tester, app, 'source_quote_scroll_${name}_3_past_top');
+        await endEditor(tester, d);
+      }, variant: onMac);
+    }
+  }
 }

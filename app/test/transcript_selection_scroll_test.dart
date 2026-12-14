@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/daemon/daemon.dart';
-import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
@@ -19,8 +18,12 @@ import 'harness.dart';
 // past (clear of Jump to latest at the foot), and goes with the
 // selection.
 
-Future<Daemon> _app(WidgetTester tester) async {
-  viewport(tester, const Size(1400, 900));
+Future<Daemon> _app(
+  WidgetTester tester, {
+  double width = 1400,
+  Brightness brightness = Brightness.dark,
+}) async {
+  viewport(tester, Size(width, 900), brightness: brightness);
   showDetails.value = false;
   final c = chat('c', 'claude', 'Garden plan');
   final items = [
@@ -78,7 +81,6 @@ Future<void> _wheel(WidgetTester tester, double dy) async {
     PointerScrollEvent(
       position: tester.getCenter(_transcript),
       scrollDelta: Offset(0, dy),
-      kind: PointerDeviceKind.mouse,
     ),
   );
   await tester.pump();
@@ -148,4 +150,35 @@ void main() {
     expect(_toolbar, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
+
+  for (final brightness in renderThemes) {
+    for (final width in [1700.0, 720.0]) {
+      final name = '${width.toInt()}_${brightness.name}';
+      renderTest('renders: the toolbar over a selection in the transcript, '
+          'scrolled a little, then past the foot, $name', (tester) async {
+        final d = await _app(tester, width: width, brightness: brightness);
+        final app = find.byType(NushiApp);
+        await _select(tester, 'Bed 36 holds');
+        await render(
+          tester,
+          app,
+          'transcript_toolbar_scroll_${name}_1_selected',
+        );
+        await _wheel(tester, -60);
+        await render(
+          tester,
+          app,
+          'transcript_toolbar_scroll_${name}_2_scrolled',
+        );
+        await _wheel(tester, -tester.getRect(_transcript).height * 2);
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          app,
+          'transcript_toolbar_scroll_${name}_3_past_foot',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+  }
 }
