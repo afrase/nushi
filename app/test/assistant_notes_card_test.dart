@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/notes.dart';
 import 'package:nushi/assistant/notes_card.dart';
@@ -16,9 +17,12 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/settings/settings.dart' show filesTree;
+import 'package:nushi/web/web_find.dart' show PageFinder;
+import 'package:nushi/web/web_page.dart' show PageHost;
 
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
+import 'fake_web_views.dart';
 import 'harness.dart';
 
 // Today's Notes (ADR 0168's amendment of 2026-12-14): the documents the
@@ -145,6 +149,21 @@ void main() {
     final chat = d.assistantChat!;
     expect(filesOpen(chat), isTrue);
     expect(chat.files.shown.value?.path, 'notes/1-1-hazel.md');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('an HTML note opens in the preview’s web view', (tester) async {
+    final page = _Page();
+    fakeWebViews().newPage = () => page;
+    final fake = _fake()
+      ..files['notes/garden/beds.html'] = utf8.encode(
+        '<!doctype html><title>Raised beds tracker</title><p>Kale</p>',
+      );
+    final d = await _open(tester, fake);
+    await tester.tap(_inCard(find.text('Raised beds tracker')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('page')), findsOne);
+    expect(page.loads.single, endsWith('notes/garden/beds.html'));
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -295,6 +314,65 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a row opens from the keyboard', (tester) async {
+    final d = await _open(tester, _fake());
+    Focus.of(tester.element(_inCard(find.text('1:1 with Hazel'))))
+        .requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(d.assistantChat!.files.shown.value?.path, 'notes/1-1-hazel.md');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a failure after a listing keeps the notes and says so', (
+    tester,
+  ) async {
+    var fail = false;
+    final fake = _fake()
+      ..on(
+        (i) => fail && i is ListAssistantNotesRequest
+            ? Future<ListAssistantNotesResponse>.error(
+                ConnectException(Code.unavailable, 'the daemon went away'),
+              )
+            : null,
+      );
+    final d = await _open(tester, fake);
+    fail = true;
+    await _turn(tester, fake);
+    expect(_inCard(find.text('1:1 with Hazel')), findsOne);
+    expect(
+      _inCard(find.text("Can't list the notes: the daemon went away")),
+      findsOne,
+    );
+    fail = false;
+    await _turn(tester, fake);
+    expect(_inCard(find.textContaining("Can't list")), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a long title ends in an ellipsis on one line, folded the '
+      'card shows the count', (tester) async {
+    final fake = _fake()
+      ..notes = [
+        AssistantNote(
+          path: 'notes/long.md',
+          title: 'Bakery ' * 40,
+          changed: msAgo(const Duration(minutes: 5)),
+        ),
+      ];
+    final d = await _open(tester, fake);
+    final title = tester.widget<Text>(_inCard(find.textContaining('Bakery')));
+    expect(title.maxLines, 1);
+    expect(title.overflow, TextOverflow.ellipsis);
+    expect(tester.takeException(), isNull);
+    await tester.tap(_inColumn(find.text('Notes')));
+    await tester.pumpAndSettle();
+    expect(_inCard(find.textContaining('Bakery')), findsNothing);
+    expect(_inCard(find.text('1')), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a daemon older than the call: no card, nothing asked', (
     tester,
   ) async {
@@ -344,23 +422,150 @@ void main() {
       );
       await closeView(tester, d);
     }, variant: onMac);
-    renderTest('render, a note opened from Today, ${b.name}', (tester) async {
+    for (final (name, file, text) in [
+      (
+        '1:1 with Hazel',
+        'notes/1-1-hazel.md',
+        '# 1:1 with Hazel\n\n## 2026-10-29\n\n'
+            '- The seed order goes out Friday.\n'
+            '- She takes the shed key next week.\n\n'
+            '## 2026-10-22\n\n- Moved the compost bins by the fence.\n',
+      ),
+      (
+        'Raised beds tracker',
+        'notes/garden/beds.html',
+        '<!doctype html><title>Raised beds tracker</title> '
+            '<h1>Raised beds</h1><p>Bed 1: kale. Bed 2: beans.</p>',
+      ),
+    ]) {
+      final kind = file.endsWith('.html') ? 'html' : 'md';
+      renderTest('render, a $kind note opened from Today, ${b.name}', (
+        tester,
+      ) async {
+        final fake = _fake()..files[file] = utf8.encode(text);
+        _tree(fake);
+        fakeWebViews().newPage = _Page.new;
+        final d = await _open(tester, fake, brightness: b);
+        await tester.tap(_inCard(find.text(name)));
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'assistant_notes_opened_${kind}_1700_${b.name}',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+    renderTest('render, Notes listing, ${b.name}', (tester) async {
+      final fake = _fake();
+      final listed = Completer<ListAssistantNotesResponse>();
+      fake.on((i) => i is ListAssistantNotesRequest ? listed.future : null);
+      final d = await _open(tester, fake, brightness: b, settle: false);
+      await tester.pump(Waits.loading * 2);
+      await render(
+        tester,
+        find.byType(NushiApp),
+        'assistant_notes_loading_1700_${b.name}',
+      );
+      listed.complete(ListAssistantNotesResponse());
+      await tester.pumpAndSettle();
+      await closeView(tester, d);
+    }, variant: onMac);
+    renderTest('render, Notes failed, ${b.name}', (tester) async {
       final fake = _fake()
-        ..files['notes/1-1-hazel.md'] = utf8.encode(
-          '# 1:1 with Hazel\n\n## 2026-10-29\n\n'
-          '- The seed order goes out Friday.\n'
-          '- She takes the shed key next week.\n\n'
-          '## 2026-10-22\n\n- Moved the compost bins by the fence.\n',
+        ..on(
+          (i) => i is ListAssistantNotesRequest
+              ? Future<ListAssistantNotesResponse>.error(
+                  ConnectException(
+                    Code.failedPrecondition,
+                    "the home's notes/ can't be read",
+                  ),
+                )
+              : null,
         );
       final d = await _open(tester, fake, brightness: b);
-      await tester.tap(_inCard(find.text('1:1 with Hazel')));
+      await render(
+        tester,
+        find.byType(NushiApp),
+        'assistant_notes_failed_1700_${b.name}',
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+    renderTest('render, Notes folded, ${b.name}', (tester) async {
+      final d = await _open(tester, _fake(), brightness: b);
+      await tester.tap(_inColumn(find.text('Notes')));
       await tester.pumpAndSettle();
       await render(
         tester,
         find.byType(NushiApp),
-        'assistant_notes_opened_1700_${b.name}',
+        'assistant_notes_folded_1700_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);
   }
+}
+
+/// A page host that draws a plain page and records what it loads.
+class _Page implements PageHost {
+  final loads = <String>[];
+
+  @override
+  Widget view(BuildContext context) => const ColoredBox(
+    key: Key('page'),
+    color: Color(0xFFFBF7F0),
+    child: Center(
+      child: Text(
+        'The page draws here',
+        style: TextStyle(color: Color(0xFF5A4A3A)),
+      ),
+    ),
+  );
+
+  @override
+  Future<void> load(String path, String root) async => loads.add(path);
+
+  @override
+  Future<void> reload() async {}
+
+  @override
+  PageFinder? get finder => null;
+
+  @override
+  void dispose() {}
+}
+
+/// The home's tree as the Files pane lists it: the memory files and
+/// notes/ with its notes, so the pane beside an opened note isn't empty.
+void _tree(FakeDaemon fake) {
+  final folders = {
+    '': [
+      FolderEntry(name: 'journal', kind: 'folder'),
+      FolderEntry(name: 'memory', kind: 'folder'),
+      FolderEntry(name: notesFolder, kind: 'folder'),
+      FolderEntry(name: 'MEMORY.md', kind: 'file', size: Int64(900)),
+      FolderEntry(name: 'SOUL.md', kind: 'file', size: Int64(300)),
+    ],
+    notesFolder: [
+      FolderEntry(name: 'garden', kind: 'folder'),
+      for (final n in assistantNotes())
+        if (n.path.split('/') case [_, final name])
+          FolderEntry(name: name, kind: 'file', size: Int64(1200)),
+    ],
+    '$notesFolder/garden': [
+      FolderEntry(name: 'beds.html', kind: 'file', size: Int64(2400)),
+    ],
+  };
+  fake.streams = (i) {
+    if (i is! WatchChatFolderRequest) return null;
+    final entries = folders[i.path];
+    if (entries == null) return null;
+    final watch = StreamController<WatchChatFolderResponse>()
+      ..add(
+        WatchChatFolderResponse(
+          folders: [FolderListing(path: i.path, entries: entries)],
+        ),
+      );
+    addTearDown(watch.close);
+    return watch.stream;
+  };
 }
