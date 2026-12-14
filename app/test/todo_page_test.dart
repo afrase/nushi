@@ -126,7 +126,7 @@ void main() {
       ),
     );
     expect(doIt.onPressed, isNotNull);
-    expect(doIt.tooltip, startsWith('Start on it in its own chat'));
+    expect(doIt.tooltip, startsWith('Start on it in its focus chat'));
     await closeView(tester, d);
   }, variant: onMac);
 

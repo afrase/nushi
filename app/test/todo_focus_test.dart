@@ -154,7 +154,10 @@ void main() {
     await _press(tester, 'Book the oven service for next week', 'Open');
     expect(find.text('Close the focus chat on “$_rosa”?'), findsOne);
     expect(
-      find.text('It has nothing in it yet, so nothing is kept.'),
+      find.text(
+        'It has nothing in it yet, so nothing is kept. Then the focus chat '
+        'on “Book the oven service for next week” opens.',
+      ),
       findsOne,
     );
     await tester.tap(buttonLabeled('Cancel'));
@@ -186,18 +189,25 @@ void main() {
       return s;
     }
 
-    expect(closeSideWords(side(said: true), '').body, 'It stays in Archived.');
+    expect(
+      closeSideWords(side(said: true), '', opening: _rosa).body,
+      'It stays in Archived. Then the focus chat on “$_rosa” opens.',
+    );
     expect(closeSideWords(side(todo: 'todo/a.md', said: true), _rosa), (
       title: 'Close the focus chat on “$_rosa”?',
-      body: 'It stays in Archived and comes back when you open that item.',
+      body:
+          'It stays in Archived and comes back when you open that item. '
+          'Then a side chat opens.',
     ));
     expect(
-      closeSideWords(side(), '').body,
-      'It has nothing in it yet, so nothing is kept.',
+      closeSideWords(side(), '', opening: _rosa).body,
+      'It has nothing in it yet, so nothing is kept. Then the focus chat '
+      'on “$_rosa” opens.',
     );
     expect(
-      closeSideWords(side(said: true, busy: true), '').body,
-      "It stays in Archived. It's still working. Closing stops it.",
+      closeSideWords(side(said: true, busy: true), '', opening: _rosa).body,
+      "It stays in Archived. It's still working. Closing stops it. Then the "
+      'focus chat on “$_rosa” opens.',
     );
   });
 

@@ -22,7 +22,11 @@ String focusTitleText(ChatState side) => side.title.startsWith(focusTitlePrefix)
 /// What the sheet says it closes and keeps, of [side] beside a chat:
 /// its title, then its body, which also says when closing stops a
 /// running turn. [item] is a focus chat's item, in words.
-({String title, String body}) closeSideWords(ChatState side, String item) {
+({String title, String body}) closeSideWords(
+  ChatState side,
+  String item, {
+  String opening = '',
+}) {
   final focus = side.todo.isNotEmpty;
   final said = side.items.any(
     (it) => it.kind == ItemKind.ITEM_KIND_USER_MESSAGE,
@@ -32,9 +36,16 @@ String focusTitleText(ChatState side) => side.title.startsWith(focusTitlePrefix)
       : focus
       ? 'It stays in Archived and comes back when you open that item.'
       : 'It stays in Archived.';
+  final then = opening.isEmpty
+      ? 'Then a side chat opens.'
+      : 'Then the focus chat on “$opening” opens.';
   return (
     title: focus ? 'Close the focus chat on “$item”?' : 'Close the side chat?',
-    body: side.busy ? "$kept It's still working. Closing stops it." : kept,
+    body: [
+      kept,
+      if (side.busy) "It's still working. Closing stops it.",
+      then,
+    ].join(' '),
   );
 }
 
@@ -42,13 +53,15 @@ String focusTitleText(ChatState side) => side.title.startsWith(focusTitlePrefix)
 /// **Close and open** is pressed, ends it as its × does (archived when
 /// it has messages) and runs [open], the button spinning through both.
 /// Whether it went; with no side chat open, [open] runs at once. [item]
-/// names a focus chat's item.
+/// names the open focus chat's item, [opening] the one opening (empty
+/// for a side chat).
 Future<bool> closeSideFirst(
   BuildContext context,
   Daemon daemon,
   ChatState chat,
   Future<void> Function() open, {
   String item = '',
+  String opening = '',
 }) async {
   final side = chat.side.value;
   if (side == null) {
@@ -58,6 +71,7 @@ Future<bool> closeSideFirst(
   final words = closeSideWords(
     side,
     item.isEmpty ? focusTitleText(side) : item,
+    opening: opening,
   );
   final went = await showDialog<bool>(
     context: context,

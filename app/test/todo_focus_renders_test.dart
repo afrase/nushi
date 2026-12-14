@@ -161,7 +161,7 @@ void main() {
         notice(
           'n1',
           'todo_done',
-          'Done in its own chat: Renew the market stall permit\n'
+          'Done in its focus chat: Renew the market stall permit\n'
               'Result: Sent the council form with the stall number from '
               "last year's permit.",
         ),

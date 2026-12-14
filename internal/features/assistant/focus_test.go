@@ -157,7 +157,7 @@ func TestFlowBack(t *testing.T) {
 	}{
 		{"ticked", "# To do\n\n## Done\n- [x] Send Rosa the sourdough order numbers (from: me 2026-12-13; note: " + rosaNote + "; done 2026-12-14)\n",
 			"Result 2026-12-14: sent the numbers", model.NoticeTodoDone,
-			"Done in its own chat: Send Rosa the sourdough order numbers\nResult: sent the numbers"},
+			"Done in its focus chat: Send Rosa the sourdough order numbers\nResult: sent the numbers"},
 		{"waiting", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; waiting: Theo; note: " + rosaNote + ")\n",
 			"", model.NoticeTodoWaiting, "Waiting on Theo: Send Rosa the sourdough order numbers"},
 		{"step", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; step: open the November sheet; note: " + rosaNote + ")\n",
@@ -226,15 +226,15 @@ func TestFlowBackAfterAPageChange(t *testing.T) {
 		name, list, text string
 		page             func(t *testing.T, r *rig)
 	}{
-		{"not now", ticked, "Done in its own chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+		{"not now", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
 			r.change(t, r.list(t), 0, "not_now", "")
 		}},
-		{"a duplicate add", ticked, "Done in its own chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+		{"a duplicate add", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
 			if _, err := r.s.AddTodo(t.Context(), "water the beds"); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"another item ticked", ticked, "Done in its own chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+		{"another item ticked", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
 			r.change(t, r.list(t), 1, "tick", "")
 		}},
 		{"its due set", waiting, "Waiting on Theo: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {

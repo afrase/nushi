@@ -83,14 +83,14 @@ void main() {
         kind: ItemKind.ITEM_KIND_NOTICE,
         status: 'todo_done',
         text:
-            'Done in its own chat: Renew the market stall permit\n'
+            'Done in its focus chat: Renew the market stall permit\n'
             'Result: Sent the form with the stall number.',
         options: [Option(id: note, name: 'Open')],
       ),
     ];
     final d = await openToday(tester, fake: fake);
     expect(
-      find.text('Done in its own chat: Renew the market stall permit'),
+      find.text('Done in its focus chat: Renew the market stall permit'),
       findsOne,
     );
     expect(

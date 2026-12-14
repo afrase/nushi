@@ -202,7 +202,7 @@ func flowWords(was, now focusSeen) (status, text string) {
 	case !now.there:
 		return "", ""
 	case now.done && !was.done:
-		status, text = model.NoticeTodoDone, "Done in its own chat: "+now.text
+		status, text = model.NoticeTodoDone, "Done in its focus chat: "+now.text
 	case now.waiting != "" && now.waiting != was.waiting:
 		status, text = model.NoticeTodoWaiting, "Waiting on "+now.waiting+": "+now.text
 	case now.step != "" && now.step != was.step:

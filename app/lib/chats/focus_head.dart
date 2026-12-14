@@ -19,8 +19,8 @@ import 'package:nushi/window/panes.dart';
 
 /// What the band says a focus chat is.
 const focusChatWords =
-    'Its own chat for this item. It can look back at your main chat. '
-    'Your main chat gets its result.';
+    "This item's focus chat. It can look back at your main chat. Your main "
+    'chat gets its result.';
 
 /// What the band adds for a fresh chat after an archived one couldn't
 /// come back, and for an item gone from the list.

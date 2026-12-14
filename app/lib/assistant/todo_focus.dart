@@ -34,10 +34,10 @@ String doItTip(Daemon daemon, TodoEntry e) {
   if (why.isNotEmpty) return why;
   if (e.project.isNotEmpty) return 'New chat in ${e.project}';
   if (e.byAChat) {
-    return 'Another chat added this, so its own chat opens without '
+    return 'Another chat added this, so its focus chat opens without '
         'starting. Read it first.';
   }
-  return 'Start on it in its own chat';
+  return 'Start on it in its focus chat';
 }
 
 /// Do it's icon on [e]: a new folder on a project item, whose Do it opens
@@ -48,7 +48,7 @@ IconData? doItIcon(TodoEntry e, {IconData? plain}) =>
 /// Open's tooltip on [e].
 String openTip(Daemon daemon, TodoEntry e) {
   final why = focusWhy(daemon, e);
-  return why.isNotEmpty ? why : 'Talk about it in its own chat';
+  return why.isNotEmpty ? why : 'Talk about it in its focus chat';
 }
 
 /// What a project item's new chat starts with in its box: its text, then
@@ -153,6 +153,7 @@ Future<void> _focus(
     main,
     open,
     item: there == null ? '' : focusItemText(daemon, there),
+    opening: entry?.text ?? focusNoteText(daemon, note),
   );
 }
 
@@ -166,6 +167,12 @@ TodoEntry? focusEntry(Daemon daemon, ChatState side) {
   }
   return null;
 }
+
+/// The item of [note] in words, as listed; empty when the list doesn't
+/// hold it.
+String focusNoteText(Daemon daemon, String note) =>
+    daemon.todo.list?.entries.where((e) => e.note == note).firstOrNull?.text ??
+    '';
 
 /// The item [side] works on, in words: as listed, else as its title says.
 String focusItemText(Daemon daemon, ChatState side) =>
