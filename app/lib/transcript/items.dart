@@ -94,9 +94,6 @@ class ItemView extends StatelessWidget {
       // A schedule's message, on the Mac and the phone (ADR 0168).
       case ItemKind.ITEM_KIND_USER_MESSAGE when item.scheduled.isNotEmpty:
         return ScheduledLabel(item);
-      // A focus chat's Do it: Nushi's tag, not the user's words.
-      case ItemKind.ITEM_KIND_USER_MESSAGE when item.todo.isNotEmpty:
-        return TodoDoItLabel(item);
       case ItemKind.ITEM_KIND_USER_MESSAGE:
         final phone = TouchTargets.of(context);
         if (!phone) return _bubble(context);

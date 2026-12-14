@@ -6,33 +6,9 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/theme/theme.dart';
 
-// What the transcript shows of To do items' focus chats (API 173): in a
-// focus chat, the Do it that started it, as Nushi's chip, not the user's
-// words; in the assistant's main chat, what a focus chat did with its
-// item, a notice with Open.
-
-/// The words of a focus chat's Do it chip, and its tooltip.
-String doItWords(Item item) => 'Do it: ${item.todo}';
-const doItTip = 'Sent to the agent as a tag, not as your words.';
-
-/// A focus chat's Do it: the user's message that was only Nushi's tag,
-/// shown as a chip with the item's text.
-class TodoDoItLabel extends StatelessWidget {
-  const new(this.item, {super.key});
-
-  final Item item;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    // Its tooltip has the whole item, which a narrow pane cuts.
-    child: NotePill(
-      doItWords(item),
-      icon: Icons.checklist,
-      tip: '${doItWords(item)}. $doItTip',
-    ),
-  );
-}
+// What the transcript shows of To do items' focus chats (API 173): in
+// the assistant's main chat, what a focus chat did with its item, a
+// notice with Open.
 
 /// Whether [item] is one of the To do notices a focus chat's result
 /// gives the main chat.
