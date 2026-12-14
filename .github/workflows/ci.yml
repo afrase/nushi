@@ -552,6 +552,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The Flutter action unpacks its download with unzip, which the image's bash lacks: needed whenever its
+      # cache is empty.
+      - name: unzip for the Flutter action
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
