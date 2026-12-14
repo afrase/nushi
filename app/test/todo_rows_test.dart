@@ -239,6 +239,14 @@ void main() {
     expect(rows.all.single, same(r));
   });
 
+  test('Today done says as many as were picked; the count, what is left', () {
+    expect(picksDoneWords(1), 'All done for today.');
+    expect(picksDoneWords(2), 'Both done.');
+    expect(picksDoneWords(3), 'All three done.');
+    expect(picksDoneWords(4), 'All done for today.');
+    expect(picksLeftWords(1), '1 left today');
+  });
+
   test('date words on Thursday 29 Oct', () {
     const day = '2026-10-29';
     expect(dueWords('2026-10-29', day), 'Today');

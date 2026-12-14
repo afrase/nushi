@@ -148,7 +148,9 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
     final allDone = list.picksDone.isNotEmpty;
     final n = allDone ? 1 : 3;
     return TodoCardLine(
-      words: allDone ? 'All three done.' : 'Nothing picked for today.',
+      words: allDone
+          ? picksDoneWords(list.picksDone.length)
+          : 'Nothing picked for today.',
       label: allDone ? 'Pick one more' : 'Pick three',
       tooltip: canPick ? '' : nothingToPick,
       onPress: canPick ? () => _pick(n) : null,

@@ -85,7 +85,8 @@ class TodoFoldHeading extends StatelessWidget {
 }
 
 /// Today's line where its rows would be, and its pick: "Nothing picked
-/// for today." and Pick three, or "All three done." and Pick one more;
+/// for today." and Pick three, or "All three done." (as many as were
+/// done: picksDoneWords) and Pick one more;
 /// the button says why when there's nothing to pick.
 class TodayPickLine extends StatelessWidget {
   const new({

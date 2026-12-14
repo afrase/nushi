@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/services.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/assistant/todo_capture.dart';
@@ -7,6 +9,7 @@ import 'package:nushi/assistant/todo_page_parts.dart';
 import 'package:nushi/assistant/todo_question.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart';
+import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -353,9 +356,12 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
       ];
     }
     if (open == 0) {
+      final done = today
+          .where((r) => r.entry.done || r.mark == TodoMark.ticked)
+          .length;
       return [
         TodayPickLine(
-          words: 'All three done.',
+          words: picksDoneWords(max(done, rows.list?.picksDone.length ?? 0)),
           label: 'Pick one more',
           onPick: canPick ? () => pick(1) : null,
         ),

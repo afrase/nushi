@@ -20,7 +20,7 @@ void main() {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
     expect(tester.widget<Text>(find.byKey(_count)).data, '3');
-    expect(find.byTooltip("3 of today's three left"), findsOne);
+    expect(find.byTooltip('3 left today'), findsOne);
     await tester.tap(todoTick('Send Rosa the sourdough order numbers'));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(_count)).data, '2');

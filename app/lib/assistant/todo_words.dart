@@ -98,9 +98,17 @@ String fromWords(TodoEntry e) {
   return date == null ? who : '$who, ${dreamDate(date)}';
 }
 
-/// Today's three's state, for the sidebar's tooltip: "2 of today's three
-/// left".
-String picksLeftWords(int n) => "$n of today's three left";
+/// Today's picks still open, for the sidebar's tooltip: "2 left today".
+/// The day may hold fewer than three.
+String picksLeftWords(int n) => '$n left today';
+
+/// What Today says once none of its picks is open, by the [done] ones:
+/// only three done is "All three done."
+String picksDoneWords(int done) => switch (done) {
+  2 => 'Both done.',
+  3 => 'All three done.',
+  _ => 'All done for today.',
+};
 
 /// The days a Later pick snoozes to, from the list's [day]: tomorrow, the
 /// coming Monday and a week on.
