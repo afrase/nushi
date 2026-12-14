@@ -195,6 +195,7 @@ type chat struct {
 	stopping     bool                            // its agent is being stopped: nothing more goes to it
 	folder       string                          // what a git step does to its folder ("worktree is being removed"; holdFolder): it takes no prompts and doesn't reopen
 	held         bool                            // the last turn was stopped or failed: the queue waits for the next
+	heldBefore   bool                            // the queue was held as the running turn began: one that counts no tokens keeps it held
 	steering     bool                            // a steering worker hands the queue to the running turn
 	steerFailed  bool                            // a steer failed in the running turn: the rest waits for the next (queue.go)
 	sendingNow   int                             // SendNow prompts waiting on the turn they stop: the queue waits too

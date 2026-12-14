@@ -97,6 +97,43 @@ func TestAResendGoesBeforeTheHeldQueue(t *testing.T) {
 	}
 }
 
+// A command the agent runs itself, counting no tokens (the Context card's
+// Compact or auto-compact pick), leaves a held queue held: the queue goes
+// only after a turn of the model's, as before.
+func TestACommandKeepsTheHeldQueueHeld(t *testing.T) {
+	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	agent.gate = make(chan struct{})
+	agent.failTurns(errOverloaded)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "water the ferns"}, SendQueue))
+	agent.release()
+	eventually(t, c, func() bool { return !c.busyLocked() && c.held && len(c.queue) == 1 })
+
+	agent.failTurns(nil)
+	agent.usage = &acp.Usage{}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "/autocompact 300k"}, SendIdle))
+	eventually(t, c, func() bool { got, _ := agent.texts(); return len(got) == 2 })
+	agent.release()
+	eventually(t, c, func() bool { return !c.busyLocked() })
+	c.mu.Lock()
+	held, queued := c.held, len(c.queue)
+	c.mu.Unlock()
+	if !held || queued != 1 {
+		t.Fatalf("after a command: held %v, %d queued", held, queued)
+	}
+
+	agent.usage = &acp.Usage{InputTokens: 5, OutputTokens: 6}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "go on"}, SendIdle))
+	eventually(t, c, func() bool { got, _ := agent.texts(); return len(got) == 3 })
+	agent.release()
+	eventually(t, c, func() bool { got, _ := agent.texts(); return len(got) == 4 })
+	agent.release()
+	eventually(t, c, func() bool { return !c.busyLocked() && len(c.queue) == 0 })
+	if got, _ := agent.texts(); !slices.Equal(got, []string{"one", "/autocompact 300k", "go on", "water the ferns"}) {
+		t.Errorf("prompts %q", got)
+	}
+}
+
 // steeredOf is whether each user message in the transcript is marked as
 // steered into a running turn.
 func steeredOf(c *chat) map[string]bool {

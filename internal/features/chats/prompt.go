@@ -264,7 +264,7 @@ func (c *chat) startLocked(prompt []acp.ContentBlock) {
 	notes := c.notesLocked()
 	sent, done := make(chan struct{}), make(chan struct{})
 	c.beginOpLocked(opTurn)
-	c.started, c.done, c.sent, c.held = time.Now(), done, sent, false
+	c.started, c.done, c.sent, c.heldBefore, c.held = time.Now(), done, sent, c.held, false
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
 	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
@@ -453,9 +453,11 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	c.turnEndedLocked(end, failure, quiet)
 	// A stopped or failed turn holds the queue until the next one ends: one
 	// the user stopped even when the agent ended it as the stop came. A
-	// schedule's turn leaves a held queue held.
+	// schedule's turn leaves a held queue held, and so does a command the
+	// agent ran itself (Claude's /compact, /autocompact from the Context
+	// card), which counts no tokens: it isn't the user going on.
 	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
-	c.held = end != model.TurnDone || held
+	c.held = end != model.TurnDone || held || c.heldBefore && used != nil && noTokens(used)
 	c.deliverLocked()
 	c.idleAfterTurnLocked()
 }
