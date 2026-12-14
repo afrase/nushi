@@ -3,7 +3,8 @@ package model
 // Event is a change to one chat, or, with ChatID "", to remote access,
 // the update check or the assistant. Exactly one of Record, Item, Status,
 // Config, Commands, Removed, Usage, Queue, Cut, Dropped, Terminals,
-// Remote, Update, Show, Servers, Assistant and SchedulesChanged is set.
+// Remote, Update, Show, Servers, Assistant, SchedulesChanged and
+// TodoChanged is set.
 type Event struct {
 	ChatID string
 	// Seq numbers the chat's events from 1; a Chat snapshot says which
@@ -63,6 +64,9 @@ type Event struct {
 	// SchedulesChanged says the assistant's schedules or their runs
 	// changed: a client that shows them lists them again; ChatID is "".
 	SchedulesChanged bool
+	// TodoChanged says the assistant's To do list changed: a client that
+	// shows it lists it again; ChatID is "".
+	TodoChanged bool
 }
 
 // Terminal is a shell the user runs beside a chat, in the daemon.

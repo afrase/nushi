@@ -38,6 +38,14 @@ type fakeChats struct {
 	folder, session string
 	earlier         []model.AgentSession
 	rehomed         []string
+	// projects are Projects' answer.
+	projects []string
+}
+
+func (f *fakeChats) Projects() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.projects)
 }
 
 func (f *fakeChats) Session(string) (model.ChatRecord, error) {

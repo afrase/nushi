@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/afrase/nushi/internal/api"
@@ -140,6 +141,31 @@ func (c assistantChats) Start(ctx context.Context, agent, folder string) (string
 
 // Show shows the assistant's chat in every list while it is on.
 func (c assistantChats) Show(on bool) { c.ShowAssistant(on) }
+
+// Projects are the folders of the chats' projects, open or archived, the
+// most recently used first: the assistant's chat, side chats and
+// scratch chats left out.
+func (c assistantChats) Projects() []string {
+	list, err := c.List()
+	if err != nil {
+		slog.Debug("some chats didn't read for the To do list's projects", "err", err)
+	}
+	list = slices.DeleteFunc(list, func(r model.ChatRecord) bool { return r.Assistant || r.SideOf != nil || r.Scratch })
+	used := func(r model.ChatRecord) time.Time {
+		if r.Updated.IsZero() {
+			return r.Created
+		}
+		return r.Updated
+	}
+	slices.SortStableFunc(list, func(a, b model.ChatRecord) int { return used(b).Compare(used(a)) })
+	var folders []string
+	for _, r := range list {
+		if f := r.ProjectFolder(); f != "" && !slices.Contains(folders, f) {
+			folders = append(folders, f)
+		}
+	}
+	return folders
+}
 
 // runOffers are the scheduler's offers: the assistant's Offers switch,
 // and the missed-run notice the chats post in its chat.

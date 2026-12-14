@@ -10,7 +10,7 @@ import (
 
 // Chats is what the assistant needs of the chats (chats.Service, through
 // the daemon's wiring).
-type Chats interface {
+type Chats interface { //nolint:interfacebloat // what the assistant asks of the chats, which the daemon's wiring fills
 	// Start makes the assistant's chat on agent in folder, the home.
 	Start(ctx context.Context, agent, folder string) (string, error)
 	// AssistantChat is an assistant's chat the chats hold already, and
@@ -35,6 +35,9 @@ type Chats interface {
 	// AddNotice adds a notice item of kind (a model.Notice* status) with
 	// text after the chat's last item.
 	AddNotice(chatID, kind, text string) error
+	// Projects are the folders of the chats' projects, open or archived,
+	// the most recently used first.
+	Projects() []string
 }
 
 // History is the home's git store (gitstore.Store): its commits, and the

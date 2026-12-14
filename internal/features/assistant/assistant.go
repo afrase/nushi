@@ -79,6 +79,9 @@ type Service struct {
 	// undo holds a dream run and an Undo or a chat/ Restore apart (undo.go).
 	undo undoing
 
+	// The To do list as the service keeps it in memory (todowrite.go).
+	todo todoMemory
+
 	// rollSeen is RollMarks as the last PrepareRoll saw it, before it
 	// wrote AGENTS.md, for Rolled; nil when no roll is under way.
 	rollSeen atomic.Pointer[int]

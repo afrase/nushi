@@ -84,10 +84,14 @@ type todoDoc struct {
 	// heads are the line of each section's first heading; a section with
 	// none is missing.
 	heads map[string]int
+	// headLines are the lines of every one of the list's headings.
+	headLines []int
 	// eol is the ending of lines Nushi adds: the file's first line's.
 	eol string
 	// version is "sha256:<hex>" of the bytes read.
 	version string
+	// headEdits are the headings a change added, for its Undo.
+	headEdits []lineEdit
 }
 
 // todoVersion is a list's version, the hash of its bytes.
@@ -128,7 +132,7 @@ func (d *todoDoc) bytes() []byte {
 // index reads the lines' items and headings again, after a change. A
 // line inside a fenced code block is neither.
 func (d *todoDoc) index() {
-	d.items, d.heads = nil, map[string]int{}
+	d.items, d.heads, d.headLines = nil, map[string]int{}, nil
 	section, fence := secTodo, ""
 	for i, l := range d.lines {
 		trimmed := strings.TrimLeft(l.text, " \t")
@@ -143,6 +147,7 @@ func (d *todoDoc) index() {
 			continue
 		}
 		if sec := sectionOf(l.text); sec != "" {
+			d.headLines = append(d.headLines, i)
 			if _, ok := d.heads[sec]; !ok {
 				d.heads[sec] = i
 			}

@@ -59,6 +59,9 @@ type state struct {
 	// Offers is options.json's "offers" as it last read well; nil is on,
 	// so a first read of {"offers": true} changes nothing.
 	Offers *bool `json:"offers,omitempty"`
+	// TodoAsked is the list's day the stale question was last answered or
+	// put off: no other is asked that day.
+	TodoAsked string `json:"todoAsked,omitempty"`
 }
 
 // clone is st with its own copies of Dreamed, DreamTurn, Picks and
