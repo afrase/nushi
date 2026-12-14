@@ -112,10 +112,11 @@ func (c *chat) sendScheduledLocked(m model.Message, r *scheduledRun) {
 	it := userItem(m)
 	it.Scheduled = r.name
 	c.addLocked(it)
+	t := c.promptTitleLocked(m.Text)
 	c.saveLocked(func(s *model.ChatRecord) {
 		s.HasMessages = true
 		if s.Title == "" {
-			s.Title = title(m.Text)
+			s.Title = t
 		}
 	})
 	r.held, c.turnRun = c.held, r

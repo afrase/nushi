@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -239,11 +240,12 @@ func (c *chat) closedLocked() error {
 // sendLocked shows the message in the transcript and starts a turn with it.
 func (c *chat) sendLocked(m model.Message) {
 	c.addLocked(userItem(m))
+	t := c.promptTitleLocked(m.Text)
 	c.saveLocked(func(s *model.ChatRecord) {
 		s.HasMessages = true
 		s.Updated = time.Now()
 		if s.Title == "" {
-			s.Title = title(m.Text)
+			s.Title = t
 		}
 	})
 	c.startLocked(c.blocks(m))
@@ -331,6 +333,45 @@ func size(m model.Message) int {
 		n += base64.StdEncoding.EncodedLen(len(img.Data))
 	}
 	return n
+}
+
+// promptTitleLocked is the title a prompt gives a chat that has none: none
+// when it is one of the agent's commands alone (/compact, /init) or one
+// that sets the context's handling (/autocompact 300k), which names
+// nothing the chat is about, so the next prompt titles it. A command with
+// words after it (a skill: /review the login change) titles the chat as
+// typed, as those words say what it is about.
+func (c *chat) promptTitleLocked(prompt string) string {
+	if untitled(prompt, c.commandsLocked()) {
+		return ""
+	}
+	return title(prompt)
+}
+
+// noTitleCommands are the commands that title no chat even with words
+// after them: what they take is a setting, not a subject.
+var noTitleCommands = []string{"compact", "autocompact"}
+
+// untitled says prompt is one of cmds that titles no chat: alone on its
+// first line, or one of noTitleCommands.
+func untitled(prompt string, cmds []model.Command) bool {
+	name, rest, ok := slashCommand(prompt, cmds)
+	return ok && (rest == "" || slices.Contains(noTitleCommands, name))
+}
+
+// slashCommand says prompt's first word is a slash and the name of one of
+// cmds: that name, and what follows it on its first line.
+func slashCommand(prompt string, cmds []model.Command) (name, rest string, ok bool) {
+	line, _, _ := strings.Cut(strings.TrimSpace(prompt), "\n")
+	first := line
+	if end := strings.IndexFunc(line, unicode.IsSpace); end >= 0 {
+		first, rest = line[:end], strings.TrimSpace(line[end:])
+	}
+	name, ok = strings.CutPrefix(first, "/")
+	if !ok || name == "" || !slices.ContainsFunc(cmds, func(c model.Command) bool { return strings.TrimPrefix(c.Name, "/") == name }) {
+		return "", "", false
+	}
+	return name, rest, true
 }
 
 // title makes a chat's title from its first prompt: the first line, cut short.

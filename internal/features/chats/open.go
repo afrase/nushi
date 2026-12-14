@@ -101,8 +101,8 @@ func (s *Service) Open(ctx context.Context, agent, folder, sessionID, listed str
 		return "", fmt.Errorf("couldn't open the session: %w", err)
 	}
 	c.mu.Lock()
-	if i := slices.IndexFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage }); c.record.Title == "" && i >= 0 {
-		c.record.Title = title(c.items[i].Text) // as for a chat's first prompt
+	if i := slices.IndexFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage && c.promptTitleLocked(it.Text) != "" }); c.record.Title == "" && i >= 0 {
+		c.record.Title = c.promptTitleLocked(c.items[i].Text) // as for a chat's first prompt
 	}
 	c.storeLocked()
 	c.mu.Unlock()
