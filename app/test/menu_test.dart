@@ -46,6 +46,38 @@ void main() {
     expect(of('Picked in the morning').fontSize, 12);
   });
 
+  testWidgets('a row with a pill: the pill after its label, in the row, '
+      'the check at its end', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        MenuField(
+          entries: [
+            MenuEntry('Basil', pill: 'Fresh', checked: true, onPick: () {}),
+            MenuEntry('Sage', onPick: () {}),
+          ],
+          label: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final pill = find.widgetWithText(NotePill, 'Fresh');
+    expect(pill, findsOne);
+    expect(
+      tester.getTopLeft(pill).dx,
+      greaterThan(tester.getTopRight(find.text('Basil')).dx),
+    );
+    final row = tester.getRect(
+      find.ancestor(of: pill, matching: find.byType(MenuItemButton)),
+    );
+    expect(row.contains(tester.getCenter(pill)), isTrue);
+    expect(
+      tester.getTopLeft(find.byIcon(Icons.check)).dx,
+      greaterThan(tester.getTopRight(pill).dx),
+    );
+    expect(find.text('Fresh'), findsOne, reason: 'Sage has none');
+  });
+
   testWidgets('a long menu filters as you type; arrows and Enter pick', (
     tester,
   ) async {
