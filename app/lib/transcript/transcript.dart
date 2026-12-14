@@ -10,6 +10,7 @@ import 'package:nushi/chats/chat_find.dart';
 import 'package:nushi/chats/fork_chat.dart';
 import 'package:nushi/chats/move_here.dart';
 import 'package:nushi/chats/rewind.dart';
+import 'package:nushi/composer/area_spot.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/controls/transcript_find.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -1128,6 +1129,8 @@ class _TranscriptState extends State<Transcript> {
               onSide: chat.canFork ? widget.onSide : null,
               onPress: _pressed,
               vim: _vim,
+              // Clear of Jump to latest, at the foot.
+              clear: EdgeInsets.only(bottom: 12 + JumpChip.face),
               // Every item is laid out, so the list knows its exact height:
               // the scrollbar keeps its size and nothing shifts as items come
               // into view. Unchanged items keep their widget, so a streamed
@@ -1158,30 +1161,35 @@ class _TranscriptState extends State<Transcript> {
                           behavior,
                           _withCursor(
                             tokens,
-                            Column(
-                              key: _column,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (header case final h?)
-                                  Padding(padding: sides, child: h),
-                                for (final (i, e) in entries.indexed.skip(from))
-                                  _entry(
-                                    before,
-                                    e,
-                                    live: live && i == liveAt,
-                                    still: chat.waiting,
-                                    top: entryGap(
-                                      entries,
-                                      i,
-                                      header: header != null,
-                                      phone: TouchTargets.of(context),
+                            // Says where a selection is, for its toolbar.
+                            SpotArea(
+                              child: Column(
+                                key: _column,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (header case final h?)
+                                    Padding(padding: sides, child: h),
+                                  for (final (i, e) in entries.indexed.skip(
+                                    from,
+                                  ))
+                                    _entry(
+                                      before,
+                                      e,
+                                      live: live && i == liveAt,
+                                      still: chat.waiting,
+                                      top: entryGap(
+                                        entries,
+                                        i,
+                                        header: header != null,
+                                        phone: TouchTargets.of(context),
+                                      ),
+                                      sides: sides,
+                                      rise: arrived.contains(_key(e)),
                                     ),
-                                    sides: sides,
-                                    rise: arrived.contains(_key(e)),
-                                  ),
-                                if (widget.footer case final f?)
-                                  Padding(padding: sides, child: f),
-                              ],
+                                  if (widget.footer case final f?)
+                                    Padding(padding: sides, child: f),
+                                ],
+                              ),
                             ),
                           ),
                         ),

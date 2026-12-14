@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:nushi/composer/area_spot.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/selection_float.dart';
 import 'package:nushi/composer/type_to_box.dart';
@@ -28,9 +30,13 @@ const _scrollbarEdge = 16.0;
 /// Vim keys' mode takes its keys first and its focus, and its `y`, `r`
 /// and `s` act on the selection here (VimSelection). Pacing holds while
 /// a pointer is down, text is selected or the mode is on. It spans the
-/// transcript's box, where the toolbar is placed. A mouse's press on the
-/// transcript closes the reply box; a touch's scroll leaves it, and a tap
-/// closes it only while it's empty (_Touch).
+/// transcript's box, where the toolbar is placed: it follows the selection
+/// as the transcript scrolls (the child's [SpotArea] says where it is),
+/// stays at the edge the selection went past, [clear] inside it, and goes
+/// once nothing is selected or a press starts a new selection (a press on
+/// the scrollbar keeps it). A mouse's press on the transcript closes the
+/// reply box; a touch's scroll leaves it, and a tap closes it only while
+/// it's empty (_Touch).
 class TranscriptSelection extends StatefulWidget {
   const new({
     required this.width,
@@ -40,7 +46,13 @@ class TranscriptSelection extends StatefulWidget {
     required this.child,
     super.key,
     this.vim,
+    this.clear = EdgeInsets.zero,
   });
+
+  /// Room the toolbar keeps clear at the transcript's edges, where it
+  /// waits while the selection is out of view: Jump to latest's at its
+  /// foot.
+  final EdgeInsets clear;
 
   /// The transcript's width: a press at its right edge is on the scrollbar.
   final double width;
@@ -66,6 +78,7 @@ class TranscriptSelection extends StatefulWidget {
 
 class _TranscriptSelectionState extends State<TranscriptSelection> {
   final _area = GlobalKey<SelectionAreaState>();
+  final _spot = AreaSpot();
   // A click outside (the composer) takes the focus and clears the
   // selection without reporting it: the toolbar goes with it. An open reply
   // box stays, its quote kept.
@@ -110,6 +123,7 @@ class _TranscriptSelectionState extends State<TranscriptSelection> {
     typesThrough.remove(_areaFocus);
     _hold.dispose();
     _areaFocus.dispose();
+    _spot.dispose();
     super.dispose();
   }
 
@@ -134,26 +148,39 @@ class _TranscriptSelectionState extends State<TranscriptSelection> {
   // The selection is reported a frame after the pointer goes up: offer the
   // toolbar once both have happened.
   // On touch the selection's own menu offers the actions instead (_menu).
+  // With nothing selected, the toolbar goes.
   void _offer() {
-    if (_touch || _down || _at != null || _selected.trim().isEmpty) return;
+    if (_selected.trim().isEmpty) {
+      if (_at != null && _replyTo == null) _set(() => _at = null);
+      return;
+    }
+    if (_touch || _down || _at != null) return;
     if (_anchors() case final at?) setState(() => _at = at);
   }
 
-  /// The selection's top and bottom middle, in the transcript's box.
+  /// [fn] in a setState, after the frame when the area reports a change
+  /// while the tree is being built or laid out (an entry came again).
+  void _set(VoidCallback fn) {
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      setState(fn);
+      return;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(fn);
+    });
+  }
+
+  /// Where the selection is, in the transcript's box ([AreaSpot]).
   Rect? _anchors() {
-    final a = _area.currentState?.selectableRegion.contextMenuAnchors;
     final box = context.findRenderObject() as RenderBox?;
-    if (a == null || box == null) return null;
-    return Rect.fromPoints(
-      box.globalToLocal(a.primaryAnchor),
-      box.globalToLocal(a.secondaryAnchor ?? a.primaryAnchor),
-    );
+    return box == null || !box.hasSize ? null : _spot.rectIn(box);
   }
 
   /// Opens the reply box on what is selected; with [quote] (the Vim
   /// keys' `r`), on that, placed at the selection as it is now.
   void _openReply([String? quote]) => setState(() {
-    _at = quote == null ? _at ?? _anchors() : _anchors();
+    _at = _anchors() ?? _at;
     _replyTo = quote ?? _quoted();
     _anchor = ReplyAnchor();
   });
@@ -203,14 +230,16 @@ class _TranscriptSelectionState extends State<TranscriptSelection> {
   /// A press of the mouse starts a new selection, so the last one goes
   /// first: its edges otherwise carry into the new one. Shift extends it,
   /// and one on the scrollbar, at the edge of [TranscriptSelection.width],
-  /// starts none.
-  void _startSelection(PointerDownEvent e) {
+  /// starts none. Whether it started one.
+  bool _startSelection(PointerDownEvent e) {
     if (e.kind == PointerDeviceKind.mouse &&
         e.buttons == kPrimaryButton &&
         e.localPosition.dx < widget.width - _scrollbarEdge &&
         !HardwareKeyboard.instance.isShiftPressed) {
       _clearSelection();
+      return true;
     }
+    return false;
   }
 
   /// The form ⌘C and the menu's Copy copy in, the setting's
@@ -302,13 +331,16 @@ class _TranscriptSelectionState extends State<TranscriptSelection> {
           child: Listener(
             onPointerDown: (e) {
               widget.vim?.pressing = true;
-              _startSelection(e);
+              final starts = _startSelection(e);
               widget.onPress(true);
               final keeps = _touchDown(e);
               setState(() {
                 _down = true;
                 _touch = e.kind != PointerDeviceKind.mouse;
-                if (!keeps) {
+                // The toolbar stays through a press that starts no
+                // selection (on the scrollbar, a Shift-click); the box
+                // closes.
+                if (!keeps && (_touch || starts || _replyTo != null)) {
                   _at = _replyTo = null;
                   _typed = false;
                 }
@@ -344,7 +376,14 @@ class _TranscriptSelectionState extends State<TranscriptSelection> {
                   widget.vim?.area = context;
                   return TypingHold(
                     notifier: widget.vim?.on,
-                    child: PacingHold(notifier: _hold, child: widget.child),
+                    child: PacingHold(
+                      notifier: _hold,
+                      // The toolbar follows the selection as it scrolls.
+                      child: NotificationListener(
+                        onNotification: _spot.scrolled,
+                        child: AreaSpot.scope(_spot, widget.child),
+                      ),
+                    ),
                   );
                 },
               ),
@@ -355,6 +394,8 @@ class _TranscriptSelectionState extends State<TranscriptSelection> {
           SelectionFloat(
             at: at,
             anchor: _replyTo == null ? null : _anchor,
+            spot: _spot,
+            clear: widget.clear,
             child: switch (_replyTo) {
               // Its own layer: typing repaints only the box.
               final quote? => RepaintBoundary(
