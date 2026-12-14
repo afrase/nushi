@@ -65,10 +65,13 @@ type state struct {
 	// TodoPicked is the list's day Nushi's rule last ran on: it picks
 	// Today's three at most once a day.
 	TodoPicked string `json:"todoPicked,omitempty"`
+	// TodoAdds are the items chats added through todo_add on the list's
+	// day it names, for the tool's daily limits; nil before the first.
+	TodoAdds *todoAdds `json:"todoAdds,omitempty"`
 }
 
-// clone is st with its own copies of Dreamed, DreamTurn, Picks and
-// Offers.
+// clone is st with its own copies of Dreamed, DreamTurn, Picks, Offers
+// and TodoAdds.
 func (st state) clone() state {
 	st.Dreamed = maps.Clone(st.Dreamed)
 	if st.DreamTurn != nil {
@@ -86,6 +89,11 @@ func (st state) clone() state {
 	if st.Offers != nil {
 		on := *st.Offers
 		st.Offers = &on
+	}
+	if st.TodoAdds != nil {
+		adds := *st.TodoAdds
+		adds.PerChat = maps.Clone(adds.PerChat)
+		st.TodoAdds = &adds
 	}
 	return st
 }

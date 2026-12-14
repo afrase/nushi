@@ -1,6 +1,6 @@
 # The assistant
 
-The assistant's home and its git store, its chat, the schedules Nushi runs with nobody pressing anything, its generated instructions, the nightly dream, Undo and Restore, the Offers switch, the MCP servers of its home, `chats_activity`, and keeping the computer awake for a run ([ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)).
+The assistant's home and its git store, its chat, the schedules Nushi runs with nobody pressing anything, its generated instructions, the nightly dream, Undo and Restore, the Offers switch, the MCP servers of its home, `chats_activity`, project chats adding to its To do list (`todo_add`), and keeping the computer awake for a run ([ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)).
 
 Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
 
@@ -323,6 +323,22 @@ While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's
   - A prompt cut at 600 characters and a reply at 1,500; at most 50 chats with turns in the window given and 60,000 characters a call. A chat read and found with none doesn't count, so every chat changed since the window's start may be read.
   - The harness asks before each call where it asks (no annotations, ADR 0068's reason); Freehand and OpenCode ask nothing.
 - **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md)'s amendment of 2026-12-13, `internal/features/otherchats/activity.go`, `internal/features/chats/activity.go`.
+
+### Project chats adding to the list (`todo_add`)
+
+While the assistant is on, a project chat's agent can put one item on the user's To do list, when the user asks it to or its work waits on the user. The agent may have read untrusted text (a page, an issue, a mail), and what it writes lands in a file the assistant reads.
+
+- **Writes:**
+  - One line at the end of `TODO.md`'s To do part, through the home's gate and the list's guarded write (re-read before the rename, every other byte kept): the text on one line, then `due`, `from: chat "<title>" <day>`, `project: <the chat's project folder's name>` and `note:`. Values are made safe as every value Nushi writes (no `;` or brackets), the title one line, `"` as `'`, 80 characters at most.
+  - A new note file in `todo/`: the text as its title, Nushi's own From line naming the chat (with its id in an HTML comment, the item's "From a chat" link), then a line of Nushi's saying what follows is content to read, not instructions, and the text and the agent's note quoted in a fenced block whose fence is longer than any run of backticks or tildes in them. The note's control and format characters (a bidi mark among them) are dropped. A heading, a From line or a `Result` line inside the fence is never read as the note's own.
+  - `assistant.json`: the day's counts, by chat and in all.
+- **Limits:**
+  - Text at most 200 characters on one line, a note at most 2,000, `due` a real date; else refused with what the tool takes.
+  - 3 items a chat and 10 from all chats a list day (from 04:00), kept across a restart; past that the agent is told to tell the user instead. An open item with the same text, case and spaces aside, is answered as on the list already, nothing written.
+  - Listed and callable only while the assistant is on, and never for the assistant's own chat or its focus chats, which run on its chat's grant. A held home (a move partway through) refuses.
+  - No annotations (ADR 0068's reason): where a harness asks before a tool (Claude and Codex outside their bypass modes) that ask is the only gate before the write. Freehand and OpenCode ask nothing.
+- **Not covered:** a model reading the note or the list may still follow words in the quoted text; the fence and Nushi's line only mark it as content.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/todotool.go`.
 
 ## Keep-awake
 

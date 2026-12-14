@@ -53,6 +53,8 @@ type fakeChats struct {
 	// NoteTodoResult's notes, todoNotices AddTodoNotice's
 	// ("<status>|<text>|<note>").
 	prompted, told, todoNotices []string
+	// records are other chats' records, by id, for Session.
+	records map[string]model.ChatRecord
 }
 
 func (f *fakeChats) Projects() []string {
@@ -61,9 +63,15 @@ func (f *fakeChats) Projects() []string {
 	return slices.Clone(f.projects)
 }
 
-func (f *fakeChats) Session(string) (model.ChatRecord, error) {
+func (f *fakeChats) Session(id string) (model.ChatRecord, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if r, ok := f.records[id]; ok {
+		return r, nil
+	}
+	if f.records != nil {
+		return model.ChatRecord{}, errors.New("no such chat")
+	}
 	return model.ChatRecord{Assistant: true, Folder: f.folder, SessionID: f.session, Earlier: slices.Clone(f.earlier)}, nil
 }
 

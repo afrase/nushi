@@ -14,6 +14,7 @@ import (
 	"github.com/afrase/nushi/internal/api"
 	"github.com/afrase/nushi/internal/events"
 	"github.com/afrase/nushi/internal/features/agents"
+	"github.com/afrase/nushi/internal/features/assistant"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/github"
 	"github.com/afrase/nushi/internal/features/jira"
@@ -137,7 +138,8 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	shows := preview.New(hub.Publish)
 	serverTools := &servers.AgentTools{}
 	chatTools := &otherchats.Set{}
-	toolSvc := tools.New(jiraSvc.Tools(), shows, serverTools, chatTools)
+	todoTools := &assistant.Tools{} // the To do tool, given the assistant once it is built
+	toolSvc := tools.New(jiraSvc.Tools(), shows, serverTools, chatTools, todoTools)
 	remoteSvc, err := l.Remote(st, hub.Publish)
 	if err != nil {
 		return nil, err
@@ -194,6 +196,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	if asst != nil {
 		asst.serve(&sv)
 		chatTools.UseDeps(otherchats.Deps{Zone: al.Zone, ActivityOn: asst.activityOn})
+		todoTools.Use(asst.svc)
 		go hub.Follow(follow, asst.svc.Follow)
 		go hub.Follow(follow, asst.sched.Follow)
 	}

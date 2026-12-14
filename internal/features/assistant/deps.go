@@ -32,6 +32,10 @@ type Chats interface { //nolint:interfacebloat // what the assistant asks of the
 	// Rehome moves the assistant's chat to folder, its home's place now,
 	// with no session: the next prompt opens a fresh one there.
 	Rehome(chatID, folder string) error
+	// Session is what Nushi keeps of a listed chat, without opening it:
+	// The To do tool names the chat an item came from by its title and
+	// project.
+	Session(id string) (model.ChatRecord, error)
 	// AddNotice adds a notice item of kind (a model.Notice* status) with
 	// text after the chat's last item.
 	AddNotice(chatID, kind, text string) error
