@@ -16,11 +16,13 @@ import 'package:sumi/sumi.dart';
 // written as its text. The file stays in sight, to quote more of it.
 
 /// A code view's ([child]'s, over [controller]'s text) Reply: the toolbar
-/// over a selection the pointer made, and the reply box it opens; R opens
+/// over a selection the pointer made, and the reply box it opens; Q opens
 /// it too in a read-only view (an editable one types it). None while the
-/// chat has no box to quote into ([SourceActions.quotes]). A press in the
-/// view closes either, as in the transcript, and so does a scroll or a
-/// change of the selection the toolbar's; Escape closes the box, and the
+/// chat has no box to quote into ([SourceActions.quotes]). The toolbar
+/// follows the selection as the view scrolls and the keys change it,
+/// stays at the edge it went past (`SelectionFloat`), and goes once
+/// nothing is selected or a new selection is being made. A press in the
+/// view closes the box, as in the transcript; Escape closes it, and the
 /// focus goes back to where it was.
 class SourceReply extends StatefulWidget {
   const new({
@@ -42,6 +44,7 @@ class SourceReply extends StatefulWidget {
 }
 
 class _SourceReplyState extends State<SourceReply> {
+  late _CodeSpot _spot = _CodeSpot(widget.controller);
   Rect? _at; // the selection's place, in this box, while something floats
   // The box's selection: as it shows in the box, and the card it makes.
   ({String shown, Reply card})? _reply;
@@ -63,44 +66,48 @@ class _SourceReplyState extends State<SourceReply> {
     if (identical(old.controller, widget.controller)) return;
     old.controller.updates.removeListener(_updated);
     widget.controller.updates.addListener(_updated);
+    _spot.dispose();
+    _spot = _CodeSpot(widget.controller);
     _at = _reply = null;
   }
 
   @override
   void dispose() {
     widget.controller.updates.removeListener(_updated);
+    _spot.dispose();
     super.dispose();
   }
 
-  /// The selection or the text changed: under a press, noted for its
-  /// release; else the toolbar goes (keys moved the selection, or typing
-  /// replaced it). An open box keeps its quote.
+  /// The selection or the text changed. Nothing selected, the toolbar
+  /// goes; under a press, a new selection is being made: it goes until
+  /// the press ends, then shows over it; else (keys moved the selection)
+  /// it follows. An open box keeps its quote.
   void _updated() {
     final u = widget.controller.updates.value;
     if (u == null || !u.selectionChanged && !u.docChanged) return;
-    if (_down) {
-      _selected = true;
-    } else if (_reply == null && _at != null) {
+    if (_down) _selected = true;
+    if (_reply != null || _at == null) return;
+    if (_down || widget.controller.selectedText.trim().isEmpty) {
       setState(() => _at = null);
+    } else {
+      _spot.moved();
     }
   }
 
-  /// The selection's part in view, in this box; null with none in view.
+  /// Where the selection is, in this box; past the edge it went by when
+  /// it's out of view; null with none.
   Rect? _selectionAt() {
-    final at = widget.controller.globalRectOfSelection();
     final box = context.findRenderObject() as RenderBox?;
-    if (at == null || box == null || !box.hasSize) return null;
-    return Rect.fromPoints(
-      box.globalToLocal(at.topLeft),
-      box.globalToLocal(at.bottomRight),
-    );
+    return box == null || !box.hasSize ? null : _spot.rectIn(box);
   }
 
+  /// A press closes the box; the toolbar stays until the selection
+  /// changes ([_updated]), so a press on the scrollbar keeps it.
   void _pointerDown(PointerDownEvent e) {
     _down = true;
     _primary = e.buttons == kPrimaryButton;
     _selected = false;
-    if (_at != null) setState(() => _at = _reply = null);
+    if (_reply != null) setState(() => _at = _reply = null);
   }
 
   /// A press let go that selected text: the toolbar shows over it. A
@@ -169,14 +176,9 @@ class _SourceReplyState extends State<SourceReply> {
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: _key,
-          child: NotificationListener<ScrollUpdateNotification>(
-            // The toolbar would sit where the selection was.
-            onNotification: (_) {
-              if (!_down && _reply == null && _at != null) {
-                setState(() => _at = null);
-              }
-              return false;
-            },
+          // The toolbar follows the selection as the text scrolls.
+          child: NotificationListener(
+            onNotification: _spot.scrolled,
             child: Listener(
               onPointerDown: _pointerDown,
               onPointerUp: _pointerUp,
@@ -189,23 +191,40 @@ class _SourceReplyState extends State<SourceReply> {
           SelectionFloat(
             at: at,
             anchor: reply == null ? null : _anchor,
+            spot: _spot,
             child: reply == null
                 ? SelectionToolbar(onReply: _open, reply: 'Quote')
-                // Its own layer: typing repaints only the box.
-                : RepaintBoundary(
-                    child: ReplyBox(
-                      quote: reply.shown,
-                      quoteIsMarkdown: false,
-                      onReply: (r) => widget.actions.quote(context, (
-                        quote: reply.card.quote,
-                        text: r.text,
-                        from: '',
-                      )),
-                      onClose: _close,
-                    ),
+                : ReplyBox(
+                    quote: reply.shown,
+                    quoteIsMarkdown: false,
+                    onReply: (r) => widget.actions.quote(context, (
+                      quote: reply.card.quote,
+                      text: r.text,
+                      from: '',
+                    )),
+                    onClose: _close,
                   ),
           ),
       ],
+    );
+  }
+}
+
+/// Where a code view's selection is
+/// ([CodeTextController.globalSelectionPlace]), past the edge it went by
+/// once scrolled out of view.
+class _CodeSpot extends SelectionSpot {
+  new(this.controller);
+
+  final CodeTextController controller;
+
+  @override
+  Rect? rectIn(RenderBox box) {
+    final at = controller.globalSelectionPlace();
+    if (at == null || !box.attached) return null;
+    return Rect.fromPoints(
+      box.globalToLocal(at.topLeft),
+      box.globalToLocal(at.bottomRight),
     );
   }
 }
