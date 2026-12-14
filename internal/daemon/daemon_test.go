@@ -179,13 +179,15 @@ func started(t *testing.T, s *steps) *daemon.Daemon {
 
 // The daemon starts its leaves in the order it always has: the
 // agents (the login shell read) first, the processes' record (what a
-// crashed daemon left swept) just before the chats, the log's level
-// before the update check starts, the devices' API last. The data
+// crashed daemon left swept) just before the chats, the assistant right
+// after them (its home moves before the kept terminals start, in the
+// shell), the log's level before the update check starts, the devices'
+// API last. The data
 // folder's lock and the socket come before Start, in main.
 func TestStartOrder(t *testing.T) {
 	s := &steps{}
 	started(t, s)
-	want := []string{"agents", "jira", "remote", "kinds", "processes", "tools", "timing", "shell", "assistant", "debug", "updates", "github", "push", "devices"}
+	want := []string{"agents", "jira", "remote", "kinds", "processes", "tools", "timing", "assistant", "shell", "debug", "updates", "github", "push", "devices"}
 	if got := s.list(); !slices.Equal(got, want) {
 		t.Errorf("started %q, want %q", got, want)
 	}

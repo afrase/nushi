@@ -35,6 +35,16 @@ type AssistantLeaves struct {
 	// KeepAwake keeps the computer awake until the stop it answers is
 	// called, for why.
 	KeepAwake func(why string) (stop func())
+	// UserHome is the user's home folder, which holds the assistant's
+	// home at ~/.nushi/assistant (assistant.HomeFolder); "" keeps it in
+	// the data folder, as the tests' daemons do.
+	UserHome string
+	// OwnData says the daemon runs on a data folder of its own
+	// (NUSHI_DATA): the home stays inside it, never in ~/.nushi.
+	OwnData bool
+	// OwnFolder makes ~/.nushi the user's alone where mode bits can't
+	// (Windows); nil elsewhere.
+	OwnFolder func(dir string) error
 }
 
 // assistantParts are the assistant and its scheduler, wired to the chats.
@@ -43,20 +53,20 @@ type assistantParts struct {
 	sched *schedule.Service
 }
 
-// newAssistant builds the assistant on <dir>/assistant and its scheduler
-// beside it, and gives the chats the assistant's say over its chat's
+// newAssistant builds the assistant on <dir>/assistant, its home where
+// HomeFolder puts it, and its scheduler beside it, and gives the chats the assistant's say over its chat's
 // rolls, which must come before any prompt. The scheduler stops a run
 // through the chats and posts a missed run's notice in the assistant's
 // chat while its offers are on. It reads only the assistant's state;
 // Start starts them.
 func newAssistant(dir string, l AssistantLeaves, chatSvc *chats.Service, publish func(model.Event)) (*assistantParts, error) {
-	home := filepath.Join(dir, "assistant")
-	svc, err := assistant.New(assistant.Deps{Dir: home, DataPath: dir, Chats: assistantChats{chatSvc}, Git: homeGit{},
-		Switcher: chatSvc, Publish: publish, Now: l.Now, Zone: l.Zone})
+	stateDir := filepath.Join(dir, "assistant") // its state and git store; the home is apart
+	svc, err := assistant.New(assistant.Deps{Dir: stateDir, Home: assistant.HomeFolder(dir, l.UserHome, l.OwnData), OwnFolder: l.OwnFolder,
+		DataPath: dir, Chats: assistantChats{chatSvc}, Git: homeGit{}, Switcher: chatSvc, Publish: publish, Now: l.Now, Zone: l.Zone})
 	if err != nil {
 		return nil, err
 	}
-	sched := schedule.New(schedule.Clock{Now: l.Now, Mono: l.Mono, Zone: l.Zone}, svc, chatSvc, svc, home, l.KeepAwake, publish)
+	sched := schedule.New(schedule.Clock{Now: l.Now, Mono: l.Mono, Zone: l.Zone}, svc, chatSvc, svc, stateDir, l.KeepAwake, publish)
 	sched.UseOffers(runOffers{svc, chatSvc})
 	sched.UseStopper(chatSvc)
 	svc.UseSlots(sched)

@@ -152,6 +152,19 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		Sleep: set, Timing: l.Timing(), Meter: usageSvc})
 	shows.UseChats(chatSvc)
 	chatTools.Use(chatSvc)
+	// The assistant (ADR 0168), before any prompt: the chats ask it
+	// whether its chat rolls first. One whose state can't be read is
+	// left out, and its calls answer Unimplemented: the chats go on. Its
+	// home moves to its place now (MoveHome), before the kept terminals
+	// and dev servers start at their folders and before anything of the
+	// assistant runs.
+	al := l.Assistant()
+	asst, err := newAssistant(dir, al, chatSvc, hub.Publish)
+	if err != nil {
+		slog.Error("the assistant isn't served", "err", err)
+	} else if err := asst.svc.MoveHome(ctx); err != nil {
+		slog.Warn("the assistant's home didn't move", "err", err)
+	}
 	shell, shellName := l.Shell(agentSvc)
 	termSvc := terminals.New(shell, shellName, chatSvc, hub.Publish)
 	termSvc.Keep(filepath.Join(dir, "terminals.json"))
@@ -164,14 +177,6 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	serverTools.Use(srvSvc)
 	go hub.Follow(follow, srvSvc.Follow)
 	agentSvc.UseChats(chatSvc)
-	// The assistant (ADR 0168), before any prompt: the chats ask it
-	// whether its chat rolls first. One whose state can't be read is
-	// left out, and its calls answer Unimplemented: the chats go on.
-	al := l.Assistant()
-	asst, err := newAssistant(dir, al, chatSvc, hub.Publish)
-	if err != nil {
-		slog.Error("the assistant isn't served", "err", err)
-	}
 	// The API, on the socket for the app (with the token) and on each
 	// paired device's channel (ADR 0034).
 	l.Debug(set.DebugLog())

@@ -62,6 +62,10 @@ type Leaves struct {
 	// KeepAwake keeps nothing awake and tells the test; nil: it does
 	// nothing.
 	KeepAwake func(why string) (stop func())
+	// UserHome is the user's home folder the assistant's home goes in
+	// (~/.nushi/assistant), a temp folder of the test's; "" keeps the
+	// home in the data folder, so no test reaches a real ~/.nushi.
+	UserHome string
 }
 
 // ClockStart is where a Clock the test didn't give stands: a weekday
@@ -170,7 +174,23 @@ func (l *Leaves) Assistant() daemon.AssistantLeaves {
 	if awake == nil {
 		awake = func(string) func() { return func() {} }
 	}
-	return l.Clock.leaves(awake)
+	a := l.Clock.leaves(awake)
+	a.UserHome = mustBeTemp(l.UserHome)
+	return a
+}
+
+// mustBeTemp is home when it is "" or in the temp folder, and panics
+// otherwise: a test's daemon never puts the assistant's home in a real
+// home folder.
+func mustBeTemp(home string) string {
+	if home == "" {
+		return ""
+	}
+	rel, err := filepath.Rel(os.TempDir(), home)
+	if err != nil || !filepath.IsLocal(rel) {
+		panic("daemontest: the user's home " + home + " isn't in the temp folder")
+	}
+	return home
 }
 
 // keychain holds no token and keeps none.

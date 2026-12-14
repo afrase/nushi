@@ -318,7 +318,8 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	var devices string
 	clock, awake := assistantClock(dataDir)
 	d, err := nushid.Start(t.Context(), dataDir, "tok", &daemontest.Leaves{Dir: dataDir, ChatKinds: kinds, Terminal: startSh, ShellName: "sh",
-		ChatTiming: chatTiming, OnDevices: func(url string) { devices = url }, Known: known, Clock: clock, KeepAwake: awake.keep})
+		ChatTiming: chatTiming, OnDevices: func(url string) { devices = url }, Known: known, Clock: clock, KeepAwake: awake.keep,
+		UserHome: userHome(dataDir)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,27 @@ var (
 	piFakes = map[string]*pitest.Store{}
 	clocks  = map[string]*daemontest.Clock{}
 	awakes  = map[string]*keptAwake{}
+	// userHomes are the user's home folders a test gave a data folder
+	// (useUserHome), which hold its assistant's ~/.nushi; none: the
+	// home stays in the data folder.
+	userHomes = map[string]string{}
 )
+
+// useUserHome has the daemons started on dataDir from now on put the
+// assistant's home in home's .nushi, as a daemon on the default data
+// folder does.
+func useUserHome(dataDir, home string) {
+	fakesMu.Lock()
+	defer fakesMu.Unlock()
+	userHomes[dataDir] = home
+}
+
+// userHome is the user's home folder of dataDir's daemons, "" for none.
+func userHome(dataDir string) string {
+	fakesMu.Lock()
+	defer fakesMu.Unlock()
+	return userHomes[dataDir]
+}
 
 // assistantClock is the assistant's clock and keep-awake for a data
 // folder: a daemon started again on it goes on from where the last one
