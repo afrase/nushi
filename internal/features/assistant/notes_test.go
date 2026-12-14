@@ -83,6 +83,25 @@ func TestNotesNone(t *testing.T) {
 	}
 }
 
+// A held home is not read: Notes answers none while the home is partway
+// through its move, and its notes again once it is not.
+func TestNotesNoneWhileHeld(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	note(t, r, "notes/plan.md", "# Plan\n", time.Minute)
+	in := r.s.home.Load()
+	r.s.home.Store(&homeIn{path: in.path, held: "partway through its move"})
+	got, err := r.s.Notes(0)
+	if err != nil || len(got.List) != 0 || got.Total != 0 {
+		t.Fatalf("while held: %+v, %v", got, err)
+	}
+	r.s.home.Store(in)
+	got, err = r.s.Notes(0)
+	if err != nil || got.Total != 1 {
+		t.Fatalf("after: %+v, %v", got, err)
+	}
+}
+
 // Nothing is listed or read through a link: notes/ that is a link, or a
 // link to a file or a folder outside the home; nor a dot file or folder. A file a link was put in place of keeps no title.
 func TestNotesNoLinksOut(t *testing.T) {

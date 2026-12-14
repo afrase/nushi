@@ -162,6 +162,7 @@ Today's Notes lists the documents the assistant wrote in its home's `notes/`, wi
 - **Sends:** to the Mac's app only, each note's path in the home, its title on one line (control and format characters left out, at most 120 characters) and its change time. Never a note's contents beyond the title.
 - **Limits:** at most 100 notes answered, 2,000 entries looked at, folders 8 deep below `notes/`; a folder holding more answers what was looked at.
 - **Limits:** the Mac's only (`macOnly`): a paired device is refused, and the phone has no Notes.
+- **Limits:** while the home is held partway through its move, nothing is read and the list is empty; the assistant's state says why.
 - **Not covered:** a note opened from the list shows in the Files pane, which renders it as any file a chat wrote: an HTML note runs its scripts in the preview's web view ([Web views](web-views.md)).
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/notes.go`, `internal/api/assistant.go`.
 

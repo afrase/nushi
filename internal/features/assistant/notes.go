@@ -43,13 +43,15 @@ const (
 // the home's notes/, newest change first, each with its title, and how
 // many there are. Only regular files count: a link, a fifo or a dot file
 // or folder is left out, and nothing is read through a link (os.Root
-// keeps every read in the home). A missing home or notes/ has none.
+// keeps every read in the home). A missing home or notes/ has none, and
+// so does a held one (State's Problem says why): nothing reads a home
+// partway through its move.
 func (s *Service) Notes(limit int) (model.Notes, error) {
 	if limit <= 0 || limit > maxNotes {
 		limit = maxNotes
 	}
-	root, err := os.OpenRoot(s.homePath())
-	if errors.Is(err, fs.ErrNotExist) {
+	root, err := s.openHome()
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errHeld) {
 		return model.Notes{}, nil
 	}
 	if err != nil {
