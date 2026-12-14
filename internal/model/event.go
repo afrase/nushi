@@ -116,6 +116,30 @@ type ContextUsage struct {
 	// Lists are what the agent lists beside its categories (the MCP tools,
 	// skills, memory files it loaded…), in its order.
 	Lists []ContextList
+	// AutoCompact is when the agent compacts on its own, as it said; nil
+	// when it didn't.
+	AutoCompact *AutoCompact
+}
+
+// AutoCompact is the window an agent compacts its context at on its own,
+// as its answer about the context says it (Claude's get_context_usage).
+type AutoCompact struct {
+	// Enabled is false when auto-compact is off.
+	Enabled bool
+	// Window is the size it compacts at now.
+	Window int64
+	// Auto says the window is the agent's own pick for the model, not
+	// one the user set.
+	Auto bool
+	// AutoWindow is the window the agent's own pick gives the model; 0
+	// when it didn't say.
+	AutoWindow int64
+	// Limit is the model's whole window, when the answer shows it (the
+	// window when the agent picks it from the model alone); 0 when not.
+	Limit int64
+	// FixedBy names what holds the window that a choice can't change
+	// ("env": an environment variable); "" when a choice can.
+	FixedBy string
 }
 
 // ContextList is one of the lists beside the categories: "MCP tools" and

@@ -47,6 +47,8 @@ func TestContextFromTheRecording(t *testing.T) {
 		{Name: "keybindings-help", Tokens: 83}, {Name: "code-review", Tokens: 283}, {Name: "simplify", Tokens: 63}, {Name: "fewer-permission-prompts", Tokens: 64},
 		{Name: "loop", Tokens: 115}, {Name: "claude-api", Tokens: 390}, {Name: "workflow-authoring", Tokens: 84}, {Name: "run", Tokens: 123},
 		{Name: "plugin-authoring", Tokens: 92}, {Name: "init", Tokens: 22}, {Name: "security-review", Tokens: 30}}}
+	// 2.1.331 said no autoWindow: its own pick was the model's window.
+	modelDefault := &model.AutoCompact{Enabled: true, Window: 1000000, Auto: true, AutoWindow: 1000000, Limit: 1000000}
 	for i, tc := range []struct {
 		name string
 		want model.ContextUsage
@@ -56,7 +58,8 @@ func TestContextFromTheRecording(t *testing.T) {
 				{Name: "System tools", Tokens: 5371, Percent: 0.5371, Kind: "deferred"}, {Name: "Skills", Tokens: 2067, Percent: 0.2067},
 				{Name: "Messages", Tokens: 2736, Percent: 0.2736, Part: model.PartMessages}, {Name: "Autocompact buffer", Tokens: 33000, Percent: 3.3, Part: model.PartBuffer},
 				{Name: "Free space", Tokens: 953368, Percent: 95.3368, Kind: "free"}},
-			Lists: []model.ContextList{{Name: "MCP tools", Rows: []model.ContextRow{{Name: "mcp__echo__echo"}}}, skills},
+			Lists:       []model.ContextList{{Name: "MCP tools", Rows: []model.ContextRow{{Name: "mcp__echo__echo"}}}, skills},
+			AutoCompact: modelDefault,
 		}},
 		{"with a CLAUDE.md and an agent", model.ContextUsage{
 			Categories: []model.ContextCategory{{Name: "System prompt", Tokens: 1997, Percent: 0.1997}, {Name: "System tools", Tokens: 6677, Percent: 0.6677},
@@ -66,6 +69,7 @@ func TestContextFromTheRecording(t *testing.T) {
 				{Name: "Free space", Tokens: 956184, Percent: 95.6184, Kind: "free"}},
 			Lists: []model.ContextList{{Name: "Custom agents", Rows: []model.ContextRow{{Name: "helper", Tokens: 27}}},
 				{Name: "Memory files", Rows: []model.ContextRow{{Name: "/tmp/claude/work/CLAUDE.md", Tokens: 28}}}, skills},
+			AutoCompact: modelDefault,
 		}},
 	} {
 		got, err := Harness{}.Context(context.Background(), answering(t, answers[i]), "s1")
@@ -155,5 +159,45 @@ func TestContextIgnoresAFieldItDoesntRead(t *testing.T) {
 	want := model.ContextUsage{Categories: []model.ContextCategory{{Name: "Messages", Tokens: 500, Percent: 50, Part: model.PartMessages}}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("Context = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+// When claude compacts on its own, as its answers said it in the live
+// runs of /autocompact (2026-12-14, Claude Code 2.1.346; the keys only,
+// beside the categories): its own pick by source, a size the user chose,
+// one an environment variable holds, and off.
+func TestAutoCompactFromTheAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name, answer string
+		want         *model.AutoCompact
+	}{
+		{"before the first turn", `"maxTokens":1000000,"autocompactSource":"model-default","autoWindowAhead":400000,"isAutoCompactEnabled":true`,
+			&model.AutoCompact{Enabled: true, Window: 1000000, Auto: true, AutoWindow: 400000, Limit: 1000000}},
+		{"claude's pick after it", `"maxTokens":400000,"autocompactSource":"experiment","autoWindow":400000,"isAutoCompactEnabled":true`,
+			&model.AutoCompact{Enabled: true, Window: 400000, Auto: true, AutoWindow: 400000}},
+		{"a model of 200k", `"maxTokens":200000,"autocompactSource":"auto","isAutoCompactEnabled":true`,
+			&model.AutoCompact{Enabled: true, Window: 200000, Auto: true, AutoWindow: 200000, Limit: 200000}},
+		{"a size chosen", `"maxTokens":300000,"autocompactSource":"settings","autoWindow":400000,"isAutoCompactEnabled":true`,
+			&model.AutoCompact{Enabled: true, Window: 300000, AutoWindow: 400000}},
+		{"a project's size", `"maxTokens":250000,"autocompactSource":"settings","isAutoCompactEnabled":true`,
+			&model.AutoCompact{Enabled: true, Window: 250000}},
+		{"the environment's", `"maxTokens":250000,"autocompactSource":"env","isAutoCompactEnabled":true`,
+			&model.AutoCompact{Enabled: true, Window: 250000, FixedBy: "env"}},
+		{"off", `"maxTokens":1000000,"autocompactSource":"auto","isAutoCompactEnabled":false`,
+			&model.AutoCompact{Window: 1000000, Auto: true, AutoWindow: 1000000, Limit: 1000000}},
+		{"a source not known yet", `"maxTokens":600000,"autocompactSource":"account","isAutoCompactEnabled":true`,
+			&model.AutoCompact{Enabled: true, Window: 600000}},
+		{"no keys", `"maxTokens":1000000`, nil},
+		{"no source", `"maxTokens":1000000,"isAutoCompactEnabled":true`, nil},
+		{"a source retyped", `"maxTokens":1000000,"autocompactSource":7,"isAutoCompactEnabled":true`, nil},
+	} {
+		answer := json.RawMessage(`{"categories":[{"id":"messages","name":"Messages","tokens":10,"kind":"used"}],` + tc.answer + `}`)
+		got, err := Harness{}.Context(context.Background(), answering(t, answer), "s1")
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if !reflect.DeepEqual(got.AutoCompact, tc.want) {
+			t.Errorf("%s: AutoCompact = %+v, want %+v", tc.name, got.AutoCompact, tc.want)
+		}
 	}
 }

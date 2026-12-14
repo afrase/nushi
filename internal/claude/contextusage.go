@@ -37,7 +37,7 @@ func (Harness) Context(ctx context.Context, call func(ctx context.Context, metho
 	if err := json.Unmarshal(raw, &u); err != nil {
 		return model.ContextUsage{}, err
 	}
-	out := model.ContextUsage{Lists: contextLists(raw)}
+	out := model.ContextUsage{Lists: contextLists(raw), AutoCompact: autoCompact(raw)}
 	for _, c := range u.Categories {
 		cat := model.ContextCategory{Name: strings.TrimSuffix(c.Name, " (deferred)"), Tokens: int64(c.Tokens)}
 		if u.MaxTokens > 0 {
@@ -77,6 +77,47 @@ func withConversation(cats []model.ContextCategory) []model.ContextCategory {
 		at = len(cats)
 	}
 	return slices.Insert(cats, at, model.ContextCategory{Name: "Messages", Part: model.PartMessages})
+}
+
+// autoCompact reads when claude compacts on its own from its answer
+// (docs/facts/claude.md's /autocompact): maxTokens is the window it
+// compacts at, isAutoCompactEnabled false says it doesn't, and
+// autocompactSource says where the window comes from. "model-default",
+// "experiment" and "auto" are claude's own pick: "auto" the model's whole
+// window, as "model-default" is before the first turn, when
+// autoWindowAhead says where the pick goes after it; "experiment" the
+// pick in autoWindow. "settings" is a size the user chose, in whichever
+// settings file; "env" is CLAUDE_CODE_AUTO_COMPACT_WINDOW, which claude
+// says /autocompact can't change. A source not known yet reads as chosen.
+// An answer without the keys (an older claude, or a retyped one) gives
+// nil, so the app offers nothing for it.
+func autoCompact(raw json.RawMessage) *model.AutoCompact {
+	var a struct {
+		Enabled    *bool   `json:"isAutoCompactEnabled"`
+		Source     *string `json:"autocompactSource"`
+		MaxTokens  int64   `json:"maxTokens"`
+		AutoWindow int64   `json:"autoWindow"`
+		Ahead      int64   `json:"autoWindowAhead"`
+	}
+	if json.Unmarshal(raw, &a) != nil || a.Enabled == nil || a.Source == nil || a.MaxTokens <= 0 {
+		return nil
+	}
+	out := &model.AutoCompact{Enabled: *a.Enabled, Window: a.MaxTokens, AutoWindow: max(a.AutoWindow, 0)}
+	if out.AutoWindow == 0 {
+		out.AutoWindow = max(a.Ahead, 0)
+	}
+	switch *a.Source {
+	case "model-default", "auto":
+		out.Auto, out.Limit = true, a.MaxTokens
+		if out.AutoWindow == 0 {
+			out.AutoWindow = a.MaxTokens
+		}
+	case "experiment":
+		out.Auto = true
+	case "env":
+		out.FixedBy = "env"
+	}
+	return out
 }
 
 // contextLists reads the lists in claude's answer that /context put under
