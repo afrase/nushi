@@ -12,7 +12,8 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/window/panes.dart';
 
 /// A focus chat's header (a side chat of the assistant's chat on one To
-/// do item): its item, as the list has it now, with Done once ticked, then
+/// do item): its item, as the list has it now, with Done once ticked or
+/// Not on your list once gone, then
 /// a band that says what it is, in plain words, and when it picked up from
 /// the item's notes or the item left the list. Its − hides it, its ×
 /// archives it, as a side chat's.
@@ -24,7 +25,9 @@ const focusChatWords =
 
 /// What the band adds for a fresh chat after an archived one couldn't
 /// come back, and for an item gone from the list.
-const focusPickedWords = 'Picked up from its notes.';
+const focusPickedWords =
+    "The earlier focus chat couldn't reopen, so this one starts from the "
+    "item's notes.";
 const focusGoneWords = 'This item is no longer on the list.';
 
 /// The state of [side]'s item in the list now: done, gone (the list
@@ -43,8 +46,8 @@ const focusGoneWords = 'This item is no longer on the list.';
 }
 
 /// The focus chat's top row, in its pane's header: a checklist, the item
-/// (two lines, then cut, the whole in a tooltip), Done once ticked, hide
-/// and archive.
+/// (two lines, then cut, the whole in a tooltip), Done once ticked or Not
+/// on your list once gone, hide and archive.
 class FocusRow extends StatelessWidget {
   const new({
     required this.side,
@@ -104,6 +107,15 @@ class FocusRow extends StatelessWidget {
                     tone: NoteTone.done,
                     icon: Icons.check,
                     tip: 'Ticked on your list',
+                  ),
+                ],
+                if (item.gone && room >= 200) ...[
+                  const SizedBox(width: 8),
+                  const NotePill(
+                    'Not on your list',
+                    tone: NoteTone.needs,
+                    icon: Icons.remove_circle_outline,
+                    tip: focusGoneWords,
                   ),
                 ],
                 const SizedBox(width: 4),
