@@ -173,8 +173,9 @@ void main() {
         notice(
           'n3',
           'todo_result',
-          'Next step for Draft the spring menu card: list the five breads '
-              'that sold best\nResult: Found the sales sheet for October.',
+          'Next step: Draft the spring menu card\nStep: list the five '
+              'breads that sold best\nResult: Found the sales sheet for '
+              'October.',
         ),
       ];
       return f;

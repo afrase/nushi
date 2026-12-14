@@ -187,8 +187,9 @@ func (s *Service) flowBack(note string) {
 }
 
 // flowWords is the notice for what changed from was to now: its status
-// and text, the first line by case, then the new result; "" when
-// nothing to tell changed.
+// and text, the first line by case (a new step on a line of its own,
+// after "Step: "), then the new result; "" when nothing to tell
+// changed.
 func flowWords(was, now focusSeen) (status, text string) {
 	result := now.result != "" && (now.result != was.result || now.resultOn != was.resultOn)
 	switch {
@@ -205,7 +206,7 @@ func flowWords(was, now focusSeen) (status, text string) {
 	case now.waiting != "" && now.waiting != was.waiting:
 		status, text = model.NoticeTodoWaiting, "Waiting on "+now.waiting+": "+now.text
 	case now.step != "" && now.step != was.step:
-		status, text = model.NoticeTodoResult, "Next step for "+now.text+": "+now.step
+		status, text = model.NoticeTodoResult, "Next step: "+now.text+"\nStep: "+now.step
 	case result:
 		status, text = model.NoticeTodoResult, "Result for "+now.text
 	default:

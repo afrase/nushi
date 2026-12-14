@@ -8,6 +8,7 @@ import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/chats/side_slot.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/transcript/todo_items.dart' show todoNoticeParts;
 
 import 'harness.dart';
 import 'todo_fixture.dart';
@@ -102,6 +103,26 @@ void main() {
     expect(find.byType(SideChat), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
+
+  test('a notice’s step and result come apart from its first line', () {
+    final parts = todoNoticeParts(
+      Item(
+        text:
+            'Next step: Draft the spring menu card\nStep: list the five '
+            'breads: rye first\nResult: Found the sales sheet.',
+      ),
+    );
+    expect(parts, (
+      first: 'Next step: Draft the spring menu card',
+      step: 'list the five breads: rye first',
+      result: 'Found the sales sheet.',
+    ));
+    expect(todoNoticeParts(Item(text: 'Waiting on Ivy: Window box')), (
+      first: 'Waiting on Ivy: Window box',
+      step: '',
+      result: '',
+    ));
+  });
 
   test('a project item’s new chat box: its text, first step and result', () {
     final e = todoInEveryState().firstWhere(

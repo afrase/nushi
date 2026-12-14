@@ -161,7 +161,7 @@ func TestFlowBack(t *testing.T) {
 		{"waiting", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; waiting: Theo; note: " + rosaNote + ")\n",
 			"", model.NoticeTodoWaiting, "Waiting on Theo: Send Rosa the sourdough order numbers"},
 		{"step", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; step: open the November sheet; note: " + rosaNote + ")\n",
-			"", model.NoticeTodoResult, "Next step for Send Rosa the sourdough order numbers: open the November sheet"},
+			"", model.NoticeTodoResult, "Next step: Send Rosa the sourdough order numbers\nStep: open the November sheet"},
 		{"result only", "# To do\n" + rosaLine + "\n", "Result 2026-12-14: drafted the mail", model.NoticeTodoResult,
 			"Result for Send Rosa the sourdough order numbers\nResult: drafted the mail"},
 		{"removed", "# To do\n", "", model.NoticeTodoResult, "Removed from the list: Send Rosa the sourdough order numbers"},
