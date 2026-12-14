@@ -13,9 +13,9 @@ import 'todo_fixture_app.dart';
 import 'todo_today_fixture.dart';
 
 // Focus chats drawn whole, to look at (make renders): beside the To do
-// page and beside Today, the header's states, the Do it chip, the main
-// chat's result notices, the slot's two dialogs, a row's Working chip and
-// a project item's Do it, dark and light.
+// page and beside Today, the header's states, the main chat's result
+// notices, the slot's two dialogs, a row's Working chip and a project
+// item's menu and new chat, dark and light.
 
 const _rosa = 'Send Rosa the sourdough order numbers';
 const _oven = 'Book the oven service for next week';
@@ -47,12 +47,16 @@ void _renders(
   }
 }
 
-/// The list in every state, Rosa's focus chat holding its Do it and the
-/// agent's first answer.
+/// The list in every state, Rosa's focus chat holding the user's first
+/// question and the agent's answer.
 FakeDaemon _focusFake() {
   final f = todoFake();
   f.chatItems['focus1'] = [
-    Item(id: 'f-do', kind: ItemKind.ITEM_KIND_USER_MESSAGE, todo: _rosa),
+    Item(
+      id: 'f-u1',
+      kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+      text: 'What did Rosa take in November?',
+    ),
     Item(
       id: 'f-a1',
       kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
@@ -88,7 +92,7 @@ void main() {
   setUpAll(loadFonts);
 
   _renders('page_focus', widths: const [1700, 720], (tester, f, d) async {
-    await _press(tester, _rosa, 'Do it');
+    await _press(tester, _rosa, 'Open');
   });
 
   _renders('today_focus', today: true, widths: const [1700, 720], (
@@ -96,20 +100,20 @@ void main() {
     f,
     d,
   ) async {
-    if (inTodayCard(buttonLabeled('Do it')).evaluate().isEmpty) {
-      // At 720 the column is tucked away: Do it from the page, then back.
+    if (inTodayCard(buttonLabeled('Open')).evaluate().isEmpty) {
+      // At 720 the column is tucked away: Open from the page, then back.
       d.go(todoPlace);
       await tester.pumpAndSettle();
-      await _press(tester, _rosa, 'Do it');
+      await _press(tester, _rosa, 'Open');
       d.go(const AssistantPlace(AssistantPage.today));
     } else {
-      await tester.tap(inTodayCard(buttonLabeled('Do it')));
+      await tester.tap(inTodayCard(buttonLabeled('Open')));
     }
     await tester.pumpAndSettle();
   });
 
   _renders('header_done', (tester, f, d) async {
-    await _press(tester, _rosa, 'Do it');
+    await _press(tester, _rosa, 'Open');
     f.todoEntries.firstWhere((e) => e.text == _rosa)
       ..done = true
       ..doneOn = todoFixtureDay
@@ -119,7 +123,7 @@ void main() {
   });
 
   _renders('header_removed', widths: const [1700, 720], (tester, f, d) async {
-    await _press(tester, _rosa, 'Do it');
+    await _press(tester, _rosa, 'Open');
     f.todoEntries.removeWhere((e) => e.text == _rosa);
     f.sendTodoChanged();
     await tester.pumpAndSettle();
@@ -185,7 +189,7 @@ void main() {
   );
 
   _renders('sheet_focus', (tester, f, d) async {
-    await _press(tester, _rosa, 'Do it');
+    await _press(tester, _rosa, 'Open');
     _working(d);
     await tester.pump();
     await tester.tap(inTodoRow(_oven, find.widgetWithText(Button, 'Open')));
@@ -214,36 +218,28 @@ void main() {
         ),
       );
     await tester.pump();
-    await tester.tap(inTodoRow(_rosa, find.widgetWithText(Button, 'Do it')));
+    await tester.tap(inTodoRow(_rosa, find.widgetWithText(Button, 'Open')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   });
 
   _renders('working_chip', (tester, f, d) async {
-    await _press(tester, _rosa, 'Do it');
+    await _press(tester, _rosa, 'Open');
     _working(d);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
   });
 
-  _renders('project_tooltip', (tester, f, d) async {
-    final mouse = await addMouse(tester);
-    await mouse.moveTo(tester.getCenter(find.text(_coupons)));
+  _renders('project_menu', (tester, f, d) async {
+    await tester.tap(inTodoRow(_coupons, find.byType(IconTap)));
     await tester.pumpAndSettle();
-    await mouse.moveTo(
-      tester.getCenter(
-        inTodoRow(_coupons, find.widgetWithText(Button, 'Do it')),
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump(const Duration(milliseconds: 300));
   });
 
   _renders('project_new_chat', (tester, f, d) async {
-    final mouse = await addMouse(tester);
-    await mouse.moveTo(tester.getCenter(find.text(_coupons)));
+    await tester.tap(inTodoRow(_coupons, find.byType(IconTap)));
     await tester.pumpAndSettle();
-    await _press(tester, _coupons, 'Do it');
+    await tester.tap(find.text('New chat in bakery-site'));
+    await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
   });

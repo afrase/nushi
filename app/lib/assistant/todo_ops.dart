@@ -41,10 +41,6 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   String get day => rows.list?.day ?? '';
 
   @override
-  Future<void> doIt(TodoRow r) =>
-      todoDoIt(context, daemon, r.entry, from: rows.list);
-
-  @override
   Future<void> open(TodoRow r) =>
       todoOpen(context, daemon, r.entry, from: rows.list);
 
@@ -210,6 +206,15 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
           onPick: () => _askWaiting(r),
         ),
       ],
+      if (e.project.isNotEmpty)
+        MenuEntry(
+          'New chat in ${e.project}',
+          icon: Icons.create_new_folder_outlined,
+          tooltip: projectChatWhy(e),
+          onPick: projectChatWhy(e).isEmpty
+              ? () => todoProjectChat(context, daemon, e)
+              : null,
+        ),
       MenuEntry(
         'Open notes',
         icon: Icons.description_outlined,

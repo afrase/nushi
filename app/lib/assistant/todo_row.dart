@@ -43,21 +43,22 @@ abstract interface class TodoRowHost {
   void openChat(String id);
   bool chatGone(String id);
 
-  /// The daemon, for what Do it and Open say and do (todo_focus.dart).
+  /// The daemon, for what Open says and does (todo_focus.dart).
   Daemon get daemon;
 
-  /// Do it and Open on [r]'s item; each ends once what it opens shows.
-  Future<void> doIt(TodoRow r);
+  /// Open on [r]'s item: its focus chat, nothing sent; ends once it
+  /// shows.
   Future<void> open(TodoRow r);
 }
 
 /// One item of the To do page: its tick box, its text (two lines, then
 /// cut, the whole in a tooltip; a click edits it), at most one chip, its
-/// date, then Do it, Open and ⋯ in slots that keep their room, so nothing
-/// moves as they show (one of [large], Today's, always; others while
-/// hovered, focused or selected). A click on the row selects it and
-/// opens its detail under it. A row changed here shows its new state and
-/// an Undo in Do it's place.
+/// date, then Undo, Open and ⋯ in slots that keep their room, so nothing
+/// moves as they show (Open on one of [large], Today's, always; on
+/// others while hovered, focused or selected). A click on the row
+/// selects it and opens its detail under it. A row changed here shows its
+/// new state and an Undo in its own slot; Open stays, disabled till
+/// then.
 class TodoRowView extends StatefulWidget {
   const new({
     required this.row,
@@ -371,13 +372,13 @@ class _TodoRowViewState extends State<TodoRowView> {
     );
   }
 
-  /// Do it, Open and ⋯, in slots that keep their room.
+  /// Undo, Open and ⋯, in slots that keep their room.
   Widget _buttons(BuildContext context) {
     final r = _row;
     final daemon = widget.host.daemon;
     final shown = widget.large || _hover || _focusIn || widget.selected;
     final marked = r.mark != null;
-    final done = r.entry.done && !marked;
+    final why = marked ? openAfterChange : focusWhy(daemon, r.entry);
     Widget slot({required bool show, required Widget child}) => Visibility(
       visible: show,
       maintainSize: true,
@@ -389,37 +390,26 @@ class _TodoRowViewState extends State<TodoRowView> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (marked)
-            Button(
+          slot(
+            show: marked,
+            child: Button(
               label: 'Undo',
-              roomFor: const ['Do it', 'Undo'],
               tooltip: 'Undo this change',
-              onPressed: r.undo.isEmpty ? null : () => widget.host.undo(r),
-            )
-          else
-            slot(
-              show: shown && !done,
-              child: Button(
-                label: 'Do it',
-                icon: doItIcon(r.entry),
-                roomFor: const ['Do it', 'Undo'],
-                runningLabel: 'Do it',
-                tooltip: withKey(doItTip(daemon, r.entry), cmdEnterLabel),
-                onPressed: focusWhy(daemon, r.entry, doIt: true).isEmpty
-                    ? () => widget.host.doIt(r)
-                    : null,
-              ),
+              onPressed: marked && r.undo.isNotEmpty
+                  ? () => widget.host.undo(r)
+                  : null,
             ),
+          ),
           const SizedBox(width: 6),
           slot(
-            show: shown && !marked,
+            show: shown,
             child: Button(
               label: 'Open',
               runningLabel: 'Open',
-              tooltip: withKey(openTip(daemon, r.entry), enterLabel),
-              onPressed: focusWhy(daemon, r.entry).isEmpty
-                  ? () => widget.host.open(r)
-                  : null,
+              tooltip: why.isNotEmpty
+                  ? why
+                  : withKey(openTip(daemon, r.entry), enterLabel),
+              onPressed: why.isEmpty ? () => widget.host.open(r) : null,
             ),
           ),
           const SizedBox(width: 2),

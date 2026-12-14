@@ -34,9 +34,10 @@ Future<void> _menu(WidgetTester tester, String text, List<String> path) async {
   }
 }
 
-/// The Undo in the row of [text].
+/// The Undo in the row of [text], where it shows (its slot is kept
+/// while it's hidden).
 Finder _undo(String text) =>
-    inTodoRow(text, find.widgetWithText(Button, 'Undo'));
+    inTodoRow(text, find.widgetWithText(Button, 'Undo')).hitTestable();
 
 /// A list of [entries] on [day], as the daemon answers it.
 TodoList _list(List<pb.TodoEntry> entries, {String day = '2026-10-29'}) =>

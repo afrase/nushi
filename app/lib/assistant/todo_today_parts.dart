@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:nushi/assistant/schedule_words.dart' show clockWords;
 import 'package:nushi/assistant/todo_entry.dart';
-import 'package:nushi/assistant/todo_focus.dart' show doItIcon;
+import 'package:nushi/assistant/todo_focus.dart' show openAfterChange;
 import 'package:nushi/assistant/todo_row.dart' show TodoTickBox;
 import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/assistant/two_lines.dart';
@@ -63,9 +63,10 @@ TextStyle _pickText(
 }
 
 /// The lit pick, on the accent's soft fill: its tick box, its text (two
-/// lines, then cut) with its date under it, its first step, then Do it
-/// and Open; ticked here, struck with "Done 09:31", and Undo in Do it's
-/// place, Open's room kept.
+/// lines, then cut) with its date's line under it (kept with none), its
+/// first step, then Open and a slot kept for Undo; ticked here, struck
+/// with "Done 09:31", Undo in its slot and the rest in place, Open
+/// disabled till the tick is undone.
 class TodoLitPick extends StatelessWidget {
   const new({
     required this.entry,
@@ -73,10 +74,8 @@ class TodoLitPick extends StatelessWidget {
     required this.ticked,
     required this.onTick,
     required this.onUndo,
-    required this.onDoIt,
     required this.onOpen,
     super.key,
-    this.doItTip = '',
     this.openTip = '',
   });
 
@@ -86,11 +85,9 @@ class TodoLitPick extends StatelessWidget {
   final Future<void> Function() onTick;
   final Future<void> Function()? onUndo;
 
-  /// Do it and Open (todo_focus.dart); null when they can't act, their
-  /// tooltips saying why.
-  final Future<void> Function()? onDoIt;
+  /// Open (todo_focus.dart); null when it can't act, its tooltip saying
+  /// why.
   final Future<void> Function()? onOpen;
-  final String doItTip;
   final String openTip;
 
   @override
@@ -132,28 +129,30 @@ class TodoLitPick extends StatelessWidget {
                       entry.text,
                       style: _pickText(theme, lit: true, struck: done != null),
                     ),
-                    if (date.isNotEmpty)
-                      Row(
-                        spacing: 4,
-                        children: [
-                          if (late)
-                            Icon(Icons.error_outline, size: 13, color: t.needs),
-                          Text(
-                            date,
-                            style: theme.ui(
-                              late ? t.needs : t.textSecondary,
-                              size: PanelType.detail,
-                              weight: late ? FontWeight.w600 : null,
-                            ),
+                    // Its line kept with no date: "Done 09:31" fills it
+                    // on a tick, and nothing under it moves.
+                    Row(
+                      spacing: 4,
+                      children: [
+                        if (late)
+                          Icon(Icons.error_outline, size: 13, color: t.needs),
+                        Text(
+                          date.isEmpty ? ' ' : date,
+                          style: theme.ui(
+                            late ? t.needs : t.textSecondary,
+                            size: PanelType.detail,
+                            weight: late ? FontWeight.w600 : null,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          if (entry.step.isNotEmpty && done == null) ...[
+          // The step stays once ticked: nothing under it moves.
+          if (entry.step.isNotEmpty) ...[
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.only(left: _textStart),
@@ -166,37 +165,28 @@ class TodoLitPick extends StatelessWidget {
             child: Row(
               spacing: 6,
               children: [
-                if (done != null)
-                  Button(
-                    label: 'Undo',
-                    icon: Icons.undo,
-                    roomFor: const ['Do it', 'Undo'],
-                    tooltip: 'Undo this tick',
-                    onPressed: onUndo,
-                  )
-                else
-                  Button(
-                    label: 'Do it',
-                    kind: ButtonKind.primary,
-                    icon: doItIcon(entry, plain: Icons.play_arrow),
-                    roomFor: const ['Do it', 'Undo'],
-                    runningLabel: 'Do it',
-                    tooltip: doItTip,
-                    onPressed: onDoIt,
-                  ),
+                Button(
+                  label: 'Open',
+                  kind: ButtonKind.primary,
+                  icon: Icons.forum_outlined,
+                  runningLabel: 'Open',
+                  tooltip: done != null ? openAfterChange : openTip,
+                  onPressed: done != null ? null : onOpen,
+                ),
+                // Undo's own slot, kept while it's hidden: nothing moves
+                // as a tick shows it.
                 Visibility(
-                  visible: done == null,
+                  visible: done != null,
                   maintainSize: true,
                   maintainAnimation: true,
                   maintainState: true,
                   child: ExcludeFocus(
-                    excluding: done != null,
+                    excluding: done == null,
                     child: Button(
-                      label: 'Open',
-                      icon: Icons.forum_outlined,
-                      runningLabel: 'Open',
-                      tooltip: openTip,
-                      onPressed: onOpen,
+                      label: 'Undo',
+                      icon: Icons.undo,
+                      tooltip: 'Undo this tick',
+                      onPressed: done != null ? onUndo : null,
                     ),
                   ),
                 ),

@@ -96,37 +96,67 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Do it and Open: on Today’s rows always, elsewhere their room '
-      'kept, shown under the pointer', (tester) async {
+  testWidgets('Open: on Today’s rows always, elsewhere its room kept, '
+      'shown under the pointer; no row has Do it', (tester) async {
     final d = await openTodo(tester);
     bool shows(String row, String label) => inTodoRow(
       row,
       find.widgetWithText(Button, label),
     ).hitTestable().evaluate().isNotEmpty;
-    expect(shows('Book the oven service for next week', 'Do it'), isTrue);
+    expect(find.widgetWithText(Button, 'Do it'), findsNothing);
+    expect(find.text('Do it'), findsNothing);
     expect(shows('Book the oven service for next week', 'Open'), isTrue);
-    expect(shows('Order 20 kg of rye flour', 'Do it'), isFalse);
+    expect(shows('Order 20 kg of rye flour', 'Open'), isFalse);
     final menuAt = tester.getTopLeft(
       inTodoRow('Order 20 kg of rye flour', find.byType(IconTap)),
     );
     final mouse = await addMouse(tester);
     await mouse.moveTo(tester.getCenter(find.text('Order 20 kg of rye flour')));
     await tester.pumpAndSettle();
-    expect(shows('Order 20 kg of rye flour', 'Do it'), isTrue);
+    expect(shows('Order 20 kg of rye flour', 'Open'), isTrue);
     expect(
       tester.getTopLeft(
         inTodoRow('Order 20 kg of rye flour', find.byType(IconTap)),
       ),
       menuAt,
     );
-    final doIt = tester.widget<Button>(
+    final open = tester.widget<Button>(
       inTodoRow(
         'Order 20 kg of rye flour',
-        find.widgetWithText(Button, 'Do it'),
+        find.widgetWithText(Button, 'Open'),
       ),
     );
-    expect(doIt.onPressed, isNotNull);
-    expect(doIt.tooltip, startsWith('Start on it in its focus chat'));
+    expect(open.onPressed, isNotNull);
+    expect(open.tooltip, startsWith('Talk about it in its focus chat'));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a tick keeps Open in place, disabled, with Undo in its own '
+      'slot; Undo gives Open back', (tester) async {
+    final fake = todoFake();
+    final d = await openTodo(tester, fake: fake);
+    const oven = 'Book the oven service for next week';
+    Finder button(String label) =>
+        inTodoRow(oven, find.widgetWithText(Button, label));
+    Rect at(String label) => tester.getRect(button(label));
+    Button open() => tester.widget<Button>(button('Open'));
+    final (openAt, undoAt) = (at('Open'), at('Undo'));
+    expect(undoAt.right, lessThan(openAt.left));
+    expect(button('Undo').hitTestable(), findsNothing);
+    await tester.tap(inTodoRow(oven, find.byType(TodoTickBox)));
+    await tester.pumpAndSettle();
+    expect(fake.todoChanges.single.op, 'tick');
+    expect((at('Open'), at('Undo')), (openAt, undoAt));
+    expect(button('Undo').hitTestable(), findsOne);
+    expect(button('Open').hitTestable(), findsOne);
+    expect(open().onPressed, isNull);
+    expect(open().tooltip, isNotEmpty);
+    await tester.tap(button('Undo'));
+    await tester.pumpAndSettle();
+    expect(fake.todoChanges.last.op, 'undo');
+    expect(at('Open'), openAt);
+    expect(button('Undo').hitTestable(), findsNothing);
+    expect(open().onPressed, isNotNull);
     await closeView(tester, d);
   }, variant: onMac);
 

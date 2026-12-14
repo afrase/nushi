@@ -67,7 +67,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(words), findsOne);
-      await tester.tap(find.widgetWithText(Button, 'Undo'));
+      await tester.tap(find.widgetWithText(Button, 'Undo').hitTestable());
       await tester.pumpAndSettle();
       expect(fake.todoChanges.last.op, 'undo');
       expect(fake.todoChanges.last.value, isNotEmpty);

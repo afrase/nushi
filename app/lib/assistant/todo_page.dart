@@ -23,8 +23,8 @@ final Set<TodoSection> todoFoldsOpen = runSet();
 
 /// The To do page's last line.
 const todoFooter =
-    "Do it starts work in the item's focus chat. Open opens that chat so "
-    'you can talk about it first. Your main chat gets its result.';
+    'Open gives the item its own focus chat, with its notes, to talk it '
+    'through. Your main chat gets its result.';
 
 /// The assistant's To do page (the Mac's, API 173): one calm list of its
 /// home's TODO.md, as the daemon lists it ([Daemon.todo]). The box to add
@@ -204,10 +204,10 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
         run(() => tick(r), '');
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
           when r.mark == null:
-        final cmd = HardwareKeyboard.instance.isMetaPressed;
-        final can = focusWhy(daemon, r.entry, doIt: cmd).isEmpty;
-        if (cmd && r.entry.done || !can) return KeyEventResult.handled;
-        run(() => cmd ? doIt(r) : open(r), '');
+        if (focusWhy(daemon, r.entry).isNotEmpty) {
+          return KeyEventResult.handled;
+        }
+        run(() => open(r), '');
       case LogicalKeyboardKey.keyE when r.mark != TodoMark.removed:
         startEdit(r);
       case LogicalKeyboardKey.keyL when r.mark == null && !r.entry.done:

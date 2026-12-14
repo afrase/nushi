@@ -92,13 +92,12 @@ extension DaemonTodo on Daemon {
 
   /// Gives an item its focus chat (OpenTodoFocus): the item as listed in
   /// [version] at [index] as [line], or by [note] alone (a notice's
-  /// Open); [doIt] starts it on the item.
+  /// Open). Nothing is sent to it.
   Future<TodoFocused> openTodoFocus({
     String version = '',
     int index = 0,
     String line = '',
     String note = '',
-    bool doIt = false,
   }) async {
     final r = await client.openTodoFocus(
       OpenTodoFocusRequest(
@@ -106,7 +105,6 @@ extension DaemonTodo on Daemon {
         index: index,
         line: line,
         note: note,
-        do_5: doIt,
       ),
     );
     return (

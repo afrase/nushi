@@ -22,7 +22,7 @@ final ValueNotifier<({String day, String text})?> todoLit = runValue(null);
 
 /// Today's To do today card (focus first): the first card of Today's
 /// column, from the list the daemon holds ([Daemon.todo]). One of the
-/// day's picks is lit, with its first step and Do it and Open; the
+/// day's picks is lit, with its first step and Open; the
 /// others are a line each, and a click on one's text lights it. See all
 /// goes to the To do page. No counts. Null on the phone, below
 /// [todoApi], and while the assistant is off.
@@ -103,12 +103,7 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
                 onUndo: p.ticked?.undo.isEmpty ?? true
                     ? null
                     : () => _undo(p.ticked!),
-                doItTip: doItTip(widget.daemon, p.entry),
                 openTip: openTip(widget.daemon, p.entry),
-                onDoIt: focusWhy(widget.daemon, p.entry, doIt: true).isEmpty
-                    ? () =>
-                          todoDoIt(context, widget.daemon, p.entry, from: list)
-                    : null,
                 onOpen: focusWhy(widget.daemon, p.entry).isEmpty
                     ? () =>
                           todoOpen(context, widget.daemon, p.entry, from: list)

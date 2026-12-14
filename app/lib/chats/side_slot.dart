@@ -8,7 +8,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// The side chat's slot beside a chat holds one at a time: a plain side
 /// chat (Side chat, ⇧⌘B) or, beside the assistant's chat, a focus chat on
-/// a To do item (Do it, Open). Opening the other kind, or another item's
+/// a To do item (Open). Opening the other kind, or another item's
 /// focus chat, while one is there asks first ([closeSideFirst]).
 
 /// What a focus chat's title starts with, before its item's text.

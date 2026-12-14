@@ -55,15 +55,14 @@ extension DaemonSides on Daemon {
   /// Puts the focus chat [id] beside the assistant's [chat]
   /// (OpenTodoFocus's answer): the one there already, or loaded now;
   /// [todo] and [title] its item's note and its title until its snapshot
-  /// says; [picked] says it picks up from its item's notes, and [box] puts the
-  /// keyboard in its box. Its pane is raised by the caller (showSide).
+  /// says; [picked] says it picks up from its item's notes. The keyboard
+  /// goes in its box; its pane is raised by the caller (showSide).
   void showFocus(
     ChatState chat,
     String id, {
     String todo = '',
     String title = '',
     bool picked = false,
-    bool box = false,
   }) {
     if (chat.side.value?.id != id) {
       _showSide(chat, id);
@@ -76,7 +75,7 @@ extension DaemonSides on Daemon {
     if (side == null) return;
     chat.sideHidden.value = false;
     if (picked) side.picked = true;
-    if (box) side.draft.askFocus();
+    side.draft.askFocus();
     _changed();
   }
 

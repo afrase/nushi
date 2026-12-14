@@ -10,46 +10,33 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 
-// Do it and Open on a To do item (the page's rows, Today's card, a
-// result's notice in the main chat): the item's focus chat beside the
-// assistant's chat (OpenTodoFocus, API 173), a fresh session of its own
-// that reads the item's note; its result comes back to the main chat. An
-// item with a project is coding work: its Do it opens a new chat in that
-// project with the item in the box, never sent. The Mac's only.
+// Open on a To do item (the page's rows, Today's card, a result's notice
+// in the main chat): the item's focus chat beside the assistant's chat
+// (OpenTodoFocus, API 173), a fresh session of its own that reads the
+// item's note; nothing is sent, the user says what to do. Its result
+// comes back to the main chat. An item with a project is coding work:
+// its row's menu also opens a new chat in that project with the item in
+// the box, never sent. The Mac's only.
 
-/// Why Do it and Open on [e] can't act now, in a tooltip's words; empty
-/// when they can. Do it on a project item says why it can't open a chat
-/// there ([doIt]).
-String focusWhy(Daemon daemon, TodoEntry e, {bool doIt = false}) {
+/// Why Open on [e] can't act now, in a tooltip's words; empty when it
+/// can.
+String focusWhy(Daemon daemon, TodoEntry e) {
   if ((daemon.todo.list?.problem ?? '').isNotEmpty) {
     return "The assistant's home is moving.";
   }
-  if (doIt && e.project.isNotEmpty) return e.e.projectWhy;
   return '';
 }
-
-/// Do it's tooltip on [e]: what it does, or why it can't.
-String doItTip(Daemon daemon, TodoEntry e) {
-  final why = focusWhy(daemon, e, doIt: true);
-  if (why.isNotEmpty) return why;
-  if (e.project.isNotEmpty) return 'New chat in ${e.project}';
-  if (e.byAChat) {
-    return 'Another chat added this, so its focus chat opens without '
-        'starting. Read it first.';
-  }
-  return 'Start on it in its focus chat';
-}
-
-/// Do it's icon on [e]: a new folder on a project item, whose Do it opens
-/// a new chat in its project instead of starting its own chat.
-IconData? doItIcon(TodoEntry e, {IconData? plain}) =>
-    e.project.isNotEmpty ? Icons.create_new_folder_outlined : plain;
 
 /// Open's tooltip on [e].
 String openTip(Daemon daemon, TodoEntry e) {
   final why = focusWhy(daemon, e);
   return why.isNotEmpty ? why : 'Talk about it in its focus chat';
 }
+
+/// What Open says on an item changed here (ticked, snoozed, removed):
+/// the row stands for the list as it was, so Open waits for the Undo or
+/// the next visit.
+const openAfterChange = 'Changed here. Undo it first to open this item.';
 
 /// What a project item's new chat starts with in its box: its text, then
 /// its first step and last result.
@@ -60,24 +47,22 @@ String projectDraft(TodoEntry e) => [
   if (e.result.isNotEmpty) 'Last result: ${e.result}',
 ].join('\n');
 
-/// Do it on [e], as listed in [from]: a project item's new chat with it
-/// in the box, unsent; else its focus chat, started on it, unless another
-/// chat added it.
-Future<void> todoDoIt(
+/// Why a new chat in [e]'s project can't start; empty when it can.
+String projectChatWhy(TodoEntry e) {
+  final why = e.e.projectWhy;
+  if (why.isNotEmpty || e.e.projectFolder.isNotEmpty) return why;
+  return "Nushi doesn't know its project's folder.";
+}
+
+/// A new chat in [e]'s project with the item in its box, unsent: the
+/// project item's coding work, from its row's menu.
+Future<void> todoProjectChat(
   BuildContext context,
   Daemon daemon,
-  TodoEntry e, {
-  TodoList? from,
-}) async {
-  if (e.project.isNotEmpty) {
-    final folder = e.e.projectFolder;
-    if (folder.isEmpty || e.e.projectWhy.isNotEmpty) return;
-    await newChat(context, daemon, folder, draft: projectDraft(e));
-    return;
-  }
-  // Another chat's words: opened to read, never started on (the daemon
-  // sends nothing either).
-  await _focus(context, daemon, entry: e, from: from, doIt: !e.byAChat);
+  TodoEntry e,
+) async {
+  if (e.project.isEmpty || projectChatWhy(e).isNotEmpty) return;
+  await newChat(context, daemon, e.e.projectFolder, draft: projectDraft(e));
 }
 
 /// Open on [e], as listed in [from]: its focus chat, the keyboard in its
@@ -104,7 +89,6 @@ Future<void> _focus(
   TodoEntry? entry,
   String note = '',
   TodoList? from,
-  bool doIt = false,
 }) async {
   final main = daemon.assistantChat;
   if (main == null) return;
@@ -112,18 +96,13 @@ Future<void> _focus(
   final there = main.side.value;
   if (there != null && of.isNotEmpty && there.todo == of) {
     showSide(main);
-    if (!doIt) there.draft.askFocus();
+    there.draft.askFocus();
     return;
   }
   final toasts = Toasts.maybeOf(context);
   Future<void> open() async {
     try {
-      final f = await daemon.todo.focus(
-        e: entry,
-        note: note,
-        doIt: doIt,
-        from: from,
-      );
+      final f = await daemon.todo.focus(e: entry, note: note, from: from);
       if (f.changed) {
         showToast(toasts, todoChangedWords, replace: true);
         return;
@@ -139,7 +118,6 @@ Future<void> _focus(
         todo: item?.note ?? of,
         title: 'To do: ${item?.text ?? entry?.text ?? ''}',
         picked: f.picked,
-        box: !doIt,
       );
       showSide(main);
     } on Object catch (e) {

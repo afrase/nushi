@@ -23,7 +23,7 @@ import 'todo_fixture.dart' show todoFixtureDay;
 import 'todo_today_fixture.dart';
 
 // Today's To do today card (focus first): one pick lit with its first
-// step, Do it and Open; the others a line each; each of its states.
+// step and Open; the others a line each; each of its states.
 
 const _rosa = 'Send Rosa the sourdough order numbers';
 const _oven = 'Book the oven service for next week';
@@ -55,6 +55,14 @@ Finder _tick(String text) => find
       matching: find.byType(TodoTickBox),
     )
     .first;
+
+/// The card's button [label], where it can be pressed (Undo's slot is
+/// kept while it's hidden).
+Finder _shown(String label) => inTodayCard(buttonLabeled(label)).hitTestable();
+
+/// Whether the card's Open can be pressed.
+bool _openOn(WidgetTester tester) =>
+    tester.widget<Button>(inTodayCard(buttonLabeled('Open'))).onPressed != null;
 
 Future<void> _go(WidgetTester tester, Daemon d, AssistantPage page) async {
   d.go(AssistantPlace(page));
@@ -88,8 +96,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the first pick lit with its date, first step, Do it and '
-      'Open; the other two a line each, with no counts', (tester) async {
+  testWidgets('the first pick lit with its date, first step and Open, no '
+      'Do it; the other two a line each, with no counts', (tester) async {
     final d = await openToday(tester);
     expect(_lit(tester), _rosa);
     expect(_lines(tester), [_oven, _menu]);
@@ -99,11 +107,10 @@ void main() {
       findsOne,
     );
     expect(inTodayCard(find.text('Due Mon')), findsOne);
-    // Do it and Open give the item its focus chat.
-    for (final label in ['Do it', 'Open']) {
-      final b = tester.widget<Button>(inTodayCard(buttonLabeled(label)));
-      expect(b.onPressed, isNotNull);
-    }
+    // Open gives the item its focus chat; there is no Do it.
+    expect(_openOn(tester), isTrue);
+    expect(inTodayCard(buttonLabeled('Do it')), findsNothing);
+    expect(find.text('Do it'), findsNothing);
     expect(inTodayCard(find.textContaining('3')), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
@@ -134,23 +141,34 @@ void main() {
       'Today is left; then the next lights', (tester) async {
     final fake = todoFake();
     final d = await openToday(tester, fake: fake);
+    Rect open() => tester.getRect(inTodayCard(buttonLabeled('Open')));
+    Rect undo() => tester.getRect(inTodayCard(buttonLabeled('Undo')));
+    final (openAt, undoAt) = (open(), undo());
+    expect(undoAt.left, greaterThan(openAt.right));
+    expect(_shown('Undo'), findsNothing);
     await tester.tap(_tick(_rosa));
     await tester.pumpAndSettle();
     expect(fake.todoChanges.single.op, 'tick');
     expect(_lit(tester), _rosa);
     expect(inTodayCard(find.text('Done 12:00')), findsOne);
-    expect(inTodayCard(buttonLabeled('Undo')), findsOne);
-    expect(inTodayCard(find.textContaining('open the November')), findsNothing);
+    expect(_shown('Undo'), findsOne);
+    expect(_openOn(tester), isFalse);
+    // Open stays where it was, Undo in its own slot: nothing moved.
+    expect((open(), undo()), (openAt, undoAt));
+    // Its first step stays: nothing under it moves.
+    expect(inTodayCard(find.textContaining('open the November')), findsOne);
     expect(
       tester.widget<Text>(inTodayCard(find.text(_rosa))).style?.decoration,
       TextDecoration.lineThrough,
     );
     expect(find.text('Done: $_rosa'), findsNothing); // the card's Undo only
     // Undo: open again, lit.
-    await tester.tap(inTodayCard(buttonLabeled('Undo')));
+    await tester.tap(_shown('Undo'));
     await tester.pumpAndSettle();
     expect(fake.todoChanges.last.op, 'undo');
-    expect(inTodayCard(buttonLabeled('Do it')), findsOne);
+    expect(_shown('Undo'), findsNothing);
+    expect(_openOn(tester), isTrue);
+    expect(open(), openAt);
     expect(_lit(tester), _rosa);
     // Ticked again and left: the next open pick lights.
     await tester.tap(_tick(_rosa));
@@ -159,6 +177,32 @@ void main() {
     await _go(tester, d, AssistantPage.today);
     expect(_lit(tester), _oven);
     expect(_lines(tester), [_menu]);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a lit pick with no date ticked: Done fills its kept line, '
+      'and Open and Undo stay put', (tester) async {
+    final fake = todoFake();
+    final d = await openToday(tester, fake: fake);
+    await tester.tap(inTodayCard(find.text(_oven)));
+    await tester.pumpAndSettle();
+    expect(_lit(tester), _oven);
+    // No date under it yet.
+    expect(
+      find.descendant(
+        of: inTodayCard(find.byType(TodoLitPick)),
+        matching: find.textContaining('Due'),
+      ),
+      findsNothing,
+    );
+    Rect open() => tester.getRect(inTodayCard(buttonLabeled('Open')));
+    Rect undo() => tester.getRect(inTodayCard(buttonLabeled('Undo')));
+    final (openAt, undoAt) = (open(), undo());
+    await tester.tap(_tick(_oven));
+    await tester.pumpAndSettle();
+    expect(inTodayCard(find.text('Done 12:00')), findsOne);
+    expect(_shown('Undo'), findsOne);
+    expect((open(), undo()), (openAt, undoAt));
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -172,7 +216,12 @@ void main() {
     expect(_lines(tester), [_oven, _menu]);
     expect(inTodayCard(find.text('Due Mon')), findsNothing);
     expect(_lit(tester), _rosa);
-    await tester.tap(inTodayCard(find.text('Undo')));
+    await tester.tap(
+      find.descendant(
+        of: inTodayCard(find.byType(TodoPickLine)),
+        matching: find.text('Undo'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(fake.todoChanges.last.op, 'undo');
     expect(inTodayCard(find.text('Due Mon')), findsOne);
@@ -187,8 +236,8 @@ void main() {
     await tester.tap(_tick(_rosa));
     await tester.pumpAndSettle();
     expect(find.text(todoChangedWords), findsOne);
-    expect(inTodayCard(buttonLabeled('Undo')), findsNothing);
-    expect(inTodayCard(buttonLabeled('Do it')), findsOne);
+    expect(_shown('Undo'), findsNothing);
+    expect(_openOn(tester), isTrue);
     await closeView(tester, d);
   }, variant: onMac);
 
