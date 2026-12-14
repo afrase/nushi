@@ -331,6 +331,20 @@ The agent reads claude's settings as data, to show the options it follows. A rep
   - So a settings file can make an option show another value, but it runs nothing.
 - **Not covered:** it opens each file before checking it is a regular file. So a FIFO in a folder's `.claude/` holds the session's start, as it would claude's own read.
 
+### Claude's auto-compact window
+
+The Context widget's "Auto-compact at" row sets when Claude summarizes on its own. It does it the way a user would in a terminal, through Claude's own `/autocompact`. That command changes a setting of Claude's that outlives the chat.
+
+- **Reads:** the window from claude's `get_context_usage` answer, which the widget already asks: `maxTokens`, `isAutoCompactEnabled`, `autocompactSource`, `autoWindow` and `autoWindowAhead`. Nushi keeps none of it on disk.
+- **Writes:** nothing. Claude writes the pick into the user's `settings.json` (`modelSettings.<model>.autoCompactWindow`), as for the same command typed.
+- **Sends:** `/autocompact <value>` as an ordinary prompt on a pick, the value one of Claude's own: `auto`, `1m`, `500k`, `400k` or `300k`. The command and Claude's reply stay in the transcript.
+- **Limits:**
+  - A pick only while the chat is idle.
+  - None while `CLAUDE_CODE_AUTO_COMPACT_WINDOW` holds the window, or while auto-compact is off: the button is disabled and says why.
+  - A size above the model's whole window is not offered when Claude's answer shows that window.
+- **Not covered:** a project's or a local settings file can hold a size that outranks the pick. Claude's answer doesn't say which file holds it, so the pick still goes, Claude still saves it for every other project, and a toast shows Claude's reply naming the override.
+- **See:** [ADR 0092](../adr/0092-the-details-panel-is-claude-codes-rail.md), `internal/claude/contextusage.go`, `app/lib/chats/auto_compact.dart`.
+
 ### Claude's transcripts
 
 The agent reads, forks and deletes claude's transcripts. A request names a session by its id.

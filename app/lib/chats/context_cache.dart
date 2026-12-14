@@ -94,11 +94,59 @@ final Map<String, (DateTime, GetContextUsageResponse)> _asked = runMap();
 DateTime? contextAskedAt(String chatId) => _asked[chatId]?.$1;
 
 /// Keeps [r] as what [chatId]'s context holds now: for this run, and on
-/// disk as [rememberContext] keeps it.
+/// disk as [rememberContext] keeps it. It ends an [askSoon] mark, but a
+/// pick's not yet sent ([sentSoon]): that answer predates the pick.
 void askedContext(String chatId, GetContextUsageResponse r) {
   _asked[chatId] = (clock(), r);
+  if (_soon[chatId] case final s? when s.pick.isEmpty || s.sent) {
+    _soon.remove(chatId);
+  }
   rememberContext(chatId, r);
 }
+
+/// A chat whose context is asked as soon as it's idle, past the minute's
+/// wait ([askSoon]): `pick` the auto-compact value sent (`/autocompact
+/// 300k`'s "300k"), "" for none; `stale` when what the card shows is no
+/// longer the chat's (its model changed); `sent` once the pick is with
+/// the daemon.
+typedef SoonAsk = ({DateTime at, String pick, bool stale, bool sent});
+
+/// How long an [askSoon] mark holds: past it the card shows what it has,
+/// as if the answer never came.
+const soonFor = Duration(seconds: 30);
+
+/// The [askSoon] marks, for this run only.
+final Map<String, SoonAsk> _soon = runMap();
+
+/// Marks [chatId]'s context to be asked as soon as the chat is idle, set
+/// before what changes it is sent (an auto-compact [pick], /compact, a
+/// model switch: [stale]), so no answer from before it is taken for after.
+void askSoon(String chatId, {String pick = '', bool stale = false}) =>
+    _soon[chatId] = (at: clock(), pick: pick, stale: stale, sent: false);
+
+/// [chatId]'s pick is with the daemon: the next answer is after it.
+void sentSoon(String chatId) {
+  if (_soon[chatId] case final s?) {
+    _soon[chatId] = (at: s.at, pick: s.pick, stale: s.stale, sent: true);
+  }
+}
+
+/// Marks [chatId] to be asked as soon as it's idle when [prompt] is a
+/// command that changes what its context holds or where it compacts
+/// (`/compact`, `/autocompact`), typed rather than pressed on the card.
+void askSoonAfter(String chatId, String prompt) {
+  final first = prompt.trimLeft().split(RegExp(r'\s')).first;
+  if (first == '/compact' || first == '/autocompact') askSoon(chatId);
+}
+
+/// Drops [chatId]'s [askSoon] mark (its send failed).
+void dropSoon(String chatId) => _soon.remove(chatId);
+
+/// [chatId]'s [askSoon] mark, while it holds ([soonFor]); null without one.
+SoonAsk? askingSoon(String chatId) => switch (_soon[chatId]) {
+  final s? when clock().difference(s.at) < soonFor => s,
+  _ => null,
+};
 
 /// The chats whose context is remembered.
 Iterable<String> get rememberedContexts => _known.keys;
@@ -106,6 +154,7 @@ Iterable<String> get rememberedContexts => _known.keys;
 /// Forgets [chatId]'s context (the chat is gone).
 void forgetContext(String chatId) {
   _asked.remove(chatId);
+  _soon.remove(chatId);
   if (_known.remove(chatId) != null) _write();
 }
 

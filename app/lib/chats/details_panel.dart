@@ -5,6 +5,7 @@ import 'package:nushi/changes/changes_span.dart';
 import 'package:nushi/changes/chat_changes.dart';
 import 'package:nushi/changes/commits_elsewhere.dart';
 import 'package:nushi/chats/artifacts_widget.dart';
+import 'package:nushi/chats/auto_compact.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart';
 import 'package:nushi/chats/context_report.dart';
@@ -251,6 +252,16 @@ class _ChatDetailsState extends State<_ChatDetails> {
   Timer? _timer;
   bool _asking = false;
   bool _couldAsk = false; // the last time the chat changed
+
+  /// The chat's model option, as last seen: a switch asks again at once.
+  String? _model;
+
+  /// Ends what an [askSoon] mark shows once it no longer holds.
+  Timer? _soonEnds;
+
+  /// The last ask failed: with no answer in this run, the auto-compact
+  /// row goes rather than keep its skeleton.
+  bool _askFailed = false;
   late ChatPull _pull;
 
   /// Whether the agent can be asked what fills its context: the daemon
@@ -272,21 +283,86 @@ class _ChatDetailsState extends State<_ChatDetails> {
   /// Whether Compact works now: it's offered and the chat is idle.
   bool get _canCompact => _compactable && !chat.busy;
 
-  /// Has the agent compact its context, as `/compact` typed would.
-  Future<void> _compact() =>
-      daemon.sendPrompt(SendPromptRequest(chatId: chat.id, text: '/compact'));
+  /// Has the agent compact its context, as `/compact` typed would; the
+  /// card asks again once it's done.
+  Future<void> _compact() => _send('/compact');
+
+  /// Whether the auto-compact row shows: the agent lists Claude's
+  /// `autocompact` command, the daemon reads its window (API 174), it can
+  /// be asked, and no answer in this run went without the window (an
+  /// older claude). Never for the assistant's chat or an archived one.
+  bool get _autoCompactable =>
+      _compactable &&
+      daemon.daemonApi >= autoCompactApi &&
+      chat.canAskContext &&
+      chat.commands.any((c) => c.name == 'autocompact') &&
+      (contextAskedAt(chat.id) == null
+          ? !_askFailed
+          : _context?.hasAutoCompact() ?? false);
+
+  /// Sets the auto-compact window to [arg] ("300k", "auto"), as
+  /// `/autocompact 300k` typed would; the card asks again once it's done.
+  Future<void> _setAutoCompact(String arg) =>
+      _send('/autocompact $arg', pick: arg);
+
+  /// Sends [command] as a prompt, marked first to be asked again as soon
+  /// as the chat is idle ([askSoon]); a send that fails drops the mark.
+  Future<void> _send(String command, {String pick = ''}) async {
+    setState(() => askSoon(chat.id, pick: pick));
+    _soonEnding();
+    try {
+      await daemon.sendPrompt(
+        SendPromptRequest(chatId: chat.id, text: command),
+      );
+      sentSoon(chat.id);
+    } on Object {
+      if (mounted) setState(() => dropSoon(chat.id));
+      rethrow;
+    }
+  }
+
+  /// Shows the card as it stands once the chat's [askSoon] mark lapses.
+  void _soonEnding() {
+    _soonEnds?.cancel();
+    _soonEnds = Timer(soonFor, () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// After a pick's answer: a toast when Claude kept another window than
+  /// [pick] (a project's settings or the model's limit hold it), in its
+  /// reply's own words when the transcript has it.
+  void _checkPick(String pick, GetContextUsageResponse r) {
+    if (!r.hasAutoCompact() || !mounted || pickKept(pick, r.autoCompact)) {
+      return;
+    }
+    showToast(
+      Toasts.maybeOf(context),
+      pickReply(chat.items, pick) ??
+          'Claude kept ${autoCompactLabel(r.autoCompact)}: its reply in the '
+              'chat says why',
+      icon: Icons.info_outline,
+    );
+  }
 
   /// Asks the agent, unseen, what fills its context.
   Future<void> _askContext() async {
     if (mounted) setState(() => _asking = true);
+    final soon = askingSoon(chat.id);
     try {
       final r = await daemon.client.getContextUsage(
         GetContextUsageRequest(chatId: chat.id),
       );
       askedContext(chat.id, r);
+      _askFailed = false;
       if (mounted) setState(() => _context = r);
+      if (soon case (pick: final p, sent: true, stale: _, at: _)
+          when p.isNotEmpty) {
+        _checkPick(p, r);
+      }
     } on Object {
       // The widget keeps what it had; it asks again after the next turn.
+      _askFailed = true;
     } finally {
       if (mounted) setState(() => _asking = false);
     }
@@ -302,7 +378,9 @@ class _ChatDetailsState extends State<_ChatDetails> {
     if (!ready()) return;
     final last = contextAskedAt(chat.id);
     var wait = const Duration(seconds: 1);
-    if (last != null) {
+    if (askingSoon(chat.id) != null) {
+      wait = Duration.zero; // what it holds just changed
+    } else if (last != null) {
       final next = last.add(const Duration(minutes: 1)).difference(clock());
       if (next > wait) wait = next;
     }
@@ -314,7 +392,16 @@ class _ChatDetailsState extends State<_ChatDetails> {
   /// The chat became askable (idle, awake, its commands listed): ask.
   void _onChat() {
     final can = _canAsk;
-    if (can && !_couldAsk) _schedule();
+    // The window is the model's: a switch asks again at once.
+    final model = chat.option('model')?.current;
+    if (model != _model && _model != null && _autoCompactable) {
+      askSoon(chat.id, stale: true);
+      _soonEnding();
+      _schedule();
+    } else if (can && !_couldAsk) {
+      _schedule();
+    }
+    _model = model;
     _couldAsk = can;
   }
 
@@ -322,6 +409,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
   void initState() {
     super.initState();
     _couldAsk = _canAsk;
+    _model = chat.option('model')?.current;
     chat.addListener(_onChat);
     _changes
       ..follow()
@@ -333,6 +421,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
   @override
   void dispose() {
     _timer?.cancel();
+    _soonEnds?.cancel();
     chat.removeListener(_onChat);
     _changes
       ..unfollow()
@@ -391,6 +480,27 @@ class _ChatDetailsState extends State<_ChatDetails> {
       },
     ),
   );
+
+  /// The Context card's auto-compact row (auto_compact.dart): the window
+  /// as this run's answer said it, else its shape while it's asked.
+  Widget _autoCompactRow() {
+    final soon = askingSoon(chat.id);
+    final asked = contextAskedAt(chat.id) != null;
+    return AutoCompactRow(
+      auto: asked && (_context?.hasAutoCompact() ?? false)
+          ? _context!.autoCompact
+          : null,
+      busy: chat.busy,
+      waiting: chat.asleep
+          ? 'Once the chat is awake'
+          : chat.busy
+          ? 'After this turn'
+          : null,
+      stale: soon?.stale ?? false,
+      picking: soon != null && soon.pick.isNotEmpty,
+      onPick: _setAutoCompact,
+    );
+  }
 
   Widget _panel(ChatState? side) {
     final theme = NushiTheme.of(context);
@@ -487,6 +597,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
                       final c? when c.hasAutoCompact() => c.autoCompact,
                       _ => null,
                     },
+                    autoCompactRow: _autoCompactable ? _autoCompactRow() : null,
                   ),
                 ),
               // An answer the daemon couldn't read kinds from: as the agent

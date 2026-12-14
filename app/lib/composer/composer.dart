@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/context_cache.dart' show askSoonAfter;
 import 'package:nushi/chats/rewind_picker.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/command_mode.dart';
@@ -418,6 +419,8 @@ class _ComposerState extends State<Composer> {
           )
         : null;
     if (shown == null) chat.outbox.hold(m.images);
+    // The Context card asks again once it's done.
+    if (m.toSubagent == null) askSoonAfter(chat.id, message);
     try {
       final r = await widget.daemon.sendPrompt(
         SendPromptRequest(

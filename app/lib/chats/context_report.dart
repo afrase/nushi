@@ -73,6 +73,7 @@ class ContextReport extends StatelessWidget {
     this.compactable = false,
     this.onCompact,
     this.autoCompact,
+    this.autoCompactRow,
   });
 
   final Usage usage;
@@ -81,6 +82,10 @@ class ContextReport extends StatelessWidget {
 
   /// When the agent compacts on its own, as it said; null when it didn't.
   final AutoCompact? autoCompact;
+
+  /// The row that sets it, under the bar as Claude Code's widget has it;
+  /// null for none.
+  final Widget? autoCompactRow;
 
   /// Whether the agent has a compact command, so Compact shows.
   final bool compactable;
@@ -144,6 +149,11 @@ class ContextReport extends StatelessWidget {
           // Without the kinds, the bar is the share used.
           fill: rows.isEmpty ? fill : null,
         ),
+        if (autoCompactRow case final r?) ...[
+          const SizedBox(height: 10),
+          r,
+          if (rows.isNotEmpty) const SizedBox(height: 4),
+        ],
         if (rows.isNotEmpty) const SizedBox(height: 8),
         for (final c in rows) _row(theme, c),
         if (later.isNotEmpty) const SizedBox(height: 8),
