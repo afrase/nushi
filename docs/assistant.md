@@ -132,7 +132,7 @@ The assistant writes documents for you in its home's `notes/` folder: Markdown f
 - **Notes** on Today lists the newest six, newest change first: each with a mark for its kind (Markdown, a page, another file), its title (a Markdown file's first heading, a page's `<title>`, else the file's name) and when it changed. **All N in Files** shows `notes/` in the Files pane's tree when there are more.
 - **A click** opens the note in the Files pane beside the chat, kept current as it changes: Markdown rendered, an HTML page in the preview's web view, anything else as the Files pane shows it.
 - **What counts**: every regular file under `notes/`, at any depth. Dot files, links and the rest of the home (memory, the journal, `chat/`, schedules, Nushi's own files) are not notes.
-- **When it changes**: the list is read again as each of the assistant's turns ends and as `notes/` changes on disk.
+- **When it changes**: the list is read again as each of the assistant's turns ends, as `notes/` is made or removed, and as a file directly in it changes; a change in a folder below `notes/` shows at the next turn's end.
 - With none yet, Notes says they show there; a failed listing says why in its place.
 - The git store keeps every version of them, so a bad edit can be put back.
 - The phone has no Notes.

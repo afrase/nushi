@@ -79,14 +79,16 @@ final class NotesList {
 }
 
 /// Today's notes, kept current while Today's column shows: listed as it
-/// opens, again as the assistant's turn ends (what it wrote), and as
-/// `notes/` changes in the Files pane's watch of it (what anyone wrote),
-/// one listing at a time. [list] is null until the first answer; a
-/// failure is [error], the last list kept.
+/// opens, again as the assistant's turn ends (what it wrote), and as the
+/// Files pane's watches see `notes/` change (what anyone wrote): the
+/// home's own listing, for `notes/` made, removed or given a file, and
+/// `notes/`'s, for a note's change. One listing at a time. [list] is null
+/// until the first answer; a failure is [error], the last list kept.
 class NotesWatch extends ChangeNotifier {
   new(this.daemon, this.chat) {
     _busy = chat.busy;
     chat.addListener(_chatChanged);
+    _home = FolderWatch(daemon, chat.id, '')..addListener(_homeChanged);
     _fetch();
   }
 
@@ -105,8 +107,16 @@ class NotesWatch extends ChangeNotifier {
   bool _again = false;
   bool _disposed = false;
 
-  /// The Files pane's watch of `notes/`, made once the folder has notes
-  /// (a watch of a missing folder is refused, and stays so).
+  /// The watch of the home's own folder, for `notes/`'s entry in it.
+  late final FolderWatch _home;
+
+  /// What [_home] last said of `notes/` (its kind and time, "" for none);
+  /// null before its first answer, which lists nothing again.
+  String? _homeSeen;
+
+  /// The watch of `notes/`, made while the home lists it as a folder and
+  /// made again when it comes back (a watch of a missing folder is
+  /// refused, and stays so).
   FolderWatch? _folder;
 
   /// What [_folder] last listed: names and times, so only a change lists
@@ -119,6 +129,26 @@ class NotesWatch extends ChangeNotifier {
     if (was && !_busy) _fetch();
   }
 
+  void _homeChanged() {
+    final entries = _home.entries;
+    if (entries == null) return;
+    final notes = entries.where((e) => e.name == notesFolder).firstOrNull;
+    final seen = notes == null ? '' : '${notes.kind} ${notes.modifiedMs}';
+    final was = _homeSeen;
+    if (seen == was) return;
+    _homeSeen = seen;
+    final folder = notes?.kind == 'folder';
+    if (!folder) {
+      _unwatchFolder();
+    } else if (_folder == null || was == '') {
+      // Made, or made again: a new watch, the old one refused.
+      _unwatchFolder();
+      _folder = FolderWatch(daemon, chat.id, notesFolder)
+        ..addListener(_folderChanged);
+    }
+    if (was != null) _fetch();
+  }
+
   void _folderChanged() {
     final entries = _folder?.entries;
     if (entries == null) return;
@@ -126,6 +156,7 @@ class NotesWatch extends ChangeNotifier {
       for (final e in entries) '${e.name} ${e.kind} ${e.modifiedMs}',
     ].join('\n');
     final first = _seen == null;
+    if (seen == _seen) return;
     _seen = seen;
     if (!first) _fetch();
   }
@@ -146,7 +177,6 @@ class NotesWatch extends ChangeNotifier {
       if (_disposed) return;
       error = '';
       if (now != list) list = now;
-      if (now.total > 0 && _folder == null) _watchFolder();
     } on connect.ConnectException catch (e) {
       if (_disposed) return;
       error = e.message;
@@ -161,18 +191,22 @@ class NotesWatch extends ChangeNotifier {
     }
   }
 
-  void _watchFolder() {
-    _folder = FolderWatch(daemon, chat.id, notesFolder)
-      ..addListener(_folderChanged);
+  void _unwatchFolder() {
+    _folder
+      ?..removeListener(_folderChanged)
+      ..dispose();
+    _folder = null;
+    _seen = null;
   }
 
   @override
   void dispose() {
     _disposed = true;
     chat.removeListener(_chatChanged);
-    _folder
-      ?..removeListener(_folderChanged)
+    _home
+      ..removeListener(_homeChanged)
       ..dispose();
+    _unwatchFolder();
     super.dispose();
   }
 }

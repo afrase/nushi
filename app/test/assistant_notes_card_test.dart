@@ -64,14 +64,25 @@ Finder _inCard(Finder f) => find.descendant(of: _card(), matching: f);
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(_inCard(find.text(text))).dy;
 
+/// Sends [path]'s next listing, [entries], on its watch.
+void _list(FakeDaemon fake, String path, List<FolderEntry> entries) =>
+    fake.folderWatches[path]!.add(
+      WatchChatFolderResponse(
+        folders: [FolderListing(path: path, entries: entries)],
+      ),
+    );
+
+/// Turn events sent, so each has its own seq.
+var _turns = 0;
+
 /// Says the assistant's turn started, then that it ended, as the
 /// daemon's next two events of its chat.
 Future<void> _turn(WidgetTester tester, FakeDaemon fake) async {
-  for (final (i, busy) in [true, false].indexed) {
+  for (final busy in [true, false]) {
     fake.emit(
       EventsResponse(
         chatId: assistantChatId,
-        seq: Int64(1000 + i),
+        seq: Int64(1000 + _turns++),
         status: ChatStatus(busy: busy),
       ),
     );
@@ -205,14 +216,17 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('listed again as notes/ changes, not at the watch’s first '
+  testWidgets('listed again as notes/ changes, not at a watch’s first '
       'listing', (tester) async {
     final fake = _fake();
     final d = await _open(tester, fake);
     final asked = fake.notesAsked.length;
-    // The fake's, which it closes as the test ends.
-    // ignore: close_sinks
-    final watch = fake.folderWatches[notesFolder]!;
+    // The home lists notes/: a listing, and a watch of it.
+    _list(fake, '', [FolderEntry(name: notesFolder, kind: 'folder')]);
+    await tester.pumpAndSettle();
+    expect(fake.notesAsked.length, asked + 1);
+    expect(fake.folderWatches[notesFolder], isNotNull);
+    // Its first answer, already sent, listed nothing again.
     fake.notes = [
       AssistantNote(
         path: 'notes/tulips.md',
@@ -221,20 +235,63 @@ void main() {
       ),
       ...assistantNotes(),
     ];
-    watch.add(
-      WatchChatFolderResponse(
-        folders: [
-          FolderListing(
-            path: notesFolder,
-            entries: [FolderEntry(name: 'tulips.md', kind: 'file')],
-          ),
-        ],
-      ),
-    );
+    _list(fake, notesFolder, [FolderEntry(name: 'tulips.md', kind: 'file')]);
     await tester.pumpAndSettle();
-    expect(fake.notesAsked.length, asked + 1);
+    expect(fake.notesAsked.length, asked + 2);
     expect(_inCard(find.text('Tulips')), findsOne);
     expect(_inCard(find.text('All 10 in Files')), findsOne);
+    // The same listing again lists nothing again.
+    _list(fake, notesFolder, [FolderEntry(name: 'tulips.md', kind: 'file')]);
+    await tester.pumpAndSettle();
+    expect(fake.notesAsked.length, asked + 2);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the first note made outside a turn shows', (tester) async {
+    final fake = _fake()..notes = [];
+    final d = await _open(tester, fake);
+    expect(_inCard(find.text(noNotesYet)), findsOne);
+    fake.notes = assistantNotes().take(1).toList();
+    _list(fake, '', [
+      FolderEntry(name: 'MEMORY.md', kind: 'file'),
+      FolderEntry(name: notesFolder, kind: 'folder'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(_inCard(find.text('Seed order for spring')), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('notes/ removed and made again is watched again', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake);
+    _list(fake, '', [FolderEntry(name: notesFolder, kind: 'folder')]);
+    await tester.pumpAndSettle();
+    final first = fake.folderWatches[notesFolder];
+    fake.notes = [];
+    _list(fake, '', [FolderEntry(name: 'MEMORY.md', kind: 'file')]);
+    await tester.pumpAndSettle();
+    expect(_inCard(find.text(noNotesYet)), findsOne);
+    fake.notes = assistantNotes().take(2).toList();
+    _list(fake, '', [FolderEntry(name: notesFolder, kind: 'folder')]);
+    await tester.pumpAndSettle();
+    expect(fake.folderWatches[notesFolder], isNot(same(first)));
+    expect(_inCard(find.text('1:1 with Hazel')), findsOne);
+    // A notes/ that is a link out is not watched.
+    _list(fake, '', [FolderEntry(name: notesFolder, kind: 'link')]);
+    await tester.pumpAndSettle();
+    final watches = fake.calls
+        .whereType<WatchChatFolderRequest>()
+        .where((r) => r.path == notesFolder)
+        .length;
+    _list(fake, '', [FolderEntry(name: notesFolder, kind: 'link')]);
+    await tester.pumpAndSettle();
+    expect(
+      fake.calls
+          .whereType<WatchChatFolderRequest>()
+          .where((r) => r.path == notesFolder)
+          .length,
+      watches,
+    );
     await closeView(tester, d);
   }, variant: onMac);
 
