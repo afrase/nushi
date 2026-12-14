@@ -136,16 +136,22 @@ class _NoteRow extends StatelessWidget {
         horizontal: _inset,
         vertical: 1 + PanelType.rowGap,
       ),
-      child: SizedBox(
-        height: 22,
+      // Its name wraps to two lines, then is cut: the whole is in the
+      // row's tooltip.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            Icon(noteIcon(note.path), size: 15, color: t.textMuted),
+            Padding(
+              padding: const EdgeInsets.only(top: 1.5),
+              child: Icon(noteIcon(note.path), size: 15, color: t.textMuted),
+            ),
             Expanded(
               child: Text(
                 plainName(note.name),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.ui(t.text),
               ),

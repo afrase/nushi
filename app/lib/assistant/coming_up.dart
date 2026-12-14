@@ -1,6 +1,7 @@
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/schedule_row.dart' show runNowLabel;
 import 'package:nushi/assistant/schedule_words.dart';
+import 'package:nushi/assistant/two_lines.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -62,8 +63,12 @@ PanelWidget comingUp(Daemon daemon) {
             (null, _Missed(key: ValueKey(row.file), daemon: daemon, row: row))
           else
             (
-              row.name.isEmpty ? row.file : row.name,
-              _Words(comingUpWords(row)),
+              null,
+              _Line(
+                key: ValueKey(row.file),
+                name: row.name.isEmpty ? row.file : row.name,
+                said: comingUpWords(row),
+              ),
             ),
     ],
   );
@@ -82,24 +87,36 @@ class _Folded extends StatelessWidget {
   }
 }
 
-/// A row's value in its tone's ink, its whole words in its tooltip.
-class _Words extends StatelessWidget {
-  const new(this.said);
+/// A schedule's row: its name on the left, what it says on the right in
+/// its tone's ink, each wrapping to two lines, then cut with the whole in
+/// a tooltip; the words take at most a little over half the row.
+class _Line extends StatelessWidget {
+  const new({required this.name, required this.said, super.key});
 
+  final String name;
   final ScheduleSaid said;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
-    return tooltip(
-      context,
-      said.words,
-      Text(
-        said.words,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.right,
-        style: theme.ui(said.tone.ink(theme.t)),
+    final t = theme.t;
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TwoLines(name, style: theme.ui(t.textSecondary)),
+          ),
+          const SizedBox(width: 12),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
+            child: TwoLines(
+              said.words,
+              align: TextAlign.right,
+              style: theme.ui(said.tone.ink(t)),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -124,10 +141,8 @@ class _Missed extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
+              child: TwoLines(
                 row.name.isEmpty ? row.file : row.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: theme.ui(t.textSecondary),
               ),
             ),

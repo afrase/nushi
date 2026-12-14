@@ -351,8 +351,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a long title ends in an ellipsis on one line, folded the '
-      'card shows the count', (tester) async {
+  testWidgets('a long title wraps to two lines, then an ellipsis; folded '
+      'the card shows the count', (tester) async {
     final fake = _fake()
       ..notes = [
         AssistantNote(
@@ -363,7 +363,7 @@ void main() {
       ];
     final d = await _open(tester, fake);
     final title = tester.widget<Text>(_inCard(find.textContaining('Bakery')));
-    expect(title.maxLines, 1);
+    expect(title.maxLines, 2);
     expect(title.overflow, TextOverflow.ellipsis);
     expect(tester.takeException(), isNull);
     await tester.tap(_inColumn(find.text('Notes')));

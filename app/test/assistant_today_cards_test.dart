@@ -88,6 +88,37 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Coming up: a long name wraps to two lines at the column’s '
+      'least, then is cut with the whole in a tooltip', (tester) async {
+    paneWidths.value = {todayColumn.name: todayColumn.min};
+    const long =
+        'Water the raised beds, the herb boxes by the shop door and the '
+        'new apple trees along the back fence';
+    final fake = _fake();
+    final rain = fake.schedules.indexWhere((s) => s.file == 'rain-check.md');
+    fake.schedules[rain] = fake.schedules[rain].deepCopy()..name = long;
+    final d = await _open(tester, fake: fake);
+    final name = _inColumn(find.text(long));
+    final text = tester.widget<Text>(name);
+    expect(text.maxLines, 2);
+    expect(text.overflow, TextOverflow.ellipsis);
+    // Two lines high, and the whole in its tooltip, as it's cut.
+    final line = tester.getSize(_inColumn(find.text('Shed key'))).height;
+    expect(tester.getSize(name).height, closeTo(line * 2, 1));
+    expect(find.ancestor(of: name, matching: find.byTooltip(long)), findsOne);
+    // A short one has no tooltip of its own.
+    expect(
+      find.ancestor(
+        of: _inColumn(find.text('Shed key')),
+        matching: find.byTooltip('Shed key'),
+      ),
+      findsNothing,
+    );
+    expect(_inColumn(find.text('Today 13:00')), findsOne);
+    expect(tester.takeException(), isNull);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Coming up’s Run now runs the missed one', (tester) async {
     final fake = _fake();
     final d = await _open(tester, fake: fake);
