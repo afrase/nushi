@@ -87,6 +87,9 @@ func TestTheFirstMessagesTagOutlivesARestart(t *testing.T) {
 	_, err := svc.OpenFocus(t.Context(), c.id, sendRosa, sendRosaText)
 	testcheck.NoErr(t, err)
 	svc.Close()
+	agent.mu.Lock()
+	agent.history = nil // the fake replays one history for every session: the focus chat's has nothing yet
+	agent.mu.Unlock()
 	again := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}}, Options{Sessions: sessions})
 	t.Cleanup(again.Close)
 	id, _, err := again.SideNow(t.Context(), c.id)
