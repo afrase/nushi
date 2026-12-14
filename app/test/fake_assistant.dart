@@ -10,9 +10,9 @@ import 'fixture_now.dart';
 /// The assistant's chat's id in [FakeAssistant].
 const assistantChatId = 'assistant';
 
-/// The assistant's home in [FakeAssistant] (`<data>/assistant/home`,
-/// an invented data folder).
-const assistantHome = '/Users/me/Nushi/assistant/home';
+/// The assistant's home in [FakeAssistant] (`~/.nushi/assistant`, in an
+/// invented home folder).
+const assistantHome = '/Users/me/.nushi/assistant';
 
 /// The assistant's side of [FakeDaemon] (ADR 0168): what GetAssistant,
 /// SetAssistant, ListSchedules, SetScheduleOn and RunScheduleNow answer,

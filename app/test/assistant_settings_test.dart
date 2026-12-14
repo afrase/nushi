@@ -297,7 +297,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('assistant/home'), findsOneWidget);
+    expect(find.textContaining('.nushi/assistant'), findsOneWidget);
     expect(find.byKey(_turnOnOpen), findsNothing);
     await tester.tap(find.byKey(const ValueKey('assistant-open-home')));
     await tester.pumpAndSettle();
