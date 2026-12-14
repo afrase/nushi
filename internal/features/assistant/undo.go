@@ -267,7 +267,7 @@ func (s *Service) placeLocked(name string, data []byte, remove bool) error {
 	if !remove {
 		return s.writeHomeLocked(name, data)
 	}
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return err
 	}

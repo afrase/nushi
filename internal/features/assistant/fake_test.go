@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -32,6 +33,31 @@ type fakeChats struct {
 	rollFn   func(chatID string) error
 	// kept is an assistant's chat the chats hold already, on keptAgent.
 	kept, keptAgent string
+	// folder is the chat's record's folder (set at Start), session its
+	// agent session, and earlier the sessions Rehome kept.
+	folder, session string
+	earlier         []model.AgentSession
+	rehomed         []string
+}
+
+func (f *fakeChats) Session(string) (model.ChatRecord, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return model.ChatRecord{Assistant: true, Folder: f.folder, SessionID: f.session, Earlier: slices.Clone(f.earlier)}, nil
+}
+
+func (f *fakeChats) Rehome(_, folder string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if filepath.Clean(f.folder) == filepath.Clean(folder) {
+		return nil
+	}
+	if f.session != "" {
+		f.earlier = append(f.earlier, model.AgentSession{ID: f.session, Folder: f.folder})
+	}
+	f.folder, f.session = folder, ""
+	f.rehomed = append(f.rehomed, folder)
+	return nil
 }
 
 func (f *fakeChats) AssistantChat() (string, string, bool) {
@@ -50,6 +76,7 @@ func (f *fakeChats) Start(_ context.Context, agent, folder string) (string, erro
 		return "", f.startErr
 	}
 	f.started = append(f.started, agent+" "+folder)
+	f.folder = folder
 	return f.nextID, nil
 }
 
@@ -66,7 +93,7 @@ func (f *fakeChats) Transcript(_, before string, want, yield func(model.Item) bo
 			break
 		}
 	}
-	return model.ChatRecord{Assistant: true}, nil
+	return model.ChatRecord{Assistant: true, Folder: f.folder, SessionID: f.session, Earlier: slices.Clone(f.earlier)}, nil
 }
 
 func (f *fakeChats) Roll(_ context.Context, chatID string) error {
@@ -108,6 +135,7 @@ func (f *fakeChats) AddNotice(_, kind, text string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.notices = append(f.notices, kind+" "+text)
+	f.items = append(f.items, model.Item{ID: "notice-" + strconv.Itoa(len(f.items)), Kind: model.Notice, Status: kind, Text: text})
 	return nil
 }
 

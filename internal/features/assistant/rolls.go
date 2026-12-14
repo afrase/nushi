@@ -109,7 +109,7 @@ func (s *Service) RollFirst(chatID string, asleep bool) bool {
 // are Check's, which the daemon calls first in each tick.
 func (s *Service) Tick(ctx context.Context, now time.Time) {
 	st := s.current()
-	if !st.On {
+	if !st.On || s.held() {
 		return
 	}
 	w := s.watch.Load()
@@ -144,6 +144,9 @@ func (s *Service) prepareRoll(ctx context.Context, chatID string) (restore func(
 	st := s.current()
 	if chatID != st.Chat {
 		return nil, 0, fmt.Errorf("%s is not the assistant's chat", chatID)
+	}
+	if _, err := s.homeFor(); err != nil {
+		return nil, 0, err
 	}
 	if st.On {
 		s.checkHome(ctx) // a home gone is put back before anything is written to it

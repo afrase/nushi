@@ -224,7 +224,7 @@ func (s *Service) newHomeLocked(ctx context.Context) (notice string, fresh bool,
 // over. On the worker, so no other write to chat/ runs meanwhile.
 func (s *Service) rewriteChat(chat string) {
 	s.homeMu.Lock()
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err == nil {
 		if err = root.RemoveAll(chatDir); err == nil {
 			err = root.MkdirAll(chatDir, 0o700)

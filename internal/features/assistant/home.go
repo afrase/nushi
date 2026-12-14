@@ -99,17 +99,52 @@ func (s *Service) soulHash() string {
 // path is name in the assistant's folder.
 func (s *Service) path(name string) string { return filepath.Join(s.dir, name) }
 
-// homePath is the home folder.
-func (s *Service) homePath() string { return s.path(homeDir) }
+// homePath is the home folder in effect, for what names it (State) or
+// looks at it alone; what reads or writes there goes through homeFor.
+func (s *Service) homePath() string { return s.home.Load().path }
+
+// homeIn is the home in effect: its folder, and why it is held ("" when
+// it isn't): a move partway through, or a home a data folder of its own
+// can't keep (MoveHome).
+type homeIn struct{ path, held string }
+
+// errHeld is a step refused because the home is held.
+var errHeld = errors.New("the assistant's home is held")
+
+// homeFor is the home's folder for a read or a write: an errHeld while
+// it is held, so nothing reaches a home partway through its move.
+func (s *Service) homeFor() (string, error) {
+	h := s.home.Load()
+	if h.held != "" {
+		return "", fmt.Errorf("%w: %s", errHeld, h.held)
+	}
+	return h.path, nil
+}
+
+// openHome opens the home's folder as a root (homeFor).
+func (s *Service) openHome() (*os.Root, error) {
+	home, err := s.homeFor()
+	if err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(home)
+}
 
 // writeStarters makes the home and writes each starter file that is
 // missing, SOUL.md with about; a file there already is left as it is.
 // Under the home lock.
 func (s *Service) writeStartersLocked(about string) error {
-	if err := os.MkdirAll(s.homePath(), 0o700); err != nil {
+	home, err := s.homeFor()
+	if err != nil {
+		return err
+	}
+	if err := s.claimLocked(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(home, 0o700); err != nil {
 		return fmt.Errorf("making the assistant's home: %w", err)
 	}
-	root, err := os.OpenRoot(s.homePath())
+	root, err := os.OpenRoot(home)
 	if err != nil {
 		return fmt.Errorf("opening the assistant's home: %w", err)
 	}
@@ -140,7 +175,7 @@ func (s *Service) writeStartersLocked(about string) error {
 // no error for a missing file. A link that leads out of the home is
 // refused.
 func (s *Service) readHome(name string) ([]byte, error) {
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +189,7 @@ func (s *Service) readHome(name string) ([]byte, error) {
 
 // writeHome writes the home's file name whole. Under the home lock.
 func (s *Service) writeHomeLocked(name string, data []byte) error {
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return err
 	}
@@ -173,7 +208,14 @@ func (s *Service) historyLocked(ctx context.Context) (History, error) {
 	if s.history != nil {
 		return s.history, nil
 	}
-	h, err := s.git.Open(ctx, s.path(storeDir), s.homePath(), excluded)
+	home, err := s.homeFor()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.claimLocked(); err != nil { // the store's Open makes the home when it is gone
+		return nil, err
+	}
+	h, err := s.git.Open(ctx, s.path(storeDir), home, excluded)
 	if err != nil {
 		return nil, fmt.Errorf("opening the assistant's history: %w", err)
 	}
@@ -207,7 +249,11 @@ func (g guarded) Commit(ctx context.Context, msg string) (string, bool, error) {
 	}
 	slog.Warn("the assistant's history was gone; a new one starts", "err", err)
 	g.s.history = nil
-	h, oerr := g.s.git.Open(ctx, g.s.path(storeDir), g.s.homePath(), excluded)
+	home, oerr := g.s.homeFor()
+	if oerr != nil {
+		return "", false, errors.Join(err, oerr)
+	}
+	h, oerr := g.s.git.Open(ctx, g.s.path(storeDir), home, excluded)
 	if oerr != nil {
 		return "", false, errors.Join(err, oerr)
 	}
@@ -232,8 +278,12 @@ func (s *Service) wholeLocked() error {
 // starterMissing is a kept starter missing from the home, the home
 // itself gone included; "" when each is there.
 func (s *Service) starterMissing() string {
+	home, err := s.homeFor()
+	if err != nil {
+		return "" // held: nothing is put back
+	}
 	for _, name := range keptStarters {
-		if _, err := os.Lstat(filepath.Join(s.homePath(), name)); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Lstat(filepath.Join(home, name)); errors.Is(err, fs.ErrNotExist) {
 			return name
 		}
 	}
@@ -254,17 +304,18 @@ func (s *Service) commitLocked(ctx context.Context, msg string) error {
 // The home as the scheduler (internal/features/schedule) reads and
 // writes it.
 
-// Active is the assistant's chat, and whether the assistant is on.
+// Active is the assistant's chat, and whether the assistant is on: not
+// while its home is held, so no schedule runs then.
 func (s *Service) Active() (chatID string, ok bool) {
 	st := s.current()
-	return st.Chat, st.On
+	return st.Chat, st.On && !s.held()
 }
 
 // Schedules are the files of the home's schedules/ folder by name (only
 // .md files, and only regular ones; a file too large to be one is left
 // out).
 func (s *Service) Schedules() (map[string][]byte, error) {
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +373,7 @@ func (s *Service) Remove(file string) error {
 	}
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return err
 	}

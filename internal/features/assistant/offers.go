@@ -101,7 +101,11 @@ func (s *Service) checkOffers() {
 // A missing file is on (the next starter write makes it); ok is false
 // when the home itself is gone.
 func (s *Service) readOptions() (on bool, problem string, ok bool) {
-	if _, err := os.Lstat(s.homePath()); errors.Is(err, fs.ErrNotExist) {
+	home, err := s.homeFor()
+	if err != nil {
+		return false, "", false // held: as if gone
+	}
+	if _, err := os.Lstat(home); errors.Is(err, fs.ErrNotExist) {
 		return false, "", false
 	}
 	data, err := s.readHome(optionsFile)

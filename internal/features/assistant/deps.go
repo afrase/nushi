@@ -29,6 +29,9 @@ type Chats interface {
 	Show(on bool)
 	// RunHidden runs text in a hidden session in the chat's folder.
 	RunHidden(ctx context.Context, chatID, text string, updated func()) (string, error)
+	// Rehome moves the assistant's chat to folder, its home's place now,
+	// with no session: the next prompt opens a fresh one there.
+	Rehome(chatID, folder string) error
 	// AddNotice adds a notice item of kind (a model.Notice* status) with
 	// text after the chat's last item.
 	AddNotice(chatID, kind, text string) error
@@ -84,9 +87,16 @@ type Slots interface {
 
 // Deps are what the service is built on.
 type Deps struct {
-	// Dir is the assistant's folder, <data>/assistant: nothing is
-	// written there before the first Turn on.
+	// Dir is the assistant's folder, <data>/assistant, which holds its
+	// state and its git store: nothing is written there before the
+	// first Turn on.
 	Dir string
+	// Home is where the home should be (HomeFolder); "" is
+	// <Dir>/home. MoveHome moves one from <Dir>/home to it.
+	Home string
+	// OwnFolder makes ~/.nushi the user's alone where mode bits can't
+	// (Windows' access list); nil elsewhere.
+	OwnFolder func(dir string) error
 	// DataPath is the data folder, kept in the state.
 	DataPath string
 	Chats    Chats

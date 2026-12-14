@@ -11,7 +11,6 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path"
 	"strings"
 	"time"
@@ -278,7 +277,7 @@ func (s *Service) dreamDays(today bool) ([]dreamDay, error) {
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return nil, err
 	}
@@ -365,7 +364,7 @@ func (s *Service) dreamRules() (string, error) {
 // lineAt is the line of the home's file name that byte off falls on,
 // counting from 1.
 func (s *Service) lineAt(name string, off int64) (int, error) {
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return 0, err
 	}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -263,7 +262,7 @@ var dayName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\.md$`)
 // listed through the home's root, so a folder that is a link out of the
 // home is refused as its files' reads are.
 func (s *Service) dayFiles(dir string) ([]string, error) {
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return nil, err
 	}

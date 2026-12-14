@@ -223,7 +223,7 @@ func (s *Service) appendDaysLocked(items []model.Item, ended time.Time) error {
 // appendHomeLocked appends text to the home's file name, made when
 // missing. Under the home lock.
 func (s *Service) appendHomeLocked(name, text string) error {
-	root, err := os.OpenRoot(s.homePath())
+	root, err := s.openHome()
 	if err != nil {
 		return err
 	}

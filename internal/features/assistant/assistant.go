@@ -34,12 +34,24 @@ import (
 // Service is the assistant.
 type Service struct {
 	dir, dataPath string
-	chats         Chats
-	switcher      Switcher
-	git           Git
-	publish       func(model.Event)
-	now           func() time.Time
-	zone          func() *time.Location
+	// home is the home in effect (homeFor), which MoveHome sets before
+	// anything of the assistant runs; target is where it should be
+	// (Deps.Home), and nushi the ~/.nushi that holds target ("" when the
+	// home stays in the data folder).
+	home          atomic.Pointer[homeIn]
+	target, nushi string
+	ownFolder     func(string) error
+	// hooks are the move's seams, the tests' (move.go).
+	hooks moveHooks
+	// unclaim lets go of ~/.nushi's lock once claimLocked took it (under
+	// homeMu).
+	unclaim  func()
+	chats    Chats
+	switcher Switcher
+	git      Git
+	publish  func(model.Event)
+	now      func() time.Time
+	zone     func() *time.Location
 
 	setMu  sync.Mutex // one Turn on or off at a time
 	homeMu sync.Mutex // the home lock: its files and the git store
@@ -109,7 +121,15 @@ var closedIdle = func() chan struct{} {
 
 // New reads the assistant's state from d.Dir. It writes nothing.
 func New(d Deps) (*Service, error) {
-	s := &Service{dir: d.Dir, dataPath: d.DataPath, chats: d.Chats, switcher: d.Switcher, git: d.Git, publish: d.Publish, now: d.Now, zone: d.Zone}
+	s := &Service{dir: d.Dir, dataPath: d.DataPath, chats: d.Chats, switcher: d.Switcher, git: d.Git, publish: d.Publish, now: d.Now, zone: d.Zone,
+		target: d.Home, ownFolder: d.OwnFolder}
+	if s.target == "" {
+		s.target = s.path(homeDir)
+	}
+	if s.target != s.path(homeDir) {
+		s.nushi = filepath.Dir(s.target)
+	}
+	s.home.Store(&homeIn{path: s.target})
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -146,7 +166,12 @@ var onStart []func(ctx context.Context, s *Service)
 // left out (a turn a crash cut short, or whose end came after it stopped
 // listening), then runs onStart's steps.
 func (s *Service) Start(ctx context.Context) {
-	if st := s.current(); st.On {
+	st := s.current()
+	if s.held() {
+		s.chats.Show(st.On) // its chat says why it is paused
+		return
+	}
+	if st.On {
 		s.chats.Show(true)
 		s.work.add(func() { s.catchUp(st.Chat, "", "", s.now()) })
 	}
@@ -174,7 +199,7 @@ func (s *Service) homeChecks(ctx context.Context) {
 // calls it first in each tick, before the scheduler's step, and each
 // turn's end runs them too.
 func (s *Service) Check(ctx context.Context) {
-	if !s.current().On {
+	if !s.current().On || s.held() {
 		return
 	}
 	s.homeChecks(ctx)
@@ -186,6 +211,9 @@ func (s *Service) State() model.Assistant {
 	defer s.mu.Unlock()
 	a := model.Assistant{On: s.st.On, ChatID: s.st.Chat, Agent: s.st.Agent, Problem: s.problem,
 		OffersOff: !offersOn(s.st), OffersProblem: s.offersProblem}
+	if held := s.home.Load().held; held != "" {
+		a.Problem = held
+	}
 	if s.st.On || s.st.Chat != "" {
 		a.Home = s.homePath()
 	}
@@ -221,8 +249,8 @@ func (s *Service) Set(ctx context.Context, on bool, agent, about string) (model.
 // or switched to the one picked now, and shows it.
 func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	st := s.current()
-	if st.On {
-		return nil
+	if st.On || s.held() {
+		return nil // held: State's Problem says why
 	}
 	if err := s.git.Available(ctx); err != nil {
 		if ctx.Err() != nil {
@@ -396,9 +424,20 @@ func (s *Service) Follow(e model.Event) {
 	}
 }
 
-// Close runs what the turns' ends left to do, then stops. Calling it
-// again does nothing.
-func (s *Service) Close() { s.work.close() }
+// Close runs what the turns' ends left to do, then stops, and lets go of
+// ~/.nushi's lock. Calling it again does nothing.
+func (s *Service) Close() {
+	s.work.close()
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	if s.unclaim != nil {
+		s.unclaim()
+		s.unclaim = nil
+	}
+}
+
+// held says the home is held (homeIn): nothing of the assistant runs.
+func (s *Service) held() bool { return s.home.Load().held != "" }
 
 // saw keeps what a status of the chat says: busy, asleep, a side chat
 // open.

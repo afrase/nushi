@@ -10,7 +10,7 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 
 Nushi keeps the assistant's home in a git store of its own, outside the home, so each change to its memory can be looked at and undone. The store's git runs with none of your git setup, so nothing of yours runs or signs there.
 
-- **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree `<data>/assistant/home`: `init` when the store opens, then `add --all`, `diff --cached --quiet`, `commit` and `rev-parse` for each commit.
+- **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree the home, `~/.nushi/assistant` (`<data>/assistant/home` with `NUSHI_DATA`): `init` when the store opens, which names the work tree in the store's config, then `add --all`, `diff --cached --quiet`, `commit` and `rev-parse` for each commit.
 - **Runs:** reads of the store for the assistant's memory pages, Undo, Restore and the missing-home check, with the same settings, in the store's folder so they work while the home is gone: `rev-list` (the last commit and a file's commits), `ls-tree` and `cat-file blob` (a file as it was), `diff --numstat` and `diff -U0` with `--no-ext-diff --no-textconv --no-renames` (what changed between two commits), `grep -I -c` (how many lines the files hold). Revisions come after `--end-of-options` and paths as `:(literal)` pathspecs, so neither is read as an option or a pattern.
 - **Runs:** `merge-file -p` on three versions of one file, written to the call's throwaway home and removed with it.
 - **Runs:** `ls-files` and `ls-files --deleted`, to count the home's tracked files and those gone from it.
@@ -99,7 +99,7 @@ Nushi's copy of the assistant's chat's transcript (ADR 0047) is written whatever
 
 A schedule is a file in the home's `schedules/` folder, which the agent writes when asked. At each of its slots Nushi sends the file's text into the assistant's chat with nobody pressing anything, so whatever wrote the file decides what the agent is asked to do, in the chat's own mode.
 
-- **Reads:** `<data>/assistant/home/schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
+- **Reads:** the home's `schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
 - **Writes:** `<data>/assistant/slots.json` and `runs.json`, 0600 and atomically: each schedule's slot times and a hash of its file, then the last 100 runs.
 - **Writes:** a schedule's file, whole, when its row's switch is pressed (`SetScheduleOn`): only its `on` line changes, under the home's lock.
 - **Writes:** a schedule's file, whole, when its sheet is saved (`SaveSchedule`): its name, when, on, late and task as the sheet gives them, under the home's lock, only when the when reads and only to a file already there; the save is committed "Schedules changed".
@@ -122,18 +122,36 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 
 ### The assistant's home
 
-Turning the assistant on makes a folder Nushi keeps for it, which its chat works in, and starts its chat there. The home holds what the user and the agent write about the user in plain text, readable by anything that runs as the user.
+Turning the assistant on makes a folder Nushi keeps for it, which its chat works in, and starts its chat there: `~/.nushi/assistant` (on Windows `%USERPROFILE%\.nushi\assistant`), or `<data>/assistant/home` for a daemon whose data folder `NUSHI_DATA` names. The home holds what the user and the agent write about the user in plain text, readable by anything that runs as the user.
 
 - **Writes:** nothing under `<data>/assistant/` until the first Turn on; then `assistant.json` (on, the chat, its agent, the data folder's path, a pending roll and why, `SOUL.md`'s hash, the dream's progress), atomically, read by the daemon only.
-- **Writes:** at Turn on, the home `<data>/assistant/home` and each of its starter files that is missing, never one that is there: `SOUL.md` (the sheet's About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `options.json` (the Offers switch, below), `CLAUDE.md` (one line, `@AGENTS.md`), `.claude/settings.json` (`{"autoMemoryEnabled": false}`, so Claude keeps no memory of its own for the home), and the empty `memory/`, `journal/` and `chat/`. These are the home's own files: nothing goes into any agent's own config.
+- **Writes:** at Turn on, `~/.nushi` when it is missing (0700; on Windows with the data folder's access list, the user and SYSTEM only) and its lock file `assistant.lock`, held while the daemon runs; then the home and each of its starter files that is missing, never one that is there: `SOUL.md` (the sheet's About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `options.json` (the Offers switch, below), `CLAUDE.md` (one line, `@AGENTS.md`), `.claude/settings.json` (`{"autoMemoryEnabled": false}`, so Claude keeps no memory of its own for the home), and the empty `memory/`, `journal/` and `chat/`. These are the home's own files: nothing goes into any agent's own config.
 - **Writes:** a home removed while the assistant is on (checked each minute, at each turn's end and before a roll), or found removed at Turn on, back from the store's newest commit that holds `SOUL.md`, `MEMORY.md` and `TODO.md` (`checkout <commit> -- .`), then the missing starters and `AGENTS.md`; while on, a notice in the chat says so. With the store gone too: the starters, a new store and its "Start", `dreams.json` removed (its commits were the old store's) and `chat/` written again from the chat's transcript copy. `assistant.json` removed alone is written again from memory.
 - **Writes:** for the scheduler, a schedule file in `schedules/` by its plain name, or removes one; a name with a path in it is refused.
 - **Reads:** for the scheduler, the `.md` files of `schedules/`, regular files only and at most 4 MiB each; a link that leads out of the home is refused (`os.Root`).
 - **Runs:** git on the home's store (Git store, above) for "Start" at each Turn on, "Before <name>" before each run and "Schedules changed", each only when the home changed since the last commit.
 - **Limits:** Turn off stops a running turn and the scheduler, hides the chat and lets its agent sleep. The home, its chat and its state stay, for the next Turn on, which takes up the same chat, on the agent its sheet picks (another one switches it, as below).
-- **Not covered:** the home's files are as private as the data folder; nothing in them is masked or encrypted.
-- **Not covered:** nothing in the app deletes the assistant's data: Turn off leaves the home, the store, the state files, the chat's record and its transcript copy in the data folder, and the agent's sessions in its own history. Uninstalling with `--zap` removes the data folder's part.
-- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/home.go`, `assistant.go`, `recover.go`.
+- **Limits:** a `~/.nushi` that is a file, a link to nothing, another user's folder or one others can write in is refused; the home then stays in the data folder, or Turn on says why.
+- **Limits:** a daemon on a data folder of its own (`NUSHI_DATA`) keeps the home inside it, and refuses one there that leads out of it (a link a copied data folder brought along): the assistant is paused, and nothing is written through the link.
+- **Not covered:** the home's files are as private as the user's home folder; nothing in them is masked or encrypted. `.mcp.json` and `.pig/` hold the tokens of the servers added for the assistant alone, and a dotfile tool (chezmoi, yadm, Mackup, a git repository at `~`) that takes in dot folders may copy them out.
+- **Not covered:** nothing in the app deletes the assistant's data: Turn off leaves the home, the store, the state files, the chat's record and its transcript copy, and the agent's sessions in its own history. Uninstalling, `--zap` included, leaves `~/.nushi/assistant`: it is the person's memory. `--zap` removes the data folder's part.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/home.go`, `where.go`, `assistant.go`, `recover.go`.
+
+### The home's move to ~/.nushi
+
+Beta 2 kept the home in the data folder; the first start of a later daemon moves it to `~/.nushi/assistant` once, before anything of the assistant runs. A move cut short by a crash or a full disk must never leave two half homes or lose a file.
+
+- **Writes:** `<data>/assistant/homemove.json`, 0600 and atomically, before each step: the move's places and its stage, then the move as done until its chat is settled, then the last line said about the home's place.
+- **Writes:** on one volume, one rename of `<data>/assistant/home` to `~/.nushi/assistant`. Across two: a rename of the home to `<data>/assistant/home.moving`, a copy of it into `~/.nushi/.assistant.partial` (folders 0700, files with their own permission bits and times, never set-id, links as links with their target as written), every file and folder synced, then a check that the copy holds the same paths, kinds, permission bits, sizes, content (sha256) and link targets, then a rename of the copy to `~/.nushi/assistant`.
+- **Writes:** removes `home.moving` and the partial copy only once the home is whole at its new place; a copy that fails or doesn't match is removed and `home.moving` renamed back, so the home stays where it was.
+- **Writes:** on macOS and Linux, a link at `<data>/assistant/home` to the new place, so an older Nushi started again works in the new home.
+- **Writes:** the chat's record: its folder the new place, its session in `Earlier`, no session left; `AGENTS.md` written again for the fresh session; one notice in the chat.
+- **Runs:** git, through the home's store, once on the new place (`init`, which names the new work tree in the store's config); no commit.
+- **Limits:** nothing is merged: with a home at both places the new one is used and the old one left as it is. A `~/.nushi/assistant` holding other files, a file or a link is never replaced.
+- **Limits:** a move that can't happen (no permission, no space, a file the copy can't take, a program holding a file open on Windows) leaves the home where it was; the next start tries again. One partway through whose places can't be put right pauses the assistant until a start finishes it.
+- **Limits:** `~/.nushi/assistant.lock` is held while a daemon uses the home; a second Nushi on another data folder (a changed `XDG_DATA_HOME`) keeps its own home or is paused, never shares one.
+- **Not covered:** nothing in the agents' own config is changed or copied over: their sessions, trust and approvals for the old folder stay keyed by it.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/move.go`, `movestep.go`, `movecopy.go`, `movesettle.go`, `internal/features/chats/rehome.go`.
 
 ### The generated AGENTS.md
 
