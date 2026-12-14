@@ -49,9 +49,9 @@ func newestResult(data []byte) (on, text string) {
 	return "", ""
 }
 
-// chatMark is the mark Nushi puts on a note's From line for the chat an
-// item came from.
-var chatMark = regexp.MustCompile(`<!-- nushi-chat: ([A-Za-z0-9_.-]+) -->`)
+// chatMark is the mark Nushi puts at the end of a note's From line for
+// the chat an item came from; one earlier in the line is the title's.
+var chatMark = regexp.MustCompile(`<!-- nushi-chat: ([A-Za-z0-9_.-]+) -->$`)
 
 // noteChat is the chat a note's From line names, "" for none: only a
 // line Nushi writes ("From ..."), outside fenced blocks, counts.
