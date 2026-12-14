@@ -58,10 +58,15 @@ class _TodoQuestionCardState extends State<TodoQuestionCard> {
             ? null
             : (
                 label: 'Undo',
+                // design: the toast goes when pressed; a failure gets its own
                 onPressed: () => unawaited(
-                  watch.undo(c.undo).then((u) {
-                    if (u.changed) showToast(toasts, todoChangedWords);
-                  }, onError: (Object _) {}),
+                  watch.undo(c.undo).then(
+                    (u) {
+                      if (u.changed) showToast(toasts, todoChangedWords);
+                    },
+                    onError: (Object e) =>
+                        showFailure(toasts, errorText(e), replace: true),
+                  ),
                 ),
               ),
       );
