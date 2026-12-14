@@ -49,7 +49,7 @@ While the assistant is on, **Assistant** sits at the top of the sidebar, under *
 
 Each row shows the note's title (its first heading, or the file's name) and when it last changed. The list updates as the assistant finishes a turn and as the folder changes. With none yet, Notes says so.
 
- marks where each day starts ("Monday 14 December"). A turn a schedule started shows a small clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words, which are in its file.
+The assistant's chat runs for months, so a line across it marks where each day starts ("Monday 14 December"). A turn a schedule started shows a small clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words, which are in its file.
 
 When the assistant adds, changes or removes a schedule during a turn, a small chip under its reply says so ("Schedule added: Morning prep"). A scheduled run that found nothing to say leaves nothing in the chat, and the agent's own compaction of the conversation isn't shown: the assistant starts fresh sessions under the same chat instead.
 
