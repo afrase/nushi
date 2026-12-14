@@ -292,6 +292,42 @@ func TestTheWatchFollowsTheFocusChat(t *testing.T) {
 	}
 }
 
+// A daemon start that finds the focus chat open starts its memory from
+// the chat's status: what it writes back after that still flows back.
+func TestFlowBackAfterARestart(t *testing.T) {
+	r := focusRig(t, "# To do\n"+rosaLine+"\n")
+	r.openFocus(t, 0, false)
+	r.open(t) // a daemon start between
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Side: "focus-1", SideTodo: rosaNote}})
+	r.s.work.settle()
+	r.writeNote(t, "# Send Rosa\n\n## Results\nResult 2026-12-14: sent\n")
+	r.s.Follow(model.Event{ChatID: "focus-1", Status: &model.Status{Ended: model.TurnDone}})
+	r.s.work.settle()
+	if len(r.chats.todoNotices) != 1 {
+		t.Errorf("told %q", r.chats.todoNotices)
+	}
+}
+
+// What changed while no focus chat was open on the item is not told as
+// a later one's: its memory goes as it closes, and starts again as one
+// opens.
+func TestFlowBackForgetsAClosedFocusChat(t *testing.T) {
+	r := focusRig(t, "# To do\n"+rosaLine+"\n")
+	r.openFocus(t, 0, false)
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Side: "focus-1", SideTodo: rosaNote}})
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{}})
+	r.s.work.settle()
+	r.chats.side, r.chats.sideTodo = "", ""
+	r.writeList(t, "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; step: open the sheet; note: "+rosaNote+")\n")
+	r.writeNote(t, "# Send Rosa\n\n## Results\nResult 2026-12-14: written in the main chat\n")
+	r.chats.archived = map[string]string{rosaNote: "arch-1"}
+	r.openFocus(t, 0, false)
+	r.s.flowBack(rosaNote)
+	if len(r.chats.todoNotices) != 0 {
+		t.Errorf("told %q", r.chats.todoNotices)
+	}
+}
+
 // contextWithTimeout is a context that ends soon, for a wait that must
 // not end on its own.
 func contextWithTimeout(t *testing.T) (context.Context, context.CancelFunc) {

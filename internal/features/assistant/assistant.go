@@ -477,7 +477,9 @@ func (s *Service) held() bool { return s.home.Load().held != "" }
 // open, and which is its focus chat when it is one. A focus chat holds
 // no roll: its session is its own.
 func (s *Service) saw(st *model.Status) {
+	var was, now string
 	s.see(func(w *watch) {
+		was = w.focusNote
 		w.busy, w.asleep, w.side = st.Busy, st.Asleep, st.Side != "" && st.SideTodo == ""
 		if w.focus, w.focusNote = "", ""; st.SideTodo != "" {
 			w.focus, w.focusNote = st.Side, st.SideTodo
@@ -485,7 +487,11 @@ func (s *Service) saw(st *model.Status) {
 		if w.focus == "" {
 			w.focusBusy = false
 		}
+		now = w.focusNote
 	})
+	if now != was {
+		s.work.add(func() { s.refocus(was, now) })
+	}
 }
 
 // see changes the snapshot with fn: a new one, so a reader holds a

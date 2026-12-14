@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"cmp"
 	"log/slog"
 	"path"
 	"sync"
@@ -11,8 +12,9 @@ import (
 
 // Flow-back: what a focus chat did with its item reaches the main chat.
 // The service keeps, per note, the item as it was when its focus chat
-// opened or last flowed back (in memory: a result written while no
-// daemon ran is not told, the row's detail still shows it). At each of
+// opened, or the daemon found it open, or it last flowed back (in
+// memory: a result written while no daemon ran is not told, the row's
+// detail still shows it); the memory goes as its focus chat closes. At each of
 // the focus chat's turn ends, and at each check while it is open, the
 // item and its note are read again; a new Result line, a tick, a new
 // waiting or step, or the item gone gives the main chat a notice (the
@@ -56,18 +58,41 @@ func (s *Service) seenOf(note string, it todoItem, found bool) focusSeen {
 }
 
 // watchFocus starts the flow-back's memory of note as a focus chat opens
-// on it, unless it has one: what changed since its last flow-back is
+// on it: afresh for a new or brought back one (fresh), so what changed
+// while none was open on it is never told as its work; for the one open,
+// only when it has none, so what changed since its last flow-back is
 // still told.
-func (s *Service) watchFocus(note string, it todoItem, found bool) {
+func (s *Service) watchFocus(note string, it todoItem, found, fresh bool) {
 	s.focus.mu.Lock()
 	defer s.focus.mu.Unlock()
-	if _, ok := s.focus.seen[note]; ok {
+	if _, ok := s.focus.seen[note]; ok && !fresh {
 		return
 	}
 	if s.focus.seen == nil {
 		s.focus.seen = map[string]focusSeen{}
 	}
 	s.focus.seen[note] = s.seenOf(note, it, found)
+}
+
+// refocus follows the chat's focus chat as its status moves it from note
+// was to note now ("" for none), on the worker: was's memory goes with
+// its chat, and now's starts when it has none, as after a daemon start
+// that finds the focus chat kept open.
+func (s *Service) refocus(was, now string) {
+	if was != "" {
+		s.focus.mu.Lock()
+		delete(s.focus.seen, was)
+		s.focus.mu.Unlock()
+	}
+	if now == "" {
+		return
+	}
+	it, found, err := s.itemOfNote(now)
+	if err != nil {
+		slog.Warn("a focus chat's item wasn't read; its results won't flow back", "err", err)
+		return
+	}
+	s.watchFocus(now, it, found, false)
 }
 
 // sawOwnWrite takes what Nushi's own write (a change on the page, an
@@ -168,10 +193,7 @@ func flowWords(was, now focusSeen) (status, text string) {
 	result := now.result != "" && (now.result != was.result || now.resultOn != was.resultOn)
 	switch {
 	case !now.there && (was.there || result):
-		status, text = model.NoticeTodoResult, "Result for a removed item: "+now.text
-		if was.text != "" {
-			text = "Result for a removed item: " + was.text
-		}
+		status, text = model.NoticeTodoResult, "Result for a removed item: "+cmp.Or(was.text, now.text)
 	case !now.there:
 		return "", ""
 	case now.done && !was.done:

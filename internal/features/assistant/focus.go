@@ -71,7 +71,7 @@ func (s *Service) OpenTodoFocus(ctx context.Context, ask model.TodoFocusAsk) (mo
 	case id != "" && todo != note:
 		return model.TodoFocus{}, errOtherFocus
 	case id != "":
-		s.watchFocus(note, it, found)
+		s.watchFocus(note, it, found, false)
 		return s.focusAnswer(model.TodoFocus{ChatID: id})
 	}
 	out := model.TodoFocus{}
@@ -89,7 +89,7 @@ func (s *Service) OpenTodoFocus(ctx context.Context, ask model.TodoFocusAsk) (mo
 			return model.TodoFocus{}, err
 		}
 	}
-	s.watchFocus(note, it, found)
+	s.watchFocus(note, it, found, true)
 	if ask.Do && found && !it.Done {
 		if err := s.chats.PromptTodo(ctx, out.ChatID, note, it.Text); err != nil {
 			return model.TodoFocus{}, err

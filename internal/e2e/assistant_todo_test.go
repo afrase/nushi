@@ -55,7 +55,8 @@ func TestTheTodoList(t *testing.T) {
 // A focus chat through the daemon (the fake agent): Do it opens a fresh
 // session beside the assistant's chat, sends the item's tag alone, and
 // the chat survives a roll of the main chat and a daemon restart, still
-// answering; a Result it writes comes back to the main chat as a notice.
+// answering; a Result it writes after the restart comes back to the main
+// chat as a notice.
 func TestAFocusChat(t *testing.T) {
 	as := turnOn(t)
 	as.a.say(as.chat, "good morning")
@@ -93,12 +94,9 @@ func TestAFocusChat(t *testing.T) {
 	as.a.say(focus, "after the roll")
 	as.a.say(as.chat, "the main chat after the roll") // the fake reopens a session with messages only
 	as.a = as.d.reopen(t)
-	// Open from the notice or the row brings the kept one back, not a new one.
-	back := must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Note: note})))
-	if back.GetChatId() != focus || back.GetPicked() {
-		t.Fatalf("after the restart, opened %v", back)
-	}
-	until(t, "the focus chat back", func() bool { return as.a.get(as.chat).Status.GetSideTodo() == note })
+	// The kept focus chat, beside the main chat as the daemon starts again:
+	// what it writes back flows to the main chat without being opened anew.
+	until(t, "the kept focus chat", func() bool { return as.a.get(as.chat).Status.GetSideTodo() == note })
 	as.write(note, as.read(note)+"Result 2026-12-14: sent the numbers\n")
 	as.a.say(focus, "after the restart")
 	until(t, "the result's notice", func() bool {
@@ -109,4 +107,9 @@ func TestAFocusChat(t *testing.T) {
 		}
 		return false
 	})
+	// Open from the notice or the row brings the kept one back, not a new one.
+	back := must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Note: note})))
+	if back.GetChatId() != focus || back.GetPicked() {
+		t.Fatalf("after the restart, opened %v", back)
+	}
 }
