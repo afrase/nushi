@@ -26,6 +26,9 @@ func (s *Service) TodoList() (model.TodoList, error) {
 	}
 	d, day := parseTodo(data), s.todoDay()
 	list := model.TodoList{Version: d.version, Day: day, Entries: todoEntries(d, day)}
+	if s.current().TodoAsked != day {
+		list.Question = staleQuestion(d, day)
+	}
 	s.addNotes(list.Entries)
 	s.addProjects(list.Entries)
 	return list, nil

@@ -57,7 +57,7 @@ var todoOps = map[string]todoOp{
 }
 
 // answers are the ops that answer the day's stale question when sent
-// with question.
+// with question; not_now answers it always.
 var answers = map[string]bool{"keep": true, "someday": true, "remove": true, "not_now": true}
 
 // ChangeTodo changes one item of the list, found as todoRef's locate
@@ -90,7 +90,7 @@ func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoO
 			return edits, refused, false
 		}, true)
 	}
-	return s.todoOutcome(w, err, c.Question && answers[c.Op])
+	return s.todoOutcome(w, err, answers[c.Op] && (c.Question || c.Op == "not_now"))
 }
 
 // todoOutcome is a write's answer with the list as it stands after, the
