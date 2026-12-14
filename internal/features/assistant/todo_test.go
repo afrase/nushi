@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -184,17 +185,18 @@ func TestParseFrom(t *testing.T) {
 	}
 }
 
-// AGENTS.md's open items are the open lines as written.
+// AGENTS.md's open items are one short line each, with due, project,
+// today and waiting alone of their keys.
 func TestOpenItems(t *testing.T) {
-	want := "- [ ] Send Rosa the flour numbers (due 2026-12-16; from: chat 2026-12-14)\n" +
-		"- [ ] Renew the oven service plan (due 2026-12-31; from: assistant)\n" +
-		"- [ ] Book the tasting room (from: chat 2026-12-10)\n" +
-		"- [ ] Call the mill (maybe Thursday)\n" +
-		"- [ ] Ask about rye (due 2026-12-18)\n"
-	if got := string(openItems([]byte(sampleTodo))); got != want {
+	want := "- Send Rosa the flour numbers (due 2026-12-16)\n" +
+		"- Renew the oven service plan (due 2026-12-31)\n" +
+		"- Book the tasting room\n" +
+		"- Call the mill (maybe Thursday)\n" +
+		"- Ask about rye (due 2026-12-18)\n"
+	if got := string(openItems([]byte(sampleTodo), "2026-12-14")); got != want {
 		t.Errorf("got\n%s", got)
 	}
-	if openItems([]byte("# To do\n\n## Done\n- [x] All of it\n")) != nil {
+	if openItems([]byte("# To do\n\n## Done\n- [x] All of it\n"), "2026-12-14") != nil {
 		t.Error("open items from a list with none")
 	}
 	r := newRig(t)
@@ -208,5 +210,46 @@ func TestOpenItems(t *testing.T) {
 	}
 	if blockOf(t, string(Build(p)), openHeading) != strings.TrimSpace(want) {
 		t.Error("AGENTS.md lacks them")
+	}
+}
+
+// Items snoozed past the day and Someday's are left out of AGENTS.md;
+// one snoozed till the day is back. Every key but the four is dropped,
+// unknown ones too.
+func TestOpenItemsLeaveOutLaterAndSomeday(t *testing.T) {
+	list := "# To do\n" +
+		"- [ ] Fix the coupon rounding (from: chat 'Checkout coupons' 2026-12-15; project: bakery-site; note: todo/a.md; today: 2026-12-15)\n" +
+		"- [ ] Get the oven repair quote (from: me 2026-12-15; waiting: Theo; asked: 2026-12-01; colour: red)\n" +
+		"- [ ] Order seed trays (from: assistant 2026-12-10; snooze: 2026-12-21)\n" +
+		"- [ ] Water the basil (snooze 2026-12-15; step: fill the can)\n" +
+		"\n## Someday\n- [ ] Repaint the shop sign (from: me 2026-11-20)\n"
+	want := "- Fix the coupon rounding (project: bakery-site; today: 2026-12-15)\n" +
+		"- Get the oven repair quote (waiting: Theo)\n" +
+		"- Water the basil\n"
+	if got := string(openItems([]byte(list), "2026-12-15")); got != want {
+		t.Errorf("got\n%s", got)
+	}
+}
+
+// A long list is cut whole lines at openCap, saying the rest is in the
+// list's file.
+func TestOpenItemsCutAtTheirCap(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("# To do\n")
+	for i := range 200 {
+		fmt.Fprintf(&b, "- [ ] Bake loaf %d for the market (due 2026-12-%02d; from: me 2026-12-01; note: todo/loaf-%d.md)\n", i, 16+i%10, i)
+	}
+	open := openItems([]byte(b.String()), "2026-12-15")
+	if !strings.HasPrefix(string(open), "- Bake loaf 0 for the market (due 2026-12-16)\n") {
+		t.Errorf("starts %q", open[:60])
+	}
+	block := blockOf(t, string(Build(Parts{Open: open, Today: monday})), openHeading)
+	if len(block) > openCap || !strings.HasSuffix(block, "\n(cut here; the rest is in TODO.md)") {
+		t.Errorf("%d bytes, ending %q", len(block), block[len(block)-60:])
+	}
+	for line := range strings.Lines(strings.TrimSuffix(block, "\n(cut here; the rest is in TODO.md)")) {
+		if !strings.HasSuffix(strings.TrimSpace(line), ")") {
+			t.Errorf("a line cut short: %q", line)
+		}
 	}
 }
