@@ -212,6 +212,48 @@ func TestFlowBackSkipsWhatIsntTheFocusChats(t *testing.T) {
 	}
 }
 
+// A page change takes in only what it changed: the focus chat's tick of
+// its item, not yet told, is still told after a Not now, a duplicate add
+// or a tick of another item; and its waiting, after the page set the
+// same item's due date.
+func TestFlowBackAfterAPageChange(t *testing.T) {
+	const beds = "- [ ] Water the beds"
+	ticked := "# To do\n" + beds + "\n\n## Done\n- [x] Send Rosa the sourdough order numbers (from: me 2026-12-13; note: " + rosaNote + "; done 2026-12-14)\n"
+	waiting := "# To do\n" + beds + "\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; waiting: Theo; note: " + rosaNote + ")\n"
+	for _, c := range []struct {
+		name, list, text string
+		page             func(t *testing.T, r *rig)
+	}{
+		{"not now", ticked, "Done in its own chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			r.change(t, r.list(t), 0, "not_now", "")
+		}},
+		{"a duplicate add", ticked, "Done in its own chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			if _, err := r.s.AddTodo(t.Context(), "water the beds"); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"another item ticked", ticked, "Done in its own chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			r.change(t, r.list(t), 1, "tick", "")
+		}},
+		{"its due set", waiting, "Waiting on Theo: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			if out := r.change(t, r.list(t), 2, "due", "2026-12-20"); out.Refused != "" || out.Changed {
+				t.Fatalf("due: %+v", out)
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := focusRig(t, "# To do\n"+beds+"\n"+rosaLine+"\n")
+			r.openFocus(t, 1, false)
+			r.writeList(t, c.list)
+			c.page(t, r)
+			r.s.flowBack(rosaNote)
+			if want := []string{c.text}; len(r.chats.todoNotices) != 1 || !strings.Contains(r.chats.todoNotices[0], want[0]) {
+				t.Errorf("notices %q, want %q", r.chats.todoNotices, want)
+			}
+		})
+	}
+}
+
 // The watch follows the focus chat the chat's status names: its turn's
 // end flows back, Undo and the dream wait for its turn, and it holds no
 // roll as a side chat does.

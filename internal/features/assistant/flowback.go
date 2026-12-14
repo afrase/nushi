@@ -70,21 +70,59 @@ func (s *Service) watchFocus(note string, it todoItem, found bool) {
 	s.focus.seen[note] = s.seenOf(note, it, found)
 }
 
-// sawOwnWrite takes the list's lines as Nushi just wrote them (the page's
-// change) into the flow-back's memory, so a tick on the page isn't told
-// as the focus chat's; results stay as they were seen.
-func (s *Service) sawOwnWrite() {
+// sawOwnWrite takes what Nushi's own write (a change on the page, an
+// Undo) did to the items it touched into the flow-back's memory, so a
+// tick on the page isn't told as the focus chat's. Only the lines that
+// write changed are taken, and only the parts of them it changed: what
+// the focus chat or an editor wrote meanwhile is still told.
+func (s *Service) sawOwnWrite(edits []lineEdit) {
 	s.focus.mu.Lock()
 	defer s.focus.mu.Unlock()
-	for note, was := range s.focus.seen {
-		it, found, err := s.itemOfNote(note)
-		if err != nil {
-			return
+	for _, e := range edits {
+		was, wasThere := editItem(e.before, e.hasBefore)
+		now, nowThere := editItem(e.after, e.hasAfter)
+		for note, seen := range s.focus.seen {
+			b, a := wasThere && was.Keys.Note == note, nowThere && now.Keys.Note == note
+			if b || a {
+				s.focus.seen[note] = seen.took(was, b, now, a)
+			}
 		}
-		now := s.seenOf(note, it, found)
-		now.resultOn, now.result = was.resultOn, was.result
-		s.focus.seen[note] = now
 	}
+}
+
+// editItem is the item a line of an edit holds, when it has the line
+// and it is one.
+func editItem(line string, has bool) (todoItem, bool) {
+	if !has {
+		return todoItem{}, false
+	}
+	return readItem(line)
+}
+
+// took is f with what a write changed from was to now (each there or
+// not) taken in; what it left alone stays as last seen.
+func (f focusSeen) took(was todoItem, wasThere bool, now todoItem, nowThere bool) focusSeen {
+	switch {
+	case !nowThere:
+		f.there = false
+		return f
+	case !wasThere:
+		f.there, f.text, f.done, f.waiting, f.step = true, now.Text, now.Done, now.Keys.Waiting, now.Keys.Step
+		return f
+	}
+	if was.Text != now.Text {
+		f.text = now.Text
+	}
+	if was.Done != now.Done {
+		f.done = now.Done
+	}
+	if was.Keys.Waiting != now.Keys.Waiting {
+		f.waiting = now.Keys.Waiting
+	}
+	if was.Keys.Step != now.Keys.Step {
+		f.step = now.Keys.Step
+	}
+	return f
 }
 
 // flowBack tells the main chat what the focus chat on note did since it

@@ -86,6 +86,8 @@ type todoWrite struct {
 	// refused and changed are an edit's refusal.
 	refused string
 	changed bool
+	// edits are the lines it changed, as the file now has them.
+	edits []lineEdit
 }
 
 // writeTodo applies edit to TODO.md under the home lock and writes the
@@ -139,7 +141,7 @@ func (s *Service) writeTodoLocked(edit todoEdit, keep bool) (w todoWrite, wrote 
 			return todoWrite{}, false, fmt.Errorf("writing TODO.md: %w", err)
 		}
 		s.sawTodoLocked(out)
-		w = todoWrite{to: edits[len(edits)-1].to}
+		w = todoWrite{to: edits[len(edits)-1].to, edits: edits}
 		if keep {
 			w.undo = s.keepUndo(edits)
 		}
@@ -187,9 +189,23 @@ func (s *Service) undoTodo(id string) (todoWrite, error) {
 		return []lineEdit{{}}, "", false // the write's own lines are not undone again
 	}, false)
 	if err == nil && !w.changed {
+		w.edits = inverted(edits)
 		s.todo.mu.Lock()
 		s.todo.undos = slices.DeleteFunc(s.todo.undos, func(u todoUndo) bool { return u.id == id })
 		s.todo.mu.Unlock()
 	}
 	return w, err
+}
+
+// inverted are edits as their Undo changed the lines: each line's before
+// and after swapped.
+func inverted(edits []lineEdit) []lineEdit {
+	out := make([]lineEdit, 0, len(edits))
+	for _, e := range slices.Backward(edits) {
+		e.before, e.after = e.after, e.before
+		e.hasBefore, e.hasAfter = e.hasAfter, e.hasBefore
+		e.from, e.to = e.to, e.from
+		out = append(out, e)
+	}
+	return out
 }

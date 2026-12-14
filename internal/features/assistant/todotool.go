@@ -225,7 +225,6 @@ func (s *Service) addFromChat(rec model.ChatRecord, text, due, note string) (str
 	case w.changed:
 		return "", errAddChanged
 	}
-	s.sawOwnWrite()
 	err = s.update(func(st *state) {
 		if st.TodoAdds == nil || st.TodoAdds.Day != day {
 			st.TodoAdds = &todoAdds{Day: day}

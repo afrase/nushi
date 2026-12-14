@@ -101,8 +101,8 @@ func (s *Service) todoOutcome(w todoWrite, err error, answered bool) (model.Todo
 	if err != nil && !held {
 		return model.TodoOutcome{}, err
 	}
-	if err == nil && w.refused == "" && !w.changed {
-		s.sawOwnWrite()
+	if err == nil {
+		s.sawOwnWrite(w.edits)
 	}
 	if err == nil && answered && w.refused == "" && !w.changed {
 		day := s.todoDay()
