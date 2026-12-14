@@ -59,7 +59,7 @@ extension DaemonEvents on Daemon {
     onEvent?.call(e);
     if (e.hasRemote()) {
       remoteState.value = e.remote;
-    } else if (e.hasAssistant() || e.schedulesChanged) {
+    } else if (e.hasAssistant() || e.schedulesChanged || e.todoChanged) {
       _assistantEvent(e);
     } else if (e.hasUpdate()) {
       if (!remote) _sawUpdate(e.update);

@@ -57,13 +57,16 @@ extension DaemonAssistant on Daemon {
   Future<void> fetchAssistant() async {
     if (!hasAssistant) return _noAssistant();
     final r = await client.getAssistant(GetAssistantRequest());
+    final wasOn = assistant.value?.on ?? false;
     _tookAssistant(
       r.assistant,
       instructions: r.instructions,
       dreamSteps: r.dreamSteps,
     );
-    // A new subscription (the daemon restarted) may have missed a dream.
+    // A new subscription (the daemon restarted) may have missed a dream,
+    // and a change to the list (listed already when it just came on).
     if (dreamsAsked) fetchDreams().ignore();
+    if (wasOn) todo.sync();
   }
 
   /// Turns the assistant on (on [agent], '' for the one it had, with the
@@ -261,11 +264,15 @@ extension DaemonAssistant on Daemon {
     if (!now.on) {
       _noSchedules();
       _noDreams();
+      todo.sync();
       _dropAssistantChat();
       _changed();
       return;
     }
-    if (!(was?.on ?? false)) fetchSchedules().ignore();
+    if (!(was?.on ?? false)) {
+      fetchSchedules().ignore();
+      todo.sync();
+    }
     // Turned on while the app runs: its chat, which the next list would
     // bring, is asked for now (the first list brings it itself).
     if (chatsListed &&
@@ -294,6 +301,7 @@ extension DaemonAssistant on Daemon {
     assistant.value = null;
     _noSchedules();
     _noDreams();
+    todo.sync();
     _dropAssistantChat();
   }
 
@@ -336,9 +344,11 @@ extension DaemonAssistant on Daemon {
     _letChatGo(chat);
   }
 
-  /// The assistant's two events, which name no chat.
+  /// The assistant's three events, which name no chat.
   void _assistantEvent(EventsResponse e) {
-    if (e.hasAssistant()) {
+    if (e.hasTodoChanged()) {
+      todo.changed();
+    } else if (e.hasAssistant()) {
       _tookAssistant(e.assistant);
     } else if (e.schedulesChanged) {
       fetchSchedules().ignore();

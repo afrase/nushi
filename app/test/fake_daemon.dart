@@ -16,6 +16,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'agent_facts_fixture.dart';
 import 'fake_assistant.dart';
 import 'fake_refusals.dart';
+import 'fake_todo.dart';
 import 'fixture_now.dart';
 
 export 'fake_assistant.dart' show assistantChatId, assistantHome;
@@ -56,7 +57,7 @@ List<Agent> readyAgents() => [
 
 /// A daemon with [chats] and [agents] for widget tests; it records the
 /// chats asked for in [started], and fails them with [startError] if set.
-class FakeDaemon with Refusals, FakeAssistant implements Transport {
+class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
   new(List<Chat> chats) : chats = [for (final c in chats) c.deepCopy()] {
     // Last of the test's teardowns, so a call refused while the app
     // closes counts too.
@@ -668,6 +669,7 @@ class FakeDaemon with Refusals, FakeAssistant implements Transport {
     final out =
         other ??
         answerAssistant(input) ??
+        answerTodo(input) ??
         switch (input) {
           PingRequest() => PingResponse(apiVersion: api),
           ListChatsRequest() => ListChatsResponse(

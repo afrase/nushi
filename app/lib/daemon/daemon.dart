@@ -11,6 +11,8 @@ import 'package:nushi/app_log.dart';
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/dreams.dart';
 import 'package:nushi/assistant/notes.dart';
+import 'package:nushi/assistant/todo_entry.dart' show TodoList;
+import 'package:nushi/assistant/todo_watch.dart';
 import 'package:nushi/browser/dev_servers.dart';
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
@@ -48,6 +50,7 @@ part 'daemon_places.dart';
 part 'daemon_side_back.dart';
 part 'daemon_sides.dart';
 part 'daemon_start.dart';
+part 'daemon_todo.dart';
 
 /// The daemon's data folder, as the daemon picks it ([Native.install]);
 /// `NUSHI_DATA` picks another one (development).
@@ -266,6 +269,10 @@ class Daemon extends ChangeNotifier {
   /// schedules_changed from then on.
   bool dreamsAsked = false;
 
+  /// The assistant's To do list (API 173), the Mac's only: listed while
+  /// it's on, for the To do page, Today's card and the sidebar's count.
+  late final todo = TodoWatch(this);
+
   /// Whether [chats] has been listed once: a chat not in it is gone.
   bool chatsListed = false;
 
@@ -430,6 +437,7 @@ class Daemon extends ChangeNotifier {
     for (final f in _disposers) {
       f();
     }
+    todo.dispose();
     _timer?.cancel();
     for (final t in _loadRetries.values) {
       t.cancel();
