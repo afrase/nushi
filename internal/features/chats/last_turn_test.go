@@ -67,6 +67,41 @@ func TestLastTurnOutlivesARestart(t *testing.T) {
 	}
 }
 
+// An answer that counts no tokens, a command the agent ran itself
+// (Claude's /context, /autocompact), keeps the last turn's counts, so the
+// Context card's "Last turn" row stays; the meter still gets the turn.
+func TestAnAnswerWithNoTokensKeepsTheLastTurn(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		used *acp.Usage
+	}{
+		{"all zero", &acp.Usage{}},
+		{"zero caches said", &acp.Usage{CachedReadTokens: new(uint64(0)), CachedWriteTokens: new(uint64(0))}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+			agent.usage = &acp.Usage{InputTokens: 12, OutputTokens: 34, CachedReadTokens: new(uint64(56))}
+			turn(t, svc, c, "prune the roses")
+			agent.usage = tc.used
+			turn(t, svc, c, "/context")
+			c.mu.Lock()
+			got := c.usage
+			c.mu.Unlock()
+			if got.Input != 12 || got.Output != 34 || got.CachedRead != 56 {
+				t.Errorf("after a command the counts are %+v, want the last turn's 12, 34 and 56", got)
+			}
+			agent.usage = &acp.Usage{InputTokens: 7, OutputTokens: 8}
+			turn(t, svc, c, "and the hedge")
+			c.mu.Lock()
+			got = c.usage
+			c.mu.Unlock()
+			if got.Input != 7 || got.Output != 8 || got.CachedRead != 0 {
+				t.Errorf("the next turn's counts are %+v, want 7, 8 and none cached", got)
+			}
+		})
+	}
+}
+
 // A chat whose record keeps nothing of a last turn (no turn ended since
 // it was kept) says no time worked, as before.
 func TestNoLastTurnKept(t *testing.T) {

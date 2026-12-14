@@ -411,7 +411,7 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	close(done)
 	c.notPassedOnLocked()
 	used := c.kind.promptUsage(resp, err)
-	if used != nil {
+	if used != nil && !noTokens(used) { // a local command's answer (/compact, /context) keeps the last turn's counts
 		c.usage.Input, c.usage.Output = int64(used.InputTokens), int64(used.OutputTokens) //nolint:gosec // token counts, far below the limits
 		c.usage.CachedRead, c.usage.CachedWrite = tokens(used.CachedReadTokens), tokens(used.CachedWriteTokens)
 		c.usageChangedLocked()
@@ -458,6 +458,12 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	c.held = end != model.TurnDone || held
 	c.deliverLocked()
 	c.idleAfterTurnLocked()
+}
+
+// noTokens says u counts no tokens at all: the answer to a command the
+// agent runs itself (Claude's /context, /autocompact), with no model call.
+func noTokens(u *acp.Usage) bool {
+	return u.InputTokens == 0 && u.OutputTokens == 0 && u.TotalTokens == 0 && tokens(u.CachedReadTokens) == 0 && tokens(u.CachedWriteTokens) == 0
 }
 
 // tokens is a count the agent may not report, as 0 when it doesn't.
