@@ -189,8 +189,6 @@ class OfferRow extends StatelessWidget {
                     key: ValueKey(offer),
                     label: offer,
                     lines: offerLines,
-                    // Measured so by fits: its ends keep a check's room.
-                    done: false,
                     onPressed: () => sendAsTyped(daemon, chat, offer),
                   )
                 else
