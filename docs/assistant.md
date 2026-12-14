@@ -15,11 +15,11 @@ It leans toward people and priorities: mail, calendar, follow-ups and what goes 
 
 ### What stays on disk
 
-Turn off removes nothing. In Nushi's data folder:
+Turn off removes nothing. The home, its files and your memory, is `~/.nushi/assistant` (on Windows `%USERPROFILE%\.nushi\assistant`; [Where the home is](#where-the-home-is)). In Nushi's data folder:
 
-- `assistant/home/`: the home, its files and your memory;
 - `assistant/history.git`: the home's git store, every version Nushi committed;
-- `assistant/assistant.json`, `slots.json`, `runs.json` and `dreams.json`: its state, the schedules' slots, the last 100 runs and every dream;
+- `assistant/assistant.json`, `slots.json`, `runs.json` and `dreams.json`: its state, the schedules' slots, the last 100 runs and every dream; `homemove.json`, kept by the home's move;
+- `assistant/home`: after the move, a link to `~/.nushi/assistant` (not on Windows);
 - `sessions/<chat id>.json` and `transcripts/<chat id>/`: the chat's record and its transcript copy, hidden while it's off.
 - the same for each side chat of it closed with its ×, kept archived: a copy of the conversation up to where it opened, in Nushi's copy and in the agent's own session files. Archived lists it only while the assistant is on, and Delete there removes both.
 
@@ -32,7 +32,27 @@ Outside it, or in older versions:
 
 **A home deleted by hand** while the assistant is on is put back within a minute, or before the next message: from the last version its history saved, and a line in the chat says from when. What reached `chat/` after that version isn't in it; the conversation itself is still in the chat. If `history.git` was deleted too, Nushi makes a new home and a new history, says so in the chat, and writes `chat/` again from the chat's copy; the earlier memory, journal, to-do list, schedules and dreams are lost. Either way the chat goes on in a fresh session. `assistant.json` deleted alone is written again; `SOUL.md`, `MEMORY.md` or `TODO.md` deleted alone is written again as a starter. While the assistant is off nothing is checked; the next Turn on puts the home back from its history the same way.
 
-Nushi can't delete the assistant's data from the app in this beta. Open home in Files shows where the home is. Uninstalling with `--zap` deletes the data folder, the assistant's part included ([Installing Nushi](install.md#uninstalling)).
+Nushi can't delete the assistant's data from the app in this beta. Open home in Files shows where the home is. Uninstalling, `--zap` included, leaves `~/.nushi/assistant`: it is your memory, and a Nushi installed again takes it up. `--zap` deletes the data folder, the home's history and state included ([Installing Nushi](install.md#uninstalling)).
+
+### Where the home is
+
+The home is `~/.nushi/assistant`, outside Nushi's data folder: it is your memory, to outlive Nushi and to be edited by hand. There is no setting for it. On Windows it is `%USERPROFILE%\.nushi\assistant`, beside the agents' own dot folders; it roams with a roaming profile, which the data folder doesn't. On Linux it ignores `XDG_DATA_HOME`. A daemon on a data folder of its own (`NUSHI_DATA`, for development) keeps it at `<data>/assistant/home` and never touches `~/.nushi` ([development.md](development.md)).
+
+**The move from beta 2.** Beta 2 kept the home at `<data>/assistant/home`. The first start of a later Nushi moves it to `~/.nushi/assistant` by itself, before anything of the assistant runs, whether it is on or off: a rename on one volume, else a copy that is checked file by file before the old one goes. A start cut short by a crash finishes the move at the next one. The old place is left as a link to the new one (not on Windows), and one line in the chat says the home moved and where. The home's history and state stay in the data folder.
+
+What you notice after the move:
+
+- **The chat goes on in a fresh session**, as after a roll: agents keep sessions by folder, so the one before can't reopen at the new place. It stays in `Earlier` and in the agent's own history under the old folder.
+- **In a terminal in the new home**, sessions from before the move don't resume, as they're under the old folder in the agent's history (Claude: its project folder under `~/.claude/projects/`; Codex lists them only when listing all). Claude asks again whether to trust the folder and the home's `.mcp.json` servers; Freehand needs running once there. Nushi changes nothing in the agents' own config to carry these over.
+- **MCP sign-ins** are kept by the agent per server, not per folder, so they're expected to carry on.
+- **Usage** lists the old folder too while the assistant is on, for the turns before the move.
+- **Going back** to beta 2 works in the new home through the link. Its own start may add a home at the old place if the link is gone; a later Nushi then keeps using `~/.nushi/assistant`, says an older home is still at the old place, and merges and deletes nothing.
+
+If `~/.nushi` can't be made (a file in the way, a link to nothing, no permission, a folder others can write in), or `~/.nushi/assistant` holds other files, the home stays where it was, the chat says why once, and the next start tries again. Nothing is lost.
+
+**A home Nushi didn't make.** Turn on that finds a home at `~/.nushi/assistant` with no history of Nushi's (Nushi removed with `--zap`, then installed again) keeps it: its files stay, the chat says so, and the dream takes only what is said from then on.
+
+**Dot-folder tools.** `.mcp.json` and `.pig/` in the home hold the tokens of the servers added for the assistant alone. A tool that copies dot folders (chezmoi, yadm, Mackup, a git repository at `~`) may take them along.
 
 ## The place
 
@@ -171,7 +191,7 @@ Settings › Assistant › Agent moves the assistant to another agent while it i
 
 ## The home
 
-`<data>/assistant/home` is the chat's folder and the agent's working folder. Turn on writes each starter file that is missing and never replaces one.
+`~/.nushi/assistant` is the chat's folder and the agent's working folder. Turn on writes each starter file that is missing and never replaces one.
 
 | File | What it holds | Written by |
 |---|---|---|
@@ -187,7 +207,7 @@ Settings › Assistant › Agent moves the assistant to another agent while it i
 
 - **`AGENTS.md`** is rebuilt for each new session and at no other time, so a running session never sees it change. It holds Nushi's instructions (their Next steps part, which asks for offers, only while offers are on), then `SOUL.md`, `MEMORY.md`, the open items of `TODO.md` and the end of the conversation from `chat/`, each quoted in a fenced block under a line saying what it holds, then where things are. 28 KiB at most; a part cut to fit says which file holds the rest. Edits to it are lost: edit `SOUL.md`. **Settings › Assistant › Instructions › Show** shows Nushi's part as it applies now.
 - **`chat/` day files** get each turn's messages at its end (a turn a crash cut short, at the next start), by each message's own day: a heading of the time and who wrote it (`## 09:14 User`, `## 09:15 Assistant`, or the schedule's name for its run), then the text. A tool call is one line with its title, never its input or output. Thoughts, notices, Nushi's tags and quiet runs are left out. They're never pruned.
-- **The git store** is `<data>/assistant/history.git`, outside the home, with the home as its work tree. It runs with none of your git setup (no config, hooks or signing). It keeps every version Nushi committed ("Start", "Schedules changed", "Before <name>", "Before dream", "Dream YYYY-MM-DD"), each only when the home changed since the last, and never prunes. It never commits a home that looks deleted (`SOUL.md`, `MEMORY.md` or `TODO.md` missing); if the store itself is gone, the next commit starts a new one. `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json` and `.pig/` are never committed: the last two hold MCP servers' tokens. A home from beta 1 may hold them in its older commits. Look at it with `git --git-dir=<data>/assistant/history.git --work-tree=<data>/assistant/home log`.
+- **The git store** is `<data>/assistant/history.git`, outside the home, with the home as its work tree. It runs with none of your git setup (no config, hooks or signing). It keeps every version Nushi committed ("Start", "Schedules changed", "Before <name>", "Before dream", "Dream YYYY-MM-DD"), each only when the home changed since the last, and never prunes. It never commits a home that looks deleted (`SOUL.md`, `MEMORY.md` or `TODO.md` missing); if the store itself is gone, the next commit starts a new one. `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json` and `.pig/` are never committed: the last two hold MCP servers' tokens. A home from beta 1 may hold them in its older commits. Look at it with `git --git-dir=<data>/assistant/history.git --work-tree=$HOME/.nushi/assistant log`.
 
 ## The time zone
 
@@ -213,7 +233,7 @@ The chat reads as one conversation, but the agent's memory of it isn't perfect:
 What the tests can't show, checked by hand on a real computer:
 
 - that a real model follows its instructions: it searches `chat/` when asked about last month, writes schedule files in the format, answers `<nushi-quiet/>` when nothing is new, keeps `TODO.md`'s format, and dreams well;
-- that Log in on an MCP server in the home (Settings › MCP servers on the assistant's home) signs in, and that the chat then uses the server;
+- that Log in on an MCP server in the home (Settings › MCP servers on the assistant's home) signs in, and that the chat then uses the server; and that a server signed in before the home's move still is after it;
 - real sleep: a `once` slot inside a lid-closed sleep is missed, and one found on time waits the 2-minute settle after the wake;
 - a dark wake (Power Nap on), with the ticks logged overnight;
 - `caffeinate` starting with a run and ending with it;

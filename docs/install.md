@@ -13,6 +13,8 @@ brew uninstall --cask nushi            # the app; chats' data stays
 brew uninstall --zap --cask nushi      # the app and Nushi's data
 ```
 
+Neither removes the assistant's home, `~/.nushi/assistant`: it is the assistant's memory, kept for a Nushi installed again. `--zap` removes the home's history and state with the data folder. Delete `~/.nushi` by hand to remove the memory too.
+
 Releases are signed with Nushi's own certificate, not one from Apple, and aren't notarized by Apple. The cask clears macOS's quarantine flag, so Gatekeeper doesn't block the first launch. Installing from the tap takes the place of that check.
 
 The certificate is how macOS knows an update is the same Nushi, so the permissions you gave it stay through updates: access to your Downloads, Documents or Desktop folder, App Management, and the keychain's "Nushi Jira" and "Nushi GitHub" items. The first version signed this way asks for them once more, since the versions before it were each a new program to macOS ([ADR 0055](adr/0055-releases-and-the-homebrew-cask.md)). It asks again only if the certificate is ever replaced.
@@ -41,7 +43,7 @@ tar -xzf nushi-X.Y.Z-linux-amd64.tar.gz
 nushi/install.sh
 ```
 
-`install.sh` puts Nushi in `~/.local/opt/nushi`, and its menu entry and icon in `~/.local/share`. It writes nothing outside your home folder and needs no root. Open Nushi from your applications. To upgrade, install a newer release the same way, over the old one. To uninstall, run `~/.local/opt/nushi/install.sh --uninstall`. It also removes the Start at login entry. The data folder stays.
+`install.sh` puts Nushi in `~/.local/opt/nushi`, and its menu entry and icon in `~/.local/share`. It writes nothing outside your home folder and needs no root. Open Nushi from your applications. To upgrade, install a newer release the same way, over the old one. To uninstall, run `~/.local/opt/nushi/install.sh --uninstall`. It also removes the Start at login entry. The data folder stays, and so does the assistant's home, `~/.nushi/assistant`.
 
 On Linux:
 

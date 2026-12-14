@@ -10,7 +10,7 @@ The app's tests use `FakeDaemon` (`app/test/fake_daemon.dart`: chats, agents, re
 
 ## Temp data only
 
-Go tests use `t.TempDir()`; an app test process makes its own data folder (`nushi-test-…` in the temp folder, even with `NUSHI_DATA` set) and deletes it when its tests end.
+Go tests use `t.TempDir()`; an app test process makes its own data folder (`nushi-test-…` in the temp folder, even with `NUSHI_DATA` set) and deletes it when its tests end. The assistant's `~/.nushi` is named only in `internal/features/assistant/where.go` (`testcheck`'s `TestOnlyTheAssistantNamesNushisFolder` checks it); that package's TestMain refuses a `~/.nushi` outside the temp folder, and a test daemon keeps the home in its data folder unless the test gives `daemontest.Leaves.UserHome`, which must be a temp folder.
 
 **Nothing a test checks may lean on the temp folder's path**: its length and its words differ by system and by run (`/tmp/…` on Linux, `/var/folders/…` on the Mac), so a size, a cut or a sort order that counts the path's bytes passes on one and fails on the other. Make the test's own data carry the size.
 
