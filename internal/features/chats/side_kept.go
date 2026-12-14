@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -52,6 +53,9 @@ func (s *Service) keepOpenSide(p, side *chat) {
 func (c *chat) noteSideLocked(side *chat, clean bool) {
 	side.mu.Lock()
 	k := model.KeptSide{SessionID: side.id, Mode: side.record.Mode, Empty: clean && !side.record.HasMessages}
+	if side.record.Todo != "" {
+		k.Todo, k.Title = side.record.Todo, side.record.Title
+	}
 	if n := len(side.base); n > 0 {
 		k.ForkedAt = side.base[n-1].ID
 	}
@@ -169,19 +173,20 @@ func (c *chat) isRestoring() bool {
 }
 
 // sideShownLocked is the chat's kept side chat's id while it's open and
-// set up, for the chat's status; "".
-func (c *chat) sideShownLocked() string {
+// set up, and its item note when it is a focus chat, for the chat's
+// status; "".
+func (c *chat) sideShownLocked() (id, todo string) {
 	k := c.record.Side
 	if k == nil || c.sides[k.SessionID] == nil {
-		return ""
+		return "", ""
 	}
 	side := c.sides[k.SessionID]
 	side.mu.Lock() // a side chat's lock is taken under its chat's
 	defer side.mu.Unlock()
 	if side.reapplying {
-		return ""
+		return "", ""
 	}
-	return side.id
+	return side.id, side.record.Todo
 }
 
 // sideBackLocked opens the chat's kept side chat again on its agent, in
@@ -198,7 +203,8 @@ func (s *Service) sideBackLocked(p *chat) {
 	side.id, side.sid, side.agent, side.parent, side.lastItem = k.SessionID, k.SessionID, p.agent, p, p.lastItem
 	side.base = slices.Clone(p.items[:baseLen(p.items, k.ForkedAt)])
 	side.canImage, side.copies, side.reapplying, side.replaying, side.restoring = p.canImage, nil, true, true, true
-	side.record = model.ChatRecord{ID: side.id, SessionID: side.sid, Agent: p.kind.Name, Folder: p.record.Folder, Title: "Side chat", Created: time.Now(), HasMessages: !k.Empty}
+	side.record = model.ChatRecord{ID: side.id, SessionID: side.sid, Agent: p.kind.Name, Folder: p.record.Folder, Title: cmp.Or(k.Title, "Side chat"),
+		Created: time.Now(), HasMessages: !k.Empty, Todo: k.Todo}
 	side.costFrom, side.project = p.id, p.record.ProjectFolder()
 	side.commands = slices.Clone(p.commands)
 	side.publish = func(model.Event) {} // until it's set up, as openSide's

@@ -139,6 +139,7 @@ type fakeAgent struct {
 	deletes   bool
 	deleteErr error
 	noLoad    bool // it can't reopen sessions
+	noFork    bool // it can't fork sessions
 	noImages  bool // it takes no images in prompts
 	// notReady is why it can't start now (Kind.Ready, by ready); nil: it can.
 	notReady error
@@ -591,7 +592,7 @@ func (f *fakeAgent) Steer(_ context.Context, _ acp.SessionID, prompt []acp.Conte
 	return true, nil
 }
 
-func (f *fakeAgent) CanFork() bool { return true }
+func (f *fakeAgent) CanFork() bool { return !f.noFork }
 
 func (f *fakeAgent) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
 	if f.forkGate != nil {

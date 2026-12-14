@@ -516,11 +516,12 @@ func (c *chat) statusLocked() model.Status {
 	}
 	rewind = rewind && !c.record.Assistant // refused (ErrAssistant); fork still opens its side chats
 	c.clock.wait(c.waitsLocked(), time.Now())
+	side, sideTodo := c.sideShownLocked()
 	return model.Status{Busy: c.busyLocked(), Started: c.started, Waiting: c.waitsLocked(), CanFork: fork, Images: images,
 		Worked: c.clock.worked, Working: c.clock.working, Timed: c.clock.timed,
 		CanRewind: rewind, MCPChanged: c.mcpChanged, CanAskContext: !idle && c.canAskContextLocked() == nil, CanWriteCommit: !idle && c.canWriteCommitLocked() == nil,
 		Asleep: idle && !c.reopenFailed, ReopenFailed: idle && c.reopenFailed, SessionGone: idle && c.reopenFailed && c.sessionGone, CanSleep: c.parent == nil && c.canSleepLocked() == nil,
-		Background: c.runningLocked(), Workflows: c.workflowsLocked(), OwnTurn: c.ownTurn, Side: c.sideShownLocked()}
+		Background: c.runningLocked(), Workflows: c.workflowsLocked(), OwnTurn: c.ownTurn, Side: side, SideTodo: sideTodo}
 }
 
 // remembered is what a chat whose agent isn't running says its agent

@@ -148,26 +148,36 @@ func (s *Service) Fork(ctx context.Context, chatID string) (string, error) {
 }
 
 // sideSource is what a side chat opens from when it isn't a new fork of its
-// chat's session but an archived side chat brought back (RestoreSide): its
+// chat's session: an archived side chat brought back (RestoreSide), its
 // session, the chat's items it started with, its own, and its mode and
-// picks.
+// picks; or, fresh, a new session of the chat's agent (a focus chat,
+// focus.go), which starts with none of the chat's items. todo and title
+// are a focus chat's item note and title.
 type sideSource struct {
 	sid         string
 	base, items []model.Item
 	mode        string
 	picks       map[string]string
+	fresh       bool
+	todo, title string
 }
+
+// kept says the side chat comes back as it was: its items, mode and
+// picks are the source's, not the chat's.
+func (f *sideSource) kept() bool { return f != nil && !f.fresh }
 
 // errOtherSide refuses a side chat brought back beside one already open:
 // the app shows one at a time.
 var errOtherSide = errors.New("the chat has another side chat open")
 
 // openSide opens a side chat of p, a fork of its session, or with from a
-// fork of an archived side chat's, and returns its id.
+// fork of an archived side chat's, or a fresh session for a focus chat
+// (from.fresh), which needs no fork, and returns its id.
 func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (string, error) {
+	fresh := from != nil && from.fresh
 	p.mu.Lock()
 	agent, sid, folder, project := p.agent, p.sid, p.record.Folder, p.record.ProjectFolder()
-	can := p.canFork && p.parent == nil
+	can := (p.canFork || fresh) && p.parent == nil
 	base, _ := p.finishedLocked() // the side chat forks the whole session
 	lastItem := p.lastItem        // the side chat's own items come after
 	reopening := p.settlingLocked()
@@ -177,6 +187,8 @@ func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (stri
 		sid, base = from.sid, from.base
 	}
 	switch {
+	case agent == nil && fresh:
+		return "", errors.New("the agent isn't running")
 	case agent == nil || !can:
 		return "", errors.New("the agent can't fork this chat")
 	case reopening:
@@ -184,7 +196,7 @@ func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (stri
 	case other:
 		return "", errOtherSide
 	}
-	id, config, err := p.forkSession(ctx, agent, sid, folder, nil)
+	id, config, err := p.sideSession(ctx, agent, sid, folder, fresh)
 	if err != nil {
 		return "", err
 	}
@@ -203,9 +215,12 @@ func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (stri
 	side.reapplying = true // until reapply: the fork's own options aren't picks
 	side.copies = nil      // nobody sees a side chat again, so Nushi keeps no copy of it
 	side.record = model.ChatRecord{ID: side.id, SessionID: side.sid, Agent: p.kind.Name, Folder: folder, Title: "Side chat", Created: time.Now()}
+	if from != nil && from.todo != "" {
+		side.record.Title, side.record.Todo = from.title, from.todo
+	}
 	// Its turns count toward the chat's usage (usage.go).
 	side.costFrom, side.project = p.id, project
-	if from != nil { // its conversation and picks as they were
+	if from.kept() { // its conversation and picks as they were
 		s.adoptUploads(side.id, from.items)
 		side.items, side.record.HasMessages, side.record.Picks = from.items, true, maps.Clone(from.picks)
 		for _, it := range from.items {
@@ -237,7 +252,7 @@ func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (stri
 	if i := modeIndex(p.config); i >= 0 {
 		mode = p.config[i].Current // what the agent says the chat is on
 	}
-	if from != nil {
+	if from.kept() {
 		mode, picks = from.mode, maps.Clone(from.picks)
 	}
 	side.folder = p.folder // held with its chat (holdFolder), as one open before

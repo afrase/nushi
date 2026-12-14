@@ -230,6 +230,7 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 	side.mu.Lock()
 	working := side.workingLocked("keep it")
 	base := slices.Clone(side.base)
+	todo, todoTitle := side.record.Todo, side.record.Title
 	side.mu.Unlock()
 	switch {
 	case of.Assistant && !archive:
@@ -309,6 +310,9 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 	if archive {
 		c.record.Archived, c.record.ArchivedAt, c.record.Name, c.record.Title = true, time.Now(), "", sideTitle(of)
 		c.record.SideOf = &model.SideOf{Chat: p.id, Base: len(base)}
+		if todo != "" { // a focus chat stays its item's, to come back when it is opened
+			c.record.Title, c.record.Todo = todoTitle, todo
+		}
 	}
 	c.lastItem = lastItem
 	c.forkedLocked(items)

@@ -76,7 +76,11 @@ func (s *Service) RestoreSide(ctx context.Context, id string) (string, error) {
 		return "", err
 	}
 	n := min(rec.SideOf.Base, len(items))
-	sideID, err := s.openSide(ctx, p, &sideSource{sid: rec.SessionID, base: items[:n], items: items[n:], mode: rec.Mode, picks: rec.Picks})
+	src := &sideSource{sid: rec.SessionID, base: items[:n], items: items[n:], mode: rec.Mode, picks: rec.Picks}
+	if rec.Todo != "" { // a focus chat comes back as its item's
+		src.todo, src.title = rec.Todo, rec.Title
+	}
+	sideID, err := s.openSide(ctx, p, src)
 	if err != nil {
 		a.mu.Lock()
 		a.unhaltLocked()

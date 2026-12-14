@@ -21,4 +21,9 @@ type KeptSide struct {
 	// app following) saw no message sent in it: one that can't come back
 	// then ends. Not known (a crash), it is archived instead.
 	Empty bool `json:",omitempty"`
+	// A focus chat's item note (ChatRecord's) and title ("To do: <the
+	// item>"), put back on it as it opens again; "" for a plain side
+	// chat.
+	Todo  string `json:",omitempty"`
+	Title string `json:",omitempty"`
 }

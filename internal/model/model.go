@@ -126,6 +126,11 @@ type ChatRecord struct {
 	// own picks, as Picks are the chat's.
 	Side      *KeptSide         `json:",omitempty"`
 	SidePicks map[string]string `json:",omitempty"`
+	// For a focus chat (a side chat of the assistant's on one item of its
+	// To do list), the field below is the item's note in the home
+	// ("todo/<file>.md"), kept on its archived record too; "" for any
+	// other chat.
+	Todo string `json:",omitempty"`
 	// Took is what the chat's agent took when its session last opened,
 	// for the chat's status while no agent runs (asleep, or not reopened
 	// since the daemon started); nil: not known (a record from before it
@@ -291,8 +296,10 @@ type Status struct {
 	Timed   bool
 	CanFork bool // the agent can fork the chat into side chats
 	// Side is the id of the chat's side chat that is open now, the one its
-	// record keeps (KeptSide); "" when none is.
-	Side string
+	// record keeps (KeptSide); "" when none is. SideTodo is that side
+	// chat's item note when it is a focus chat (ChatRecord.Todo); "" for
+	// a plain side chat or none.
+	Side, SideTodo string
 	// CanWriteCommit: the agent can write a commit message for it.
 	CanWriteCommit bool
 	Images         bool // the agent takes images in prompts
