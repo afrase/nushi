@@ -11,57 +11,182 @@ import (
 // item whose brackets are its own words.
 const sampleTodo = `# To do
 Things for the bakery.
-- [ ] Send Dana the flour numbers (due 2026-12-16; from: chat 2026-12-14)
+- [ ] Send Rosa the flour numbers (due 2026-12-16; from: chat 2026-12-14)
 - [ ] Renew the oven service plan (due 2026-12-31; from: assistant)
 - [ ] Book the tasting room (from: chat 2026-12-10)
 - [ ] Call the mill (maybe Thursday)
   - [ ] Ask about rye (due 2026-12-18)
 
 ## Done
-- [x] Send Dana the flour numbers (done 2026-12-15; note: todo/2026-12-15-send-dana-the-flour-numbers.md)
+- [x] Send Rosa the flour numbers (done 2026-12-15; note: todo/2026-12-15-send-rosa-the-flour.md)
 - [X] Fix the sign (done 2026-12-08)
 - [x] Plain done
 `
 
-// Items read with their details split off at the last " (" only when a
-// detail's word follows it; lines that are not items are passed over.
+// keysOf is a test's shorthand for an item's keys.
+type keysOf = todoKeys
+
+// Items read with their keys split off, their sections from the
+// nearest heading; lines that are not items are passed over.
 func TestTodoItems(t *testing.T) {
 	items := todoItems([]byte(sampleTodo))
-	want := []todoItem{
-		{Text: "Send Dana the flour numbers", Due: "2026-12-16", From: "chat 2026-12-14"},
-		{Text: "Renew the oven service plan", Due: "2026-12-31", From: "assistant"},
-		{Text: "Book the tasting room", From: "chat 2026-12-10"},
-		{Text: "Call the mill (maybe Thursday)"},
-		{Text: "Ask about rye", Due: "2026-12-18"},
-		{Text: "Send Dana the flour numbers", Done: true, DoneOn: "2026-12-15", Note: "todo/2026-12-15-send-dana-the-flour-numbers.md"},
-		{Text: "Fix the sign", Done: true, DoneOn: "2026-12-08"},
-		{Text: "Plain done", Done: true},
+	want := []struct {
+		text    string
+		done    bool
+		section string
+		keys    todoKeys
+	}{
+		{"Send Rosa the flour numbers", false, secTodo, keysOf{Due: "2026-12-16", From: "chat 2026-12-14"}},
+		{"Renew the oven service plan", false, secTodo, keysOf{Due: "2026-12-31", From: "assistant"}},
+		{"Book the tasting room", false, secTodo, keysOf{From: "chat 2026-12-10"}},
+		{"Call the mill (maybe Thursday)", false, secTodo, keysOf{}},
+		{"Ask about rye", false, secTodo, keysOf{Due: "2026-12-18"}},
+		{"Send Rosa the flour numbers", true, secDone, keysOf{Done: "2026-12-15", Note: "todo/2026-12-15-send-rosa-the-flour.md"}},
+		{"Fix the sign", true, secDone, keysOf{Done: "2026-12-08"}},
+		{"Plain done", true, secDone, keysOf{}},
 	}
 	if len(items) != len(want) {
 		t.Fatalf("%d items: %+v", len(items), items)
 	}
 	for i, w := range want {
 		got := items[i]
-		got.Line = ""
-		if got != w {
+		if got.Text != w.text || got.Done != w.done || got.Section != w.section || !keysEqual(got.Keys, w.keys) {
 			t.Errorf("item %d: %+v, want %+v", i, got, w)
 		}
 	}
-	for _, c := range []struct{ line, text string }{
-		{"- [ ] Read (draft) notes", "Read (draft) notes"},
-		{"- [ ] Due diligence (duet)", "Due diligence (duet)"},
-		{"- [ ] Half open (due 2026-12-16", "Half open (due 2026-12-16"},
-		{"- [ ] Two (see a) and (due 2026-12-20)", "Two (see a) and"},
+	if items[0].Index != 2 || items[4].Index != 6 || items[4].Line != "  - [ ] Ask about rye (due 2026-12-18)" {
+		t.Errorf("indexes and lines: %d %d %q", items[0].Index, items[4].Index, items[4].Line)
+	}
+}
+
+// Every key reads, with a colon or without, in any order; a part that
+// starts with no key is kept; brackets and a text's own " (due" are
+// read as they are meant.
+func TestTodoKeys(t *testing.T) {
+	for _, c := range []struct {
+		line, text string
+		keys       todoKeys
+	}{
+		{"- [ ] All of them (due 2026-12-16; from: me 2026-12-15; project: bakery-site; today: 2026-12-15; step: open the sheet; " +
+			"waiting: Theo; snooze: 2026-12-21; note: todo/a.md; asked: 2026-12-11; done 2026-12-14)", "All of them",
+			keysOf{Due: "2026-12-16", From: "me 2026-12-15", Project: "bakery-site", Today: "2026-12-15", Step: "open the sheet",
+				Waiting: "Theo", Snooze: "2026-12-21", Note: "todo/a.md", Asked: "2026-12-11", Done: "2026-12-14"}},
+		{"- [ ] Colons either way (due: 2026-12-16; waiting Theo; today 2026-12-15)", "Colons either way",
+			keysOf{Due: "2026-12-16", Waiting: "Theo", Today: "2026-12-15"}},
+		{"- [ ] Unknown kept (due 2026-12-16; colour: green; step: rake)", "Unknown kept",
+			keysOf{Due: "2026-12-16", Step: "rake", unknown: []string{"colour: green"}}},
+		{"- [ ] Old line (from: assistant)", "Old line", keysOf{From: "assistant"}},
+		{"- [ ] Call Theo (step: call Theo (the oven guy); note: todo/b.md)", "Call Theo",
+			keysOf{Step: "call Theo (the oven guy)", Note: "todo/b.md"}},
+		{"- [ ] Coupons (from: chat \"Checkout (v2) coupons\" 2026-12-15)", "Coupons", keysOf{From: "chat \"Checkout (v2) coupons\" 2026-12-15"}},
+		{"- [ ] Read (draft) notes", "Read (draft) notes", keysOf{}},
+		{"- [ ] Due diligence (duet)", "Due diligence (duet)", keysOf{}},
+		{"- [ ] Half open (due 2026-12-16", "Half open (due 2026-12-16", keysOf{}},
+		{"- [ ] Two (see a) and (due 2026-12-20)", "Two (see a) and", keysOf{Due: "2026-12-20"}},
+		{"- [ ] The (due date) talk (see notes)", "The (due date) talk (see notes)", keysOf{}},
+		{"- [X] Big box (done 2026-12-08)", "Big box", keysOf{Done: "2026-12-08"}},
+		{"- [ ] (due 2026-12-20)", "", keysOf{Due: "2026-12-20"}},
+		{"- [ ] 庭の種を注文する (due 2026-12-20)", "庭の種を注文する", keysOf{Due: "2026-12-20"}}, //nolint:gosmopolitan // Japanese text, on purpose
 	} {
-		if got := todoItems([]byte(c.line)); len(got) != 1 || got[0].Text != c.text {
-			t.Errorf("%q: %+v", c.line, got)
+		items := todoItems([]byte(c.line))
+		if len(items) != 1 || items[0].Text != c.text || !keysEqual(items[0].Keys, c.keys) {
+			t.Errorf("%q: %+v", c.line, items)
+			continue
+		}
+		if got := items[0].line(); got != c.line {
+			t.Errorf("%q written back as %q", c.line, got)
+		}
+	}
+}
+
+// Nushi writes keys in the table's order, unknown ones after, its
+// values on one line with no bracket or ";" that could end or split
+// the keys; a line it writes reads back the same.
+func TestTodoKeysRender(t *testing.T) {
+	k := keysOf{Note: "todo/a.md", Due: "2026-12-16", Step: "call Theo (the oven guy); then rest\nnow", unknown: []string{"colour: green"}}
+	want := " (due 2026-12-16; step: call Theo [the oven guy], then rest now; note: todo/a.md; colour: green)"
+	if got := k.render(); got != want {
+		t.Errorf("render %q", got)
+	}
+	_, back, _ := splitKeys("Task" + want)
+	if back.Step != "call Theo [the oven guy], then rest now" || back.Note != "todo/a.md" || len(back.unknown) != 1 {
+		t.Errorf("read back %+v", back)
+	}
+	if (keysOf{}).render() != "" {
+		t.Error("no keys rendered something")
+	}
+	if got := cleanValue("a\u202eb\x00c\td"); got != "abc d" {
+		t.Errorf("clean %q", got)
+	}
+}
+
+// Items in a fenced block are no items, and its headings no sections;
+// other headings keep the section; [X] is done.
+func TestTodoSections(t *testing.T) {
+	data := "- [ ] Before any heading\n" +
+		"# To do\n" +
+		"### Garden\n" +
+		"- [ ] Rake the beds\n" +
+		"```\n- [ ] In a fence\n## Done\n```\n" +
+		"~~~~\n```\n- [ ] Still fenced\n~~~~\n" +
+		"## Someday\n" +
+		"- [ ] Repaint the sign\n" +
+		"## Done\n" +
+		"- [X] Book the flour delivery\n"
+	d := parseTodo([]byte(data))
+	var got []string
+	for _, it := range d.items {
+		got = append(got, it.Section+":"+it.Text)
+	}
+	want := "todo:Before any heading,todo:Rake the beds,someday:Repaint the sign,done:Book the flour delivery"
+	if strings.Join(got, ",") != want {
+		t.Errorf("items %q", got)
+	}
+	if d.heads[secTodo] != 1 || d.heads[secSomeday] != 12 || d.heads[secDone] != 14 {
+		t.Errorf("heads %v", d.heads)
+	}
+	if !d.items[3].Done {
+		t.Error("[X] is open")
+	}
+}
+
+// A file reads back byte for byte: line endings, no final newline,
+// blank lines and prose kept.
+func TestTodoBytes(t *testing.T) {
+	for _, data := range []string{
+		"", "\n", "# To do", "# To do\r\n- [ ] a\r\n\r\n## Done\r\n", "# To do\n- [ ] a\r\nprose\n\n\n- [x] b",
+		"<!-- kept -->\n# To do\n- [ ] 種 (due 2026-12-16)\n", //nolint:gosmopolitan // Japanese text, on purpose
+	} {
+		d := parseTodo([]byte(data))
+		if got := string(d.bytes()); got != data {
+			t.Errorf("%q read back as %q", data, got)
+		}
+	}
+	if parseTodo([]byte("a\r\nb\n")).eol != "\r\n" || parseTodo([]byte("a")).eol != "\n" {
+		t.Error("the file's line ending")
+	}
+}
+
+// From values read their kind, title and date.
+func TestParseFrom(t *testing.T) {
+	for v, want := range map[string]fromKey{
+		"me 2026-12-15":                      {kind: "me", date: "2026-12-15"},
+		"chat 2026-12-14":                    {kind: "chat", date: "2026-12-14"},
+		"assistant":                          {kind: "assistant"},
+		"schedule Morning prep 2026-12-10":   {kind: "schedule", title: "Morning prep", date: "2026-12-10"},
+		`chat "Checkout coupons" 2026-12-15`: {kind: "chat", title: "Checkout coupons", date: "2026-12-15"},
+		"2026-12-01":                         {date: "2026-12-01"},
+		"me 2026-1":                          {kind: "me"},
+	} {
+		if got := parseFrom(v); got != want {
+			t.Errorf("%q: %+v", v, got)
 		}
 	}
 }
 
 // AGENTS.md's open items are the open lines as written.
 func TestOpenItems(t *testing.T) {
-	want := "- [ ] Send Dana the flour numbers (due 2026-12-16; from: chat 2026-12-14)\n" +
+	want := "- [ ] Send Rosa the flour numbers (due 2026-12-16; from: chat 2026-12-14)\n" +
 		"- [ ] Renew the oven service plan (due 2026-12-31; from: assistant)\n" +
 		"- [ ] Book the tasting room (from: chat 2026-12-10)\n" +
 		"- [ ] Call the mill (maybe Thursday)\n" +
