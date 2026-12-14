@@ -15,7 +15,7 @@ func TestTheToDoPartPointsAtTheRules(t *testing.T) {
 	if !ok {
 		t.Fatal("no To do part")
 	}
-	for _, want := range []string{"rules/todo.md", "rules/focus.md", "<nushi-todo-result note=", "<nushi-todo-do .../>"} {
+	for _, want := range []string{"rules/todo.md", "rules/focus.md", "<nushi-todo-result note=", "<nushi-todo .../>"} {
 		if !strings.Contains(part, want) {
 			t.Errorf("the To do part lacks %q:\n%s", want, part)
 		}

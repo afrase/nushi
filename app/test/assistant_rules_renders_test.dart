@@ -25,8 +25,8 @@ follow-ups. Prefer leaving code to the project chats.
 - TODO.md is the user's list, which you keep for them; its open items
   are below. Before you add, tick, change or pick items, read
   rules/todo.md, then TODO.md (the user may have edited it).
-- A message that starts with <nushi-todo .../> or <nushi-todo-do .../>
-  starts a focus chat on one item: read rules/focus.md first.
+- A message that starts with <nushi-todo .../> starts a focus chat on
+  one item: read rules/focus.md first.
 
 rules/todo.md, read when the agent needs it:
 
