@@ -137,7 +137,7 @@ class TodoFreeSlot extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(40, 10, 10, 10),
           child: Text(
-            "Free slot. Press Today in any item's menu.",
+            "Free slot. Press Do today in any item's menu.",
             style: theme.ui(t.textMuted),
           ),
         ),
