@@ -8,6 +8,7 @@ import 'package:nushi/chats/new_chat.dart';
 import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/composer.dart';
+import 'package:nushi/composer/selection_float.dart' show FloatClear;
 import 'package:nushi/controls/transcript_find.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -19,6 +20,7 @@ import 'package:nushi/github/pulls/checks_watch.dart';
 import 'package:nushi/github/pulls/pull_link.dart';
 import 'package:nushi/keys/composing.dart';
 import 'package:nushi/keys/vim_chat_keys.dart';
+import 'package:nushi/preview/preview_find.dart' show findBarCover;
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
@@ -98,66 +100,79 @@ class _ChatViewState extends State<ChatView> {
               builder: (context, _) => Stack(
                 children: [
                   Positioned.fill(
-                    child: GitHubLinks(
-                      daemon: widget.daemon,
-                      chat: chat,
-                      onPull: widget.onPull,
-                      onShow: (a) =>
-                          showItem(widget.daemon, a.ref, pull: a.pull),
-                      onLink: (a, it) =>
-                          ChatPull.of(widget.daemon, chat).addLink(
-                            GitHubLink(
-                              host: a.host,
-                              id: it.id,
-                              repo: a.repo,
-                              number: a.number,
-                              pull: true,
-                            ),
-                          ),
-                      child: Transcript(
-                        chat: chat,
+                    // The selection's toolbar keeps clear of the find bar.
+                    child: ListenableBuilder(
+                      listenable: chat.find,
+                      builder: (context, child) => FloatClear(
+                        clear: chat.find.query == null
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.only(top: findBarCover),
+                        child: child!,
+                      ),
+                      child: GitHubLinks(
                         daemon: widget.daemon,
-                        onReply:
-                            chat.archived || (chat.sessionGone && !assistant)
-                            ? null
-                            : chat.draft.addReply,
-                        onSide: chat.archived || chat.sessionGone ? null : _ask,
-                        // Under it, its scrollbar running down beside them.
-                        bottom: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            TurnStatus(
-                              chat,
-                              // A new one, or the one the chat keeps
-                              // brought back: waking an asleep chat and
-                              // loading it can take a while.
-                              what: chat.forking.value
-                                  ? 'Opening the side chat'
-                                  : null,
-                            ),
-                            if (chat.mcpChanged && !chat.archived)
-                              _McpChanged(chat, widget.daemon),
-                            if (chat.checksFailed.isNotEmpty && !chat.archived)
-                              ChecksFailedBar(chat, widget.daemon),
-                            if (!chat.archived && !chat.sessionGone)
-                              UnsentReview(chat),
-                            if (chat.archived)
-                              _Archived(chat, widget.daemon)
-                            // The assistant's next message rolls a gone
-                            // session to a fresh one (ADR 0168): its box
-                            // stays, with no Delete.
-                            else if (chat.sessionGone && !assistant)
-                              _Expired(chat, widget.daemon)
-                            else
-                              Composer(
-                                chat: chat,
-                                daemon: widget.daemon,
-                                // The assistant's home is no folder the
-                                // user picked, and its chat never moves.
-                                folder: !assistant,
+                        chat: chat,
+                        onPull: widget.onPull,
+                        onShow: (a) =>
+                            showItem(widget.daemon, a.ref, pull: a.pull),
+                        onLink: (a, it) =>
+                            ChatPull.of(widget.daemon, chat).addLink(
+                              GitHubLink(
+                                host: a.host,
+                                id: it.id,
+                                repo: a.repo,
+                                number: a.number,
+                                pull: true,
                               ),
-                          ],
+                            ),
+                        child: Transcript(
+                          chat: chat,
+                          daemon: widget.daemon,
+                          onReply:
+                              chat.archived || (chat.sessionGone && !assistant)
+                              ? null
+                              : chat.draft.addReply,
+                          onSide: chat.archived || chat.sessionGone
+                              ? null
+                              : _ask,
+                          // Under it, its scrollbar running down beside them.
+                          bottom: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TurnStatus(
+                                chat,
+                                // A new one, or the one the chat keeps
+                                // brought back: waking an asleep chat and
+                                // loading it can take a while.
+                                what: chat.forking.value
+                                    ? 'Opening the side chat'
+                                    : null,
+                              ),
+                              if (chat.mcpChanged && !chat.archived)
+                                _McpChanged(chat, widget.daemon),
+                              if (chat.checksFailed.isNotEmpty &&
+                                  !chat.archived)
+                                ChecksFailedBar(chat, widget.daemon),
+                              if (!chat.archived && !chat.sessionGone)
+                                UnsentReview(chat),
+                              if (chat.archived)
+                                _Archived(chat, widget.daemon)
+                              // The assistant's next message rolls a gone
+                              // session to a fresh one (ADR 0168): its box
+                              // stays, with no Delete.
+                              else if (chat.sessionGone && !assistant)
+                                _Expired(chat, widget.daemon)
+                              else
+                                Composer(
+                                  chat: chat,
+                                  daemon: widget.daemon,
+                                  // The assistant's home is no folder the
+                                  // user picked, and its chat never moves.
+                                  folder: !assistant,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

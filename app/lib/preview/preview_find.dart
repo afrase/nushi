@@ -3,6 +3,7 @@ import 'dart:ui' show BoxHeightStyle;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:nushi/composer/selection_float.dart' show FloatClear;
 import 'package:nushi/controls/transcript_find.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -144,7 +145,17 @@ class FindFrame extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        child,
+        // What floats over a selection keeps clear of the open bar.
+        ListenableBuilder(
+          listenable: f,
+          builder: (context, child) => FloatClear(
+            clear: f.query == null
+                ? EdgeInsets.zero
+                : const EdgeInsets.only(top: findBarCover),
+            child: child!,
+          ),
+          child: child,
+        ),
         // No wider than the pane leaves it: a pane at its least is
         // narrower than the bar.
         Positioned(

@@ -6,16 +6,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/main.dart' show NushiApp;
 import 'package:nushi/transcript/copy_selection_area.dart';
 
 import 'fake_daemon.dart' show loadFonts;
 import 'file_edit_helpers.dart';
 import 'harness.dart';
+import 'preview_find_fixture.dart';
 
 // Quote in a Markdown preview over what a plain paragraph test doesn't
 // reach: a selection across a heading, a list, a link, code and a table
 // (quoted as Copy as Markdown writes it), a second selection, the pane
-// resized, and the keys extending a selection.
+// resized, the keys extending a selection, and the find bar open while
+// the selection is scrolled out above.
 
 const _path = 'beds/plan.md';
 
@@ -76,6 +79,16 @@ Future<void> _drag(WidgetTester tester, Offset from, Offset to) async {
   await tester.pump();
   await mouse.removePointer();
   await tester.pumpAndSettle();
+}
+
+Future<void> _wheel(WidgetTester tester, double dy) async {
+  tester.binding.handlePointerEvent(
+    PointerScrollEvent(
+      position: tester.getCenter(_area),
+      scrollDelta: Offset(0, dy),
+    ),
+  );
+  await tester.pump();
 }
 
 Finder get _area => find.byType(CopySelectionArea);
@@ -176,4 +189,68 @@ void main() {
     expect(quote, contains('Tray 10'));
     await endEditor(tester, d);
   }, variant: onMac);
+
+  testWidgets('with the find bar open, Quote waiting at the top edge stays '
+      'clear of the bar, and still quotes', (tester) async {
+    final d = await _open(tester, width: 1000);
+    await tester.tap(find.textContaining('Tray 3 ', findRichText: true));
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.keyF, cmd: true);
+    await look(tester, 'buns');
+    expect(findBar, findsOneWidget);
+    // Back to the text: a selection under the bar's corner.
+    final line = _line(tester, 'Tray 3 ');
+    await _drag(
+      tester,
+      _ends(tester, 'Tray 3 holds').$1,
+      _ends(tester, 'glazed', 'Tray 3 holds').$2,
+    );
+    expect(_toolbar, findsOneWidget);
+    expect(line, isNotNull);
+    await _wheel(tester, tester.getRect(_area).height * 2);
+    expect(_toolbar, findsOneWidget);
+    final bar = tester.getRect(findBar);
+    final quote = tester.getRect(_toolbar);
+    expect(quote.top, greaterThanOrEqualTo(bar.bottom), reason: 'below it');
+    expect(
+      tester
+          .hitTestOnBinding(quote.center)
+          .path
+          .any((e) => e.target == tester.renderObject(_quote)),
+      isTrue,
+      reason: 'nothing over it',
+    );
+    final quoted = await _quoted(tester, d);
+    expect(quoted, contains('Tray 3 holds rolls and buns, glazed'));
+    await endEditor(tester, d);
+  }, variant: onMac);
+
+  for (final brightness in renderThemes) {
+    for (final width in [1700.0, 720.0]) {
+      final name = '${width.toInt()}_${brightness.name}';
+      renderTest('renders: Quote over a selection across blocks, then '
+          'waiting under the open find bar, $name', (tester) async {
+        final d = await _open(tester, width: width, brightness: brightness);
+        final app = find.byType(NushiApp);
+        await _drag(
+          tester,
+          _ends(tester, 'Proof').$1,
+          _ends(tester, 'loaves', 'Cool the').$2,
+        );
+        await render(tester, app, 'markdown_quote_blocks_${name}_1_selected');
+        await tester.tap(find.textContaining('Tray 3 ', findRichText: true));
+        await tester.pumpAndSettle();
+        await press(tester, LogicalKeyboardKey.keyF, cmd: true);
+        await look(tester, 'buns');
+        await _drag(
+          tester,
+          _ends(tester, 'Tray 3 holds').$1,
+          _ends(tester, 'glazed', 'Tray 3 holds').$2,
+        );
+        await _wheel(tester, tester.getRect(_area).height * 2);
+        await render(tester, app, 'markdown_quote_blocks_${name}_2_find');
+        await endEditor(tester, d);
+      }, variant: onMac);
+    }
+  }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/replies.dart';
+import 'package:nushi/controls/transcript_find.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
@@ -148,6 +149,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_toolbar, findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('with the find bar open, the toolbar waiting at the top '
+      'stays clear of the bar and still replies', (tester) async {
+    final d = await _app(tester, width: 900);
+    d.chats['c']!.find.open();
+    await tester.pumpAndSettle();
+    expect(find.byType(FindBar), findsOneWidget);
+    final view = tester.getRect(_transcript);
+    await _wheel(tester, -view.height * 4);
+    await tester.pumpAndSettle();
+    await _select(tester, 'Bed 5 holds');
+    await _wheel(tester, view.height * 2);
+    expect(_toolbar, findsOneWidget);
+    final bar = tester.getRect(find.byType(FindBar));
+    final reply = find.descendant(of: _toolbar, matching: find.text('Reply'));
+    expect(tester.getRect(_toolbar).top, greaterThanOrEqualTo(bar.bottom));
+    await tester.tap(reply);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ReplyBox>(find.byType(ReplyBox)).quote, 'Bed 5 holds');
     await closeView(tester, d);
   }, variant: onMac);
 

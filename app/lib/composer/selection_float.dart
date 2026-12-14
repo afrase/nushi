@@ -34,6 +34,26 @@ abstract class SelectionSpot extends ChangeNotifier {
   }
 }
 
+/// Room a bar floating over a view takes from what floats over its
+/// selection: the find bar at the view's top while it's open
+/// (`FindFrame`, the chat's). A [SelectionFloat] under it keeps that
+/// much clear at the box's edges too, so Quote waiting at the top edge
+/// for a selection scrolled out above isn't hidden under the bar.
+class FloatClear extends InheritedWidget {
+  /// [clear] kept by what floats in [child].
+  const new({required this.clear, required super.child, super.key});
+
+  final EdgeInsets clear;
+
+  /// The room kept above [context], none without a [FloatClear].
+  static EdgeInsets of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FloatClear>()?.clear ??
+      EdgeInsets.zero;
+
+  @override
+  bool updateShouldNotify(FloatClear old) => old.clear != clear;
+}
+
 /// What floats over selected text (the selection toolbar, the reply box),
 /// a child of the [Stack] the selection is placed in: centered just above
 /// [at] (the selection's top and bottom middle, in the stack's box as it
@@ -69,7 +89,7 @@ class SelectionFloat extends StatelessWidget {
       at: at,
       anchor: anchor,
       spot: anchor == null ? spot : null,
-      clear: clear,
+      clear: clear + FloatClear.of(context),
       // Its own layer: a move only puts the layer elsewhere.
       child: RepaintBoundary(child: child),
     ),
