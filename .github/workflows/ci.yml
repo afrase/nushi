@@ -125,7 +125,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: macos-latest
-    timeout-minutes: 15
+    # Usually 14 minutes; a changed go.mod empties the cache and adds a few.
+    timeout-minutes: 25
     # The tests in a new order each run: one that passes only after another shows (the log has the seed).
     env:
       GOTESTFLAGS: -shuffle=on
