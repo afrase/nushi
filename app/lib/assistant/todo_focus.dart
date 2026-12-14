@@ -33,6 +33,8 @@ String doItTip(Daemon daemon, TodoEntry e) {
   final why = focusWhy(daemon, e, doIt: true);
   if (why.isNotEmpty) return why;
   if (e.project.isNotEmpty) return 'New chat in ${e.project}';
+  if (e.byAChat)
+    return 'Another chat added this, so its own chat opens without starting. Read it first.';
   return 'Start on it in its own chat';
 }
 
@@ -52,7 +54,8 @@ String projectDraft(TodoEntry e) => [
 ].join('\n');
 
 /// Do it on [e], as listed in [from]: a project item's new chat with it
-/// in the box, unsent; else its focus chat, started on it.
+/// in the box, unsent; else its focus chat, started on it, unless another
+/// chat added it.
 Future<void> todoDoIt(
   BuildContext context,
   Daemon daemon,
@@ -65,7 +68,9 @@ Future<void> todoDoIt(
     await newChat(context, daemon, folder, draft: projectDraft(e));
     return;
   }
-  await _focus(context, daemon, entry: e, from: from, doIt: true);
+  // Another chat's words: opened to read, never started on (the daemon
+  // sends nothing either).
+  await _focus(context, daemon, entry: e, from: from, doIt: !e.byAChat);
 }
 
 /// Open on [e], as listed in [from]: its focus chat, the keyboard in its

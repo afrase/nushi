@@ -86,6 +86,23 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a scratch chat’s item: Do it opens its chat without '
+      'starting it, and its tooltip says why', (tester) async {
+    final fake = todoFake();
+    fake.todoEntries.firstWhere((e) => e.text == _rosa)
+      ..from = 'chat "Quick question" $todoFixtureDay'
+      ..fromChat = 'chat-s1';
+    final d = await openTodo(tester, fake: fake);
+    final doIt = tester.widget<Button>(
+      inTodoRow(_rosa, find.widgetWithText(Button, 'Do it')),
+    );
+    expect(doIt.tooltip, startsWith('Another chat added this'));
+    await _press(tester, _rosa, 'Do it');
+    expect(fake.todoFocusAsks.single.do_5, isFalse);
+    expect(find.byType(SideChat), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   test('a project item’s new chat box: its text, first step and result', () {
     final e = todoInEveryState().firstWhere(
       (e) => e.text == 'Renew the market stall permit',

@@ -30,7 +30,7 @@ var (
 // assistant's chat: the one open (nothing is sent to it), else its
 // newest archived one brought back, else a fresh one (Picked when an
 // archived one was there but couldn't come back). With Do, an open item
-// is then started on (the chats' PromptTodo). An item named by its line
+// is then started on (the chats' PromptTodo), unless a chat made it. An item named by its line
 // gets its note first, made now when it has none, in one guarded write;
 // one that can't be found as listed answers Changed with the list as it
 // is. homeMu is never held across the chats.
@@ -90,12 +90,30 @@ func (s *Service) OpenTodoFocus(ctx context.Context, ask model.TodoFocusAsk) (mo
 		}
 	}
 	s.watchFocus(note, it, found, true)
-	if ask.Do && found && !it.Done {
+	if ask.Do && found && !it.Done && !s.chatMade(note, it) {
 		if err := s.chats.PromptTodo(ctx, out.ChatID, note, it.Text); err != nil {
 			return model.TodoFocus{}, err
 		}
 	}
 	return s.focusAnswer(out)
+}
+
+// chatMade says a chat's todo_add made item it of note: its from key or
+// its note's From line says so. Its text and note are that chat's, read
+// as content, so Do it never starts the assistant's focus chat on them,
+// which runs in the main chat's mode with its tools: the person reads
+// it first and says what to do.
+func (s *Service) chatMade(note string, it todoItem) bool {
+	if f := parseFrom(it.Keys.From); f.kind == "chat" && f.title != "" { // "chat <day>" alone is the main chat
+		return true
+	}
+	root, err := s.openHome()
+	if err != nil {
+		return true // can't be told: sends nothing
+	}
+	defer root.Close() //nolint:errcheck // read-only
+	data, err := readNote(root, note)
+	return err != nil || noteChat(data) != ""
 }
 
 // focusAnswer is out with the list as it stands.
