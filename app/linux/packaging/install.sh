@@ -6,7 +6,7 @@
 # ($XDG_DATA_HOME when it's an absolute path, else ~/.local/share). Nothing
 # outside the home folder, no root. With --uninstall, from the installed
 # package, it removes those and Start at login's entry; chats' data stays
-# in the data folder.
+# in the data folder, and the assistant's home in ~/.nushi/assistant.
 # Usage: install.sh [--uninstall]
 set -eu
 id=com.nushihq.Nushi
@@ -44,7 +44,7 @@ case ${1:-} in
   fi
   rm -f "$desktop" "$share"/icons/hicolor/*/apps/"$id".png "$share"/icons/hicolor/*/apps/"$id".svg
   rm -rf "$opt"
-  echo "Nushi is uninstalled. Its data stays in ${share}/nushi."
+  echo "Nushi is uninstalled. Its data stays in ${share}/nushi, and the assistant's home in ~/.nushi/assistant."
   exit 0
   ;;
 '') ;;

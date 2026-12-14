@@ -30,7 +30,8 @@ cask "@CASK@" do
   uninstall quit: "com.nushihq.Nushi"
 
   # Nushi's own data: chats' copies, settings, keys, logs and the agents' adapters. Not the agents' own folders
-  # (~/.claude, ~/.codex, …), which hold their history.
+  # (~/.claude, ~/.codex, …), which hold their history, nor the assistant's home, ~/.nushi/assistant, which is the
+  # person's memory and is taken up by a Nushi installed again (ADR 0168).
   zap trash: [
     "~/Library/Application Support/Nushi",
     "~/Library/Preferences/com.nushihq.Nushi.plist",
