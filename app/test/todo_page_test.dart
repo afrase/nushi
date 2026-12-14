@@ -72,7 +72,7 @@ void main() {
       inTodoRow('Pay the flour invoice', find.byIcon(Icons.error_outline)),
       findsOne,
     );
-    expect(inTodoRow('Draft the spring menu card', find.text('Mon')), findsOne);
+    expect(inTodoRow('Draft the spring menu card', find.text('Due Mon')), findsOne);
     expect(
       inTodoRow(
         'Fix the coupon rounding on the bakery site',

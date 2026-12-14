@@ -211,7 +211,7 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
           )
         else
           MenuEntry(
-            'Today',
+            'Do today',
             icon: Icons.wb_sunny_outlined,
             shortcut: 'T',
             tooltip: _todayFull ? todayFull : '',

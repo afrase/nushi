@@ -37,13 +37,7 @@ const _inset = 6.0;
 
 /// What a pick's date says under its text on the lit pick: "Due today",
 /// "Due Thu", "2 days late"; empty for none.
-String litDate(TodoEntry e, String day) {
-  if (e.due.isEmpty) return '';
-  final words = dueWords(e.due, day);
-  if (e.overdue) return words;
-  final near = words == 'Today' || words == 'Tomorrow';
-  return 'Due ${near ? words.toLowerCase() : words}';
-}
+String litDate(TodoEntry e, String day) => dueLabel(e.due, day);
 
 /// A pick's text: bold on the lit one, struck once ticked.
 TextStyle _pickText(

@@ -98,7 +98,7 @@ void main() {
       inTodayCard(find.textContaining('open the November order sheet')),
       findsOne,
     );
-    expect(inTodayCard(find.text('Mon')), findsOne);
+    expect(inTodayCard(find.text('Due Mon')), findsOne);
     // Do it and Open give the item its focus chat.
     for (final label in ['Do it', 'Open']) {
       final b = tester.widget<Button>(inTodayCard(buttonLabeled(label)));
@@ -170,12 +170,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.todoChanges.single.op, 'tick');
     expect(_lines(tester), [_oven, _menu]);
-    expect(inTodayCard(find.text('Mon')), findsNothing);
+    expect(inTodayCard(find.text('Due Mon')), findsNothing);
     expect(_lit(tester), _rosa);
     await tester.tap(inTodayCard(find.text('Undo')));
     await tester.pumpAndSettle();
     expect(fake.todoChanges.last.op, 'undo');
-    expect(inTodayCard(find.text('Mon')), findsOne);
+    expect(inTodayCard(find.text('Due Mon')), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 

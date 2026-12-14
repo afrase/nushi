@@ -93,7 +93,7 @@ void main() {
     expect(fake.todoChanges.last.op, 'undo');
     expect(fake.todoEntries, before);
     expect(_undo(rye), findsNothing);
-    expect(inTodoRow(rye, find.text('Sat')), findsOne);
+    expect(inTodoRow(rye, find.text('Due Sat')), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -245,6 +245,15 @@ void main() {
     expect(picksDoneWords(3), 'All three done.');
     expect(picksDoneWords(4), 'All done for today.');
     expect(picksLeftWords(1), '1 left today');
+  });
+
+  test('a row’s due date says Due', () {
+    const day = '2026-10-29';
+    expect(dueLabel('2026-10-29', day), 'Due today');
+    expect(dueLabel('2026-10-30', day), 'Due tomorrow');
+    expect(dueLabel('2026-11-02', day), 'Due Mon');
+    expect(dueLabel('2026-10-26', day), '3 days late');
+    expect(dueLabel('', day), '');
   });
 
   test('date words on Thursday 29 Oct', () {

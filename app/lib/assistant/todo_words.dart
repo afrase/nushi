@@ -60,6 +60,17 @@ String dueWords(String due, String day) {
   };
 }
 
+/// What an item says of its due date [due] on the list's [day], so it
+/// reads as a due date: "Due today", "Due tomorrow", "Due Thu", "Due Thu
+/// 17 Dec"; late, "2 days late". Empty for none.
+String dueLabel(String due, String day) {
+  if (due.isEmpty) return '';
+  final words = dueWords(due, day);
+  if (words.endsWith(' late')) return words;
+  final near = words == 'Today' || words == 'Tomorrow';
+  return 'Due ${near ? words.toLowerCase() : words}';
+}
+
 /// "Till Mon 21 Dec": a snoozed item's date.
 String snoozeWords(String snooze) => 'Till ${shortDate(snooze)}';
 
@@ -71,8 +82,7 @@ String doneWords(String doneOn, {DateTime? at}) =>
 String rowDate(TodoEntry e, String day) {
   if (e.done) return e.doneOn.isEmpty ? '' : doneWords(e.doneOn);
   if (e.snooze.isNotEmpty && !e.someday) return snoozeWords(e.snooze);
-  if (e.due.isEmpty) return '';
-  return dueWords(e.due, day);
+  return dueLabel(e.due, day);
 }
 
 /// Where [e] came from, for its detail: "From you, Mon 12 Oct", "From the
