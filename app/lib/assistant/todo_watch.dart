@@ -11,7 +11,7 @@ import 'package:nushi/daemon/daemon.dart';
 /// the assistant comes on and as each events subscription starts
 /// ([sync]), and again on every `todo_changed` ([changed]); one listing
 /// at a time, a change during one listing once more after it. Writes go
-/// through it and take the list they answer.
+/// through it and take the list they answer, the newest write's winning.
 class TodoWatch extends ChangeNotifier {
   new(this.daemon);
 
@@ -36,6 +36,16 @@ class TodoWatch extends ChangeNotifier {
   /// Counts the writes answered, so a listing asked before one doesn't
   /// put back the list it changed.
   int _writes = 0;
+
+  /// The writes sent, numbered as they go; the newest whose answer was
+  /// taken; those not answered yet; and whether two were out at once.
+  /// An older write's answer coming last is never taken over a newer
+  /// one, and once writes that overlapped are all answered the list is
+  /// listed once more: the daemon may have run them in either order.
+  int _sent = 0;
+  int _taken = 0;
+  int _out = 0;
+  bool _overlapped = false;
 
   bool _disposed = false;
 
@@ -63,11 +73,8 @@ class TodoWatch extends ChangeNotifier {
   }
 
   /// Adds [text] (AddTodo).
-  Future<TodoAdded> add(String text) async {
-    final a = await daemon.addTodo(text);
-    _took(a.list);
-    return a;
-  }
+  Future<TodoAdded> add(String text) =>
+      _write(() => daemon.addTodo(text), (a) => a.list);
 
   /// Changes [e] by [op] (ChangeTodo), as it was listed in [from] (the
   /// list its row shows, [list] when null).
@@ -101,17 +108,16 @@ class TodoWatch extends ChangeNotifier {
     String note = '',
     bool doIt = false,
     TodoList? from,
-  }) async {
-    final f = await daemon.openTodoFocus(
+  }) => _write(
+    () => daemon.openTodoFocus(
       version: e == null ? '' : (from ?? list)?.version ?? '',
       index: e?.index ?? 0,
       line: e?.line ?? '',
       note: e == null ? note : '',
       doIt: doIt,
-    );
-    _took(f.list);
-    return f;
-  }
+    ),
+    (f) => f.list,
+  );
 
   /// Picks [n] more of the day's three by Nushi's rule.
   Future<TodoChanged> pick(int n) => _change(op: 'pick', value: '$n');
@@ -126,22 +132,41 @@ class TodoWatch extends ChangeNotifier {
     String line = '',
     String value = '',
     bool question = false,
-  }) async {
-    final c = await daemon.changeTodo(
+  }) => _write(
+    () => daemon.changeTodo(
       op: op,
       version: version,
       index: index,
       line: line,
       value: value,
       question: question,
-    );
-    _took(c.list);
-    return c;
+    ),
+    (c) => c.list,
+  );
+
+  /// Sends a write by [call] and takes the list its answer holds.
+  Future<T> _write<T>(
+    Future<T> Function() call,
+    TodoList Function(T) listOf,
+  ) async {
+    final n = ++_sent;
+    if (_out++ > 0) _overlapped = true;
+    try {
+      final a = await call();
+      _took(n, listOf(a));
+      return a;
+    } finally {
+      if (--_out == 0 && _overlapped) {
+        _overlapped = false;
+        if (!_disposed && here) _fetch();
+      }
+    }
   }
 
-  /// Takes [now], a write's answer.
-  void _took(TodoList now) {
-    if (_disposed) return;
+  /// Takes [now], the answer of write [n], unless a newer write's was.
+  void _took(int n, TodoList now) {
+    if (_disposed || n < _taken) return;
+    _taken = n;
     _writes++;
     error = '';
     list = now;

@@ -115,6 +115,37 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('two writes out at once: the older answer coming last '
+      'is not taken, and the list is listed once more after both', (
+    tester,
+  ) async {
+    final fake = _fake();
+    final d = await fake.connect(tester);
+    await _settle(tester);
+    final first = Completer<void>();
+    var held = true;
+    fake.answer = (input) {
+      if (input is! pb.ChangeTodoRequest) return null;
+      final answer = fake.answerTodo(input);
+      if (!held) return answer;
+      held = false;
+      return first.future.then((_) => answer);
+    };
+    final pick = d.todo.list!.picks.first;
+    final older = d.todo.change(pick, 'tick');
+    await _settle(tester);
+    final newer = d.todo.change(d.todo.list!.picks[1], 'tick');
+    await newer;
+    final taken = d.todo.list;
+    final lists = fake.todoLists;
+    first.complete();
+    await older;
+    expect(identical(d.todo.list, taken), isTrue);
+    await _settle(tester);
+    expect(fake.todoLists, lists + 1);
+    await closeView(tester, d);
+  });
+
   testWidgets('a failed listing keeps its words; the next clears them', (
     tester,
   ) async {
