@@ -87,6 +87,18 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  // One of Today's rows ticked, the others not: Undo in its own slot,
+  // Open where it was.
+  _renders('ticked', (tester, _) async {
+    await tester.tap(todoTick('Send Rosa the sourdough order numbers'));
+    await tester.pumpAndSettle();
+  });
+
+  // A project item's ⋯, with New chat in its project.
+  _renders('project_menu', (tester, _) async {
+    await _menu(tester, 'Fix the coupon rounding on the bakery site');
+  });
+
   _renders('after_presses', (tester, _) async {
     await tester.enterText(
       find.byKey(const ValueKey('todo-capture')),

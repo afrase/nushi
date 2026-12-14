@@ -99,10 +99,14 @@ void main() {
   // At the column's least, a long pick and its first step wrap.
   _renders('card_long_320', (tester, _) async {}, column: 320, fake: _long);
 
+  // The lit pick ticked, the other two not; at 720 the column is tucked
+  // away, so the page shows without it.
   _renders('card_ticked', (tester, _) async {
-    await tester.tap(inTodayCard(find.byType(TodoTickBox)).first);
+    final box = inTodayCard(find.byType(TodoTickBox));
+    if (box.evaluate().isEmpty) return;
+    await tester.tap(box.first);
     await tester.pumpAndSettle();
-  });
+  }, widths: const [1700, 720]);
 
   _renders('card_other_lit', (tester, _) async {
     await tester.tap(inTodayCard(find.text('Draft the spring menu card')));
