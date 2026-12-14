@@ -12,7 +12,7 @@ import (
 	"github.com/afrase/nushi/internal/atomicfile"
 )
 
-// dreamsFile is dreams.json beside the home: every dream turn that
+// dreamsFile is dreams.json in <data>/assistant: every dream turn that
 // ended, or was cut short after it changed something, newest last,
 // which Undo steps back through (beta 2). Written only by this package,
 // under the home lock.

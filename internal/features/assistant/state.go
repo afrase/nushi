@@ -13,7 +13,7 @@ import (
 	"github.com/afrase/nushi/internal/atomicfile"
 )
 
-// state is assistant.json, beside the home: the assistant's own kept
+// state is assistant.json in <data>/assistant: the assistant's own kept
 // state, written only by this package (ADR 0027, one writer a file) and
 // read only by the daemon. Every field beta 1 needs is here, the dream's
 // too (dream.go), so the file's shape changes in one place.

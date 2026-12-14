@@ -2,7 +2,7 @@
 // the home's schedules/ folder on each tick and at each of the
 // assistant's turn ends, sends a prompt schedule's task into the
 // assistant's chat when its slot comes, and runs the dream. Its state is
-// slots.json and runs.json beside the home, each written only here. It
+// slots.json and runs.json in <data>/assistant, each written only here. It
 // counts time only on ticks, on a Clock a test sets, never with a timer:
 // a timer may not count the time a Mac sleeps.
 package schedule

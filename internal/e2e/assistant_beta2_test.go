@@ -78,7 +78,7 @@ func (as *assistantRun) answered(text string) {
 	})
 }
 
-// state is assistant.json, beside the home.
+// state is assistant.json in <data>/assistant.
 func (as *assistantRun) state() assistantState {
 	as.t.Helper()
 	var st assistantState
