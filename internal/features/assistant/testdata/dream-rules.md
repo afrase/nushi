@@ -23,7 +23,7 @@ In order:
 4. To do. Read rules/todo.md first. Add promises and follow-ups from the
    conversation that are not on the list yet, as from: assistant. Tick
    items the conversation shows done. Merge duplicates. Add a step: to
-   an open item picked two days running and not done. Then pick 2026-12-14's three: put today: 2026-12-14 on up to three open items, what is due or overdue first, then what moves something forward, then what fits the calendar. Leave out waiting, snoozed and Someday items.
+   an open item picked two days running and not done. Then pick 2026-12-14's three: put today: 2026-12-14 on up to three open items, what is due or overdue first, then what moves something forward, then what fits the calendar. Leave out items blocked on someone, snoozed or in Someday.
    Move "## Done" items done more than 14 days ago into that day's
    journal file.
 5. Tidy. Merge lines that say the same thing (clearer words, earliest

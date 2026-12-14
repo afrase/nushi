@@ -371,7 +371,7 @@ func (s *Service) dreamPick(now time.Time) (string, error) {
 		return day + "'s three are picked: leave every today: key as it is.", nil
 	}
 	return "Then pick " + day + "'s three: put today: " + day + " on up to three open items, what is due or overdue " +
-		"first, then what moves something forward, then what fits the calendar. Leave out waiting, snoozed and Someday items.", nil
+		"first, then what moves something forward, then what fits the calendar. Leave out items blocked on someone, snoozed or in Someday.", nil
 }
 
 // dreamRules are the user's dream rules: the task of
