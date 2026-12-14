@@ -4,6 +4,7 @@ import 'package:nushi/assistant/last_night.dart';
 import 'package:nushi/assistant/notes.dart';
 import 'package:nushi/assistant/notes_card.dart';
 import 'package:nushi/assistant/offers_card.dart';
+import 'package:nushi/assistant/todo_today_card.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -23,11 +24,11 @@ const todayColumn = PaneSpec('today', initial: 380, min: 320, cap: 560);
 /// beside the assistant's transcript, under its rule (it shows while the
 /// transcript keeps 484 beside it, so from 864 at its first width, and
 /// tucks away for the panes), at its own width ([todayColumn]): today's
-/// date, then
-/// its cards on the pane's fill, as the details' widgets, each folding by
-/// its title and dragged into its order: Offers while they're off or
-/// unreadable, Coming up, Last night, Notes, and the agent's MCP servers,
-/// a card that has nothing to show left out. It keeps Notes' listing
+/// date, then its cards on the pane's fill, as the details' widgets, each
+/// folding by its title and dragged into its order: To do today (first,
+/// until dragged), Offers while they're off or unreadable, Coming up,
+/// Last night, Notes, and the agent's MCP servers, a card that has
+/// nothing to show left out. It keeps Notes' listing
 /// current while it shows.
 class TodayColumn extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
@@ -108,16 +109,21 @@ class _TodayColumnState extends State<TodayColumn> {
                 daemon.schedules,
                 daemon.schedulesListed,
                 daemon.dreams,
+                daemon.todo,
                 ?notes,
                 minuteClock,
               ]),
-              builder: (context, _) => PanelWidgets([
-                ?offersCard(daemon),
-                comingUp(daemon),
-                lastNight(daemon),
-                ?notesCard(notes, chat, daemon),
-                ?assistantMcpCard(chat, daemon),
-              ]),
+              builder: (context, _) => PanelWidgets(
+                leading: const {todoTodayTitle},
+                [
+                  ?todoTodayCard(daemon),
+                  ?offersCard(daemon),
+                  comingUp(daemon),
+                  lastNight(daemon),
+                  ?notesCard(notes, chat, daemon),
+                  ?assistantMcpCard(chat, daemon),
+                ],
+              ),
             ),
           ),
         ],

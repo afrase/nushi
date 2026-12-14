@@ -35,23 +35,31 @@ abstract final class PanelType {
 }
 
 /// The details panel's widgets in the order they were dragged into
-/// (remembered in [widgetOrder]; widgets it doesn't name go last), one
-/// under another in the pane's details column, each a card of its own on
-/// the pane's fill with a gap between them (ADR 0111; flat with hairlines
-/// until then, ADR 0092). A widget is moved by dragging its title.
+/// (remembered in [widgetOrder]; widgets it doesn't name go last, but
+/// those in [leading], which go first), one under another in the pane's
+/// details column, each a card of its own on the pane's fill with a gap
+/// between them (ADR 0111; flat with hairlines until then, ADR 0092). A
+/// widget is moved by dragging its title.
 class PanelWidgets extends StatelessWidget {
-  const new(this.widgets, {super.key});
+  const new(this.widgets, {super.key, this.leading = const {}});
 
   final List<PanelWidget> widgets;
+
+  /// Titles that go first until dragged: a card new to a place that is
+  /// its first (Today's To do today) stays first though an order was
+  /// saved before it came.
+  final Set<String> leading;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: widgetOrder,
     builder: (context, saved, _) {
       final byTitle = {for (final w in widgets) w.title: w};
+      final unsaved = byTitle.keys.where((k) => !saved.contains(k));
       final titles = [
+        ...unsaved.where(leading.contains),
         ...saved.where(byTitle.containsKey),
-        ...byTitle.keys.where((k) => !saved.contains(k)),
+        ...unsaved.where((k) => !leading.contains(k)),
       ];
       // The details panel is dense: its controls are compact (ADR 0122).
       return ControlScale.compact(

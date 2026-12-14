@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nushi/assistant/todo_rows.dart';
 import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/controls/inline_edit.dart';
@@ -434,14 +436,38 @@ class _TickBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
     final on =
         row.mark == TodoMark.ticked ||
         row.entry.done && row.mark != TodoMark.unticked;
     final can = row.mark != TodoMark.removed && row.mark != TodoMark.someday;
-    return Tap(
+    return TodoTickBox(
+      on: on,
       onTap: can ? () => host.tick(row) : null,
       tooltip: withKey(on ? 'Not done' : 'Done', 'Space'),
+    );
+  }
+}
+
+/// A To do item's tick box, as the page's rows and Today's card draw it:
+/// an outline, filled with the check while [on].
+class TodoTickBox extends StatelessWidget {
+  const new({
+    required this.on,
+    required this.onTap,
+    required this.tooltip,
+    super.key,
+  });
+
+  final bool on;
+  final FutureOr<void> Function()? onTap;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    return Tap(
+      onTap: onTap,
+      tooltip: tooltip,
       radius: NushiTheme.tag,
       tint: false,
       child: Container(
