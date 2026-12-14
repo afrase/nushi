@@ -140,6 +140,20 @@ void main() {
       lineOf(tester, 'bed_140 = ').top - tester.getRect(_toolbar).bottom,
       moreOrLessEquals(gap),
     );
+    // A press on the scrollbar, at the view's right edge, pages the
+    // view and keeps it.
+    final paged = shownScroll(tester).pixels;
+    await tester.tapAt(
+      Offset(view.right - 4, view.center.dy),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(shownScroll(tester).pixels, isNot(paged));
+    expect(shownController(tester).selectedText, 'bed_140 = ');
+    expect(_toolbar, findsOneWidget);
+    final scroll = shownScroll(tester);
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await tester.pumpAndSettle();
     // A press on the text that clears the selection takes it away.
     await tapSource(tester, 'bed_150 = ');
     await tester.pumpAndSettle();
