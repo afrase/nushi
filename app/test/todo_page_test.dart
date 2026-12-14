@@ -72,7 +72,10 @@ void main() {
       inTodoRow('Pay the flour invoice', find.byIcon(Icons.error_outline)),
       findsOne,
     );
-    expect(inTodoRow('Draft the spring menu card', find.text('Due Mon')), findsOne);
+    expect(
+      inTodoRow('Draft the spring menu card', find.text('Due Mon')),
+      findsOne,
+    );
     expect(
       inTodoRow(
         'Fix the coupon rounding on the bakery site',
@@ -94,9 +97,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('Do it and Open: on Today’s rows always, elsewhere their room '
-      'kept, shown under the pointer', (
-    tester,
-  ) async {
+      'kept, shown under the pointer', (tester) async {
     final d = await openTodo(tester);
     bool shows(String row, String label) => inTodoRow(
       row,

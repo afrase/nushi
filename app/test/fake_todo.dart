@@ -273,11 +273,7 @@ mixin FakeTodo {
     focusTitles[id] = 'To do: ${e?.text ?? ''}';
     if (r.do_5 && e != null && !e.done) {
       chatItems[id] ??= [
-        Item(
-          id: '$id-do',
-          kind: ItemKind.ITEM_KIND_USER_MESSAGE,
-          todo: e.text,
-        ),
+        Item(id: '$id-do', kind: ItemKind.ITEM_KIND_USER_MESSAGE, todo: e.text),
       ];
     }
     return OpenTodoFocusResponse(
