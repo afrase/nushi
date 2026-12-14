@@ -67,7 +67,7 @@ void main() {
     expect(_rowTexts(tester).first, rosa);
     expect(inTodoRow(rosa, find.text('Done 12:00')), findsOne);
     expect(_undo(rosa), findsOne);
-    expect(find.text('Done: $rosa'), findsOne);
+    expect(find.text('Done: $rosa'), findsNothing); // the row's Undo only
     d.go(const AssistantPlace(AssistantPage.today));
     await tester.pumpAndSettle();
     d.go(todoPlace);

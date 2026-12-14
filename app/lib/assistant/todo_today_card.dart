@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/assistant/todo_focus.dart';
-import 'package:nushi/assistant/todo_ops.dart' show todoUndoFor;
 import 'package:nushi/assistant/todo_today_parts.dart';
 import 'package:nushi/assistant/todo_watch.dart';
 import 'package:nushi/assistant/todo_words.dart';
@@ -196,7 +195,8 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
   }
 
   /// Ticks [p]'s item, or undoes a tick made here. The check shows at
-  /// once; the lit one stays lit, struck, with its Undo.
+  /// once; the lit one stays lit, struck, with its Undo (the one Undo:
+  /// no toast).
   Future<void> _tick(({TodoEntry entry, TickedPick? ticked}) p) async {
     if (p.ticked case final t?) return await _undo(t);
     final list = _watch.list;
@@ -220,17 +220,6 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
     }
     if (!mounted) return;
     setState(() => ticked.undo = c.undo);
-    showToast(
-      Toasts.maybeOf(context),
-      'Done: ${e.text}',
-      replace: true,
-      duration: todoUndoFor,
-      action: (
-        label: 'Undo',
-        // design: the toast goes as it's pressed; the card shows the Undo
-        onPressed: () => unawaited(_undo(ticked).catchError((Object _) {})),
-      ),
-    );
   }
 
   /// Undoes the tick [t] made here: the item is open again where it was.

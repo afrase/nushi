@@ -145,7 +145,7 @@ void main() {
       tester.widget<Text>(inTodayCard(find.text(_rosa))).style?.decoration,
       TextDecoration.lineThrough,
     );
-    expect(find.text('Done: $_rosa'), findsOne); // its toast
+    expect(find.text('Done: $_rosa'), findsNothing); // the card's Undo only
     // Undo: open again, lit.
     await tester.tap(inTodayCard(buttonLabeled('Undo')));
     await tester.pumpAndSettle();

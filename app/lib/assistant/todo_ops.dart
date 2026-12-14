@@ -20,7 +20,8 @@ const todoUndoFor = Duration(seconds: 10);
 
 /// What the To do page's rows do (ChangeTodo through [TodoWatch]): a
 /// change that moves a row (a tick, a snooze, Someday, a removal) leaves
-/// it in place, marked, with an Undo there and in a toast; the rest
+/// it in place, marked, with its Undo there (no toast: one would cover
+/// the box at the page's top for its ten seconds); the rest
 /// (Today, a due date, waiting, an edit) take the list as it comes. A
 /// refusal shows in a toast: "The list changed. Here it is again." when
 /// the item isn't as listed any more.
@@ -56,12 +57,11 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   }
 
   /// [op] on [r]'s item, marking it [mark] in place at once (the check
-  /// shows before the answer), with a toast saying [words] and its Undo.
+  /// shows before the answer), its Undo beside it once answered.
   Future<void> _mark(
     TodoRow r,
     TodoMark mark,
-    String op,
-    String words, {
+    String op, {
     String value = '',
   }) async {
     final was = (r.mark, r.at, r.snoozed, r.undo);
@@ -93,17 +93,6 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
     if (_refused(c)) return back();
     if (!mounted) return;
     setState(() => r.undo = c.undo);
-    showToast(
-      Toasts.maybeOf(context),
-      words,
-      replace: true,
-      duration: todoUndoFor,
-      action: (
-        label: 'Undo',
-        // design: the toast goes as it's pressed; the row shows the Undo
-        onPressed: () => unawaited(undo(r).catchError((Object _) {})),
-      ),
-    );
   }
 
   /// [op] on [r]'s item, which takes its place in the list as answered.
@@ -118,14 +107,9 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
       return undo(r);
     }
     if (r.entry.done) {
-      return _mark(
-        r,
-        TodoMark.unticked,
-        'untick',
-        'Back on your list: ${r.entry.text}',
-      );
+      return _mark(r, TodoMark.unticked, 'untick');
     }
-    return _mark(r, TodoMark.ticked, 'tick', 'Done: ${r.entry.text}');
+    return _mark(r, TodoMark.ticked, 'tick');
   }
 
   @override
@@ -143,20 +127,14 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   }
 
   /// Snoozes [r] till [date] (YYYY-MM-DD).
-  Future<void> snooze(TodoRow r, String date) => _mark(
-    r,
-    TodoMark.snoozed,
-    'snooze',
-    'Snoozed till ${shortDate(date)}',
-    value: date,
-  );
+  Future<void> snooze(TodoRow r, String date) =>
+      _mark(r, TodoMark.snoozed, 'snooze', value: date);
 
   /// Picks [n] more of the day's three by Nushi's rule.
   Future<void> pick(int n) async => _refused(await watch.pick(n));
 
   /// Takes [r] off the list.
-  Future<void> remove(TodoRow r) =>
-      _mark(r, TodoMark.removed, 'remove', 'Removed');
+  Future<void> remove(TodoRow r) => _mark(r, TodoMark.removed, 'remove');
 
   /// Makes [r] one of Today's three, or not.
   Future<void> toggleToday(TodoRow r) =>
@@ -260,12 +238,7 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
         'Someday',
         onPick: r.entry.someday
             ? null
-            : () => _mark(
-                r,
-                TodoMark.someday,
-                'someday',
-                'Moved to Someday: ${r.entry.text}',
-              ),
+            : () => _mark(r, TodoMark.someday, 'someday'),
       ),
     ];
   }
