@@ -438,6 +438,14 @@ void main() {
           find.byType(PhoneApp),
           'assistant_offers_phone_${size.width.round()}_$name',
         );
+        // Sent: the offers gone, as on the Mac.
+        await tester.tap(_pill(prepOffer));
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(PhoneApp),
+          'assistant_offers_phone_sent_${size.width.round()}_$name',
+        );
         await endPhone(tester, phone);
       });
     }

@@ -140,7 +140,7 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 
 The assistant ends most replies with up to three things it could do next, each drawn as a button under the reply; a press sends its text as your message. An offer whose text starts with "/" is left out: pressed, it would run as the agent's own command (Claude's `/compact`), not go as a message.
 
-**Only the latest reply has them**, and only until a message is sent after it: typed or an offer pressed, queued or to a sleeping chat, or a schedule's run, quiet or not. They go the moment it's sent, not when the next reply comes, and come back only if that send fails. The rule is drawn from the chat's items, so they stay gone after a relaunch, a reload, a roll and in the earlier messages, on the Mac and the phone; a reply still last keeps them. A missed run's line under the reply leaves them.
+**Only the latest reply has them**, and only until a message is sent after it: typed or an offer pressed, queued or to a sleeping chat, or a schedule's run. They go the moment it's sent, not when the next reply comes, and come back only if that message leaves the chat unsent: its send fails, it's taken back out of the queue, or Stop takes it back. The rule is drawn from the chat's items, so they stay gone after a relaunch, a reload, a roll and in the earlier messages, on the Mac and the phone; a reply still last keeps them. A run that stays quiet leaves nothing in the chat, so the reply keeps them once it ends; words Nushi runs as a command (`/plan`), a message to a subagent and a missed run's line leave them too.
 
 The switch is the home's `options.json`:
 

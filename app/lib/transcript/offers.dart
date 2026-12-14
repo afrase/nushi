@@ -96,12 +96,15 @@ SplitReply splitOffers(String text, {bool live = false}) {
 
 /// Whether the assistant's [reply] in [chat] shows its offers (ADR 0168,
 /// spec 9.2): only while it is the chat's latest reply and nothing was
-/// sent after it. Any message after it takes them away for good: one in
-/// the chat (the user's, typed or an offer, or a schedule's run, quiet or
-/// not), one waiting in its queue, or one this app sends (`answered` of
-/// the chat's outbox), from the moment it's sent, shown or not. So they
-/// stay gone after a relaunch, a reload and on the phone, and an earlier
-/// reply never shows them. A subagent's messages are no reply.
+/// sent after it. A message after it takes them away: one in the chat
+/// (the user's, typed or an offer, or a schedule's run), one waiting in
+/// its queue, or one this app sends (`answered` of the chat's outbox),
+/// from the moment it's sent, shown or not. So they stay gone after a
+/// relaunch, a reload and on the phone, and an earlier reply never shows
+/// them. A subagent's messages are no reply, and a quiet run's, drawn as
+/// nothing, are none either: a reply it follows keeps its offers. A
+/// message that leaves the chat unsent (its send failed, taken back from
+/// the queue or on Stop) gives them back.
 bool offersShown(ChatState chat, Item reply) {
   final out = chat.outbox;
   if (out.sending.any((s) => !out.unsent.contains(s.id)) ||
@@ -110,7 +113,7 @@ bool offersShown(ChatState chat, Item reply) {
   }
   for (final it in chat.items.reversed) {
     if (it.id == out.answered) return false;
-    if (it.parent.isNotEmpty) continue;
+    if (it.parent.isNotEmpty || it.quiet) continue;
     if (it.kind == ItemKind.ITEM_KIND_USER_MESSAGE) return false;
     if (it.kind == ItemKind.ITEM_KIND_AGENT_MESSAGE) return it.id == reply.id;
   }
@@ -131,6 +134,7 @@ Future<void> sendAsTyped(Daemon daemon, ChatState chat, String text) async {
     if (shown != null) {
       r.ranCommand ? chat.outbox.ran(shown) : chat.outbox.sent(shown);
     }
+    if (r.ranCommand) chat.outbox.unanswer(mark); // no message in the chat
   } on Object {
     if (shown != null) chat.outbox.unsend(shown, fade: Duration.zero);
     chat.outbox.unanswer(mark);

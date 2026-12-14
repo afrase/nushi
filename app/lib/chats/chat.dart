@@ -865,6 +865,7 @@ class ChatState extends ChangeNotifier {
         case final last when last.hasId()) {
       outbox.adopt(last);
     }
+    outbox.shownAfter(items);
     final early = [..._early];
     _early.clear();
     early.forEach(_apply);
@@ -1177,6 +1178,9 @@ class ChatState extends ChangeNotifier {
         items.insert(at, e.item); // a reopen's: a compaction's mark
       } else {
         items.add(e.item);
+      }
+      if (e.item.kind == ItemKind.ITEM_KIND_USER_MESSAGE) {
+        outbox.shownAfter(items);
       }
     } else {
       items[i] = e.item;

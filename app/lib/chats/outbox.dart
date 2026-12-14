@@ -37,18 +37,20 @@ class Outbox {
   final _sent = <String>{}; // sent, the echo still to come
   int _sends = 0;
 
-  /// The id of the chat's last item as this app last sent it a message,
-  /// typed or an offer pressed, shown or not (queued, to a sleeping chat),
-  /// until that send failed: the replies up to it are answered, so the
-  /// assistant's offers under them go at once (ADR 0168). In the app's
-  /// memory only: after a relaunch the chat's items say it.
+  /// The id of the chat's last item as this app sent it a message, typed
+  /// or an offer pressed, shown or not (queued, to a sleeping chat): the
+  /// replies up to it are answered, so the assistant's offers under them
+  /// go at once (ADR 0168). It holds until the chat shows a message after
+  /// that item ([shownAfter]); from then on the items say it, so one cut
+  /// later (taken back on Stop, rewound) gives them back, as after a
+  /// relaunch and on any other device. In the app's memory only.
   String? get answered => _answered;
   String? _answered;
   int _marks = 0;
 
   /// Notes a message this app sends after [last], the chat's last item
   /// (null for none): what [unanswer] takes back with the token returned
-  /// when its send fails.
+  /// when no message comes of it.
   ({int mark, String? was}) answer(String? last) {
     final was = _answered;
     _answered = last;
@@ -56,11 +58,44 @@ class Outbox {
     return (mark: ++_marks, was: was);
   }
 
-  /// The send [answer] noted for [token] failed: the mark goes back to
-  /// what it was, unless a later send has moved it since.
+  /// No message came of the send [answer] noted for [token] (it failed,
+  /// or the daemon ran it as a command): the mark goes back to what it
+  /// was, unless it moved since.
   void unanswer(({int mark, String? was}) token) {
     if (token.mark != _marks) return;
     _answered = token.was;
+    _changed();
+  }
+
+  /// The chat's [items] show a message after [answered]'s item, the user's
+  /// (this app's echo or another device's), not a schedule's: the mark
+  /// goes, the items say it from here. The chat tells its listeners.
+  void shownAfter(List<Item> items) {
+    final at = _answered;
+    if (at == null) return;
+    final i = items.lastIndexWhere((it) => it.id == at);
+    if (i < 0 ||
+        !items
+            .skip(i + 1)
+            .any(
+              (it) =>
+                  it.kind == ItemKind.ITEM_KIND_USER_MESSAGE &&
+                  it.parent.isEmpty &&
+                  it.scheduled.isEmpty,
+            )) {
+      return;
+    }
+    _answered = null;
+    _marks++;
+  }
+
+  /// A message this app queued left the queue unsent (to edit or remove):
+  /// the mark goes, so the offers above come back unless something else
+  /// was sent after their reply.
+  void forget() {
+    if (_answered == null) return;
+    _answered = null;
+    _marks++;
     _changed();
   }
 

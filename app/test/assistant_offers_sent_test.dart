@@ -63,6 +63,33 @@ void _shows(FakeDaemon fake, Item item, int seq) {
     );
 }
 
+/// The daemon changes [item], one it shows, in place, kept for a reload.
+void _changes(FakeDaemon fake, Item item, int seq) {
+  final at = fake.assistantChatItems.indexWhere((it) => it.id == item.id);
+  fake
+    ..assistantChatItems = [
+      ...fake.assistantChatItems.take(at),
+      item,
+      ...fake.assistantChatItems.skip(at + 1),
+    ]
+    ..emit(
+      EventsResponse(
+        chatId: assistantChatId,
+        seq: Int64(seq),
+        item: ItemEvent(item: item, index: at),
+      ),
+    );
+}
+
+/// The daemon cuts the assistant's chat back to before [id], kept for a
+/// reload: Stop took its message back.
+void _cut(FakeDaemon fake, String id, int seq) {
+  final at = fake.assistantChatItems.indexWhere((it) => it.id == id);
+  fake
+    ..assistantChatItems = fake.assistantChatItems.take(at).toList()
+    ..emit(EventsResponse(chatId: assistantChatId, seq: Int64(seq), cut: id));
+}
+
 /// The assistant's chat's queue as the daemon says it.
 void _queued(FakeDaemon fake, List<String> texts, int seq) => fake.emit(
   EventsResponse(
@@ -105,7 +132,7 @@ void main() {
     expect(_offers, findsNothing);
     expect(tester.getSize(find.byType(OfferRow)).height, 0);
     // Nothing above them moved; what was under them moves up by their room.
-    expect(tester.getRect(words).left, reply.left);
+    expect(tester.getRect(words), reply);
     expect(tester.getRect(find.byType(OfferRow)).top, row.top);
     final sent = fake.calls.whereType<SendPromptRequest>().single;
     expect((sent.text, sent.queue), (prepOffer, false));
@@ -217,33 +244,36 @@ void main() {
     await closeView(tester, d2);
   }, variant: onMac);
 
-  testWidgets("a schedule's run after the reply takes its offers away, a "
-      'quiet one too; its own reply then has them', (tester) async {
+  testWidgets("a schedule's run after the reply takes its offers away "
+      'while it runs; one that stays quiet gives them back, one that says '
+      'something has its own', (tester) async {
     final fake = _fake();
     final d = await _window(tester, fake);
-    _shows(
-      fake,
-      Item(
-        id: 'u4-s9',
-        kind: ItemKind.ITEM_KIND_USER_MESSAGE,
-        text: 'Look over the afternoon.',
-        scheduled: 'Afternoon check',
-        quiet: true,
-      ),
-      100,
+    final run = Item(
+      id: 'u4-s9',
+      kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+      text: 'Look over the afternoon.',
+      scheduled: 'Afternoon check',
     );
-    _shows(
-      fake,
-      Item(
-        id: 'u4-q9',
-        kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
-        text: '<nushi-quiet/>',
-        quiet: true,
-      ),
-      101,
+    final quiet = Item(
+      id: 'u4-q9',
+      kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
+      text: '<nushi-quiet/>',
     );
+    _shows(fake, run, 100);
     await tester.pumpAndSettle();
     expect(_offers, findsNothing);
+    _shows(fake, quiet, 101);
+    await tester.pumpAndSettle();
+    expect(_offers, findsNothing);
+    // Its end marks it quiet: drawn as nothing, it leaves the chat as it
+    // was, and the reply its offers, after a reload too.
+    _changes(fake, run.deepCopy()..quiet = true, 102);
+    _changes(fake, quiet.deepCopy()..quiet = true, 103);
+    await tester.pumpAndSettle();
+    expect(_offers, findsNWidgets(2));
+    await fake.restart(tester);
+    expect(_offers, findsNWidgets(2));
     const after = 'Move the seed order to Monday';
     _shows(
       fake,
@@ -253,17 +283,102 @@ void main() {
         text: 'Look over the evening.',
         scheduled: 'Evening check',
       ),
-      102,
+      104,
     );
     _shows(
       fake,
       agentSays('u4-m9', 'Cai moved the order.\n\n<offer>$after</offer>'),
-      103,
+      105,
     );
     await tester.pumpAndSettle();
     expect(_offers, findsOne);
     expect(_pill(after), findsOne);
     expect(_pill(prepOffer), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a message Stop takes back gives the offers back, here and '
+      'after a reload', (tester) async {
+    final fake = _fake();
+    final d = await _window(tester, fake);
+    await tester.tap(_pill(prepOffer));
+    await tester.pump();
+    _shows(fake, userSays('u4-echo', prepOffer), 100);
+    await tester.pumpAndSettle();
+    expect(_offers, findsNothing);
+    _cut(fake, 'u4-echo', 101);
+    await tester.pumpAndSettle();
+    // Its words are the pill's alone again, not a message of the chat's.
+    expect(find.text(prepOffer), findsOne);
+    expect(_offers, findsNWidgets(2));
+    await fake.restart(tester);
+    expect(_offers, findsNWidgets(2));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a turn stopped before any reply, its message kept, leaves '
+      'them gone, after a reload too', (tester) async {
+    final fake = _fake();
+    final d = await _window(tester, fake);
+    await _type(tester, 'Only the seed order, please');
+    await tester.pump();
+    _shows(fake, userSays('u4-echo', 'Only the seed order, please'), 100);
+    _shows(
+      fake,
+      Item(
+        id: 'u4-stop',
+        kind: ItemKind.ITEM_KIND_NOTICE,
+        text: 'Stopped before a reply',
+      ),
+      101,
+    );
+    await tester.pumpAndSettle();
+    expect(_offers, findsNothing);
+    await fake.restart(tester);
+    expect(_offers, findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a queued message taken back to edit gives them back', (
+    tester,
+  ) async {
+    final fake = _fake()
+      ..on(
+        (input) => input is UnqueueRequest
+            ? UnqueueResponse(
+                message: QueuedMessage(id: 'q0', text: prepOffer),
+              )
+            : null,
+      );
+    _busy(fake);
+    final d = await _window(tester, fake);
+    await tester.tap(_pill(prepOffer));
+    await tester.pump();
+    _queued(fake, [prepOffer], 100);
+    await tester.pumpAndSettle();
+    expect(_offers, findsNothing);
+    await tester.tap(find.byTooltip('Edit'));
+    _queued(fake, [], 101);
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<UnqueueRequest>().single.id, 'q0');
+    expect(_offers, findsNWidgets(2));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('words the daemon ran as a command leave the offers', (
+    tester,
+  ) async {
+    final fake = _fake()
+      ..on(
+        (input) => input is SendPromptRequest
+            ? SendPromptResponse(ranCommand: true)
+            : null,
+      );
+    final d = await _window(tester, fake);
+    await _type(tester, 'plan mode');
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<SendPromptRequest>().single.text, 'plan mode');
+    expect(_offers, findsNWidgets(2));
     await closeView(tester, d);
   }, variant: onMac);
 

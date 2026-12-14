@@ -358,6 +358,7 @@ class _ComposerState extends State<Composer> {
           UnqueueRequest(chatId: widget.chat.id, id: m.id),
         );
         unawaited(widget.chat.outbox.release(r.message.images));
+        widget.chat.outbox.forget(); // unsent: the offers above come back
         if (!drop) _restoreMessage(r.message);
       });
 
@@ -404,8 +405,11 @@ class _ComposerState extends State<Composer> {
     // Its images' echo, if it comes as references, shows these bytes;
     // those of one not shown are kept by their hash.
     chat.outbox.images = widget.daemon.images;
-    // The assistant's offers above go at once, whether it shows or not.
-    final mark = chat.outbox.answer(chat.items.lastOrNull?.id);
+    // The assistant's offers above go at once, whether it shows or not;
+    // one for a subagent goes to its session, not after the reply.
+    final mark = m.toSubagent == null
+        ? chat.outbox.answer(chat.items.lastOrNull?.id)
+        : null;
     final shown = !busy && m.toSubagent == null && !chat.asleep
         ? chat.outbox.send(
             message,
@@ -431,6 +435,8 @@ class _ComposerState extends State<Composer> {
       if (shown != null) {
         r.ranCommand ? chat.outbox.ran(shown) : chat.outbox.sent(shown);
       }
+      // No message in the chat: the offers above come back.
+      if (r.ranCommand && mark != null) chat.outbox.unanswer(mark);
     } on Object catch (e) {
       // It fades out of the transcript as it goes back in the box.
       if (shown != null) {
@@ -439,7 +445,7 @@ class _ComposerState extends State<Composer> {
       } else {
         unawaited(chat.outbox.release(m.images));
       }
-      chat.outbox.unanswer(mark);
+      if (mark != null) chat.outbox.unanswer(mark);
       // Back in the draft (it outlives the box), before what was typed since.
       _draft.putBack(m);
       if (mounted) showError(context, e);
