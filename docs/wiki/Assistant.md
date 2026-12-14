@@ -78,13 +78,13 @@ The assistant keeps your list in `TODO.md` in its home, plain Markdown you can a
 - The assistant adds what you said you'd do and says so in one line; it asks when it's unsure. Your project chats can add an item too, when you ask them or when their work waits on you: the row says **From a chat**, and a click opens that chat.
 - If the list changed while you looked (you edited the file, or the assistant did), Nushi says "The list changed. Here it is again." and changes nothing.
 
-**Do it** and **Open** give an item its own chat, a focus chat, beside the assistant's chat:
+**Open** gives an item its own chat, a focus chat, beside the assistant's chat:
 
-1. Click **Do it** on an item (on the page, or on **To do today** in Today's column). Its chat opens on the right and starts on the item.
-2. Watch it work, or leave it. When it finishes, ticks the item or needs someone, a notice in the assistant's main chat says so, with the result and **Open**, and the assistant knows it at your next message.
+1. Click **Open** on an item (on the page, or on **To do today** in Today's column). Its chat opens on the right with the item's notes as its context, and waits for you.
+2. Say what you want done. When it finishes, ticks the item or needs someone, a notice in the assistant's main chat says so, with the result and **Open**, and the assistant knows it at your next message.
 3. Click **Open** on the item any time to see its chat again.
 
-An item that belongs to a project is coding work: its **Do it** opens **New chat** in that project with the item in the box, for you to send. One focus chat or side chat shows at a time; opening another asks first. The phone has no To do page and no focus chats: ask in the chat.
+To have the assistant start on an item without opening it, ask in the main chat. An item that belongs to a project is coding work: its **⋯** has **New chat in** that project, with the item in the box for you to send. One focus chat or side chat shows at a time; opening another asks first. The phone has no To do page and no focus chats: ask in the chat.
 
 ## Schedules
 

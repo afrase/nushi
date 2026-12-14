@@ -64,3 +64,9 @@ A coding chat ends when its task does. An assistant that knows the user for mont
 - **`rules/` files**: the long To do and focus rules are `rules/todo.md` and `rules/focus.md`, written whole by Nushi with `AGENTS.md` and never committed; Nushi's part points at them in three lines. `AGENTS.md` is capped at 28 KiB and memory keeps at least 8,000 bytes when every part is long; the rules in it would have taken that room. Open items in `AGENTS.md` are one short line each.
 - **The Today column is resizable** (320 to 560, 380 at first, kept in `paneWidths`); ADR 0092's fixed details panel is for chats and stays.
 - **Later**: reminders and pings, messages between the assistant and project chats, a board, and To do on the phone.
+
+## Amendment (2026-12-15): Do it removed
+- **Do it is gone**: the button that opened an item's focus chat and started it on the item at once (`<nushi-todo-do/>`), on the page's rows and Today's card. The request: "I would just ask the ai about it or I would open the todo and chat with that context." Asking the assistant in the main chat, or opening the item and saying what to do, covers it, so a second way in that sends on its own isn't worth its button.
+- **Open is the way in**: it opens the item's focus chat with nothing sent; the user's first message carries the item's tag as before. Undo after a change made in place has a slot of its own, so Open never moves.
+- **A project item's new chat** (the item in a new project chat's box, unsent) moves to the row's ⋯ as "New chat in <project>".
+- **The wire**: `OpenTodoFocusRequest.do` and `Item.todo` are reserved (API 175); an older app's flag is read past and opens the chat with nothing sent.
