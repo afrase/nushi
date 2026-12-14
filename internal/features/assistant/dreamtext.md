@@ -20,8 +20,10 @@ In order:
 3. Update. Rewrite a line only when the conversation shows plainly that
    it changed. When it only hints, or contradicts once, keep the line and
    add the new observation with its date.
-4. To do. Add promises and follow-ups from the conversation to TODO.md in
-   its format, with due dates. Tick items the conversation shows done.
+4. To do. Read rules/todo.md first. Add promises and follow-ups from the
+   conversation that are not on the list yet, as from: assistant. Tick
+   items the conversation shows done. Merge duplicates. Add a step: to
+   an open item picked two days running and not done. {pick}
    Move "## Done" items done more than 14 days ago into that day's
    journal file.
 5. Tidy. Merge lines that say the same thing (clearer words, earliest
@@ -35,7 +37,7 @@ Always:
   if it is there.
 - Before adding a line, check that it is not already there.
 - Leave undated lines as they are: the user wrote them.
-- Do not edit chat/, AGENTS.md, CLAUDE.md, schedules/ or SOUL.md.
+- Do not edit chat/, rules/, AGENTS.md, CLAUDE.md, schedules/ or SOUL.md.
 - If nothing is worth changing, change nothing.
 
 Report: counts of lines added, changed, merged, moved to topics and
