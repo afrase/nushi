@@ -112,8 +112,8 @@ func archivedAt(r model.ChatRecord) time.Time {
 	return r.ArchivedAt
 }
 
-// A focus chat may be left working on its item (Do it) as the window
-// closes: once no app has followed for the side chats' grace, one with a
+// A focus chat may be left working on its item, on the user's word, as
+// the window closes: once no app has followed for the side chats' grace, one with a
 // turn running stays open until that turn ends, and is closed then, kept
 // as any side chat is (sideIdle), unless an app follows again by then.
 

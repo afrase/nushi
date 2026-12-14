@@ -45,7 +45,7 @@ func TestOpenTodoFocus(t *testing.T) {
 	}
 }
 
-// An older app's Do it flag (field 5, reserved since API 175) is read
+// An older app's start flag (field 5, reserved since API 175) is read
 // past: the ask opens the focus chat and starts nothing.
 func TestOpenTodoFocusIgnoresAnOldDoFlag(t *testing.T) {
 	var wire []byte

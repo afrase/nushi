@@ -3128,8 +3128,8 @@ message Item {
   // For a tool call: it is the harness's own compaction of the
   // conversation, which the assistant's chat doesn't show. API 170.
   bool compaction = 48;
-  // A focus chat's Do it item text, until Do it went (API 175): never
-  // set.
+  // The item text of a focus chat's one-press start, removed in API
+  // 175: never set.
   reserved 49;
   reserved "todo";
 }
@@ -5615,8 +5615,8 @@ message OpenTodoFocusRequest {
   int32 index = 2;
   string line = 3;
   string note = 4;
-  // Do it's start, until it went (API 175): never read, so an older
-  // app's flag only opens the chat.
+  // The one-press start on the item, removed in API 175: never read,
+  // so an older app's flag only opens the chat.
   reserved 5;
   reserved "do";
 }
