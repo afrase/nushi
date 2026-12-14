@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -112,5 +113,45 @@ func TestARollLeavesTheFocusChat(t *testing.T) {
 	turn(t, svc, side, "are you there?")
 	if got := describe(side.items); got != "user:are you there? agent:f1" {
 		t.Errorf("after the roll, %q", got)
+	}
+}
+
+// Its chat's status names no side chat once a focus chat is closed or
+// archived, so the assistant stops following it (a result written to its
+// note later is no focus chat's).
+func TestTheChatsStatusDropsAClosedFocusChat(t *testing.T) {
+	for _, archive := range []bool{false, true} {
+		var mu sync.Mutex
+		side := map[string]string{}
+		publish := func(e model.Event) {
+			if e.Status != nil {
+				mu.Lock()
+				side[e.ChatID] = e.Status.Side
+				mu.Unlock()
+			}
+		}
+		svc, agent, c := newAssistantOn(t, Options{Publish: publish}, &fakeAgent{numberSessions: true, deletes: true})
+		ctx := t.Context()
+		id, err := svc.OpenFocus(ctx, c.id, sendRosa, sendRosaText)
+		testcheck.NoErr(t, err)
+		agent.updates = []acp.SessionUpdate{chunk("f1", "done")}
+		turn(t, svc, svc.opened(id), "send them")
+		named := func() string {
+			mu.Lock()
+			defer mu.Unlock()
+			return side[c.id]
+		}
+		if got := named(); got != id {
+			t.Fatalf("archive %v: open, the status names %q, want %q", archive, got, id)
+		}
+		if archive {
+			_, err = svc.ArchiveSide(ctx, id)
+		} else {
+			err = svc.CloseSide(id)
+		}
+		testcheck.NoErr(t, err)
+		if got := named(); got != "" {
+			t.Errorf("archive %v: closed, the status still names %q", archive, got)
+		}
 	}
 }

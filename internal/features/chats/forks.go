@@ -255,6 +255,7 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 	if mine {
 		delete(p.sides, id)
 		p.throwawayLocked([]string{id}, true) // kept: no longer one to delete
+		p.statusChangedLocked()               // names no side chat now, as CloseSide's
 	}
 	p.mu.Unlock()
 	if !mine {

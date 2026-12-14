@@ -314,6 +314,7 @@ func (s *Service) CloseSide(id string) error {
 	delete(c.parent.sides, id)
 	if mine { // to delete from now: no longer kept, as the chat shown would open it again (sideBackLocked)
 		c.parent.throwawayLocked([]string{id}, false)
+		c.parent.statusChangedLocked() // names no side chat now: the assistant stops following a focus chat by it
 	}
 	c.parent.mu.Unlock()
 	if !mine {
