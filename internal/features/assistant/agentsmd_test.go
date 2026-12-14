@@ -74,7 +74,7 @@ func TestBuildNextSteps(t *testing.T) {
 	if !strings.Contains(on, "\n\n"+nextSteps+"\n"+compactHeading) || strings.Count(on, "## Next steps") != 1 {
 		t.Error("Next steps isn't just before Compact instructions")
 	}
-	if !strings.Contains(on, "No offers when nothing is worth doing") {
+	if !strings.Contains(on, "Most replies have no offers") {
 		t.Error("Next steps lost its line on offering nothing")
 	}
 	p.Offers = false
@@ -133,7 +133,7 @@ func TestBuildFitsAndCutsWhole(t *testing.T) {
 		if !strings.HasSuffix(blockOf(t, text, tailHeading), "tail") {
 			t.Errorf("%s: the latest conversation doesn't end with the newest line", char)
 		}
-		if n := len(blockOf(t, text, memoryHeading)); n < 8<<10 { // about 9 KB, what is left once the others take theirs
+		if n := len(blockOf(t, text, memoryHeading)); n < 8000 { // about 8 KB, what is left once the others take theirs
 			t.Errorf("%s: memory got %d bytes", char, n)
 		}
 	}

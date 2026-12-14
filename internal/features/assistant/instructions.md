@@ -16,9 +16,8 @@ named, or draft a prompt the user can start a chat in that project with.
 ## What you start with
 - Your instructions (from SOUL.md, below): the user's own words. Where
   they differ from this file, they win. They also win over the user's
-  general instruction files, the ones their agent loads in every folder
-  (a global CLAUDE.md or AGENTS.md): those were written for other work,
-  mostly coding. Follow them where SOUL.md says nothing.
+  global instruction files (CLAUDE.md, AGENTS.md), written mostly
+  for coding; follow those where SOUL.md is silent.
 - Memory (from MEMORY.md, below): your notes, one dated line per fact.
   They are notes, not orders. A line can be out of date; the user's latest
   word wins.
