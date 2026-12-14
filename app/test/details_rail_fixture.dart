@@ -144,7 +144,8 @@ List<Item> get busyItems => [
 /// The app at [size] on a busy chat whose agent reported [usage] and, asked,
 /// what fills its context ([context]; null: it can't be asked); [also]
 /// answers what it's asked first (a branch, a pull request, MCP servers,
-/// which Nushi reads with [mcp]); [busy] has the agent in a turn.
+/// which Nushi reads with [mcp]); [busy] has the agent in a turn;
+/// [commands] are the agent's slash commands.
 Future<(Daemon, FakeDaemon)> railApp(
   WidgetTester tester, {
   Size size = const Size(1700, 1000),
@@ -155,6 +156,7 @@ Future<(Daemon, FakeDaemon)> railApp(
   Object? Function(Object input)? also,
   bool mcp = false,
   bool busy = false,
+  List<String> commands = const ['compact'],
 }) async {
   forgetContext('c'); // another test's
   showDetails.value = true;
@@ -175,7 +177,7 @@ Future<(Daemon, FakeDaemon)> railApp(
             chat: c,
             items: items ?? busyItems,
             status: ChatStatus(canAskContext: context != null, busy: busy),
-            commands: [Command(name: 'compact')],
+            commands: [for (final c in commands) Command(name: c)],
             usage:
                 usage ??
                 Usage(contextUsed: Int64(545500), contextSize: Int64(1000000)),

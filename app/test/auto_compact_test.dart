@@ -7,6 +7,7 @@ import 'package:nushi/chats/auto_compact.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart';
 import 'package:nushi/chats/details_panel.dart';
+import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/controls.dart' show Button;
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -15,6 +16,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
 
+import 'details_rail_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
@@ -565,4 +567,36 @@ void main() {
     expect(find.byType(Skeleton), findsNothing);
     await closeView(tester, d);
   });
+
+  for (final (name, brightness) in [
+    ('dark', Brightness.dark),
+    ('light', Brightness.light),
+  ]) {
+    testWidgets('golden: Context with its auto-compact row, $name', (
+      tester,
+    ) async {
+      final (d, _) = await railApp(
+        tester,
+        size: const Size(1400, 1000),
+        brightness: brightness,
+        context: GetContextUsageResponse(
+          categories: reportCategories,
+          lists: reportLists,
+          autoCompact: _chosen(500000),
+        ),
+        usage: Usage(contextUsed: Int64(143300), contextSize: Int64(500000)),
+        commands: const ['compact', 'autocompact'],
+      );
+      await expectLater(
+        find
+            .ancestor(
+              of: inRail(find.text('29% used')),
+              matching: find.byType(PanelWidget),
+            )
+            .first,
+        matchesGoldenFile('goldens/context_autocompact_$name.png'),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 }
