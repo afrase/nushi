@@ -141,17 +141,21 @@ type notes struct {
 	renamed  []string // the renames' lines not told yet, when the branch was renamed
 	switched []string // the moves' and switches' lines not told yet, when there's one
 	edited   []string // the files the user saved in the preview since the last prompt
+	results  []string // the To do notes a focus chat wrote a result to since then
+	// focus is, for a focus chat's first message of the user's, its item's
+	// note: the one note it gets (focusNotesLocked).
+	focus string
 }
 
 // notesLocked takes what the notes for the prompt starting now need; nil
-// for a side chat, which gets none.
+// for a side chat, which gets none but a focus chat's first.
 func (c *chat) notesLocked() *notes {
 	if c.parent != nil {
-		return nil
+		return c.focusNotesLocked()
 	}
 	sess := c.record
-	n := &notes{sess: sess, git: c.worktrees, log: c.logLocked(), edited: c.edited}
-	c.edited = nil
+	n := &notes{sess: sess, git: c.worktrees, log: c.logLocked(), edited: c.edited, results: c.todoResults}
+	c.edited, c.todoResults = nil, nil
 	if wt := sess.Worktree; wt != nil && wt.Told != "" && wt.Told != wt.Branch {
 		n.renamed = c.untoldLocked(model.NoticeBranchRenamed)
 	}
@@ -167,9 +171,15 @@ func (n *notes) blocks() ([]acp.ContentBlock, *told) {
 	if n == nil {
 		return nil, nil
 	}
+	if n.focus != "" {
+		return []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: todoNote(n.focus)}}}, nil
+	}
 	var blocks []acp.ContentBlock
 	for _, p := range n.edited {
 		blocks = append(blocks, acp.ContentBlock{Type: "text", Text: &acp.TextContent{Text: editNote(p)}})
+	}
+	for _, p := range n.results {
+		blocks = append(blocks, acp.ContentBlock{Type: "text", Text: &acp.TextContent{Text: todoResultNote(p)}})
 	}
 	place, placedNotices, placed := n.place()
 	if place != nil {
@@ -278,6 +288,9 @@ func (c *chat) unnotedLocked(it *model.Item) bool {
 	}
 	if name := scheduledName(it.Text); name != "" { // a schedule's run, told by its note alone
 		it.Scheduled = name
+	}
+	if c.record.Todo != "" && todoDoTag.MatchString(it.Text) { // a focus chat's Do it, its tag alone
+		it.Todo = strings.TrimPrefix(c.record.Title, focusTitle(""))
 	}
 	text, ok := unnoted(it.Text)
 	it.Text = text

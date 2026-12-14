@@ -50,8 +50,10 @@ const StoppedBySafeguards = "stopped_by_safeguards"
 // removed during the turn (NoticeSchedule, ADR 0168), a missed slot of
 // a schedule offered to run now (NoticeMissedRun: Scheduled is the
 // schedule's name, and its one option {ID: the file, Name: "Run now"}),
-// and the assistant's home found missing and made again
-// (NoticeAssistantHome).
+// the assistant's home found missing and made again
+// (NoticeAssistantHome), and what a focus chat did with its To do item,
+// told in the assistant's main chat (NoticeTodoDone, NoticeTodoWaiting,
+// NoticeTodoResult: its one option {ID: the item's note, Name: "Open"}).
 const (
 	NoticeCancelled       = "cancelled"
 	NoticeRefusal         = "refusal"
@@ -76,6 +78,9 @@ const (
 	NoticeSchedule        = "schedule"
 	NoticeMissedRun       = "missed_run"
 	NoticeAssistantHome   = "assistant_home"
+	NoticeTodoDone        = "todo_done"
+	NoticeTodoWaiting     = "todo_waiting"
+	NoticeTodoResult      = "todo_result"
 )
 
 // AgentNotice is a notice of the agent's own that it sends as message
@@ -190,6 +195,10 @@ type Item struct {
 	// Scheduled is, for a user message a schedule sent (ADR 0168), the
 	// schedule's name; "" for any other.
 	Scheduled string `json:",omitempty"`
+	// For a user message that was only Nushi's Do it tag in a focus chat
+	// (<nushi-todo-do note="..."/>), the field below is the item's text,
+	// which the app shows as a chip; "" for any other.
+	Todo string `json:",omitempty"`
 	// Quiet says the item is part of a scheduled turn that answered only
 	// <nushi-quiet/>: the app shows none of it, and find skips it.
 	Quiet bool `json:",omitempty"`
