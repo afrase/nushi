@@ -69,14 +69,23 @@ List<AutoCompactChoice> autoCompactChoices(AutoCompact a) {
 }
 
 /// Why the button takes no pick now, as its tooltip says it; null when
-/// it does. [busy]: the chat's turn runs.
-String? autoCompactGate(AutoCompact a, {required bool busy}) => switch (a) {
-  _ when a.fixedBy == 'env' =>
-    "Set by CLAUDE_CODE_AUTO_COMPACT_WINDOW in the agent's environment",
+/// it does. [busy]: the chat's turn runs. Off goes first: then no window
+/// is used, whatever sets it.
+String? autoCompactGate(AutoCompact a, {required bool busy}) =>
+    autoCompactHeld(a) ?? (busy ? 'Works while the chat is idle' : null);
+
+/// Why the button takes no pick whatever the chat does: auto-compact is
+/// off, the environment holds the window, or the model's whole window is
+/// below every size, so Auto is the menu's only row. Null when none holds.
+String? autoCompactHeld(AutoCompact a) => switch (a) {
   _ when !a.enabled =>
     "Auto-compact is off: Claude's /config in a terminal, or "
         'DISABLE_AUTO_COMPACT',
-  _ when busy => 'Works while the chat is idle',
+  _ when a.fixedBy == 'env' =>
+    "Set by CLAUDE_CODE_AUTO_COMPACT_WINDOW in the agent's environment",
+  _ when autoCompactChoices(a).length == 1 =>
+    "No other size to pick: this model's whole window is "
+        '${fineTokens(a.limit.toInt())}',
   _ => null,
 };
 
@@ -113,16 +122,18 @@ const autoCompactTip =
     'too';
 
 /// The trade a lower window makes, under the row.
-const autoCompactHelp = 'Lower costs less a turn but summarizes sooner.';
+const autoCompactHelp = 'Lower is cheaper per turn but summarizes sooner.';
 
 /// The Context card's auto-compact row, as Claude Code's widget has it
 /// under its bar: "Auto-compact at" and a menu button with the window
-/// ([auto]), then a muted line on the trade. Without [auto] (not asked
-/// yet in this run) the button's place is a skeleton, or [waiting]'s words
-/// when the ask waits on the chat (busy, asleep). [stale]: the model
+/// ([auto]), then a muted line on the trade (not while the window can't
+/// be changed here: [autoCompactHeld]). Without [auto] (not asked yet in
+/// this run) the button's place is a skeleton of its size, or [waiting]'s
+/// words when the ask waits on a message (asleep). [stale]: the model
 /// changed and its window is being asked, a skeleton too. [picking]: a
 /// pick was sent and the card waits for Claude's answer, the button's
-/// spinner beside its words. [onPick] sends a choice's value.
+/// spinner beside its words, its size kept. [onPick] sends a choice's
+/// value.
 class AutoCompactRow extends StatelessWidget {
   const new({
     required this.auto,
@@ -165,11 +176,13 @@ class AutoCompactRow extends StatelessWidget {
             _value(context),
           ],
         ),
-        const SizedBox(height: 4),
-        Text(
-          autoCompactHelp,
-          style: theme.ui(t.textMuted, size: PanelType.detail),
-        ),
+        if (auto == null || autoCompactHeld(auto!) == null) ...[
+          const SizedBox(height: 4),
+          Text(
+            autoCompactHelp,
+            style: theme.ui(t.textMuted, size: PanelType.detail),
+          ),
+        ],
       ],
     );
   }
@@ -187,25 +200,30 @@ class AutoCompactRow extends StatelessWidget {
         );
       }
       // The button's shape while its value comes.
-      return Shimmer(
-        later: false,
-        child: Skeleton.block(
-          width: 92,
-          height: ControlSize.of(context).height,
-          radius: ControlSize.of(context).radius,
+      return _sized(
+        Shimmer(
+          later: false,
+          child: Skeleton.block(
+            width: double.infinity,
+            height: ControlSize.of(context).height,
+            radius: ControlSize.of(context).radius,
+          ),
         ),
       );
     }
     final label = autoCompactLabel(a);
     if (picking) {
-      return Button(
-        label: label,
-        runningLabel: label,
-        running: true,
-        held: true,
-        menu: true,
-        roomFor: _room,
-        onPressed: null,
+      // Its spinner's room comes out of the button's ends, not its width.
+      return _sized(
+        Button(
+          label: label,
+          runningLabel: label,
+          running: true,
+          held: true,
+          menu: true,
+          roomFor: _room,
+          onPressed: null,
+        ),
       );
     }
     final gate = autoCompactGate(a, busy: busy);
@@ -235,4 +253,26 @@ class AutoCompactRow extends StatelessWidget {
       ),
     );
   }
+
+  /// [over] laid over the button's own size at rest, which an unseen
+  /// button of no words and the same room sets: a skeleton or a running
+  /// button is as wide as the button it stands for.
+  static Widget _sized(Widget over) => Stack(
+    children: [
+      const ExcludeSemantics(
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: 0,
+            child: Button(
+              label: '',
+              menu: true,
+              roomFor: _room,
+              onPressed: null,
+            ),
+          ),
+        ),
+      ),
+      Positioned.fill(child: over),
+    ],
+  );
 }

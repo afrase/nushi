@@ -94,17 +94,30 @@ Future<(Daemon, FakeDaemon, ChatState)> _card(
         usage: Usage(contextUsed: Int64(12000), contextSize: Int64(400000)),
       ),
     );
-  await tester.pumpWidget(
-    themed(
-      SizedBox(
-        width: DetailsPanel.width,
-        child: DetailsPanel(chat: chat, daemon: d, onChanges: () {}),
-      ),
-    ),
-  );
+  await _show(tester, chat, d);
   await tester.pump(const Duration(seconds: 2)); // the panel asks
   await tester.pump();
   return (d, fake, chat);
+}
+
+/// [chat]'s details panel, alone in the window.
+Future<void> _show(WidgetTester tester, ChatState chat, Daemon d) =>
+    tester.pumpWidget(
+      themed(
+        SizedBox(
+          width: DetailsPanel.width,
+          child: DetailsPanel(chat: chat, daemon: d, onChanges: () {}),
+        ),
+      ),
+    );
+
+/// Picks [label] in the open menu of the button reading [reads].
+Future<void> _pick(WidgetTester tester, String reads, String label) async {
+  await tester.tap(_reads(reads));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pump(); // the menu picks a frame after the tap
+  await tester.pump();
 }
 
 /// The chat's next event, in order after the snapshot's.
@@ -211,6 +224,30 @@ void main() {
       );
     });
 
+    test('the gates: off before the environment, a 200k model has no other '
+        'size, busy last', () {
+      final offAndEnv = AutoCompact(window: Int64(250000), fixedBy: 'env');
+      expect(autoCompactGate(offAndEnv, busy: false), contains('/config'));
+      final small = AutoCompact(
+        enabled: true,
+        window: Int64(200000),
+        auto: true,
+        autoWindow: Int64(200000),
+        limit: Int64(200000),
+      );
+      expect(
+        autoCompactGate(small, busy: true),
+        "No other size to pick: this model's whole window is 200k",
+      );
+      expect(
+        autoCompactGate(_auto, busy: true),
+        'Works while the chat is '
+        'idle',
+      );
+      expect(autoCompactGate(_auto, busy: false), isNull);
+      expect(autoCompactHeld(_auto), isNull, reason: 'busy is no hold');
+    });
+
     test('a pick is kept when Claude reports it, and its reply is found', () {
       expect(pickKept('auto', _auto), isTrue);
       expect(pickKept('300k', _chosen(300000)), isTrue);
@@ -278,7 +315,8 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('its button keeps one width whatever it reads', (tester) async {
+  testWidgets('its button keeps one width whatever it reads, while a pick '
+      'runs and as its skeleton', (tester) async {
     final widths = <double>[];
     for (final (a, label) in [
       (_auto, 'Auto (400k)'),
@@ -290,6 +328,33 @@ void main() {
       widths.add(tester.getSize(_reads(label)).width);
       await closeView(tester, d);
     }
+    // A pick running: its spinner beside its words, in the same width.
+    final (d, _, chat) = await _card(tester, answers: [_answer(_auto)]);
+    final rest = tester.getRect(_reads('Auto (400k)'));
+    await _pick(tester, 'Auto (400k)', '300k');
+    chat.apply(_event(status: ChatStatus(busy: true, canAskContext: true)));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: _reads('Auto (400k)'),
+        matching: find.byType(Spinner),
+      ),
+      findsOne,
+    );
+    expect(tester.getRect(_reads('Auto (400k)')), rest);
+    widths.add(tester.getSize(_reads('Auto (400k)')).width);
+    await closeView(tester, d);
+    // Its skeleton while the window is asked.
+    final held = Completer<GetContextUsageResponse>();
+    final (d2, _, _) = await _card(
+      tester,
+      answers: [_answer(_auto)],
+      also: (input) => input is GetContextUsageRequest ? held.future : null,
+    );
+    widths.add(tester.getSize(find.byType(Skeleton)).width);
+    held.complete(_answer(_auto));
+    await tester.pump();
+    await closeView(tester, d2);
     expect(widths.toSet(), hasLength(1), reason: '$widths');
   });
 
@@ -465,6 +530,7 @@ void main() {
     final button = tester.widget<Button>(_reads('250k'));
     expect(button.onPressed, isNull);
     expect(button.tooltip, contains('CLAUDE_CODE_AUTO_COMPACT_WINDOW'));
+    expect(find.text(autoCompactHelp), findsNothing, reason: 'no trade here');
     await tester.tap(_reads('250k'));
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsNothing);
@@ -482,6 +548,34 @@ void main() {
     final button = tester.widget<Button>(_reads('Off'));
     expect(button.onPressed, isNull);
     expect(button.tooltip, contains('/config'));
+    expect(find.text(autoCompactHelp), findsNothing);
+    await closeView(tester, d);
+  });
+
+  testWidgets('a model of 200k: Auto, disabled, saying there is no other '
+      'size', (tester) async {
+    final (d, fake, _) = await _card(
+      tester,
+      answers: [
+        _answer(
+          AutoCompact(
+            enabled: true,
+            window: Int64(200000),
+            auto: true,
+            autoWindow: Int64(200000),
+            limit: Int64(200000),
+          ),
+        ),
+      ],
+    );
+    final button = tester.widget<Button>(_reads('Auto (200k)'));
+    expect(button.onPressed, isNull);
+    expect(button.tooltip, contains("this model's whole window is 200k"));
+    expect(find.text(autoCompactHelp), findsNothing);
+    await tester.tap(_reads('Auto (200k)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(_sent(fake), isEmpty);
     await closeView(tester, d);
   });
 
