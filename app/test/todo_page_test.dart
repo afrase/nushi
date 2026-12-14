@@ -362,7 +362,10 @@ void main() {
       ..group = 'next'
       ..today = '';
     final d = await openTodo(tester, fake: fake);
-    expect(find.text("Free slot. Press Today in any item's menu."), findsOne);
+    expect(
+      find.text("Free slot. Press Do today in any item's menu."),
+      findsOne,
+    );
     await closeView(tester, d);
   }, variant: onMac);
 
