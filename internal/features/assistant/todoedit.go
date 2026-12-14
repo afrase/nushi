@@ -80,7 +80,7 @@ func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoO
 		if !ok {
 			return model.TodoOutcome{}, errTodoUnknown
 		}
-		ref := todoRef{version: c.Version, index: c.Index, line: c.Line}
+		ref := s.refFor(c.Version, c.Index, c.Line)
 		w, err = s.writeTodo(func(d *todoDoc, day string) ([]lineEdit, string, bool) {
 			it, ok := d.locate(ref, c.Op == "untick")
 			if !ok {

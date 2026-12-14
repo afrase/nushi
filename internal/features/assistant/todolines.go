@@ -180,16 +180,17 @@ func (d *todoDoc) itemAt(i int) (todoItem, bool) {
 }
 
 // locate is the item ref names, as the file stands: its line when the
-// file is the one listed; else the same line nearest where it was; else
-// the one item with the same note, while it is open (done, for an
-// untick). ok is false when it can't be told: gone, or two as near.
+// file is the one listed; else the same line nearest where it was, when
+// the listing held it once; else the one item with the same note, while
+// it is open (done, for an untick). ok is false when it can't be told:
+// gone, or two as near.
 func (d *todoDoc) locate(ref todoRef, untick bool) (todoItem, bool) {
 	if d.version == ref.version && ref.index >= 0 && ref.index < len(d.lines) && listedLine(d.lines[ref.index].text, ref.line) {
 		if it, ok := d.itemAt(ref.index); ok {
 			return it, true
 		}
 	}
-	if i, ok := d.nearestLine(ref.line, ref.index, true); ok {
+	if i, ok := d.nearestLine(ref.line, ref.index, true); ok && !ref.twin {
 		return d.itemAt(i)
 	}
 	was, ok := readItem(ref.line)

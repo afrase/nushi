@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +35,9 @@ type todoMemory struct {
 	// day is the list's day as the checks last saw it; "" before the
 	// first.
 	day string
+	// listed are the versions listed last, newest last, each with its
+	// item lines that it held more than once (twinsOf).
+	listed []listedVersion
 	// hook, nil but in tests, runs between a write's read and its read
 	// again, as the agent's write would land.
 	hook func()
@@ -67,11 +71,60 @@ type lineEdit struct {
 	blank               int
 }
 
-// todoRef names an item as a listing showed it.
+// todoRef names an item as a listing showed it; twin says that listing
+// held another item of the same line (refFor).
 type todoRef struct {
 	version string
 	index   int
 	line    string
+	twin    bool
+}
+
+// maxListed are the listed versions the service keeps its twins of.
+const maxListed = 16
+
+// listedVersion is a listed version and the item lines it held twice.
+type listedVersion struct {
+	version string
+	twins   map[string]bool
+}
+
+// sawListed keeps the twins of d, as it was listed.
+func (s *Service) sawListed(d *todoDoc) {
+	s.todo.mu.Lock()
+	defer s.todo.mu.Unlock()
+	if slices.ContainsFunc(s.todo.listed, func(l listedVersion) bool { return l.version == d.version }) {
+		return
+	}
+	seen, twins := map[string]bool{}, map[string]bool{}
+	for _, it := range d.items {
+		line := strings.ToValidUTF8(it.Line, "\uFFFD") // as listed (listedLine)
+		twins[line] = twins[line] || seen[line]
+		seen[line] = true
+	}
+	s.todo.listed = append(s.todo.listed, listedVersion{version: d.version, twins: twins})
+	if n := len(s.todo.listed); n > maxListed {
+		s.todo.listed = slices.Delete(s.todo.listed, 0, n-maxListed)
+	}
+}
+
+// refFor is the ref of the item listed at index as line in version. Two
+// changes sent from one listing to one of two equal lines (a double
+// press, the page and Today's card at once) must not reach both: the
+// first moves its line, and the second, finding the file changed, would
+// take the other as the nearest. So a ref whose listing held its line
+// twice is never found by its nearest line. A version not kept (the
+// daemon started since) has twins unknown and is found as before.
+func (s *Service) refFor(version string, index int, line string) todoRef {
+	ref := todoRef{version: version, index: index, line: line}
+	s.todo.mu.Lock()
+	defer s.todo.mu.Unlock()
+	for _, l := range s.todo.listed {
+		if l.version == version {
+			ref.twin = l.twins[line]
+		}
+	}
+	return ref
 }
 
 // todoEdit changes a list read on day: the lines it changed, or why it

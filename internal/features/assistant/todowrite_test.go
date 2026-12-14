@@ -248,6 +248,24 @@ func TestTodoGuardTakesAMendedLine(t *testing.T) {
 	}
 }
 
+// Two ticks sent from one listing to one of two equal lines tick one:
+// the second, finding the line moved, doesn't take its twin.
+func TestTodoGuardKeepsTwinsApart(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.writeList(t, "# To do\n- [ ] Water the beans\n- [ ] Water the beans\n")
+	l := r.list(t)
+	if out := r.change(t, l, 1, "tick", ""); out.Changed {
+		t.Fatalf("first: %+v", out)
+	}
+	if out := r.change(t, l, 1, "tick", ""); !out.Changed {
+		t.Errorf("second: %+v", out)
+	}
+	if got := strings.Count(r.readList(t), "- [ ] Water the beans\n"); got != 1 {
+		t.Errorf("open left %d:\n%s", got, r.readList(t))
+	}
+}
+
 // A write the agent makes between Nushi's read and its write sends the
 // change round again on the new read: neither edit is lost. One that
 // keeps coming is refused as changed after three tries.

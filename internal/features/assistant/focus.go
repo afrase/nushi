@@ -42,7 +42,7 @@ func (s *Service) OpenTodoFocus(ctx context.Context, ask model.TodoFocusAsk) (mo
 	note := ask.Note
 	switch {
 	case ask.Line != "":
-		n, w, err := s.todoNote(todoRef{version: ask.Version, index: ask.Index, line: ask.Line})
+		n, w, err := s.todoNote(s.refFor(ask.Version, ask.Index, ask.Line))
 		switch {
 		case errors.Is(err, errHeld):
 			return model.TodoFocus{}, errFocusHeld
