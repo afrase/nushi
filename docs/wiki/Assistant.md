@@ -37,6 +37,7 @@ Nushi keeps every version of the home in a git store in its data folder, outside
 While the assistant is on, **Assistant** sits at the top of the sidebar, under **New chat**. Click it, or choose **View › Assistant**, to open its place. It opens on **Today**: the assistant's one chat, with today's date and its cards in a column on the right. A dot on the row means it's working, waiting on you, or has a reply you haven't read.
 
 - **Today** and **Schedules** at the top switch pages. In a narrow window they become a menu (**Today ▾**), and the column on the right hides.
+- The column's first card, **To do today**, shows one of today's three picks with its first step, and the other two under it. Click one to bring it forward; **See all** opens the To do page. Drag the column's left edge to make it wider or narrower; a double click puts it back.
 - **Find** (⌘F) searches the whole chat. From Schedules it goes back to Today first.
 - **⋯** has **Open home in Files**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
 - Files, a side chat and the browser open on the right, as in any chat, and stay there when you switch pages.
