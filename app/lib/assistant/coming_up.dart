@@ -104,9 +104,7 @@ class _Line extends StatelessWidget {
       builder: (context, box) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TwoLines(name, style: theme.ui(t.textSecondary)),
-          ),
+          Expanded(child: TwoLines(name, style: theme.ui(t.textSecondary))),
           const SizedBox(width: 12),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
