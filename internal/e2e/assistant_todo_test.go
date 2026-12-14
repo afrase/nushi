@@ -62,9 +62,18 @@ func TestAFocusChat(t *testing.T) {
 	as.write("TODO.md", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13)\n")
 	ctx := t.Context()
 	l := must(as.a.c.ListTodo(ctx, connect.NewRequest(&nushiv1.ListTodoRequest{})))
-	e := l.GetEntries()[0]
-	f := must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Version: l.GetVersion(), Index: e.GetIndex(),
-		Line: e.GetLine(), Do: true})))
+	var f *nushiv1.OpenTodoFocusResponse
+	// The day's first tick may pick the item meanwhile, changing its line:
+	// the answer is the list as it is then, as the app takes it.
+	for range 3 {
+		e := l.GetEntries()[0]
+		f = must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Version: l.GetVersion(), Index: e.GetIndex(),
+			Line: e.GetLine(), Do: true})))
+		if !f.GetChanged() {
+			break
+		}
+		l = f.GetList()
+	}
 	focus := f.GetChatId()
 	if focus == "" || f.GetChanged() {
 		t.Fatalf("opened %v", f)
