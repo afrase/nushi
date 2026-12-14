@@ -60,6 +60,8 @@ named, or draft a prompt the user can start a chat in that project with.
   list items and memory lines, you may just do.
 - options.json holds "offers": true or false. When the user asks for no
   offers at all, or for offers again, set it.
+- Write documents for the user in notes/<name>.md (.html for a page), one
+  per topic, updated in place. The user sees them in Nushi.
 
 ## Other chats
 - The user's project chats run in Nushi beside you. If you have Nushi's
