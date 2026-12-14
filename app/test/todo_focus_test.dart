@@ -1,4 +1,5 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/todo_entry.dart' as app;
 import 'package:nushi/assistant/todo_focus.dart' show projectDraft;
@@ -87,6 +88,18 @@ void main() {
     await _press(tester, _coupons, 'Do it');
     expect(fake.todoFocusAsks, isEmpty);
     expect(find.text('New chat'), findsWidgets);
+    // An agent picked: the chat starts in the project, the item in its
+    // box, and nothing is sent.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final started = fake.started.single;
+    expect(started.folder, '/Users/me/code/bakery-site');
+    final coupons = fake.todoEntries.firstWhere((e) => e.text == _coupons);
+    expect(
+      d.chats[fake.chats.first.id]!.draft.text.text,
+      projectDraft(app.TodoEntry(coupons)),
+    );
+    expect(fake.calls.whereType<SendPromptRequest>(), isEmpty);
     await closeView(tester, d);
   }, variant: onMac);
 
