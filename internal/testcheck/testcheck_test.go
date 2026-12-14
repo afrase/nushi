@@ -92,3 +92,37 @@ func TestHomesAreEveryHomeTheCodeReads(t *testing.T) {
 		}
 	}
 }
+
+// The assistant's ~/.nushi is named in one place, its where.go, so
+// nothing else reaches the real one, and no code reads the user's home
+// folder through os/user, which ignores the HOME a test sets.
+func TestOnlyTheAssistantNamesNushisFolder(t *testing.T) {
+	nushi := regexp.MustCompile(`"(?:[^"\\\n]|\\.)*\.nushi(?:"|/|\\)`)
+	named := false
+	for _, root := range []string{"../../internal", "../../cmd"} {
+		code := os.DirFS(root)
+		NoErr(t, fs.WalkDir(code, ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			b, err := fs.ReadFile(code, path)
+			if err != nil {
+				return err
+			}
+			switch {
+			case !nushi.Match(b):
+			case path == "features/assistant/where.go":
+				named = true
+			default:
+				t.Errorf("%s/%s names ~/.nushi: only the assistant's where.go may", root, path)
+			}
+			if strings.Contains(string(b), `"os/user"`) {
+				t.Errorf("%s/%s imports os/user", root, path)
+			}
+			return nil
+		}))
+	}
+	if !named {
+		t.Error("where.go doesn't name ~/.nushi: the scan finds nothing")
+	}
+}
