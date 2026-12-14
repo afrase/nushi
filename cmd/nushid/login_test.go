@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/afrase/nushi/internal/features/assistant"
 )
 
 // The fallback shell is one this OS has.
@@ -78,5 +80,21 @@ func TestATerminalsEnvironment(t *testing.T) {
 	want := []string{"HOME=/h", "PATH=/usr/bin", "SHELL=/usr/bin/fish", "TERM=xterm-256color", "COLORTERM=truecolor"}
 	if !slices.Equal(env, want) {
 		t.Errorf("%q", env)
+	}
+}
+
+// NUSHI_DATA gives the daemon a data folder of its own, whose assistant
+// keeps its home inside it; without it the home is in ~/.nushi.
+func TestTheAssistantsHomeStaysInADevDataFolder(t *testing.T) {
+	data, home := filepath.FromSlash("/d/data"), filepath.FromSlash("/d/home")
+	t.Setenv("NUSHI_DATA", data)
+	a := (&leaves{home: home, dev: ownData()}).Assistant()
+	if !a.OwnData || assistant.HomeFolder(data, a.UserHome, a.OwnData) != filepath.Join(data, "assistant", "home") {
+		t.Errorf("with NUSHI_DATA: %+v", a)
+	}
+	t.Setenv("NUSHI_DATA", "")
+	a = (&leaves{home: home, dev: ownData()}).Assistant()
+	if a.OwnData || assistant.HomeFolder(data, a.UserHome, a.OwnData) != filepath.Join(home, ".nushi", "assistant") {
+		t.Errorf("without it: %+v", a)
 	}
 }

@@ -104,7 +104,9 @@ func (l *leaves) ServeDevices(devices http.Handler) func() {
 // Assistant is the system's clock, its zone as it is at each call (so a
 // tick after travel places slots in the new one; Windows keeps the zone
 // the daemon started in), a tick a minute and the keep-awake remote
-// access uses, with the scheduler's reason for it (ADR 0168).
+// access uses, with the scheduler's reason for it (ADR 0168); and where
+// its home goes: ~/.nushi/assistant, unless NUSHI_DATA gave the daemon a
+// data folder of its own, which keeps the home inside it.
 func (l *leaves) Assistant() daemon.AssistantLeaves {
 	start := time.Now() // keeps its monotonic reading: Mono stops while a Mac sleeps
 	return daemon.AssistantLeaves{
@@ -113,6 +115,9 @@ func (l *leaves) Assistant() daemon.AssistantLeaves {
 		Zone:      localzone.Zone,
 		Ticks:     everyMinute,
 		KeepAwake: keepAwake,
+		UserHome:  l.home,
+		OwnData:   l.dev,
+		OwnFolder: ownNushiFolder,
 	}
 }
 

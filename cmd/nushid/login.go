@@ -58,6 +58,11 @@ func dataFolder(home string) string {
 	return cmp.Or(os.Getenv("NUSHID_DATA"), os.Getenv("NUSHI_DATA"), defaultDataFolder(home))
 }
 
+// ownData says the daemon runs on a data folder of its own (NUSHI_DATA:
+// a dev run, a test, a live check): its tokens go under test names, and
+// the assistant's home stays inside it, never in the real ~/.nushi.
+func ownData() bool { return os.Getenv("NUSHI_DATA") != "" }
+
 // launcherVars are what the app's launcher sets for the daemon.
 var launcherVars = []string{"NUSHID_DATA"}
 

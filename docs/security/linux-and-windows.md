@@ -152,7 +152,8 @@ The daemon's data folder is 0700, as on the Mac. A dev daemon must not take the 
   - The daemon unsets `NUSHID_DATA` once read.
   - A terminal, as an agent, gets no `NUSHI_*`/`NUSHID_*` variable.
   - So a dev daemon started from one can't take the real data folder.
-- **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md).
+  - The assistant's home is `~/.nushi/assistant` whatever `XDG_DATA_HOME` says: it is the person's memory, not Nushi's data. Two default data folders (one `XDG_DATA_HOME`, then another) share it, and its lock (`~/.nushi/assistant.lock`) keeps the second daemon's assistant on its own old home or paused.
+- **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14.
 
 ### The login shell on Linux
 
@@ -292,6 +293,18 @@ What another account put in the folder while it was open would stay that account
   - A folder already yours alone with that file in it isn't walked again.
   - No other account could have added anything since.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
+
+### The assistant's home on Windows (`%USERPROFILE%\.nushi`)
+
+The assistant's home is `%USERPROFILE%\.nushi\assistant`, beside the agents' own dot folders there, not under `%LOCALAPPDATA%` with the data folder.
+
+- **Writes:** `%USERPROFILE%\.nushi`, given the data folder's DACL and checks (`ownDataFolder`): you and SYSTEM only, nothing inherited, `entries-checked` in it after a clean check.
+- **Limits:**
+  - A `.nushi` that is a link or junction, or another account's, is refused: the home stays where it was, and the chat says why.
+  - A rename that fails because a program holds a file open (an antivirus, the indexer) is tried three times over about a second, then left for the next start.
+  - No link is left at the old place: beta 2 never ran on Windows.
+- **Not covered:** a roaming profile carries `.nushi`, and the home with it, to other machines; the data folder doesn't roam. Untested, as the rest of the port.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/where_windows.go`, `cmd/nushid/dataaccess_windows.go`.
 
 ### Windows Terminal fragments under `%ProgramData%` (`readMachineFragment`)
 

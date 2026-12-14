@@ -91,7 +91,7 @@ func run() error {
 		return err
 	}
 	dir := dataFolder(home)
-	dev := os.Getenv("NUSHI_DATA") != "" // as the launcher said, before the shell's environment
+	dev := ownData() // as the launcher said, before the shell's environment
 	forgetLauncher()
 	if dir == "" {
 		return errNoDataFolder

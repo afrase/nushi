@@ -253,3 +253,8 @@ func ownedByMe(sd *windows.SECURITY_DESCRIPTOR, path string) error {
 	}
 	return fmt.Errorf("%s belongs to %s, not to you", path, name)
 }
+
+// ownNushiFolder makes %USERPROFILE%\.nushi, which holds the assistant's
+// home, the user's alone as the data folder is: the same access list and
+// the same refusals (a link or junction, another account's folder).
+var ownNushiFolder = ownDataFolder

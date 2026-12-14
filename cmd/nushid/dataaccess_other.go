@@ -10,3 +10,7 @@ import "os"
 func ownDataFolder(dir string) error {
 	return os.Chmod(dir, 0o700) //nolint:gosec // a folder: 0700 is owner-only
 }
+
+// ownNushiFolder is nil: makeNushiFolder's mode bits and owner check
+// keep ~/.nushi the user's alone on macOS and Linux.
+var ownNushiFolder func(string) error
