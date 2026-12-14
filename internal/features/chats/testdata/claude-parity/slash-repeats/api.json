@@ -1,0 +1,11 @@
+{
+  "turns": [
+    {"match": {"lastUserText": "hello"}, "content": [{"type": "text", "text": "Hello!"}]},
+    {"match": {"lastUserText": "wait a while"}, "content": [{"type": "tool_use", "name": "Bash", "input": {"command": "perl -e 'sleep 4'", "description": "Wait"}}]},
+    {"match": {"toolResult": "Bash"}, "content": [{"type": "text", "text": "Waited."}]},
+    {"match": {"lastUserText": "what did we do"}, "content": [{"type": "text", "text": "We said hello."}]}
+  ],
+  "side": [
+    {"match": {"lastUserText": "create a detailed summary"}, "content": [{"type": "text", "text": "<analysis>Short.</analysis>\n<summary>The user said hello and Claude waited.</summary>"}]}
+  ]
+}

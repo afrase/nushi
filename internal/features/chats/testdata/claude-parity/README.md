@@ -82,6 +82,7 @@ Every scenario is recorded (2026-11-25, Claude Code 2.1.331 through the Go agent
 | `compaction` | `/compact`, then a prompt | |
 | `context` | a throwaway fork, a command (`/context`) run in it, deleted after, as Nushi's commit message forks one (2026-12-14, Claude Code 2.1.346) | |
 | `slash-commands` | a prompt, then `/autocompact`, `/cost`, `/context` and `/release-notes` (refused); `session/close`, `session/load` (2026-12-14, Claude Code 2.1.346) | a command's output before claude's echo of it, and again in the result (`docs/facts/claude.md`); each shown once (`TestClaudeSlashCommandShowsOnce`) |
+| `slash-repeats` | a prompt, `/cost` twice, `/usage`, `/autocompact`, `/cost` queued while a command runs, `/compact` right after it, `/context`, a prompt, `/compact` again, `/usage`; `session/close`, `session/load` (2026-12-14, Claude Code 2.1.346) | the output before a `/compact` sent again after its boundary, with its uuid (`docs/facts/claude.md`); each output shown as often as claude printed it (`TestClaudeSlashCommandShowsOnce`) |
 | `context-usage` | `_session/contextUsage` full, summary and without a detail: idle, mid-command, in a second session, before and after a `CLAUDE.md`, an agent and an MCP server | `get_context_usage`'s answer (`docs/facts/claude.md`) |
 | `safeguards` | a refusal: the notice, then claude's retry | |
 | `refusal` | a refusal of the retry too: the turn ends `refusal` | |

@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {"initialize": {}},
+    {"new": "s1", "meta": {"claudeCode": {"options": {"settings": {"permissions": {"allow": ["Bash"]}}}}}},
+    {"prompt": "hello", "session": "s1"},
+    {"prompt": "/cost", "session": "s1"},
+    {"prompt": "/cost", "session": "s1"},
+    {"prompt": "/usage", "session": "s1"},
+    {"prompt": "/autocompact", "session": "s1"},
+    {"prompt": "wait a while", "session": "s1", "async": "p1"},
+    {"waitFor": {"method": "session/update", "params": {"update": {"sessionUpdate": "tool_call_update", "rawInput": {"command": "perl -e 'sleep 4'"}}}}},
+    {"pause": "1s"},
+    {"prompt": "/cost", "session": "s1", "async": "p2"},
+    {"await": "p1"},
+    {"await": "p2"},
+    {"prompt": "/compact", "session": "s1"},
+    {"prompt": "/context", "session": "s1"},
+    {"prompt": "what did we do?", "session": "s1"},
+    {"prompt": "/compact", "session": "s1"},
+    {"prompt": "/usage", "session": "s1"},
+    {"close": "s1"},
+    {"load": "s1"}
+  ]
+}
