@@ -132,7 +132,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('a tick keeps Open in place, disabled, with Undo in its own '
-      'slot; Undo gives Open back', (tester) async {
+      'slot, and its first step; Undo gives Open back', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
     const oven = 'Book the oven service for next week';
@@ -140,13 +140,24 @@ void main() {
         inTodoRow(oven, find.widgetWithText(Button, label));
     Rect at(String label) => tester.getRect(button(label));
     Button open() => tester.widget<Button>(button('Open'));
-    final (openAt, undoAt) = (at('Open'), at('Undo'));
+    // The row under it, which moves if the ticked one shrinks.
+    Rect below() => tester.getRect(
+      inTodoRow(
+        'Draft the spring menu card',
+        find.widgetWithText(Button, 'Open'),
+      ),
+    );
+    final (openAt, undoAt, belowAt) = (at('Open'), at('Undo'), below());
     expect(undoAt.right, lessThan(openAt.left));
     expect(button('Undo').hitTestable(), findsNothing);
     await tester.tap(inTodoRow(oven, find.byType(TodoTickBox)));
     await tester.pumpAndSettle();
     expect(fake.todoChanges.single.op, 'tick');
-    expect((at('Open'), at('Undo')), (openAt, undoAt));
+    expect((at('Open'), at('Undo'), below()), (openAt, undoAt, belowAt));
+    expect(
+      find.text("First step: find Theo's number in last spring's mail"),
+      findsOne,
+    );
     expect(button('Undo').hitTestable(), findsOne);
     expect(button('Open').hitTestable(), findsOne);
     expect(open().onPressed, isNull);

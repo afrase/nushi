@@ -134,7 +134,8 @@ class _TodoRowViewState extends State<TodoRowView> {
                 spacing: 3,
                 children: [
                   _text(context),
-                  if (large && _row.entry.step.isNotEmpty && !_struck)
+                  // Kept once ticked: nothing under it moves.
+                  if (large && _row.entry.step.isNotEmpty)
                     Text(
                       'First step: ${_row.entry.step}',
                       maxLines: 2,
