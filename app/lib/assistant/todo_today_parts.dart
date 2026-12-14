@@ -78,7 +78,11 @@ class TodoLitPick extends StatelessWidget {
     required this.ticked,
     required this.onTick,
     required this.onUndo,
+    required this.onDoIt,
+    required this.onOpen,
     super.key,
+    this.doItTip = '',
+    this.openTip = '',
   });
 
   final TodoEntry entry;
@@ -86,6 +90,13 @@ class TodoLitPick extends StatelessWidget {
   final TickedPick? ticked;
   final Future<void> Function() onTick;
   final Future<void> Function()? onUndo;
+
+  /// Do it and Open (todo_focus.dart); null when they can't act, their
+  /// tooltips saying why.
+  final Future<void> Function()? onDoIt;
+  final Future<void> Function()? onOpen;
+  final String doItTip;
+  final String openTip;
 
   @override
   Widget build(BuildContext context) {
@@ -169,13 +180,14 @@ class TodoLitPick extends StatelessWidget {
                     onPressed: onUndo,
                   )
                 else
-                  const Button(
+                  Button(
                     label: 'Do it',
                     kind: ButtonKind.primary,
                     icon: Icons.play_arrow,
-                    roomFor: ['Do it', 'Undo'],
-                    tooltip: focusComing,
-                    onPressed: null,
+                    roomFor: const ['Do it', 'Undo'],
+                    runningLabel: 'Do it',
+                    tooltip: doItTip,
+                    onPressed: onDoIt,
                   ),
                 Visibility(
                   visible: done == null,
@@ -184,11 +196,12 @@ class TodoLitPick extends StatelessWidget {
                   maintainState: true,
                   child: ExcludeFocus(
                     excluding: done != null,
-                    child: const Button(
+                    child: Button(
                       label: 'Open',
                       icon: Icons.forum_outlined,
-                      tooltip: focusComing,
-                      onPressed: null,
+                      runningLabel: 'Open',
+                      tooltip: openTip,
+                      onPressed: onOpen,
                     ),
                   ),
                 ),

@@ -5,6 +5,7 @@ import 'package:nushi/actions/app_actions.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/fork_chat.dart';
 import 'package:nushi/chats/pane_order.dart';
+import 'package:nushi/chats/side_slot.dart';
 import 'package:nushi/chats/side_toast.dart';
 import 'package:nushi/chats/status.dart';
 import 'package:nushi/composer/composer.dart';
@@ -120,21 +121,33 @@ class SideChat extends StatelessWidget {
 /// Opens [chat]'s side chat ([DaemonSides.openSide]), with [selection] quoted
 /// in its box when given: from a selection's "Side chat", the palette or
 /// ⇧⌘B (Claude Code's /btw).
+///
+/// A focus chat in the slot is closed first, asked ([closeSideFirst]):
+/// a side chat is always a plain one, and nothing is quoted into a focus
+/// chat.
 Future<void> askAside(
   BuildContext context,
   Daemon daemon,
   ChatState chat, [
   String selection = '',
 ]) async {
-  try {
-    await daemon.openSide(chat);
-  } on Object catch (e) {
-    if (context.mounted) showError(context, e);
+  Future<void> open() async {
+    try {
+      await daemon.openSide(chat);
+    } on Object catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+    showSide(chat);
+    if (selection.isNotEmpty) {
+      chat.side.value?.draft.append(Draft.quoted(selection));
+    }
   }
-  showSide(chat);
-  if (selection.isNotEmpty) {
-    chat.side.value?.draft.append(Draft.quoted(selection));
+
+  if (chat.side.value?.todo.isNotEmpty ?? false) {
+    await closeSideFirst(context, daemon, chat, open);
+    return;
   }
+  await open();
 }
 
 /// ⇧⌘B: opens [chat]'s side chat when it has none, else hides it or shows

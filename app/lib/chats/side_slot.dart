@@ -1,0 +1,88 @@
+import 'dart:async';
+
+import 'package:nushi/chats/chat.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+
+/// The side chat's slot beside a chat holds one at a time: a plain side
+/// chat (Side chat, ⇧⌘B) or, beside the assistant's chat, a focus chat on
+/// a To do item (Do it, Open). Opening the other kind, or another item's
+/// focus chat, while one is there asks first ([closeSideFirst]).
+
+/// What a focus chat's title starts with, before its item's text.
+const focusTitlePrefix = 'To do: ';
+
+/// The item a focus chat works on, as its title has it.
+String focusTitleText(ChatState side) => side.title.startsWith(focusTitlePrefix)
+    ? side.title.substring(focusTitlePrefix.length)
+    : side.title;
+
+/// What the sheet says it closes and keeps, of [side] beside a chat:
+/// its title, then its body, which also says when closing stops a
+/// running turn. [item] is a focus chat's item, in words.
+({String title, String body}) closeSideWords(ChatState side, String item) {
+  final focus = side.todo.isNotEmpty;
+  final said = side.items.any(
+    (it) => it.kind == ItemKind.ITEM_KIND_USER_MESSAGE,
+  );
+  final kept = !said
+      ? 'It has nothing in it yet, so nothing is kept.'
+      : focus
+      ? 'It stays in Archived and comes back when you open that item.'
+      : 'It stays in Archived.';
+  return (
+    title: focus ? 'Close the focus chat on “$item”?' : 'Close the side chat?',
+    body: side.busy ? "$kept It's still working. Closing stops it." : kept,
+  );
+}
+
+/// Asks before [chat]'s side chat gives its slot to another, then, once
+/// **Close and open** is pressed, ends it as its × does (archived when
+/// it has messages) and runs [open], the button spinning through both.
+/// Whether it went; with no side chat open, [open] runs at once. [item]
+/// names a focus chat's item.
+Future<bool> closeSideFirst(
+  BuildContext context,
+  Daemon daemon,
+  ChatState chat,
+  Future<void> Function() open, {
+  String item = '',
+}) async {
+  final side = chat.side.value;
+  if (side == null) {
+    await open();
+    return true;
+  }
+  final words = closeSideWords(
+    side,
+    item.isEmpty ? focusTitleText(side) : item,
+  );
+  final went = await showDialog<bool>(
+    context: context,
+    builder: (context) => nushiDialog(words.title, Text(words.body), [
+      Button(label: 'Cancel', onPressed: () => Navigator.pop(context, false)),
+      Button(
+        label: 'Close and open',
+        kind: ButtonKind.primary,
+        autofocus: true,
+        runningLabel: 'Close and open',
+        onPressed: () async {
+          try {
+            await daemon.archiveSide(chat);
+          } on Object {
+            // One its agent can't keep ends as it would on its own ×.
+            if (chat.side.value == side) daemon.closeSide(chat);
+          }
+          try {
+            await open();
+          } finally {
+            if (context.mounted) Navigator.pop(context, true);
+          }
+        },
+      ),
+    ]),
+  );
+  return went ?? false;
+}

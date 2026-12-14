@@ -18,6 +18,19 @@ mixin FakeTodo {
   /// The daemon's API, as Ping answers it.
   int get api;
 
+  /// The side chats open, by id, to the chat they're beside, and each
+  /// chat's items (`FakeDaemon`'s).
+  Map<String, String> get sides;
+  Map<String, List<Item>> get chatItems;
+
+  /// Each OpenTodoFocus asked for; the focus chats it opened, by id, to
+  /// their item's note and their title; and whether the next one is
+  /// picked up from its notes (an archived one couldn't come back).
+  final todoFocusAsks = <OpenTodoFocusRequest>[];
+  final focusNotes = <String, String>{};
+  final focusTitles = <String, String>{};
+  bool focusPicked = false;
+
   /// The list's items, in the page's order, and its day.
   List<TodoEntry> todoEntries = [];
   String todoDay = todoFixtureDay;
@@ -63,6 +76,7 @@ mixin FakeTodo {
     ListTodoRequest() => _listTodo(),
     final AddTodoRequest r => _add(r),
     final ChangeTodoRequest r => _change(r),
+    final OpenTodoFocusRequest r => _focus(r),
     _ => null,
   };
 
@@ -217,6 +231,60 @@ mixin FakeTodo {
         todoEntries.remove(e);
     }
     return '';
+  }
+
+  /// OpenTodoFocus as the daemon answers it, roughly: the item's note
+  /// made when missing, its focus chat open already, else a new one
+  /// beside the assistant's chat (refused while another side chat is
+  /// there), a Do it's item in it.
+  OpenTodoFocusResponse _focus(OpenTodoFocusRequest r) {
+    todoFocusAsks.add(r);
+    var note = r.note;
+    TodoEntry? e;
+    if (r.line.isNotEmpty) {
+      e = todoEntries
+          .where((x) => x.index == r.index && x.line == r.line)
+          .firstOrNull;
+      if (e == null) {
+        return OpenTodoFocusResponse(changed: true, list: todoList());
+      }
+      if (e.note.isEmpty) {
+        e.note = 'todo/$todoDay-item-${e.index}.md';
+        _wrote();
+      }
+      note = e.note;
+    } else {
+      e = todoEntries.where((x) => x.note == note).firstOrNull;
+    }
+    for (final MapEntry(:key, :value) in focusNotes.entries) {
+      if (value == note && sides.containsKey(key)) {
+        return OpenTodoFocusResponse(chatId: key, list: todoList());
+      }
+    }
+    if (sides.values.contains('assistant')) {
+      throw ConnectException(
+        Code.failedPrecondition,
+        'Another side chat is open. Close it first.',
+      );
+    }
+    final id = 'focus${focusNotes.length + 1}';
+    sides[id] = 'assistant';
+    focusNotes[id] = note;
+    focusTitles[id] = 'To do: ${e?.text ?? ''}';
+    if (r.do_5 && e != null && !e.done) {
+      chatItems[id] = [
+        Item(
+          id: '$id-do',
+          kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+          todo: e.text,
+        ),
+      ];
+    }
+    return OpenTodoFocusResponse(
+      chatId: id,
+      picked: focusPicked,
+      list: todoList(),
+    );
   }
 
   /// Keeps the list as it is now under a new change's id.

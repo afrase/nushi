@@ -25,13 +25,15 @@ const newChatKey = Cmd(LogicalKeyboardKey.keyN, id: 'newChat');
 /// starts it there; or, a step further, opens one of the agent's sessions
 /// that isn't a chat (started in a terminal). It can take a Jira issue
 /// (picked already, as [issue], or in it: IssuePicker), which turns on a
-/// worktree on the issue's branch. Every way to start a chat comes through
+/// worktree on the issue's branch. [draft] goes in the new chat's box,
+/// unsent (a To do item's Do it). Every way to start a chat comes through
 /// here.
 Future<void> newChat(
   BuildContext context,
   Daemon daemon,
   String folder, {
   IssueChat? issue,
+  String draft = '',
 }) async {
   if (daemon.starting != null) return;
   listAgents(daemon.client).ignore(); // as they are now, while it shows
@@ -50,6 +52,8 @@ Future<void> newChat(
       if ((daemon.chats[id], picked) case (final chat?, final issue?)) {
         putIssueLink(chat, issue); // the start's, once (docs/jira.md)
       }
+      // A To do item's Do it: in the box, never sent.
+      if (draft.isNotEmpty) daemon.chats[id]?.draft.append(draft);
     });
   } else if (await mayOpen(context, session) && context.mounted) {
     await startSigningIn(

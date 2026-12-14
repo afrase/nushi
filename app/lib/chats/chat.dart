@@ -254,6 +254,15 @@ class ChatState extends ChangeNotifier {
   ];
 
   String title = '';
+
+  /// For a focus chat (a side chat of the assistant's on one To do item,
+  /// API 173), the item's note; empty for any other chat.
+  String todo = '';
+
+  /// A focus chat opened fresh though an archived one was there: it picks
+  /// up from its item's notes, as its header says. Kept while the app
+  /// runs.
+  bool picked = false;
   bool archived = false; // no agent runs; read-only until unarchived
 
   /// When it was last archived (the daemon's `Chat.archived_unix_ms`); null
@@ -851,6 +860,12 @@ class ChatState extends ChangeNotifier {
     usage = s.usage;
     queue = s.queue.messages;
     status(s.status);
+    // A side chat's record comes with its snapshot alone: a focus chat's
+    // item and title (API 173).
+    if (s.chat.todo.isNotEmpty) {
+      todo = s.chat.todo;
+      title = s.chat.title;
+    }
     loadError = '';
     olderFailed = false;
     _seq = s.seq.toInt();
@@ -1031,6 +1046,7 @@ class ChatState extends ChangeNotifier {
     pull = c.hasPull() ? c.pull : null;
     pulls = c.pulls;
     title = c.title;
+    todo = c.todo;
     archived = c.archived;
     archivedAt = msTime(c.archivedUnixMs.toInt());
     _done = c.done;

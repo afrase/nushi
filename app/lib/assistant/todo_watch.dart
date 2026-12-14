@@ -94,6 +94,25 @@ class TodoWatch extends ChangeNotifier {
     question: true,
   );
 
+  /// Gives [e] (as listed in [from], [list] when null), or the item of
+  /// [note], its focus chat (OpenTodoFocus); [doIt] starts it on it.
+  Future<TodoFocused> focus({
+    TodoEntry? e,
+    String note = '',
+    bool doIt = false,
+    TodoList? from,
+  }) async {
+    final f = await daemon.openTodoFocus(
+      version: e == null ? '' : (from ?? list)?.version ?? '',
+      index: e?.index ?? 0,
+      line: e?.line ?? '',
+      note: e == null ? note : '',
+      doIt: doIt,
+    );
+    _took(f.list);
+    return f;
+  }
+
   /// Picks [n] more of the day's three by Nushi's rule.
   Future<TodoChanged> pick(int n) => _change(op: 'pick', value: '$n');
 

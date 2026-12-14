@@ -1,10 +1,14 @@
 import 'dart:async';
 
+import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_rows.dart';
 import 'package:nushi/assistant/todo_words.dart';
+import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/status.dart' show ChatDot;
 import 'package:nushi/controls/inline_edit.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/keys/keys.dart';
 import 'package:nushi/motion/disclosure.dart';
@@ -38,6 +42,13 @@ abstract interface class TodoRowHost {
   /// Opens the project chat [id] an item came from; whether it's gone.
   void openChat(String id);
   bool chatGone(String id);
+
+  /// The daemon, for what Do it and Open say and do (todo_focus.dart).
+  Daemon get daemon;
+
+  /// Do it and Open on [r]'s item; each ends once what it opens shows.
+  Future<void> doIt(TodoRow r);
+  Future<void> open(TodoRow r);
 }
 
 /// One item of the To do page: its tick box, its text (two lines, then
@@ -296,7 +307,7 @@ class _TodoRowViewState extends State<TodoRowView> {
   }
 
   /// The one chip that applies: waiting on someone, else from a project
-  /// chat; none.
+  /// chat, else its focus chat working; none.
   Widget? _chip(BuildContext context) {
     final e = _row.entry;
     if (e.waiting.isNotEmpty) {
@@ -316,6 +327,9 @@ class _TodoRowViewState extends State<TodoRowView> {
             : e.fromTitle,
         onTap: gone ? null : () => widget.host.openChat(e.fromChat),
       );
+    }
+    if (focusOn(widget.host.daemon, e) case final side?) {
+      return TodoWorking(side);
     }
     return null;
   }
@@ -360,6 +374,7 @@ class _TodoRowViewState extends State<TodoRowView> {
   /// Do it, Open and ⋯, in slots that keep their room.
   Widget _buttons(BuildContext context) {
     final r = _row;
+    final daemon = widget.host.daemon;
     final shown = widget.large || _hover || _focusIn || widget.selected;
     final marked = r.mark != null;
     final done = r.entry.done && !marked;
@@ -387,8 +402,11 @@ class _TodoRowViewState extends State<TodoRowView> {
               child: Button(
                 label: 'Do it',
                 roomFor: const ['Do it', 'Undo'],
-                tooltip: withKey(focusComing, cmdEnterLabel),
-                onPressed: null,
+                runningLabel: 'Do it',
+                tooltip: withKey(doItTip(daemon, r.entry), cmdEnterLabel),
+                onPressed: focusWhy(daemon, r.entry, doIt: true).isEmpty
+                    ? () => widget.host.doIt(r)
+                    : null,
               ),
             ),
           const SizedBox(width: 6),
@@ -396,8 +414,11 @@ class _TodoRowViewState extends State<TodoRowView> {
             show: shown && !marked,
             child: Button(
               label: 'Open',
-              tooltip: withKey(focusComing, enterLabel),
-              onPressed: null,
+              runningLabel: 'Open',
+              tooltip: withKey(openTip(daemon, r.entry), enterLabel),
+              onPressed: focusWhy(daemon, r.entry).isEmpty
+                  ? () => widget.host.open(r)
+                  : null,
             ),
           ),
           const SizedBox(width: 2),
@@ -552,4 +573,42 @@ class TodoDetail extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A row's chip while its focus chat works: the sidebar's working mark
+/// and "Working"; nothing while it doesn't.
+class TodoWorking extends StatelessWidget {
+  const new(this.side, {super.key});
+
+  final ChatState side;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: side,
+    builder: (context, _) {
+      if (side.phase != ChatPhase.working) return const SizedBox.shrink();
+      final theme = NushiTheme.of(context);
+      final t = theme.t;
+      return tooltip(
+        context,
+        'Its focus chat is working on it',
+        Container(
+          height: NotePill.height,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: t.raised,
+            borderRadius: BorderRadius.circular(NotePill.height / 2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              ChatDot(chat: side),
+              Text('Working', style: theme.ui(t.textSecondary, size: 12)),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

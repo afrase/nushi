@@ -16,6 +16,17 @@ typedef TodoChanged = ({
   String refused,
 });
 
+/// What OpenTodoFocus answered: the focus chat's id, whether it is a fresh
+/// one though an archived one was there (`picked`: it picks up from the
+/// item's notes), whether nothing opened because the item isn't as listed
+/// any more (`changed`), and the list as it stands.
+typedef TodoFocused = ({
+  String chatId,
+  bool picked,
+  bool changed,
+  TodoList list,
+});
+
 /// The assistant's To do list's calls (ListTodo, AddTodo, ChangeTodo; API
 /// 173): the Mac's only. Only the daemon reads and writes TODO.md; the app
 /// shows what it answers ([Daemon.todo] holds the listing).
@@ -76,6 +87,33 @@ extension DaemonTodo on Daemon {
       undo: r.undo,
       changed: r.changed,
       refused: r.refused,
+    );
+  }
+
+  /// Gives an item its focus chat (OpenTodoFocus): the item as listed in
+  /// [version] at [index] as [line], or by [note] alone (a notice's
+  /// Open); [doIt] starts it on the item.
+  Future<TodoFocused> openTodoFocus({
+    String version = '',
+    int index = 0,
+    String line = '',
+    String note = '',
+    bool doIt = false,
+  }) async {
+    final r = await client.openTodoFocus(
+      OpenTodoFocusRequest(
+        version: version,
+        index: index,
+        line: line,
+        note: note,
+        do_5: doIt,
+      ),
+    );
+    return (
+      chatId: r.chatId,
+      picked: r.picked,
+      changed: r.changed,
+      list: TodoList(r.list),
     );
   }
 }

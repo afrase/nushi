@@ -70,6 +70,16 @@ class Draft extends ChangeNotifier {
 
   bool _focusWhenBuilt = false;
 
+  /// Puts the keyboard in the box, now or as it is built (a focus chat
+  /// shown by Open).
+  void askFocus() {
+    if (focusBox case final focus?) {
+      focus();
+    } else {
+      _focusWhenBuilt = true;
+    }
+  }
+
   /// Whether text was appended while the box wasn't built, so the box
   /// takes the focus as it's built; asked once.
   bool takeFocusAsked() {

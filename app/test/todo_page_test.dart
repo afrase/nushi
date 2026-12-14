@@ -94,7 +94,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('Do it and Open: on Today’s rows always, elsewhere their room '
-      'kept, shown under the pointer; disabled until focus chats', (
+      'kept, shown under the pointer', (
     tester,
   ) async {
     final d = await openTodo(tester);
@@ -124,8 +124,8 @@ void main() {
         find.widgetWithText(Button, 'Do it'),
       ),
     );
-    expect(doIt.onPressed, isNull);
-    expect(doIt.tooltip, startsWith('Comes with focus chats.'));
+    expect(doIt.onPressed, isNotNull);
+    expect(doIt.tooltip, startsWith('Start on it in its own chat'));
     await closeView(tester, d);
   }, variant: onMac);
 

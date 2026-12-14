@@ -351,6 +351,7 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
   /// id: the id of the chat each came from. GetChat answers them too;
   /// KeepSideChat keeps one of these and refuses any other, as the daemon
   /// does.
+  @override
   final sides = <String, String>{};
 
   /// The last seq sent for each chat (internal/api/chats.go's GetChat
@@ -843,7 +844,13 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
         chats.where((c) => c.id == id).firstOrNull ??
         // A side chat: its chat's agent and folder, unlisted (ForkChat).
         switch (chats.where((c) => c.id == sides[id]).firstOrNull) {
-          final of? => Chat(id: id, agent: of.agent, folder: of.folder),
+          final of? => Chat(
+            id: id,
+            agent: of.agent,
+            folder: of.folder,
+            todo: focusNotes[id],
+            title: focusTitles[id],
+          ),
           null => throw ConnectException(Code.notFound, 'no chat $id'),
         };
     return GetChatResponse(

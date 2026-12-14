@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/assistant/todo_capture.dart';
+import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_ops.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
 import 'package:nushi/assistant/todo_question.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart';
-import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -199,8 +199,12 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
     switch (key) {
       case LogicalKeyboardKey.space:
         run(() => tick(r), '');
-      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
-        showToast(Toasts.maybeOf(context), focusComing, replace: true);
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
+          when r.mark == null:
+        final cmd = HardwareKeyboard.instance.isMetaPressed;
+        final can = focusWhy(daemon, r.entry, doIt: cmd).isEmpty;
+        if (cmd && r.entry.done || !can) return KeyEventResult.handled;
+        run(() => cmd ? doIt(r) : open(r), '');
       case LogicalKeyboardKey.keyE when r.mark != TodoMark.removed:
         startEdit(r);
       case LogicalKeyboardKey.keyL when r.mark == null && !r.entry.done:

@@ -52,6 +52,34 @@ extension DaemonSides on Daemon {
     _changed();
   }
 
+  /// Puts the focus chat [id] beside the assistant's [chat]
+  /// (OpenTodoFocus's answer): the one there already, or loaded now;
+  /// [todo] and [title] its item's note and its title until its snapshot
+  /// says; [picked] says it picks up from its item's notes, and [box] puts the
+  /// keyboard in its box. Its pane is raised by the caller (showSide).
+  void showFocus(
+    ChatState chat,
+    String id, {
+    String todo = '',
+    String title = '',
+    bool picked = false,
+    bool box = false,
+  }) {
+    if (chat.side.value?.id != id) {
+      _showSide(chat, id);
+      // Its header knows its item before its snapshot comes.
+      chat.side.value
+        ?..todo = todo
+        ..title = title;
+    }
+    final side = chat.side.value;
+    if (side == null) return;
+    chat.sideHidden.value = false;
+    if (picked) side.picked = true;
+    if (box) side.draft.askFocus();
+    _changed();
+  }
+
   /// Shows the side chat [id] beside [chat], loading it, with what was
   /// written in [was]'s box in its own.
   void _showSide(ChatState chat, String id, {ChatState? was}) {

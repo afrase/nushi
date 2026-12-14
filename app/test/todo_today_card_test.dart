@@ -99,11 +99,10 @@ void main() {
       findsOne,
     );
     expect(inTodayCard(find.text('Mon')), findsOne);
-    // Until focus chats come, they say so.
+    // Do it and Open give the item its focus chat.
     for (final label in ['Do it', 'Open']) {
       final b = tester.widget<Button>(inTodayCard(buttonLabeled(label)));
-      expect(b.onPressed, isNull);
-      expect(b.tooltip, focusComing);
+      expect(b.onPressed, isNotNull);
     }
     expect(inTodayCard(find.textContaining('3')), findsNothing);
     await closeView(tester, d);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:nushi/assistant/todo_entry.dart';
+import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart';
@@ -24,6 +25,7 @@ const todoUndoFor = Duration(seconds: 10);
 /// refusal shows in a toast: "The list changed. Here it is again." when
 /// the item isn't as listed any more.
 mixin TodoOps on State<TodoPage> implements TodoRowHost {
+  @override
   Daemon get daemon => widget.daemon;
   ChatState get chat => widget.chat;
   TodoWatch get watch => daemon.todo;
@@ -36,6 +38,14 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
 
   @override
   String get day => rows.list?.day ?? '';
+
+  @override
+  Future<void> doIt(TodoRow r) =>
+      todoDoIt(context, daemon, r.entry, from: rows.list);
+
+  @override
+  Future<void> open(TodoRow r) =>
+      todoOpen(context, daemon, r.entry, from: rows.list);
 
   /// Says [c]'s refusal, if it was one; whether it was.
   bool _refused(TodoChanged c) {

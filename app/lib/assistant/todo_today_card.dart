@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:nushi/assistant/todo_entry.dart';
+import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_ops.dart' show todoUndoFor;
 import 'package:nushi/assistant/todo_today_parts.dart';
 import 'package:nushi/assistant/todo_watch.dart';
@@ -103,6 +104,16 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
                 onUndo: p.ticked?.undo.isEmpty ?? true
                     ? null
                     : () => _undo(p.ticked!),
+                doItTip: doItTip(widget.daemon, p.entry),
+                openTip: openTip(widget.daemon, p.entry),
+                onDoIt: focusWhy(widget.daemon, p.entry, doIt: true).isEmpty
+                    ? () =>
+                          todoDoIt(context, widget.daemon, p.entry, from: list)
+                    : null,
+                onOpen: focusWhy(widget.daemon, p.entry).isEmpty
+                    ? () =>
+                          todoOpen(context, widget.daemon, p.entry, from: list)
+                    : null,
               )
             else
               TodoPickLine(

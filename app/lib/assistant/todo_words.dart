@@ -12,9 +12,6 @@ import 'package:nushi/text/clock.dart';
 /// again.
 const todoChangedWords = 'The list changed. Here it is again.';
 
-/// Why Do it and Open can't act yet.
-const focusComing = 'Comes with focus chats.';
-
 /// Why Today can't be pressed while three open items are picked.
 const todayFull = 'Today holds three. Take one off first.';
 
