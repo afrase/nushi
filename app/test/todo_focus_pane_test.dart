@@ -64,8 +64,13 @@ void main() {
     fake.todoEntries.remove(rosa);
     fake.sendTodoChanged();
     await tester.pumpAndSettle();
-    expect(find.textContaining(focusGoneWords), findsOne);
-    expect(_inRow(find.text('Not on your list')), findsOne);
+    expect(
+      find.descendant(
+        of: find.byType(FocusBand),
+        matching: find.text('Not on your list'),
+      ),
+      findsOne,
+    );
     expect(
       find.descendant(of: find.byType(FocusRow), matching: find.text(_rosa)),
       findsOne,

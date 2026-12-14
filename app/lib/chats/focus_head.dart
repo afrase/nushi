@@ -12,8 +12,8 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/window/panes.dart';
 
 /// A focus chat's header (a side chat of the assistant's chat on one To
-/// do item): its item, as the list has it now, with Done once ticked or
-/// Not on your list once gone, then
+/// do item): its item, as the list has it now, with Done once ticked,
+/// then
 /// a band that says what it is, in plain words, and when it picked up from
 /// the item's notes or the item left the list. Its − hides it, its ×
 /// archives it, as a side chat's.
@@ -46,8 +46,8 @@ const focusGoneWords = 'This item is no longer on the list.';
 }
 
 /// The focus chat's top row, in its pane's header: a checklist, the item
-/// (two lines, then cut, the whole in a tooltip), Done once ticked or Not
-/// on your list once gone, hide and archive.
+/// (two lines, then cut, the whole in a tooltip), Done once ticked, hide
+/// and archive.
 class FocusRow extends StatelessWidget {
   const new({
     required this.side,
@@ -109,15 +109,6 @@ class FocusRow extends StatelessWidget {
                     tip: 'Ticked on your list',
                   ),
                 ],
-                if (item.gone && room >= 200) ...[
-                  const SizedBox(width: 8),
-                  const NotePill(
-                    'Not on your list',
-                    tone: NoteTone.needs,
-                    icon: Icons.remove_circle_outline,
-                    tip: focusGoneWords,
-                  ),
-                ],
                 const SizedBox(width: 4),
                 if (room >= 2 * _button)
                   IconTap(
@@ -148,7 +139,8 @@ class FocusRow extends StatelessWidget {
 
 /// The band under a focus chat's header: what it is, in muted ink after
 /// an info icon, and when it applies, that it picked up from its item's
-/// notes or that its item is no longer on the list.
+/// notes; an item gone from the list puts a "Not on your list" pill at
+/// its top, where the narrow pane's title row has no room for one.
 class FocusBand extends StatelessWidget {
   const new({required this.side, required this.daemon, super.key});
 
@@ -165,7 +157,7 @@ class FocusBand extends StatelessWidget {
         final item = focusItemState(daemon, side);
         final words = [
           focusChatWords,
-          if (item.gone) focusGoneWords else if (side.picked) focusPickedWords,
+          if (!item.gone && side.picked) focusPickedWords,
         ].join(' ');
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -188,7 +180,20 @@ class FocusBand extends StatelessWidget {
                   child: Icon(Icons.info_outline, size: 14, color: t.textMuted),
                 ),
                 Expanded(
-                  child: Text(words, style: theme.ui(t.textMuted, size: 12)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      if (item.gone)
+                        const NotePill(
+                          'Not on your list',
+                          tone: NoteTone.needs,
+                          icon: Icons.remove_circle_outline,
+                          tip: focusGoneWords,
+                        ),
+                      Text(words, style: theme.ui(t.textMuted, size: 12)),
+                    ],
+                  ),
                 ),
               ],
             ),
