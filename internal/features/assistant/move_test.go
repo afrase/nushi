@@ -49,8 +49,8 @@ func seedHome(t *testing.T, dir string) {
 
 // treeOf describes the home at dir, one line an entry: its path, kind,
 // permission bits, and a file's size, content hash and time, or a link's
-// target. AGENTS.md is left out: the move writes it again for the chat's
-// fresh session.
+// target. AGENTS.md and the rules files are left out: the move writes
+// them again for the chat's fresh session.
 func treeOf(t *testing.T, dir string) string {
 	t.Helper()
 	var lines []string
@@ -60,6 +60,9 @@ func treeOf(t *testing.T, dir string) string {
 		}
 		rel, _ := filepath.Rel(dir, path)
 		if rel == "." || rel == agentsFile {
+			return nil
+		}
+		if rel == rulesDir || strings.HasPrefix(filepath.ToSlash(rel), rulesDir+"/") {
 			return nil
 		}
 		fi, err := d.Info()

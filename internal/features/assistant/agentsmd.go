@@ -354,12 +354,16 @@ func unread(name string, err error) []byte {
 	return fmt.Appendf(nil, "(Nushi couldn't read %s for this file: %v.)", name, err)
 }
 
-// writeAgentsLocked builds the home's AGENTS.md as of now and writes it.
-// Under the home lock.
+// writeAgentsLocked builds the home's AGENTS.md as of now and writes it,
+// the rules files it points at first. Under the home lock.
 func (s *Service) writeAgentsLocked() error {
+	if err := s.writeRulesLocked(); err != nil {
+		return err
+	}
 	return s.writeHomeLocked(agentsFile, Build(s.parts(s.now())))
 }
 
 // Instructions is Nushi's part of AGENTS.md as it applies now, as
-// Settings shows it: with Next steps while offers are on.
-func (s *Service) Instructions() string { return nushiPart(s.OffersOn()) }
+// Settings shows it: with Next steps while offers are on, then the
+// rules files it points at.
+func (s *Service) Instructions() string { return withRules(nushiPart(s.OffersOn())) }

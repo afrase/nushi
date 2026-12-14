@@ -186,7 +186,8 @@ func TestTailCutStartsAtAHeading(t *testing.T) {
 }
 
 // Settings shows Nushi's part as AGENTS.md has it now: with Next steps
-// while offers are on, without once they are off.
+// while offers are on, without once they are off; then the rules files,
+// each under its name.
 func TestInstructions(t *testing.T) {
 	r := newRig(t)
 	got := r.s.Instructions()
@@ -198,8 +199,14 @@ func TestInstructions(t *testing.T) {
 	if _, err := r.s.SetOffers(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.s.Instructions(); got != instructions {
+	got = r.s.Instructions()
+	if !strings.HasPrefix(got, instructions) || strings.Contains(got, "## Next steps") {
 		t.Error("Next steps is shown while offers are off")
+	}
+	for _, f := range ruleFiles {
+		if !strings.Contains(got, "\n"+f.name+", read when the agent needs it:\n\n"+string(f.data)) {
+			t.Errorf("%s isn't shown under its name", f.name)
+		}
 	}
 }
 
@@ -223,15 +230,16 @@ func TestRollFollowsOffers(t *testing.T) {
 	}
 }
 
-// Nushi's part speaks only of what beta 2 has: offers and options.json,
-// but no To do page, focus chats or their tags. The dream's text has no
-// offers either.
-func TestOnlyWhatBeta2Has(t *testing.T) {
+// Nushi's part speaks of what the agent meets: offers and options.json,
+// and a focus chat's tags, which it points at rules/ for; never of the
+// app's To do page or the notes' folder. The dream's text has no offers
+// and no focus chats.
+func TestOnlyWhatTheAgentMeets(t *testing.T) {
 	for name, c := range map[string]struct {
 		text string
 		gone []string
 	}{
-		"instructions": {withNextSteps, []string{"nushi-todo", "focus chat", "to do page", "todo/", "in the app"}},
+		"instructions": {withNextSteps, []string{"to do page", "todo/", "in the app"}},
 		"dream":        {dreamText, []string{"offer", "options.json", "nushi-todo", "focus chat", "in the app", "button", "todo/"}},
 	} {
 		lower := strings.ToLower(c.text)

@@ -368,11 +368,14 @@ func (s *Service) makeHome(ctx context.Context, about string, fresh bool) error 
 	}
 	// A kept chat's session keeps the AGENTS.md of its last roll: one
 	// written now would reach it at its next reopen and repeat the
-	// latest talk it has already (ADR 0168).
+	// latest talk it has already (ADR 0168). The rules files are
+	// written either way, so one that went missing is back.
 	if _, err := os.Lstat(filepath.Join(s.homePath(), agentsFile)); fresh || errors.Is(err, fs.ErrNotExist) {
 		if err := s.writeAgentsLocked(); err != nil {
 			return err
 		}
+	} else if err := s.writeRulesLocked(); err != nil {
+		return err
 	}
 	return s.commitLocked(ctx, "Start")
 }

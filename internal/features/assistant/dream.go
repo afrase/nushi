@@ -133,6 +133,11 @@ func newDreamRun(started time.Time) string {
 func (s *Service) beginDream(ctx context.Context, rec dreamRecord) (string, error) {
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
+	// The dream's text points at rules/todo.md: a home whose chat hasn't
+	// rolled since it went missing gets it now.
+	if err := s.writeRulesLocked(); err != nil {
+		return "", err
+	}
 	h, err := s.historyLocked(ctx)
 	if err != nil {
 		return "", err
