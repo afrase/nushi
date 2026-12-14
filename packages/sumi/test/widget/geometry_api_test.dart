@@ -43,5 +43,38 @@ void main() {
       await t.pump();
       expect(c.globalRectOfSelection(), isNull, reason: 'scrolled away');
     });
+
+    // Where the selection lies, shown or not: a host's actions follow it
+    // and stay at the edge it went past.
+    testWidgets('place of the selection', (t) async {
+      final c = testController(codeLines(1000));
+      await pumpCode(t, c);
+      expect(c.globalSelectionPlace(), isNull, reason: 'nothing selected');
+      final doc = c.document;
+      c.selection = CodeSelection.single(
+        SelectionRange(doc.lineStart(200) + 1, doc.lineStart(202) + 2),
+      );
+      await t.pump();
+      final box = codeBox(t);
+      final view = box.localToGlobal(Offset.zero) & box.size;
+      final under = c.globalSelectionPlace()!;
+      expect(under.top, greaterThan(view.bottom), reason: 'under the view');
+      expect(under.height, 0);
+      verticalOf(t).jumpTo(17.0 * 195);
+      await t.pump();
+      expect(c.globalSelectionPlace(), c.globalRectOfSelection());
+      expect(c.globalSelectionPlace()!.top, view.top + rowY(t, 200));
+      verticalOf(t).jumpTo(17.0 * 400);
+      await t.pump();
+      final over = c.globalSelectionPlace()!;
+      expect(over.bottom, lessThan(view.top), reason: 'over the view');
+      expect(over.height, 0);
+      // Ending at a line's start, the selection has nothing of that line.
+      c.selection = CodeSelection.single(
+        SelectionRange(doc.lineStart(398), doc.lineStart(400)),
+      );
+      await t.pump();
+      expect(c.globalSelectionPlace()!.bottom, lessThanOrEqualTo(view.top));
+    });
   });
 }

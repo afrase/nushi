@@ -453,6 +453,25 @@ class CodeTextController extends ChangeNotifier {
   /// its own is not followed: its host asks [globalRectOfCaret] again.
   ValueListenable<Rect?> get caretRect => _caretRect;
 
+  /// Where the selection lies against the view, in global coordinates,
+  /// whether it shows or not: its part in view as
+  /// [globalRectOfSelection] has it, or, scrolled out of view, an empty
+  /// rect just past the edge it lies beyond (over the view's top or
+  /// under its bottom); null with nothing selected, no widget attached,
+  /// or the selection hidden in a fold. A host's actions over a selection
+  /// follow it by this as the text scrolls, and stay at that edge once it
+  /// has gone past.
+  Rect? globalSelectionPlace() {
+    final box = _box;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    final local = box.selectionPlace();
+    if (local == null) return null;
+    return Rect.fromPoints(
+      box.localToGlobal(local.topLeft),
+      box.localToGlobal(local.bottomRight),
+    );
+  }
+
   /// Tests: true when no highlight window or whole pass is pending or in
   /// flight for the current version (B.7.2).
   @visibleForTesting

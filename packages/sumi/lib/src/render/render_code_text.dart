@@ -139,6 +139,39 @@ class RenderCodeText extends RenderBox with OverlayChildren {
     return out;
   }
 
+  /// Where the selection lies against the view, for what a host floats
+  /// over it to follow it as the text scrolls: its part in view as
+  /// [selectionBounds] has it; with none of it in view, an empty rect
+  /// just past the edge it lies beyond, across the box (over its top or
+  /// under its bottom); null with nothing selected, or none of it shown
+  /// while its lines are between the rows laid out (inside a fold).
+  Rect? selectionPlace() {
+    if (selectionBounds() case final inView?) return inView;
+    final r = _model.selection.primary;
+    if (_geometry == null || r.isEmpty || _rows.isEmpty) return null;
+    final doc = _model.doc;
+    // The line of its last character: an end at a line's start selects
+    // nothing of that line.
+    if (doc.lineAt(r.end - 1) < _rows.firstLine) {
+      return Rect.fromLTWH(0, -1, size.width, 0);
+    }
+    if (doc.lineAt(r.start) > _rows.lastLine) {
+      return Rect.fromLTWH(0, size.height + 1, size.width, 0);
+    }
+    // Laid out past the view's edge (rows kept round it), or in a fold.
+    final g = _geometry!;
+    Rect? out;
+    for (final rect in selectionRects(
+      _rows,
+      _paintContext(g),
+      r.start,
+      r.end,
+    )) {
+      out = out == null ? rect : out.expandToInclude(rect);
+    }
+    return out;
+  }
+
   /// The gutter cell under [local], if any.
   GutterHit? hitGutterAt(Offset local) {
     final g = _geometry;
