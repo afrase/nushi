@@ -30359,10 +30359,12 @@ type Assistant struct {
 	ChatId string `protobuf:"bytes,2,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	// The agent kind it runs on ("claude").
 	Agent string `protobuf:"bytes,3,opt,name=agent,proto3" json:"agent,omitempty"`
-	// Its home folder, <data>/assistant/home: its chat's folder.
+	// Its home folder, ~/.nushi/assistant (<data>/assistant/home with
+	// NUSHI_DATA, or until a move it waits on): its chat's folder.
 	Home string `protobuf:"bytes,4,opt,name=home,proto3" json:"home,omitempty"`
-	// Why the last Turn on failed, in plain words (git missing); empty when
-	// it didn't.
+	// Why the last Turn on failed, or why the assistant is paused (its
+	// home partway through a move), in plain words (git missing); empty
+	// when neither.
 	Problem string `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
 	// The home's options.json says "offers": false, as it last read well:
 	// the agent puts no offers in its replies and no missed-run notice is

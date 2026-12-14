@@ -5168,10 +5168,12 @@ message Assistant {
   string chat_id = 2;
   // The agent kind it runs on ("claude").
   string agent = 3;
-  // Its home folder, <data>/assistant/home: its chat's folder.
+  // Its home folder, ~/.nushi/assistant (<data>/assistant/home with
+  // NUSHI_DATA, or until a move it waits on): its chat's folder.
   string home = 4;
-  // Why the last Turn on failed, in plain words (git missing); empty when
-  // it didn't.
+  // Why the last Turn on failed, or why the assistant is paused (its
+  // home partway through a move), in plain words (git missing); empty
+  // when neither.
   string problem = 5;
   // The home's options.json says "offers": false, as it last read well:
   // the agent puts no offers in its replies and no missed-run notice is

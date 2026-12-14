@@ -39562,7 +39562,8 @@ class Assistant extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearAgent() => $_clearField(3);
 
-  /// Its home folder, <data>/assistant/home: its chat's folder.
+  /// Its home folder, ~/.nushi/assistant (<data>/assistant/home with
+  /// NUSHI_DATA, or until a move it waits on): its chat's folder.
   @$pb.TagNumber(4)
   $core.String get home => $_getSZ(3);
   @$pb.TagNumber(4)
@@ -39572,8 +39573,9 @@ class Assistant extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearHome() => $_clearField(4);
 
-  /// Why the last Turn on failed, in plain words (git missing); empty when
-  /// it didn't.
+  /// Why the last Turn on failed, or why the assistant is paused (its
+  /// home partway through a move), in plain words (git missing); empty
+  /// when neither.
   @$pb.TagNumber(5)
   $core.String get problem => $_getSZ(4);
   @$pb.TagNumber(5)
