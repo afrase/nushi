@@ -25,7 +25,12 @@ class TodoDoItLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
-    child: NotePill(doItWords(item), icon: Icons.checklist, tip: doItTip),
+    // Its tooltip has the whole item, which a narrow pane cuts.
+    child: NotePill(
+      doItWords(item),
+      icon: Icons.checklist,
+      tip: '${doItWords(item)}. $doItTip',
+    ),
   );
 }
 
