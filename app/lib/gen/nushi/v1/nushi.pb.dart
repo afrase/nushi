@@ -18197,6 +18197,7 @@ enum EventsResponse_Kind {
   showUrl,
   assistant,
   schedulesChanged,
+  todoChanged,
   notSet
 }
 
@@ -18224,6 +18225,7 @@ class EventsResponse extends $pb.GeneratedMessage {
     $core.String? showUrl,
     Assistant? assistant,
     $core.bool? schedulesChanged,
+    $core.bool? todoChanged,
   }) {
     final result = EventsResponse._();
     if (chatId != null) result.chatId = chatId;
@@ -18248,6 +18250,7 @@ class EventsResponse extends $pb.GeneratedMessage {
     if (showUrl != null) result.showUrl = showUrl;
     if (assistant != null) result.assistant = assistant;
     if (schedulesChanged != null) result.schedulesChanged = schedulesChanged;
+    if (todoChanged != null) result.todoChanged = todoChanged;
     return result;
   }
 
@@ -18282,6 +18285,7 @@ class EventsResponse extends $pb.GeneratedMessage {
     20: EventsResponse_Kind.showUrl,
     21: EventsResponse_Kind.assistant,
     22: EventsResponse_Kind.schedulesChanged,
+    23: EventsResponse_Kind.todoChanged,
     0: EventsResponse_Kind.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -18308,7 +18312,8 @@ class EventsResponse extends $pb.GeneratedMessage {
       19,
       20,
       21,
-      22
+      22,
+      23
     ])
     ..aOS(1, _omitFieldNames ? '' : 'chatId')
     ..aOM<ItemEvent>(2, _omitFieldNames ? '' : 'item',
@@ -18345,6 +18350,7 @@ class EventsResponse extends $pb.GeneratedMessage {
     ..aOM<Assistant>(21, _omitFieldNames ? '' : 'assistant',
         subBuilder: Assistant.$_createMessage)
     ..aOB(22, _omitFieldNames ? '' : 'schedulesChanged')
+    ..aOB(23, _omitFieldNames ? '' : 'todoChanged')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -18389,6 +18395,7 @@ class EventsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(20)
   @$pb.TagNumber(21)
   @$pb.TagNumber(22)
+  @$pb.TagNumber(23)
   EventsResponse_Kind whichKind() =>
       _EventsResponse_KindByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(2)
@@ -18411,6 +18418,7 @@ class EventsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(20)
   @$pb.TagNumber(21)
   @$pb.TagNumber(22)
+  @$pb.TagNumber(23)
   void clearKind() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -18668,6 +18676,18 @@ class EventsResponse extends $pb.GeneratedMessage {
   $core.bool hasSchedulesChanged() => $_has(21);
   @$pb.TagNumber(22)
   void clearSchedulesChanged() => $_clearField(22);
+
+  /// The assistant's To do list changed: a write of Nushi's, the agent's
+  /// or the user's, or the day turned at 04:00. A client showing it
+  /// lists it again (ListTodo; chat_id is empty; API 173).
+  @$pb.TagNumber(23)
+  $core.bool get todoChanged => $_getBF(22);
+  @$pb.TagNumber(23)
+  set todoChanged($core.bool value) => $_setBool(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasTodoChanged() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearTodoChanged() => $_clearField(23);
 }
 
 /// A chat's config options, all of them.
@@ -41987,6 +42007,1026 @@ class AssistantNote extends $pb.GeneratedMessage {
   void clearChanged() => $_clearField(3);
 }
 
+class ListTodoRequest extends $pb.GeneratedMessage {
+  factory ListTodoRequest() => ListTodoRequest._();
+
+  ListTodoRequest._();
+
+  factory ListTodoRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTodoRequest()..mergeFromBuffer(data, registry);
+  factory ListTodoRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTodoRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListTodoRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListTodoRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTodoRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTodoRequest copyWith(void Function(ListTodoRequest) updates) =>
+      super.copyWith((message) => updates(message as ListTodoRequest))
+          as ListTodoRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListTodoRequest() / ListTodoRequest.new instead')
+  static ListTodoRequest create() => ListTodoRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListTodoRequest._();
+  @$core.override
+  ListTodoRequest createEmptyInstance() => ListTodoRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListTodoRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListTodoRequest>(
+          ListTodoRequest.$_createMessage);
+  static ListTodoRequest? _defaultInstance;
+}
+
+class ListTodoResponse extends $pb.GeneratedMessage {
+  factory ListTodoResponse({
+    $core.String? version,
+    $core.String? day,
+    $core.Iterable<TodoEntry>? entries,
+    TodoQuestion? question,
+    $core.String? problem,
+  }) {
+    final result = ListTodoResponse._();
+    if (version != null) result.version = version;
+    if (day != null) result.day = day;
+    if (entries != null) result.entries.addAll(entries);
+    if (question != null) result.question = question;
+    if (problem != null) result.problem = problem;
+    return result;
+  }
+
+  ListTodoResponse._();
+
+  factory ListTodoResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTodoResponse()..mergeFromBuffer(data, registry);
+  factory ListTodoResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTodoResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListTodoResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListTodoResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'version')
+    ..aOS(2, _omitFieldNames ? '' : 'day')
+    ..pPM<TodoEntry>(3, _omitFieldNames ? '' : 'entries',
+        subBuilder: TodoEntry.$_createMessage)
+    ..aOM<TodoQuestion>(4, _omitFieldNames ? '' : 'question',
+        subBuilder: TodoQuestion.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'problem')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTodoResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTodoResponse copyWith(void Function(ListTodoResponse) updates) =>
+      super.copyWith((message) => updates(message as ListTodoResponse))
+          as ListTodoResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListTodoResponse() / ListTodoResponse.new instead')
+  static ListTodoResponse create() => ListTodoResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListTodoResponse._();
+  @$core.override
+  ListTodoResponse createEmptyInstance() => ListTodoResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListTodoResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListTodoResponse>(
+          ListTodoResponse.$_createMessage);
+  static ListTodoResponse? _defaultInstance;
+
+  /// "sha256:<hex>" of TODO.md as parsed: a change names it.
+  @$pb.TagNumber(1)
+  $core.String get version => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set version($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+
+  /// The list's day, YYYY-MM-DD: the date, until 04:00 the day before.
+  @$pb.TagNumber(2)
+  $core.String get day => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set day($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDay() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDay() => $_clearField(2);
+
+  /// Every item, in the page's order: Today, Next (the overdue first),
+  /// Waiting, Later, Done.
+  @$pb.TagNumber(3)
+  $pb.PbList<TodoEntry> get entries => $_getList(2);
+
+  /// The day's stale question; unset: none today.
+  @$pb.TagNumber(4)
+  TodoQuestion get question => $_getN(3);
+  @$pb.TagNumber(4)
+  set question(TodoQuestion value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasQuestion() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearQuestion() => $_clearField(4);
+  @$pb.TagNumber(4)
+  TodoQuestion ensureQuestion() => $_ensure(3);
+
+  /// Why the list can't be read now (the assistant's home is moving);
+  /// empty when it reads.
+  @$pb.TagNumber(5)
+  $core.String get problem => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set problem($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProblem() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProblem() => $_clearField(5);
+}
+
+/// One item of the To do list. Dates are YYYY-MM-DD.
+class TodoEntry extends $pb.GeneratedMessage {
+  factory TodoEntry({
+    $core.int? index,
+    $core.String? line,
+    $core.String? text,
+    $core.bool? done,
+    $core.String? group,
+    $core.String? due,
+    $core.String? from,
+    $core.String? project,
+    $core.String? today,
+    $core.String? step,
+    $core.String? waiting,
+    $core.String? snooze,
+    $core.String? note,
+    $core.String? asked,
+    $core.String? doneOn,
+    $core.bool? someday,
+    $core.bool? overdue,
+    $core.String? result,
+    $core.String? fromChat,
+    $core.String? fromTitle,
+    $core.String? projectFolder,
+    $core.String? projectWhy,
+    $core.String? focusChat,
+    $core.String? archivedFocus,
+    $core.String? resultOn,
+  }) {
+    final result$ = TodoEntry._();
+    if (index != null) result$.index = index;
+    if (line != null) result$.line = line;
+    if (text != null) result$.text = text;
+    if (done != null) result$.done = done;
+    if (group != null) result$.group = group;
+    if (due != null) result$.due = due;
+    if (from != null) result$.from = from;
+    if (project != null) result$.project = project;
+    if (today != null) result$.today = today;
+    if (step != null) result$.step = step;
+    if (waiting != null) result$.waiting = waiting;
+    if (snooze != null) result$.snooze = snooze;
+    if (note != null) result$.note = note;
+    if (asked != null) result$.asked = asked;
+    if (doneOn != null) result$.doneOn = doneOn;
+    if (someday != null) result$.someday = someday;
+    if (overdue != null) result$.overdue = overdue;
+    if (result != null) result$.result = result;
+    if (fromChat != null) result$.fromChat = fromChat;
+    if (fromTitle != null) result$.fromTitle = fromTitle;
+    if (projectFolder != null) result$.projectFolder = projectFolder;
+    if (projectWhy != null) result$.projectWhy = projectWhy;
+    if (focusChat != null) result$.focusChat = focusChat;
+    if (archivedFocus != null) result$.archivedFocus = archivedFocus;
+    if (resultOn != null) result$.resultOn = resultOn;
+    return result$;
+  }
+
+  TodoEntry._();
+
+  factory TodoEntry.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TodoEntry()..mergeFromBuffer(data, registry);
+  factory TodoEntry.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TodoEntry()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TodoEntry',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: TodoEntry.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'index')
+    ..aOS(2, _omitFieldNames ? '' : 'line')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..aOB(4, _omitFieldNames ? '' : 'done')
+    ..aOS(5, _omitFieldNames ? '' : 'group')
+    ..aOS(6, _omitFieldNames ? '' : 'due')
+    ..aOS(7, _omitFieldNames ? '' : 'from')
+    ..aOS(8, _omitFieldNames ? '' : 'project')
+    ..aOS(9, _omitFieldNames ? '' : 'today')
+    ..aOS(10, _omitFieldNames ? '' : 'step')
+    ..aOS(11, _omitFieldNames ? '' : 'waiting')
+    ..aOS(12, _omitFieldNames ? '' : 'snooze')
+    ..aOS(13, _omitFieldNames ? '' : 'note')
+    ..aOS(14, _omitFieldNames ? '' : 'asked')
+    ..aOS(15, _omitFieldNames ? '' : 'doneOn')
+    ..aOB(16, _omitFieldNames ? '' : 'someday')
+    ..aOB(17, _omitFieldNames ? '' : 'overdue')
+    ..aOS(18, _omitFieldNames ? '' : 'result')
+    ..aOS(19, _omitFieldNames ? '' : 'fromChat')
+    ..aOS(20, _omitFieldNames ? '' : 'fromTitle')
+    ..aOS(21, _omitFieldNames ? '' : 'projectFolder')
+    ..aOS(22, _omitFieldNames ? '' : 'projectWhy')
+    ..aOS(23, _omitFieldNames ? '' : 'focusChat')
+    ..aOS(24, _omitFieldNames ? '' : 'archivedFocus')
+    ..aOS(25, _omitFieldNames ? '' : 'resultOn')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TodoEntry clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TodoEntry copyWith(void Function(TodoEntry) updates) =>
+      super.copyWith((message) => updates(message as TodoEntry)) as TodoEntry;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TodoEntry() / TodoEntry.new instead')
+  static TodoEntry create() => TodoEntry._();
+  static $pb.GeneratedMessage $_createMessage() => TodoEntry._();
+  @$core.override
+  TodoEntry createEmptyInstance() => TodoEntry._();
+  @$core.pragma('dart2js:noInline')
+  static TodoEntry getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TodoEntry>(TodoEntry.$_createMessage);
+  static TodoEntry? _defaultInstance;
+
+  /// Its line in TODO.md, from 0, and the line as written: a change names
+  /// both.
+  @$pb.TagNumber(1)
+  $core.int get index => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set index($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIndex() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIndex() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get line => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set line($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLine() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLine() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get done => $_getBF(3);
+  @$pb.TagNumber(4)
+  set done($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDone() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDone() => $_clearField(4);
+
+  /// "today", "next", "waiting", "later" (snoozed or Someday), "done".
+  @$pb.TagNumber(5)
+  $core.String get group => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set group($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasGroup() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearGroup() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get due => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set due($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDue() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDue() => $_clearField(6);
+
+  /// Where it came from: "me DATE", "chat DATE", "assistant DATE",
+  /// "schedule NAME DATE" or `chat "TITLE" DATE`.
+  @$pb.TagNumber(7)
+  $core.String get from => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set from($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasFrom() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearFrom() => $_clearField(7);
+
+  /// A project folder's base name.
+  @$pb.TagNumber(8)
+  $core.String get project => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set project($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasProject() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearProject() => $_clearField(8);
+
+  /// The day it is one of the day's three.
+  @$pb.TagNumber(9)
+  $core.String get today => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set today($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasToday() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearToday() => $_clearField(9);
+
+  /// A short first step.
+  @$pb.TagNumber(10)
+  $core.String get step => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set step($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasStep() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearStep() => $_clearField(10);
+
+  /// Who it waits on.
+  @$pb.TagNumber(11)
+  $core.String get waiting => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set waiting($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasWaiting() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearWaiting() => $_clearField(11);
+
+  /// Hidden until that day.
+  @$pb.TagNumber(12)
+  $core.String get snooze => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set snooze($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasSnooze() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearSnooze() => $_clearField(12);
+
+  /// Its note file in the home, "todo/<file>.md".
+  @$pb.TagNumber(13)
+  $core.String get note => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set note($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasNote() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearNote() => $_clearField(13);
+
+  /// When the stale question was answered Keep.
+  @$pb.TagNumber(14)
+  $core.String get asked => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set asked($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasAsked() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearAsked() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.String get doneOn => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set doneOn($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasDoneOn() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearDoneOn() => $_clearField(15);
+
+  /// Under "## Someday".
+  @$pb.TagNumber(16)
+  $core.bool get someday => $_getBF(15);
+  @$pb.TagNumber(16)
+  set someday($core.bool value) => $_setBool(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasSomeday() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearSomeday() => $_clearField(16);
+
+  /// Its due date is before the day.
+  @$pb.TagNumber(17)
+  $core.bool get overdue => $_getBF(16);
+  @$pb.TagNumber(17)
+  set overdue($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasOverdue() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearOverdue() => $_clearField(17);
+
+  /// Its note's newest Result line's text; empty for none.
+  @$pb.TagNumber(18)
+  $core.String get result => $_getSZ(17);
+  @$pb.TagNumber(18)
+  set result($core.String value) => $_setString(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasResult() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearResult() => $_clearField(18);
+
+  /// The project chat it came from (its note's From line).
+  @$pb.TagNumber(19)
+  $core.String get fromChat => $_getSZ(18);
+  @$pb.TagNumber(19)
+  set fromChat($core.String value) => $_setString(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasFromChat() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearFromChat() => $_clearField(19);
+
+  /// That chat's title, as its from key has it.
+  @$pb.TagNumber(20)
+  $core.String get fromTitle => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set fromTitle($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasFromTitle() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearFromTitle() => $_clearField(20);
+
+  /// project resolved to a folder Nushi knows; empty for none.
+  @$pb.TagNumber(21)
+  $core.String get projectFolder => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set projectFolder($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasProjectFolder() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearProjectFolder() => $_clearField(21);
+
+  /// Why a chat can't be opened in its project; empty when it can.
+  @$pb.TagNumber(22)
+  $core.String get projectWhy => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set projectWhy($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasProjectWhy() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearProjectWhy() => $_clearField(22);
+
+  /// Its open focus chat's id (later).
+  @$pb.TagNumber(23)
+  $core.String get focusChat => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set focusChat($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasFocusChat() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearFocusChat() => $_clearField(23);
+
+  /// Its archived focus chat's id (later).
+  @$pb.TagNumber(24)
+  $core.String get archivedFocus => $_getSZ(23);
+  @$pb.TagNumber(24)
+  set archivedFocus($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasArchivedFocus() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearArchivedFocus() => $_clearField(24);
+
+  /// The date of result.
+  @$pb.TagNumber(25)
+  $core.String get resultOn => $_getSZ(24);
+  @$pb.TagNumber(25)
+  set resultOn($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasResultOn() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearResultOn() => $_clearField(25);
+}
+
+/// The day's stale question: an item that has waited long.
+class TodoQuestion extends $pb.GeneratedMessage {
+  factory TodoQuestion({
+    $core.int? index,
+    $core.String? line,
+    $core.String? text,
+    $core.String? since,
+    $core.String? due,
+    $core.String? words,
+  }) {
+    final result = TodoQuestion._();
+    if (index != null) result.index = index;
+    if (line != null) result.line = line;
+    if (text != null) result.text = text;
+    if (since != null) result.since = since;
+    if (due != null) result.due = due;
+    if (words != null) result.words = words;
+    return result;
+  }
+
+  TodoQuestion._();
+
+  factory TodoQuestion.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TodoQuestion()..mergeFromBuffer(data, registry);
+  factory TodoQuestion.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TodoQuestion()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TodoQuestion',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: TodoQuestion.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'index')
+    ..aOS(2, _omitFieldNames ? '' : 'line')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..aOS(4, _omitFieldNames ? '' : 'since')
+    ..aOS(5, _omitFieldNames ? '' : 'due')
+    ..aOS(6, _omitFieldNames ? '' : 'words')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TodoQuestion clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TodoQuestion copyWith(void Function(TodoQuestion) updates) =>
+      super.copyWith((message) => updates(message as TodoQuestion))
+          as TodoQuestion;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TodoQuestion() / TodoQuestion.new instead')
+  static TodoQuestion create() => TodoQuestion._();
+  static $pb.GeneratedMessage $_createMessage() => TodoQuestion._();
+  @$core.override
+  TodoQuestion createEmptyInstance() => TodoQuestion._();
+  @$core.pragma('dart2js:noInline')
+  static TodoQuestion getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TodoQuestion>(
+          TodoQuestion.$_createMessage);
+  static TodoQuestion? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get index => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set index($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIndex() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIndex() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get line => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set line($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLine() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLine() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  /// Its from date.
+  @$pb.TagNumber(4)
+  $core.String get since => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set since($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSince() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSince() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get due => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set due($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDue() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDue() => $_clearField(5);
+
+  /// The question as the page shows it.
+  @$pb.TagNumber(6)
+  $core.String get words => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set words($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWords() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWords() => $_clearField(6);
+}
+
+class AddTodoRequest extends $pb.GeneratedMessage {
+  factory AddTodoRequest({
+    $core.String? text,
+  }) {
+    final result = AddTodoRequest._();
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  AddTodoRequest._();
+
+  factory AddTodoRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddTodoRequest()..mergeFromBuffer(data, registry);
+  factory AddTodoRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddTodoRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddTodoRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: AddTodoRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddTodoRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddTodoRequest copyWith(void Function(AddTodoRequest) updates) =>
+      super.copyWith((message) => updates(message as AddTodoRequest))
+          as AddTodoRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AddTodoRequest() / AddTodoRequest.new instead')
+  static AddTodoRequest create() => AddTodoRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AddTodoRequest._();
+  @$core.override
+  AddTodoRequest createEmptyInstance() => AddTodoRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AddTodoRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AddTodoRequest>(
+          AddTodoRequest.$_createMessage);
+  static AddTodoRequest? _defaultInstance;
+
+  /// One line, at most 500 characters.
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+}
+
+class AddTodoResponse extends $pb.GeneratedMessage {
+  factory AddTodoResponse({
+    ListTodoResponse? list,
+    $core.int? index,
+    $core.String? undo,
+    $core.bool? duplicate,
+  }) {
+    final result = AddTodoResponse._();
+    if (list != null) result.list = list;
+    if (index != null) result.index = index;
+    if (undo != null) result.undo = undo;
+    if (duplicate != null) result.duplicate = duplicate;
+    return result;
+  }
+
+  AddTodoResponse._();
+
+  factory AddTodoResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddTodoResponse()..mergeFromBuffer(data, registry);
+  factory AddTodoResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddTodoResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddTodoResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: AddTodoResponse.$_createMessage)
+    ..aOM<ListTodoResponse>(1, _omitFieldNames ? '' : 'list',
+        subBuilder: ListTodoResponse.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'index')
+    ..aOS(3, _omitFieldNames ? '' : 'undo')
+    ..aOB(4, _omitFieldNames ? '' : 'duplicate')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddTodoResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddTodoResponse copyWith(void Function(AddTodoResponse) updates) =>
+      super.copyWith((message) => updates(message as AddTodoResponse))
+          as AddTodoResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AddTodoResponse() / AddTodoResponse.new instead')
+  static AddTodoResponse create() => AddTodoResponse._();
+  static $pb.GeneratedMessage $_createMessage() => AddTodoResponse._();
+  @$core.override
+  AddTodoResponse createEmptyInstance() => AddTodoResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AddTodoResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AddTodoResponse>(
+          AddTodoResponse.$_createMessage);
+  static AddTodoResponse? _defaultInstance;
+
+  /// The list after the add.
+  @$pb.TagNumber(1)
+  ListTodoResponse get list => $_getN(0);
+  @$pb.TagNumber(1)
+  set list(ListTodoResponse value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasList() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearList() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ListTodoResponse ensureList() => $_ensure(0);
+
+  /// The added item's line; with duplicate, the open item's that has the
+  /// same text.
+  @$pb.TagNumber(2)
+  $core.int get index => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set index($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIndex() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIndex() => $_clearField(2);
+
+  /// The add's id for ChangeTodo's undo; empty when nothing was written.
+  @$pb.TagNumber(3)
+  $core.String get undo => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set undo($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUndo() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUndo() => $_clearField(3);
+
+  /// An open item with the same text (case and spaces aside) was there:
+  /// nothing was added.
+  @$pb.TagNumber(4)
+  $core.bool get duplicate => $_getBF(3);
+  @$pb.TagNumber(4)
+  set duplicate($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDuplicate() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDuplicate() => $_clearField(4);
+}
+
+class ChangeTodoRequest extends $pb.GeneratedMessage {
+  factory ChangeTodoRequest({
+    $core.String? version,
+    $core.int? index,
+    $core.String? line,
+    $core.String? op,
+    $core.String? value,
+    $core.bool? question,
+  }) {
+    final result = ChangeTodoRequest._();
+    if (version != null) result.version = version;
+    if (index != null) result.index = index;
+    if (line != null) result.line = line;
+    if (op != null) result.op = op;
+    if (value != null) result.value = value;
+    if (question != null) result.question = question;
+    return result;
+  }
+
+  ChangeTodoRequest._();
+
+  factory ChangeTodoRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangeTodoRequest()..mergeFromBuffer(data, registry);
+  factory ChangeTodoRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangeTodoRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChangeTodoRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ChangeTodoRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'version')
+    ..aI(2, _omitFieldNames ? '' : 'index')
+    ..aOS(3, _omitFieldNames ? '' : 'line')
+    ..aOS(4, _omitFieldNames ? '' : 'op')
+    ..aOS(5, _omitFieldNames ? '' : 'value')
+    ..aOB(6, _omitFieldNames ? '' : 'question')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangeTodoRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangeTodoRequest copyWith(void Function(ChangeTodoRequest) updates) =>
+      super.copyWith((message) => updates(message as ChangeTodoRequest))
+          as ChangeTodoRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChangeTodoRequest() / ChangeTodoRequest.new instead')
+  static ChangeTodoRequest create() => ChangeTodoRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChangeTodoRequest._();
+  @$core.override
+  ChangeTodoRequest createEmptyInstance() => ChangeTodoRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChangeTodoRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChangeTodoRequest>(
+          ChangeTodoRequest.$_createMessage);
+  static ChangeTodoRequest? _defaultInstance;
+
+  /// The list's version, and the item's index and line, as listed.
+  @$pb.TagNumber(1)
+  $core.String get version => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set version($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get index => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set index($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIndex() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIndex() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get line => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set line($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLine() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLine() => $_clearField(3);
+
+  /// tick, untick, edit, due, snooze, someday, unsomeday, waiting, today,
+  /// not_today, keep, remove, pick ("3" or "1"), not_now, undo (a
+  /// change's id).
+  @$pb.TagNumber(4)
+  $core.String get op => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set op($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasOp() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearOp() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get value => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set value($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasValue() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearValue() => $_clearField(5);
+
+  /// The change answers the day's stale question (keep, someday,
+  /// remove).
+  @$pb.TagNumber(6)
+  $core.bool get question => $_getBF(5);
+  @$pb.TagNumber(6)
+  set question($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasQuestion() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearQuestion() => $_clearField(6);
+}
+
+class ChangeTodoResponse extends $pb.GeneratedMessage {
+  factory ChangeTodoResponse({
+    ListTodoResponse? list,
+    $core.String? undo,
+    $core.bool? changed,
+    $core.String? refused,
+  }) {
+    final result = ChangeTodoResponse._();
+    if (list != null) result.list = list;
+    if (undo != null) result.undo = undo;
+    if (changed != null) result.changed = changed;
+    if (refused != null) result.refused = refused;
+    return result;
+  }
+
+  ChangeTodoResponse._();
+
+  factory ChangeTodoResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangeTodoResponse()..mergeFromBuffer(data, registry);
+  factory ChangeTodoResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangeTodoResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChangeTodoResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ChangeTodoResponse.$_createMessage)
+    ..aOM<ListTodoResponse>(1, _omitFieldNames ? '' : 'list',
+        subBuilder: ListTodoResponse.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'undo')
+    ..aOB(3, _omitFieldNames ? '' : 'changed')
+    ..aOS(4, _omitFieldNames ? '' : 'refused')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangeTodoResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangeTodoResponse copyWith(void Function(ChangeTodoResponse) updates) =>
+      super.copyWith((message) => updates(message as ChangeTodoResponse))
+          as ChangeTodoResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChangeTodoResponse() / ChangeTodoResponse.new instead')
+  static ChangeTodoResponse create() => ChangeTodoResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChangeTodoResponse._();
+  @$core.override
+  ChangeTodoResponse createEmptyInstance() => ChangeTodoResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChangeTodoResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChangeTodoResponse>(
+          ChangeTodoResponse.$_createMessage);
+  static ChangeTodoResponse? _defaultInstance;
+
+  /// The list after the change, or as it is now when refused.
+  @$pb.TagNumber(1)
+  ListTodoResponse get list => $_getN(0);
+  @$pb.TagNumber(1)
+  set list(ListTodoResponse value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasList() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearList() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ListTodoResponse ensureList() => $_ensure(0);
+
+  /// The change's id for undo; empty when nothing was written.
+  @$pb.TagNumber(2)
+  $core.String get undo => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set undo($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUndo() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUndo() => $_clearField(2);
+
+  /// Refused: the item can't be found as it was listed.
+  @$pb.TagNumber(3)
+  $core.bool get changed => $_getBF(2);
+  @$pb.TagNumber(3)
+  set changed($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChanged() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChanged() => $_clearField(3);
+
+  /// A refusal in words ("Today holds three. Take one off first.").
+  @$pb.TagNumber(4)
+  $core.String get refused => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set refused($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRefused() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRefused() => $_clearField(4);
+}
+
 class NushiServiceApi {
   final $pb.RpcClient _client;
 
@@ -43409,6 +44449,28 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, ListAssistantNotesRequest request) =>
       _client.invoke<ListAssistantNotesResponse>(ctx, 'NushiService',
           'ListAssistantNotes', request, ListAssistantNotesResponse());
+
+  /// The assistant's To do list (TODO.md in its home), parsed and grouped
+  /// for the To do page. The Mac's only. API 173.
+  $async.Future<ListTodoResponse> listTodo(
+          $pb.ClientContext? ctx, ListTodoRequest request) =>
+      _client.invoke<ListTodoResponse>(
+          ctx, 'NushiService', 'ListTodo', request, ListTodoResponse());
+
+  /// Adds an item the user typed at the end of the list's To do part. The
+  /// Mac's only. API 173.
+  $async.Future<AddTodoResponse> addTodo(
+          $pb.ClientContext? ctx, AddTodoRequest request) =>
+      _client.invoke<AddTodoResponse>(
+          ctx, 'NushiService', 'AddTodo', request, AddTodoResponse());
+
+  /// Changes one item (tick, edit, snooze, ...), guarded against edits
+  /// made since the list was read; or picks, or undoes a change. The Mac's
+  /// only. API 173.
+  $async.Future<ChangeTodoResponse> changeTodo(
+          $pb.ClientContext? ctx, ChangeTodoRequest request) =>
+      _client.invoke<ChangeTodoResponse>(
+          ctx, 'NushiService', 'ChangeTodo', request, ChangeTodoResponse());
 
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.

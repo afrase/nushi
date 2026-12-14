@@ -3682,6 +3682,64 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The assistant's To do list (TODO.md in its home), parsed and grouped
+  /// for the To do page. The Mac's only. API 173.
+  Future<nushiv1nushi.ListTodoResponse> listTodo(
+    nushiv1nushi.ListTodoRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.listTodo,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Adds an item the user typed at the end of the list's To do part. The
+  /// Mac's only. API 173.
+  Future<nushiv1nushi.AddTodoResponse> addTodo(
+    nushiv1nushi.AddTodoRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.addTodo,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Changes one item (tick, edit, snooze, ...), guarded against edits
+  /// made since the list was read; or picks, or undoes a change. The Mac's
+  /// only. API 173.
+  Future<nushiv1nushi.ChangeTodoResponse> changeTodo(
+    nushiv1nushi.ChangeTodoRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.changeTodo,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   Stream<nushiv1nushi.EventsResponse> events(

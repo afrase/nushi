@@ -76,9 +76,10 @@ func newAssistant(dir string, l AssistantLeaves, chatSvc *chats.Service, publish
 }
 
 // serve puts the assistant's calls in sv: on and off, its agent and
-// offers, its dreams and notes, and its schedules with their sheet.
+// offers, its dreams, notes and To do list, and its schedules with their
+// sheet.
 func (a *assistantParts) serve(sv *api.Services) {
-	sv.Assistant, sv.AssistantSettings, sv.Dreams, sv.AssistantNotes = a.svc, a.svc, a.svc, a.svc
+	sv.Assistant, sv.AssistantSettings, sv.Dreams, sv.AssistantNotes, sv.AssistantTodo = a.svc, a.svc, a.svc, a.svc, a.svc
 	sv.Schedules, sv.ScheduleSheet = a.sched, a.sched
 }
 

@@ -703,6 +703,16 @@ service NushiService {
   // only, never through a link, each with a title from its first 4 KiB.
   // The Mac's only. API 172.
   rpc ListAssistantNotes(ListAssistantNotesRequest) returns (ListAssistantNotesResponse);
+  // The assistant's To do list (TODO.md in its home), parsed and grouped
+  // for the To do page. The Mac's only. API 173.
+  rpc ListTodo(ListTodoRequest) returns (ListTodoResponse);
+  // Adds an item the user typed at the end of the list's To do part. The
+  // Mac's only. API 173.
+  rpc AddTodo(AddTodoRequest) returns (AddTodoResponse);
+  // Changes one item (tick, edit, snooze, ...), guarded against edits
+  // made since the list was read; or picks, or undoes a change. The Mac's
+  // only. API 173.
+  rpc ChangeTodo(ChangeTodoRequest) returns (ChangeTodoResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
   rpc Events(EventsRequest) returns (stream EventsResponse);
@@ -2840,6 +2850,10 @@ message EventsResponse {
     // The assistant's schedules or their runs changed: a client showing
     // them lists them again (ListSchedules; chat_id is empty; API 170).
     bool schedules_changed = 22;
+    // The assistant's To do list changed: a write of Nushi's, the agent's
+    // or the user's, or the day turned at 04:00. A client showing it
+    // lists it again (ListTodo; chat_id is empty; API 173).
+    bool todo_changed = 23;
   }
 }
 
@@ -5423,4 +5437,128 @@ message AssistantNote {
   string title = 2;
   // When it last changed, in Unix milliseconds.
   int64 changed = 3;
+}
+
+message ListTodoRequest {}
+
+message ListTodoResponse {
+  // "sha256:<hex>" of TODO.md as parsed: a change names it.
+  string version = 1;
+  // The list's day, YYYY-MM-DD: the date, until 04:00 the day before.
+  string day = 2;
+  // Every item, in the page's order: Today, Next (the overdue first),
+  // Waiting, Later, Done.
+  repeated TodoEntry entries = 3;
+  // The day's stale question; unset: none today.
+  TodoQuestion question = 4;
+  // Why the list can't be read now (the assistant's home is moving);
+  // empty when it reads.
+  string problem = 5;
+}
+
+// One item of the To do list. Dates are YYYY-MM-DD.
+message TodoEntry {
+  // Its line in TODO.md, from 0, and the line as written: a change names
+  // both.
+  int32 index = 1;
+  string line = 2;
+  string text = 3;
+  bool done = 4;
+  // "today", "next", "waiting", "later" (snoozed or Someday), "done".
+  string group = 5;
+  string due = 6;
+  // Where it came from: "me DATE", "chat DATE", "assistant DATE",
+  // "schedule NAME DATE" or `chat "TITLE" DATE`.
+  string from = 7;
+  // A project folder's base name.
+  string project = 8;
+  // The day it is one of the day's three.
+  string today = 9;
+  // A short first step.
+  string step = 10;
+  // Who it waits on.
+  string waiting = 11;
+  // Hidden until that day.
+  string snooze = 12;
+  // Its note file in the home, "todo/<file>.md".
+  string note = 13;
+  // When the stale question was answered Keep.
+  string asked = 14;
+  string done_on = 15;
+  // Under "## Someday".
+  bool someday = 16;
+  // Its due date is before the day.
+  bool overdue = 17;
+  // Its note's newest Result line's text; empty for none.
+  string result = 18;
+  // The project chat it came from (its note's From line).
+  string from_chat = 19;
+  // That chat's title, as its from key has it.
+  string from_title = 20;
+  // project resolved to a folder Nushi knows; empty for none.
+  string project_folder = 21;
+  // Why a chat can't be opened in its project; empty when it can.
+  string project_why = 22;
+  // Its open focus chat's id (later).
+  string focus_chat = 23;
+  // Its archived focus chat's id (later).
+  string archived_focus = 24;
+  // The date of result.
+  string result_on = 25;
+}
+
+// The day's stale question: an item that has waited long.
+message TodoQuestion {
+  int32 index = 1;
+  string line = 2;
+  string text = 3;
+  // Its from date.
+  string since = 4;
+  string due = 5;
+  // The question as the page shows it.
+  string words = 6;
+}
+
+message AddTodoRequest {
+  // One line, at most 500 characters.
+  string text = 1;
+}
+
+message AddTodoResponse {
+  // The list after the add.
+  ListTodoResponse list = 1;
+  // The added item's line; with duplicate, the open item's that has the
+  // same text.
+  int32 index = 2;
+  // The add's id for ChangeTodo's undo; empty when nothing was written.
+  string undo = 3;
+  // An open item with the same text (case and spaces aside) was there:
+  // nothing was added.
+  bool duplicate = 4;
+}
+
+message ChangeTodoRequest {
+  // The list's version, and the item's index and line, as listed.
+  string version = 1;
+  int32 index = 2;
+  string line = 3;
+  // tick, untick, edit, due, snooze, someday, unsomeday, waiting, today,
+  // not_today, keep, remove, pick ("3" or "1"), not_now, undo (a
+  // change's id).
+  string op = 4;
+  string value = 5;
+  // The change answers the day's stale question (keep, someday,
+  // remove).
+  bool question = 6;
+}
+
+message ChangeTodoResponse {
+  // The list after the change, or as it is now when refused.
+  ListTodoResponse list = 1;
+  // The change's id for undo; empty when nothing was written.
+  string undo = 2;
+  // Refused: the item can't be found as it was listed.
+  bool changed = 3;
+  // A refusal in words ("Today holds three. Take one off first.").
+  string refused = 4;
 }

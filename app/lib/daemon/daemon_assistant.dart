@@ -16,6 +16,11 @@ const assistantBeta2Api = 171;
 /// column leaves Notes out.
 const assistantNotesApi = 172;
 
+/// The daemon's API with the assistant's To do list (ListTodo, AddTodo,
+/// ChangeTodo and the todo_changed event): below it the app shows no To
+/// do page, card or count.
+const todoApi = 173;
+
 /// What a beta 2 control of the assistant says while the daemon running
 /// is below [assistantBeta2Api], beside it or as its error.
 const assistantBeta2Why =
@@ -33,6 +38,9 @@ extension DaemonAssistant on Daemon {
 
   /// Whether the daemon, as last seen, lists the assistant's notes.
   bool get hasAssistantNotes => daemonApi >= assistantNotesApi;
+
+  /// Whether the daemon, as last seen, has the assistant's To do list.
+  bool get hasTodo => daemonApi >= todoApi;
 
   /// The newest [limit] of the documents the assistant wrote in its
   /// home's `notes/`, newest change first, and how many there are.

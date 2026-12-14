@@ -546,6 +546,12 @@ const (
 	// NushiServiceListAssistantNotesProcedure is the fully-qualified name of the NushiService's
 	// ListAssistantNotes RPC.
 	NushiServiceListAssistantNotesProcedure = "/nushi.v1.NushiService/ListAssistantNotes"
+	// NushiServiceListTodoProcedure is the fully-qualified name of the NushiService's ListTodo RPC.
+	NushiServiceListTodoProcedure = "/nushi.v1.NushiService/ListTodo"
+	// NushiServiceAddTodoProcedure is the fully-qualified name of the NushiService's AddTodo RPC.
+	NushiServiceAddTodoProcedure = "/nushi.v1.NushiService/AddTodo"
+	// NushiServiceChangeTodoProcedure is the fully-qualified name of the NushiService's ChangeTodo RPC.
+	NushiServiceChangeTodoProcedure = "/nushi.v1.NushiService/ChangeTodo"
 	// NushiServiceEventsProcedure is the fully-qualified name of the NushiService's Events RPC.
 	NushiServiceEventsProcedure = "/nushi.v1.NushiService/Events"
 )
@@ -1249,6 +1255,16 @@ type NushiServiceClient interface {
 	// only, never through a link, each with a title from its first 4 KiB.
 	// The Mac's only. API 172.
 	ListAssistantNotes(context.Context, *connect.Request[v1.ListAssistantNotesRequest]) (*connect.Response[v1.ListAssistantNotesResponse], error)
+	// The assistant's To do list (TODO.md in its home), parsed and grouped
+	// for the To do page. The Mac's only. API 173.
+	ListTodo(context.Context, *connect.Request[v1.ListTodoRequest]) (*connect.Response[v1.ListTodoResponse], error)
+	// Adds an item the user typed at the end of the list's To do part. The
+	// Mac's only. API 173.
+	AddTodo(context.Context, *connect.Request[v1.AddTodoRequest]) (*connect.Response[v1.AddTodoResponse], error)
+	// Changes one item (tick, edit, snooze, ...), guarded against edits
+	// made since the list was read; or picks, or undoes a change. The Mac's
+	// only. API 173.
+	ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error)
@@ -2381,6 +2397,24 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("ListAssistantNotes")),
 			connect.WithClientOptions(opts...),
 		),
+		listTodo: connect.NewClient[v1.ListTodoRequest, v1.ListTodoResponse](
+			httpClient,
+			baseURL+NushiServiceListTodoProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ListTodo")),
+			connect.WithClientOptions(opts...),
+		),
+		addTodo: connect.NewClient[v1.AddTodoRequest, v1.AddTodoResponse](
+			httpClient,
+			baseURL+NushiServiceAddTodoProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("AddTodo")),
+			connect.WithClientOptions(opts...),
+		),
+		changeTodo: connect.NewClient[v1.ChangeTodoRequest, v1.ChangeTodoResponse](
+			httpClient,
+			baseURL+NushiServiceChangeTodoProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ChangeTodo")),
+			connect.WithClientOptions(opts...),
+		),
 		events: connect.NewClient[v1.EventsRequest, v1.EventsResponse](
 			httpClient,
 			baseURL+NushiServiceEventsProcedure,
@@ -2578,6 +2612,9 @@ type nushiServiceClient struct {
 	deleteSchedule          *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
 	stopScheduleRun         *connect.Client[v1.StopScheduleRunRequest, v1.StopScheduleRunResponse]
 	listAssistantNotes      *connect.Client[v1.ListAssistantNotesRequest, v1.ListAssistantNotesResponse]
+	listTodo                *connect.Client[v1.ListTodoRequest, v1.ListTodoResponse]
+	addTodo                 *connect.Client[v1.AddTodoRequest, v1.AddTodoResponse]
+	changeTodo              *connect.Client[v1.ChangeTodoRequest, v1.ChangeTodoResponse]
 	events                  *connect.Client[v1.EventsRequest, v1.EventsResponse]
 }
 
@@ -3511,6 +3548,21 @@ func (c *nushiServiceClient) ListAssistantNotes(ctx context.Context, req *connec
 	return c.listAssistantNotes.CallUnary(ctx, req)
 }
 
+// ListTodo calls nushi.v1.NushiService.ListTodo.
+func (c *nushiServiceClient) ListTodo(ctx context.Context, req *connect.Request[v1.ListTodoRequest]) (*connect.Response[v1.ListTodoResponse], error) {
+	return c.listTodo.CallUnary(ctx, req)
+}
+
+// AddTodo calls nushi.v1.NushiService.AddTodo.
+func (c *nushiServiceClient) AddTodo(ctx context.Context, req *connect.Request[v1.AddTodoRequest]) (*connect.Response[v1.AddTodoResponse], error) {
+	return c.addTodo.CallUnary(ctx, req)
+}
+
+// ChangeTodo calls nushi.v1.NushiService.ChangeTodo.
+func (c *nushiServiceClient) ChangeTodo(ctx context.Context, req *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error) {
+	return c.changeTodo.CallUnary(ctx, req)
+}
+
 // Events calls nushi.v1.NushiService.Events.
 func (c *nushiServiceClient) Events(ctx context.Context, req *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error) {
 	return c.events.CallServerStream(ctx, req)
@@ -4215,6 +4267,16 @@ type NushiServiceHandler interface {
 	// only, never through a link, each with a title from its first 4 KiB.
 	// The Mac's only. API 172.
 	ListAssistantNotes(context.Context, *connect.Request[v1.ListAssistantNotesRequest]) (*connect.Response[v1.ListAssistantNotesResponse], error)
+	// The assistant's To do list (TODO.md in its home), parsed and grouped
+	// for the To do page. The Mac's only. API 173.
+	ListTodo(context.Context, *connect.Request[v1.ListTodoRequest]) (*connect.Response[v1.ListTodoResponse], error)
+	// Adds an item the user typed at the end of the list's To do part. The
+	// Mac's only. API 173.
+	AddTodo(context.Context, *connect.Request[v1.AddTodoRequest]) (*connect.Response[v1.AddTodoResponse], error)
+	// Changes one item (tick, edit, snooze, ...), guarded against edits
+	// made since the list was read; or picks, or undoes a change. The Mac's
+	// only. API 173.
+	ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error
@@ -5343,6 +5405,24 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("ListAssistantNotes")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceListTodoHandler := connect.NewUnaryHandler(
+		NushiServiceListTodoProcedure,
+		svc.ListTodo,
+		connect.WithSchema(nushiServiceMethods.ByName("ListTodo")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceAddTodoHandler := connect.NewUnaryHandler(
+		NushiServiceAddTodoProcedure,
+		svc.AddTodo,
+		connect.WithSchema(nushiServiceMethods.ByName("AddTodo")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceChangeTodoHandler := connect.NewUnaryHandler(
+		NushiServiceChangeTodoProcedure,
+		svc.ChangeTodo,
+		connect.WithSchema(nushiServiceMethods.ByName("ChangeTodo")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceEventsHandler := connect.NewServerStreamHandler(
 		NushiServiceEventsProcedure,
 		svc.Events,
@@ -5723,6 +5803,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceStopScheduleRunHandler.ServeHTTP(w, r)
 		case NushiServiceListAssistantNotesProcedure:
 			nushiServiceListAssistantNotesHandler.ServeHTTP(w, r)
+		case NushiServiceListTodoProcedure:
+			nushiServiceListTodoHandler.ServeHTTP(w, r)
+		case NushiServiceAddTodoProcedure:
+			nushiServiceAddTodoHandler.ServeHTTP(w, r)
+		case NushiServiceChangeTodoProcedure:
+			nushiServiceChangeTodoHandler.ServeHTTP(w, r)
 		case NushiServiceEventsProcedure:
 			nushiServiceEventsHandler.ServeHTTP(w, r)
 		default:
@@ -6476,6 +6562,18 @@ func (UnimplementedNushiServiceHandler) StopScheduleRun(context.Context, *connec
 
 func (UnimplementedNushiServiceHandler) ListAssistantNotes(context.Context, *connect.Request[v1.ListAssistantNotesRequest]) (*connect.Response[v1.ListAssistantNotesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ListAssistantNotes is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ListTodo(context.Context, *connect.Request[v1.ListTodoRequest]) (*connect.Response[v1.ListTodoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ListTodo is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) AddTodo(context.Context, *connect.Request[v1.AddTodoRequest]) (*connect.Response[v1.AddTodoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.AddTodo is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ChangeTodo is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error {

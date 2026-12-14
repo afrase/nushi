@@ -1824,6 +1824,34 @@ abstract final class NushiService {
     nushiv1nushi.ListAssistantNotesResponse.new,
   );
 
+  /// The assistant's To do list (TODO.md in its home), parsed and grouped
+  /// for the To do page. The Mac's only. API 173.
+  static const listTodo = connect.Spec(
+    '/$name/ListTodo',
+    connect.StreamType.unary,
+    nushiv1nushi.ListTodoRequest.new,
+    nushiv1nushi.ListTodoResponse.new,
+  );
+
+  /// Adds an item the user typed at the end of the list's To do part. The
+  /// Mac's only. API 173.
+  static const addTodo = connect.Spec(
+    '/$name/AddTodo',
+    connect.StreamType.unary,
+    nushiv1nushi.AddTodoRequest.new,
+    nushiv1nushi.AddTodoResponse.new,
+  );
+
+  /// Changes one item (tick, edit, snooze, ...), guarded against edits
+  /// made since the list was read; or picks, or undoes a change. The Mac's
+  /// only. API 173.
+  static const changeTodo = connect.Spec(
+    '/$name/ChangeTodo',
+    connect.StreamType.unary,
+    nushiv1nushi.ChangeTodoRequest.new,
+    nushiv1nushi.ChangeTodoResponse.new,
+  );
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   static const events = connect.Spec(

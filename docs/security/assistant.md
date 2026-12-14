@@ -166,6 +166,19 @@ Today's Notes lists the documents the assistant wrote in its home's `notes/`, wi
 - **Not covered:** a note opened from the list shows in the Files pane, which renders it as any file a chat wrote: an HTML note runs its scripts in the preview's web view ([Web views](web-views.md)).
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/notes.go`, `internal/api/assistant.go`.
 
+### The To do list (`ListTodo`, `AddTodo`, `ChangeTodo`)
+
+The To do page lists the home's `TODO.md`, which the agent, the user's editor and Nushi all write, and changes it one line at a time. The agent may have written anything into it, and into the note files its lines name.
+
+- **Reads:** `TODO.md` and the note files its items name (`todo/<file>.md`, one file in `todo/`, no dot file) through the home's `os.Root`, a regular file only and never through a link, at most 4 MiB each; of a note only its newest `Result` line and the chat id on Nushi's own From line, both outside fenced blocks, so text quoted in a fence can't forge either.
+- **Writes:** only `TODO.md`, one line at a time (a section heading added when one is missing), every other byte kept; the file is read again just before the rename and the change starts over on a new read when it changed meanwhile, three times at most, then refused. A note file is only ever made new, under `todo/`, with Nushi's own lines, the first time an item needs one.
+- **Writes:** `assistant.json`'s day the rule last picked Today's three, and the day the stale question was last answered.
+- **Sends:** the list to the Mac's app only: each item's line and its parts, its note's newest result and source chat, and its project resolved to a folder of the chats' projects.
+- **Limits:** the Mac's only (`macOnly`): a paired device is refused, and the phone has no To do page. Off, the calls are refused; while the home is held partway through its move, nothing is read or written and the answer says why.
+- **Limits:** a change names the item's line as listed and is applied only to that line, found again nearest where it was or by its note; two lines that match as near, or none, refuse it with the list as it is now. Undo keeps the last 50 changes in memory only.
+- **Not covered:** the agent may write the file at the same moment as Nushi's rename: the read again narrows that window, it doesn't close it. The home's history commits at its usual moments, not per change.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/todo.go`, `todowrite.go`, `todoedit.go`, `todonote.go`, `internal/api/assistant_todo.go`.
+
 ### The generated AGENTS.md
 
 Nushi writes the home's `AGENTS.md`, which every agent kind loads as instructions in its working folder: Nushi's own instructions for the assistant, then what the user and the agent wrote in the home and the end of the conversation. Text that came from mail or a page and was said in the chat reaches the next session's instructions this way.
