@@ -142,13 +142,17 @@ While you're editing, **Cut** and **Paste** are there too. Copy, Cut and Quote i
 
 ## Quote part of a file
 
-Select text in a file in the Files pane, as you would in the chat, to comment on just that part.
+Select text in a file in the Files pane, as you would in the chat, to comment on just that part. It works in a file's text and in a Markdown file's preview.
 
 1. Select the text with the mouse. **Quote** shows over it.
-2. Click **Quote** (or press **Q** in a file that shows read-only), and write your comment.
-3. Press Return. The selected text, its file and line numbers, and your comment go into the chat's message box as one quote, to send with your next message.
+2. Click **Quote** (or press **Q**, in a Markdown preview or a file that shows read-only), and write your comment.
+3. Press Return. The selected text, its file and your comment go into the chat's message box as one quote, to send with your next message. From a file's text the quote has its line numbers too.
 
 You stay in the file, so you can select more and add another. Esc closes the box without adding anything. Quote isn't offered in an archived chat, which has no message box.
+
+**Quote** stays while you scroll. It moves with the selection, and once the selection has scrolled out of sight it waits at the top or bottom edge of the file, where it went, so you can still quote it. It goes when you click elsewhere in the text or start a new selection. The chat's **Reply** and **Side chat** stay through a scroll the same way.
+
+A quote from a Markdown preview has no line numbers: the preview shows the file rendered, and its text doesn't map exactly back to the file's lines. It's quoted as Markdown, as **Copy** copies it.
 
 ## Find in a file
 
