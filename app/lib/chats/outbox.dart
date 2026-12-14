@@ -37,6 +37,33 @@ class Outbox {
   final _sent = <String>{}; // sent, the echo still to come
   int _sends = 0;
 
+  /// The id of the chat's last item as this app last sent it a message,
+  /// typed or an offer pressed, shown or not (queued, to a sleeping chat),
+  /// until that send failed: the replies up to it are answered, so the
+  /// assistant's offers under them go at once (ADR 0168). In the app's
+  /// memory only: after a relaunch the chat's items say it.
+  String? get answered => _answered;
+  String? _answered;
+  int _marks = 0;
+
+  /// Notes a message this app sends after [last], the chat's last item
+  /// (null for none): what [unanswer] takes back with the token returned
+  /// when its send fails.
+  ({int mark, String? was}) answer(String? last) {
+    final was = _answered;
+    _answered = last;
+    _changed();
+    return (mark: ++_marks, was: was);
+  }
+
+  /// The send [answer] noted for [token] failed: the mark goes back to
+  /// what it was, unless a later send has moved it since.
+  void unanswer(({int mark, String? was}) token) {
+    if (token.mark != _marks) return;
+    _answered = token.was;
+    _changed();
+  }
+
   /// [hold]'s work, in order, so [release] comes after; [_hashing] counts
   /// the holds still at it, and [_echoed] has the references of the echoes
   /// that came meanwhile: a message can run before its images are hashed.

@@ -1,5 +1,3 @@
-import 'package:connectrpc/connect.dart';
-import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
@@ -21,8 +19,8 @@ import 'harness.dart';
 
 // The assistant's offers (ADR 0168, spec 9.1 and 9.2): the trailing
 // `<offer>` lines of its reply leave the text and are drawn as pills under
-// it; a press sends the offer's words as the user's message, and a later
-// message of those words shows it pressed.
+// it; a press sends the offer's words as the user's message. When they go
+// is in assistant_offers_sent_test.dart.
 
 /// Chat c, the user's own, holding the morning reply too, and the
 /// assistant on, its chat ending with that reply.
@@ -57,10 +55,6 @@ Matcher _is(String text, [List<String> offers = const []]) => isA<SplitReply>()
 
 /// The offer pill of [words].
 Finder _pill(String words) => find.widgetWithText(PillButton, words);
-
-/// Whether the offer pill of [words] shows pressed.
-bool _pressed(WidgetTester tester, String words) =>
-    tester.widget<PillButton>(_pill(words)).done ?? false;
 
 void main() {
   setUpAll(loadFonts);
@@ -200,142 +194,16 @@ void main() {
     });
   });
 
-  testWidgets('pills under the reply, its text without them; a press '
-      'sends the words as typed and fills the pill with a check at once', (
-    tester,
-  ) async {
-    final fake = _fake();
-    final d = await _window(tester, fake);
+  testWidgets('pills under the reply, its text without them, at its '
+      'left', (tester) async {
+    final d = await _window(tester, _fake());
     expect(find.textContaining('<offer>'), findsNothing);
-    expect(find.textContaining('Ben sent the plot plan'), findsOne);
     final reply = tester.getRect(find.textContaining('Ben sent the plot plan'));
     final first = tester.getRect(_pill(prepOffer));
     final second = tester.getRect(_pill(morningOffers[1]));
     expect(first.top, greaterThan(reply.bottom));
     expect(first.left, reply.left);
     expect(second.top, first.top);
-    expect(_pressed(tester, prepOffer), isFalse);
-    await tester.tap(_pill(prepOffer));
-    await tester.pump();
-    // Pressed at once, the same size, nothing beside it moved.
-    expect(_pressed(tester, prepOffer), isTrue);
-    expect(
-      find.descendant(of: _pill(prepOffer), matching: find.byIcon(Icons.check)),
-      findsOne,
-    );
-    expect(tester.getRect(_pill(prepOffer)), first);
-    expect(tester.getRect(_pill(morningOffers[1])), second);
-    expect(_pressed(tester, morningOffers[1]), isFalse);
-    final sent = fake.calls.whereType<SendPromptRequest>().single;
-    expect(
-      (sent.chatId, sent.text, sent.queue),
-      (assistantChatId, prepOffer, false),
-    );
-    // Its words show at once as the user's message, as typed words do.
-    await tester.pumpAndSettle();
-    expect(find.text(prepOffer), findsNWidgets(2));
-    // The echo takes their place, and the pill stays pressed by it.
-    fake.emit(
-      EventsResponse(
-        chatId: assistantChatId,
-        seq: Int64(100),
-        item: ItemEvent(
-          item: userSays('u4-echo', prepOffer),
-          index: fake.assistantChatItems.length,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text(prepOffer), findsNWidgets(2));
-    expect(_pressed(tester, prepOffer), isTrue);
-    // Pressed, it takes no press again; the other one does.
-    await tester.tap(_pill(prepOffer), warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(fake.calls.whereType<SendPromptRequest>(), hasLength(1));
-    await tester.tap(_pill(morningOffers[1]));
-    await tester.pumpAndSettle();
-    expect(
-      fake.calls.whereType<SendPromptRequest>().last.text,
-      morningOffers[1],
-    );
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('to a busy chat the offer is queued, as typed words are', (
-    tester,
-  ) async {
-    final fake = _fake();
-    fake.chats.firstWhere((c) => c.id == assistantChatId).status = ChatStatus(
-      busy: true,
-    );
-    final d = await _window(tester, fake);
-    await tester.tap(_pill(prepOffer));
-    await tester.pump();
-    final sent = fake.calls.whereType<SendPromptRequest>().single;
-    expect((sent.text, sent.queue), (prepOffer, true));
-    expect(_pressed(tester, prepOffer), isTrue);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a queued offer whose message is removed can be pressed '
-      'again', (tester) async {
-    final fake = _fake();
-    fake.chats.firstWhere((c) => c.id == assistantChatId).status = ChatStatus(
-      busy: true,
-    );
-    final d = await _window(tester, fake);
-    await tester.tap(_pill(prepOffer));
-    await tester.pumpAndSettle();
-    var seq = 100;
-    void queued(List<String> texts) => fake.emit(
-      EventsResponse(
-        chatId: assistantChatId,
-        seq: Int64(seq++),
-        queue: ChatQueue(
-          messages: [
-            for (final (i, t) in texts.indexed)
-              QueuedMessage(id: 'q$i', text: t),
-          ],
-        ),
-      ),
-    );
-    queued([prepOffer]);
-    await tester.pumpAndSettle();
-    expect(_pressed(tester, prepOffer), isTrue);
-    // The user takes it out of the queue: nothing is sent.
-    queued([]);
-    await tester.pumpAndSettle();
-    expect(_pressed(tester, prepOffer), isFalse);
-    await tester.tap(_pill(prepOffer));
-    await tester.pump();
-    expect(fake.calls.whereType<SendPromptRequest>(), hasLength(2));
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a send that fails leaves the pill as it was', (tester) async {
-    final fake = _fake()
-      ..on(
-        (input) => input is SendPromptRequest
-            ? throw ConnectException(
-                Code.failedPrecondition,
-                'The agent is not ready',
-              )
-            : null,
-      );
-    final d = await _window(tester, fake);
-    await tester.tap(_pill(prepOffer));
-    await tester.pumpAndSettle();
-    expect(_pressed(tester, prepOffer), isFalse);
-    expect(find.textContaining('The agent is not ready'), findsOne);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('pressed is derived: after a relaunch the one sent shows '
-      'pressed, the other not', (tester) async {
-    final fake = _fake()..offerPressed();
-    final d = await _window(tester, fake);
-    expect(_pressed(tester, prepOffer), isTrue);
-    expect(_pressed(tester, morningOffers[1]), isFalse);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -387,6 +255,7 @@ void main() {
     await tester.pump();
     final sent = fake.calls.whereType<SendPromptRequest>().single;
     expect((sent.chatId, sent.text), ('s', sideOffer));
+    expect(inSide, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -415,7 +284,7 @@ void main() {
       await tester.tap(_pill(prepOffer));
       await tester.pump();
       expect(fake.calls.whereType<SendPromptRequest>().single.text, prepOffer);
-      expect(_pressed(tester, prepOffer), isTrue);
+      expect(find.byType(PillButton), findsNothing);
       await endPhone(tester, phone);
     });
   }
@@ -497,14 +366,14 @@ void main() {
     }, variant: phone ? const DefaultTestVariant() : onMac);
   }
 
-  // The reply and its pills on their own, one pressed, on the theme's fill.
+  // The reply and its pills on their own, the chat's last, on the theme's
+  // fill.
   testWidgets('golden of a reply with its offers, both themes', (tester) async {
     for (final (b, tokens) in [
       (Brightness.dark, Tokens.dark),
       (Brightness.light, Tokens.light),
     ]) {
-      final fake = _fake()..offerPressed();
-      final d = await _window(tester, fake, brightness: b);
+      final d = await _window(tester, _fake(), brightness: b);
       viewport(tester, const Size(720, 560), brightness: b);
       await tester.pumpWidget(
         themed(
@@ -540,12 +409,13 @@ void main() {
           find.byType(NushiApp),
           'assistant_offers_${width.round()}_$name',
         );
+        // Sent: its words on their way under the reply, the offers gone.
         await tester.tap(_pill(prepOffer));
-        await tester.pump();
+        await tester.pumpAndSettle();
         await render(
           tester,
           find.byType(NushiApp),
-          'assistant_offers_pressed_${width.round()}_$name',
+          'assistant_offers_sent_${width.round()}_$name',
         );
         await closeView(tester, d);
       }, variant: onMac);

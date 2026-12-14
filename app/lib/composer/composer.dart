@@ -404,6 +404,8 @@ class _ComposerState extends State<Composer> {
     // Its images' echo, if it comes as references, shows these bytes;
     // those of one not shown are kept by their hash.
     chat.outbox.images = widget.daemon.images;
+    // The assistant's offers above go at once, whether it shows or not.
+    final mark = chat.outbox.answer(chat.items.lastOrNull?.id);
     final shown = !busy && m.toSubagent == null && !chat.asleep
         ? chat.outbox.send(
             message,
@@ -437,6 +439,7 @@ class _ComposerState extends State<Composer> {
       } else {
         unawaited(chat.outbox.release(m.images));
       }
+      chat.outbox.unanswer(mark);
       // Back in the draft (it outlives the box), before what was typed since.
       _draft.putBack(m);
       if (mounted) showError(context, e);

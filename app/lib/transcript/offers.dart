@@ -94,24 +94,27 @@ SplitReply splitOffers(String text, {bool live = false}) {
   );
 }
 
-/// Whether [offer] was sent as the user's message after [item] in
-/// [chat] (spec 9.2: pressed is derived, so it holds after a relaunch and
-/// on the phone): a later user message of the same text, or one this app
-/// is sending or has queued.
-bool offerSent(ChatState chat, Item item, String offer) {
-  bool same(String text) => text.trim() == offer;
-  final at = chat.items.indexWhere((it) => it.id == item.id);
-  if (at >= 0) {
-    for (final it in chat.items.skip(at + 1)) {
-      if (it.kind == ItemKind.ITEM_KIND_USER_MESSAGE &&
-          it.scheduled.isEmpty &&
-          same(it.text)) {
-        return true;
-      }
-    }
+/// Whether the assistant's [reply] in [chat] shows its offers (ADR 0168,
+/// spec 9.2): only while it is the chat's latest reply and nothing was
+/// sent after it. Any message after it takes them away for good: one in
+/// the chat (the user's, typed or an offer, or a schedule's run, quiet or
+/// not), one waiting in its queue, or one this app sends (`answered` of
+/// the chat's outbox), from the moment it's sent, shown or not. So they
+/// stay gone after a relaunch, a reload and on the phone, and an earlier
+/// reply never shows them. A subagent's messages are no reply.
+bool offersShown(ChatState chat, Item reply) {
+  final out = chat.outbox;
+  if (out.sending.any((s) => !out.unsent.contains(s.id)) ||
+      chat.queue.isNotEmpty) {
+    return false;
   }
-  return chat.outbox.sending.any((it) => same(it.text)) ||
-      chat.queue.any((m) => same(m.text));
+  for (final it in chat.items.reversed) {
+    if (it.id == out.answered) return false;
+    if (it.parent.isNotEmpty) continue;
+    if (it.kind == ItemKind.ITEM_KIND_USER_MESSAGE) return false;
+    if (it.kind == ItemKind.ITEM_KIND_AGENT_MESSAGE) return it.id == reply.id;
+  }
+  return false;
 }
 
 /// Sends [text] to [chat] as the user's message, as the composer sends
@@ -119,6 +122,7 @@ bool offerSent(ChatState chat, Item item, String offer) {
 /// queued after the turn to a busy one.
 Future<void> sendAsTyped(Daemon daemon, ChatState chat, String text) async {
   final busy = chat.busy;
+  final mark = chat.outbox.answer(chat.items.lastOrNull?.id);
   final shown = !busy && !chat.asleep ? chat.outbox.send(text, []) : null;
   try {
     final r = await daemon.sendPrompt(
@@ -129,6 +133,7 @@ Future<void> sendAsTyped(Daemon daemon, ChatState chat, String text) async {
     }
   } on Object {
     if (shown != null) chat.outbox.unsend(shown, fade: Duration.zero);
+    chat.outbox.unanswer(mark);
     rethrow;
   }
 }
@@ -136,12 +141,13 @@ Future<void> sendAsTyped(Daemon daemon, ChatState chat, String text) async {
 /// The offers under an assistant's reply [item] (ADR 0168, spec 9.1 and
 /// 9.2): a wrapping row of pills, each holding its offer's words whole,
 /// wrapped to at most [offerLines] lines; words that need more are plain
-/// text in their place, with no button, never a cut one. A press
-/// sends them as the user's message and the pill fills with a check at
-/// once; pressed (a later message of its words) it takes no press again,
-/// and the others stay pressable. None while the assistant's offers are
-/// off (2.12), on the Mac and the phone.
-class OfferRow extends StatefulWidget {
+/// text in their place, with no button, never a cut one. A press sends
+/// them as the user's message. Only while [offersShown]: a message sent
+/// after the reply, pressed or typed, takes the row away at once, and a
+/// send that fails brings it back. None while the assistant's offers are
+/// off (2.12), on the Mac and the phone. Its own room above it, so a reply
+/// without it is laid out as one that never had offers.
+class OfferRow extends StatelessWidget {
   const new({
     required this.offers,
     required this.item,
@@ -156,50 +162,22 @@ class OfferRow extends StatefulWidget {
   final Daemon daemon;
 
   @override
-  State<OfferRow> createState() => _OfferRowState();
-}
-
-class _OfferRowState extends State<OfferRow> {
-  /// Offers pressed here whose message the chat doesn't show yet: once it
-  /// does (sent, sending or queued), the chat alone says pressed, so a
-  /// queued message taken out frees its pill.
-  final _pressed = <String>{};
-
-  /// Whether [offer] shows pressed.
-  bool _done(String offer) {
-    if (offerSent(widget.chat, widget.item, offer)) {
-      _pressed.remove(offer); // the chat says so from here
-      return true;
-    }
-    return _pressed.contains(offer);
-  }
-
-  Future<void> _send(String offer) async {
-    setState(() => _pressed.add(offer));
-    try {
-      await sendAsTyped(widget.daemon, widget.chat, offer);
-    } on Object {
-      if (mounted) setState(() => _pressed.remove(offer));
-      rethrow;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.chat, widget.daemon.assistant]),
+    listenable: Listenable.merge([chat, daemon.assistant]),
     builder: (context, _) {
-      if (widget.daemon.assistant.value?.offersOff ?? false) {
+      if ((daemon.assistant.value?.offersOff ?? false) ||
+          !offersShown(chat, item)) {
         return const SizedBox.shrink();
       }
       final theme = NushiTheme.of(context);
       return Padding(
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.only(top: 12),
         child: LayoutBuilder(
           builder: (context, box) => Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final offer in widget.offers)
+              for (final offer in offers)
                 // Read whole before it's sent, on the phone too.
                 if (PillButton.fits(
                   context,
@@ -211,8 +189,9 @@ class _OfferRowState extends State<OfferRow> {
                     key: ValueKey(offer),
                     label: offer,
                     lines: offerLines,
-                    done: _done(offer),
-                    onPressed: () => _send(offer),
+                    // Measured so by fits: its ends keep a check's room.
+                    done: false,
+                    onPressed: () => sendAsTyped(daemon, chat, offer),
                   )
                 else
                   Text(

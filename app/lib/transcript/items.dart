@@ -267,7 +267,7 @@ class ItemView extends StatelessWidget {
         // in a terminal, without ReportFindings: ADR 0035) show as their
         // card.
         final found = findingsInText(text);
-        final message = Column(
+        final said = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 4,
           children: [
@@ -290,10 +290,24 @@ class ItemView extends StatelessWidget {
             ],
             if (item.images.isNotEmpty)
               Thumbnails(item.images, size: 240, refs: _refs),
-            if (offers.isNotEmpty)
-              OfferRow(offers: offers, item: item, chat: chat, daemon: daemon),
           ],
         );
+        // The offers keep their own room: once a message is sent after
+        // the reply they go, and it's laid out as one without them.
+        final message = offers.isEmpty
+            ? said
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  said,
+                  OfferRow(
+                    offers: offers,
+                    item: item,
+                    chat: chat,
+                    daemon: daemon,
+                  ),
+                ],
+              );
         if (TouchTargets.of(context)) return message;
         return MessageActions(
           actions: () => [
