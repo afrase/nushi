@@ -1,9 +1,13 @@
 package assistant
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/afrase/nushi/internal/regularfile"
 )
@@ -87,4 +91,101 @@ func noteLines(data []byte) func(yield func(string) bool) {
 			}
 		}
 	}
+}
+
+// maxSlugWords are the words of an item's text its note's name takes.
+const maxSlugWords = 4
+
+// noteSlug is a note's name from an item's text: its first four words of
+// ASCII letters and digits, lower case, joined by "-"; "item" for none.
+func noteSlug(text string) string {
+	var words []string
+	var word strings.Builder
+	end := func() {
+		if word.Len() > 0 && len(words) < maxSlugWords {
+			words = append(words, word.String())
+		}
+		word.Reset()
+	}
+	for _, r := range strings.ToLower(text) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			word.WriteRune(r)
+			continue
+		}
+		end()
+	}
+	end()
+	if len(words) == 0 {
+		return "item"
+	}
+	return strings.Join(words, "-")
+}
+
+// noteName is a new note's name for an item made on day: todo/<day>-
+// <slug>.md, with "-2", "-3" and on when taken says the name is.
+func noteName(text, day string, taken func(string) bool) string {
+	base := todoNotesDir + "/" + day + "-" + noteSlug(text)
+	name := base + ".md"
+	for n := 2; taken(name); n++ {
+		name = base + "-" + strconv.Itoa(n) + ".md"
+	}
+	return name
+}
+
+// fromLine is a note's From line for an item's from key, made at, as
+// "From you, 2026-12-15 09:12." reads.
+func fromLine(from string, at time.Time) string {
+	f := parseFrom(from)
+	who := "From the main chat"
+	switch {
+	case f.kind == "me":
+		who = "From you"
+	case f.kind == "assistant":
+		who = "From the assistant"
+	case f.kind == "schedule" && f.title != "":
+		who = "From the schedule " + f.title
+	case f.kind == "chat" && f.title != "":
+		who = `From the chat "` + f.title + `"`
+	}
+	return who + ", " + at.Format("2006-01-02 15:04") + "."
+}
+
+// noteText is a new note's text for an item: its text as the title, its
+// From line, and an empty Results part.
+func noteText(it todoItem, at time.Time) string {
+	return "# " + it.Text + "\n\n" + fromLine(it.Keys.From, at) + "\n\n## Results\n"
+}
+
+// todoNote is the note of the item ref names, made when it has none: the
+// note file is written and note: put on the item's line in one guarded
+// write. A focus chat opens on it.
+func (s *Service) todoNote(ref todoRef) (string, todoWrite, error) {
+	note := ""
+	w, err := s.writeTodo(func(d *todoDoc, day string) ([]lineEdit, string, bool) {
+		it, ok := d.locate(ref, false)
+		if !ok {
+			it, ok = d.locate(ref, true)
+		}
+		if !ok {
+			return nil, "", true
+		}
+		if note = it.Keys.Note; validNote(note) {
+			return nil, "", false
+		}
+		root, err := s.openHome()
+		if err != nil {
+			return nil, err.Error(), false
+		}
+		defer root.Close() //nolint:errcheck // read-only
+		note = noteName(it.Text, day, func(name string) bool {
+			_, err := root.Lstat(name)
+			return !errors.Is(err, fs.ErrNotExist)
+		})
+		d.files = append(d.files, homeFile{name: note, data: []byte(noteText(it, s.now().In(s.zone())))})
+		return rewrite(d, it, func(it *todoItem) { it.Keys.Note = note }), "", false
+	}, false)
+	if err != nil || w.refused != "" || w.changed {
+		return "", w, err
+	}
+	return note, w, nil
 }

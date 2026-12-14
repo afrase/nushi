@@ -359,6 +359,11 @@ func (s *Service) writeTodoLocked(edit todoEdit, keep bool) (w todoWrite, wrote 
 		if !bytes.Equal(again, data) {
 			continue
 		}
+		for _, f := range d.files {
+			if err := s.writeHomeLocked(f.name, f.data); err != nil {
+				return todoWrite{}, false, fmt.Errorf("writing %s: %w", f.name, err)
+			}
+		}
 		out := d.bytes()
 		if err := s.writeHomeLocked(todoFile, out); err != nil {
 			return todoWrite{}, false, fmt.Errorf("writing TODO.md: %w", err)

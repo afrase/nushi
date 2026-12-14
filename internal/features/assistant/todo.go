@@ -92,6 +92,15 @@ type todoDoc struct {
 	version string
 	// headEdits are the headings a change added, for its Undo.
 	headEdits []lineEdit
+	// files are new files of the home a change writes with the list,
+	// before it: an item's note.
+	files []homeFile
+}
+
+// homeFile is a file of the home and what it holds.
+type homeFile struct {
+	name string
+	data []byte
 }
 
 // todoVersion is a list's version, the hash of its bytes.
