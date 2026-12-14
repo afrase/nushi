@@ -121,3 +121,19 @@ func TestTodoChangedEvent(t *testing.T) {
 		t.Errorf("event %v", out)
 	}
 }
+
+// A hand-written item holding a byte that isn't UTF-8 doesn't fail the
+// call: what goes out is mended.
+func TestTodoListNotUTF8(t *testing.T) {
+	bad := "- [ ] Buy flour at the caf\xe9"
+	f := &fakeTodo{list: model.TodoList{Version: "v1", Entries: []model.TodoEntry{{Index: 1, Line: bad, Text: "Buy flour at the caf\xe9"}},
+		Question: &model.TodoQuestion{Index: 1, Line: bad, Text: "caf\xe9"}}}
+	c := client(t, New(Services{AssistantTodo: f}))
+	got, err := c.ListTodo(t.Context(), connect.NewRequest(&nushiv1.ListTodoRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := got.Msg.GetEntries()[0]; e.GetLine() != "- [ ] Buy flour at the caf\uFFFD" || got.Msg.GetQuestion().GetText() != "caf\uFFFD" {
+		t.Errorf("entry %v, question %v", e, got.Msg.GetQuestion())
+	}
+}

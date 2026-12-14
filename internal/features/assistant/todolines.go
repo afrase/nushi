@@ -3,6 +3,7 @@ package assistant
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // The line edits of TODO.md's changes: each records what it changed, so
@@ -130,8 +131,8 @@ func (d *todoDoc) appendHead(heading string) int {
 	return e.to
 }
 
-// nearestLine is the line equal to text nearest line i; ok is false for
-// none, or two as near.
+// nearestLine is the line equal to text nearest line i (of the items
+// only, an item's line as listed); ok is false for none, or two as near.
 func (d *todoDoc) nearestLine(text string, i int, itemsOnly bool) (int, bool) {
 	best, tie := -1, false
 	consider := func(j int) {
@@ -144,7 +145,7 @@ func (d *todoDoc) nearestLine(text string, i int, itemsOnly bool) (int, bool) {
 	}
 	if itemsOnly {
 		for _, it := range d.items {
-			if it.Line == text {
+			if listedLine(it.Line, text) {
 				consider(it.Index)
 			}
 		}
@@ -159,6 +160,14 @@ func (d *todoDoc) nearestLine(text string, i int, itemsOnly bool) (int, bool) {
 }
 
 func abs(n int) int { return max(n, -n) }
+
+// listedLine says line, as the file holds it, is the line listed: the
+// API mends what isn't valid UTF-8 in what it sends (U+FFFD for each
+// bad byte run), so a hand-written line holding such bytes comes back
+// mended.
+func listedLine(line, listed string) bool {
+	return line == listed || !utf8.ValidString(line) && strings.ToValidUTF8(line, "\uFFFD") == listed
+}
 
 // itemAt is the item of line i.
 func (d *todoDoc) itemAt(i int) (todoItem, bool) {
@@ -175,7 +184,7 @@ func (d *todoDoc) itemAt(i int) (todoItem, bool) {
 // the one item with the same note, while it is open (done, for an
 // untick). ok is false when it can't be told: gone, or two as near.
 func (d *todoDoc) locate(ref todoRef, untick bool) (todoItem, bool) {
-	if d.version == ref.version && ref.index >= 0 && ref.index < len(d.lines) && d.lines[ref.index].text == ref.line {
+	if d.version == ref.version && ref.index >= 0 && ref.index < len(d.lines) && listedLine(d.lines[ref.index].text, ref.line) {
 		if it, ok := d.itemAt(ref.index); ok {
 			return it, true
 		}

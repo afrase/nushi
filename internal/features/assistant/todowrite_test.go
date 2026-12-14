@@ -225,6 +225,29 @@ func TestTodoGuard(t *testing.T) {
 	}
 }
 
+// A hand-written line holding a byte that isn't UTF-8 comes back from
+// the app mended, as the API sends it; it is still found, at its place
+// and after a move.
+func TestTodoGuardTakesAMendedLine(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.writeList(t, "# To do\n- [ ] Buy flour at the caf\xe9\n- [ ] Rake the caf\xe9 path\n")
+	l := r.list(t)
+	mended := func(i int) model.TodoChange {
+		return model.TodoChange{Version: l.Version, Index: i, Line: strings.ToValidUTF8(l.Entries[i-1].Line, "\uFFFD")}
+	}
+	c := mended(1)
+	c.Op = "tick"
+	if out, err := r.s.ChangeTodo(t.Context(), c); err != nil || out.Changed || !strings.Contains(r.readList(t), "- [x] Buy flour at the caf\xe9 (done") {
+		t.Fatalf("at its place: %+v %v\n%s", out, err, r.readList(t))
+	}
+	c = mended(2) // moved up a line by the tick
+	c.Op, c.Value = "waiting", "Theo"
+	if out, err := r.s.ChangeTodo(t.Context(), c); err != nil || out.Changed || !strings.Contains(r.readList(t), "- [ ] Rake the caf\xe9 path (waiting: Theo)") {
+		t.Errorf("moved: %+v %v\n%s", out, err, r.readList(t))
+	}
+}
+
 // A write the agent makes between Nushi's read and its write sends the
 // change round again on the new read: neither edit is lost. One that
 // keeps coming is refused as changed after three tries.
