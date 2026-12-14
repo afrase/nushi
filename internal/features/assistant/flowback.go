@@ -193,7 +193,11 @@ func flowWords(was, now focusSeen) (status, text string) {
 	result := now.result != "" && (now.result != was.result || now.resultOn != was.resultOn)
 	switch {
 	case !now.there && (was.there || result):
-		status, text = model.NoticeTodoResult, "Result for a removed item: "+cmp.Or(was.text, now.text)
+		name := cmp.Or(was.text, now.text)
+		status, text = model.NoticeTodoResult, "Removed from the list: "+name
+		if result {
+			text = "Result for a removed item: " + name
+		}
 	case !now.there:
 		return "", ""
 	case now.done && !was.done:

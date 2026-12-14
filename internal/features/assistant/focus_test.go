@@ -164,7 +164,9 @@ func TestFlowBack(t *testing.T) {
 			"", model.NoticeTodoResult, "Next step for Send Rosa the sourdough order numbers: open the November sheet"},
 		{"result only", "# To do\n" + rosaLine + "\n", "Result 2026-12-14: drafted the mail", model.NoticeTodoResult,
 			"Result for Send Rosa the sourdough order numbers\nResult: drafted the mail"},
-		{"removed", "# To do\n", "", model.NoticeTodoResult, "Result for a removed item: Send Rosa the sourdough order numbers"},
+		{"removed", "# To do\n", "", model.NoticeTodoResult, "Removed from the list: Send Rosa the sourdough order numbers"},
+		{"removed with a result", "# To do\n", "Result 2026-12-14: sent them", model.NoticeTodoResult,
+			"Result for a removed item: Send Rosa the sourdough order numbers\nResult: sent them"},
 		{"nothing", "# To do\n" + rosaLine + "\n", "", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
