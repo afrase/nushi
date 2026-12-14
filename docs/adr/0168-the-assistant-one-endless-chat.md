@@ -48,3 +48,9 @@ A coding chat ends when its task does. An assistant that knows the user for mont
 - **The chat moves as a roll**: its record takes the new folder, the old session goes to `Earlier`, and the next prompt opens a fresh session, as agents key sessions by folder. Nothing is written into an agent's own config to carry trust, approvals or sessions over. The record's folder is checked at every start, so a copied data folder's record follows its own home too.
 - **One user, one home**: `~/.nushi/assistant.lock` is held while a daemon uses it; a second Nushi on another default data folder (Linux's `XDG_DATA_HOME`) keeps its old home or is paused.
 - **Temporary**: the move goes once the next stable release has been out for a few weeks (docs/roadmap.md).
+
+## Amendment (2026-12-14): notes
+- **Notes are files in `notes/`**: what the assistant writes for the user (meeting notes as Markdown, a tracking page as HTML) goes in the home's `notes/`, one file per person or topic, kept up to date; two lines of Nushi's instructions say so. The git store tracks them like the rest of the home.
+- **Today lists them**: a Notes widget in Today's column, from `ListAssistantNotes` (the Mac's only): regular files under `notes/` at any depth, newest change first, read through the home's `os.Root`, at most 2,000 entries looked at and 4 KiB of each listed note read for its title. It is read again at each turn's end and on the Files pane's watch of `notes/`; a click opens the note in the Files pane.
+- **Only `notes/`**: other files the agent leaves in the home are not listed. Telling them from Nushi's and the memory's files needs a list of the home's own names kept in step with every new one, and a stray scratch file would show as a note.
+- **Later**: a Notes page and a chip under a reply that wrote a note (spec, "things the assistant makes").

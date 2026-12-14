@@ -12,6 +12,10 @@ const assistantApi = 170;
 /// them, and the app asks it none.
 const assistantBeta2Api = 171;
 
+/// The daemon's API with ListAssistantNotes, Today's Notes: below it the
+/// column leaves Notes out.
+const assistantNotesApi = 172;
+
 /// What a beta 2 control of the assistant says while the daemon running
 /// is below [assistantBeta2Api], beside it or as its error.
 const assistantBeta2Why =
@@ -26,6 +30,18 @@ extension DaemonAssistant on Daemon {
 
   /// Whether the daemon, as last seen, has the assistant's beta 2 calls.
   bool get hasAssistantBeta2 => daemonApi >= assistantBeta2Api;
+
+  /// Whether the daemon, as last seen, lists the assistant's notes.
+  bool get hasAssistantNotes => daemonApi >= assistantNotesApi;
+
+  /// The newest [limit] of the documents the assistant wrote in its
+  /// home's `notes/`, newest change first, and how many there are.
+  Future<NotesList> listAssistantNotes({int limit = 0}) async {
+    final r = await client.listAssistantNotes(
+      ListAssistantNotesRequest(limit: limit),
+    );
+    return NotesList.of(r);
+  }
 
   /// Asks the daemon for the assistant as it stands into [Daemon.assistant],
   /// and, on the Mac, for its schedules while it's on. Below

@@ -1,6 +1,8 @@
 import 'package:nushi/assistant/assistant_mcp_card.dart';
 import 'package:nushi/assistant/coming_up.dart';
 import 'package:nushi/assistant/last_night.dart';
+import 'package:nushi/assistant/notes.dart';
+import 'package:nushi/assistant/notes_card.dart';
 import 'package:nushi/assistant/offers_card.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/panel_widgets.dart';
@@ -15,18 +17,53 @@ import 'package:nushi/transcript/day_line.dart' show dayWords;
 /// (it goes under 804, and tucks away for the panes): today's date, then
 /// its cards on the pane's fill, as the details' widgets, each folding by
 /// its title and dragged into its order: Offers while they're off or
-/// unreadable, Coming up, Last night, and the agent's MCP servers, a card
-/// that has nothing to show left out.
-class TodayColumn extends StatelessWidget {
+/// unreadable, Coming up, Last night, Notes, and the agent's MCP servers,
+/// a card that has nothing to show left out. It keeps Notes' listing
+/// current while it shows.
+class TodayColumn extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 
   final Daemon daemon;
 
-  /// The assistant's chat, whose home its MCP servers are for.
+  /// The assistant's chat, whose home its notes and MCP servers are in.
   final ChatState chat;
 
   @override
+  State<TodayColumn> createState() => _TodayColumnState();
+}
+
+class _TodayColumnState extends State<TodayColumn> {
+  NotesWatch? _notes;
+
+  Daemon get daemon => widget.daemon;
+  ChatState get chat => widget.chat;
+
+  /// Notes' listing, made once the daemon lists notes (a restart into a
+  /// newer one may bring the call while the column shows); none on the
+  /// phone.
+  NotesWatch? _notesWatch() {
+    if (daemon.remote || !daemon.hasAssistantNotes) return null;
+    return _notes ??= NotesWatch(daemon, chat);
+  }
+
+  @override
+  void didUpdateWidget(TodayColumn old) {
+    super.didUpdateWidget(old);
+    if (old.chat != chat || old.daemon != daemon) {
+      _notes?.dispose();
+      _notes = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _notes?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final notes = _notesWatch();
     final theme = NushiTheme.of(context);
     final t = theme.t;
     return ColoredBox(
@@ -62,12 +99,14 @@ class TodayColumn extends StatelessWidget {
                 daemon.schedules,
                 daemon.schedulesListed,
                 daemon.dreams,
+                ?notes,
                 minuteClock,
               ]),
               builder: (context, _) => PanelWidgets([
                 ?offersCard(daemon),
                 comingUp(daemon),
                 lastNight(daemon),
+                ?notesCard(notes, chat, daemon),
                 ?assistantMcpCard(chat, daemon),
               ]),
             ),

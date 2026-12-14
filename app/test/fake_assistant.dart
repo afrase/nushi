@@ -1,7 +1,7 @@
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:nushi/daemon/daemon.dart'
-    show apiVersion, assistantApi, assistantBeta2Api;
+    show apiVersion, assistantApi, assistantBeta2Api, assistantNotesApi;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart' show FakeDaemon, chat;
@@ -70,6 +70,15 @@ mixin FakeAssistant {
   /// undone and names the next older one still in place.
   List<Dream> dreams = [];
   String nextDream = '';
+
+  /// What ListAssistantNotes answers: the notes, newest change first,
+  /// the first of the request's limit of them, and [notesTotal] (their
+  /// count when null).
+  List<AssistantNote> notes = [];
+  int? notesTotal;
+
+  /// Each ListAssistantNotes asked for.
+  final notesAsked = <ListAssistantNotesRequest>[];
 
   /// Each of beta 2's calls asked for, in order (API 171): the agent
   /// switch, offers, dreams, Restore and the schedule sheet's.
@@ -164,8 +173,19 @@ mixin FakeAssistant {
     final SaveScheduleRequest r => _save(r),
     final DeleteScheduleRequest r => _delete(r),
     final StopScheduleRunRequest r => _stop(r),
+    _ when api < assistantNotesApi => null,
+    final ListAssistantNotesRequest r => _notes(r),
     _ => null,
   };
+
+  /// The notes, the first of [r]'s limit of them.
+  ListAssistantNotesResponse _notes(ListAssistantNotesRequest r) {
+    notesAsked.add(r);
+    return ListAssistantNotesResponse(
+      notes: r.limit > 0 ? notes.take(r.limit) : notes,
+      total: notesTotal ?? notes.length,
+    );
+  }
 
   /// The switch: the assistant and its chat on [r]'s agent.
   SetAssistantAgentResponse _setAgent(SetAssistantAgentRequest r) {

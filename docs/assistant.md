@@ -58,7 +58,7 @@ If `~/.nushi` can't be made (a file in the way, a link to nothing, no permission
 
 While the assistant is on, **Assistant** sits at the top of the sidebar, under New chat, and in View › Assistant. Its place has three pages:
 
-- **Today**: the chat, with a column on the right holding **Coming up** (each schedule's next run, missed runs first with Run now) and **Last night** (the last dream's report, or why it failed). A narrow window hides the column and turns the page tabs into a menu.
+- **Today**: the chat, with a column on the right holding **Coming up** (each schedule's next run, missed runs first with Run now), **Last night** (the last dream's report, or why it failed) and **Notes** (the documents it wrote for you, [Notes](#notes)). A narrow window hides the column and turns the page tabs into a menu.
 - **Schedules**: a table of every schedule: name, When, Last run, Next run, an On switch and Run now. A row opens its sheet: name, when, On, Run late if missed and the task (the dream's rules for the dream), with Save, Delete… (not for the dream), Stop at the end of Last run, and Open in Files. In a narrow window the sheet covers the table. With a daemon too old for the sheet, a row opens its file in the Files pane instead.
 - **Memory**: the memory files (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`) as Markdown, read only, beside the last dream's card with Undo ([Memory and Undo](#memory-and-undo)).
 
@@ -124,6 +124,18 @@ The dream is the one schedule Nushi ships: `schedules/dream.md`, `daily 03:00` a
 - **Commits**: "Before dream" ahead of it when anything changed since the last commit, taking in your own edits, and "Dream YYYY-MM-DD" after it when it changed something. One cut short (Turn off, a failure, the daemon ending) is committed as "Dream, interrupted"; when it changed something, the Memory page lists it as interrupted and Undo last dream steps it back like any other. Its days are dreamed again next time, from the files as it left them.
 - **After it**: a dream that changed the home marks a roll, so the chat's next session reads the new memory. A prompt run due while it runs waits up to 20 minutes for it.
 - **Last night** on Today says when it last ran and what it reported, "Failed" with why, or "Stalled" after 15 minutes with no sign of life.
+
+## Notes
+
+The assistant writes documents for you in its home's `notes/` folder: Markdown for a running document such as the notes of a 1:1, one file per person or topic that it keeps adding to, and HTML for a page meant to be looked at. Nushi's instructions tell it where they go; ask for one ("keep notes of my 1:1s with Hazel").
+
+- **Notes** on Today lists the newest six, newest change first: each with a mark for its kind (Markdown, a page, another file), its title (a Markdown file's first heading, a page's `<title>`, else the file's name) and when it changed. **All N in Files** shows `notes/` in the Files pane's tree when there are more.
+- **A click** opens the note in the Files pane beside the chat, kept current as it changes: Markdown rendered, an HTML page in the preview's web view, anything else as the Files pane shows it.
+- **What counts**: every regular file under `notes/`, at any depth. Dot files, links and the rest of the home (memory, the journal, `chat/`, schedules, Nushi's own files) are not notes.
+- **When it changes**: the list is read again as each of the assistant's turns ends and as `notes/` changes on disk.
+- With none yet, Notes says they show there; a failed listing says why in its place.
+- The git store keeps every version of them, so a bad edit can be put back.
+- The phone has no Notes.
 
 ## Memory and Undo
 
@@ -206,6 +218,7 @@ Settings › Assistant › Agent moves the assistant to another agent while it i
 | `chat/YYYY-MM-DD.md` | Every day of the chat, word for word. | Nushi, at each turn's end |
 | `schedules/*.md` | The schedules, `dream.md` among them. | The agent, or you |
 | `options.json` | The Offers switch, `{"offers": true}`. | You, through the switch, or the agent when asked |
+| `notes/` | Documents for you: Markdown notes and HTML pages, listed in Today's Notes. | The agent |
 | `AGENTS.md` | Nushi's instructions and what it carries from the files above. | Nushi, at each new session |
 | `CLAUDE.md`, `.claude/settings.json` | `@AGENTS.md`, so Claude reads it; Claude's own auto memory off for this folder. | Nushi, at Turn on |
 

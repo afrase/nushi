@@ -369,6 +369,10 @@ class FakeDaemon with Refusals, FakeAssistant implements Transport {
   /// repository. [answer] goes first.
   final blames = <String, Object>{};
 
+  /// The newest watch of each folder (WatchChatFolder), by its path, for
+  /// a test to send the folder's next listing on.
+  final folderWatches = <String, StreamController<WatchChatFolderResponse>>{};
+
   /// The folders GetDiff's names (the Files tree's dots, API 123) answers
   /// for: each [fileDiffs] change under one, unskipped and not deleted,
   /// by its path in the folder, whatever the base. Any other folder
@@ -1163,6 +1167,7 @@ class FakeDaemon with Refusals, FakeAssistant implements Transport {
       calls.add(request);
       final watch = StreamController<WatchChatFolderResponse>()
         ..add(WatchChatFolderResponse(folders: [FolderListing(path: path)]));
+      folderWatches[path] = watch;
       addTearDown(watch.close);
       return StreamResponse(
         spec,

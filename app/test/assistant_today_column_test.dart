@@ -11,7 +11,7 @@ import 'harness.dart';
 
 // Today's column in beta 2: its cards in their order, a card with
 // nothing to show (Offers while they're on) left out rather than drawn
-// empty; MCP servers last.
+// empty; Notes, then MCP servers last.
 
 void main() {
   setUpAll(loadFonts);
@@ -38,6 +38,7 @@ void main() {
     expect(cards.map((c) => c.title), [
       'Coming up',
       'Last night',
+      'Notes',
       'MCP servers',
     ]);
     await closeView(tester, d);

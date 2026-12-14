@@ -10,6 +10,7 @@ import 'package:nushi/agents/trust_ask.dart';
 import 'package:nushi/app_log.dart';
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/dreams.dart';
+import 'package:nushi/assistant/notes.dart';
 import 'package:nushi/browser/dev_servers.dart';
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
@@ -98,7 +99,7 @@ const apiFloor = 161;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
 // settings file's is `settingsFileApi` (settings_file.dart), the
-// assistant's `assistantApi` and `assistantBeta2Api`
+// assistant's `assistantApi`, `assistantBeta2Api` and `assistantNotesApi`
 // (daemon_assistant.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older

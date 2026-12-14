@@ -13,7 +13,35 @@ import 'fixture_now.dart';
 FakeDaemon withAssistant(FakeDaemon d, {String agent = 'claude'}) => d
   ..assistantOn(agent: agent)
   ..chatItems[assistantChatId] = assistantItems()
-  ..schedules = schedulesInEveryState();
+  ..schedules = schedulesInEveryState()
+  ..notes = assistantNotes();
+
+/// The notes the assistant wrote, newest change first: Markdown with a
+/// heading, a page with a title, a Markdown file with none (its name
+/// shows) and a file of another kind; nine in all.
+List<AssistantNote> assistantNotes() => [
+  _note('notes/seed-order.md', 'Seed order for spring', minutes: 20),
+  _note('notes/1-1-hazel.md', '1:1 with Hazel', minutes: 3 * 60),
+  _note('notes/garden/beds.html', 'Raised beds tracker', minutes: 26 * 60),
+  _note('notes/rain-gauge.md', '', minutes: 4 * 24 * 60),
+  _note('notes/compost.csv', '', minutes: 9 * 24 * 60),
+  _note(
+    'notes/bakery-visit.md',
+    'Bakery visit: sourdough starter and the rye loaf',
+    minutes: 12 * 24 * 60,
+  ),
+  _note('notes/shed-key.md', 'Shed key', minutes: 20 * 24 * 60),
+  _note('notes/bulbs.md', 'Bulbs', minutes: 25 * 24 * 60),
+  _note('notes/frost.md', 'Frost dates', minutes: 40 * 24 * 60),
+];
+
+/// A note at [path] titled [title], changed [minutes] ago.
+AssistantNote _note(String path, String title, {required int minutes}) =>
+    AssistantNote(
+      path: path,
+      title: title,
+      changed: _ms(Duration(minutes: minutes)),
+    );
 
 /// A time [ago] before [fixtureNow], in Unix milliseconds.
 Int64 _ms(Duration ago) => msAgo(ago);

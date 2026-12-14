@@ -41,7 +41,15 @@ While the assistant is on, **Assistant** sits at the top of the sidebar, under *
 - **⋯** has **Open home in Files**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
 - Files, a side chat and the browser open on the right, as in any chat, and stay there when you switch pages.
 
-The assistant's chat runs for months, so a line across it marks where each day starts ("Monday 14 December"). A turn a schedule started shows a small clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words, which are in its file.
+**Notes** in the column lists the documents the assistant wrote for you, newest first: meeting notes, a page that tracks something. Ask for one ("keep notes of my 1:1s with Hazel") and it writes it in its home's `notes/` folder, one file per person or topic, and keeps it up to date.
+
+1. On **Today**, find **Notes** in the column on the right.
+2. Click a note to open it in the Files pane beside the chat: Markdown shows rendered, a page in the preview.
+3. With more than six, click **All N in Files** to see the whole folder in the Files pane.
+
+Each row shows the note's title (its first heading, or the file's name) and when it last changed. The list updates as the assistant finishes a turn and as the folder changes. With none yet, Notes says so.
+
+ marks where each day starts ("Monday 14 December"). A turn a schedule started shows a small clock with the schedule's name and the time it ran ("Morning prep, 08:47") in place of the schedule's own words, which are in its file.
 
 When the assistant adds, changes or removes a schedule during a turn, a small chip under its reply says so ("Schedule added: Morning prep"). A scheduled run that found nothing to say leaves nothing in the chat, and the agent's own compaction of the conversation isn't shown: the assistant starts fresh sessions under the same chat instead.
 
