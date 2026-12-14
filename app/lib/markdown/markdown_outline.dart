@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/scheduler.dart';
 import 'package:markdown_view/markdown_view.dart';
+import 'package:nushi/composer/area_spot.dart';
 import 'package:nushi/controls/transcript_find.dart';
+import 'package:nushi/editor/source_menu.dart' show SourceActions;
 import 'package:nushi/editor/syntax.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/markdown/markdown.dart';
@@ -34,18 +36,23 @@ const _deepest = 2;
 /// headings or more: [text] as [AgentMarkdown] draws it, [images] its
 /// images, in [padding] (its left grown for the rail). Under a [FindSlot]
 /// (the Files pane's) ⌘F finds in its text as the transcript's find does
-/// ([TextMarks]), its bar at the top right.
+/// ([TextMarks]), its bar at the top right. With [quote] (the Files
+/// pane's), selected text has Quote over it ([CopySelectionArea]).
 class OutlinedMarkdown extends StatefulWidget {
   const new(
     this.text, {
     required this.images,
     required this.padding,
     super.key,
+    this.quote,
   });
 
   final String text;
   final Widget Function(Uri uri, String? alt) images;
   final EdgeInsets padding;
+
+  /// The file, and where a quote of its text goes; null: no Quote.
+  final SourceActions? quote;
 
   @override
   State<OutlinedMarkdown> createState() => _OutlinedMarkdownState();
@@ -354,24 +361,28 @@ class _OutlinedMarkdownState extends State<OutlinedMarkdown>
             child: TextMarksScope(
               marks: _hits,
               child: CopySelectionArea(
+                quote: widget.quote,
                 child: SingleChildScrollView(
                   key: _viewport,
                   controller: _scroll,
                   padding: pad.copyWith(left: textLeft, top: top),
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: markdownWidth,
-                      ),
-                      child: _Scope(
-                        outline: this,
-                        child: Marks(
-                          entry: 'text',
-                          child: AgentMarkdown(
-                            widget.text,
-                            images: widget.images,
-                            headingMark: _Mark.new,
+                  // Says where a selection is, for Quote over it.
+                  child: SpotArea(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: markdownWidth,
+                        ),
+                        child: _Scope(
+                          outline: this,
+                          child: Marks(
+                            entry: 'text',
+                            child: AgentMarkdown(
+                              widget.text,
+                              images: widget.images,
+                              headingMark: _Mark.new,
+                            ),
                           ),
                         ),
                       ),

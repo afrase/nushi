@@ -97,6 +97,18 @@ class SourceActions {
     );
   }
 
+  /// [markdown], text selected in the file's rendering (a Markdown
+  /// preview) and written back as Markdown, as a reply card quotes it:
+  /// the path, then the text. No line numbers: what's written back is
+  /// the rendering's Markdown, not the file's bytes, so where it stands in
+  /// the file is only a guess, and a wrong number would mislead the agent
+  /// more than none.
+  Reply quoteRendered(String markdown) => (
+    quote: '`${copiedPath(folder, path)}`:\n${markdown.trim()}',
+    text: '',
+    from: '',
+  );
+
   /// The menu's rows for a right-click on line [clicked] (from 1), with
   /// [selected] the selection's text and [first] its first line (null with
   /// none). Copy and Quote in reply want a selection, Quote in reply

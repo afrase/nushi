@@ -412,7 +412,8 @@ class PreviewBody extends StatelessWidget {
   /// Files pane, ADR 0131); a rendered file's own view has none.
   final String? base;
 
-  /// A source's right-click menu (the Mac's Files pane's); null: none.
+  /// A source's right-click menu (the Mac's Files pane's), and where
+  /// a Markdown preview's Quote goes; null: neither.
   final SourceActions? menu;
 
   /// A source's Blame, while on (the Mac's Files pane, issue #78).
@@ -542,6 +543,7 @@ class PreviewBody extends StatelessWidget {
         return OutlinedMarkdown(
           text,
           padding: padding,
+          quote: menu,
           images: (uri, alt) => _image(f.path, uri, alt),
         );
       },
