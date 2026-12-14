@@ -199,7 +199,7 @@ Settings › Assistant › Agent moves the assistant to another agent while it i
 
 | File | What it holds | Written by |
 |---|---|---|
-| `SOUL.md` | Your own instructions, starting from About you. They win over Nushi's. | You, or the agent when asked |
+| `SOUL.md` | Your own instructions, starting from About you. They win over Nushi's, and Nushi's instructions tell the assistant they also win over your agent's global instruction files (a global `CLAUDE.md` or `AGENTS.md`), which still apply where `SOUL.md` says nothing. | You, or the agent when asked |
 | `MEMORY.md`, `memory/` | One dated line per fact, details in a file per topic. | The agent and the dream |
 | `TODO.md` | Your list: `- [ ] <task> (due YYYY-MM-DD; from: chat YYYY-MM-DD)`, done items under `## Done`. Nushi reads its open items into `AGENTS.md`. | You, the agent and the dream |
 | `journal/YYYY-MM-DD.md` | A summary of each day. | The dream |
