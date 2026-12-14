@@ -15,6 +15,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/text/clock.dart';
 
 import 'details_rail_fixture.dart';
 import 'fake_daemon.dart';
@@ -67,6 +68,7 @@ Future<(Daemon, FakeDaemon, ChatState)> _card(
   List<String> commands = const ['compact', 'autocompact'],
   bool busy = false,
   bool asleep = false,
+  bool canAsk = true,
   Object? Function(Object input)? also,
 }) async {
   forgetContext('c');
@@ -90,7 +92,7 @@ Future<(Daemon, FakeDaemon, ChatState)> _card(
         chat: Chat(id: 'c', agent: 'claude', folder: '/x'),
         commands: [for (final c in commands) Command(name: c)],
         config: [_models('default')],
-        status: ChatStatus(canAskContext: true, busy: busy, asleep: asleep),
+        status: ChatStatus(canAskContext: canAsk, busy: busy, asleep: asleep),
         usage: Usage(contextUsed: Int64(12000), contextSize: Int64(400000)),
       ),
     );
@@ -463,6 +465,144 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('an ask already out when a pick is sent is no answer to it: '
+      'the card asks again as the turn ends, and checks the pick', (
+    tester,
+  ) async {
+    const reply =
+        'Auto-compact window for Opus 5.5 set to 300k tokens, but a '
+        'higher-priority override is active (250k tokens)';
+    final held = Completer<GetContextUsageResponse>();
+    var n = 0;
+    final (d, fake, chat) = await _card(
+      tester,
+      answers: [_answer(_chosen(250000))],
+      also: (input) =>
+          input is GetContextUsageRequest && ++n == 2 ? held.future : null,
+    );
+    // A turn ends; past the minute, the card asks, and the answer waits.
+    chat
+      ..apply(_event(status: ChatStatus(busy: true, canAskContext: true)))
+      ..apply(_event(status: ChatStatus(canAskContext: true)));
+    await tester.pump(const Duration(minutes: 1, seconds: 1));
+    expect(n, 2);
+    await _pick(tester, '250k', '300k');
+    expect(_sent(fake), ['/autocompact 300k']);
+    chat.apply(_event(status: ChatStatus(busy: true, canAskContext: true)));
+    await tester.pump();
+    held.complete(_answer(_chosen(250000))); // asked before the pick
+    await tester.pump();
+    await tester.pump();
+    expect(askingSoon('c')?.pick, '300k', reason: 'the mark stays');
+    expect(find.byType(Spinner), findsOne);
+    chat
+      ..apply(
+        _event(
+          item: ItemEvent(
+            item: Item(
+              id: 'u1',
+              kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+              text: '/autocompact 300k',
+            ),
+          ),
+        ),
+      )
+      ..apply(
+        _event(
+          item: ItemEvent(
+            index: 1,
+            item: Item(
+              id: 'a1',
+              kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
+              text: reply,
+            ),
+          ),
+        ),
+      )
+      ..apply(_event(status: ChatStatus(canAskContext: true)));
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pump(const Duration(milliseconds: 300)); // the toast comes
+    expect(n, 3, reason: 'at once, within the minute');
+    expect(askingSoon('c'), isNull);
+    expect(find.byType(Spinner), findsNothing);
+    expect(find.text(reply, findRichText: true), findsOne);
+    await tester.pump(const Duration(seconds: 10)); // the toast goes
+    await closeView(tester, d);
+  });
+
+  testWidgets('a turn over before the send answered: the card asks a moment '
+      'after the send', (tester) async {
+    final (d, fake, _) = await _card(
+      tester,
+      answers: [_answer(_auto), _answer(_chosen(300000))],
+    );
+    // The chat never says it was busy: its turn came and went unseen.
+    await _pick(tester, 'Auto (400k)', '300k');
+    expect(_sent(fake), ['/autocompact 300k']);
+    expect(_asks(fake), 1);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(_asks(fake), 2);
+    expect(_reads('300k'), findsOne);
+    expect(find.byType(Spinner), findsNothing);
+    expect(askingSoon('c'), isNull);
+    await closeView(tester, d);
+  });
+
+  testWidgets('a model switched while no card showed: the card asks again '
+      'as it opens, its skeleton meanwhile', (tester) async {
+    final held = Completer<GetContextUsageResponse>();
+    var n = 0;
+    final (d, _, chat) = await _card(
+      tester,
+      answers: [_answer(_auto)],
+      also: (input) =>
+          input is GetContextUsageRequest && ++n == 2 ? held.future : null,
+    );
+    expect(n, 1);
+    await tester.pumpWidget(const SizedBox()); // the rail is hidden
+    chat.apply(_event(config: ChatConfig(options: [_models('haiku')])));
+    await tester.pump();
+    await _show(tester, chat, d);
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pump();
+    expect(n, 2, reason: 'at once, within the minute');
+    expect(find.byType(Skeleton), findsOne);
+    expect(_reads('Auto (400k)'), findsNothing);
+    held.complete(_answer(_chosen(300000)));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(Skeleton), findsNothing);
+    expect(_reads('300k'), findsOne);
+    await closeView(tester, d);
+  });
+
+  testWidgets('a card opened while a pick waits ends its spinner when the '
+      'mark lapses', (tester) async {
+    final was = clock;
+    var now = was();
+    clock = () => now;
+    addTearDown(() => clock = was);
+    Future<void> wait(Duration d) {
+      now = now.add(d);
+      return tester.pump(d);
+    }
+
+    final (d, _, chat) = await _card(tester, answers: [_answer(_auto)]);
+    await _pick(tester, 'Auto (400k)', '300k');
+    chat.apply(_event(status: ChatStatus(busy: true, canAskContext: true)));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox()); // another chat shows
+    await wait(const Duration(seconds: 5));
+    await _show(tester, chat, d);
+    await tester.pump();
+    expect(find.byType(Spinner), findsOne);
+    await wait(const Duration(seconds: 26));
+    expect(find.byType(Spinner), findsNothing);
+    expect(_reads('Auto (400k)'), findsOne);
+    await closeView(tester, d);
+  });
+
   testWidgets('a pick whose send fails: no spinner, the old value, the '
       'error said', (tester) async {
     final sent = <String>[];
@@ -594,7 +734,7 @@ void main() {
   });
 
   testWidgets("not asked yet in this run: a skeleton in the button's "
-      'place; busy, "After this turn"', (tester) async {
+      'place, busy too; asleep, "Once the chat is awake"', (tester) async {
     final held = Completer<GetContextUsageResponse>();
     final (d, _, _) = await _card(
       tester,
@@ -613,9 +753,39 @@ void main() {
       answers: [_answer(_auto)],
       busy: true,
     );
-    expect(find.text('After this turn'), findsOne);
-    expect(find.byType(Skeleton), findsNothing);
+    // The card says "after this turn" for what fills it: the row waits.
+    expect(find.text('After this turn'), findsNothing);
+    expect(find.text('What fills it, after this turn'), findsOne);
+    expect(find.byType(Skeleton), findsOne);
     await closeView(tester, d2);
+
+    // As the daemon says a sleeping chat: no agent to ask until a message
+    // wakes it. The row stays and says so.
+    final (d3, fake3, _) = await _card(
+      tester,
+      answers: [_answer(_auto)],
+      asleep: true,
+      canAsk: false,
+    );
+    expect(_asks(fake3), 0);
+    expect(find.text('Auto-compact at'), findsOne);
+    expect(find.text('Once the chat is awake'), findsOne);
+    expect(find.byType(Skeleton), findsNothing);
+    await closeView(tester, d3);
+  });
+
+  testWidgets('a chat that falls asleep keeps its row and its value', (
+    tester,
+  ) async {
+    final (d, _, chat) = await _card(
+      tester,
+      answers: [_answer(_chosen(500000))],
+    );
+    final rect = tester.getRect(_reads('500k'));
+    chat.apply(_event(status: ChatStatus(asleep: true)));
+    await tester.pump();
+    expect(tester.getRect(_reads('500k')), rect);
+    await closeView(tester, d);
   });
 
   testWidgets('no row for an agent without /autocompact, an older daemon or '

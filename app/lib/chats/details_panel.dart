@@ -289,12 +289,13 @@ class _ChatDetailsState extends State<_ChatDetails> {
 
   /// Whether the auto-compact row shows: the agent lists Claude's
   /// `autocompact` command, the daemon reads its window (API 174), it can
-  /// be asked, and no answer in this run went without the window (an
-  /// older claude). Never for the assistant's chat or an archived one.
+  /// be asked (or will once a message wakes it: asleep, the row says so),
+  /// and no answer in this run went without the window (an older claude).
+  /// Never for the assistant's chat or an archived one.
   bool get _autoCompactable =>
       _compactable &&
       daemon.daemonApi >= autoCompactApi &&
-      chat.canAskContext &&
+      (chat.canAskContext || chat.asleep) &&
       chat.commands.any((c) => c.name == 'autocompact') &&
       (contextAskedAt(chat.id) == null
           ? !_askFailed
@@ -307,24 +308,35 @@ class _ChatDetailsState extends State<_ChatDetails> {
 
   /// Sends [command] as a prompt, marked first to be asked again as soon
   /// as the chat is idle ([askSoon]); a send that fails drops the mark.
+  /// A turn so short the chat was idle again before the send's answer
+  /// came gives no idle to wait for: then it asks a moment after.
   Future<void> _send(String command, {String pick = ''}) async {
-    setState(() => askSoon(chat.id, pick: pick));
+    setState(() => askSoon(chat.id, pick: pick, sends: true));
     _soonEnding();
     try {
       await daemon.sendPrompt(
         SendPromptRequest(chatId: chat.id, text: command),
       );
       sentSoon(chat.id);
+      if (mounted && _canAsk) _schedule(after: _afterSend);
     } on Object {
       if (mounted) setState(() => dropSoon(chat.id));
       rethrow;
     }
   }
 
-  /// Shows the card as it stands once the chat's [askSoon] mark lapses.
+  /// How long after a send the card asks when the chat seems idle: the
+  /// turn's start may not have reached the app yet.
+  // design: a wait on the daemon's events, not a look's timing
+  static const _afterSend = Duration(milliseconds: 500);
+
+  /// Shows the card as it stands once the chat's [askSoon] mark lapses,
+  /// in what is left of it (a card opened while a mark holds too).
   void _soonEnding() {
     _soonEnds?.cancel();
-    _soonEnds = Timer(soonFor, () {
+    final s = askingSoon(chat.id);
+    if (s == null) return;
+    _soonEnds = Timer(soonFor - clock().difference(s.at), () {
       if (mounted) setState(() {});
     });
   }
@@ -348,17 +360,18 @@ class _ChatDetailsState extends State<_ChatDetails> {
   /// Asks the agent, unseen, what fills its context.
   Future<void> _askContext() async {
     if (mounted) setState(() => _asking = true);
-    final soon = askingSoon(chat.id);
+    final asked = askStep();
+    final model = chat.option('model')?.current;
     try {
       final r = await daemon.client.getContextUsage(
         GetContextUsageRequest(chatId: chat.id),
       );
-      askedContext(chat.id, r);
+      // The mark this answer ends, if it was asked after its send.
+      final ended = askedContext(chat.id, r, asked: asked, model: model);
       _askFailed = false;
       if (mounted) setState(() => _context = r);
-      if (soon case (pick: final p, sent: true, stale: _, at: _)
-          when p.isNotEmpty) {
-        _checkPick(p, r);
+      if (ended != null && ended.sent != null && ended.pick.isNotEmpty) {
+        _checkPick(ended.pick, r);
       }
     } on Object {
       // The widget keeps what it had; it asks again after the next turn.
@@ -371,14 +384,16 @@ class _ChatDetailsState extends State<_ChatDetails> {
   /// Asks on its own whenever the chat is idle, the Context widget open or
   /// not (so it's there when opened): a moment after a turn ends or the
   /// chat becomes askable (woken, its commands listed), at most once a
-  /// minute.
-  void _schedule() {
+  /// minute; [after] when said.
+  void _schedule({Duration? after}) {
     _timer?.cancel();
     bool ready() => mounted && _canAsk;
     if (!ready()) return;
     final last = contextAskedAt(chat.id);
     var wait = const Duration(seconds: 1);
-    if (askingSoon(chat.id) != null) {
+    if (after != null) {
+      wait = after;
+    } else if (askingSoon(chat.id) != null) {
       wait = Duration.zero; // what it holds just changed
     } else if (last != null) {
       final next = last.add(const Duration(minutes: 1)).difference(clock());
@@ -410,6 +425,15 @@ class _ChatDetailsState extends State<_ChatDetails> {
     super.initState();
     _couldAsk = _canAsk;
     _model = chat.option('model')?.current;
+    // The model was switched while no card showed: what this run asked
+    // was another model's window.
+    if (contextAskedAt(chat.id) != null &&
+        contextModel(chat.id) != _model &&
+        askingSoon(chat.id) == null &&
+        _autoCompactable) {
+      askSoon(chat.id, stale: true);
+    }
+    _soonEnding(); // a mark set while no card showed ends here too
     chat.addListener(_onChat);
     _changes
       ..follow()
@@ -491,11 +515,9 @@ class _ChatDetailsState extends State<_ChatDetails> {
           ? _context!.autoCompact
           : null,
       busy: chat.busy,
-      waiting: chat.asleep
-          ? 'Once the chat is awake'
-          : chat.busy
-          ? 'After this turn'
-          : null,
+      // Asleep, nothing asks until a message wakes it; a turn ends, and
+      // the card says "after this turn" for what fills it already.
+      waiting: chat.asleep ? 'Once the chat is awake' : null,
       stale: soon?.stale ?? false,
       picking: soon != null && soon.pick.isNotEmpty,
       onPick: _setAutoCompact,

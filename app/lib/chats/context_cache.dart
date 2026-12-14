@@ -93,23 +93,61 @@ final Map<String, (DateTime, GetContextUsageResponse)> _asked = runMap();
 /// When [chatId]'s context was asked in this run; null if it wasn't.
 DateTime? contextAskedAt(String chatId) => _asked[chatId]?.$1;
 
-/// Keeps [r] as what [chatId]'s context holds now: for this run, and on
-/// disk as [rememberContext] keeps it. It ends an [askSoon] mark, but a
-/// pick's not yet sent ([sentSoon]): that answer predates the pick.
-void askedContext(String chatId, GetContextUsageResponse r) {
+/// The model option each chat had when its context was last asked in this
+/// run: the auto-compact window is the model's, so a card that opens on
+/// another model asks again at once.
+final Map<String, String?> _askedModel = runMap();
+
+/// [chatId]'s model option when its context was last asked in this run.
+String? contextModel(String chatId) => _askedModel[chatId];
+
+/// The order of what the card does about a chat's context (an ask going
+/// out, a mark set, a send done), which a clock can't give: two of them
+/// may come within its tick.
+var _step = 0;
+
+/// An ask going out now, in order: [askedContext]'s `asked`.
+int askStep() => ++_step;
+
+/// Keeps [r] as what [chatId]'s context holds now, on [model], the answer
+/// to the ask of [asked] ([askStep]; now when not said): for this run, and
+/// on disk as [rememberContext] keeps it. It ends an [askSoon] mark only
+/// when it was asked after what the mark waits on: after the send, for a
+/// mark whose send is said ([sentSoon]), else after the mark; an answer
+/// from before is no answer to it. Returns the mark it ended, null for
+/// none.
+SoonAsk? askedContext(
+  String chatId,
+  GetContextUsageResponse r, {
+  int? asked,
+  String? model,
+}) {
+  final step = asked ?? askStep();
   _asked[chatId] = (clock(), r);
-  if (_soon[chatId] case final s? when s.pick.isEmpty || s.sent) {
-    _soon.remove(chatId);
+  _askedModel[chatId] = model;
+  SoonAsk? ended;
+  if (_soon[chatId] case final s?) {
+    final from = s.sends ? s.sent : s.step;
+    if (from != null && step > from) ended = _soon.remove(chatId);
   }
   rememberContext(chatId, r);
+  return ended;
 }
 
 /// A chat whose context is asked as soon as it's idle, past the minute's
 /// wait ([askSoon]): `pick` the auto-compact value sent (`/autocompact
 /// 300k`'s "300k"), "" for none; `stale` when what the card shows is no
-/// longer the chat's (its model changed); `sent` once the pick is with
-/// the daemon.
-typedef SoonAsk = ({DateTime at, String pick, bool stale, bool sent});
+/// longer the chat's (its model changed); `sends` when the card sends
+/// what changes it and says when it's sent, `sent` that moment; `at` and
+/// `step` when it was set, in time and in order.
+typedef SoonAsk = ({
+  DateTime at,
+  int step,
+  String pick,
+  bool stale,
+  bool sends,
+  int? sent,
+});
 
 /// How long an [askSoon] mark holds: past it the card shows what it has,
 /// as if the answer never came.
@@ -121,13 +159,33 @@ final Map<String, SoonAsk> _soon = runMap();
 /// Marks [chatId]'s context to be asked as soon as the chat is idle, set
 /// before what changes it is sent (an auto-compact [pick], /compact, a
 /// model switch: [stale]), so no answer from before it is taken for after.
-void askSoon(String chatId, {String pick = '', bool stale = false}) =>
-    _soon[chatId] = (at: clock(), pick: pick, stale: stale, sent: false);
+/// [sends]: the card sends it, and says when with [sentSoon].
+void askSoon(
+  String chatId, {
+  String pick = '',
+  bool stale = false,
+  bool sends = false,
+}) => _soon[chatId] = (
+  at: clock(),
+  step: ++_step,
+  pick: pick,
+  stale: stale,
+  sends: sends,
+  sent: null,
+);
 
-/// [chatId]'s pick is with the daemon: the next answer is after it.
+/// [chatId]'s command is with the daemon: an answer asked from now is
+/// after it.
 void sentSoon(String chatId) {
   if (_soon[chatId] case final s?) {
-    _soon[chatId] = (at: s.at, pick: s.pick, stale: s.stale, sent: true);
+    _soon[chatId] = (
+      at: s.at,
+      step: s.step,
+      pick: s.pick,
+      stale: s.stale,
+      sends: s.sends,
+      sent: ++_step,
+    );
   }
 }
 
@@ -154,6 +212,7 @@ Iterable<String> get rememberedContexts => _known.keys;
 /// Forgets [chatId]'s context (the chat is gone).
 void forgetContext(String chatId) {
   _asked.remove(chatId);
+  _askedModel.remove(chatId);
   _soon.remove(chatId);
   if (_known.remove(chatId) != null) _write();
 }
