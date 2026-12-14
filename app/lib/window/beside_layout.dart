@@ -188,8 +188,15 @@ class _Beside extends MultiChildLayoutDelegate with NoticesPlace {
     var main = across;
     if (rail case final r?) {
       if (railShown) {
-        main = max(0, across - railWidth);
-        place(r, at[r] = Rect.fromLTWH(main, top, railWidth, band));
+        // Measured, as the panes are: a resizable rail being dragged is
+        // as wide as its edge says, and the view takes the rest.
+        final w = layoutChild(
+          r,
+          BoxConstraints(maxWidth: across, minHeight: band, maxHeight: band),
+        ).width;
+        main = max(0, across - w);
+        positionChild(r, Offset(main, top));
+        at[r] = Rect.fromLTWH(main, top, w, band);
       } else {
         // Going, or tucked away: where it was, as it was.
         place(

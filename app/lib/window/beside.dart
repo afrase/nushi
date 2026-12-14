@@ -13,8 +13,10 @@ import 'package:nushi/window/top_notices.dart';
 part 'beside_layout.dart';
 
 /// A chat's room, left to right (ADR 0123): [main], the [details] rail
-/// while it's wanted (a [SidePane.fixed], a hairline at its left), and
-/// [panes], each resizable; [head] over [main] and the rail,
+/// while it's wanted (a [SidePane.fixed], a hairline at its left; or one
+/// of a [PaneSpec]'s sizes, its left edge dragged between its least and
+/// the room that leaves [main] [railLeast]), and [panes], each
+/// resizable; [head] over [main] and the rail,
 /// [PaneHeader.height] high, and [foot] under them (the chat's header and
 /// its terminal). The panes run its full height, their own top rows level
 /// with [head], whether beside [main] or over it.
@@ -391,24 +393,33 @@ class _BesideState extends State<Beside> {
                 2,
                 Focus(
                   focusNode: _railFocus,
-                  child: slide(
-                    railName,
-                    shown: rail,
-                    details == null
-                        ? null
-                        : SizedBox(
-                            key: ValueKey(details.name),
-                            width: details.width,
-                            // Over the rail, whose own fill would hide it.
-                            child: DecoratedBox(
-                              position: DecorationPosition.foreground,
-                              decoration: BoxDecoration(
-                                border: Border(left: BorderSide(color: t.line)),
-                              ),
-                              child: details.child,
-                            ),
-                          ),
-                  ),
+                  child: slide(railName, shown: rail, switch (details) {
+                    null => null,
+                    SidePane(fixed: true) => SizedBox(
+                      key: ValueKey(details.name),
+                      width: details.width,
+                      // Over the rail, whose own fill would hide it.
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          border: Border(left: BorderSide(color: t.line)),
+                        ),
+                        child: details.child,
+                      ),
+                    ),
+                    // Its edge, dragged, stops where [main] keeps
+                    // [railLeast] beside it, so it never tucks itself
+                    // away; the layout measures it as it's dragged.
+                    _ => Resizable(
+                      key: ValueKey(details.name),
+                      name: details.name,
+                      initial: details.initial,
+                      min: details.min,
+                      max: min(details.cap, fit.left - widget.railLeast),
+                      left: true,
+                      child: details.child,
+                    ),
+                  }),
                 ),
               ),
             ),

@@ -70,7 +70,7 @@ void main() {
     final d = await _open(tester, sidebar: false);
     expect(find.byType(PlainTabs<AssistantPage>), findsOne);
     expect(find.text('Find'), findsOne);
-    // The column still waits for 804.
+    // The column still waits for 864 (380 and 484 beside it).
     expect(find.byType(TodayColumn), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);

@@ -53,22 +53,26 @@ class ChatArea extends StatefulWidget {
 /// How a chat shown in a place of its own looks (ADR 0168): [header] in
 /// the chat's header's place; [page] in its transcript's (none: the
 /// transcript, on its Chat tab), each page its own [scene]; [column] in
-/// the details panel's place, at its width and under its rule (it goes
-/// where the details would, and tucks away for the panes as they do),
-/// with no button to show or hide it. Its side panes open right of it on
-/// every page, as on a chat's Chat tab; it has no other tab.
+/// the details panel's place, under its rule (it shows while the view
+/// keeps [ChatView.leastBesideDetails] beside it, and tucks away for the
+/// panes as the details do), with no button to show or hide it: at the
+/// details' fixed width, or with [columnPane] at that pane's, its left
+/// edge dragged between its least and most. Its side panes open right of
+/// it on every page, as on a chat's Chat tab; it has no other tab.
 class AreaLook {
   const new({
     required this.header,
     required this.scene,
     this.page,
     this.column,
+    this.columnPane,
   });
 
   final Widget header;
   final Object scene;
   final Widget? page;
   final Widget? column;
+  final PaneSpec? columnPane;
 }
 
 class _ChatAreaState extends State<ChatArea> {
@@ -298,11 +302,16 @@ class _ChatAreaState extends State<ChatArea> {
         panes: openPanes(widget.chat, widget.daemon, room: _width),
         saved: paneWidths.value,
         wantRail: true,
+        rail: _railWidth,
       ).rail;
 
-  /// The narrowest chat area with room for the details at all (ADR 0092).
-  static const double _railFrom =
-      DetailsPanel.width + ChatView.leastBesideDetails;
+  /// The rail's width: the details panel's, or its own place's column's
+  /// as last dragged.
+  double get _railWidth =>
+      widget.look?.columnPane?.saved(paneWidths.value) ?? DetailsPanel.width;
+
+  /// The narrowest chat area with room for the rail at all (ADR 0092).
+  double get _railFrom => _railWidth + ChatView.leastBesideDetails;
 
   /// A file to show (ChatState.showFile, from a review's finding) shows in
   /// the Changes view.
@@ -383,8 +392,12 @@ class _ChatAreaState extends State<ChatArea> {
                 onChanges: () => _tab.value = ChatTab.changes,
                 onHide: _toggleTerminal,
               );
-              final details = panel
-                  ? SidePane.fixed(
+              final columnPane = look?.columnPane;
+              final details = !panel
+                  ? null
+                  : columnPane != null && look?.column != null
+                  ? SidePane.of(columnPane, child: look!.column!)
+                  : SidePane.fixed(
                       'details',
                       width: DetailsPanel.width,
                       child:
@@ -396,8 +409,7 @@ class _ChatAreaState extends State<ChatArea> {
                             onChanges: () => _tab.value = ChatTab.changes,
                             onPull: () => _tab.value = ChatTab.pull,
                           ),
-                    )
-                  : null;
+                    );
               return Previews(
                 // Only the transcript's rows open a preview or a tab.
                 open: onChat ? chat.openInFiles : null,

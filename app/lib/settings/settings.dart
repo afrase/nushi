@@ -412,8 +412,9 @@ final Pref<Map<String, List<String>>> checksSeen = _byChat(
 /// several (ADR 0117), as host/owner/repo#n.
 final Pref<Map<String, String>> pickedPulls = _byChat('pickedPulls', _string);
 
-/// The widths panes were dragged to, by pane (see `Resizable`). Not the
-/// details panel's, which is fixed (ADR 0092): an older `details` width is
+/// The widths panes were dragged to, by pane (see `Resizable`), the
+/// assistant's Today column's as `today` (`todayColumn`). Not the details
+/// panel's, which is fixed (ADR 0092): an older `details` width is
 /// ignored, and dropped by the next save. The preview's, from when files
 /// and browser tabs shared it, is the browser's (ADR 0094).
 final paneWidths = Pref<Map<String, double>>(

@@ -211,13 +211,16 @@ ChatState? shownSide(ChatState chat) =>
 /// [besideFit] for a chat's room with [panes] open: beside a pane dragged
 /// as wide as it's wanted (a subagent's, the preview) the transcript keeps
 /// [ChatView.leastBesideWide]; beside the rest, [ChatView.minWidth], and
-/// beside the details rail [ChatView.leastBesideDetails] (ADR 0092).
+/// beside the details rail [ChatView.leastBesideDetails] (ADR 0092). The
+/// rail is [rail] wide: the details panel's, or the assistant's Today
+/// column's as dragged.
 BesideFit chatFit({
   required double room,
   required List<PaneSpec> panes,
   required Map<String, double> saved,
   required bool wantRail,
   Map<String, double> live = const {},
+  double rail = DetailsPanel.width,
 }) {
   final wide = panes.any((p) => p.wide);
   return besideFit(
@@ -228,7 +231,7 @@ BesideFit chatFit({
     wantRail: wantRail,
     least: wide ? ChatView.leastBesideWide : ChatView.minWidth,
     railLeast: wide ? ChatView.leastBesideWide : ChatView.leastBesideDetails,
-    rail: DetailsPanel.width,
+    rail: rail,
   );
 }
 

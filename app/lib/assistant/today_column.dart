@@ -11,10 +11,19 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/day_line.dart' show dayWords;
+import 'package:nushi/window/beside_fit.dart' show PaneSpec;
+
+/// Today's column's sizes: it opens at 380, and its left edge drags it
+/// between 320 and 560, kept in `paneWidths` under `today`. A chat's
+/// details panel keeps its one width (ADR 0092); this column holds To do
+/// items, whose text wraps rather than being cut.
+const todayColumn = PaneSpec('today', initial: 380, min: 320, cap: 560);
 
 /// Today's column (ADR 0168), in the place a chat's details panel takes
-/// beside the assistant's transcript, at its width and under its rule
-/// (it goes under 804, and tucks away for the panes): today's date, then
+/// beside the assistant's transcript, under its rule (it shows while the
+/// transcript keeps 484 beside it, so from 864 at its first width, and
+/// tucks away for the panes), at its own width ([todayColumn]): today's
+/// date, then
 /// its cards on the pane's fill, as the details' widgets, each folding by
 /// its title and dragged into its order: Offers while they're off or
 /// unreadable, Coming up, Last night, Notes, and the agent's MCP servers,

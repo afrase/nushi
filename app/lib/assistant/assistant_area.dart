@@ -81,6 +81,7 @@ class _AssistantAreaState extends State<AssistantArea> {
           AssistantPage.schedules ||
           AssistantPage.memory => null,
         },
+        columnPane: todayColumn,
       ),
     );
   }
