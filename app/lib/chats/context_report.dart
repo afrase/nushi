@@ -27,9 +27,11 @@ String fineTokens(int n) {
 bool _buffer(ContextCategory c) => c.part == 'buffer';
 
 /// How far the context is from its compaction, by [cs]: the free space,
-/// when the agent counts a buffer it compacts into; null without one.
-int? untilCompact(List<ContextCategory> cs) {
-  if (!cs.any(_buffer)) return null;
+/// when the agent counts a buffer it compacts into; null without one, or
+/// when [auto] says auto-compact is off (Claude still counts a buffer
+/// then, for its manual /compact).
+int? untilCompact(List<ContextCategory> cs, [AutoCompact? auto]) {
+  if (!cs.any(_buffer) || auto != null && !auto.enabled) return null;
   final free = cs.where((c) => c.kind == 'free');
   return free.isEmpty ? null : free.first.tokens.toInt();
 }
@@ -55,8 +57,9 @@ int? untilCompact(List<ContextCategory> cs) {
 /// the deferred ones dimmed with a dash; [lists] (the MCP tools, skills…
 /// the agent's harness read beside them), each a row that opens;
 /// and "N until auto-compact" when the agent counts a buffer it compacts
-/// into. Compact (Claude's Compact session) ends the block whenever the
-/// agent has a compact command ([compactable]), with or without that line,
+/// into and hasn't said auto-compact is off ([autoCompact]). Compact
+/// (Claude's Compact session) ends the block whenever the agent has a
+/// compact command ([compactable]), with or without that line,
 /// sending [onCompact]: disabled while that is null (a busy chat), so
 /// neither the button nor the rows below move with each turn.
 /// Only the line and the bar (and Compact) for an agent that reports a
@@ -69,11 +72,15 @@ class ContextReport extends StatelessWidget {
     this.lists = const [],
     this.compactable = false,
     this.onCompact,
+    this.autoCompact,
   });
 
   final Usage usage;
   final List<ContextCategory> categories;
   final List<ContextList> lists;
+
+  /// When the agent compacts on its own, as it said; null when it didn't.
+  final AutoCompact? autoCompact;
 
   /// Whether the agent has a compact command, so Compact shows.
   final bool compactable;
@@ -109,7 +116,7 @@ class ContextReport extends StatelessWidget {
       ...categories.where((c) => c.kind == 'free'),
     ];
     final later = categories.where((c) => c.kind == 'deferred').toList();
-    final until = untilCompact(categories);
+    final until = untilCompact(categories, autoCompact);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

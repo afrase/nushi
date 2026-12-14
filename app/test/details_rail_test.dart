@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/artifacts_widget.dart';
@@ -88,7 +89,25 @@ void main() {
       'buffer', () {
     expect(untilCompact(reportCategories), 421400);
     expect(untilCompact(reportCategories.take(9).toList()), isNull);
+    // Claude counts a buffer with auto-compact off too, for /compact.
+    expect(untilCompact(reportCategories, AutoCompact(enabled: true)), 421400);
+    expect(untilCompact(reportCategories, AutoCompact()), isNull);
   });
+
+  testWidgets('no "until auto-compact" line while auto-compact is off; '
+      'Compact stays', (tester) async {
+    final (d, _) = await railApp(
+      tester,
+      context: GetContextUsageResponse(
+        categories: reportCategories,
+        lists: reportLists,
+        autoCompact: AutoCompact(window: Int64(1000000)),
+      ),
+    );
+    expect(inRail(find.textContaining('until auto-compact')), findsNothing);
+    expect(inRail(find.text('Compact')), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
 
   testWidgets('a full report: the line, a row per kind with its share, the '
       'deferred dimmed, the lists, and how far from compacting', (

@@ -483,6 +483,10 @@ class _ChatDetailsState extends State<_ChatDetails> {
                     lists: unread ? const [] : _context?.lists ?? const [],
                     compactable: _compactable,
                     onCompact: _canCompact ? _compact : null,
+                    autoCompact: switch (_context) {
+                      final c? when c.hasAutoCompact() => c.autoCompact,
+                      _ => null,
+                    },
                   ),
                 ),
               // An answer the daemon couldn't read kinds from: as the agent
