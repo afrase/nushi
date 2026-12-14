@@ -144,3 +144,37 @@ func (s *Service) rehome(chat string) {
 	}
 	slog.Info("assistant chat moved to its home", "chat", chat, "from", rec.Folder, "to", home)
 }
+
+// takingUp says Turn on finds a home at its place that no history of
+// Nushi's knows (one that outlived a removed data folder, or a
+// reinstall): its files stay, and takeUp counts its day files as
+// dreamed.
+func (s *Service) takingUp() bool {
+	if exists(s.path(storeDir)) {
+		return false
+	}
+	home, err := s.homeFor()
+	return err == nil && holdsHome(home)
+}
+
+// takeUp counts the taken-up home's day files as dreamed as they stand,
+// so the first dream doesn't take in again what an earlier one did, and
+// says so in chat.
+func (s *Service) takeUp(chat string) {
+	days, err := s.dreamDays(true)
+	if err != nil {
+		slog.Warn("the taken-up home's day files weren't read", "err", err)
+	}
+	if err := s.update(func(st *state) {
+		for _, d := range days {
+			if st.Dreamed == nil {
+				st.Dreamed = map[string]int64{}
+			}
+			st.Dreamed[d.name] = d.to
+		}
+	}); err != nil {
+		slog.Warn("the taken-up home's day files weren't kept as dreamed", "err", err)
+	}
+	s.say(chat, fmt.Sprintf("The assistant took up the home already at %s: its memory, notes and schedules stay, and the dream starts from what is said from now on.",
+		s.shown(s.homePath())))
+}

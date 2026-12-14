@@ -271,6 +271,7 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	if agent == "" {
 		return errors.New("no agent was picked for the assistant")
 	}
+	takeUp := st.Chat == "" && s.takingUp()
 	if err := s.makeHome(ctx, about, st.Chat == ""); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -286,21 +287,13 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	}
 	chat, fresh := st.Chat, false
 	if chat == "" {
-		// A chat the last Turn on made before it could keep its id (a crash,
-		// a failed write) is taken up: one left would be listed for good,
-		// and refuse Delete as the assistant's.
-		if id, kept, ok := s.chats.AssistantChat(); ok {
-			slog.Info("assistant chat taken up", "chat", id)
-			chat, agent, fresh = id, kept, true
-		} else {
-			s.starting.Store(true)
-			defer s.starting.Store(false) // past the state's write below
-			id, err := s.chats.Start(ctx, agent, s.homePath())
-			if err != nil {
-				return fmt.Errorf("starting the assistant's chat: %w", err)
-			}
-			chat, fresh = id, true
+		s.starting.Store(true)
+		defer s.starting.Store(false) // past the state's write below
+		var err error
+		if chat, agent, err = s.newChat(ctx, agent); err != nil {
+			return err
 		}
+		fresh = true
 	}
 	soul := ""
 	if fresh {
@@ -315,6 +308,9 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 		return err
 	}
 	s.setProblem("")
+	if takeUp {
+		s.takeUp(chat)
+	}
 	s.chats.Show(true)
 	if slots := s.scheduler(); slots != nil {
 		if err := slots.TurnedOn(); err != nil {
@@ -323,6 +319,23 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	}
 	slog.Info("assistant on", "chat", chat, "agent", agent)
 	return nil
+}
+
+// newChat is the assistant's chat for a Turn on with none kept, and its
+// agent: a chat the last Turn on made before it could keep its id (a
+// crash, a failed write) is taken up, as one left would be listed for
+// good and refuse Delete as the assistant's; else a new one on agent in
+// the home.
+func (s *Service) newChat(ctx context.Context, agent string) (chat, on string, err error) {
+	if id, kept, ok := s.chats.AssistantChat(); ok {
+		slog.Info("assistant chat taken up", "chat", id)
+		return id, kept, nil
+	}
+	id, err := s.chats.Start(ctx, agent, s.homePath())
+	if err != nil {
+		return "", "", fmt.Errorf("starting the assistant's chat: %w", err)
+	}
+	return id, agent, nil
 }
 
 // makeHome puts back a kept chat's home deleted while off, writes the

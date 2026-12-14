@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/afrase/nushi/internal/testcheck"
 )
@@ -102,6 +103,32 @@ func TestACopiedDataFolderNeverReachesTheRealHome(t *testing.T) {
 	a, _ := s.Set(t.Context(), true, "claude", "")
 	if !s.held() || a.On || !strings.Contains(a.Problem, "leads out of this data folder") || treeOf(t, first.n) != before {
 		t.Errorf("held %v, state %+v", s.held(), a)
+	}
+}
+
+// Turn on that finds a home at its place no history knows keeps it, and
+// counts its day files as dreamed, so the first dream takes only what is
+// said from then on.
+func TestTurnOnTakesUpAHomeNoHistoryKnows(t *testing.T) {
+	data, user := t.TempDir(), t.TempDir()
+	r := &moveRig{data: data, user: user, p: filepath.Join(user, nushiDir), n: HomeFolder(data, user, false), git: &fakeGit{},
+		chats: &fakeChats{nextID: "chat-a1"}, clock: &clock{t: time.Date(2026, 12, 14, 9, 0, 0, 0, zone)}}
+	seedHome(t, r.n)
+	s := r.moved(t, moveHooks{})
+	if a, err := s.Set(t.Context(), true, "claude", "I paint."); err != nil || !a.On {
+		t.Fatalf("turned on: %+v %v", a, err)
+	}
+	day := filepath.Join(r.n, "chat", "2026-12-13.md")
+	fi, err := os.Stat(day)
+	testcheck.NoErr(t, err)
+	if got := s.current().Dreamed["chat/2026-12-13.md"]; got != fi.Size() {
+		t.Errorf("dreamed %d of %d", got, fi.Size())
+	}
+	if soul, _ := os.ReadFile(filepath.Join(r.n, "SOUL.md")); !strings.Contains(string(soul), "tomatoes") {
+		t.Errorf("SOUL.md was replaced: %q", soul)
+	}
+	if r.lines("took up the home already at ~/.nushi/assistant") != 1 {
+		t.Errorf("notices %q", r.chats.notices)
 	}
 }
 
