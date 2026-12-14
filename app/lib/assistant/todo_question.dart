@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:nushi/assistant/todo_entry.dart';
+import 'package:nushi/assistant/todo_ops.dart' show todoUndoFor;
 import 'package:nushi/assistant/todo_watch.dart';
 import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -10,6 +13,7 @@ import 'package:nushi/theme/theme.dart';
 /// waited four weeks. Still want it?), then Keep, Someday, Remove and Not
 /// now. The pressed one spins, its label kept; any answer ends the
 /// question for the day, and the card goes with the list that comes.
+/// Remove and Someday say which item went, in a toast with Undo.
 class TodoQuestionCard extends StatefulWidget {
   const new({required this.watch, required this.ask, super.key});
 
@@ -32,13 +36,35 @@ class _TodoQuestionCardState extends State<TodoQuestionCard> {
     super.dispose();
   }
 
+  /// Answers by [op]. Remove and Someday take the item off the rows the
+  /// page shows, so a toast says which went, with its Undo; the card is
+  /// gone by then, so the toast holds what its Undo needs.
   Future<void> _answer(String op) => _runner.run(context, () async {
-    final c = await widget.watch.answer(widget.ask, op);
-    if (!mounted) return;
+    final watch = widget.watch;
+    final text = widget.ask.text;
+    final toasts = Toasts.maybeOf(context);
+    final c = await watch.answer(widget.ask, op);
     if (c.changed) {
-      showToast(Toasts.maybeOf(context), todoChangedWords, replace: true);
+      showToast(toasts, todoChangedWords, replace: true);
     } else if (c.refused.isNotEmpty) {
-      showToast(Toasts.maybeOf(context), c.refused, replace: true);
+      showToast(toasts, c.refused, replace: true);
+    } else if (op == 'remove' || op == 'someday') {
+      showToast(
+        toasts,
+        op == 'remove' ? 'Removed: $text' : 'Moved to Someday: $text',
+        replace: true,
+        duration: todoUndoFor,
+        action: c.undo.isEmpty
+            ? null
+            : (
+                label: 'Undo',
+                onPressed: () => unawaited(
+                  watch.undo(c.undo).then((u) {
+                    if (u.changed) showToast(toasts, todoChangedWords);
+                  }, onError: (Object _) {}),
+                ),
+              ),
+      );
     }
   });
 

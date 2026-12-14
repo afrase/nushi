@@ -50,6 +50,31 @@ void main() {
     }, variant: onMac);
   }
 
+  for (final (label, words) in [
+    ('Remove', 'Removed: Sort the old recipe binders'),
+    ('Someday', 'Moved to Someday: Sort the old recipe binders'),
+  ]) {
+    testWidgets('$label says which item went, and its Undo steps it back', (
+      tester,
+    ) async {
+      final fake = todoFake();
+      final d = await openTodo(tester, fake: fake);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(_card),
+          matching: find.widgetWithText(Button, label),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(words), findsOne);
+      await tester.tap(find.widgetWithText(Button, 'Undo'));
+      await tester.pumpAndSettle();
+      expect(fake.todoChanges.last.op, 'undo');
+      expect(fake.todoChanges.last.value, isNotEmpty);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
+
   testWidgets('the pressed answer spins with its label kept; a second '
       'press does nothing meanwhile', (tester) async {
     final fake = todoFake();
