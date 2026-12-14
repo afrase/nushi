@@ -1,0 +1,12 @@
+{
+  "steps": [
+    {"initialize": {}},
+    {"new": "s1", "meta": {"claudeCode": {"options": {"settings": {"permissions": {"allow": ["Bash"]}}}}}},
+    {"prompt": "hello", "session": "s1"},
+    {"request": "_session/contextUsage", "params": {"sessionId": "$s1", "detail": "full"}},
+    {"prompt": "/autocompact 300k", "session": "s1"},
+    {"request": "_session/contextUsage", "params": {"sessionId": "$s1", "detail": "full"}},
+    {"prompt": "/autocompact auto", "session": "s1"},
+    {"request": "_session/contextUsage", "params": {"sessionId": "$s1", "detail": "full"}}
+  ]
+}
