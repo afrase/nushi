@@ -1813,6 +1813,17 @@ abstract final class NushiService {
     nushiv1nushi.StopScheduleRunResponse.new,
   );
 
+  /// The documents the assistant wrote for the user in its home's notes/,
+  /// at any depth, newest change first, for Today's Notes: regular files
+  /// only, never through a link, each with a title from its first 4 KiB.
+  /// The Mac's only. API 172.
+  static const listAssistantNotes = connect.Spec(
+    '/$name/ListAssistantNotes',
+    connect.StreamType.unary,
+    nushiv1nushi.ListAssistantNotesRequest.new,
+    nushiv1nushi.ListAssistantNotesResponse.new,
+  );
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   static const events = connect.Spec(

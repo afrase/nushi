@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 171
+const Version = 172
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -98,6 +98,9 @@ type Services struct {
 	AssistantSettings AssistantSettings
 	Dreams            Dreams
 	ScheduleSheet     ScheduleSheet
+	// AssistantNotes lists the documents the assistant wrote for the
+	// user (API 172); nil: ListAssistantNotes answers Unimplemented.
+	AssistantNotes AssistantNotes
 }
 
 // ChatFiles is the chats' records on disk (internal/store): the ids of
@@ -226,6 +229,7 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceSaveScheduleProcedure:         true,
 	nushiv1connect.NushiServiceDeleteScheduleProcedure:       true,
 	nushiv1connect.NushiServiceStopScheduleRunProcedure:      true,
+	nushiv1connect.NushiServiceListAssistantNotesProcedure:   true,
 }
 
 // ForDevices is the API a paired device's channel gets, which the

@@ -41767,6 +41767,226 @@ class StopScheduleRunResponse extends $pb.GeneratedMessage {
   static StopScheduleRunResponse? _defaultInstance;
 }
 
+class ListAssistantNotesRequest extends $pb.GeneratedMessage {
+  factory ListAssistantNotesRequest({
+    $core.int? limit,
+  }) {
+    final result = ListAssistantNotesRequest._();
+    if (limit != null) result.limit = limit;
+    return result;
+  }
+
+  ListAssistantNotesRequest._();
+
+  factory ListAssistantNotesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAssistantNotesRequest()..mergeFromBuffer(data, registry);
+  factory ListAssistantNotesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAssistantNotesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAssistantNotesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListAssistantNotesRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'limit')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAssistantNotesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAssistantNotesRequest copyWith(
+          void Function(ListAssistantNotesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListAssistantNotesRequest))
+          as ListAssistantNotesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListAssistantNotesRequest() / ListAssistantNotesRequest.new instead')
+  static ListAssistantNotesRequest create() => ListAssistantNotesRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListAssistantNotesRequest._();
+  @$core.override
+  ListAssistantNotesRequest createEmptyInstance() =>
+      ListAssistantNotesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListAssistantNotesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAssistantNotesRequest>(
+          ListAssistantNotesRequest.$_createMessage);
+  static ListAssistantNotesRequest? _defaultInstance;
+
+  /// The most notes to answer; 0, or more than 100, is 100.
+  @$pb.TagNumber(1)
+  $core.int get limit => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set limit($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLimit() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLimit() => $_clearField(1);
+}
+
+class ListAssistantNotesResponse extends $pb.GeneratedMessage {
+  factory ListAssistantNotesResponse({
+    $core.Iterable<AssistantNote>? notes,
+    $core.int? total,
+  }) {
+    final result = ListAssistantNotesResponse._();
+    if (notes != null) result.notes.addAll(notes);
+    if (total != null) result.total = total;
+    return result;
+  }
+
+  ListAssistantNotesResponse._();
+
+  factory ListAssistantNotesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAssistantNotesResponse()..mergeFromBuffer(data, registry);
+  factory ListAssistantNotesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAssistantNotesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAssistantNotesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListAssistantNotesResponse.$_createMessage)
+    ..pPM<AssistantNote>(1, _omitFieldNames ? '' : 'notes',
+        subBuilder: AssistantNote.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'total')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAssistantNotesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAssistantNotesResponse copyWith(
+          void Function(ListAssistantNotesResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListAssistantNotesResponse))
+          as ListAssistantNotesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListAssistantNotesResponse() / ListAssistantNotesResponse.new instead')
+  static ListAssistantNotesResponse create() => ListAssistantNotesResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListAssistantNotesResponse._();
+  @$core.override
+  ListAssistantNotesResponse createEmptyInstance() =>
+      ListAssistantNotesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListAssistantNotesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAssistantNotesResponse>(
+          ListAssistantNotesResponse.$_createMessage);
+  static ListAssistantNotesResponse? _defaultInstance;
+
+  /// Newest change first.
+  @$pb.TagNumber(1)
+  $pb.PbList<AssistantNote> get notes => $_getList(0);
+
+  /// How many files notes/ holds, counted up to the 2,000 entries a
+  /// listing looks at.
+  @$pb.TagNumber(2)
+  $core.int get total => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set total($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTotal() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTotal() => $_clearField(2);
+}
+
+/// One document the assistant wrote for the user.
+class AssistantNote extends $pb.GeneratedMessage {
+  factory AssistantNote({
+    $core.String? path,
+    $core.String? title,
+    $fixnum.Int64? changed,
+  }) {
+    final result = AssistantNote._();
+    if (path != null) result.path = path;
+    if (title != null) result.title = title;
+    if (changed != null) result.changed = changed;
+    return result;
+  }
+
+  AssistantNote._();
+
+  factory AssistantNote.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistantNote()..mergeFromBuffer(data, registry);
+  factory AssistantNote.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistantNote()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistantNote',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: AssistantNote.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aInt64(3, _omitFieldNames ? '' : 'changed')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistantNote clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistantNote copyWith(void Function(AssistantNote) updates) =>
+      super.copyWith((message) => updates(message as AssistantNote))
+          as AssistantNote;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AssistantNote() / AssistantNote.new instead')
+  static AssistantNote create() => AssistantNote._();
+  static $pb.GeneratedMessage $_createMessage() => AssistantNote._();
+  @$core.override
+  AssistantNote createEmptyInstance() => AssistantNote._();
+  @$core.pragma('dart2js:noInline')
+  static AssistantNote getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AssistantNote>(
+          AssistantNote.$_createMessage);
+  static AssistantNote? _defaultInstance;
+
+  /// Its path in the home, "/"-separated ("notes/1-1-ben.md").
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  /// A Markdown file's first heading or an HTML page's <title>, on one
+  /// line; empty for none, when the app shows its file name.
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  /// When it last changed, in Unix milliseconds.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get changed => $_getI64(2);
+  @$pb.TagNumber(3)
+  set changed($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChanged() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChanged() => $_clearField(3);
+}
+
 class NushiServiceApi {
   final $pb.RpcClient _client;
 
@@ -43180,6 +43400,15 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, StopScheduleRunRequest request) =>
       _client.invoke<StopScheduleRunResponse>(ctx, 'NushiService',
           'StopScheduleRun', request, StopScheduleRunResponse());
+
+  /// The documents the assistant wrote for the user in its home's notes/,
+  /// at any depth, newest change first, for Today's Notes: regular files
+  /// only, never through a link, each with a title from its first 4 KiB.
+  /// The Mac's only. API 172.
+  $async.Future<ListAssistantNotesResponse> listAssistantNotes(
+          $pb.ClientContext? ctx, ListAssistantNotesRequest request) =>
+      _client.invoke<ListAssistantNotesResponse>(ctx, 'NushiService',
+          'ListAssistantNotes', request, ListAssistantNotesResponse());
 
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.

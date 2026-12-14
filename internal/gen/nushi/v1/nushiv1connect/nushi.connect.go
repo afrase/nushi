@@ -543,6 +543,9 @@ const (
 	// NushiServiceStopScheduleRunProcedure is the fully-qualified name of the NushiService's
 	// StopScheduleRun RPC.
 	NushiServiceStopScheduleRunProcedure = "/nushi.v1.NushiService/StopScheduleRun"
+	// NushiServiceListAssistantNotesProcedure is the fully-qualified name of the NushiService's
+	// ListAssistantNotes RPC.
+	NushiServiceListAssistantNotesProcedure = "/nushi.v1.NushiService/ListAssistantNotes"
 	// NushiServiceEventsProcedure is the fully-qualified name of the NushiService's Events RPC.
 	NushiServiceEventsProcedure = "/nushi.v1.NushiService/Events"
 )
@@ -1241,6 +1244,11 @@ type NushiServiceClient interface {
 	// Stops a schedule's running run: the dream, or a prompt run's turn
 	// while it is that run's. The Mac's only. API 171.
 	StopScheduleRun(context.Context, *connect.Request[v1.StopScheduleRunRequest]) (*connect.Response[v1.StopScheduleRunResponse], error)
+	// The documents the assistant wrote for the user in its home's notes/,
+	// at any depth, newest change first, for Today's Notes: regular files
+	// only, never through a link, each with a title from its first 4 KiB.
+	// The Mac's only. API 172.
+	ListAssistantNotes(context.Context, *connect.Request[v1.ListAssistantNotesRequest]) (*connect.Response[v1.ListAssistantNotesResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error)
@@ -2367,6 +2375,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("StopScheduleRun")),
 			connect.WithClientOptions(opts...),
 		),
+		listAssistantNotes: connect.NewClient[v1.ListAssistantNotesRequest, v1.ListAssistantNotesResponse](
+			httpClient,
+			baseURL+NushiServiceListAssistantNotesProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ListAssistantNotes")),
+			connect.WithClientOptions(opts...),
+		),
 		events: connect.NewClient[v1.EventsRequest, v1.EventsResponse](
 			httpClient,
 			baseURL+NushiServiceEventsProcedure,
@@ -2563,6 +2577,7 @@ type nushiServiceClient struct {
 	saveSchedule            *connect.Client[v1.SaveScheduleRequest, v1.SaveScheduleResponse]
 	deleteSchedule          *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
 	stopScheduleRun         *connect.Client[v1.StopScheduleRunRequest, v1.StopScheduleRunResponse]
+	listAssistantNotes      *connect.Client[v1.ListAssistantNotesRequest, v1.ListAssistantNotesResponse]
 	events                  *connect.Client[v1.EventsRequest, v1.EventsResponse]
 }
 
@@ -3491,6 +3506,11 @@ func (c *nushiServiceClient) StopScheduleRun(ctx context.Context, req *connect.R
 	return c.stopScheduleRun.CallUnary(ctx, req)
 }
 
+// ListAssistantNotes calls nushi.v1.NushiService.ListAssistantNotes.
+func (c *nushiServiceClient) ListAssistantNotes(ctx context.Context, req *connect.Request[v1.ListAssistantNotesRequest]) (*connect.Response[v1.ListAssistantNotesResponse], error) {
+	return c.listAssistantNotes.CallUnary(ctx, req)
+}
+
 // Events calls nushi.v1.NushiService.Events.
 func (c *nushiServiceClient) Events(ctx context.Context, req *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error) {
 	return c.events.CallServerStream(ctx, req)
@@ -4190,6 +4210,11 @@ type NushiServiceHandler interface {
 	// Stops a schedule's running run: the dream, or a prompt run's turn
 	// while it is that run's. The Mac's only. API 171.
 	StopScheduleRun(context.Context, *connect.Request[v1.StopScheduleRunRequest]) (*connect.Response[v1.StopScheduleRunResponse], error)
+	// The documents the assistant wrote for the user in its home's notes/,
+	// at any depth, newest change first, for Today's Notes: regular files
+	// only, never through a link, each with a title from its first 4 KiB.
+	// The Mac's only. API 172.
+	ListAssistantNotes(context.Context, *connect.Request[v1.ListAssistantNotesRequest]) (*connect.Response[v1.ListAssistantNotesResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error
@@ -5312,6 +5337,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("StopScheduleRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceListAssistantNotesHandler := connect.NewUnaryHandler(
+		NushiServiceListAssistantNotesProcedure,
+		svc.ListAssistantNotes,
+		connect.WithSchema(nushiServiceMethods.ByName("ListAssistantNotes")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceEventsHandler := connect.NewServerStreamHandler(
 		NushiServiceEventsProcedure,
 		svc.Events,
@@ -5690,6 +5721,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceDeleteScheduleHandler.ServeHTTP(w, r)
 		case NushiServiceStopScheduleRunProcedure:
 			nushiServiceStopScheduleRunHandler.ServeHTTP(w, r)
+		case NushiServiceListAssistantNotesProcedure:
+			nushiServiceListAssistantNotesHandler.ServeHTTP(w, r)
 		case NushiServiceEventsProcedure:
 			nushiServiceEventsHandler.ServeHTTP(w, r)
 		default:
@@ -6439,6 +6472,10 @@ func (UnimplementedNushiServiceHandler) DeleteSchedule(context.Context, *connect
 
 func (UnimplementedNushiServiceHandler) StopScheduleRun(context.Context, *connect.Request[v1.StopScheduleRunRequest]) (*connect.Response[v1.StopScheduleRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.StopScheduleRun is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ListAssistantNotes(context.Context, *connect.Request[v1.ListAssistantNotesRequest]) (*connect.Response[v1.ListAssistantNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ListAssistantNotes is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error {

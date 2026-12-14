@@ -3661,6 +3661,27 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The documents the assistant wrote for the user in its home's notes/,
+  /// at any depth, newest change first, for Today's Notes: regular files
+  /// only, never through a link, each with a title from its first 4 KiB.
+  /// The Mac's only. API 172.
+  Future<nushiv1nushi.ListAssistantNotesResponse> listAssistantNotes(
+    nushiv1nushi.ListAssistantNotesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.listAssistantNotes,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   Stream<nushiv1nushi.EventsResponse> events(

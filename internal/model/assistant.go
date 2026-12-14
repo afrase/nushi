@@ -151,3 +151,20 @@ type ScheduledEnd struct {
 	Unqueued bool
 	Failure  string
 }
+
+// Note is a document the assistant wrote for the user in its home's
+// notes/ folder (meeting notes, a page that tracks something), as
+// Today's Notes lists it. Path is its path in the home, "/"-separated
+// ("notes/1-1-ben.md"); Title its first heading, or an HTML page's
+// <title>, "" when it has none; Changed when it last changed.
+type Note struct {
+	Path, Title string
+	Changed     time.Time
+}
+
+// Notes are the newest notes, newest change first, and Total, how many
+// files notes/ holds (up to the most a listing looks at).
+type Notes struct {
+	List  []Note
+	Total int
+}

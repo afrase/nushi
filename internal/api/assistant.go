@@ -64,6 +64,14 @@ type Dreams interface {
 	Restore(ctx context.Context, what model.RestoreWhat, run string) error
 }
 
+// AssistantNotes are the documents the assistant wrote for the user in
+// its home's notes/ (internal/features/assistant), for Today's Notes.
+type AssistantNotes interface {
+	// Notes are the newest limit of them (0: the most it answers), newest
+	// change first, and how many there are.
+	Notes(limit int) (model.Notes, error)
+}
+
 // ScheduleSheet is a schedule's sheet in the app (internal/features/
 // schedule): saving its edits, deleting it, and stopping its run.
 type ScheduleSheet interface {
@@ -268,4 +276,20 @@ func (s *server) StopScheduleRun(ctx context.Context, req *connect.Request[nushi
 		return nil, err
 	}
 	return done[nushiv1.StopScheduleRunResponse](s.ScheduleSheet.Stop(ctx, file), func(err error) error { return waitErr(ctx, err) })
+}
+
+// ListAssistantNotes lists the assistant's notes, newest change first.
+func (s *server) ListAssistantNotes(ctx context.Context, req *connect.Request[nushiv1.ListAssistantNotesRequest]) (*connect.Response[nushiv1.ListAssistantNotesResponse], error) {
+	if s.AssistantNotes == nil {
+		return nil, errNoAssistant
+	}
+	n, err := s.AssistantNotes.Notes(int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, waitErr(ctx, err)
+	}
+	out := make([]*nushiv1.AssistantNote, 0, len(n.List))
+	for _, x := range n.List {
+		out = append(out, &nushiv1.AssistantNote{Path: x.Path, Title: x.Title, Changed: unixMs(x.Changed)})
+	}
+	return connect.NewResponse(&nushiv1.ListAssistantNotesResponse{Notes: out, Total: int32(n.Total)}), nil
 }

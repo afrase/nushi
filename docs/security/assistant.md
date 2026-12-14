@@ -153,6 +153,18 @@ Beta 2 kept the home in the data folder; the first start of a later daemon moves
 - **Not covered:** nothing in the agents' own config is changed or copied over: their sessions, trust and approvals for the old folder stay keyed by it.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/move.go`, `movestep.go`, `movecopy.go`, `movesettle.go`, `internal/features/chats/rehome.go`.
 
+### The assistant's notes (`ListAssistantNotes`)
+
+Today's Notes lists the documents the assistant wrote in its home's `notes/`, with a title from each. The agent chose every name and title, and a file there could be a link put in to reach outside the home.
+
+- **Reads:** the folder listings of `notes/` and its folders, through the home's `os.Root`; a link, a fifo, a dot file or a dot folder is left out, and `notes/` itself only as a real folder.
+- **Reads:** of each note answered, the first 4 KiB of a `.md`, `.markdown`, `.html` or `.htm` file for its title, a regular file only and never through a link (`regularfile.OpenIn`).
+- **Sends:** to the Mac's app only, each note's path in the home, its title on one line (control and format characters left out, at most 120 characters) and its change time. Never a note's contents beyond the title.
+- **Limits:** at most 100 notes answered, 2,000 entries looked at, folders 8 deep below `notes/`; a folder holding more answers what was looked at.
+- **Limits:** the Mac's only (`macOnly`): a paired device is refused, and the phone has no Notes.
+- **Not covered:** a note opened from the list shows in the Files pane, which renders it as any file a chat wrote: an HTML note runs its scripts in the preview's web view ([Web views](web-views.md)).
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/notes.go`, `internal/api/assistant.go`.
+
 ### The generated AGENTS.md
 
 Nushi writes the home's `AGENTS.md`, which every agent kind loads as instructions in its working folder: Nushi's own instructions for the assistant, then what the user and the agent wrote in the home and the end of the conversation. Text that came from mail or a page and was said in the chat reaches the next session's instructions this way.
