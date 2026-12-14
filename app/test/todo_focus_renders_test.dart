@@ -118,20 +118,21 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  _renders('header_removed', (tester, f, d) async {
+  _renders('header_removed', widths: const [1700, 720], (tester, f, d) async {
     await _press(tester, _rosa, 'Do it');
     f.todoEntries.removeWhere((e) => e.text == _rosa);
     f.sendTodoChanged();
     await tester.pumpAndSettle();
   });
 
-  _renders('header_picked', fake: () => todoFake()..focusPicked = true, (
-    tester,
-    f,
-    d,
-  ) async {
-    await _press(tester, _oven, 'Open');
-  });
+  _renders(
+    'header_picked',
+    widths: const [1700, 720],
+    fake: () => todoFake()..focusPicked = true,
+    (tester, f, d) async {
+      await _press(tester, _oven, 'Open');
+    },
+  );
 
   _renders(
     'notices',
