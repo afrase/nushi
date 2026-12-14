@@ -31,6 +31,7 @@ import 'package:nushi/transcript/questions/question_card.dart';
 import 'package:nushi/transcript/scheduled_label.dart';
 import 'package:nushi/transcript/stop_label.dart';
 import 'package:nushi/transcript/thinking.dart';
+import 'package:nushi/transcript/todo_items.dart';
 import 'package:nushi/transcript/tool_calls.dart';
 import 'package:nushi/transcript/transcript_entries.dart';
 import 'package:nushi/transcript/turn_retry.dart';
@@ -93,6 +94,9 @@ class ItemView extends StatelessWidget {
       // A schedule's message, on the Mac and the phone (ADR 0168).
       case ItemKind.ITEM_KIND_USER_MESSAGE when item.scheduled.isNotEmpty:
         return ScheduledLabel(item);
+      // A focus chat's Do it: Nushi's tag, not the user's words.
+      case ItemKind.ITEM_KIND_USER_MESSAGE when item.todo.isNotEmpty:
+        return TodoDoItLabel(item);
       case ItemKind.ITEM_KIND_USER_MESSAGE:
         final phone = TouchTargets.of(context);
         if (!phone) return _bubble(context);
@@ -162,6 +166,9 @@ class ItemView extends StatelessWidget {
       // and Run now.
       case ItemKind.ITEM_KIND_NOTICE when item.status == 'missed_run':
         return MissedRunOffer(item, chat, daemon);
+      // What a focus chat did with its To do item, with Open.
+      case ItemKind.ITEM_KIND_NOTICE when isTodoNotice(item):
+        return TodoNotice(item, chat, daemon);
       case ItemKind.ITEM_KIND_NOTICE
           when item.status == 'compacted' || item.status == 'history_differs':
         return HistoryMark(item, agent: chat.agentName);

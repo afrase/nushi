@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:nushi/actions/app_actions.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/focus_head.dart';
 import 'package:nushi/chats/fork_chat.dart';
 import 'package:nushi/chats/pane_order.dart';
 import 'package:nushi/chats/side_slot.dart';
@@ -13,6 +14,7 @@ import 'package:nushi/composer/draft.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ItemKind;
 import 'package:nushi/keys/composing.dart';
 import 'package:nushi/keys/keys.dart';
 import 'package:nushi/keys/vim_chat_keys.dart';
@@ -50,6 +52,9 @@ class SideChat extends StatelessWidget {
   /// assistant's, ADR 0168), whose header then has no Keep as chat.
   final FutureOr<void> Function()? onKeep;
 
+  /// Whether it is a focus chat, on a To do item (API 173).
+  bool get focus => side.todo.isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     return StopKeys(
@@ -61,16 +66,25 @@ class SideChat extends StatelessWidget {
           builder: (context, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PaneHeader(
-                end: PaneHeader.buttonsEnd,
-                child: _Row(
+              if (focus) ...[
+                focusHeader(
                   side: side,
                   daemon: daemon,
                   onHide: onHide,
                   onClose: onClose,
-                  onKeep: onKeep,
                 ),
-              ),
+                FocusBand(side: side, daemon: daemon),
+              ] else
+                PaneHeader(
+                  end: PaneHeader.buttonsEnd,
+                  child: _Row(
+                    side: side,
+                    daemon: daemon,
+                    onHide: onHide,
+                    onClose: onClose,
+                    onKeep: onKeep,
+                  ),
+                ),
               Expanded(
                 child: Stack(
                   children: [
@@ -87,7 +101,8 @@ class SideChat extends StatelessWidget {
                     ),
                     // Not while the transcript waits for what it holds, or
                     // says why it couldn't load.
-                    if (side.items.isEmpty &&
+                    if (!focus &&
+                        side.items.isEmpty &&
                         !awaitsTranscript(side) &&
                         side.loadError.isEmpty)
                       const _Empty(),
@@ -104,7 +119,9 @@ class SideChat extends StatelessWidget {
                     Composer(
                       chat: side,
                       daemon: daemon,
-                      hint: 'Ask in the side chat',
+                      hint: focus
+                          ? 'Ask about this item'
+                          : 'Ask in the side chat',
                       commands: false,
                     ),
                   ],
@@ -196,10 +213,16 @@ Future<void> endSide(
   if (side == null) return;
   final String why; // why it couldn't be archived
   final toast = Toasts.maybeOf(context);
+  final said = side.items.any(
+    (it) => it.kind == ItemKind.ITEM_KIND_USER_MESSAGE,
+  );
   try {
     final archived = await daemon.archiveSide(chat);
     if (archived.isNotEmpty && toast != null) {
       showArchivedSide(toast, daemon, chat, archived, was: side);
+    } else if (side.todo.isNotEmpty && said) {
+      // Its agent can't keep it: the daemon closed it.
+      showToast(toast, "Closed. Its result is in the item's notes.");
     }
     return;
   } on Object catch (e) {

@@ -21,7 +21,9 @@ void showArchivedSide(
 }) {
   showToast(
     toast,
-    'Archived side chat',
+    (was ?? chat.side.value)?.todo.isNotEmpty ?? false
+        ? 'Archived the focus chat'
+        : 'Archived side chat',
     key: const ValueKey('archived-side'),
     icon: Icons.info_outline,
     action: (

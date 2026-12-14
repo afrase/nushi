@@ -3,12 +3,14 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// Whether [e] is a user message a schedule sent (ADR 0168), which shows
-/// as a [ScheduledLabel], not as the user's band or bubble.
+/// Whether [e] is a user message Nushi sent as its tag alone, which shows
+/// as a label in the column, not as the user's band or bubble: a
+/// schedule's (ADR 0168, a [ScheduledLabel]) or a focus chat's Do it
+/// (`TodoDoItLabel`).
 bool isScheduled(Object? e) =>
     e is Item &&
     e.kind == ItemKind.ITEM_KIND_USER_MESSAGE &&
-    e.scheduled.isNotEmpty;
+    (e.scheduled.isNotEmpty || e.todo.isNotEmpty);
 
 /// What a scheduled turn's label says: the schedule's name and when it
 /// was sent, "Morning prep, 08:47"; the name alone when the time isn't
