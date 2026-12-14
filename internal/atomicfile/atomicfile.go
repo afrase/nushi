@@ -10,7 +10,32 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"testing"
 )
+
+// durable says each write and rename is put on disk (fsync, F_FULLFSYNC
+// on macOS); only a test binary turns it off (NotDurableInTests).
+var durable = true
+
+// NotDurableInTests stops the fsyncs for the rest of a test binary, from
+// its TestMain before any test runs: there a crash is a hook's, never the
+// disk's, so they change nothing a test sees, and on macOS each flushes
+// the whole disk, which made a package of many small writes take minutes
+// under load. It panics outside a test binary.
+func NotDurableInTests() {
+	if !testing.Testing() {
+		panic("atomicfile: NotDurableInTests outside a test")
+	}
+	durable = false
+}
+
+// Sync puts f on disk, as Replace does its files (durable).
+func Sync(f *os.File) error {
+	if !durable {
+		return nil
+	}
+	return f.Sync()
+}
 
 // Rewrite replaces an agent's settings file at path with data (Replace):
 // an existing file keeps its mode, and a new one is the owner's alone
@@ -118,7 +143,7 @@ func write(f *os.File, r io.Reader, mode os.FileMode) error {
 		err = f.Chmod(mode)
 	}
 	if err == nil {
-		err = f.Sync()
+		err = Sync(f)
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -129,6 +154,6 @@ func write(f *os.File, r io.Reader, mode os.FileMode) error {
 // syncDir puts a rename in dir on disk, best effort: the rename is done
 // either way.
 func syncDir(dir *os.File) {
-	_ = dir.Sync()
+	_ = Sync(dir)
 	_ = dir.Close()
 }
