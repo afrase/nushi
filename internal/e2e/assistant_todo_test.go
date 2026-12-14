@@ -1,10 +1,12 @@
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -97,16 +99,28 @@ func TestAFocusChat(t *testing.T) {
 	// The kept focus chat, beside the main chat as the daemon starts again:
 	// what it writes back flows to the main chat without being opened anew.
 	until(t, "the kept focus chat", func() bool { return as.a.get(as.chat).Status.GetSideTodo() == note })
-	as.write(note, as.read(note)+"Result 2026-12-14: sent the numbers\n")
-	as.a.say(focus, "after the restart")
-	until(t, "the result's notice", func() bool {
+	told := func() bool {
 		for _, it := range as.a.get(as.chat).Items {
 			if it.GetStatus() == "todo_result" && strings.Contains(it.GetText(), "Result: sent the numbers") {
 				return true
 			}
 		}
 		return false
-	})
+	}
+	// The flow-back's memory starts as the assistant's worker takes the
+	// status that shows the focus chat, a moment after the chat shows it:
+	// a Result written before then is where it starts, not news. So each
+	// round writes a newer one (newest first), until one is told.
+	for i := 1; !told(); i++ {
+		if i > 10 {
+			t.Fatal("no notice of a result written after the restart")
+		}
+		as.write(note, strings.Replace(as.read(note), "## Results\n", fmt.Sprintf("## Results\nResult 2026-12-14: sent the numbers, round %d\n", i), 1))
+		as.a.say(focus, "after the restart")
+		for end := time.Now().Add(2 * time.Second); !told() && time.Now().Before(end); {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
 	// Open from the notice or the row brings the kept one back, not a new one.
 	back := must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Note: note})))
 	if back.GetChatId() != focus || back.GetPicked() {
