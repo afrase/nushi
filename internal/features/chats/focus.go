@@ -111,3 +111,36 @@ func archivedAt(r model.ChatRecord) time.Time {
 	}
 	return r.ArchivedAt
 }
+
+// A focus chat may be left working on its item (Do it) as the window
+// closes: once no app has followed for the side chats' grace, one with a
+// turn running stays open until that turn ends, and is closed then, kept
+// as any side chat is (sideIdle), unless an app follows again by then.
+
+// focusRuns says c is a focus chat with a turn running, marking it to be
+// closed as that turn ends.
+func (c *chat) focusRuns() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.record.Todo == "" || c.parent == nil || !c.busyLocked() {
+		return false
+	}
+	c.idleAtEnd = true
+	c.logLocked().Info("focus chat left open until its turn ends", "why", "no app follows")
+	return true
+}
+
+// idleAfterTurnLocked closes the focus chat whose turn just ended, when it
+// was left open for that turn and still no app follows.
+func (c *chat) idleAfterTurnLocked() {
+	if !c.idleAtEnd {
+		return
+	}
+	c.idleAtEnd = false
+	s, id := c.svc, c.id
+	s.later(func() {
+		if s.Followers() == 0 {
+			s.sideIdle(id)
+		}
+	})
+}

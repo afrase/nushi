@@ -416,6 +416,7 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
 	c.held = end != model.TurnDone || held
 	c.deliverLocked()
+	c.idleAfterTurnLocked()
 }
 
 // tokens is a count the agent may not report, as 0 when it doesn't.

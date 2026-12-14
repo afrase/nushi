@@ -14,7 +14,8 @@ import (
 
 // ArchiveSide ends a side chat as its × does: one with messages is kept
 // as an archived chat (see keepSide), a running turn stopped first; one
-// without is closed (CloseSide), with nothing kept. It returns the
+// without is closed (CloseSide), with nothing kept, and so is a focus
+// chat on an agent that can't reopen sessions. It returns the
 // archived chat's id, "" when nothing was kept.
 func (s *Service) ArchiveSide(ctx context.Context, id string) (string, error) {
 	s.mu.Lock()
@@ -24,9 +25,14 @@ func (s *Service) ArchiveSide(ctx context.Context, id string) (string, error) {
 		return "", fmt.Errorf("no side chat %q", id)
 	}
 	side.mu.Lock()
-	said := side.record.HasMessages
+	said, focus := side.record.HasMessages, side.record.Todo != ""
 	side.mu.Unlock()
-	if !said {
+	side.parent.mu.Lock()
+	canLoad := side.parent.canLoad
+	side.parent.mu.Unlock()
+	// A focus chat's agent that can't reopen it can't keep it: what it
+	// did is in its item's note, so it ends.
+	if !said || focus && !canLoad {
 		return "", s.CloseSide(id)
 	}
 	return s.keepSide(ctx, id, true)

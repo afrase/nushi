@@ -129,6 +129,9 @@ func (s *Service) sideIdle(id string) {
 	if side == nil || side.parent == nil {
 		return
 	}
+	if side.focusRuns() {
+		return // closed as its turn ends (idleAfterTurnLocked)
+	}
 	p := side.parent
 	p.mu.Lock()
 	kept := p.record.Side != nil && p.record.Side.SessionID == id && p.sides[id] == side

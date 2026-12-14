@@ -234,6 +234,7 @@ type chat struct {
 	tasks        map[string]taskWord   // the agent's word on its background commands' tasks, by its id (background.go)
 	edited       []string              // files the user saved in the preview since the last prompt: told with the next (editNote)
 	todoResults  []string              // To do notes a focus chat wrote a result to since the last prompt: told with the next (NoteTodoResult)
+	idleAtEnd    bool                  // a focus chat left open past the side chats' grace for its turn: closed as that ends (focusIdle)
 	done         chan struct{}         // closed when the running turn ends
 	sent         chan struct{}         // closed once the running turn's prompt is written
 	seq          int64                 // the last event's number
