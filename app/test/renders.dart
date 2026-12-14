@@ -60,14 +60,26 @@ void rendersOnly() {
 /// It draws shadows as the app does: a test paints each as a solid block
 /// (`debugDisableShadows`, which keeps goldens the same from machine to
 /// machine), and a render is looked at, so the window is painted again
-/// with real ones for the capture, then as it was.
-Future<void> render(WidgetTester tester, Finder of, String name) async {
+/// with real ones for the capture, then as it was. [crop]: only that part
+/// of it, in [of]'s own coordinates (a card and the menu it opened, which
+/// lies over the window, not in the card).
+Future<void> render(
+  WidgetTester tester,
+  Finder of,
+  String name, {
+  Rect? crop,
+}) async {
   final dir = rendersDir;
   if (dir == null) return;
   await withRealShadows(tester, () async {
-    final capture = captureImage(of.evaluate().single);
+    final element = of.evaluate().single;
+    final capture = captureImage(element);
+    final width = element.size!.width;
     await tester.runAsync(() async {
-      final image = await capture;
+      var image = await capture;
+      if (crop != null) {
+        image = await _cropped(image, crop, image.width / width);
+      }
       try {
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         Directory(dir).createSync(recursive: true);
@@ -77,6 +89,29 @@ Future<void> render(WidgetTester tester, Finder of, String name) async {
       }
     });
   });
+}
+
+/// [image]'s part [crop], in logical pixels drawn at [scale]; [image] is
+/// disposed.
+Future<ui.Image> _cropped(ui.Image image, Rect crop, double scale) async {
+  final from =
+      Rect.fromLTRB(
+        crop.left * scale,
+        crop.top * scale,
+        crop.right * scale,
+        crop.bottom * scale,
+      ).intersect(
+        Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      );
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawImageRect(image, from, Offset.zero & from.size, Paint());
+  final picture = recorder.endRecording();
+  try {
+    return await picture.toImage(from.width.round(), from.height.round());
+  } finally {
+    picture.dispose();
+    image.dispose();
+  }
 }
 
 /// Runs [body] with shadows drawn as the app draws them, then puts them

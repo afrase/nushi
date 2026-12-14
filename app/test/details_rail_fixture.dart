@@ -144,8 +144,8 @@ List<Item> get busyItems => [
 /// The app at [size] on a busy chat whose agent reported [usage] and, asked,
 /// what fills its context ([context]; null: it can't be asked); [also]
 /// answers what it's asked first (a branch, a pull request, MCP servers,
-/// which Nushi reads with [mcp]); [busy] has the agent in a turn;
-/// [commands] are the agent's slash commands.
+/// which Nushi reads with [mcp]); [busy] has the agent in a turn, [asleep]
+/// has none running; [commands] are the agent's slash commands.
 Future<(Daemon, FakeDaemon)> railApp(
   WidgetTester tester, {
   Size size = const Size(1700, 1000),
@@ -156,6 +156,7 @@ Future<(Daemon, FakeDaemon)> railApp(
   Object? Function(Object input)? also,
   bool mcp = false,
   bool busy = false,
+  bool asleep = false,
   List<String> commands = const ['compact'],
 }) async {
   forgetContext('c'); // another test's
@@ -167,7 +168,11 @@ Future<(Daemon, FakeDaemon)> railApp(
     'c',
     'claude',
     'Redesign the details rail',
-    status: ChatStatus(canAskContext: context != null, busy: busy),
+    status: ChatStatus(
+      canAskContext: context != null && !asleep,
+      busy: busy,
+      asleep: asleep,
+    ),
   );
   final fake = FakeDaemon([c])
     ..answer = (input) =>
@@ -176,7 +181,11 @@ Future<(Daemon, FakeDaemon)> railApp(
           GetChatRequest() => GetChatResponse(
             chat: c,
             items: items ?? busyItems,
-            status: ChatStatus(canAskContext: context != null, busy: busy),
+            status: ChatStatus(
+              canAskContext: context != null && !asleep,
+              busy: busy,
+              asleep: asleep,
+            ),
             commands: [for (final c in commands) Command(name: c)],
             usage:
                 usage ??
