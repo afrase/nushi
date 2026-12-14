@@ -15094,11 +15094,7 @@ type Item struct {
 	Quiet bool `protobuf:"varint,47,opt,name=quiet,proto3" json:"quiet,omitempty"`
 	// For a tool call: it is the harness's own compaction of the
 	// conversation, which the assistant's chat doesn't show. API 170.
-	Compaction bool `protobuf:"varint,48,opt,name=compaction,proto3" json:"compaction,omitempty"`
-	// For a user message in a focus chat that was only Nushi's Do it tag:
-	// the To do item's text, which a client shows as a chip; text is empty.
-	// API 173.
-	Todo          string `protobuf:"bytes,49,opt,name=todo,proto3" json:"todo,omitempty"`
+	Compaction    bool `protobuf:"varint,48,opt,name=compaction,proto3" json:"compaction,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15453,13 +15449,6 @@ func (x *Item) GetCompaction() bool {
 		return x.Compaction
 	}
 	return false
-}
-
-func (x *Item) GetTodo() string {
-	if x != nil {
-		return x.Todo
-	}
-	return ""
 }
 
 // Where an agent's tool call says it works once it completes: a worktree
@@ -33160,13 +33149,10 @@ type OpenTodoFocusRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The item as listed (ChangeTodo's three), or note alone: a notice's
 	// Open, for an item that may be gone.
-	Version string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
-	Index   int32  `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
-	Line    string `protobuf:"bytes,3,opt,name=line,proto3" json:"line,omitempty"`
-	Note    string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
-	// Starts the focus chat on the item (Do it); not when it was open
-	// already, or the item is done or gone.
-	Do            bool `protobuf:"varint,5,opt,name=do,proto3" json:"do,omitempty"`
+	Version       string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Index         int32  `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
+	Line          string `protobuf:"bytes,3,opt,name=line,proto3" json:"line,omitempty"`
+	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -33227,13 +33213,6 @@ func (x *OpenTodoFocusRequest) GetNote() string {
 		return x.Note
 	}
 	return ""
-}
-
-func (x *OpenTodoFocusRequest) GetDo() bool {
-	if x != nil {
-		return x.Do
-	}
-	return false
 }
 
 type OpenTodoFocusResponse struct {
@@ -34407,7 +34386,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
 	"\x05group\x18\x04 \x01(\tR\x05group\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\xf6\v\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\"\xee\v\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x12.nushi.v1.ItemKindR\x04kind\x12\x12\n" +
@@ -34462,8 +34441,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x05quiet\x18/ \x01(\bR\x05quiet\x12\x1e\n" +
 	"\n" +
 	"compaction\x180 \x01(\bR\n" +
-	"compaction\x12\x12\n" +
-	"\x04todo\x181 \x01(\tR\x04todoJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fR\afork_atR\fpassed_on_by\"\x1d\n" +
+	"compactionJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"\x1d\n" +
 	"\aWorksIn\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"\xe1\x04\n" +
 	"\bWorkflow\x12\x15\n" +
@@ -35721,13 +35699,12 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x04list\x18\x01 \x01(\v2\x1a.nushi.v1.ListTodoResponseR\x04list\x12\x12\n" +
 	"\x04undo\x18\x02 \x01(\tR\x04undo\x12\x18\n" +
 	"\achanged\x18\x03 \x01(\bR\achanged\x12\x18\n" +
-	"\arefused\x18\x04 \x01(\tR\arefused\"~\n" +
+	"\arefused\x18\x04 \x01(\tR\arefused\"x\n" +
 	"\x14OpenTodoFocusRequest\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x05R\x05index\x12\x12\n" +
 	"\x04line\x18\x03 \x01(\tR\x04line\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\x12\x0e\n" +
-	"\x02do\x18\x05 \x01(\bR\x02do\"\x92\x01\n" +
+	"\x04note\x18\x04 \x01(\tR\x04noteJ\x04\b\x05\x10\x06R\x02do\"\x92\x01\n" +
 	"\x15OpenTodoFocusResponse\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x16\n" +
 	"\x06picked\x18\x02 \x01(\bR\x06picked\x12\x18\n" +

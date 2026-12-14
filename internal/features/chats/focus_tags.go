@@ -1,13 +1,8 @@
 package chats
 
 import (
-	"context"
 	"errors"
-	"regexp"
 	"slices"
-	"time"
-
-	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -15,9 +10,6 @@ import (
 // What a focus chat and the assistant's main chat hear of a To do item
 // are bare tags (ADR 0084's amendment), never words of Nushi's:
 //
-//   - Do it sends <nushi-todo-do note="todo/..."/> alone as the focus
-//     chat's message, its user item marked with the item's text (Todo)
-//     for the app's chip (PromptTodo).
 //   - The user's first message in a focus chat goes after
 //     <nushi-todo note="todo/..."/> (focusNotesLocked), worked out from
 //     its items, so it holds after a restart too.
@@ -29,21 +21,16 @@ import (
 // The notice the main chat shows of it (AddTodoNotice) is the app's
 // alone: kept in the chat's copy, never sent to the agent.
 
-// todoNote, todoDoNote and todoResultNote are the tags for an item's note.
+// todoNote and todoResultNote are the tags for an item's note.
 func todoNote(note string) string       { return note1("todo", note) }
-func todoDoNote(note string) string     { return note1("todo-do", note) }
 func todoResultNote(note string) string { return note1("todo-result", note) }
 
 // note1 is note's tag of name for an item's note.
 func note1(name, n string) string { return note(name, "note", n) }
 
-// todoDoTag matches a Do it tag at the start of a replayed message.
-var todoDoTag = regexp.MustCompile(`^<nushi-todo-do note="[^"]*"/>`)
-
 // focusNotesLocked is a focus chat's note for the prompt starting now:
-// its item's tag before the user's first message, unless that message is
-// a Do it, whose tag says the same; nil for every other prompt and for a
-// plain side chat.
+// its item's tag before the user's first message; nil for every other
+// prompt and for a plain side chat.
 func (c *chat) focusNotesLocked() *notes {
 	if c.record.Todo == "" {
 		return nil
@@ -54,47 +41,10 @@ func (c *chat) focusNotesLocked() *notes {
 			users = append(users, it)
 		}
 	}
-	if len(users) != 1 || users[0].Todo != "" {
+	if len(users) != 1 {
 		return nil
 	}
 	return &notes{focus: c.record.Todo}
-}
-
-// errNotFocus refuses a Do it in a chat that isn't that item's focus
-// chat.
-var errNotFocus = errors.New("that isn't the item's focus chat")
-
-// PromptTodo starts the focus chat sideID on its item: Do it's tag for
-// note alone as the message, its user item showing text, the item's.
-// Refused while a turn runs, as a second Do it would start a second run.
-func (s *Service) PromptTodo(_ context.Context, sideID, note, text string) error {
-	if s.resting.Load() {
-		return ErrRestarting
-	}
-	c, err := s.find(sideID)
-	if err != nil {
-		return err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	switch err := s.refusesLocked(c); {
-	case err != nil:
-		return err
-	case c.parent == nil || c.record.Todo != note:
-		return errNotFocus
-	case c.busyLocked() || c.sessionOpLocked():
-		return errors.New("the focus chat is working")
-	case c.agent == nil:
-		return errors.New("the agent isn't running")
-	}
-	it := userItem(model.Message{})
-	it.Todo = text
-	c.addLocked(it)
-	c.saveLocked(func(r *model.ChatRecord) {
-		r.HasMessages, r.Updated = true, time.Now()
-	})
-	c.startLocked([]acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: todoDoNote(note)}}})
-	return nil
 }
 
 // NoteTodoResult tells the assistant's main chat chatID, before its next

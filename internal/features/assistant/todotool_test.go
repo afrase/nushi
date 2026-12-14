@@ -262,39 +262,6 @@ func TestTodoAddRefusedWhileTheHomeIsHeld(t *testing.T) {
 	}
 }
 
-// Do it on an item a chat added, a scratch chat's with no project among
-// them, opens its focus chat and sends nothing: its text is the chat's.
-// A from key edited away still leaves the note's mark. One the main chat
-// added ("chat <day>") is started on.
-func TestTodoAddItemsDoItSendsNothing(t *testing.T) {
-	r, set := toolRig(t)
-	r.writeList(t, "# To do\n")
-	for _, chat := range []string{"chat-s1", "chat-p1"} {
-		_, err := add(t, set, chat, `{"text":"Water the seedlings for `+chat+`"}`)
-		testcheck.NoErr(t, err)
-	}
-	for i := range 2 {
-		r.chats.side, r.chats.sideTodo = "", ""
-		r.openFocus(t, i, true)
-	}
-	edited := strings.ReplaceAll(r.readList(t), `from: chat "Quick question" 2026-12-14; `, "")
-	if edited == r.readList(t) {
-		t.Fatalf("no from key to edit away:\n%s", edited)
-	}
-	r.writeList(t, edited)
-	r.chats.side, r.chats.sideTodo = "", ""
-	r.openFocus(t, 0, true)
-	if len(r.chats.prompted) != 0 {
-		t.Errorf("prompted %q", r.chats.prompted)
-	}
-	r.writeList(t, "# To do\n- [ ] Rake the leaves (from: chat 2026-12-14)\n")
-	r.chats.side, r.chats.sideTodo = "", ""
-	r.openFocus(t, 0, true)
-	if len(r.chats.prompted) != 1 {
-		t.Errorf("the main chat's item: prompted %q", r.chats.prompted)
-	}
-}
-
 // A title the agent set holding Nushi's chat mark forges nothing: its
 // brackets are left out, and only the mark at the From line's end
 // counts.

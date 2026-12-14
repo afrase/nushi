@@ -54,9 +54,9 @@ func TestTheTodoList(t *testing.T) {
 	as.a.waitFor("the hand edit's todo_changed", func(e *nushiv1.EventsResponse) bool { return e.GetTodoChanged() })
 }
 
-// A focus chat through the daemon (the fake agent): Do it opens a fresh
-// session beside the assistant's chat, sends the item's tag alone, and
-// the chat survives a roll of the main chat and a daemon restart, still
+// A focus chat through the daemon (the fake agent): Open gives a fresh
+// session beside the assistant's chat and sends nothing; the user's first
+// message there goes after the item's tag, and the chat survives a roll of the main chat and a daemon restart, still
 // answering; a Result it writes after the restart comes back to the main
 // chat as a notice.
 func TestAFocusChat(t *testing.T) {
@@ -71,7 +71,7 @@ func TestAFocusChat(t *testing.T) {
 	for range 3 {
 		e := l.GetEntries()[0]
 		f = must(as.a.c.OpenTodoFocus(ctx, connect.NewRequest(&nushiv1.OpenTodoFocusRequest{Version: l.GetVersion(), Index: e.GetIndex(),
-			Line: e.GetLine(), Do: true})))
+			Line: e.GetLine()})))
 		if !f.GetChanged() {
 			break
 		}
@@ -81,13 +81,14 @@ func TestAFocusChat(t *testing.T) {
 	if focus == "" || f.GetChanged() {
 		t.Fatalf("opened %v", f)
 	}
-	until(t, "the Do it turn", func() bool {
-		got := as.a.get(focus)
-		return !got.Status.Busy && len(got.Items) > 0 && got.Items[0].GetTodo() == "Send Rosa the sourdough order numbers"
-	})
-	note := as.a.get(focus).Chat.GetTodo()
-	if !strings.HasPrefix(note, "todo/") || as.sentTo(as.a.get(focus).Chat.SessionId, `<nushi-todo-do note="`+note+`"/>`) != 1 {
-		t.Fatalf("focus chat on %q", note)
+	opened := as.a.get(focus)
+	note := opened.Chat.GetTodo()
+	if !strings.HasPrefix(note, "todo/") || len(opened.Items) != 0 || len(as.d.history.Prompts(opened.Chat.SessionId)) != 0 {
+		t.Fatalf("focus chat on %q, items %v", note, opened.Items)
+	}
+	as.a.say(focus, "what is left to send?")
+	if as.sentTo(as.a.get(focus).Chat.SessionId, `<nushi-todo note="`+note+`"/>`) != 1 {
+		t.Fatal("the first message went without its item's tag")
 	}
 	if st := as.a.get(as.chat).Status; st.GetSideChat() != focus || st.GetSideTodo() != note {
 		t.Errorf("main status %v", st)

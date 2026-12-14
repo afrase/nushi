@@ -19186,7 +19186,6 @@ class Item extends $pb.GeneratedMessage {
     $core.String? scheduled,
     $core.bool? quiet,
     $core.bool? compaction,
-    $core.String? todo,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19235,7 +19234,6 @@ class Item extends $pb.GeneratedMessage {
     if (scheduled != null) result.scheduled = scheduled;
     if (quiet != null) result.quiet = quiet;
     if (compaction != null) result.compaction = compaction;
-    if (todo != null) result.todo = todo;
     return result;
   }
 
@@ -19309,7 +19307,6 @@ class Item extends $pb.GeneratedMessage {
     ..aOS(46, _omitFieldNames ? '' : 'scheduled')
     ..aOB(47, _omitFieldNames ? '' : 'quiet')
     ..aOB(48, _omitFieldNames ? '' : 'compaction')
-    ..aOS(49, _omitFieldNames ? '' : 'todo')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19799,18 +19796,6 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasCompaction() => $_has(45);
   @$pb.TagNumber(48)
   void clearCompaction() => $_clearField(48);
-
-  /// For a user message in a focus chat that was only Nushi's Do it tag:
-  /// the To do item's text, which a client shows as a chip; text is empty.
-  /// API 173.
-  @$pb.TagNumber(49)
-  $core.String get todo => $_getSZ(46);
-  @$pb.TagNumber(49)
-  set todo($core.String value) => $_setString(46, value);
-  @$pb.TagNumber(49)
-  $core.bool hasTodo() => $_has(46);
-  @$pb.TagNumber(49)
-  void clearTodo() => $_clearField(49);
 }
 
 /// Where an agent's tool call says it works once it completes: a worktree
@@ -43223,14 +43208,12 @@ class OpenTodoFocusRequest extends $pb.GeneratedMessage {
     $core.int? index,
     $core.String? line,
     $core.String? note,
-    $core.bool? do_5,
   }) {
     final result = OpenTodoFocusRequest._();
     if (version != null) result.version = version;
     if (index != null) result.index = index;
     if (line != null) result.line = line;
     if (note != null) result.note = note;
-    if (do_5 != null) result.do_5 = do_5;
     return result;
   }
 
@@ -43251,7 +43234,6 @@ class OpenTodoFocusRequest extends $pb.GeneratedMessage {
     ..aI(2, _omitFieldNames ? '' : 'index')
     ..aOS(3, _omitFieldNames ? '' : 'line')
     ..aOS(4, _omitFieldNames ? '' : 'note')
-    ..aOB(5, _omitFieldNames ? '' : 'do')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -43314,17 +43296,6 @@ class OpenTodoFocusRequest extends $pb.GeneratedMessage {
   $core.bool hasNote() => $_has(3);
   @$pb.TagNumber(4)
   void clearNote() => $_clearField(4);
-
-  /// Starts the focus chat on the item (Do it); not when it was open
-  /// already, or the item is done or gone.
-  @$pb.TagNumber(5)
-  $core.bool get do_5 => $_getBF(4);
-  @$pb.TagNumber(5)
-  set do_5($core.bool value) => $_setBool(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasDo_5() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearDo_5() => $_clearField(5);
 }
 
 class OpenTodoFocusResponse extends $pb.GeneratedMessage {

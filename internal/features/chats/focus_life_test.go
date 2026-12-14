@@ -19,7 +19,7 @@ func TestAWorkingFocusChatOutlivesTheGrace(t *testing.T) {
 	id, err := svc.OpenFocus(ctx, c.id, sendRosa, sendRosaText)
 	testcheck.NoErr(t, err)
 	agent.updates, agent.gate = []acp.SessionUpdate{chunk("f1", "working")}, make(chan struct{})
-	testcheck.NoErr(t, svc.PromptTodo(ctx, id, sendRosa, sendRosaText))
+	testcheck.NoErr(t, svc.Prompt(ctx, id, model.Message{Text: "send her the numbers"}, SendIdle))
 	svc.closeSides()
 	if svc.opened(id) == nil {
 		t.Fatal("closed mid-turn")
@@ -44,7 +44,7 @@ func TestAFocusChatStaysOpenWhenAnAppComesBack(t *testing.T) {
 	id, err := svc.OpenFocus(ctx, c.id, sendRosa, sendRosaText)
 	testcheck.NoErr(t, err)
 	agent.updates, agent.gate = []acp.SessionUpdate{chunk("f1", "working")}, make(chan struct{})
-	testcheck.NoErr(t, svc.PromptTodo(ctx, id, sendRosa, sendRosaText))
+	testcheck.NoErr(t, svc.Prompt(ctx, id, model.Message{Text: "send her the numbers"}, SendIdle))
 	svc.closeSides()
 	svc.Following(1)
 	t.Cleanup(func() { svc.Following(-1) })

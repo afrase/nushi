@@ -195,10 +195,6 @@ type Item struct {
 	// Scheduled is, for a user message a schedule sent (ADR 0168), the
 	// schedule's name; "" for any other.
 	Scheduled string `json:",omitempty"`
-	// For a user message that was only Nushi's Do it tag in a focus chat
-	// (<nushi-todo-do note="..."/>), the field below is the item's text,
-	// which the app shows as a chip; "" for any other.
-	Todo string `json:",omitempty"`
 	// Quiet says the item is part of a scheduled turn that answered only
 	// <nushi-quiet/>: the app shows none of it, and find skips it.
 	Quiet bool `json:",omitempty"`

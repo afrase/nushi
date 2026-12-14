@@ -179,16 +179,16 @@ The To do page lists the home's `TODO.md`, which the agent, the user's editor an
 - **Not covered:** the agent may write the file at the same moment as Nushi's rename: the read again narrows that window, it doesn't close it. The home's history commits at its usual moments, not per change.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/todo.go`, `todowrite.go`, `todoedit.go`, `todonote.go`, `internal/api/assistant_todo.go`.
 
-### Focus chats and Do it (`OpenTodoFocus`)
+### Focus chats (`OpenTodoFocus`)
 
-Do it and Open on a To do item give the item its own chat beside the assistant's main chat: a fresh agent session in the home, which may act on the item (send mail, change files) as the main chat may. What it writes back reaches the main chat.
+Open on a To do item gives the item its own chat beside the assistant's main chat: a fresh agent session in the home, which may act on the item (send mail, change files) as the main chat may, once the user writes to it. What it writes back reaches the main chat.
 
-- **Runs:** a new session of the assistant chat's agent in the home, in the main chat's mode and picks (bypass when the user runs the assistant so), with the main chat's MCP servers. Do it sends it Nushi's bare tag alone (`<nushi-todo-do note="todo/..."/>`), never words; the user's first message in it goes after `<nushi-todo note="todo/..."/>`. A second Do it while it runs sends nothing.
+- **Runs:** a new session of the assistant chat's agent in the home, in the main chat's mode and picks (bypass when the user runs the assistant so), with the main chat's MCP servers. Opening it sends nothing; the user's first message in it goes after Nushi's bare tag `<nushi-todo note="todo/..."/>`, never words. An older app's start flag on the call (field 5, reserved since API 175) is read past: the chat opens and nothing is sent.
 - **Reads:** the item's line in `TODO.md` and its note file through the home's root, as the To do page does; the agent reads the note itself, and a note may hold another chat's text, quoted in a fence under Nushi's own line.
 - **Writes:** the item's note file and `note:` on its line when it has none, in one guarded write (the To do list's entry); a line `## HH:MM To do` with what came back appended to today's `chat/` file.
 - **Sends:** what came back (the item ticked, waiting set, a new step, a new `Result` line, or the item gone) to the main chat as a notice the app shows, never sent to its agent, and as one bare tag (`<nushi-todo-result note="..."/>`) before its next prompt, so its agent reads the note itself. Kept in memory only: a result written while no daemon ran is not told.
 - **Limits:** the Mac's only (`macOnly`); the phone has no focus chats. One side chat at a time beside the assistant's chat; the app asks before closing one for another. A focus chat working when the window closes runs to its turn's end, then closes as any side chat does. Its note is one file in `todo/`, no dot file, never through a link.
-- **Limits:** Do it on an item another chat added (its `from:` is `chat "<title>"`, or its note carries Nushi's chat mark), a scratch chat's with no project among them, sends nothing: the daemon opens its focus chat as Open does, and the app's tooltip says why. A project item's Do it never sends anything into the assistant: it only fills a new project chat's box, unsent.
+- **Limits:** a project item's "New chat in <project>" (its row's menu) never sends anything into the assistant: it only fills a new project chat's box, unsent.
 - **Not covered:** a model may follow text quoted from another chat in the note, or the item's own words, once the person writes to the focus chat.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/focus.go`, `flowback.go`, `internal/features/chats/focus.go`, `focus_tags.go`, `internal/api/assistant_focus.go`.
 

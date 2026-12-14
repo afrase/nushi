@@ -3128,10 +3128,10 @@ message Item {
   // For a tool call: it is the harness's own compaction of the
   // conversation, which the assistant's chat doesn't show. API 170.
   bool compaction = 48;
-  // For a user message in a focus chat that was only Nushi's Do it tag:
-  // the To do item's text, which a client shows as a chip; text is empty.
-  // API 173.
-  string todo = 49;
+  // A focus chat's Do it item text, until Do it went (API 175): never
+  // set.
+  reserved 49;
+  reserved "todo";
 }
 
 // Where an agent's tool call says it works once it completes: a worktree
@@ -5615,9 +5615,10 @@ message OpenTodoFocusRequest {
   int32 index = 2;
   string line = 3;
   string note = 4;
-  // Starts the focus chat on the item (Do it); not when it was open
-  // already, or the item is done or gone.
-  bool do = 5;
+  // Do it's start, until it went (API 175): never read, so an older
+  // app's flag only opens the chat.
+  reserved 5;
+  reserved "do";
 }
 
 message OpenTodoFocusResponse {

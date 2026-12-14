@@ -289,9 +289,6 @@ func (c *chat) unnotedLocked(it *model.Item) bool {
 	if name := scheduledName(it.Text); name != "" { // a schedule's run, told by its note alone
 		it.Scheduled = name
 	}
-	if c.record.Todo != "" && todoDoTag.MatchString(it.Text) { // a focus chat's Do it, its tag alone
-		it.Todo = strings.TrimPrefix(c.record.Title, focusTitle(""))
-	}
 	text, ok := unnoted(it.Text)
 	it.Text = text
 	return ok

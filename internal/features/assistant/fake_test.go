@@ -49,10 +49,9 @@ type fakeChats struct {
 	archived       map[string]string
 	restoreErr     error
 	focusN         int
-	// prompted are PromptTodo's calls ("<id> <note> <text>"), told
-	// NoteTodoResult's notes, todoNotices AddTodoNotice's
+	// told are NoteTodoResult's notes, todoNotices AddTodoNotice's
 	// ("<status>|<text>|<note>").
-	prompted, told, todoNotices []string
+	told, todoNotices []string
 	// records are other chats' records, by id, for Session.
 	records map[string]model.ChatRecord
 }
@@ -364,13 +363,6 @@ func (f *fakeChats) ArchivedFocus(string) map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return maps.Clone(f.archived)
-}
-
-func (f *fakeChats) PromptTodo(_ context.Context, sideID, note, text string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.prompted = append(f.prompted, sideID+" "+note+" "+text)
-	return nil
 }
 
 func (f *fakeChats) NoteTodoResult(_, note string) error {

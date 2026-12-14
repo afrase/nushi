@@ -4,8 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	acp "github.com/afrase/acp-go/unstable"
-
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 )
@@ -21,43 +19,6 @@ func (f *fakeAgent) promptTexts() []string {
 		}
 	}
 	return out
-}
-
-// Do it sends the item's tag alone, its user item showing the item's
-// text, not words; a second one while the turn runs is refused.
-func TestDoItSendsTheTagAlone(t *testing.T) {
-	svc, agent, c := newFocusAssistant(t, nil)
-	ctx := t.Context()
-	id, err := svc.OpenFocus(ctx, c.id, sendRosa, sendRosaText)
-	testcheck.NoErr(t, err)
-	side := svc.opened(id)
-	agent.updates, agent.gate = []acp.SessionUpdate{chunk("f1", "starting")}, make(chan struct{})
-	testcheck.NoErr(t, svc.PromptTodo(ctx, id, sendRosa, sendRosaText))
-	if err := svc.PromptTodo(ctx, id, sendRosa, sendRosaText); err == nil {
-		t.Error("a second Do it while the first runs went")
-	}
-	agent.release()
-	idle(t, side)
-	agent.mu.Lock()
-	agent.gate = nil // the next turn runs through
-	agent.mu.Unlock()
-	if got := agent.promptTexts(); !slices.Equal(got, []string{`<nushi-todo-do note="` + sendRosa + `"/>`}) {
-		t.Errorf("prompt %q", got)
-	}
-	side.mu.Lock()
-	first := side.items[0]
-	side.mu.Unlock()
-	if first.Kind != model.UserMessage || first.Text != "" || first.Todo != sendRosaText {
-		t.Errorf("Do it's item %+v", first)
-	}
-	// The next message is the user's own, with no tag before it.
-	turn(t, svc, side, "use the second sheet")
-	if got := agent.promptTexts(); !slices.Equal(got, []string{"use the second sheet"}) {
-		t.Errorf("after Do it, prompt %q", got)
-	}
-	if err := svc.PromptTodo(ctx, c.id, sendRosa, sendRosaText); err == nil {
-		t.Error("Do it in the main chat went")
-	}
 }
 
 // The user's first message in a focus chat goes after the item's tag;
@@ -97,16 +58,6 @@ func TestTheFirstMessagesTagOutlivesARestart(t *testing.T) {
 	turn(t, again, again.opened(id), "what's left?")
 	if got := agent.promptTexts(); len(got) != 2 || got[0] != `<nushi-todo note="`+sendRosa+`"/>` {
 		t.Errorf("first prompt after a restart %q", got)
-	}
-}
-
-// A replayed Do it is read back as one: its item's text from the focus
-// chat's title, no text of its own.
-func TestAReplayedDoItIsReadBack(t *testing.T) {
-	c := &chat{record: model.ChatRecord{Todo: sendRosa, Title: "To do: " + sendRosaText}}
-	it := model.Item{Kind: model.UserMessage, Text: `<nushi-todo-do note="` + sendRosa + `"/>`}
-	if !c.unnotedLocked(&it) || it.Text != "" || it.Todo != sendRosaText {
-		t.Errorf("read back %+v", it)
 	}
 }
 

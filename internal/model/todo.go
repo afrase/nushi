@@ -102,13 +102,12 @@ type TodoOutcome struct {
 
 // TodoFocusAsk asks for an item's focus chat: the item named as a change
 // names it (Version, Index, Line), or by its Note alone (a notice's
-// Open); Do starts it on the item.
+// Open).
 type TodoFocusAsk struct {
 	Version string
 	Index   int
 	Line    string
 	Note    string
-	Do      bool
 }
 
 // TodoFocus is the focus chat an ask opened or showed.

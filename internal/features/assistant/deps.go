@@ -52,8 +52,6 @@ type Chats interface { //nolint:interfacebloat // what the assistant asks of the
 	RestoreSide(ctx context.Context, id string) (string, error)
 	// ArchivedFocus is the chat's newest archived focus chat by note.
 	ArchivedFocus(chatID string) map[string]string
-	// PromptTodo starts the focus chat sideID on its item (Do it).
-	PromptTodo(ctx context.Context, sideID, note, text string) error
 	// NoteTodoResult tells the chat's agent, before its next prompt, that
 	// a focus chat wrote a result to note.
 	NoteTodoResult(chatID, note string) error

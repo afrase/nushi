@@ -13,7 +13,7 @@ import (
 // assistant): a side chat of the assistant's chat on that item.
 type AssistantFocus interface {
 	// OpenTodoFocus gives the item its focus chat, open, brought back or
-	// fresh; with Do, starts it on the item.
+	// fresh; nothing is sent to it.
 	OpenTodoFocus(ctx context.Context, ask model.TodoFocusAsk) (model.TodoFocus, error)
 }
 
@@ -24,7 +24,7 @@ func (s *server) OpenTodoFocus(ctx context.Context, req *connect.Request[nushiv1
 	}
 	m := req.Msg
 	f, err := s.AssistantFocus.OpenTodoFocus(ctx, model.TodoFocusAsk{Version: m.GetVersion(), Index: int(m.GetIndex()), Line: m.GetLine(),
-		Note: m.GetNote(), Do: m.GetDo()})
+		Note: m.GetNote()})
 	if err != nil {
 		return nil, waitErr(ctx, err)
 	}
