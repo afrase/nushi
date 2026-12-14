@@ -336,7 +336,7 @@ func TestTodoOffAndHeld(t *testing.T) {
 func TestTodoChangedEvents(t *testing.T) {
 	r := newRig(t)
 	r.on(t, "")
-	r.writeList(t, "# To do\n- [ ] Call Ivy\n")
+	r.writeList(t, "# To do\n- [ ] Call Ivy (today: 2026-12-14)\n")
 	r.s.Check(t.Context()) // the first look only keeps what it sees
 	r.s.Check(t.Context())
 	if n := r.todoEvents(); n != 0 {
@@ -347,7 +347,7 @@ func TestTodoChangedEvents(t *testing.T) {
 	if n := r.todoEvents(); n != 1 {
 		t.Errorf("%d events after a write", n)
 	}
-	r.writeList(t, "# To do\n- [ ] Call Ivy (waiting: Theo)\n- [ ] Rake\n")
+	r.writeList(t, "# To do\n- [ ] Call Ivy (today: 2026-12-14; waiting: Theo)\n- [ ] Rake\n")
 	r.s.Check(t.Context())
 	r.s.Check(t.Context())
 	if n := r.todoEvents(); n != 2 {
@@ -360,5 +360,15 @@ func TestTodoChangedEvents(t *testing.T) {
 	r.s.Check(t.Context())
 	if n := r.todoEvents(); n != 3 {
 		t.Errorf("%d events after 04:00", n)
+	}
+	if got := r.readList(t); got != "# To do\n- [ ] Call Ivy (waiting: Theo)\n- [ ] Rake (today: 2026-12-15)\n" {
+		t.Errorf("the new day's pick: %q", got)
+	}
+	r.writeList(t, "# To do\n- [ ] Call Ivy (waiting: Theo)\n")
+	r.s.Check(t.Context())
+	r.clock.add(24 * time.Hour) // a day with nothing to pick tells of the turn
+	r.s.Check(t.Context())
+	if n := r.todoEvents(); n != 5 {
+		t.Errorf("%d events after a turn with nothing to pick", n)
 	}
 }

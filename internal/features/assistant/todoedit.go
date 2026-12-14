@@ -26,13 +26,14 @@ var (
 
 // A change's refusals, in words the app shows.
 const (
-	todayFull    = "Today holds three. Take one off first."
-	notADay      = "That is not a date."
-	notLater     = "Snooze it to a day after today."
-	isDone       = "It's done already."
-	isOpen       = "It's open already."
-	inSomeday    = "It's in Someday already."
-	notInSomeday = "It's not in Someday."
+	todayFull     = "Today holds three. Take one off first."
+	nothingToPick = "Nothing else to pick."
+	notADay       = "That is not a date."
+	notLater      = "Snooze it to a day after today."
+	isDone        = "It's done already."
+	isOpen        = "It's open already."
+	inSomeday     = "It's in Someday already."
+	notInSomeday  = "It's not in Someday."
 )
 
 // todoOp changes item it of a list read on day by value: its line's
@@ -71,6 +72,8 @@ func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoO
 	switch c.Op {
 	case "undo":
 		w, err = s.undoTodo(c.Value)
+	case "pick":
+		w, err = s.pickTodo(c.Value)
 	case "not_now":
 	default:
 		op, ok := todoOps[c.Op]

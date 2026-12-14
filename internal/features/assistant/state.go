@@ -62,6 +62,9 @@ type state struct {
 	// TodoAsked is the list's day the stale question was last answered or
 	// put off: no other is asked that day.
 	TodoAsked string `json:"todoAsked,omitempty"`
+	// TodoPicked is the list's day Nushi's rule last ran on: it picks
+	// Today's three at most once a day.
+	TodoPicked string `json:"todoPicked,omitempty"`
 }
 
 // clone is st with its own copies of Dreamed, DreamTurn, Picks and

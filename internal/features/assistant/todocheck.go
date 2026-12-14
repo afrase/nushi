@@ -18,15 +18,19 @@ func init() { //nolint:gochecknoinits // adds the list's check to the home's che
 	onCheck = append(onCheck, func(ctx context.Context, s *Service) { s.checkTodo(ctx) })
 }
 
-// checkTodo publishes TodoChanged once when TODO.md changed since it was
-// last seen, or the day turned. It runs at each tick and each turn's end
-// of the assistant's chat, while it is on.
+// checkTodo picks the day's three when the day has none, then publishes
+// TodoChanged once when TODO.md changed since it was last seen, or the
+// day turned. It runs at each tick and each turn's end of the
+// assistant's chat, while it is on.
 func (s *Service) checkTodo(_ context.Context) {
 	day := s.todoDay()
 	s.todo.mu.Lock()
 	turned := s.todo.day != "" && s.todo.day != day
 	s.todo.day = day
 	s.todo.mu.Unlock()
+	if s.pickToday() {
+		return // the pick told of itself, and so of the day
+	}
 	if s.todoMoved() || turned {
 		s.publish(model.Event{TodoChanged: true})
 	}
