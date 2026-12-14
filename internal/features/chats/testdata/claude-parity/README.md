@@ -80,7 +80,8 @@ Every scenario is recorded (2026-11-25, Claude Code 2.1.331 through the Go agent
 | `worktree-reopen-gone` | a worktree made before the session, entered by `path`; the session closed, the worktree removed and pruned by `git`, then loaded from the run's folder | the load after the worktree is gone |
 | `sendmessage` | a message to a finished background subagent, which runs again | |
 | `compaction` | `/compact`, then a prompt | |
-| `context` | a throwaway fork, a command (`/context`) run in it, deleted after, as Nushi's commit message forks one | |
+| `context` | a throwaway fork, a command (`/context`) run in it, deleted after, as Nushi's commit message forks one (2026-12-14, Claude Code 2.1.346) | |
+| `slash-commands` | a prompt, then `/autocompact`, `/cost`, `/context` and `/release-notes` (refused); `session/close`, `session/load` (2026-12-14, Claude Code 2.1.346) | a command's output before claude's echo of it, and again in the result (`docs/facts/claude.md`); each shown once (`TestClaudeSlashCommandShowsOnce`) |
 | `context-usage` | `_session/contextUsage` full, summary and without a detail: idle, mid-command, in a second session, before and after a `CLAUDE.md`, an agent and an MCP server | `get_context_usage`'s answer (`docs/facts/claude.md`) |
 | `safeguards` | a refusal: the notice, then claude's retry | |
 | `refusal` | a refusal of the retry too: the turn ends `refusal` | |

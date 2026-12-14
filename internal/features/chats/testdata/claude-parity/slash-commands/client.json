@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {"initialize": {}},
+    {"new": "s1"},
+    {"prompt": "hello", "session": "s1"},
+    {"prompt": "/autocompact", "session": "s1"},
+    {"prompt": "/cost", "session": "s1"},
+    {"prompt": "/context", "session": "s1"},
+    {"prompt": "/release-notes", "session": "s1"},
+    {"close": "s1"},
+    {"load": "s1"}
+  ]
+}
