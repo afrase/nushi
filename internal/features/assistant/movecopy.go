@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/afrase/nushi/internal/atomicfile"
 )
 
 // errMismatch is a copy that differs from the home it was made from.
@@ -86,7 +88,7 @@ func copyFile(from, to string, fi fs.FileInfo) error {
 		err = out.Chmod(fi.Mode().Perm())
 	}
 	if err == nil {
-		err = out.Sync()
+		err = atomicfile.Sync(out)
 	}
 	if cerr := out.Close(); err == nil {
 		err = cerr

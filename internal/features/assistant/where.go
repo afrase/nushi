@@ -9,6 +9,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/afrase/nushi/internal/atomicfile"
 )
 
 // Where the home lives (ADR 0168's amendment of 2026-12-14): in the
@@ -193,7 +195,7 @@ func linksTo(path, dir string) bool {
 // be synced on Windows).
 func syncDir(dir string) {
 	if f, err := os.Open(dir); err == nil { //nolint:gosec // a folder of the home's move
-		_ = f.Sync()
+		_ = atomicfile.Sync(f)
 		_ = f.Close()
 	}
 }
