@@ -227,17 +227,21 @@ func TestFlowBackAfterAPageChange(t *testing.T) {
 		page             func(t *testing.T, r *rig)
 	}{
 		{"not now", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			t.Helper()
 			r.change(t, r.list(t), 0, "not_now", "")
 		}},
 		{"a duplicate add", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			t.Helper()
 			if _, err := r.s.AddTodo(t.Context(), "water the beds"); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"another item ticked", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			t.Helper()
 			r.change(t, r.list(t), 1, "tick", "")
 		}},
 		{"its due set", waiting, "Waiting on Theo: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+			t.Helper()
 			if out := r.change(t, r.list(t), 2, "due", "2026-12-20"); out.Refused != "" || out.Changed {
 				t.Fatalf("due: %+v", out)
 			}
