@@ -365,6 +365,11 @@ func (s *server) GetContextUsage(ctx context.Context, req *connect.Request[nushi
 	if err != nil {
 		return nil, refused(err)
 	}
+	return connect.NewResponse(contextUsage(u)), nil
+}
+
+// contextUsage is the agent's answer about its context as the API gives it.
+func contextUsage(u model.ContextUsage) *nushiv1.GetContextUsageResponse {
 	out := &nushiv1.GetContextUsageResponse{Markdown: u.Markdown}
 	for _, c := range u.Categories {
 		out.Categories = append(out.Categories, &nushiv1.ContextCategory{Name: c.Name, Tokens: c.Tokens, Percent: c.Percent, Kind: c.Kind, Part: c.Part})
@@ -376,5 +381,8 @@ func (s *server) GetContextUsage(ctx context.Context, req *connect.Request[nushi
 		}
 		out.Lists = append(out.Lists, list)
 	}
-	return connect.NewResponse(out), nil
+	if a := u.AutoCompact; a != nil {
+		out.AutoCompact = &nushiv1.AutoCompact{Enabled: a.Enabled, Window: a.Window, Auto: a.Auto, AutoWindow: a.AutoWindow, Limit: a.Limit, FixedBy: a.FixedBy}
+	}
+	return out
 }

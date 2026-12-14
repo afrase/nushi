@@ -10487,11 +10487,13 @@ class GetContextUsageResponse extends $pb.GeneratedMessage {
     $core.Iterable<ContextCategory>? categories,
     $core.String? markdown,
     $core.Iterable<ContextList>? lists,
+    AutoCompact? autoCompact,
   }) {
     final result = GetContextUsageResponse._();
     if (categories != null) result.categories.addAll(categories);
     if (markdown != null) result.markdown = markdown;
     if (lists != null) result.lists.addAll(lists);
+    if (autoCompact != null) result.autoCompact = autoCompact;
     return result;
   }
 
@@ -10513,6 +10515,8 @@ class GetContextUsageResponse extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'markdown')
     ..pPM<ContextList>(3, _omitFieldNames ? '' : 'lists',
         subBuilder: ContextList.$_createMessage)
+    ..aOM<AutoCompact>(4, _omitFieldNames ? '' : 'autoCompact',
+        subBuilder: AutoCompact.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10559,6 +10563,146 @@ class GetContextUsageResponse extends $pb.GeneratedMessage {
   /// harness reads them (API 141); none from an older daemon.
   @$pb.TagNumber(3)
   $pb.PbList<ContextList> get lists => $_getList(2);
+
+  /// When the agent compacts on its own, as its answer says (API 174);
+  /// unset when it doesn't say (an agent other than Claude, an older
+  /// Claude, an older daemon).
+  @$pb.TagNumber(4)
+  AutoCompact get autoCompact => $_getN(3);
+  @$pb.TagNumber(4)
+  set autoCompact(AutoCompact value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAutoCompact() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAutoCompact() => $_clearField(4);
+  @$pb.TagNumber(4)
+  AutoCompact ensureAutoCompact() => $_ensure(3);
+}
+
+/// The window an agent compacts its context at on its own: Claude's
+/// /autocompact.
+class AutoCompact extends $pb.GeneratedMessage {
+  factory AutoCompact({
+    $core.bool? enabled,
+    $fixnum.Int64? window,
+    $core.bool? auto,
+    $fixnum.Int64? autoWindow,
+    $fixnum.Int64? limit,
+    $core.String? fixedBy,
+  }) {
+    final result = AutoCompact._();
+    if (enabled != null) result.enabled = enabled;
+    if (window != null) result.window = window;
+    if (auto != null) result.auto = auto;
+    if (autoWindow != null) result.autoWindow = autoWindow;
+    if (limit != null) result.limit = limit;
+    if (fixedBy != null) result.fixedBy = fixedBy;
+    return result;
+  }
+
+  AutoCompact._();
+
+  factory AutoCompact.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AutoCompact()..mergeFromBuffer(data, registry);
+  factory AutoCompact.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AutoCompact()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AutoCompact',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: AutoCompact.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..aInt64(2, _omitFieldNames ? '' : 'window')
+    ..aOB(3, _omitFieldNames ? '' : 'auto')
+    ..aInt64(4, _omitFieldNames ? '' : 'autoWindow')
+    ..aInt64(5, _omitFieldNames ? '' : 'limit')
+    ..aOS(6, _omitFieldNames ? '' : 'fixedBy')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AutoCompact clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AutoCompact copyWith(void Function(AutoCompact) updates) =>
+      super.copyWith((message) => updates(message as AutoCompact))
+          as AutoCompact;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AutoCompact() / AutoCompact.new instead')
+  static AutoCompact create() => AutoCompact._();
+  static $pb.GeneratedMessage $_createMessage() => AutoCompact._();
+  @$core.override
+  AutoCompact createEmptyInstance() => AutoCompact._();
+  @$core.pragma('dart2js:noInline')
+  static AutoCompact getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AutoCompact>(
+          AutoCompact.$_createMessage);
+  static AutoCompact? _defaultInstance;
+
+  /// False when auto-compact is off.
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+
+  /// The size it compacts at now, in tokens.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get window => $_getI64(1);
+  @$pb.TagNumber(2)
+  set window($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWindow() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWindow() => $_clearField(2);
+
+  /// The window is the agent's own pick for the model, not a size chosen.
+  @$pb.TagNumber(3)
+  $core.bool get auto => $_getBF(2);
+  @$pb.TagNumber(3)
+  set auto($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAuto() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAuto() => $_clearField(3);
+
+  /// The window the agent's own pick gives the model; 0 when unsaid.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get autoWindow => $_getI64(3);
+  @$pb.TagNumber(4)
+  set autoWindow($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAutoWindow() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAutoWindow() => $_clearField(4);
+
+  /// The model's whole window, when the answer shows it; 0 when not.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get limit => $_getI64(4);
+  @$pb.TagNumber(5)
+  set limit($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLimit() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLimit() => $_clearField(5);
+
+  /// What holds the window that a choice can't change: "env" (an
+  /// environment variable of the agent's); empty when a choice can.
+  @$pb.TagNumber(6)
+  $core.String get fixedBy => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set fixedBy($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFixedBy() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFixedBy() => $_clearField(6);
 }
 
 /// A list in an agent's context report: "MCP tools" and a row for each.

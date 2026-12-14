@@ -1930,6 +1930,28 @@ message GetContextUsageResponse {
   // agents, skills and memory files it loaded), in its order, as its
   // harness reads them (API 141); none from an older daemon.
   repeated ContextList lists = 3;
+  // When the agent compacts on its own, as its answer says (API 174);
+  // unset when it doesn't say (an agent other than Claude, an older
+  // Claude, an older daemon).
+  AutoCompact auto_compact = 4;
+}
+
+// The window an agent compacts its context at on its own: Claude's
+// /autocompact.
+message AutoCompact {
+  // False when auto-compact is off.
+  bool enabled = 1;
+  // The size it compacts at now, in tokens.
+  int64 window = 2;
+  // The window is the agent's own pick for the model, not a size chosen.
+  bool auto = 3;
+  // The window the agent's own pick gives the model; 0 when unsaid.
+  int64 auto_window = 4;
+  // The model's whole window, when the answer shows it; 0 when not.
+  int64 limit = 5;
+  // What holds the window that a choice can't change: "env" (an
+  // environment variable of the agent's); empty when a choice can.
+  string fixed_by = 6;
 }
 
 // A list in an agent's context report: "MCP tools" and a row for each.
