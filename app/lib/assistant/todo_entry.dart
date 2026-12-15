@@ -7,13 +7,13 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 
 /// The groups of the To do page, as the daemon names them.
 enum TodoGroup {
-  today,
   next,
   waiting,
   later,
   done;
 
-  /// [name] as the daemon sends it; [next] for one this app doesn't know.
+  /// [name] as the daemon sends it; [next] for one this app doesn't know
+  /// (an older daemon's `today`).
   static TodoGroup of(String name) => values.asNameMap()[name] ?? next;
 }
 
@@ -35,7 +35,6 @@ final class TodoEntry {
 
   /// Dates, YYYY-MM-DD; empty for none.
   String get due => e.due;
-  String get today => e.today;
   String get snooze => e.snooze;
   String get doneOn => e.doneOn;
   String get resultOn => e.resultOn;
@@ -77,18 +76,6 @@ final class TodoList {
   String get version => r.version;
   String get day => r.day;
   String get problem => r.problem;
-
-  /// Today's picks still open, in pick order.
-  List<TodoEntry> get picks => [
-    for (final e in entries)
-      if (e.group == TodoGroup.today) e,
-  ];
-
-  /// The day's picks already done.
-  List<TodoEntry> get picksDone => [
-    for (final e in entries)
-      if (e.done && e.today == day) e,
-  ];
 
   @override
   bool operator ==(Object other) => other is TodoList && other.r == r;

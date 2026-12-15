@@ -54,11 +54,10 @@ abstract interface class TodoRowHost {
 /// One item of the To do page: its tick box, its text (two lines, then
 /// cut, the whole in a tooltip; a click edits it), at most one chip, its
 /// date, then Undo, Open and ⋯ in slots that keep their room, so nothing
-/// moves as they show (Open on one of [large], Today's, always; on
-/// others while hovered, focused or selected). A click on the row
-/// selects it and opens its detail under it. A row changed here shows its
-/// new state and an Undo in its own slot; Open stays, disabled till
-/// then.
+/// moves as they show (Open while hovered, focused or selected). A click
+/// on the row selects it and opens its detail under it. A row changed
+/// here shows its new state and an Undo in its own slot; Open stays,
+/// disabled till then.
 class TodoRowView extends StatefulWidget {
   const new({
     required this.row,
@@ -66,7 +65,6 @@ class TodoRowView extends StatefulWidget {
     required this.menu,
     required this.laterMenu,
     super.key,
-    this.large = false,
     this.selected = false,
     this.detail = false,
     this.editing = false,
@@ -78,9 +76,6 @@ class TodoRowView extends StatefulWidget {
   /// What opens its ⋯ menu and its Later menu from the keyboard.
   final MenuController menu;
   final MenuController laterMenu;
-
-  /// One of Today's three: a size larger, its first step under its text.
-  final bool large;
 
   /// The keyboard's place in the list, and its detail open.
   final bool selected;
@@ -115,7 +110,6 @@ class _TodoRowViewState extends State<TodoRowView> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final large = widget.large;
     final body = LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= TodoRowView.metaBesideFrom;
@@ -124,7 +118,7 @@ class _TodoRowViewState extends State<TodoRowView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: EdgeInsets.only(top: large ? 2 : 1),
+              padding: const EdgeInsets.only(top: 1),
               child: _TickBox(row: _row, host: widget.host),
             ),
             const SizedBox(width: 12),
@@ -132,26 +126,12 @@ class _TodoRowViewState extends State<TodoRowView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 3,
-                children: [
-                  _text(context),
-                  // Kept once ticked: nothing under it moves.
-                  if (large && _row.entry.step.isNotEmpty)
-                    Text(
-                      'First step: ${_row.entry.step}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.ui(t.textMuted),
-                    ),
-                  if (!wide && meta != null) meta,
-                ],
+                children: [_text(context), if (!wide && meta != null) meta],
               ),
             ),
             if (wide && meta != null) ...[
               const SizedBox(width: 12),
-              Padding(
-                padding: EdgeInsets.only(top: large ? 3 : 1),
-                child: meta,
-              ),
+              Padding(padding: const EdgeInsets.only(top: 1), child: meta),
             ],
             const SizedBox(width: 14),
             _buttons(context),
@@ -176,12 +156,7 @@ class _TodoRowViewState extends State<TodoRowView> {
                 focusNode: _node,
                 selected: widget.selected,
                 fill: widget.selected ? t.accentSoft : null,
-                padding: EdgeInsets.fromLTRB(
-                  10,
-                  large ? 9 : 7,
-                  6,
-                  large ? 9 : 7,
-                ),
+                padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -214,11 +189,7 @@ class _TodoRowViewState extends State<TodoRowView> {
         _row.mark != null && _row.mark != TodoMark.unticked ||
         _row.entry.done && _row.mark == null;
     final style = theme
-        .ui(
-          muted ? t.textMuted : t.text,
-          size: widget.large ? 15 : 13,
-          weight: widget.large ? FontWeight.w600 : FontWeight.w400,
-        )
+        .ui(muted ? t.textMuted : t.text)
         .copyWith(
           decoration: _struck ? TextDecoration.lineThrough : null,
           decorationColor: t.textMuted,
@@ -377,7 +348,7 @@ class _TodoRowViewState extends State<TodoRowView> {
   Widget _buttons(BuildContext context) {
     final r = _row;
     final daemon = widget.host.daemon;
-    final shown = widget.large || _hover || _focusIn || widget.selected;
+    final shown = _hover || _focusIn || widget.selected;
     final marked = r.mark != null;
     final why = marked ? openAfterChange : focusWhy(daemon, r.entry);
     Widget slot({required bool show, required Widget child}) => Visibility(

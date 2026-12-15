@@ -70,12 +70,6 @@ FakeDaemon _focusFake() {
   return f;
 }
 
-/// Presses [label] in the row of [row].
-Future<void> _press(WidgetTester tester, String row, String label) async {
-  await tester.tap(inTodoRow(row, find.widgetWithText(Button, label)));
-  await tester.pumpAndSettle();
-}
-
 /// The focus chat beside the assistant's chat says it works.
 void _working(Daemon d) {
   final side = d.assistantChat!.side.value!;
@@ -92,7 +86,7 @@ void main() {
   setUpAll(loadFonts);
 
   _renders('page_focus', widths: const [1700, 720], (tester, f, d) async {
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
   });
 
   _renders('today_focus', today: true, widths: const [1700, 720], (
@@ -103,13 +97,13 @@ void main() {
     // Opened from the page, then back on Today.
     d.go(todoPlace);
     await tester.pumpAndSettle();
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     d.go(const AssistantPlace(AssistantPage.today));
     await tester.pumpAndSettle();
   });
 
   _renders('header_done', (tester, f, d) async {
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     f.todoEntries.firstWhere((e) => e.text == _rosa)
       ..done = true
       ..doneOn = todoFixtureDay
@@ -119,7 +113,7 @@ void main() {
   });
 
   _renders('header_removed', widths: const [1700, 720], (tester, f, d) async {
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     f.todoEntries.removeWhere((e) => e.text == _rosa);
     f.sendTodoChanged();
     await tester.pumpAndSettle();
@@ -130,7 +124,7 @@ void main() {
     widths: const [1700, 720],
     fake: () => todoFake()..focusPicked = true,
     (tester, f, d) async {
-      await _press(tester, _oven, 'Open');
+      await todoChatAbout(tester, _oven);
     },
   );
 
@@ -185,10 +179,10 @@ void main() {
   );
 
   _renders('sheet_focus', (tester, f, d) async {
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     _working(d);
     await tester.pump();
-    await tester.tap(inTodoRow(_oven, find.widgetWithText(Button, 'Open')));
+    await todoChatAbout(tester, _oven, settle: false);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   });
@@ -214,13 +208,13 @@ void main() {
         ),
       );
     await tester.pump();
-    await tester.tap(inTodoRow(_rosa, find.widgetWithText(Button, 'Open')));
+    await todoChatAbout(tester, _rosa, settle: false);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   });
 
   _renders('working_chip', (tester, f, d) async {
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     _working(d);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

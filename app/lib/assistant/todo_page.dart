@@ -1,5 +1,3 @@
-import 'dart:math' show max;
-
 import 'package:flutter/services.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/assistant/todo_capture.dart';
@@ -9,7 +7,6 @@ import 'package:nushi/assistant/todo_ops.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart';
-import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -21,21 +18,15 @@ import 'package:nushi/theme/theme.dart';
 /// The folded sections opened while the app runs (not kept past it).
 final Set<TodoSection> todoFoldsOpen = runSet();
 
-/// The To do page's last line.
-const todoFooter =
-    'Open gives the item its own focus chat, with its notes, to talk it '
-    'through. Your main chat gets its result.';
-
-/// The assistant's To do page (the Mac's, API 173): one calm list of its
-/// home's TODO.md, as the daemon lists it ([Daemon.todo]). The box to add
-/// to it, what was added on this visit, Today's three (a size larger,
-/// each with its first step), Next (the late
-/// first), then Waiting, Later and Someday, and Done, folded. A row
+/// The assistant's To do page (the Mac's, API 173): one plain list of its
+/// home's TODO.md, as the daemon lists it ([Daemon.todo]) and in its
+/// order. The box to add to it, what was added on this visit, the open
+/// items under no heading, then Waiting, Someday and Done, folded. A row
 /// changed here stays where it was, in its new state with an Undo, until
 /// the page is left; a listing another's change caused waits until the
 /// pointer is off the rows. The rows are one focus stop: ↑ and ↓ move the
-/// selection, Space ticks, E edits, L opens Later, T toggles Today,
-/// Delete removes, `.` opens ⋯, Esc lets go.
+/// selection, Space ticks, E edits, L opens Later, Delete removes, `.`
+/// opens ⋯, Esc lets go.
 class TodoPage extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -235,8 +226,6 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
         startEdit(r);
       case LogicalKeyboardKey.keyL when r.mark == null && !r.entry.done:
         _laters[r.id]?.open();
-      case LogicalKeyboardKey.keyT when r.mark == null && !r.entry.done:
-        run(() => toggleToday(r), 'Changing today’s three…');
       case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace
           when r.mark == null:
         run(() => remove(r), '');
@@ -255,7 +244,6 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
   }
 
   Widget _body(BuildContext context) {
-    final theme = NushiTheme.of(context);
     final list = rows.list;
     if (list == null) {
       if (watch.error.isNotEmpty) {
@@ -298,8 +286,6 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Text(todoFooter, style: theme.ui(theme.t.textMuted, size: 12)),
             ],
           ),
         ),
@@ -307,13 +293,12 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
     );
   }
 
-  Widget _row(TodoRow r, {bool large = false}) => TodoRowView(
+  Widget _row(TodoRow r) => TodoRowView(
     key: _keys.putIfAbsent(r.id, GlobalKey.new),
     row: r,
     host: this,
     menu: _menus.putIfAbsent(r.id, MenuController.new),
     laterMenu: _laters.putIfAbsent(r.id, MenuController.new),
-    large: large,
     selected: _selected == r.id,
     detail: _detail == r.id,
     editing: _editing == r.id,
@@ -321,67 +306,29 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
 
   List<Widget> _sections(BuildContext context) {
     final s = rows.sections;
-    final list = rows.list!;
     final added = s[TodoSection.added]!;
-    final today = s[TodoSection.today]!;
     final next = s[TodoSection.next]!;
-    final empty = rows.all.isEmpty;
     return [
       if (added.isNotEmpty) ...[
         const TodoHeading('Just added'),
         for (final r in added) _row(r),
       ],
-      if (empty)
+      if (rows.all.isEmpty)
         const TodoEmptyLine()
       else ...[
-        const TodoHeading('Today'),
-        for (final r in today) _row(r, large: true),
-        ..._todayEnd(list.picksDone.isNotEmpty, today, next),
         if (next.isNotEmpty) ...[
-          const TodoHeading('Next'),
+          const SizedBox(height: 16),
           for (final r in next) _row(r),
         ],
         const SizedBox(height: 10),
         for (final (sec, name) in [
           (TodoSection.waiting, 'Waiting'),
-          (TodoSection.later, 'Later and Someday'),
+          (TodoSection.later, 'Someday'),
           (TodoSection.done, 'Done'),
         ])
           if (s[sec]!.isNotEmpty) _fold(sec, name, s[sec]!),
       ],
     ];
-  }
-
-  /// What follows Today's rows: free slots, or a line and a pick.
-  List<Widget> _todayEnd(
-    bool doneToday,
-    List<TodoRow> today,
-    List<TodoRow> next,
-  ) {
-    final open = today.where((r) => r.mark == null && !r.entry.done).length;
-    final canPick = next.any((r) => r.mark == null);
-    if (today.isEmpty && !doneToday) {
-      return [
-        TodayPickLine(
-          words: 'Nothing picked for today.',
-          label: 'Pick three',
-          onPick: canPick ? () => pick(3) : null,
-        ),
-      ];
-    }
-    if (open == 0) {
-      final done = today
-          .where((r) => r.entry.done || r.mark == TodoMark.ticked)
-          .length;
-      return [
-        TodayPickLine(
-          words: picksDoneWords(max(done, rows.list?.picksDone.length ?? 0)),
-          label: 'Pick one more',
-          onPick: canPick ? () => pick(1) : null,
-        ),
-      ];
-    }
-    return [for (var i = today.length; i < 3; i++) const TodoFreeSlot()];
   }
 
   Widget _fold(TodoSection sec, String name, List<TodoRow> of) {

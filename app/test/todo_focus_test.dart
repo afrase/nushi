@@ -23,29 +23,23 @@ import 'todo_fixture_app.dart';
 const _rosa = 'Send Rosa the sourdough order numbers';
 const _coupons = 'Fix the coupon rounding on the bakery site';
 
-/// Presses [label] in the row of [row] and lets it settle.
-Future<void> _press(WidgetTester tester, String row, String label) async {
-  await tester.tap(inTodoRow(row, find.widgetWithText(Button, label)));
-  await tester.pumpAndSettle();
-}
-
 void main() {
   testWidgets('Open opens the item its focus chat, nothing sent; a '
       'second press shows it and asks nothing more', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     final ask = fake.todoFocusAsks.single;
     expect((ask.line, ask.note), ('- [ ] $_rosa', ''));
     expect(find.byType(SideChat), findsOne);
     final side = d.assistantChat!.side.value!;
     expect(
       (side.id, side.todo, side.title),
-      ('focus1', 'todo/$todoFixtureDay-item-1.md', 'To do: $_rosa'),
+      ('focus1', 'todo/$todoFixtureDay-item-3.md', 'To do: $_rosa'),
     );
     expect(fake.chatItems['focus1'], isNull);
     expect(fake.calls.whereType<SendPromptRequest>(), isEmpty);
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     expect(fake.todoFocusAsks, hasLength(1));
     await closeView(tester, d);
   }, variant: onMac);
@@ -55,7 +49,7 @@ void main() {
   ) async {
     final fake = todoFake()..focusPicked = true;
     final d = await openTodo(tester, fake: fake);
-    await _press(tester, 'Book the oven service for next week', 'Open');
+    await todoChatAbout(tester, 'Book the oven service for next week');
     expect(fake.chatItems['focus1'], isNull);
     expect(d.assistantChat!.side.value!.picked, isTrue);
     await closeView(tester, d);
@@ -72,10 +66,7 @@ void main() {
     final d = await openTodo(tester, fake: fake);
     expect(find.widgetWithText(Button, 'Do it'), findsNothing);
     // Its Open is its focus chat, as any item's.
-    final mouse = await addMouse(tester);
-    await mouse.moveTo(tester.getCenter(find.text(_coupons)));
-    await tester.pumpAndSettle();
-    await _press(tester, _coupons, 'Open');
+    await todoChatAbout(tester, _coupons);
     expect(fake.todoFocusAsks.single.line, '- [ ] $_coupons');
     // The unknown project's entry is there, disabled, saying why.
     await tester.tap(
@@ -158,8 +149,8 @@ void main() {
       _ => null,
     };
     final d = await openTodo(tester, fake: fake);
-    await _press(tester, _rosa, 'Open');
-    await _press(tester, 'Book the oven service for next week', 'Open');
+    await todoChatAbout(tester, _rosa);
+    await todoChatAbout(tester, 'Book the oven service for next week');
     expect(find.text('Close the focus chat on “$_rosa”?'), findsOne);
     expect(
       find.text(
@@ -171,7 +162,7 @@ void main() {
     await tester.tap(buttonLabeled('Cancel'));
     await tester.pumpAndSettle();
     expect(fake.todoFocusAsks, hasLength(1));
-    await _press(tester, 'Book the oven service for next week', 'Open');
+    await todoChatAbout(tester, 'Book the oven service for next week');
     await tester.tap(buttonLabeled('Close and open'));
     await tester.pumpAndSettle();
     expect(
@@ -222,7 +213,7 @@ void main() {
   testWidgets('a row shows Working while its focus chat works', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     expect(inTodoRow(_rosa, find.text('Working')), findsNothing);
     final side = d.assistantChat!.side.value!;
     var seq = 1000;
@@ -243,7 +234,7 @@ void main() {
       'first', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     final main = d.assistantChat!;
     final context = tester.element(find.byType(SideChat));
     final asked = askAside(context, d, main, 'the November sheet');

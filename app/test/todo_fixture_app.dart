@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_row.dart';
@@ -62,3 +63,18 @@ Finder todoTick(String text) => inTodoRow(
         (w.tooltip.startsWith('Done') || w.tooltip.startsWith('Not done')),
   ),
 );
+
+/// Opens the focus chat of the row whose text is [text], as the user
+/// does: Open under the pointer. Settles after, unless not [settle].
+Future<void> todoChatAbout(
+  WidgetTester tester,
+  String text, {
+  bool settle = true,
+}) async {
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  await mouse.addPointer(location: tester.getCenter(todoRow(text)));
+  await tester.pump();
+  await tester.tap(inTodoRow(text, find.widgetWithText(Button, 'Open')));
+  await mouse.removePointer();
+  if (settle) await tester.pumpAndSettle();
+}

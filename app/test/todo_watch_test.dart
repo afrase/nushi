@@ -32,14 +32,15 @@ void main() {
     final fake = _fake();
     final d = await fake.connect(tester);
     await _settle(tester);
-    expect(d.todo.list?.picks, hasLength(3));
+    final all = todoInEveryState().length;
+    expect(d.todo.list?.entries, hasLength(all));
     expect(d.todo.list?.day, todoFixtureDay);
     expect(fake.todoLists, 1);
     fake.todoEntries.removeAt(0);
     fake.sendTodoChanged();
     await _settle(tester);
     expect(fake.todoLists, 2);
-    expect(d.todo.list?.picks, hasLength(2));
+    expect(d.todo.list?.entries, hasLength(all - 1));
     expect(d.todo.byWrite, isFalse);
     await closeView(tester, d);
   });
@@ -61,7 +62,7 @@ void main() {
       ..sendAssistant();
     await _settle(tester);
     expect(fake.todoLists, lists + 1);
-    expect(d.todo.list?.picks, hasLength(3));
+    expect(d.todo.list?.entries, hasLength(todoInEveryState().length));
     await closeView(tester, d);
   });
 
@@ -131,10 +132,9 @@ void main() {
       held = false;
       return first.future.then((_) => answer);
     };
-    final pick = d.todo.list!.picks.first;
-    final older = d.todo.change(pick, 'tick');
+    final older = d.todo.change(d.todo.list!.entries.first, 'tick');
     await _settle(tester);
-    final newer = d.todo.change(d.todo.list!.picks[1], 'tick');
+    final newer = d.todo.change(d.todo.list!.entries[1], 'tick');
     await newer;
     final taken = d.todo.list;
     final lists = fake.todoLists;

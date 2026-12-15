@@ -62,7 +62,7 @@ extension DaemonTodo on Daemon {
   }
 
   /// Changes the item at [index], whose line was [line] in the list of
-  /// [version], by [op] with [value]. A pick and an Undo name no item.
+  /// [version], by [op] with [value]. An Undo names no item.
   Future<TodoChanged> changeTodo({
     required String op,
     String version = '',

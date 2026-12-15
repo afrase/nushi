@@ -4,8 +4,8 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/theme/theme.dart';
 
-// The To do page's smaller parts: its headings, Today's lines, its
-// loading, failed and held states.
+// The To do page's smaller parts: its headings, its loading, failed and
+// held states.
 
 /// What the page says with nothing on the list.
 const todoEmpty =
@@ -84,97 +84,6 @@ class TodoFoldHeading extends StatelessWidget {
   }
 }
 
-/// Today's line where its rows would be, and its pick: "Nothing picked
-/// for today." and Pick three, or "All three done." (as many as were
-/// done: picksDoneWords) and Pick one more;
-/// the button says why when there's nothing to pick.
-class TodayPickLine extends StatelessWidget {
-  const new({
-    required this.words,
-    required this.label,
-    required this.onPick,
-    super.key,
-  });
-
-  final String words;
-  final String label;
-  final Future<void> Function()? onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(words, style: theme.ui(theme.t.textSecondary))),
-          ControlScale.compact(
-            child: Button(
-              label: label,
-              tooltip: onPick == null ? 'Nothing else to pick.' : '',
-              onPressed: onPick,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A free place among Today's three: a dashed outline row saying how to
-/// fill it.
-class TodoFreeSlot extends StatelessWidget {
-  const new({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: CustomPaint(
-        painter: _Dashes(t.textMuted.withValues(alpha: 0.5)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(40, 10, 10, 10),
-          child: Text(
-            "Free slot. Press Do today in any item's menu.",
-            style: theme.ui(t.textMuted),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Dashes extends CustomPainter {
-  const new(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final edge = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(0.5),
-          const Radius.circular(NushiTheme.control),
-        ),
-      );
-    for (final m in edge.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 9) {
-        canvas.drawPath(m.extractPath(d, d + 5), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Dashes old) => old.color != color;
-}
-
 /// The list empty, in place of its sections.
 class TodoEmptyLine extends StatelessWidget {
   const new({super.key});
@@ -236,30 +145,20 @@ class TodoPageNote extends StatelessWidget {
   }
 }
 
-/// The list on its way: three larger rows, then five plain ones, as
-/// skeletons in one shimmer.
+/// The list on its way: eight rows as skeletons in one shimmer.
 class TodoSkeleton extends StatelessWidget {
   const new({super.key});
 
   @override
   Widget build(BuildContext context) {
-    Widget row({required bool large, required double width}) => Padding(
-      padding: EdgeInsets.fromLTRB(10, large ? 9 : 7, 6, large ? 9 : 7),
+    Widget row(double width) => Padding(
+      padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Skeleton.block(width: 18, height: 18),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 3,
-              children: [
-                Skeleton.line(widthFactor: width, size: large ? 15 : 13),
-                if (large) const Skeleton.line(widthFactor: 0.4),
-              ],
-            ),
-          ),
+          Expanded(child: Skeleton.line(widthFactor: width)),
         ],
       ),
     );
@@ -281,11 +180,9 @@ class TodoSkeleton extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Skeleton.block(width: double.infinity, height: 34),
-                const SizedBox(height: 40),
-                for (final w in [0.55, 0.45, 0.5]) row(large: true, width: w),
-                const SizedBox(height: 30),
-                for (final w in [0.4, 0.6, 0.35, 0.5, 0.45])
-                  row(large: false, width: w),
+                const SizedBox(height: 16),
+                for (final w in [0.55, 0.45, 0.5, 0.4, 0.6, 0.35, 0.5, 0.45])
+                  row(w),
               ],
             ),
           ),

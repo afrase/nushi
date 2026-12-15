@@ -12,12 +12,6 @@ import 'package:nushi/text/clock.dart';
 /// again.
 const todoChangedWords = 'The list changed. Here it is again.';
 
-/// Why Today can't be pressed while three open items are picked.
-const todayFull = 'Today holds three. Take one off first.';
-
-/// Why Pick one more can't act.
-const nothingToPick = 'Nothing else to pick.';
-
 /// The day [ymd] (YYYY-MM-DD) names; null for none.
 DateTime? todoDay(String ymd) {
   if (ymd.length != 10) return null;
@@ -107,14 +101,6 @@ String fromWords(TodoEntry e) {
   if (e.fromChat.isNotEmpty || who == 'From the chat') return who;
   return date == null ? who : '$who, ${dreamDate(date)}';
 }
-
-/// What Today says once none of its picks is open, by the [done] ones:
-/// only three done is "All three done."
-String picksDoneWords(int done) => switch (done) {
-  2 => 'Both done.',
-  3 => 'All three done.',
-  _ => 'All done for today.',
-};
 
 /// The days a Later pick snoozes to, from the list's [day]: tomorrow, the
 /// coming Monday and a week on.

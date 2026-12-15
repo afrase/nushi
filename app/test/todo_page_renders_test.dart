@@ -87,8 +87,8 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  // One of Today's rows ticked, the others not: Undo in its own slot,
-  // Open where it was.
+  // A row ticked, the others not: Undo in its own slot, Open where it
+  // was.
   _renders('ticked', (tester, _) async {
     await tester.tap(todoTick('Send Rosa the sourdough order numbers'));
     await tester.pumpAndSettle();

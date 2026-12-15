@@ -15,9 +15,10 @@ const couponsChat = 'c-coupons';
 /// [d] with [todoInEveryState] on its list.
 FakeDaemon withTodo(FakeDaemon d) => d..todoEntries = todoInEveryState();
 
-/// The list in the page's order: three picks with first steps, Next with
-/// two late items, one from a project chat and one with a result, two
-/// waiting, a snoozed item and two for Someday, and two done.
+/// The list in the page's order, as the daemon lists it: the open items
+/// by due date (two late ones first, one from a project chat, one with a
+/// result), then the undated by their `from` date; two waiting, a
+/// snoozed item and two for Someday, and two done.
 List<TodoEntry> todoInEveryState() {
   var i = 1;
   TodoEntry item(
@@ -26,7 +27,6 @@ List<TodoEntry> todoInEveryState() {
     String due = '',
     String step = '',
     String from = 'me 2026-10-20',
-    String today = '',
     String waiting = '',
     String snooze = '',
     bool someday = false,
@@ -46,7 +46,6 @@ List<TodoEntry> todoInEveryState() {
     due: due,
     step: step,
     from: from,
-    today: today,
     waiting: waiting,
     snooze: snooze,
     someday: someday,
@@ -63,29 +62,6 @@ List<TodoEntry> todoInEveryState() {
   );
   return [
     item(
-      'Send Rosa the sourdough order numbers',
-      'today',
-      due: todoFixtureDay,
-      step: 'open the November order sheet',
-      today: todoFixtureDay,
-      from: 'chat 2026-10-26',
-    ),
-    item(
-      'Book the oven service for next week',
-      'today',
-      step: "find Theo's number in last spring's mail",
-      today: todoFixtureDay,
-    ),
-    item(
-      'Draft the spring menu card',
-      'today',
-      due: '2026-11-02',
-      step: 'list the five breads that sold best',
-      today: todoFixtureDay,
-      from: 'assistant 2026-10-24',
-    ),
-    item('Pay the flour invoice', 'next', due: '2026-10-27'),
-    item(
       'Renew the market stall permit',
       'next',
       due: '2026-10-26',
@@ -96,6 +72,13 @@ List<TodoEntry> todoInEveryState() {
           'The council form needs the stall number. It is on last '
           "year's permit, which isn't in the mail.",
       resultOn: '2026-10-27',
+    ),
+    item('Pay the flour invoice', 'next', due: '2026-10-27'),
+    item(
+      'Send Rosa the sourdough order numbers',
+      'next',
+      due: todoFixtureDay,
+      from: 'chat 2026-10-26',
     ),
     item(
       'Fix the coupon rounding on the bakery site',
@@ -108,7 +91,14 @@ List<TodoEntry> todoInEveryState() {
       note: 'todo/2026-10-27-fix-the-coupon-rounding.md',
     ),
     item('Order 20 kg of rye flour', 'next', due: '2026-10-31'),
+    item(
+      'Draft the spring menu card',
+      'next',
+      due: '2026-11-02',
+      from: 'assistant 2026-10-24',
+    ),
     item('Sort the old recipe binders', 'next', from: 'me 2026-09-30'),
+    item('Book the oven service for next week', 'next'),
     item('Window box quote from the garden centre', 'waiting', waiting: 'Ivy'),
     item('Signed copy of the new lease', 'waiting', waiting: 'the landlord'),
     item('Order seed trays for spring', 'later', snooze: '2026-11-02'),

@@ -37,29 +37,27 @@ double _top(WidgetTester tester, String text) =>
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('one calm list: Today, Next with the late '
-      'first, the rest folded, and no count anywhere', (tester) async {
+  testWidgets('one plain list in the daemon’s order, no heading over the '
+      'open items, the rest folded, and no count anywhere', (tester) async {
     final d = await openTodo(tester);
     expect(_rowTexts(tester), [
-      'Send Rosa the sourdough order numbers',
-      'Book the oven service for next week',
-      'Draft the spring menu card',
-      'Pay the flour invoice',
       'Renew the market stall permit',
+      'Pay the flour invoice',
+      'Send Rosa the sourdough order numbers',
       'Fix the coupon rounding on the bakery site',
       'Order 20 kg of rye flour',
+      'Draft the spring menu card',
       'Sort the old recipe binders',
+      'Book the oven service for next week',
     ]);
-    expect(
-      _top(tester, 'Today'),
-      lessThan(_top(tester, 'Send Rosa the sourdough order numbers')),
-    );
-    for (final fold in ['Waiting', 'Later and Someday', 'Done']) {
+    for (final gone in ['Today', 'Next', 'Later and Someday']) {
+      expect(onTodoPage(find.text(gone)), findsNothing);
+    }
+    for (final fold in ['Waiting', 'Someday', 'Done']) {
       expect(onTodoPage(find.text(fold)), findsOne);
     }
     expect(find.text('Window box quote from the garden centre'), findsNothing);
-    // Today's step, the late marked, a date, one chip.
-    expect(find.text('First step: open the November order sheet'), findsOne);
+    // The late marked, a date, one chip; no first step.
     expect(
       inTodoRow('Pay the flour invoice', find.text('2 days late')),
       findsOne,
@@ -79,7 +77,8 @@ void main() {
       ),
       findsOne,
     );
-    expect(find.text(todoFooter), findsOne);
+    expect(find.textContaining('First step'), findsNothing);
+    expect(find.textContaining('Pick three'), findsNothing);
     // No count on the tab, a heading or a fold.
     expect(onTodoPage(find.textContaining(RegExp(r'^\d+$'))), findsNothing);
     final tabs = tester.widget<PlainTabs<AssistantPage>>(
@@ -92,8 +91,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Open: on Today’s rows always, elsewhere its room kept, '
-      'shown under the pointer; no row has Do it', (tester) async {
+  testWidgets('Open: its room kept, shown under the pointer; no row has '
+      'Do it', (tester) async {
     final d = await openTodo(tester);
     bool shows(String row, String label) => inTodoRow(
       row,
@@ -101,7 +100,6 @@ void main() {
     ).hitTestable().evaluate().isNotEmpty;
     expect(find.widgetWithText(Button, 'Do it'), findsNothing);
     expect(find.text('Do it'), findsNothing);
-    expect(shows('Book the oven service for next week', 'Open'), isTrue);
     expect(shows('Order 20 kg of rye flour', 'Open'), isFalse);
     final menuAt = tester.getTopLeft(
       inTodoRow('Order 20 kg of rye flour', find.byType(IconTap)),
@@ -128,7 +126,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('a tick keeps Open in place, disabled, with Undo in its own '
-      'slot, and its first step; Undo gives Open back', (tester) async {
+      'slot; Undo gives Open back', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
     const oven = 'Book the oven service for next week';
@@ -150,12 +148,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.todoChanges.single.op, 'tick');
     expect((at('Open'), at('Undo'), below()), (openAt, undoAt, belowAt));
-    expect(
-      find.text("First step: find Theo's number in last spring's mail"),
-      findsOne,
-    );
     expect(button('Undo').hitTestable(), findsOne);
-    expect(button('Open').hitTestable(), findsOne);
     expect(open().onPressed, isNull);
     expect(open().tooltip, isNotEmpty);
     await tester.tap(button('Undo'));
@@ -220,7 +213,10 @@ void main() {
     expect(fake.todoAdds.single.text, 'Ask Ivy about Saturday cover');
     expect(tester.widget<TextField>(box).controller!.text, isEmpty);
     expect(find.byType(BusySpinner), findsNothing);
-    expect(_top(tester, 'Just added'), lessThan(_top(tester, 'Today')));
+    expect(
+      _top(tester, 'Just added'),
+      lessThan(_top(tester, 'Renew the market stall permit')),
+    );
     expect(_rowTexts(tester).first, 'Ask Ivy about Saturday cover');
     expect(tester.widget<TextField>(box).focusNode!.hasFocus, isTrue);
     // Enter on nothing does nothing.
@@ -260,17 +256,15 @@ void main() {
     await tester.pumpAndSettle();
     await press(tester, LogicalKeyboardKey.arrowDown);
     TodoRowView row(String text) => tester.widget<TodoRowView>(todoRow(text));
-    expect(row('Renew the market stall permit').selected, isTrue);
+    const rosa = 'Send Rosa the sourdough order numbers';
+    expect(row(rosa).selected, isTrue);
     expect(row('Pay the flour invoice').selected, isFalse);
     // A move closes the detail the click opened.
     expect(row('Pay the flour invoice').detail, isFalse);
     await press(tester, LogicalKeyboardKey.space);
     expect(fake.todoChanges.last.op, 'tick');
-    expect(fake.todoChanges.last.line, '- [ ] Renew the market stall permit');
-    expect(
-      inTodoRow('Renew the market stall permit', find.text('Done 12:00')),
-      findsOne,
-    );
+    expect(fake.todoChanges.last.line, '- [ ] $rosa');
+    expect(inTodoRow(rosa, find.text('Done 12:00')), findsOne);
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.keyE);
     expect(row('Fix the coupon rounding on the bakery site').editing, isTrue);
@@ -301,23 +295,10 @@ void main() {
     await press(tester, LogicalKeyboardKey.tab);
     expect(
       tester
-          .widget<TodoRowView>(todoRow('Send Rosa the sourdough order numbers'))
+          .widget<TodoRowView>(todoRow('Renew the market stall permit'))
           .selected,
       isTrue,
     );
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('T toggles Today; past three it says why', (tester) async {
-    final fake = todoFake();
-    final d = await openTodo(tester, fake: fake);
-    await tester.tap(
-      inTodoRow('Pay the flour invoice', find.text('2 days late')),
-    );
-    await tester.pumpAndSettle();
-    await press(tester, LogicalKeyboardKey.keyT);
-    expect(fake.todoChanges.last.op, 'today');
-    expect(find.text('Today holds three. Take one off first.'), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -366,38 +347,6 @@ void main() {
     expect(find.text(todoEmpty), findsOne);
     expect(find.byKey(const ValueKey('todo-capture')), findsOne);
     expect(onTodoPage(find.text('Today')), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('nothing picked: Pick three picks by the rule', (tester) async {
-    final fake = todoFake();
-    for (final e in fake.todoEntries.where((e) => e.group == 'today')) {
-      e
-        ..group = 'next'
-        ..today = '';
-    }
-    final d = await openTodo(tester, fake: fake);
-    expect(find.text('Nothing picked for today.'), findsOne);
-    await tester.tap(find.widgetWithText(Button, 'Pick three'));
-    await tester.pumpAndSettle();
-    expect(fake.todoChanges.last.op, 'pick');
-    expect(fake.todoChanges.last.value, '3');
-    expect(find.text('Nothing picked for today.'), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('two picks open: a free slot says how to fill it', (
-    tester,
-  ) async {
-    final fake = todoFake();
-    fake.todoEntries.first
-      ..group = 'next'
-      ..today = '';
-    final d = await openTodo(tester, fake: fake);
-    expect(
-      find.text("Free slot. Press Do today in any item's menu."),
-      findsOne,
-    );
     await closeView(tester, d);
   }, variant: onMac);
 

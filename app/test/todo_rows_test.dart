@@ -10,6 +10,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'shown_source.dart' show menuItem;
 import 'todo_fixture_app.dart';
 
 // The To do page's rows: a tick, a snooze, Someday and a removal stay in
@@ -29,7 +30,9 @@ Future<void> _menu(WidgetTester tester, String text, List<String> path) async {
   await tester.tap(inTodoRow(text, find.byType(IconTap)));
   await tester.pumpAndSettle();
   for (final p in path) {
-    await tester.tap(find.text(p).last);
+    // A menu row, not the fold of the same name.
+    final item = menuItem(p);
+    await tester.tap(item.evaluate().isEmpty ? find.text(p).last : item);
     await tester.pumpAndSettle();
   }
 }
@@ -60,12 +63,13 @@ void main() {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
     const rosa = 'Send Rosa the sourdough order numbers';
+    final at = _rowTexts(tester).indexOf(rosa);
     await tester.tap(todoTick(rosa));
     await tester.pump();
     expect(inTodoRow(rosa, find.byIcon(Icons.check)), findsOne);
     await tester.pumpAndSettle();
     expect(fake.todoChanges.single.op, 'tick');
-    expect(_rowTexts(tester).first, rosa);
+    expect(_rowTexts(tester).indexOf(rosa), at);
     expect(inTodoRow(rosa, find.text('Done 12:00')), findsOne);
     expect(_undo(rosa), findsOne);
     expect(find.text('Done: $rosa'), findsNothing); // the row's Undo only
@@ -238,13 +242,6 @@ void main() {
     final r = rows.all.single..edited = 'Order 20 kg of rye';
     rows.take(_list([_e(1, 'Order 20 kg of rye', 'next')]));
     expect(rows.all.single, same(r));
-  });
-
-  test('Today done says as many as were picked', () {
-    expect(picksDoneWords(1), 'All done for today.');
-    expect(picksDoneWords(2), 'Both done.');
-    expect(picksDoneWords(3), 'All three done.');
-    expect(picksDoneWords(4), 'All done for today.');
   });
 
   test('a row’s due date says Due', () {

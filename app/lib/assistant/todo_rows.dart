@@ -12,7 +12,7 @@ import 'package:nushi/run_state.dart';
 final ValueNotifier<TodoEntry?> todoToShow = runValue(null);
 
 /// The page's sections, top to bottom.
-enum TodoSection { added, today, next, waiting, later, done }
+enum TodoSection { added, next, waiting, later, done }
 
 /// What the user did to a row on this visit, which it shows in place.
 enum TodoMark { ticked, unticked, snoozed, someday, removed }
@@ -51,7 +51,6 @@ class TodoRow {
 
 /// The section an item lists in, by its group.
 TodoSection sectionOf(TodoEntry e) => switch (e.group) {
-  TodoGroup.today => TodoSection.today,
   TodoGroup.next => TodoSection.next,
   TodoGroup.waiting => TodoSection.waiting,
   TodoGroup.later => TodoSection.later,

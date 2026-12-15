@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_row.dart';
@@ -21,8 +20,8 @@ const todoUndoFor = Duration(seconds: 10);
 /// What the To do page's rows do (ChangeTodo through [TodoWatch]): a
 /// change that moves a row (a tick, a snooze, Someday, a removal) leaves
 /// it in place, marked, with its Undo there (no toast: one would cover
-/// the box at the page's top for its ten seconds); the rest
-/// (Today, a due date, waiting, an edit) take the list as it comes. A
+/// the box at the page's top for its ten seconds); the rest (a due date,
+/// waiting, an edit) take the list as it comes. A
 /// refusal shows in a toast: "The list changed. Here it is again." when
 /// the item isn't as listed any more.
 mixin TodoOps on State<TodoPage> implements TodoRowHost {
@@ -126,15 +125,8 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   Future<void> snooze(TodoRow r, String date) =>
       _mark(r, TodoMark.snoozed, 'snooze', value: date);
 
-  /// Picks [n] more of the day's three by Nushi's rule.
-  Future<void> pick(int n) async => _refused(await watch.pick(n));
-
   /// Takes [r] off the list.
   Future<void> remove(TodoRow r) => _mark(r, TodoMark.removed, 'remove');
-
-  /// Makes [r] one of Today's three, or not.
-  Future<void> toggleToday(TodoRow r) =>
-      r.entry.group == TodoGroup.today ? _op(r, 'not_today') : _op(r, 'today');
 
   @override
   Future<void> saveEdit(TodoRow r, String? text) async {
@@ -159,13 +151,9 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   @override
   bool chatGone(String id) => daemon.chatOf(id) == null;
 
-  /// Whether three open items are Today's already.
-  bool get _todayFull => (rows.list?.picks.length ?? 0) >= 3;
-
   @override
   List<MenuEntry> menu(TodoRow r) {
     final e = r.entry;
-    final today = e.group == TodoGroup.today;
     return [
       if (!e.done) ...[
         if (e.someday)
@@ -176,21 +164,6 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
           )
         else
           MenuEntry('Later', icon: Icons.snooze, submenu: later(r)),
-        if (today)
-          MenuEntry(
-            'Not today',
-            icon: Icons.wb_sunny_outlined,
-            shortcut: 'T',
-            onPick: () => _op(r, 'not_today'),
-          )
-        else
-          MenuEntry(
-            'Do today',
-            icon: Icons.wb_sunny_outlined,
-            shortcut: 'T',
-            tooltip: _todayFull ? todayFull : '',
-            onPick: _todayFull ? null : () => _op(r, 'today'),
-          ),
       ],
       MenuEntry(
         'Edit',

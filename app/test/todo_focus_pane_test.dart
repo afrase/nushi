@@ -13,12 +13,6 @@ import 'todo_today_fixture.dart';
 
 const _rosa = 'Send Rosa the sourdough order numbers';
 
-/// Presses [label] in the row of [row] and lets it settle.
-Future<void> _press(WidgetTester tester, String row, String label) async {
-  await tester.tap(inTodoRow(row, find.widgetWithText(Button, label)));
-  await tester.pumpAndSettle();
-}
-
 /// [f] in the focus chat's top row.
 Finder _inRow(Finder f) =>
     find.descendant(of: find.byType(FocusRow), matching: f);
@@ -27,7 +21,7 @@ void main() {
   testWidgets('its header names the item and says what it is; its box '
       'waits for the user', (tester) async {
     final d = await openTodo(tester);
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     expect(_inRow(find.text(_rosa)), findsOne);
     expect(find.textContaining(focusChatWords), findsOne);
     expect(find.textContaining(focusPickedWords), findsNothing);
@@ -40,7 +34,7 @@ void main() {
       'the notes', (tester) async {
     final fake = todoFake()..focusPicked = true;
     final d = await openTodo(tester, fake: fake);
-    await _press(tester, 'Book the oven service for next week', 'Open');
+    await todoChatAbout(tester, 'Book the oven service for next week');
     expect(find.textContaining(focusPickedWords), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
@@ -49,7 +43,7 @@ void main() {
       'is gone from the list', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
-    await _press(tester, _rosa, 'Open');
+    await todoChatAbout(tester, _rosa);
     final rosa = fake.todoEntries.firstWhere((e) => e.text == _rosa)
       ..done = true
       ..group = 'done';

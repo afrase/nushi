@@ -128,18 +128,6 @@ mixin FakeTodo {
         todoEntries = before;
         _wrote();
         return ChangeTodoResponse(list: todoList());
-      case 'pick':
-        final want = int.tryParse(r.value) ?? 3;
-        final free = todoEntries.where((e) => e.group == 'next').take(want);
-        if (free.isEmpty) return refuse('Nothing else to pick.');
-        final id = _remember();
-        for (final e in free.toList()) {
-          e
-            ..group = 'today'
-            ..today = todoDay;
-        }
-        _wrote();
-        return ChangeTodoResponse(list: todoList(), undo: id);
     }
     final e = todoEntries
         .where((e) => e.index == r.index && e.line == r.line)
@@ -175,7 +163,7 @@ mixin FakeTodo {
         e
           ..done = false
           ..doneOn = ''
-          ..group = e.today == todoDay ? 'today' : 'next';
+          ..group = 'next';
       case 'edit':
         if (value.trim().isEmpty) return 'Write what the item is.';
         e.text = value.trim();
@@ -189,14 +177,12 @@ mixin FakeTodo {
         }
         e
           ..snooze = value
-          ..today = ''
           ..group = 'later';
       case 'someday':
         if (e.someday) return "It's in Someday already.";
         e
           ..someday = true
           ..snooze = ''
-          ..today = ''
           ..group = 'later';
       case 'unsomeday':
         if (!e.someday) return "It's not in Someday.";
@@ -207,16 +193,6 @@ mixin FakeTodo {
         e
           ..waiting = value
           ..group = value.isEmpty ? 'next' : 'waiting';
-      case 'today':
-        final open = todoEntries.where((x) => x.group == 'today').length;
-        if (open >= 3) return 'Today holds three. Take one off first.';
-        e
-          ..today = todoDay
-          ..group = 'today';
-      case 'not_today':
-        e
-          ..today = ''
-          ..group = e.waiting.isEmpty ? 'next' : 'waiting';
       case 'remove':
         todoEntries.remove(e);
     }

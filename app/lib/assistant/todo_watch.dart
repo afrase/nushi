@@ -104,9 +104,6 @@ class TodoWatch extends ChangeNotifier {
         (f) => f.list,
       );
 
-  /// Picks [n] more of the day's three by Nushi's rule.
-  Future<TodoChanged> pick(int n) => _change(op: 'pick', value: '$n');
-
   /// Undoes the change [id] (an add's or a change's).
   Future<TodoChanged> undo(String id) => _change(op: 'undo', value: id);
 
