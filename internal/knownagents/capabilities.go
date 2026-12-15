@@ -90,7 +90,8 @@ var (
 	_ chats.ContextAsker = pi.Harness{}
 	_ chats.GoneReader   = pi.Harness{}
 
-	_ chats.GoneReader = freehand.Harness{}
+	_ chats.GoneReader   = freehand.Harness{}
+	_ chats.NoticeReader = freehand.Harness{}
 
 	// The app shows these by what the daemon says, not by the agent's name.
 	_ skills.BuiltIn = claudeskills.Claude{}

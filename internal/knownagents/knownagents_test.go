@@ -222,7 +222,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, []string{"SessionMover"}},
 		"pi":          {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
-		"freehand":    {[]string{"GoneReader"}, nil},
+		"freehand":    {[]string{"GoneReader", "NoticeReader"}, nil},
 		"antigravity": {[]string{"AskTitler", "GoneReader", "OutputReader", "ToolReader"}, nil},
 	}
 	for _, a := range All("") {

@@ -94,6 +94,13 @@ func (d *daemon) reopen(t *testing.T) *app {
 	return open(t, d)
 }
 
+// fhBridge is the "fhbridge" agent's harness: Freehand's notices.
+type fhBridge struct{ model.HarnessInfo }
+
+func (fhBridge) Notice(meta map[string]any, text string) (model.AgentNotice, bool) {
+	return freehand.Harness{}.Notice(meta, text)
+}
+
 // fakeHarness is the "fake" agent's: Claude's notices, as startDaemon says,
 // and its moves.
 type fakeHarness struct{}
@@ -286,11 +293,11 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		chats.Kind{Harness: agyRaw{}, Launch: fake("antigravity")})
 	// "fhbridge" is Freehand's bridge on a fake `freehand acp` that keeps
 	// its sessions on disk as Freehand does (freehandtest), for what the
-	// bridge does with them: a moved chat's copy.
+	// bridge does with them: a moved chat's copy, a retried request's line.
 	fhHome := filepath.Join(dataDir, "freehand")
 	fhInfo := freehand.Harness{}.Info()
 	fhInfo.Name = "fhbridge"
-	kinds = append(kinds, chats.Kind{Harness: fhInfo, Launch: launch(func(r io.Reader, w io.Writer) {
+	kinds = append(kinds, chats.Kind{Harness: fhBridge{fhInfo}, Launch: launch(func(r io.Reader, w io.Writer) {
 		store := freehandtest.New(fhHome)
 		freehand.Serve(r, w, freehand.Config{Home: fhHome, StartChild: func(c acp.Client) (freehand.Child, error) {
 			return freehand.Child{Conn: store.Connect(c)}, nil

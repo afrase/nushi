@@ -7,8 +7,11 @@
 // Storage). As Freehand, its session/load refuses a cwd other than the
 // session's workdir. A prompt holding "pwd" runs a bash call that prints
 // the session's workdir and answers "cwd: <workdir>"; any other answers
-// "You said: <text>". It imports nothing of Nushi's bridge, so the
-// bridge's own tests use it too.
+// "You said: <text>". A prompt holding "flaky" first streams the start of
+// a reply and Freehand's retry line, as when its model request is tried
+// again, then more of the reply and the line again, before the answer; as Freehand's, its journal keeps only
+// the answer. It imports nothing of Nushi's bridge, so the bridge's own
+// tests use it too.
 package freehandtest
 
 import (
@@ -62,6 +65,11 @@ func (s *Store) Connect(client acp.Client) *acp.AgentConn {
 	}()
 	return conn
 }
+
+// retryLine is the chunk freehand 0.1.5's `freehand acp` sends where it
+// tries its model request again (its events retry and
+// transport_fallback).
+const retryLine = "\n\n[Retrying the model request; partial output may repeat.]\n\n"
 
 type agent struct {
 	acp.UnimplementedAgent
@@ -318,6 +326,11 @@ func (a *agent) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Prompt
 		log(entry{Kind: "tool_result", Tool: "bash", Call: call, Output: out})
 		a.result(ctx, req.SessionID, call, workdir+"\n")
 		answer = "cwd: " + workdir
+	}
+	if strings.Contains(text.String(), "flaky") {
+		for _, t := range []string{"You sa", retryLine, "You said", retryLine} {
+			a.say(ctx, req.SessionID, "agent_message_chunk", t)
+		}
 	}
 	a.say(ctx, req.SessionID, "agent_message_chunk", answer)
 	log(entry{Kind: "assistant", Text: answer})

@@ -48,6 +48,11 @@ What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`mai
 - Streams `agent_thought_chunk`, `agent_message_chunk`, and `tool_call` / `tool_call_update` updates; supports prompt images and embedded context.
 - `session/cancel` cancels an active turn and stops running commands.
 
+**A model request tried again (read, freehand 0.1.5's installed `acp.py`, `control.py` and `export.py`, 2026-12-15)**
+- On its events `retry` and `transport_fallback` (a model call tried again after an error, or moved to another transport), `freehand acp` sends one `agent_message_chunk` whose text is exactly `"\n\n[Retrying the model request; partial output may repeat.]\n\n"`, with no `messageId`: ACP chunks can't be taken back, so the restarted response streams again after what streamed of the cut one.
+- The journal keeps no trace of it: no retry entry, and the `assistant` entry is the finished reply only, so `session/load` replays the answer alone, without the cut start or the line.
+- Nushi reads that chunk, whole and only from Freehand (`freehand.Harness.Notice`), as a quiet "Retried" mark in the transcript, the retries of one reply one "Retried 3 times" where the first was; what streamed before each stays as a message of its own. After a restart the mark comes back from Nushi's copy of the transcript; without a copy the replay shows the answer alone.
+
 **Stopping (read)**
 - Closing stdin (EOF) or sending SIGTERM cancels any active turn, cleans up running commands and exits 0, so Nushi's default stdin-close stop suffices.
 
