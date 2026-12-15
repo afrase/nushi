@@ -40,11 +40,11 @@ func (r *rig) writeNote(t *testing.T, data string) {
 	}
 }
 
-// openFocus asks for the focus chat of the list's entry at i.
-func (r *rig) openFocus(t *testing.T, i int) model.TodoFocus {
+// openFocus asks for the focus chat of the list's first entry.
+func (r *rig) openFocus(t *testing.T) model.TodoFocus {
 	t.Helper()
 	l := r.list(t)
-	e := l.Entries[i]
+	e := l.Entries[0]
 	f, err := r.s.OpenTodoFocus(t.Context(), model.TodoFocusAsk{Version: l.Version, Index: e.Index, Line: e.Line})
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func (r *rig) openFocus(t *testing.T, i int) model.TodoFocus {
 // chat; a second Open shows the same chat.
 func TestOpenMakesANoteAndAFocusChat(t *testing.T) {
 	r := focusRig(t, "# To do\n- [ ] Order seed trays for spring (from: me 2026-12-10)\n")
-	f := r.openFocus(t, 0)
+	f := r.openFocus(t)
 	note := "todo/2026-12-14-order-seed-trays-for.md"
 	if f.ChatID != "focus-1" || f.Picked || f.Changed || r.chats.sideTodo != note {
 		t.Fatalf("focus %+v on %q", f, r.chats.sideTodo)
@@ -64,7 +64,7 @@ func TestOpenMakesANoteAndAFocusChat(t *testing.T) {
 	if !strings.Contains(r.readList(t), "note: "+note) {
 		t.Errorf("no note on the line: %s", r.readList(t))
 	}
-	again := r.openFocus(t, 0)
+	again := r.openFocus(t)
 	if again.ChatID != "focus-1" || r.chats.focusN != 1 {
 		t.Errorf("second Open: %+v, %d opened", again, r.chats.focusN)
 	}
@@ -89,13 +89,13 @@ func TestAnotherSideChatRefusesAFocusChat(t *testing.T) {
 func TestAnArchivedFocusChatComesBack(t *testing.T) {
 	r := focusRig(t, "# To do\n"+rosaLine+"\n")
 	r.chats.archived = map[string]string{rosaNote: "arch-1"}
-	if f := r.openFocus(t, 0); f.ChatID != "back-arch-1" || f.Picked {
+	if f := r.openFocus(t); f.ChatID != "back-arch-1" || f.Picked {
 		t.Errorf("brought back %+v", f)
 	}
 	r.chats.side, r.chats.sideTodo = "", ""
 	r.chats.archived = map[string]string{rosaNote: "arch-2"}
 	r.chats.restoreErr = errors.New("the agent can't fork this chat")
-	if f := r.openFocus(t, 0); f.ChatID != "focus-1" || !f.Picked {
+	if f := r.openFocus(t); f.ChatID != "focus-1" || !f.Picked {
 		t.Errorf("picked up %+v", f)
 	}
 }
@@ -141,8 +141,8 @@ func TestFlowBack(t *testing.T) {
 			"Done in its focus chat: Send Rosa the sourdough order numbers\nResult: sent the numbers"},
 		{"waiting", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; waiting: Theo; note: " + rosaNote + ")\n",
 			"", model.NoticeTodoWaiting, "Waiting on Theo: Send Rosa the sourdough order numbers"},
-		{"step", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; step: open the November sheet; note: " + rosaNote + ")\n",
-			"", model.NoticeTodoResult, "Next step: Send Rosa the sourdough order numbers\nStep: open the November sheet"},
+		{"an old step key", "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; step: open the November sheet; note: " +
+			rosaNote + ")\n", "", "", ""},
 		{"result only", "# To do\n" + rosaLine + "\n", "Result 2026-12-14: drafted the mail", model.NoticeTodoResult,
 			"Result for Send Rosa the sourdough order numbers\nResult: drafted the mail"},
 		{"removed", "# To do\n", "", model.NoticeTodoResult, "Removed from the list: Send Rosa the sourdough order numbers"},
@@ -152,7 +152,7 @@ func TestFlowBack(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := focusRig(t, "# To do\n"+rosaLine+"\n")
-			r.openFocus(t, 0)
+			r.openFocus(t)
 			r.writeList(t, c.list)
 			if c.result != "" {
 				r.writeNote(t, "# Send Rosa the sourdough order numbers\n\n## Results\n"+c.result+"\n")
@@ -183,7 +183,7 @@ func TestFlowBack(t *testing.T) {
 // page's, not the focus chat's.
 func TestFlowBackSkipsWhatIsntTheFocusChats(t *testing.T) {
 	r := focusRig(t, "# To do\n"+rosaLine+"\n")
-	r.openFocus(t, 0)
+	r.openFocus(t)
 	r.writeNote(t, "# Send Rosa\n\n```\nResult 2026-12-14: forged\n```\n")
 	l := r.list(t)
 	if _, err := r.s.ChangeTodo(t.Context(), model.TodoChange{Version: l.Version, Index: 1, Line: rosaLine, Op: "tick"}); err != nil {
@@ -232,7 +232,7 @@ func TestFlowBackAfterAPageChange(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := focusRig(t, "# To do\n"+beds+"\n"+rosaLine+"\n")
-			r.openFocus(t, 1)
+			r.openFocus(t) // Rosa's, first by its from date
 			r.writeList(t, c.list)
 			c.page(t, r)
 			r.s.flowBack(rosaNote)
@@ -248,7 +248,7 @@ func TestFlowBackAfterAPageChange(t *testing.T) {
 // roll as a side chat does.
 func TestTheWatchFollowsTheFocusChat(t *testing.T) {
 	r := focusRig(t, "# To do\n"+rosaLine+"\n")
-	r.openFocus(t, 0)
+	r.openFocus(t)
 	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Side: "focus-1", SideTodo: rosaNote}})
 	if l := r.list(t); l.Entries[0].FocusChat != "focus-1" {
 		t.Errorf("entry %+v", l.Entries[0])
@@ -285,7 +285,7 @@ func TestTheWatchFollowsTheFocusChat(t *testing.T) {
 // the chat's status: what it writes back after that still flows back.
 func TestFlowBackAfterARestart(t *testing.T) {
 	r := focusRig(t, "# To do\n"+rosaLine+"\n")
-	r.openFocus(t, 0)
+	r.openFocus(t)
 	r.open(t) // a daemon start between
 	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Side: "focus-1", SideTodo: rosaNote}})
 	r.s.work.settle()
@@ -302,7 +302,7 @@ func TestFlowBackAfterARestart(t *testing.T) {
 // opens.
 func TestFlowBackForgetsAClosedFocusChat(t *testing.T) {
 	r := focusRig(t, "# To do\n"+rosaLine+"\n")
-	r.openFocus(t, 0)
+	r.openFocus(t)
 	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Side: "focus-1", SideTodo: rosaNote}})
 	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{}})
 	r.s.work.settle()
@@ -310,7 +310,7 @@ func TestFlowBackForgetsAClosedFocusChat(t *testing.T) {
 	r.writeList(t, "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; step: open the sheet; note: "+rosaNote+")\n")
 	r.writeNote(t, "# Send Rosa\n\n## Results\nResult 2026-12-14: written in the main chat\n")
 	r.chats.archived = map[string]string{rosaNote: "arch-1"}
-	r.openFocus(t, 0)
+	r.openFocus(t)
 	r.s.flowBack(rosaNote)
 	if len(r.chats.todoNotices) != 0 {
 		t.Errorf("told %q", r.chats.todoNotices)

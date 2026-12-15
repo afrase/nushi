@@ -55,22 +55,21 @@ func (s *Service) addFocus(entries []model.TodoEntry) {
 }
 
 // todoEntries are d's items as entries, grouped and in the page's
-// order: Next with the overdue first, oldest due first, then by due
-// date, then the undated in file order; Waiting in file order; Later
-// the snoozed by their day, then Someday in file order; Done the newest
-// done first.
+// order: Next, Waiting and Later (Someday) each by due date, soonest
+// first (the overdue lead), then the undated by their from date, oldest
+// first, then in file order; Done the newest done first.
 func todoEntries(d *todoDoc, day string) []model.TodoEntry {
 	entries := make([]model.TodoEntry, 0, len(d.items))
 	for _, it := range d.items {
 		k := it.Keys
 		e := model.TodoEntry{Index: it.Index, Line: it.Line, Text: it.Text, Done: it.Done, Due: k.Due, From: k.From,
-			Project: k.Project, Today: k.Today, Step: k.Step, Waiting: k.Waiting, Snooze: k.Snooze, Note: k.Note,
-			Asked: k.Asked, DoneOn: k.Done, Someday: it.Section == secSomeday, Overdue: !it.Done && isDate(k.Due) && k.Due < day}
+			Project: k.Project, Waiting: k.Waiting, Note: k.Note, DoneOn: k.Done, Someday: it.Section == secSomeday,
+			Overdue: !it.Done && isDate(k.Due) && k.Due < day}
 		e.FromTitle = parseFrom(k.From).title
 		switch {
 		case it.Done:
 			e.Group = model.TodoDone
-		case e.Someday || k.Snooze > day:
+		case e.Someday:
 			e.Group = model.TodoLater
 		case k.Waiting != "":
 			e.Group = model.TodoWaiting
@@ -92,28 +91,18 @@ func entryOrder(a, b model.TodoEntry) int {
 	if c := cmp.Compare(groupOrder[a.Group], groupOrder[b.Group]); c != 0 {
 		return c
 	}
-	switch a.Group {
-	case model.TodoNext:
-		// Dated first (the overdue are the earliest dates), soonest first.
-		return datedFirst(dateOr(a.Due), dateOr(b.Due))
-	case model.TodoLater:
-		if a.Someday != b.Someday {
-			if a.Someday {
-				return 1
-			}
-			return -1
-		}
-		if !a.Someday {
-			return datedFirst(dateOr(a.Snooze), dateOr(b.Snooze))
-		}
-	case model.TodoDone:
+	if a.Group == model.TodoDone {
 		x, y := dateOr(a.DoneOn), dateOr(b.DoneOn)
 		if x == "" || y == "" {
 			return datedFirst(x, y) // the undated last
 		}
 		return cmp.Compare(y, x)
 	}
-	return 0
+	x, y := dateOr(a.Due), dateOr(b.Due)
+	if x == "" && y == "" {
+		return datedFirst(parseFrom(a.From).date, parseFrom(b.From).date)
+	}
+	return datedFirst(x, y)
 }
 
 // dateOr is v when it is a date, else "".

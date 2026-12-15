@@ -16,7 +16,8 @@ import (
 
 // The To do list through the daemon: an item's project resolves to a
 // chat's project folder, a tick moves the line and tells the app, and an
-// edit the agent makes reaches the app at the next tick.
+// edit the agent makes reaches the app at the next tick, a dated item
+// listed before an undated one above it.
 func TestTheTodoList(t *testing.T) {
 	as := turnOn(t)
 	folder := filepath.Join(t.TempDir(), "bakery-site")
@@ -43,9 +44,17 @@ func TestTheTodoList(t *testing.T) {
 		t.Fatalf("tick: %v\n%s", ch, as.read("TODO.md"))
 	}
 	as.a.waitFor("the tick's todo_changed", func(e *nushiv1.EventsResponse) bool { return e.GetTodoChanged() })
-	as.write("TODO.md", as.read("TODO.md")+"- [ ] The agent's own\n")
+	as.write("TODO.md", as.read("TODO.md")+"- [ ] Order rye flour (due 2026-12-20)\n")
 	as.tick()
 	as.a.waitFor("the hand edit's todo_changed", func(e *nushiv1.EventsResponse) bool { return e.GetTodoChanged() })
+	l = must(as.a.c.ListTodo(ctx, connect.NewRequest(&nushiv1.ListTodoRequest{})))
+	var order []string
+	for _, e := range l.GetEntries() {
+		order = append(order, e.GetGroup()+":"+e.GetText())
+	}
+	if got := strings.Join(order, ","); got != "next:Order rye flour,next:Fix the coupon rounding,done:Call Ivy" {
+		t.Errorf("listed in the order %s", got)
+	}
 }
 
 // A focus chat through the daemon (the fake agent): Open gives a fresh

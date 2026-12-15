@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -11,16 +12,22 @@ import (
 // and its value, "key value" or "key: value", in any order.
 
 // todoKeyNames are the keys Nushi knows, in the order it writes them.
-var todoKeyNames = []string{"due", "from", "project", "today", "step", "waiting", "snooze", "note", "asked", "done"}
+var todoKeyNames = []string{"due", "from", "project", "waiting", "note", "done"}
+
+// retiredKeys are keys an older Nushi wrote: still read as keys, so a
+// line's keys starting with one split as keys, but kept as written with
+// the unknown parts, never listed and never written new.
+var retiredKeys = []string{"today", "step", "snooze", "asked"}
 
 // noColon are the keys written without a colon: "due 2026-12-16".
 var noColon = map[string]bool{"due": true, "done": true}
 
-// todoKeys are an item's keys. A part that starts with no known key is
-// kept as written in unknown, so a line Nushi changes keeps it.
+// todoKeys are an item's keys. A part that starts with no known key, or
+// with a retired one, is kept as written in unknown, so a line Nushi
+// changes keeps it.
 type todoKeys struct {
-	Due, From, Project, Today, Step, Waiting, Snooze, Note, Asked, Done string
-	unknown                                                             []string
+	Due, From, Project, Waiting, Note, Done string
+	unknown                                 []string
 }
 
 // keyField is k's value of key, nil for a key Nushi doesn't know.
@@ -32,18 +39,10 @@ func keyField(k *todoKeys, key string) *string {
 		return &k.From
 	case "project":
 		return &k.Project
-	case "today":
-		return &k.Today
-	case "step":
-		return &k.Step
 	case "waiting":
 		return &k.Waiting
-	case "snooze":
-		return &k.Snooze
 	case "note":
 		return &k.Note
-	case "asked":
-		return &k.Asked
 	case "done":
 		return &k.Done
 	}
@@ -52,9 +51,10 @@ func keyField(k *todoKeys, key string) *string {
 
 // splitKeys splits an item's text after its box into the task and its
 // keys. Each " (" is tried from the right: the keys are the rightmost
-// whose inner text, up to the line's final ")", starts with a known key,
-// so a value holding brackets ("step: call Theo (the oven guy)") is read
-// whole. part is the keys as written, " (...)", "" for none.
+// whose inner text, up to the line's final ")", starts with a known or
+// retired key, so a value holding brackets ("waiting: Theo (the oven
+// guy)") is read whole. part is the keys as written, " (...)", "" for
+// none.
 func splitKeys(text string) (task string, keys todoKeys, part string) {
 	text = strings.TrimRight(text, " \t")
 	if !strings.HasSuffix(text, ")") {
@@ -68,13 +68,13 @@ func splitKeys(text string) (task string, keys todoKeys, part string) {
 		}
 		for p := range strings.SplitSeq(inner, ";") {
 			key, value := keyPart(p)
-			if key == "" {
-				if p = strings.TrimSpace(p); p != "" {
-					keys.unknown = append(keys.unknown, p)
-				}
+			if field := keyField(&keys, key); field != nil {
+				*field = value
 				continue
 			}
-			*keyField(&keys, key) = value
+			if p = strings.TrimSpace(p); p != "" {
+				keys.unknown = append(keys.unknown, p)
+			}
 		}
 		task = strings.TrimSpace(padded[:i])
 		return task, keys, padded[max(i, 1):]
@@ -100,11 +100,11 @@ func balanced(s string) bool {
 	return true
 }
 
-// keyPart is a part's key, one of todoKeyNames followed by a space or a
-// colon ("" when it starts with none), and its value.
+// keyPart is a part's key, one of todoKeyNames or retiredKeys followed
+// by a space or a colon ("" when it starts with none), and its value.
 func keyPart(part string) (key, value string) {
 	part = strings.TrimSpace(part)
-	for _, k := range todoKeyNames {
+	for _, k := range slices.Concat(todoKeyNames, retiredKeys) {
 		rest, ok := strings.CutPrefix(part, k)
 		if ok && (strings.HasPrefix(rest, " ") || strings.HasPrefix(rest, ":")) {
 			return k, strings.TrimSpace(strings.TrimPrefix(rest, ":"))

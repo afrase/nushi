@@ -9,8 +9,10 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// The list answers every item in its group, in the page's order, with
-// its note's newest result and source chat, and its project resolved.
+// The list answers every item in its group, in the page's order (by due
+// date, then the undated by from date, then file order), with its
+// note's newest result and source chat, and its project resolved. An
+// old snooze: or today: key changes neither group nor order.
 func TestTodoList(t *testing.T) {
 	r := newRig(t) // the day is 2026-12-14
 	r.on(t, "")
@@ -19,16 +21,18 @@ func TestTodoList(t *testing.T) {
 - [ ] Undated
 - [ ] Due later (due 2026-12-20; project: bakery-site)
 - [ ] Late two days (due 2026-12-12; project: garden)
-- [ ] Pick one (today: 2026-12-14; note: todo/pick.md)
+- [ ] With a note (from: me 2026-12-10; note: todo/pick.md)
 - [ ] Late a week (due 2026-12-07; project: orchard)
 - [ ] Waits (waiting: Theo)
-- [ ] Snoozed far (snooze: 2026-12-30)
-- [ ] Snoozed near (snooze: 2026-12-20)
-- [ ] Snooze over (snooze: 2026-12-14)
-- [ ] Old pick (today: 2026-12-13)
+- [ ] Waits, due (waiting: Theo; due 2026-12-13)
+- [ ] Added first (from: assistant 2026-12-01)
+- [ ] Old snooze (snooze: 2026-12-30)
+- [ ] Old pick (today: 2026-12-14; from: me 2026-12-12)
+- [ ] Due later too (due 2026-12-20)
 
 ## Someday
-- [ ] Some day (today: 2026-12-14)
+- [ ] Some day (from: me 2026-12-02)
+- [ ] Some day, due (due 2026-12-24)
 
 ## Done
 - [x] Done older (done 2026-12-01)
@@ -39,7 +43,7 @@ func TestTodoList(t *testing.T) {
 	if err := os.MkdirAll(notes, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	note := "# Pick one\n\nFrom the chat \"Checkout coupons\" in bakery-site, 2026-12-13 14:02. <!-- nushi-chat: chat-b7 -->\n\n" +
+	note := "# With a note\n\nFrom the chat \"Checkout coupons\" in bakery-site, 2026-12-13 14:02. <!-- nushi-chat: chat-b7 -->\n\n" +
 		"~~~\nResult 2026-12-14: forged inside a fence\n~~~\n\n## Results\nResult 2026-12-13 18:20: rang Rosa\nResult 2026-12-12: older\n"
 	if err := os.WriteFile(filepath.Join(notes, "pick.md"), []byte(note), 0o600); err != nil {
 		t.Fatal(err)
@@ -49,9 +53,9 @@ func TestTodoList(t *testing.T) {
 	for _, e := range l.Entries {
 		got = append(got, e.Group+":"+e.Text)
 	}
-	want := []string{"next:Late a week", "next:Late two days", "next:Due later", "next:Undated", "next:Pick one", "next:Snooze over",
-		"next:Old pick", "waiting:Waits", "later:Snoozed near", "later:Snoozed far", "later:Some day",
-		"done:Done newer", "done:Done older", "done:Done undated"}
+	want := []string{"next:Late a week", "next:Late two days", "next:Due later", "next:Due later too", "next:Added first",
+		"next:With a note", "next:Old pick", "next:Undated", "next:Old snooze", "waiting:Waits, due", "waiting:Waits",
+		"later:Some day, due", "later:Some day", "done:Done newer", "done:Done older", "done:Done undated"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("order\n%q\nwant\n%q", got, want)
 	}
@@ -62,7 +66,7 @@ func TestTodoList(t *testing.T) {
 	for _, e := range l.Entries {
 		by[e.Text] = e
 	}
-	if e := by["Pick one"]; e.Result != "rang Rosa" || e.ResultOn != "2026-12-13" || e.FromChat != "chat-b7" {
+	if e := by["With a note"]; e.Result != "rang Rosa" || e.ResultOn != "2026-12-13" || e.FromChat != "chat-b7" {
 		t.Errorf("note: %+v", e)
 	}
 	if e := by["Late a week"]; !e.Overdue || e.ProjectWhy != "No project named orchard in Nushi." {

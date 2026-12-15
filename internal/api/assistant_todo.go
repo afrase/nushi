@@ -69,8 +69,8 @@ func todoListProto(l *model.TodoList) *nushiv1.ListTodoResponse {
 	for i := range l.Entries {
 		e := &l.Entries[i]
 		out.Entries = append(out.Entries, &nushiv1.TodoEntry{Index: int32(e.Index), Line: e.Line, Text: e.Text, Done: e.Done,
-			Group: e.Group, Due: e.Due, From: e.From, Project: e.Project, Today: e.Today, Step: e.Step, Waiting: e.Waiting,
-			Snooze: e.Snooze, Note: e.Note, Asked: e.Asked, DoneOn: e.DoneOn, Someday: e.Someday, Overdue: e.Overdue,
+			Group: e.Group, Due: e.Due, From: e.From, Project: e.Project, Waiting: e.Waiting, Note: e.Note, DoneOn: e.DoneOn,
+			Someday: e.Someday, Overdue: e.Overdue,
 			Result: e.Result, ResultOn: e.ResultOn, FromChat: e.FromChat, FromTitle: e.FromTitle, ProjectFolder: e.ProjectFolder,
 			ProjectWhy: e.ProjectWhy, FocusChat: e.FocusChat, ArchivedFocus: e.ArchivedFocus})
 	}

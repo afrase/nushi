@@ -22,7 +22,7 @@ var todoCorpus = []string{
 }
 
 // todoOpValue is a value each op takes on the corpus's day.
-var todoOpValue = map[string]string{"edit": "Something else", "due": "2026-12-30", "snooze": "2026-12-28", "waiting": "Ivy"}
+var todoOpValue = map[string]string{"edit": "Something else", "due": "2026-12-30", "waiting": "Ivy"}
 
 // without is data's lines with the first line equal to drop left out
 // (its ending too).
@@ -98,14 +98,13 @@ func TestTodoOps(t *testing.T) {
 		at          int
 		want        string
 	}{
-		{"tick", "", 1, "# To do\n- [ ] B\n\n## Done\n- [x] A (due 2026-12-16; today: 2026-12-15; step: ring; done 2026-12-15; colour: red)\n- [x] C (done 2026-12-14)\n"},
+		{"tick", "", 1, "# To do\n- [ ] B\n\n## Done\n- [x] A (due 2026-12-16; done 2026-12-15; today: 2026-12-15; step: ring; colour: red)\n- [x] C (done 2026-12-14)\n"},
 		{"untick", "", 5, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n- [ ] B\n- [ ] C\n\n## Done\n"},
-		{"someday", "", 1, "# To do\n- [ ] B\n\n## Someday\n- [ ] A (due 2026-12-16; step: ring; colour: red)\n\n## Done\n- [x] C (done 2026-12-14)\n"},
+		{"someday", "", 1, "# To do\n- [ ] B\n\n## Someday\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"edit", "Ask (maybe) Theo", 2, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n- [ ] Ask (maybe) Theo\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"edit", "Ask Theo (due soon)", 2, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n- [ ] Ask Theo [due soon]\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"edit", "Ring the mill", 1, "# To do\n- [ ] Ring the mill (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n- [ ] B\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"due", "", 1, "# To do\n- [ ] A (today: 2026-12-15; step: ring; colour: red)\n- [ ] B\n\n## Done\n- [x] C (done 2026-12-14)\n"},
-		{"snooze", "2026-12-21", 1, "# To do\n- [ ] A (due 2026-12-16; step: ring; snooze: 2026-12-21; colour: red)\n- [ ] B\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"waiting", "Theo (the oven guy)", 2, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n- [ ] B (waiting: Theo [the oven guy])\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"remove", "", 2, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 	} {
@@ -118,7 +117,7 @@ func TestTodoOps(t *testing.T) {
 		at          int
 		refused     string
 	}{
-		{"tick", "", 5, isDone}, {"untick", "", 1, isOpen}, {"due", "soon", 1, notADay}, {"snooze", day, 1, notLater},
+		{"tick", "", 5, isDone}, {"untick", "", 1, isOpen}, {"due", "soon", 1, notADay},
 		{"unsomeday", "", 1, notInSomeday}, {"edit", " ", 1, errTodoEmpty.Error()}, {"edit", strings.Repeat("a", 501), 1, errTodoLong.Error()},
 	} {
 		if got, refused := run(list, c.name, c.value, c.at); refused != c.refused || got != list {
@@ -304,7 +303,7 @@ func TestTodoUndo(t *testing.T) {
 	for _, c := range []struct {
 		op    string
 		index int
-	}{{"tick", 1}, {"untick", 5}, {"edit", 1}, {"due", 2}, {"snooze", 1}, {"someday", 2}, {"waiting", 1}, {"remove", 1}} {
+	}{{"tick", 1}, {"untick", 5}, {"edit", 1}, {"due", 2}, {"someday", 2}, {"waiting", 1}, {"remove", 1}} {
 		r.writeList(t, start)
 		out := r.change(t, r.list(t), c.index, c.op, todoOpValue[c.op])
 		if out.Undo == "" || r.readList(t) == start {
@@ -325,15 +324,15 @@ func TestTodoUndo(t *testing.T) {
 	}
 }
 
-// The ops of an older app's picks and question are refused in words,
-// nothing written.
+// The ops of an older app's picks, question and snooze are refused in
+// words, nothing written.
 func TestRemovedTodoOps(t *testing.T) {
 	r := newRig(t)
 	r.on(t, "")
 	const list = "# To do\n- [ ] Call Ivy (today: 2026-12-14)\n"
 	r.writeList(t, list)
 	l := r.list(t)
-	for _, op := range []string{"pick", "today", "not_today", "keep", "not_now"} {
+	for _, op := range []string{"pick", "today", "not_today", "keep", "not_now", "snooze"} {
 		c := model.TodoChange{Version: l.Version, Index: 1, Line: l.Entries[0].Line, Op: op, Value: "3"}
 		if _, err := r.s.ChangeTodo(t.Context(), c); !errors.Is(err, errTodoUnknown) || r.readList(t) != list {
 			t.Errorf("%s: %v, %q", op, err, r.readList(t))

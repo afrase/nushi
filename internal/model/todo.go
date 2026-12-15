@@ -7,7 +7,7 @@ package model
 const (
 	TodoNext    = "next"    // open, not waiting, not put off
 	TodoWaiting = "waiting" // waiting on someone
-	TodoLater   = "later"   // snoozed past the day, or in Someday
+	TodoLater   = "later"   // in Someday
 	TodoDone    = "done"
 )
 
@@ -35,7 +35,7 @@ type TodoEntry struct {
 	// Group is one of the Todo* groups.
 	Group string
 	// Its keys as written (dates YYYY-MM-DD).
-	Due, From, Project, Today, Step, Waiting, Snooze, Note, Asked, DoneOn string
+	Due, From, Project, Waiting, Note, DoneOn string
 	// Someday says it is under "## Someday".
 	Someday bool
 	// Overdue says its due date is before the day.
@@ -60,7 +60,7 @@ type TodoChange struct {
 	Version string
 	Index   int
 	Line    string
-	// Op is what to do ("tick", "edit", "snooze", ...) and Value its
+	// Op is what to do ("tick", "edit", "due", ...) and Value its
 	// value.
 	Op, Value string
 }

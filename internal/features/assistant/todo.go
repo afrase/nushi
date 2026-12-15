@@ -226,19 +226,19 @@ func readItem(line string) (todoItem, bool) {
 // todoItems are TODO.md's items, in their order.
 func todoItems(data []byte) []todoItem { return parseTodo(data).items }
 
-// openItems are TODO.md's open items on day for AGENTS.md, one short
-// line each: "- <task> (due ...; project: ...; today: ...; waiting:
-// ...)", only those four keys, so its 2 KiB (openCap) hold more items.
-// Items in Someday or snoozed past day are left out; the agent reads the
-// whole file itself before it changes the list. nil when there are none.
-func openItems(data []byte, day string) []byte {
+// openItems are TODO.md's open items for AGENTS.md, one short line
+// each: "- <task> (due ...; project: ...; waiting: ...)", only those
+// three keys, so its 2 KiB (openCap) hold more items. Items in Someday
+// are left out; the agent reads the whole file itself before it changes
+// the list. nil when there are none.
+func openItems(data []byte) []byte {
 	var b strings.Builder
 	for _, it := range todoItems(data) {
-		if it.Done || it.Section != secTodo || it.Keys.Snooze > day {
+		if it.Done || it.Section != secTodo {
 			continue
 		}
 		k := it.Keys
-		b.WriteString("- " + it.Text + todoKeys{Due: k.Due, Project: k.Project, Today: k.Today, Waiting: k.Waiting}.render() + "\n")
+		b.WriteString("- " + it.Text + todoKeys{Due: k.Due, Project: k.Project, Waiting: k.Waiting}.render() + "\n")
 	}
 	if b.Len() == 0 {
 		return nil

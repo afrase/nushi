@@ -61,24 +61,25 @@ func TestTodoItems(t *testing.T) {
 }
 
 // Every key reads, with a colon or without, in any order; a part that
-// starts with no key is kept; brackets and a text's own " (due" are
-// read as they are meant.
+// starts with no key, or a retired one, is kept as written; brackets and
+// a text's own " (due" are read as they are meant.
 func TestTodoKeys(t *testing.T) {
 	for _, c := range []struct {
 		line, text string
 		keys       todoKeys
 	}{
-		{"- [ ] All of them (due 2026-12-16; from: me 2026-12-15; project: bakery-site; today: 2026-12-15; step: open the sheet; " +
-			"waiting: Theo; snooze: 2026-12-21; note: todo/a.md; asked: 2026-12-11; done 2026-12-14)", "All of them",
-			keysOf{Due: "2026-12-16", From: "me 2026-12-15", Project: "bakery-site", Today: "2026-12-15", Step: "open the sheet",
-				Waiting: "Theo", Snooze: "2026-12-21", Note: "todo/a.md", Asked: "2026-12-11", Done: "2026-12-14"}},
-		{"- [ ] Colons either way (due: 2026-12-16; waiting Theo; today 2026-12-15)", "Colons either way",
-			keysOf{Due: "2026-12-16", Waiting: "Theo", Today: "2026-12-15"}},
+		{"- [ ] All of them (due 2026-12-16; from: me 2026-12-15; project: bakery-site; waiting: Theo; note: todo/a.md; done 2026-12-14)",
+			"All of them", keysOf{Due: "2026-12-16", From: "me 2026-12-15", Project: "bakery-site", Waiting: "Theo", Note: "todo/a.md",
+				Done: "2026-12-14"}},
+		{"- [ ] Colons either way (due: 2026-12-16; waiting Theo)", "Colons either way", keysOf{Due: "2026-12-16", Waiting: "Theo"}},
 		{"- [ ] Unknown kept (due 2026-12-16; colour: green; step: rake)", "Unknown kept",
-			keysOf{Due: "2026-12-16", Step: "rake", unknown: []string{"colour: green"}}},
+			keysOf{Due: "2026-12-16", unknown: []string{"colour: green", "step: rake"}}},
+		{"- [ ] Old keys (today: 2026-12-15; due 2026-12-20; snooze 2026-12-21; asked: 2026-12-11)", "Old keys",
+			keysOf{Due: "2026-12-20", unknown: []string{"today: 2026-12-15", "snooze 2026-12-21", "asked: 2026-12-11"}}},
 		{"- [ ] Old line (from: assistant)", "Old line", keysOf{From: "assistant"}},
-		{"- [ ] Call Theo (step: call Theo (the oven guy); note: todo/b.md)", "Call Theo",
-			keysOf{Step: "call Theo (the oven guy)", Note: "todo/b.md"}},
+		{"- [ ] Call Theo (waiting: Theo (the oven guy); note: todo/b.md)", "Call Theo",
+			keysOf{Waiting: "Theo (the oven guy)", Note: "todo/b.md"}},
+		{"- [ ] Rake (step: call Theo (the oven guy))", "Rake", keysOf{unknown: []string{"step: call Theo (the oven guy)"}}},
 		{"- [ ] Coupons (from: chat \"Checkout (v2) coupons\" 2026-12-15)", "Coupons", keysOf{From: "chat \"Checkout (v2) coupons\" 2026-12-15"}},
 		{"- [ ] Read (draft) notes", "Read (draft) notes", keysOf{}},
 		{"- [ ] Due diligence (duet)", "Due diligence (duet)", keysOf{}},
@@ -104,13 +105,13 @@ func TestTodoKeys(t *testing.T) {
 // values on one line with no bracket or ";" that could end or split
 // the keys; a line it writes reads back the same.
 func TestTodoKeysRender(t *testing.T) {
-	k := keysOf{Note: "todo/a.md", Due: "2026-12-16", Step: "call Theo (the oven guy); then rest\nnow", unknown: []string{"colour: green"}}
-	want := " (due 2026-12-16; step: call Theo [the oven guy], then rest now; note: todo/a.md; colour: green)"
+	k := keysOf{Note: "todo/a.md", Due: "2026-12-16", Waiting: "Theo (the oven guy); then rest\nnow", unknown: []string{"colour: green"}}
+	want := " (due 2026-12-16; waiting: Theo [the oven guy], then rest now; note: todo/a.md; colour: green)"
 	if got := k.render(); got != want {
 		t.Errorf("render %q", got)
 	}
 	_, back, _ := splitKeys("Task" + want)
-	if back.Step != "call Theo [the oven guy], then rest now" || back.Note != "todo/a.md" || len(back.unknown) != 1 {
+	if back.Waiting != "Theo [the oven guy], then rest now" || back.Note != "todo/a.md" || len(back.unknown) != 1 {
 		t.Errorf("read back %+v", back)
 	}
 	if (keysOf{}).render() != "" {
@@ -185,18 +186,18 @@ func TestParseFrom(t *testing.T) {
 	}
 }
 
-// AGENTS.md's open items are one short line each, with due, project,
-// today and waiting alone of their keys.
+// AGENTS.md's open items are one short line each, with due, project
+// and waiting alone of their keys.
 func TestOpenItems(t *testing.T) {
 	want := "- Send Rosa the flour numbers (due 2026-12-16)\n" +
 		"- Renew the oven service plan (due 2026-12-31)\n" +
 		"- Book the tasting room\n" +
 		"- Call the mill (maybe Thursday)\n" +
 		"- Ask about rye (due 2026-12-18)\n"
-	if got := string(openItems([]byte(sampleTodo), "2026-12-14")); got != want {
+	if got := string(openItems([]byte(sampleTodo))); got != want {
 		t.Errorf("got\n%s", got)
 	}
-	if openItems([]byte("# To do\n\n## Done\n- [x] All of it\n"), "2026-12-14") != nil {
+	if openItems([]byte("# To do\n\n## Done\n- [x] All of it\n")) != nil {
 		t.Error("open items from a list with none")
 	}
 	r := newRig(t)
@@ -213,20 +214,21 @@ func TestOpenItems(t *testing.T) {
 	}
 }
 
-// Items snoozed past the day and Someday's are left out of AGENTS.md;
-// one snoozed till the day is back. Every key but the four is dropped,
-// unknown ones too.
-func TestOpenItemsLeaveOutLaterAndSomeday(t *testing.T) {
+// Someday's items are left out of AGENTS.md; an old snooze: hides
+// nothing. Every key but the three is dropped, retired and unknown ones
+// too.
+func TestOpenItemsLeaveOutSomeday(t *testing.T) {
 	list := "# To do\n" +
 		"- [ ] Fix the coupon rounding (from: chat 'Checkout coupons' 2026-12-15; project: bakery-site; note: todo/a.md; today: 2026-12-15)\n" +
 		"- [ ] Get the oven repair quote (from: me 2026-12-15; waiting: Theo; asked: 2026-12-01; colour: red)\n" +
 		"- [ ] Order seed trays (from: assistant 2026-12-10; snooze: 2026-12-21)\n" +
 		"- [ ] Water the basil (snooze 2026-12-15; step: fill the can)\n" +
 		"\n## Someday\n- [ ] Repaint the shop sign (from: me 2026-11-20)\n"
-	want := "- Fix the coupon rounding (project: bakery-site; today: 2026-12-15)\n" +
+	want := "- Fix the coupon rounding (project: bakery-site)\n" +
 		"- Get the oven repair quote (waiting: Theo)\n" +
+		"- Order seed trays\n" +
 		"- Water the basil\n"
-	if got := string(openItems([]byte(list), "2026-12-15")); got != want {
+	if got := string(openItems([]byte(list))); got != want {
 		t.Errorf("got\n%s", got)
 	}
 }
@@ -239,7 +241,7 @@ func TestOpenItemsCutAtTheirCap(t *testing.T) {
 	for i := range 200 {
 		fmt.Fprintf(&b, "- [ ] Bake loaf %d for the market (due 2026-12-%02d; from: me 2026-12-01; note: todo/loaf-%d.md)\n", i, 16+i%10, i)
 	}
-	open := openItems([]byte(b.String()), "2026-12-15")
+	open := openItems([]byte(b.String()))
 	if !strings.HasPrefix(string(open), "- Bake loaf 0 for the market (due 2026-12-16)\n") {
 		t.Errorf("starts %q", open[:60])
 	}

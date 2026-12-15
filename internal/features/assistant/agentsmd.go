@@ -320,7 +320,7 @@ func (s *Service) latest(names []string) []byte {
 func (s *Service) parts(now time.Time) Parts {
 	p := Parts{Today: now.In(s.zone()), Offers: s.OffersOn()}
 	p.Soul, p.Memory = s.readPart(soulFile), s.readPart(memoryFile)
-	p.Open = openItems(s.readPart(todoFile), dayOf(now, s.zone()))
+	p.Open = openItems(s.readPart(todoFile))
 	chats, err := s.dayFiles(chatDir)
 	if err != nil {
 		slog.Warn("the assistant's day files weren't listed", "folder", chatDir, "err", err)

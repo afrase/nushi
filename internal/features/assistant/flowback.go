@@ -17,7 +17,7 @@ import (
 // detail still shows it); the memory goes as its focus chat closes. At each of
 // the focus chat's turn ends, and at each check while it is open, the
 // item and its note are read again; a new Result line, a tick, a new
-// waiting or step, or the item gone gives the main chat a notice (the
+// waiting, or the item gone gives the main chat a notice (the
 // app's alone), a line in today's chat/ file (for the dream and
 // searches) and a hidden tag before its next prompt (for its agent).
 // The focus chat's own talk never goes to chat/.
@@ -32,15 +32,15 @@ type focusMemory struct {
 
 // focusSeen is an item and its note's newest result as last seen.
 type focusSeen struct {
-	text, waiting, step string
-	there, done         bool
-	resultOn, result    string
+	text, waiting    string
+	there, done      bool
+	resultOn, result string
 }
 
 // seenOf is the item of note as it stands (found false: gone), with its
 // note's newest result; its text from the note's title when it is gone.
 func (s *Service) seenOf(note string, it todoItem, found bool) focusSeen {
-	f := focusSeen{text: it.Text, waiting: it.Keys.Waiting, step: it.Keys.Step, there: found, done: it.Done}
+	f := focusSeen{text: it.Text, waiting: it.Keys.Waiting, there: found, done: it.Done}
 	root, err := s.openHome()
 	if err != nil {
 		return f
@@ -132,7 +132,7 @@ func (f focusSeen) took(was todoItem, wasThere bool, now todoItem, nowThere bool
 		f.there = false
 		return f
 	case !wasThere:
-		f.there, f.text, f.done, f.waiting, f.step = true, now.Text, now.Done, now.Keys.Waiting, now.Keys.Step
+		f.there, f.text, f.done, f.waiting = true, now.Text, now.Done, now.Keys.Waiting
 		return f
 	}
 	if was.Text != now.Text {
@@ -143,9 +143,6 @@ func (f focusSeen) took(was todoItem, wasThere bool, now todoItem, nowThere bool
 	}
 	if was.Keys.Waiting != now.Keys.Waiting {
 		f.waiting = now.Keys.Waiting
-	}
-	if was.Keys.Step != now.Keys.Step {
-		f.step = now.Keys.Step
 	}
 	return f
 }
@@ -187,9 +184,8 @@ func (s *Service) flowBack(note string) {
 }
 
 // flowWords is the notice for what changed from was to now: its status
-// and text, the first line by case (a new step on a line of its own,
-// after "Step: "), then the new result; "" when nothing to tell
-// changed.
+// and text, the first line by case, then the new result; "" when
+// nothing to tell changed.
 func flowWords(was, now focusSeen) (status, text string) {
 	result := now.result != "" && (now.result != was.result || now.resultOn != was.resultOn)
 	switch {
@@ -205,8 +201,6 @@ func flowWords(was, now focusSeen) (status, text string) {
 		status, text = model.NoticeTodoDone, "Done in its focus chat: "+now.text
 	case now.waiting != "" && now.waiting != was.waiting:
 		status, text = model.NoticeTodoWaiting, "Waiting on "+now.waiting+": "+now.text
-	case now.step != "" && now.step != was.step:
-		status, text = model.NoticeTodoResult, "Next step: "+now.text+"\nStep: "+now.step
 	case result:
 		status, text = model.NoticeTodoResult, "Result for "+now.text
 	default:

@@ -26,7 +26,6 @@ var (
 // A change's refusals, in words the app shows.
 const (
 	notADay      = "That is not a date."
-	notLater     = "Snooze it to a day after today."
 	isDone       = "It's done already."
 	isOpen       = "It's open already."
 	inSomeday    = "It's in Someday already."
@@ -43,7 +42,6 @@ var todoOps = map[string]todoOp{
 	"untick":    opUntick,
 	"edit":      opEdit,
 	"due":       opDue,
-	"snooze":    opSnooze,
 	"someday":   opSomeday,
 	"unsomeday": opUnsomeday,
 	"waiting":   opWaiting,
@@ -195,16 +193,6 @@ func opDue(d *todoDoc, it todoItem, value, _ string) ([]lineEdit, string) {
 	return rewrite(d, it, func(it *todoItem) { it.Keys.Due = value }), ""
 }
 
-func opSnooze(d *todoDoc, it todoItem, value, day string) ([]lineEdit, string) {
-	switch {
-	case it.Done:
-		return nil, isDone
-	case !isDate(value) || value <= day:
-		return nil, notLater
-	}
-	return rewrite(d, it, func(it *todoItem) { it.Keys.Snooze, it.Keys.Today = value, "" }), ""
-}
-
 func opSomeday(d *todoDoc, it todoItem, _, _ string) ([]lineEdit, string) {
 	switch {
 	case it.Done:
@@ -212,7 +200,6 @@ func opSomeday(d *todoDoc, it todoItem, _, _ string) ([]lineEdit, string) {
 	case it.Section == secSomeday:
 		return nil, inSomeday
 	}
-	it.Keys.Snooze, it.Keys.Today = "", ""
 	return []lineEdit{d.move(it.Index, it.line(), func() int { return d.endOf(secSomeday) })}, ""
 }
 

@@ -38,8 +38,8 @@ func (f *fakeTodo) ChangeTodo(_ context.Context, c model.TodoChange) (model.Todo
 func TestTodoCalls(t *testing.T) {
 	list := model.TodoList{Version: "sha256:ab", Day: "2026-12-15", Entries: []model.TodoEntry{{
 		Index: 1, Line: "- [ ] Send Rosa the sourdough order numbers (due 2026-12-16)", Text: "Send Rosa the sourdough order numbers",
-		Group: model.TodoNext, Due: "2026-12-16", From: "me 2026-12-14", Project: "bakery-site", Today: "2026-12-15", Step: "open the sheet",
-		Waiting: "Theo", Snooze: "2026-12-21", Note: "todo/a.md", Asked: "2026-12-11", DoneOn: "2026-12-14", Someday: true, Overdue: true,
+		Group: model.TodoNext, Due: "2026-12-16", From: "me 2026-12-14", Project: "bakery-site",
+		Waiting: "Theo", Note: "todo/a.md", DoneOn: "2026-12-14", Someday: true, Overdue: true,
 		Result: "sent", ResultOn: "2026-12-15", FromChat: "chat-b7", FromTitle: "Checkout coupons", ProjectFolder: "/work/bakery-site",
 		ProjectWhy: "why",
 	}}}
@@ -53,7 +53,7 @@ func TestTodoCalls(t *testing.T) {
 	e := got.Msg.GetEntries()[0]
 	if got.Msg.GetVersion() != "sha256:ab" || got.Msg.GetDay() != "2026-12-15" || e.GetIndex() != 1 || e.GetGroup() != "next" ||
 		e.GetDoneOn() != "2026-12-14" || !e.GetSomeday() || !e.GetOverdue() || e.GetResultOn() != "2026-12-15" || e.GetFromChat() != "chat-b7" ||
-		e.GetProjectFolder() != "/work/bakery-site" || e.GetProjectWhy() != "why" || e.GetStep() != "open the sheet" || e.GetFromTitle() != "Checkout coupons" {
+		e.GetProjectFolder() != "/work/bakery-site" || e.GetProjectWhy() != "why" || e.GetWaiting() != "Theo" || e.GetFromTitle() != "Checkout coupons" {
 		t.Errorf("entry %v", e)
 	}
 	add, err := s.AddTodo(ctx, connect.NewRequest(&nushiv1.AddTodoRequest{Text: "Rake the beds"}))
