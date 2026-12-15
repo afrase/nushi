@@ -20,10 +20,9 @@ In order:
 3. Update. Rewrite a line only when the conversation shows plainly that
    it changed. When it only hints, or contradicts once, keep the line and
    add the new observation with its date.
-4. To do. Read rules/todo.md first. Add promises and follow-ups from the
-   conversation that are not on the list yet, as from: assistant. Tick
-   items the conversation shows done. Merge duplicates. Add a step: to
-   an open item picked two days running and not done.
+4. To do. Read rules/todo.md first. Add only what the user said they
+   will do or asked you to remember, if it is not on the list yet, as
+   from: assistant. Tick an item only when the user said it is done.
    Move "## Done" items done more than 14 days ago into that day's
    journal file.
 5. Tidy. Merge lines that say the same thing (clearer words, earliest

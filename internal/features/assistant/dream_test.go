@@ -129,16 +129,24 @@ func TestDreamPrompt(t *testing.T) {
 	}
 }
 
-// The dream is never told to pick the day's three, whatever the list
-// holds: its step 4 goes straight on to the Done items.
+// The dream's step 4 adds only what the user said and ticks only what
+// they said is done, whatever the list holds: it is never told to
+// pick, merge, add follow-ups or first steps.
 func TestTheDreamPicksNothing(t *testing.T) {
 	r := newRig(t)
 	r.on(t, "")
 	putHome(t, r, todoFile, "# To do\n- [ ] Order rye flour (due 2026-12-16)\n- [ ] Call Ivy about the tasting (today: 2026-12-14)\n")
 	text, _, err := r.s.dreamPrompt(nil)
 	testcheck.NoErr(t, err)
-	if !strings.Contains(text, "not done.\n   Move") || strings.Contains(text, "three") || strings.Contains(text, "{pick}") {
-		t.Errorf("the dream's text:\n%s", text)
+	_, step, _ := strings.Cut(text, "4. To do.")
+	step, _, _ = strings.Cut(step, "\n5. ")
+	if !strings.Contains(step, "Add only what the user said") || !strings.Contains(step, "said it is done.\n   Move") {
+		t.Errorf("step 4:\n%s", step)
+	}
+	for _, gone := range []string{"three", "{pick}", "pick", "Merge", "follow-up", "step:"} {
+		if strings.Contains(step, gone) {
+			t.Errorf("step 4 holds %q:\n%s", gone, step)
+		}
 	}
 }
 
