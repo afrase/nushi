@@ -18,6 +18,7 @@ const _nesting = {
   'fences_corpus_test.dart',
   'nested_fences_test.dart',
   'copy_code_tables_test.dart',
+  'code_box_keys_test.dart', // a paste the box's fences are lengthened for
 };
 
 /// The string literals of Dart [source], adjacent ones joined as Dart

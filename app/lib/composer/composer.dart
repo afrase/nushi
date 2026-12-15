@@ -7,6 +7,8 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart' show askSoonAfter;
 import 'package:nushi/chats/rewind_picker.dart';
 import 'package:nushi/composer/attached_files.dart';
+import 'package:nushi/composer/code_box.dart';
+import 'package:nushi/composer/code_box_keys.dart';
 import 'package:nushi/composer/code_box_panels.dart';
 import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/completions.dart';
@@ -64,7 +66,8 @@ const assistantPhoneHint = 'Ask anything, or ask for a routine';
 /// (⇧⌘⏎ stops and sends; [isSendKey]); a `!` first runs the rest as a
 /// command (command mode, `command_mode.dart`); `/` completes the
 /// agent's commands and `@` the folder's files (sent as links); Up in an
-/// empty box brings back the last prompt; Esc Esc lists your messages to
+/// empty box brings back the last prompt; a fence then ⇧⏎ makes a code
+/// box (`code_box_keys.dart`, ADR 0169); Esc Esc lists your messages to
 /// rewind to (on a Mac), or with the Vim keys on Esc moves into the
 /// transcript (`vim_chat_keys.dart`). While a message is on its way back
 /// to the box ([ChatState.rewinding]) the box is read-only and sends
@@ -154,7 +157,10 @@ class _ComposerState extends State<Composer> {
   /// as if typed there, the focus with it. Not while it's locked.
   bool _typed(String c) {
     if (_locked) return false;
-    _setText('${_text.text}$c');
+    // After a code box, on a line of its own: never glued to its fence.
+    final t = _text.text;
+    final after = _text.boxes.any((b) => b.end == t.length) ? '\n' : '';
+    _setText('$t$after$c');
     return true;
   }
 
@@ -234,6 +240,10 @@ class _ComposerState extends State<Composer> {
       _esc = Timer(escEscWithin, () {});
       return KeyEventResult.ignored; // and goes on: it stops a turn
     }
+    if (codeBoxKey(e, _text, field: _editable, send: _sendFromBox)
+        case final r?) {
+      return r;
+    }
     final meta = cmdPressed();
     final now = sendNowHeld();
     final enter = enterKey(e, _text, () => unawaited(_send(now: now)));
@@ -260,6 +270,11 @@ class _ComposerState extends State<Composer> {
     }
     return KeyEventResult.ignored;
   }
+
+  EditableTextState? _editable() =>
+      _focus.context?.findAncestorStateOfType<EditableTextState>();
+
+  void _sendFromBox({required bool now}) => unawaited(_send(now: now));
 
   /// Up in an empty box: your last message back in it, with its files and
   /// the saved uploads. A long last turn can start above a long chat's
@@ -542,7 +557,10 @@ class _ComposerState extends State<Composer> {
                     controller: _text,
                     focusNode: focus,
                     readOnly: _locked,
-                    inputFormatters: [FenceKeeper(isCommand: _text.isCommand)],
+                    inputFormatters: [
+                      FenceKeeper(isCommand: _text.isCommand),
+                      CloserTypedThrough(on: (t) => _text.boxes.isNotEmpty),
+                    ],
                     onTap: menu.tapped,
                     contextMenuBuilder: menu.toolbar,
                     autofocus: !touch, // no keyboard popping up

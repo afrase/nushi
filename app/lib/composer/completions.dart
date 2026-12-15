@@ -71,7 +71,12 @@ class Completions extends ChangeNotifier {
       _token = (caret - m[2]!.length - 1, caret);
     }
     // A command's text is the shell's: nothing to complete (ADR 0148).
-    if (text.text == _dismissed || text.commandMode) found = [];
+    // Nor is code's: `@dataclass` in a code box is code (ADR 0169).
+    if (text.text == _dismissed ||
+        text.commandMode ||
+        text.boxes.any((b) => caret >= b.body && caret < b.close)) {
+      found = [];
+    }
     choices = found.take(8).toList();
     picked = 0;
     notifyListeners();
@@ -94,12 +99,14 @@ class Completions extends ChangeNotifier {
   }
 
   /// Offers the chat's commands, as `/` typed at the start would: a `/`
-  /// before what's written (none when there is one), the cursor after it.
+  /// before what's written (none when there is one), the cursor after it;
+  /// on a line of its own before a code block's fence, which it would end.
   void slash() {
     final has = text.text.startsWith('/');
+    final fence = text.text.startsWith('```') || text.text.startsWith('~~~');
     _dismissed = '';
     text.value = TextEditingValue(
-      text: has ? text.text : '/${text.text}',
+      text: has ? text.text : '/${fence ? '\n' : ''}${text.text}',
       selection: TextSelection.collapsed(
         offset: has ? text.text.indexOf(RegExp(r'\s|$')) : 1,
       ),
