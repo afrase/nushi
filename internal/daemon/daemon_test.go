@@ -157,6 +157,12 @@ func (s stopped) Stop(time.Duration) error {
 // chat open on the fake agent.
 func started(t *testing.T, s *steps) *daemon.Daemon {
 	t.Helper()
+	return startedIn(t, s, t.TempDir())
+}
+
+// startedIn is started on the data folder dir.
+func startedIn(t *testing.T, s *steps, dir string) *daemon.Daemon {
+	t.Helper()
 	launch := func(h acp.Client, log *slog.Logger) (chats.Agent, error) {
 		toAgentR, toAgentW := io.Pipe()
 		fromAgentR, fromAgentW := io.Pipe()
@@ -167,7 +173,6 @@ func started(t *testing.T, s *steps) *daemon.Daemon {
 		conn := acp.NewAgentConn(fromAgentR, toAgentW, func(*acp.AgentConn) acp.Client { return h }, acp.WithLogger(log))
 		return stopped{agentproc.Connect(conn, log), s, &sync.Once{}}, nil
 	}
-	dir := t.TempDir()
 	l := recorder{&daemontest.Leaves{Dir: dir, ChatKinds: []chats.Kind{{Harness: model.HarnessInfo{Name: "fake"}, Launch: launch}}}, s}
 	d, err := daemon.Start(t.Context(), dir, "tok", l)
 	testcheck.NoErr(t, err)

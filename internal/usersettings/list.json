@@ -358,5 +358,19 @@
     "row": "Logs & advanced › Debug lines",
     "program": "daemon",
     "old": "debugLog"
+  },
+  {
+    "id": "remote.relay",
+    "type": "string",
+    "default": null,
+    "nullable": true,
+    "oneLine": true,
+    "maxLength": 2000,
+    "schemes": ["ws", "wss"],
+    "description": "The relay remote access waits at for paired phones, a ws:// or wss:// URL; null for none.",
+    "row": "Remote access › Relay",
+    "program": "daemon",
+    "oldFile": "remote.json",
+    "old": "relay"
   }
 ]

@@ -18,6 +18,8 @@ Nushi doesn't run a relay for you. You or your team run one on a server that you
 
 The line under the box should say **Connected**. While remote access is on, Nushi stops your computer from going to sleep on its own, so the phone can reach it.
 
+The relay's address is kept in your settings file as `"remote.relay"`, so you can also set it there, or copy it to another computer with the file. Whether remote access is on, and your paired phones, aren't in the file.
+
 ## Add Nushi to your phone
 
 The phone app is a web app that you add to your Home Screen. On an iPhone with iOS 16.4 or later:

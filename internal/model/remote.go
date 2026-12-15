@@ -103,8 +103,10 @@ type VAPIDKey struct {
 // Remote is remote access as it stands.
 type Remote struct {
 	RemoteSettings
-	// State is "off", "connecting", "connected" (waiting at the relay) or
-	// "error" (Error says what, and it tries again).
+	// State is "off", "connecting", "connected" (waiting at the relay),
+	// "reconnecting", "error" (Error says what, and it tries again) or
+	// "norelay" (on with no relay it can use: Error says why, and nothing
+	// is tried until the relay changes).
 	State   string
 	Error   string
 	Devices []Device

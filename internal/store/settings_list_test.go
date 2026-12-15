@@ -24,7 +24,7 @@ func TestDaemonSettingsAreListed(t *testing.T) {
 	}
 	var listed []string
 	for _, s := range usersettings.List() {
-		if s.Program == usersettings.Daemon {
+		if s.OwnOld() {
 			listed = append(listed, s.Old)
 		}
 	}
@@ -39,7 +39,7 @@ func TestDaemonSettingsAreListed(t *testing.T) {
 		"keepTranscripts": s.KeepTranscripts(), "transcriptDays": s.TranscriptDays(), "checkUpdates": s.CheckUpdates(),
 	}
 	for _, e := range usersettings.List() {
-		if e.Program != usersettings.Daemon {
+		if !e.OwnOld() {
 			continue
 		}
 		b, _ := json.Marshal(defaults[e.Old])

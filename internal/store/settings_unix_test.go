@@ -140,11 +140,12 @@ func inForce(f interface {
 	}
 }
 
-// withDefaults is values' daemon settings, each missing one its default.
+// withDefaults is values' settings of the daemon's own old file, each
+// missing one its default.
 func withDefaults(values map[string]string) map[string]string {
 	out := map[string]string{}
 	for _, s := range usersettings.List() {
-		if s.Program != usersettings.Daemon {
+		if !s.OwnOld() {
 			continue
 		}
 		out[s.ID] = string(s.Default)

@@ -101,6 +101,9 @@ type Service struct {
 	id        string
 	moving    []model.Moving // ids given up, still waited on for some devices
 	settings  model.RemoteSettings
+	// saveRelay writes a relay Set changes into the settings file, the
+	// relay's home (UseSettings); nil keeps it in remote.json alone.
+	saveRelay func(relayURL string) error
 	state     string
 	err       string
 	stopLink  context.CancelFunc // every wait at the relay
@@ -280,11 +283,65 @@ func (s *Service) changed() {
 	s.publish(model.Event{Remote: &r})
 }
 
-// Set turns remote access on or off, through relay.
+// checkRelay says why relayURL can't be waited at: none, or not a ws://
+// or wss:// URL.
+func checkRelay(relayURL string) error {
+	if relayURL == "" {
+		return errors.New("no relay is set")
+	}
+	if u, err := url.Parse(relayURL); err != nil || (u.Scheme != "ws" && u.Scheme != "wss") || u.Host == "" {
+		return errors.New("the relay must be a ws:// or wss:// URL")
+	}
+	return nil
+}
+
+// UseSettings gives remote access what writes its relay into the settings
+// file (ADR 0166's 2026-12-15 amendment), which Set calls before it
+// changes the relay: the file's change comes back through UseRelay, and
+// a file that refuses it (broken) refuses the Set. remote.json keeps a
+// copy, as the daemon's old settings file keeps its own.
+func (s *Service) UseSettings(save func(relayURL string) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.saveRelay = save
+}
+
+// UseRelay takes the settings file's relay, "" for none: kept in
+// remote.json, and while remote access is on, its link starts again
+// there (apply says why there is none for a relay it can't use).
+func (s *Service) UseRelay(relayURL string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || relayURL == s.settings.Relay {
+		return
+	}
+	next := s.settings
+	next.Relay = relayURL
+	if err := s.st.SaveRemote(next); err != nil {
+		slog.Warn("keeping the relay in remote.json", "err", err)
+	}
+	s.settings = next
+	if next.On {
+		s.apply()
+		return
+	}
+	s.changed()
+}
+
+// Set turns remote access on or off, through relay, which goes into the
+// settings file first when it changes (UseSettings).
 func (s *Service) Set(on bool, relayURL string) error {
 	if on {
-		if u, err := url.Parse(relayURL); err != nil || (u.Scheme != "ws" && u.Scheme != "wss") || u.Host == "" {
-			return errors.New("the relay must be a ws:// or wss:// URL")
+		if err := checkRelay(relayURL); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	save, same := s.saveRelay, relayURL == s.settings.Relay
+	s.mu.Unlock()
+	if save != nil && !same {
+		if err := save(relayURL); err != nil {
+			return err
 		}
 	}
 	s.mu.Lock()
@@ -321,6 +378,18 @@ func (s *Service) apply() {
 			slog.Info("remote access off")
 		}
 		s.state, s.err = "off", ""
+		s.changed()
+		return
+	}
+	// On with a relay it can't use (the settings file's, taken out or
+	// set by hand): no link and nothing tried, and it says why until the
+	// file has one.
+	if err := checkRelay(s.settings.Relay); err != nil {
+		if s.stopAwake != nil {
+			s.stopAwake()
+			s.stopAwake = nil
+		}
+		s.state, s.err = "norelay", err.Error()
 		s.changed()
 		return
 	}

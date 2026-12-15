@@ -25165,8 +25165,10 @@ class Remote extends $pb.GeneratedMessage {
 
   /// "off", "connecting", "connected" (waiting at the relay for phones),
   /// "reconnecting" (the relay dropped the wait: a restart, the network;
-  /// error says how) or "error" (error says what; it tries again, waiting
-  /// up to 30 s between tries).
+  /// error says how), "error" (error says what; it tries again, waiting
+  /// up to 30 s between tries) or, from API 177, "norelay" (on with no
+  /// relay it can use: none in the settings file, or not a ws:// or wss://
+  /// URL; error says which, and nothing is tried until the relay changes).
   @$pb.TagNumber(3)
   $core.String get state => $_getSZ(2);
   @$pb.TagNumber(3)

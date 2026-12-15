@@ -35,7 +35,10 @@ func TestListEntriesAreWhole(t *testing.T) {
 		if s.Program != App && s.Program != Daemon {
 			t.Errorf("%s: program %q", s.ID, s.Program)
 		}
-		if old := s.Program + " " + s.Old; s.Old == "" || olds[old] {
+		if s.OldFile != "" && s.Program != Daemon {
+			t.Errorf("%s: only the daemon's services keep a file of their own", s.ID)
+		}
+		if old := s.Program + " " + s.OldFile + " " + s.Old; s.Old == "" || olds[old] {
 			t.Errorf("%s: its old key %q is once", s.ID, s.Old)
 		} else {
 			olds[old] = true
@@ -67,6 +70,12 @@ func TestCheck(t *testing.T) {
 		{"chats.sleepAfterMinutes", `200000000`, "chats.sleepAfterMinutes is a whole number from 0 to 525600"},
 		{"chats.sleepAfterMinutes", `3e10`, "chats.sleepAfterMinutes is a whole number from 0 to 525600"},
 		{"history.deleteCopiesAfterDays", `36500`, ""},
+		{"remote.relay", `"wss://relay.example.com"`, ""},
+		{"remote.relay", `"ws://localhost:8443/"`, ""},
+		{"remote.relay", `null`, ""},
+		{"remote.relay", `"https://relay.example.com"`, "remote.relay is a ws:// or wss:// URL or null"},
+		{"remote.relay", `"relay.example.com"`, "remote.relay is a ws:// or wss:// URL or null"},
+		{"remote.relay", `""`, "remote.relay is one line of text, without blanks around it"},
 		{"files.tabSize", `8`, ""},
 		{"files.tabSize", `8.0`, ""},
 		{"files.tabSize", `3`, "files.tabSize is one of 2, 4 or 8"},

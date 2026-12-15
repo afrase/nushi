@@ -28,6 +28,7 @@ const List<SettingsSection> _pages = [
   SettingsSection.terminal,
   SettingsSection.history,
   SettingsSection.github,
+  SettingsSection.remote,
   SettingsSection.logs,
 ];
 

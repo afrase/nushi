@@ -27,7 +27,17 @@ const _states = {
   'reconnecting': 'Reconnecting…',
   'off': 'Off',
   'error': "Can't reach the relay",
+  'norelay': 'No relay',
 };
+
+/// Whether remote access is on with no relay it can use (none set in
+/// settings.json, or not a ws:// or wss:// URL): nothing is tried until
+/// the relay changes.
+bool _noRelay(Remote r) => r.on && r.state == 'norelay';
+
+/// [s] with its first letter a capital: the daemon's words as a line.
+String _sentence(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// Settings › Remote access: that it was reset, if it was (RemoteResetLine),
 /// the switch and the relay's state, the relay,
@@ -49,25 +59,30 @@ class RemoteSection extends StatefulWidget {
 class _RemoteSectionState extends State<RemoteSection> {
   final _relay = TextEditingController();
 
+  /// The relay the field last showed from the daemon; null until it said.
+  String? _shown;
+
   @override
   void initState() {
     super.initState();
-    remoteState.addListener(_seed);
-    _seed();
+    remoteState.addListener(_follow);
+    _follow();
   }
 
   /// Fills the field with the saved relay once the daemon has said it,
-  /// and never again: what the user types is theirs until submitted.
-  void _seed() {
+  /// and again as it changes (settings.json edited by hand, its Reset
+  /// setting) while the field still shows the last one: what the user
+  /// typed is theirs until submitted.
+  void _follow() {
     final r = remoteState.value;
-    if (r == null) return;
-    remoteState.removeListener(_seed);
-    _relay.text = r.relay;
+    if (r == null || r.relay == _shown) return;
+    if (_shown == null || _relay.text.trim() == _shown) _relay.text = r.relay;
+    _shown = r.relay;
   }
 
   @override
   void dispose() {
-    remoteState.removeListener(_seed);
+    remoteState.removeListener(_follow);
     _relay.dispose();
     super.dispose();
   }
@@ -97,6 +112,7 @@ class _RemoteSectionState extends State<RemoteSection> {
         if (r == null) return const SizedBox.shrink();
         final state = switch (r.state) {
           'error' => "${_states['error']}: ${r.error} (trying again)",
+          'norelay' => _sentence(r.error),
           'reconnecting' when r.error.isNotEmpty =>
             '${_states['reconnecting']} The relay dropped the link: '
                 '${r.error}',
@@ -114,7 +130,9 @@ class _RemoteSectionState extends State<RemoteSection> {
                   'Remote access',
                   description: state,
                   note: r.on ? 'Keeps the ${conventions.machine} awake' : null,
-                  descriptionColor: r.state == 'error' ? t.crashed : null,
+                  descriptionColor: const {'error', 'norelay'}.contains(r.state)
+                      ? t.crashed
+                      : null,
                   descriptionBusy: const {
                     'connecting',
                     'reconnecting',
@@ -126,6 +144,7 @@ class _RemoteSectionState extends State<RemoteSection> {
                 ),
                 SettingsRow(
                   'Relay',
+                  setting: 'remote.relay',
                   // Narrow, the field goes under its label, as wide as the
                   // row allows, rather than leave the label a few points.
                   stackBelow: 440,
@@ -180,8 +199,12 @@ class _RemoteSectionState extends State<RemoteSection> {
                 Button(
                   label: 'Pair a phone',
                   icon: Icons.add,
-                  tooltip: r.on ? '' : 'Turn on Remote access first',
-                  onPressed: r.on
+                  tooltip: !r.on
+                      ? 'Turn on Remote access first'
+                      : _noRelay(r)
+                      ? 'Set a relay first'
+                      : '',
+                  onPressed: r.on && !_noRelay(r)
                       ? () => pairPhone(context, widget.client)
                       : null,
                 ),
@@ -208,11 +231,12 @@ class _RemoteSectionState extends State<RemoteSection> {
 }
 
 /// The Phones group's note of why its buttons are off, if any are: Pair
-/// a phone while Remote access is off, a test notification for a phone
-/// whose notifications are off.
+/// a phone while Remote access is off or has no relay, a test
+/// notification for a phone whose notifications are off.
 Widget? _phonesNote(Remote r) {
   final lines = [
     if (!r.on) 'Turn on Remote access to pair a phone.',
+    if (_noRelay(r)) 'Set a relay to pair a phone.',
     if (r.devices.any((d) => !d.push))
       'A test notification needs the phone’s notifications on.',
   ];
@@ -348,7 +372,7 @@ class RemoteMark extends StatelessWidget {
             child: Icon(
               Icons.phone_iphone,
               size: 12,
-              color: r.state == 'error'
+              color: const {'error', 'norelay'}.contains(r.state)
                   ? t.crashed
                   : (phones > 0 ? t.running : t.textSecondary),
             ),

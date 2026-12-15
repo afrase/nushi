@@ -219,11 +219,13 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
 - **Writes:** through a link, to the file it leads to. Never the link itself.
 - **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file. It holds only those five values.
 - **Writes:** `settings-moved.json` (0600), the move's mark, once: the path the values moved to, nothing else.
+- **Writes:** remote access's relay (`remote.relay`) into the file when Remote access's row changes it, before remote access does, and a relay `remote.json` held before the settings file, at start, only where the file has no such key and it has read. Remote access keeps a copy in `remote.json`, written as the file's value changes.
 - **Writes:** the whole text the JSON view in Settings saves (`SaveSettingsText`), as written, a text that doesn't read included (the last good values stay in force), atomically, through the same lock and writer as an edit. Only while the file is still the text the view opened (its sha256), else refused with nothing written; at most 1 MiB.
 - **Runs:** **Open in…** in Settings' settings.json view (the icon beside Save) runs `/usr/bin/open -t` (**Your editor**) or `open -R` (**Show in Finder**) on the file, as the toast's **Open file** runs `open -t`. On a click only. A missing file is first made empty, `{}`, by an `EditSettings` of no edits, as the JSON view makes it when it opens with no file (VS Code's way).
 - **Limits:**
   - Nushi reads from it only the settings in `internal/usersettings/list.json`, and writes into it only those, by key. A key outside the list and a comment, which the user can save from the JSON view or another editor, are kept as written and never used. No secret, token, account, grant, trusted folder or allowed site is read from it or written to it.
   - Each value is checked against its setting's type and bounds. One that fails is its default meanwhile, and the key is kept.
+  - The relay is only where the daemon waits for paired phones: a file copied from someone else can point remote access at another relay, but no phone pairs without Allow on the Mac, and a relay never reads the Noise channel. A relay that isn't a `ws://` or `wss://` URL is refused as a value, and remote access stays on with no link, saying why.
   - A file that doesn't read keeps the last good values. A change to it is refused, naming the line.
   - A read-only file, a link to nothing and a loop of links are refused, as for agents' files.
   - Edits are made one at a time, under one lock, each on the file's current text.

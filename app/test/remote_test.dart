@@ -1,6 +1,6 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/controls/controls.dart' show Toggle;
+import 'package:nushi/controls/controls.dart' show Button, Toggle;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -66,6 +66,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('This code is used up or has expired.'), findsOneWidget);
     expect(find.text('New code'), findsOneWidget);
+  });
+
+  testWidgets("the relay field follows the daemon's relay (settings.json "
+      'edited by hand) until something else is typed in it', (tester) async {
+    viewport(tester, const Size(1000, 560));
+    await tester.pumpWidget(
+      themed(RemoteSection(NushiServiceClient(_daemon())), banner: false),
+    );
+    String field() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    remoteState.value = Remote(relay: 'wss://relay.example.com', state: 'off');
+    await tester.pumpAndSettle();
+    expect(field(), 'wss://relay.example.com');
+    remoteState.value = Remote(relay: 'wss://garden.example.com', state: 'off');
+    await tester.pumpAndSettle();
+    expect(field(), 'wss://garden.example.com');
+    remoteState.value = Remote(state: 'off'); // the key taken out
+    await tester.pumpAndSettle();
+    expect(field(), '');
+    await tester.enterText(find.byType(TextField), 'wss://bakery.example.com');
+    remoteState.value = Remote(relay: 'wss://relay.example.com', state: 'off');
+    await tester.pumpAndSettle();
+    expect(field(), 'wss://bakery.example.com', reason: 'what was typed stays');
+  });
+
+  testWidgets('on with no relay it can use: says why in plain words, '
+      'tries nothing, and Pair a phone is off with its reason', (tester) async {
+    viewport(tester, const Size(1000, 700));
+    await tester.pumpWidget(
+      themed(RemoteSection(NushiServiceClient(_daemon())), banner: false),
+    );
+    remoteState.value = Remote(
+      on: true,
+      state: 'norelay',
+      error: 'no relay is set',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No relay is set'), findsOneWidget);
+    expect(find.textContaining('trying again'), findsNothing);
+    expect(find.text('Set a relay to pair a phone.'), findsOneWidget);
+    final pair = find.ancestor(
+      of: find.text('Pair a phone'),
+      matching: find.byType(Button),
+    );
+    expect(tester.widget<Button>(pair).onPressed, isNull);
+
+    remoteState.value = Remote(
+      on: true,
+      relay: 'https://relay.example.com',
+      state: 'norelay',
+      error: 'the relay must be a ws:// or wss:// URL',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The relay must be a ws:// or wss:// URL'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Keeps the Mac awake is a line of its own, never run into '

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -41,10 +42,13 @@ const (
 // Setting is one of list.json's entries: a setting with a row in
 // Settings, its id in the file (dotted, lower camel case, grouped by the
 // Settings page or group it is on), its type, default, what it may be
-// (Values: an enum's values, or the numbers a number may be, as text),
+// (Values: an enum's values, or the numbers a number may be, as text;
+// Schemes: a URL's, for a string that is one),
 // what it does in a line, where its row is, which program uses it and
 // its key in that program's old file (app.json, or the daemon's
-// settings.json), which keeps a copy for a downgrade.
+// settings.json), which keeps a copy for a downgrade; or, OldFile named,
+// in the file of the daemon's service that keeps it (remote.json, the
+// assistant's options.json), whose service the daemon gives the value.
 type Setting struct {
 	ID          string          `json:"id"`
 	Type        string          `json:"type"`
@@ -56,9 +60,11 @@ type Setting struct {
 	OneLine     bool            `json:"oneLine,omitempty"`
 	Nullable    bool            `json:"nullable,omitempty"`
 	Keys        []string        `json:"keys,omitempty"`
+	Schemes     []string        `json:"schemes,omitempty"`
 	Description string          `json:"description"`
 	Row         string          `json:"row"`
 	Program     string          `json:"program"`
+	OldFile     string          `json:"oldFile,omitempty"`
 	Old         string          `json:"old"`
 }
 
@@ -77,6 +83,10 @@ var list = func() []Setting {
 
 // List is every setting, in list.json's order.
 func List() []Setting { return slices.Clone(list) }
+
+// OwnOld says the daemon's old settings.json keeps s's copy: one of the
+// daemon's own five, not one a service keeps in a file of its own.
+func (s Setting) OwnOld() bool { return s.Program == Daemon && s.OldFile == "" }
 
 // Lookup is the setting called id.
 func Lookup(id string) (Setting, bool) {
@@ -133,9 +143,6 @@ func (s Setting) check(v json.RawMessage) string {
 		if json.Unmarshal(v, &f) != nil || f == nil {
 			return "is " + s.span()
 		}
-		if len(s.Values) > 0 && !slices.Contains(s.Values, strconv.FormatFloat(*f, 'f', -1, 64)) {
-			return "is one of " + listed(s.Values)
-		}
 		return s.checkNumber(*f)
 	case Enum:
 		var e *string
@@ -143,13 +150,7 @@ func (s Setting) check(v json.RawMessage) string {
 			return "is one of " + quoted(s.Values)
 		}
 	case String:
-		var t *string
-		if json.Unmarshal(v, &t) != nil || t == nil {
-			return "is a string" + s.orNull()
-		}
-		if why := s.checkText(*t); why != "" {
-			return "is " + why
-		}
+		return s.checkString(v)
 	case StringList:
 		var items []*string
 		if json.Unmarshal(v, &items) != nil || items == nil || slices.Contains(items, nil) {
@@ -174,7 +175,30 @@ func is[T any](v json.RawMessage) bool {
 	return json.Unmarshal(v, &t) == nil && t != nil
 }
 
+// checkString is check's for a string: its text, and a URL's scheme
+// and host where it is one.
+func (s Setting) checkString(v json.RawMessage) string {
+	var t *string
+	if json.Unmarshal(v, &t) != nil || t == nil {
+		return "is a string" + s.orNull()
+	}
+	if why := s.checkText(*t); why != "" {
+		return "is " + why
+	}
+	if len(s.Schemes) > 0 {
+		if u, err := url.Parse(*t); err != nil || !slices.Contains(s.Schemes, u.Scheme) || u.Host == "" {
+			return "is a " + s.urlKinds() + " URL" + s.orNull()
+		}
+	}
+	return ""
+}
+
+// checkNumber is check's for a number: one of its Values, if it lists
+// them, a whole one for an Integer, within its bounds.
 func (s Setting) checkNumber(f float64) string {
+	if len(s.Values) > 0 && !slices.Contains(s.Values, strconv.FormatFloat(f, 'f', -1, 64)) {
+		return "is one of " + listed(s.Values)
+	}
 	if s.Type == Integer && (f != math.Trunc(f) || f > math.MaxInt32 || f < math.MinInt32) {
 		return "is " + s.span()
 	}
@@ -235,6 +259,16 @@ func (s Setting) checkText(v string) string {
 		return "one line of text, without blanks around it"
 	}
 	return ""
+}
+
+// urlKinds is the schemes a URL setting takes, as written: ws:// or
+// wss://.
+func (s Setting) urlKinds() string {
+	kinds := make([]string, len(s.Schemes))
+	for i, k := range s.Schemes {
+		kinds[i] = k + "://"
+	}
+	return listed(kinds)
 }
 
 func (s Setting) orNull() string {

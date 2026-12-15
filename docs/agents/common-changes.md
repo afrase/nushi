@@ -16,6 +16,7 @@ A setting with a row in Settings lives in the settings file, `User/settings.json
 
 - **One the app applies**: a `Pref` in `app/lib/settings/settings.dart` (as an app preference, below), named in `appFileSettings` (`file_settings.dart`), with converters only when the file's shape isn't `app.json`'s. Its row changes the pref; the link writes it into the file and the file's changes come back to it.
 - **One the daemon applies** (it needs it while the app is quit): its id's constant and getter in `internal/usersettings/daemon.go`, its key in the `settings` struct of `internal/store/settings.go` (the old file's copy), its field in the proto's `Settings` (`optional`), carried through `GetSettings`/`SetSettings` for an older app, its entry in `daemonFileSettings`, and its row in the matching `app/lib/settings/settings_*.dart` page, which reads the `DaemonSettings` Settings hands it. What a change calls for goes in `internal/daemon/wiring.go`'s `settingsChanged`.
+- **One a service of the daemon keeps in a file of its own** (remote access's relay in `remote.json`): its id's constant in `internal/usersettings/daemon.go`, an `owned` in `internal/daemon/wiring.go` (the service's value, and what gives it the file's), the service writing its own change into the file first, and `value: null` in `daemonFileSettings`: its row keeps its own call.
 
 ## An app preference
 

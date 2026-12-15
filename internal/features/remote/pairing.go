@@ -49,6 +49,9 @@ func (s *Service) StartPairing() (string, error) {
 	if !s.settings.On {
 		return "", errors.New("remote access is off")
 	}
+	if err := checkRelay(s.settings.Relay); err != nil {
+		return "", err
+	}
 	if s.unfinished != nil {
 		return "", errResetting
 	}

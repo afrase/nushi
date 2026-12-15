@@ -21,6 +21,14 @@ const (
 	CheckForUpdates   = "updates.checkForUpdates"
 )
 
+// The settings a service of the daemon keeps a copy of in a file of its
+// own (ADR 0166's 2026-12-15 amendment): remote access's relay, in
+// remote.json. The daemon gives each the file's value and writes the
+// service's own changes into the file.
+const (
+	Relay = "remote.relay"
+)
+
 // Old is the daemon's old settings file (internal/store's settings.json),
 // which keeps a copy of its five settings: what a release before the
 // settings file reads, after a downgrade, and what the daemon uses when
@@ -181,6 +189,23 @@ func valueOf(values map[string]json.RawMessage, id string) json.RawMessage {
 	}
 	s, _ := Lookup(id)
 	return s.Default
+}
+
+// Value is setting id's value in values, else its default.
+func Value(values map[string]json.RawMessage, id string) json.RawMessage { return valueOf(values, id) }
+
+// Changed says setting id's value differs between was and now, a
+// missing one read as its default.
+func Changed(was, now map[string]json.RawMessage, id string) bool {
+	return !equal(valueOf(was, id), valueOf(now, id))
+}
+
+// Str is the string setting id's value in values, else its default;
+// "" for null.
+func Str(values map[string]json.RawMessage, id string) string {
+	var s string
+	_ = json.Unmarshal(valueOf(values, id), &s) // checked as read: a string or null
+	return s
 }
 
 // Bool is the boolean setting id's value in values, else its default.

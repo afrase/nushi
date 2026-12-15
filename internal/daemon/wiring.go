@@ -44,14 +44,87 @@ func MCPTools(t *tools.Service, exe, socket string) chats.Tools {
 	}
 }
 
+// owned is a setting of the file that a service keeps in a file of its
+// own too (remote access's relay, in remote.json; ADR 0166's 2026-12-15
+// amendment): the file's value is given to it (use) as it changes and at
+// start, and its own (have, as the file writes it) is moved into a file
+// that has no such key.
+type owned struct {
+	id   string
+	have func() json.RawMessage
+	use  func(v json.RawMessage)
+}
+
+// ownedRelay is remote access's relay as an owned setting; Set writes a
+// change of it into the file first (UseSettings), which then comes back
+// through use.
+func ownedRelay(set *usersettings.File, r *remote.Service) owned {
+	r.UseSettings(func(relayURL string) error {
+		var v json.RawMessage // none: the key taken out
+		if relayURL != "" {
+			v, _ = json.Marshal(relayURL)
+		}
+		_, err := set.Edit([]usersettings.Change{{ID: usersettings.Relay, Value: v}})
+		return err
+	})
+	return owned{
+		id: usersettings.Relay,
+		have: func() json.RawMessage {
+			if relayURL := r.Get().Relay; relayURL != "" {
+				v, _ := json.Marshal(relayURL)
+				return v
+			}
+			return json.RawMessage("null")
+		},
+		use: func(v json.RawMessage) {
+			r.UseRelay(usersettings.Str(map[string]json.RawMessage{usersettings.Relay: v}, usersettings.Relay))
+		},
+	}
+}
+
+// takeOwned gives each owned setting's service the file's value at
+// start, a value it can't take as its default; where the file has no
+// such key, a value of the service's own that isn't the default is moved
+// in, only where the file has none, as ADR 0166's move. A file that has
+// never read leaves each service on its own value: the move waits for
+// the next start.
+func takeOwned(set *usersettings.File, settings []owned) {
+	st, _ := set.State()
+	if !st.Read {
+		return
+	}
+	var moves []usersettings.Change
+	for _, o := range settings {
+		if st.Text.Has(o.id) {
+			o.use(usersettings.Value(st.Values, o.id))
+			continue
+		}
+		if s, _ := usersettings.Lookup(o.id); !s.IsDefault(o.have()) {
+			moves = append(moves, usersettings.Change{ID: o.id, Value: o.have(), IfMissing: true})
+		}
+	}
+	if len(moves) == 0 {
+		return
+	}
+	if _, err := set.Edit(moves); err != nil {
+		slog.Warn("moving a service's setting into settings.json", "err", err)
+	}
+}
+
 // settingsChanged does what a change of the settings file's values calls
 // for, however it came (a row, a hand edit, an older app's SetSettings):
 // the log's level follows the debug lines (through Leaves.Debug, which
-// sets it at startup too, so the level is set in one place), and the
-// update checks start or forget what they found. The rest are read where
-// they're used.
-func settingsChanged(debug func(on bool), up *updates.Service) func(was, now map[string]json.RawMessage) {
+// sets it at startup too, so the level is set in one place), the update
+// checks start or forget what they found, and an owned setting's service
+// gets its new value. The rest are read where they're used. It runs
+// under the file's lock: what it calls never edits the file.
+func settingsChanged(debug func(on bool), up *updates.Service, settings []owned) func(was, now map[string]json.RawMessage) {
 	return func(was, now map[string]json.RawMessage) {
+		for _, o := range settings {
+			if usersettings.Changed(was, now, o.id) {
+				o.use(usersettings.Value(now, o.id))
+			}
+		}
 		if on := usersettings.Bool(now, usersettings.DebugLines); on != usersettings.Bool(was, usersettings.DebugLines) {
 			slog.Info("debug lines", "on", on)
 			debug(on)

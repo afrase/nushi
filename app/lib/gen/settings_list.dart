@@ -331,4 +331,15 @@ const settingsList = <SettingInfo>[
     row: 'Logs & advanced › Debug lines',
     program: 'daemon',
   ),
+  SettingInfo(
+    id: 'remote.relay',
+    type: 'string',
+    defaultJson: 'null',
+    maxLength: 2000,
+    oneLine: true,
+    nullable: true,
+    description: 'The relay remote access waits at for paired phones, a ws:// or wss:// URL; null for none.',
+    row: 'Remote access › Relay',
+    program: 'daemon',
+  ),
 ];

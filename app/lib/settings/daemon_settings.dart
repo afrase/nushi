@@ -91,7 +91,7 @@ class DaemonSettings extends ValueNotifier<Settings?> {
           if (link != null && link.live) {
             final edits = {
               for (final d in daemonFileSettings)
-                if (d.value(was) != d.value(set)) d.id: d.value(set),
+                if (d.value case final v? when v(was) != v(set)) d.id: v(set),
             };
             try {
               if (edits.isNotEmpty) await link.edit(edits);
