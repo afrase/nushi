@@ -69,7 +69,11 @@ typedef MarkSpan = ({MarkKind kind, int start, int end, int open, int close});
 /// pass over the text, so a long paste costs little; a small reader of its
 /// own because the transcript's parser (`package:markdown`) gives no
 /// source offsets.
-List<MarkSpan> markRuns(String text) {
+List<MarkSpan> markRuns(String text) => readMarks(text).runs;
+
+/// [markRuns] of [text], and whether a fence is still open at its end
+/// (what follows that fence's opening line styles nothing).
+({List<MarkSpan> runs, bool open}) readMarks(String text) {
   final out = <MarkSpan>[];
   final blocks = _Blocks(text, out);
   var at = 0;
@@ -80,9 +84,9 @@ List<MarkSpan> markRuns(String text) {
     if (nl < 0) break;
     at = nl + 1;
   }
-  blocks.done();
+  final open = blocks.done();
   out.sort((a, b) => a.start != b.start ? a.start - b.start : b.end - a.end);
-  return out;
+  return (runs: out, open: open);
 }
 
 /// The block structure of [t] as far as the box draws it, read a line at
@@ -150,9 +154,12 @@ class _Blocks {
     if (text >= 0) readInline(t, text, end, out);
   }
 
-  /// Ends the text: a fence still open styles nothing it holds.
-  void done() {
-    if (_fence != null) out.length = _fenceKept;
+  /// Ends the text: a fence still open styles nothing it holds. Says
+  /// whether one was.
+  bool done() {
+    if (_fence == null) return false;
+    out.length = _fenceKept;
+    return true;
   }
 
   /// The fence the line from [from] (up to three spaces in) opens, if any.
