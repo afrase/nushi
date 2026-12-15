@@ -16,27 +16,28 @@ bool isTodoNotice(Item item) =>
     item.kind == ItemKind.ITEM_KIND_NOTICE &&
     const {'todo_done', 'todo_waiting', 'todo_result'}.contains(item.status);
 
-/// A To do notice's first line, its new step and its result ('' for
-/// none): the daemon sends each on a line of its own, after "Step: " and
-/// "Result: ".
-({String first, String step, String result}) todoNoticeParts(Item item) {
+/// A To do notice's first line and its result ('' for none): the daemon
+/// sends the result on a line of its own, after "Result: ". An older
+/// daemon's "Step: " line is left out.
+({String first, String result}) todoNoticeParts(Item item) {
   final lines = item.text.split('\n');
-  String after(String mark) =>
+  const mark = 'Result: ';
+  final result =
       lines
           .skip(1)
           .where((l) => l.startsWith(mark))
           .map((l) => l.substring(mark.length).trim())
           .firstOrNull ??
       '';
-  return (first: lines.first, step: after('Step: '), result: after('Result: '));
+  return (first: lines.first, result: result);
 }
 
 /// What a focus chat did with its item, in the main chat: a chip with a
-/// check (done), an hourglass (waiting) or a note (a step or a result)
-/// and its first line, Open beside it on the Mac (its focus chat,
-/// through OpenTodoFocus by the item's note), then "Step" and "Result"
-/// in bold, each with its text on lines of their own, so a narrow pane
-/// wraps them instead of cutting them in the chip.
+/// check (done), an hourglass (waiting) or a note (a result) and its
+/// first line, Open beside it on the Mac (its focus chat, through
+/// OpenTodoFocus by the item's note), then "Result" in bold with its
+/// text on lines of its own, so a narrow pane wraps it instead of
+/// cutting it in the chip.
 class TodoNotice extends StatelessWidget {
   const new(this.item, this.chat, this.daemon, {super.key});
 
@@ -77,32 +78,28 @@ class TodoNotice extends StatelessWidget {
                 ),
             ],
           ),
-          for (final (label, text) in [
-            ('Step', parts.step),
-            ('Result', parts.result),
-          ])
-            if (text.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '$label ',
-                        style: theme.ui(
-                          t.text,
-                          size: 13,
-                          weight: FontWeight.w600,
-                        ),
+          if (parts.result.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Result ',
+                      style: theme.ui(
+                        t.text,
+                        size: 13,
+                        weight: FontWeight.w600,
                       ),
-                      TextSpan(
-                        text: text,
-                        style: theme.ui(t.textSecondary, size: 13),
-                      ),
-                    ],
-                  ),
+                    ),
+                    TextSpan(
+                      text: parts.result,
+                      style: theme.ui(t.textSecondary, size: 13),
+                    ),
+                  ],
                 ),
               ),
+            ),
         ],
       ),
     );

@@ -67,8 +67,10 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a result’s notice in the main chat: its line, Result, and '
-      'Open, which opens the item’s focus chat by its note', (tester) async {
+  testWidgets('a result’s notice in the main chat: its line, Result (no '
+      'Step), and Open, which opens the item’s focus chat by its note', (
+    tester,
+  ) async {
     final fake = todoFake();
     const note = 'todo/2026-10-12-renew-the-market-stall.md';
     fake.chatItems['assistant'] = [
@@ -79,6 +81,7 @@ void main() {
         status: 'todo_done',
         text:
             'Done in its focus chat: Renew the market stall permit\n'
+            'Step: find the stall number\n'
             'Result: Sent the form with the stall number.',
         options: [Option(id: note, name: 'Open')],
       ),
@@ -95,6 +98,8 @@ void main() {
       ),
       findsOne,
     );
+    // An older daemon's Step line is left out.
+    expect(find.textContaining('find the stall number'), findsNothing);
     await tester.tap(find.widgetWithText(PillButton, 'Open'));
     await tester.pumpAndSettle();
     expect(fake.todoFocusAsks.single.note, note);

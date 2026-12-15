@@ -114,7 +114,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  test('a notice’s step and result come apart from its first line', () {
+  test('a notice’s result comes apart from its first line; an old '
+      'Step line is left out', () {
     final parts = todoNoticeParts(
       Item(
         text:
@@ -124,12 +125,10 @@ void main() {
     );
     expect(parts, (
       first: 'Next step: Draft the spring menu card',
-      step: 'list the five breads: rye first',
       result: 'Found the sales sheet.',
     ));
     expect(todoNoticeParts(Item(text: 'Waiting on Ivy: Window box')), (
       first: 'Waiting on Ivy: Window box',
-      step: '',
       result: '',
     ));
   });

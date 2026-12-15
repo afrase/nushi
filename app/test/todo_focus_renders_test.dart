@@ -151,7 +151,7 @@ void main() {
         Item(
           id: 'a1',
           kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
-          text: 'Three picks today. The permit is the one that is late.',
+          text: 'The permit is the one that is late.',
         ),
         notice(
           'n1',
