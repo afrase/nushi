@@ -126,8 +126,10 @@ func datedFirst(a, b string) int {
 	return cmp.Compare(a, b)
 }
 
-// addNotes fills each entry's newest result and the chat it came from,
-// from its note file. A note that can't be read adds nothing.
+// addNotes fills each entry's source chat, its note's version and its
+// summary from its note file, and for an open item its body and quote,
+// or that its note is too long to carry. Done items carry no body, so
+// the listing stays small. A note that can't be read adds nothing.
 func (s *Service) addNotes(entries []model.TodoEntry) {
 	root, err := s.openHome()
 	if err != nil {
@@ -143,8 +145,15 @@ func (s *Service) addNotes(entries []model.TodoEntry) {
 		if err != nil {
 			continue
 		}
-		e.ResultOn, e.Result = newestResult(data)
-		e.FromChat = noteChat(data)
+		n := noteParts(data)
+		e.FromChat, e.BodyVersion, e.Summary = noteChat(data), todoVersion(data), n.summary()
+		switch {
+		case e.Done:
+		case len(data) > maxNoteBody:
+			e.BodyLong = true
+		default:
+			e.Body, e.Quote = n.shownBody(), n.quoted
+		}
 	}
 }
 

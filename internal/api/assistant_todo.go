@@ -71,7 +71,7 @@ func todoListProto(l *model.TodoList) *nushiv1.ListTodoResponse {
 		out.Entries = append(out.Entries, &nushiv1.TodoEntry{Index: int32(e.Index), Line: e.Line, Text: e.Text, Done: e.Done,
 			Group: e.Group, Due: e.Due, From: e.From, Project: e.Project, Waiting: e.Waiting, Note: e.Note, DoneOn: e.DoneOn,
 			Someday: e.Someday, Overdue: e.Overdue,
-			Result: e.Result, ResultOn: e.ResultOn, FromChat: e.FromChat, FromTitle: e.FromTitle, ProjectFolder: e.ProjectFolder,
+			FromChat: e.FromChat, FromTitle: e.FromTitle, ProjectFolder: e.ProjectFolder,
 			ProjectWhy: e.ProjectWhy, FocusChat: e.FocusChat, ArchivedFocus: e.ArchivedFocus})
 	}
 	return out

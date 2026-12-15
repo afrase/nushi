@@ -40,9 +40,17 @@ type TodoEntry struct {
 	Someday bool
 	// Overdue says its due date is before the day.
 	Overdue bool
-	// Result is its note's newest Result line's text, and ResultOn that
-	// line's date; "" for none.
-	Result, ResultOn string
+	// Summary is the first line of prose of its note's body, else of its
+	// quote, cut to 160 characters; "" for none.
+	Summary string
+	// Body is its note's body, the user's Markdown, and Quote the chat's
+	// text the note quotes, for an open item; "" for none, for a done
+	// item, and with BodyLong, which says its note is over 32 KiB.
+	Body, Quote string
+	BodyLong    bool
+	// BodyVersion is "sha256:<hex>" of its note file as read: a save of
+	// the body names it. "" when it has no note to read.
+	BodyVersion string
 	// FromChat is the project chat it came from (its note's From line),
 	// and FromTitle that chat's title as its from key has it.
 	FromChat, FromTitle string

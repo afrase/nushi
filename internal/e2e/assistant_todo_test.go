@@ -106,11 +106,12 @@ func TestAFocusChat(t *testing.T) {
 	// status that shows the focus chat, a moment after the chat shows it:
 	// a Result written before then is where it starts, not news. So each
 	// round writes a newer one (newest first), until one is told.
+	head := as.read(note)
 	for i := 1; !told(); i++ {
 		if i > 10 {
 			t.Fatal("no notice of a result written after the restart")
 		}
-		as.write(note, strings.Replace(as.read(note), "## Results\n", fmt.Sprintf("## Results\nResult 2026-12-14: sent the numbers, round %d\n", i), 1))
+		as.write(note, head+fmt.Sprintf("\n## Results\nResult 2026-12-14: sent the numbers, round %d\n", i))
 		as.a.say(focus, "after the restart")
 		for end := time.Now().Add(2 * time.Second); !told() && time.Now().Before(end); {
 			time.Sleep(20 * time.Millisecond)

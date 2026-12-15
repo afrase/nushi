@@ -14,11 +14,17 @@ import (
 
 // An item's note is a Markdown file in the home's todo/ folder, named on
 // its line ("note: todo/2026-12-15-send-rosa-sourdough-order.md"): the
-// item, where it came from on a line Nushi writes, and the results its
-// focus chat wrote, "Result YYYY-MM-DD: <text>" lines, newest first.
+// item's title and where it came from on lines Nushi writes, a chat's
+// text quoted when a chat added it, then the item's body, the user's
+// Markdown, under which its focus chat writes "Result YYYY-MM-DD:
+// <text>" lines, newest first, under "## Results" (todoparts.go).
 
 // todoNotesDir is the folder of the items' notes.
 const todoNotesDir = "todo"
+
+// noteOutside refuses to open or write an item's notes that its note:
+// puts outside todo/, in words the app shows.
+const noteOutside = "These notes are outside todo/. Open them in Files."
 
 // validNote says name is a note's name Nushi reads: one file in todo/
 // ending .md, no dot file.
@@ -150,15 +156,16 @@ func fromLine(from string, at time.Time) string {
 	return who + ", " + at.Format("2006-01-02 15:04") + "."
 }
 
-// noteText is a new note's text for an item: its text as the title, its
-// From line, and an empty Results part.
+// noteText is a new note's text for an item: its text as the title and
+// its From line. The focus chat adds "## Results" with its first Result.
 func noteText(it todoItem, at time.Time) string {
-	return "# " + it.Text + "\n\n" + fromLine(it.Keys.From, at) + "\n\n## Results\n"
+	return "# " + it.Text + "\n\n" + fromLine(it.Keys.From, at) + "\n"
 }
 
 // todoNote is the note of the item ref names, made when it has none: the
 // note file is written and note: put on the item's line in one guarded
-// write. A focus chat opens on it.
+// write. A note: outside todo/ (one an agent wrote) is refused, never
+// pointed elsewhere. A focus chat opens on it.
 func (s *Service) todoNote(ref todoRef) (string, todoWrite, error) {
 	note := ""
 	w, err := s.writeTodo(func(d *todoDoc, day string) ([]lineEdit, string, bool) {
@@ -171,6 +178,8 @@ func (s *Service) todoNote(ref todoRef) (string, todoWrite, error) {
 		}
 		if note = it.Keys.Note; validNote(note) {
 			return nil, "", false
+		} else if note != "" {
+			return nil, noteOutside, false
 		}
 		root, err := s.openHome()
 		if err != nil {

@@ -45,7 +45,8 @@ func TestNoteName(t *testing.T) {
 }
 
 // An item's note is made the first time it needs one, with note: on its
-// line in the same write; an item with one keeps it.
+// line in the same write; an item with one keeps it; one whose note: is
+// outside todo/ is refused, its line kept.
 func TestTodoNote(t *testing.T) {
 	r := newRig(t)
 	r.on(t, "")
@@ -59,7 +60,7 @@ func TestTodoNote(t *testing.T) {
 		t.Errorf("line: %s", r.readList(t))
 	}
 	data, err := os.ReadFile(filepath.Join(r.dir, homeDir, note))
-	if err != nil || string(data) != "# Send Rosa the sourdough order numbers\n\nFrom you, 2026-12-14 09:00.\n\n## Results\n" {
+	if err != nil || string(data) != "# Send Rosa the sourdough order numbers\n\nFrom you, 2026-12-14 09:00.\n" {
 		t.Errorf("note %q %v", data, err)
 	}
 	before := r.readList(t)
@@ -68,6 +69,12 @@ func TestTodoNote(t *testing.T) {
 	}
 	if _, w, _ := r.s.todoNote(todoRef{index: 1, line: "- [ ] Gone"}); !w.changed {
 		t.Error("a gone item's note")
+	}
+	r.writeList(t, "# To do\n- [ ] Plan the spring menu (note: plans/spring-menu.md)\n")
+	before = r.readList(t)
+	if _, w, err := r.s.todoNote(todoRef{index: 1, line: "- [ ] Plan the spring menu (note: plans/spring-menu.md)"}); err != nil ||
+		w.refused != noteOutside || r.readList(t) != before {
+		t.Errorf("a note outside todo/: %+v %v", w, err)
 	}
 	for from, want := range map[string]string{
 		"chat 2026-12-14":                    "From the main chat, ",

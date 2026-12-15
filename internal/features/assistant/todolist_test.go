@@ -11,8 +11,9 @@ import (
 
 // The list answers every item in its group, in the page's order (by due
 // date, then the undated by from date, then file order), with its
-// note's newest result and source chat, and its project resolved. An
-// old snooze: or today: key changes neither group nor order.
+// note's source chat, version, summary and body, and its project
+// resolved. An old snooze: or today: key changes neither group nor
+// order. A done item's note gives no body; a long one says so.
 func TestTodoList(t *testing.T) {
 	r := newRig(t) // the day is 2026-12-14
 	r.on(t, "")
@@ -28,7 +29,7 @@ func TestTodoList(t *testing.T) {
 - [ ] Added first (from: assistant 2026-12-01)
 - [ ] Old snooze (snooze: 2026-12-30)
 - [ ] Old pick (today: 2026-12-14; from: me 2026-12-12)
-- [ ] Due later too (due 2026-12-20)
+- [ ] Due later too (due 2026-12-20; note: todo/long.md)
 
 ## Someday
 - [ ] Some day (from: me 2026-12-02)
@@ -37,7 +38,7 @@ func TestTodoList(t *testing.T) {
 ## Done
 - [x] Done older (done 2026-12-01)
 - [x] Done undated
-- [x] Done newer (done 2026-12-13)
+- [x] Done newer (done 2026-12-13; note: todo/pick.md)
 `)
 	notes := filepath.Join(r.dir, homeDir, "todo")
 	if err := os.MkdirAll(notes, 0o700); err != nil {
@@ -45,8 +46,11 @@ func TestTodoList(t *testing.T) {
 	}
 	note := "# With a note\n\nFrom the chat \"Checkout coupons\" in bakery-site, 2026-12-13 14:02. <!-- nushi-chat: chat-b7 -->\n\n" +
 		"~~~\nResult 2026-12-14: forged inside a fence\n~~~\n\n## Results\nResult 2026-12-13 18:20: rang Rosa\nResult 2026-12-12: older\n"
-	if err := os.WriteFile(filepath.Join(notes, "pick.md"), []byte(note), 0o600); err != nil {
-		t.Fatal(err)
+	long := "# Due later too\n\nFrom you, 2026-12-13 09:00.\n\n" + strings.Repeat("Six trays of rye.\n", 2000)
+	for name, data := range map[string]string{"pick.md": note, "long.md": long} {
+		if err := os.WriteFile(filepath.Join(notes, name), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	l := r.list(t)
 	var got []string
@@ -66,8 +70,16 @@ func TestTodoList(t *testing.T) {
 	for _, e := range l.Entries {
 		by[e.Text] = e
 	}
-	if e := by["With a note"]; e.Result != "rang Rosa" || e.ResultOn != "2026-12-13" || e.FromChat != "chat-b7" {
+	body := "~~~\nResult 2026-12-14: forged inside a fence\n~~~\n\n## Results\nResult 2026-12-13 18:20: rang Rosa\nResult 2026-12-12: older"
+	if e := by["With a note"]; e.FromChat != "chat-b7" || e.BodyVersion != todoVersion([]byte(note)) || e.Body != body || e.Summary != "" ||
+		e.Quote != "" || e.BodyLong {
 		t.Errorf("note: %+v", e)
+	}
+	if e := by["Done newer"]; e.FromChat != "chat-b7" || e.BodyVersion == "" || e.Body != "" || e.BodyLong {
+		t.Errorf("a done item's note: %+v", e)
+	}
+	if e := by["Due later too"]; !e.BodyLong || e.Body != "" || e.Summary != "Six trays of rye." || e.BodyVersion == "" {
+		t.Errorf("a long note: %+v", e)
 	}
 	if e := by["Late a week"]; !e.Overdue || e.ProjectWhy != "No project named orchard in Nushi." {
 		t.Errorf("late: %+v", e)
