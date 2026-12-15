@@ -42227,14 +42227,12 @@ class ListTodoResponse extends $pb.GeneratedMessage {
     $core.String? version,
     $core.String? day,
     $core.Iterable<TodoEntry>? entries,
-    TodoQuestion? question,
     $core.String? problem,
   }) {
     final result = ListTodoResponse._();
     if (version != null) result.version = version;
     if (day != null) result.day = day;
     if (entries != null) result.entries.addAll(entries);
-    if (question != null) result.question = question;
     if (problem != null) result.problem = problem;
     return result;
   }
@@ -42256,8 +42254,6 @@ class ListTodoResponse extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'day')
     ..pPM<TodoEntry>(3, _omitFieldNames ? '' : 'entries',
         subBuilder: TodoEntry.$_createMessage)
-    ..aOM<TodoQuestion>(4, _omitFieldNames ? '' : 'question',
-        subBuilder: TodoQuestion.$_createMessage)
     ..aOS(5, _omitFieldNames ? '' : 'problem')
     ..hasRequiredFields = false;
 
@@ -42303,31 +42299,20 @@ class ListTodoResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearDay() => $_clearField(2);
 
-  /// Every item, in the page's order: Today, Next (the overdue first),
-  /// Waiting, Later, Done.
+  /// Every item, in the page's order: Next, Waiting and Later, each by
+  /// due date (the overdue first), then the undated by their from date,
+  /// then file order; Done, the newest done first.
   @$pb.TagNumber(3)
   $pb.PbList<TodoEntry> get entries => $_getList(2);
-
-  /// The day's stale question; unset: none today.
-  @$pb.TagNumber(4)
-  TodoQuestion get question => $_getN(3);
-  @$pb.TagNumber(4)
-  set question(TodoQuestion value) => $_setField(4, value);
-  @$pb.TagNumber(4)
-  $core.bool hasQuestion() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearQuestion() => $_clearField(4);
-  @$pb.TagNumber(4)
-  TodoQuestion ensureQuestion() => $_ensure(3);
 
   /// Why the list can't be read now (the assistant's home is moving);
   /// empty when it reads.
   @$pb.TagNumber(5)
-  $core.String get problem => $_getSZ(4);
+  $core.String get problem => $_getSZ(3);
   @$pb.TagNumber(5)
-  set problem($core.String value) => $_setString(4, value);
+  set problem($core.String value) => $_setString(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasProblem() => $_has(4);
+  $core.bool hasProblem() => $_has(3);
   @$pb.TagNumber(5)
   void clearProblem() => $_clearField(5);
 }
@@ -42343,51 +42328,49 @@ class TodoEntry extends $pb.GeneratedMessage {
     $core.String? due,
     $core.String? from,
     $core.String? project,
-    $core.String? today,
-    $core.String? step,
     $core.String? waiting,
-    $core.String? snooze,
     $core.String? note,
-    $core.String? asked,
     $core.String? doneOn,
     $core.bool? someday,
     $core.bool? overdue,
-    $core.String? result,
     $core.String? fromChat,
     $core.String? fromTitle,
     $core.String? projectFolder,
     $core.String? projectWhy,
     $core.String? focusChat,
     $core.String? archivedFocus,
-    $core.String? resultOn,
+    $core.String? summary,
+    $core.String? body,
+    $core.String? quote,
+    $core.String? bodyVersion,
+    $core.bool? bodyLong,
   }) {
-    final result$ = TodoEntry._();
-    if (index != null) result$.index = index;
-    if (line != null) result$.line = line;
-    if (text != null) result$.text = text;
-    if (done != null) result$.done = done;
-    if (group != null) result$.group = group;
-    if (due != null) result$.due = due;
-    if (from != null) result$.from = from;
-    if (project != null) result$.project = project;
-    if (today != null) result$.today = today;
-    if (step != null) result$.step = step;
-    if (waiting != null) result$.waiting = waiting;
-    if (snooze != null) result$.snooze = snooze;
-    if (note != null) result$.note = note;
-    if (asked != null) result$.asked = asked;
-    if (doneOn != null) result$.doneOn = doneOn;
-    if (someday != null) result$.someday = someday;
-    if (overdue != null) result$.overdue = overdue;
-    if (result != null) result$.result = result;
-    if (fromChat != null) result$.fromChat = fromChat;
-    if (fromTitle != null) result$.fromTitle = fromTitle;
-    if (projectFolder != null) result$.projectFolder = projectFolder;
-    if (projectWhy != null) result$.projectWhy = projectWhy;
-    if (focusChat != null) result$.focusChat = focusChat;
-    if (archivedFocus != null) result$.archivedFocus = archivedFocus;
-    if (resultOn != null) result$.resultOn = resultOn;
-    return result$;
+    final result = TodoEntry._();
+    if (index != null) result.index = index;
+    if (line != null) result.line = line;
+    if (text != null) result.text = text;
+    if (done != null) result.done = done;
+    if (group != null) result.group = group;
+    if (due != null) result.due = due;
+    if (from != null) result.from = from;
+    if (project != null) result.project = project;
+    if (waiting != null) result.waiting = waiting;
+    if (note != null) result.note = note;
+    if (doneOn != null) result.doneOn = doneOn;
+    if (someday != null) result.someday = someday;
+    if (overdue != null) result.overdue = overdue;
+    if (fromChat != null) result.fromChat = fromChat;
+    if (fromTitle != null) result.fromTitle = fromTitle;
+    if (projectFolder != null) result.projectFolder = projectFolder;
+    if (projectWhy != null) result.projectWhy = projectWhy;
+    if (focusChat != null) result.focusChat = focusChat;
+    if (archivedFocus != null) result.archivedFocus = archivedFocus;
+    if (summary != null) result.summary = summary;
+    if (body != null) result.body = body;
+    if (quote != null) result.quote = quote;
+    if (bodyVersion != null) result.bodyVersion = bodyVersion;
+    if (bodyLong != null) result.bodyLong = bodyLong;
+    return result;
   }
 
   TodoEntry._();
@@ -42411,23 +42394,22 @@ class TodoEntry extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'due')
     ..aOS(7, _omitFieldNames ? '' : 'from')
     ..aOS(8, _omitFieldNames ? '' : 'project')
-    ..aOS(9, _omitFieldNames ? '' : 'today')
-    ..aOS(10, _omitFieldNames ? '' : 'step')
     ..aOS(11, _omitFieldNames ? '' : 'waiting')
-    ..aOS(12, _omitFieldNames ? '' : 'snooze')
     ..aOS(13, _omitFieldNames ? '' : 'note')
-    ..aOS(14, _omitFieldNames ? '' : 'asked')
     ..aOS(15, _omitFieldNames ? '' : 'doneOn')
     ..aOB(16, _omitFieldNames ? '' : 'someday')
     ..aOB(17, _omitFieldNames ? '' : 'overdue')
-    ..aOS(18, _omitFieldNames ? '' : 'result')
     ..aOS(19, _omitFieldNames ? '' : 'fromChat')
     ..aOS(20, _omitFieldNames ? '' : 'fromTitle')
     ..aOS(21, _omitFieldNames ? '' : 'projectFolder')
     ..aOS(22, _omitFieldNames ? '' : 'projectWhy')
     ..aOS(23, _omitFieldNames ? '' : 'focusChat')
     ..aOS(24, _omitFieldNames ? '' : 'archivedFocus')
-    ..aOS(25, _omitFieldNames ? '' : 'resultOn')
+    ..aOS(26, _omitFieldNames ? '' : 'summary')
+    ..aOS(27, _omitFieldNames ? '' : 'body')
+    ..aOS(28, _omitFieldNames ? '' : 'quote')
+    ..aOS(29, _omitFieldNames ? '' : 'bodyVersion')
+    ..aOB(30, _omitFieldNames ? '' : 'bodyLong')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -42488,7 +42470,8 @@ class TodoEntry extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearDone() => $_clearField(4);
 
-  /// "today", "next", "waiting", "later" (snoozed or Someday), "done".
+  /// "next", "waiting", "later" (in Someday), "done". Up to API 175 also
+  /// "today", never sent since.
   @$pb.TagNumber(5)
   $core.String get group => $_getSZ(4);
   @$pb.TagNumber(5)
@@ -42528,295 +42511,169 @@ class TodoEntry extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   void clearProject() => $_clearField(8);
 
-  /// The day it is one of the day's three.
-  @$pb.TagNumber(9)
-  $core.String get today => $_getSZ(8);
-  @$pb.TagNumber(9)
-  set today($core.String value) => $_setString(8, value);
-  @$pb.TagNumber(9)
-  $core.bool hasToday() => $_has(8);
-  @$pb.TagNumber(9)
-  void clearToday() => $_clearField(9);
-
-  /// A short first step.
-  @$pb.TagNumber(10)
-  $core.String get step => $_getSZ(9);
-  @$pb.TagNumber(10)
-  set step($core.String value) => $_setString(9, value);
-  @$pb.TagNumber(10)
-  $core.bool hasStep() => $_has(9);
-  @$pb.TagNumber(10)
-  void clearStep() => $_clearField(10);
-
   /// Who it waits on.
   @$pb.TagNumber(11)
-  $core.String get waiting => $_getSZ(10);
+  $core.String get waiting => $_getSZ(8);
   @$pb.TagNumber(11)
-  set waiting($core.String value) => $_setString(10, value);
+  set waiting($core.String value) => $_setString(8, value);
   @$pb.TagNumber(11)
-  $core.bool hasWaiting() => $_has(10);
+  $core.bool hasWaiting() => $_has(8);
   @$pb.TagNumber(11)
   void clearWaiting() => $_clearField(11);
 
-  /// Hidden until that day.
-  @$pb.TagNumber(12)
-  $core.String get snooze => $_getSZ(11);
-  @$pb.TagNumber(12)
-  set snooze($core.String value) => $_setString(11, value);
-  @$pb.TagNumber(12)
-  $core.bool hasSnooze() => $_has(11);
-  @$pb.TagNumber(12)
-  void clearSnooze() => $_clearField(12);
-
   /// Its note file in the home, "todo/<file>.md".
   @$pb.TagNumber(13)
-  $core.String get note => $_getSZ(12);
+  $core.String get note => $_getSZ(9);
   @$pb.TagNumber(13)
-  set note($core.String value) => $_setString(12, value);
+  set note($core.String value) => $_setString(9, value);
   @$pb.TagNumber(13)
-  $core.bool hasNote() => $_has(12);
+  $core.bool hasNote() => $_has(9);
   @$pb.TagNumber(13)
   void clearNote() => $_clearField(13);
 
-  /// When the stale question was answered Keep.
-  @$pb.TagNumber(14)
-  $core.String get asked => $_getSZ(13);
-  @$pb.TagNumber(14)
-  set asked($core.String value) => $_setString(13, value);
-  @$pb.TagNumber(14)
-  $core.bool hasAsked() => $_has(13);
-  @$pb.TagNumber(14)
-  void clearAsked() => $_clearField(14);
-
   @$pb.TagNumber(15)
-  $core.String get doneOn => $_getSZ(14);
+  $core.String get doneOn => $_getSZ(10);
   @$pb.TagNumber(15)
-  set doneOn($core.String value) => $_setString(14, value);
+  set doneOn($core.String value) => $_setString(10, value);
   @$pb.TagNumber(15)
-  $core.bool hasDoneOn() => $_has(14);
+  $core.bool hasDoneOn() => $_has(10);
   @$pb.TagNumber(15)
   void clearDoneOn() => $_clearField(15);
 
   /// Under "## Someday".
   @$pb.TagNumber(16)
-  $core.bool get someday => $_getBF(15);
+  $core.bool get someday => $_getBF(11);
   @$pb.TagNumber(16)
-  set someday($core.bool value) => $_setBool(15, value);
+  set someday($core.bool value) => $_setBool(11, value);
   @$pb.TagNumber(16)
-  $core.bool hasSomeday() => $_has(15);
+  $core.bool hasSomeday() => $_has(11);
   @$pb.TagNumber(16)
   void clearSomeday() => $_clearField(16);
 
   /// Its due date is before the day.
   @$pb.TagNumber(17)
-  $core.bool get overdue => $_getBF(16);
+  $core.bool get overdue => $_getBF(12);
   @$pb.TagNumber(17)
-  set overdue($core.bool value) => $_setBool(16, value);
+  set overdue($core.bool value) => $_setBool(12, value);
   @$pb.TagNumber(17)
-  $core.bool hasOverdue() => $_has(16);
+  $core.bool hasOverdue() => $_has(12);
   @$pb.TagNumber(17)
   void clearOverdue() => $_clearField(17);
 
-  /// Its note's newest Result line's text; empty for none.
-  @$pb.TagNumber(18)
-  $core.String get result => $_getSZ(17);
-  @$pb.TagNumber(18)
-  set result($core.String value) => $_setString(17, value);
-  @$pb.TagNumber(18)
-  $core.bool hasResult() => $_has(17);
-  @$pb.TagNumber(18)
-  void clearResult() => $_clearField(18);
-
   /// The project chat it came from (its note's From line).
   @$pb.TagNumber(19)
-  $core.String get fromChat => $_getSZ(18);
+  $core.String get fromChat => $_getSZ(13);
   @$pb.TagNumber(19)
-  set fromChat($core.String value) => $_setString(18, value);
+  set fromChat($core.String value) => $_setString(13, value);
   @$pb.TagNumber(19)
-  $core.bool hasFromChat() => $_has(18);
+  $core.bool hasFromChat() => $_has(13);
   @$pb.TagNumber(19)
   void clearFromChat() => $_clearField(19);
 
   /// That chat's title, as its from key has it.
   @$pb.TagNumber(20)
-  $core.String get fromTitle => $_getSZ(19);
+  $core.String get fromTitle => $_getSZ(14);
   @$pb.TagNumber(20)
-  set fromTitle($core.String value) => $_setString(19, value);
+  set fromTitle($core.String value) => $_setString(14, value);
   @$pb.TagNumber(20)
-  $core.bool hasFromTitle() => $_has(19);
+  $core.bool hasFromTitle() => $_has(14);
   @$pb.TagNumber(20)
   void clearFromTitle() => $_clearField(20);
 
   /// project resolved to a folder Nushi knows; empty for none.
   @$pb.TagNumber(21)
-  $core.String get projectFolder => $_getSZ(20);
+  $core.String get projectFolder => $_getSZ(15);
   @$pb.TagNumber(21)
-  set projectFolder($core.String value) => $_setString(20, value);
+  set projectFolder($core.String value) => $_setString(15, value);
   @$pb.TagNumber(21)
-  $core.bool hasProjectFolder() => $_has(20);
+  $core.bool hasProjectFolder() => $_has(15);
   @$pb.TagNumber(21)
   void clearProjectFolder() => $_clearField(21);
 
   /// Why a chat can't be opened in its project; empty when it can.
   @$pb.TagNumber(22)
-  $core.String get projectWhy => $_getSZ(21);
+  $core.String get projectWhy => $_getSZ(16);
   @$pb.TagNumber(22)
-  set projectWhy($core.String value) => $_setString(21, value);
+  set projectWhy($core.String value) => $_setString(16, value);
   @$pb.TagNumber(22)
-  $core.bool hasProjectWhy() => $_has(21);
+  $core.bool hasProjectWhy() => $_has(16);
   @$pb.TagNumber(22)
   void clearProjectWhy() => $_clearField(22);
 
   /// Its focus chat open beside the assistant's chat, as the daemon last
   /// saw it; empty for none.
   @$pb.TagNumber(23)
-  $core.String get focusChat => $_getSZ(22);
+  $core.String get focusChat => $_getSZ(17);
   @$pb.TagNumber(23)
-  set focusChat($core.String value) => $_setString(22, value);
+  set focusChat($core.String value) => $_setString(17, value);
   @$pb.TagNumber(23)
-  $core.bool hasFocusChat() => $_has(22);
+  $core.bool hasFocusChat() => $_has(17);
   @$pb.TagNumber(23)
   void clearFocusChat() => $_clearField(23);
 
   /// Its newest archived focus chat; empty for none.
   @$pb.TagNumber(24)
-  $core.String get archivedFocus => $_getSZ(23);
+  $core.String get archivedFocus => $_getSZ(18);
   @$pb.TagNumber(24)
-  set archivedFocus($core.String value) => $_setString(23, value);
+  set archivedFocus($core.String value) => $_setString(18, value);
   @$pb.TagNumber(24)
-  $core.bool hasArchivedFocus() => $_has(23);
+  $core.bool hasArchivedFocus() => $_has(18);
   @$pb.TagNumber(24)
   void clearArchivedFocus() => $_clearField(24);
 
-  /// The date of result.
-  @$pb.TagNumber(25)
-  $core.String get resultOn => $_getSZ(24);
-  @$pb.TagNumber(25)
-  set resultOn($core.String value) => $_setString(24, value);
-  @$pb.TagNumber(25)
-  $core.bool hasResultOn() => $_has(24);
-  @$pb.TagNumber(25)
-  void clearResultOn() => $_clearField(25);
-}
+  /// The first line of prose of its note's body, else of its quote, at
+  /// most 160 characters; empty for none.
+  @$pb.TagNumber(26)
+  $core.String get summary => $_getSZ(19);
+  @$pb.TagNumber(26)
+  set summary($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(26)
+  $core.bool hasSummary() => $_has(19);
+  @$pb.TagNumber(26)
+  void clearSummary() => $_clearField(26);
 
-/// The day's stale question: an item that has waited long.
-class TodoQuestion extends $pb.GeneratedMessage {
-  factory TodoQuestion({
-    $core.int? index,
-    $core.String? line,
-    $core.String? text,
-    $core.String? since,
-    $core.String? due,
-    $core.String? words,
-  }) {
-    final result = TodoQuestion._();
-    if (index != null) result.index = index;
-    if (line != null) result.line = line;
-    if (text != null) result.text = text;
-    if (since != null) result.since = since;
-    if (due != null) result.due = due;
-    if (words != null) result.words = words;
-    return result;
-  }
+  /// Its note's body, the user's Markdown (Result lines included), for an
+  /// open item; empty for none, for a done item, and with body_long.
+  @$pb.TagNumber(27)
+  $core.String get body => $_getSZ(20);
+  @$pb.TagNumber(27)
+  set body($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(27)
+  $core.bool hasBody() => $_has(20);
+  @$pb.TagNumber(27)
+  void clearBody() => $_clearField(27);
 
-  TodoQuestion._();
+  /// The chat's text its note quotes, read only, for an open item; empty
+  /// for none.
+  @$pb.TagNumber(28)
+  $core.String get quote => $_getSZ(21);
+  @$pb.TagNumber(28)
+  set quote($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(28)
+  $core.bool hasQuote() => $_has(21);
+  @$pb.TagNumber(28)
+  void clearQuote() => $_clearField(28);
 
-  factory TodoQuestion.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TodoQuestion()..mergeFromBuffer(data, registry);
-  factory TodoQuestion.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TodoQuestion()..mergeFromJson(json, registry);
+  /// "sha256:<hex>" of its note file as read: ChangeTodo's body op names
+  /// it. Empty when it has no note to read.
+  @$pb.TagNumber(29)
+  $core.String get bodyVersion => $_getSZ(22);
+  @$pb.TagNumber(29)
+  set bodyVersion($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(29)
+  $core.bool hasBodyVersion() => $_has(22);
+  @$pb.TagNumber(29)
+  void clearBodyVersion() => $_clearField(29);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'TodoQuestion',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
-      createEmptyInstance: TodoQuestion.$_createMessage)
-    ..aI(1, _omitFieldNames ? '' : 'index')
-    ..aOS(2, _omitFieldNames ? '' : 'line')
-    ..aOS(3, _omitFieldNames ? '' : 'text')
-    ..aOS(4, _omitFieldNames ? '' : 'since')
-    ..aOS(5, _omitFieldNames ? '' : 'due')
-    ..aOS(6, _omitFieldNames ? '' : 'words')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  TodoQuestion clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  TodoQuestion copyWith(void Function(TodoQuestion) updates) =>
-      super.copyWith((message) => updates(message as TodoQuestion))
-          as TodoQuestion;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TodoQuestion() / TodoQuestion.new instead')
-  static TodoQuestion create() => TodoQuestion._();
-  static $pb.GeneratedMessage $_createMessage() => TodoQuestion._();
-  @$core.override
-  TodoQuestion createEmptyInstance() => TodoQuestion._();
-  @$core.pragma('dart2js:noInline')
-  static TodoQuestion getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TodoQuestion>(
-          TodoQuestion.$_createMessage);
-  static TodoQuestion? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.int get index => $_getIZ(0);
-  @$pb.TagNumber(1)
-  set index($core.int value) => $_setSignedInt32(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasIndex() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearIndex() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get line => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set line($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasLine() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearLine() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get text => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set text($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasText() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearText() => $_clearField(3);
-
-  /// Its from date.
-  @$pb.TagNumber(4)
-  $core.String get since => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set since($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasSince() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearSince() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.String get due => $_getSZ(4);
-  @$pb.TagNumber(5)
-  set due($core.String value) => $_setString(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasDue() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearDue() => $_clearField(5);
-
-  /// The question as the page shows it.
-  @$pb.TagNumber(6)
-  $core.String get words => $_getSZ(5);
-  @$pb.TagNumber(6)
-  set words($core.String value) => $_setString(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasWords() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearWords() => $_clearField(6);
+  /// Its note is over 32 KiB: body and quote are left out.
+  @$pb.TagNumber(30)
+  $core.bool get bodyLong => $_getBF(23);
+  @$pb.TagNumber(30)
+  set bodyLong($core.bool value) => $_setBool(23, value);
+  @$pb.TagNumber(30)
+  $core.bool hasBodyLong() => $_has(23);
+  @$pb.TagNumber(30)
+  void clearBodyLong() => $_clearField(30);
 }
 
 class AddTodoRequest extends $pb.GeneratedMessage {
@@ -42986,7 +42843,7 @@ class ChangeTodoRequest extends $pb.GeneratedMessage {
     $core.String? line,
     $core.String? op,
     $core.String? value,
-    $core.bool? question,
+    $core.String? bodyVersion,
   }) {
     final result = ChangeTodoRequest._();
     if (version != null) result.version = version;
@@ -42994,7 +42851,7 @@ class ChangeTodoRequest extends $pb.GeneratedMessage {
     if (line != null) result.line = line;
     if (op != null) result.op = op;
     if (value != null) result.value = value;
-    if (question != null) result.question = question;
+    if (bodyVersion != null) result.bodyVersion = bodyVersion;
     return result;
   }
 
@@ -43016,7 +42873,7 @@ class ChangeTodoRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'line')
     ..aOS(4, _omitFieldNames ? '' : 'op')
     ..aOS(5, _omitFieldNames ? '' : 'value')
-    ..aOB(6, _omitFieldNames ? '' : 'question')
+    ..aOS(7, _omitFieldNames ? '' : 'bodyVersion')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -43069,9 +42926,10 @@ class ChangeTodoRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearLine() => $_clearField(3);
 
-  /// tick, untick, edit, due, snooze, someday, unsomeday, waiting, today,
-  /// not_today, keep, remove, pick ("3" or "1"), not_now, undo (a
-  /// change's id).
+  /// tick, untick, edit, due, someday, unsomeday, waiting, remove, undo
+  /// (a change's id), body (value: the note's new body, Markdown, at most
+  /// 32 KiB). snooze, today, not_today, keep, pick and not_now, removed
+  /// in API 176, are refused as an error.
   @$pb.TagNumber(4)
   $core.String get op => $_getSZ(3);
   @$pb.TagNumber(4)
@@ -43090,16 +42948,16 @@ class ChangeTodoRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearValue() => $_clearField(5);
 
-  /// The change answers the day's stale question (keep, someday,
-  /// remove).
-  @$pb.TagNumber(6)
-  $core.bool get question => $_getBF(5);
-  @$pb.TagNumber(6)
-  set question($core.bool value) => $_setBool(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasQuestion() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearQuestion() => $_clearField(6);
+  /// With body: the item's body_version as listed. A note that changed
+  /// since is refused, with the list as it is now.
+  @$pb.TagNumber(7)
+  $core.String get bodyVersion => $_getSZ(5);
+  @$pb.TagNumber(7)
+  set bodyVersion($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBodyVersion() => $_has(5);
+  @$pb.TagNumber(7)
+  void clearBodyVersion() => $_clearField(7);
 }
 
 class ChangeTodoResponse extends $pb.GeneratedMessage {
@@ -43191,7 +43049,7 @@ class ChangeTodoResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearChanged() => $_clearField(3);
 
-  /// A refusal in words ("Today holds three. Take one off first.").
+  /// A refusal in words ("These notes changed since you opened them.").
   @$pb.TagNumber(4)
   $core.String get refused => $_getSZ(3);
   @$pb.TagNumber(4)

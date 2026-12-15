@@ -16,10 +16,11 @@ const assistantBeta2Api = 171;
 /// column leaves Notes out.
 const assistantNotesApi = 172;
 
-/// The daemon's API with the assistant's To do list (ListTodo, AddTodo,
-/// ChangeTodo and the todo_changed event): below it the app shows no To
-/// do page, card or count.
-const todoApi = 173;
+/// The daemon's API with the assistant's To do list as a plain list
+/// (ListTodo with each item's body, AddTodo, ChangeTodo with its body op,
+/// and the todo_changed event): below it the app shows no To do page or
+/// card.
+const todoApi = 176;
 
 /// What a beta 2 control of the assistant says while the daemon running
 /// is below [assistantBeta2Api], beside it or as its error.

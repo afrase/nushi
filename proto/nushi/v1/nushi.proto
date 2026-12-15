@@ -5490,11 +5490,13 @@ message ListTodoResponse {
   string version = 1;
   // The list's day, YYYY-MM-DD: the date, until 04:00 the day before.
   string day = 2;
-  // Every item, in the page's order: Today, Next (the overdue first),
-  // Waiting, Later, Done.
+  // Every item, in the page's order: Next, Waiting and Later, each by
+  // due date (the overdue first), then the undated by their from date,
+  // then file order; Done, the newest done first.
   repeated TodoEntry entries = 3;
-  // The day's stale question; unset: none today.
-  TodoQuestion question = 4;
+  // The day's stale question, removed in API 176.
+  reserved 4;
+  reserved "question";
   // Why the list can't be read now (the assistant's home is moving);
   // empty when it reads.
   string problem = 5;
@@ -5508,7 +5510,8 @@ message TodoEntry {
   string line = 2;
   string text = 3;
   bool done = 4;
-  // "today", "next", "waiting", "later" (snoozed or Someday), "done".
+  // "next", "waiting", "later" (in Someday), "done". Up to API 175 also
+  // "today", never sent since.
   string group = 5;
   string due = 6;
   // Where it came from: "me DATE", "chat DATE", "assistant DATE",
@@ -5516,25 +5519,20 @@ message TodoEntry {
   string from = 7;
   // A project folder's base name.
   string project = 8;
-  // The day it is one of the day's three.
-  string today = 9;
-  // A short first step.
-  string step = 10;
+  // The today, step, snooze and asked keys, the stale question's answer,
+  // and the note's newest result and its date, removed in API 176: an
+  // older Nushi's keys are kept on the line, never listed.
+  reserved 9, 10, 12, 14, 18, 25;
+  reserved "today", "step", "snooze", "asked", "result", "result_on";
   // Who it waits on.
   string waiting = 11;
-  // Hidden until that day.
-  string snooze = 12;
   // Its note file in the home, "todo/<file>.md".
   string note = 13;
-  // When the stale question was answered Keep.
-  string asked = 14;
   string done_on = 15;
   // Under "## Someday".
   bool someday = 16;
   // Its due date is before the day.
   bool overdue = 17;
-  // Its note's newest Result line's text; empty for none.
-  string result = 18;
   // The project chat it came from (its note's From line).
   string from_chat = 19;
   // That chat's title, as its from key has it.
@@ -5548,20 +5546,20 @@ message TodoEntry {
   string focus_chat = 23;
   // Its newest archived focus chat; empty for none.
   string archived_focus = 24;
-  // The date of result.
-  string result_on = 25;
-}
-
-// The day's stale question: an item that has waited long.
-message TodoQuestion {
-  int32 index = 1;
-  string line = 2;
-  string text = 3;
-  // Its from date.
-  string since = 4;
-  string due = 5;
-  // The question as the page shows it.
-  string words = 6;
+  // The first line of prose of its note's body, else of its quote, at
+  // most 160 characters; empty for none.
+  string summary = 26;
+  // Its note's body, the user's Markdown (Result lines included), for an
+  // open item; empty for none, for a done item, and with body_long.
+  string body = 27;
+  // The chat's text its note quotes, read only, for an open item; empty
+  // for none.
+  string quote = 28;
+  // "sha256:<hex>" of its note file as read: ChangeTodo's body op names
+  // it. Empty when it has no note to read.
+  string body_version = 29;
+  // Its note is over 32 KiB: body and quote are left out.
+  bool body_long = 30;
 }
 
 message AddTodoRequest {
@@ -5587,14 +5585,18 @@ message ChangeTodoRequest {
   string version = 1;
   int32 index = 2;
   string line = 3;
-  // tick, untick, edit, due, snooze, someday, unsomeday, waiting, today,
-  // not_today, keep, remove, pick ("3" or "1"), not_now, undo (a
-  // change's id).
+  // tick, untick, edit, due, someday, unsomeday, waiting, remove, undo
+  // (a change's id), body (value: the note's new body, Markdown, at most
+  // 32 KiB). snooze, today, not_today, keep, pick and not_now, removed
+  // in API 176, are refused as an error.
   string op = 4;
   string value = 5;
-  // The change answers the day's stale question (keep, someday,
-  // remove).
-  bool question = 6;
+  // The stale question's flag, removed in API 176.
+  reserved 6;
+  reserved "question";
+  // With body: the item's body_version as listed. A note that changed
+  // since is refused, with the list as it is now.
+  string body_version = 7;
 }
 
 message ChangeTodoResponse {
@@ -5604,7 +5606,7 @@ message ChangeTodoResponse {
   string undo = 2;
   // Refused: the item can't be found as it was listed.
   bool changed = 3;
-  // A refusal in words ("Today holds three. Take one off first.").
+  // A refusal in words ("These notes changed since you opened them.").
   string refused = 4;
 }
 

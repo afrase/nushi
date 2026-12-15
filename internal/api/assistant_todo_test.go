@@ -41,7 +41,7 @@ func TestTodoCalls(t *testing.T) {
 		Group: model.TodoNext, Due: "2026-12-16", From: "me 2026-12-14", Project: "bakery-site",
 		Waiting: "Theo", Note: "todo/a.md", DoneOn: "2026-12-14", Someday: true, Overdue: true,
 		FromChat: "chat-b7", FromTitle: "Checkout coupons", ProjectFolder: "/work/bakery-site",
-		ProjectWhy: "why",
+		ProjectWhy: "why", Summary: "Six trays", Body: "Six trays.\n\n## Results", Quote: "From the chat", BodyVersion: "sha256:cd", BodyLong: true,
 	}}}
 	f := &fakeTodo{list: list, out: model.TodoOutcome{List: list, Index: 4, Undo: "u1", Duplicate: true, Changed: true, Refused: "no"}}
 	s := &server{Services{AssistantTodo: f}}
@@ -53,18 +53,20 @@ func TestTodoCalls(t *testing.T) {
 	e := got.Msg.GetEntries()[0]
 	if got.Msg.GetVersion() != "sha256:ab" || got.Msg.GetDay() != "2026-12-15" || e.GetIndex() != 1 || e.GetGroup() != "next" ||
 		e.GetDoneOn() != "2026-12-14" || !e.GetSomeday() || !e.GetOverdue() || e.GetFromChat() != "chat-b7" ||
-		e.GetProjectFolder() != "/work/bakery-site" || e.GetProjectWhy() != "why" || e.GetWaiting() != "Theo" || e.GetFromTitle() != "Checkout coupons" {
+		e.GetProjectFolder() != "/work/bakery-site" || e.GetProjectWhy() != "why" || e.GetWaiting() != "Theo" || e.GetFromTitle() != "Checkout coupons" ||
+		e.GetSummary() != "Six trays" || e.GetBody() != "Six trays.\n\n## Results" || e.GetQuote() != "From the chat" || e.GetBodyVersion() != "sha256:cd" ||
+		!e.GetBodyLong() {
 		t.Errorf("entry %v", e)
 	}
 	add, err := s.AddTodo(ctx, connect.NewRequest(&nushiv1.AddTodoRequest{Text: "Rake the beds"}))
 	if err != nil || add.Msg.GetIndex() != 4 || add.Msg.GetUndo() != "u1" || !add.Msg.GetDuplicate() || len(f.added) != 1 || f.added[0] != "Rake the beds" {
 		t.Errorf("add %v %v", add, err)
 	}
-	ch, err := s.ChangeTodo(ctx, connect.NewRequest(&nushiv1.ChangeTodoRequest{Version: "v", Index: 2, Line: "l", Op: "due", Value: "x"}))
+	ch, err := s.ChangeTodo(ctx, connect.NewRequest(&nushiv1.ChangeTodoRequest{Version: "v", Index: 2, Line: "l", Op: "body", Value: "x", BodyVersion: "sha256:cd"}))
 	if err != nil || !ch.Msg.GetChanged() || ch.Msg.GetRefused() != "no" || ch.Msg.GetUndo() != "u1" || len(ch.Msg.GetList().GetEntries()) != 1 {
 		t.Errorf("change %v %v", ch, err)
 	}
-	if c := f.changes[0]; c != (model.TodoChange{Version: "v", Index: 2, Line: "l", Op: "due", Value: "x"}) {
+	if c := f.changes[0]; c != (model.TodoChange{Version: "v", Index: 2, Line: "l", Op: "body", Value: "x", BodyVersion: "sha256:cd"}) {
 		t.Errorf("change sent %+v", c)
 	}
 }

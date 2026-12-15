@@ -68,9 +68,11 @@ type TodoChange struct {
 	Version string
 	Index   int
 	Line    string
-	// Op is what to do ("tick", "edit", "due", ...) and Value its
+	// Op is what to do ("tick", "edit", "body", ...) and Value its
 	// value.
 	Op, Value string
+	// BodyVersion is, with op body, the item's note's version as listed.
+	BodyVersion string
 }
 
 // TodoOutcome is what an add or a change did.

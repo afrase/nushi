@@ -19,7 +19,7 @@ type AssistantTodo interface {
 	// AddTodo adds an item the user typed.
 	AddTodo(ctx context.Context, text string) (model.TodoOutcome, error)
 	// ChangeTodo changes one item, guarded against edits made since the
-	// list was read; or undoes a change.
+	// list was read, its body included; or undoes a change.
 	ChangeTodo(ctx context.Context, c model.TodoChange) (model.TodoOutcome, error)
 }
 
@@ -55,7 +55,7 @@ func (s *server) ChangeTodo(ctx context.Context, req *connect.Request[nushiv1.Ch
 	}
 	m := req.Msg
 	out, err := s.AssistantTodo.ChangeTodo(ctx, model.TodoChange{Version: m.GetVersion(), Index: int(m.GetIndex()), Line: m.GetLine(),
-		Op: m.GetOp(), Value: m.GetValue()})
+		Op: m.GetOp(), Value: m.GetValue(), BodyVersion: m.GetBodyVersion()})
 	if err != nil {
 		return nil, waitErr(ctx, err)
 	}
@@ -70,9 +70,9 @@ func todoListProto(l *model.TodoList) *nushiv1.ListTodoResponse {
 		e := &l.Entries[i]
 		out.Entries = append(out.Entries, &nushiv1.TodoEntry{Index: int32(e.Index), Line: e.Line, Text: e.Text, Done: e.Done,
 			Group: e.Group, Due: e.Due, From: e.From, Project: e.Project, Waiting: e.Waiting, Note: e.Note, DoneOn: e.DoneOn,
-			Someday: e.Someday, Overdue: e.Overdue,
-			FromChat: e.FromChat, FromTitle: e.FromTitle, ProjectFolder: e.ProjectFolder,
-			ProjectWhy: e.ProjectWhy, FocusChat: e.FocusChat, ArchivedFocus: e.ArchivedFocus})
+			Someday: e.Someday, Overdue: e.Overdue, FromChat: e.FromChat, FromTitle: e.FromTitle, ProjectFolder: e.ProjectFolder,
+			ProjectWhy: e.ProjectWhy, FocusChat: e.FocusChat, ArchivedFocus: e.ArchivedFocus, Summary: e.Summary, Body: e.Body,
+			Quote: e.Quote, BodyVersion: e.BodyVersion, BodyLong: e.BodyLong})
 	}
 	return out
 }
