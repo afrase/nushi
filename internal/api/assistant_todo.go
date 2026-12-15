@@ -19,7 +19,7 @@ type AssistantTodo interface {
 	// AddTodo adds an item the user typed.
 	AddTodo(ctx context.Context, text string) (model.TodoOutcome, error)
 	// ChangeTodo changes one item, guarded against edits made since the
-	// list was read; or picks, or undoes a change.
+	// list was read; or undoes a change.
 	ChangeTodo(ctx context.Context, c model.TodoChange) (model.TodoOutcome, error)
 }
 
@@ -55,7 +55,7 @@ func (s *server) ChangeTodo(ctx context.Context, req *connect.Request[nushiv1.Ch
 	}
 	m := req.Msg
 	out, err := s.AssistantTodo.ChangeTodo(ctx, model.TodoChange{Version: m.GetVersion(), Index: int(m.GetIndex()), Line: m.GetLine(),
-		Op: m.GetOp(), Value: m.GetValue(), Question: m.GetQuestion()})
+		Op: m.GetOp(), Value: m.GetValue()})
 	if err != nil {
 		return nil, waitErr(ctx, err)
 	}
@@ -73,9 +73,6 @@ func todoListProto(l *model.TodoList) *nushiv1.ListTodoResponse {
 			Snooze: e.Snooze, Note: e.Note, Asked: e.Asked, DoneOn: e.DoneOn, Someday: e.Someday, Overdue: e.Overdue,
 			Result: e.Result, ResultOn: e.ResultOn, FromChat: e.FromChat, FromTitle: e.FromTitle, ProjectFolder: e.ProjectFolder,
 			ProjectWhy: e.ProjectWhy, FocusChat: e.FocusChat, ArchivedFocus: e.ArchivedFocus})
-	}
-	if q := l.Question; q != nil {
-		out.Question = &nushiv1.TodoQuestion{Index: int32(q.Index), Line: q.Line, Text: q.Text, Since: q.Since, Due: q.Due, Words: q.Words}
 	}
 	return out
 }

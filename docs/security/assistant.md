@@ -172,7 +172,6 @@ The To do page lists the home's `TODO.md`, which the agent, the user's editor an
 
 - **Reads:** `TODO.md` and the note files its items name (`todo/<file>.md`, one file in `todo/`, no dot file) through the home's `os.Root`, a regular file only and never through a link, at most 4 MiB each; of a note only its newest `Result` line and the chat id at the end of Nushi's own From line, both outside fenced blocks, so text quoted in a fence can't forge either, nor can a chat's title on that line (its `<` and `>` are left out when written).
 - **Writes:** only `TODO.md`, one line at a time (a section heading added when one is missing), every other byte kept; the file is read again just before the rename and the change starts over on a new read when it changed meanwhile, three times at most, then refused. A note file is only ever made new, under `todo/`, with Nushi's own lines, the first time an item needs one.
-- **Writes:** `assistant.json`'s day the rule last picked Today's three, and the day the stale question was last answered.
 - **Sends:** the list to the Mac's app only: each item's line and its parts, its note's newest result and source chat, and its project resolved to a folder of the chats' projects.
 - **Limits:** the Mac's only (`macOnly`): a paired device is refused, and the phone has no To do page. Off, the calls are refused; while the home is held partway through its move, nothing is read or written and the answer says why.
 - **Limits:** a change names the item's line as listed and is applied only to that line, found again nearest where it was or by its note; two lines that match as near, or none, refuse it with the list as it is now. Undo keeps the last 50 changes in memory only.
@@ -235,8 +234,7 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 
 - **Reads:** the home's `chat/YYYY-MM-DD.md` files that grew since the last dream: past days only for a scheduled dream, today's too for Dream now, up to its size then; at most 3 a turn, oldest first, then the next 3 at once.
 - **Reads:** `schedules/dream.md`, whose text after `---` goes into the turn as the user's dream rules; with none, "(none)".
-- **Sends:** to the chat's agent, in a hidden session in the home, Nushi's fixed dream text (`internal/features/assistant/dreamtext.md`), the day files' names, the user's rules and one line on the coming day's three (pick them, or leave the picks as they are). The agent reads the files itself.
-- **Reads:** `TODO.md`, only for whether an item carries the coming day's `today:` key.
+- **Sends:** to the chat's agent, in a hidden session in the home, Nushi's fixed dream text (`internal/features/assistant/dreamtext.md`), the day files' names and the user's rules. The agent reads the files itself.
 - **Runs:** the turn in the agent's no-ask mode where Nushi knows it (Claude's), else the chat's mode, with no time limit; a permission request is answered "cancelled" and a question declined (the chats' `RunHidden`).
 - **Runs:** git on the home's store: "Before dream" ahead of each turn when the home changed since the last commit, taking in the user's own edits, and "Dream YYYY-MM-DD" after it; "Dream, interrupted" after a turn that failed or was stopped, or at the next start after a daemon that ended mid-dream, so what it changed is told apart from the user's edits.
 - **Writes:** `rules/todo.md` and `rules/focus.md`, whole, before the turn (the text points at them).

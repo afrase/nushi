@@ -34,15 +34,15 @@ func (f *fakeTodo) ChangeTodo(_ context.Context, c model.TodoChange) (model.Todo
 }
 
 // The three calls answer what the service does, every field of an entry
-// and the question included; a change reaches it whole.
+// included; a change reaches it whole.
 func TestTodoCalls(t *testing.T) {
 	list := model.TodoList{Version: "sha256:ab", Day: "2026-12-15", Entries: []model.TodoEntry{{
 		Index: 1, Line: "- [ ] Send Rosa the sourdough order numbers (due 2026-12-16)", Text: "Send Rosa the sourdough order numbers",
-		Group: model.TodoToday, Due: "2026-12-16", From: "me 2026-12-14", Project: "bakery-site", Today: "2026-12-15", Step: "open the sheet",
+		Group: model.TodoNext, Due: "2026-12-16", From: "me 2026-12-14", Project: "bakery-site", Today: "2026-12-15", Step: "open the sheet",
 		Waiting: "Theo", Snooze: "2026-12-21", Note: "todo/a.md", Asked: "2026-12-11", DoneOn: "2026-12-14", Someday: true, Overdue: true,
 		Result: "sent", ResultOn: "2026-12-15", FromChat: "chat-b7", FromTitle: "Checkout coupons", ProjectFolder: "/work/bakery-site",
 		ProjectWhy: "why",
-	}}, Question: &model.TodoQuestion{Index: 3, Line: "- [ ] Rake", Text: "Rake", Since: "2026-11-01", Words: "“Rake” has waited six weeks. Still want it?"}}
+	}}}
 	f := &fakeTodo{list: list, out: model.TodoOutcome{List: list, Index: 4, Undo: "u1", Duplicate: true, Changed: true, Refused: "no"}}
 	s := &server{Services{AssistantTodo: f}}
 	ctx := t.Context()
@@ -51,23 +51,20 @@ func TestTodoCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := got.Msg.GetEntries()[0]
-	if got.Msg.GetVersion() != "sha256:ab" || got.Msg.GetDay() != "2026-12-15" || e.GetIndex() != 1 || e.GetGroup() != "today" ||
+	if got.Msg.GetVersion() != "sha256:ab" || got.Msg.GetDay() != "2026-12-15" || e.GetIndex() != 1 || e.GetGroup() != "next" ||
 		e.GetDoneOn() != "2026-12-14" || !e.GetSomeday() || !e.GetOverdue() || e.GetResultOn() != "2026-12-15" || e.GetFromChat() != "chat-b7" ||
 		e.GetProjectFolder() != "/work/bakery-site" || e.GetProjectWhy() != "why" || e.GetStep() != "open the sheet" || e.GetFromTitle() != "Checkout coupons" {
 		t.Errorf("entry %v", e)
-	}
-	if q := got.Msg.GetQuestion(); q.GetIndex() != 3 || q.GetSince() != "2026-11-01" || q.GetWords() == "" {
-		t.Errorf("question %v", q)
 	}
 	add, err := s.AddTodo(ctx, connect.NewRequest(&nushiv1.AddTodoRequest{Text: "Rake the beds"}))
 	if err != nil || add.Msg.GetIndex() != 4 || add.Msg.GetUndo() != "u1" || !add.Msg.GetDuplicate() || len(f.added) != 1 || f.added[0] != "Rake the beds" {
 		t.Errorf("add %v %v", add, err)
 	}
-	ch, err := s.ChangeTodo(ctx, connect.NewRequest(&nushiv1.ChangeTodoRequest{Version: "v", Index: 2, Line: "l", Op: "keep", Value: "x", Question: true}))
+	ch, err := s.ChangeTodo(ctx, connect.NewRequest(&nushiv1.ChangeTodoRequest{Version: "v", Index: 2, Line: "l", Op: "due", Value: "x"}))
 	if err != nil || !ch.Msg.GetChanged() || ch.Msg.GetRefused() != "no" || ch.Msg.GetUndo() != "u1" || len(ch.Msg.GetList().GetEntries()) != 1 {
 		t.Errorf("change %v %v", ch, err)
 	}
-	if c := f.changes[0]; c != (model.TodoChange{Version: "v", Index: 2, Line: "l", Op: "keep", Value: "x", Question: true}) {
+	if c := f.changes[0]; c != (model.TodoChange{Version: "v", Index: 2, Line: "l", Op: "due", Value: "x"}) {
 		t.Errorf("change sent %+v", c)
 	}
 }
@@ -126,14 +123,13 @@ func TestTodoChangedEvent(t *testing.T) {
 // call: what goes out is mended.
 func TestTodoListNotUTF8(t *testing.T) {
 	bad := "- [ ] Buy flour at the caf\xe9"
-	f := &fakeTodo{list: model.TodoList{Version: "v1", Entries: []model.TodoEntry{{Index: 1, Line: bad, Text: "Buy flour at the caf\xe9"}},
-		Question: &model.TodoQuestion{Index: 1, Line: bad, Text: "caf\xe9"}}}
+	f := &fakeTodo{list: model.TodoList{Version: "v1", Entries: []model.TodoEntry{{Index: 1, Line: bad, Text: "Buy flour at the caf\xe9"}}}}
 	c := client(t, New(Services{AssistantTodo: f}))
 	got, err := c.ListTodo(t.Context(), connect.NewRequest(&nushiv1.ListTodoRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := got.Msg.GetEntries()[0]; e.GetLine() != "- [ ] Buy flour at the caf\uFFFD" || got.Msg.GetQuestion().GetText() != "caf\uFFFD" {
-		t.Errorf("entry %v, question %v", e, got.Msg.GetQuestion())
+	if e := got.Msg.GetEntries()[0]; e.GetLine() != "- [ ] Buy flour at the caf\uFFFD" || e.GetText() != "Buy flour at the caf\uFFFD" {
+		t.Errorf("entry %v", e)
 	}
 }

@@ -59,12 +59,6 @@ type state struct {
 	// Offers is options.json's "offers" as it last read well; nil is on,
 	// so a first read of {"offers": true} changes nothing.
 	Offers *bool `json:"offers,omitempty"`
-	// TodoAsked is the list's day the stale question was last answered or
-	// put off: no other is asked that day.
-	TodoAsked string `json:"todoAsked,omitempty"`
-	// TodoPicked is the list's day Nushi's rule last ran on: it picks
-	// Today's three at most once a day.
-	TodoPicked string `json:"todoPicked,omitempty"`
 	// TodoAdds are the items chats added through todo_add on the list's
 	// day it names, for the tool's daily limits; nil before the first.
 	TodoAdds *todoAdds `json:"todoAdds,omitempty"`

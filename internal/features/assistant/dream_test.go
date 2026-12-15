@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/afrase/nushi/internal/testcheck"
 )
@@ -130,41 +129,15 @@ func TestDreamPrompt(t *testing.T) {
 	}
 }
 
-// The dream picks Today's three for the day four hours on, only while
-// no item carries that day's today: key: at 03:00 the day that starts
-// at 04:00, at 08:00 and at 23:30 the day it runs in.
-func TestTheDreamPicksOnlyWhenNoneArePicked(t *testing.T) {
+// The dream is never told to pick the day's three, whatever the list
+// holds: its step 4 goes straight on to the Done items.
+func TestTheDreamPicksNothing(t *testing.T) {
 	r := newRig(t)
 	r.on(t, "")
-	putHome(t, r, todoFile, "# To do\n- [ ] Order rye flour (due 2026-12-16)\n"+
-		"- [ ] Call Ivy about the tasting (today: 2026-12-14)\n\n## Done\n- [x] Clean the proofer (today: 2026-12-15; done 2026-12-15)\n")
-	for _, c := range []struct {
-		at         time.Time
-		day        string
-		picksExist bool
-	}{
-		{time.Date(2026, 12, 15, 3, 0, 0, 0, zone), "2026-12-15", true}, // a done pick counts
-		{time.Date(2026, 12, 16, 3, 0, 0, 0, zone), "2026-12-16", false},
-		{time.Date(2026, 12, 14, 8, 0, 0, 0, zone), "2026-12-14", true},
-		{time.Date(2026, 12, 16, 8, 0, 0, 0, zone), "2026-12-16", false},
-		{time.Date(2026, 12, 14, 23, 30, 0, 0, zone), "2026-12-14", true},
-		{time.Date(2026, 12, 13, 23, 30, 0, 0, zone), "2026-12-13", false},
-	} {
-		got, err := r.s.dreamPick(c.at)
-		testcheck.NoErr(t, err)
-		want := "Then pick " + c.day + "'s three: put today: " + c.day + " on up to three open items,"
-		if c.picksExist {
-			want = c.day + "'s three are picked: leave every today: key as it is."
-		}
-		if !strings.HasPrefix(got, want) {
-			t.Errorf("at %s: %q", c.at.Format(time.DateTime), got)
-		}
-	}
-	r.clock.add(19 * time.Hour) // 04:00 on the 15th: picked by the done item
+	putHome(t, r, todoFile, "# To do\n- [ ] Order rye flour (due 2026-12-16)\n- [ ] Call Ivy about the tasting (today: 2026-12-14)\n")
 	text, _, err := r.s.dreamPrompt(nil)
 	testcheck.NoErr(t, err)
-	if !strings.Contains(text, "not done. 2026-12-15's three are picked: leave every today: key as it is.\n   Move") ||
-		strings.Contains(text, "{pick}") {
+	if !strings.Contains(text, "not done.\n   Move") || strings.Contains(text, "three") || strings.Contains(text, "{pick}") {
 		t.Errorf("the dream's text:\n%s", text)
 	}
 }

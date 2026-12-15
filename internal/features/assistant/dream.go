@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"path"
-	"slices"
 	"strings"
 	"time"
 
@@ -349,29 +348,7 @@ func (s *Service) dreamPrompt(days []dreamDay) (text, rules string, err error) {
 	if rules, err = s.dreamRules(); err != nil {
 		return "", "", err
 	}
-	pick, err := s.dreamPick(s.now())
-	if err != nil {
-		return "", "", err
-	}
-	return strings.NewReplacer("{days}", strings.Join(listed, ", "), "{rules}", rules, "{pick}", pick).Replace(dreamText), rules, nil
-}
-
-// dreamPick is what the dream that runs at now is told of Today's
-// three, for the day four hours on: a 03:00 dream's is the day that
-// starts at 04:00, an afternoon's the day it runs in. It picks only when
-// no item carries that day's today: key yet; the rule's pick (tododay.go)
-// never runs during a dream, so whichever picks first wins.
-func (s *Service) dreamPick(now time.Time) (string, error) {
-	day := dayOf(now.Add(dayStartHour*time.Hour), s.zone())
-	data, err := s.readHome(todoFile)
-	if err != nil {
-		return "", fmt.Errorf("reading %s: %w", todoFile, err)
-	}
-	if slices.ContainsFunc(todoItems(data), func(it todoItem) bool { return it.Keys.Today == day }) {
-		return day + "'s three are picked: leave every today: key as it is.", nil
-	}
-	return "Then pick " + day + "'s three: put today: " + day + " on up to three open items, what is due or overdue " +
-		"first, then what moves something forward, then what fits the calendar. Leave out items blocked on someone, snoozed or in Someday.", nil
+	return strings.NewReplacer("{days}", strings.Join(listed, ", "), "{rules}", rules).Replace(dreamText), rules, nil
 }
 
 // dreamRules are the user's dream rules: the task of

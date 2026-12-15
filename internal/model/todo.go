@@ -5,7 +5,6 @@ package model
 
 // The groups of the To do page, in its order.
 const (
-	TodoToday   = "today"   // one of the day's three picks
 	TodoNext    = "next"    // open, not waiting, not put off
 	TodoWaiting = "waiting" // waiting on someone
 	TodoLater   = "later"   // snoozed past the day, or in Someday
@@ -21,8 +20,6 @@ type TodoList struct {
 	Day string
 	// Entries are every item, in the page's order.
 	Entries []TodoEntry
-	// Question is the day's stale question; nil for none.
-	Question *TodoQuestion
 	// Problem says why the list can't be read now (the home is held); ""
 	// when it reads.
 	Problem string
@@ -57,18 +54,6 @@ type TodoEntry struct {
 	FocusChat, ArchivedFocus string
 }
 
-// TodoQuestion is the day's stale question: an item that has waited
-// long, asked about once.
-type TodoQuestion struct {
-	Index int
-	Line  string
-	Text  string
-	// Since is its from date, and Due its due date.
-	Since, Due string
-	// Words are the question as the page shows it.
-	Words string
-}
-
 // TodoChange is one change to the list, naming its item by the list's
 // Version, the item's Index and its Line as listed.
 type TodoChange struct {
@@ -78,8 +63,6 @@ type TodoChange struct {
 	// Op is what to do ("tick", "edit", "snooze", ...) and Value its
 	// value.
 	Op, Value string
-	// Question says the change answers the day's stale question.
-	Question bool
 }
 
 // TodoOutcome is what an add or a change did.

@@ -10,8 +10,7 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// The To do page's changes, each to one item (or a pick of some), and
-// its adds.
+// The To do page's changes, each to one item, and its adds.
 
 // maxTodoText is the most characters an item's text takes.
 const maxTodoText = 500
@@ -26,14 +25,12 @@ var (
 
 // A change's refusals, in words the app shows.
 const (
-	todayFull     = "Today holds three. Take one off first."
-	nothingToPick = "Nothing else to pick."
-	notADay       = "That is not a date."
-	notLater      = "Snooze it to a day after today."
-	isDone        = "It's done already."
-	isOpen        = "It's open already."
-	inSomeday     = "It's in Someday already."
-	notInSomeday  = "It's not in Someday."
+	notADay      = "That is not a date."
+	notLater     = "Snooze it to a day after today."
+	isDone       = "It's done already."
+	isOpen       = "It's open already."
+	inSomeday    = "It's in Someday already."
+	notInSomeday = "It's not in Someday."
 )
 
 // todoOp changes item it of a list read on day by value: its line's
@@ -50,19 +47,12 @@ var todoOps = map[string]todoOp{
 	"someday":   opSomeday,
 	"unsomeday": opUnsomeday,
 	"waiting":   opWaiting,
-	"today":     opToday,
-	"not_today": opNotToday,
-	"keep":      opKeep,
 	"remove":    opRemove,
 }
 
-// answers are the ops that answer the day's stale question when sent
-// with question; not_now answers it always.
-var answers = map[string]bool{"keep": true, "someday": true, "remove": true, "not_now": true}
-
 // ChangeTodo changes one item of the list, found as todoRef's locate
-// finds it, or picks, or steps a change back. A held home answers the
-// list with its problem; a refusal answers the list as it is now.
+// finds it, or steps a change back. A held home answers the list with
+// its problem; a refusal answers the list as it is now.
 func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoOutcome, error) {
 	if !s.current().On {
 		return model.TodoOutcome{}, errTodoOff
@@ -72,9 +62,6 @@ func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoO
 	switch c.Op {
 	case "undo":
 		w, err = s.undoTodo(c.Value)
-	case "pick":
-		w, err = s.pickTodo(c.Value)
-	case "not_now":
 	default:
 		op, ok := todoOps[c.Op]
 		if !ok {
@@ -90,25 +77,18 @@ func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoO
 			return edits, refused, false
 		}, true)
 	}
-	return s.todoOutcome(w, err, answers[c.Op] && (c.Question || c.Op == "not_now"))
+	return s.todoOutcome(w, err)
 }
 
-// todoOutcome is a write's answer with the list as it stands after, the
-// day's question marked answered when answered says so and the write
-// went through. A held home is no error: the list says why.
-func (s *Service) todoOutcome(w todoWrite, err error, answered bool) (model.TodoOutcome, error) {
+// todoOutcome is a write's answer with the list as it stands after. A
+// held home is no error: the list says why.
+func (s *Service) todoOutcome(w todoWrite, err error) (model.TodoOutcome, error) {
 	held := errors.Is(err, errHeld)
 	if err != nil && !held {
 		return model.TodoOutcome{}, err
 	}
 	if err == nil {
 		s.sawOwnWrite(w.edits)
-	}
-	if err == nil && answered && w.refused == "" && !w.changed {
-		day := s.todoDay()
-		if err := s.update(func(st *state) { st.TodoAsked = day }); err != nil {
-			return model.TodoOutcome{}, err
-		}
 	}
 	list, lerr := s.TodoList()
 	if lerr != nil {
@@ -144,7 +124,7 @@ func (s *Service) AddTodo(_ context.Context, text string) (model.TodoOutcome, er
 		it.Text = safeText(it)
 		return []lineEdit{d.add(d.endOf(secTodo), it.line())}, "", false
 	}, true)
-	out, err := s.todoOutcome(w, err, false)
+	out, err := s.todoOutcome(w, err)
 	if err == nil && dup >= 0 {
 		out.Index, out.Duplicate = dup, true
 	}
@@ -245,30 +225,6 @@ func opUnsomeday(d *todoDoc, it todoItem, _, _ string) ([]lineEdit, string) {
 
 func opWaiting(d *todoDoc, it todoItem, value, _ string) ([]lineEdit, string) {
 	return rewrite(d, it, func(it *todoItem) { it.Keys.Waiting = cleanValue(value) }), ""
-}
-
-// opToday makes it one of the day's three: a snooze is dropped, and an
-// item in Someday comes back to the list.
-func opToday(d *todoDoc, it todoItem, _, day string) ([]lineEdit, string) {
-	if it.Done {
-		return nil, isDone
-	}
-	if len(todayPicks(d, day)) >= 3 {
-		return nil, todayFull
-	}
-	it.Keys.Today, it.Keys.Snooze = day, ""
-	if it.Section == secSomeday {
-		return []lineEdit{d.move(it.Index, it.line(), func() int { return d.endOf(secTodo) })}, ""
-	}
-	return []lineEdit{d.replace(it.Index, it.line())}, ""
-}
-
-func opNotToday(d *todoDoc, it todoItem, _, _ string) ([]lineEdit, string) {
-	return rewrite(d, it, func(it *todoItem) { it.Keys.Today = "" }), ""
-}
-
-func opKeep(d *todoDoc, it todoItem, _, day string) ([]lineEdit, string) {
-	return rewrite(d, it, func(it *todoItem) { it.Keys.Asked = day }), ""
 }
 
 func opRemove(d *todoDoc, it todoItem, _, _ string) ([]lineEdit, string) {

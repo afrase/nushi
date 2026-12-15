@@ -196,8 +196,8 @@ func TestFlowBackSkipsWhatIsntTheFocusChats(t *testing.T) {
 }
 
 // A page change takes in only what it changed: the focus chat's tick of
-// its item, not yet told, is still told after a Not now, a duplicate add
-// or a tick of another item; and its waiting, after the page set the
+// its item, not yet told, is still told after a refused change, a
+// duplicate add or a tick of another item; and its waiting, after the page set the
 // same item's due date.
 func TestFlowBackAfterAPageChange(t *testing.T) {
 	const beds = "- [ ] Water the beds"
@@ -207,9 +207,11 @@ func TestFlowBackAfterAPageChange(t *testing.T) {
 		name, list, text string
 		page             func(t *testing.T, r *rig)
 	}{
-		{"not now", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
+		{"a refused change", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
 			t.Helper()
-			r.change(t, r.list(t), 0, "not_now", "")
+			if out := r.change(t, r.list(t), 1, "unsomeday", ""); out.Refused != notInSomeday {
+				t.Fatalf("unsomeday: %+v", out)
+			}
 		}},
 		{"a duplicate add", ticked, "Done in its focus chat: Send Rosa the sourdough order numbers", func(t *testing.T, r *rig) {
 			t.Helper()

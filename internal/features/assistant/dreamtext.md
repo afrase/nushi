@@ -23,7 +23,7 @@ In order:
 4. To do. Read rules/todo.md first. Add promises and follow-ups from the
    conversation that are not on the list yet, as from: assistant. Tick
    items the conversation shows done. Merge duplicates. Add a step: to
-   an open item picked two days running and not done. {pick}
+   an open item picked two days running and not done.
    Move "## Done" items done more than 14 days ago into that day's
    journal file.
 5. Tidy. Merge lines that say the same thing (clearer words, earliest

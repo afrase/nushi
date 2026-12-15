@@ -27,9 +27,6 @@ func (s *Service) TodoList() (model.TodoList, error) {
 	d, day := parseTodo(data), s.todoDay()
 	s.sawListed(d)
 	list := model.TodoList{Version: d.version, Day: day, Entries: todoEntries(d, day)}
-	if s.current().TodoAsked != day {
-		list.Question = staleQuestion(d, day)
-	}
 	s.addNotes(list.Entries)
 	s.addProjects(list.Entries)
 	s.addFocus(list.Entries)
@@ -58,15 +55,11 @@ func (s *Service) addFocus(entries []model.TodoEntry) {
 }
 
 // todoEntries are d's items as entries, grouped and in the page's
-// order: Today in file order; Next with the overdue first, oldest due
-// first, then by due date, then the undated in file order; Waiting in
-// file order; Later the snoozed by their day, then Someday in file
-// order; Done the newest done first.
+// order: Next with the overdue first, oldest due first, then by due
+// date, then the undated in file order; Waiting in file order; Later
+// the snoozed by their day, then Someday in file order; Done the newest
+// done first.
 func todoEntries(d *todoDoc, day string) []model.TodoEntry {
-	picks := map[int]bool{}
-	for _, it := range todayPicks(d, day) {
-		picks[it.Index] = true
-	}
 	entries := make([]model.TodoEntry, 0, len(d.items))
 	for _, it := range d.items {
 		k := it.Keys
@@ -77,8 +70,6 @@ func todoEntries(d *todoDoc, day string) []model.TodoEntry {
 		switch {
 		case it.Done:
 			e.Group = model.TodoDone
-		case picks[it.Index]:
-			e.Group = model.TodoToday
 		case e.Someday || k.Snooze > day:
 			e.Group = model.TodoLater
 		case k.Waiting != "":
@@ -93,7 +84,7 @@ func todoEntries(d *todoDoc, day string) []model.TodoEntry {
 }
 
 // groupOrder is the groups' place on the page.
-var groupOrder = map[string]int{model.TodoToday: 0, model.TodoNext: 1, model.TodoWaiting: 2, model.TodoLater: 3, model.TodoDone: 4}
+var groupOrder = map[string]int{model.TodoNext: 0, model.TodoWaiting: 1, model.TodoLater: 2, model.TodoDone: 3}
 
 // entryOrder orders two entries as the page shows them; equal ones keep
 // their file order (a stable sort).

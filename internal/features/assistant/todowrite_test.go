@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,7 +108,6 @@ func TestTodoOps(t *testing.T) {
 		{"snooze", "2026-12-21", 1, "# To do\n- [ ] A (due 2026-12-16; step: ring; snooze: 2026-12-21; colour: red)\n- [ ] B\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"waiting", "Theo (the oven guy)", 2, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n- [ ] B (waiting: Theo [the oven guy])\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 		{"remove", "", 2, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n\n## Done\n- [x] C (done 2026-12-14)\n"},
-		{"keep", "", 2, "# To do\n- [ ] A (due 2026-12-16; today: 2026-12-15; step: ring; colour: red)\n- [ ] B (asked: 2026-12-15)\n\n## Done\n- [x] C (done 2026-12-14)\n"},
 	} {
 		if got, refused := run(list, c.name, c.value, c.at); got != c.want || refused != "" {
 			t.Errorf("%s %q: %q\n%q", c.name, c.value, refused, got)
@@ -304,7 +304,7 @@ func TestTodoUndo(t *testing.T) {
 	for _, c := range []struct {
 		op    string
 		index int
-	}{{"tick", 1}, {"untick", 5}, {"edit", 1}, {"due", 2}, {"snooze", 1}, {"someday", 2}, {"waiting", 1}, {"today", 2}, {"keep", 1}, {"remove", 1}} {
+	}{{"tick", 1}, {"untick", 5}, {"edit", 1}, {"due", 2}, {"snooze", 1}, {"someday", 2}, {"waiting", 1}, {"remove", 1}} {
 		r.writeList(t, start)
 		out := r.change(t, r.list(t), c.index, c.op, todoOpValue[c.op])
 		if out.Undo == "" || r.readList(t) == start {
@@ -322,6 +322,22 @@ func TestTodoUndo(t *testing.T) {
 	r.writeList(t, strings.Replace(r.readList(t), "(waiting: Theo)", "(waiting: Ivy)", 1))
 	if u := r.change(t, out.List, 0, "undo", out.Undo); !u.Changed {
 		t.Error("an undo of a line changed since")
+	}
+}
+
+// The ops of an older app's picks and question are refused in words,
+// nothing written.
+func TestRemovedTodoOps(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	const list = "# To do\n- [ ] Call Ivy (today: 2026-12-14)\n"
+	r.writeList(t, list)
+	l := r.list(t)
+	for _, op := range []string{"pick", "today", "not_today", "keep", "not_now"} {
+		c := model.TodoChange{Version: l.Version, Index: 1, Line: l.Entries[0].Line, Op: op, Value: "3"}
+		if _, err := r.s.ChangeTodo(t.Context(), c); !errors.Is(err, errTodoUnknown) || r.readList(t) != list {
+			t.Errorf("%s: %v, %q", op, err, r.readList(t))
+		}
 	}
 }
 
@@ -373,7 +389,8 @@ func TestTodoOffAndHeld(t *testing.T) {
 
 // A write of Nushi's publishes TodoChanged at once, and its check after
 // tells nothing more; a hand edit is told once, at the next check; no
-// change tells nothing; the day turning at 04:00 tells once.
+// change tells nothing; the day turning at 04:00 tells once, and writes
+// nothing.
 func TestTodoChangedEvents(t *testing.T) {
 	r := newRig(t)
 	r.on(t, "")
@@ -402,14 +419,7 @@ func TestTodoChangedEvents(t *testing.T) {
 	if n := r.todoEvents(); n != 3 {
 		t.Errorf("%d events after 04:00", n)
 	}
-	if got := r.readList(t); got != "# To do\n- [ ] Call Ivy (waiting: Theo)\n- [ ] Rake (today: 2026-12-15)\n" {
-		t.Errorf("the new day's pick: %q", got)
-	}
-	r.writeList(t, "# To do\n- [ ] Call Ivy (waiting: Theo)\n")
-	r.s.Check(t.Context())
-	r.clock.add(24 * time.Hour) // a day with nothing to pick tells of the turn
-	r.s.Check(t.Context())
-	if n := r.todoEvents(); n != 5 {
-		t.Errorf("%d events after a turn with nothing to pick", n)
+	if got := r.readList(t); got != "# To do\n- [ ] Call Ivy (today: 2026-12-14; waiting: Theo)\n- [ ] Rake\n" {
+		t.Errorf("the new day wrote the list: %q", got)
 	}
 }

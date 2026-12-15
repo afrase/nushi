@@ -49,7 +49,7 @@ func TestTodoList(t *testing.T) {
 	for _, e := range l.Entries {
 		got = append(got, e.Group+":"+e.Text)
 	}
-	want := []string{"today:Pick one", "next:Late a week", "next:Late two days", "next:Due later", "next:Undated", "next:Snooze over",
+	want := []string{"next:Late a week", "next:Late two days", "next:Due later", "next:Undated", "next:Pick one", "next:Snooze over",
 		"next:Old pick", "waiting:Waits", "later:Snoozed near", "later:Snoozed far", "later:Some day",
 		"done:Done newer", "done:Done older", "done:Done undated"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -76,24 +76,6 @@ func TestTodoList(t *testing.T) {
 	}
 	if e := by["Some day"]; !e.Someday {
 		t.Errorf("someday: %+v", e)
-	}
-}
-
-// More than three hand picks: the first three in file order are
-// Today's, the rest show in Next.
-func TestTodoMoreThanThreePicks(t *testing.T) {
-	r := newRig(t)
-	r.on(t, "")
-	r.writeList(t, "- [ ] A (today: 2026-12-14)\n- [ ] B (today: 2026-12-14)\n- [ ] C (today: 2026-12-14)\n- [ ] D (today: 2026-12-14)\n")
-	var got []string
-	for _, e := range r.list(t).Entries {
-		got = append(got, e.Group+":"+e.Text)
-	}
-	if strings.Join(got, ",") != "today:A,today:B,today:C,next:D" {
-		t.Errorf("%q", got)
-	}
-	if out := r.change(t, r.list(t), 3, "today", ""); out.Refused != todayFull {
-		t.Errorf("a fourth: %+v", out)
 	}
 }
 
