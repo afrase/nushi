@@ -122,6 +122,10 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   line says which, and a second, "Result: <text>", the result when
   ///   there is one; its one option is {id: the item's note, name: "Open"}
   ///   (OpenTodoFocus with that note). API 173.
+  /// - "retried" marks where the agent sent its model request again
+  ///   (Freehand's retry line, which it sends as message text): text is
+  ///   "Retried", or "Retried 3 times" for several with nothing between.
+  ///   What streamed before it may repeat after it. API 177.
   static const ItemKind ITEM_KIND_NOTICE =
       ItemKind._(8, _omitEnumNames ? '' : 'ITEM_KIND_NOTICE');
 

@@ -288,7 +288,7 @@ func (c *chat) chunkLocked(kind model.ItemKind, m *acp.ContentChunk, parent stri
 		}
 	}
 	it := c.itemLocked(id)
-	if m.MessageID == "" && len(c.items) > 0 {
+	if m.MessageID == "" && len(c.items) > 0 && !c.cutLocked(kind, parent) {
 		it = &c.items[len(c.items)-1]
 	}
 	if it != nil && it.Parent != parent {
@@ -339,8 +339,14 @@ func (c *chat) sentLocked(m *acp.ContentChunk) {
 
 // agentNoticeLocked adds a notice of the agent's own (NoticeReader). One
 // that says the model's safeguards stopped the response before it marks
-// what streamed of that response, the message just before, if any.
+// what streamed of that response, the message just before, if any; one
+// that says the model request was sent again is a retried mark
+// (retriedLocked).
 func (c *chat) agentNoticeLocked(n model.AgentNotice) {
+	if n.Retried {
+		c.retriedLocked()
+		return
+	}
 	if last := len(c.items) - 1; n.Stopped && last >= 0 {
 		if it := &c.items[last]; it.Kind == model.AgentMessage && it.Parent == "" {
 			it.Status = model.StoppedBySafeguards

@@ -51,9 +51,11 @@ const StoppedBySafeguards = "stopped_by_safeguards"
 // a schedule offered to run now (NoticeMissedRun: Scheduled is the
 // schedule's name, and its one option {ID: the file, Name: "Run now"}),
 // the assistant's home found missing and made again
-// (NoticeAssistantHome), and what a focus chat did with its To do item,
+// (NoticeAssistantHome), what a focus chat did with its To do item,
 // told in the assistant's main chat (NoticeTodoDone, NoticeTodoWaiting,
-// NoticeTodoResult: its one option {ID: the item's note, Name: "Open"}).
+// NoticeTodoResult: its one option {ID: the item's note, Name: "Open"}),
+// and where the agent sent its model request again (NoticeRetried: text
+// "Retried", or "Retried 3 times" for several in one message).
 const (
 	NoticeCancelled       = "cancelled"
 	NoticeRefusal         = "refusal"
@@ -81,15 +83,19 @@ const (
 	NoticeTodoDone        = "todo_done"
 	NoticeTodoWaiting     = "todo_waiting"
 	NoticeTodoResult      = "todo_result"
+	NoticeRetried         = "retried"
 )
 
 // AgentNotice is a notice of the agent's own that it sends as message
 // text (Claude Code's, as agent text to a client without ACP's notices):
 // Text without its label; Warning says it warns; Stopped says the model's
-// safeguards stopped the response just before it, and the agent goes on.
+// safeguards stopped the response just before it, and the agent goes on;
+// Retried says it is the line the agent sends where it tries its model
+// request again (Freehand's), shown as a retried mark (NoticeRetried)
+// whatever Text says.
 type AgentNotice struct {
-	Text             string
-	Warning, Stopped bool
+	Text                      string
+	Warning, Stopped, Retried bool
 }
 
 // PlanEntry is a step of the agent's plan; Status is ACP's ("pending",
