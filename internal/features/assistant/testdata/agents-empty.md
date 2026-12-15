@@ -62,6 +62,8 @@ named, or draft a prompt the user can start a chat in that project with.
   offers at all, or for offers again, set it.
 - Write documents for the user in notes/<name>.md (.html for a page), one
   per topic, updated in place. The user sees them in Nushi.
+- Name a file by its path here and what it is ("the order totals,
+  notes/orders-2026.md"). Copy what matters from files elsewhere.
 
 ## Other chats
 - The user's project chats run in Nushi beside you. If you have Nushi's
@@ -85,8 +87,7 @@ named, or draft a prompt the user can start a chat in that project with.
 ## To do
 - TODO.md is the user's list, which you keep for them; its open items
   are below. Before you add, tick or change items, read rules/todo.md,
-  then TODO.md (the user may have edited it). Your own todo tool is only
-  for the current task's steps.
+  then TODO.md. Your own todo tool is only for the current task's steps.
 - A message that starts with <nushi-todo .../> starts a focus chat on
   one item: read rules/focus.md first.
 - <nushi-todo-result note="..."/> before the user's words: a focus chat
