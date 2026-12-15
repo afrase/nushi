@@ -4,15 +4,18 @@ import 'package:connectrpc/connect.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant_header.dart';
+import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
 import 'package:nushi/assistant/todo_row.dart';
+import 'package:nushi/assistant/todo_rows.dart' show todoToShow;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
     show AddTodoRequest, ListTodoRequest;
 
@@ -304,6 +307,20 @@ void main() {
     expect([
       for (final r in tester.widgetList<TodoRowView>(find.byType(TodoRowView)))
         r.selected,
+    ], everyElement(isFalse));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('an item Today’s card asked to show, gone before the page '
+      'lists, is let go', (tester) async {
+    todoToShow.value = TodoEntry(
+      pb.TodoEntry(index: 99, text: 'Gone', line: '- [ ] Gone'),
+    );
+    final d = await openTodo(tester);
+    expect(todoToShow.value, isNull);
+    expect([
+      for (final r in tester.widgetList<TodoRowView>(find.byType(TodoRowView)))
+        r.selected || r.detail,
     ], everyElement(isFalse));
     await closeView(tester, d);
   }, variant: onMac);

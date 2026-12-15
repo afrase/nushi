@@ -90,18 +90,19 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
   }
 
   /// Places [l]'s items, and selects the one Today's card asked to show,
-  /// its detail open, once it's among them.
+  /// its detail open, when it's among them (asked once: one gone
+  /// meanwhile is let go).
   void _take(TodoList l) {
     rows.take(l);
     final e = todoToShow.value;
     if (e == null) return;
+    todoToShow.value = null;
     final r =
         rows.all
             .where((r) => r.entry.index == e.index && r.entry.line == e.line)
             .firstOrNull ??
         rows.all.where((r) => r.entry.text == e.text).firstOrNull;
     if (r == null) return;
-    todoToShow.value = null;
     final s = rows.sectionOfRow(r);
     if (s != null && _folds(s)) todoFoldsOpen.add(s);
     _selected = _detail = r.id;
