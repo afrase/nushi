@@ -5,6 +5,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/code_run_view.dart';
 import 'package:nushi/transcript/file_links.dart';
 import 'package:nushi/transcript/items.dart';
 
@@ -255,6 +256,57 @@ void main() {
     await tester.pump();
     expect(fake.calls.whereType<FindChatFilesRequest>(), isEmpty);
     expect(find.byType(FileLink), findsNothing);
+    d.dispose();
+  });
+
+  test('a home-only text names only paths that can be in its folder', () {
+    expect(
+      namedHomeFiles(
+        'See notes/orders-2026.md, ./menu.md, /tmp/out.html, '
+        '../garden/plan.md and `notes/../../keys.txt`.',
+      ),
+      {
+        'notes/orders-2026.md': 'notes/orders-2026.md',
+        './menu.md': './menu.md',
+      },
+    );
+  });
+
+  testWidgets('home only: a path there links and opens in Files; an '
+      'absolute or .. path is never asked; a missing one is plain; a shell '
+      'block has no Run', (tester) async {
+    final fake = FakeDaemon([])
+      ..answer = (input) => switch (input) {
+        FindChatFilesRequest() => FindChatFilesResponse(
+          found: ['notes/orders-2026.md'],
+        ),
+        _ => null,
+      };
+    final d = await fake.connect(tester);
+    final chat = ChatState('assistant', '/Users/me/.nushi')..agent = 'claude';
+    await tester.pumpWidget(
+      themed(
+        LinkedMarkdown(
+          'The totals are in notes/orders-2026.md, not in notes/old.md, '
+          '/etc/hosts.txt or ../bakery/prices.md.\n\n'
+          '```sh\necho rye\n```',
+          chat,
+          d,
+          live: false,
+          homeOnly: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final asks = fake.calls.whereType<FindChatFilesRequest>().toList();
+    expect(asks.single.chatId, 'assistant');
+    expect(asks.single.paths.toSet(), {'notes/orders-2026.md', 'notes/old.md'});
+    expect(find.byType(FileLink), findsNWidgets(2)); // notes/ and the name
+    expect(find.widgetWithText(FileLink, 'old.md'), findsNothing);
+    expect(find.byType(RunnableBlock), findsNothing);
+    await tester.tap(find.widgetWithText(FileLink, 'orders-2026.md'));
+    await tester.pump();
+    expect(chat.files.shown.value?.path, 'notes/orders-2026.md');
     d.dispose();
   });
 }

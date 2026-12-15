@@ -51,6 +51,17 @@ Map<String, String> namedFiles(String markdown, {int max = 100}) {
   return out;
 }
 
+/// Those of [markdown]'s [namedFiles] that can be in a chat's own folder:
+/// never an absolute path, one from `~`, or one with a `..` (an item's
+/// notes in the assistant's home link only files in it).
+Map<String, String> namedHomeFiles(String markdown) => {
+  for (final MapEntry(:key, :value) in namedFiles(markdown).entries)
+    if (!value.startsWith('/') &&
+        !value.startsWith('~') &&
+        !value.split('/').contains('..'))
+      key: value,
+};
+
 /// Which files a chat's messages name are there, as the daemon says
 /// (FindChatFiles): asked once per message for what isn't known yet, and
 /// kept while the app runs; one found missing is asked again after a
@@ -134,14 +145,25 @@ typedef _CodeBlock = Widget? Function(
 /// links to it ([namedFiles], [FileLinks]): on the Mac underlined on
 /// hover, on the phone its full-screen preview. Only once it has finished
 /// streaming, and only paths that are there: in the chat's folder or
-/// worktree, or files it wrote.
+/// worktree, or files it wrote. [homeOnly]: only paths in the chat's own
+/// folder ([namedHomeFiles]), opened in its Files; its shell blocks are
+/// text, with no Run, it shows whole at once, at the usual size (not a
+/// message's).
 class LinkedMarkdown extends StatefulWidget {
-  const new(this.text, this.chat, this.daemon, {required this.live, super.key});
+  const new(
+    this.text,
+    this.chat,
+    this.daemon, {
+    required this.live,
+    this.homeOnly = false,
+    super.key,
+  });
 
   final String text;
   final ChatState chat;
   final Daemon daemon;
   final bool live;
+  final bool homeOnly;
 
   @override
   State<LinkedMarkdown> createState() => _LinkedMarkdownState();
@@ -159,12 +181,20 @@ class _LinkedMarkdownState extends State<LinkedMarkdown> {
   @override
   void didUpdateWidget(LinkedMarkdown old) {
     super.didUpdateWidget(old);
-    if (old.text != widget.text || old.live != widget.live) _look();
+    if (old.text != widget.text ||
+        old.live != widget.live ||
+        old.homeOnly != widget.homeOnly) {
+      _look();
+    }
   }
 
   void _look() {
     final w = widget;
-    _named = w.live ? const {} : namedFiles(w.text);
+    _named = w.live
+        ? const {}
+        : w.homeOnly
+        ? namedHomeFiles(w.text)
+        : namedFiles(w.text);
     if (_named.isNotEmpty) {
       unawaited(w.chat.fileLinks.look(w.daemon, w.chat.id, _named.values));
     }
@@ -174,6 +204,10 @@ class _LinkedMarkdownState extends State<LinkedMarkdown> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.homeOnly) {
+      _block = null;
+      return _linked(context);
+    }
     // A shell block runs in a terminal of the chat's: on the Mac only, the
     // phone has none.
     _block = kIsWeb || TouchTargets.of(context)
@@ -200,13 +234,15 @@ class _LinkedMarkdownState extends State<LinkedMarkdown> {
     shown: shown,
     files: files,
     onTapFile: onTapFile,
-    transcript: true,
+    transcript: !widget.homeOnly,
     codeBlock: _block,
     chips: true,
   );
 
   Widget _linked(BuildContext context) {
-    final open = Previews.of(context)?.open;
+    final open = widget.homeOnly
+        ? widget.chat.openInFiles
+        : Previews.of(context)?.open;
     if (open == null || _named.isEmpty) return _md(live: widget.live);
     final links = widget.chat.fileLinks;
     return ListenableBuilder(
