@@ -85,9 +85,9 @@ named, or draft a prompt the user can start a chat in that project with.
 
 ## To do
 - TODO.md is the user's list, which you keep for them; its open items
-  are below. Before you add, tick, change or pick items, read
-  rules/todo.md, then TODO.md (the user may have edited it). Your own
-  todo tool is only for the current task's steps.
+  are below. Before you add, tick or change items, read rules/todo.md,
+  then TODO.md (the user may have edited it). Your own todo tool is only
+  for the current task's steps.
 - A message that starts with <nushi-todo .../> starts a focus chat on
   one item: read rules/focus.md first.
 - <nushi-todo-result note="..."/> before the user's words: a focus chat

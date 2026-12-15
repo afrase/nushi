@@ -16,8 +16,8 @@ import (
 // rulesDir is the home's folder of the rules files.
 const rulesDir = "rules"
 
-// todoRules is how the agent keeps TODO.md: its format, adding, ticking,
-// Today's three and notes.
+// todoRules is how the agent keeps TODO.md: its format, adding, ticking
+// and notes.
 //
 //go:embed rules/todo.md
 var todoRules string
