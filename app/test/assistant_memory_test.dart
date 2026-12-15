@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/dream_card.dart';
 import 'package:nushi/assistant/dream_report.dart';
 import 'package:nushi/assistant/dream_words.dart';
@@ -49,6 +50,27 @@ Future<Daemon> _open(
   await tester.pumpWidget(NushiApp(daemon: d));
   await tester.pumpAndSettle();
   return d;
+}
+
+/// Last night's dream failed before it kept a record: the newest kept
+/// is the night before's.
+FakeDaemon _failedNoRecord() {
+  final fake = _fake(runs: [nightBeforeRun(), quietRun()]);
+  final failed = lastNightRun();
+  fake.schedules = [
+    for (final s in fake.schedules)
+      if (s.dream)
+        s.deepCopy()
+          ..last = (s.last.deepCopy()
+            ..id = 'r-failed'
+            ..started = failed.started
+            ..ended = failed.ended
+            ..outcome = 'failed'
+            ..note = 'the agent quit before it answered')
+      else
+        s,
+  ];
+  return fake;
 }
 
 Finder _inCard(Finder f) =>
@@ -330,8 +352,57 @@ void main() {
         _inCard(find.text('Failed: the agent stopped answering')),
         findsOne,
       );
+      // Its head says the run failed, not that it tidied.
+      expect(_inCard(find.text('Failed today at 03:04')), findsOne);
+      expect(_inCard(find.text('Tidied today at 03:04')), findsNothing);
       await closeView(tester, d);
     }, variant: onMac);
+
+    testWidgets('a failed run with no record of its own: the head says when '
+        'it failed, the counts when the last tidy was', (tester) async {
+      final d = await _open(tester, fake: _failedNoRecord());
+      expect(_inCard(find.text('Failed today at 03:04')), findsOne);
+      expect(
+        _inCard(find.text('Tidied yesterday at 03:02: 1 added')),
+        findsOne,
+      );
+      expect(_inCard(find.text('Tidied today at 03:04')), findsNothing);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    test('a run that failed, stalled or was interrupted, as the head says '
+        'it', () {
+      final now = DateTime(2026, 12, 15, 10);
+      ScheduleRunRow ran(ScheduleOutcome o, DateTime at) => ScheduleRunRow(
+        id: 'r1',
+        file: 'dream.md',
+        name: 'Dream',
+        started: at,
+        ended: at,
+        outcome: o,
+      );
+      expect(
+        untidiedWords(
+          ran(ScheduleOutcome.failed, DateTime(2026, 12, 15, 9, 13)),
+          now,
+        ),
+        'Failed today at 09:13',
+      );
+      expect(
+        untidiedWords(
+          ran(ScheduleOutcome.interrupted, DateTime(2026, 12, 14, 3)),
+          now,
+        ),
+        'Interrupted yesterday at 03:00',
+      );
+      expect(
+        untidiedWords(
+          ran(ScheduleOutcome.stalled, DateTime(2026, 12, 12, 3)),
+          now,
+        ),
+        'Stalled on Sat 12 Dec at 03:00',
+      );
+    });
 
     for (final (note, said) in [
       ('the dream was stopped', 'Interrupted: the dream was stopped'),
@@ -400,11 +471,33 @@ void main() {
         ),
         findsOne,
       );
+      // Nothing failed: no warning under it.
+      expect(_inCard(find.byIcon(Icons.error_outline)), findsNothing);
       fails = false;
       await tester.tap(_inCard(find.text('Try again')));
       await tester.pumpAndSettle();
       expect(_inCard(find.text('Try again')), findsNothing);
       expect(_inCard(find.text('Last dream')), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets("dreams that don't list after a failure: the failure still "
+        'shows under why', (tester) async {
+      final fake = _failedNoRecord()
+        ..on(
+          (i) => i is ListDreamsRequest
+              ? throw ConnectException(
+                  Code.unavailable,
+                  "The home's history can't be opened",
+                )
+              : null,
+        );
+      final d = await _open(tester, fake: fake);
+      expect(_inCard(find.text('Try again')), findsOne);
+      expect(
+        _inCard(find.text('Failed: the agent quit before it answered')),
+        findsOne,
+      );
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -568,20 +661,9 @@ void main() {
         renderTest('Memory, the dream failed, $w wide, ${b.name}', (
           tester,
         ) async {
-          final fake = _fake();
-          fake.schedules = [
-            for (final s in fake.schedules)
-              if (s.dream)
-                s.deepCopy()
-                  ..last = (s.last.deepCopy()
-                    ..outcome = 'failed'
-                    ..note = 'the agent quit before it answered')
-              else
-                s,
-          ];
           final d = await _open(
             tester,
-            fake: fake,
+            fake: _failedNoRecord(),
             size: Size(width, 900),
             brightness: b,
           );

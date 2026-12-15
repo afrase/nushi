@@ -108,7 +108,11 @@ class DreamCard extends StatelessWidget {
         decoration: cardBox(t),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: switch (dreams) {
-          null when error.isNotEmpty => _NotListed(daemon: daemon, why: error),
+          null when error.isNotEmpty => _NotListed(
+            daemon: daemon,
+            why: error,
+            row: row,
+          ),
           null => const DreamCardLoading(),
           _ when !daemon.schedulesListed.value => const DreamCardLoading(),
           final dreams => _Card(
@@ -124,22 +128,29 @@ class DreamCard extends StatelessWidget {
 }
 
 /// The card's place when the dreams couldn't be listed: why, and Try
-/// again, which lists them again.
+/// again, which lists them again; then what the dream's own [row] warns
+/// of (a failure, the dream off), which the schedules still tell.
 class _NotListed extends StatelessWidget {
-  const new({required this.daemon, required this.why});
+  const new({required this.daemon, required this.why, required this.row});
 
   final Daemon daemon;
   final String why;
+  final ScheduleRow? row;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text("The dreams didn't load: $why", style: theme.ui(theme.t.crashed)),
-        LinkText('Try again', onTap: daemon.fetchDreams),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: LinkText('Try again', onTap: daemon.fetchDreams),
+        ),
+        if (daemon.schedulesListed.value)
+          for (final w in dreamRowWarnings(daemon, row)) _Warning(w),
       ],
     );
   }
@@ -182,10 +193,17 @@ class _Card extends StatelessWidget {
       ...dreamRowWarnings(daemon, row),
     ];
     final secondary = theme.ui(t.textSecondary);
+    final untidied = untidiedRun(row, last);
+    // Counts of an earlier tidy than the run the head names say when.
+    final at = last == null ? null : dreamAt(last);
+    final earlier =
+        untidied != null &&
+        at != null &&
+        at.isBefore((untidied.started ?? untidied.ended)!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Head(last: last),
+        _Head(last: last, untidied: untidied),
         // Its counts, then the days it took in a quieter ink.
         if (last != null)
           Padding(
@@ -193,7 +211,12 @@ class _Card extends StatelessWidget {
             child: Wrap(
               spacing: 10,
               children: [
-                Text(capitalFirst(dreamCounts(last)), style: secondary),
+                Text(
+                  earlier
+                      ? '${tidiedWords(at)}: ${dreamCounts(last)}'
+                      : capitalFirst(dreamCounts(last)),
+                  style: secondary,
+                ),
                 if (dreamDays(last).isNotEmpty)
                   Text(dreamDays(last), style: theme.ui(t.textMuted)),
               ],
@@ -256,11 +279,13 @@ class _Card extends StatelessWidget {
 
 /// "Last dream", the Undone chip once it is undone, and at the right
 /// when it ran, as it was: "Tidied today at 09:13" for a run that caught
-/// up in the morning, never "last night" ([tidiedWords]).
+/// up in the morning, never "last night" ([tidiedWords]); "Failed today
+/// at 03:04" when the newest run is [untidied] ([untidiedWords]).
 class _Head extends StatelessWidget {
-  const new({required this.last});
+  const new({required this.last, required this.untidied});
 
   final DreamRow? last;
+  final ScheduleRunRow? untidied;
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +293,11 @@ class _Head extends StatelessWidget {
     final t = theme.t;
     final last = this.last;
     final at = last == null ? null : dreamAt(last);
-    final when = at == null ? '' : tidiedWords(at);
+    final when = switch (untidied) {
+      final run? => untidiedWords(run),
+      null when at != null => tidiedWords(at),
+      null => '',
+    };
     // As high as the Undone chip, which comes and goes.
     return SizedBox(
       height: 24,
@@ -283,7 +312,7 @@ class _Head extends StatelessWidget {
             const NotePill('Undone', tone: NoteTone.done),
           ],
           const SizedBox(width: 12),
-          if (last != null)
+          if (when.isNotEmpty)
             Expanded(
               child: Text(
                 when,

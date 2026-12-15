@@ -24,7 +24,42 @@ DateTime? dreamAt(DreamRow d) => d.started ?? d.ended;
 /// When a dream ran, as the card's head says it: "Tidied today at
 /// 09:13", "Tidied yesterday at 03:00", "Tidied on Sat 12 Dec at 03:00".
 /// A run that caught up in the morning says so: never "last night".
-String tidiedWords(DateTime at, [DateTime? now]) {
+String tidiedWords(DateTime at, [DateTime? now]) => _dayAt('Tidied', at, now);
+
+/// The dream's last run when it ended without tidying (it failed, was
+/// interrupted or stalled) and is no older than [last], the newest run
+/// kept: then the card's head says that run, not a tidy. Null while one
+/// runs.
+ScheduleRunRow? untidiedRun(ScheduleRow? row, DreamRow? last) {
+  final run = row?.last;
+  if (row?.running != null || run == null) return null;
+  final at = run.started ?? run.ended;
+  final kept = last == null ? null : dreamAt(last);
+  return switch (run.outcome) {
+    ScheduleOutcome.failed ||
+    ScheduleOutcome.interrupted ||
+    ScheduleOutcome.stalled
+        when at != null && (kept == null || !kept.isAfter(run.ended ?? at)) =>
+      run,
+    _ => null,
+  };
+}
+
+/// When [run], which didn't tidy ([untidiedRun]), ran and how it ended:
+/// "Failed today at 03:04", "Interrupted yesterday at 03:00".
+String untidiedWords(ScheduleRunRow run, [DateTime? now]) => _dayAt(
+  switch (run.outcome) {
+    ScheduleOutcome.failed => 'Failed',
+    ScheduleOutcome.stalled => 'Stalled',
+    _ => 'Interrupted',
+  },
+  (run.started ?? run.ended)!,
+  now,
+);
+
+/// "[what] today at 09:13", "… yesterday at 03:00", "… on Sat 12 Dec at
+/// 03:00".
+String _dayAt(String what, DateTime at, DateTime? now) {
   final n = now ?? clock();
   final days =
       (DateTime(
@@ -39,7 +74,7 @@ String tidiedWords(DateTime at, [DateTime? now]) {
     1 => 'yesterday',
     _ => 'on ${dreamDate(at, n)}',
   };
-  return 'Tidied $day at ${clockWords(at)}';
+  return '$what $day at ${clockWords(at)}';
 }
 
 /// [d]'s date and time: "Mon 14 Dec 03:04"; '' unknown.
