@@ -709,13 +709,13 @@ service NushiService {
   // Adds an item the user typed at the end of the list's To do part. The
   // Mac's only. API 173.
   rpc AddTodo(AddTodoRequest) returns (AddTodoResponse);
-  // Changes one item (tick, edit, snooze, ...), guarded against edits
-  // made since the list was read; or picks, or undoes a change. The Mac's
-  // only. API 173.
+  // Changes one item (tick, edit, its notes, ...), guarded against edits
+  // made since the list was read, or undoes a change. The Mac's only.
+  // API 173.
   rpc ChangeTodo(ChangeTodoRequest) returns (ChangeTodoResponse);
   // Opens an item's focus chat beside the assistant's chat: its open
-  // one, its archived one brought back, or a fresh one; with do, starts
-  // it on the item. The Mac's only. API 173.
+  // one, its archived one brought back, or a fresh one, nothing sent.
+  // The Mac's only. API 173.
   rpc OpenTodoFocus(OpenTodoFocusRequest) returns (OpenTodoFocusResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
@@ -2980,7 +2980,7 @@ enum ItemKind {
   //   again. API 171.
   // - "todo_done", "todo_waiting" and "todo_result" say, in the
   //   assistant's chat, what a focus chat did with its To do item: ticked
-  //   it, set who it waits on, or wrote a step or a result. text's first
+  //   it, set who it waits on, or wrote a result. text's first
   //   line says which, and a second, "Result: <text>", the result when
   //   there is one; its one option is {id: the item's note, name: "Open"}
   //   (OpenTodoFocus with that note). API 173.

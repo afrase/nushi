@@ -1842,9 +1842,9 @@ abstract final class NushiService {
     nushiv1nushi.AddTodoResponse.new,
   );
 
-  /// Changes one item (tick, edit, snooze, ...), guarded against edits
-  /// made since the list was read; or picks, or undoes a change. The Mac's
-  /// only. API 173.
+  /// Changes one item (tick, edit, its notes, ...), guarded against edits
+  /// made since the list was read, or undoes a change. The Mac's only.
+  /// API 173.
   static const changeTodo = connect.Spec(
     '/$name/ChangeTodo',
     connect.StreamType.unary,
@@ -1853,8 +1853,8 @@ abstract final class NushiService {
   );
 
   /// Opens an item's focus chat beside the assistant's chat: its open
-  /// one, its archived one brought back, or a fresh one; with do, starts
-  /// it on the item. The Mac's only. API 173.
+  /// one, its archived one brought back, or a fresh one, nothing sent.
+  /// The Mac's only. API 173.
   static const openTodoFocus = connect.Spec(
     '/$name/OpenTodoFocus',
     connect.StreamType.unary,

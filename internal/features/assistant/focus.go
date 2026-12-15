@@ -10,11 +10,11 @@ import (
 
 // A focus chat (ADR 0168's amendment for To do) is a side chat of the
 // assistant's chat on one item of TODO.md: a fresh session in the home,
-// in the side chat's slot, one at a time. Open on an item gives its
-// focus chat: the one open, its archived one brought back, or a new one,
-// which reads the item's note (made now when it has none). Nothing is
-// sent to it: the user says what to do. What it
-// writes back (a Result line in the note, a tick, waiting or a new step)
+// in the side chat's slot, one at a time. Chat about this on an item, or
+// Open on its notice, gives its focus chat: the one open, its archived
+// one brought back, or a new one, which reads the item's note (made now
+// when it has none). Nothing is sent to it: the user says what to do.
+// What it writes back (a Result line in the note, a tick or waiting)
 // flows back to the main chat (flowback.go). The chats open and keep it;
 // this side picks which.
 

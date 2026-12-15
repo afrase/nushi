@@ -44696,17 +44696,17 @@ class NushiServiceApi {
       _client.invoke<AddTodoResponse>(
           ctx, 'NushiService', 'AddTodo', request, AddTodoResponse());
 
-  /// Changes one item (tick, edit, snooze, ...), guarded against edits
-  /// made since the list was read; or picks, or undoes a change. The Mac's
-  /// only. API 173.
+  /// Changes one item (tick, edit, its notes, ...), guarded against edits
+  /// made since the list was read, or undoes a change. The Mac's only.
+  /// API 173.
   $async.Future<ChangeTodoResponse> changeTodo(
           $pb.ClientContext? ctx, ChangeTodoRequest request) =>
       _client.invoke<ChangeTodoResponse>(
           ctx, 'NushiService', 'ChangeTodo', request, ChangeTodoResponse());
 
   /// Opens an item's focus chat beside the assistant's chat: its open
-  /// one, its archived one brought back, or a fresh one; with do, starts
-  /// it on the item. The Mac's only. API 173.
+  /// one, its archived one brought back, or a fresh one, nothing sent.
+  /// The Mac's only. API 173.
   $async.Future<OpenTodoFocusResponse> openTodoFocus(
           $pb.ClientContext? ctx, OpenTodoFocusRequest request) =>
       _client.invoke<OpenTodoFocusResponse>(ctx, 'NushiService',

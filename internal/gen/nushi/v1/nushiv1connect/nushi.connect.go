@@ -1264,13 +1264,13 @@ type NushiServiceClient interface {
 	// Adds an item the user typed at the end of the list's To do part. The
 	// Mac's only. API 173.
 	AddTodo(context.Context, *connect.Request[v1.AddTodoRequest]) (*connect.Response[v1.AddTodoResponse], error)
-	// Changes one item (tick, edit, snooze, ...), guarded against edits
-	// made since the list was read; or picks, or undoes a change. The Mac's
-	// only. API 173.
+	// Changes one item (tick, edit, its notes, ...), guarded against edits
+	// made since the list was read, or undoes a change. The Mac's only.
+	// API 173.
 	ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error)
 	// Opens an item's focus chat beside the assistant's chat: its open
-	// one, its archived one brought back, or a fresh one; with do, starts
-	// it on the item. The Mac's only. API 173.
+	// one, its archived one brought back, or a fresh one, nothing sent.
+	// The Mac's only. API 173.
 	OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
@@ -4292,13 +4292,13 @@ type NushiServiceHandler interface {
 	// Adds an item the user typed at the end of the list's To do part. The
 	// Mac's only. API 173.
 	AddTodo(context.Context, *connect.Request[v1.AddTodoRequest]) (*connect.Response[v1.AddTodoResponse], error)
-	// Changes one item (tick, edit, snooze, ...), guarded against edits
-	// made since the list was read; or picks, or undoes a change. The Mac's
-	// only. API 173.
+	// Changes one item (tick, edit, its notes, ...), guarded against edits
+	// made since the list was read, or undoes a change. The Mac's only.
+	// API 173.
 	ChangeTodo(context.Context, *connect.Request[v1.ChangeTodoRequest]) (*connect.Response[v1.ChangeTodoResponse], error)
 	// Opens an item's focus chat beside the assistant's chat: its open
-	// one, its archived one brought back, or a fresh one; with do, starts
-	// it on the item. The Mac's only. API 173.
+	// one, its archived one brought back, or a fresh one, nothing sent.
+	// The Mac's only. API 173.
 	OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.

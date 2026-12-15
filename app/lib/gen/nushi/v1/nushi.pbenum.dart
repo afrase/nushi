@@ -118,7 +118,7 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   again. API 171.
   /// - "todo_done", "todo_waiting" and "todo_result" say, in the
   ///   assistant's chat, what a focus chat did with its To do item: ticked
-  ///   it, set who it waits on, or wrote a step or a result. text's first
+  ///   it, set who it waits on, or wrote a result. text's first
   ///   line says which, and a second, "Result: <text>", the result when
   ///   there is one; its one option is {id: the item's note, name: "Open"}
   ///   (OpenTodoFocus with that note). API 173.
