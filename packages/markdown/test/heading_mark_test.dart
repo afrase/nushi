@@ -133,4 +133,43 @@ void main() {
     await _pump(tester, _doc, streaming: true);
     expect(find.byType(_Mark), findsNothing);
   });
+
+  testWidgets('flat headings are the body’s size, a step up without', (
+    tester,
+  ) async {
+    double height(String text) => tester
+        .getSize(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == text,
+          ),
+        )
+        .height;
+    for (final flat in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StreamingMarkdown(
+              '# Bread\n\n## Results\n\nSix loaves.',
+              style: MarkdownStyle(
+                body: _style.body,
+                code: _style.code,
+                codeBackground: _style.codeBackground,
+                codeRadius: _style.codeRadius,
+                border: _style.border,
+                muted: _style.muted,
+                link: _style.link,
+                highlight: _plain,
+                flatHeadings: flat,
+              ),
+              streaming: false,
+            ),
+          ),
+        ),
+      );
+      final body = height('Six loaves.');
+      for (final h in ['Bread', 'Results']) {
+        expect(height(h), flat ? body : greaterThan(body), reason: '$h $flat');
+      }
+    }
+  });
 }

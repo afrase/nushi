@@ -148,7 +148,7 @@ typedef _CodeBlock = Widget? Function(
 /// worktree, or files it wrote. [homeOnly]: only paths in the chat's own
 /// folder ([namedHomeFiles]), opened in its Files; its shell blocks are
 /// text, with no Run, it shows whole at once, at the usual size (not a
-/// message's).
+/// message's), its headings too, so they don't outrank the card's.
 class LinkedMarkdown extends StatefulWidget {
   const new(
     this.text,
@@ -235,6 +235,7 @@ class _LinkedMarkdownState extends State<LinkedMarkdown> {
     files: files,
     onTapFile: onTapFile,
     transcript: !widget.homeOnly,
+    flatHeadings: widget.homeOnly,
     codeBlock: _block,
     chips: true,
   );

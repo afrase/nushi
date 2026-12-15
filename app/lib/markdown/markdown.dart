@@ -145,7 +145,11 @@ class AgentMarkdown extends StatelessWidget {
     this.chips = false,
     this.quoted = false,
     this.size,
+    this.flatHeadings = false,
   });
+
+  /// Its headings at its text's size ([MarkdownStyle.flatHeadings]).
+  final bool flatHeadings;
 
   /// It's quoted text (a reply's quote, `QuoteBlock`): in the muted ink of
   /// what it's on (the band's when [typed]), its line breaks as typed, an
@@ -243,6 +247,7 @@ class AgentMarkdown extends StatelessWidget {
       link: t.link,
       highlight: codeHighlighter(t),
       languageName: languageName,
+      flatHeadings: flatHeadings,
     );
     final shown = this.shown;
     // Inside whatever it's on: a message's bubble.

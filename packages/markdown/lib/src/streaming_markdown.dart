@@ -37,6 +37,7 @@ class MarkdownStyle {
     this.inlineCodeColor,
     this.quote,
     this.languageName,
+    this.flatHeadings = false,
   });
 
   /// Paragraph text.
@@ -83,6 +84,11 @@ class MarkdownStyle {
   /// A code block's language as its label shows it ("Ruby" for `rb`);
   /// null shows the fence's tag as written.
   final String Function(String language)? languageName;
+
+  /// Every heading at the body's size, set off by its weight alone: for
+  /// Markdown in a card whose own headings are small (an item's notes),
+  /// so a heading in the text doesn't outrank the card's.
+  final bool flatHeadings;
 }
 
 /// Markdown that may still be streaming in: healed before it is parsed (see
@@ -375,9 +381,9 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
           fontSize: size * 0.92,
           backgroundColor: s.inlineCode ?? faint,
         ),
-        h1: heading.copyWith(fontSize: size * 1.45),
-        h2: heading.copyWith(fontSize: size * 1.25),
-        h3: heading.copyWith(fontSize: size * 1.1),
+        h1: s.flatHeadings ? heading : heading.copyWith(fontSize: size * 1.45),
+        h2: s.flatHeadings ? heading : heading.copyWith(fontSize: size * 1.25),
+        h3: s.flatHeadings ? heading : heading.copyWith(fontSize: size * 1.1),
         h4: heading,
         h5: heading,
         h6: heading,
