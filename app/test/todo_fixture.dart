@@ -12,6 +12,21 @@ export 'fake_todo.dart' show todoFixtureDay;
 /// The project chat an item came from ([todoInEveryState]'s coupons).
 const couponsChat = 'c-coupons';
 
+/// The stall permit's notes: a line of prose (its summary), a file in
+/// the home ([stallFile]) and one that isn't, a Result.
+const stallSummary =
+    "The council form wants the stall number, B14, and last year's receipt.";
+const stallFile = 'notes/stall-permit.md';
+const stallBody =
+    '$stallSummary\n\n'
+    'The receipt is in $stallFile; the old form was notes/permit-2025.md.\n\n'
+    '## Results\n\n'
+    'Result 2026-10-25: rang the office, they post the form.';
+
+/// The coupon item's quote: what its chat wrote, read only.
+const couponsQuote =
+    'Coupons of 15% round the total down a cent on odd prices.';
+
 /// [d] with [todoInEveryState] on its list.
 FakeDaemon withTodo(FakeDaemon d) => d..todoEntries = todoInEveryState();
 
@@ -34,6 +49,9 @@ List<TodoEntry> todoInEveryState() {
     String project = '',
     String fromChat = '',
     String fromTitle = '',
+    String summary = '',
+    String body = '',
+    String quote = '',
   }) => TodoEntry(
     index: i++,
     line: '- [${done ? 'x' : ' '}] $text',
@@ -51,6 +69,10 @@ List<TodoEntry> todoInEveryState() {
     fromChat: fromChat,
     fromTitle: fromTitle,
     overdue: due.isNotEmpty && due.compareTo(todoFixtureDay) < 0,
+    summary: summary,
+    body: body,
+    quote: quote,
+    bodyVersion: note.isEmpty ? '' : 'sha256:$note',
   );
   return [
     item(
@@ -59,6 +81,8 @@ List<TodoEntry> todoInEveryState() {
       due: '2026-10-26',
       from: 'me 2026-10-12',
       note: 'todo/2026-10-12-renew-the-market-stall.md',
+      summary: stallSummary,
+      body: stallBody,
     ),
     item('Pay the flour invoice', 'next', due: '2026-10-27'),
     item(
@@ -76,6 +100,8 @@ List<TodoEntry> todoInEveryState() {
       fromChat: couponsChat,
       fromTitle: 'Checkout coupons',
       note: 'todo/2026-10-27-fix-the-coupon-rounding.md',
+      summary: couponsQuote,
+      quote: couponsQuote,
     ),
     item('Order 20 kg of rye flour', 'next', due: '2026-10-31'),
     item(

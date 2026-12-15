@@ -32,8 +32,10 @@ String focusWhy(Daemon daemon, TodoEntry e) {
 /// it waits for the Undo or the next visit.
 const openAfterChange = 'Changed here. Undo it first.';
 
-/// What a project item's new chat starts with in its box: its title.
-String projectDraft(TodoEntry e) => e.text;
+/// What a project item's new chat starts with in its box: its title,
+/// and its summary under it when it has one.
+String projectDraft(TodoEntry e) =>
+    e.summary.isEmpty ? e.text : '${e.text}\n\n${e.summary}';
 
 /// Why a new chat in [e]'s project can't start; empty when it can.
 String projectChatWhy(TodoEntry e) {

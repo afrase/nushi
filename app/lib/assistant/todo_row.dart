@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:nushi/assistant/todo_detail.dart';
 import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_row_marks.dart';
 import 'package:nushi/assistant/todo_rows.dart';
 import 'package:nushi/assistant/todo_words.dart';
+import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/inline_edit.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -42,15 +44,26 @@ abstract interface class TodoRowHost {
   void openChat(String id);
   bool chatGone(String id);
 
+  /// The Due date menu of [r]'s item.
+  List<MenuEntry> dueMenu(TodoRow r);
+
+  /// Chat about this on [r]'s item: its focus chat; ends once it shows.
+  Future<void> open(TodoRow r);
+
   /// The daemon, for its focus chat's Working chip (todo_focus.dart).
   Daemon get daemon;
+
+  /// The assistant's chat, whose folder (its home) the links in an
+  /// item's notes are in.
+  ChatState get chat;
 }
 
 /// One item of the To do page: its tick box, its title (one line, then
 /// cut, the whole in a tooltip), at most one chip, its date, then Undo
-/// and ⋯ in slots that keep their room, so nothing moves as they show. A
-/// click anywhere on the row, its title too, selects it and opens its
-/// detail under it; again, it closes. A row changed here shows its new
+/// and ⋯ in slots that keep their room, so nothing moves as they show;
+/// its summary under the title, when it has one. A click anywhere on the
+/// row, its title too, selects it and opens its detail under it
+/// (todo_detail.dart); again, it closes. A row changed here shows its new
 /// state and an Undo in its own slot.
 class TodoRowView extends StatefulWidget {
   const new({
@@ -115,7 +128,17 @@ class _TodoRowViewState extends State<TodoRowView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 3,
-                children: [_text(context), if (!wide && meta != null) meta],
+                children: [
+                  _text(context),
+                  if (_row.entry.summary case final sum when sum.isNotEmpty)
+                    Text(
+                      sum,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.ui(t.textMuted, size: 12),
+                    ),
+                  if (!wide && meta != null) meta,
+                ],
               ),
             ),
             if (wide && meta != null) ...[
@@ -128,24 +151,34 @@ class _TodoRowViewState extends State<TodoRowView> {
         );
       },
     );
-    // Its hover repaints it alone.
+    // Its hover repaints it alone. The detail is under the row's press,
+    // not in it: a click in the notes selects their text or edits them.
     return RepaintBoundary(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Tap(
-            onTap: () => widget.host.pressRow(_row),
-            focusNode: _node,
-            selected: widget.selected,
-            fill: widget.selected ? t.accentSoft : null,
-            padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: widget.selected ? t.accentSoft : null,
+              borderRadius: BorderRadius.circular(NushiTheme.control),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                body,
+                Tap(
+                  onTap: () => widget.host.pressRow(_row),
+                  focusNode: _node,
+                  selected: widget.selected,
+                  fill: widget.selected ? t.accentSoft : null,
+                  padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
+                  child: body,
+                ),
                 Disclosure(
                   open: widget.detail,
-                  child: TodoDetail(row: _row, host: widget.host),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(40, 3, 6, 9),
+                    child: TodoDetail(row: _row, host: widget.host),
+                  ),
                 ),
               ],
             ),
@@ -375,57 +408,6 @@ class _TickBox extends StatelessWidget {
       on: on,
       onTap: can ? () => host.tick(row) : null,
       tooltip: withKey(on ? 'Not done' : 'Done', 'Space'),
-    );
-  }
-}
-
-/// A selected row's detail, under it: where it came from and its due
-/// date.
-class TodoDetail extends StatelessWidget {
-  const new({required this.row, required this.host, super.key});
-
-  final TodoRow row;
-  final TodoRowHost host;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final e = row.entry;
-    final from = fromWords(e);
-    final small = theme.ui(t.textMuted, size: 12);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(30, 10, 0, 2),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: cardBox(t),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            Wrap(
-              spacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (from.isNotEmpty)
-                  Text(e.fromChat.isEmpty ? '$from.' : from, style: small),
-                if (e.fromChat.isNotEmpty)
-                  if (host.chatGone(e.fromChat))
-                    Text('“${e.fromTitle}”, now gone.', style: small)
-                  else
-                    LinkText(
-                      e.fromTitle.isEmpty ? 'its chat' : e.fromTitle,
-                      size: 12,
-                      onTap: () => host.openChat(e.fromChat),
-                    ),
-                if (e.due.isNotEmpty)
-                  Text('Due ${shortDate(e.due)}.', style: small),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -163,7 +163,7 @@ void main() {
     await tester.tap(inTodoRow(row, find.text('3 days late')));
     await tester.pumpAndSettle();
     expect(find.text('From you, Mon 12 Oct.'), findsOne);
-    expect(find.text('Due Mon 26 Oct.'), findsOne);
+    expect(find.text('Due Mon 26 Oct'), findsOne);
     expect(find.textContaining('First step'), findsNothing);
     expect(find.textContaining('Last result'), findsNothing);
     await tester.tap(inTodoRow(row, find.text('3 days late')));

@@ -12,6 +12,14 @@ import 'package:nushi/text/clock.dart';
 /// again.
 const todoChangedWords = 'The list changed. Here it is again.';
 
+/// Why notes outside the home's todo/ folder aren't edited here.
+const notesOutsideWords = 'These notes are outside todo/. Open them in Files.';
+
+/// Whether [e]'s note is outside todo/ (an agent pointed note: at
+/// another file): the daemon neither shows nor writes it.
+bool notesOutside(TodoEntry e) =>
+    e.note.isNotEmpty && !e.note.startsWith('todo/');
+
 /// The day [ymd] (YYYY-MM-DD) names; null for none.
 DateTime? todoDay(String ymd) {
   if (ymd.length != 10) return null;

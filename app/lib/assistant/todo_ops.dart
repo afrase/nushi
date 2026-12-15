@@ -27,6 +27,7 @@ const todoUndoFor = Duration(seconds: 10);
 mixin TodoOps on State<TodoPage> implements TodoRowHost {
   @override
   Daemon get daemon => widget.daemon;
+  @override
   ChatState get chat => widget.chat;
   TodoWatch get watch => daemon.todo;
 
@@ -41,6 +42,7 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
 
   /// Chat about this on [r]'s item: its focus chat, nothing sent; ends
   /// once it shows.
+  @override
   Future<void> open(TodoRow r) =>
       todoOpen(context, daemon, r.entry, from: rows.list);
 
@@ -153,7 +155,7 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
         onPick: () => startEdit(r),
       ),
       if (!e.done) ...[
-        MenuEntry('Due date…', icon: Icons.event_outlined, submenu: _due(r)),
+        MenuEntry('Due date…', icon: Icons.event_outlined, submenu: dueMenu(r)),
         MenuEntry(
           'Waiting on…',
           icon: Icons.hourglass_empty,
@@ -197,7 +199,8 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
     ];
   }
 
-  List<MenuEntry> _due(TodoRow r) {
+  @override
+  List<MenuEntry> dueMenu(TodoRow r) {
     final d = dueDays(day);
     return [
       MenuEntry('Today', onPick: () => _op(r, 'due', value: day)),

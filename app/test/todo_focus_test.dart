@@ -133,11 +133,17 @@ void main() {
     ));
   });
 
-  test('a project item’s new chat box: its title', () {
-    final e = todoInEveryState().firstWhere(
+  test('a project item’s new chat box: its title, then its summary', () {
+    final all = todoInEveryState();
+    final stall = all.firstWhere(
       (e) => e.text == 'Renew the market stall permit',
     );
-    expect(projectDraft(app.TodoEntry(e)), 'Renew the market stall permit');
+    expect(
+      projectDraft(app.TodoEntry(stall)),
+      'Renew the market stall permit\n\n$stallSummary',
+    );
+    final rye = all.firstWhere((e) => e.text == 'Order 20 kg of rye flour');
+    expect(projectDraft(app.TodoEntry(rye)), 'Order 20 kg of rye flour');
   });
 
   testWidgets('another item’s focus chat in the slot is closed first, '

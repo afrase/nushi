@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 
-// The assistant's To do list as the daemon lists it (ListTodo, API 173):
+// The assistant's To do list as the daemon lists it (ListTodo, API 176):
 // only the daemon reads TODO.md, so these hold what it answered and never
 // parse a line.
 
@@ -48,6 +48,21 @@ final class TodoEntry {
   /// The project chat it came from, and that chat's title.
   String get fromChat => e.fromChat;
   String get fromTitle => e.fromTitle;
+
+  /// Its note's first line of prose, for its row; empty for none.
+  String get summary => e.summary;
+
+  /// Its notes (its note's body, the user's Markdown) and the chat's
+  /// text its note quotes, read only; empty for none and for a done item.
+  String get body => e.body;
+  String get quote => e.quote;
+
+  /// Its note file's version as read, which a save of its notes names.
+  String get bodyVersion => e.bodyVersion;
+
+  /// Its note is too long to show or edit here: [body] and [quote] are
+  /// left out.
+  bool get bodyLong => e.bodyLong;
 
   @override
   bool operator ==(Object other) => other is TodoEntry && other.e == e;
