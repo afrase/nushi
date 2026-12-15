@@ -278,15 +278,13 @@ func (c *chat) chunkLocked(kind model.ItemKind, m *acp.ContentChunk, parent stri
 	if c.kind.subagents != nil && parent == "" {
 		parent = c.kind.subagents.Parent(m.Meta)
 	}
-	if t := c.kind.transcript; t != nil {
-		if kind == model.UserMessage && t.Interrupted(text) {
+	if t := c.kind.transcript; t != nil && kind == model.UserMessage && t.Interrupted(text) {
+		return
+	}
+	if r := c.kind.notices; r != nil && kind == model.AgentMessage && parent == "" && text != "" {
+		if n, ok := r.Notice(m.Meta, text); ok {
+			c.agentNoticeLocked(n)
 			return
-		}
-		if kind == model.AgentMessage && parent == "" && text != "" {
-			if n, ok := t.Notice(m.Meta, text); ok {
-				c.agentNoticeLocked(n)
-				return
-			}
 		}
 	}
 	it := c.itemLocked(id)
@@ -339,7 +337,7 @@ func (c *chat) sentLocked(m *acp.ContentChunk) {
 	}
 }
 
-// agentNoticeLocked adds a notice of the agent's own (Transcript.Notice). One
+// agentNoticeLocked adds a notice of the agent's own (NoticeReader). One
 // that says the model's safeguards stopped the response before it marks
 // what streamed of that response, the message just before, if any.
 func (c *chat) agentNoticeLocked(n model.AgentNotice) {

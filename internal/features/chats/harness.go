@@ -58,6 +58,13 @@ type DefaultReader interface {
 	Default(model.ConfigOption, model.ConfigValue) bool
 }
 
+// NoticeReader reads a message chunk that is a notice of the agent's own,
+// not its model's words (Claude Code's, Freehand's retry line, which each
+// sends as agent text): it shows as a notice line, not in a message.
+type NoticeReader interface {
+	Notice(meta Meta, text string) (model.AgentNotice, bool)
+}
+
 // Transcript is what in the agent's updates and replays isn't what it seems.
 type Transcript interface {
 	// OwnTurnEnded says a usage update ends the agent's own turn: one that
@@ -65,10 +72,6 @@ type Transcript interface {
 	// them (Claude: the result's, the one with the cost). An agent without
 	// a Transcript ends it with any.
 	OwnTurnEnded(*acp.UsageUpdate) bool
-	// Notice reads a message chunk that is a notice of the agent's own,
-	// not its model's words (Claude Code's, which it sends as agent text):
-	// it shows as a notice line, not in a message.
-	Notice(meta Meta, text string) (model.AgentNotice, bool)
 	// Interrupted says a replayed user message's text is the agent's mark
 	// of a turn the user stopped, not the user's words: it's left out, as
 	// the chat's own notice says the turn stopped.
