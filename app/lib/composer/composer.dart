@@ -240,8 +240,7 @@ class _ComposerState extends State<Composer> {
       _esc = Timer(escEscWithin, () {});
       return KeyEventResult.ignored; // and goes on: it stops a turn
     }
-    if (codeBoxKey(e, _text, field: _editable, send: _sendFromBox)
-        case final r?) {
+    if (codeBoxKey(e, _text, field: _editable) case final r?) {
       return r;
     }
     final meta = cmdPressed();
@@ -273,8 +272,6 @@ class _ComposerState extends State<Composer> {
 
   EditableTextState? _editable() =>
       _focus.context?.findAncestorStateOfType<EditableTextState>();
-
-  void _sendFromBox({required bool now}) => unawaited(_send(now: now));
 
   /// Up in an empty box: your last message back in it, with its files and
   /// the saved uploads. A long last turn can start above a long chat's

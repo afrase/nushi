@@ -138,6 +138,55 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  for (final lines in [false, true]) {
+    testWidgets('the composer in a code box: the same keys as outside it '
+        '(Enter starts a new line ${lines ? 'on' : 'off'})', (tester) async {
+      enterStartsLine.value = lines;
+      showDetails.value = false;
+      final fake = FakeDaemon([chat('c', 'claude', 'Keys')]);
+      final d = await openApp(tester, fake, size: const Size(1200, 700));
+      final field = find.descendant(
+        of: find.byType(Composer),
+        matching: find.byType(TextField),
+      );
+      await tester.tap(field);
+      await tester.pump();
+      final c = tester.widget<TextField>(field).controller!;
+      Future<void> inBox() async {
+        c.value = const TextEditingValue(
+          text: '```\nab\n```',
+          selection: TextSelection.collapsed(offset: 6),
+        );
+        await tester.pump();
+      }
+
+      final lineKeys = {
+        if (lines) '⏎': const <LogicalKeyboardKey>[],
+        for (final MapEntry(:key, :value) in _lineKeys.entries)
+          if (!lines || !value.contains(LogicalKeyboardKey.metaLeft))
+            key: value,
+      };
+      for (final MapEntry(key: name, value: holding) in lineKeys.entries) {
+        await inBox();
+        await pressEnter(tester, holding);
+        expect(c.text, '```\nab\n\n```', reason: name);
+        expect(c.selection, const TextSelection.collapsed(offset: 7));
+        expect(
+          fake.calls.whereType<SendPromptRequest>(),
+          isEmpty,
+          reason: name,
+        );
+      }
+      await inBox();
+      await pressEnter(tester, [if (lines) LogicalKeyboardKey.metaLeft]);
+      await tester.pumpAndSettle();
+      final sent = fake.calls.whereType<SendPromptRequest>().single;
+      expect(sent.text, '```\nab\n```');
+      expect(c.text, isEmpty);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
+
   testWidgets('a review comment: the same keys; the keypad’s Enter saves, '
       'Escape drops it', (tester) async {
     final saved = <String>[];

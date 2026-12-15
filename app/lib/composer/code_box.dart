@@ -48,9 +48,9 @@ List<CodeBox> boxesOf(String text) => codeBoxes(text, markRuns(text));
   return from < to ? (from, to) : null;
 }
 
-/// The box among [boxes] whose code Enter adds a line to at [s]: from the
-/// end of its opening line to the start of its closing one. A caret after
-/// the closing fence is outside, so Enter sends there.
+/// The box among [boxes] whose code a line key adds a line to at [s]: from
+/// the end of its opening line to the start of its closing one. A caret
+/// after the closing fence is outside, where the line key is prose's.
 CodeBox? enterBox(List<CodeBox> boxes, TextSelection s) {
   for (final b in boxes) {
     if (s.start >= b.body - 1 && s.end <= b.close) return b;

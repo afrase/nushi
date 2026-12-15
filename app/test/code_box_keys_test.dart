@@ -111,23 +111,34 @@ void main() {
     await close();
   }, variant: onMac);
 
-  testWidgets('in a box Enter adds lines and ⌘⏎ sends the fenced block', (
-    tester,
-  ) async {
-    final (fake, _, text, close) = await _app(tester);
-    text.value = _v('```py\n    x = 1|\n```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.enter);
-    expect(_m(text.value), '```py\n    x = 1\n    |\n```');
-    await _key(tester, LogicalKeyboardKey.enter, shift: true);
-    expect(_m(text.value), '```py\n    x = 1\n    \n    |\n```');
-    expect(_sent(fake), isEmpty);
-    text.value = _v('```py\nx = 1|\n```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.enter, cmd: true);
-    expect(_sent(fake), ['```py\nx = 1\n```']);
-    await close();
-  }, variant: onMac);
+  for (final lines in [false, true]) {
+    testWidgets('in a box Enter keeps its keys: the line key adds a line, '
+        'the send key sends the whole block (Enter starts a new line '
+        '${lines ? 'on' : 'off'})', (tester) async {
+      enterStartsLine.value = lines;
+      final (fake, _, text, close) = await _app(tester);
+      text.value = _v('```py\n    x = 1|\n```');
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter, shift: !lines);
+      expect(_m(text.value), '```py\n    x = 1\n    |\n```');
+      await _key(tester, LogicalKeyboardKey.enter, shift: true);
+      expect(_m(text.value), '```py\n    x = 1\n    \n    |\n```');
+      expect(_sent(fake), isEmpty);
+      text.value = _v('```py\nx = 1|\n```');
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter, cmd: lines);
+      expect(_sent(fake), ['```py\nx = 1\n```']);
+      expect(text.text, isEmpty);
+      // ⌘⏎ sends with the setting off too, as it does outside a box.
+      if (!lines) {
+        text.value = _v('```\n|rise\n```');
+        await tester.pump();
+        await _key(tester, LogicalKeyboardKey.enter, cmd: true);
+        expect(_sent(fake).last, '```\nrise\n```');
+      }
+      await close();
+    }, variant: onMac);
+  }
 
   testWidgets('⏎ after the closing fence sends', (tester) async {
     final (fake, _, text, close) = await _app(tester);
@@ -216,7 +227,6 @@ void main() {
         );
         return f.evaluate().isEmpty ? null : tester.state(f);
       },
-      send: ({required now}) {},
     );
     (PhysicalKeyboardKey, LogicalKeyboardKey) of(LogicalKeyboardKey k) => (
       k == LogicalKeyboardKey.backspace
@@ -474,19 +484,27 @@ void main() {
     await close();
   }, variant: onMac);
 
-  testWidgets('while a turn runs, ⌘⏎ in a box queues and ⇧⌘⏎ stops and '
-      'sends', (tester) async {
-    final (fake, d, text) = await _busy(tester);
-    text.value = _v('```\nproof|\n```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.enter, cmd: true);
-    var sent = fake.calls.whereType<SendPromptRequest>().last;
-    expect((sent.text, sent.queue, sent.now), ('```\nproof\n```', true, false));
-    text.value = _v('```\nshape|\n```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.enter, cmd: true, shift: true);
-    sent = fake.calls.whereType<SendPromptRequest>().last;
-    expect((sent.text, sent.now), ('```\nshape\n```', true));
-    d.dispose();
-  }, variant: onMac);
+  for (final lines in [false, true]) {
+    testWidgets('while a turn runs, the box queues and stops and sends as '
+        'outside it (Enter starts a new line ${lines ? 'on' : 'off'})', (
+      tester,
+    ) async {
+      enterStartsLine.value = lines;
+      final (fake, d, text) = await _busy(tester);
+      text.value = _v('```\nproof|\n```');
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter, cmd: lines);
+      var sent = fake.calls.whereType<SendPromptRequest>().last;
+      expect(
+        (sent.text, sent.queue, sent.now),
+        ('```\nproof\n```', true, false),
+      );
+      text.value = _v('```\nshape|\n```');
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter, cmd: true, shift: lines);
+      sent = fake.calls.whereType<SendPromptRequest>().last;
+      expect((sent.text, sent.now), ('```\nshape\n```', true));
+      d.dispose();
+    }, variant: onMac);
+  }
 }

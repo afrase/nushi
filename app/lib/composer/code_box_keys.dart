@@ -3,7 +3,6 @@ import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/composer_parts.dart' show isLineKey;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/keys/composing.dart';
-import 'package:nushi/keys/keys.dart' show cmdPressed;
 import 'package:nushi/spelling/spell_check.dart';
 
 /// The prompt box's keys for its code boxes (ADR 0169), before Enter's
@@ -12,10 +11,9 @@ import 'package:nushi/spelling/spell_check.dart';
 /// - A line key (⇧⏎, or ⏎ with "Enter starts a new line" on) at the end
 ///   of a fence makes a box ([openBox]).
 /// - In a box's code, from the end of its opening line to the start of its
-///   closing one: Enter, alone or with ⇧, ⌥ or ⌃, adds a line; ⌘⏎ sends,
-///   or queues while a turn runs, and ⇧⌘⏎ stops the turn and sends
-///   ([send]), as with "Enter starts a new line" on, since Enter is a line
-///   key there.
+///   closing one, a line key adds a line with its indent ([lineInBox]).
+///   The send keys are left to Enter's own, as outside a box: the text
+///   sent holds the whole block, closing fence and all.
 /// - ↓ on the last row of its code or on its closing fence leaves below,
 ///   ↑ on the first row or the opening fence leaves above ([leaveDown],
 ///   [leaveUp]).
@@ -31,7 +29,6 @@ KeyEventResult? codeBoxKey(
   KeyEvent e,
   ComposerText text, {
   required EditableTextState? Function() field,
-  required void Function({required bool now}) send,
 }) {
   if (e is KeyUpEvent) {
     if (e.logicalKey == _held) _held = null;
@@ -54,14 +51,11 @@ KeyEventResult? codeBoxKey(
   final down = e is KeyDownEvent;
   if (key == LogicalKeyboardKey.enter ||
       key == LogicalKeyboardKey.numpadEnter) {
-    if (isLineKey(e) && down) {
+    if (!isLineKey(e)) return null;
+    if (down) {
       if (openBox(v) case final made?) return _set(text, made, field);
     }
     if (boxes.isEmpty || enterBox(boxes, s) == null) return null;
-    if (cmdPressed()) {
-      if (down) send(now: keys.isShiftPressed);
-      return KeyEventResult.handled;
-    }
     return _set(text, lineInBox(v), field);
   }
   if (boxes.isEmpty) return null;
