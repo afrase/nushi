@@ -1,7 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markdown_view/markdown_view.dart' show FileLink;
+import 'package:nushi/assistant/todo_page_parts.dart' show TodoFoldHeading;
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/github/comment_box.dart' show commentDraft;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -10,7 +15,9 @@ import 'todo_fixture_app.dart';
 
 // A To do item opened in place: its summary on the row; its detail with
 // the due date, a chat's quote, its notes and their links, Chat about
-// this.
+// this; its notes edited and saved, a save refused because they changed
+// meanwhile, the item gone while its box is open; and why Edit or Chat
+// about this can't act.
 
 const _stall = 'Renew the market stall permit';
 const _coupons = 'Fix the coupon rounding on the bakery site';
@@ -32,6 +39,17 @@ Future<void> _open(WidgetTester tester, String text) async {
   await tester.tap(find.text(text));
   await tester.pumpAndSettle();
 }
+
+/// The button [label] in the row of [text].
+Button _button(WidgetTester tester, String text, String label) =>
+    tester.widget<Button>(inTodoRow(text, find.widgetWithText(Button, label)));
+
+Future<void> _edit(WidgetTester tester, String text) async {
+  await tester.tap(inTodoRow(text, find.widgetWithText(Button, 'Edit')));
+  await tester.pumpAndSettle();
+}
+
+Finder _box(String text) => inTodoRow(text, find.byType(TextField));
 
 void main() {
   setUpAll(loadFonts);
@@ -91,4 +109,248 @@ void main() {
     expect(fake.todoFocusAsks, hasLength(1));
     await closeView(tester, d);
   }, variant: onMac);
+
+  testWidgets('Edit opens the notes in a box, Edit staying put and off; '
+      'Save sends them with the version listed; Cancel and an emptied '
+      'Save', (tester) async {
+    final fake = _fake();
+    final d = await openTodo(tester, fake: fake);
+    await _open(tester, _stall);
+    final at = tester.getTopLeft(
+      inTodoRow(_stall, find.widgetWithText(Button, 'Edit')),
+    );
+    await _edit(tester, _stall);
+    expect(_button(tester, _stall, 'Edit').onPressed, isNull);
+    expect(_button(tester, _stall, 'Edit').tooltip, 'Editing below.');
+    expect(
+      tester.getTopLeft(inTodoRow(_stall, find.widgetWithText(Button, 'Edit'))),
+      at,
+    );
+    expect(find.widgetWithText(TextField, stallBody), findsOne);
+    // Typing in the box never reaches the rows' keys.
+    await tester.enterText(_box(_stall), 'Bring the receipt.');
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(fake.todoChanges, isEmpty);
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    final save = fake.todoChanges.single;
+    expect(
+      (save.op, save.value, save.bodyVersion),
+      (
+        'body',
+        'Bring the receipt.',
+        'sha256:todo/2026-10-12-renew-the-market-stall.md',
+      ),
+    );
+    expect(_box(_stall), findsNothing);
+    expect(inTodoRow(_stall, find.text('Bring the receipt.')), findsWidgets);
+
+    // Cancel keeps the notes as they are.
+    await _edit(tester, _stall);
+    await tester.enterText(_box(_stall), 'Not this.');
+    await tester.tap(find.widgetWithText(Button, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(_box(_stall), findsNothing);
+    expect(fake.todoChanges, hasLength(1));
+
+    // Emptied, it saves as no notes.
+    await _edit(tester, _stall);
+    await tester.enterText(_box(_stall), '');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    expect(fake.todoChanges.last.value, '');
+    expect(inTodoRow(_stall, find.text('No notes yet.')), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('notes changed meanwhile: the save is refused, the box keeps '
+      'the text and shows theirs under Changed meanwhile; the second Save '
+      'names their version', (tester) async {
+    final fake = _fake();
+    final d = await openTodo(tester, fake: fake);
+    await _open(tester, _stall);
+    await _edit(tester, _stall);
+    await tester.enterText(_box(_stall), 'Mine.');
+    // The agent writes the notes while the box is open.
+    final e = fake.todoEntries.firstWhere((e) => e.text == _stall);
+    fake.setTodoBody(e, 'Theirs, from the agent.');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Mine.'), findsOne);
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Mine.'), findsOne);
+    expect(inTodoRow(_stall, find.text('Changed meanwhile')), findsOne);
+    expect(
+      inTodoRow(_stall, find.text('Theirs, from the agent.')),
+      findsWidgets,
+    );
+    expect(
+      inTodoRow(_stall, find.textContaining('Save again to replace them')),
+      findsOne,
+    );
+    final first = fake.todoChanges.single.bodyVersion;
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    expect(fake.todoChanges, hasLength(2));
+    expect(first, 'sha256:todo/2026-10-12-renew-the-market-stall.md');
+    expect(
+      fake.todoChanges.last.bodyVersion,
+      'sha256:todo/2026-10-12-renew-the-market-stall.md-1',
+    );
+    expect(_box(_stall), findsNothing);
+    expect(e.body, 'Mine.');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the draft outlives another row’s click and the page left; '
+      'Esc in the box cancels it', (tester) async {
+    final fake = _fake();
+    final d = await openTodo(tester, fake: fake);
+    await _open(tester, _rye);
+    expect(inTodoRow(_rye, find.text('No notes yet.')), findsOne);
+    await _edit(tester, _rye);
+    await tester.enterText(_box(_rye), 'Two sacks from the mill.');
+    await _open(tester, _stall);
+    expect(_box(_rye), findsNothing);
+    await _open(tester, _rye);
+    expect(
+      find.widgetWithText(TextField, 'Two sacks from the mill.'),
+      findsOne,
+    );
+    // The page left and back: the box opens again with it.
+    d.go(const AssistantPlace(AssistantPage.today));
+    await tester.pumpAndSettle();
+    d.go(todoPlace);
+    await tester.pumpAndSettle();
+    await _open(tester, _rye);
+    expect(
+      find.widgetWithText(TextField, 'Two sacks from the mill.'),
+      findsOne,
+    );
+    await tester.showKeyboard(_box(_rye));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_box(_rye), findsNothing);
+    expect(commentDraft('todo-body:- [ ] $_rye'), isEmpty);
+    expect(fake.todoChanges, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a draft opened again after the page was left saves against '
+      'the notes it was written on: changed since, it is refused', (
+    tester,
+  ) async {
+    const note = 'todo/2026-10-12-renew-the-market-stall.md';
+    final fake = _fake();
+    final d = await openTodo(tester, fake: fake);
+    await _open(tester, _stall);
+    await _edit(tester, _stall);
+    await tester.enterText(_box(_stall), 'Mine.');
+    expect(commentDraft('version:todo-body:$note'), 'sha256:$note');
+    d.go(const AssistantPlace(AssistantPage.today));
+    await tester.pumpAndSettle();
+    // The focus chat writes the notes while the page is away.
+    final e = fake.todoEntries.firstWhere((e) => e.text == _stall);
+    fake.setTodoBody(e, 'Result 2026-10-12: renewed online.');
+    d.go(todoPlace);
+    await tester.pumpAndSettle();
+    await _open(tester, _stall);
+    expect(find.widgetWithText(TextField, 'Mine.'), findsOne);
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    expect(fake.todoChanges.single.bodyVersion, 'sha256:$note');
+    expect(e.body, 'Result 2026-10-12: renewed online.');
+    expect(inTodoRow(_stall, find.text('Changed meanwhile')), findsOne);
+    expect(commentDraft('version:todo-body:$note'), 'sha256:$note-1');
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    expect(fake.todoChanges.last.bodyVersion, 'sha256:$note-1');
+    expect(e.body, 'Mine.');
+    expect(commentDraft('version:todo-body:$note'), isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('an item gone while its box is open stays, says so, and '
+      'keeps the text with Save off', (tester) async {
+    final fake = _fake();
+    final d = await openTodo(tester, fake: fake);
+    await _open(tester, _rye);
+    await _edit(tester, _rye);
+    await tester.enterText(_box(_rye), 'Two sacks.');
+    fake.todoEntries.removeWhere((e) => e.text == _rye);
+    fake.sendTodoChanged();
+    await tester.pumpAndSettle();
+    expect(inTodoRow(_rye, find.text('No longer on the list.')), findsOne);
+    expect(find.widgetWithText(TextField, 'Two sacks.'), findsOne);
+    final save = _button(tester, _rye, 'Save');
+    expect(save.onPressed, isNull);
+    expect(save.tooltip, todoGone);
+    // Cancelled, the row goes.
+    await tester.tap(find.widgetWithText(Button, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text(_rye), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('why Edit and Chat about this are off: changed here, done, '
+      'too long, notes outside todo/', (tester) async {
+    final fake = _fake();
+    final long = fake.todoEntries.firstWhere((e) => e.text == _rye)
+      ..note = 'todo/2026-10-20-rye.md'
+      ..bodyVersion = 'sha256:rye'
+      ..bodyLong = true;
+    fake.todoEntries
+            .firstWhere((e) => e.text == 'Draft the spring menu card')
+            .note =
+        'plans/spring-menu.md';
+    final d = await openTodo(tester, fake: fake);
+    expect(long.bodyLong, isTrue);
+
+    await _open(tester, _rye);
+    expect(inTodoRow(_rye, find.text('Too long to show here.')), findsOne);
+    expect(
+      _button(tester, _rye, 'Edit').tooltip,
+      'Too long to edit here. Open it in Files.',
+    );
+
+    const menu = 'Draft the spring menu card';
+    await _open(tester, menu);
+    expect(inTodoRow(menu, find.text('plans/spring-menu.md')), findsOne);
+    for (final b in ['Edit', 'Chat about this']) {
+      expect(_button(tester, menu, b).onPressed, isNull);
+      expect(_button(tester, menu, b).tooltip, notesOutside);
+    }
+
+    // Ticked here: its Undo first.
+    await _open(tester, _stall);
+    await tester.tap(todoTick(_stall));
+    await tester.pumpAndSettle();
+    for (final b in ['Edit', 'Chat about this']) {
+      expect(
+        _button(tester, _stall, b).tooltip,
+        'Changed here. Undo it first.',
+      );
+    }
+
+    // Done: its notes are in Files.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TodoFoldHeading),
+        matching: find.text('Done'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    const egg = 'Change the egg supplier';
+    await _open(tester, egg);
+    expect(
+      _button(tester, egg, 'Edit').tooltip,
+      'Done. Untick it to edit its notes.',
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
 }
+
+const todoGone = 'This item is gone from the list. Copy your notes first.';
+const notesOutside = 'These notes are outside todo/. Open them in Files.';

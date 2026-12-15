@@ -10,7 +10,8 @@ import 'todo_fixture_app.dart';
 
 // The To do page's rows in each state, as goldens in both themes:
 // plain, late, with a chip, selected with its detail, ticked with its
-// Undo, moved to Someday, removed, just added; a row being edited.
+// Undo, moved to Someday, removed, just added; a row being edited; a
+// chat-added item opened, with its quote, notes and a Result.
 
 void main() {
   setUpAll(loadFonts);
@@ -74,6 +75,34 @@ void main() {
       await expectLater(
         todoRow('Fix the coupon rounding on the bakery site'),
         matchesGoldenFile('goldens/todo_row_editing_${b.name}.png'),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('golden of an item opened, ${b.name}', (tester) async {
+      const coupons = 'Fix the coupon rounding on the bakery site';
+      final fake = todoFake();
+      // Its chat still there, as a link.
+      fake.todoEntries.firstWhere((e) => e.text == coupons)
+        ..fromChat = 'c'
+        ..body =
+            'The odd prices are the loaves at 3.35 and 4.15.\n\n'
+            '- Round each line, then the total\n'
+            '- Keep the receipt layout\n\n'
+            '## Results\n\n'
+            'Result 2026-10-28: the rounding is in the total, not the lines.'
+        ..summary = 'The odd prices are the loaves at 3.35 and 4.15.';
+      final d = await openTodo(
+        tester,
+        fake: fake,
+        size: const Size(1000, 900),
+        brightness: b,
+      );
+      await tester.tap(find.text(coupons));
+      await tester.pumpAndSettle();
+      await expectLater(
+        todoRow(coupons),
+        matchesGoldenFile('goldens/todo_detail_${b.name}.png'),
       );
       await closeView(tester, d);
     }, variant: onMac);

@@ -50,6 +50,12 @@ abstract interface class TodoRowHost {
   /// Chat about this on [r]'s item: its focus chat; ends once it shows.
   Future<void> open(TodoRow r);
 
+  /// Opens [r]'s notes' box, closes it (Cancel, Esc), and saves a body
+  /// as its notes, throwing a refusal for the box to say.
+  void editNotes(TodoRow r);
+  void closeNotes(TodoRow r);
+  Future<void> saveNotes(TodoRow r, String body);
+
   /// The daemon, for its focus chat's Working chip (todo_focus.dart).
   Daemon get daemon;
 

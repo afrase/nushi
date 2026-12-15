@@ -1,13 +1,14 @@
 import 'dart:async';
 
-import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/assistant/todo_focus.dart';
+import 'package:nushi/assistant/todo_notes.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart';
 import 'package:nushi/assistant/todo_words.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/github/comment_box.dart' show commentDraft;
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/file_links.dart';
 
@@ -19,25 +20,46 @@ import 'package:nushi/transcript/file_links.dart';
 
 /// Why Chat about this can't act on [r] now; empty when it can.
 String chatAboutWhy(TodoRowHost host, TodoRow r) {
+  if (r.gone) return todoGoneWords;
   if (r.mark != null) return openAfterChange;
   if (notesOutside(r.entry)) return notesOutsideWords;
   return focusWhy(host.daemon, r.entry);
 }
 
-/// A selected row's detail, under it.
-class TodoDetail extends StatelessWidget {
+/// A selected row's detail, under it. Its notes' box, while open, is
+/// the row's ([TodoRow.notes]), so it outlives the detail folding; one
+/// left with a draft (the page left, the app quit) opens again as the
+/// detail does, on the notes' version it was written on.
+class TodoDetail extends StatefulWidget {
   const new({required this.row, required this.host, super.key});
 
   final TodoRow row;
   final TodoRowHost host;
 
-  TodoRow get _row => row;
+  @override
+  State<TodoDetail> createState() => _TodoDetailState();
+}
+
+class _TodoDetailState extends State<TodoDetail> {
+  TodoRow get _row => widget.row;
+
+  @override
+  void initState() {
+    super.initState();
+    final key = notesDraftKey(_row.entry);
+    if (_row.notes == null &&
+        commentDraft(key).isNotEmpty &&
+        notesWhy(widget.host, _row).isEmpty) {
+      _row.notes = TodoNotes(draft: key, version: keptNotesVersion(key));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final e = _row.entry;
+    final host = widget.host;
     final chatWhy = chatAboutWhy(host, _row);
     return Container(
       width: double.infinity,
@@ -48,9 +70,14 @@ class TodoDetail extends StatelessWidget {
         spacing: 12,
         children: [
           _First(row: _row, host: host),
+          if (_row.gone)
+            Text(
+              'No longer on the list.',
+              style: theme.ui(t.needs, size: 12, weight: FontWeight.w600),
+            ),
           _TitleFiles(row: _row, host: host),
           if (e.quote.isNotEmpty)
-            _Part(
+            TodoDetailPart(
               'From the chat',
               child: LinkedMarkdown(
                 e.quote,
@@ -60,7 +87,7 @@ class TodoDetail extends StatelessWidget {
                 homeOnly: true,
               ),
             ),
-          _Notes(row: _row, host: host),
+          TodoNotesPart(row: _row, host: host),
           Button(
             label: 'Chat about this',
             icon: Icons.forum_outlined,
@@ -88,7 +115,11 @@ class _First extends StatelessWidget {
     final e = row.entry;
     final from = fromWords(e);
     final small = theme.ui(t.textMuted, size: 12);
-    final can = row.mark != TodoMark.removed;
+    final why = row.gone
+        ? todoGoneWords
+        : row.mark == TodoMark.removed
+        ? openAfterChange
+        : '';
     return Wrap(
       spacing: 10,
       runSpacing: 6,
@@ -105,8 +136,8 @@ class _First extends StatelessWidget {
               icon: Icons.event_outlined,
               trailing: Icons.arrow_drop_down,
               tone: e.overdue ? NoteTone.needs : NoteTone.quiet,
-              tip: can ? 'Change its due date' : '',
-              onTap: can ? open : null,
+              tip: why.isEmpty ? 'Change its due date' : why,
+              onTap: why.isEmpty ? open : null,
             ),
           ),
         if (e.waiting.isNotEmpty)
@@ -146,27 +177,38 @@ class _First extends StatelessWidget {
   }
 }
 
-/// A part of the detail: its small heading, then [child].
-class _Part extends StatelessWidget {
-  const new(this.heading, {required this.child});
+/// A part of a To do item's detail: its small heading, [trailing] at its
+/// right,
+/// then [child].
+class TodoDetailPart extends StatelessWidget {
+  const new(this.heading, {required this.child, this.trailing, super.key});
 
   final String heading;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
+    final t = theme.t;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        Text(
-          heading,
-          style: theme.ui(
-            theme.t.textSecondary,
-            size: 12,
-            weight: FontWeight.w600,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                heading,
+                style: theme.ui(
+                  t.textSecondary,
+                  size: 12,
+                  weight: FontWeight.w600,
+                ),
+              ),
+            ),
+            ?trailing,
+          ],
         ),
         child,
       ],
@@ -233,56 +275,6 @@ class _TitleFilesState extends State<_TitleFiles> {
               LinkText(p, size: 12, onTap: () => chat.openInFiles(p)),
           ],
         );
-      },
-    );
-  }
-}
-
-/// The item's notes as they are, or why they don't show here.
-class _Notes extends StatelessWidget {
-  const new({required this.row, required this.host});
-
-  final TodoRow row;
-  final TodoRowHost host;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final e = row.entry;
-    final muted = theme.ui(t.textMuted, size: 12);
-    void open() => host.chat.openInFiles(e.note);
-    return _Part(
-      'Notes',
-      child: switch (e) {
-        _ when notesOutside(e) => Wrap(
-          spacing: 4,
-          children: [
-            Text('Notes:', style: muted),
-            LinkText(e.note, size: 12, onTap: open),
-          ],
-        ),
-        TodoEntry(done: true, note: '') => Text('No notes.', style: muted),
-        TodoEntry(done: true) => LinkText(
-          'Notes in Files',
-          size: 12,
-          onTap: open,
-        ),
-        TodoEntry(bodyLong: true) => Wrap(
-          spacing: 6,
-          children: [
-            Text('Too long to show here.', style: muted),
-            LinkText('Open in Files', size: 12, onTap: open),
-          ],
-        ),
-        TodoEntry(body: '') => Text('No notes yet.', style: muted),
-        _ => LinkedMarkdown(
-          e.body,
-          host.chat,
-          host.daemon,
-          live: false,
-          homeOnly: true,
-        ),
       },
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:nushi/assistant/todo_focus.dart';
+import 'package:nushi/assistant/todo_notes.dart';
 import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart';
@@ -13,6 +14,18 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/text/clock.dart';
+
+/// A save of an item's notes refused, in the words its box shows under
+/// it; empty when the box shows the reason itself (they changed
+/// meanwhile).
+class TodoNotesRefused implements Exception {
+  const new(this.words);
+
+  final String words;
+
+  @override
+  String toString() => words;
+}
 
 /// How long a change's toast, with its Undo, stays.
 const todoUndoFor = Duration(seconds: 10);
@@ -136,6 +149,63 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
 
   /// Ends an edit in place.
   void stopEdit();
+
+  /// Gives the keys back to the rows (a notes' box closed).
+  void focusRows();
+
+  @override
+  void editNotes(TodoRow r) {
+    final n = TodoNotes(
+      draft: notesDraftKey(r.entry),
+      version: r.entry.bodyVersion,
+    );
+    keepNotesVersion(n.draft, n.version);
+    setState(() => r.notes = n);
+  }
+
+  @override
+  void closeNotes(TodoRow r) {
+    if (r.notes case final n?) keepNotesVersion(n.draft, '');
+    setState(() => r.notes = null);
+    if (r.gone) placeAgain();
+    focusRows();
+  }
+
+  /// Saves [body] as [r]'s notes (ChangeTodo's body op), naming the
+  /// note's version the box was opened on, so it replaces only notes the
+  /// user has seen: once they changed meanwhile, the box shows them as
+  /// they are and the next save names their version. A refusal is thrown
+  /// for the box to say, its text kept.
+  @override
+  Future<void> saveNotes(TodoRow r, String body) async {
+    final n = r.notes;
+    if (n == null) return;
+    final c = await watch.change(
+      r.entry,
+      'body',
+      value: body,
+      bodyVersion: n.version,
+      from: rows.list,
+    );
+    // The answer's list is placed by now: the row holds the item as it
+    // is, or is gone.
+    if (!c.changed && c.refused.isEmpty) {
+      if (mounted) closeNotes(r);
+      return;
+    }
+    if (!r.gone && r.entry.bodyVersion != n.version) {
+      if (mounted) {
+        setState(() {
+          n
+            ..theirs = r.entry.body
+            ..version = r.entry.bodyVersion;
+        });
+      }
+      keepNotesVersion(n.draft, n.version);
+      throw const TodoNotesRefused('');
+    }
+    throw TodoNotesRefused(c.changed ? todoChangedWords : c.refused);
+  }
 
   @override
   void openChat(String id) => daemon.select(id);

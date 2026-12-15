@@ -28,8 +28,9 @@ typedef TodoFocused = ({
 });
 
 /// The assistant's To do list's calls (ListTodo, AddTodo, ChangeTodo; API
-/// 173): the Mac's only. Only the daemon reads and writes TODO.md; the app
-/// shows what it answers ([Daemon.todo] holds the listing).
+/// 173, an item's notes from 176): the Mac's only. Only the daemon reads
+/// and writes TODO.md; the app shows what it answers ([Daemon.todo]
+/// holds the listing).
 extension DaemonTodo on Daemon {
   /// Whether the To do page, its card and its count show: on the Mac,
   /// from a daemon with [todoApi].
@@ -62,13 +63,15 @@ extension DaemonTodo on Daemon {
   }
 
   /// Changes the item at [index], whose line was [line] in the list of
-  /// [version], by [op] with [value]. An Undo names no item.
+  /// [version], by [op] with [value]. An Undo names no item; a save of
+  /// its notes (`body`) names its note's [bodyVersion] as listed.
   Future<TodoChanged> changeTodo({
     required String op,
     String version = '',
     int index = 0,
     String line = '',
     String value = '',
+    String bodyVersion = '',
   }) async {
     final r = await client.changeTodo(
       ChangeTodoRequest(
@@ -77,6 +80,7 @@ extension DaemonTodo on Daemon {
         line: line,
         op: op,
         value: value,
+        bodyVersion: bodyVersion,
       ),
     );
     return (

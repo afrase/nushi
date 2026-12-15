@@ -77,11 +77,13 @@ class TodoWatch extends ChangeNotifier {
       _write(() => daemon.addTodo(text), (a) => a.list);
 
   /// Changes [e] by [op] (ChangeTodo), as it was listed in [from] (the
-  /// list its row shows, [list] when null).
+  /// list its row shows, [list] when null); a save of its notes names
+  /// the note's [bodyVersion].
   Future<TodoChanged> change(
     TodoEntry e,
     String op, {
     String value = '',
+    String bodyVersion = '',
     TodoList? from,
   }) => _change(
     op: op,
@@ -89,6 +91,7 @@ class TodoWatch extends ChangeNotifier {
     index: e.index,
     line: e.line,
     value: value,
+    bodyVersion: bodyVersion,
   );
 
   /// Gives [e] (as listed in [from], [list] when null), or the item of
@@ -113,6 +116,7 @@ class TodoWatch extends ChangeNotifier {
     int index = 0,
     String line = '',
     String value = '',
+    String bodyVersion = '',
   }) => _write(
     () => daemon.changeTodo(
       op: op,
@@ -120,6 +124,7 @@ class TodoWatch extends ChangeNotifier {
       index: index,
       line: line,
       value: value,
+      bodyVersion: bodyVersion,
     ),
     (c) => c.list,
   );

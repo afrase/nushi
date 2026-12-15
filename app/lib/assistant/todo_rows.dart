@@ -17,6 +17,18 @@ enum TodoSection { added, next, waiting, later, done }
 /// What the user did to a row on this visit, which it shows in place.
 enum TodoMark { ticked, unticked, someday, removed }
 
+/// A To do item's notes while their box is open: the draft's key, the
+/// note's version the save names (as listed when the box opened, then
+/// as last refused), and, once a save was refused because they changed
+/// meanwhile, the notes as they are now.
+class TodoNotes {
+  new({required this.draft, required this.version});
+
+  final String draft;
+  String version;
+  String? theirs;
+}
+
 /// A row of the page: an item as last listed, and what was done to it here.
 class TodoRow {
   new(this.id, this.entry);
@@ -42,6 +54,13 @@ class TodoRow {
 
   /// Whether the user added it on this visit.
   bool added = false;
+
+  /// Its notes' box, while open: the row stays while it is, in its place
+  /// as it was, even once the item is gone from the list ([gone]).
+  TodoNotes? notes;
+
+  /// Whether the last listing no longer holds it.
+  bool gone = false;
 
   String get _text => edited ?? entry.text;
 }
@@ -86,8 +105,9 @@ class TodoRows {
   /// Places [now]'s items. A row marked here keeps its section and place,
   /// showing the item it became (or as it was, once gone); what was added
   /// here stays under Just added, the newest first; the rest go to their
-  /// groups in the list's order. [added] is the line of an item just
-  /// added, which joins Just added.
+  /// groups in the list's order. A row whose notes' box is open stays
+  /// where it was once its item is gone. [added] is the line of an item
+  /// just added, which joins Just added.
   void take(TodoList now, {int? added}) {
     list = now;
     final old = all.toList();
@@ -112,18 +132,21 @@ class TodoRows {
       placed[sectionOf(e)]!.add(row);
     }
     // What was added here, in the order it was shown: still listed, or
-    // marked (a removal shows in place).
+    // marked (a removal shows in place), or with its box open.
     final addedRows = [
       for (final r in sections[TodoSection.added]!)
-        if (found.containsKey(r) || r.mark != null) r,
+        if (found.containsKey(r) || _stays(r)) r,
     ];
     placed[TodoSection.added]!.addAll(addedRows);
-    // Marked rows where they were, found or gone.
+    // Marked rows where they were, found or gone; and gone ones whose
+    // box is open.
     for (final s in TodoSection.values) {
       if (s == TodoSection.added) continue;
       final was = sections[s]!;
       for (final (at, r) in was.indexed) {
-        if (r.mark == null) continue;
+        if (r.mark == null && (r.notes == null || found.containsKey(r))) {
+          continue;
+        }
         final into = placed[s]!;
         into.insert(at.clamp(0, into.length), r);
       }
@@ -133,7 +156,15 @@ class TodoRows {
         ..clear()
         ..addAll(placed[s]!);
     }
+    final listed = Set<TodoEntry>.identity()..addAll(now.entries);
+    for (final r in all) {
+      r.gone = !listed.contains(r.entry);
+    }
   }
+
+  /// Whether [r] stays though the listing doesn't hold it: marked here,
+  /// or its notes' box open.
+  static bool _stays(TodoRow r) => r.mark != null || r.notes != null;
 
   /// Which item each of [rows] is now: first the same line at the same
   /// index, then the same line, then the same note, then the same text,

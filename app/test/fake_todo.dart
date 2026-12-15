@@ -135,6 +135,7 @@ mixin FakeTodo {
     if (e == null) {
       return ChangeTodoResponse(list: todoList(), changed: true);
     }
+    if (r.op == 'body') return _body(e, r);
     final id = _remember();
     final why = _apply(e, r.op, r.value);
     if (why.isNotEmpty) {
@@ -145,6 +146,40 @@ mixin FakeTodo {
     _wrote();
     return ChangeTodoResponse(list: todoList(), undo: id);
   }
+
+  /// ChangeTodo's body op on [e], roughly as the daemon does it: refused
+  /// when done, outside todo/, or when its note changed since the
+  /// version named; else its notes, its note made when missing. Not kept
+  /// for Undo.
+  ChangeTodoResponse _body(TodoEntry e, ChangeTodoRequest r) {
+    ChangeTodoResponse refuse(String why) =>
+        ChangeTodoResponse(list: todoList(), refused: why);
+    if (e.done) return refuse("It's done already.");
+    if (e.note.isNotEmpty && !e.note.startsWith('todo/')) {
+      return refuse('These notes are outside todo/. Open them in Files.');
+    }
+    if (r.bodyVersion != e.bodyVersion) {
+      return refuse('These notes changed since you opened them.');
+    }
+    if (e.note.isEmpty) {
+      if (r.value.isEmpty) return ChangeTodoResponse(list: todoList());
+      e.note = 'todo/$todoDay-item-${e.index}.md';
+    }
+    setTodoBody(e, r.value);
+    return ChangeTodoResponse(list: todoList());
+  }
+
+  /// Writes [body] as [e]'s notes, as the agent or a save does: a new
+  /// version, its summary its first line; `todo_changed` sent.
+  void setTodoBody(TodoEntry e, String body) {
+    e
+      ..body = body
+      ..summary = body.split('\n').first
+      ..bodyVersion = 'sha256:${e.note}-${++_bodies}';
+    _wrote();
+  }
+
+  int _bodies = 0;
 
   /// [op] with [value] on [e]; a refusal in words, or ''.
   String _apply(TodoEntry e, String op, String value) {

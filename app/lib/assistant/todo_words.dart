@@ -12,6 +12,10 @@ import 'package:nushi/text/clock.dart';
 /// again.
 const todoChangedWords = 'The list changed. Here it is again.';
 
+/// Why an item's notes or its chat can't be used here while it is gone
+/// from the list (its box still open).
+const todoGoneWords = 'This item is gone from the list. Copy your notes first.';
+
 /// Why notes outside the home's todo/ folder aren't edited here.
 const notesOutsideWords = 'These notes are outside todo/. Open them in Files.';
 

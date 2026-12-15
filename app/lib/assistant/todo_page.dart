@@ -143,6 +143,11 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
   });
 
   @override
+  void focusRows() {
+    if (mounted) _listFocus.requestFocus();
+  }
+
+  @override
   void stopEdit() {
     if (!mounted) return;
     setState(() => _editing = null);
@@ -179,6 +184,14 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
     _select(r, down: true);
   }
 
+  /// Whether the keys go to a text field in a row's detail (its notes'
+  /// box), not to the rows.
+  bool get _typing =>
+      !_listFocus.hasPrimaryFocus &&
+      FocusManager.instance.primaryFocus?.context
+              ?.findAncestorStateOfType<EditableTextState>() !=
+          null;
+
   /// Tab from the box into the rows selects the first.
   void _focused(bool on) {
     // The rows' own controls (⋯) taking the focus select nothing.
@@ -188,7 +201,9 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent || _editing != null) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent ||
+        _editing != null ||
+        _typing) {
       return KeyEventResult.ignored;
     }
     final shown = _shown;
