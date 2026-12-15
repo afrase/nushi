@@ -16,7 +16,7 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 
 // The assistant's Memory page in its place (beta 2): its tab after
-// Schedules, the dreams asked for as Today or Memory opens, and the page
+// Schedules, the dreams asked for as any of its pages opens, and the page
 // from a daemon at 170 saying why it is empty.
 
 const _memory = AssistantPlace(AssistantPage.memory);
@@ -96,21 +96,19 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Schedules asks no dreams; Memory and Today do, once', (
-    tester,
-  ) async {
+  testWidgets('every page asks the dreams once, Schedules too: the Memory '
+      "tab's dot shows from any", (tester) async {
     final fake = _fake();
     final d = await _open(
       tester,
       at: const AssistantPlace(AssistantPage.schedules),
       fake: fake,
     );
-    expect(_listed(fake), 0);
-    expect(d.dreams.value, isNull);
+    expect(_listed(fake), 1);
+    expect(d.dreams.value, isNotNull);
     d.go(_memory);
     await tester.pumpAndSettle();
     expect(_listed(fake), 1);
-    expect(d.dreams.value, isNotNull);
     d.go(const AssistantPlace(AssistantPage.today));
     await tester.pumpAndSettle();
     expect(_listed(fake), 1);

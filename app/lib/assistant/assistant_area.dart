@@ -15,8 +15,9 @@ import 'package:nushi/theme/theme.dart';
 /// details panel would be; To do, Schedules and Memory are pages in
 /// the transcript's place (To do on the Mac only, from a daemon with
 /// it). On each the chat's side panes open right of it
-/// (ADR 0123), and its terminal under it, as in any chat. Today and
-/// Memory show the dream runs, so either asks for them as it opens.
+/// (ADR 0123), and its terminal under it, as in any chat. Its header's
+/// Memory tab shows a dot for a dream run that wants a look, so every
+/// page asks for the dream runs as it opens.
 class AssistantArea extends StatefulWidget {
   const new({
     required this.chat,
@@ -49,12 +50,10 @@ class _AssistantAreaState extends State<AssistantArea> {
   @override
   void didUpdateWidget(AssistantArea old) {
     super.didUpdateWidget(old);
-    if (old.page != widget.page) _askDreams();
+    if (old.daemon != widget.daemon) _askDreams();
   }
 
-  void _askDreams() {
-    if (widget.page != AssistantPage.schedules) widget.daemon.askDreams();
-  }
+  void _askDreams() => widget.daemon.askDreams();
 
   @override
   Widget build(BuildContext context) {

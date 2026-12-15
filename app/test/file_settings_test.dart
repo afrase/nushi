@@ -30,9 +30,9 @@ final _notInTheFile = <Pref<Object?>>[
   sidebarChats, sidebarHidden, pinnedCollapsed, projectSorts,
   sidebarSections, recentModels, chatOpened, pinnedFiles, pullSeenComments,
   checksSeen, pickedPulls, paneWidths, usageRange, mcpFolded, settingsMoved,
-  dismissedUpdate, remoteResetToasted, whereYouWere, chatLooks, chatFolds,
-  pullTabs, pullFiles, pullFolds, githubView, jiraView, scrollsKept,
-  planCollapsed,
+  dismissedUpdate, dreamSeen, remoteResetToasted, whereYouWere, chatLooks,
+  chatFolds, pullTabs, pullFiles, pullFolds, githubView, jiraView,
+  scrollsKept, planCollapsed,
   // Options set from a menu or a pane, not a Settings row (a later step).
   changesFlat, diffUnified, filesIgnored, filesTree, previewTabs,
   indentGuides, scrollPastEnd, filesBlame, tabSize, filesTreeSide,

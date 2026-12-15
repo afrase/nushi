@@ -597,6 +597,12 @@ final Pref<bool> settingsMoved = _plain('settingsMoved', false);
 /// only for a newer one.
 final Pref<String?> dismissedUpdate = _plain('dismissedUpdate', null);
 
+/// The dream runs that wanted a look and were seen on the Memory page
+/// (`dream_seen.dart`), by their keys, the newest last and only the last
+/// few: the Memory tab's dot shows for another one, never again for
+/// these, even when an older one is the newest flag again.
+final Pref<List<String>> dreamSeen = _list('dreamSeen');
+
 /// The remote access reset last said in a toast, by its time (Unix ms;
 /// 0 none): another reset is said again, this one never.
 final Pref<int> remoteResetToasted = _plain('remoteResetToasted', 0);
@@ -815,6 +821,7 @@ List<Pref<Object?>> get allPrefs => [
   mcpFolded,
   settingsMoved,
   dismissedUpdate,
+  dreamSeen,
   remoteResetToasted,
   shortcutKeys,
   whereYouWere,

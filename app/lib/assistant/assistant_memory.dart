@@ -1,4 +1,5 @@
 import 'package:nushi/assistant/dream_card.dart';
+import 'package:nushi/assistant/dream_seen.dart';
 import 'package:nushi/assistant/memory_file_list.dart';
 import 'package:nushi/assistant/memory_files.dart';
 import 'package:nushi/chats/chat.dart';
@@ -13,7 +14,9 @@ import 'package:nushi/theme/theme.dart';
 /// file, read only as Markdown. Narrower than [AssistantMemory.listFrom]
 /// the list is a menu over the card. [chat] is the assistant's, whose
 /// files it reads as the Files pane does. Its place asks for
-/// [Daemon.dreams] as it opens (`assistant_area.dart`).
+/// [Daemon.dreams] as it opens (`assistant_area.dart`); while it shows,
+/// the dream runs that want a look are seen, and the Memory tab's dot
+/// goes ([SeesDreams]).
 class AssistantMemory extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -35,6 +38,7 @@ class AssistantMemory extends StatefulWidget {
 
 class _AssistantMemoryState extends State<AssistantMemory> {
   late MemoryFiles _files;
+  late SeesDreams _seen;
   String _picked = memoryFile;
 
   /// The watch of the file shown when it isn't `MEMORY.md`, which
@@ -57,11 +61,13 @@ class _AssistantMemoryState extends State<AssistantMemory> {
   }
 
   void _start() {
+    _seen = SeesDreams(widget.daemon);
     _files = MemoryFiles(widget.daemon, widget.chat)..addListener(_sync);
     _sync();
   }
 
   void _stop() {
+    _seen.dispose();
     _files
       ..removeListener(_sync)
       ..dispose();

@@ -3,8 +3,9 @@ import 'package:nushi/assistant/dreams.dart';
 import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/text/clock.dart';
 
-// What the Memory page's dream card says of a dream run (spec 7.6, 10.5;
-// lean call 3), in one place.
+// What the Memory page's dream card and its tab's dot say of a dream run
+// (spec 7.6, 10.5; lean call 3), in one place, so the two never word one
+// run two ways.
 
 /// The days' short names, Monday first, as `DateTime.weekday` counts.
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

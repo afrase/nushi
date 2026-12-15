@@ -64,12 +64,11 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('with the sidebar hidden there is room for the tabs', (
-    tester,
-  ) async {
+  testWidgets('with the sidebar hidden the tabs stay a menu: past the '
+      "traffic lights, Memory's tab would run under the pill", (tester) async {
     final d = await _open(tester, sidebar: false);
-    expect(find.byType(PlainTabs<AssistantPage>), findsOne);
-    expect(find.text('Find'), findsOne);
+    expect(find.byType(PlainTabs<AssistantPage>), findsNothing);
+    expect(find.text('Find'), findsNothing);
     // The column still waits for 864 (380 and 484 beside it).
     expect(find.byType(TodayColumn), findsNothing);
     await closeView(tester, d);

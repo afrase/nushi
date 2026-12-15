@@ -139,9 +139,9 @@ extension DaemonAssistant on Daemon {
     return await _tookAnd(r.assistant);
   }
 
-  /// Says a page that shows the dreams opened (Memory, Today): they're
-  /// listed now if they aren't yet, and again on each schedules_changed
-  /// until the assistant goes off.
+  /// Says the assistant's place opened (its Memory page and its tab's
+  /// dot show the dreams): they're listed now if they aren't yet, and
+  /// again on each schedules_changed until the assistant goes off.
   void askDreams() {
     dreamsAsked = true;
     if (dreams.value == null) fetchDreams().ignore();
