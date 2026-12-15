@@ -1,5 +1,6 @@
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/dream_lines.dart';
+import 'package:nushi/assistant/dream_report.dart';
 import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/dreams.dart';
 import 'package:nushi/assistant/schedule_words.dart';
@@ -74,10 +75,11 @@ List<DreamWarning> dreamRowWarnings(Daemon daemon, ScheduleRow? row) {
 }
 
 /// The Memory page's last dream card (spec 2.9, 2.10, 7.6, 7.7, 10.5):
-/// the newest dream run's time and counts, the day files it took, each
-/// line it added or removed under its file's name, its warnings, **Undo
-/// last dream** and **Dream now**, its report under a fold, then the
-/// earlier dreams. Undone, it says so in a chip and strikes its lines.
+/// the newest dream run's time ("Tidied today at 09:13") and counts, the
+/// day files it took, **Undo last dream** and **Dream now**, each line it
+/// added or removed under its file's name, its warnings, its report as
+/// Markdown, folded to a few lines ([DreamReport]), then the earlier
+/// dreams. Undone, it says so in a chip and strikes its lines.
 /// Skeletons while the dreams are listed, and in its lines' place while
 /// the dream runs; why, with Try again, when they couldn't be listed.
 class DreamCard extends StatelessWidget {
@@ -252,8 +254,9 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// "Last dream", the Undone chip once it is undone, and at the right its
-/// date and time.
+/// "Last dream", the Undone chip once it is undone, and at the right
+/// when it ran, as it was: "Tidied today at 09:13" for a run that caught
+/// up in the morning, never "last night" ([tidiedWords]).
 class _Head extends StatelessWidget {
   const new({required this.last});
 
@@ -264,7 +267,8 @@ class _Head extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final last = this.last;
-    final when = last == null ? '' : dreamWhen(last);
+    final at = last == null ? null : dreamAt(last);
+    final when = at == null ? '' : tidiedWords(at);
     // As high as the Undone chip, which comes and goes.
     return SizedBox(
       height: 24,

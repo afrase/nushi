@@ -1,14 +1,12 @@
 import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/dreams.dart';
 import 'package:nushi/controls/skeleton.dart';
-import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
 
 // The parts of the Memory page's last dream card (`dream_card.dart`)
-// that show what a run did: its lines, its report, the dreams before it,
-// and their shapes while they come.
+// that show what a run did: its lines, the dreams before it, and their
+// shapes while they come. Its report is in `dream_report.dart`.
 
 /// The most lines of one file the card shows; the rest are counted.
 const _fileLines = 10;
@@ -92,60 +90,6 @@ class DreamLines extends StatelessWidget {
       f.more;
 
   static String counted(int n) => n == 1 ? '1 line' : '$n lines';
-}
-
-/// The run's report, folded under its name; the fold's words stay as it
-/// opens, only its chevron turns.
-class DreamReport extends StatefulWidget {
-  const new(this.report, {super.key});
-
-  final String report;
-
-  @override
-  State<DreamReport> createState() => _DreamReportState();
-}
-
-class _DreamReportState extends State<DreamReport> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Tap(
-            onTap: () => setState(() => _open = !_open),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedRotation(
-                  turns: _open ? 0.25 : 0,
-                  duration: Motion.quick,
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 16,
-                    color: t.textMuted,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text("The dream's report", style: theme.ui(t.textSecondary)),
-              ],
-            ),
-          ),
-          if (_open)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 0, 0),
-              child: Text(widget.report, style: theme.ui(t.textSecondary)),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The dreams before the last: each its date, time and count line.

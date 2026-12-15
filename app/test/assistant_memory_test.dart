@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/dream_card.dart';
+import 'package:nushi/assistant/dream_report.dart';
 import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/memory_file_list.dart';
 import 'package:nushi/controls/skeleton.dart';
@@ -12,6 +13,7 @@ import 'package:nushi/files/files_pane.dart' show FilesPane;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/markdown/markdown.dart' show AgentMarkdown;
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
@@ -51,6 +53,12 @@ Future<Daemon> _open(
 
 Finder _inCard(Finder f) =>
     find.descendant(of: find.byType(DreamCard), matching: f);
+
+/// Every word on the dream card, as its texts draw them.
+String _cardWords(WidgetTester tester) => [
+  for (final w in tester.widgetList(_inCard(find.byType(RichText))))
+    (w as RichText).text.toPlainText(),
+].join('\n');
 
 List<RestoreAssistantFileRequest> _restores(FakeDaemon f) =>
     f.beta2Calls.whereType<RestoreAssistantFileRequest>().toList();
@@ -168,7 +176,7 @@ void main() {
       tester,
     ) async {
       final d = await _open(tester);
-      expect(_inCard(find.text('Thu 29 Oct 03:04')), findsOne);
+      expect(_inCard(find.text('Tidied today at 03:04')), findsOne);
       expect(_inCard(find.text('2 added, 1 removed')), findsOne);
       expect(
         _inCard(find.text('From chat, Tue 27 Oct to Wed 28 Oct')),
@@ -193,16 +201,59 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
-    testWidgets('the report under its fold', (tester) async {
+    testWidgets('the report as Markdown, folded to a few lines; Show all '
+        'opens the rest and moves no control', (tester) async {
       final d = await _open(tester);
-      expect(_inCard(find.textContaining('Merged the two')), findsNothing);
-      final fold = tester.getRect(find.text("The dream's report"));
-      await tester.tap(find.text("The dream's report"));
+      final report = _inCard(find.byType(DreamReport));
+      // Drawn as Markdown: no ** or backticks in any text on the card.
+      expect(_cardWords(tester), isNot(contains('**')));
+      expect(_cardWords(tester), isNot(contains('`')));
+      expect(_cardWords(tester), contains('Tidied memory.'));
+      expect(_cardWords(tester), contains('memory/people.md'));
+      expect(
+        find.descendant(of: report, matching: find.byType(AgentMarkdown)),
+        findsOne,
+      );
+      final folded = tester.getSize(report).height;
+      expect(folded, lessThan(DreamReport.folded + 60));
+      final fold = tester.getRect(_inCard(find.text(showAllWords)));
+      final undo = tester.getRect(_inCard(buttonLabeled('Undo last dream')));
+      final dreamNow = tester.getRect(_inCard(buttonLabeled('Dream now')));
+      await tester.tap(_inCard(find.text(showAllWords)));
       await tester.pumpAndSettle();
-      expect(_inCard(find.textContaining('Merged the two')), findsOne);
-      expect(tester.getRect(find.text("The dream's report")), fold);
+      expect(tester.getSize(report).height, greaterThan(folded));
+      // Its words and place stay; the buttons above it don't move.
+      expect(tester.getRect(_inCard(find.text(showAllWords))), fold);
+      expect(tester.getRect(_inCard(buttonLabeled('Undo last dream'))), undo);
+      expect(tester.getRect(_inCard(buttonLabeled('Dream now'))), dreamNow);
+      await tester.tap(_inCard(find.text(showAllWords)));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(report).height, folded);
       await closeView(tester, d);
     }, variant: onMac);
+
+    testWidgets('a short report has no fold', (tester) async {
+      final d = await _open(tester, fake: _fake(runs: [quietRun()]));
+      expect(_inCard(find.text(showAllWords)), findsNothing);
+      expect(_cardWords(tester), contains('Nothing to change.'));
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    test('its time as it was: today, yesterday, or its date', () {
+      final now = DateTime(2026, 12, 15, 10);
+      expect(
+        tidiedWords(DateTime(2026, 12, 15, 9, 13), now),
+        'Tidied today at 09:13',
+      );
+      expect(
+        tidiedWords(DateTime(2026, 12, 14, 3), now),
+        'Tidied yesterday at 03:00',
+      );
+      expect(
+        tidiedWords(DateTime(2026, 12, 12, 3), now),
+        'Tidied on Sat 12 Dec at 03:00',
+      );
+    });
 
     for (final (removed, warns) in [(11, false), (12, true)]) {
       testWidgets('removed $removed of 44: warned $warns', (tester) async {
@@ -211,9 +262,7 @@ void main() {
           fake: _fake(runs: [lastNightRun(removed: removed)]),
         );
         expect(
-          _inCard(
-            find.text("Last night's dream removed $removed of 44 lines."),
-          ),
+          _inCard(find.text('The dream removed $removed of 44 lines.')),
           warns ? findsOne : findsNothing,
         );
         await closeView(tester, d);
@@ -519,7 +568,7 @@ void main() {
             size: Size(width, 900),
             brightness: b,
           );
-          await tester.tap(find.text("The dream's report"));
+          await tester.tap(find.text(showAllWords));
           await tester.pumpAndSettle();
           await render(
             tester,

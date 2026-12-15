@@ -20,6 +20,27 @@ String dreamDate(DateTime at, [DateTime? now]) {
 /// When [d] ran: its start, or its end for a record without one.
 DateTime? dreamAt(DreamRow d) => d.started ?? d.ended;
 
+/// When a dream ran, as the card's head says it: "Tidied today at
+/// 09:13", "Tidied yesterday at 03:00", "Tidied on Sat 12 Dec at 03:00".
+/// A run that caught up in the morning says so: never "last night".
+String tidiedWords(DateTime at, [DateTime? now]) {
+  final n = now ?? clock();
+  final days =
+      (DateTime(
+                n.year,
+                n.month,
+                n.day,
+              ).difference(DateTime(at.year, at.month, at.day)).inHours /
+              24)
+          .round();
+  final day = switch (days) {
+    0 => 'today',
+    1 => 'yesterday',
+    _ => 'on ${dreamDate(at, n)}',
+  };
+  return 'Tidied $day at ${clockWords(at)}';
+}
+
 /// [d]'s date and time: "Mon 14 Dec 03:04"; '' unknown.
 String dreamWhen(DreamRow d) => switch (dreamAt(d)) {
   final at? => '${dreamDate(at)} ${clockWords(at)}',
@@ -61,7 +82,7 @@ bool largeRemoval(DreamRow d) =>
 
 /// The large removal's line.
 String largeRemovalWords(DreamRow d) =>
-    "Last night's dream removed ${d.removed} of ${d.trackedBefore} lines.";
+    'The dream removed ${d.removed} of ${d.trackedBefore} lines.';
 
 /// The line for a dream that changed `chat/` beyond Nushi's own appends,
 /// with Restore beside it.

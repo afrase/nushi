@@ -96,6 +96,18 @@ extension U2Fakes on FakeDaemon {
   }
 }
 
+/// Last night's run's report, as the dream writes one: Markdown with a
+/// bold lead, a list and inline code, taller than the card's fold.
+const lastNightReport =
+    '**Tidied memory.** Merged the two on-call lines and added the seed '
+    'order date.\n'
+    '\n'
+    '- Moved the hiring note to `memory/people.md`.\n'
+    '- Kept the seed order in `MEMORY.md` until **Friday**.\n'
+    '- Left the journal as it was: nothing in it is older than a week.\n'
+    '\n'
+    'Nothing the chat still needs was removed.';
+
 /// Last night's run: two lines added and one removed in `MEMORY.md`, from
 /// two days of chat, at 03:04 today; [undone], [restored], [chatChanged]
 /// and [newRules] as given, [removed] and [trackedBefore] for a large
@@ -113,9 +125,7 @@ Dream lastNightRun({
   before: 'c2',
   started: _ms(const Duration(hours: 8, minutes: 56)),
   ended: _ms(const Duration(hours: 8, minutes: 52)),
-  report:
-      'Merged the two on-call lines and added the seed order date. '
-      'Moved the hiring note to memory/people.md.',
+  report: lastNightReport,
   days: ['2026-10-27', '2026-10-28'],
   files: [
     DreamFile(
