@@ -138,16 +138,19 @@ void main() {
     });
   }
 
-  spellTest('a fenced block is in the code font, its fences muted', (
-    tester,
-  ) async {
+  spellTest('a fenced block is in the code font, its fences muted, its '
+      'language a label (a code box, ADR 0169)', (tester) async {
     await spellBox(tester, FakeSpeller({}), text: 'a\n```sh\nls -la\n```');
     expect(_inFont(tester, NushiTheme.codeFont), [
-      '```sh\n',
+      '```',
+      'sh',
+      '\n',
       'ls -la\n',
       '```',
     ]);
-    expect(_styleOf(tester, '```sh\n')!.color, Tokens.dark.textMuted);
+    expect(_styleOf(tester, '```')!.color, Tokens.dark.textMuted);
+    expect(_styleOf(tester, 'sh')!.color, Tokens.dark.textSecondary);
+    expect(_styleOf(tester, 'sh')!.fontWeight, FontWeight.w600);
     expect(_styleOf(tester, 'ls -la\n')!.backgroundColor, isNull);
   });
 

@@ -7,6 +7,7 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart' show askSoonAfter;
 import 'package:nushi/chats/rewind_picker.dart';
 import 'package:nushi/composer/attached_files.dart';
+import 'package:nushi/composer/code_box_panels.dart';
 import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/completions.dart';
 import 'package:nushi/composer/composer_parts.dart';
@@ -129,6 +130,7 @@ class _ComposerState extends State<Composer> {
   @override
   void initState() {
     super.initState();
+    _text.drawsBoxes = !kIsWeb; // the phone's box only sends prompts
     _draft.addListener(_draftChanged);
     _replyCount = _draft.replies.value.length;
     _completions.addListener(_rebuild);
@@ -532,38 +534,43 @@ class _ComposerState extends State<Composer> {
                 focus: _focus,
                 chat: chat,
                 locked: chat.rewinding,
-                builder: (context, focus, menu) => TextField(
-                  controller: _text,
-                  focusNode: focus,
-                  readOnly: _locked,
-                  inputFormatters: [FenceKeeper(isCommand: _text.isCommand)],
-                  onTap: menu.tapped,
-                  contextMenuBuilder: menu.toolbar,
-                  autofocus: !touch, // no keyboard popping up
-                  minLines: 1,
-                  // A phone's keyboard leaves the transcript little room:
-                  // past six lines the field scrolls.
-                  maxLines: touch ? 6 : 10,
-                  style: theme.ui(t.text, size: 14),
-                  textAlignVertical: TextAlignVertical.center,
-                  decoration: InputDecoration(
-                    hintText: _locked
-                        ? rewindHint(chat)
-                        : !chat.busy
-                        ? _idleHint(touch: touch)
-                        : touch
-                        ? 'Queue it, or stop and send'
-                        : '$sendKeyLabel queues it, '
-                              '$sendNowKeyLabel stops '
-                              '${chat.agentName} and sends',
-                    hintStyle: theme.ui(t.hintOn(t.raised), size: 14),
-                    // The box is one row: a hint never makes it two, even
-                    // hidden under what's typed (a long one ends in "…").
-                    hintMaxLines: 1,
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: roomy ? 2 : 6,
+                builder: (context, focus, menu) => CodePanels(
+                  text: _text,
+                  focus: focus,
+                  bleed: roomy ? 4 : 0, // into the card's padding
+                  child: TextField(
+                    controller: _text,
+                    focusNode: focus,
+                    readOnly: _locked,
+                    inputFormatters: [FenceKeeper(isCommand: _text.isCommand)],
+                    onTap: menu.tapped,
+                    contextMenuBuilder: menu.toolbar,
+                    autofocus: !touch, // no keyboard popping up
+                    minLines: 1,
+                    // A phone's keyboard leaves the transcript little room:
+                    // past six lines the field scrolls.
+                    maxLines: touch ? 6 : 10,
+                    style: theme.ui(t.text, size: 14),
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      hintText: _locked
+                          ? rewindHint(chat)
+                          : !chat.busy
+                          ? _idleHint(touch: touch)
+                          : touch
+                          ? 'Queue it, or stop and send'
+                          : '$sendKeyLabel queues it, '
+                                '$sendNowKeyLabel stops '
+                                '${chat.agentName} and sends',
+                      hintStyle: theme.ui(t.hintOn(t.raised), size: 14),
+                      // The box is one row: a hint never makes it two, even
+                      // hidden under what's typed (a long one ends in "…").
+                      hintMaxLines: 1,
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: roomy ? 2 : 6,
+                      ),
                     ),
                   ),
                 ),
