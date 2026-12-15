@@ -28,6 +28,7 @@ import 'package:nushi/transcript/missed_run.dart';
 import 'package:nushi/transcript/offers.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/questions/question_card.dart';
+import 'package:nushi/transcript/retried_mark.dart';
 import 'package:nushi/transcript/scheduled_label.dart';
 import 'package:nushi/transcript/stop_label.dart';
 import 'package:nushi/transcript/thinking.dart';
@@ -159,6 +160,10 @@ class ItemView extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: NotePill(item.text, icon: Icons.schedule, tip: item.text),
         );
+      // The agent sent its model request again: a small grey chip, not
+      // its words.
+      case ItemKind.ITEM_KIND_NOTICE when item.status == 'retried':
+        return RetriedMark(item.text);
       // A schedule's run that was missed, offered (ADR 0168): its chip
       // and Run now.
       case ItemKind.ITEM_KIND_NOTICE when item.status == 'missed_run':

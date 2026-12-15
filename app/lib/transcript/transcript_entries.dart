@@ -144,6 +144,14 @@ double entryGap(
 }) {
   // A schedule's label heads what its turn said, close above it.
   if (i > 0 && isScheduled(entries[i - 1])) return 8;
+  // A retried mark sits halfway between what was cut and what streamed
+  // again: below it the room a message's actions keep above it.
+  if (!phone &&
+      i > 1 &&
+      _isRetried(entries[i - 1]) &&
+      _hasActions(entries[i - 2])) {
+    return messageActionsHeight;
+  }
   final gap = _opens(entries[i])
       ? (i == 0 && !header
             ? 8.0
@@ -159,6 +167,9 @@ double entryGap(
   final after = !phone && i > 0 && _hasActions(entries[i - 1]);
   return after ? max(0, gap - messageActionsHeight) : gap;
 }
+
+bool _isRetried(Object e) =>
+    e is Item && e.kind == ItemKind.ITEM_KIND_NOTICE && e.status == 'retried';
 
 bool _hasActions(Object e) =>
     e is Item &&
