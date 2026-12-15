@@ -37,7 +37,7 @@ Nushi keeps every version of the home in a git store in its data folder, outside
 While the assistant is on, **Assistant** sits at the top of the sidebar, under **New chat**. Click it, or choose **View › Assistant**, to open its place. It opens on **Today**: the assistant's one chat, with today's date and its cards in a column on the right. A dot on the row means it's working, waiting on you, or has a reply you haven't read.
 
 - **Today**, **To do**, **Schedules** and **Memory** at the top switch pages. In a narrow window they become a menu (**Today ▾**), and the column on the right hides.
-- The column's first card, **To do today**, shows one of today's three picks with its first step, and the other two under it. Click one to bring it forward; **See all** opens the To do page. Drag the column's left edge to make it wider or narrower; a double click puts it back.
+- The column's first card, **To do**, shows the first five items of your list. Click one to open it on the To do page; **See all** opens the whole list. Drag the column's left edge to make it wider or narrower; a double click puts it back.
 - **Find** (⌘F) searches the whole chat. From Schedules it goes back to Today first.
 - **⋯** has **Open home in Files**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
 - Files, a side chat and the browser open on the right, as in any chat, and stay there when you switch pages.
@@ -64,25 +64,37 @@ The assistant's chat is never forked, renamed, pinned, archived, rewound or dele
 
 ## To do
 
-The assistant keeps your list in `TODO.md` in its home, plain Markdown you can also edit by hand. The **To do** page shows it, and the number beside **Assistant** in the sidebar is how many of today's three are still open.
+The assistant keeps your list in `TODO.md` in its home, plain Markdown you can also edit by hand. The **To do** page shows it. It's just a list: you decide what to do and when, and nothing picks, ranks or nudges.
 
 1. Open the **Assistant** place and click **To do**.
 2. Type in **Add to your list** and press Enter.
 3. Tick an item when it's done. It stays where it was, struck, with **Undo**, until you leave the page.
 
-- **Today** holds the day's three picks, each with its first step. Nushi picks them each morning when nobody has (the dream may pick them the night before); after that they change only when you, or the assistant when you ask, change them. Use **Today** or **Not today** in a row's **⋯**, or **Pick three**.
-- **Next** lists the rest, overdue first. **Waiting**, **Later and Someday** and **Done** are folded; click one to open it.
-- Click a row for its details, its text to edit it. **⋯** has **Later**, **Due date…**, **Waiting on…**, **Open notes** and **Remove**. The keyboard works too: arrows, Space ticks, E edits, L for Later, T for Today, Delete removes.
-- Once a day a card may ask about an old item: **Keep**, **Someday**, **Remove** or **Not now**.
+- Items with a due date come first, soonest first, late ones marked ("2 days late"); the rest follow, oldest first. **Waiting**, **Someday** and **Done** are folded; click one to open it.
+- Each item is a short title and its notes. A row shows the title and the first line of the notes.
 - The day starts at 04:00, so late at night it's still the day before.
-- The assistant adds what you said you'd do and says so in one line; it asks when it's unsure. Your project chats can add an item too, when you ask them or when their work waits on you: the row says **From a chat**, and a click opens that chat.
+- The assistant adds what you said you'd do, with the why in its notes, and says so in one line. Your project chats can add an item too, when you ask them or when their work waits on you: the row says **From a chat**, and a click on that opens the chat.
 - If the list changed while you looked (you edited the file, or the assistant did), Nushi says "The list changed. Here it is again." and changes nothing.
 
-**Open** gives an item its own chat, a focus chat, beside the assistant's chat:
+Click a row to open it in place; click it again, or press Esc, to close it. The opened item shows:
 
-1. Click **Open** on an item (on the page, or on **To do today** in Today's column). Its chat opens on the right with the item's notes as its context, and waits for you.
+- its due date, as a button that changes it, and where it came from;
+- **From the chat**: the words of a chat that added it, read only;
+- **Notes**: what it is and why, in Markdown. A path to a file in the assistant's home, like `notes/orders-2026.md`, is a link that opens the file in Files.
+
+To change the notes:
+
+1. Click **Edit** beside **Notes**.
+2. Write in the box and click **Save**. Cancel, or Esc, drops your change.
+3. If the notes changed meanwhile (the assistant wrote to them), Nushi shows them under the box: **Save** again replaces them, **Cancel** keeps theirs.
+
+The row's **⋯** has **Edit title**, **Due date…**, **Waiting on…**, **Someday** (or **Back to the list**), **Chat about this** and **Remove**. The keyboard works too: arrows move, Enter opens, Space ticks, E edits the title, Delete removes.
+
+**Chat about this** gives an item its own chat, a focus chat, beside the assistant's chat:
+
+1. On the To do page, click **Chat about this** on an opened item, or in its **⋯**. Its chat opens on the right with the item's notes as its context, and waits for you.
 2. Say what you want done. When it finishes, ticks the item or needs someone, a notice in the assistant's main chat says so, with the result and **Open**, and the assistant knows it at your next message.
-3. Click **Open** on the item any time to see its chat again.
+3. Click **Chat about this** again any time to see its chat.
 
 To have the assistant start on an item without opening it, ask in the main chat. An item that belongs to a project is coding work: its **⋯** has **New chat in** that project, with the item in the box for you to send. One focus chat or side chat shows at a time; opening another asks first. The phone has no To do page and no focus chats: ask in the chat.
 
