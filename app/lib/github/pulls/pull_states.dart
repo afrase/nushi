@@ -20,13 +20,14 @@ extension GitHubLinkRef on GitHubLink {
   GitHubRef get asRef => GitHubRef(host: host, repo: repo, number: number);
 }
 
-/// An item's checks ([itemChecks]) as an icon, its color and its words;
-/// null with no checks. Cancelled ones with none failed are the stop
-/// sign in the secondary ink, not the red of a failure.
+/// An item's checks ([openChecks]) as an icon, its color and its words;
+/// null with no checks, or once merged or closed. Cancelled ones with none
+/// failed are the stop sign in the secondary ink, not the red of a
+/// failure.
 ({IconData icon, Color color, String words})? checksIcon(
   Tokens t,
   GitHubItem it,
-) => switch (itemChecks(it)) {
+) => switch (openChecks(it)) {
   'success' => (icon: Icons.check, color: t.done, words: 'Checks passed'),
   'failure' ||
   'error' => (icon: Icons.close, color: t.crashed, words: 'Checks failing'),
@@ -94,8 +95,9 @@ class PullStates extends ChangeNotifier {
       link == null ? null : _items.look(addressOf(link)).item;
 
   /// The worst checks of [chat]'s open pull requests (ADR 0117), as
-  /// [itemChecks] says them: failing, then cancelled, then running, then
-  /// passed; its primary's when none is open.
+  /// [openChecks] says them: failing, then cancelled, then running, then
+  /// passed; its primary's while that's open (a link without a node id);
+  /// null once all are merged or closed.
   String? checksOf(ChatState chat) {
     int rank(String? c) => switch (c) {
       'failure' || 'error' => 4,
@@ -107,12 +109,12 @@ class PullStates extends ChangeNotifier {
     String? worst;
     for (final l in chat.pulls) {
       final it = item(l);
-      if (l.id.isEmpty || it == null || it.state != 'open') continue;
-      if (rank(itemChecks(it)) > rank(worst)) worst = itemChecks(it);
+      if (l.id.isEmpty || it == null) continue;
+      if (rank(openChecks(it)) > rank(worst)) worst = openChecks(it);
     }
     return worst ??
         switch (item(chat.pull)) {
-          final it? => itemChecks(it),
+          final it? => openChecks(it),
           null => null,
         };
   }
@@ -276,7 +278,8 @@ class PullStates extends ChangeNotifier {
   }
 }
 
-/// A chat's pull request's checks as a dot, in the chat's row: amber with
+/// A chat's open pull requests' checks ([PullStates.checksOf]) as a dot,
+/// in the chat's row, none once all are merged or closed: amber with
 /// the working ring growing out of it while they run (the ring and the dot
 /// drawn from one centre), red while one fails, the secondary ink while
 /// one was cancelled and none failed (still, it waits on someone);

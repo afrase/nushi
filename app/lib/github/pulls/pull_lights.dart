@@ -81,6 +81,12 @@ String itemChecks(GitHubItem it) {
   return n.cancelled > 0 && n.failing == 0 ? 'cancelled' : it.checks;
 }
 
+/// An item's checks as a light shows them ([itemChecks]) while it's open;
+/// null once merged or closed (ADR 0117), whose head commit's rollup can
+/// still say running or failing (checks that never finished, or a run
+/// after the merge) with nothing left to wait on.
+String? openChecks(GitHubItem it) => it.state == 'open' ? itemChecks(it) : null;
+
 /// The words that count what holds checks back: "2 failing, 1
 /// cancelled", "1 cancelled", "2 failing"; empty for none.
 String failingWords({required int failing, required int cancelled}) => [

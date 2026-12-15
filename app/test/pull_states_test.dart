@@ -210,4 +210,59 @@ void main() {
     expect(told, 2);
     d.dispose();
   });
+
+  testWidgets('a merged or closed pull request has no checks light, though '
+      "its head's rollup still says running or failing", (tester) async {
+    viewport(tester, const Size(1200, 700));
+    GitHubLink link(int n) => GitHubLink(
+      host: 'github.com',
+      repo: 'garden/planner',
+      number: n,
+      id: 'PR_$n',
+      pull: true,
+    );
+    var state = 'open';
+    final fake =
+        FakeDaemon([
+            chat('a', 'claude', 'Sow beds')..pull = link(12),
+            chat('b', 'claude', 'Water rows', age: 5)..pull = link(13),
+          ])
+          ..answer = (input) => switch (input) {
+            GetGitHubItemsRequest() => GetGitHubItemsResponse(
+              items: [
+                item(12, 'Sow beds', repo: 'garden/planner', checks: 'pending')
+                  ..state = state,
+                item(
+                  13,
+                  'Water rows',
+                  repo: 'garden/planner',
+                  checks: 'failure',
+                )..state = state == 'open' ? 'open' : 'closed',
+              ],
+            ),
+            _ => null,
+          };
+    final d = await fake.connect(tester);
+    await tester.pumpWidget(NushiApp(daemon: d));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('#12: checks running'), findsOneWidget);
+    expect(find.byTooltip('#13: checks failing'), findsOneWidget);
+    // Merged (and closed) with checks on the head commit never finished.
+    state = 'merged';
+    await tester.pump(pullWidgetPoll);
+    await tester.pumpAndSettle();
+    final states = PullStates.of(d);
+    expect(states.item(link(12))?.state, 'merged');
+    expect(states.item(link(13))?.state, 'closed');
+    expect(states.checksOf(d.chats['a']!), isNull);
+    expect(states.checksOf(d.chats['b']!), isNull);
+    expect(find.byTooltip('#12: checks running'), findsNothing);
+    expect(find.byTooltip('#13: checks failing'), findsNothing);
+    // The other lights (the header's chip, a link's chip, the GitHub
+    // page's rows) read checksIcon: none for either.
+    final t = NushiTheme.of(tester.element(find.byType(PullDot).first)).t;
+    expect(checksIcon(t, states.item(link(12))!), isNull);
+    expect(checksIcon(t, states.item(link(13))!), isNull);
+    await closeView(tester, d);
+  }, variant: onMac);
 }
