@@ -15,8 +15,8 @@ import 'todo_fixture.dart' show todoFixtureDay;
 import 'todo_today_fixture.dart';
 
 // Today drawn whole, to look at (make renders): the column at its first
-// width, dragged wide and narrow, gone at 720, and the To do today card
-// in each of its states, dark and light.
+// width, dragged wide and narrow, gone at 720, and the To do card in
+// each of its states, dark and light.
 
 /// Draws Today as [scene] leaves it, at each of [widths] and theme, as
 /// `<name>_<width>_<theme>.png`.
@@ -49,21 +49,12 @@ void _renders(
   }
 }
 
-/// Every open item of the list off Today.
-FakeDaemon _unpicked() {
-  final f = todoFake();
-  for (final e in f.todoEntries.where((e) => e.group == 'today')) {
-    e
-      ..group = 'next'
-      ..today = '';
-  }
-  return f;
-}
-
-/// Today's three done today.
+/// Every open item done today.
 FakeDaemon _allDone() {
   final f = todoFake();
-  for (final e in f.todoEntries.where((e) => e.group == 'today')) {
+  for (final e in f.todoEntries.where(
+    (e) => !e.done && e.group != 'waiting' && e.group != 'later',
+  )) {
     e
       ..group = 'done'
       ..done = true
@@ -72,16 +63,12 @@ FakeDaemon _allDone() {
   return f;
 }
 
-/// The first pick and its step long.
+/// The first two items long.
 FakeDaemon _long() {
   final f = todoFake();
-  f.todoEntries.first
-    ..text =
-        'Send Rosa the sourdough order numbers and the rye and spelt '
-        'totals for November, with the invoice dates'
-    ..step =
-        'open the November order sheet and copy the three totals into '
-        'a new mail to Rosa';
+  f.todoEntries.first.text =
+      'Send Rosa the sourdough order numbers and the rye and spelt '
+      'totals for November, with the invoice dates';
   f.todoEntries[1].text =
       'Book the oven service for next week, after the Saturday market '
       'and before the bread delivery on Tuesday';
@@ -96,11 +83,11 @@ void main() {
   _renders('today_560', (tester, _) async {}, column: 560);
   _renders('today_320', (tester, _) async {}, column: 320);
 
-  // At the column's least, a long pick and its first step wrap.
+  // At the column's least, a long title is cut.
   _renders('card_long_320', (tester, _) async {}, column: 320, fake: _long);
 
-  // The lit pick ticked, the other two not; at 720 the column is tucked
-  // away, so the page shows without it.
+  // The first item ticked; at 720 the column is tucked away, so the page
+  // shows without it.
   _renders('card_ticked', (tester, _) async {
     final box = inTodayCard(find.byType(TodoTickBox));
     if (box.evaluate().isEmpty) return;
@@ -108,13 +95,7 @@ void main() {
     await tester.pumpAndSettle();
   }, widths: const [1700, 720]);
 
-  _renders('card_other_lit', (tester, _) async {
-    await tester.tap(inTodayCard(find.text('Draft the spring menu card')));
-    await tester.pumpAndSettle();
-  });
-
   _renders('card_all_done', (tester, _) async {}, fake: _allDone);
-  _renders('card_nothing_picked', (tester, _) async {}, fake: _unpicked);
   _renders(
     'card_empty',
     (tester, _) async {},

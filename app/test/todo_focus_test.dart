@@ -15,7 +15,6 @@ import 'harness.dart';
 import 'shown_source.dart' show menuItem, menuItemOn;
 import 'todo_fixture.dart';
 import 'todo_fixture_app.dart';
-import 'todo_today_fixture.dart';
 
 // Open gives a To do item its focus chat beside the assistant's chat
 // (OpenTodoFocus, API 173), nothing sent; a project item's menu also
@@ -237,19 +236,6 @@ void main() {
     status(ChatStatus());
     await tester.pump();
     expect(inTodoRow(_rosa, find.text('Working')), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('Open on Today’s card opens the lit pick’s focus chat', (
-    tester,
-  ) async {
-    final fake = todoFake();
-    final d = await openToday(tester, fake: fake);
-    await tester.tap(inTodayCard(buttonLabeled('Open')));
-    await tester.pumpAndSettle();
-    expect(fake.todoFocusAsks.single.line, '- [ ] $_rosa');
-    expect(find.byType(SideChat), findsOne);
-    expect(fake.calls.whereType<SendPromptRequest>(), isEmpty);
     await closeView(tester, d);
   }, variant: onMac);
 

@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:flutter/services.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/assistant/todo_capture.dart';
+import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_ops.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
@@ -74,7 +75,7 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
   void initState() {
     super.initState();
     watch.addListener(_listed);
-    if (watch.list case final l?) rows.take(l);
+    if (watch.list case final l?) _take(l);
   }
 
   @override
@@ -94,7 +95,30 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
       return;
     }
     setState(() {
-      if (l != null) rows.take(l);
+      if (l != null) _take(l);
+    });
+  }
+
+  /// Places [l]'s items, and selects the one Today's card asked to show,
+  /// its detail open, once it's among them.
+  void _take(TodoList l) {
+    rows.take(l);
+    final e = todoToShow.value;
+    if (e == null) return;
+    final r =
+        rows.all
+            .where((r) => r.entry.index == e.index && r.entry.line == e.line)
+            .firstOrNull ??
+        rows.all.where((r) => r.entry.text == e.text).firstOrNull;
+    if (r == null) return;
+    todoToShow.value = null;
+    final s = rows.sectionOfRow(r);
+    if (s != null && _folds(s)) todoFoldsOpen.add(s);
+    _selected = _detail = r.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _listFocus.requestFocus();
+      if (_keys[r.id] case final key?) revealRow(key, down: true);
     });
   }
 

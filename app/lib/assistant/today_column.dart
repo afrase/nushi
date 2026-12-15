@@ -24,7 +24,7 @@ const todayColumn = PaneSpec('today', initial: 380, min: 320, cap: 560);
 /// transcript keeps 484 beside it, so from 864 at its first width, and
 /// tucks away for the panes), at its own width ([todayColumn]): today's
 /// date, then its cards on the pane's fill, as the details' widgets, each
-/// folding by its title and dragged into its order: To do today (first,
+/// folding by its title and dragged into its order: To do (first,
 /// until dragged), Offers while they're off or unreadable, Coming up,
 /// Notes, and the agent's MCP servers, a card that has nothing to show
 /// left out. It keeps Notes' listing current while it shows. The dream
@@ -112,7 +112,7 @@ class _TodayColumnState extends State<TodayColumn> {
                 minuteClock,
               ]),
               builder: (context, _) => PanelWidgets(
-                leading: const {todoTodayTitle},
+                leading: const {todoCardTitle},
                 [
                   ?todoTodayCard(daemon),
                   ?offersCard(daemon),

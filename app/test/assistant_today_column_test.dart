@@ -11,7 +11,7 @@ import 'harness.dart';
 
 // Today's column in beta 2: its cards in their order, a card with
 // nothing to show (Offers while they're on) left out rather than drawn
-// empty; To do today first (beta 4), Notes, then MCP servers last. No
+// empty; To do first (beta 4), Notes, then MCP servers last. No
 // card of the dream's: its runs show on Memory.
 
 void main() {
@@ -37,7 +37,7 @@ void main() {
         )
         .widgets;
     expect(cards.map((c) => c.title), [
-      'To do today',
+      'To do',
       'Coming up',
       'Notes',
       'MCP servers',

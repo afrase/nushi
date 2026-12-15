@@ -12,7 +12,7 @@ import 'todo_fixture_app.dart' show todoFake;
 
 export 'todo_fixture_app.dart' show todoFake;
 
-// The window on the assistant's Today, its column's To do today card on
+// The window on the assistant's Today, its column's To do card on
 // the list in every state (todo_fixture.dart), for its tests and renders.
 
 /// The window at [size] on Today.
@@ -34,13 +34,13 @@ Future<Daemon> openToday(
   return d;
 }
 
-/// The To do today card.
+/// The To do card.
 Finder get todayCard => find.descendant(
   of: find.byType(TodayColumn),
   matching: find.byWidgetPredicate(
-    (w) => w is PanelWidget && w.title == todoTodayTitle,
+    (w) => w is PanelWidget && w.title == todoCardTitle,
   ),
 );
 
-/// [f] in the To do today card.
+/// [f] in the To do card.
 Finder inTodayCard(Finder f) => find.descendant(of: todayCard, matching: f);

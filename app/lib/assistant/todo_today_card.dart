@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:nushi/assistant/todo_entry.dart';
-import 'package:nushi/assistant/todo_focus.dart';
+import 'package:nushi/assistant/todo_rows.dart' show todoToShow;
 import 'package:nushi/assistant/todo_today_parts.dart';
 import 'package:nushi/assistant/todo_watch.dart';
 import 'package:nushi/assistant/todo_words.dart';
@@ -9,28 +9,23 @@ import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/run_state.dart';
-import 'package:nushi/text/clock.dart';
 
-/// The To do today card's title, which keys its place and its fold.
-const todoTodayTitle = 'To do today';
+/// The To do card's title, which keys its place and its fold.
+const todoCardTitle = 'To do';
 
-/// The pick lit on Today's card, by its text, for the list's day: the
-/// one the user clicked there, kept while the app runs; another day's
-/// is none.
-final ValueNotifier<({String day, String text})?> todoLit = runValue(null);
+/// How many items the card shows.
+const todoCardItems = 5;
 
-/// Today's To do today card (focus first): the first card of Today's
-/// column, from the list the daemon holds ([Daemon.todo]). One of the
-/// day's picks is lit, with its first step and Open; the
-/// others are a line each, and a click on one's text lights it. See all
-/// goes to the To do page. No counts. Null on the phone, below
-/// [todoApi], and while the assistant is off.
+/// Today's To do card: the first card of Today's column, from the list
+/// the daemon holds ([Daemon.todo]): its first open items (not waiting,
+/// not Someday) in the list's order, a line each. A click on one's title
+/// shows it on the To do page; See all goes there. No counts. Null on
+/// the phone, below [todoApi], and while the assistant is off.
 PanelWidget? todoTodayCard(Daemon daemon) {
   final watch = daemon.todo;
   if (!daemon.showsTodo || !watch.here) return null;
   return PanelWidget(
-    title: todoTodayTitle,
+    title: todoCardTitle,
     action: LinkText(
       'See all',
       size: PanelType.detail,
@@ -41,11 +36,14 @@ PanelWidget? todoTodayCard(Daemon daemon) {
   );
 }
 
+/// Whether [e] is open on the list: not done, not waiting, not Someday.
+bool _open(TodoEntry e) =>
+    !e.done && e.group != TodoGroup.waiting && e.group != TodoGroup.later;
+
 /// The card's rows, in each of the list's states: listing, failed, the
-/// home moving, an empty list, nothing picked, all done, or the picks.
-/// A pick ticked here stays in its place, struck, with an Undo, until
-/// the card is built again once the user leaves Today; then the next
-/// open pick lights.
+/// home moving, nothing open, or the items. An item ticked here stays in
+/// its place, struck, with an Undo, until the card is built again once
+/// the user leaves Today.
 class TodoTodayBody extends StatefulWidget {
   const new(this.daemon, {super.key});
 
@@ -58,16 +56,16 @@ class TodoTodayBody extends StatefulWidget {
 class _TodoTodayBodyState extends State<TodoTodayBody> {
   TodoWatch get _watch => widget.daemon.todo;
 
-  /// The picks shown, by text, in their order: those ticked here keep
+  /// The items shown, by text, in their order: those ticked here keep
   /// their place among them.
   var _order = <String>[];
 
-  /// The picks ticked here, by text.
-  final _ticked = <String, TickedPick>{};
+  /// The items ticked here, by text.
+  final _ticked = <String, TickedItem>{};
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_watch, todoLit]),
+    listenable: _watch,
     builder: (context, _) {
       final watch = _watch;
       final list = watch.list;
@@ -87,124 +85,67 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
           words: "Your list shows once the home's move is done.",
         );
       }
-      final picks = _picks(list);
-      if (picks.isEmpty) return _none(list);
-      final lit = _lit(list, picks);
+      final items = _items(list);
+      if (items.isEmpty) {
+        return const TodoCardLine(words: 'Nothing on your list.');
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final p in picks)
-            if (p.entry.text == lit)
-              TodoLitPick(
-                entry: p.entry,
-                day: list.day,
-                ticked: p.ticked,
-                onTick: () => _tick(p),
-                onUndo: p.ticked?.undo.isEmpty ?? true
-                    ? null
-                    : () => _undo(p.ticked!),
-                openTip: openTip(widget.daemon, p.entry),
-                onOpen: focusWhy(widget.daemon, p.entry).isEmpty
-                    ? () =>
-                          todoOpen(context, widget.daemon, p.entry, from: list)
-                    : null,
-              )
-            else
-              TodoPickLine(
-                entry: p.entry,
-                day: list.day,
-                ticked: p.ticked != null,
-                onTick: () => _tick(p),
-                onUndo: p.ticked?.undo.isEmpty ?? true
-                    ? null
-                    : () => _undo(p.ticked!),
-                onLight: p.ticked != null
-                    ? null
-                    : () => todoLit.value = (day: list.day, text: p.entry.text),
-              ),
+          for (final i in items)
+            TodoCardItem(
+              entry: i.entry,
+              day: list.day,
+              ticked: i.ticked != null,
+              onTick: () => _tick(i),
+              onUndo: i.ticked?.undo.isEmpty ?? true
+                  ? null
+                  : () => _undo(i.ticked!),
+              onShow: () => _show(i.entry),
+            ),
         ],
       );
     },
   );
 
-  /// What the card says with no pick to show: an empty list, nothing
-  /// picked, or all three done; with the press that changes it.
-  Widget _none(TodoList list) {
-    final daemon = widget.daemon;
-    if (list.entries.isEmpty) {
-      return TodoCardLine(
-        words: 'Your list is empty.',
-        label: 'Open To do',
-        onPress: () => daemon.go(const AssistantPlace(AssistantPage.todo)),
-      );
+  /// The items shown: those ticked here where they were, the others
+  /// filled in from the list's open items in its order.
+  List<({TodoEntry entry, TickedItem? ticked})> _items(TodoList list) {
+    final open = list.entries
+        .where((e) => _open(e) && !_ticked.containsKey(e.text))
+        .iterator;
+    final items = <({TodoEntry entry, TickedItem? ticked})>[];
+    for (var at = 0; items.length < todoCardItems; at++) {
+      final ticked = at < _order.length ? _ticked[_order[at]] : null;
+      if (ticked != null) {
+        items.add((entry: ticked.entry, ticked: ticked));
+      } else if (open.moveNext()) {
+        items.add((entry: open.current, ticked: null));
+      } else if (at >= _order.length) {
+        break;
+      }
     }
-    final canPick = list.entries.any((e) => e.group == TodoGroup.next);
-    final allDone = list.picksDone.isNotEmpty;
-    final n = allDone ? 1 : 3;
-    return TodoCardLine(
-      words: allDone
-          ? picksDoneWords(list.picksDone.length)
-          : 'Nothing picked for today.',
-      label: allDone ? 'Pick one more' : 'Pick three',
-      tooltip: canPick ? '' : nothingToPick,
-      onPress: canPick ? () => _pick(n) : null,
-    );
+    _order = [for (final i in items) i.entry.text];
+    return items;
   }
 
-  /// The picks shown: the open ones, and those ticked here where they
-  /// were.
-  List<({TodoEntry entry, TickedPick? ticked})> _picks(TodoList list) {
-    final open = {for (final e in list.picks) e.text: e};
-    final order = [
-      for (final text in _order)
-        if (_ticked.containsKey(text) || open.containsKey(text)) text,
-      for (final text in open.keys)
-        if (!_order.contains(text)) text,
-    ];
-    _order = order;
-    return [
-      for (final text in order)
-        switch (_ticked[text]) {
-          final t? => (entry: t.entry, ticked: t),
-          null => (entry: open[text]!, ticked: null),
-        },
-    ];
+  /// Shows [e] on the To do page, selected with its detail open.
+  void _show(TodoEntry e) {
+    todoToShow.value = e;
+    widget.daemon.go(const AssistantPlace(AssistantPage.todo));
   }
 
-  /// The text of the pick that's lit: the one clicked today while it
-  /// shows, else the first open one; the first shown when all are
-  /// ticked here.
-  String _lit(
-    TodoList list,
-    List<({TodoEntry entry, TickedPick? ticked})> picks,
-  ) {
-    final chosen = todoLit.value;
-    if (chosen != null &&
-        chosen.day == list.day &&
-        picks.any((p) => p.entry.text == chosen.text)) {
-      return chosen.text;
-    }
-    return (picks.where((p) => p.ticked == null).firstOrNull ?? picks.first)
-        .entry
-        .text;
-  }
-
-  /// Ticks [p]'s item, or undoes a tick made here. The check shows at
-  /// once; the lit one stays lit, struck, with its Undo (the one Undo:
-  /// no toast).
-  Future<void> _tick(({TodoEntry entry, TickedPick? ticked}) p) async {
-    if (p.ticked case final t?) return await _undo(t);
-    final list = _watch.list;
-    if (list == null) return;
-    final e = p.entry;
-    final ticked = TickedPick(e, clock());
-    if (_lit(list, _picks(list)) == e.text) {
-      todoLit.value = (day: list.day, text: e.text);
-    }
+  /// Ticks [i]'s item, or undoes a tick made here. The check shows at
+  /// once; the item stays in its place, struck, with its Undo (the one
+  /// Undo: no toast).
+  Future<void> _tick(({TodoEntry entry, TickedItem? ticked}) i) async {
+    if (i.ticked case final t?) return await _undo(t);
+    final e = i.entry;
+    final ticked = TickedItem(e);
     setState(() => _ticked[e.text] = ticked);
     final TodoChanged c;
     try {
-      c = await _watch.change(e, 'tick', from: list);
+      c = await _watch.change(e, 'tick');
     } on Object {
       if (mounted) setState(() => _ticked.remove(e.text));
       rethrow;
@@ -218,14 +159,12 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
   }
 
   /// Undoes the tick [t] made here: the item is open again where it was.
-  Future<void> _undo(TickedPick t) async {
+  Future<void> _undo(TickedItem t) async {
     if (t.undo.isEmpty) return;
     final c = await _watch.undo(t.undo);
     if (_refused(c) || !mounted) return;
     setState(() => _ticked.remove(t.entry.text));
   }
-
-  Future<void> _pick(int n) async => _refused(await _watch.pick(n));
 
   /// Says [c]'s refusal in a toast, if it was one; whether it was.
   bool _refused(TodoChanged c) {

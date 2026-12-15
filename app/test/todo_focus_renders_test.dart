@@ -100,15 +100,11 @@ void main() {
     f,
     d,
   ) async {
-    if (inTodayCard(buttonLabeled('Open')).evaluate().isEmpty) {
-      // At 720 the column is tucked away: Open from the page, then back.
-      d.go(todoPlace);
-      await tester.pumpAndSettle();
-      await _press(tester, _rosa, 'Open');
-      d.go(const AssistantPlace(AssistantPage.today));
-    } else {
-      await tester.tap(inTodayCard(buttonLabeled('Open')));
-    }
+    // Opened from the page, then back on Today.
+    d.go(todoPlace);
+    await tester.pumpAndSettle();
+    await _press(tester, _rosa, 'Open');
+    d.go(const AssistantPlace(AssistantPage.today));
     await tester.pumpAndSettle();
   });
 

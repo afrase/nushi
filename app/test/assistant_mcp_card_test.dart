@@ -67,7 +67,7 @@ void main() {
     expect(_inCard(find.text(_none)), findsOne);
     expect(_inCard(find.text('Manage…')), findsNothing);
     mcpFolded.value = {'claude'};
-    // Under To do today: scrolled to, as the column scrolls.
+    // Under To do: scrolled to, as the column scrolls.
     await tester.ensureVisible(_inCard(find.text('Add…')));
     await tester.pumpAndSettle();
     await tester.tap(_inCard(find.text('Add…')));
@@ -90,7 +90,7 @@ void main() {
     expect(_inCard(find.byTooltip(homeNoSwitch)), findsOne);
     expect(_inCard(find.text(_none)), findsNothing);
     expect(_inCard(find.text('Manage…')), findsOne);
-    // Under To do today: scrolled to, as the column scrolls.
+    // Under To do: scrolled to, as the column scrolls.
     await tester.ensureVisible(_inCard(find.text('Manage…')));
     await tester.pumpAndSettle();
     await tester.tap(_inCard(find.text('Manage…')));

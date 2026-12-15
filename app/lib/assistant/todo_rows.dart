@@ -1,9 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:nushi/assistant/todo_entry.dart';
+import 'package:nushi/run_state.dart';
 
 // Where the To do page's rows stand while it shows: each listing places
 // the items again by their groups, but a row the user changed on this
 // visit stays where it was, in its new state with an Undo, and what he
 // added on this visit stays under Just added, until he leaves the page.
+
+/// The item the To do page shows as it next lists, selected with its
+/// detail open (a click on it on Today's card); null for none.
+final ValueNotifier<TodoEntry?> todoToShow = runValue(null);
 
 /// The page's sections, top to bottom.
 enum TodoSection { added, today, next, waiting, later, done }

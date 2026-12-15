@@ -46,7 +46,7 @@ class PanelWidgets extends StatelessWidget {
   final List<PanelWidget> widgets;
 
   /// Titles that go first until dragged: a card new to a place that is
-  /// its first (Today's To do today) stays first though an order was
+  /// its first (Today's To do) stays first though an order was
   /// saved before it came.
   final Set<String> leading;
 
