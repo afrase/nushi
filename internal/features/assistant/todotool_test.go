@@ -69,6 +69,39 @@ func TestTodoAddIsListedOnlyForProjectChatsWhileOn(t *testing.T) {
 	}
 }
 
+// The tool keeps its argument names and limits, so a running session's
+// calls still fit, and its arguments ask for a short title with the why
+// in the note, files named by their path.
+func TestTodoAddSchema(t *testing.T) {
+	r := newRig(t)
+	set := &Tools{}
+	set.Use(r.s)
+	r.on(t, "")
+	listed := set.Tools(tools.Grant{Chat: "chat-p1"})
+	if len(listed) != 1 {
+		t.Fatalf("listed %+v", listed)
+	}
+	var schema struct {
+		Properties map[string]struct {
+			MaxLength   int    `json:"maxLength"`
+			Description string `json:"description"`
+		} `json:"properties"`
+		Required []string `json:"required"`
+	}
+	testcheck.NoErr(t, json.Unmarshal(listed[0].InputSchema, &schema))
+	props := schema.Properties
+	if len(props) != 3 || props["text"].MaxLength != maxAddText || props["note"].MaxLength != maxAddNote ||
+		props["due"].Description == "" || len(schema.Required) != 1 || schema.Required[0] != "text" {
+		t.Errorf("the schema: %+v", schema)
+	}
+	if d := props["text"].Description; !strings.Contains(d, "short title") || !strings.Contains(d, "No file paths, no reasons.") {
+		t.Errorf("text says %q", d)
+	}
+	if d := props["note"].Description; !strings.Contains(d, "What it is and why, in Markdown") || !strings.Contains(d, "by its path") {
+		t.Errorf("note says %q", d)
+	}
+}
+
 // An add writes one line at the end of the To do part, from the chat by
 // its title on the list's day with its project, and its note: the text
 // as its title, Nushi's From line naming the chat, then the chat's note

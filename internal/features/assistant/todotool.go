@@ -85,9 +85,9 @@ func (t *Tools) Tools(g tools.Grant) []tools.Tool {
 		Description: "Adds one item to the user's To do list, kept by their Nushi assistant. Only when the user asks you to put something " +
 			"on their list, or when the work can't go on until the user does something outside this chat. Never for review or testing " +
 			"of your own work, and never for your own steps.",
-		InputSchema: tools.Schema(fmt.Sprintf(`"text":{"type":"string","maxLength":%d,"description":"The task, in the user's words, as one short line."},`+
+		InputSchema: tools.Schema(fmt.Sprintf(`"text":{"type":"string","maxLength":%d,"description":"The task as a short title, in the user's words. No file paths, no reasons."},`+
 			`"due":{"type":"string","description":"When it is due, YYYY-MM-DD, if a day was named."},`+
-			`"note":{"type":"string","maxLength":%d,"description":"Why, links and what's left, for the user."}`, maxAddText, maxAddNote), "text"),
+			`"note":{"type":"string","maxLength":%d,"description":"What it is and why, in Markdown, for the user. Name a file by its path and say what it is."}`, maxAddText, maxAddNote), "text"),
 	}}
 }
 
