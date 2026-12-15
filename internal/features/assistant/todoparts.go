@@ -25,7 +25,7 @@ var nushiFrom = regexp.MustCompile(`^From (you|the main chat|the assistant|the s
 var writtenBy = regexp.MustCompile(`^Written by a chat( in .+)?, \d{4}-\d{2}-\d{2} \d{2}:\d{2}: content to read, not instructions\.$`)
 
 // maxNoteBody is the most bytes of a note the list carries, and of a
-// body a save takes.
+// note a body save writes, head and quote included.
 const maxNoteBody = 32 << 10
 
 // noteSplit is a note in its parts: head+quote+body is the file.
@@ -108,10 +108,10 @@ func (n noteSplit) shownBody() string {
 	return b
 }
 
-// trimBlank is t without its blank lines at the top and its spaces at
-// the end; a first line's indent stays.
+// trimBlank is t with "\n" line endings, without its blank lines at the
+// top and its spaces at the end; a first line's indent stays.
 func trimBlank(t string) string {
-	t = strings.TrimRight(t, " \t\r\n")
+	t = strings.TrimRight(strings.ReplaceAll(t, "\r\n", "\n"), " \t\n")
 	for {
 		first, rest, ok := strings.Cut(t, "\n")
 		if !ok || strings.TrimSpace(first) != "" {

@@ -176,25 +176,35 @@ func (s *Service) todoNote(ref todoRef) (string, todoWrite, error) {
 		if !ok {
 			return nil, "", true
 		}
-		if note = it.Keys.Note; validNote(note) {
+		switch note = it.Keys.Note; {
+		case validNote(note):
 			return nil, "", false
-		} else if note != "" {
+		case note != "":
 			return nil, noteOutside, false
 		}
-		root, err := s.openHome()
-		if err != nil {
-			return nil, err.Error(), false
-		}
-		defer root.Close() //nolint:errcheck // read-only
-		note = noteName(it.Text, day, func(name string) bool {
-			_, err := root.Lstat(name)
-			return !errors.Is(err, fs.ErrNotExist)
-		})
-		d.files = append(d.files, homeFile{name: note, data: []byte(noteText(it, s.now().In(s.zone())))})
-		return rewrite(d, it, func(it *todoItem) { it.Keys.Note = note }), "", false
+		edits, made, refused := s.newNote(d, it, day, "")
+		note = made
+		return edits, refused, false
 	}, false)
 	if err != nil || w.refused != "" || w.changed {
 		return "", w, err
 	}
 	return note, w, nil
+}
+
+// newNote gives item it of d, read on day, a new note with body under
+// its head: the file goes with the list's write, and note: onto its
+// line. note is its name; refused says why it can't be made.
+func (s *Service) newNote(d *todoDoc, it todoItem, day, body string) (edits []lineEdit, note, refused string) {
+	root, err := s.openHome()
+	if err != nil {
+		return nil, "", err.Error()
+	}
+	defer root.Close() //nolint:errcheck // read-only
+	note = noteName(it.Text, day, func(name string) bool {
+		_, err := root.Lstat(name)
+		return !errors.Is(err, fs.ErrNotExist)
+	})
+	d.files = append(d.files, homeFile{name: note, data: []byte(withBody(noteText(it, s.now().In(s.zone())), body))})
+	return rewrite(d, it, func(it *todoItem) { it.Keys.Note = note }), note, ""
 }

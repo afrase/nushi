@@ -49,7 +49,7 @@ var todoOps = map[string]todoOp{
 }
 
 // ChangeTodo changes one item of the list, found as todoRef's locate
-// finds it, or steps a change back. A held home answers the list with
+// finds it, or saves its body (todobody.go), or steps a change back. A held home answers the list with
 // its problem; a refusal answers the list as it is now.
 func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoOutcome, error) {
 	if !s.current().On {
@@ -60,6 +60,8 @@ func (s *Service) ChangeTodo(_ context.Context, c model.TodoChange) (model.TodoO
 	switch c.Op {
 	case "undo":
 		w, err = s.undoTodo(c.Value)
+	case "body":
+		w, err = s.writeTodoBody(s.refFor(c.Version, c.Index, c.Line), c.BodyVersion, c.Value)
 	default:
 		op, ok := todoOps[c.Op]
 		if !ok {
