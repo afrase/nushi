@@ -4,9 +4,9 @@ import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/text/clock.dart';
 
 // What the To do page says of an item's dates, where it came from, and its
-// refusals, in one place (the page, Today's card and the sidebar's count
-// word them alike). Days are the list's: YYYY-MM-DD, starting at 04:00,
-// as the daemon answers them.
+// refusals, in one place (the page and Today's card word them alike).
+// Days are the list's: YYYY-MM-DD, starting at 04:00, as the daemon
+// answers them.
 
 /// What a refusal because the list changed says, as the list is shown
 /// again.
@@ -107,10 +107,6 @@ String fromWords(TodoEntry e) {
   if (e.fromChat.isNotEmpty || who == 'From the chat') return who;
   return date == null ? who : '$who, ${dreamDate(date)}';
 }
-
-/// Today's picks still open, for the sidebar's tooltip: "2 left today".
-/// The day may hold fewer than three.
-String picksLeftWords(int n) => '$n left today';
 
 /// What Today says once none of its picks is open, by the [done] ones:
 /// only three done is "All three done."

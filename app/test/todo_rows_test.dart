@@ -240,12 +240,11 @@ void main() {
     expect(rows.all.single, same(r));
   });
 
-  test('Today done says as many as were picked; the count, what is left', () {
+  test('Today done says as many as were picked', () {
     expect(picksDoneWords(1), 'All done for today.');
     expect(picksDoneWords(2), 'Both done.');
     expect(picksDoneWords(3), 'All three done.');
     expect(picksDoneWords(4), 'All done for today.');
-    expect(picksLeftWords(1), '1 left today');
   });
 
   test('a row’s due date says Due', () {
