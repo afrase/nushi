@@ -552,6 +552,62 @@ void main() {
           await render(tester, find.byType(NushiApp), 'memory_${w}_${b.name}');
           await closeView(tester, d);
         }, variant: onMac);
+        renderTest('Memory, its report open, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final d = await _open(tester, size: Size(width, 900), brightness: b);
+          await tester.tap(_inCard(find.text(showAllWords)));
+          await tester.pumpAndSettle();
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'memory_report_open_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+        renderTest('Memory, the dream failed, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final fake = _fake();
+          fake.schedules = [
+            for (final s in fake.schedules)
+              if (s.dream)
+                s.deepCopy()
+                  ..last = (s.last.deepCopy()
+                    ..outcome = 'failed'
+                    ..note = 'the agent quit before it answered')
+              else
+                s,
+          ];
+          final d = await _open(
+            tester,
+            fake: fake,
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'memory_failed_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+        renderTest('Memory, a large removal, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final d = await _open(
+            tester,
+            fake: _fake(runs: [lastNightRun(removed: 20), quietRun()]),
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'memory_large_removal_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
         renderTest('Memory undone with a clash before, $w wide, ${b.name}', (
           tester,
         ) async {
