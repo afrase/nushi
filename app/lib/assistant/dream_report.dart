@@ -55,8 +55,9 @@ class _DreamReportState extends State<DreamReport> {
         shaderCallback: (r) => const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-          stops: [0, 0.6, 1],
+          stops: [0.55, 1],
+          // design: a fade's mask, of which only the alpha counts.
+          colors: [Color(0xFFFFFFFF), Color(0x00FFFFFF)],
         ).createShader(r),
         child: body,
       );
