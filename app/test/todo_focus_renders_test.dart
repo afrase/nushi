@@ -89,6 +89,14 @@ void main() {
     await todoChatAbout(tester, _rosa);
   });
 
+  // The focus chat beside the page, an item's detail open: the card
+  // wraps in the page's column.
+  _renders('page_focus_detail', (tester, f, d) async {
+    await todoChatAbout(tester, _coupons);
+    await tester.tap(find.text(_coupons).first);
+    await tester.pumpAndSettle();
+  });
+
   _renders('today_focus', today: true, widths: const [1700, 720], (
     tester,
     f,

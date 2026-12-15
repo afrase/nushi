@@ -6,11 +6,13 @@ import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_rows.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ListTodoRequest;
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
+    show FindChatFilesRequest, FindChatFilesResponse, ListTodoRequest;
 import 'package:nushi/main.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'todo_fixture.dart' show stallFile;
 import 'todo_fixture_app.dart';
 
 // The To do page drawn whole, to look at (make renders): each of its
@@ -44,6 +46,40 @@ void _renders(
   }
 }
 
+const _stall = 'Renew the market stall permit';
+const _coupons = 'Fix the coupon rounding on the bakery site';
+
+/// The list in every state, [stallFile] in the assistant's home, and the
+/// coupon item with notes under its chat's quote.
+FakeDaemon _detailFake() {
+  final f = todoFake()
+    ..on(
+      (input) => switch (input) {
+        FindChatFilesRequest(:final paths) => FindChatFilesResponse(
+          found: paths.where((p) => p == stallFile),
+        ),
+        _ => null,
+      },
+    );
+  f.todoEntries.firstWhere((e) => e.text == _coupons)
+    ..fromChat = 'c'
+    ..body =
+        'The odd prices are the loaves at 3.35 and 4.15.\n\n'
+        '- Round each line, then the total\n'
+        '- Keep the receipt layout\n\n'
+        '## Results\n\n'
+        'Result 2026-10-28: the rounding is in the total, not the lines.';
+  return f;
+}
+
+/// Opens the row of [text] and its notes' box.
+Future<void> _editNotes(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+  await tester.tap(inTodoRow(text, find.widgetWithText(Button, 'Edit')));
+  await tester.pumpAndSettle();
+}
+
 /// Opens the ⋯ of the row of [text].
 Future<void> _menu(WidgetTester tester, String text) async {
   await tester.tap(inTodoRow(text, find.byType(IconTap)));
@@ -75,6 +111,39 @@ void main() {
     );
     await tester.pumpAndSettle();
   });
+
+  // An item opened: its notes as Markdown, a file there linked and one
+  // that isn't plain.
+  _renders('detail', (tester, _) async {
+    await tester.tap(find.text(_stall));
+    await tester.pumpAndSettle();
+  }, fake: _detailFake);
+
+  // A chat-added item: the chat's quote, then the user's notes.
+  _renders('detail_quote', (tester, _) async {
+    await tester.tap(find.text(_coupons));
+    await tester.pumpAndSettle();
+  }, fake: _detailFake);
+
+  _renders('detail_editing', (tester, _) async {
+    await _editNotes(tester, _stall);
+  }, fake: _detailFake);
+
+  // A save refused: the notes changed while the box was open.
+  _renders('detail_changed', (tester, fake) async {
+    await _editNotes(tester, _stall);
+    await tester.enterText(
+      inTodoRow(_stall, find.byType(TextField)),
+      'Bring the receipt and the stall number, B14.',
+    );
+    fake.setTodoBody(
+      fake.todoEntries.firstWhere((e) => e.text == _stall),
+      'The office says the form comes by post this week.',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+  }, fake: _detailFake);
 
   _renders('row_menu', (tester, _) async {
     await _menu(tester, 'Renew the market stall permit');
