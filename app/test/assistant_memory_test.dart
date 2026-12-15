@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/assistant/assistant_memory.dart';
 import 'package:nushi/assistant/dream_card.dart';
 import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/memory_file_list.dart';
@@ -482,94 +481,6 @@ void main() {
     }, variant: onMac);
   });
 
-  group("Today's Last night", () {
-    Finder inColumn(Finder f) => find.descendant(
-      of: find
-          .ancestor(of: find.text('Last night'), matching: find.byType(Column))
-          .first,
-      matching: f,
-    );
-
-    testWidgets('the counts, the warnings and See or undo in Memory', (
-      tester,
-    ) async {
-      final fake = _fake(
-        runs: [lastNightRun(removed: 20, chatChanged: true), quietRun()],
-      );
-      final d = await _open(
-        tester,
-        fake: fake,
-        at: const AssistantPlace(AssistantPage.today),
-      );
-      expect(inColumn(find.text('2 added, 20 removed')), findsOne);
-      expect(
-        inColumn(find.text("Last night's dream removed 20 of 44 lines.")),
-        findsOne,
-      );
-      expect(inColumn(find.text(chatChangedWords)), findsOne);
-      await tester.tap(find.text('See or undo in Memory'));
-      await tester.pumpAndSettle();
-      expect(d.place, _memory);
-      expect(find.byType(AssistantMemory), findsOne);
-      await closeView(tester, d);
-    }, variant: onMac);
-
-    for (final (outcome, said) in [
-      ('nothing', 'nothing to dream.'),
-      ('failed', 'Failed: the agent ended'),
-    ]) {
-      testWidgets('a later night that kept no run ($outcome) shows not the '
-          "run before's counts, warnings or link", (tester) async {
-        final fake = _fake(runs: [lastNightRun(removed: 20), quietRun()]);
-        // The run is a day old; the dream's own last run is this
-        // morning's, which kept none.
-        fake.dreams = [
-          for (final r in fake.dreams)
-            r.deepCopy()
-              ..started -= const Duration(days: 1).inMilliseconds
-              ..ended -= const Duration(days: 1).inMilliseconds,
-        ];
-        final d = await _open(
-          tester,
-          fake: fake,
-          at: const AssistantPlace(AssistantPage.today),
-        );
-        final dream = fake.schedules.firstWhere((s) => s.dream);
-        fake.schedules = [
-          for (final s in fake.schedules)
-            if (s == dream)
-              s.deepCopy()
-                ..last = (s.last.deepCopy()
-                  ..outcome = outcome
-                  ..note = outcome == 'failed' ? 'the agent ended' : ''
-                  ..report = '')
-            else
-              s,
-        ];
-        await d.fetchSchedules();
-        await tester.pumpAndSettle();
-        expect(inColumn(find.textContaining(said)), findsOne);
-        expect(inColumn(find.text('2 added, 20 removed')), findsNothing);
-        expect(
-          inColumn(find.text("Last night's dream removed 20 of 44 lines.")),
-          findsNothing,
-        );
-        expect(find.text('See or undo in Memory'), findsNothing);
-        await closeView(tester, d);
-      }, variant: onMac);
-    }
-
-    testWidgets('no dream run: no counts and no link', (tester) async {
-      final d = await _open(
-        tester,
-        fake: _fake(runs: []),
-        at: const AssistantPlace(AssistantPage.today),
-      );
-      expect(find.text('See or undo in Memory'), findsNothing);
-      await closeView(tester, d);
-    }, variant: onMac);
-  });
-
   // Memory's window golden, the sidebar hidden (it has its own).
   for (final b in Brightness.values) {
     testWidgets('the window on Memory, ${b.name}', (tester) async {
@@ -639,24 +550,6 @@ void main() {
             tester,
             find.byType(NushiApp),
             'memory_not_listed_${w}_${b.name}',
-          );
-          await closeView(tester, d);
-        }, variant: onMac);
-        renderTest('Today with last night, $w wide, ${b.name}', (tester) async {
-          final fake = _fake(
-            runs: [lastNightRun(removed: 20, newRules: true), quietRun()],
-          );
-          final d = await _open(
-            tester,
-            fake: fake,
-            size: Size(width, 900),
-            brightness: b,
-            at: const AssistantPlace(AssistantPage.today),
-          );
-          await render(
-            tester,
-            find.byType(NushiApp),
-            'today_last_night_${w}_${b.name}',
           );
           await closeView(tester, d);
         }, variant: onMac);

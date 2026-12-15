@@ -120,10 +120,10 @@ void main() {
     expect(_inCard(find.text('3h ago')), findsOne);
     expect(_inCard(find.text('All 9 in Files')), findsOne);
     expect(fake.notesAsked.map((r) => r.limit).toSet(), {notesShown});
-    // Between Last night and MCP servers.
+    // Between Coming up and MCP servers.
     expect(
       _top(tester, 'Notes'),
-      greaterThan(tester.getTopLeft(_inColumn(find.text('Last night'))).dy),
+      greaterThan(tester.getTopLeft(_inColumn(find.text('Coming up'))).dy),
     );
     await closeView(tester, d);
   }, variant: onMac);

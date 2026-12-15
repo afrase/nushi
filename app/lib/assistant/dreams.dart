@@ -3,8 +3,8 @@ import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// The assistant's dream runs as the daemon lists them (`ListDreams`, API
-/// 171), for the Memory page and Today's Last night: newest first, and
-/// the run the next Undo steps back. `Daemon.dreams` holds it.
+/// 171), for the Memory page: newest first, and the run the next Undo
+/// steps back. `Daemon.dreams` holds it.
 @immutable
 final class DreamsState {
   const new({this.list = const [], this.next = ''});

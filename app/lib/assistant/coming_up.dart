@@ -39,16 +39,20 @@ ScheduleSaid comingUpWords(ScheduleRow row) => switch (row) {
     words: "Can't read its file",
     tone: ScheduleTone.crashed,
   ),
-  ScheduleRow(:final running?) => runningWords(running, dream: row.dream),
+  ScheduleRow(:final running?) => runningWords(running),
   _ => nextRunWords(row),
 };
 
 /// Today's Coming up card (ADR 0168): each schedule's next run, by when,
 /// in the details' widget look; a run missed first, saying why with Run
-/// now beside it, as its row on Schedules does. Skeleton lines until the
-/// daemon has listed them.
+/// now beside it, as its row on Schedules does. The dream is left out: it
+/// is the assistant's own upkeep, on Schedules and Memory only. Skeleton
+/// lines until the daemon has listed them.
 PanelWidget comingUp(Daemon daemon) {
-  final rows = comingUpOrder(daemon.schedules.value);
+  final rows = comingUpOrder([
+    for (final row in daemon.schedules.value)
+      if (!row.dream) row,
+  ]);
   final missed = rows.where(missedNow).length;
   return PanelWidget(
     title: 'Coming up',

@@ -2,7 +2,6 @@ import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/dream_lines.dart';
 import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/dreams.dart';
-import 'package:nushi/assistant/last_night.dart' show notTidied;
 import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -11,6 +10,10 @@ import 'package:nushi/files/files_pane.dart' show showInFiles;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
+
+/// What the card says while the dream doesn't run: its file is off,
+/// missing or doesn't read.
+const notTidied = 'Memory is not tidied';
 
 /// A line the card warns with, in its tone's ink, and what can be done
 /// about it beside it.

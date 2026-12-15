@@ -1,6 +1,5 @@
 import 'package:nushi/assistant/assistant_mcp_card.dart';
 import 'package:nushi/assistant/coming_up.dart';
-import 'package:nushi/assistant/last_night.dart';
 import 'package:nushi/assistant/notes.dart';
 import 'package:nushi/assistant/notes_card.dart';
 import 'package:nushi/assistant/offers_card.dart';
@@ -27,9 +26,10 @@ const todayColumn = PaneSpec('today', initial: 380, min: 320, cap: 560);
 /// date, then its cards on the pane's fill, as the details' widgets, each
 /// folding by its title and dragged into its order: To do today (first,
 /// until dragged), Offers while they're off or unreadable, Coming up,
-/// Last night, Notes, and the agent's MCP servers, a card that has
-/// nothing to show left out. It keeps Notes' listing
-/// current while it shows.
+/// Notes, and the agent's MCP servers, a card that has nothing to show
+/// left out. It keeps Notes' listing current while it shows. The dream
+/// is the assistant's own upkeep: its runs show on the Memory page, not
+/// here (ADR 0168's amendment of 2026-12-15).
 class TodayColumn extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -99,16 +99,14 @@ class _TodayColumnState extends State<TodayColumn> {
               ),
             ),
           ),
-          // Its cards, worded again as the assistant, its schedules and
-          // dreams change and as the minute turns (a run's time, tonight's
-          // slot).
+          // Its cards, worded again as the assistant and its schedules
+          // change and as the minute turns (a run's time, tonight's slot).
           Expanded(
             child: ListenableBuilder(
               listenable: Listenable.merge([
                 daemon.assistant,
                 daemon.schedules,
                 daemon.schedulesListed,
-                daemon.dreams,
                 daemon.todo,
                 ?notes,
                 minuteClock,
@@ -119,7 +117,6 @@ class _TodayColumnState extends State<TodayColumn> {
                   ?todoTodayCard(daemon),
                   ?offersCard(daemon),
                   comingUp(daemon),
-                  lastNight(daemon),
                   ?notesCard(notes, chat, daemon),
                   ?assistantMcpCard(chat, daemon),
                 ],

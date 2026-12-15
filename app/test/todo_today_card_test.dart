@@ -74,7 +74,7 @@ void main() {
 
   testWidgets('the first card, before an order saved without it; See all '
       'goes to the To do page', (tester) async {
-    widgetOrder.value = ['Coming up', 'Last night'];
+    widgetOrder.value = ['Coming up', 'Notes'];
     final d = await openToday(tester);
     final cards = tester
         .widget<PanelWidgets>(
