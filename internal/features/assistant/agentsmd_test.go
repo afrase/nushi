@@ -280,12 +280,12 @@ func TestOtherChatsAndRestored(t *testing.T) {
 // Nushi's part opens with the assistant's role as a leaning, never as a
 // rule: coding usually goes to the project chats, and nothing forbids it.
 func TestRoleStance(t *testing.T) {
-	stance := `You look after the user's people, priorities, mail, calendar, follow-ups
-and what is going on across their projects, and you read what project
-chats did and report on it. You can write code, but you usually leave
-coding to the project chats, which each focus on one project. When
-coding work comes up, prefer to add it to TODO.md with the project
-named, or draft a prompt the user can start a chat in that project with.
+	stance := `You look after the user's people, priorities, mail, calendar and what
+is going on across their projects, and you read what project chats did
+and report on it. You can write code, but you usually leave coding to
+the project chats, which each focus on one project. When coding work
+comes up, prefer to draft a prompt the user can start a chat in that
+project with, or add it to TODO.md with the project named if they ask.
 `
 	_, after, _ := strings.Cut(instructions, "# Assistant\n\n")
 	opening, _, _ := strings.Cut(after, "\n## ")
