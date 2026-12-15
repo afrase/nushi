@@ -23,10 +23,11 @@ class _FilePathSyntax extends md.InlineSyntax {
 /// link (its text in place, so it flows with the line); inline code that
 /// isn't one stays as it was.
 class _FileLinkBuilder extends MarkdownElementBuilder {
-  new(this.files, this.onTap);
+  new(this.files, this.onTap, this.underlined);
 
   final Map<String, String> files;
   final void Function(String path) onTap;
+  final bool underlined;
 
   @override
   Widget? visitElementAfterWithContext(
@@ -57,6 +58,7 @@ class _FileLinkBuilder extends MarkdownElementBuilder {
                   piece,
                   style: style,
                   hover: hover,
+                  underlined: underlined,
                   onTap: () => onTap(path),
                 ),
               ),
@@ -69,7 +71,7 @@ class _FileLinkBuilder extends MarkdownElementBuilder {
 
 /// A piece of a file's name in a message, as a link: the hand over it,
 /// underlined, with the name's other pieces, while the pointer is over
-/// one of them.
+/// one of them, or all the time when [underlined].
 class FileLink extends StatelessWidget {
   /// [text] in [style], running [onTap] when clicked.
   const new(
@@ -77,6 +79,7 @@ class FileLink extends StatelessWidget {
     required this.style,
     required this.hover,
     required this.onTap,
+    this.underlined = false,
     super.key,
   });
 
@@ -92,6 +95,9 @@ class FileLink extends StatelessWidget {
   /// Opens the file.
   final VoidCallback onTap;
 
+  /// Underlined at rest too ([MarkdownStyle.underlineFiles]).
+  final bool underlined;
+
   @override
   Widget build(BuildContext context) => MouseRegion(
     cursor: SystemMouseCursors.click,
@@ -103,7 +109,7 @@ class FileLink extends StatelessWidget {
         valueListenable: hover,
         builder: (context, over, _) => Text(
           text,
-          style: over
+          style: over || underlined
               ? style.copyWith(
                   decoration: TextDecoration.underline,
                   decorationColor: style.color,

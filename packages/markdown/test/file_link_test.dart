@@ -15,6 +15,36 @@ const _style = MarkdownStyle(
 
 TextSpan? _plain(String language, String code, TextStyle style) => null;
 
+/// The decorations of the pieces of the file link in `see notes/a.md`,
+/// drawn with [style], the pointer nowhere near it.
+Future<Set<TextDecoration?>> _restingDecorations(
+  WidgetTester tester,
+  MarkdownStyle style,
+) async {
+  const path = 'notes/a.md';
+  // Drawn afresh: a body is built again only when its text or style sheet
+  // changes, not its links.
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: StreamingMarkdown(
+          'see $path',
+          style: style,
+          streaming: false,
+          files: const {path: path},
+          onTapFile: (_) {},
+        ),
+      ),
+    ),
+  );
+  final pieces = tester.widgetList<Text>(
+    find.descendant(of: find.byType(FileLink), matching: find.byType(Text)),
+  );
+  expect(pieces.map((t) => t.data).join(), path);
+  return {for (final t in pieces) t.style?.decoration};
+}
+
 void main() {
   testWidgets('a path too long for its line wraps between its folders', (
     tester,
@@ -63,5 +93,27 @@ void main() {
 
     await tester.tap(find.widgetWithText(FileLink, 'report-1-raw.json'));
     expect(tapped, [path]);
+  });
+
+  testWidgets('underlineFiles underlines a file link at rest; by default '
+      'it is underlined only under the pointer', (tester) async {
+    expect(
+      await _restingDecorations(tester, _style),
+      isNot(contains(TextDecoration.underline)),
+    );
+    const underlined = MarkdownStyle(
+      body: TextStyle(fontSize: 13.5, height: 1.5),
+      code: TextStyle(fontSize: 12.5),
+      codeBackground: Colors.black12,
+      codeRadius: 6,
+      border: Colors.grey,
+      muted: Colors.grey,
+      link: Colors.blue,
+      highlight: _plain,
+      underlineFiles: true,
+    );
+    expect(await _restingDecorations(tester, underlined), {
+      TextDecoration.underline,
+    });
   });
 }

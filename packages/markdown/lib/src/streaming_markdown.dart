@@ -38,6 +38,7 @@ class MarkdownStyle {
     this.quote,
     this.languageName,
     this.flatHeadings = false,
+    this.underlineFiles = false,
   });
 
   /// Paragraph text.
@@ -89,6 +90,12 @@ class MarkdownStyle {
   /// Markdown in a card whose own headings are small (an item's notes),
   /// so a heading in the text doesn't outrank the card's.
   final bool flatHeadings;
+
+  /// A file's path that is a link ([StreamingMarkdown.files]) underlined
+  /// at rest, not only while the pointer is over it: where a path that
+  /// isn't one sits beside it in the same text (an item's notes), so the
+  /// two don't look alike.
+  final bool underlineFiles;
 }
 
 /// Markdown that may still be streaming in: healed before it is parsed (see
@@ -340,8 +347,12 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
         ),
         if (c.streaming) ...streamBuilders(w.caret),
         if (c.linking) ...{
-          'code': _FileLinkBuilder(w.files!, w.onTapFile!),
-          _FilePathSyntax.tag: _FileLinkBuilder(w.files!, w.onTapFile!),
+          'code': _FileLinkBuilder(w.files!, w.onTapFile!, s.underlineFiles),
+          _FilePathSyntax.tag: _FileLinkBuilder(
+            w.files!,
+            w.onTapFile!,
+            s.underlineFiles,
+          ),
         },
         if (c.headingMarks)
           _HeadingMark.markTag: _HeadingMarkBuilder(w.headingMark!),

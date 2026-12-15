@@ -146,10 +146,14 @@ class AgentMarkdown extends StatelessWidget {
     this.quoted = false,
     this.size,
     this.flatHeadings = false,
+    this.underlineFiles = false,
   });
 
   /// Its headings at its text's size ([MarkdownStyle.flatHeadings]).
   final bool flatHeadings;
+
+  /// Its file links underlined at rest ([MarkdownStyle.underlineFiles]).
+  final bool underlineFiles;
 
   /// It's quoted text (a reply's quote, `QuoteBlock`): in the muted ink of
   /// what it's on (the band's when [typed]), its line breaks as typed, an
@@ -248,6 +252,7 @@ class AgentMarkdown extends StatelessWidget {
       highlight: codeHighlighter(t),
       languageName: languageName,
       flatHeadings: flatHeadings,
+      underlineFiles: underlineFiles,
     );
     final shown = this.shown;
     // Inside whatever it's on: a message's bubble.

@@ -51,6 +51,32 @@ Future<void> _edit(WidgetTester tester, String text) async {
 
 Finder _box(String text) => inTodoRow(text, find.byType(TextField));
 
+/// The decorations [piece] is drawn with in the row of [text]'s rich
+/// texts, each span's style merged over its parents'.
+Set<TextDecoration?> _decorations(
+  WidgetTester tester,
+  String text,
+  String piece,
+) {
+  final found = <TextDecoration?>{};
+  void walk(InlineSpan span, TextStyle inherited) {
+    final style = inherited.merge(span.style);
+    if (span is TextSpan) {
+      if (span.text?.contains(piece) ?? false) found.add(style.decoration);
+      for (final child in span.children ?? const <InlineSpan>[]) {
+        walk(child, style);
+      }
+    }
+  }
+
+  for (final r in tester.widgetList<RichText>(
+    inTodoRow(text, find.byType(RichText)),
+  )) {
+    walk(r.text, const TextStyle());
+  }
+  return found;
+}
+
 void main() {
   setUpAll(loadFonts);
 
@@ -88,6 +114,23 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(d.assistantChat!.files.shown.value?.path, stallFile);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('in the notes, the path of the file in the home is '
+      'underlined at rest and the path of none is plain', (tester) async {
+    final d = await openTodo(tester, fake: _fake());
+    await _open(tester, _stall);
+    expect(
+      inTodoRow(_stall, find.widgetWithText(FileLink, 'stall-permit.md')),
+      findsOne,
+    );
+    expect(_decorations(tester, _stall, 'stall-permit.md'), {
+      TextDecoration.underline,
+    });
+    final missing = _decorations(tester, _stall, 'permit-2025.md');
+    expect(missing, isNotEmpty);
+    expect(missing, isNot(contains(TextDecoration.underline)));
     await closeView(tester, d);
   }, variant: onMac);
 
