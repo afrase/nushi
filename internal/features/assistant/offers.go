@@ -15,10 +15,12 @@ import (
 // Offers (spec 3.7, 9.3): the agent ends a reply with up to three
 // <offer> lines, which only the app parses and draws as buttons. The
 // switch is the home's options.json, a file the agent writes when the
-// user asks (ADR 0168's beta 2 amendment), not a key of the settings
-// file (ADR 0166). Its value reaches the clients on Assistant at once
-// and the agent from its next session, whose AGENTS.md has "Next steps"
-// only while offers are on.
+// user asks (ADR 0168's beta 2 amendment), and the settings file's
+// assistant.offers too (ADR 0166's 2026-12-15 amendment): the daemon
+// gives the service the file's value (UseOffers), and a new value read
+// from options.json goes to the file (KeepOffersIn). Its value reaches
+// the clients on Assistant at once and the agent from its next session,
+// whose AGENTS.md has "Next steps" only while offers are on.
 
 // optionsFile is the home's options file, which holds the Offers switch.
 const optionsFile = "options.json"
@@ -72,6 +74,46 @@ func (s *Service) SetOffers(_ context.Context, on bool) (model.Assistant, error)
 	return s.State(), nil
 }
 
+// KeepOffersIn gives the service what takes each new value of the
+// switch read from options.json (the agent's write, the switch's, a
+// Restore) to the settings file. It is called with no lock of the
+// service's held, and must not wait on one.
+func (s *Service) KeepOffersIn(kept func(on bool)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.offersKept = kept
+}
+
+// UseOffers takes the settings file's value of the switch: while the
+// assistant is on, options.json is written with it and read as a check
+// does; while it is off, nothing is written in the home, and the value
+// is kept for Turn on, which writes options.json with it
+// (writeStartersLocked). The settings file's lock is held as it runs,
+// so it takes neither setMu (a Turn on may hold it for seconds) nor
+// anything that edits the file.
+func (s *Service) UseOffers(on bool) {
+	if s.OffersOn() == on {
+		return
+	}
+	if !s.current().On || s.held() {
+		if err := s.update(func(st *state) { st.Offers = &on }); err != nil {
+			slog.Warn("the assistant's Offers switch wasn't kept", "err", err)
+			return
+		}
+		a := s.State()
+		s.publish(model.Event{Assistant: &a})
+		return
+	}
+	s.homeMu.Lock()
+	err := s.writeHomeLocked(optionsFile, []byte(optionsText(on)))
+	s.homeMu.Unlock()
+	if err != nil {
+		slog.Warn("writing the assistant's options.json", "err", err)
+		return
+	}
+	s.checkOffers()
+}
+
 // checkOffers reads options.json and keeps what it says: a value that
 // differs from the effective one is kept and marks a roll, so the next
 // session's AGENTS.md follows it; a file that doesn't read keeps the last
@@ -90,6 +132,12 @@ func (s *Service) checkOffers() {
 	s.homeMu.Unlock()
 	if roll {
 		s.MarkRoll(rollOffers)
+		s.mu.Lock()
+		kept := s.offersKept
+		s.mu.Unlock()
+		if kept != nil {
+			kept(on)
+		}
 	}
 	if changed {
 		a := s.State()

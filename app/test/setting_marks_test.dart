@@ -27,6 +27,7 @@ const List<SettingsSection> _pages = [
   SettingsSection.appearance,
   SettingsSection.terminal,
   SettingsSection.history,
+  SettingsSection.assistant,
   SettingsSection.github,
   SettingsSection.remote,
   SettingsSection.logs,
@@ -41,6 +42,8 @@ void main() {
     final fake = settingsFake();
     // The bots' rows show only while findings are on.
     fake.settingsValues['github.reviewBots.showFindings'] = 'true';
+    // The assistant's Offers row shows only while it is on.
+    fake.assistantOn();
     final d = await fake.connect(tester);
     final found = <String, Set<String>>{};
     for (final s in _pages) {

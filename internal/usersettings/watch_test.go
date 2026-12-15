@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -455,5 +456,53 @@ func TestTheLogKeepsTheFilesTextOut(t *testing.T) {
 	Open(path, newOld())
 	if !strings.Contains(log.String(), "line=2") || !strings.Contains(log.String(), "kind=syntax") || strings.Contains(log.String(), "pastedsecretword") {
 		t.Errorf("logged %q", log.String())
+	}
+}
+
+// A save made between an edit's write and its read, back to the key's
+// value before the edit, is heard as the key changing from the edit's
+// value to the file's: the service whose value the edit wrote takes the
+// file's again. A read that catches the save halfway (broken) waits for
+// the next good one; an edit read back as written is heard once.
+func TestASaveBetweenAnEditsWriteAndRead(t *testing.T) {
+	path, old := userFile(t), newOld()
+	f := Open(path, old)
+	var heard []string
+	f.OnChange(func(was, now map[string]json.RawMessage) {
+		if Changed(was, now, Offers) {
+			heard = append(heard, strconv.FormatBool(Bool(now, Offers)))
+		}
+	})
+	edit := func(on string) {
+		t.Helper()
+		if _, err := f.Edit([]Change{{ID: Offers, Value: json.RawMessage(on)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved := "{\n  // mine\n  \"assistant.offers\": true\n}\n"
+	f.wrote = func() { testcheck.Write(t, path, saved) }
+	edit("false")
+	if !reflect.DeepEqual(heard, []string{"true"}) || !Bool(f.values(), Offers) {
+		t.Errorf("heard %v, want the file's true after the edit's false", heard)
+	}
+
+	heard = nil
+	f.wrote = func() { testcheck.Write(t, path, "{\n  \"assistant.offers\": ") }
+	edit("false")
+	if len(heard) != 0 {
+		t.Errorf("heard %v from a save caught halfway", heard)
+	}
+	f.wrote = nil
+	testcheck.Write(t, path, saved)
+	f.Look()
+	if !reflect.DeepEqual(heard, []string{"true"}) {
+		t.Errorf("heard %v at the save's good read, want true", heard)
+	}
+
+	heard = nil
+	edit("false")
+	f.Look()
+	if !reflect.DeepEqual(heard, []string{"false"}) {
+		t.Errorf("heard %v from an edit read back, want false once", heard)
 	}
 }

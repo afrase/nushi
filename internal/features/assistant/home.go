@@ -169,6 +169,26 @@ func (s *Service) writeStartersLocked(about string) error {
 			return fmt.Errorf("writing the home's %s: %w", f.name, err)
 		}
 	}
+	return s.offersToHomeLocked(root)
+}
+
+// offersToHomeLocked writes options.json again with the switch as kept,
+// which follows the settings file while the assistant is off
+// (UseOffers), when the home's file reads but says otherwise; a home
+// beta 1 made, with no switch kept, keeps its file's.
+func (s *Service) offersToHomeLocked(root *os.Root) error {
+	s.mu.Lock()
+	kept := s.st.Offers
+	s.mu.Unlock()
+	if kept == nil {
+		return nil
+	}
+	if on, problem, ok := s.readOptions(); !ok || problem != "" || on == *kept {
+		return nil
+	}
+	if err := atomicfile.ReplaceIn(root, optionsFile, []byte(optionsText(*kept)), 0o600); err != nil {
+		return fmt.Errorf("writing the home's %s: %w", optionsFile, err)
+	}
 	return nil
 }
 

@@ -58,14 +58,17 @@ type Service struct {
 	setMu  sync.Mutex // one Turn on or off at a time
 	homeMu sync.Mutex // the home lock: its files and the git store
 	saveMu sync.Mutex // writing assistant.json (state.go's update)
-	mu     sync.Mutex // st, problem, offersProblem, slots
+	mu     sync.Mutex // st, problem, offersProblem, offersKept, slots
 	st     state
 	// problem is why the last Turn on failed, in plain words.
 	problem string
 	// offersProblem is why options.json didn't read at the last check
 	// (offers.go); "" when it read.
 	offersProblem string
-	slots         Slots
+	// offersKept takes a new value of the switch to the settings file
+	// (KeepOffersIn); nil for none.
+	offersKept func(on bool)
+	slots      Slots
 	// history is the git store, once opened (under homeMu).
 	history History
 

@@ -221,6 +221,7 @@ The switch is the home's `options.json`:
 - **Switch them off** with the Offers switch in Settings › Assistant or the place's ⋯ menu, or ask the assistant ("stop offering things"): it writes `"offers": false` itself. Your asking is the yes it needs for that file.
 - **When it applies**: the buttons hide at once, on the Mac and the phone. Nushi reads the file at each turn's end and once a minute, and a change marks a roll, so the agent stops (or starts) writing offers from its next session.
 - **A file that doesn't read** keeps the last value that did, and Today and Settings say "Can't read options.json" with why and **Restore**, which writes the file again with that value. A missing file is on, and Nushi writes it again at the next roll.
+- **In the settings file** it's `"assistant.offers"` (ADR 0166's 2026-12-15 amendment), a preference like any other: a hand edit there writes `options.json` while the assistant is on, and a change of `options.json` (the switch, the agent's write) goes into the settings file. While the assistant is off nothing is written in its home; Turn on writes the settings file's value.
 - Per-topic wishes ("no offers about hiring") go in `SOUL.md`, in your words, with the switch left on.
 
 ## MCP servers

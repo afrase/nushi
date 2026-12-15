@@ -55,12 +55,18 @@ type File struct {
 	// the states are made in the order of the reads.
 	writing sync.Mutex
 	changed func(was, now map[string]json.RawMessage)
+	// wrote runs between an edit's write and its read; nil but in a test,
+	// which saves the file there as a hand edit would.
+	wrote func()
 
 	// held is a text newly broken, or newly empty after values, under
 	// writing, not made known until the next look reads it the same: an
 	// editor writing the file in place (empty first, then the text) can
 	// be caught halfway.
 	held *Text
+	// edited is the values an edit wrote, by id, under writing, until a
+	// read that isn't broken (heardEdited).
+	edited map[string]json.RawMessage
 
 	mu    sync.Mutex // the fields below
 	state State
@@ -124,9 +130,63 @@ func (f *File) Edit(changes []Change) (State, error) {
 	f.writing.Lock()
 	defer f.writing.Unlock()
 	err := Edit(f.path, changes)
+	if err == nil {
+		f.keepEdited(changes)
+	}
+	if f.wrote != nil {
+		f.wrote()
+	}
 	f.lookLocked(false)
 	st, _ := f.State()
 	return st, err
+}
+
+// keepEdited keeps the values an edit wrote for the next read that isn't
+// broken (heardEdited); a move's value (IfMissing) is written only where
+// the key is missing, and is left out. Under writing.
+func (f *File) keepEdited(changes []Change) {
+	for _, c := range changes {
+		if c.IfMissing {
+			continue
+		}
+		if f.edited == nil {
+			f.edited = map[string]json.RawMessage{}
+		}
+		v := c.Value
+		if v == nil {
+			v = valueOf(nil, c.ID)
+		}
+		f.edited[c.ID] = v
+	}
+}
+
+// heardEdited makes known, at the first read since an edit that isn't
+// broken, a value the edit wrote that the read doesn't find where the key
+// reads as it did before the edit: a save made between the edit's write
+// and its own read (which may have caught it halfway, broken). The look
+// heard no change of the key, yet a service whose own value the edit
+// wrote (the assistant's Offers switch, read from options.json) still
+// holds it, and would stay apart from the file; so the key is heard
+// changing from the edit's value to the file's. Under writing.
+func (f *File) heardEdited(was, now map[string]json.RawMessage) {
+	edited := f.edited
+	f.edited = nil
+	if f.changed == nil {
+		return
+	}
+	var from map[string]json.RawMessage
+	for id, v := range edited {
+		if Changed(was, now, id) || equal(v, valueOf(now, id)) {
+			continue
+		}
+		if from == nil {
+			from = maps.Clone(now)
+		}
+		from[id] = v
+	}
+	if from != nil {
+		f.changed(from, now)
+	}
 }
 
 // lookLocked reads the file, under writing; a text like the last read
@@ -145,6 +205,9 @@ func (f *File) lookLocked(hold bool) {
 	text := f.read(was.Text)
 	if was.Version > 0 && sameText(text, was.Text) {
 		f.held = nil
+		if !text.Broken {
+			f.heardEdited(was.Values, was.Values)
+		}
 		return
 	}
 	halfway := text.Broken && !was.Text.Broken || text.empty() && len(was.Values) > 0
@@ -188,6 +251,9 @@ func (f *File) lookLocked(hold bool) {
 	}
 	if f.changed != nil && was.Version > 0 && !same {
 		f.changed(was.Values, now.Values)
+	}
+	if !text.Broken {
+		f.heardEdited(was.Values, now.Values)
 	}
 }
 

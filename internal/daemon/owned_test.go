@@ -118,3 +118,24 @@ func TestTheRelayMovesIntoTheSettingsFile(t *testing.T) {
 		t.Fatalf("the move wrote over the file's key: %q", got)
 	}
 }
+
+// The assistant's Offers switch, off before the settings file had it, is
+// moved into it at start; a hand edit while the assistant is off is
+// kept for Turn on and reaches the app, and writes nothing in its home.
+func TestOffersMoveIntoTheSettingsFile(t *testing.T) {
+	dir := t.TempDir()
+	testcheck.Write(t, filepath.Join(dir, "assistant", "assistant.json"), "{\"offers\": false}\n")
+	d := startedIn(t, &steps{}, dir)
+	if got := fileText(t, d); !strings.Contains(got, `"assistant.offers": false`) {
+		t.Fatalf("moved %q", got)
+	}
+	c := client(t, d)
+	st, _ := d.Settings.State()
+	testcheck.Write(t, st.Path, "{\"assistant.offers\": true}\n")
+	d.Settings.Look()
+	a, err := c.GetAssistant(t.Context(), connect.NewRequest(&nushiv1.GetAssistantRequest{}))
+	testcheck.NoErr(t, err)
+	if a.Msg.GetAssistant().GetOffersOff() {
+		t.Fatalf("offers off after a hand edit: %v", a.Msg.GetAssistant())
+	}
+}

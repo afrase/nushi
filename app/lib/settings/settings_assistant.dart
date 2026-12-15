@@ -298,6 +298,7 @@ List<Widget> _offers(
     SettingsRow(
       'Offers',
       key: const ValueKey('assistant-offers'),
+      setting: 'assistant.offers',
       description: offersAbout,
       control: SettingsSwitch(
         key: const ValueKey('assistant-offers-switch'),

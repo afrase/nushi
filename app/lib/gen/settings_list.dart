@@ -342,4 +342,12 @@ const settingsList = <SettingInfo>[
     row: 'Remote access › Relay',
     program: 'daemon',
   ),
+  SettingInfo(
+    id: 'assistant.offers',
+    type: 'boolean',
+    defaultJson: 'true',
+    description: 'The assistant\'s replies end with up to three things it could do next, as buttons.',
+    row: 'Assistant › Offers',
+    program: 'daemon',
+  ),
 ];

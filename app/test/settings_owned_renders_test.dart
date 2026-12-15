@@ -1,10 +1,11 @@
 // Renders of the rows whose settings the daemon keeps in the settings
 // file for a service of its own (ADR 0166's 2026-12-15 amendment):
-// Remote access's Relay, Changed while settings.json sets it, and
-// Remote access on with no relay.
+// Remote access's Relay and the assistant's Offers, Changed while
+// settings.json sets them, and Remote access on with no relay.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/remote.dart' show remoteState;
 import 'package:nushi/settings/settings.dart' show settingsMoved;
@@ -68,6 +69,32 @@ void main() {
           tester,
           find.byType(NushiApp),
           'settings_remote_norelay_${w}_${b.name}',
+        );
+        d.dispose();
+      }, variant: onMac);
+
+      renderTest('Assistant, Offers off in settings.json, $w, ${b.name}', (
+        tester,
+      ) async {
+        settingsMoved.value = true;
+        final fake = settingsFake()..assistantOn();
+        fake.assistant = fake.assistant.deepCopy()..offersOff = true;
+        fake.settingsValues['assistant.offers'] = 'false';
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.assistant,
+          size: size,
+          brightness: b,
+        );
+        expect(
+          find.byKey(const ValueKey('setting-changed assistant.offers')),
+          findsOneWidget,
+        );
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'settings_assistant_offers_${w}_${b.name}',
         );
         d.dispose();
       }, variant: onMac);

@@ -137,7 +137,11 @@ const settingsAddedLater = {
 /// The settings of the file a daemon knows only from `settingsMoreApi`
 /// on: with an older one, the app's keep `app.json` alone and the
 /// daemon's their own call, and their rows show no marks.
-const Set<String> settingsOfMoreApi = {...settingsAddedLater, 'remote.relay'};
+const Set<String> settingsOfMoreApi = {
+  ...settingsAddedLater,
+  'remote.relay',
+  'assistant.offers',
+};
 
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
@@ -154,7 +158,8 @@ String _commaText(Object? v, String or) =>
 /// A setting of the file the daemon applies, which the app shows in a
 /// row from the daemon's `Settings`: its field there, read as the file's
 /// value; or, null, a setting whose row changes it through its own call
-/// (Remote access's SetRemote), which the daemon writes into the file.
+/// (Remote access's SetRemote, the assistant's SetAssistantOffers), which
+/// the daemon writes into the file.
 typedef DaemonFileSetting = ({String id, Object? Function(Settings s)? value});
 
 /// The settings of the file the daemon applies, in the list's order.
@@ -165,4 +170,5 @@ final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'history.deleteCopiesAfterDays', value: (s) => s.transcriptDays),
   (id: 'logs.debugLines', value: (s) => s.debugLog),
   (id: 'remote.relay', value: null),
+  (id: 'assistant.offers', value: null),
 ];
