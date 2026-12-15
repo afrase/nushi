@@ -16,25 +16,21 @@ const couponsChat = 'c-coupons';
 FakeDaemon withTodo(FakeDaemon d) => d..todoEntries = todoInEveryState();
 
 /// The list in the page's order, as the daemon lists it: the open items
-/// by due date (two late ones first, one from a project chat, one with a
-/// result), then the undated by their `from` date; two waiting, a
-/// snoozed item and two for Someday, and two done.
+/// by due date (two late ones first, one with a note, one from a project
+/// chat), then the undated by their `from` date; two waiting, three for
+/// Someday, and two done.
 List<TodoEntry> todoInEveryState() {
   var i = 1;
   TodoEntry item(
     String text,
     String group, {
     String due = '',
-    String step = '',
     String from = 'me 2026-10-20',
     String waiting = '',
-    String snooze = '',
     bool someday = false,
     bool done = false,
     String doneOn = '',
     String note = '',
-    String result = '',
-    String resultOn = '',
     String project = '',
     String fromChat = '',
     String fromTitle = '',
@@ -44,16 +40,12 @@ List<TodoEntry> todoInEveryState() {
     text: text,
     group: group,
     due: due,
-    step: step,
     from: from,
     waiting: waiting,
-    snooze: snooze,
     someday: someday,
     done: done,
     doneOn: doneOn,
     note: note,
-    result: result,
-    resultOn: resultOn,
     project: project,
     projectFolder: project.isEmpty ? '' : '/Users/me/code/$project',
     fromChat: fromChat,
@@ -65,13 +57,8 @@ List<TodoEntry> todoInEveryState() {
       'Renew the market stall permit',
       'next',
       due: '2026-10-26',
-      step: "find last year's permit number in mail",
       from: 'me 2026-10-12',
       note: 'todo/2026-10-12-renew-the-market-stall.md',
-      result:
-          'The council form needs the stall number. It is on last '
-          "year's permit, which isn't in the mail.",
-      resultOn: '2026-10-27',
     ),
     item('Pay the flour invoice', 'next', due: '2026-10-27'),
     item(
@@ -101,7 +88,7 @@ List<TodoEntry> todoInEveryState() {
     item('Book the oven service for next week', 'next'),
     item('Window box quote from the garden centre', 'waiting', waiting: 'Ivy'),
     item('Signed copy of the new lease', 'waiting', waiting: 'the landlord'),
-    item('Order seed trays for spring', 'later', snooze: '2026-11-02'),
+    item('Order seed trays for spring', 'later', someday: true),
     item('Try a rye starter', 'later', someday: true),
     item('Repaint the shop door', 'later', someday: true),
     item('Change the egg supplier', 'done', done: true, doneOn: '2026-10-28'),

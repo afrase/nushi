@@ -91,72 +91,48 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Open: its room kept, shown under the pointer; no row has '
-      'Do it', (tester) async {
-    final d = await openTodo(tester);
-    bool shows(String row, String label) => inTodoRow(
-      row,
-      find.widgetWithText(Button, label),
-    ).hitTestable().evaluate().isNotEmpty;
-    expect(find.widgetWithText(Button, 'Do it'), findsNothing);
-    expect(find.text('Do it'), findsNothing);
-    expect(shows('Order 20 kg of rye flour', 'Open'), isFalse);
-    final menuAt = tester.getTopLeft(
-      inTodoRow('Order 20 kg of rye flour', find.byType(IconTap)),
-    );
-    final mouse = await addMouse(tester);
-    await mouse.moveTo(tester.getCenter(find.text('Order 20 kg of rye flour')));
-    await tester.pumpAndSettle();
-    expect(shows('Order 20 kg of rye flour', 'Open'), isTrue);
-    expect(
-      tester.getTopLeft(
-        inTodoRow('Order 20 kg of rye flour', find.byType(IconTap)),
-      ),
-      menuAt,
-    );
-    final open = tester.widget<Button>(
-      inTodoRow(
-        'Order 20 kg of rye flour',
-        find.widgetWithText(Button, 'Open'),
-      ),
-    );
-    expect(open.onPressed, isNotNull);
-    expect(open.tooltip, startsWith('Talk about it in its focus chat'));
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a tick keeps Open in place, disabled, with Undo in its own '
-      'slot; Undo gives Open back', (tester) async {
+  testWidgets('no row has Open or Do it; a tick shows Undo in its own '
+      'slot, nothing moving; Undo takes it away', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
+    expect(find.widgetWithText(Button, 'Open'), findsNothing);
+    expect(find.text('Do it'), findsNothing);
     const oven = 'Book the oven service for next week';
-    Finder button(String label) =>
-        inTodoRow(oven, find.widgetWithText(Button, label));
-    Rect at(String label) => tester.getRect(button(label));
-    Button open() => tester.widget<Button>(button('Open'));
-    // The row under it, which moves if the ticked one shrinks.
-    Rect below() => tester.getRect(
-      inTodoRow(
-        'Draft the spring menu card',
-        find.widgetWithText(Button, 'Open'),
-      ),
-    );
-    final (openAt, undoAt, belowAt) = (at('Open'), at('Undo'), below());
-    expect(undoAt.right, lessThan(openAt.left));
-    expect(button('Undo').hitTestable(), findsNothing);
+    final undo = inTodoRow(oven, find.widgetWithText(Button, 'Undo'));
+    Rect more() => tester.getRect(inTodoRow(oven, find.byType(IconTap)));
+    final (undoAt, moreAt) = (tester.getRect(undo), more());
+    expect(undoAt.right, lessThan(moreAt.left));
+    expect(undo.hitTestable(), findsNothing);
     await tester.tap(inTodoRow(oven, find.byType(TodoTickBox)));
     await tester.pumpAndSettle();
     expect(fake.todoChanges.single.op, 'tick');
-    expect((at('Open'), at('Undo'), below()), (openAt, undoAt, belowAt));
-    expect(button('Undo').hitTestable(), findsOne);
-    expect(open().onPressed, isNull);
-    expect(open().tooltip, isNotEmpty);
-    await tester.tap(button('Undo'));
+    expect((tester.getRect(undo), more()), (undoAt, moreAt));
+    expect(undo.hitTestable(), findsOne);
+    await tester.tap(undo);
     await tester.pumpAndSettle();
     expect(fake.todoChanges.last.op, 'undo');
-    expect(at('Open'), openAt);
-    expect(button('Undo').hitTestable(), findsNothing);
-    expect(open().onPressed, isNotNull);
+    expect(undo.hitTestable(), findsNothing);
+    expect(more(), moreAt);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a title is one line, cut, the whole in a tooltip', (
+    tester,
+  ) async {
+    const long =
+        'Book the oven service for next week, after the Saturday market '
+        'and before the bread delivery on Tuesday, and ask about the '
+        'proofing cabinet too';
+    final fake = todoFake();
+    fake.todoEntries
+            .firstWhere((e) => e.text == 'Book the oven service for next week')
+            .text =
+        long;
+    final d = await openTodo(tester, fake: fake, size: const Size(720, 1000));
+    final text = inTodoRow(long, find.text(long));
+    expect(tester.widget<Text>(text).maxLines, 1);
+    expect(find.ancestor(of: text, matching: find.byTooltip(long)), findsOne);
+    expect(tester.takeException(), isNull);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -176,21 +152,49 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a click on a row opens its detail under it; again, it '
-      'closes', (tester) async {
-    final d = await openTodo(tester);
+  testWidgets('a click on a row, its title too, opens its detail under '
+      'it; again, it closes; nothing edits', (tester) async {
+    final fake = todoFake();
+    final d = await openTodo(tester, fake: fake);
     const row = 'Renew the market stall permit';
     await tester.tap(inTodoRow(row, find.text('3 days late')));
     await tester.pumpAndSettle();
     expect(find.text('From you, Mon 12 Oct.'), findsOne);
     expect(find.text('Due Mon 26 Oct.'), findsOne);
-    expect(
-      find.textContaining('Last result, Tue 27 Oct', findRichText: true),
-      findsOne,
-    );
+    expect(find.textContaining('First step'), findsNothing);
+    expect(find.textContaining('Last result'), findsNothing);
     await tester.tap(inTodoRow(row, find.text('3 days late')));
     await tester.pumpAndSettle();
     expect(find.text('From you, Mon 12 Oct.'), findsNothing);
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    TodoRowView view() => tester.widget<TodoRowView>(todoRow(row));
+    expect(view().detail, isTrue);
+    expect(view().editing, isFalse);
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(view().detail, isFalse);
+    expect(fake.todoChanges, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('⋯ Edit title edits the title in place', (tester) async {
+    final fake = todoFake();
+    final d = await openTodo(tester, fake: fake);
+    const rye = 'Order 20 kg of rye flour';
+    await tester.tap(inTodoRow(rye, find.byType(IconTap)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit title'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TodoRowView>(todoRow(rye)).editing, isTrue);
+    await tester.enterText(
+      find.descendant(of: todoRow(rye), matching: find.byType(EditableText)),
+      'Order 25 kg of rye flour',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(fake.todoChanges.last.op, 'edit');
+    expect(fake.todoChanges.last.value, 'Order 25 kg of rye flour');
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -245,7 +249,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the keys: ↓ selects, Space ticks, E edits, Esc lets go', (
+  testWidgets('the keys: ↓ selects, Enter opens and closes the detail, '
+      'Space ticks, E edits, Esc closes the detail, then lets go', (
     tester,
   ) async {
     final fake = todoFake();
@@ -280,6 +285,21 @@ void main() {
     expect(fake.todoChanges.last.op, 'edit');
     expect(fake.todoChanges.last.value, 'Fix the coupon rounding at checkout');
     expect(find.text('Fix the coupon rounding at checkout'), findsOne);
+    const coupons = 'Fix the coupon rounding at checkout';
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(row(coupons).detail, isTrue);
+    expect(fake.todoFocusAsks, isEmpty);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(row(coupons).detail, isFalse);
+    await press(tester, LogicalKeyboardKey.enter);
+    // Esc closes the detail first, the row still selected.
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(row(coupons).detail, isFalse);
+    expect(row(coupons).selected, isTrue);
+    // L does nothing now.
+    final asked = fake.todoChanges.length;
+    await press(tester, LogicalKeyboardKey.keyL);
+    expect(fake.todoChanges, hasLength(asked));
     await press(tester, LogicalKeyboardKey.escape);
     expect([
       for (final r in tester.widgetList<TodoRowView>(find.byType(TodoRowView)))

@@ -5,12 +5,12 @@ import 'package:nushi/flutter_ui.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'shown_source.dart' show menuItem;
 import 'todo_fixture_app.dart';
 
 // The To do page's rows in each state, as goldens in both themes:
-// plain, Today's with a first step, late, with a chip, selected with its
-// detail, ticked with its Undo, snoozed, removed, just added; a row being
-// edited.
+// plain, late, with a chip, selected with its detail, ticked with its
+// Undo, moved to Someday, removed, just added; a row being edited.
 
 void main() {
   setUpAll(loadFonts);
@@ -31,13 +31,13 @@ void main() {
       await tester.tap(todoTick('Send Rosa the sourdough order numbers'));
       await tester.pumpAndSettle();
       for (final (row, path) in [
-        ('Order 20 kg of rye flour', ['Later', 'Tomorrow']),
+        ('Order 20 kg of rye flour', ['Someday']),
         ('Pay the flour invoice', ['Remove']),
       ]) {
         await tester.tap(inTodoRow(row, find.byType(IconTap)));
         await tester.pumpAndSettle();
         for (final p in path) {
-          await tester.tap(find.text(p).last);
+          await tester.tap(menuItem(p));
           await tester.pumpAndSettle();
         }
       }
@@ -62,7 +62,14 @@ void main() {
         size: const Size(1000, 800),
         brightness: b,
       );
-      await tester.tap(find.text('Fix the coupon rounding on the bakery site'));
+      await tester.tap(
+        inTodoRow(
+          'Fix the coupon rounding on the bakery site',
+          find.byType(IconTap),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(menuItem('Edit title'));
       await tester.pumpAndSettle();
       await expectLater(
         todoRow('Fix the coupon rounding on the bakery site'),

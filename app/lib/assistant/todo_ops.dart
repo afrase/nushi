@@ -18,7 +18,7 @@ import 'package:nushi/text/clock.dart';
 const todoUndoFor = Duration(seconds: 10);
 
 /// What the To do page's rows do (ChangeTodo through [TodoWatch]): a
-/// change that moves a row (a tick, a snooze, Someday, a removal) leaves
+/// change that moves a row (a tick, Someday, a removal) leaves
 /// it in place, marked, with its Undo there (no toast: one would cover
 /// the box at the page's top for its ten seconds); the rest (a due date,
 /// waiting, an edit) take the list as it comes. A
@@ -39,7 +39,8 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   @override
   String get day => rows.list?.day ?? '';
 
-  @override
+  /// Chat about this on [r]'s item: its focus chat, nothing sent; ends
+  /// once it shows.
   Future<void> open(TodoRow r) =>
       todoOpen(context, daemon, r.entry, from: rows.list);
 
@@ -53,21 +54,15 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
 
   /// [op] on [r]'s item, marking it [mark] in place at once (the check
   /// shows before the answer), its Undo beside it once answered.
-  Future<void> _mark(
-    TodoRow r,
-    TodoMark mark,
-    String op, {
-    String value = '',
-  }) async {
-    final was = (r.mark, r.at, r.snoozed, r.undo);
+  Future<void> _mark(TodoRow r, TodoMark mark, String op) async {
+    final was = (r.mark, r.at, r.undo);
     void back() {
       if (!mounted) return;
       setState(() {
         r
           ..mark = was.$1
           ..at = was.$2
-          ..snoozed = was.$3
-          ..undo = was.$4;
+          ..undo = was.$3;
       });
     }
 
@@ -75,12 +70,11 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
       r
         ..mark = mark
         ..at = clock()
-        ..snoozed = value
         ..undo = '';
     });
     final TodoChanged c;
     try {
-      c = await watch.change(r.entry, op, value: value, from: rows.list);
+      c = await watch.change(r.entry, op, from: rows.list);
     } on Object {
       back();
       rethrow;
@@ -121,10 +115,6 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
     placeAgain();
   }
 
-  /// Snoozes [r] till [date] (YYYY-MM-DD).
-  Future<void> snooze(TodoRow r, String date) =>
-      _mark(r, TodoMark.snoozed, 'snooze', value: date);
-
   /// Takes [r] off the list.
   Future<void> remove(TodoRow r) => _mark(r, TodoMark.removed, 'remove');
 
@@ -154,19 +144,10 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   @override
   List<MenuEntry> menu(TodoRow r) {
     final e = r.entry;
+    final chatWhy = r.mark != null ? openAfterChange : focusWhy(daemon, e);
     return [
-      if (!e.done) ...[
-        if (e.someday)
-          MenuEntry(
-            'Back to the list',
-            icon: Icons.undo,
-            onPick: () => _op(r, 'unsomeday'),
-          )
-        else
-          MenuEntry('Later', icon: Icons.snooze, submenu: later(r)),
-      ],
       MenuEntry(
-        'Edit',
+        'Edit title',
         icon: Icons.edit_outlined,
         shortcut: 'E',
         onPick: () => startEdit(r),
@@ -178,6 +159,18 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
           icon: Icons.hourglass_empty,
           onPick: () => _askWaiting(r),
         ),
+        if (e.someday)
+          MenuEntry(
+            'Back to the list',
+            icon: Icons.undo,
+            onPick: () => _op(r, 'unsomeday'),
+          )
+        else
+          MenuEntry(
+            'Someday',
+            icon: Icons.bedtime_outlined,
+            onPick: () => _mark(r, TodoMark.someday, 'someday'),
+          ),
       ],
       if (e.project.isNotEmpty)
         MenuEntry(
@@ -189,10 +182,10 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
               : null,
         ),
       MenuEntry(
-        'Open notes',
-        icon: Icons.description_outlined,
-        tooltip: e.note.isEmpty ? 'No notes yet.' : '',
-        onPick: e.note.isEmpty ? null : () => chat.openInFiles(e.note),
+        'Chat about this',
+        icon: Icons.forum_outlined,
+        tooltip: chatWhy,
+        onPick: chatWhy.isEmpty ? () => open(r) : null,
       ),
       MenuEntry.divider,
       MenuEntry(
@@ -204,25 +197,8 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
     ];
   }
 
-  @override
-  List<MenuEntry> later(TodoRow r) {
-    final d = laterDays(day);
-    return [
-      MenuEntry('Tomorrow', onPick: () => snooze(r, d.tomorrow)),
-      MenuEntry('Monday', onPick: () => snooze(r, d.monday)),
-      MenuEntry('In a week', onPick: () => snooze(r, d.week)),
-      MenuEntry('Pick a date…', onPick: () => _askSnooze(r)),
-      MenuEntry(
-        'Someday',
-        onPick: r.entry.someday
-            ? null
-            : () => _mark(r, TodoMark.someday, 'someday'),
-      ),
-    ];
-  }
-
   List<MenuEntry> _due(TodoRow r) {
-    final d = laterDays(day);
+    final d = dueDays(day);
     return [
       MenuEntry('Today', onPick: () => _op(r, 'due', value: day)),
       MenuEntry('Tomorrow', onPick: () => _op(r, 'due', value: d.tomorrow)),
@@ -235,32 +211,11 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
     ];
   }
 
-  /// Why [text] is no date to set: "" when it is one, after the list's
-  /// day when [after].
-  String? _notADate(String text, {required bool after}) {
-    final d = todoDay(text.trim());
-    if (d == null) return 'That is not a date.';
-    final today = todoDay(day);
-    if (after && today != null && !d.isAfter(today)) {
-      return 'Snooze it to a day after today.';
-    }
-    return null;
-  }
+  /// Why [text] is no date to set; null when it is one.
+  String? _notADate(String text) =>
+      todoDay(text.trim()) == null ? 'That is not a date.' : null;
 
   // design: waits on the user's answer in a dialog, then on the call
-  Future<void> _askSnooze(TodoRow r) async {
-    final text = await askText(
-      context,
-      title: 'Snooze till',
-      action: 'Snooze',
-      hint: laterDays(day).week,
-      note: 'A date as YYYY-MM-DD. The item hides until that day.',
-      check: (t) async => _notADate(t, after: true),
-    );
-    if (text == null || !mounted) return;
-    await snooze(r, text.trim());
-  }
-
   Future<void> _askDue(TodoRow r) async {
     final text = await askText(
       context,
@@ -269,7 +224,7 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
       initial: r.entry.due,
       hint: day,
       note: 'A date as YYYY-MM-DD.',
-      check: (t) async => _notADate(t, after: false),
+      check: (t) async => _notADate(t),
     );
     if (text == null || !mounted) return;
     await _op(r, 'due', value: text.trim());

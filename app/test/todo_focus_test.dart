@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/todo_entry.dart' as app;
 import 'package:nushi/assistant/todo_focus.dart' show projectDraft;
+import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/side_chat.dart';
@@ -16,15 +17,24 @@ import 'shown_source.dart' show menuItem, menuItemOn;
 import 'todo_fixture.dart';
 import 'todo_fixture_app.dart';
 
-// Open gives a To do item its focus chat beside the assistant's chat
-// (OpenTodoFocus, API 173), nothing sent; a project item's menu also
-// fills a new project chat's box; the slot asks before it changes hands.
+// Chat about this gives a To do item its focus chat beside the
+// assistant's chat (OpenTodoFocus, API 173), nothing sent; a project
+// item's menu also fills a new project chat's box; the slot asks before
+// it changes hands.
 
 const _rosa = 'Send Rosa the sourdough order numbers';
 const _coupons = 'Fix the coupon rounding on the bakery site';
 
+/// Closes the menu open with a click beside it, on the page's margin.
+Future<void> _closeMenu(WidgetTester tester) async {
+  await tester.tapAt(
+    tester.getTopLeft(find.byType(TodoPage)) + const Offset(4, 4),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('Open opens the item its focus chat, nothing sent; a '
+  testWidgets('Chat about this opens the item its focus chat, nothing sent; a '
       'second press shows it and asks nothing more', (tester) async {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
@@ -55,9 +65,9 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a project item’s Open is its focus chat; its menu’s New '
-      'chat in its project fills the box, unsent; one whose project is '
-      'unknown says why', (tester) async {
+  testWidgets('a project item: Chat about this is its focus chat, New '
+      'chat in its project fills the box, unsent; an unknown project says '
+      'why', (tester) async {
     final fake = todoFake();
     fake.todoEntries.firstWhere((e) => e.text == 'Order 20 kg of rye flour')
       ..project = 'orchard'
@@ -65,7 +75,7 @@ void main() {
       ..projectWhy = 'No project named orchard in Nushi.';
     final d = await openTodo(tester, fake: fake);
     expect(find.widgetWithText(Button, 'Do it'), findsNothing);
-    // Its Open is its focus chat, as any item's.
+    // Its Chat about this is its focus chat, as any item's.
     await todoChatAbout(tester, _coupons);
     expect(fake.todoFocusAsks.single.line, '- [ ] $_coupons');
     // The unknown project's entry is there, disabled, saying why.
@@ -76,14 +86,12 @@ void main() {
     expect(menuItem('New chat in orchard'), findsOne);
     expect(menuItemOn(tester, 'New chat in orchard'), isFalse);
     expect(find.byTooltip('No project named orchard in Nushi.'), findsOne);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    await _closeMenu(tester);
     // An item with no project has no such entry.
     await tester.tap(inTodoRow(_rosa, find.byType(IconTap)));
     await tester.pumpAndSettle();
     expect(find.textContaining('New chat in'), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    await _closeMenu(tester);
     await tester.tap(inTodoRow(_coupons, find.byType(IconTap)));
     await tester.pumpAndSettle();
     expect(menuItemOn(tester, 'New chat in bakery-site'), isTrue);
@@ -126,16 +134,11 @@ void main() {
     ));
   });
 
-  test('a project item’s new chat box: its text, first step and result', () {
+  test('a project item’s new chat box: its title', () {
     final e = todoInEveryState().firstWhere(
       (e) => e.text == 'Renew the market stall permit',
     );
-    expect(
-      projectDraft(app.TodoEntry(e)),
-      'Renew the market stall permit\n\n'
-      "First step: find last year's permit number in mail\n"
-      'Last result: ${e.result}',
-    );
+    expect(projectDraft(app.TodoEntry(e)), 'Renew the market stall permit');
   });
 
   testWidgets('another item’s focus chat in the slot is closed first, '

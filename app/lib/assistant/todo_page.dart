@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/assistant/todo_capture.dart';
 import 'package:nushi/assistant/todo_entry.dart';
-import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_ops.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
 import 'package:nushi/assistant/todo_row.dart';
@@ -25,8 +24,9 @@ final Set<TodoSection> todoFoldsOpen = runSet();
 /// changed here stays where it was, in its new state with an Undo, until
 /// the page is left; a listing another's change caused waits until the
 /// pointer is off the rows. The rows are one focus stop: ↑ and ↓ move the
-/// selection, Space ticks, E edits, L opens Later, Delete removes, `.`
-/// opens ⋯, Esc lets go.
+/// selection, Enter opens or closes its detail, Space ticks, E edits its
+/// title, Delete removes, `.` opens ⋯, Esc closes the detail, then lets
+/// go.
 class TodoPage extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -60,7 +60,6 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
   final _scroll = ScrollController();
   final _keys = <int, GlobalKey>{};
   final _menus = <int, MenuController>{};
-  final _laters = <int, MenuController>{};
 
   @override
   void initState() {
@@ -207,7 +206,13 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
     }
     if (key == LogicalKeyboardKey.escape) {
       if (_selected == null && _detail == null) return KeyEventResult.ignored;
-      setState(() => _selected = _detail = null);
+      setState(() {
+        if (_detail != null) {
+          _detail = null;
+        } else {
+          _selected = null;
+        }
+      });
       return KeyEventResult.handled;
     }
     if (r == null || e is KeyRepeatEvent) return KeyEventResult.ignored;
@@ -216,16 +221,10 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
     switch (key) {
       case LogicalKeyboardKey.space:
         run(() => tick(r), '');
-      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
-          when r.mark == null:
-        if (focusWhy(daemon, r.entry).isNotEmpty) {
-          return KeyEventResult.handled;
-        }
-        run(() => open(r), '');
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
+        setState(() => _detail = _detail == r.id ? null : r.id);
       case LogicalKeyboardKey.keyE when r.mark != TodoMark.removed:
         startEdit(r);
-      case LogicalKeyboardKey.keyL when r.mark == null && !r.entry.done:
-        _laters[r.id]?.open();
       case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace
           when r.mark == null:
         run(() => remove(r), '');
@@ -298,7 +297,6 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
     row: r,
     host: this,
     menu: _menus.putIfAbsent(r.id, MenuController.new),
-    laterMenu: _laters.putIfAbsent(r.id, MenuController.new),
     selected: _selected == r.id,
     detail: _detail == r.id,
     editing: _editing == r.id,

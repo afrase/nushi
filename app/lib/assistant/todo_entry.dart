@@ -35,21 +35,15 @@ final class TodoEntry {
 
   /// Dates, YYYY-MM-DD; empty for none.
   String get due => e.due;
-  String get snooze => e.snooze;
   String get doneOn => e.doneOn;
-  String get resultOn => e.resultOn;
 
   /// Where it came from, as its `from` key has it ("me 2026-10-12").
   String get from => e.from;
-  String get step => e.step;
   String get waiting => e.waiting;
   String get note => e.note;
   String get project => e.project;
   bool get someday => e.someday;
   bool get overdue => e.overdue;
-
-  /// Its note's newest Result line's text; empty for none.
-  String get result => e.result;
 
   /// The project chat it came from, and that chat's title.
   String get fromChat => e.fromChat;

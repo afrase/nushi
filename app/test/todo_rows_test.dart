@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/assistant/todo_row.dart';
@@ -10,11 +11,11 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
-import 'shown_source.dart' show menuItem;
+import 'shown_source.dart' show menuItem, menuItemOn;
 import 'todo_fixture_app.dart';
 
-// The To do page's rows: a tick, a snooze, Someday and a removal stay in
-// place with an Undo until the page is left; a refusal shows the list
+// The To do page's rows: a tick, Someday and a removal stay in place
+// with an Undo until the page is left; a refusal shows the list
 // again; another's change waits for the pointer to leave the rows. And
 // the words each date and origin takes.
 
@@ -24,7 +25,7 @@ List<String> _rowTexts(WidgetTester tester) => [
     (e.widget as TodoRowView).row.entry.text,
 ];
 
-/// Picks [path] from the ⋯ of the row of [text]: "Later", then
+/// Picks [path] from the ⋯ of the row of [text]: "Due date…", then
 /// "Tomorrow".
 Future<void> _menu(WidgetTester tester, String text, List<String> path) async {
   await tester.tap(inTodoRow(text, find.byType(IconTap)));
@@ -32,7 +33,7 @@ Future<void> _menu(WidgetTester tester, String text, List<String> path) async {
   for (final p in path) {
     // A menu row, not the fold of the same name.
     final item = menuItem(p);
-    await tester.tap(item.evaluate().isEmpty ? find.text(p).last : item);
+    await tester.tap(item.evaluate().isEmpty ? find.text(p).last : item.last);
     await tester.pumpAndSettle();
   }
 }
@@ -89,10 +90,9 @@ void main() {
     final before = [for (final e in fake.todoEntries) e.deepCopy()];
     final d = await openTodo(tester, fake: fake);
     const rye = 'Order 20 kg of rye flour';
-    await _menu(tester, rye, ['Later', 'Tomorrow']);
-    expect(fake.todoChanges.last.op, 'snooze');
-    expect(fake.todoChanges.last.value, '2026-10-30');
-    expect(inTodoRow(rye, find.text('Snoozed till Fri 30 Oct')), findsOne);
+    await _menu(tester, rye, ['Someday']);
+    expect(fake.todoChanges.last.op, 'someday');
+    expect(inTodoRow(rye, find.text('Moved to Someday')), findsOne);
     await tester.tap(_undo(rye));
     await tester.pumpAndSettle();
     expect(fake.todoChanges.last.op, 'undo');
@@ -106,7 +106,7 @@ void main() {
     final fake = todoFake();
     final d = await openTodo(tester, fake: fake);
     await _menu(tester, 'Pay the flour invoice', ['Remove']);
-    await _menu(tester, 'Sort the old recipe binders', ['Later', 'Someday']);
+    await _menu(tester, 'Sort the old recipe binders', ['Someday']);
     expect(_rowTexts(tester), contains('Pay the flour invoice'));
     expect(inTodoRow('Pay the flour invoice', find.text('Removed')), findsOne);
     expect(
@@ -175,15 +175,69 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Open notes: disabled without notes, saying why', (tester) async {
+  testWidgets('⋯ in its order: Edit title, Due date, Waiting on, '
+      'Someday, Chat about this, Remove; no Later, no Open notes', (
+    tester,
+  ) async {
     final d = await openTodo(tester);
     await tester.tap(inTodoRow('Pay the flour invoice', find.byType(IconTap)));
     await tester.pumpAndSettle();
-    expect(find.text('Open notes'), findsOne);
-    await tester.tap(find.text('Open notes'));
+    for (final gone in ['Later', 'Open notes', 'Do today', 'Not today']) {
+      expect(find.text(gone), findsNothing);
+    }
+    // A menu's row, a submenu's too, not the fold of the same name.
+    double top(String label) => tester
+        .getTopLeft(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate(
+              (w) => w is MenuItemButton || w is SubmenuButton,
+            ),
+          ),
+        )
+        .dy;
+    final order = [
+      'Edit title',
+      'Due date…',
+      'Waiting on…',
+      'Someday',
+      'Chat about this',
+      'Remove',
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(top(order[i - 1]), lessThan(top(order[i])), reason: order[i]);
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a row changed here: Chat about this disabled, saying why; '
+      'its Undo gives it back', (tester) async {
+    final fake = todoFake();
+    final d = await openTodo(tester, fake: fake);
+    const pay = 'Pay the flour invoice';
+    await tester.tap(todoTick(pay));
     await tester.pumpAndSettle();
-    // Nothing opened; the menu stays.
-    expect(find.text('Open notes'), findsOne);
+    await tester.tap(inTodoRow(pay, find.byType(IconTap)));
+    await tester.pumpAndSettle();
+    expect(menuItemOn(tester, 'Chat about this'), isFalse);
+    expect(find.byTooltip('Changed here. Undo it first.'), findsOne);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(_undo(pay));
+    await tester.pumpAndSettle();
+    await tester.tap(inTodoRow(pay, find.byType(IconTap)));
+    await tester.pumpAndSettle();
+    expect(menuItemOn(tester, 'Chat about this'), isTrue);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Someday’s ⋯ says Back to the list', (tester) async {
+    final fake = todoFake();
+    final d = await openTodo(tester, fake: fake);
+    await tester.tap(find.text('Someday'));
+    await tester.pumpAndSettle();
+    await _menu(tester, 'Try a rye starter', ['Back to the list']);
+    expect(fake.todoChanges.last.op, 'unsomeday');
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -261,15 +315,13 @@ void main() {
     expect(dueWords('2026-11-05', day), 'Thu 5 Nov');
     expect(dueWords('2026-10-28', day), '1 day late');
     expect(dueWords('2026-10-26', day), '3 days late');
-    expect(snoozeWords('2026-11-02'), 'Till Mon 2 Nov');
     expect(doneWords('2026-10-28'), 'Done Wed 28 Oct');
     expect(doneWords('', at: DateTime(2026, 10, 29, 9, 31)), 'Done 09:31');
-    final later = laterDays(day);
-    expect(later.tomorrow, '2026-10-30');
-    expect(later.monday, '2026-11-02');
-    expect(later.week, '2026-11-05');
+    final due = dueDays(day);
+    expect(due.tomorrow, '2026-10-30');
+    expect(due.monday, '2026-11-02');
     // A Monday's Monday is the next one.
-    expect(laterDays('2026-11-02').monday, '2026-11-09');
+    expect(dueDays('2026-11-02').monday, '2026-11-09');
     // Across the clocks' change in Europe (25 Oct).
     expect(dueWords('2026-10-26', '2026-10-24'), 'Mon');
   });

@@ -171,18 +171,10 @@ mixin FakeTodo {
         e
           ..due = value
           ..overdue = value.isNotEmpty && value.compareTo(todoDay) < 0;
-      case 'snooze':
-        if (value.compareTo(todoDay) <= 0) {
-          return 'Snooze it to a day after today.';
-        }
-        e
-          ..snooze = value
-          ..group = 'later';
       case 'someday':
         if (e.someday) return "It's in Someday already.";
         e
           ..someday = true
-          ..snooze = ''
           ..group = 'later';
       case 'unsomeday':
         if (!e.someday) return "It's not in Someday.";

@@ -15,7 +15,7 @@ final ValueNotifier<TodoEntry?> todoToShow = runValue(null);
 enum TodoSection { added, next, waiting, later, done }
 
 /// What the user did to a row on this visit, which it shows in place.
-enum TodoMark { ticked, unticked, snoozed, someday, removed }
+enum TodoMark { ticked, unticked, someday, removed }
 
 /// A row of the page: an item as last listed, and what was done to it here.
 class TodoRow {
@@ -35,9 +35,6 @@ class TodoRow {
 
   /// The change's id for its Undo; empty while the change is on its way.
   String undo = '';
-
-  /// The day it was snoozed to here.
-  String snoozed = '';
 
   /// Its text once an edit made here is answered: how the next listing
   /// finds it.

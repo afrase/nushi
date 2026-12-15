@@ -78,17 +78,15 @@ void main() {
 
   _renders('row_menu', (tester, _) async {
     await _menu(tester, 'Renew the market stall permit');
-    await tester.tap(find.text('Later'));
-    await tester.pumpAndSettle();
   });
 
   _renders('editing', (tester, _) async {
-    await tester.tap(find.text('Order 20 kg of rye flour'));
+    await _menu(tester, 'Order 20 kg of rye flour');
+    await tester.tap(find.text('Edit title'));
     await tester.pumpAndSettle();
   });
 
-  // A row ticked, the others not: Undo in its own slot, Open where it
-  // was.
+  // A row ticked, the others not: Undo in its own slot.
   _renders('ticked', (tester, _) async {
     await tester.tap(todoTick('Send Rosa the sourdough order numbers'));
     await tester.pumpAndSettle();
@@ -109,9 +107,7 @@ void main() {
     await tester.tap(todoTick('Send Rosa the sourdough order numbers'));
     await tester.pumpAndSettle();
     await _menu(tester, 'Order 20 kg of rye flour');
-    await tester.tap(find.text('Later'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tomorrow').last);
+    await tester.tap(find.text('Someday').last);
     await tester.pumpAndSettle();
     await _menu(tester, 'Pay the flour invoice');
     await tester.tap(find.text('Remove').last);

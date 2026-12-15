@@ -10,16 +10,16 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 
-// Open on a To do item (the page's rows, Today's card, a result's notice
-// in the main chat): the item's focus chat beside the assistant's chat
+// Chat about this on a To do item (a row's ⋯, a result's notice in the
+// main chat): the item's focus chat beside the assistant's chat
 // (OpenTodoFocus, API 173), a fresh session of its own that reads the
 // item's note; nothing is sent, the user says what to do. Its result
 // comes back to the main chat. An item with a project is coding work:
 // its row's menu also opens a new chat in that project with the item in
 // the box, never sent. The Mac's only.
 
-/// Why Open on [e] can't act now, in a tooltip's words; empty when it
-/// can.
+/// Why Chat about this on [e] can't act now, in a tooltip's words; empty
+/// when it can.
 String focusWhy(Daemon daemon, TodoEntry e) {
   if ((daemon.todo.list?.problem ?? '').isNotEmpty) {
     return "The assistant's home is moving.";
@@ -27,25 +27,13 @@ String focusWhy(Daemon daemon, TodoEntry e) {
   return '';
 }
 
-/// Open's tooltip on [e].
-String openTip(Daemon daemon, TodoEntry e) {
-  final why = focusWhy(daemon, e);
-  return why.isNotEmpty ? why : 'Talk about it in its focus chat';
-}
+/// Why Chat about this can't act on an item changed here (ticked,
+/// moved to Someday, removed): the row stands for the list as it was, so
+/// it waits for the Undo or the next visit.
+const openAfterChange = 'Changed here. Undo it first.';
 
-/// What Open says on an item changed here (ticked, snoozed, removed):
-/// the row stands for the list as it was, so Open waits for the Undo or
-/// the next visit.
-const openAfterChange = 'Changed here. Undo it first to open this item.';
-
-/// What a project item's new chat starts with in its box: its text, then
-/// its first step and last result.
-String projectDraft(TodoEntry e) => [
-  e.text,
-  if (e.step.isNotEmpty || e.result.isNotEmpty) '',
-  if (e.step.isNotEmpty) 'First step: ${e.step}',
-  if (e.result.isNotEmpty) 'Last result: ${e.result}',
-].join('\n');
+/// What a project item's new chat starts with in its box: its title.
+String projectDraft(TodoEntry e) => e.text;
 
 /// Why a new chat in [e]'s project can't start; empty when it can.
 String projectChatWhy(TodoEntry e) {
@@ -65,8 +53,8 @@ Future<void> todoProjectChat(
   await newChat(context, daemon, e.e.projectFolder, draft: projectDraft(e));
 }
 
-/// Open on [e], as listed in [from]: its focus chat, the keyboard in its
-/// box; nothing is sent.
+/// Chat about this on [e], as listed in [from]: its focus chat, the
+/// keyboard in its box; nothing is sent.
 Future<void> todoOpen(
   BuildContext context,
   Daemon daemon,

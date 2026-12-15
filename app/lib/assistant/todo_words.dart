@@ -65,17 +65,13 @@ String dueLabel(String due, String day) {
   return 'Due ${near ? words.toLowerCase() : words}';
 }
 
-/// "Till Mon 21 Dec": a snoozed item's date.
-String snoozeWords(String snooze) => 'Till ${shortDate(snooze)}';
-
 /// "Done Mon 14 Dec", or with [at] (ticked on this visit) "Done 09:31".
 String doneWords(String doneOn, {DateTime? at}) =>
     at != null ? 'Done ${clockWords(at)}' : 'Done ${shortDate(doneOn)}';
 
-/// The date a row shows: done, snoozed, or due; empty for none.
+/// The date a row shows: done, or due; empty for none.
 String rowDate(TodoEntry e, String day) {
   if (e.done) return e.doneOn.isEmpty ? '' : doneWords(e.doneOn);
-  if (e.snooze.isNotEmpty && !e.someday) return snoozeWords(e.snooze);
   return dueLabel(e.due, day);
 }
 
@@ -102,15 +98,14 @@ String fromWords(TodoEntry e) {
   return date == null ? who : '$who, ${dreamDate(date)}';
 }
 
-/// The days a Later pick snoozes to, from the list's [day]: tomorrow, the
-/// coming Monday and a week on.
-({String tomorrow, String monday, String week}) laterDays(String day) {
+/// The days the Due date menu offers, from the list's [day]: tomorrow
+/// and the coming Monday.
+({String tomorrow, String monday}) dueDays(String day) {
   final d = todoDay(day) ?? clock();
   DateTime on(int n) => DateTime(d.year, d.month, d.day + n);
   final toMonday = (DateTime.monday - d.weekday + 7) % 7;
   return (
     tomorrow: ymdOf(on(1)),
     monday: ymdOf(on(toMonday == 0 ? 7 : toMonday)),
-    week: ymdOf(on(7)),
   );
 }
