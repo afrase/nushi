@@ -22,8 +22,9 @@ class DreamReport extends StatefulWidget {
 
   final String report;
 
-  /// The report's height while folded: about four lines of it.
-  static const folded = 84.0;
+  /// The report's height while folded: about five lines of it, the last
+  /// fading out.
+  static const folded = 120.0;
 
   @override
   State<DreamReport> createState() => _DreamReportState();
@@ -55,7 +56,7 @@ class _DreamReportState extends State<DreamReport> {
         shaderCallback: (r) => const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: [0.55, 1],
+          stops: [0.7, 1],
           // design: a fade's mask, of which only the alpha counts.
           colors: [Color(0xFFFFFFFF), Color(0x00FFFFFF)],
         ).createShader(r),
