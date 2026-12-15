@@ -70,3 +70,8 @@ A coding chat ends when its task does. An assistant that knows the user for mont
 - **Open is the way in**: it opens the item's focus chat with nothing sent; the user's first message carries the item's tag as before. Undo after a change made in place has a slot of its own, so Open never moves.
 - **A project item's new chat** (the item in a new project chat's box, unsent) moves to the row's ⋯ as "New chat in <project>".
 - **The wire**: `OpenTodoFocusRequest.do` and `Item.todo` are reserved (API 175); an older app's flag is read past and opens the chat with nothing sent.
+
+## Amendment (2026-12-15): the dream kept off Today
+- **The dream is the assistant's own upkeep**: its notes are for debugging or curiosity, not an upfront feature. Today's Last night card is gone (it also pasted the report as raw text, so its `**` and backticks showed), and Coming up no longer lists the dream's row. The dream stays on Schedules as before.
+- **Its detail lives on Memory**: the newest run's time, worded as it was ("Tidied today at 09:13" for a catch-up run, never "last night"), its counts, lines and warnings, the off or broken file with Turn on or Restore, and its report drawn as Markdown, folded to a few lines with Show all.
+- **One upfront sign**: a dot on the Memory tab when the dream failed, stalled, or its newest run warns in the needs tone, its tooltip saying why; none for an ordinary run. It goes once the Memory page has shown that run, and the last few runs seen are kept in the app's `app.json` (`dreamSeen`), so it stays gone after a relaunch and an older warning seen before doesn't bring it back. No daemon or API change.
