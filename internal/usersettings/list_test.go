@@ -27,6 +27,11 @@ func TestListEntriesAreWhole(t *testing.T) {
 		if s.Description == "" || !strings.HasSuffix(s.Description, ".") || s.Row == "" {
 			t.Errorf("%s: a description in a sentence, and its row", s.ID)
 		}
+		for _, v := range s.Values {
+			if s.Type != Enum && s.Check(json.RawMessage(v)) != "" {
+				t.Errorf("%s: its value %s isn't one it takes", s.ID, v)
+			}
+		}
 		if s.Program != App && s.Program != Daemon {
 			t.Errorf("%s: program %q", s.ID, s.Program)
 		}
@@ -62,6 +67,12 @@ func TestCheck(t *testing.T) {
 		{"chats.sleepAfterMinutes", `200000000`, "chats.sleepAfterMinutes is a whole number from 0 to 525600"},
 		{"chats.sleepAfterMinutes", `3e10`, "chats.sleepAfterMinutes is a whole number from 0 to 525600"},
 		{"history.deleteCopiesAfterDays", `36500`, ""},
+		{"files.tabSize", `8`, ""},
+		{"files.tabSize", `8.0`, ""},
+		{"files.tabSize", `3`, "files.tabSize is one of 2, 4 or 8"},
+		{"files.tabSize", `"4"`, "files.tabSize is a whole number"},
+		{"files.treePosition", `"left"`, ""},
+		{"files.treePosition", `"top"`, `files.treePosition is one of "automatic", "left" or "right"`},
 		{"history.deleteCopiesAfterDays", `200000`, "history.deleteCopiesAfterDays is a whole number from 0 to 36500"},
 		{"fonts.code", `null`, ""},
 		{"fonts.code", `"Fira Code"`, ""},

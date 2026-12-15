@@ -22,6 +22,8 @@ The three buttons at the right of the pane's second row do this:
 - The second hides or shows the tree (⇧⌘Y). When the tree is hidden, the open file takes its room.
 - **⋯** has **Go to file or search** (⌘P), **File tree position** (the tree on the left or the right; Automatic keeps it at the window's edge) and **Preview tabs**. It also sets how a file's source shows: **Word wrap**, **Indent guides**, **Show whitespace**, **Scroll past end** and **Tab size** (2, 4 or 8 columns).
 
+**Settings › Appearance › Files** has rows for **File tree position**, **Preview tabs**, **Tab size**, **Indent guides** and **Scroll past end** (**Show whitespace** is under **Layout**). In settings.json they're `files.treePosition`, `files.previewTabs`, `files.tabSize`, `files.indentGuides` and `files.scrollPastEnd`. A change in the ⋯, the row or the file shows in the others.
+
 Some agents can also open a file in the Files pane themselves, or open a page from your own machine in the browser.
 
 ## What you can preview

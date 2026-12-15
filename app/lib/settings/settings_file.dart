@@ -18,6 +18,12 @@ import 'package:nushi/settings/settings_json.dart';
 /// alone, as before.
 const settingsFileApi = 167;
 
+/// The daemon's API that knows the settings added to the file on
+/// 2026-12-15 ([settingsOfMoreApi]): an older one refuses each as a key it
+/// doesn't know, so with one of those they stay as before, the app's in
+/// `app.json` alone, and their rows show no marks.
+const settingsMoreApi = 177;
+
 /// How long after a row's last change it is written into the file, as
 /// VS Code's Settings editor waits for a simple value
 /// (`SETTING_UPDATE_FAST_DEBOUNCE`): a burst of changes is one edit.
@@ -98,6 +104,11 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// it's away waits for it.
   bool get _capable => daemon.daemonApi >= settingsFileApi;
 
+  /// Whether the daemon, as last seen, knows setting [id]: one of
+  /// [settingsOfMoreApi] needs [settingsMoreApi].
+  bool knows(String id) =>
+      daemon.daemonApi >= settingsMoreApi || !settingsOfMoreApi.contains(id);
+
   void _look() {
     if (_disposed || _watch != null || !daemon.connected || !_capable) return;
     if (_refusedBy == daemon.daemonBuild) return;
@@ -130,7 +141,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     } else if (!file.broken && (was?.broken ?? false)) {
       _mended.add(null);
     }
-    if (!settingsMoved.value) {
+    // The settings added later wait for a good read to move; meanwhile
+    // the rest take a broken file's last good values ([_apply]).
+    if (!settingsMoved.value || _later.isNotEmpty && !file.broken) {
       unawaited(_move(file));
       return;
     }
@@ -145,12 +158,20 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// it's marked done in `app.json`. Interrupted, or refused by a broken
   /// file, it's made again with the next good read; meanwhile the prefs
   /// keep their own values.
+  ///
+  /// Made already, it moves only the settings added since
+  /// ([settingsAddedLater]), each once, the same way.
   Future<void> _move(SettingsFile file) async {
     if (_moving || file.broken) return;
     _moving = true;
-    final moved = {for (final s in appFileSettings) s.id: s.value};
-    final edits = [
+    final only = settingsMoved.value ? _later : null;
+    final moving = [
       for (final s in appFileSettings)
+        if ((only == null || only.contains(s.id)) && knows(s.id)) s,
+    ];
+    final moved = {for (final s in moving) s.id: s.value};
+    final edits = [
+      for (final s in moving)
         if (!sameJson(s.value, s.defaultValue))
           SettingsEdit(key: s.id, value: jsonEncode(s.value), ifMissing: true),
     ];
@@ -163,10 +184,14 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       if (_disposed) return;
       // What the move carried needs no other write; a pref changed since
       // still does.
-      for (final s in appFileSettings) {
+      for (final s in moving) {
         if (sameJson(s.value, moved[s.id])) _written(s.id);
       }
       settingsMoved.value = true;
+      settingsMovedLater.value = {
+        ...settingsMovedLater.value,
+        ...settingsAddedLater.where(knows),
+      };
       value = after;
       _apply(after);
       unawaited(_flush());
@@ -177,15 +202,25 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     }
   }
 
+  /// The settings added since the first move ([settingsAddedLater]) the
+  /// daemon knows and not moved yet.
+  Set<String> get _later => settingsAddedLater
+      .where(knows)
+      .toSet()
+      .difference(settingsMovedLater.value);
+
   /// Gives the prefs the file's values, but those changed here and not
   /// yet written (the file is about to get them). A file never read
   /// since the daemon started (broken all along) gives nothing: the
   /// prefs keep `app.json`'s. Once moved, the file is the prefs' only
   /// source: `app.json` keeps their copy, never read back into the file.
+  /// A setting the daemon doesn't know keeps `app.json`'s.
   void _apply(SettingsFile file) {
     if (!file.read) return;
+    final later = _later; // not moved yet: they keep app.json's values
     for (final s in appFileSettings) {
-      if (_unwritten.contains(s.id)) continue;
+      if (_unwritten.contains(s.id) || later.contains(s.id)) continue;
+      if (!knows(s.id)) continue;
       _take(s, file);
     }
   }
@@ -232,6 +267,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// one edit at a time. Refused (a broken file), they go back
   /// ([_refused]) and a toast says why; the daemon gone, they wait for it.
   Future<void> _flush() async {
+    // Changed before the daemon answered, of one that doesn't know them:
+    // app.json alone.
+    _unwritten.removeWhere((id) => !knows(id));
     if (_writing || _unwritten.isEmpty || !live || !settingsMoved.value) return;
     _writing = true;
     final sent = {
@@ -416,8 +454,10 @@ void _listenToPrefs() {
   for (final s in appFileSettings) {
     s.pref.addListener(() {
       final link = _current;
-      // An older daemon: app.json alone.
-      if (_applying || link != null && !link._capable) return;
+      // An older daemon, or one that doesn't know it: app.json alone.
+      if (_applying || link != null && (!link._capable || !link.knows(s.id))) {
+        return;
+      }
       _unwritten.add(s.id);
       link?._changed(s);
     });

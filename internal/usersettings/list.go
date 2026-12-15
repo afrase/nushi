@@ -14,6 +14,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -39,7 +40,8 @@ const (
 
 // Setting is one of list.json's entries: a setting with a row in
 // Settings, its id in the file (dotted, lower camel case, grouped by the
-// Settings page or group it is on), its type, default, what it may be,
+// Settings page or group it is on), its type, default, what it may be
+// (Values: an enum's values, or the numbers a number may be, as text),
 // what it does in a line, where its row is, which program uses it and
 // its key in that program's old file (app.json, or the daemon's
 // settings.json), which keeps a copy for a downgrade.
@@ -130,6 +132,9 @@ func (s Setting) check(v json.RawMessage) string {
 		var f *float64
 		if json.Unmarshal(v, &f) != nil || f == nil {
 			return "is " + s.span()
+		}
+		if len(s.Values) > 0 && !slices.Contains(s.Values, strconv.FormatFloat(*f, 'f', -1, 64)) {
+			return "is one of " + listed(s.Values)
 		}
 		return s.checkNumber(*f)
 	case Enum:
@@ -245,8 +250,13 @@ func quoted(words []string) string {
 	for i, w := range words {
 		q[i] = `"` + w + `"`
 	}
-	if len(q) < 2 {
-		return strings.Join(q, "")
+	return listed(q)
+}
+
+// listed is words as a list: 2, 4 or 8.
+func listed(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
 	}
-	return strings.Join(q[:len(q)-1], ", ") + " or " + q[len(q)-1]
+	return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
 }

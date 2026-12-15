@@ -90,7 +90,7 @@ List<MenuEntry> settingMenu(
 /// nothing moves, shown under the pointer, with the keyboard's focus in
 /// the row, or while its menu is open); a right-click anywhere on it
 /// opens the same menu. Only on the Mac, with a daemon that has the
-/// settings file: else [builder] gets neither.
+/// settings file and knows the setting: else [builder] gets neither.
 class SettingMarks extends StatefulWidget {
   const new({
     required this.id,
@@ -125,7 +125,7 @@ class _SettingMarksState extends State<SettingMarks> {
     return ValueListenableBuilder<SettingsFile?>(
       valueListenable: link,
       builder: (context, file, _) {
-        if (file == null || !link.live) {
+        if (file == null || !link.live || !link.knows(widget.id)) {
           return widget.builder(context, null, null);
         }
         final changed = settingChanged(file, widget.id)

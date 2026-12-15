@@ -230,7 +230,7 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
   - The app reads it through `WatchSettings` and `ReadSettingsText`, and changes it through `EditSettings` and `SaveSettingsText`. All four are in `macOnly`: a paired device's channel is refused, so the phone and the relay never see it.
   - No setting goes on the shared event stream, which the phone gets.
   - `EditSettings` takes only keys in the list, each value checked, 200 at most, all or none. A move's value that fails the check (`if_missing`) is left out and logged by key, not written.
-  - The app copies each value it takes into `app.json`, as before. Once, on its first link to a daemon with the file, it sends the settings `app.json` holds away from their defaults, each only where the file has no such key.
+  - The app copies each value it takes into `app.json`, as before. Once, on its first link to a daemon with the file, it sends the settings `app.json` holds away from their defaults, each only where the file has no such key. A setting added to the file after that is sent once more the same way, at the first link that finds it not sent.
 - **Not covered:** an editor of his that saves stale text replaces Nushi's change, as with VS Code.
 - **See:** [ADR 0166](../adr/0166-settings-in-one-json-file.md), [`internal/usersettings`](../../internal/usersettings/).
 

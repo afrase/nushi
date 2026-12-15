@@ -72,8 +72,9 @@ List<SettingChoice> settingChoices(JsonSpot spot, List<SettingInfo> list) {
   }
 }
 
-/// A setting's values, as VS Code adds them: its enum's values, its
-/// default (marked "Default value", one row with the enum value it is),
+/// A setting's values, as VS Code adds them: its listed values (an enum's,
+/// or a number's), its default (marked "Default value", one row with the
+/// listed value it is),
 /// `true` and `false` for a boolean, `null` where it may be.
 List<SettingChoice> valueChoices(SettingInfo s) {
   final rows = <String, SettingChoice>{};
@@ -89,9 +90,7 @@ List<SettingChoice> valueChoices(SettingInfo s) {
     );
   }
 
-  for (final v in s.values) {
-    add(jsonEncode(v));
-  }
+  s.valuesJson.forEach(add);
   add(oneLineJson(s.defaultValue), isDefault: true);
   if (s.type == 'boolean' && s.values.isEmpty) {
     add('true');

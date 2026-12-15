@@ -4,6 +4,7 @@ import 'package:nushi/files/view_options.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_broken_notice.dart';
+import 'package:nushi/settings/settings_files.dart';
 import 'package:nushi/settings/settings_fonts.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_theme.dart';
@@ -12,8 +13,8 @@ import 'package:nushi/sidebar/sidebar_view.dart';
 
 /// Settings › Appearance: the theme first (Mode, then a card for each
 /// theme; ADR 0086), then the layout (the chat's width, the project rail,
-/// Pinned, whitespace in Files), every font in one group (ADR 0114), and
-/// the Files pane's editor.
+/// Pinned, whitespace in Files), every font in one group (ADR 0114), the
+/// Files pane's editor and options, and how changes show.
 class AppearanceSection extends StatelessWidget {
   const new({this.daemon, super.key});
 
@@ -28,7 +29,8 @@ class AppearanceSection extends StatelessWidget {
       const ThemeGroup(),
       const _Layout(),
       const FontsGroup(),
-      const _Files(),
+      const FilesGroup(),
+      const ChangesGroup(),
     ],
   );
 }
@@ -107,37 +109,6 @@ class _Layout extends StatelessWidget {
         whitespaceOption.pref,
         setting: 'files.showWhitespace',
         description: 'Dots for spaces, arrows for tabs.',
-      ),
-    ],
-  );
-}
-
-/// Whether a file opened for editing in the Files pane gets Nushi's own
-/// code editor (spec C.1.6, ADR 0096): on at first (S5), and nothing is
-/// stored until the switch is pressed, so the default reaches everyone who
-/// never pressed it. A file already open keeps its editor until its tab
-/// closes.
-class _Files extends StatelessWidget {
-  const new();
-
-  @override
-  Widget build(BuildContext context) => SettingsGroup(
-    title: 'Files',
-    children: [
-      ValueListenableBuilder(
-        valueListenable: newCodeEditor,
-        builder: (context, on, _) => SettingsRow(
-          'New code editor',
-          setting: 'files.newCodeEditor',
-          description:
-              'Edit files in Nushi’s own editor. Turned off, files opened '
-              'after that use the old editor.',
-          control: SettingsSwitch(
-            key: const ValueKey('new-code-editor'),
-            value: on ?? newEditorDefault,
-            onChanged: (v) => newCodeEditor.value = v,
-          ),
-        ),
       ),
     ],
   );

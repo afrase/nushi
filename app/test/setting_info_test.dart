@@ -44,5 +44,6 @@ void main() {
     expect(text, contains("  // The terminal's font size, in points.\n"));
     expect(text, contains('  // From 10 to 20.\n  "terminal.fontSize": 12.5'));
     expect(text, contains('  // One of: "system", "light", "dark".\n'));
+    expect(text, contains('  // One of: 2, 4, 8.\n  "files.tabSize": 4'));
   });
 }

@@ -7,9 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
+    show PingRequest, PingResponse;
 import 'package:nushi/gen/settings_list.dart';
 import 'package:nushi/settings/setting_mark.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_file.dart' show settingsMoreApi;
 import 'package:nushi/settings/settings_rows.dart';
 
 import 'fake_daemon.dart';
@@ -148,6 +151,45 @@ void main() {
     expect(
       tester.getRect(find.text('Mode')).top - pill.bottom,
       greaterThan(15),
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a daemon before the later settings: their rows have no '
+      'marks, the others keep theirs', (tester) async {
+    settingsMoved.value = true;
+    final fake = settingsFake()
+      ..on(
+        (input) => input is PingRequest
+            ? PingResponse(apiVersion: settingsMoreApi - 1)
+            : null,
+      );
+    fake.settingsValues['appearance.chatFullWidth'] = 'true';
+    final d = await fake.connect(tester);
+    expect(d.daemonApi, settingsMoreApi - 1);
+    await pumpSettings(
+      tester,
+      d,
+      SettingsSection.appearance,
+      size: const Size(1000, 4000),
+    );
+    expect(find.text('Tab size'), findsOneWidget);
+    expect(find.text('Changed files'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('setting-more files.tabSize')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('setting-more changes.flatList')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('setting-more appearance.chatFullWidth')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('setting-changed appearance.chatFullWidth')),
+      findsOneWidget,
     );
     await closeView(tester, d);
   }, variant: onMac);

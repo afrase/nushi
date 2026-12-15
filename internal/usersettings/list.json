@@ -66,6 +66,71 @@
     "old": "newCodeEditor"
   },
   {
+    "id": "files.tabSize",
+    "type": "integer",
+    "default": 4,
+    "values": ["2", "4", "8"],
+    "description": "The columns between tab stops in the Files pane's source and editor: 2, 4 or 8.",
+    "row": "Appearance › Files › Tab size",
+    "program": "app",
+    "old": "tabSize"
+  },
+  {
+    "id": "files.indentGuides",
+    "type": "boolean",
+    "default": true,
+    "description": "The Files pane's source and editor draw a faint line down each indent level.",
+    "row": "Appearance › Files › Indent guides",
+    "program": "app",
+    "old": "indentGuides"
+  },
+  {
+    "id": "files.scrollPastEnd",
+    "type": "boolean",
+    "default": false,
+    "description": "The Files pane's source and editor scroll on past their last line, until it's at the top.",
+    "row": "Appearance › Files › Scroll past end",
+    "program": "app",
+    "old": "scrollPastEnd"
+  },
+  {
+    "id": "files.previewTabs",
+    "type": "boolean",
+    "default": true,
+    "description": "A click in the Files pane's tree opens a tab that the next click's file takes, until it's kept by a double click, an edit or a pin.",
+    "row": "Appearance › Files › Preview tabs",
+    "program": "app",
+    "old": "previewTabs"
+  },
+  {
+    "id": "files.treePosition",
+    "type": "enum",
+    "default": "automatic",
+    "values": ["automatic", "left", "right"],
+    "description": "The side of the Files pane its tree is on; automatic puts it away from the transcript.",
+    "row": "Appearance › Files › File tree position",
+    "program": "app",
+    "old": "filesTreeSide"
+  },
+  {
+    "id": "changes.unifiedDiffs",
+    "type": "boolean",
+    "default": false,
+    "description": "Diffs show unified, in one column, rather than side by side, in the Changes view and a pull request's.",
+    "row": "Appearance › Changes › Diffs",
+    "program": "app",
+    "old": "unified"
+  },
+  {
+    "id": "changes.flatList",
+    "type": "boolean",
+    "default": false,
+    "description": "The Changes view lists its files flat rather than as a tree.",
+    "row": "Appearance › Changes › Changed files",
+    "program": "app",
+    "old": "flat"
+  },
+  {
     "id": "fonts.app",
     "type": "string",
     "default": null,

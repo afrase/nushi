@@ -6,8 +6,8 @@ import 'package:nushi/settings/settings.dart';
 // the tests check these against, both ways. A setting the app applies is
 // a `Pref` here, which keeps its copy in `app.json`; one the daemon
 // applies is a field of its `Settings`. Kept state (pane widths, tabs,
-// chat ids), the menus' and panes' options, the keys, accounts and grants
-// (Allowed sites) are no settings of the file.
+// chat ids), the menus' and panes' options without a Settings row, the
+// keys, accounts and grants (Allowed sites) are no settings of the file.
 
 /// A setting of the file the app applies: its [id] there and the [pref]
 /// holding it, read from the file's JSON value and written as one.
@@ -75,6 +75,18 @@ final List<FileSetting<Object?>> appFileSettings = [
     newCodeEditor,
     toFile: (on) => on ?? newEditorDefault,
   ),
+  FileSetting<int>(
+    'files.tabSize',
+    tabSize,
+    // 8.0 is 8 in the file, as the daemon reads it.
+    fromFile: (v) => v is num && tabSizes.contains(v) ? v.toInt() : 4,
+  ),
+  FileSetting('files.indentGuides', indentGuides),
+  FileSetting('files.scrollPastEnd', scrollPastEnd),
+  FileSetting('files.previewTabs', previewTabs),
+  FileSetting('files.treePosition', filesTreeSide),
+  FileSetting('changes.unifiedDiffs', diffUnified),
+  FileSetting('changes.flatList', changesFlat),
   FileSetting('fonts.app', appFont),
   FileSetting('fonts.code', codeFont),
   FileSetting('terminal.font', terminalFont),
@@ -106,6 +118,26 @@ final List<FileSetting<Object?>> appFileSettings = [
   ),
   FileSetting('github.replyCardAsks', cardAsks, slow: true),
 ];
+
+/// The settings of the file the app applies that came after the first move
+/// of `app.json`'s prefs into it (ADR 0166's 2026-12-15 amendment): an
+/// app that made that move before they came moves each once more,
+/// as it moved the rest ([settingsMovedLater]), so a value kept only in
+/// `app.json` isn't lost to the default.
+const settingsAddedLater = {
+  'files.tabSize',
+  'files.indentGuides',
+  'files.scrollPastEnd',
+  'files.previewTabs',
+  'files.treePosition',
+  'changes.unifiedDiffs',
+  'changes.flatList',
+};
+
+/// The settings of the file a daemon knows only from `settingsMoreApi`
+/// on: with an older one, the app's keep `app.json` alone and the
+/// daemon's their own call, and their rows show no marks.
+const Set<String> settingsOfMoreApi = {...settingsAddedLater};
 
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.

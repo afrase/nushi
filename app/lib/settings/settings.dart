@@ -593,6 +593,12 @@ final Pref<Set<String>> mcpFolded = _set('mcpFolded');
 /// move doesn't run again after a downgrade.
 final Pref<bool> settingsMoved = _plain('settingsMoved', false);
 
+/// The settings of the file added after its first move (`file_settings.dart`'s
+/// `settingsAddedLater`) that were moved into it since, by id: each is
+/// moved once, the same way, at the first link that finds the first move
+/// made.
+final Pref<Set<String>> settingsMovedLater = _set('settingsMovedLater');
+
 /// The newer release whose toast was dismissed ("0.1.17"): it shows again
 /// only for a newer one.
 final Pref<String?> dismissedUpdate = _plain('dismissedUpdate', null);
@@ -820,6 +826,7 @@ List<Pref<Object?>> get allPrefs => [
   usageRange,
   mcpFolded,
   settingsMoved,
+  settingsMovedLater,
   dismissedUpdate,
   dreamSeen,
   remoteResetToasted,

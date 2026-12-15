@@ -32,6 +32,7 @@ final List<SettingInfo> _list = [
   _s('files.globs', 'stringList', '["*.md"]'),
   _s('reply.words', 'stringMap', '{"one":"first","two":"second"}'),
   _s('chats.limit', 'integer', 'null', nullable: true),
+  _s('editor.indent', 'integer', '4', values: ['2', '4', '8']),
 ];
 
 JsonSpot _at(String marked) {
@@ -69,6 +70,7 @@ void main() {
       expect(_labels('{\n  "chats.sound": true,\n  "|\n}'), [
         'chats.limit',
         'editor.fontSize',
+        'editor.indent',
         'editor.wrap',
         'files.globs',
         'files.hidden',
@@ -109,6 +111,14 @@ void main() {
         ['"bounded"', '"off"', '"on"'],
       );
       expect(rows[1].choice.detail, 'Default value');
+    });
+
+    test("a number's listed values, unquoted, its default marked", () {
+      final spot = _at('{\n  "editor.indent": |\n}');
+      final rows = rankChoices(settingChoices(spot, _list), spot.typed);
+      expect([for (final r in rows) r.choice.label], ['2', '4', '8']);
+      expect(rows[1].choice.detail, 'Default value');
+      expect(_labels('{\n  "editor.indent": "|\n}'), isEmpty);
     });
 
     test('true and false for a boolean, null where it may be', () {

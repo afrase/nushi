@@ -31,7 +31,9 @@ The button in the bar switches between two views:
 - **Side by side**: old code on the left, new code on the right.
 - **Unified**: one column, removed lines above the added ones.
 
-You can also use **View › Show Diffs Unified**. Your choice applies to every diff in Nushi, and Nushi remembers it.
+You can also use **View › Show Diffs Unified**, or **Diffs** in **Settings › Appearance › Changes**. Your choice applies to every diff in Nushi, and Nushi remembers it. In settings.json it's `"changes.unifiedDiffs": true`.
+
+The other button in the bar lists the changed files as a tree of folders or as a flat list. **Changed files** in the same Settings group sets it too (`"changes.flatList"` in settings.json).
 
 ## Copy code from a diff
 

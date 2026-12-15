@@ -30,13 +30,19 @@ final _notInTheFile = <Pref<Object?>>[
   sidebarChats, sidebarHidden, pinnedCollapsed, projectSorts,
   sidebarSections, recentModels, chatOpened, pinnedFiles, pullSeenComments,
   checksSeen, pickedPulls, paneWidths, usageRange, mcpFolded, settingsMoved,
+  settingsMovedLater,
   dismissedUpdate, dreamSeen, remoteResetToasted, whereYouWere, chatLooks,
   chatFolds, pullTabs, pullFiles, pullFolds, githubView, jiraView,
   scrollsKept, planCollapsed,
   // Options set from a menu or a pane, not a Settings row (a later step).
-  changesFlat, diffUnified, filesIgnored, filesTree, previewTabs,
-  indentGuides, scrollPastEnd, filesBlame, tabSize, filesTreeSide,
-  sidebarGroupBy, sidebarSort, sidebarAscending, sidebarShows, wrapLines,
+  filesIgnored,
+  filesTree,
+  filesBlame,
+  sidebarGroupBy,
+  sidebarSort,
+  sidebarAscending,
+  sidebarShows,
+  wrapLines,
   githubTeamReviews, githubKnownRepos, githubDays,
   // Keys: keybindings.json's, a later step; the Vim keys, a later feature.
   shortcutKeys, vimBindings,
@@ -138,6 +144,9 @@ void main() {
       final e = app[i];
       final values = switch (e['type']) {
         'enum' => e['values']! as List<Object?>,
+        'integer' => [
+          for (final v in e['values']! as List<Object?>) int.parse('$v'),
+        ],
         'boolean' => [true, false],
         'number' => [e['minimum'], e['maximum']],
         'stringList' => [

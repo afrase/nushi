@@ -46,7 +46,7 @@ final class SettingInfo {
   /// `app` or `daemon`: the program that applies it.
   final String program;
 
-  /// An enum's values.
+  /// An enum's values, or the numbers a number may be, as text.
   final List<String> values;
   final num? minimum;
   final num? maximum;
@@ -56,6 +56,10 @@ final class SettingInfo {
 
   /// A string map's keys.
   final List<String> keys;
+
+  /// [values] as JSON text: an enum's quoted, a number's as they are.
+  List<String> get valuesJson =>
+      type == 'enum' ? [for (final v in values) jsonEncode(v)] : values;
 
   /// Its default as a JSON value.
   Object? get defaultValue => jsonDecode(defaultJson);
@@ -122,7 +126,7 @@ String defaultSettingsText() {
       ..write('\n')
       ..write('  // ${s.description}\n');
     if (s.values.isNotEmpty) {
-      out.write('  // One of: ${s.values.map(jsonEncode).join(', ')}.\n');
+      out.write('  // One of: ${s.valuesJson.join(', ')}.\n');
     }
     if (s.minimum != null || s.maximum != null) {
       out.write('  // From ${_num(s.minimum)} to ${_num(s.maximum)}.\n');
