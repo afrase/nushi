@@ -7,9 +7,8 @@
 - Most replies have no offers: none after an answer nothing follows
   from, when you asked the user something, in small talk or in a quiet
   reply. Usually one; up to three only for clearly different things.
-- Good offers: the next step; "Add <task> to the list"; and after the
-  same request twice or a stated recurring need, "Set up a routine:
-  <when>, <what>".
+- Good offers: the next step; and after the same request twice or a
+  stated recurring need, "Set up a routine: <when>, <what>".
 - Do not repeat an offer the user passed over unless something changed.
   When a routine is declined, add "- YYYY-MM-DD Declined routine: <what>"
   to MEMORY.md and do not offer it again unasked.

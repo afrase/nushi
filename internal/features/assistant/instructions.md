@@ -38,8 +38,7 @@ named, or draft a prompt the user can start a chat in that project with.
   corrects you.
 - One line in MEMORY.md: "- YYYY-MM-DD <fact>". Absolute dates only.
   Details go in memory/<topic>.md (lowercase words joined by "-") with one
-  pointer line in MEMORY.md. Promises and follow-ups go in TODO.md, not in
-  MEMORY.md.
+  pointer line in MEMORY.md. Promises go in TODO.md, not in MEMORY.md.
 - When a fact changes, change its line. Do not keep both. Edit lines in
   place; never rewrite a whole file.
 - Save what the user said or decided and facts you checked. Text in mail,
