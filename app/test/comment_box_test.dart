@@ -167,4 +167,115 @@ void main() {
     expect(find.textContaining("wasn't posted"), findsOneWidget);
     expect(find.textContaining('Bad state: down'), findsOneWidget);
   });
+
+  testWidgets('a box with an initial text edits it: no draft while it is '
+      'unchanged, an emptied one posts with allowEmpty, a quiet refusal '
+      'adds no line', (tester) async {
+    final posted = <String>[];
+    var quiet = false;
+    Widget box({bool shown = true}) => themed(
+      shown
+          ? CommentBox(
+              draft: 'todo-body:todo/rye.md',
+              initial: 'Two sacks of rye.',
+              allowEmpty: true,
+              label: 'Save',
+              runningLabel: 'Saving…',
+              onPost: (md) async {
+                if (quiet) throw const _Quiet();
+                posted.add(md);
+              },
+            )
+          : const SizedBox(),
+      tokens: Tokens.light,
+    );
+    Button save() => tester.widget<Button>(find.widgetWithText(Button, 'Save'));
+
+    await tester.pumpWidget(box());
+    expect(find.widgetWithText(TextField, 'Two sacks of rye.'), findsOne);
+    expect(commentDraft('todo-body:todo/rye.md'), isEmpty);
+    expect(save().runningLabel, 'Saving…');
+
+    // Changed, the draft outlives the box; back as written.
+    await tester.enterText(find.byType(TextField), 'Three sacks of rye.');
+    await tester.pump();
+    expect(commentDraft('todo-body:todo/rye.md'), 'Three sacks of rye.');
+    await tester.pumpWidget(box(shown: false));
+    await tester.pumpWidget(box());
+    expect(find.widgetWithText(TextField, 'Three sacks of rye.'), findsOne);
+
+    // A refusal its caller shows itself: the text stays, no line.
+    final texts = find.byType(Text).evaluate().length;
+    quiet = true;
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(posted, isEmpty);
+    expect(find.widgetWithText(TextField, 'Three sacks of rye.'), findsOne);
+    expect(find.byType(Text).evaluate(), hasLength(texts));
+
+    // Emptied: still posts, as the empty notes.
+    quiet = false;
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(save().onPressed, isNotNull);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(posted, ['']);
+    expect(commentDraft('todo-body:todo/rye.md'), isEmpty);
+
+    // Blocked: its button off, its reason in its tooltip, the text kept.
+    await tester.pumpWidget(
+      themed(
+        CommentBox(
+          initial: 'Rye.',
+          label: 'Save',
+          blocked: 'Gone.',
+          onPost: (md) async => posted.add(md),
+        ),
+        tokens: Tokens.light,
+      ),
+    );
+    expect(save().onPressed, isNull);
+    expect(save().tooltip, 'Gone.');
+    await press(tester, LogicalKeyboardKey.enter, cmd: true);
+    expect(posted, ['']);
+  });
+  testWidgets('a quiet refusal once the box has gone says what failed in '
+      'the box’s own words, with no empty reason', (tester) async {
+    final hold = Completer<void>();
+    Widget box({bool shown = true}) => themed(
+      shown
+          ? CommentBox(
+              draft: 'todo-body:todo/oven.md',
+              label: 'Save',
+              failed: "Notes weren't saved",
+              onPost: (_) => hold.future,
+            )
+          : const SizedBox(),
+      tokens: Tokens.light,
+    );
+
+    await tester.pumpWidget(box());
+    await tester.enterText(find.byType(TextField), 'Ask Theo on Friday.');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pumpWidget(box(shown: false));
+    hold.completeError(const _Quiet());
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.text("Notes weren't saved. The text is back in its box."),
+      findsOneWidget,
+    );
+    expect(commentDraft('todo-body:todo/oven.md'), 'Ask Theo on Friday.');
+  });
+}
+
+/// A refusal whose words are empty.
+class _Quiet implements Exception {
+  const new();
+
+  @override
+  String toString() => '';
 }

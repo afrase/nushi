@@ -49,6 +49,8 @@ void keepCommentDraft(String key, String text) {
 /// fails keeps the text and says why under it (in a toast when the
 /// box has gone meanwhile). With a [draft] key, what's
 /// written outlives the box until it's posted, emptied or cancelled.
+/// With an [initial] text it edits that (an item's notes): a draft equal
+/// to it isn't kept, and with [allowEmpty] an emptied box posts too.
 class CommentBox extends StatefulWidget {
   const new({
     required this.onPost,
@@ -60,6 +62,11 @@ class CommentBox extends StatefulWidget {
     this.note = '',
     this.primary = false,
     this.draft,
+    this.initial = '',
+    this.allowEmpty = false,
+    this.runningLabel = 'Posting…',
+    this.blocked = '',
+    this.failed = "A comment wasn't posted",
   });
 
   /// What the box answers, the key its text is kept under until posted
@@ -68,6 +75,23 @@ class CommentBox extends StatefulWidget {
 
   final String hint;
   final String label;
+
+  /// [label]'s words while it posts ("Saving…").
+  final String runningLabel;
+
+  /// What it shows when no draft is kept: the text it edits.
+  final String initial;
+
+  /// Whether an empty box posts (notes emptied), not only one with text.
+  final bool allowEmpty;
+
+  /// Why its button can't post now, in its tooltip (what it edits is
+  /// gone); empty when it can. The text stays to copy.
+  final String blocked;
+
+  /// What a toast starts with when a post fails after the box has gone
+  /// ("Notes weren't saved").
+  final String failed;
 
   /// Small print at the buttons' left ("Markdown, posts to GitHub as
   /// octo").
@@ -78,6 +102,8 @@ class CommentBox extends StatefulWidget {
   final bool autofocus;
 
   /// Posts the text; it throws when it was refused (the box keeps it).
+  /// A refusal its caller shows itself throws one whose words are empty:
+  /// no line under the box.
   final Future<void> Function(String markdown) onPost;
   final VoidCallback? onCancel;
 
@@ -106,12 +132,12 @@ class _CommentBoxState extends State<CommentBox> {
     if (old.draft != widget.draft) _restore();
   }
 
-  /// Shows what was written for the box's [CommentBox.draft], the cursor
-  /// at its end.
+  /// Shows what was written for the box's [CommentBox.draft], else its
+  /// [CommentBox.initial], the cursor at its end.
   void _restore() {
     final key = widget.draft;
-    if (key == null) return;
-    final t = commentDraft(key);
+    final kept = key == null ? '' : commentDraft(key);
+    final t = kept.isEmpty ? widget.initial : kept;
     _text.value = TextEditingValue(
       text: t,
       selection: TextSelection.collapsed(offset: t.length),
@@ -119,7 +145,10 @@ class _CommentBoxState extends State<CommentBox> {
   }
 
   void _keep() {
-    if (widget.draft case final key?) _keepOwn(key, _text.text);
+    final t = _text.text;
+    if (widget.draft case final key?) {
+      _keepOwn(key, t == widget.initial ? '' : t);
+    }
   }
 
   /// Keeps [text] as [key]'s draft without this box following the change.
@@ -155,7 +184,11 @@ class _CommentBoxState extends State<CommentBox> {
 
   Future<void> _post() async {
     final md = _text.text.trim();
-    if (md.isEmpty || _busy) return;
+    if (md.isEmpty && !widget.allowEmpty ||
+        _busy ||
+        widget.blocked.isNotEmpty) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -166,6 +199,7 @@ class _CommentBoxState extends State<CommentBox> {
     final key = widget.draft;
     final written = _text.text;
     final toasts = Toasts.maybeOf(context);
+    final failed = widget.failed;
     if (key != null) _keepOwn(key, '');
     try {
       await widget.onPost(md);
@@ -187,11 +221,11 @@ class _CommentBoxState extends State<CommentBox> {
         setState(() => _error = why);
       } else if (toasts != null && toasts.mounted) {
         // Its box is gone, and with it the line that would say so.
+        // A refusal with no words is one its caller shows elsewhere.
+        final what = why.isEmpty ? failed : '$failed: $why';
         showFailure(
           toasts,
-          key == null
-              ? "A comment wasn't posted: $why"
-              : "A comment wasn't posted: $why. Its text is back in its box.",
+          key == null ? what : '$what. The text is back in its box.',
         );
       }
     } finally {
@@ -243,7 +277,7 @@ class _CommentBoxState extends State<CommentBox> {
             ),
           ),
         ),
-        if (_error case final e?)
+        if (_error case final e? when e.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(e, style: theme.ui(t.crashed, size: 12)),
@@ -264,11 +298,17 @@ class _CommentBoxState extends State<CommentBox> {
             const SizedBox(width: 6),
             Button(
               label: widget.label,
-              runningLabel: 'Posting…',
+              runningLabel: widget.runningLabel,
               running: _busy,
               hint: cmdEnterLabel,
+              tooltip: widget.blocked,
               kind: widget.primary ? ButtonKind.primary : ButtonKind.secondary,
-              onPressed: _busy || _text.text.trim().isEmpty ? null : _post,
+              onPressed:
+                  _busy ||
+                      widget.blocked.isNotEmpty ||
+                      !widget.allowEmpty && _text.text.trim().isEmpty
+                  ? null
+                  : _post,
             ),
           ],
         ),
