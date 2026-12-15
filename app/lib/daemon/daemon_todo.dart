@@ -62,15 +62,13 @@ extension DaemonTodo on Daemon {
   }
 
   /// Changes the item at [index], whose line was [line] in the list of
-  /// [version], by [op] with [value]; [question] says it answers the
-  /// day's stale question. A pick, Not now and an Undo name no item.
+  /// [version], by [op] with [value]. A pick and an Undo name no item.
   Future<TodoChanged> changeTodo({
     required String op,
     String version = '',
     int index = 0,
     String line = '',
     String value = '',
-    bool question = false,
   }) async {
     final r = await client.changeTodo(
       ChangeTodoRequest(
@@ -79,7 +77,6 @@ extension DaemonTodo on Daemon {
         line: line,
         op: op,
         value: value,
-        question: question,
       ),
     );
     return (

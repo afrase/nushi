@@ -63,29 +63,9 @@ final class TodoEntry {
   int get hashCode => e.hashCode;
 }
 
-/// The day's stale question (the daemon's `TodoQuestion`): the item it
-/// asks of, by its index and line, and the question in words.
-@immutable
-final class TodoAsk {
-  const new(this.q);
-
-  final pb.TodoQuestion q;
-
-  int get index => q.index;
-  String get line => q.line;
-  String get text => q.text;
-  String get words => q.words;
-
-  @override
-  bool operator ==(Object other) => other is TodoAsk && other.q == q;
-
-  @override
-  int get hashCode => q.hashCode;
-}
-
 /// The list as the daemon answered it: its version (a change names it),
 /// its day (YYYY-MM-DD, starting at 04:00), every item in the page's
-/// order, the day's question, and why it can't be read now ([problem]:
+/// order, and why it can't be read now ([problem]:
 /// the assistant's home is moving).
 @immutable
 final class TodoList {
@@ -97,7 +77,6 @@ final class TodoList {
   String get version => r.version;
   String get day => r.day;
   String get problem => r.problem;
-  TodoAsk? get question => r.hasQuestion() ? TodoAsk(r.question) : null;
 
   /// Today's picks still open, in pick order.
   List<TodoEntry> get picks => [

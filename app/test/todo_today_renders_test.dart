@@ -118,9 +118,7 @@ void main() {
   _renders(
     'card_empty',
     (tester, _) async {},
-    fake: () => todoFake()
-      ..todoEntries = []
-      ..todoQuestion = null,
+    fake: () => todoFake()..todoEntries = [],
   );
 
   _renders(

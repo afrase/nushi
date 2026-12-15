@@ -35,9 +35,6 @@ mixin FakeTodo {
   List<TodoEntry> todoEntries = [];
   String todoDay = todoFixtureDay;
 
-  /// The day's stale question; null for none.
-  TodoQuestion? todoQuestion;
-
   /// Why the list can't be read (the home is moving); empty when it reads.
   String todoProblem = '';
 
@@ -66,7 +63,6 @@ mixin FakeTodo {
     version: 'sha256:$_version',
     day: todoDay,
     entries: [for (final e in todoEntries) e.deepCopy()],
-    question: todoQuestion,
     problem: todoProblem,
   );
 
@@ -132,9 +128,6 @@ mixin FakeTodo {
         todoEntries = before;
         _wrote();
         return ChangeTodoResponse(list: todoList());
-      case 'not_now':
-        if (r.question) todoQuestion = null;
-        return ChangeTodoResponse(list: todoList());
       case 'pick':
         final want = int.tryParse(r.value) ?? 3;
         final free = todoEntries.where((e) => e.group == 'next').take(want);
@@ -160,7 +153,6 @@ mixin FakeTodo {
       _before.remove(id);
       return refuse(why);
     }
-    if (r.question) todoQuestion = null;
     _line(e);
     _wrote();
     return ChangeTodoResponse(list: todoList(), undo: id);
@@ -225,8 +217,6 @@ mixin FakeTodo {
         e
           ..today = ''
           ..group = e.waiting.isEmpty ? 'next' : 'waiting';
-      case 'keep':
-        e.asked = todoDay;
       case 'remove':
         todoEntries.remove(e);
     }

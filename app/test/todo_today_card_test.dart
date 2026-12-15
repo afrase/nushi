@@ -287,12 +287,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('an empty list: Open To do goes to the page', (tester) async {
-    final d = await openToday(
-      tester,
-      fake: todoFake()
-        ..todoEntries = []
-        ..todoQuestion = null,
-    );
+    final d = await openToday(tester, fake: todoFake()..todoEntries = []);
     expect(inTodayCard(find.text('Your list is empty.')), findsOne);
     await tester.tap(inTodayCard(buttonLabeled('Open To do')));
     await tester.pumpAndSettle();

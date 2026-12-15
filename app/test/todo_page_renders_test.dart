@@ -118,22 +118,10 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  _renders('stale_removed', (tester, _) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('todo-question')),
-        matching: find.widgetWithText(Button, 'Remove'),
-      ),
-    );
-    await tester.pumpAndSettle();
-  });
-
   _renders(
     'empty',
     (tester, _) async {},
-    fake: () => todoFake()
-      ..todoEntries = []
-      ..todoQuestion = null,
+    fake: () => todoFake()..todoEntries = [],
   );
 
   _renders(

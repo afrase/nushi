@@ -7,10 +7,10 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 import 'todo_fixture_app.dart';
 
-// The To do page's rows in each state, and the day's question, as
-// goldens in both themes: plain, Today's with a first step, late, with
-// a chip, selected with its detail, ticked with its Undo, snoozed,
-// removed, just added; a row being edited; the question's card.
+// The To do page's rows in each state, as goldens in both themes:
+// plain, Today's with a first step, late, with a chip, selected with its
+// detail, ticked with its Undo, snoozed, removed, just added; a row being
+// edited.
 
 void main() {
   setUpAll(loadFonts);
@@ -67,19 +67,6 @@ void main() {
       await expectLater(
         todoRow('Fix the coupon rounding on the bakery site'),
         matchesGoldenFile('goldens/todo_row_editing_${b.name}.png'),
-      );
-      await closeView(tester, d);
-    }, variant: onMac);
-
-    testWidgets('golden of the question, ${b.name}', (tester) async {
-      final d = await openTodo(
-        tester,
-        size: const Size(1000, 800),
-        brightness: b,
-      );
-      await expectLater(
-        find.byKey(const ValueKey('todo-question')),
-        matchesGoldenFile('goldens/todo_question_${b.name}.png'),
       );
       await closeView(tester, d);
     }, variant: onMac);

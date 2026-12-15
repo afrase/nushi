@@ -6,7 +6,6 @@ import 'package:nushi/assistant/todo_capture.dart';
 import 'package:nushi/assistant/todo_focus.dart';
 import 'package:nushi/assistant/todo_ops.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
-import 'package:nushi/assistant/todo_question.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart';
 import 'package:nushi/assistant/todo_words.dart';
@@ -29,7 +28,7 @@ const todoFooter =
 /// The assistant's To do page (the Mac's, API 173): one calm list of its
 /// home's TODO.md, as the daemon lists it ([Daemon.todo]). The box to add
 /// to it, what was added on this visit, Today's three (a size larger,
-/// each with its first step), the day's stale question, Next (the late
+/// each with its first step), Next (the late
 /// first), then Waiting, Later and Someday, and Done, folded. A row
 /// changed here stays where it was, in its new state with an Undo, until
 /// the page is left; a listing another's change caused waits until the
@@ -314,15 +313,6 @@ class _TodoPageState extends State<TodoPage> with TodoOps {
         const TodoHeading('Today'),
         for (final r in today) _row(r, large: true),
         ..._todayEnd(list.picksDone.isNotEmpty, today, next),
-        if (list.question case final q?)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: TodoQuestionCard(
-              key: ValueKey(('question', q.index, q.line)),
-              watch: watch,
-              ask: q,
-            ),
-          ),
         if (next.isNotEmpty) ...[
           const TodoHeading('Next'),
           for (final r in next) _row(r),

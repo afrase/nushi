@@ -12,25 +12,8 @@ export 'fake_todo.dart' show todoFixtureDay;
 /// The project chat an item came from ([todoInEveryState]'s coupons).
 const couponsChat = 'c-coupons';
 
-/// [d] with [todoInEveryState] on its list and the day's question.
-FakeDaemon withTodo(FakeDaemon d, {bool question = true}) {
-  d.todoEntries = todoInEveryState();
-  if (question) {
-    final binders = d.todoEntries.firstWhere(
-      (e) => e.text == 'Sort the old recipe binders',
-    );
-    d.todoQuestion = TodoQuestion(
-      index: binders.index,
-      line: binders.line,
-      text: binders.text,
-      since: '2026-09-30',
-      words:
-          '“Sort the old recipe binders” has waited four weeks. '
-          'Still want it?',
-    );
-  }
-  return d;
-}
+/// [d] with [todoInEveryState] on its list.
+FakeDaemon withTodo(FakeDaemon d) => d..todoEntries = todoInEveryState();
 
 /// The list in the page's order: three picks with first steps, Next with
 /// two late items, one from a project chat and one with a result, two

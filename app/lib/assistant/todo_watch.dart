@@ -91,16 +91,6 @@ class TodoWatch extends ChangeNotifier {
     value: value,
   );
 
-  /// Answers the day's question [q] by [op] (keep, someday, remove,
-  /// not_now).
-  Future<TodoChanged> answer(TodoAsk q, String op) => _change(
-    op: op,
-    version: list?.version ?? '',
-    index: q.index,
-    line: q.line,
-    question: true,
-  );
-
   /// Gives [e] (as listed in [from], [list] when null), or the item of
   /// [note], its focus chat (OpenTodoFocus); nothing is sent to it.
   Future<TodoFocused> focus({TodoEntry? e, String note = '', TodoList? from}) =>
@@ -126,7 +116,6 @@ class TodoWatch extends ChangeNotifier {
     int index = 0,
     String line = '',
     String value = '',
-    bool question = false,
   }) => _write(
     () => daemon.changeTodo(
       op: op,
@@ -134,7 +123,6 @@ class TodoWatch extends ChangeNotifier {
       index: index,
       line: line,
       value: value,
-      question: question,
     ),
     (c) => c.list,
   );

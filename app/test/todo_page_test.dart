@@ -37,7 +37,7 @@ double _top(WidgetTester tester, String text) =>
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('one calm list: Today, the question, Next with the late '
+  testWidgets('one calm list: Today, Next with the late '
       'first, the rest folded, and no count anywhere', (tester) async {
     final d = await openTodo(tester);
     expect(_rowTexts(tester), [
@@ -53,10 +53,6 @@ void main() {
     expect(
       _top(tester, 'Today'),
       lessThan(_top(tester, 'Send Rosa the sourdough order numbers')),
-    );
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('todo-question'))).dy,
-      lessThan(_top(tester, 'Next')),
     );
     for (final fold in ['Waiting', 'Later and Someday', 'Done']) {
       expect(onTodoPage(find.text(fold)), findsOne);
@@ -366,12 +362,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('an empty list says so under the box', (tester) async {
-    final d = await openTodo(
-      tester,
-      fake: todoFake()
-        ..todoEntries = []
-        ..todoQuestion = null,
-    );
+    final d = await openTodo(tester, fake: todoFake()..todoEntries = []);
     expect(find.text(todoEmpty), findsOne);
     expect(find.byKey(const ValueKey('todo-capture')), findsOne);
     expect(onTodoPage(find.text('Today')), findsNothing);
@@ -379,7 +370,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('nothing picked: Pick three picks by the rule', (tester) async {
-    final fake = todoFake(question: false);
+    final fake = todoFake();
     for (final e in fake.todoEntries.where((e) => e.group == 'today')) {
       e
         ..group = 'next'
@@ -398,7 +389,7 @@ void main() {
   testWidgets('two picks open: a free slot says how to fill it', (
     tester,
   ) async {
-    final fake = todoFake(question: false);
+    final fake = todoFake();
     fake.todoEntries.first
       ..group = 'next'
       ..today = '';

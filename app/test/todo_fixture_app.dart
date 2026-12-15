@@ -17,9 +17,8 @@ import 'todo_fixture.dart';
 const todoPlace = AssistantPlace(AssistantPage.todo);
 
 /// Chat c and the assistant on, its list in every state ([withTodo]).
-FakeDaemon todoFake({bool question = true}) => withTodo(
+FakeDaemon todoFake() => withTodo(
   withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')])),
-  question: question,
 );
 
 /// The window at [size] on the To do page.
