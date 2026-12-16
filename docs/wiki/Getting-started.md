@@ -146,7 +146,7 @@ To edit it in your own text editor instead, click **Open in…** (the icon besid
 
 The **Default settings** tab beside the file lists every setting at its default, with what it does. Copy a line from it into settings.json to change that setting.
 
-What you pick in a menu or a pane is a setting too, with no row in Settings: the sidebar's Arrange menu (`sidebar.groupBy`, `sidebar.sortBy`, `sidebar.sortAscending`, `sidebar.rowShows`), the Files pane's tree, Word wrap, Blame and what git ignores (`files.showTree`, `files.wordWrap`, `files.blame`, `files.showIgnored`), the GitHub inbox's filters (`github.inbox.*`) and the span on Settings › Usage (`usage.range`). Pick one and the file changes; save the file and the menu shows it.
+What you pick in a menu or a pane is a setting too, with no row in Settings: the sidebar's Arrange menu (`sidebar.groupBy`, `sidebar.sortBy`, `sidebar.sortAscending`, `sidebar.rowShows`) and each project's own sort (`sidebar.projectSorts`), the Files pane's tree, Word wrap, Blame and what git ignores (`files.showTree`, `files.wordWrap`, `files.blame`, `files.showIgnored`), the GitHub inbox's filters (`github.inbox.*`), the Jira lists' assignee menu (`jira.lists.assignee`) and the span on Settings › Usage (`usage.range`). Pick one and the file changes; save the file and the menu shows it.
 
 Your keys from **Settings › Keyboard shortcuts** are in the file too, only the ones you changed: `keyboard.shortcuts` for the app's and `vim.bindings` for Vim mode's. **Default settings** lists every action's name with its key.
 

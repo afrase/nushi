@@ -15,3 +15,6 @@ The sidebar's Arrange menu (ADR 0089) had one Sort by for every project. Claude'
 
 ## Consequences
 - Amends 0089 (Sort by is the default for projects that don't pick their own).
+
+## Amended
+2026-12-16: the projects' own sorts are in the settings file as `sidebar.projectSorts` ([0166](0166-settings-in-one-json-file.md)'s amendment of that day), as every preference is: by folder path, a sort's name, then `"ascending"` for the other way (`{"/path/to/project": ["name", "ascending"]}`), as the file has no type for `app.json`'s object; `app.json` keeps its copy as before. A hand edit sorts the project at once; a list with no sort first leaves it on the sidebar's.

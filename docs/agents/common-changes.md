@@ -21,7 +21,7 @@ Every preference is a setting of the settings file, `User/settings.json` (ADR 01
 
 ## An app preference
 
-What the app remembers that is no setting (kept state: what was open, where, how wide, in what order, last picks, seen marks, anything by chat or by folder): a `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `_set`, `_list`, `_places`, `_enum`, `_jsonMap`, `_byChat`) or its own read (one that never throws on a wrong type), with a doc comment of its own; it saves itself in `app.json`.
+What the app remembers that is no setting (kept state: what was open, where, how wide, in what order, last picks, seen marks, anything by chat; a choice the user makes is a setting, above, even one kept by folder or by site): a `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `_set`, `_list`, `_places`, `_enum`, `_jsonMap`, `_byChat`) or its own read (one that never throws on a wrong type), with a doc comment of its own; it saves itself in `app.json`.
 
 - Every pref goes in `allPrefs` (a test counts them), which only tests read (the wrong-type test goes through it), and in `file_settings_test.dart`'s `_notInTheFile` with its reason, or in `appFileSettings`.
 - One kept by chat also goes in `chatPrefs`, so a deleted chat is forgotten there (a test checks the two agree).

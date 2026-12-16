@@ -280,6 +280,26 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('a filter written in settings.json by hand shows at once', (
+    tester,
+  ) async {
+    final (_, d) = await _open(tester);
+    await _list(tester, 'Sprint');
+    final all = _keys();
+    // The selected row is among those the filter leaves, so only the
+    // filter's change can show it.
+    jiraAssignee.value = {
+      '${_site.id} sprint': ['person', 'ann', 'Ann Lee'],
+    };
+    await tester.pumpAndSettle();
+    expect(_keys()..sort(), ['ACME-3', 'ACME-9']);
+    expect(find.text('Ann Lee'), findsOneWidget); // the menu's face
+    jiraAssignee.value = {};
+    await tester.pumpAndSettle();
+    expect(_keys(), all);
+    await closeView(tester, d);
+  });
+
   testWidgets('a person no longer in the list stays pickable; nothing '
       'left says so', (tester) async {
     jiraAssignee.value = {

@@ -115,6 +115,10 @@ func TestCheck(t *testing.T) {
 		{"github.inbox.hidden", `{"github.com": ["octo/tools", "acme"]}`, ""},
 		{"github.inbox.hidden", `{"github.com": "octo/tools"}`, "github.inbox.hidden is an object of lists of strings"},
 		{"github.inbox.owners", `{"github.com": [""]}`, "github.inbox.owners is an object of lists of strings, each one line of text, without blanks around it"},
+		{"sidebar.projectSorts", `{"/home/dev/garden": ["name", "ascending"], "": ["updated"]}`, ""},
+		{"sidebar.projectSorts", `{"/home/dev/garden": ["by size"]}`, `sidebar.projectSorts is an object of lists of strings, each one of "manual", "updated", "created", "name" or "ascending"`},
+		{"jira.lists.assignee", `{"garden.example.net sprint": ["person", "acct-7", "Rowan Hale"]}`, ""},
+		{"jira.lists.assignee", `{"garden.example.net sprint": "me"}`, "jira.lists.assignee is an object of lists of strings"},
 		{"usage.range", `"year"`, `usage.range is one of "week", "month", "quarter" or "all"`},
 		// The keys: only their shape is checked here. A name this daemon
 		// doesn't know is a newer app's shortcut, kept; whether a key can

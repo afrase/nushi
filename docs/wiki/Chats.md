@@ -69,7 +69,7 @@ A number on a tile counts that project's chats that need you. Hover over a tile 
 
 ## Sort a project's chats
 
-Each project can sort its chats its own way. Projects you don't change keep the order set in the Arrange menu's **Sort by**. The Arrange menu's **Group by**, **Sort by** and **Show** are in your settings file as `sidebar.groupBy`, `sidebar.sortBy`, `sidebar.sortAscending` and `sidebar.rowShows`; a project's own sort isn't.
+Each project can sort its chats its own way. Projects you don't change keep the order set in the Arrange menu's **Sort by**. The Arrange menu's **Group by**, **Sort by** and **Show** are in your settings file as `sidebar.groupBy`, `sidebar.sortBy`, `sidebar.sortAscending` and `sidebar.rowShows`, and each project's own sort as `sidebar.projectSorts`, by the project's folder.
 
 1. Point at the project's name in the sidebar.
 2. Click the **⇅** button beside its **+**.

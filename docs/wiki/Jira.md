@@ -33,7 +33,7 @@ The tabs at the top pick which issues you see:
 
 Issues are grouped into a card per status. Click a card's title to fold it, or drag the card to reorder. Nushi remembers both.
 
-On **Sprint**, **JQL** and saved searches, the menu at the right (**Everyone**) narrows the list to **Me**, **Unassigned**, or one person.
+On **Sprint**, **JQL** and saved searches, the menu at the right (**Everyone**) narrows the list to **Me**, **Unassigned**, or one person. Nushi remembers it for each list, in your settings file as `jira.lists.assignee`; it holds the name and Jira account id of a person you pick.
 
 If you have more than one site, the menu next to the **Jira** title switches sites. **All sites** shows your open issues from every site at once. If one site can't answer, the others still show, and a line above the list names that site and why. If it fails on a later refresh, its last issues stay and the bar says **Couldn't refresh**.
 

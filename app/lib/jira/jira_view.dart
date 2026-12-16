@@ -154,7 +154,15 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
       hidden: () => _details != null, // the issue's pane polls instead
     );
     jiraCollapsed.addListener(_keepVisible);
-    jiraAssignee.addListener(_keepVisible);
+    jiraAssignee.addListener(_filterChanged);
+  }
+
+  /// The assignee filter changed, here or in `settings.json` by hand:
+  /// the rows it leaves, the selection kept among them.
+  void _filterChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _keepVisible();
   }
 
   /// A group collapsed over the selected row: the selection moves to the
@@ -180,7 +188,7 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
   void dispose() {
     _poll?.cancel();
     jiraCollapsed.removeListener(_keepVisible);
-    jiraAssignee.removeListener(_keepVisible);
+    jiraAssignee.removeListener(_filterChanged);
     _jqlFocus.dispose();
     _jqlText.dispose();
     super.dispose();

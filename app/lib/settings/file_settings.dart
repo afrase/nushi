@@ -1,6 +1,7 @@
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show Settings;
 import 'package:nushi/settings/settings.dart';
-import 'package:nushi/sidebar/arrangement.dart' show RowPart;
+import 'package:nushi/sidebar/arrangement.dart'
+    show ProjectSort, RowPart, SortBy;
 
 // The settings of `User/settings.json` (ADR 0166), by their ids in the
 // file: the one list of them is `internal/usersettings/list.json`, which
@@ -97,6 +98,21 @@ final List<FileSetting<Object?>> appFileSettings = [
   FileSetting('sidebar.groupBy', sidebarGroupBy),
   FileSetting('sidebar.sortBy', sidebarSort),
   FileSetting('sidebar.sortAscending', sidebarAscending),
+  FileSetting<Map<String, ProjectSort>>(
+    'sidebar.projectSorts',
+    projectSorts,
+    // A sort, then "ascending" for the other way: the object `app.json`
+    // keeps would need a type of its own in the file.
+    toFile: (sorts) => {
+      for (final MapEntry(:key, :value) in sorts.entries)
+        key: [value.sort.name, if (value.ascending) 'ascending'],
+    },
+    fromFile: (v) => {
+      if (v is Map)
+        for (final MapEntry(:key, :value) in v.entries)
+          if ((key, _projectSort(value)) case (final String k, final s?)) k: s,
+    },
+  ),
   FileSetting<Set<RowPart>>(
     'sidebar.rowShows',
     sidebarShows,
@@ -174,8 +190,22 @@ final List<FileSetting<Object?>> appFileSettings = [
     githubOwners,
     toFile: _withoutEmpty,
   ),
+  FileSetting<Map<String, List<String>>>('jira.lists.assignee', jiraAssignee),
   FileSetting('usage.range', usageRange),
 ];
+
+/// A project's sort as the file has it, a sort's name first and
+/// "ascending" after it for the other way; null for any other list, which
+/// leaves the project on the sidebar's sort.
+ProjectSort? _projectSort(Object? v) => switch (v) {
+  [final String name] || [final String name, 'ascending'] => switch (SortBy
+      .values
+      .asNameMap()[name]) {
+    final sort? => ProjectSort(sort, ascending: v.length == 2),
+    null => null,
+  },
+  _ => null,
+};
 
 /// [byHost] without the hosts whose lists are empty: nothing hidden on
 /// one is no line in the file.
@@ -216,11 +246,13 @@ const _appOfAllApi = {
   'sidebar.sortBy',
   'sidebar.sortAscending',
   'sidebar.rowShows',
+  'sidebar.projectSorts',
   'github.inbox.teamReviews',
   'github.inbox.myFoldersOnly',
   'github.inbox.updatedWithinDays',
   'github.inbox.hidden',
   'github.inbox.owners',
+  'jira.lists.assignee',
   'usage.range',
   'startup.startAtLogin',
 };

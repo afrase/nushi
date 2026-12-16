@@ -35,15 +35,14 @@ final _notInTheFile = <Pref<Object?>>[
   changeScopes, terminalChats, filesChats, fileTabsKept, filePlacesKept,
   fileFoldsKept, chatOpened, pinnedFiles, pullSeenComments, checksSeen,
   pickedPulls, chatLooks, chatFolds, pullTabs, pullFiles, pullFolds,
-  // By folder: the projects, the one picked, each one's tile and sort, a
-  // list that grows with use and holds this machine's paths.
-  sidebarProjects, sidebarProject, projectTiles, projectSorts,
+  // The projects: the folders added as one works, and the one the
+  // sidebar is narrowed to, as tabs open are kept.
+  sidebarProjects, sidebarProject,
+  // A project's tile: it names an image stored in the data folder, which
+  // a copied file would point at without bringing.
+  projectTiles,
   // Last picks: the Jira site, a repository's merge method, the models.
   lastJiraSite, mergeMethods, recentModels,
-  // Jira lists' assignee filter: by a Jira account's lists, holding
-  // people's account ids and names, which don't belong in a file copied
-  // with dotfiles.
-  jiraAssignee,
   // Seen marks and the app's own bookkeeping: what was said or seen, the
   // system's login item as last seen, the file's own moves.
   dismissedUpdate, dreamSeen, remoteResetToasted, loginItemSeen,
@@ -158,6 +157,13 @@ void main() {
         ],
         'stringList' => [
           ['review-bot', 'lint-bot'],
+        ],
+        // A sort, then "ascending" for the other way.
+        'stringListMap' when e['id'] == 'sidebar.projectSorts' => [
+          {
+            '/home/dev/garden': ['name', 'ascending'],
+            '': ['updated'],
+          },
         ],
         'stringListMap' => [
           {

@@ -55,6 +55,12 @@ void main() {
           'git.example.com': <String>[], // nothing hidden: no line
         },
         'usageRange': 'quarter',
+        'projectSorts': {
+          '/home/dev/garden': {'sort': 'name', 'ascending': true},
+        },
+        'jiraAssignee': {
+          'garden.example.net sprint': ['me'],
+        },
       }),
     );
     final fake = FakeDaemon([])
@@ -71,6 +77,12 @@ void main() {
       ('github.inbox.updatedWithinDays', '365', true),
       ('github.inbox.hidden', '{"github.com":["octo/tools"]}', true),
       ('usage.range', '"quarter"', true),
+      (
+        'sidebar.projectSorts',
+        '{"/home/dev/garden":["name","ascending"]}',
+        true,
+      ),
+      ('jira.lists.assignee', '{"garden.example.net sprint":["me"]}', true),
     });
     expect(filesBlame.value, isFalse, reason: "the file's own key wins");
     expect(filesTree.value, isFalse);
@@ -111,7 +123,12 @@ void main() {
       ..['github.inbox.updatedWithinDays'] = '30.0'
       ..['github.inbox.hidden'] = '{"github.com": ["octo"]}'
       ..['github.inbox.owners'] = '{"git.example.com": ["acme"]}'
-      ..['usage.range'] = '"month"';
+      ..['usage.range'] = '"month"'
+      ..['sidebar.projectSorts'] =
+          '{"/home/dev/garden": ["updated", "ascending"], '
+          '"/home/dev/shed": ["ascending"]}'
+      ..['jira.lists.assignee'] =
+          '{"garden.example.net jql": ["person", "acct-7", "Rowan Hale"]}';
     fake.settingsChanged();
     await tester.pump();
     expect(filesTree.value, isFalse);
@@ -132,7 +149,26 @@ void main() {
       'git.example.com': ['acme'],
     });
     expect(usageRange.value, UsageRange.month);
+    expect(projectSorts.value, {
+      '/home/dev/garden': const ProjectSort(SortBy.updated, ascending: true),
+    }, reason: "a list with no sort leaves the project on the sidebar's");
+    expect(jiraAssignee.value, {
+      'garden.example.net jql': ['person', 'acct-7', 'Rowan Hale'],
+    });
     expect(fake.settingsEdits, isEmpty, reason: 'no echo is written back');
+
+    // A project's own sort and a Jira list's filter, as their menus set
+    // them.
+    projectSorts.value = {'': const ProjectSort(SortBy.name)};
+    jiraAssignee.value = {
+      'garden.example.net sprint': ['none'],
+    };
+    await tester.pump(settingsWriteAfter);
+    expect(_edits(fake), [
+      ('sidebar.projectSorts', '{"":["name"]}', false),
+      ('jira.lists.assignee', '{"garden.example.net sprint":["none"]}', false),
+    ]);
+    fake.settingsEdits.clear();
 
     // The Arrange menu's Show and Group by, as its rows set them.
     sidebarShows.toggle(RowPart.status);

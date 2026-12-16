@@ -203,6 +203,17 @@
     "old": "sidebarAscending"
   },
   {
+    "id": "sidebar.projectSorts",
+    "type": "stringListMap",
+    "default": {},
+    "values": ["manual", "updated", "created", "name", "ascending"],
+    "description": "Each project's own sort, by its folder (\"\" for chats with none): a sort, then \"ascending\" for the oldest first or names from A to Z. A project not named sorts as the sidebar does.",
+    "row": "Sidebar › A project's Sort button",
+    "noRow": true,
+    "program": "app",
+    "old": "projectSorts"
+  },
+  {
     "id": "sidebar.rowShows",
     "type": "stringList",
     "default": ["status", "agent", "branch", "project"],
@@ -496,6 +507,17 @@
     "noRow": true,
     "program": "app",
     "old": "githubOwners"
+  },
+  {
+    "id": "jira.lists.assignee",
+    "type": "stringListMap",
+    "default": {},
+    "maxLength": 200,
+    "description": "Whose issues each Jira list shows, by site and list: [\"me\"], [\"none\"] for unassigned, or [\"person\", account id, name]; a list not named shows everyone's.",
+    "row": "Jira view › Assignee",
+    "noRow": true,
+    "program": "app",
+    "old": "jiraAssignee"
   },
   {
     "id": "history.keepTranscripts",
