@@ -5252,6 +5252,15 @@ message Assistant {
   // empty when it reads. offers_off keeps its last good value meanwhile.
   // API 171.
   string offers_problem = 7;
+  // The agent its chat switches to once it is free (settings.json's
+  // assistant.agent, or the Agent row's pick, while a turn, a side chat,
+  // a queued message or the dream holds the switch); empty for none.
+  // API 179.
+  string agent_next = 8;
+  // Why the switch settings.json's assistant.agent asked for didn't
+  // happen, in plain words; empty once it does, or the file names the
+  // agent in force. API 179.
+  string agent_problem = 9;
 }
 
 message SetAssistantRequest {

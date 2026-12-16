@@ -23,6 +23,9 @@ type Switcher interface {
 	SwitchAgent(ctx context.Context, chatID, agent string, picks map[string]string) error
 	// Picks is the chat's picks as its record keeps them.
 	Picks(chatID string) map[string]string
+	// Switchable says why chatID can't switch its agent now (a turn, a
+	// side chat, a queued message): what SwitchAgent would refuse.
+	Switchable(chatID string) error
 }
 
 // The switch's refusals of its own, in words the app shows; the chats'
@@ -34,23 +37,50 @@ var (
 )
 
 // SetAgent switches the assistant's chat to agent, while the assistant
-// is on; the same agent changes nothing.
+// is on, written into the settings file first (KeepSwitchIn), which
+// refuses it while broken, and put back there when the switch fails;
+// the same agent changes nothing, but a switch that waited is dropped. With the file, a switch the chat can't take
+// now waits for it (AgentNext) and answers no error.
 func (s *Service) SetAgent(ctx context.Context, agent string) (model.Assistant, error) {
 	s.setMu.Lock()
 	defer s.setMu.Unlock()
 	st := s.current()
-	switch {
-	case !st.On:
+	if !st.On {
 		return s.State(), errSwitchOff
-	case agent == st.Agent:
+	}
+	if err := s.saveFirst(nil, agent); err != nil {
+		return s.State(), err
+	}
+	if agent == st.Agent {
+		s.setNext("")
+		s.setAgentProblem("")
 		return s.State(), nil
 	}
 	if err := s.switchAgent(ctx, st, agent); err != nil {
+		if s.saving() && s.waits(err, st.Chat) {
+			s.setNext(agent)
+			s.setAgentProblem("")
+			return s.State(), nil
+		}
+		// The app shows the error; the file goes back to the agent in
+		// force, and a switch that waited is dropped with it.
+		s.unsave(nil, st.Agent)
+		s.setNext("")
 		return s.State(), err
 	}
+	s.setNext("")
+	s.setAgentProblem("")
 	a := s.State()
 	s.publish(model.Event{Assistant: &a})
 	return a, nil
+}
+
+// saving says the settings file keeps the switch and the agent
+// (KeepSwitchIn).
+func (s *Service) saving() bool {
+	s.wantMu.Lock()
+	defer s.wantMu.Unlock()
+	return s.saveWant != nil
 }
 
 // switchAgent moves the chat st names to agent, under setMu: chat/ is
@@ -64,6 +94,11 @@ func (s *Service) switchAgent(ctx context.Context, st state, agent string) error
 		return errNoSwitch
 	case st.DreamInProgress:
 		return errSwitchDream
+	}
+	// Refused before anything is written: a switch that waits is tried
+	// again often.
+	if err := s.switcher.Switchable(st.Chat); err != nil {
+		return err
 	}
 	restore, marks, err := s.prepareRoll(ctx, st.Chat)
 	if err != nil {

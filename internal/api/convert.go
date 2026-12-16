@@ -264,7 +264,8 @@ func worktreeStateProto(st model.WorktreeState, err error) *nushiv1.WorktreeStat
 // assistantProto is the assistant for the API.
 func assistantProto(a model.Assistant) *nushiv1.Assistant {
 	return &nushiv1.Assistant{On: a.On, ChatId: a.ChatID, Agent: a.Agent, Home: a.Home, Problem: a.Problem,
-		OffersOff: a.OffersOff, OffersProblem: a.OffersProblem}
+		OffersOff: a.OffersOff, OffersProblem: a.OffersProblem, AgentNext: a.AgentNext,
+		AgentProblem: a.AgentProblem}
 }
 
 // dreamProto is a dream run for the API.

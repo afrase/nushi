@@ -52,6 +52,10 @@ type AssistantLeaves struct {
 type assistantParts struct {
 	svc   *assistant.Service
 	sched *schedule.Service
+	// stopWanted ends the goroutine that applies the settings file's
+	// switch and agent (assistant.RunWanted), and waits for it; nil until
+	// start.
+	stopWanted func()
 }
 
 // newAssistant builds the assistant on <dir>/assistant, its home where
@@ -93,7 +97,8 @@ func (a *assistantParts) activityOn() bool { return a.svc.ActivityOn() }
 // start starts the assistant as the daemon starts: its chat shown in
 // the lists and a dream cut short by the last daemon's end committed,
 // when it is on, then the scheduler's ticks, which do nothing while it
-// is off (Turn on starts them then). The ticks end with ctx.
+// is off (Turn on starts them then), and what applies the settings
+// file's switch and agent. Both end with ctx.
 func (a *assistantParts) start(ctx context.Context, ticks <-chan chan struct{}, now func() time.Time) {
 	a.svc.Start(ctx)
 	if a.svc.State().On {
@@ -102,6 +107,13 @@ func (a *assistantParts) start(ctx context.Context, ticks <-chan chan struct{}, 
 		}
 	}
 	go a.tick(ctx, ticks, now)
+	wctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		a.svc.RunWanted(wctx)
+	}()
+	a.stopWanted = func() { cancel(); <-done }
 }
 
 // tick runs each tick: the home's checks first (SOUL.md's change, a
@@ -123,9 +135,15 @@ func (a *assistantParts) tick(ctx context.Context, ticks <-chan chan struct{}, n
 	}
 }
 
-// close stops the scheduler, before the chats close: a running dream
+// close stops what applies the settings file's switch and agent, so no
+// Turn on starts as the chats close, then the scheduler: a running dream
 // stops, and the time is kept as its last tick.
-func (a *assistantParts) close() { a.sched.Close() }
+func (a *assistantParts) close() {
+	if a.stopWanted != nil {
+		a.stopWanted()
+	}
+	a.sched.Close()
+}
 
 // closed ends the assistant once the chats closed: what their last
 // turns' ends left to write in the day files is written first.

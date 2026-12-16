@@ -36,7 +36,8 @@ func TestOffersInTheSettingsFile(t *testing.T) {
 	})
 
 	st, _ := as.d.settings.State()
-	testcheck.Write(t, st.Path, "{\n  // offers back\n  \"assistant.offers\": true\n}\n")
+	// The assistant stays on: the file holds its switch too.
+	testcheck.Write(t, st.Path, "{\n  // offers back\n  \"assistant.enable\": true,\n  \"assistant.offers\": true\n}\n")
 	as.d.settings.Look()
 	if got := as.read("options.json"); got != "{\"offers\": true}\n" {
 		t.Fatalf("options.json %q after a hand edit", got)

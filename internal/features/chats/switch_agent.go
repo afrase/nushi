@@ -142,6 +142,19 @@ func (c *chat) switchableLocked() error {
 	return c.closedLocked()
 }
 
+// Switchable says why chatID can't switch its agent now, as SwitchAgent
+// would refuse it (ErrSwitchBusy, ErrSwitchSideChat, ErrSwitchQueued);
+// nil when it can.
+func (s *Service) Switchable(chatID string) error {
+	c, err := s.stored(chatID)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.switchableLocked()
+}
+
 // Picks is the chat's picks as its record keeps them, without reopening
 // it: nil for a chat with none.
 func (s *Service) Picks(chatID string) map[string]string {

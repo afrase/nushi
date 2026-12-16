@@ -17,6 +17,12 @@ type Assistant struct {
 	// options.json: ..."); "" when it reads. OffersOff keeps its last
 	// good value meanwhile.
 	OffersProblem string
+	// AgentNext is the agent the chat switches to once it is free (a turn
+	// ends, a side chat closes); "" for none.
+	AgentNext string
+	// AgentProblem is why the switch the settings file asked for didn't
+	// happen; "" once it does, or the file names the agent in force.
+	AgentProblem string
 }
 
 // ScheduleEdit is a schedule as the app's sheet saves it: File is the

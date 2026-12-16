@@ -39675,6 +39675,8 @@ class Assistant extends $pb.GeneratedMessage {
     $core.String? problem,
     $core.bool? offersOff,
     $core.String? offersProblem,
+    $core.String? agentNext,
+    $core.String? agentProblem,
   }) {
     final result = Assistant._();
     if (on != null) result.on = on;
@@ -39684,6 +39686,8 @@ class Assistant extends $pb.GeneratedMessage {
     if (problem != null) result.problem = problem;
     if (offersOff != null) result.offersOff = offersOff;
     if (offersProblem != null) result.offersProblem = offersProblem;
+    if (agentNext != null) result.agentNext = agentNext;
+    if (agentProblem != null) result.agentProblem = agentProblem;
     return result;
   }
 
@@ -39707,6 +39711,8 @@ class Assistant extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'problem')
     ..aOB(6, _omitFieldNames ? '' : 'offersOff')
     ..aOS(7, _omitFieldNames ? '' : 'offersProblem')
+    ..aOS(8, _omitFieldNames ? '' : 'agentNext')
+    ..aOS(9, _omitFieldNames ? '' : 'agentProblem')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -39804,6 +39810,31 @@ class Assistant extends $pb.GeneratedMessage {
   $core.bool hasOffersProblem() => $_has(6);
   @$pb.TagNumber(7)
   void clearOffersProblem() => $_clearField(7);
+
+  /// The agent its chat switches to once it is free (settings.json's
+  /// assistant.agent, or the Agent row's pick, while a turn, a side chat,
+  /// a queued message or the dream holds the switch); empty for none.
+  /// API 179.
+  @$pb.TagNumber(8)
+  $core.String get agentNext => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set agentNext($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAgentNext() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAgentNext() => $_clearField(8);
+
+  /// Why the switch settings.json's assistant.agent asked for didn't
+  /// happen, in plain words; empty once it does, or the file names the
+  /// agent in force. API 179.
+  @$pb.TagNumber(9)
+  $core.String get agentProblem => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set agentProblem($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAgentProblem() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAgentProblem() => $_clearField(9);
 }
 
 class SetAssistantRequest extends $pb.GeneratedMessage {

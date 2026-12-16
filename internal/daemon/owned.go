@@ -15,7 +15,8 @@ import (
 
 // owned is a setting of the file that a service keeps in a file of its
 // own too (remote access's switch and relay, in remote.json; the
-// assistant's Offers switch, in its home's options.json; ADR 0166's
+// assistant's switch and agent, in its assistant.json, and its Offers
+// switch, in its home's options.json; ADR 0166's
 // amendments of 2026-12-15 and 2026-12-16): the file's value is given to
 // it (use) as it changes and at start, in the order the settings are
 // listed, and its own (have, as the file writes it) is moved into a file
@@ -105,6 +106,49 @@ func ownedOffers(ctx context.Context, set *usersettings.File, a *assistant.Servi
 			a.UseOffers(usersettings.Bool(map[string]json.RawMessage{usersettings.Offers: v}, usersettings.Offers))
 		},
 	}
+}
+
+// ownedAssistant is the assistant's switch and agent as owned settings,
+// the agent first: a hand edit of both turns it on with that agent. The
+// service applies the file's values on a goroutine of its own
+// (assistant.RunWanted), as a Turn on can take seconds and use runs
+// under the file's lock; its Set and SetAgent write their change into
+// the file first (KeepSwitchIn), so a broken file refuses them.
+func ownedAssistant(set *usersettings.File, a *assistant.Service) []owned {
+	a.KeepSwitchIn(func(on *bool, agent string) error {
+		var changes []usersettings.Change
+		if on != nil {
+			changes = append(changes, usersettings.Change{ID: usersettings.AssistantOn, Value: json.RawMessage(strconv.FormatBool(*on))})
+		}
+		// An agent the list doesn't name (a test's fake kind) stays out:
+		// the file can't hold it.
+		v, _ := json.Marshal(agent)
+		if s, _ := usersettings.Lookup(usersettings.AssistantAgent); agent != "" && s.Check(v) == "" {
+			changes = append(changes, usersettings.Change{ID: usersettings.AssistantAgent, Value: v})
+		}
+		_, err := set.Edit(changes)
+		return err
+	})
+	return []owned{{
+		id: usersettings.AssistantAgent,
+		have: func() json.RawMessage {
+			agent := a.State().Agent
+			if agent == "" {
+				agent = assistant.DefaultAgent
+			}
+			v, _ := json.Marshal(agent)
+			return v
+		},
+		use: func(v json.RawMessage) {
+			a.UseAgent(usersettings.Str(map[string]json.RawMessage{usersettings.AssistantAgent: v}, usersettings.AssistantAgent))
+		},
+	}, {
+		id:   usersettings.AssistantOn,
+		have: func() json.RawMessage { return json.RawMessage(strconv.FormatBool(a.State().On)) },
+		use: func(v json.RawMessage) {
+			a.UseOn(usersettings.Bool(map[string]json.RawMessage{usersettings.AssistantOn: v}, usersettings.AssistantOn))
+		},
+	}}
 }
 
 // offersWriter writes a value of the Offers switch read from

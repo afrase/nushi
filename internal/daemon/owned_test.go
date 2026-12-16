@@ -216,3 +216,39 @@ func TestOffersMoveIntoTheSettingsFile(t *testing.T) {
 		t.Fatalf("offers off after a hand edit: %v", a.Msg.GetAssistant())
 	}
 }
+
+// assistantOf is the assistant as it says.
+func assistantOf(t *testing.T, c nushiv1connect.NushiServiceClient) *nushiv1.Assistant {
+	t.Helper()
+	a, err := c.GetAssistant(t.Context(), connect.NewRequest(&nushiv1.GetAssistantRequest{}))
+	testcheck.NoErr(t, err)
+	return a.Msg.GetAssistant()
+}
+
+// The assistant on, and its agent, from before the settings file had
+// them are moved into it at start, once, only where the file has no such
+// key; the file's own wins, and turns it off as the daemon starts.
+func TestTheAssistantMovesIntoTheSettingsFile(t *testing.T) {
+	kept := "{\"on\": true, \"chat\": \"c_kept\", \"agent\": \"codex\"}\n"
+	dir := t.TempDir()
+	testcheck.Write(t, filepath.Join(dir, "assistant", "assistant.json"), kept)
+	d := startedIn(t, &steps{}, dir)
+	got := fileText(t, d)
+	if !strings.Contains(got, `"assistant.enable": true`) || !strings.Contains(got, `"assistant.agent": "codex"`) {
+		t.Fatalf("moved %q", got)
+	}
+	if a := assistantOf(t, client(t, d)); !a.GetOn() || a.GetAgent() != "codex" {
+		t.Fatalf("after the move: %v", a)
+	}
+	d.Close()
+
+	other := t.TempDir()
+	testcheck.Write(t, filepath.Join(other, "assistant", "assistant.json"), kept)
+	testcheck.Write(t, filepath.Join(other, "User", "settings.json"), "{\"assistant.enable\": false}\n")
+	d = startedIn(t, &steps{}, other)
+	c := client(t, d)
+	testcheck.Wait(t, "the assistant turned off from the file", func() bool { return !assistantOf(t, c).GetOn() })
+	if got := fileText(t, d); !strings.Contains(got, `"assistant.enable": false`) {
+		t.Fatalf("the move wrote over the file's key: %q", got)
+	}
+}

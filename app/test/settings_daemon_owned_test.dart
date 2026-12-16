@@ -57,4 +57,23 @@ void main() {
     expect(_more('remote.relay'), findsOneWidget);
     await closeView(tester, d);
   }, variant: onMac);
+
+  testWidgets("the assistant's rows are marked as settings.json sets them", (
+    tester,
+  ) async {
+    settingsMoved.value = true;
+    final fake = settingsFake()..assistantOn(agent: 'codex');
+    fake.settingsValues
+      ..['assistant.enable'] = 'true'
+      ..['assistant.agent'] = '"codex"';
+    final d = await _show(tester, fake, SettingsSection.assistant);
+    expect(_changed('assistant.agent'), findsOneWidget);
+    expect(_changed('assistant.enable'), findsOneWidget, reason: 'Turn off');
+    await closeView(tester, d);
+
+    fake.assistantOff();
+    final off = await _show(tester, fake, SettingsSection.assistant);
+    expect(_more('assistant.enable'), findsOneWidget, reason: 'Turn on');
+    await closeView(tester, off);
+  }, variant: onMac);
 }

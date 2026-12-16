@@ -106,8 +106,12 @@ func (s *Service) RollFirst(chatID string, asleep bool) bool {
 // chat rolls at its next prompt instead (RollFirst), so no agent is
 // started for it. A roll runs here, for as long as the agent takes to
 // open a session. The home's checks (a change of SOUL.md among them)
-// are Check's, which the daemon calls first in each tick.
+// are Check's, which the daemon calls first in each tick. An agent
+// switch that waits for the chat is tried again (filewant.go).
 func (s *Service) Tick(ctx context.Context, now time.Time) {
+	if s.AgentNext() != "" {
+		s.poke() // a switch that waits is tried again
+	}
 	st := s.current()
 	if !st.On || s.held() {
 		return

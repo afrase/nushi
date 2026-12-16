@@ -58,10 +58,13 @@ type Service struct {
 	setMu  sync.Mutex // one Turn on or off at a time
 	homeMu sync.Mutex // the home lock: its files and the git store
 	saveMu sync.Mutex // writing assistant.json (state.go's update)
-	mu     sync.Mutex // st, problem, offersProblem, offersKept, slots
+	mu     sync.Mutex // st, problem, agentProblem, offersProblem, offersKept, slots
 	st     state
 	// problem is why the last Turn on failed, in plain words.
 	problem string
+	// agentProblem is why the switch the settings file asked for didn't
+	// happen (filewant.go).
+	agentProblem string
 	// offersProblem is why options.json didn't read at the last check
 	// (offers.go); "" when it read.
 	offersProblem string
@@ -69,6 +72,18 @@ type Service struct {
 	// (KeepOffersIn); nil for none.
 	offersKept func(on bool)
 	slots      Slots
+	// agentNext is the agent the chat switches to once it is free
+	// (filewant.go); "" for none.
+	agentNext string
+
+	// wantMu guards want, settled and saveWant (filewant.go): the
+	// settings file's values as given, the want last acted on, and what
+	// writes a change into the file. wantPoke wakes RunWanted.
+	wantMu   sync.Mutex
+	want     want
+	settled  want
+	saveWant func(on *bool, agent string) error
+	wantPoke chan struct{}
 	// history is the git store, once opened (under homeMu).
 	history History
 
@@ -139,7 +154,7 @@ var closedIdle = func() chan struct{} {
 // New reads the assistant's state from d.Dir. It writes nothing.
 func New(d Deps) (*Service, error) {
 	s := &Service{dir: d.Dir, dataPath: d.DataPath, chats: d.Chats, switcher: d.Switcher, git: d.Git, publish: d.Publish, now: d.Now, zone: d.Zone,
-		target: d.Home, ownFolder: d.OwnFolder}
+		target: d.Home, ownFolder: d.OwnFolder, wantPoke: make(chan struct{}, 1)}
 	if s.target == "" {
 		s.target = s.path(homeDir)
 	}
@@ -227,7 +242,8 @@ func (s *Service) State() model.Assistant {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := model.Assistant{On: s.st.On, ChatID: s.st.Chat, Agent: s.st.Agent, Problem: s.problem,
-		OffersOff: !offersOn(s.st), OffersProblem: s.offersProblem}
+		OffersOff: !offersOn(s.st), OffersProblem: s.offersProblem, AgentNext: s.agentNext,
+		AgentProblem: s.agentProblem}
 	if held := s.home.Load().held; held != "" {
 		a.Problem = held
 	}
@@ -245,16 +261,31 @@ func (s *Service) ActivityOn() bool {
 }
 
 // Set turns the assistant on, on agent with about as SOUL.md for a home
-// made now, or off. A Turn on git can't serve, or whose home can't be
-// written, answers the state with its Problem and no error.
+// made now, or off, written into the settings file first
+// (KeepSwitchIn), which refuses it while broken, and put back there as
+// the assistant stands when it doesn't take (unsave). A Turn on git
+// can't serve, or whose home can't be written, answers the state with
+// its Problem and no error.
 func (s *Service) Set(ctx context.Context, on bool, agent, about string) (model.Assistant, error) {
 	s.setMu.Lock()
 	defer s.setMu.Unlock()
+	picked := ""
+	if on {
+		picked = agent
+	}
+	if err := s.saveFirst(&on, picked); err != nil {
+		return s.State(), err
+	}
 	var err error
 	if on {
 		err = s.turnOn(ctx, agent, about)
 	} else {
 		err = s.turnOff(ctx)
+	}
+	if now := s.State(); now.On != on {
+		// Not taken (a refusal, git missing, a home that can't be
+		// written): the file says what the assistant is.
+		s.unsave(&now.On, now.Agent)
 	}
 	a := s.State()
 	s.publish(model.Event{Assistant: &a})
@@ -413,6 +444,7 @@ func (s *Service) turnOff(ctx context.Context) error {
 	if err := s.update(func(st *state) { st.On = false }); err != nil {
 		return err
 	}
+	s.setNext("")
 	slog.Info("assistant off", "chat", st.Chat)
 	return nil
 }
@@ -433,6 +465,9 @@ func (s *Service) Follow(e model.Event) {
 	case e.Status != nil:
 		s.saw(e.Status)
 		if e.Status.Ended != model.NotEnded {
+			if s.AgentNext() != "" {
+				s.poke() // the chat may be free to switch now
+			}
 			st, ended := *e.Status, s.now()
 			var failedTwice bool
 			s.see(func(w *watch) {

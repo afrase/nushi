@@ -185,6 +185,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	updateSvc := l.Updates(set, hub.Publish, agentSvc.Environ)
 	owned := ownedRemote(set, remoteSvc)
 	if asst != nil {
+		owned = append(owned, ownedAssistant(set, asst.svc)...)
 		owned = append(owned, ownedOffers(follow, set, asst.svc))
 	}
 	set.OnChange(settingsChanged(l.Debug, updateSvc, owned))

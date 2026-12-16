@@ -30531,6 +30531,15 @@ type Assistant struct {
 	// empty when it reads. offers_off keeps its last good value meanwhile.
 	// API 171.
 	OffersProblem string `protobuf:"bytes,7,opt,name=offers_problem,json=offersProblem,proto3" json:"offers_problem,omitempty"`
+	// The agent its chat switches to once it is free (settings.json's
+	// assistant.agent, or the Agent row's pick, while a turn, a side chat,
+	// a queued message or the dream holds the switch); empty for none.
+	// API 179.
+	AgentNext string `protobuf:"bytes,8,opt,name=agent_next,json=agentNext,proto3" json:"agent_next,omitempty"`
+	// Why the switch settings.json's assistant.agent asked for didn't
+	// happen, in plain words; empty once it does, or the file names the
+	// agent in force. API 179.
+	AgentProblem  string `protobuf:"bytes,9,opt,name=agent_problem,json=agentProblem,proto3" json:"agent_problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -30610,6 +30619,20 @@ func (x *Assistant) GetOffersOff() bool {
 func (x *Assistant) GetOffersProblem() string {
 	if x != nil {
 		return x.OffersProblem
+	}
+	return ""
+}
+
+func (x *Assistant) GetAgentNext() string {
+	if x != nil {
+		return x.AgentNext
+	}
+	return ""
+}
+
+func (x *Assistant) GetAgentProblem() string {
+	if x != nil {
+		return x.AgentProblem
 	}
 	return ""
 }
@@ -35446,7 +35469,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\tassistant\x18\x01 \x01(\v2\x13.nushi.v1.AssistantR\tassistant\x12\"\n" +
 	"\finstructions\x18\x02 \x01(\tR\finstructions\x12\x1f\n" +
 	"\vdream_steps\x18\x03 \x01(\tR\n" +
-	"dreamSteps\"\xbe\x01\n" +
+	"dreamSteps\"\x82\x02\n" +
 	"\tAssistant\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x14\n" +
@@ -35455,7 +35478,10 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\aproblem\x18\x05 \x01(\tR\aproblem\x12\x1d\n" +
 	"\n" +
 	"offers_off\x18\x06 \x01(\bR\toffersOff\x12%\n" +
-	"\x0eoffers_problem\x18\a \x01(\tR\roffersProblem\"Q\n" +
+	"\x0eoffers_problem\x18\a \x01(\tR\roffersProblem\x12\x1d\n" +
+	"\n" +
+	"agent_next\x18\b \x01(\tR\tagentNext\x12#\n" +
+	"\ragent_problem\x18\t \x01(\tR\fagentProblem\"Q\n" +
 	"\x13SetAssistantRequest\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x14\n" +

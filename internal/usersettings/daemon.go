@@ -23,13 +23,16 @@ const (
 
 // The settings a service of the daemon keeps a copy of in a file of its
 // own (ADR 0166's amendments of 2026-12-15 and 2026-12-16): remote
-// access's switch and relay, in remote.json, and the assistant's Offers
-// switch, in its home's options.json. The daemon gives each the file's
-// value and writes the service's own changes into the file.
+// access's switch and relay, in remote.json, the assistant's switch and
+// agent, in its assistant.json, and its Offers switch, in its home's
+// options.json. The daemon gives each the file's value and writes the
+// service's own changes into the file.
 const (
-	RemoteOn = "remote.enable"
-	Relay    = "remote.relay"
-	Offers   = "assistant.offers"
+	RemoteOn       = "remote.enable"
+	Relay          = "remote.relay"
+	AssistantOn    = "assistant.enable"
+	AssistantAgent = "assistant.agent"
+	Offers         = "assistant.offers"
 )
 
 // Old is the daemon's old settings file (internal/store's settings.json),

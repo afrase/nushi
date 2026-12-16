@@ -72,6 +72,7 @@ class _Off extends StatelessWidget {
     children: [
       SettingsRow(
         'Personal assistant',
+        setting: 'assistant.enable',
         description: assistantAbout,
         note: state.problem.isEmpty ? null : state.problem,
         stackBelow: 420,
@@ -206,6 +207,7 @@ class _OnState extends State<_On> {
           children: [
             SettingsRow(
               'Agent',
+              setting: 'assistant.agent',
               description: 'Its chat and every scheduled run use it.',
               // A daemon without the switch keeps Change… in its place,
               // off, saying why (and the row under Offers).
@@ -260,6 +262,7 @@ class _OnState extends State<_On> {
           children: [
             SettingsRow(
               'Turn off',
+              setting: 'assistant.enable',
               description:
                   'Schedules stop and the place hides. Everything is kept.',
               control: Button(

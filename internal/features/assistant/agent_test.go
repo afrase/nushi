@@ -19,6 +19,7 @@ type fakeSwitcher struct {
 	mu       sync.Mutex
 	picks    map[string]string // what Picks answers
 	err      error             // what SwitchAgent answers
+	busy     error             // what Switchable answers
 	during   func()            // run by SwitchAgent, nil for nothing
 	switched []switchCall
 }
@@ -45,6 +46,12 @@ func (f *fakeSwitcher) Picks(string) map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return maps.Clone(f.picks)
+}
+
+func (f *fakeSwitcher) Switchable(string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.busy
 }
 
 func (f *fakeSwitcher) calls() []switchCall {
