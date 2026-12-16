@@ -71,6 +71,16 @@ func (w When) Next(file string, now time.Time, loc *time.Location) (start, end t
 	return start, time.Time{}, ok
 }
 
+// NextDay is the first slot on a calendar day after now's, in loc, as
+// Next gives it: what follows a day whose slots are all to be skipped
+// ("once a day: true" when the schedule ran that day). The day after
+// starts at its midnight placed as slots are (Date.at), so a midnight a
+// spring-forward gap skips still starts it.
+func (w When) NextDay(file string, now time.Time, loc *time.Location) (start, end time.Time, ok bool) {
+	y, m, d := now.In(loc).Date()
+	return w.Next(file, civil(y, m, d+1).at(0, loc).Add(-time.Nanosecond), loc)
+}
+
 // WindowEnd is the end of a "sometime" window on slot's day, in loc,
 // placed as its slots are (Date.at): an end in a spring-forward gap moves
 // past it, so it never comes before a slot of its own window.

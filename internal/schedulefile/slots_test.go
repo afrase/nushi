@@ -239,3 +239,75 @@ func sameTimes(a, b []time.Time) bool {
 	}
 	return true
 }
+
+func TestNextDay(t *testing.T) {
+	ny := newYork(t)
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, when string
+		now        time.Time
+		loc        *time.Location
+		start, end time.Time
+		ok         bool
+	}{
+		{
+			"a slot later today is passed over", "daily every 3h 09:00-18:00",
+			time.Date(2026, time.December, 14, 10, 0, 0, 0, ny), ny,
+			time.Date(2026, time.December, 15, 9, 0, 0, 0, ny), time.Time{}, true,
+		},
+		{
+			"just before midnight, the next day's first", "daily 00:00",
+			time.Date(2026, time.December, 14, 23, 59, 0, 0, ny), ny,
+			time.Date(2026, time.December, 15, 0, 0, 0, 0, ny), time.Time{}, true,
+		},
+		{
+			"Friday to Monday", "weekdays 07:00",
+			time.Date(2026, time.December, 18, 6, 0, 0, 0, ny), ny,
+			time.Date(2026, time.December, 21, 7, 0, 0, 0, ny), time.Time{}, true,
+		},
+		{
+			"a sometime window, the next day's", "daily sometime 08:00-10:00",
+			time.Date(2026, time.December, 14, 6, 0, 0, 0, ny), ny,
+			time.Date(2026, time.December, 15, 8, 0, 0, 0, ny), time.Date(2026, time.December, 15, 10, 0, 0, 0, ny), true,
+		},
+		{
+			// 2026-03-08: 02:00 EST to 03:00 EDT.
+			"the day the clocks spring forward", "daily 09:00",
+			time.Date(2026, time.March, 7, 22, 0, 0, 0, ny), ny,
+			time.Date(2026, time.March, 8, 13, 0, 0, 0, time.UTC), time.Time{}, true,
+		},
+		{
+			// 2026-09-06: Santiago's midnight is skipped, 00:00 to 01:00.
+			"a midnight that doesn't exist", "daily 01:15",
+			time.Date(2026, time.September, 5, 23, 0, 0, 0, santiago), santiago,
+			time.Date(2026, time.September, 6, 1, 15, 0, 0, santiago), time.Time{}, true,
+		},
+		{
+			// time.Date puts that midnight at 23:00 the day before: a
+			// slot at 23:30 then would count as the next day's.
+			"a late slot before a midnight that doesn't exist", "daily 23:30",
+			time.Date(2026, time.September, 5, 22, 0, 0, 0, santiago), santiago,
+			time.Date(2026, time.September, 6, 23, 30, 0, 0, santiago), time.Time{}, true,
+		},
+		{
+			"a once today has none after", "once 2026-12-14 18:00",
+			time.Date(2026, time.December, 14, 10, 0, 0, 0, ny), ny,
+			time.Time{}, time.Time{}, false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w, err := ParseWhen(tt.when)
+			if err != nil {
+				t.Fatal(err)
+			}
+			start, end, ok := w.NextDay("a.md", tt.now, tt.loc)
+			if ok != tt.ok || !start.Equal(tt.start) || !end.Equal(tt.end) {
+				t.Errorf("NextDay = %v, %v, %v, want %v, %v, %v", start, end, ok, tt.start, tt.end, tt.ok)
+			}
+		})
+	}
+}
