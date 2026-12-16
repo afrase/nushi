@@ -20,7 +20,9 @@ To move it to another agent:
 2. Pick the **Agent**. The sheet says what changes: that agent's last mode and its MCP servers apply (mail and calendar work only if that agent has them), and the chat carries on, the new agent starting a fresh session with the assistant's memory and the latest talk.
 3. Click **Switch**.
 
-While a turn runs, a question waits, a side chat is open, messages or a scheduled run wait, or the dream runs, the sheet says what to finish first and **Switch** changes nothing. The old agent's sessions stay in its own history.
+While a turn runs, a question waits, a side chat is open, messages or a scheduled run wait, or the dream runs, the switch waits: the **Agent** row says "Switches to Codex once it is free", and it switches as soon as the chat is free. With a daemon older than the app, the sheet says what to finish first instead, and **Switch** changes nothing. The old agent's sessions stay in its own history.
+
+Whether the assistant is on, and its agent, are in your settings file as `"assistant.enable"` and `"assistant.agent"`. Changing them there works like **Turn on**, **Turn off…** and **Change…**, without the sheet: a settings file copied from another computer with `"assistant.enable": true` turns the assistant on here, with the starter `SOUL.md` when it has no home yet. The Turn on sheet picks the agent the file names.
 
 To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the agent it had or another you pick in the sheet. If that other agent can't take it over yet, the sheet says why and the assistant stays off. Times that passed while it was off don't run.
 

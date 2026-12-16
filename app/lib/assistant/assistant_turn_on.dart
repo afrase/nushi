@@ -10,6 +10,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/daemon/login_item.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/native/conventions.dart';
+import 'package:nushi/settings/setting_info.dart' show jsonOrNull;
 import 'package:nushi/theme/theme.dart';
 
 /// The plain note of what the assistant can do (spec 2.1), in the app's
@@ -33,9 +34,10 @@ Future<void> turnOnAssistant(BuildContext context, Daemon daemon) async {
   await showDialog<void>(context: context, builder: (_) => TurnOnSheet(daemon));
 }
 
-/// The Turn on sheet: the agent (installed ones, Claude picked; turning
-/// on again, the agent it had, and another picked switches to it, from a
-/// daemon with the switch; an older one keeps it fixed), the
+/// The Turn on sheet: the agent (installed ones, the one `settings.json`
+/// names or else Claude picked; turning on again, the agent it had, and
+/// another picked switches to it, from a daemon with the switch; an older
+/// one keeps it fixed), the
 /// mode it runs in, About you for a home made now, the plain note, and
 /// the Start at login line while that's off. Turn on shows its spinner on
 /// itself; a problem the user can fix (git missing) shows beside it.
@@ -93,13 +95,26 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
   /// without the agent switch can't move the kept chat to another.
   bool get _fixed => _kept.isNotEmpty && !daemon.hasAssistantBeta2;
 
+  /// The agent `settings.json` names (`assistant.agent`), as the daemon
+  /// last said; '' for none, and on the phone.
+  String get _fileAgent {
+    if (daemon.remote) return '';
+    final text = daemon.settingsFile.value?.values['assistant.agent'];
+    return switch (text == null ? null : jsonOrNull(text)) {
+      final String a => a,
+      _ => '',
+    };
+  }
+
   /// The agent it turns on with: the kept one while [_fixed], else the
-  /// one picked, else the kept one, else Claude when it's installed, else
-  /// the one a new chat would pick.
+  /// one picked, else the one `settings.json` names when it's installed,
+  /// else the kept one, else Claude when it's installed, else the one a
+  /// new chat would pick.
   String get _agent {
     if (_fixed) return _kept;
     final offered = _installed;
     if (_picked case final p? when offered.contains(p)) return p;
+    if (offered.contains(_fileAgent)) return _fileAgent;
     if (_kept.isNotEmpty) return _kept;
     if (offered.contains('claude')) return 'claude';
     return defaultAgent(daemon, offered);

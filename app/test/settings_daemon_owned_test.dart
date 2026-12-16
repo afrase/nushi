@@ -76,4 +76,25 @@ void main() {
     expect(_more('assistant.enable'), findsOneWidget, reason: 'Turn on');
     await closeView(tester, off);
   }, variant: onMac);
+
+  testWidgets('the Turn on sheet picks the agent settings.json names', (
+    tester,
+  ) async {
+    settingsMoved.value = true;
+    final fake = settingsFake();
+    fake.settingsValues['assistant.agent'] = '"codex"';
+    final d = await _show(tester, fake, SettingsSection.assistant);
+    await tester.tap(find.byKey(const ValueKey('assistant-turn-on-open')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-agent')),
+        matching: find.text('Codex'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tapAt(Offset.zero); // the sheet closes
+    await tester.pumpAndSettle();
+    await closeView(tester, d);
+  }, variant: onMac);
 }

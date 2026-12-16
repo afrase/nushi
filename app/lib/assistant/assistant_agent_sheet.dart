@@ -8,6 +8,7 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ItemKind;
+import 'package:nushi/settings/settings_file.dart' show settingsAllApi;
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -171,7 +172,8 @@ class SheetProblem extends StatelessWidget {
 /// pick from, then what the switch means for the one picked: its last
 /// mode, its MCP servers, the chat carrying on, and its note (11.2).
 /// Switch shows its spinner on itself, then the sheet closes; a refusal
-/// shows beside it, in one line.
+/// shows beside it, in one line. From API 179 a switch the chat can't take
+/// now waits for it, and Settings' Agent row says so.
 class AgentSwitchSheet extends StatefulWidget {
   const new(this.daemon, {super.key});
 
@@ -197,9 +199,13 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
   String? _problem;
 
   Future<void> _switch() async {
-    if (switchRefusal(daemon) case final why?) {
-      setState(() => _problem = why);
-      return;
+    // A daemon that keeps the agent in settings.json waits for the chat
+    // to be free instead (the Agent row says so); an older one refuses.
+    if (daemon.daemonApi < settingsAllApi) {
+      if (switchRefusal(daemon) case final why?) {
+        setState(() => _problem = why);
+        return;
+      }
     }
     setState(() => _problem = null);
     try {

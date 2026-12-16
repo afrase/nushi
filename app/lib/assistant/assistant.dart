@@ -17,6 +17,8 @@ final class AssistantState {
     this.problem = '',
     this.offersOff = false,
     this.offersProblem = '',
+    this.agentNext = '',
+    this.agentProblem = '',
     this.instructions = '',
     this.dreamSteps = '',
   });
@@ -32,6 +34,8 @@ final class AssistantState {
         problem: a.problem,
         offersOff: a.offersOff,
         offersProblem: a.offersProblem,
+        agentNext: a.agentNext,
+        agentProblem: a.agentProblem,
         instructions: instructions,
         dreamSteps: dreamSteps,
       );
@@ -59,6 +63,16 @@ final class AssistantState {
   /// [offersOff] keeps its last good value meanwhile.
   final String offersProblem;
 
+  /// The agent its chat switches to once it is free (a turn ends, a side
+  /// chat closes): `settings.json`'s `assistant.agent`, or a switch picked
+  /// while it worked; empty for none (and from a daemon below API 179).
+  final String agentNext;
+
+  /// Why the switch `settings.json`'s `assistant.agent` asked for didn't
+  /// happen, in words; empty once it does or the file names [agent] (and
+  /// from a daemon below API 179).
+  final String agentProblem;
+
   /// Nushi's part of the home's AGENTS.md, which Settings shows read only.
   final String instructions;
 
@@ -76,6 +90,8 @@ final class AssistantState {
       other.problem == problem &&
       other.offersOff == offersOff &&
       other.offersProblem == offersProblem &&
+      other.agentNext == agentNext &&
+      other.agentProblem == agentProblem &&
       other.instructions == instructions &&
       other.dreamSteps == dreamSteps;
 
@@ -88,6 +104,8 @@ final class AssistantState {
     problem,
     offersOff,
     offersProblem,
+    agentNext,
+    agentProblem,
     instructions,
     dreamSteps,
   );

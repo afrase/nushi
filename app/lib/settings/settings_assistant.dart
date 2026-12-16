@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/agents/agents.dart' show agentTitle;
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/assistant_agent_sheet.dart';
 import 'package:nushi/assistant/assistant_menu.dart'
@@ -208,7 +209,13 @@ class _OnState extends State<_On> {
             SettingsRow(
               'Agent',
               setting: 'assistant.agent',
-              description: 'Its chat and every scheduled run use it.',
+              description: a.agentNext.isEmpty
+                  ? 'Its chat and every scheduled run use it.'
+                  : 'Switches to ${agentTitle(a.agentNext)} once it is '
+                        'free.',
+              note: a.agentProblem.isEmpty
+                  ? null
+                  : "Didn't switch from settings.json: ${a.agentProblem}",
               // A daemon without the switch keeps Change… in its place,
               // off, saying why (and the row under Offers).
               control: Row(

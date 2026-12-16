@@ -6,6 +6,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/settings/settings_file.dart' show settingsAllApi;
 import 'package:nushi/theme/theme.dart';
 
 import 'assistant/u1_fakes.dart';
@@ -48,6 +49,10 @@ Future<Daemon> _settings(
   await tester.pumpAndSettle();
   return d;
 }
+
+/// [fake] as a daemon below `settingsAllApi`, which refuses a switch the
+/// chat can't take now.
+FakeDaemon _older(FakeDaemon fake) => fake..api = settingsAllApi - 1;
 
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(find.byKey(_change));
@@ -129,6 +134,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  // A daemon below settingsAllApi refuses a switch the chat can't take
+  // now: the sheet says why before it asks. A newer one waits for it.
   group('each refusal in its words, with nothing asked', () {
     final cases = <String, void Function(FakeDaemon, ChatState)>{
       switchBusy: (_, c) => c.busy = true,
@@ -140,8 +147,8 @@ void main() {
     };
     for (final MapEntry(key: words, value: set) in cases.entries) {
       testWidgets(words, (tester) async {
-        final fake = _fake();
-        final d = await _settings(tester, fake);
+        final fake = _older(_fake());
+        final d = await _settings(tester, fake, bundled: true);
         set(fake, d.assistantChat!);
         await _open(tester);
         await _pick(tester, 'Codex');
@@ -158,11 +165,50 @@ void main() {
     }
   });
 
-  testWidgets('a scheduled run going, or the dream, refuses', (tester) async {
-    final fake = withAssistant(
-      FakeDaemon([chat('c', 'claude', 'Prune the roses')]),
-    );
+  testWidgets('from settingsAllApi a switch while the chat works is asked '
+      'for, and the Agent row says it waits', (tester) async {
+    final fake = _fake();
+    fake.on((input) {
+      if (input is! SetAssistantAgentRequest) return null;
+      fake.beta2Calls.add(input);
+      fake.assistant = fake.assistant.deepCopy()..agentNext = input.agent;
+      return SetAssistantAgentResponse(assistant: fake.assistant);
+    });
     final d = await _settings(tester, fake);
+    d.assistantChat!.busy = true;
+    await _open(tester);
+    await _pick(tester, 'Codex');
+    await tester.tap(find.byKey(_switch));
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsNothing);
+    expect(fake.beta2Calls, [SetAssistantAgentRequest(agent: 'codex')]);
+    expect(_rowSays('Claude'), findsOneWidget);
+    expect(find.text('Switches to Codex once it is free.'), findsOneWidget);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a switch settings.json asked for that failed says why on the '
+      'Agent row', (tester) async {
+    final fake = _fake();
+    fake.assistant = fake.assistant.deepCopy()
+      ..agentProblem = "the agent's session didn't open";
+    final d = await _settings(tester, fake);
+    expect(_rowSays('Claude'), findsOneWidget);
+    expect(
+      find.text(
+        "Didn't switch from settings.json: the agent's session "
+        "didn't open",
+      ),
+      findsOneWidget,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a scheduled run going, or the dream, refuses', (tester) async {
+    final fake = _older(
+      withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')])),
+    );
+    final d = await _settings(tester, fake, bundled: true);
     await _open(tester);
     await _pick(tester, 'Codex');
     await tester.tap(find.byKey(_switch));
@@ -329,7 +375,8 @@ void main() {
     (Tokens.light, 'light'),
   ]) {
     testWidgets('golden ($name)', (tester) async {
-      final fake = _fake()..readsMcpOf({'claude', 'freehand'});
+      // A refusal, as a daemon below settingsAllApi has the sheet say.
+      final fake = _older(_fake())..readsMcpOf({'claude', 'freehand'});
       final d = await fake.connect(tester);
       await pumpSettings(
         tester,
@@ -353,8 +400,8 @@ void main() {
     }, variant: onMac);
   }
 
-  // The sheet over the whole window, wide and narrow, on Codex and on
-  // Freehand with a refusal.
+  // The sheet over the whole window, wide and narrow, on Codex, and the
+  // Agent row with a switch to Freehand waiting for a side chat.
   for (final (size, sizeName) in [
     (const Size(1700, 1000), '1700'),
     (const Size(720, 900), '720'),
@@ -384,14 +431,21 @@ void main() {
         expectTextInside(tester, size.width);
         await render(tester, app, 'assistant_switch_${sizeName}_$theme');
         await _pick(tester, 'Freehand');
+        // A side chat open: the switch waits for it to close.
+        fake.on((input) {
+          if (input is! SetAssistantAgentRequest) return null;
+          fake.assistant = fake.assistant.deepCopy()..agentNext = input.agent;
+          return SetAssistantAgentResponse(assistant: fake.assistant);
+        });
         d.assistantChat!.side.value = ChatState('side', assistantHome);
         await tester.tap(find.byKey(_switch));
         await tester.pumpAndSettle();
+        expect(find.text('Switches to Freehand once it is free.'), findsOne);
         expectTextInside(tester, size.width);
         await render(
           tester,
           app,
-          'assistant_switch_refused_${sizeName}_$theme',
+          'assistant_settings_agent_waits_${sizeName}_$theme',
         );
         d.assistantChat!.side.value = null;
         await closeView(tester, d);
