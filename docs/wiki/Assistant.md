@@ -111,9 +111,10 @@ A schedule is a prompt the assistant runs on its own at set times: every weekday
 - A run that finds nothing to say stays quiet: nothing shows in the chat, and **Last run** says **stayed quiet**.
 - A run waits 2 minutes after the Mac wakes or Nushi starts, so the network is back.
 - A schedule that couldn't run on time, within 10 minutes of its time (or inside its "sometime" window), doesn't run late by itself. **Last run** says why, for example **Missed 09:00: the Mac was asleep**, and **Run now** beside it runs it. A schedule whose file has a `late: run` line instead runs once at the first chance after; its row says **Runs late if missed**. Ask the assistant to "run it even if I open the laptop late" to get that.
+- A schedule with **Once a day** on runs at most once a day: if it already ran that day (or is running) and didn't fail, by **Run now** or at an earlier time, its time is skipped. Its row says **Once a day** under **When**, **Next run** moves to its next day's time once a run starts that day, and back if that run fails, and **Last run** says why a time was skipped, for example **Skipped 09:00: already ran at 07:12**. A run that failed doesn't count. With several times a day, only the first runs. Turn it on in the schedule's sheet, or ask the assistant ("don't run it again if I ran it already today").
 - A file that doesn't read shows its error in red in place of **When**, and its switch and **Run now** stay off until it's fixed.
 
-On **Today**, the **Coming up** card in the column lists each schedule's next run ("Tonight 03:00", "Tue 08:00 to 10:00", "Off"). A missed run comes first, with why and **Run now**.
+On **Today**, the **Coming up** card in the column lists each schedule's next run ("Tonight 03:00", "Tue 08:00 to 10:00", "Off"). A missed run comes first, with why and **Run now**. A time skipped today says why under the next run.
 
 To change a schedule, ask the assistant, edit its file, or use its sheet:
 
@@ -121,8 +122,8 @@ To change a schedule, ask the assistant, edit its file, or use its sheet:
 2. Change its **Name**, **When** (its reading in words shows under it as you type, or why it doesn't read) or the **Task**.
 3. Click **Save**. Only a when that reads is saved. **Saved** shows beside the button until your next change.
 
-- **On** in the sheet acts at once, as the row's switch does, and so does **Run late if missed**. Neither saves what you typed in the fields.
-- If the file changed while the sheet was open (the assistant edited it, say), **Save** and **Run late if missed** write nothing: the sheet says so and shows the file's new text, for you to change again.
+- **On** in the sheet acts at once, as the row's switch does, and so do **Run late if missed** and **Once a day**. None of them saves what you typed in the fields. The dream's sheet has neither of the last two.
+- If the file changed while the sheet was open (the assistant edited it, say), **Save**, **Run late if missed** and **Once a day** write nothing: the sheet says so and shows the file's new text, for you to change again.
 - Closing the sheet, or clicking another row, with changes not saved asks first: **Discard** drops them, **Cancel** keeps the sheet. Leaving **Schedules** drops them without asking.
 - **Delete…** removes a schedule's file after you confirm; the home's history keeps it. The dream has no **Delete…**: turn it off instead.
 - A file that doesn't read shows why at the top of its sheet, with what the file holds in the fields. Fix them and click **Save** to write the file again.

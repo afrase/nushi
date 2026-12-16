@@ -102,7 +102,7 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Reads:** the home's `schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
 - **Writes:** `<data>/assistant/slots.json` and `runs.json`, 0600 and atomically: each schedule's slot times and a hash of its file, then the last 100 runs.
 - **Writes:** a schedule's file, whole, when its row's switch is pressed (`SetScheduleOn`): only its `on` line changes, under the home's lock.
-- **Writes:** a schedule's file, whole, when its sheet is saved (`SaveSchedule`): its name, when, on, late and task as the sheet gives them, under the home's lock, only when the when reads and only to a file already there; the save is committed "Schedules changed".
+- **Writes:** a schedule's file, whole, when its sheet is saved (`SaveSchedule`): its name, when, on, late, once a day and task as the sheet gives them, under the home's lock, only when the when reads and only to a file already there; the save is committed "Schedules changed".
 - **Writes:** removes a prompt schedule's file when its sheet's Delete is confirmed (`DeleteSchedule`), under the home's lock; the "Schedules changed" commit keeps it in the history. `dream.md` can't be deleted.
 - **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run when the home changed since the last commit (no empty commits).
 - **Sends:** the schedule's text as a turn of the chat's agent, after a bare `<nushi-scheduled/>` tag, with no approval step. The agent's mode decides what it may do.
@@ -110,6 +110,7 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped", and Run now (`RunScheduleNow`) is refused.
 - **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
 - **Limits:** a run is sent only within 10 minutes of its slot, or inside a "sometime" window. Later, asleep or with Nushi down, it is logged "missed" and never sent by itself, unless the file has the line `late: run`: then the latest missed slot alone is sent once at the first chance, as the dream is.
+- **Limits:** with the line `once a day: true`, a slot is logged "skipped" and not sent when the slot's local day already has a run of the schedule (by its slot's day, or the press for Run now) that ended done or quiet, or still goes, as `runs.json` keeps them. It only holds runs back; Run now is never refused for it.
 - **Limits:** a run that started its turn before a crash is never sent again on its own.
 - **Sends:** a missed slot's notice into the assistant's chat while offers are on, one per schedule, with Run now (`model.NoticeMissedRun`): drawn by the app, never sent to the agent. It runs nothing; only a press of its Run now does.
 - **Limits:** a run that failed is sent again once, 2 minutes later and only while still on time, and only when it made no tool call: a turn that ended with an error, or a send or reopen that failed. Never after a run that used a tool, after Stop, after the user took it out of the queue, or after Run now.
