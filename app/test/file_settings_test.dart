@@ -17,24 +17,37 @@ List<Map<String, Object?>> _list() => [
     e! as Map<String, Object?>,
 ];
 
-/// The prefs that are no settings of the file, each for its reason: a
-/// new pref is one or the other, so it can't be left out by mistake.
+/// The prefs that are no settings of the file, by the kinds ADR 0166's
+/// amendment of 2026-12-16 keeps out, each kind with its reason: every
+/// other pref is a setting of the file, so a new one is one or the other
+/// and can't be left out by mistake.
 final _notInTheFile = <Pref<Object?>>[
-  // Kept state: what was open, where, how wide, in what order; ids,
-  // paths and lists that grow as the app is used.
-  showDetails, collapsedWidgets, widgetOrder, changeScopes, terminalChats,
-  filesChats, fileTabsKept, filePlacesKept, fileFoldsKept, lastJiraSite,
-  jiraGroupOrder, jiraCollapsed, jiraAssignee, githubCardOrder,
-  githubCollapsed, mergeMethods, sidebarOrder,
-  sidebarCollapsed, sidebarProjects, sidebarProject, projectTiles,
-  sidebarChats, sidebarHidden, pinnedCollapsed, projectSorts,
-  sidebarSections, recentModels, chatOpened, pinnedFiles, pullSeenComments,
-  checksSeen, pickedPulls, paneWidths, mcpFolded, settingsMoved,
-  settingsMovedLater,
-  dismissedUpdate, dreamSeen, remoteResetToasted, loginItemSeen, whereYouWere,
-  chatLooks,
-  chatFolds, pullTabs, pullFiles, pullFolds, githubView, jiraView,
-  scrollsKept, planCollapsed,
+  // Window layout: what shows where, how wide, scrolled how far, as a
+  // window's size and place are kept.
+  showDetails, sidebarHidden, paneWidths, collapsedWidgets, widgetOrder,
+  whereYouWere, githubView, jiraView, scrollsKept,
+  // Folds and dragged order: how the user left a list, not how Nushi
+  // behaves.
+  sidebarOrder, sidebarCollapsed, sidebarChats, sidebarSections,
+  pinnedCollapsed, planCollapsed, mcpFolded, jiraGroupOrder, jiraCollapsed,
+  githubCardOrder, githubCollapsed,
+  // By chat or by pull request, forgotten with it.
+  changeScopes, terminalChats, filesChats, fileTabsKept, filePlacesKept,
+  fileFoldsKept, chatOpened, pinnedFiles, pullSeenComments, checksSeen,
+  pickedPulls, chatLooks, chatFolds, pullTabs, pullFiles, pullFolds,
+  // By folder: the projects, the one picked, each one's tile and sort, a
+  // list that grows with use and holds this machine's paths.
+  sidebarProjects, sidebarProject, projectTiles, projectSorts,
+  // Last picks: the Jira site, a repository's merge method, the models.
+  lastJiraSite, mergeMethods, recentModels,
+  // Jira lists' assignee filter: by a Jira account's lists, holding
+  // people's account ids and names, which don't belong in a file copied
+  // with dotfiles.
+  jiraAssignee,
+  // Seen marks and the app's own bookkeeping: what was said or seen, the
+  // system's login item as last seen, the file's own moves.
+  dismissedUpdate, dreamSeen, remoteResetToasted, loginItemSeen,
+  settingsMoved, settingsMovedLater,
   // A grant: an allowed site reaches the local network (ADR 0094).
   localNetworkSites,
 ];
