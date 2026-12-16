@@ -31,7 +31,8 @@ final _notInTheFile = <Pref<Object?>>[
   sidebarSections, recentModels, chatOpened, pinnedFiles, pullSeenComments,
   checksSeen, pickedPulls, paneWidths, mcpFolded, settingsMoved,
   settingsMovedLater,
-  dismissedUpdate, dreamSeen, remoteResetToasted, whereYouWere, chatLooks,
+  dismissedUpdate, dreamSeen, remoteResetToasted, loginItemSeen, whereYouWere,
+  chatLooks,
   chatFolds, pullTabs, pullFiles, pullFolds, githubView, jiraView,
   scrollsKept, planCollapsed,
   // Keys: keybindings.json's, a later step; the Vim keys, a later feature.

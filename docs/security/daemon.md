@@ -158,4 +158,5 @@ Git takes any bytes for a path, a branch or a subject, and a file's text is what
   - The script is sealed as a resource of the app's signature.
   - launchd doesn't pin it to a hash.
 - **Writes:** Start at login adds an item under Login Items.
+- **Writes:** the app registers or unregisters that item to match the settings file's `startup.startAtLogin`, at launch and when the setting changes, a hand edit of the file included; a copied file that says `true` adds it. A change made in Login Items since the app last looked goes into the file instead, when the app starts or Settings › General shows. Only the installed app does either; a build or a run on its own data folder (`NUSHI_DATA`) leaves the item alone.
 - **See:** [ADR 0036](../adr/0036-the-daemon-is-a-background-helper-app.md), `app/macos/Daemon/start-daemon`.

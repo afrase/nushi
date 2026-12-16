@@ -121,6 +121,7 @@ final List<FileSetting<Object?>> appFileSettings = [
   FileSetting('notifications.turnFails', alertFailed),
   FileSetting('notifications.sound', alertSound),
   FileSetting('notifications.badge', dockBadge),
+  FileSetting('startup.startAtLogin', startAtLogin),
   FileSetting('github.reviewBots.showFindings', githubFindings),
   FileSetting<String>(
     'github.reviewBots.logins',
@@ -188,7 +189,8 @@ const _appOfMoreApi = {
 };
 
 /// The settings of the file the app applies added on 2026-12-16, when
-/// every preference joined it: the menus' and panes' options.
+/// every preference joined it: the menus' and panes' options, and Start
+/// at login.
 const _appOfAllApi = {
   'files.showTree',
   'files.showIgnored',
@@ -204,6 +206,7 @@ const _appOfAllApi = {
   'github.inbox.hidden',
   'github.inbox.owners',
   'usage.range',
+  'startup.startAtLogin',
 };
 
 /// The settings of the file a daemon knows only from `settingsMoreApi`

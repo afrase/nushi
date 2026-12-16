@@ -136,6 +136,7 @@ Start at login writes a desktop entry that your session runs as you log in.
 - **Writes:** `$XDG_CONFIG_HOME/autostart/com.nushihq.Nushi.daemon.desktop`, mode 0600.
   - Its `Exec` is the package's nushid, quoted as the desktop entry spec says.
   - It is removed when Start at login is turned off.
+  - It follows the settings file's `startup.startAtLogin` as on the Mac: written or removed at launch and when the setting changes, and an entry added or removed by hand since the app last looked goes into the file.
 - **Not covered:** any program of yours can write such a file anyway.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 

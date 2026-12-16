@@ -613,6 +613,16 @@ final Pref<List<String>> dreamSeen = _list('dreamSeen');
 /// 0 none): another reset is said again, this one never.
 final Pref<int> remoteResetToasted = _plain('remoteResetToasted', 0);
 
+/// Whether the daemon starts at login (ADR 0036, 0104): the setting the
+/// app gives the system's login item (`login_item_sync.dart`), which the
+/// system keeps; Settings › General's Start at login changes it.
+final Pref<bool> startAtLogin = _plain('startAtLogin', false);
+
+/// Whether the system's login item was on as the app last saw or set it,
+/// null before it first looked: a change made in the system's own
+/// settings since is told apart from the setting's (`login_item_sync.dart`).
+final Pref<bool?> loginItemSeen = _plain('loginItemSeen', null);
+
 /// The keys chosen in Settings › Keyboard shortcuts (ADR 0146), by
 /// binding (an Act's name, or 'palette'), each in `shortcutText`'s words,
 /// "" for none. A name or text this app can't read is ignored, and kept.
@@ -830,6 +840,8 @@ List<Pref<Object?>> get allPrefs => [
   dismissedUpdate,
   dreamSeen,
   remoteResetToasted,
+  startAtLogin,
+  loginItemSeen,
   shortcutKeys,
   whereYouWere,
   chatLooks,

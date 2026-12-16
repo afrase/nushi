@@ -28,6 +28,8 @@ import 'package:nushi/controls/widgets.dart'
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/daemon/daemon_banner.dart';
 import 'package:nushi/daemon/daemon_update.dart';
+import 'package:nushi/daemon/login_item.dart' show startAtLoginOffered;
+import 'package:nushi/daemon/login_item_sync.dart';
 import 'package:nushi/editor/editor_log.dart';
 import 'package:nushi/editor/file_edit.dart';
 import 'package:nushi/files/file_folds.dart' show keepFileFolds;
@@ -84,6 +86,9 @@ void main() => runZonedGuarded(() {
   themeFiles
     ..load()
     ..watch();
+  // Start at login, a setting of the file the system keeps (ADR 0166's
+  // amendment of 2026-12-16).
+  if (startAtLoginOffered) loginItemSync.start();
   runApp(
     NushiApp(daemon: macDaemon(), commentDrafts: CommentDraftFile(dataDir)),
   );

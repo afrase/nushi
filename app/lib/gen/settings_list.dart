@@ -335,6 +335,14 @@ const settingsList = <SettingInfo>[
     program: 'app',
   ),
   SettingInfo(
+    id: 'startup.startAtLogin',
+    type: 'boolean',
+    defaultJson: 'false',
+    description: 'The daemon starts when you log in, without the app, so chats, servers and the assistant\'s schedules run. The system keeps it as a login item; a change there comes back here. Only the installed app has it.',
+    row: 'General › Startup › Start at login',
+    program: 'app',
+  ),
+  SettingInfo(
     id: 'updates.checkForUpdates',
     type: 'boolean',
     defaultJson: 'true',

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart' show Toggle;
 import 'package:nushi/daemon/login_item.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/run_state.dart';
 
 import 'harness.dart';
 
@@ -70,6 +71,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+    forgetRunState(); // an app launched where nothing answers
     await show(tester);
     await tester.pump();
     expect(find.byType(Toggle), findsNothing);

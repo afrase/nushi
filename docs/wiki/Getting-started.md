@@ -150,7 +150,9 @@ What you pick in a menu or a pane is a setting too, with no row in Settings: the
 
 A row you changed says **Changed**. Hover over it and click **⋯** (or right-click the row) to reset it, show it in settings.json, or copy it.
 
-To copy your settings to another computer, use **Open in…** › **Show in Finder** beside **Save** and copy the file into the same folder there, or link it from your dotfiles. The file holds no account, token or allowed site.
+Switches that start something are settings too: **Start at login** (`startup.startAtLogin`, kept by macOS in Login Items, or Linux's autostart folder; turn it off there and the file follows), **Remote access** (`remote.enable`) and the assistant (`assistant.enable`, `assistant.agent`).
+
+To copy your settings to another computer, use **Open in…** › **Show in Finder** beside **Save** and copy the file into the same folder there, or link it from your dotfiles. The file holds no account, token, allowed site or paired phone. A file that turns on Start at login, Remote access or the assistant turns them on there too.
 
 If you save a mistake, such as a missing comma, **Problems** under the file says **Error, Line 4: A comma is missing**; click it to go to the line. Saved from another editor, a notice says **settings.json has an error on line 4, so the last good settings are used**; click **Edit as JSON** and fix that line. Until then the rows can't change, and each page says so.
 

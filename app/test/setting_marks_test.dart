@@ -57,6 +57,9 @@ void main() {
     for (final s in settingsList) {
       // Spelling has a row only where the system has a checker.
       if (s.id == 'chats.checkSpelling' && found[s.id] == null) continue;
+      // Start at login has a row only in the installed app, whose login
+      // item answers (login_item_sync_test.dart marks it).
+      if (s.id == 'startup.startAtLogin' && found[s.id] == null) continue;
       // A menu's or a pane's option has no row to mark.
       if (s.noRow) {
         expect(found[s.id], isNull, reason: s.id);
