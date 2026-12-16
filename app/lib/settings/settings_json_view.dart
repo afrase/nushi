@@ -10,12 +10,14 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/editor/source_menu.dart';
 import 'package:nushi/editor/syntax_spans.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
 import 'package:nushi/keys/keys.dart' show keyLabel;
+import 'package:nushi/keys/keys_in_file.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/preview/preview_find.dart' show FindSlot, FindSlotScope;
 import 'package:nushi/settings/setting_info.dart';
+import 'package:nushi/settings/settings.dart'
+    show shortcutKeys, vimBindings, vimKeys;
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_editor.dart';
 import 'package:nushi/settings/settings_json_leave.dart';
@@ -129,7 +131,7 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
 
   CodeTextController get _defaultsController =>
       _defaults ??= CodeTextController(
-        defaultSettingsText(),
+        defaultSettingsText(notes: keyDefaultsLines()),
         readOnly: true,
         tabSize: 2,
         language: 'json',
@@ -165,10 +167,20 @@ class _SettingsJsonViewState extends State<SettingsJsonView> {
             const SizedBox(height: 8),
             Expanded(child: _box(context)),
             if (_tab == _Tab.file && _json.state == SettingsJsonState.ready)
-              ValueListenableBuilder<SettingsFile?>(
-                valueListenable: daemon.settingsFile,
-                builder: (context, file, _) => SettingsJsonProblems(
-                  problems: file?.problems ?? const [],
+              // The file's problems with the keys' the app tells, which
+              // follow the choices as the page has them.
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  daemon.settingsFile,
+                  shortcutKeys,
+                  vimBindings,
+                  vimKeys,
+                ]),
+                builder: (context, _) => SettingsJsonProblems(
+                  problems: switch (daemon.settingsFile.value) {
+                    null => const [],
+                    final f => withKeyProblems(f, _json.savedText),
+                  },
                   asSaved: unsaved || _json.changedOnDisk,
                   onLine: _toLine,
                 ),

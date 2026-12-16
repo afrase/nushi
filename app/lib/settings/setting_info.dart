@@ -120,8 +120,10 @@ bool sameJson(Object? a, Object? b) => switch ((a, b)) {
 /// `defaultSettings.json`): every setting at its default, under a
 /// comment of what it does, grouped by the page its row is on (in the
 /// order the pages first come in the list), so a line
-/// can be copied into the file.
-String defaultSettingsText() {
+/// can be copied into the file. [notes] are comment lines of a setting's
+/// own, by id, after what it does: the keys' bindings, which only the app
+/// can list.
+String defaultSettingsText({Map<String, List<String>> notes = const {}}) {
   final out = StringBuffer(
     '// Default settings: every setting at its default. Read-only.\n'
     '// Copy a line into settings.json to change it there.\n'
@@ -151,6 +153,9 @@ String defaultSettingsText() {
     }
     if (s.minimum != null || s.maximum != null) {
       out.write('  // From ${_num(s.minimum)} to ${_num(s.maximum)}.\n');
+    }
+    for (final line in notes[s.id] ?? const <String>[]) {
+      out.write('  // $line\n');
     }
     final comma = i == sorted.length - 1 ? '' : ',';
     out.write('  ${jsonEncode(s.id)}: ${oneLineJson(s.defaultValue)}$comma\n');

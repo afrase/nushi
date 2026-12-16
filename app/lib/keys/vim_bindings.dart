@@ -83,6 +83,11 @@ bool vimKeysChosen(String id) => switch (_readable(id, vimBindings.value[id])) {
   null => false,
 };
 
+/// Whether [keys] are keys binding [id] can be held with, as written: a
+/// name this app doesn't know has none.
+bool vimKeysReadable(String id, List<String> keys) =>
+    _readable(id, keys) != null;
+
 /// Whether keys are chosen for any binding this app knows.
 bool get anyVimKeysChosen => vimBindingIds.any(vimKeysChosen);
 
