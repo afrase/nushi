@@ -35,8 +35,6 @@ final _notInTheFile = <Pref<Object?>>[
   chatLooks,
   chatFolds, pullTabs, pullFiles, pullFolds, githubView, jiraView,
   scrollsKept, planCollapsed,
-  // Keys: keybindings.json's, a later step; the Vim keys, a later feature.
-  shortcutKeys, vimBindings,
   // A grant: an allowed site reaches the local network (ADR 0094).
   localNetworkSites,
 ];

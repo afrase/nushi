@@ -116,6 +116,18 @@ func TestCheck(t *testing.T) {
 		{"github.inbox.hidden", `{"github.com": "octo/tools"}`, "github.inbox.hidden is an object of lists of strings"},
 		{"github.inbox.owners", `{"github.com": [""]}`, "github.inbox.owners is an object of lists of strings, each one line of text, without blanks around it"},
 		{"usage.range", `"year"`, `usage.range is one of "week", "month", "quarter" or "all"`},
+		// The keys: only their shape is checked here. A name this daemon
+		// doesn't know is a newer app's shortcut, kept; whether a key can
+		// be read or clashes, only the app can tell.
+		{"keyboard.shortcuts", `{"newChat": "Shift+Cmd+K", "pin": ""}`, ""},
+		{"keyboard.shortcuts", `{"aLaterShortcut": "Cmd+J", "newChat": "not a key"}`, ""},
+		{"keyboard.shortcuts", `{"pin": false}`, "keyboard.shortcuts is an object of strings"},
+		{"keyboard.shortcuts", `["Cmd+J"]`, "keyboard.shortcuts is an object of strings"},
+		{"keyboard.shortcuts", `{"pin": "` + strings.Repeat("a", 101) + `"}`, "keyboard.shortcuts is an object of strings, each at most 100 characters"},
+		{"vim.bindings", `{"down": ["n"], "top": ["g", "g"], "stop": ["Ctrl+G"], "up": []}`, ""},
+		{"vim.bindings", `{"down": [" "]}`, ""},
+		{"vim.bindings", `{"down": "n"}`, "vim.bindings is an object of lists of strings"},
+		{"vim.bindings", `{"down": ["n", 1]}`, "vim.bindings is an object of lists of strings"},
 	} {
 		s, ok := Lookup(c.id)
 		if !ok {

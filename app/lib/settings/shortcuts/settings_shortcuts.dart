@@ -237,6 +237,9 @@ class _ShortcutsSectionState extends State<ShortcutsSection> {
     final theme = NushiTheme.of(context);
     return SettingsPage(
       title: 'Keyboard shortcuts',
+      // The app's keys are one setting of the file, the Vim keys another
+      // (their group's).
+      setting: 'keyboard.shortcuts',
       actions: [
         // Off rather than gone, so it never moves.
         Button(
@@ -271,6 +274,7 @@ class _ShortcutsSectionState extends State<ShortcutsSection> {
             SettingsGroup(
               title: group.title,
               about: group.about,
+              setting: group.title == vimKeysGroup ? 'vim.bindings' : null,
               actions: [
                 if (group.title == vimKeysGroup) _vim.resetAll(context),
               ],

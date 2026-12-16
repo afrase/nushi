@@ -115,6 +115,20 @@ final List<FileSetting<Object?>> appFileSettings = [
   FileSetting('chats.enterStartsNewLine', enterStartsLine),
   FileSetting('chats.copySelectionAs', copySelectionAs),
   FileSetting('vim.enable', vimKeys),
+  FileSetting<Map<String, String>>(
+    'keyboard.shortcuts',
+    shortcutKeys,
+    // The choices alone, both ways: `app.json`'s copy also keeps a newer
+    // app's entries of a shape this one doesn't read, which the file,
+    // strings only, would refuse, and which its read would forget.
+    toFile: (keys) => keys,
+    fromFile: (v) => {
+      if (v is Map)
+        for (final MapEntry(:key, :value) in v.entries)
+          if ((key, value) case (final String k, final String text)) k: text,
+    },
+  ),
+  FileSetting('vim.bindings', vimBindings),
   FileSetting('chats.openLocalLinksInBrowser', linksInBrowserTab),
   FileSetting('notifications.chatNeedsYou', alertNeedsYou),
   FileSetting('notifications.turnEnds', alertFinished),
@@ -189,9 +203,11 @@ const _appOfMoreApi = {
 };
 
 /// The settings of the file the app applies added on 2026-12-16, when
-/// every preference joined it: the menus' and panes' options, and Start
-/// at login.
+/// every preference joined it: the menus' and panes' options, Start at
+/// login, and the keys.
 const _appOfAllApi = {
+  'keyboard.shortcuts',
+  'vim.bindings',
   'files.showTree',
   'files.showIgnored',
   'files.wordWrap',

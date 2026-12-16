@@ -309,6 +309,26 @@
     "old": "vimKeys"
   },
   {
+    "id": "keyboard.shortcuts",
+    "type": "stringMap",
+    "default": {},
+    "maxLength": 100,
+    "description": "The key of each shortcut you changed, by its name, as \"Shift+Cmd+K\" (Cmd is ⌘ on the Mac, Control elsewhere), or \"\" for none; a shortcut not named keeps its default.",
+    "row": "Keyboard shortcuts",
+    "program": "app",
+    "old": "shortcuts"
+  },
+  {
+    "id": "vim.bindings",
+    "type": "stringListMap",
+    "default": {},
+    "maxLength": 100,
+    "description": "The keys of each Vim mode binding you changed, by its name: one or two keys pressed in turn, as [\"g\", \"g\"] or [\"Ctrl+J\"], or [] for none; a binding not named keeps its default.",
+    "row": "Keyboard shortcuts › Vim mode",
+    "program": "app",
+    "old": "vimBindings"
+  },
+  {
     "id": "chats.openLocalLinksInBrowser",
     "type": "boolean",
     "default": true,

@@ -143,7 +143,7 @@ void main() {
       'them', (tester) async {
     final fake = settingsFake()..settingsText = '{}\n';
     final d = await _open(tester, fake: fake, line: 0, column: 1);
-    await _type(tester, '"vim');
+    await _type(tester, '"vim.e');
     await _key(tester, LogicalKeyboardKey.enter);
     expect(jsonText(d), '{"vim.enable": false}\n');
     await closeView(tester, d);
@@ -171,7 +171,7 @@ void main() {
   testWidgets('held Enter after a pick adds nothing; a later Enter '
       'repeats as the editor has it', (tester) async {
     final d = await _open(tester);
-    await _type(tester, '"vim');
+    await _type(tester, '"vim.e');
     // The Enter that picks, held: its repeats would type new lines.
     expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isTrue);
     expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isTrue);
@@ -432,7 +432,7 @@ void main() {
   testWidgets('a click on a row picks it, after the list shut and came '
       'back too', (tester) async {
     final d = await _open(tester);
-    await _type(tester, '"vim');
+    await _type(tester, '"vim.e');
     await _key(tester, LogicalKeyboardKey.escape);
     expect(_list, findsNothing);
     await _key(tester, LogicalKeyboardKey.space, ctrl: true);

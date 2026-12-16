@@ -37,6 +37,7 @@ class SettingsPage extends StatelessWidget {
     this.bottom,
     this.fill,
     this.titleNote,
+    this.setting,
   });
 
   /// The content's widest.
@@ -77,6 +78,12 @@ class SettingsPage extends StatelessWidget {
   /// it takes none of the actions' room, so they never move.
   final Widget? titleNote;
 
+  /// The settings file's id of the one setting the whole page is (the
+  /// Keyboard shortcuts' keys): its marks on the title's line, Changed
+  /// after the title and the ⋯ before the actions
+  /// ([SettingsRow.setting]).
+  final String? setting;
+
   /// The right padding that keeps the column at most [maxWidth] wide in
   /// [width], and at least [edge].
   static double right(double width) => max(edge, width - gutter - maxWidth);
@@ -96,16 +103,6 @@ class SettingsPage extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.ui(t.text, size: 20, weight: FontWeight.w600),
           );
-          final name = switch (titleNote) {
-            null => words as Widget,
-            final note => Row(
-              spacing: 10,
-              children: [
-                Flexible(child: words),
-                note,
-              ],
-            ),
-          };
           // The title's line stays clear of Close in the corner, and of
           // what sits before it (Settings and JSON): its room, less what
           // the page's margin keeps already.
@@ -130,37 +127,61 @@ class SettingsPage extends StatelessWidget {
           );
           // Narrow, the actions go under the title rather than cut it.
           final width = box.maxWidth - gutter - margin;
-          final narrow =
-              width - (corner?.about ?? 0) < 520 && actions.isNotEmpty;
-          final heading = Padding(
-            padding: EdgeInsets.only(bottom: 18, right: closeLess),
-            child: narrow
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          Widget titled(Widget? changed, Widget? more) {
+            final narrow =
+                width - (corner?.about ?? 0) < 520 && actions.isNotEmpty;
+            // Narrow, the setting's marks go after the actions, so the
+            // title keeps its room: the ⋯ first, so Changed coming and
+            // going moves nothing.
+            final notes = [if (!narrow) ?changed, ?titleNote];
+            final name = notes.isEmpty
+                ? words as Widget
+                : Row(
                     spacing: 10,
                     children: [
-                      line(name),
-                      // Narrower still, they wrap rather than run off the
-                      // page's edge (the MCP page's Checking…, Check again
-                      // and Add server in a narrow window).
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: actions,
-                      ),
+                      Flexible(child: words),
+                      ...notes,
                     ],
-                  )
-                : line(
-                    Row(
-                      spacing: 8,
+                  );
+            return Padding(
+              padding: EdgeInsets.only(bottom: 18, right: closeLess),
+              child: narrow
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 10,
                       children: [
-                        Expanded(child: name),
-                        ...actions,
+                        line(name),
+                        // Narrower still, they wrap rather than run off the
+                        // page's edge (the MCP page's Checking…, Check again
+                        // and Add server in a narrow window).
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [...actions, ?more, ?changed],
+                        ),
                       ],
+                    )
+                  : line(
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(child: name),
+                          ?more,
+                          ...actions,
+                        ],
+                      ),
                     ),
-                  ),
-          );
+            );
+          }
+
+          final heading = switch (setting) {
+            final id? => SettingMarks(
+              id: id,
+              builder: (_, c, m) => titled(c, m),
+            ),
+            null => titled(null, null),
+          };
           if (fill case final body?) {
             return FocusTraversalGroup(
               child: Padding(

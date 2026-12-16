@@ -4,12 +4,14 @@
 // same on every row that is one.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/actions/acts.dart' show pinKey;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
     show PingRequest, PingResponse;
 import 'package:nushi/gen/settings_list.dart';
+import 'package:nushi/keys/keys.dart' show keyLabel;
 import 'package:nushi/settings/setting_mark.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_file.dart' show settingsMoreApi;
@@ -25,6 +27,7 @@ import 'shown_source.dart' show flushWork;
 const List<SettingsSection> _pages = [
   SettingsSection.general,
   SettingsSection.appearance,
+  SettingsSection.shortcuts,
   SettingsSection.terminal,
   SettingsSection.history,
   SettingsSection.assistant,
@@ -44,6 +47,8 @@ void main() {
     fake.settingsValues['github.reviewBots.showFindings'] = 'true';
     // The assistant's Offers row shows only while it is on.
     fake.assistantOn();
+    // The Vim keys' group shows only while Vim mode is on.
+    fake.settingsValues['vim.enable'] = 'true';
     final d = await fake.connect(tester);
     final found = <String, Set<String>>{};
     for (final s in _pages) {
@@ -283,6 +288,51 @@ void main() {
     );
     await tryReset('chats.enterStartsNewLine');
     expect(fake.settingsEdits, isEmpty, reason: "the file doesn't read");
+    await closeView(tester, d);
+  }, variant: onMac);
+  testWidgets('the page is one setting and the Vim group another: Changed '
+      "on each, and the title's ⋯ resets the page's", (tester) async {
+    settingsMoved.value = true;
+    final fake = settingsFake();
+    fake.settingsValues
+      ..['vim.enable'] = 'true'
+      ..['keyboard.shortcuts'] = '{"pin": "Alt+Cmd+P"}'
+      ..['vim.bindings'] = '{"down": ["n"]}';
+    final d = await fake.connect(tester);
+    await pumpSettings(
+      tester,
+      d,
+      SettingsSection.shortcuts,
+      size: const Size(1000, 2600),
+    );
+    const page = ValueKey('setting-changed keyboard.shortcuts');
+    const vim = ValueKey('setting-changed vim.bindings');
+    expect(find.byKey(page), findsOneWidget);
+    expect(find.byKey(vim), findsOneWidget);
+    // Changed sits after the page's title, on its line.
+    final title = tester.getRect(find.text('Keyboard shortcuts').last);
+    final pill = tester.getRect(find.byKey(page));
+    expect(pill.left, greaterThan(title.right));
+    expect(pill.center.dy, closeTo(title.center.dy, 2));
+
+    final reset = tester.getRect(
+      find.byKey(const ValueKey('shortcuts-reset-all')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('setting-more keyboard.shortcuts')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset setting'));
+    await tester.pumpAndSettle();
+    expect(fake.settingsValues.containsKey('keyboard.shortcuts'), isFalse);
+    expect(keyLabel(pinKey), '⌘D');
+    expect(find.byKey(page), findsNothing);
+    expect(find.byKey(vim), findsOneWidget, reason: 'its own setting');
+    expect(
+      tester.getRect(find.byKey(const ValueKey('shortcuts-reset-all'))),
+      reset,
+      reason: "the title's actions don't move",
+    );
     await closeView(tester, d);
   }, variant: onMac);
 }
