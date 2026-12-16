@@ -11,8 +11,8 @@ import 'package:nushi/theme/theme.dart';
 /// (`CodePanels`). The rows stay, the strut's height, so no line, glyph or
 /// caret moves.
 ///
-/// Syntax colours for a box's code would be one more layer of colours
-/// only, over its lines, keyed by [languageOf]; none are drawn yet.
+/// Syntax colours for a box's code are a layer of their own, colours only
+/// over its lines (`BoxColours`, `code_box_syntax.dart`).
 List<SpanPaint> boxPaints(
   String text,
   List<CodeBox> boxes,

@@ -148,14 +148,20 @@ void main() {
       '```',
       'sh',
       '\n',
-      'ls -la\n',
+      // Coloured as the transcript colours shell (code_box_syntax_test).
+      'ls',
+      ' -la\n',
       '```',
     ]);
     expect(_styleAt(tester, 2)!.fontSize, 0);
     expect(_styleAt(tester, text.lastIndexOf('```') + 1)!.fontSize, 0);
     expect(_styleOf(tester, 'sh')!.color, Tokens.dark.textMuted);
     expect(_styleOf(tester, 'sh')!.fontWeight, FontWeight.w600);
-    expect(_styleOf(tester, 'ls -la\n')!.backgroundColor, isNull);
+    expect(
+      _styleOf(tester, 'ls')!.color,
+      Tokens.dark.ink(Capture.keyword).color,
+    );
+    expect(_styleOf(tester, ' -la\n')!.backgroundColor, isNull);
   });
 
   spellTest("a word in backticks isn't checked; one after them is, and is "

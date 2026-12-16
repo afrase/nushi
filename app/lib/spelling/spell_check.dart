@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/code_box_paint.dart';
+import 'package:nushi/composer/code_box_syntax.dart';
 import 'package:nushi/composer/code_box_text.dart';
 import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/composer_code.dart';
@@ -99,6 +100,13 @@ class ComposerText extends TextEditingController with CodeBoxText {
   }
 
   final _paints = KeptPaints();
+  late final _colours = BoxColours(onLater: notifyListeners);
+
+  @override
+  void dispose() {
+    _colours.dispose();
+    super.dispose();
+  }
 
   /// Whether the text's Markdown is drawn: off only to set a render of the
   /// same text drawn plain beside it.
@@ -177,6 +185,7 @@ class ComposerText extends TextEditingController with CodeBoxText {
         shownFor,
         value.isComposingRangeValid ? value.composing : TextRange.empty,
       ),
+      _colours.of(text, boxes, theme.t),
       [
         for (final m in marks)
           if (composing == null ||

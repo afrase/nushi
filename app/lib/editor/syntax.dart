@@ -100,12 +100,8 @@ TextSpan? _highlightCode(
   String code,
   TextStyle style,
 ) {
-  if (code.length > maxBlock || _highlight.getLanguage(language) == null) {
-    return null;
-  }
-  final spans = _Spans();
-  _highlight.highlight(code: code, language: language).render(spans);
-  final s = spans.out;
+  final s = codeCaptures(language, code);
+  if (s == null) return null;
   final children = <TextSpan>[];
   var at = 0;
   for (var i = 0; i < s.length; i += 3) {
@@ -125,6 +121,21 @@ TextSpan? _highlightCode(
   }
   if (at < code.length) children.add(TextSpan(text: code.substring(at)));
   return TextSpan(style: style, children: children);
+}
+
+/// [code]'s syntax in [language] as a message's code block has it
+/// ([codeHighlighter], which colours these): `(start, length, capture id)`
+/// triples in order, a capture id being a [Capture]'s index; null for a
+/// language highlight.js doesn't know, or a block over [maxBlock]
+/// characters. The prompt box's code boxes take theirs from here too, so
+/// a box and the message it sends are coloured alike (ADR 0169).
+List<int>? codeCaptures(String language, String code) {
+  if (code.length > maxBlock || _highlight.getLanguage(language) == null) {
+    return null;
+  }
+  final spans = _Spans();
+  _highlight.highlight(code: code, language: language).render(spans);
+  return spans.out;
 }
 
 /// Past this many characters a side isn't highlighted.
