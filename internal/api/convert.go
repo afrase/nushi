@@ -281,7 +281,7 @@ func dreamProto(d *model.Dream) *nushiv1.Dream {
 
 // scheduleProto is a schedule for the API.
 func scheduleProto(sc *model.Schedule) *nushiv1.Schedule {
-	return &nushiv1.Schedule{File: sc.File, Name: sc.Name, When: sc.When, Words: sc.Words, On: sc.On, Dream: sc.Dream, Late: sc.Late,
+	return &nushiv1.Schedule{File: sc.File, Name: sc.Name, When: sc.When, Words: sc.Words, On: sc.On, Dream: sc.Dream, Late: sc.Late, OnceADay: sc.OnceADay,
 		Problem: sc.Problem, Added: unixMs(sc.Added), Next: unixMs(sc.Next), NextEnd: unixMs(sc.NextEnd),
 		Last: scheduleRunProto(sc.Last), Running: scheduleRunProto(sc.Running)}
 }

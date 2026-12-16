@@ -40065,6 +40065,7 @@ class Schedule extends $pb.GeneratedMessage {
     ScheduleRun? last,
     ScheduleRun? running,
     $core.bool? late,
+    $core.bool? onceADay,
   }) {
     final result = Schedule._();
     if (file != null) result.file = file;
@@ -40080,6 +40081,7 @@ class Schedule extends $pb.GeneratedMessage {
     if (last != null) result.last = last;
     if (running != null) result.running = running;
     if (late != null) result.late = late;
+    if (onceADay != null) result.onceADay = onceADay;
     return result;
   }
 
@@ -40111,6 +40113,7 @@ class Schedule extends $pb.GeneratedMessage {
     ..aOM<ScheduleRun>(12, _omitFieldNames ? '' : 'running',
         subBuilder: ScheduleRun.$_createMessage)
     ..aOB(13, _omitFieldNames ? '' : 'late')
+    ..aOB(14, _omitFieldNames ? '' : 'onceADay')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -40266,6 +40269,17 @@ class Schedule extends $pb.GeneratedMessage {
   $core.bool hasLate() => $_has(12);
   @$pb.TagNumber(13)
   void clearLate() => $_clearField(13);
+
+  /// A slot is skipped when the schedule already ran that day: the
+  /// file's "once a day: true" line. Always false for the dream. API 178.
+  @$pb.TagNumber(14)
+  $core.bool get onceADay => $_getBF(13);
+  @$pb.TagNumber(14)
+  set onceADay($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasOnceADay() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearOnceADay() => $_clearField(14);
 }
 
 /// One run of a schedule.
@@ -41568,6 +41582,7 @@ class SaveScheduleRequest extends $pb.GeneratedMessage {
     $core.bool? late,
     $core.String? task,
     $core.bool? checkOnly,
+    $core.bool? onceADay,
   }) {
     final result = SaveScheduleRequest._();
     if (file != null) result.file = file;
@@ -41577,6 +41592,7 @@ class SaveScheduleRequest extends $pb.GeneratedMessage {
     if (late != null) result.late = late;
     if (task != null) result.task = task;
     if (checkOnly != null) result.checkOnly = checkOnly;
+    if (onceADay != null) result.onceADay = onceADay;
     return result;
   }
 
@@ -41600,6 +41616,7 @@ class SaveScheduleRequest extends $pb.GeneratedMessage {
     ..aOB(5, _omitFieldNames ? '' : 'late')
     ..aOS(6, _omitFieldNames ? '' : 'task')
     ..aOB(7, _omitFieldNames ? '' : 'checkOnly')
+    ..aOB(8, _omitFieldNames ? '' : 'onceADay')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -41693,6 +41710,17 @@ class SaveScheduleRequest extends $pb.GeneratedMessage {
   $core.bool hasCheckOnly() => $_has(6);
   @$pb.TagNumber(7)
   void clearCheckOnly() => $_clearField(7);
+
+  /// Its once a day line (ignored for dream.md); unset keeps the file's,
+  /// as an app before API 178 sends none. API 178.
+  @$pb.TagNumber(8)
+  $core.bool get onceADay => $_getBF(7);
+  @$pb.TagNumber(8)
+  set onceADay($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasOnceADay() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearOnceADay() => $_clearField(8);
 }
 
 class SaveScheduleResponse extends $pb.GeneratedMessage {

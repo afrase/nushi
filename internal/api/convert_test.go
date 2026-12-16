@@ -142,11 +142,11 @@ func TestScheduleProto(t *testing.T) {
 	last := model.ScheduleRun{ID: "r1", File: "morning-prep.md", Name: "Morning prep", Due: at(1), Started: at(2), Ended: at(3),
 		Outcome: model.OutcomeQuiet, Note: "nothing to prep", Report: "Tidied 4 notes."}
 	sc := model.Schedule{File: "morning-prep.md", Name: "Morning prep", When: "weekdays sometime 08:00-10:00",
-		Words: "Weekdays, sometime 08:00 to 10:00", On: true, Dream: true, Late: true, Problem: "Can't read schedules/morning-prep.md: no when.",
+		Words: "Weekdays, sometime 08:00 to 10:00", On: true, Dream: true, Late: true, OnceADay: true, Problem: "Can't read schedules/morning-prep.md: no when.",
 		Added: at(4), Next: at(5), NextEnd: at(6), Last: &last}
 	got := scheduleProto(&sc)
 	if got.GetFile() != sc.File || got.GetName() != sc.Name || got.GetWhen() != sc.When || got.GetWords() != sc.Words ||
-		!got.GetOn() || !got.GetDream() || !got.GetLate() || got.GetProblem() != sc.Problem ||
+		!got.GetOn() || !got.GetDream() || !got.GetLate() || !got.GetOnceADay() || got.GetProblem() != sc.Problem ||
 		got.GetAdded() != at(4).UnixMilli() || got.GetNext() != at(5).UnixMilli() || got.GetNextEnd() != at(6).UnixMilli() {
 		t.Errorf("the schedule: %v", got)
 	}
@@ -160,7 +160,7 @@ func TestScheduleProto(t *testing.T) {
 		t.Errorf("a running run it doesn't have: %v", got.GetRunning())
 	}
 	queued := scheduleProto(&model.Schedule{File: "weekly.md", Running: &model.ScheduleRun{ID: "r2", Due: at(7)}})
-	if queued.GetNext() != 0 || queued.GetLate() || queued.GetLast() != nil || queued.GetRunning().GetStarted() != 0 || queued.GetRunning().GetOutcome() != "" {
+	if queued.GetNext() != 0 || queued.GetLate() || queued.GetOnceADay() || queued.GetLast() != nil || queued.GetRunning().GetStarted() != 0 || queued.GetRunning().GetOutcome() != "" {
 		t.Errorf("a queued run: %v", queued)
 	}
 }

@@ -30830,7 +30830,10 @@ type Schedule struct {
 	// A slot that could not run on time runs once at the first chance
 	// after it: the file's "late: run" line. False for "late: skip" or no
 	// line; the dream runs late whatever its file says.
-	Late          bool `protobuf:"varint,13,opt,name=late,proto3" json:"late,omitempty"`
+	Late bool `protobuf:"varint,13,opt,name=late,proto3" json:"late,omitempty"`
+	// A slot is skipped when the schedule already ran that day: the
+	// file's "once a day: true" line. Always false for the dream. API 178.
+	OnceADay      bool `protobuf:"varint,14,opt,name=once_a_day,json=onceADay,proto3" json:"once_a_day,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -30952,6 +30955,13 @@ func (x *Schedule) GetRunning() *ScheduleRun {
 func (x *Schedule) GetLate() bool {
 	if x != nil {
 		return x.Late
+	}
+	return false
+}
+
+func (x *Schedule) GetOnceADay() bool {
+	if x != nil {
+		return x.OnceADay
 	}
 	return false
 }
@@ -31944,6 +31954,9 @@ type SaveScheduleRequest struct {
 	When string `protobuf:"bytes,3,opt,name=when,proto3" json:"when,omitempty"`
 	On   bool   `protobuf:"varint,4,opt,name=on,proto3" json:"on,omitempty"`
 	Late bool   `protobuf:"varint,5,opt,name=late,proto3" json:"late,omitempty"`
+	// Its once a day line (ignored for dream.md); unset keeps the file's,
+	// as an app before API 178 sends none. API 178.
+	OnceADay *bool `protobuf:"varint,8,opt,name=once_a_day,json=onceADay,proto3,oneof" json:"once_a_day,omitempty"`
 	// The text sent at each run; dream.md's is the user's dream rules.
 	Task string `protobuf:"bytes,6,opt,name=task,proto3" json:"task,omitempty"`
 	// Only read when and answer the schedule with its words or problem,
@@ -32014,6 +32027,13 @@ func (x *SaveScheduleRequest) GetOn() bool {
 func (x *SaveScheduleRequest) GetLate() bool {
 	if x != nil {
 		return x.Late
+	}
+	return false
+}
+
+func (x *SaveScheduleRequest) GetOnceADay() bool {
+	if x != nil && x.OnceADay != nil {
+		return *x.OnceADay
 	}
 	return false
 }
@@ -35444,7 +35464,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\tassistant\x18\x01 \x01(\v2\x13.nushi.v1.AssistantR\tassistant\"\x16\n" +
 	"\x14ListSchedulesRequest\"I\n" +
 	"\x15ListSchedulesResponse\x120\n" +
-	"\tschedules\x18\x01 \x03(\v2\x12.nushi.v1.ScheduleR\tschedules\"\xd1\x02\n" +
+	"\tschedules\x18\x01 \x03(\v2\x12.nushi.v1.ScheduleR\tschedules\"\xef\x02\n" +
 	"\bSchedule\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -35459,7 +35479,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	" \x01(\x03R\anextEnd\x12)\n" +
 	"\x04last\x18\v \x01(\v2\x15.nushi.v1.ScheduleRunR\x04last\x12/\n" +
 	"\arunning\x18\f \x01(\v2\x15.nushi.v1.ScheduleRunR\arunning\x12\x12\n" +
-	"\x04late\x18\r \x01(\bR\x04late\"\xcd\x01\n" +
+	"\x04late\x18\r \x01(\bR\x04late\x12\x1c\n" +
+	"\n" +
+	"once_a_day\x18\x0e \x01(\bR\bonceADay\"\xcd\x01\n" +
 	"\vScheduleRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x12\n" +
@@ -35518,16 +35540,19 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x1bRestoreAssistantFileRequest\x12\x12\n" +
 	"\x04what\x18\x01 \x01(\tR\x04what\x12\x10\n" +
 	"\x03run\x18\x02 \x01(\tR\x03run\"\x1e\n" +
-	"\x1cRestoreAssistantFileResponse\"\xa8\x01\n" +
+	"\x1cRestoreAssistantFileResponse\"\xda\x01\n" +
 	"\x13SaveScheduleRequest\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04when\x18\x03 \x01(\tR\x04when\x12\x0e\n" +
 	"\x02on\x18\x04 \x01(\bR\x02on\x12\x12\n" +
-	"\x04late\x18\x05 \x01(\bR\x04late\x12\x12\n" +
+	"\x04late\x18\x05 \x01(\bR\x04late\x12!\n" +
+	"\n" +
+	"once_a_day\x18\b \x01(\bH\x00R\bonceADay\x88\x01\x01\x12\x12\n" +
 	"\x04task\x18\x06 \x01(\tR\x04task\x12\x1d\n" +
 	"\n" +
-	"check_only\x18\a \x01(\bR\tcheckOnly\"F\n" +
+	"check_only\x18\a \x01(\bR\tcheckOnlyB\r\n" +
+	"\v_once_a_day\"F\n" +
 	"\x14SaveScheduleResponse\x12.\n" +
 	"\bschedule\x18\x01 \x01(\v2\x12.nushi.v1.ScheduleR\bschedule\"+\n" +
 	"\x15DeleteScheduleRequest\x12\x12\n" +
@@ -37071,6 +37096,7 @@ func file_nushi_v1_nushi_proto_init() {
 	}
 	file_nushi_v1_nushi_proto_msgTypes[452].OneofWrappers = []any{}
 	file_nushi_v1_nushi_proto_msgTypes[464].OneofWrappers = []any{}
+	file_nushi_v1_nushi_proto_msgTypes[490].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
