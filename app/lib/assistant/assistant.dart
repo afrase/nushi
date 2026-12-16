@@ -206,6 +206,7 @@ final class ScheduleRow {
     this.on = false,
     this.dream = false,
     this.late = false,
+    this.onceADay = false,
     this.problem = '',
     this.added,
     this.next,
@@ -223,6 +224,7 @@ final class ScheduleRow {
     on: s.on,
     dream: s.dream,
     late: s.late,
+    onceADay: s.onceADay,
     problem: s.problem,
     added: _time(s.added.toInt()),
     next: _time(s.next.toInt()),
@@ -246,6 +248,10 @@ final class ScheduleRow {
   /// A slot that couldn't run on time runs once at the first chance
   /// after it: its file's `late: run` line (the dream runs late anyway).
   final bool late;
+
+  /// A slot is skipped when it already ran that day: its file's
+  /// `once a day: true` line (never the dream's; API 178).
+  final bool onceADay;
 
   /// Why its file doesn't read, in words; empty when it reads.
   final String problem;
@@ -271,6 +277,7 @@ final class ScheduleRow {
       other.on == on &&
       other.dream == dream &&
       other.late == late &&
+      other.onceADay == onceADay &&
       other.problem == problem &&
       other.added == added &&
       other.next == next &&
@@ -287,6 +294,7 @@ final class ScheduleRow {
     on,
     dream,
     late,
+    onceADay,
     problem,
     added,
     next,
@@ -308,6 +316,7 @@ final class ScheduleEdit {
     this.task = '',
     this.on = false,
     this.late = false,
+    this.onceADay = false,
   });
 
   /// Its file name in `schedules/` ("morning-prep.md").
@@ -325,6 +334,10 @@ final class ScheduleEdit {
   /// for the dream, which always runs late.
   final bool late;
 
+  /// A slot is skipped when it already ran that day (`once a day:
+  /// true`, API 178); ignored for the dream. A daemon below it drops it.
+  final bool onceADay;
+
   /// The request that saves it, or with [checkOnly] only reads its when.
   SaveScheduleRequest request({bool checkOnly = false}) => SaveScheduleRequest(
     file: file,
@@ -333,6 +346,7 @@ final class ScheduleEdit {
     task: task,
     on: on,
     late: late,
+    onceADay: onceADay,
     // Unset when false, as the daemon's default.
     checkOnly: checkOnly ? true : null,
   );
@@ -345,10 +359,11 @@ final class ScheduleEdit {
       other.when == when &&
       other.task == task &&
       other.on == on &&
-      other.late == late;
+      other.late == late &&
+      other.onceADay == onceADay;
 
   @override
-  int get hashCode => Object.hash(file, name, when, task, on, late);
+  int get hashCode => Object.hash(file, name, when, task, on, late, onceADay);
 }
 
 /// A time the daemon sends in Unix milliseconds; null for 0, none.

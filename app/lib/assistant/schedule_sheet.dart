@@ -20,6 +20,9 @@ const lateNote =
     'Runs once at the first chance if the computer was asleep or Nushi '
     'was closed';
 
+/// The words under Once a day.
+const onceNote = 'Skips its time when it already ran that day';
+
 /// What closing a sheet with typed edits asks, and the line under it.
 String discardQuestion(String name) => 'Discard your changes to $name?';
 const discardNote = 'What you typed goes. Its file stays as it is.';
@@ -31,17 +34,17 @@ const deleteNote = 'Its file goes; the history keeps it.';
 /// A schedule's sheet on the Schedules page (spec 10.4, ADR 0168): its
 /// file's header and task as fields ([ScheduleForm]), saved whole by
 /// Save (the daemon's SaveSchedule, which writes only a when that
-/// reads), its On switch, which acts at once as its row's does, and Run
-/// late if missed, which writes at once too, its last
-/// and next run, Delete… and Open in Files. The dream's has no name, no
-/// late switch and no Delete…: its task is the user's dream rules, with
-/// its built-in steps to read, Dream now, Restore and its runs in
-/// Memory. A file that doesn't read
-/// shows why over the fields, filled from what it holds, so a save can
-/// mend it. [covers]: it lies over the table where the page is too
-/// narrow for both, a back arrow in place of its ×. Keyed by its file:
-/// another schedule's sheet is another sheet. The page keeps its [form],
-/// so a close or another row's press asks before typed edits go.
+/// reads), its On switch, which acts at once as its row's does, Run
+/// late if missed and Once a day, which write at once too, its last and
+/// next run, Delete… and Open in Files. The dream's has no name, no late
+/// or once a day switch and no Delete…: its task is the user's dream
+/// rules, with its built-in steps to read, Dream now, Restore and its
+/// runs in Memory. A file that doesn't read shows why over the fields,
+/// filled from what it holds, so a save can mend it. [covers]: it lies
+/// over the table where the page is too narrow for both, a back arrow in
+/// place of its ×. Keyed by its file: another schedule's sheet is another
+/// sheet. The page keeps its [form], so a close or another row's press
+/// asks before typed edits go.
 class ScheduleSheet extends StatefulWidget {
   const new({
     required this.daemon,
@@ -167,6 +170,8 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
             note: lateNote,
             toggle: _lateSwitch(row),
           ),
+        if (!row.dream)
+          (label: 'Once a day', note: onceNote, toggle: _onceSwitch()),
       ]),
       const SizedBox(height: 16),
       if (row.dream)
@@ -218,11 +223,27 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
   Widget _lateSwitch(ScheduleRow row) {
     final f = _form;
     final toggle = SettingsSwitch(
+      key: const ValueKey('schedule-late'),
       value: f.late,
       run: f.lateSwitches ? f.lateTo : null,
     );
     if (f.lateSwitches || f.base == null) return toggle;
     return tooltip(context, 'Fix its file first', toggle);
+  }
+
+  /// Once a day, which writes at once as On does; off, saying why, while
+  /// its file is read, or doesn't read, or the daemon running is older
+  /// than the line.
+  Widget _onceSwitch() {
+    final f = _form;
+    final toggle = SettingsSwitch(
+      key: const ValueKey('schedule-once'),
+      value: f.onceADay,
+      run: f.onceSwitches ? f.onceTo : null,
+    );
+    if (f.onceSwitches || f.base == null) return toggle;
+    final why = _daemon.hasOnceADay ? 'Fix its file first' : assistantBeta2Why;
+    return tooltip(context, why, toggle);
   }
 
   /// The task's field, skeleton while its file is read, or why it

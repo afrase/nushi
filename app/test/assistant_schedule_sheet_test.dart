@@ -82,6 +82,12 @@ Finder _field(String key) => find.byKey(ValueKey(key));
 String _text(WidgetTester tester, String key) =>
     tester.widget<TextField>(_field(key)).controller!.text;
 
+/// The sheet's Run late if missed and Once a day switches.
+Finder get _lateToggle =>
+    find.descendant(of: _field('schedule-late'), matching: find.byType(Toggle));
+Finder get _onceToggle =>
+    find.descendant(of: _field('schedule-once'), matching: find.byType(Toggle));
+
 /// The sheet's Save.
 Finder get _save => _inSheet(buttonLabeled('Save'));
 
@@ -264,10 +270,7 @@ void main() {
       _inSheet(find.text('Daily, every 3 hours from 06:00 to 21:00')),
       findsOne,
     );
-    expect(
-      tester.widget<Toggle>(_inSheet(find.byType(Toggle)).last).value,
-      isTrue,
-    );
+    expect(tester.widget<Toggle>(_lateToggle).value, isTrue);
     expect(_inSheet(find.text(lateNote)), findsOne);
     expect(_inSheet(find.textContaining('Added ')), findsOne);
     expect(_inSheet(find.text('Thu 09:59, stayed quiet')), findsOne);
@@ -359,7 +362,7 @@ void main() {
     final task = _text(tester, 'schedule-task');
     await tester.enterText(_field('schedule-name'), 'Week in review');
     await tester.pump();
-    await tester.tap(_inSheet(find.byType(Toggle)).last);
+    await tester.tap(_lateToggle);
     await tester.pumpAndSettle();
     final saved = fake
         .asked<SaveScheduleRequest>()
@@ -370,10 +373,7 @@ void main() {
       (saved.name, saved.when, saved.task, saved.late),
       ('Friday wrap-up', 'fri 16:00', task, true),
     );
-    expect(
-      tester.widget<Toggle>(_inSheet(find.byType(Toggle)).last).value,
-      isTrue,
-    );
+    expect(tester.widget<Toggle>(_lateToggle).value, isTrue);
     expect(
       ScheduleText.of(
         String.fromCharCodes(fake.files['schedules/friday-wrap-up.md']!),
@@ -383,6 +383,71 @@ void main() {
     // The name typed still waits for Save.
     expect(_text(tester, 'schedule-name'), 'Week in review');
     expect(_saveOn(tester), isNotNull);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Once a day writes at once, as Run late if missed does', (
+    tester,
+  ) async {
+    final fake = _fake();
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    expect(_inSheet(find.text('Once a day')), findsOne);
+    expect(_inSheet(find.text(onceNote)), findsOne);
+    expect(tester.widget<Toggle>(_onceToggle).value, isFalse);
+    await tester.tap(_onceToggle);
+    await tester.pumpAndSettle();
+    final saved = fake
+        .asked<SaveScheduleRequest>()
+        .where((r) => !r.checkOnly)
+        .single;
+    expect(
+      (saved.name, saved.late, saved.hasOnceADay(), saved.onceADay),
+      ('Friday wrap-up', false, true, true),
+    );
+    // Its effect: the switch on, the file's line written.
+    expect(tester.widget<Toggle>(_onceToggle).value, isTrue);
+    expect(tester.widget<Toggle>(_lateToggle).value, isFalse);
+    expect(
+      ScheduleText.of(
+        String.fromCharCodes(fake.files['schedules/friday-wrap-up.md']!),
+      ).onceADay,
+      isTrue,
+    );
+    // Run late if missed keeps it.
+    await tester.tap(_lateToggle);
+    await tester.pumpAndSettle();
+    final again = fake
+        .asked<SaveScheduleRequest>()
+        .where((r) => !r.checkOnly)
+        .last;
+    expect((again.late, again.onceADay), (true, true));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Once a day from a daemon older than the line: off, saying '
+      'why', (tester) async {
+    final fake = _fake()..api = onceADayApi - 1;
+    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+    final toggle = tester.widget<Toggle>(_onceToggle);
+    expect(toggle.onChanged, isNull);
+    expect(
+      find.ancestor(
+        of: _onceToggle,
+        matching: find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == assistantBeta2Why,
+        ),
+      ),
+      findsOne,
+    );
+    // Run late if missed still switches.
+    expect(tester.widget<Toggle>(_lateToggle).onChanged, isNotNull);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the dream’s sheet has no Once a day', (tester) async {
+    final d = await _open(tester, open: 'Dream');
+    expect(_inSheet(find.text('Once a day')), findsNothing);
+    expect(_field('schedule-once'), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -434,7 +499,7 @@ void main() {
       final fake = _fake();
       final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
       agentEdits(fake);
-      await tester.tap(_inSheet(find.byType(Toggle)).last);
+      await tester.tap(_lateToggle);
       await tester.pumpAndSettle();
       expect(written(fake), isEmpty);
       expect(_inSheet(find.text(changedSinceRead)), findsOne);
@@ -485,7 +550,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(written(fake).last.task, t);
       }
-      await tester.tap(_inSheet(find.byType(Toggle)).last);
+      await tester.tap(_lateToggle);
       await tester.pumpAndSettle();
       expect(written(fake).last.late, isTrue);
       // On writes its line of the file, as the daemon's switch does.
@@ -922,6 +987,28 @@ void main() {
             await closeView(tester, d);
           }, variant: onMac);
         }
+        renderTest('the sheet of a once a day schedule skipped today, '
+            '${width.toInt()} wide, ${b.name}', (tester) async {
+          final d = await _open(
+            tester,
+            fake: shedKeySkippedToday(_fake())..scheduleFiles(),
+            size: Size(width, 900),
+            brightness: b,
+          );
+          // Narrow, its row is below the fold.
+          await tester.ensureVisible(_rowNamed('Shed key'));
+          await tester.pumpAndSettle();
+          await tester.tap(_rowNamed('Shed key'));
+          await tester.pumpAndSettle();
+          expect(tester.widget<Toggle>(_onceToggle).value, isTrue);
+          expectTextInside(tester, width);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'schedule_sheet_once_${width.toInt()}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
         final w = width.toInt();
         renderTest('typed edits asked about, $w wide, ${b.name}', (
           tester,

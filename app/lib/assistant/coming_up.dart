@@ -72,6 +72,7 @@ PanelWidget comingUp(Daemon daemon) {
                 key: ValueKey(row.file),
                 name: row.name.isEmpty ? row.file : row.name,
                 said: comingUpWords(row),
+                note: skippedTodayWords(row),
               ),
             ),
     ],
@@ -93,16 +94,34 @@ class _Folded extends StatelessWidget {
 
 /// A schedule's row: its name on the left, what it says on the right in
 /// its tone's ink, each wrapping to two lines, then cut with the whole in
-/// a tooltip; the words take at most a little over half the row.
+/// a tooltip; the words take at most a little over half the row. A
+/// [note] goes under them, muted, as a missed run's why does: a slot
+/// skipped today and why.
 class _Line extends StatelessWidget {
-  const new({required this.name, required this.said, super.key});
+  const new({required this.name, required this.said, this.note, super.key});
 
   final String name;
   final ScheduleSaid said;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final line = _line(theme);
+    final note = this.note;
+    if (note == null) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        Text(note, style: theme.ui(t.textMuted, size: PanelType.detail)),
+      ],
+    );
+  }
+
+  /// The name and the words, side by side.
+  Widget _line(NushiTheme theme) {
     final t = theme.t;
     return LayoutBuilder(
       builder: (context, box) => Row(

@@ -57,6 +57,7 @@ extension SheetFakes on FakeDaemon {
         when: when,
         on: s.on,
         late: s.late,
+        onceADay: s.onceADay,
         task: sheetTasks[s.file] ?? '',
       );
     }
@@ -69,6 +70,7 @@ extension SheetFakes on FakeDaemon {
     required String when,
     required bool on,
     bool late = false,
+    bool onceADay = false,
     String task = '',
   }) {
     final head = StringBuffer()
@@ -76,6 +78,7 @@ extension SheetFakes on FakeDaemon {
       ..writeln('when: $when')
       ..writeln('on: $on');
     if (late) head.writeln('late: run');
+    if (onceADay) head.writeln('once a day: true');
     head.writeln('---');
     if (task.trim().isNotEmpty) head.writeln(task.trim());
     files['schedules/$file'] = utf8.encode(head.toString());
@@ -111,6 +114,7 @@ extension SheetFakes on FakeDaemon {
       when: input.when,
       on: input.on,
       late: input.late,
+      onceADay: input.onceADay,
       task: input.task,
     );
     for (final s in schedules.where((s) => s.file == input.file)) {

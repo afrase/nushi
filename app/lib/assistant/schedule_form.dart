@@ -14,8 +14,8 @@ const changedSinceRead =
 /// schedule's row and its file, which it reads again as the row changes
 /// unless the fields hold edits; the daemon's reading of the when as
 /// typed; and Save, which writes them only over the file as it was read.
-/// On and Run late if missed aren't fields: the sheet's switches act at
-/// once, as the row's does.
+/// On, Run late if missed and Once a day aren't fields: the sheet's
+/// switches act at once, as the row's does.
 class ScheduleForm extends ChangeNotifier {
   new(this.daemon, this.file) {
     daemon.schedules.addListener(_rowChanged);
@@ -31,6 +31,7 @@ class ScheduleForm extends ChangeNotifier {
   final when = TextEditingController();
   final task = TextEditingController();
   bool late = false;
+  bool onceADay = false;
 
   /// What its file holds, as last read; null while it's read.
   ScheduleEdit? base;
@@ -45,7 +46,7 @@ class ScheduleForm extends ChangeNotifier {
 
   /// What the file said of the fields a write puts, as the sheet last
   /// read or wrote it; null while unread, or when it didn't read.
-  (String, String, bool, String)? _said;
+  (String, String, bool, bool, String)? _said;
 
   /// Saved, and nothing edited since; why the last Save was refused.
   bool saved = false;
@@ -73,6 +74,7 @@ class ScheduleForm extends ChangeNotifier {
     task: task.text,
     on: _broken ? (base?.on ?? false) : (row?.on ?? false),
     late: late,
+    onceADay: onceADay,
   );
 
   /// Whether a field differs from the file.
@@ -83,7 +85,8 @@ class ScheduleForm extends ChangeNotifier {
     return e.name != b.name ||
         e.when != b.when ||
         e.task != b.task ||
-        e.late != b.late;
+        e.late != b.late ||
+        e.onceADay != b.onceADay;
   }
 
   /// Whether the when as typed now reads, as the daemon last said.
@@ -166,6 +169,7 @@ class ScheduleForm extends ChangeNotifier {
       task: said.task,
       on: broken ? said.on : r.on,
       late: broken ? said.late : r.late,
+      onceADay: broken ? said.onceADay : r.onceADay,
     );
     readError = got.error;
     _said = got.error.isEmpty ? _written(got.text) : null;
@@ -174,6 +178,7 @@ class ScheduleForm extends ChangeNotifier {
       when.text = base!.when;
       task.text = base!.task;
       late = base!.late;
+      onceADay = base!.onceADay;
       whenSaid = broken ? null : whenWords(r);
       _checkedWhen = broken ? '' : base!.when;
     }
@@ -181,12 +186,12 @@ class ScheduleForm extends ChangeNotifier {
     if (broken && !keep) check().ignore();
   }
 
-  /// What a write would put over in [text]: its name, when, late and
-  /// task. On is left out: its switch writes at once and the sheet saves
-  /// the row's.
-  static (String, String, bool, String) _written(String text) {
+  /// What a write would put over in [text]: its name, when, late, once
+  /// a day and task. On is left out: its switch writes at once and the
+  /// sheet saves the row's.
+  static (String, String, bool, bool, String) _written(String text) {
     final s = ScheduleText.of(text);
-    return (s.name, s.when, s.late, s.task);
+    return (s.name, s.when, s.late, s.onceADay, s.task);
   }
 
   /// Whether the file still says what the sheet read or last wrote. When
@@ -231,11 +236,23 @@ class ScheduleForm extends ChangeNotifier {
   /// read whole, so a write keeps its task.
   bool get lateSwitches => base != null && readError.isEmpty && !_broken;
 
-  /// Run late if missed was switched: written at once, as On is, with the
+  /// Whether Once a day can be switched now: as [lateSwitches], from a
+  /// daemon that reads the line.
+  bool get onceSwitches => lateSwitches && daemon.hasOnceADay;
+
+  /// Run late if missed was switched: written at once, as On is (see
+  /// [_switchTo]).
+  Future<void> lateTo({required bool on}) => _switchTo(late: on);
+
+  /// Once a day was switched: written at once, as On is (see
+  /// [_switchTo]).
+  Future<void> onceTo({required bool on}) => _switchTo(onceADay: on);
+
+  /// Writes the switch given, [late] or [onceADay], at once, with the
   /// file's other fields as last read, so the switch never shows what the
   /// file doesn't say, and typed edits stay for Save. A refusal throws,
   /// for the switch to show.
-  Future<void> lateTo({required bool on}) async {
+  Future<void> _switchTo({bool? late, bool? onceADay}) async {
     if (base == null || !lateSwitches) return;
     saveError = '';
     _changed();
@@ -248,12 +265,14 @@ class ScheduleForm extends ChangeNotifier {
       when: b.when,
       task: b.task,
       on: edit.on,
-      late: on,
+      late: late ?? b.late,
+      onceADay: onceADay ?? b.onceADay,
     );
     await daemon.saveSchedule(e);
     if (_gone) return;
     base = e;
-    late = on;
+    this.late = e.late;
+    this.onceADay = e.onceADay;
     _changed();
     await _wrote();
   }

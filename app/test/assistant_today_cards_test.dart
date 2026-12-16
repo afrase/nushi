@@ -116,6 +116,20 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Coming up: a slot skipped today says why under its next run', (
+    tester,
+  ) async {
+    final d = await _open(tester, fake: shedKeySkippedToday(_fake()));
+    expect(_inColumn(find.text('Tomorrow 11:00')), findsOne);
+    final why = _inColumn(find.text('Skipped 11:00: already ran at 07:12'));
+    expect(why, findsOne);
+    expect(
+      _top(tester, 'Skipped 11:00: already ran at 07:12'),
+      greaterThan(_top(tester, 'Tomorrow 11:00')),
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('Coming up’s Run now runs the missed one', (tester) async {
     final fake = _fake();
     final d = await _open(tester, fake: fake);
@@ -202,6 +216,23 @@ void main() {
   group('renders', () {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
+        renderTest('Today with a slot skipped today, '
+            '${width.toInt()} wide, ${b.name}', (tester) async {
+          sidebarHidden.value = true;
+          final d = await _open(
+            tester,
+            fake: shedKeySkippedToday(_fake()),
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'assistant_today_skipped_${width.toInt()}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+
         for (final hidden in [false, true]) {
           final w = width.toInt();
           final side = hidden ? 'hidden' : 'sidebar';

@@ -242,7 +242,8 @@ mixin FakeAssistant {
       ..name = r.name
       ..when = r.when
       ..on = r.on
-      ..late = r.late;
+      ..late = r.late
+      ..onceADay = r.onceADay;
     if (!r.checkOnly) {
       schedules[at] = saved;
       sendSchedulesChanged();

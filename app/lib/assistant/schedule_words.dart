@@ -131,10 +131,37 @@ bool missedNow(ScheduleRow row) =>
     row.running == null && row.last?.outcome == ScheduleOutcome.missed;
 
 /// What a missed run says: "Missed 09:00: the Mac was asleep".
-String missedWords(ScheduleRunRow run, [DateTime? now]) {
+String missedWords(ScheduleRunRow run, [DateTime? now]) =>
+    _slotWith('Missed', run, now);
+
+/// What a skipped run says: "Skipped 09:00: already ran at 07:12" (a
+/// once a day schedule that ran earlier that day), "Skipped Mon 09:00:
+/// the previous run was still going".
+String skippedWords(ScheduleRunRow run, [DateTime? now]) =>
+    _slotWith('Skipped', run, now);
+
+/// [what], the slot [run] was for, and its note: "Missed 09:00: why".
+String _slotWith(String what, ScheduleRunRow run, DateTime? now) {
   final due = run.due ?? run.ended;
   final at = due == null ? '' : ' ${_slotPast(due, now ?? clock())}';
-  return _with('Missed$at', run.note);
+  return _with('$what$at', run.note);
+}
+
+/// A slot of [row] skipped today and why, for Today's Coming up: its
+/// latest run is a slot skipped today, for any reason, and nothing runs
+/// now ("Skipped 09:00: already ran at 07:12", "Skipped 09:00: the
+/// previous run was still going"). Null otherwise.
+String? skippedTodayWords(ScheduleRow row, [DateTime? now]) {
+  final last = row.last;
+  final due = last?.due;
+  if (row.running != null ||
+      last == null ||
+      due == null ||
+      last.outcome != ScheduleOutcome.skipped) {
+    return null;
+  }
+  final n = now ?? clock();
+  return _daysBetween(due, n) == 0 ? skippedWords(last, n) : null;
 }
 
 /// The Last run cell of [row]: the run going now, else how its last run
@@ -164,7 +191,7 @@ ScheduleSaid lastRunWords(ScheduleRow row, [DateTime? now]) {
       tone: ScheduleTone.plain,
     ),
     ScheduleOutcome.skipped => (
-      words: _with(after('skipped'), last.note),
+      words: skippedWords(last, n),
       tone: ScheduleTone.muted,
     ),
     ScheduleOutcome.refused => (
@@ -206,9 +233,16 @@ ScheduleSaid whenWords(ScheduleRow row) => row.problem.isNotEmpty
         tone: ScheduleTone.plain,
       );
 
-/// The line under a When that runs late: a slot it missed runs once at
-/// the first chance. The dream always does, so it says nothing.
-String? lateWords(ScheduleRow row) =>
-    row.late && !row.dream && row.problem.isEmpty
-    ? 'Runs late if missed'
-    : null;
+/// The line under a When that runs late or once a day: a slot it missed
+/// runs once at the first chance, a slot on a day it ran is skipped
+/// ("Once a day, runs late if missed"). The dream runs late anyway and
+/// keeps its own rules, so it says nothing.
+String? whenNote(ScheduleRow row) {
+  if (row.dream || row.problem.isNotEmpty) return null;
+  return switch ((row.onceADay, row.late)) {
+    (true, true) => 'Once a day, runs late if missed',
+    (true, false) => 'Once a day',
+    (false, true) => 'Runs late if missed',
+    (false, false) => null,
+  };
+}

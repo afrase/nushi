@@ -22,6 +22,11 @@ const assistantNotesApi = 172;
 /// card.
 const todoApi = 176;
 
+/// The daemon's API with a schedule's once a day line (Schedule's and
+/// SaveScheduleRequest's once_a_day): below it the sheet's Once a day
+/// switch is off, saying why.
+const onceADayApi = 178;
+
 /// What a beta 2 control of the assistant says while the daemon running
 /// is below [assistantBeta2Api], beside it or as its error.
 const assistantBeta2Why =
@@ -42,6 +47,9 @@ extension DaemonAssistant on Daemon {
 
   /// Whether the daemon, as last seen, has the assistant's To do list.
   bool get hasTodo => daemonApi >= todoApi;
+
+  /// Whether the daemon, as last seen, reads a schedule's once a day line.
+  bool get hasOnceADay => daemonApi >= onceADayApi;
 
   /// The newest [limit] of the documents the assistant wrote in its
   /// home's `notes/`, newest change first, and how many there are.

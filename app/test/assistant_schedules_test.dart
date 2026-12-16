@@ -222,6 +222,15 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a once a day schedule skipped today: its row says why, and '
+      'its next run is tomorrow’s', (tester) async {
+    final d = await _open(tester, fake: shedKeySkippedToday(_fake()));
+    expect(_inRow('Shed key', 'Once a day'), findsOne);
+    expect(_inRow('Shed key', 'Skipped 11:00: already ran at 07:12'), findsOne);
+    expect(_inRow('Shed key', 'Tomorrow 11:00'), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('skeleton rows until the daemon lists them', (tester) async {
     final fake = _fake();
     final listed = Completer<ListSchedulesResponse>();
@@ -286,6 +295,27 @@ void main() {
   group('renders', () {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
+        renderTest('Schedules with a slot skipped today, '
+            '${width.toInt()} wide, ${b.name}', (tester) async {
+          sidebarHidden.value = true;
+          final d = await _open(
+            tester,
+            fake: shedKeySkippedToday(_fake()),
+            size: Size(width, 900),
+            brightness: b,
+          );
+          // Narrow, its row is below the fold.
+          await tester.ensureVisible(_row('Shed key').first);
+          await tester.pumpAndSettle();
+          expectTextInside(tester, width);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'assistant_schedules_skipped_${width.toInt()}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+
         for (final hidden in [false, true]) {
           final w = width.toInt();
           final side = hidden ? 'hidden' : 'sidebar';

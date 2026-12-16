@@ -103,8 +103,8 @@ const apiFloor = 161;
 // The gates above the floor (ADR 0004) go here, oldest first; the
 // settings file's are `settingsFileApi` and `settingsMoreApi`
 // (settings_file.dart), the
-// assistant's `assistantApi`, `assistantBeta2Api`, `assistantNotesApi`
-// and `todoApi` (daemon_assistant.dart).
+// assistant's `assistantApi`, `assistantBeta2Api`, `assistantNotesApi`,
+// `todoApi` and `onceADayApi` (daemon_assistant.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older
 // daemon would drop unsaid most of all), and goes with the floor once the

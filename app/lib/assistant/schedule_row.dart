@@ -108,7 +108,7 @@ class _Said extends StatelessWidget {
 }
 
 /// A schedule's When: its words, or its file's problem; "Runs late if
-/// missed" under it for one that does.
+/// missed" or "Once a day" under it for one that does ([whenNote]).
 class _When extends StatelessWidget {
   const new(this.row);
 
@@ -117,14 +117,14 @@ class _When extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
-    final late = lateWords(row);
+    final note = whenNote(row);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         _Said(whenWords(row)),
-        if (late != null)
-          Text(late, maxLines: 1, style: theme.ui(theme.t.textMuted, size: 12)),
+        if (note != null)
+          Text(note, maxLines: 1, style: theme.ui(theme.t.textMuted, size: 12)),
       ],
     );
   }

@@ -240,6 +240,27 @@ List<Schedule> schedulesInEveryState() => [
   ),
 ];
 
+/// [d] with Shed key as a schedule that runs once a day, run by hand at
+/// 07:12 today, so its 11:00 slot was skipped: its last run is the skip,
+/// nothing runs now and its next is tomorrow's 11:00.
+FakeDaemon shedKeySkippedToday(FakeDaemon d) {
+  final at = d.schedules.indexWhere((s) => s.file == 'shed-key.md');
+  d.schedules[at] = d.schedules[at].deepCopy()
+    ..onceADay = true
+    ..clearRunning()
+    ..next = _msAhead(const Duration(hours: 23))
+    ..last = ScheduleRun(
+      id: 'shed-key.md-skipped',
+      file: 'shed-key.md',
+      name: 'Shed key',
+      due: _ms(const Duration(hours: 1)),
+      ended: _ms(const Duration(hours: 1)),
+      outcome: 'skipped',
+      note: 'already ran at 07:12',
+    );
+  return d;
+}
+
 /// The assistant's dream runs for ListDreams, newest first: last night's,
 /// which added two lines, removed one and took two days of chat, still in
 /// place (the next Undo's, as the fake's `nextDream` says once set),

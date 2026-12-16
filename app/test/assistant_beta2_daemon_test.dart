@@ -227,6 +227,8 @@ void main() {
         task: 'Check the rain gauge log.',
         on: true,
         late: true,
+        // Always sent, so the daemon never keeps a line the sheet unset.
+        onceADay: false,
       ),
     );
     expect(saved.when, 'daily 07:00');
