@@ -59,10 +59,8 @@ type File struct {
 	// which saves the file there as a hand edit would.
 	wrote func()
 
-	// held is a text newly broken, or newly empty after values, under
-	// writing, not made known until the next look reads it the same: an
-	// editor writing the file in place (empty first, then the text) can
-	// be caught halfway.
+	// held is a halfway text a look read, under writing, not made known
+	// until the next look reads it the same (holdHalfway).
 	held *Text
 	// edited is the values an edit wrote, by id, under writing, until a
 	// read that isn't broken (heardEdited).
@@ -80,7 +78,7 @@ func Open(path string, old Old) *File {
 	f.state = State{Path: path, Values: map[string]json.RawMessage{}}
 	f.writing.Lock()
 	defer f.writing.Unlock()
-	f.lookLocked(false)
+	f.lookLocked(takeHalfway)
 	return f
 }
 
@@ -113,7 +111,7 @@ func (f *File) Run(ctx context.Context) {
 func (f *File) Look() {
 	f.writing.Lock()
 	defer f.writing.Unlock()
-	f.lookLocked(true)
+	f.lookLocked(holdHalfway)
 }
 
 // State is the file as last read, and the channel closed at its next
@@ -136,9 +134,40 @@ func (f *File) Edit(changes []Change) (State, error) {
 	if f.wrote != nil {
 		f.wrote()
 	}
-	f.lookLocked(false)
+	// The edit writes no broken text, nor an empty one unless it resets
+	// each key the file had: a halfway text read here is a save caught
+	// halfway, left to the looks.
+	rule := skipHalfway
+	if err == nil && f.resetsAll(changes) {
+		rule = takeHalfway
+	}
+	f.lookLocked(rule)
 	st, _ := f.State()
 	return st, err
+}
+
+// resetsAll says changes reset each key of the file as last read, so the
+// edit may leave it with no value at all. Under writing.
+func (f *File) resetsAll(changes []Change) bool {
+	f.mu.Lock()
+	values := f.state.Text.Values
+	f.mu.Unlock()
+	for id := range values {
+		if !slices.ContainsFunc(changes, func(c Change) bool { return c.ID == id && c.resets() }) {
+			return false
+		}
+	}
+	return true
+}
+
+// resets says c takes its key out of the file: a value of none, or the
+// setting's default (Edit's reset); a move's never does.
+func (c Change) resets() bool {
+	if c.IfMissing {
+		return false
+	}
+	s, _ := Lookup(c.ID)
+	return c.Value == nil || s.IsDefault(c.Value)
 }
 
 // keepEdited keeps the values an edit wrote for the next read that isn't
@@ -189,16 +218,34 @@ func (f *File) heardEdited(was, now map[string]json.RawMessage) {
 	}
 }
 
+// halfwayRule is what a read does with a halfway text: one newly broken,
+// or with no value at all after values, as an editor writing the file in
+// place (empty first, then the text) leaves it for a moment. Made known,
+// it would drop every value in force, and turn each service the file
+// owns off, then on again at the save's text.
+type halfwayRule int
+
+const (
+	// takeHalfway makes it known: the first read, or a text the daemon
+	// wrote itself.
+	takeHalfway halfwayRule = iota
+	// holdHalfway, a look's, makes it known once the next look, a second
+	// later, reads it the same (held): a save isn't caught halfway twice.
+	holdHalfway
+	// skipHalfway, the read after an edit that left no such text, leaves
+	// it to the looks: it comes at any time after one, so it and the next
+	// look may both fall inside one save.
+	skipHalfway
+)
+
 // lookLocked reads the file, under writing; a text like the last read
-// changes nothing, and, with hold (a look, not an edit's own read), a
-// text newly broken, or one with no value at all after values, counts
-// only once the next look reads it the same (held). Until the move is
-// made, a good read tries it first; while it waits (refused, or the mark
-// not known), the old file's values are added where the file has no
-// such key and the old file is left as it is, so nothing of it is lost.
-// Once made, the file's values alone are in force, and the old file only
-// gets their copy.
-func (f *File) lookLocked(hold bool) {
+// changes nothing, and a halfway text is taken as rule says. Until the
+// move is made, a good read tries it first; while it waits (refused, or
+// the mark not known), the old file's values are added where the file
+// has no such key and the old file is left as it is, so nothing of it is
+// lost. Once made, the file's values alone are in force, and the old
+// file only gets their copy.
+func (f *File) lookLocked(rule halfwayRule) {
 	f.mu.Lock()
 	was := f.state // changed only under writing, held here
 	f.mu.Unlock()
@@ -211,7 +258,10 @@ func (f *File) lookLocked(hold bool) {
 		return
 	}
 	halfway := text.Broken && !was.Text.Broken || text.empty() && len(was.Values) > 0
-	if hold && halfway && (f.held == nil || !sameText(*f.held, text)) {
+	switch {
+	case halfway && rule == skipHalfway:
+		return
+	case halfway && rule == holdHalfway && (f.held == nil || !sameText(*f.held, text)):
 		f.held = &text
 		return
 	}

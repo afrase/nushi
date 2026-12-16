@@ -101,9 +101,10 @@ type Service struct {
 	id        string
 	moving    []model.Moving // ids given up, still waited on for some devices
 	settings  model.RemoteSettings
-	// saveRelay writes a relay Set changes into the settings file, the
-	// relay's home (UseSettings); nil keeps it in remote.json alone.
-	saveRelay func(relayURL string) error
+	// save writes what Set changes into the settings file, the home of
+	// the switch and the relay (UseSettings); nil keeps them in
+	// remote.json alone.
+	save      func(was, next model.RemoteSettings) error
 	state     string
 	err       string
 	stopLink  context.CancelFunc // every wait at the relay
@@ -295,15 +296,35 @@ func checkRelay(relayURL string) error {
 	return nil
 }
 
-// UseSettings gives remote access what writes its relay into the settings
-// file (ADR 0166's 2026-12-15 amendment), which Set calls before it
-// changes the relay: the file's change comes back through UseRelay, and
-// a file that refuses it (broken) refuses the Set. remote.json keeps a
-// copy, as the daemon's old settings file keeps its own.
-func (s *Service) UseSettings(save func(relayURL string) error) {
+// UseSettings gives remote access what writes its switch and relay into
+// the settings file (ADR 0166's amendments of 2026-12-15 and
+// 2026-12-16), which Set calls, with the settings before and after,
+// before it changes them: the file's change comes back through UseOn and
+// UseRelay, and a file that refuses it (broken) refuses the Set.
+// remote.json keeps a copy, as the daemon's old settings file keeps its
+// own.
+func (s *Service) UseSettings(save func(was, next model.RemoteSettings) error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.saveRelay = save
+	s.save = save
+}
+
+// UseOn takes the settings file's switch: kept in remote.json, and the
+// link started or stopped to match (apply says why there is none for a
+// relay it can't use).
+func (s *Service) UseOn(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || on == s.settings.On {
+		return
+	}
+	next := s.settings
+	next.On = on
+	if err := s.st.SaveRemote(next); err != nil {
+		slog.Warn("keeping remote access's switch in remote.json", "err", err)
+	}
+	s.settings = next
+	s.apply()
 }
 
 // UseRelay takes the settings file's relay, "" for none: kept in
@@ -328,25 +349,25 @@ func (s *Service) UseRelay(relayURL string) {
 	s.changed()
 }
 
-// Set turns remote access on or off, through relay, which goes into the
-// settings file first when it changes (UseSettings).
+// Set turns remote access on or off, through relay: what changes goes
+// into the settings file first (UseSettings).
 func (s *Service) Set(on bool, relayURL string) error {
 	if on {
 		if err := checkRelay(relayURL); err != nil {
 			return err
 		}
 	}
+	next := model.RemoteSettings{On: on, Relay: relayURL}
 	s.mu.Lock()
-	save, same := s.saveRelay, relayURL == s.settings.Relay
+	save, was := s.save, s.settings
 	s.mu.Unlock()
-	if save != nil && !same {
-		if err := save(relayURL); err != nil {
+	if save != nil && next != was {
+		if err := save(was, next); err != nil {
 			return err
 		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := model.RemoteSettings{On: on, Relay: relayURL}
 	if next == s.settings {
 		return nil
 	}

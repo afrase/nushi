@@ -78,7 +78,10 @@ void main() {
     expect(sidebarShows.value, {RowPart.status, RowPart.time});
     expect(githubDays.value, 365);
     expect(usageRange.value, UsageRange.quarter);
-    expect(settingsMovedLater.value, containsAll(settingsOfAllApi));
+    expect(
+      settingsMovedLater.value,
+      containsAll(settingsAddedLater.intersection(settingsOfAllApi)),
+    );
 
     final again = fake.settingsEdits.length;
     d.dispose();

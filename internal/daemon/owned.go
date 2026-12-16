@@ -9,13 +9,16 @@ import (
 
 	"github.com/afrase/nushi/internal/features/assistant"
 	"github.com/afrase/nushi/internal/features/remote"
+	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/usersettings"
 )
 
 // owned is a setting of the file that a service keeps in a file of its
-// own too (remote access's relay, in remote.json; the assistant's Offers
-// switch, in its home's options.json; ADR 0166's 2026-12-15 amendment): the file's value is given to it (use) as it changes and at
-// start, and its own (have, as the file writes it) is moved into a file
+// own too (remote access's switch and relay, in remote.json; the
+// assistant's Offers switch, in its home's options.json; ADR 0166's
+// amendments of 2026-12-15 and 2026-12-16): the file's value is given to
+// it (use) as it changes and at start, in the order the settings are
+// listed, and its own (have, as the file writes it) is moved into a file
 // that has no such key.
 type owned struct {
 	id   string
@@ -23,19 +26,28 @@ type owned struct {
 	use  func(v json.RawMessage)
 }
 
-// ownedRelay is remote access's relay as an owned setting; Set writes a
-// change of it into the file first (UseSettings), which then comes back
-// through use.
-func ownedRelay(set *usersettings.File, r *remote.Service) owned {
-	r.UseSettings(func(relayURL string) error {
-		var v json.RawMessage // none: the key taken out
-		if relayURL != "" {
-			v, _ = json.Marshal(relayURL)
+// ownedRemote is remote access's relay and switch as owned settings, the
+// relay first: a change of both from the file turns it on at the new
+// relay, with no link tried at the old one. Set writes what it changes into the file
+// first (UseSettings), which then comes back through use: the switch
+// always as true or false, the relay taken out for none.
+func ownedRemote(set *usersettings.File, r *remote.Service) []owned {
+	r.UseSettings(func(was, next model.RemoteSettings) error {
+		var changes []usersettings.Change
+		if next.On != was.On {
+			changes = append(changes, usersettings.Change{ID: usersettings.RemoteOn, Value: json.RawMessage(strconv.FormatBool(next.On))})
 		}
-		_, err := set.Edit([]usersettings.Change{{ID: usersettings.Relay, Value: v}})
+		if next.Relay != was.Relay {
+			var v json.RawMessage // none: the key taken out
+			if next.Relay != "" {
+				v, _ = json.Marshal(next.Relay)
+			}
+			changes = append(changes, usersettings.Change{ID: usersettings.Relay, Value: v})
+		}
+		_, err := set.Edit(changes)
 		return err
 	})
-	return owned{
+	return []owned{{
 		id: usersettings.Relay,
 		have: func() json.RawMessage {
 			if relayURL := r.Get().Relay; relayURL != "" {
@@ -47,7 +59,13 @@ func ownedRelay(set *usersettings.File, r *remote.Service) owned {
 		use: func(v json.RawMessage) {
 			r.UseRelay(usersettings.Str(map[string]json.RawMessage{usersettings.Relay: v}, usersettings.Relay))
 		},
-	}
+	}, {
+		id:   usersettings.RemoteOn,
+		have: func() json.RawMessage { return json.RawMessage(strconv.FormatBool(r.Get().On)) },
+		use: func(v json.RawMessage) {
+			r.UseOn(usersettings.Bool(map[string]json.RawMessage{usersettings.RemoteOn: v}, usersettings.RemoteOn))
+		},
+	}}
 }
 
 // ownedOffers is the assistant's Offers switch as an owned setting. A

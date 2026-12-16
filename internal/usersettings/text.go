@@ -91,7 +91,13 @@ func (f *File) SaveText(text []byte, base string) (State, error) {
 			err = UnreadableError{Why: whyUnreadable(rerr)}
 		}
 	}
-	f.lookLocked(false)
+	// Refused, the file holds another's text, which may be a save caught
+	// halfway; saved, it is the text sent, made known as it reads.
+	rule := takeHalfway
+	if err != nil {
+		rule = skipHalfway
+	}
+	f.lookLocked(rule)
 	st, _ := f.State()
 	return st, err
 }

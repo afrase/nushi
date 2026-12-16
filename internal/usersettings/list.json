@@ -509,6 +509,16 @@
     "old": "debugLog"
   },
   {
+    "id": "remote.enable",
+    "type": "boolean",
+    "default": false,
+    "description": "Remote access is on: the daemon waits at the relay for paired phones and keeps the computer awake.",
+    "row": "Remote access › Remote access",
+    "program": "daemon",
+    "oldFile": "remote.json",
+    "old": "on"
+  },
+  {
     "id": "remote.relay",
     "type": "string",
     "default": null,

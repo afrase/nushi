@@ -128,6 +128,7 @@ class _RemoteSectionState extends State<RemoteSection> {
                   RemoteResetLine(r.wasReset, client: widget.client),
                 SettingsRow(
                   'Remote access',
+                  setting: 'remote.enable',
                   description: state,
                   note: r.on ? 'Keeps the ${conventions.machine} awake' : null,
                   descriptionColor: const {'error', 'norelay'}.contains(r.state)

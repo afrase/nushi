@@ -468,6 +468,14 @@ const settingsList = <SettingInfo>[
     program: 'daemon',
   ),
   SettingInfo(
+    id: 'remote.enable',
+    type: 'boolean',
+    defaultJson: 'false',
+    description: 'Remote access is on: the daemon waits at the relay for paired phones and keeps the computer awake.',
+    row: 'Remote access › Remote access',
+    program: 'daemon',
+  ),
+  SettingInfo(
     id: 'remote.relay',
     type: 'string',
     defaultJson: 'null',

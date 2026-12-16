@@ -47,7 +47,8 @@ func fileText(t *testing.T, d *daemon.Daemon) string {
 
 // The relay lives in the settings file (ADR 0166's 2026-12-15
 // amendment): a hand edit moves remote access there, a value it can't
-// take is its default (none), a key taken out is none; Remote access's
+// take is its default (none), a key taken out is none (on, with no
+// relay); Remote access's
 // row (SetRemote) writes the file, and remote.json keeps the copy.
 func TestTheRelayInTheSettingsFile(t *testing.T) {
 	dir := t.TempDir()
@@ -78,9 +79,8 @@ func TestTheRelayInTheSettingsFile(t *testing.T) {
 		t.Fatalf("relay %q after SetRemote", got)
 	}
 
-	testcheck.Write(t, st.Path, "{}\n")
+	testcheck.Write(t, st.Path, "{\"remote.enable\": true}\n")
 	d.Settings.Look()
-	d.Settings.Look() // a file emptied counts at the second look that reads it so
 	r, err := c.GetRemote(t.Context(), connect.NewRequest(&nushiv1.GetRemoteRequest{}))
 	testcheck.NoErr(t, err)
 	if got := r.Msg.GetRemote(); got.GetRelay() != "" || !got.GetOn() || got.GetError() != "no relay is set" {
@@ -116,6 +116,83 @@ func TestTheRelayMovesIntoTheSettingsFile(t *testing.T) {
 	}
 	if got := fileText(t, d); strings.Contains(got, "bakery") {
 		t.Fatalf("the move wrote over the file's key: %q", got)
+	}
+}
+
+// remoteOf is remote access as it says.
+func remoteOf(t *testing.T, c nushiv1connect.NushiServiceClient) *nushiv1.Remote {
+	t.Helper()
+	r, err := c.GetRemote(t.Context(), connect.NewRequest(&nushiv1.GetRemoteRequest{}))
+	testcheck.NoErr(t, err)
+	return r.Msg.GetRemote()
+}
+
+// Remote access's switch lives in the settings file (ADR 0166's
+// 2026-12-16 amendment): a hand edit turns it on and off, remote.json
+// keeping the copy; the row's SetRemote writes it, and a broken file
+// refuses it.
+func TestRemoteOnInTheSettingsFile(t *testing.T) {
+	dir := t.TempDir()
+	d := startedIn(t, &steps{}, dir)
+	c := client(t, d)
+	st, _ := d.Settings.State()
+
+	testcheck.Write(t, st.Path, "{\n  \"remote.relay\": \"wss://relay.example.com\",\n  \"remote.enable\": true\n}\n")
+	d.Settings.Look()
+	if r := remoteOf(t, c); !r.GetOn() || r.GetRelay() != "wss://relay.example.com" {
+		t.Fatalf("after a hand edit: %v", r)
+	}
+	if kept, _ := store.New(dir).Remote(); !kept.On {
+		t.Fatalf("remote.json %+v", kept)
+	}
+	testcheck.Write(t, st.Path, "{\"remote.relay\": \"wss://relay.example.com\"}\n")
+	d.Settings.Look()
+	if r := remoteOf(t, c); r.GetOn() || r.GetState() != "off" {
+		t.Fatalf("with the key taken out: %v", r)
+	}
+
+	_, err := c.SetRemote(t.Context(), connect.NewRequest(&nushiv1.SetRemoteRequest{On: true, Relay: "wss://relay.example.com"}))
+	testcheck.NoErr(t, err)
+	if got := fileText(t, d); !strings.Contains(got, `"remote.enable": true`) {
+		t.Fatalf("SetRemote wrote %q", got)
+	}
+	_, err = c.SetRemote(t.Context(), connect.NewRequest(&nushiv1.SetRemoteRequest{On: false, Relay: "wss://relay.example.com"}))
+	testcheck.NoErr(t, err)
+	if got := fileText(t, d); strings.Contains(got, "remote.enable") || remoteOf(t, c).GetOn() {
+		t.Fatalf("SetRemote off wrote %q, the default taken out", got)
+	}
+
+	testcheck.Write(t, st.Path, "{\"remote.enable\": false,}\n{")
+	d.Settings.Look()
+	d.Settings.Look() // a file newly broken counts at the second look
+	_, err = c.SetRemote(t.Context(), connect.NewRequest(&nushiv1.SetRemoteRequest{On: true, Relay: "wss://relay.example.com"}))
+	if err == nil || remoteOf(t, c).GetOn() {
+		t.Fatalf("a broken file turned remote access on: %v", err)
+	}
+}
+
+// Remote access turned on before the settings file had its switch is
+// moved into it at start, once, only where the file has no such key; the
+// file's own wins, and turns it off.
+func TestRemoteOnMovesIntoTheSettingsFile(t *testing.T) {
+	dir := t.TempDir()
+	on := model.RemoteSettings{On: true, Relay: "wss://bakery.example.com"}
+	testcheck.NoErr(t, store.New(dir).SaveRemote(on))
+	d := startedIn(t, &steps{}, dir)
+	if got := fileText(t, d); !strings.Contains(got, `"remote.enable": true`) {
+		t.Fatalf("moved %q", got)
+	}
+	d.Close()
+
+	other := t.TempDir()
+	testcheck.NoErr(t, store.New(other).SaveRemote(on))
+	testcheck.Write(t, filepath.Join(other, "User", "settings.json"), "{\"remote.enable\": false}\n")
+	d = startedIn(t, &steps{}, other)
+	if r := remoteOf(t, client(t, d)); r.GetOn() {
+		t.Fatalf("on, the file says off: %v", r)
+	}
+	if kept, _ := store.New(other).Remote(); kept.On {
+		t.Fatalf("remote.json %+v", kept)
 	}
 }
 

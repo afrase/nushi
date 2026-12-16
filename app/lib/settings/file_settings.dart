@@ -217,7 +217,7 @@ const Set<String> settingsOfMoreApi = {
 
 /// The settings of the file a daemon knows only from `settingsAllApi` on,
 /// kept as [settingsOfMoreApi]'s are with an older one.
-const Set<String> settingsOfAllApi = {..._appOfAllApi};
+const Set<String> settingsOfAllApi = {..._appOfAllApi, 'remote.enable'};
 
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
@@ -245,6 +245,7 @@ final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'history.keepTranscripts', value: (s) => s.keepTranscripts),
   (id: 'history.deleteCopiesAfterDays', value: (s) => s.transcriptDays),
   (id: 'logs.debugLines', value: (s) => s.debugLog),
+  (id: 'remote.enable', value: null),
   (id: 'remote.relay', value: null),
   (id: 'assistant.offers', value: null),
 ];

@@ -459,6 +459,53 @@ func TestTheLogKeepsTheFilesTextOut(t *testing.T) {
 	}
 }
 
+// A save in place caught emptied by an edit's own read (the file
+// truncated, its text not yet written) is left to the looks: the values
+// in force stay, and nothing is heard, even when the next look falls
+// inside the same save, until the save's text is read. Taken at once, or
+// confirmed by that look, each owned switch would be heard off, then on
+// again at the save's text (remote access dropping its link). A refused
+// SaveText's read of another's emptied save waits the same way.
+func TestAnEditsReadOfAnEmptiedSaveWaits(t *testing.T) {
+	path, old := userFile(t), newOld()
+	saved := "{\n  // mine\n  \"remote.enable\": true,\n  \"assistant.offers\": true\n}\n"
+	testcheck.Write(t, path, "{\n  \"remote.enable\": true\n}\n")
+	f := Open(path, old)
+	var heard []string
+	f.OnChange(func(was, now map[string]json.RawMessage) {
+		if Changed(was, now, RemoteOn) {
+			heard = append(heard, strconv.FormatBool(Bool(now, RemoteOn)))
+		}
+	})
+	check := func(when string) {
+		t.Helper()
+		if len(heard) != 0 || !Bool(f.values(), RemoteOn) {
+			t.Errorf("%s: heard %v, remote %v", when, heard, Bool(f.values(), RemoteOn))
+		}
+	}
+	f.wrote = func() { testcheck.Write(t, path, "") }
+	if _, err := f.Edit([]Change{{ID: Offers, Value: json.RawMessage("false")}}); err != nil {
+		t.Fatal(err)
+	}
+	check("the edit's read of an emptied save")
+	f.wrote = nil
+	f.Look()
+	check("a look inside the same save")
+	testcheck.Write(t, path, saved)
+	f.Look()
+	check("the save read")
+	if !Bool(f.values(), Offers) {
+		t.Errorf("offers off after the save: %v", f.values())
+	}
+
+	testcheck.Write(t, path, "")
+	if _, err := f.SaveText([]byte("{}"), "stale"); !errors.As(err, new(ChangedError)) {
+		t.Fatalf("a stale save: %v", err)
+	}
+	f.Look()
+	check("a refused SaveText's read and a look of an emptied save")
+}
+
 // A save made between an edit's write and its read, back to the key's
 // value before the edit, is heard as the key changing from the edit's
 // value to the file's: the service whose value the edit wrote takes the

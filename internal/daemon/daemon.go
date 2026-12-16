@@ -183,7 +183,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	// paired device's channel (ADR 0034).
 	l.Debug(set.DebugLog())
 	updateSvc := l.Updates(set, hub.Publish, agentSvc.Environ)
-	owned := []owned{ownedRelay(set, remoteSvc)}
+	owned := ownedRemote(set, remoteSvc)
 	if asst != nil {
 		owned = append(owned, ownedOffers(follow, set, asst.svc))
 	}
