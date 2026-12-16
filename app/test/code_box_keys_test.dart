@@ -269,6 +269,9 @@ void main() {
     await hold(back, '```\nx = 1\n```\n|ok', '```\nx = 1|\n```\nok');
     await hold(del, 'ok|\n```\nx = 1\n```', 'ok\n```|\nx = 1\n```');
     await hold(back, 'Recipe:\n```\n|\n```', 'Recipe:\n|');
+    // An empty line after a box goes, and the hold stops at the code.
+    await hold(back, '```\nx = 1\n```\n|', '```\nx = 1|\n```');
+    await hold(back, '```\nx = 1\n```\n|\nok', '```\nx = 1|\n```\nok');
     // A hold that began elsewhere stops when its repeats reach an edge.
     text.value = _v('```\nx = 1\n```\n|ok');
     await tester.pump();
@@ -285,7 +288,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets("⌫ and ⌦ at a box's edges move the caret, never join lines "
-      'nor take a hidden character', (tester) async {
+      'nor take a hidden character, with any modifier', (tester) async {
     final (_, _, text, close) = await _app(tester);
     Future<void> check(
       String from,
@@ -303,11 +306,16 @@ void main() {
     const back = LogicalKeyboardKey.backspace;
     const del = LogicalKeyboardKey.delete;
     await check('```py\n|x = 1\n```', back, '```py|\nx = 1\n```');
+    await check('```py\n|x = 1\n```', back, '```py|\nx = 1\n```', alt: true);
+    await check('```py\n|x = 1\n```', back, '```py|\nx = 1\n```', cmd: true);
     await check('```|py\nx = 1\n```', back, '```|py\nx = 1\n```');
+    await check('```|\nx = 1\n```', back, '```|\nx = 1\n```', alt: true);
     await check('```py|\nx = 1\n```', del, '```py\n|x = 1\n```');
     await check('```\nx = 1|\n```\nok', del, '```\nx = 1\n```\n|ok');
     await check('```\nx = 1\n```\n|ok', back, '```\nx = 1|\n```\nok');
     await check('ok|\n```\nx = 1\n```', del, 'ok\n```|\nx = 1\n```');
+    // ⌥⌫ in the word takes the word, never the backticks before it.
+    await check('```ruby|\nx = 1\n```', back, '```|\nx = 1\n```', alt: true);
     await close();
   }, variant: onMac);
 
@@ -434,6 +442,36 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await _key(tester, LogicalKeyboardKey.keyZ, cmd: true);
     expect(_m(text.value), 'Bread|');
+    await close();
+  }, variant: onMac);
+
+  testWidgets('a held ⌘Z undoes each paste whole', (tester) async {
+    final (_, _, text, close) = await _app(tester);
+    text.value = _v('Sow:|');
+    await tester.pump(const Duration(seconds: 2));
+    void paste(String what) => tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: '${text.text}$what',
+        selection: TextSelection.collapsed(
+          offset: text.text.length + what.length,
+        ),
+      ),
+    );
+    paste('\n```\nrake\n```\nwater');
+    await tester.pump(const Duration(seconds: 2));
+    paste('\n```\nhoe\n```');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyZ);
+    await tester.pump();
+    expect(_m(text.value), 'Sow:\n```\nrake\n```\nwater|');
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyZ);
+    await tester.pump();
+    expect(_m(text.value), 'Sow:|');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
     await close();
   }, variant: onMac);
 

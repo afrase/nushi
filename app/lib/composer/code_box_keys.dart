@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/composer_parts.dart' show isLineKey;
@@ -17,8 +19,10 @@ import 'package:nushi/spelling/spell_check.dart';
 /// - ↓ on the last row of its code leaves below, ↑ on the first row or the
 ///   label's leaves above ([leaveDown], [leaveUp]).
 /// - Backspace in an empty box takes it away; at a box's edge Backspace and
-///   Delete only move the caret ([edgeStop]); held, they stop there: the
-///   rest of a hold that began with such a press does nothing.
+///   Delete, with any modifier, only move the caret ([edgeStop]), and
+///   Backspace on an empty line after a box takes it, the caret on the
+///   code's end ([dropLineAfter]); held, they stop there: the rest of a
+///   hold that began with such a press does nothing.
 /// - Tab and ⇧Tab indent and outdent its code.
 ///
 /// Nothing while an input method composes, in command mode, or where the
@@ -36,6 +40,12 @@ KeyEventResult? codeBoxKey(
   if (e is KeyDownEvent) {
     _held = null;
     text.pointerGone(); // what moves the caret now is a key
+  }
+  if (_undoKey(e)) {
+    // The field's undo runs as this key goes on, before the next one; a
+    // held ⌘Z's repeats undo too.
+    text.undoing = true;
+    scheduleMicrotask(() => text.undoing = false);
   }
   // The rest of a hold whose first press stopped at a box's edge or took
   // a box away: its repeats would start from where that press left the
@@ -68,7 +78,7 @@ KeyEventResult? codeBoxKey(
       !keys.isMetaPressed;
   final at = s.baseOffset;
   if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
-    if (!s.isCollapsed || keys.isControlPressed) return null;
+    if (!s.isCollapsed) return null;
     final back = key == LogicalKeyboardKey.backspace;
     for (final b in boxes) {
       if (back && removesBox(v.text, b, at)) {
@@ -76,6 +86,11 @@ KeyEventResult? codeBoxKey(
       }
       if (edgeStop(v.text, b, at, back: back) case final to?) {
         return down ? _hold(key, _set(text, _caret(v, to), field)) : _stay;
+      }
+      if (back && at == b.end + 1 && emptyLine(v.text, at)) {
+        return down
+            ? _hold(key, _set(text, dropLineAfter(v, b), field))
+            : _stay;
       }
     }
     return null;
@@ -112,6 +127,14 @@ KeyEventResult? codeBoxKey(
     return _set(text, keys.isShiftPressed ? outdent(v) : indent(v), field);
   }
   return null;
+}
+
+/// Whether [e] is an undo or a redo: Z or Y with ⌘ or Control.
+bool _undoKey(KeyEvent e) {
+  final keys = HardwareKeyboard.instance;
+  return (e.logicalKey == LogicalKeyboardKey.keyZ ||
+          e.logicalKey == LogicalKeyboardKey.keyY) &&
+      (keys.isMetaPressed || keys.isControlPressed);
 }
 
 /// A key used where it would otherwise go too far: a held Backspace's

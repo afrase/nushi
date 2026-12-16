@@ -25,6 +25,10 @@ mixin CodeBoxText on TextEditingController {
   /// where the box draws none.
   List<CodeBox> boxesIn(String text);
 
+  /// While an undo or redo key is handled: what it puts back was this
+  /// text's before, kept whole then, so the box's formatters leave it be.
+  bool undoing = false;
+
   Offset? _pressedAt;
   Offset? _pointerAt;
 

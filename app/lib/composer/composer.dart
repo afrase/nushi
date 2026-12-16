@@ -8,6 +8,7 @@ import 'package:nushi/chats/context_cache.dart' show askSoonAfter;
 import 'package:nushi/chats/rewind_picker.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/code_box.dart';
+import 'package:nushi/composer/code_box_guard.dart';
 import 'package:nushi/composer/code_box_keys.dart';
 import 'package:nushi/composer/code_box_panels.dart';
 import 'package:nushi/composer/command_mode.dart';
@@ -568,6 +569,7 @@ class _ComposerState extends State<Composer> {
                     focusNode: focus,
                     readOnly: _locked,
                     inputFormatters: [
+                      KeepFences(_text),
                       FenceKeeper(isCommand: _text.isCommand),
                       CloserTypedThrough(on: (t) => _text.boxes.isNotEmpty),
                     ],

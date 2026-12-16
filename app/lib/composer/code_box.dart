@@ -185,6 +185,18 @@ int? edgeStop(String text, CodeBox b, int at, {required bool back}) {
   return null;
 }
 
+/// Whether the line at [at], its start, is empty.
+bool emptyLine(String text, int at) =>
+    at == text.length || text.codeUnitAt(at) == _nl;
+
+/// [v] without the empty line after [b], the caret on its code's end:
+/// Backspace on that line, an edge a held key stops at.
+TextEditingValue dropLineAfter(TextEditingValue v, CodeBox b) =>
+    TextEditingValue(
+      text: v.text.replaceRange(b.end, b.end + 1, ''),
+      selection: TextSelection.collapsed(offset: b.close - 1),
+    );
+
 /// Where a box's opening row draws something the caret may rest on: its
 /// language word, or, on a bare opener, the empty place at the line's end
 /// where one is typed (the same spot twice).

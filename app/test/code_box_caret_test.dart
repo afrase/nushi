@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/code_box_caret.dart';
+import 'package:nushi/composer/code_box_guard.dart';
 import 'package:nushi/flutter_ui.dart';
 
 // Where the caret may rest around a code box whose fences are drawn as
-// nothing (ADR 0169). `|` marks a
+// nothing, and the edits that keep the box whole (ADR 0169). `|` marks a
 // caret; `[` a selection's base and `]` its extent, in either order.
 
 TextEditingValue _v(String marked) {
@@ -269,6 +270,50 @@ void main() {
         _move('|', 'Sow:\n[```ruby\n]rake\n```', above: _at(high: false)),
         'Sow:\n```[ruby]\nrake\n```',
       );
+    });
+  });
+
+  group('deletes from a caret', () {
+    String? del(String from, String to) =>
+        switch (keepFences(_v(from), _v(to), boxesOf(_v(from).text))) {
+          final v? => _m(v),
+          null => null,
+        };
+
+    test("⌘⌫ at the label's end takes the word only", () {
+      expect(del('```ruby|\nx\n```', '|\nx\n```'), '```|\nx\n```');
+    });
+
+    test("⌥⌫ after a first line's indent takes the indent only", () {
+      expect(del('```py\n    |x\n```', '```|x\n```'), '```py\n|x\n```');
+    });
+
+    test('one that would take only hidden characters takes nothing', () {
+      expect(
+        del('```\nx\n```\n|bake', '```\nx\n```|bake'),
+        '```\nx\n```\n|bake',
+      );
+      expect(del('```|\nx\n```', '``|\nx\n```'), '```|\nx\n```');
+      expect(del('```\nx|\n```', '```\nx|```'), '```\nx|\n```');
+    });
+
+    test('in the code, and an empty line beside the box, as usual', () {
+      expect(del('```\nab|\n```', '```\na|\n```'), isNull);
+      expect(del('```\nx\n```\n|', '```\nx\n```|'), isNull);
+      expect(del('|\n```\nx\n```', '|```\nx\n```'), isNull);
+    });
+
+    test('a transpose over a fence is undone', () {
+      expect(del('```|ruby\nx\n```', '``r`|uby\nx\n```'), '```|ruby\nx\n```');
+    });
+
+    test('a selection cut or pasted over is never kept from a fence', () {
+      expect(del('[```\nx]\n```', '|\n```'), isNull);
+    });
+
+    test('typing at a hidden caret goes to the next drawn spot', () {
+      expect(del('```\nx\n|```', '```\nx\nq|```'), '```\nxq|\n```');
+      expect(del('```\nx\n```|\nok', '```\nx\n```q|\nok'), '```\nx\n```\nq|ok');
     });
   });
 }
