@@ -13,7 +13,8 @@ import 'package:nushi/spelling/spell_check.dart';
 /// - A line key (⇧⏎, or ⏎ with "Enter starts a new line" on) at the end
 ///   of a fence makes a box ([openBox]).
 /// - In a box's code, from the end of its opening line to the start of its
-///   closing one, a line key adds a line with its indent ([lineInBox]).
+///   closing one, a line key adds a line with its indent ([lineInBox]);
+///   on the label's row, a first line of code, never splitting the word.
 ///   The send keys are left to Enter's own, as outside a box: the text
 ///   sent holds the whole block, closing fence and all.
 /// - ↓ on the last row of its code leaves below, ↑ on the first row or the
@@ -67,7 +68,13 @@ KeyEventResult? codeBoxKey(
     if (down) {
       if (openBox(v) case final made?) return _set(text, made, field);
     }
-    if (boxes.isEmpty || enterBox(boxes, s) == null) return null;
+    if (boxes.isEmpty) return null;
+    for (final b in boxes) {
+      if (s.start >= b.start && s.end < b.body - 1) {
+        return _set(text, firstLine(v, b), field);
+      }
+    }
+    if (enterBox(boxes, s) == null) return null;
     return _set(text, lineInBox(v), field);
   }
   if (boxes.isEmpty) return null;

@@ -125,6 +125,13 @@ TextEditingValue lineInBox(TextEditingValue v) {
   );
 }
 
+/// A first line of code put in [b], empty, the caret on it: the line key
+/// on the label's row, which never splits the word.
+TextEditingValue firstLine(TextEditingValue v, CodeBox b) => TextEditingValue(
+  text: v.text.replaceRange(b.body - 1, b.body - 1, '\n'),
+  selection: TextSelection.collapsed(offset: b.body),
+);
+
 /// The caret moved to the start of the line after [b]. One is added when
 /// [b] ends the text, or when the next line opens another box (so ↓ never
 /// lands in the next box's fence).

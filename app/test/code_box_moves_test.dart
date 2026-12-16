@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/composer.dart';
 import 'package:nushi/composer/draft.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/spelling/spell_check.dart';
 
@@ -67,6 +68,10 @@ Future<void> _key(
   bool cmd = false,
 }) => press(tester, key, shift: shift, cmd: cmd, settle: false);
 
+List<String> _sent(FakeDaemon fake) => [
+  for (final r in fake.calls.whereType<SendPromptRequest>()) r.text,
+];
+
 void main() {
   setUpAll(loadFonts);
 
@@ -126,8 +131,9 @@ void main() {
     await close();
   }, variant: onMac);
 
-  testWidgets("a language typed at a bare opener's end", (tester) async {
-    final (_, text, close) = await _app(tester);
+  testWidgets("a language typed at a bare opener's end; the line key on the "
+      "label's row starts a first line of code", (tester) async {
+    final (fake, text, close) = await _app(tester);
     await _set(tester, text, '```|\nx\n```');
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(
@@ -137,6 +143,12 @@ void main() {
     );
     await tester.pump();
     expect(_m(text.value), '```rb|\nx\n```');
+    await _set(tester, text, '```r|b\nx\n```');
+    await _key(tester, LogicalKeyboardKey.enter, shift: true);
+    expect(_m(text.value), '```rb\n|\nx\n```');
+    await _set(tester, text, '```r|b\nx\n```');
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(_sent(fake), ['```rb\nx\n```']); // the send key still sends
     await close();
   }, variant: onMac);
 
