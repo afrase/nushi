@@ -19,3 +19,6 @@ Every key was a constant (`app_actions.dart`, `chat_keys.dart`), one per platfor
 
 ## Consequences
 A new Act key must carry its `id` (a test checks every one) and, on its Act, its name on the page (`keyName`) and group; the page's list is made from the Acts (2026-11-23). Code that compares a binding by identity still can, but must read its key through `single`. What a key does in AppKit before Flutter (the shifted-symbol menu equivalents, keys from a web page) is checked by hand on a Mac.
+
+## Amended
+2026-12-16: the keys are in the settings file ([0166](0166-settings-in-one-json-file.md)'s amendment of that day), as every preference is. They are saved as `keyboard.shortcuts` in `User/settings.json`, in the same words and shape as `app.json`'s `shortcuts`, which keeps a copy for a downgrade; a hand edit there applies at once and the page follows it. A name or a key the app can't read is still ignored and kept, and now also said in the file's Problems on its line, as are a key refused or taken by another. With a daemon below API 179 they stay in `app.json` alone.

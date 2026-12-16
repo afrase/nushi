@@ -148,6 +148,8 @@ The **Default settings** tab beside the file lists every setting at its default,
 
 What you pick in a menu or a pane is a setting too, with no row in Settings: the sidebar's Arrange menu (`sidebar.groupBy`, `sidebar.sortBy`, `sidebar.sortAscending`, `sidebar.rowShows`), the Files pane's tree, Word wrap, Blame and what git ignores (`files.showTree`, `files.wordWrap`, `files.blame`, `files.showIgnored`), the GitHub inbox's filters (`github.inbox.*`) and the span on Settings › Usage (`usage.range`). Pick one and the file changes; save the file and the menu shows it.
 
+Your keys from **Settings › Keyboard shortcuts** are in the file too, only the ones you changed: `keyboard.shortcuts` for the app's and `vim.bindings` for Vim mode's. **Default settings** lists every action's name with its key.
+
 A row you changed says **Changed**. Hover over it and click **⋯** (or right-click the row) to reset it, show it in settings.json, or copy it.
 
 Switches that start something are settings too: **Start at login** (`startup.startAtLogin`, kept by macOS in Login Items, or Linux's autostart folder; turn it off there and the file follows), **Remote access** (`remote.enable`) and the assistant (`assistant.enable`, `assistant.agent`).

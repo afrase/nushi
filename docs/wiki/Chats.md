@@ -121,6 +121,8 @@ If another action has that key, the row says which: click **Take it** to move it
 
 A key you chose is tinted in the accent colour, with an arrow beside it that puts the action's own key back. Point at a row (or Tab to it) for the **×**, which leaves its action with no key: its key then reads **None**. **Reset all to defaults** puts every key back.
 
+Your keys are in your settings file as `keyboard.shortcuts`, only the ones you changed: `{"newChat": "Shift+Cmd+N", "pin": ""}` (Cmd is ⌘ on a Mac and Ctrl on Linux; `""` is no key). **Default settings** lists every action's name with its key. A key Nushi can't read or use is shown under **Problems**, and the action keeps its own key.
+
 Some actions have a second key, shown in their row as **Also** and the key: ⇧⌘] and ⇧⌘[ for the next and previous tab, and ⇧⌘P for the command palette. You can't change them. Each works only while its action keeps its own key: give the action another key or none, or give the second key to another action, and it stops working and goes from the row. It comes back once that's undone.
 
 The keys at the bottom, under **Fixed**, can't be changed.
@@ -194,7 +196,7 @@ With Vim mode on, you can move a cursor through the transcript and select text a
 6. Press `y` to copy it, `r` to reply to it, or `s` to ask a side chat about it. In Normal mode, `yy` copies the cursor's line. `y` copies as Markdown unless you chose **As shown**; **⇧⌘C** copies the other form.
 7. Press `i` (or click the box) to go back to writing.
 
-With Vim mode on, Esc never stops the agent: ⌃C does. Settings › Keyboard shortcuts lists every Vim key while the setting is on, and you can change any of them there, Esc and ⌃C included: click a row and type the new key, or two keys in turn. A key that clashes with another is refused, with the reason.
+With Vim mode on, Esc never stops the agent: ⌃C does. Settings › Keyboard shortcuts lists every Vim key while the setting is on, and you can change any of them there, Esc and ⌃C included: click a row and type the new key, or two keys in turn. A key that clashes with another is refused, with the reason. In your settings file they're `vim.bindings`, as in `{"down": ["n"], "first": ["g", "g"]}`.
 
 ## Get back to the latest
 
