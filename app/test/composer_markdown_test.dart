@@ -109,7 +109,8 @@ void main() {
   ) async {
     final (_, chat) = await spellBox(tester, FakeSpeller({}), width: 900);
     await typed(tester, _sample);
-    expect(editable(tester).text!.toPlainText(), _sample);
+    // The block that ends it gets a line after, for the caret.
+    expect(editable(tester).text!.toPlainText(), '$_sample\n');
     expect(_shown(tester, 36), isFalse, reason: 'a hidden bold marker');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -137,7 +138,7 @@ void main() {
     expect(text.selection, sel);
     await _styled(tester, text, true);
     expect(text.selection, sel);
-    expect(text.text, _sample);
+    expect(text.text, '$_sample\n');
   });
 
   group('markers', () {

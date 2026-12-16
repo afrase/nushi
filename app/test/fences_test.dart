@@ -191,7 +191,8 @@ void main() {
         '```\n$_reply\n```',
       );
       await tester.pump();
-      expect(c.text, '````\n$_reply\n````');
+      // The caret goes on a line after: the fence's end draws nothing.
+      expect(c.text, '````\n$_reply\n````\n');
       await close();
     }, variant: onMac);
   });

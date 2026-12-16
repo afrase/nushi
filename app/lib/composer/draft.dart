@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:nushi/composer/attached_files.dart';
+import 'package:nushi/composer/code_box.dart';
+import 'package:nushi/composer/code_box_guard.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ImageData;
@@ -50,16 +52,20 @@ class Draft extends ChangeNotifier {
   final outputs = ValueNotifier<List<RunOutput>>(const []);
 
   /// Puts [more] in the box after what it holds, a blank line between,
-  /// the caret at its end, and takes the focus there, now or as the box is
+  /// the caret at its end (on a line after a code box that ends it), and
+  /// takes the focus there, now or as the box is
   /// built (a side chat's quote, the Servers menu's Add server); never
   /// sent by itself. The box is [text], so it lands whether the box is
   /// built or not.
   void append(String more) {
     final now = text.text;
     final joined = now.trim().isEmpty ? more : '${now.trimRight()}\n\n$more';
-    text.value = TextEditingValue(
-      text: joined,
-      selection: TextSelection.collapsed(offset: joined.length),
+    text.value = lineAfterBox(
+      TextEditingValue(
+        text: joined,
+        selection: TextSelection.collapsed(offset: joined.length),
+      ),
+      boxesOf,
     );
     if (focusBox case final focus?) {
       focus();
@@ -229,7 +235,9 @@ class Draft extends ChangeNotifier {
     };
   }
 
-  /// Puts back what [toJson] kept; [image] gives back each image kept.
+  /// Puts back what [toJson] kept; [image] gives back each image kept. A
+  /// caret kept at the end of a code box that ends the text goes on a line
+  /// after it, as the box draws its closing fence as nothing.
   void restore(Map<String, Object?> j, {ImageData? Function(String)? image}) {
     if (j['text'] case final String t) {
       final at = switch (j['cursor']) {
@@ -239,9 +247,12 @@ class Draft extends ChangeNotifier {
         ),
         _ => (t.length, t.length),
       };
-      text.value = TextEditingValue(
-        text: t,
-        selection: TextSelection(baseOffset: at.$1, extentOffset: at.$2),
+      text.value = lineAfterBox(
+        TextEditingValue(
+          text: t,
+          selection: TextSelection(baseOffset: at.$1, extentOffset: at.$2),
+        ),
+        boxesOf,
       );
     }
     if (j['mentions'] case final List<Object?> m) {

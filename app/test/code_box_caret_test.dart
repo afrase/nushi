@@ -316,4 +316,19 @@ void main() {
       expect(del('```\nx\n```|\nok', '```\nx\n```q|\nok'), '```\nx\n```\nq|ok');
     });
   });
+
+  group('a line after a box that ends the text', () {
+    String after(String marked) => _m(lineAfterBox(_v(marked), boxesOf));
+
+    test('the caret at its end goes on a line after it', () {
+      expect(after('Look:\n```\nx\n```|'), 'Look:\n```\nx\n```\n|');
+      expect(after('```\nx\n~~~\n```|'), '```\nx\n~~~\n```\n|');
+    });
+
+    test('nowhere else', () {
+      expect(after('```\nx|\n```'), '```\nx|\n```');
+      expect(after('Look: ```|'), 'Look: ```|');
+      expect(after('```\nx|'), '```\nx|');
+    });
+  });
 }

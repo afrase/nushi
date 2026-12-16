@@ -168,11 +168,15 @@ class _ComposerState extends State<Composer> {
     return true;
   }
 
-  /// Puts [text] in the box, the cursor at its end and the focus there.
+  /// Puts [text] in the box, the cursor at its end (on a line after a
+  /// code box that ends it) and the focus there.
   void _setText(String text) {
-    _text.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+    _text.value = lineAfterBox(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+      _text.boxesIn,
     );
     if (mounted) _focus.requestFocus();
   }
@@ -572,6 +576,7 @@ class _ComposerState extends State<Composer> {
                       KeepFences(_text),
                       FenceKeeper(isCommand: _text.isCommand),
                       CloserTypedThrough(on: (t) => _text.boxes.isNotEmpty),
+                      LineAfterBox(_text),
                     ],
                     onTap: menu.tapped,
                     contextMenuBuilder: menu.toolbar,

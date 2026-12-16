@@ -5,9 +5,10 @@ import 'package:nushi/composer/code_box_text.dart';
 
 // The prompt box's code boxes kept whole by its edits (ADR 0169): no
 // delete from a caret takes a character the box draws as nothing (ADR
-// 0160). The keys stop at a box's edges first (`edgeStop`); this catches
-// every other way an edit comes: a word or line delete, an Emacs key, a
-// platform's own.
+// 0160), and a box that ends the text gets a line after it to put the
+// caret on. The keys stop at a box's edges first (`edgeStop`); these
+// catch every other way an edit comes: a word or line delete, an Emacs
+// key, a platform's own, a paste.
 
 /// Whether a delete from a caret must keep [text]'s character at [i]: a
 /// fence's character other than the language word, the opening line's
@@ -142,6 +143,49 @@ class KeepFences extends TextInputFormatter {
     if (text.undoing) return newValue;
     return keepFences(oldValue, newValue, text.boxesIn(oldValue.text)) ??
         newValue;
+  }
+}
+
+/// [v] with a line added after the box that ends its text, the caret on
+/// it, when the caret is at that box's end: the end of a closing fence is
+/// drawn as nothing, so the caret goes past the box rather than back into
+/// its code. A text pasted, put back or appended goes on below the box.
+/// [boxesIn] gives the boxes of a text; asked only when the text ends in
+/// a fence's character.
+TextEditingValue lineAfterBox(
+  TextEditingValue v,
+  List<CodeBox> Function(String text) boxesIn,
+) {
+  final s = v.selection;
+  final text = v.text;
+  if (!s.isValid || !s.isCollapsed || s.baseOffset != text.length) return v;
+  final last = text.trimRight();
+  if (!last.endsWith('`') && !last.endsWith('~')) return v;
+  if (!boxesIn(text).any((b) => b.end == text.length)) return v;
+  return TextEditingValue(
+    text: '$text\n',
+    selection: TextSelection.collapsed(offset: text.length + 1),
+  );
+}
+
+/// [lineAfterBox] for what's typed or pasted, last of the prompt box's
+/// formatters: an edit that adds text, nothing composing, not an undo.
+class LineAfterBox extends TextInputFormatter {
+  new(this.text);
+
+  final CodeBoxText text;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (text.undoing) return newValue;
+    if (newValue.text.length <= oldValue.text.length) return newValue;
+    if (newValue.composing.isValid && !newValue.composing.isCollapsed) {
+      return newValue;
+    }
+    return lineAfterBox(newValue, text.boxesIn);
   }
 }
 

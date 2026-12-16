@@ -171,6 +171,23 @@ void main() {
     await close();
   }, variant: onMac);
 
+  testWidgets('a fenced block pasted at the end leaves the caret on a line '
+      'after it, so what follows is prose', (tester) async {
+    final (_, text, close) = await _app(tester);
+    await _set(tester, text, '|');
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '```\nfoo\n```',
+        selection: TextSelection.collapsed(offset: 11),
+      ),
+    );
+    await tester.pump();
+    expect(_m(text.value), '```\nfoo\n```\n|');
+    await _key(tester, LogicalKeyboardKey.enter, shift: true);
+    expect(_m(text.value), '```\nfoo\n```\n\n|');
+    await close();
+  }, variant: onMac);
+
   testWidgets('a draft put back with its caret on a hidden fence: off it, '
       'and typing keeps the box', (tester) async {
     final draft = Draft()
@@ -181,6 +198,9 @@ void main() {
     expect(_m(draft.text.value), '```\nx\n``|`\nok'); // not drawn yet
     draft.text.drawsBoxes = true;
     expect(_m(draft.text.value), '```\nx\n```\n|ok');
+    // One saved with no caret, a box at its end: a line after it.
+    final ends = Draft()..restore({'text': '```\nx\n```'});
+    expect(_m(ends.text.value), '```\nx\n```\n|');
   });
 
   testWidgets("a click on a closing row: its upper half the code's end, its "
