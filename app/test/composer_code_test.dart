@@ -138,9 +138,12 @@ void main() {
     });
   }
 
-  spellTest('a fenced block is in the code font, its fences muted, its '
-      'language a label (a code box, ADR 0169)', (tester) async {
-    await spellBox(tester, FakeSpeller({}), text: 'a\n```sh\nls -la\n```');
+  spellTest('a fenced block is in the code font, its fences drawn as '
+      'nothing, its language a muted label (a code box, ADR 0169)', (
+    tester,
+  ) async {
+    const text = 'a\n```sh\nls -la\n```';
+    await spellBox(tester, FakeSpeller({}), text: text);
     expect(_inFont(tester, NushiTheme.codeFont), [
       '```',
       'sh',
@@ -148,8 +151,9 @@ void main() {
       'ls -la\n',
       '```',
     ]);
-    expect(_styleOf(tester, '```')!.color, Tokens.dark.textMuted);
-    expect(_styleOf(tester, 'sh')!.color, Tokens.dark.textSecondary);
+    expect(_styleAt(tester, 2)!.fontSize, 0);
+    expect(_styleAt(tester, text.lastIndexOf('```') + 1)!.fontSize, 0);
+    expect(_styleOf(tester, 'sh')!.color, Tokens.dark.textMuted);
     expect(_styleOf(tester, 'sh')!.fontWeight, FontWeight.w600);
     expect(_styleOf(tester, 'ls -la\n')!.backgroundColor, isNull);
   });
@@ -176,8 +180,10 @@ void main() {
 
     final plain = await heightOf('one line');
     expect(await heightOf('`one line`'), plain);
+    // A box's fence rows stay, drawn as nothing, as tall as any row.
+    final four = await heightOf('a\nb\nc\nd');
+    expect(await heightOf('```\nb\n```\n'), four);
     final three = await heightOf('a\nb\nc');
-    expect(await heightOf('```\nb\n```'), three);
     expect(await heightOf('`a`\n`b`\n`c`'), three);
     expect(chat.draft.text.code, hasLength(3));
   });

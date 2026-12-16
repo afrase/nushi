@@ -133,7 +133,10 @@ class _ComposerState extends State<Composer> {
   @override
   void initState() {
     super.initState();
-    _text.drawsBoxes = !kIsWeb; // the phone's box only sends prompts
+    _text
+      ..drawsBoxes =
+          !kIsWeb // the phone's box only sends prompts
+      ..rowAbove = _rowAbove;
     _draft.addListener(_draftChanged);
     _replyCount = _draft.replies.value.length;
     _completions.addListener(_rebuild);
@@ -199,6 +202,7 @@ class _ComposerState extends State<Composer> {
   void dispose() {
     if (_draft.typed == _typed) _draft.typed = null;
     if (_draft.focusBox == _takeFocus) _draft.focusBox = null;
+    if (_text.rowAbove == _rowAbove) _text.rowAbove = null;
     _draft.removeListener(_draftChanged);
     widget.chat.rewinding.removeListener(_rebuild);
     enterStartsLine.removeListener(_rebuild);
@@ -272,6 +276,15 @@ class _ComposerState extends State<Composer> {
 
   EditableTextState? _editable() =>
       _focus.context?.findAncestorStateOfType<EditableTextState>();
+
+  /// Whether [point], global, is above the middle of the field's row of
+  /// the caret at [at]: where a click on a code box's fence row lands.
+  bool? _rowAbove(int at, Offset point) {
+    final e = _editable()?.renderEditable;
+    if (e == null || !e.attached || !e.hasSize) return null;
+    final row = e.getLocalRectForCaret(TextPosition(offset: at));
+    return e.globalToLocal(point).dy < row.center.dy;
+  }
 
   /// Up in an empty box: your last message back in it, with its files and
   /// the saved uploads. A long last turn can start above a long chat's

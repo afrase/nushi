@@ -14,9 +14,8 @@ import 'package:nushi/spelling/spell_check.dart';
 ///   closing one, a line key adds a line with its indent ([lineInBox]).
 ///   The send keys are left to Enter's own, as outside a box: the text
 ///   sent holds the whole block, closing fence and all.
-/// - ↓ on the last row of its code or on its closing fence leaves below,
-///   ↑ on the first row or the opening fence leaves above ([leaveDown],
-///   [leaveUp]).
+/// - ↓ on the last row of its code leaves below, ↑ on the first row or the
+///   label's leaves above ([leaveDown], [leaveUp]).
 /// - Backspace in an empty box takes it away; at a box's edge Backspace and
 ///   Delete only move the caret ([edgeStop]); held, they stop there: the
 ///   rest of a hold that began with such a press does nothing.
@@ -34,7 +33,10 @@ KeyEventResult? codeBoxKey(
     if (e.logicalKey == _held) _held = null;
     return null;
   }
-  if (e is KeyDownEvent) _held = null;
+  if (e is KeyDownEvent) {
+    _held = null;
+    text.pointerGone(); // what moves the caret now is a key
+  }
   // The rest of a hold whose first press stopped at a box's edge or took
   // a box away: its repeats would start from where that press left the
   // caret, past the stop, and go on deleting.
@@ -81,8 +83,6 @@ KeyEventResult? codeBoxKey(
   if (key == LogicalKeyboardKey.arrowDown ||
       key == LogicalKeyboardKey.arrowUp) {
     if (!plain || !s.isCollapsed) return null;
-    final b = boxAt(boxes, at);
-    if (b == null) return null;
     final editable = field()?.renderEditable;
     bool sameRow(int a, int b) {
       if (editable == null || !editable.hasSize) return true;
@@ -91,16 +91,17 @@ KeyEventResult? codeBoxKey(
       return (top - other.top).abs() < 0.5;
     }
 
-    final hasCode = b.close > b.body;
+    final b = boxAt(boxes, at);
+    if (b == null) return null;
     if (key == LogicalKeyboardKey.arrowDown) {
-      final last = hasCode ? v.text.lastIndexOf('\n', b.close - 2) + 1 : -1;
+      final last = v.text.lastIndexOf('\n', b.close - 2) + 1;
       final leaves =
           at >= b.close ||
-          hasCode && at >= last && at < b.close && sameRow(at, b.close - 1);
+          at >= last && at < b.close && sameRow(at, b.close - 1);
       return leaves ? _set(text, leaveDown(v, b, boxes), field) : null;
     }
-    final first = hasCode ? v.text.indexOf('\n', b.body) : -1; // its end
-    final leaves = at < b.body || hasCode && at <= first && sameRow(at, b.body);
+    final first = v.text.indexOf('\n', b.body); // its end
+    final leaves = at < b.body || at <= first && sameRow(at, b.body);
     return leaves ? _set(text, leaveUp(v, b, boxes), field) : null;
   }
   if (key == LogicalKeyboardKey.tab &&

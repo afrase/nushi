@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:nushi/composer/code_box.dart';
+import 'package:nushi/composer/code_box_paint.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/theme/theme.dart';
@@ -8,10 +10,15 @@ import 'package:nushi/theme/theme.dart';
 /// [child], the prompt box's text field on [text] and [focus], with each
 /// code box (ADR 0169) drawn as a panel behind its lines: code's sunk fill
 /// (a step deeper on a light theme), a hairline and the transcript's
-/// code-block corner, from just above its opening fence's row to the
-/// bottom of its closing one, as wide as the field and [bleed] past it on
-/// each side. Painted behind the field, so no
-/// glyph, line height or caret moves; the fence rows are its padding.
+/// code-block corner, as wide as the field and [bleed] past it on each
+/// side. The fences draw nothing (`boxPaints`), and the panel holds only
+/// the code: it runs from the middle of the opening fence's row to the
+/// middle of the closing one's, half a row of padding inside and half a
+/// row of space outside. A language word on the opening row is the
+/// panel's label, on a chip, and the panel takes in that row; so it does
+/// with the caret at a bare opener's end, where a muted `language` shows
+/// what typing there adds. Painted behind the field, so no glyph, line
+/// height or caret moves.
 class CodePanels extends StatelessWidget {
   const new({
     required this.text,
@@ -30,12 +37,16 @@ class CodePanels extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
     // Light, code's fill is only a step off the card: the panel takes a
-    // step more, and a firmer hairline, so the box reads as one.
-    final light = t.brightness == Brightness.light;
-    final fill = light
-        ? Color.alphaBlend(t.text.withValues(alpha: 0.06), t.codeBlock)
-        : t.codeBlock;
-    final edge = light ? t.line.withValues(alpha: t.line.a * 2) : t.line;
+    // step more (`codePanel`), and a firmer hairline, so the box reads as
+    // one.
+    final fill = t.codePanel;
+    final edge = t.brightness == Brightness.light
+        ? t.line.withValues(alpha: t.line.a * 2)
+        : t.line;
+    final theme = NushiTheme.of(context);
+    final hint = theme
+        .code(t.hintOn(fill), size: 14 * labelScale)
+        .copyWith(fontWeight: FontWeight.w600);
     return Stack(
       fit: StackFit.passthrough,
       clipBehavior: Clip.none,
@@ -45,7 +56,14 @@ class CodePanels extends StatelessWidget {
           right: -bleed,
           top: 0,
           bottom: 0,
-          child: _Panels(text, focus, fill: fill, edge: edge),
+          child: _Panels(
+            text,
+            focus,
+            fill: fill,
+            edge: edge,
+            chip: t.codeLabelChip,
+            hint: hint,
+          ),
         ),
         child,
       ],
@@ -54,30 +72,54 @@ class CodePanels extends StatelessWidget {
 }
 
 class _Panels extends LeafRenderObjectWidget {
-  const new(this.text, this.focus, {required this.fill, required this.edge});
+  const new(
+    this.text,
+    this.focus, {
+    required this.fill,
+    required this.edge,
+    required this.chip,
+    required this.hint,
+  });
 
   final ComposerText text;
   final FocusNode focus;
   final Color fill;
   final Color edge;
+  final Color chip;
+  final TextStyle hint;
 
   @override
-  RenderCodePanels createRenderObject(BuildContext context) =>
-      RenderCodePanels(text, focus, fill: fill, edge: edge);
+  RenderCodePanels createRenderObject(BuildContext context) => RenderCodePanels(
+    text,
+    focus,
+    fill: fill,
+    edge: edge,
+    chip: chip,
+    hint: hint,
+  );
 
   @override
   void updateRenderObject(BuildContext context, RenderCodePanels r) => r
     ..text = text
     ..focus = focus
     ..fill = fill
-    ..edge = edge;
+    ..edge = edge
+    ..chip = chip
+    ..hint = hint;
 }
 
 /// [CodePanels]' painter: it finds the field's [RenderEditable] through its
 /// focus node as it paints, and paints again when the text or the caret
 /// changes or the field scrolls.
 class RenderCodePanels extends RenderBox {
-  new(this._text, this.focus, {required this._fill, required this._edge});
+  new(
+    this._text,
+    this.focus, {
+    required this._fill,
+    required this._edge,
+    required this._chip,
+    required this._hint,
+  });
 
   ComposerText _text;
   ComposerText get text => _text;
@@ -107,6 +149,26 @@ class RenderCodePanels extends RenderBox {
     markNeedsPaint();
   }
 
+  Color _chip;
+  Color get chip => _chip;
+  set chip(Color v) {
+    if (v == _chip) return;
+    _chip = v;
+    markNeedsPaint();
+  }
+
+  TextStyle _hint;
+  TextStyle get hint => _hint;
+  set hint(TextStyle v) {
+    if (v == _hint) return;
+    _hint = v;
+    _placeholder?.dispose();
+    _placeholder = null;
+    markNeedsPaint();
+  }
+
+  TextPainter? _placeholder; // the empty label's `language`, laid out once
+
   ViewportOffset? _scroll; // the field's, followed while it's there
 
   /// The panels last painted, in this box's coordinates: for tests.
@@ -118,8 +180,22 @@ class RenderCodePanels extends RenderBox {
   @visibleForTesting
   Rect debugClip = Rect.zero;
 
-  /// How far a panel reaches above its opening row.
+  /// How far the panels may show above the field's text, into its
+  /// padding: a labelled box on the first row keeps its top edge.
   static const _lift = 3.0;
+
+  /// How far a labelled panel's top is below its opening row's top: the
+  /// label's chip sits inside it, and the line above keeps its descenders
+  /// clear.
+  static const _labelInset = 2.0;
+
+  /// How far a label's chip is inside its row, above and below (the code
+  /// font's word sits low in it, on the row's baseline, its descenders
+  /// kept inside), and reaches past its word: a few pixels of the panel's
+  /// fill show between the chip and the hairline above.
+  static const _chipTop = 6.0;
+  static const _chipBottom = 1.0;
+  static const _chipPad = 5.0;
 
   @override
   void attach(PipelineOwner owner) {
@@ -132,6 +208,12 @@ class RenderCodePanels extends RenderBox {
     _text.removeListener(markNeedsPaint);
     _follow(null);
     super.detach();
+  }
+
+  @override
+  void dispose() {
+    _placeholder?.dispose();
+    super.dispose();
   }
 
   void _follow(ViewportOffset? scroll) {
@@ -174,21 +256,53 @@ class RenderCodePanels extends RenderBox {
       size.width,
       at.dy + editable.size.height,
     );
-    // A fence's backticks sit high in their row: the panel starts a little
-    // above the opening row so they're inside it, not on its edge, as far
-    // as there's room above, and never closer than a seam to the box
-    // before. A box scrolled up past the field's top is cut there.
+    final text = _text.text;
+    final sel = _text.selection;
+    bool typingLabel(CodeBox b) =>
+        sel.isValid && sel.isCollapsed && sel.baseOffset == b.body - 1;
+    // The panel's top is the opening row's middle, or, with a label or the
+    // caret where one is typed, near that row's top; never closer than a
+    // seam to the box before. A box scrolled up past the field's top is
+    // cut there.
     final panels = <Rect>[];
+    final chips = <Rect>[];
+    final slots = <Offset>[];
     for (final b in boxes) {
       final rowTop = at.dy + middle(b.start) - row / 2;
-      var top = rowTop - _lift;
+      final language = languageOf(text, b);
+      // The caret where a language is typed is as tall as the row: the
+      // panel takes in all of it.
+      var top = language != null
+          ? rowTop + _labelInset
+          : typingLabel(b)
+          ? rowTop - 1
+          : rowTop + row / 2;
       if (rowTop >= at.dy - 0.5) top = math.max(top, clip.top);
       if (panels.lastOrNull case final last? when top < last.bottom + 2) {
         top = last.bottom + 2;
       }
-      panels.add(
-        Rect.fromLTRB(0, top, size.width, at.dy + middle(b.end) + row / 2 - 1),
-      );
+      panels.add(Rect.fromLTRB(0, top, size.width, at.dy + middle(b.end)));
+      if (language case (final from, final to)) {
+        final word = editable.getBoxesForSelection(
+          TextSelection(baseOffset: from, extentOffset: to),
+        );
+        if (word.isEmpty) continue;
+        final left = word.map((w) => w.left).reduce(math.min);
+        final right = word.map((w) => w.right).reduce(math.max);
+        chips.add(
+          Rect.fromLTRB(
+            at.dx + left - _chipPad,
+            rowTop + _chipTop,
+            at.dx + right + _chipPad,
+            rowTop + row - _chipBottom,
+          ),
+        );
+      } else if (typingLabel(b)) {
+        final caret = editable.getLocalRectForCaret(
+          TextPosition(offset: b.body - 1),
+        );
+        slots.add(at + Offset(caret.right + 3, caret.center.dy));
+      }
     }
     debugPanels = panels;
     debugClip = clip;
@@ -208,6 +322,25 @@ class RenderCodePanels extends RenderBox {
       canvas
         ..drawRRect(r, fill)
         ..drawRRect(r.deflate(0.5), line);
+    }
+    final chip = Paint()..color = _chip;
+    for (final c in chips) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          c.shift(offset),
+          const Radius.circular(NushiTheme.tag),
+        ),
+        chip,
+      );
+    }
+    if (slots.isNotEmpty) {
+      final tp = _placeholder ??= TextPainter(
+        text: TextSpan(text: 'language', style: _hint),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      for (final s in slots) {
+        tp.paint(canvas, offset + s - Offset(0, tp.height / 2));
+      }
     }
     canvas.restore();
   }

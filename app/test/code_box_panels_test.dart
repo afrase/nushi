@@ -45,6 +45,8 @@ Rect _caret(WidgetTester tester, int offset) {
   );
 }
 
+double _row(WidgetTester tester) => _editable(tester).preferredLineHeight;
+
 Future<void> _show(WidgetTester tester, ComposerText text, String s) async {
   text.value = TextEditingValue(
     text: s,
@@ -56,7 +58,8 @@ Future<void> _show(WidgetTester tester, ComposerText text, String s) async {
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('a panel for each box, over its fence rows', (tester) async {
+  testWidgets('a labelled panel takes in its label row and ends at the '
+      "closing row's middle", (tester) async {
     final (text, close) = await _app(tester);
     const s = 'Water:\n```sh\nwater --beds 3\n```\nthen weed.';
     await _show(tester, text, s);
@@ -66,34 +69,66 @@ void main() {
     final closer = _caret(tester, s.lastIndexOf('```'));
     final before = _caret(tester, 0);
     final after = _caret(tester, s.indexOf('then'));
-    expect(rects.single.top, lessThan(opener.center.dy));
-    expect(rects.single.top, greaterThan(before.center.dy));
-    expect(rects.single.bottom, greaterThan(closer.center.dy));
-    expect(rects.single.bottom, lessThan(after.center.dy));
+    expect(
+      rects.single.top,
+      closeTo(opener.center.dy - _row(tester) / 2 + 2, 1),
+    );
+    expect(rects.single.top, greaterThan(before.bottom));
+    expect(rects.single.bottom, closeTo(closer.center.dy, 0.01));
+    expect(rects.single.bottom, lessThan(after.top));
     // Wider than the text: into the card's padding.
     expect(rects.single.left, 0);
     expect(rects.single.width, greaterThan(_editable(tester).size.width));
     await close();
   }, variant: onMac);
 
-  testWidgets('a box that starts the text keeps its top edge', (tester) async {
+  testWidgets("a bare box's panel holds only its code: from the opening "
+      "row's middle, or its top while a language is typed there", (
+    tester,
+  ) async {
     final (text, close) = await _app(tester);
-    const s = '```\nseeds\n```';
+    const s = 'Sow:\n```\nseeds\n```\nwater';
     await _show(tester, text, s);
-    final p = _panels(tester);
-    final panel = p.debugPanels.single;
-    final opener = _caret(tester, 0);
-    expect(panel.top, greaterThanOrEqualTo(p.debugClip.top));
-    expect(panel.top, lessThan(opener.top));
+    final opener = _caret(tester, 5);
+    expect(
+      _panels(tester).debugPanels.single.top,
+      closeTo(opener.center.dy, 0.01),
+    );
+    text.value = const TextEditingValue(
+      text: s,
+      selection: TextSelection.collapsed(offset: 8), // the opener's end
+    );
+    await tester.pump();
+    expect(
+      _panels(tester).debugPanels.single.top,
+      closeTo(opener.center.dy - _row(tester) / 2 - 1, 1),
+    );
     await close();
   }, variant: onMac);
 
-  testWidgets('two boxes in a row leave a seam between them', (tester) async {
+  testWidgets('a box that starts the text keeps its top edge', (tester) async {
     final (text, close) = await _app(tester);
+    for (final s in ['```\nseeds\n```', '```py\nseeds\n```']) {
+      await _show(tester, text, s);
+      final p = _panels(tester);
+      final panel = p.debugPanels.single;
+      expect(panel.top, greaterThanOrEqualTo(p.debugClip.top), reason: s);
+      expect(panel.top, lessThan(_caret(tester, 0).bottom), reason: s);
+    }
+    await close();
+  }, variant: onMac);
+
+  testWidgets('two boxes in a row: a row apart, half a row and a seam with a '
+      'label', (tester) async {
+    final (text, close) = await _app(tester);
+    final row = _row(tester);
     await _show(tester, text, '```\nrake\n```\n```\nhoe\n```');
-    final rects = _panels(tester).debugPanels;
+    var rects = _panels(tester).debugPanels;
     expect(rects, hasLength(2));
-    expect(rects[1].top - rects[0].bottom, greaterThanOrEqualTo(2));
+    expect(rects[1].top - rects[0].bottom, closeTo(row, 0.01));
+    await _show(tester, text, '```\nrake\n```\n```py\nhoe\n```');
+    rects = _panels(tester).debugPanels;
+    expect(rects[1].top - rects[0].bottom, closeTo(row / 2 + 2, 1));
     await close();
   }, variant: onMac);
 

@@ -15,21 +15,26 @@ import 'package:nushi/composer/composer_marks.dart';
 typedef CodeBox = ({int start, int body, int close, int end, String fence});
 
 /// The code boxes among [marks], [text]'s Markdown ([markRuns]): its
-/// closed fenced blocks whose opening fence is at a line's start. One in a
-/// quote, a list item or indented keeps the plain look of ADR 0160.
+/// closed fenced blocks whose opening fence is at a line's start and that
+/// hold a line, empty or not. One in a quote, a list item or indented, or
+/// one with no line between its fences (left by a cut), keeps the plain
+/// look of ADR 0160: a box draws its fences as nothing, and one with no
+/// line would leave nowhere drawn for the caret but the label.
 List<CodeBox> codeBoxes(String text, List<MarkSpan> marks) => [
   for (final m in marks)
     if (m.kind == MarkKind.fence &&
         (m.start == 0 || text.codeUnitAt(m.start - 1) == _nl))
       if (openingFence(text.substring(m.start, m.start + m.open - 1))
           case final fence?)
-        (
-          start: m.start,
-          body: m.start + m.open,
-          close: text.lastIndexOf('\n', m.end - m.close - 1) + 1,
-          end: m.end,
-          fence: fence,
-        ),
+        if (text.lastIndexOf('\n', m.end - m.close - 1) + 1 case final close
+            when close > m.start + m.open)
+          (
+            start: m.start,
+            body: m.start + m.open,
+            close: close,
+            end: m.end,
+            fence: fence,
+          ),
 ];
 
 /// The code boxes of [text], read from scratch.
@@ -143,9 +148,9 @@ TextEditingValue leaveUp(TextEditingValue v, CodeBox b, List<CodeBox> all) {
   );
 }
 
-/// Whether [b] holds nothing: no line of code, or one empty line.
+/// Whether [b] holds nothing: one empty line.
 bool isEmptyBox(String text, CodeBox b) =>
-    b.close == b.body || b.close == b.body + 1 && text[b.body] == '\n';
+    b.close == b.body + 1 && text[b.body] == '\n';
 
 /// Whether Backspace at [at] takes [b] away whole: [b] is empty and the
 /// caret is where its code would be.
@@ -159,27 +164,32 @@ TextEditingValue removeBox(TextEditingValue v, CodeBox b) => TextEditingValue(
 );
 
 /// Where Backspace ([back]) or Delete at [at] only moves the caret, so it
-/// never joins a box's code to its fences, nor a fence to the text around
-/// the box, which would end the block; null where it deletes as usual.
-/// Inside: from the first line of code to the end of the opening line, from
-/// the closing line to the end of the last line of code. Outside, only when
-/// the line beyond isn't empty (an empty one is deleted as usual).
+/// never takes a fence's character, which is drawn as nothing (ADR 0160),
+/// nor joins a box's code to its fences or a fence to the text around the
+/// box, which would end the block; null where it deletes as usual. At the
+/// label's start, or the empty label's place on a bare opener, Backspace
+/// stays. Outside, only when the line beyond isn't empty (an empty one is
+/// deleted as usual).
 int? edgeStop(String text, CodeBox b, int at, {required bool back}) {
-  final hasCode = b.close > b.body;
   bool filled(int from) => from < text.length && text[from] != '\n';
+  final (from, to) = labelOf(text, b);
   if (back) {
-    if (hasCode && at == b.body) return b.body - 1;
-    if (hasCode && at == b.close) return b.close - 1;
-    if (at == b.end + 1 && filled(at)) return b.end;
-    if (at == b.start && at >= 2 && text[at - 2] != '\n') return at - 1;
+    if (at == b.body) return to;
+    if (at == from) return at;
+    if (at == b.end + 1 && filled(at)) return b.close - 1;
     return null;
   }
-  if (at == b.body - 1) return b.body;
-  if (hasCode && at == b.close - 1) return b.close;
-  if (at == b.end && filled(at + 1)) return b.end + 1;
-  if (at == b.start - 1 && at > 0 && text[at - 1] != '\n') return b.start;
+  if (at == to) return b.body;
+  if (at == b.close - 1) return b.end < text.length ? b.end + 1 : at;
+  if (at == b.start - 1 && at > 0 && text[at - 1] != '\n') return from;
   return null;
 }
+
+/// Where a box's opening row draws something the caret may rest on: its
+/// language word, or, on a bare opener, the empty place at the line's end
+/// where one is typed (the same spot twice).
+(int, int) labelOf(String text, CodeBox b) =>
+    languageOf(text, b) ?? (b.body - 1, b.body - 1);
 
 /// Whether [s] lies in [b]'s lines of code, for Tab: from the start of the
 /// first to the end of the last, not on a fence.
@@ -248,11 +258,11 @@ TextEditingValue _eachLine(TextEditingValue v, int Function(String) cut) {
 }
 
 /// The box's own closing fence typed by hand on its last line of code
-/// (ADR 0169): the line typed goes, and the caret is put after the closing
-/// fence that's there, as an editor steps over a closing bracket. So the
-/// old habit, a fence, ⇧⏎, the code, ⇧⏎ and the fence again, ends with one
-/// block, not a stray fence. [old] to [now] must be one character typed at
-/// a caret; null where nothing changes.
+/// (ADR 0169): the line typed goes, and the caret is put on the line after
+/// the closing fence that's there, as an editor steps over a closing
+/// bracket. So the old habit, a fence, ⇧⏎, the code, ⇧⏎ and the fence
+/// again, ends with one block, not a stray fence. [old] to [now] must be
+/// one character typed at a caret; null where nothing changes.
 TextEditingValue? closerTypedThrough(
   TextEditingValue old,
   TextEditingValue now,
@@ -274,10 +284,14 @@ TextEditingValue? closerTypedThrough(
     if (!closesFence(line, b.fence) || closesFence(before, b.fence)) {
       return null;
     }
-    final text = now.text.replaceRange(from, b.close + 1, '');
+    // Past the box: its closing fence is drawn as nothing, so the caret
+    // goes to the line after it, one added when the box ends the text.
+    final end = from + b.end - b.close;
+    var text = now.text.replaceRange(from, b.close + 1, '');
+    if (end == text.length) text = '$text\n';
     return TextEditingValue(
       text: text,
-      selection: TextSelection.collapsed(offset: from + b.end - b.close),
+      selection: TextSelection.collapsed(offset: end + 1),
     );
   }
   return null;

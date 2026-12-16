@@ -266,8 +266,8 @@ void main() {
     await hold(back, '```py\n|x = 1\n```', '```py|\nx = 1\n```');
     // Let go, a new press is the field's again.
     expect(key(down(back)), isNull);
-    await hold(back, '```\nx = 1\n```\n|ok', '```\nx = 1\n```|\nok');
-    await hold(del, 'ok|\n```\nx = 1\n```', 'ok\n|```\nx = 1\n```');
+    await hold(back, '```\nx = 1\n```\n|ok', '```\nx = 1|\n```\nok');
+    await hold(del, 'ok|\n```\nx = 1\n```', 'ok\n```|\nx = 1\n```');
     await hold(back, 'Recipe:\n```\n|\n```', 'Recipe:\n|');
     // A hold that began elsewhere stops when its repeats reach an edge.
     text.value = _v('```\nx = 1\n```\n|ok');
@@ -284,26 +284,30 @@ void main() {
     await close();
   }, variant: onMac);
 
-  testWidgets("⌫ and ⌦ at a box's edges move the caret, never join lines", (
-    tester,
-  ) async {
+  testWidgets("⌫ and ⌦ at a box's edges move the caret, never join lines "
+      'nor take a hidden character', (tester) async {
     final (_, _, text, close) = await _app(tester);
-    text.value = _v('```\n|x = 1\n```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.backspace);
-    expect(_m(text.value), '```|\nx = 1\n```');
-    text.value = _v('```\nx = 1\n|```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.backspace);
-    expect(_m(text.value), '```\nx = 1|\n```');
-    text.value = _v('```|\nx = 1\n```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.delete);
-    expect(_m(text.value), '```\n|x = 1\n```');
-    text.value = _v('```\nx = 1|\n```');
-    await tester.pump();
-    await _key(tester, LogicalKeyboardKey.delete);
-    expect(_m(text.value), '```\nx = 1\n|```');
+    Future<void> check(
+      String from,
+      LogicalKeyboardKey key,
+      String to, {
+      bool alt = false,
+      bool cmd = false,
+    }) async {
+      text.value = _v(from);
+      await tester.pump();
+      await press(tester, key, alt: alt, cmd: cmd, settle: false);
+      expect(_m(text.value), to, reason: '$from $key alt $alt cmd $cmd');
+    }
+
+    const back = LogicalKeyboardKey.backspace;
+    const del = LogicalKeyboardKey.delete;
+    await check('```py\n|x = 1\n```', back, '```py|\nx = 1\n```');
+    await check('```|py\nx = 1\n```', back, '```|py\nx = 1\n```');
+    await check('```py|\nx = 1\n```', del, '```py\n|x = 1\n```');
+    await check('```\nx = 1|\n```\nok', del, '```\nx = 1\n```\n|ok');
+    await check('```\nx = 1\n```\n|ok', back, '```\nx = 1|\n```\nok');
+    await check('ok|\n```\nx = 1\n```', del, 'ok\n```|\nx = 1\n```');
     await close();
   }, variant: onMac);
 
@@ -380,10 +384,11 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(_m(text.value), '```\nx = 1\n```|');
+      // On the line after: the closing fence's end is drawn as nothing.
+      expect(_m(text.value), '```\nx = 1\n```\n|');
       await _key(tester, LogicalKeyboardKey.enter);
       if (lines) {
-        expect(_m(text.value), '```\nx = 1\n```\n|');
+        expect(_m(text.value), '```\nx = 1\n```\n\n|');
         expect(_sent(fake), isEmpty);
         await _key(tester, LogicalKeyboardKey.enter, cmd: true);
         expect(_sent(fake), ['```\nx = 1\n```']);

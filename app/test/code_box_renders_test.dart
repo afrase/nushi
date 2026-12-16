@@ -9,29 +9,38 @@ import 'composer_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
-// The prompt box's code boxes (ADR 0169): a new empty box, one with a
-// language and several lines, one followed by prose, and two in a row;
-// wide and narrow, dark and light. Each as the window and as the box
-// cut out of it. Renders, looked at, never compared (NUSHI_RENDERS).
+// The prompt box's code boxes (ADR 0169), their fences drawn as nothing:
+// a new empty box, one with a language and several lines, one with no
+// language, one between two paragraphs, two in a row, the caret where a
+// language is typed, and a fence still open (its backticks shown); wide
+// and narrow, dark and light. Each as the window and as the box cut out
+// of it. Renders, looked at, never compared (NUSHI_RENDERS). `|` marks
+// the caret.
 
 const _scenes = [
   ('empty', '```|'),
   (
     'language',
-    'Try this for the beds:\n```python\ndef water(beds):\n'
-        '    for bed in beds:\n        bed.soak(minutes=10)\n'
-        '    return len(beds)|\n```',
+    'Try this for the beds:\n```ruby\ndef water(beds)\n'
+        '  beds.each do |bed|\n    bed.soak(minutes: 10)\n'
+        '  end\n  beds.size|\nend\n```',
   ),
+  ('nolang', '```\ncompost.turn(days: 3)\nseeds.sow(rows: 4)|\n```'),
   (
     'prose',
-    '```sh\nrake --beds 3 --depth 2cm\n```\n'
+    'Before sowing, rake the beds level:\n```sh\n'
+        'rake --beds 3 --depth 2cm\n```\n'
         'Then leave it a day before sowing the carrots.|',
   ),
-  ('two', '```\ncompost.turn()\n```\n```\nseeds.sow(rows=4)|\n```'),
+  ('two', '```\ncompost.turn()\n```\n```py\nseeds.sow(rows=4)|\n```'),
+  ('slot', '```|\nharvest(rows: 4)\n```'),
+  ('unclosed', 'Here is the loaf timer:\n```ruby\nputs "bake 40 min"|'),
 ];
 
 void main() {
   setUpAll(loadFonts);
+  setUp(() => EditableText.debugDeterministicCursor = true);
+  tearDown(() => EditableText.debugDeterministicCursor = false);
 
   for (final (size, sizeName) in [
     (const Size(1700, 1000), 'wide'),
@@ -55,9 +64,9 @@ void main() {
         await tester.pump();
         final text = tester.widget<TextField>(field).controller!;
         for (final (scene, marked) in _scenes) {
-          final caret = marked.indexOf('|');
+          final caret = marked.lastIndexOf('|');
           text.value = TextEditingValue(
-            text: marked.replaceFirst('|', ''),
+            text: marked.replaceRange(caret, caret + 1, ''),
             selection: TextSelection.collapsed(offset: caret),
           );
           await tester.pump();

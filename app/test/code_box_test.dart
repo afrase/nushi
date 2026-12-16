@@ -112,13 +112,17 @@ void main() {
       expect(boxesOf('- ```\n  x\n  ```'), isEmpty);
     });
 
-    test('an empty one has no language and no line', () {
-      final b = _only('```\n```');
-      expect(b.body, b.close);
-      expect(languageOf('```\n```', b), isNull);
-      expect(isEmptyBox('```\n```', b), isTrue);
-      expect(isEmptyBox('```\n\n```', _only('```\n\n```')), isTrue);
+    test('an empty one has one empty line and no language', () {
+      final b = _only('```\n\n```');
+      expect(b.close, b.body + 1);
+      expect(languageOf('```\n\n```', b), isNull);
+      expect(isEmptyBox('```\n\n```', b), isTrue);
       expect(isEmptyBox('```\nx\n```', _only('```\nx\n```')), isFalse);
+    });
+
+    test('none with no line between its fences: its backticks show', () {
+      expect(boxesOf('```\n```'), isEmpty);
+      expect(boxesOf('```py\n```\nafter'), isEmpty);
     });
   });
 
@@ -217,23 +221,30 @@ void main() {
       expect(back('```\n|x = 1\n```'), 3);
     });
 
-    test("Backspace at the closer stops at the code's end", () {
-      expect(back('```\nx = 1\n|```'), 9);
+    test("Backspace at the first line of code stops at the label's end", () {
+      expect(back('```py\n|x = 1\n```'), 5);
+      expect(back('```py  \n|x = 1\n```'), 5); // not on a hidden blank
     });
 
-    test('Backspace never joins the line after, or the box, to a fence', () {
-      expect(back('```\nx\n```\n|bake'), 9);
-      expect(back('bake\n|```\nx\n```'), 4);
-      expect(back('bake\n\n|```\nx\n```'), isNull); // an empty line goes
-      expect(back('```\nx\n```\n|'), isNull);
+    test("Backspace at the label's start, or its empty place, stays", () {
+      expect(back('```|\nx = 1\n```'), 3);
+      expect(back('```|py\nx = 1\n```'), 3);
+      expect(back('```p|y\nx = 1\n```'), isNull); // in the word, as usual
     });
 
-    test("Delete at the opener's end and the code's end stops", () {
+    test('Backspace never joins the line after to the box', () {
+      expect(back('```\nx\n```\n|bake'), 5);
+      expect(back('```\nx\n```\n|'), isNull); // an empty line goes
+    });
+
+    test("Delete at the label's end and the code's end stops", () {
       expect(del('```|\nx = 1\n```'), 4);
-      expect(del('```\nx = 1|\n```'), 10);
-      expect(del('```\nx\n```|\nbake'), 10);
-      expect(del('bake|\n```\nx\n```'), 5);
-      expect(del('```\nx\n```|\n\nbake'), isNull);
+      expect(del('```py|\nx = 1\n```'), 6);
+      expect(del('```\nx = 1|\n```\nbake'), 14);
+      expect(del('```\nx = 1|\n```'), 9); // nothing after: stays
+      expect(del('bake|\n```py\nx\n```'), 8); // into the label
+      expect(del('bake|\n```\nx\n```'), 8);
+      expect(del('bake\n|\n```\nx\n```'), isNull); // an empty line goes
     });
 
     test('in the code, nothing stops', () {
@@ -281,8 +292,9 @@ void main() {
     }
 
     test('steps over the closer that is there', () {
-      expect(_m(typed('```\nx = 1\n``|\n```', '`')!), '```\nx = 1\n```|');
-      expect(_m(typed('~~~\nx\n~~|\n~~~\nafter', '~')!), '~~~\nx\n~~~|\nafter');
+      // To the line after: the fence's end is drawn as nothing.
+      expect(_m(typed('```\nx = 1\n``|\n```', '`')!), '```\nx = 1\n```\n|');
+      expect(_m(typed('~~~\nx\n~~|\n~~~\nafter', '~')!), '~~~\nx\n~~~\n|after');
     });
 
     test('not a fence that opens an inner block, nor a shorter one', () {

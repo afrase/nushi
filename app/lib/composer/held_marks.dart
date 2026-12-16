@@ -14,6 +14,10 @@ import 'package:nushi/spelling/spell_check.dart';
 /// a double click, or a drag, would then land on other characters than
 /// the ones it was over. Nothing for a controller that isn't a
 /// [ComposerText].
+///
+/// It also tells the text where the pointer pressed and is, until the
+/// clicks are done or a key goes down: a click or drag on a code box's
+/// hidden fence rows lands by the half of the row it's on (ADR 0169).
 class HeldMarks extends StatefulWidget {
   const new(this.text, {required this.child, super.key});
 
@@ -33,12 +37,16 @@ class _HeldMarksState extends State<HeldMarks> {
     _ => null,
   };
 
-  void _pressed(PointerDownEvent _) {
+  void _pressed(PointerDownEvent e) {
     _down++;
     _settle?.cancel();
     _settle = null;
-    _text?.holdMarks = true;
+    _text
+      ?..holdMarks = true
+      ..pointer(e.position, pressed: true);
   }
+
+  void _moved(PointerMoveEvent e) => _text?.pointer(e.position);
 
   void _lifted(PointerEvent _) {
     if (_down > 0) _down--;
@@ -46,7 +54,9 @@ class _HeldMarksState extends State<HeldMarks> {
     _settle?.cancel();
     _settle = Timer(kDoubleTapTimeout, () {
       _settle = null;
-      _text?.holdMarks = false;
+      _text
+        ?..holdMarks = false
+        ..pointerGone();
     });
   }
 
@@ -54,19 +64,26 @@ class _HeldMarksState extends State<HeldMarks> {
   void didUpdateWidget(HeldMarks old) {
     super.didUpdateWidget(old);
     if (old.text == widget.text) return;
-    if (old.text case final ComposerText text) text.holdMarks = false;
+    if (old.text case final ComposerText text) {
+      text
+        ..holdMarks = false
+        ..pointerGone();
+    }
   }
 
   @override
   void dispose() {
     _settle?.cancel();
-    _text?.releaseMarks();
+    _text
+      ?..releaseMarks()
+      ..pointerGone();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Listener(
     onPointerDown: _pressed,
+    onPointerMove: _moved,
     onPointerUp: _lifted,
     onPointerCancel: _lifted,
     child: widget.child,

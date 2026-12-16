@@ -363,6 +363,20 @@ class Tokens {
   /// transcript. Sunk, about the window's tone: a step off the pane and off
   /// a card, since it sits on both (`tokens_test`).
   final Color codeBlock;
+
+  /// A code box's panel in the prompt box (ADR 0169): [codeBlock], a step
+  /// deeper on a light theme, where code's fill is only a step off the
+  /// card, so the box reads as one.
+  Color get codePanel => brightness == Brightness.light
+      ? Color.alphaBlend(text.withValues(alpha: 0.06), codeBlock)
+      : codeBlock;
+
+  /// The chip under a code box's language label: a step lighter than
+  /// [codePanel] ([codeBlock] itself on a light theme), [textMuted] on it
+  /// AA (`contrastWarnings`).
+  Color get codeLabelChip => brightness == Brightness.light
+      ? codeBlock
+      : Color.alphaBlend(text.withValues(alpha: 0.13), codeBlock);
   final Color toolAccent;
   final Color subagentTint;
   final Color subagentAccent;

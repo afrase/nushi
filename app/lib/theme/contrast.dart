@@ -179,6 +179,14 @@ List<String> contrastWarnings(Tokens t) {
       ('codeBlock', t.codeBlock),
     ])
       ('textMuted', t.textMuted, 'a quote on $f', on(t.quote, b), 4.5),
+    // A code box's language label on its chip (`Tokens.codeLabelChip`).
+    (
+      'textMuted',
+      t.textMuted,
+      "a code box's label chip on codeBlock",
+      t.codeLabelChip,
+      4.5,
+    ),
     (
       'userBandMuted',
       t.userBandMuted,

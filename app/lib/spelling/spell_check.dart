@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/code_box.dart';
+import 'package:nushi/composer/code_box_paint.dart';
+import 'package:nushi/composer/code_box_text.dart';
 import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/composer_code.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -37,7 +39,7 @@ String _checked(String text) {
 /// its Markdown too ([markPaints]): code in the code font, bold, italic,
 /// strike, links and line prefixes, their markers hidden or muted (ADR
 /// 0160). With neither it builds what any controller does.
-class ComposerText extends TextEditingController {
+class ComposerText extends TextEditingController with CodeBoxText {
   /// The spell check of the box showing this, if one does.
   SpellCheck? spell;
 
@@ -72,16 +74,14 @@ class ComposerText extends TextEditingController {
   List<CodeBox> _boxes = const [];
   String? _markdownText;
 
-  /// Whether the box draws a closed fenced block at a line's start as a
-  /// code box, with its keys (ADR 0169): the desktop prompt box's, set by
-  /// the box as it builds.
-  bool drawsBoxes = false;
-
   /// The code boxes in the text ([codeBoxes]), as [markdown] finds them;
   /// none where the box doesn't draw them, or in command mode.
-  List<CodeBox> get boxes {
-    if (!drawsBoxes || !drawsMarkdown || commandMode) return const [];
-    _read();
+  List<CodeBox> get boxes => boxesIn(text);
+
+  @override
+  List<CodeBox> boxesIn(String text) {
+    if (!drawsBoxes || !drawsMarkdown || isCommand(text)) return const [];
+    _read(text);
     return _boxes;
   }
 
@@ -127,7 +127,8 @@ class ComposerText extends TextEditingController {
   /// Stops [holdMarks] without drawing again: for a box going away.
   void releaseMarks() => _held = _stale = false;
 
-  void _read() {
+  void _read([String? of]) {
+    final text = of ?? this.text;
     if (_markdownText == text) return;
     _markdownText = text;
     _markdown = markRuns(text);
@@ -183,7 +184,7 @@ class ComposerText extends TextEditingController {
               m.start >= composing.end)
             (m.start, m.end, flagged),
       ],
-      _labels(base, theme),
+      boxPaints(text, boxes, base, theme),
       if (composing != null)
         [
           (
@@ -194,23 +195,6 @@ class ComposerText extends TextEditingController {
         ],
     ]);
   }
-
-  /// A code box's language word, as the panel's label: the code font a
-  /// size down, heavier and in the secondary ink, so it reads apart from
-  /// the muted fence around it.
-  List<SpanPaint> _labels(TextStyle base, NushiTheme theme) => [
-    for (final b in boxes)
-      if (languageOf(text, b) case (final from, final to))
-        (
-          from,
-          to,
-          TextStyle(
-            fontSize: (base.fontSize ?? 14) * 0.85,
-            fontWeight: FontWeight.w600,
-            color: theme.t.textSecondary,
-          ),
-        ),
-  ];
 }
 
 /// Spell check of one box: which of [text]'s words are flagged, kept
