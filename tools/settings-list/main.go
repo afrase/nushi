@@ -76,6 +76,9 @@ const settingsList = <SettingInfo>[
 		}
 		field(&b, "description", str(s.Description))
 		field(&b, "row", str(s.Row))
+		if s.NoRow {
+			field(&b, "noRow", "true")
+		}
 		field(&b, "program", str(s.Program))
 		b.WriteString("  ),\n")
 	}

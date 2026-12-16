@@ -5,8 +5,8 @@ import 'package:nushi/gen/settings_list.dart';
 /// One setting of the settings file, as the one list of them has it
 /// (`internal/usersettings/list.json`, ADR 0166; written as Dart into
 /// `lib/gen/settings_list.dart` by `make gen`): its id, type, default,
-/// what it may be, what it does in a line, where its row is and which
-/// program applies it. Default settings is made from it, a row's Changed
+/// what it may be, what it does in a line, where its control is and
+/// which program applies it. Default settings is made from it, a row's Changed
 /// mark compares against its default, and the JSON view's completion of
 /// names and values is to read it too.
 final class SettingInfo {
@@ -24,13 +24,15 @@ final class SettingInfo {
     this.oneLine = false,
     this.nullable = false,
     this.keys = const [],
+    this.noRow = false,
   });
 
   /// Its key in the file: dotted, lower camel case.
   final String id;
 
-  /// `boolean`, `integer`, `number`, `string`, `enum`, `stringList` or
-  /// `stringMap`.
+  /// `boolean`, `integer`, `number`, `string`, `enum`, `stringList`,
+  /// `stringMap` or `stringListMap` (an object of string lists, by any
+  /// key).
   final String type;
 
   /// Its default as compact JSON.
@@ -39,14 +41,19 @@ final class SettingInfo {
   /// What it does, in a line.
   final String description;
 
-  /// Where its row is: the page, the group and the row's label, joined by
-  /// ›.
+  /// Where its control is, joined by ›: its row's page, group and label,
+  /// or, [noRow], the part of the window, the menu and the option.
   final String row;
+
+  /// Whether Settings has no row for it: its control is a menu's or a
+  /// pane's option ([row] names it), so nothing shows its Changed mark.
+  final bool noRow;
 
   /// `app` or `daemon`: the program that applies it.
   final String program;
 
-  /// An enum's values, or the numbers a number may be, as text.
+  /// An enum's values, the numbers a number may be, as text, or the
+  /// items a string list may hold.
   final List<String> values;
   final num? minimum;
   final num? maximum;
@@ -57,9 +64,20 @@ final class SettingInfo {
   /// A string map's keys.
   final List<String> keys;
 
-  /// [values] as JSON text: an enum's quoted, a number's as they are.
-  List<String> get valuesJson =>
-      type == 'enum' ? [for (final v in values) jsonEncode(v)] : values;
+  /// The values it may be, as JSON text: an enum's quoted, a number's as
+  /// they are; none for a list, whose [values] are its items'.
+  List<String> get valuesJson => switch (type) {
+    'enum' => [for (final v in values) jsonEncode(v)],
+    'stringList' || 'stringListMap' => const [],
+    _ => values,
+  };
+
+  /// The items a list of it may hold, as JSON text; none for a list that
+  /// takes any, or a setting that is no list.
+  List<String> get itemsJson => switch (type) {
+    'stringList' || 'stringListMap' => [for (final v in values) jsonEncode(v)],
+    _ => const [],
+  };
 
   /// Its default as a JSON value.
   Object? get defaultValue => jsonDecode(defaultJson);
@@ -125,8 +143,11 @@ String defaultSettingsText() {
     out
       ..write('\n')
       ..write('  // ${s.description}\n');
-    if (s.values.isNotEmpty) {
+    if (s.valuesJson.isNotEmpty) {
       out.write('  // One of: ${s.valuesJson.join(', ')}.\n');
+    }
+    if (s.itemsJson.isNotEmpty) {
+      out.write('  // Each item one of: ${s.itemsJson.join(', ')}.\n');
     }
     if (s.minimum != null || s.maximum != null) {
       out.write('  // From ${_num(s.minimum)} to ${_num(s.maximum)}.\n');

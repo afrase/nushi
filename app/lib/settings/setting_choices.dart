@@ -164,7 +164,7 @@ SettingEdit settingEdit(SettingChoice c, JsonSpot spot, {String indent = ''}) {
   final name = jsonEncode(s.id);
   if (spot.hasValue) return plain(name);
   final head = '$name: ';
-  if (s.values.isNotEmpty) {
+  if (s.valuesJson.isNotEmpty) {
     // Its values and its default: more than one to offer.
     final text = '$head$comma';
     return (

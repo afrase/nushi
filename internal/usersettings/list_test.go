@@ -28,6 +28,14 @@ func TestListEntriesAreWhole(t *testing.T) {
 			t.Errorf("%s: a description in a sentence, and its row", s.ID)
 		}
 		for _, v := range s.Values {
+			// A list's values are its items'.
+			if s.Type == StringList || s.Type == StringListMap {
+				q, _ := json.Marshal(v)
+				v = "[" + string(q) + "]"
+				if s.Type == StringListMap {
+					v = `{"a": ` + v + "}"
+				}
+			}
 			if s.Type != Enum && s.Check(json.RawMessage(v)) != "" {
 				t.Errorf("%s: its value %s isn't one it takes", s.ID, v)
 			}
@@ -106,6 +114,36 @@ func TestCheck(t *testing.T) {
 		}
 		if why := s.Check(json.RawMessage(c.value)); why != c.why {
 			t.Errorf("%s = %s: %q, want %q", c.id, c.value, why, c.why)
+		}
+	}
+}
+
+// A list may name the items it takes, and an object may hold a list by
+// each of its keys, whatever they are.
+func TestCheckLists(t *testing.T) {
+	parts := Setting{ID: "list.parts", Type: StringList, Values: []string{"status", "time"}}
+	byHost := Setting{ID: "list.byHost", Type: StringListMap, MaxLength: 5, OneLine: true}
+	for _, c := range []struct {
+		s          Setting
+		value, why string
+	}{
+		{parts, `[]`, ""},
+		{parts, `["time", "status"]`, ""},
+		{parts, `["status", "branch"]`, `list.parts is a list of strings, each one of "status" or "time"`},
+		{parts, `["status", 1]`, "list.parts is a list of strings"},
+		{parts, `{"status": true}`, "list.parts is a list of strings"},
+		{byHost, `{}`, ""},
+		{byHost, `{"github.com": ["octo", "acme"], "git.example.com": []}`, ""},
+		{byHost, `{"github.com": "octo"}`, "list.byHost is an object of lists of strings"},
+		{byHost, `{"github.com": null}`, "list.byHost is an object of lists of strings"},
+		{byHost, `{"github.com": ["octo", null]}`, "list.byHost is an object of lists of strings"},
+		{byHost, `[["octo"]]`, "list.byHost is an object of lists of strings"},
+		{byHost, `null`, "list.byHost is an object of lists of strings"},
+		{byHost, `{"github.com": ["octocat"]}`, "list.byHost is an object of lists of strings, each at most 5 characters"},
+		{byHost, `{"github.com": [" octo"]}`, "list.byHost is an object of lists of strings, each one line of text, without blanks around it"},
+	} {
+		if why := c.s.Check(json.RawMessage(c.value)); why != c.why {
+			t.Errorf("%s = %s: %q, want %q", c.s.ID, c.value, why, c.why)
 		}
 	}
 }

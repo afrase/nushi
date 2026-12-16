@@ -23,6 +23,7 @@ void main() {
       expect(s.type, m['type'], reason: s.id);
       expect(s.row, m['row'], reason: s.id);
       expect(s.values, m['values'] ?? const <String>[], reason: s.id);
+      expect(s.noRow, m['noRow'] ?? false, reason: s.id);
     }
   });
 

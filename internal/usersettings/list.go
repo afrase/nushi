@@ -30,6 +30,9 @@ const (
 	Enum       = "enum"
 	StringList = "stringList"
 	StringMap  = "stringMap"
+	// StringListMap is an object of string lists by key: a list for each
+	// host, say.
+	StringListMap = "stringListMap"
 )
 
 // The programs a setting is for: the app's are applied by the app, the
@@ -39,12 +42,15 @@ const (
 	Daemon = "daemon"
 )
 
-// Setting is one of list.json's entries: a setting with a row in
-// Settings, its id in the file (dotted, lower camel case, grouped by the
-// Settings page or group it is on), its type, default, what it may be
-// (Values: an enum's values, or the numbers a number may be, as text;
-// Schemes: a URL's, for a string that is one),
-// what it does in a line, where its row is, which program uses it and
+// Setting is one of list.json's entries: a setting of the file, its id
+// there (dotted, lower camel case, grouped by the Settings page or group
+// it is on, or the part of the window its control is in), its type,
+// default, what it may be (Values: an enum's values, the numbers a number
+// may be, as text, or the items a string list may hold; Schemes: a
+// URL's, for a string that is one), what it does in a line, where its
+// control is (Row: its row in Settings, or, NoRow, the menu or pane
+// option that changes it, as Settings has no row for it), which program
+// uses it and
 // its key in that program's old file (app.json, or the daemon's
 // settings.json), which keeps a copy for a downgrade; or, OldFile named,
 // in the file of the daemon's service that keeps it (remote.json, the
@@ -63,6 +69,7 @@ type Setting struct {
 	Schemes     []string        `json:"schemes,omitempty"`
 	Description string          `json:"description"`
 	Row         string          `json:"row"`
+	NoRow       bool            `json:"noRow,omitempty"`
 	Program     string          `json:"program"`
 	OldFile     string          `json:"oldFile,omitempty"`
 	Old         string          `json:"old"`
@@ -152,17 +159,11 @@ func (s Setting) check(v json.RawMessage) string {
 	case String:
 		return s.checkString(v)
 	case StringList:
-		var items []*string
-		if json.Unmarshal(v, &items) != nil || items == nil || slices.Contains(items, nil) {
-			return "is a list of strings"
-		}
-		for _, it := range items {
-			if why := s.checkText(*it); why != "" {
-				return "is a list of strings, each " + why
-			}
-		}
+		return s.checkList(v, "a list of strings")
 	case StringMap:
 		return s.checkMap(v)
+	case StringListMap:
+		return s.checkListMap(v)
 	default:
 		return "has a type Nushi doesn't know: " + s.Type
 	}
@@ -240,6 +241,41 @@ func (s Setting) checkMap(v json.RawMessage) string {
 		}
 		if why := s.checkText(*m[k]); why != "" {
 			return "is an object of strings, each " + why
+		}
+	}
+	return ""
+}
+
+// checkList is check's for a list of strings, in what follows "is "
+// [what], the words for the shape it should have ("a list of strings",
+// "an object of lists of strings"): each item one s takes, one of its
+// Values where it lists them.
+func (s Setting) checkList(v json.RawMessage, what string) string {
+	var items []*string
+	if json.Unmarshal(v, &items) != nil || items == nil || slices.Contains(items, nil) {
+		return "is " + what
+	}
+	for _, it := range items {
+		if len(s.Values) > 0 && !slices.Contains(s.Values, *it) {
+			return "is " + what + ", each one of " + quoted(s.Values)
+		}
+		if why := s.checkText(*it); why != "" {
+			return "is " + what + ", each " + why
+		}
+	}
+	return ""
+}
+
+// checkListMap is check's for an object of string lists, by any key.
+func (s Setting) checkListMap(v json.RawMessage) string {
+	const what = "an object of lists of strings"
+	var m map[string]json.RawMessage
+	if json.Unmarshal(v, &m) != nil || m == nil {
+		return "is " + what
+	}
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if why := s.checkList(m[k], what); why != "" {
+			return why
 		}
 	}
 	return ""

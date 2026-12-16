@@ -140,6 +140,31 @@ void main() {
     test('nothing for a key Nushi does not know', () {
       expect(_labels('{\n  "made.up": |\n}'), isEmpty);
     });
+
+    test("a list's items are no values: its default alone, picked as one "
+        'piece', () {
+      final parts = _s(
+        'rows.parts',
+        'stringList',
+        '["status","agent"]',
+        values: ['status', 'agent', 'time'],
+      );
+      final byHost = _s('hosts.hidden', 'stringListMap', '{}');
+      for (final (s, label) in [
+        (parts, '["status", "agent"]'),
+        (byHost, '{}'),
+      ]) {
+        final spot = _at('{\n  "${s.id}": |\n}');
+        final rows = settingChoices(spot, [s]);
+        expect([for (final r in rows) r.label], [label], reason: s.id);
+        expect(rows.single.detail, 'Default value');
+      }
+      final spot = _at('{\n  "rows|"\n}');
+      final c = settingChoices(spot, [parts]).single;
+      final e = settingEdit(c, spot);
+      expect(e.text, '"rows.parts": ["status", "agent"]');
+      expect(e.reopen, isFalse, reason: 'not an enum to pick from');
+    });
   });
 
   group('what a pick inserts', () {
