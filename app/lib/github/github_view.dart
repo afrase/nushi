@@ -136,6 +136,8 @@ class _GitHubViewState extends State<GitHubView>
       _picked = kept.picked;
       _details = kept.page;
     }
+    _filters.addListener(_filtersChanged);
+    githubDays.addListener(_daysChanged);
     unawaited(loadSources());
     _poll = viewPoll(
       () => githubPoll,
@@ -147,7 +149,30 @@ class _GitHubViewState extends State<GitHubView>
   @override
   void dispose() {
     _poll?.cancel();
+    _filters.removeListener(_filtersChanged);
+    githubDays.removeListener(_daysChanged);
     super.dispose();
+  }
+
+  /// The inbox's filters, which the bar's menus and settings.json both
+  /// change: either way the inbox is asked again ([_filtersChanged]).
+  static final _filters = Listenable.merge([
+    githubTeamReviews,
+    githubKnownRepos,
+    githubHidden,
+    githubOwners,
+  ]);
+
+  void _filtersChanged() {
+    if (!mounted) return;
+    setState(() {});
+    unawaited(_load());
+  }
+
+  /// Another span: the cards widened in the last one are narrow again.
+  void _daysChanged() {
+    _wide.clear();
+    _filtersChanged();
   }
 
   // Settings opens over the view (ADR 0087), where a token can be added or
@@ -290,35 +315,18 @@ class _GitHubViewState extends State<GitHubView>
   List<String> get _hidden => githubHidden.value[_hostNow?.host] ?? const [];
   List<String> get _owners => githubOwners.value[_hostNow?.host] ?? const [];
 
+  // Each filter's change is remembered, and asked again by its listener.
+
   void _setHidden(List<String> hidden) {
     final host = _hostNow?.host;
     if (host == null) return;
-    setState(() => githubHidden.value = {...githubHidden.value, host: hidden});
-    unawaited(_load());
+    githubHidden.value = {...githubHidden.value, host: hidden};
   }
 
   void _setOwners(List<String> owners) {
     final host = _hostNow?.host;
     if (host == null || listEquals(owners, _owners)) return;
-    setState(() => githubOwners.value = {...githubOwners.value, host: owners});
-    unawaited(_load());
-  }
-
-  void _setDays(int days) {
-    if (days == githubDays.value) return;
-    setState(() {
-      githubDays.value = days;
-      _wide.clear();
-    });
-    unawaited(_load());
-  }
-
-  /// Review requested of me only, or of my teams too: remembered, and
-  /// asked again.
-  void _whose(bool teams) {
-    if (teams == githubTeamReviews.value) return;
-    setState(() => githubTeamReviews.value = teams);
-    unawaited(_load());
+    githubOwners.value = {...githubOwners.value, host: owners};
   }
 
   /// Starts the daemon again (from the app, in the login session, as
@@ -365,7 +373,7 @@ class _GitHubViewState extends State<GitHubView>
             seen: reposIn(_inbox),
             onOwners: _setOwners,
             onHidden: _setHidden,
-            onDays: _setDays,
+            onDays: (days) => githubDays.value = days,
             // A page (a pull request's, an issue's) says its own (one
             // line a screen); this one is the list's behind it.
             fresh: _pageOpen ? null : fresh,
@@ -379,11 +387,7 @@ class _GitHubViewState extends State<GitHubView>
               });
               unawaited(_load());
             },
-            onKnown: (known) {
-              if (known == _known) return;
-              setState(() => githubKnownRepos.value = known);
-              unawaited(_load());
-            },
+            onKnown: (known) => githubKnownRepos.value = known,
             onRefresh: () => unawaited(_refresh()),
             onClose: widget.daemon.back,
           ),
@@ -473,7 +477,9 @@ class _GitHubViewState extends State<GitHubView>
                       sections: _sections,
                       picked: _picked,
                       days: githubDays.value,
-                      whose: Whose(onPick: _whose),
+                      whose: Whose(
+                        onPick: (teams) => githubTeamReviews.value = teams,
+                      ),
                       onOpen: (it) {
                         listFocus.requestFocus();
                         open(it);

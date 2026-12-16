@@ -451,6 +451,27 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a span set in settings.json asks again at once, and one '
+      'picked goes into the file', (tester) async {
+    settingsMoved.value = true;
+    final (fake, d) = await _open(tester, busyUsage());
+    fake.settingsValues['usage.range'] = '"all"';
+    fake.settingsChanged();
+    await tester.pumpAndSettle();
+    expect(usageRange.value, UsageRange.all);
+    expect(_asked(fake), [
+      GetUsageRequest(from: _int(DateTime(2026, 10, 23))),
+      GetUsageRequest(from: Int64.ZERO),
+    ]);
+    expect(fake.settingsEdits, isEmpty, reason: 'no echo is written back');
+    await tester.tap(find.text('30 days'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(fake.settingsValues['usage.range'], '"month"');
+    expect(_asked(fake), hasLength(3));
+    d.dispose();
+  });
+
   testWidgets('a span picked before opens next time', (tester) async {
     usageRange.value = UsageRange.quarter;
     final (fake, d) = await _open(tester, busyUsage());

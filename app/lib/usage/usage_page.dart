@@ -53,11 +53,13 @@ class _UsageSectionState extends State<UsageSection> {
   @override
   void initState() {
     super.initState();
+    usageRange.addListener(_rangeChanged);
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    usageRange.removeListener(_rangeChanged);
     _again.cancel();
     _slow.dispose();
     super.dispose();
@@ -85,9 +87,10 @@ class _UsageSectionState extends State<UsageSection> {
     }
   }
 
-  void _pick(UsageRange r) {
-    if (r == usageRange.value) return;
-    setState(() => usageRange.value = r);
+  /// Another span, picked here or set in settings.json: asked again.
+  void _rangeChanged() {
+    if (!mounted) return;
+    setState(() {});
     unawaited(_load());
   }
 
@@ -107,7 +110,7 @@ class _UsageSectionState extends State<UsageSection> {
           key: const ValueKey('usage-range'),
           value: usageRange.value,
           segments: [for (final r in UsageRange.values) (r, r.label)],
-          onChanged: _pick,
+          onChanged: (r) => usageRange.value = r,
         ),
       ],
       children: [

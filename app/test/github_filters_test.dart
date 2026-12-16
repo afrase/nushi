@@ -56,6 +56,41 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('the filters set in settings.json apply at once: the inbox is '
+      'asked again with them, and the bar shows them', (tester) async {
+    settingsMoved.value = true;
+    final (fake, d) = await openView(tester);
+    final before = _asks(fake).length;
+    fake.settingsValues
+      ..['github.inbox.updatedWithinDays'] = '365'
+      ..['github.inbox.teamReviews'] = 'true'
+      ..['github.inbox.hidden'] = '{"github.com": ["octo/tools"]}'
+      ..['github.inbox.owners'] = '{"github.com": ["octo"]}';
+    fake.settingsChanged();
+    await tester.pumpAndSettle();
+    final ask = _asks(fake).last;
+    expect(ask.updatedDays, 365);
+    expect(ask.teams, isTrue);
+    expect(ask.hide, ['octo/tools']);
+    expect(ask.owners, ['octo']);
+    expect(_asks(fake).length, greaterThan(before));
+    expect(find.text('Last year'), findsOneWidget);
+    expect(fake.settingsEdits, isEmpty, reason: 'no echo is written back');
+
+    // My folders' repositories, by hand: owners give way to them.
+    fake.settingsValues['github.inbox.myFoldersOnly'] = 'true';
+    fake.settingsChanged();
+    await tester.pumpAndSettle();
+    expect(_asks(fake).last.owners, isEmpty);
+
+    // A span picked in the bar goes into the file.
+    await _pick(tester, 'Last year', 'Last 30 days');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_asks(fake).last.updatedDays, 30);
+    expect(fake.settingsValues['github.inbox.updatedWithinDays'], '30');
+    await closeView(tester, d);
+  });
+
   testWidgets('the bar names who is signed in on which host, not a list of '
       'two (issue 119)', (tester) async {
     final (_, d) = await openView(

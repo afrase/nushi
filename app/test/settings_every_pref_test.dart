@@ -9,6 +9,7 @@ import 'package:nushi/settings/file_settings.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/sidebar/arrangement.dart';
+import 'package:nushi/usage/usage_range.dart';
 
 import 'fake_daemon.dart';
 
@@ -48,6 +49,12 @@ void main() {
         'filesIgnored': false, // its default: not sent
         'sidebarGroupBy': 'date',
         'sidebarShows': ['time', 'status'],
+        'githubDays': 365,
+        'githubHidden': {
+          'github.com': ['octo/tools'],
+          'git.example.com': <String>[], // nothing hidden: no line
+        },
+        'usageRange': 'quarter',
       }),
     );
     final fake = FakeDaemon([])
@@ -61,11 +68,16 @@ void main() {
       ('sidebar.groupBy', '"date"', true),
       // In the menu's order, whatever order they were picked in.
       ('sidebar.rowShows', '["status","time"]', true),
+      ('github.inbox.updatedWithinDays', '365', true),
+      ('github.inbox.hidden', '{"github.com":["octo/tools"]}', true),
+      ('usage.range', '"quarter"', true),
     });
     expect(filesBlame.value, isFalse, reason: "the file's own key wins");
     expect(filesTree.value, isFalse);
     expect(sidebarGroupBy.value, GroupBy.date);
     expect(sidebarShows.value, {RowPart.status, RowPart.time});
+    expect(githubDays.value, 365);
+    expect(usageRange.value, UsageRange.quarter);
     expect(settingsMovedLater.value, containsAll(settingsOfAllApi));
 
     final again = fake.settingsEdits.length;
@@ -90,7 +102,13 @@ void main() {
       ..['sidebar.groupBy'] = '"agent"'
       ..['sidebar.sortBy'] = '"name"'
       ..['sidebar.sortAscending'] = 'true'
-      ..['sidebar.rowShows'] = '["branch","time"]';
+      ..['sidebar.rowShows'] = '["branch","time"]'
+      ..['github.inbox.teamReviews'] = 'true'
+      ..['github.inbox.myFoldersOnly'] = 'true'
+      ..['github.inbox.updatedWithinDays'] = '30.0'
+      ..['github.inbox.hidden'] = '{"github.com": ["octo"]}'
+      ..['github.inbox.owners'] = '{"git.example.com": ["acme"]}'
+      ..['usage.range'] = '"month"';
     fake.settingsChanged();
     await tester.pump();
     expect(filesTree.value, isFalse);
@@ -101,6 +119,16 @@ void main() {
     expect(sidebarSort.value, SortBy.name);
     expect(sidebarAscending.value, isTrue);
     expect(sidebarShows.value, {RowPart.branch, RowPart.time});
+    expect(githubTeamReviews.value, isTrue);
+    expect(githubKnownRepos.value, isTrue);
+    expect(githubDays.value, 30, reason: '30.0 is 30');
+    expect(githubHidden.value, {
+      'github.com': ['octo'],
+    });
+    expect(githubOwners.value, {
+      'git.example.com': ['acme'],
+    });
+    expect(usageRange.value, UsageRange.month);
     expect(fake.settingsEdits, isEmpty, reason: 'no echo is written back');
 
     // The Arrange menu's Show and Group by, as its rows set them.
@@ -121,6 +149,15 @@ void main() {
     expect(wrapLines.value, isTrue);
     expect(sidebarGroupBy.value, GroupBy.project);
     expect(sidebarShows.value, defaultRowParts);
+    expect(githubDays.value, 90);
+    expect(githubHidden.value, isEmpty);
+    expect(usageRange.value, UsageRange.week);
+
+    // Nothing left hidden on a host is the default, which the daemon
+    // writes as the key taken out.
+    githubHidden.value = {'github.com': []};
+    await tester.pump(settingsWriteAfter);
+    expect(_edits(fake).last, ('github.inbox.hidden', '{}', false));
   });
 
   testWidgets('a daemon before them keeps them in app.json alone, and the '

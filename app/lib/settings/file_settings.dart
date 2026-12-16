@@ -137,7 +137,37 @@ final List<FileSetting<Object?>> appFileSettings = [
     slow: true,
   ),
   FileSetting('github.replyCardAsks', cardAsks, slow: true),
+  FileSetting('github.inbox.teamReviews', githubTeamReviews),
+  FileSetting('github.inbox.myFoldersOnly', githubKnownRepos),
+  FileSetting<int>(
+    'github.inbox.updatedWithinDays',
+    githubDays,
+    // 30.0 is 30 in the file, as the daemon reads it.
+    fromFile: (v) => switch (v) {
+      final int n when n >= 0 => n,
+      final double n when n.isFinite && n >= 0 && n % 1 == 0 => n.toInt(),
+      _ => 90,
+    },
+  ),
+  FileSetting<Map<String, List<String>>>(
+    'github.inbox.hidden',
+    githubHidden,
+    toFile: _withoutEmpty,
+  ),
+  FileSetting<Map<String, List<String>>>(
+    'github.inbox.owners',
+    githubOwners,
+    toFile: _withoutEmpty,
+  ),
+  FileSetting('usage.range', usageRange),
 ];
+
+/// [byHost] without the hosts whose lists are empty: nothing hidden on
+/// one is no line in the file.
+Map<String, List<String>> _withoutEmpty(Map<String, List<String>> byHost) => {
+  for (final MapEntry(:key, :value) in byHost.entries)
+    if (value.isNotEmpty) key: value,
+};
 
 /// The settings of the file the app applies that came after the first move
 /// of `app.json`'s prefs into it (ADR 0166's amendments of 2026-12-15 and
@@ -168,6 +198,12 @@ const _appOfAllApi = {
   'sidebar.sortBy',
   'sidebar.sortAscending',
   'sidebar.rowShows',
+  'github.inbox.teamReviews',
+  'github.inbox.myFoldersOnly',
+  'github.inbox.updatedWithinDays',
+  'github.inbox.hidden',
+  'github.inbox.owners',
+  'usage.range',
 };
 
 /// The settings of the file a daemon knows only from `settingsMoreApi`

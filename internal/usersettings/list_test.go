@@ -107,6 +107,15 @@ func TestCheck(t *testing.T) {
 		{"github.replyCardAsks", `{"thread": 1}`, "github.replyCardAsks is an object of strings"},
 		{"github.replyCardAsks", `[]`, "github.replyCardAsks is an object of strings"},
 		{"github.replyCardAsks", `{`, "github.replyCardAsks isn't a JSON value"},
+		{"sidebar.rowShows", `["time", "status"]`, ""},
+		{"sidebar.rowShows", `["status", "color"]`, `sidebar.rowShows is a list of strings, each one of "status", "agent", "branch", "project" or "time"`},
+		{"sidebar.groupBy", `"folder"`, `sidebar.groupBy is one of "project", "date", "status", "agent", "worktree" or "none"`},
+		{"github.inbox.updatedWithinDays", `365`, ""},
+		{"github.inbox.updatedWithinDays", `7`, "github.inbox.updatedWithinDays is one of 30, 90, 365 or 0"},
+		{"github.inbox.hidden", `{"github.com": ["octo/tools", "acme"]}`, ""},
+		{"github.inbox.hidden", `{"github.com": "octo/tools"}`, "github.inbox.hidden is an object of lists of strings"},
+		{"github.inbox.owners", `{"github.com": [""]}`, "github.inbox.owners is an object of lists of strings, each one line of text, without blanks around it"},
+		{"usage.range", `"year"`, `usage.range is one of "week", "month", "quarter" or "all"`},
 	} {
 		s, ok := Lookup(c.id)
 		if !ok {

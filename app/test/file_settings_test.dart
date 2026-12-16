@@ -25,17 +25,15 @@ final _notInTheFile = <Pref<Object?>>[
   showDetails, collapsedWidgets, widgetOrder, changeScopes, terminalChats,
   filesChats, fileTabsKept, filePlacesKept, fileFoldsKept, lastJiraSite,
   jiraGroupOrder, jiraCollapsed, jiraAssignee, githubCardOrder,
-  githubCollapsed, githubHidden, githubOwners, mergeMethods, sidebarOrder,
+  githubCollapsed, mergeMethods, sidebarOrder,
   sidebarCollapsed, sidebarProjects, sidebarProject, projectTiles,
   sidebarChats, sidebarHidden, pinnedCollapsed, projectSorts,
   sidebarSections, recentModels, chatOpened, pinnedFiles, pullSeenComments,
-  checksSeen, pickedPulls, paneWidths, usageRange, mcpFolded, settingsMoved,
+  checksSeen, pickedPulls, paneWidths, mcpFolded, settingsMoved,
   settingsMovedLater,
   dismissedUpdate, dreamSeen, remoteResetToasted, whereYouWere, chatLooks,
   chatFolds, pullTabs, pullFiles, pullFolds, githubView, jiraView,
   scrollsKept, planCollapsed,
-  // Options set from a menu or a pane, not a Settings row (a later step).
-  githubTeamReviews, githubKnownRepos, githubDays,
   // Keys: keybindings.json's, a later step; the Vim keys, a later feature.
   shortcutKeys, vimBindings,
   // A grant: an allowed site reaches the local network (ADR 0094).
