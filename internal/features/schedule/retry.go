@@ -108,6 +108,11 @@ func (s *Service) again(ctx context.Context, now time.Time, file string, f sched
 		s.mu.Unlock()
 		return
 	}
+	if s.onceSkippedLocked(file, f, rt.slot, now, s.clock.Zone()) {
+		s.mu.Unlock()
+		s.changed()
+		return
+	}
 	if held, until := s.holdLocked(file, now); held {
 		if !rt.until.IsZero() {
 			rt.until = latest(rt.until, until)

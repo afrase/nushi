@@ -16,7 +16,8 @@ import (
 // it is claimed and fires once the settle after a wake or a start is
 // over; found later, for any reason, it is missed and never fired,
 // unless its file says "late: run", when it fires at the first chance
-// as the dream does. A failed run's slot waiting to be tried again goes
+// as the dream does. One whose file says "once a day: true" is skipped
+// when it ran that day already (once.go). A failed run's slot waiting to be tried again goes
 // once its time comes (retry.go).
 func (s *Service) prompts(ctx context.Context, now time.Time) {
 	loc := s.clock.Zone()
@@ -57,11 +58,13 @@ func (s *Service) claim(file string, f schedulefile.File, now time.Time, loc *ti
 		delete(s.claims, file)
 		return time.Time{}, false, false
 	}
-	changed = s.missOlderLocked(file, f.Name, f.When, at, now, loc)
+	changed = s.missOlderLocked(file, f, at, now, loc)
 	c, claimed := s.claims[file]
 	if !claimed || !c.slot.Equal(at) {
 		if !f.Late && now.After(limit(f.When, at, loc)) {
-			s.missLocked(file, f.Name, at, limit(f.When, at, loc), now)
+			if !s.onceSkippedLocked(file, f, at, now, loc) { // a slot that would be skipped is no miss to offer
+				s.missLocked(file, f.Name, at, limit(f.When, at, loc), now)
+			}
 			return at, false, true
 		}
 		c = claim{slot: at, until: latest(limit(f.When, at, loc), s.settle), late: f.Late}
@@ -70,7 +73,9 @@ func (s *Service) claim(file string, f schedulefile.File, now time.Time, loc *ti
 	if !c.late && now.After(c.until) {
 		// Held past what its claim allows: the restart refused it, or the
 		// chat was not there, until too late.
-		s.missLocked(file, f.Name, at, c.until, now)
+		if !s.onceSkippedLocked(file, f, at, now, loc) {
+			s.missLocked(file, f.Name, at, c.until, now)
+		}
 		return at, false, true
 	}
 	// Its due slot fires, late or not: the older ones it missed are not
@@ -96,6 +101,12 @@ func (s *Service) deal(ctx context.Context, now time.Time, file string, f schedu
 		return
 	}
 	s.mu.Lock()
+	if s.onceSkippedLocked(file, f, at, now, s.clock.Zone()) {
+		s.mu.Unlock()
+		slog.Info("schedule skipped, ran today", "file", file, "slot", at)
+		s.changed()
+		return
+	}
 	if s.liveLocked(file) {
 		// The chat's last turn from this schedule still runs or waits in
 		// its queue: a second would pile up behind it.

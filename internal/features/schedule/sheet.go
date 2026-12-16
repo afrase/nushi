@@ -19,9 +19,10 @@ var (
 
 // Save writes schedule e.File from its sheet (spec 10.4): the file must
 // be there already, since the sheet makes none. Name is one line and not
-// empty, When must read, Late is dropped for dream.md (the dream always
-// runs late) and Task is the text sent at each run, the dream's rules
-// for dream.md. A file that doesn't read is written whole, so the sheet
+// empty, When must read, Late and OnceADay are dropped for dream.md (the
+// dream always runs late, and keeps its own rules), OnceADay nil keeps
+// the file's line, and Task is the text sent at each run, the dream's
+// rules for dream.md. A file that doesn't read is written whole, so the sheet
 // can mend it. The write goes through Home.Write, under the home's lock,
 // and is read back as SetOn's is: committed "Schedules changed", with
 // notBefore set when its when or on changed, and no notice. It answers
@@ -43,8 +44,13 @@ func (s *Service) Save(ctx context.Context, e model.ScheduleEdit, checkOnly bool
 	if err != nil {
 		return model.Schedule{}, fmt.Errorf("read schedules: %w", err)
 	}
-	if _, ok := files[e.File]; !ok {
+	old, ok := files[e.File]
+	if !ok {
 		return model.Schedule{}, errNoSchedule
+	}
+	if e.OnceADay == nil {
+		was, _ := schedulefile.Parse(old) // one that doesn't read has none to keep
+		e.OnceADay = &was.OnceADay
 	}
 	data, err := edited(e)
 	if err != nil {
@@ -62,7 +68,9 @@ func (s *Service) Save(ctx context.Context, e model.ScheduleEdit, checkOnly bool
 
 // checkWhen is the row e would give for its when alone.
 func checkWhen(e model.ScheduleEdit) model.Schedule {
-	sc := model.Schedule{File: e.File, Name: e.Name, When: e.When, On: e.On, Late: e.Late, Dream: e.File == dreamFile}
+	dream := e.File == dreamFile
+	sc := model.Schedule{File: e.File, Name: e.Name, When: e.When, On: e.On, Late: e.Late, Dream: dream}
+	sc.OnceADay = e.OnceADay != nil && *e.OnceADay && !dream
 	w, err := schedulefile.ParseWhen(e.When)
 	if err != nil {
 		sc.Problem = err.Error()
@@ -83,7 +91,11 @@ func edited(e model.ScheduleEdit) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := schedulefile.File{Name: e.Name, WhenText: e.When, When: w, On: e.On, Late: e.Late && e.File != dreamFile, Task: e.Task}
+	dream := e.File == dreamFile
+	f := schedulefile.File{
+		Name: e.Name, WhenText: e.When, When: w, On: e.On, Task: e.Task,
+		Late: e.Late && !dream, OnceADay: e.OnceADay != nil && *e.OnceADay && !dream,
+	}
 	data := f.Bytes()
 	if _, err := schedulefile.Parse(data); err != nil {
 		return nil, err

@@ -22,10 +22,12 @@ type Assistant struct {
 // ScheduleEdit is a schedule as the app's sheet saves it: File is the
 // schedule's file in schedules/ (the sheet makes none), the rest its
 // header's lines and its task, the text sent at each run (dream.md's:
-// the user's dream rules).
+// the user's dream rules). OnceADay nil keeps the file's once a day
+// line: an app before API 178 sends none.
 type ScheduleEdit struct {
 	File, Name, When, Task string
 	On, Late               bool
+	OnceADay               *bool
 }
 
 // Dream is one dream run, however many turns it took (a run takes 3 day
@@ -95,8 +97,12 @@ type Schedule struct {
 	// Late says a slot that could not run on time runs once at the first
 	// chance after it: the file's "late: run" line. The dream runs late
 	// whatever its file says.
-	Late    bool
-	Problem string
+	Late bool
+	// OnceADay says a slot is skipped when the schedule already ran that
+	// day: the file's "once a day: true" line. Always false for the
+	// dream, which keeps its own rules.
+	OnceADay bool
+	Problem  string
 	// Added is when the scheduler first saw the file. Next is its next
 	// slot, and NextEnd that slot's window's end for "sometime" (zero
 	// otherwise); both zero when it has none (off, a problem, a once

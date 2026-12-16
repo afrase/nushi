@@ -119,8 +119,10 @@ func (s *Service) missedLocked(file, name string, slot, now time.Time, why strin
 
 // missOlderLocked logs the slots of file before the due one that were
 // never dealt with (the daemon was down, the Mac asleep across several):
-// each is missed, the newest missedRows with a row.
-func (s *Service) missOlderLocked(file, name string, w schedulefile.When, due, now time.Time, loc *time.Location) bool {
+// each is missed, the newest missedRows with a row, but for one a run
+// that day held back as once a day, which is skipped.
+func (s *Service) missOlderLocked(file string, f schedulefile.File, due, now time.Time, loc *time.Location) bool {
+	w := f.When
 	st := s.state.Schedules[file]
 	var older []time.Time
 	for t := due; ; {
@@ -140,7 +142,9 @@ func (s *Service) missOlderLocked(file, name string, w schedulefile.When, due, n
 		slog.Info("schedule missed, without a row", "file", file, "slots", len(older)-missedRows)
 	}
 	for i := min(len(older), missedRows) - 1; i >= 0; i-- {
-		s.missLocked(file, name, older[i], limit(w, older[i], loc), now)
+		if !s.onceSkippedLocked(file, f, older[i], now, loc) {
+			s.missLocked(file, f.Name, older[i], limit(w, older[i], loc), now)
+		}
 	}
 	s.handleLocked(file, older[0])
 	return true

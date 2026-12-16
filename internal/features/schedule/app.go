@@ -47,8 +47,9 @@ func (s *Service) rowLocked(file string, now time.Time, loc *time.Location) mode
 		sc.Problem = problem(file, e.err)
 	} else {
 		sc.When, sc.Words, sc.On, sc.Late = e.file.WhenText, e.file.When.Words(), e.file.On, e.file.Late
+		sc.OnceADay = onceADay(file, e.file)
 		if sc.On {
-			sc.Next, sc.NextEnd, _ = e.file.When.Next(file, now, loc)
+			sc.Next, sc.NextEnd = s.nextLocked(file, e.file, now, loc)
 		}
 	}
 	sc.Last, sc.Running = s.lastLocked(file)
