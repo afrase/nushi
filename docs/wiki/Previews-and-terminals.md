@@ -22,7 +22,7 @@ The three buttons at the right of the pane's second row do this:
 - The second hides or shows the tree (⇧⌘Y). When the tree is hidden, the open file takes its room.
 - **⋯** has **Go to file or search** (⌘P), **File tree position** (the tree on the left or the right; Automatic keeps it at the window's edge) and **Preview tabs**. It also sets how a file's source shows: **Word wrap**, **Indent guides**, **Show whitespace**, **Scroll past end** and **Tab size** (2, 4 or 8 columns).
 
-**Settings › Appearance › Files** has rows for **File tree position**, **Preview tabs**, **Tab size**, **Indent guides** and **Scroll past end** (**Show whitespace** is under **Layout**). In settings.json they're `files.treePosition`, `files.previewTabs`, `files.tabSize`, `files.indentGuides` and `files.scrollPastEnd`. A change in the ⋯, the row or the file shows in the others.
+**Settings › Appearance › Files** has rows for **File tree position**, **Preview tabs**, **Tab size**, **Indent guides** and **Scroll past end** (**Show whitespace** is under **Layout**). In settings.json they're `files.treePosition`, `files.previewTabs`, `files.tabSize`, `files.indentGuides` and `files.scrollPastEnd`. A change in the ⋯, the row or the file shows in the others. The tree shown or not, **Word wrap**, Blame and what git ignores have no row, and are `files.showTree`, `files.wordWrap`, `files.blame` and `files.showIgnored` in settings.json.
 
 Some agents can also open a file in the Files pane themselves, or open a page from your own machine in the browser.
 
@@ -72,7 +72,7 @@ Blame shows, beside each line number, who last changed that line and when, as gi
 
 From the **Changes** tab, right-click a file and pick **Blame** to open it in the Files pane with Blame on.
 
-Once on, Blame stays on for every file you open in the Files pane, in every chat and after you quit, until you turn it off. A rendered file (Markdown, a page) shows it in its source. It keeps up as the file changes and after each commit; lines you've typed and not saved say **Not committed**.
+Once on, Blame stays on for every file you open in the Files pane, in every chat and after you quit, until you turn it off (`"files.blame"` in settings.json). A rendered file (Markdown, a page) shows it in its source. It keeps up as the file changes and after each commit; lines you've typed and not saved say **Not committed**.
 
 While it's asked, the path's row says **Blaming…**. A file git has no history for says why, unless the row already tells of its changed lines or that it's new: **Not in a git repository**, **Ignored by git**, **Not committed yet** (git doesn't track it) or **New file: not committed yet** (staged, not committed). A link, a file that isn't text, one over 1 MB or over 10,000 lines has no blame either, and says so. **Couldn’t blame** shows git's words when you click it.
 

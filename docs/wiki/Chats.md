@@ -69,7 +69,7 @@ A number on a tile counts that project's chats that need you. Hover over a tile 
 
 ## Sort a project's chats
 
-Each project can sort its chats its own way. Projects you don't change keep the order set in the Arrange menu's **Sort by**.
+Each project can sort its chats its own way. Projects you don't change keep the order set in the Arrange menu's **Sort by**. The Arrange menu's **Group by**, **Sort by** and **Show** are in your settings file as `sidebar.groupBy`, `sidebar.sortBy`, `sidebar.sortAscending` and `sidebar.rowShows`; a project's own sort isn't.
 
 1. Point at the project's name in the sidebar.
 2. Click the **⇅** button beside its **+**.
@@ -381,7 +381,7 @@ A match further up than what's loaded takes a moment: Nushi loads that part of t
 Settings has a Usage page (today's spend at the bottom of the sidebar opens it): what your chats spent and the tokens they used, by day, agent, model and project, and the chats that cost the most. Where an agent reports your account's limits (Claude's 5-hour and weekly ones), they show there too.
 
 1. Open **Settings**, then **Usage**.
-2. Pick **7 days**, **30 days**, **90 days** or **All**. Nushi remembers your pick.
+2. Pick **7 days**, **30 days**, **90 days** or **All**. Nushi remembers your pick (`"usage.range"` in settings.json).
 3. Point at a day in the chart for its spend, tokens, cached tokens and turns.
 4. Click a chat under **Costliest chats** to open it.
 

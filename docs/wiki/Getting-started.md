@@ -146,6 +146,8 @@ To edit it in your own text editor instead, click **Open in…** (the icon besid
 
 The **Default settings** tab beside the file lists every setting at its default, with what it does. Copy a line from it into settings.json to change that setting.
 
+What you pick in a menu or a pane is a setting too, with no row in Settings: the sidebar's Arrange menu (`sidebar.groupBy`, `sidebar.sortBy`, `sidebar.sortAscending`, `sidebar.rowShows`), the Files pane's tree, Word wrap, Blame and what git ignores (`files.showTree`, `files.wordWrap`, `files.blame`, `files.showIgnored`), the GitHub inbox's filters (`github.inbox.*`) and the span on Settings › Usage (`usage.range`). Pick one and the file changes; save the file and the menu shows it.
+
 A row you changed says **Changed**. Hover over it and click **⋯** (or right-click the row) to reset it, show it in settings.json, or copy it.
 
 To copy your settings to another computer, use **Open in…** › **Show in Finder** beside **Save** and copy the file into the same folder there, or link it from your dotfiles. The file holds no account, token or allowed site.

@@ -25,6 +25,8 @@ Press **⌘G**, choose **View › GitHub**, or click **GitHub** at the bottom of
 
 To see a row's details, click it (or press ⏎). Press Esc to go back.
 
+The bar's filters (**Only me** or **Me and my teams**, which repositories, **Updated within**) are kept in your settings file as `github.inbox.teamReviews`, `github.inbox.myFoldersOnly`, `github.inbox.updatedWithinDays`, `github.inbox.hidden` and `github.inbox.owners`, the last two by host. Change one in the file and the inbox asks again.
+
 ## Start work on a pull request or issue
 
 1. In the inbox, hover over a row and click **Start work** (or select it and press ⌘⏎).
