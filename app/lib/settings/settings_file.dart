@@ -24,6 +24,11 @@ const settingsFileApi = 167;
 /// `app.json` alone, and their rows show no marks.
 const settingsMoreApi = 177;
 
+/// The daemon's API that knows every preference as a setting of the file
+/// (2026-12-16, [settingsOfAllApi]): with an older one they stay as
+/// [settingsMoreApi]'s do with one older than it.
+const settingsAllApi = 179;
+
 /// How long after a row's last change it is written into the file, as
 /// VS Code's Settings editor waits for a simple value
 /// (`SETTING_UPDATE_FAST_DEBOUNCE`): a burst of changes is one edit.
@@ -105,9 +110,13 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   bool get _capable => daemon.daemonApi >= settingsFileApi;
 
   /// Whether the daemon, as last seen, knows setting [id]: one of
-  /// [settingsOfMoreApi] needs [settingsMoreApi].
-  bool knows(String id) =>
-      daemon.daemonApi >= settingsMoreApi || !settingsOfMoreApi.contains(id);
+  /// [settingsOfMoreApi] needs [settingsMoreApi], one of
+  /// [settingsOfAllApi] [settingsAllApi].
+  bool knows(String id) {
+    final api = daemon.daemonApi;
+    if (settingsOfAllApi.contains(id)) return api >= settingsAllApi;
+    return api >= settingsMoreApi || !settingsOfMoreApi.contains(id);
+  }
 
   void _look() {
     if (_disposed || _watch != null || !daemon.connected || !_capable) return;

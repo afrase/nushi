@@ -88,7 +88,7 @@ int dataDirOnWeb = 0;
 String? get appFiles => kIsWeb ? null : dataDir;
 
 /// The API version this app was built with (`internal/api.Version`).
-const apiVersion = 178;
+const apiVersion = 179;
 
 /// The oldest daemon API this app works with (ADR 0004): below it the Mac
 /// shows only its Restart screen (`OutdatedScreen`) until the daemon has
@@ -101,8 +101,8 @@ const apiVersion = 178;
 const apiFloor = 161;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
-// settings file's are `settingsFileApi` and `settingsMoreApi`
-// (settings_file.dart), the
+// settings file's are `settingsFileApi`, `settingsMoreApi` and
+// `settingsAllApi` (settings_file.dart), the
 // assistant's `assistantApi`, `assistantBeta2Api`, `assistantNotesApi`,
 // `todoApi` and `onceADayApi` (daemon_assistant.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a

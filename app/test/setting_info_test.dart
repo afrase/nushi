@@ -46,5 +46,13 @@ void main() {
     expect(text, contains('  // From 10 to 20.\n  "terminal.fontSize": 12.5'));
     expect(text, contains('  // One of: "system", "light", "dark".\n'));
     expect(text, contains('  // One of: 2, 4, 8.\n  "files.tabSize": 4'));
+    expect(
+      text,
+      contains(
+        '  // Each item one of: "status", "agent", "branch", "project", '
+        '"time".\n  "sidebar.rowShows": ["status", "agent", "branch", '
+        '"project"]',
+      ),
+    );
   });
 }

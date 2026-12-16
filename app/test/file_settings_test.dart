@@ -35,14 +35,6 @@ final _notInTheFile = <Pref<Object?>>[
   chatFolds, pullTabs, pullFiles, pullFolds, githubView, jiraView,
   scrollsKept, planCollapsed,
   // Options set from a menu or a pane, not a Settings row (a later step).
-  filesIgnored,
-  filesTree,
-  filesBlame,
-  sidebarGroupBy,
-  sidebarSort,
-  sidebarAscending,
-  sidebarShows,
-  wrapLines,
   githubTeamReviews, githubKnownRepos, githubDays,
   // Keys: keybindings.json's, a later step; the Vim keys, a later feature.
   shortcutKeys, vimBindings,
@@ -149,8 +141,19 @@ void main() {
         ],
         'boolean' => [true, false],
         'number' => [e['minimum'], e['maximum']],
+        'stringList' when e['values'] is List<Object?> => [
+          e['values'],
+          (e['values']! as List<Object?>).take(1).toList(),
+          const <Object?>[],
+        ],
         'stringList' => [
           ['review-bot', 'lint-bot'],
+        ],
+        'stringListMap' => [
+          {
+            'github.com': ['octo-org', 'acme/tools'],
+            'git.example.com': ['acme'],
+          },
         ],
         'stringMap' => [
           {'thread': 'Fix it here.'},

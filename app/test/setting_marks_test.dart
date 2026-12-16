@@ -36,8 +36,8 @@ const List<SettingsSection> _pages = [
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('every setting of the list has its marked row, on the page '
-      'its row names, and nothing else is marked', (tester) async {
+  testWidgets('every setting of the list with a row has it marked, on the '
+      'page its row names, and nothing else is marked', (tester) async {
     settingsMoved.value = true;
     final fake = settingsFake();
     // The bots' rows show only while findings are on.
@@ -57,6 +57,11 @@ void main() {
     for (final s in settingsList) {
       // Spelling has a row only where the system has a checker.
       if (s.id == 'chats.checkSpelling' && found[s.id] == null) continue;
+      // A menu's or a pane's option has no row to mark.
+      if (s.noRow) {
+        expect(found[s.id], isNull, reason: s.id);
+        continue;
+      }
       expect(found[s.id], contains(s.page), reason: '${s.id} $found');
     }
     expect(

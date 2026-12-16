@@ -1,13 +1,16 @@
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show Settings;
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/sidebar/arrangement.dart' show RowPart;
 
 // The settings of `User/settings.json` (ADR 0166), by their ids in the
 // file: the one list of them is `internal/usersettings/list.json`, which
 // the tests check these against, both ways. A setting the app applies is
 // a `Pref` here, which keeps its copy in `app.json`; one the daemon
-// applies is a field of its `Settings`. Kept state (pane widths, tabs,
-// chat ids), the menus' and panes' options without a Settings row, the
-// keys, accounts and grants (Allowed sites) are no settings of the file.
+// applies is a field of its `Settings`. Every preference is one, whether
+// a row in Settings, a menu or a pane's option changes it (the
+// amendment of 2026-12-16). Kept state (pane widths, tabs, chat ids,
+// folds, seen marks, last picks), secrets, accounts and grants (Allowed
+// sites) are no settings of the file.
 
 /// A setting of the file the app applies: its [id] there and the [pref]
 /// holding it, read from the file's JSON value and written as one.
@@ -87,6 +90,23 @@ final List<FileSetting<Object?>> appFileSettings = [
   FileSetting('files.treePosition', filesTreeSide),
   FileSetting('changes.unifiedDiffs', diffUnified),
   FileSetting('changes.flatList', changesFlat),
+  FileSetting('files.showTree', filesTree),
+  FileSetting('files.showIgnored', filesIgnored),
+  FileSetting('files.wordWrap', wrapLines),
+  FileSetting('files.blame', filesBlame),
+  FileSetting('sidebar.groupBy', sidebarGroupBy),
+  FileSetting('sidebar.sortBy', sidebarSort),
+  FileSetting('sidebar.sortAscending', sidebarAscending),
+  FileSetting<Set<RowPart>>(
+    'sidebar.rowShows',
+    sidebarShows,
+    // In the menu's order, whatever order they were picked in, so a
+    // value is its default however it came to be.
+    toFile: (parts) => [
+      for (final p in RowPart.values)
+        if (parts.contains(p)) p.name,
+    ],
+  ),
   FileSetting('fonts.app', appFont),
   FileSetting('fonts.code', codeFont),
   FileSetting('terminal.font', terminalFont),
@@ -120,11 +140,14 @@ final List<FileSetting<Object?>> appFileSettings = [
 ];
 
 /// The settings of the file the app applies that came after the first move
-/// of `app.json`'s prefs into it (ADR 0166's 2026-12-15 amendment): an
-/// app that made that move before they came moves each once more,
-/// as it moved the rest ([settingsMovedLater]), so a value kept only in
-/// `app.json` isn't lost to the default.
-const settingsAddedLater = {
+/// of `app.json`'s prefs into it (ADR 0166's amendments of 2026-12-15 and
+/// 2026-12-16): an app that made that move before they came moves each
+/// once more, as it moved the rest ([settingsMovedLater]), so a value
+/// kept only in `app.json` isn't lost to the default.
+const Set<String> settingsAddedLater = {..._appOfMoreApi, ..._appOfAllApi};
+
+/// The settings of the file the app applies added on 2026-12-15.
+const _appOfMoreApi = {
   'files.tabSize',
   'files.indentGuides',
   'files.scrollPastEnd',
@@ -134,14 +157,31 @@ const settingsAddedLater = {
   'changes.flatList',
 };
 
+/// The settings of the file the app applies added on 2026-12-16, when
+/// every preference joined it: the menus' and panes' options.
+const _appOfAllApi = {
+  'files.showTree',
+  'files.showIgnored',
+  'files.wordWrap',
+  'files.blame',
+  'sidebar.groupBy',
+  'sidebar.sortBy',
+  'sidebar.sortAscending',
+  'sidebar.rowShows',
+};
+
 /// The settings of the file a daemon knows only from `settingsMoreApi`
 /// on: with an older one, the app's keep `app.json` alone and the
 /// daemon's their own call, and their rows show no marks.
 const Set<String> settingsOfMoreApi = {
-  ...settingsAddedLater,
+  ..._appOfMoreApi,
   'remote.relay',
   'assistant.offers',
 };
+
+/// The settings of the file a daemon knows only from `settingsAllApi` on,
+/// kept as [settingsOfMoreApi]'s are with an older one.
+const Set<String> settingsOfAllApi = {..._appOfAllApi};
 
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
