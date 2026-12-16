@@ -109,6 +109,59 @@ void main() {
     await close();
   }, variant: onMac);
 
+  testWidgets('↓ from the line above goes into the first row of code, ↑ from '
+      'the line below into the last, where the caret was across', (
+    tester,
+  ) async {
+    final (_, text, close) = await _app(tester);
+    const s =
+        'Sow the beds:\n```\nrake --beds 3\nhoe --rows 4\n```\nThen water.';
+    await _set(
+      tester,
+      text,
+      'Sow t|he beds:\n```\nrake --beds 3\nhoe --rows 4\n```\nThen water.',
+    );
+    await _key(tester, LogicalKeyboardKey.arrowDown);
+    final down = text.selection.baseOffset;
+    expect(down, inInclusiveRange(s.indexOf('rake'), s.indexOf('rake') + 13));
+    expect(down, greaterThan(s.indexOf('rake')));
+    final x = _editable(tester)
+        .getLocalRectForCaret(const TextPosition(offset: 5));
+    final now = _editable(tester)
+        .getLocalRectForCaret(TextPosition(offset: down));
+    expect((now.left - x.left).abs(), lessThan(12));
+    await _set(
+      tester,
+      text,
+      'Sow the beds:\n```\nrake --beds 3\nhoe --rows 4\n```\nThe|n water.',
+    );
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    final up = text.selection.baseOffset;
+    expect(up, inInclusiveRange(s.indexOf('hoe') + 1, s.indexOf('hoe') + 12));
+    // And out again: ↑ on the first row and ↓ on the last leave the box.
+    await _set(
+      tester,
+      text,
+      'Sow the beds:\n```\nra|ke --beds 3\nhoe --rows 4\n```\nThen water.',
+    );
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    expect(
+      _m(text.value),
+      'Sow the beds:|\n```\nrake --beds 3\nhoe --rows 4\n```\nThen water.',
+    );
+    await _set(
+      tester,
+      text,
+      'Sow the beds:\n```\nrake --beds 3\nho|e --rows 4\n```\nThen water.',
+    );
+    await _key(tester, LogicalKeyboardKey.arrowDown);
+    expect(
+      _m(text.value),
+      'Sow the beds:\n```\nrake --beds 3\nhoe --rows 4\n```\n|Then water.',
+    );
+    await close();
+  }, variant: onMac);
+
   testWidgets("Home and ⇧Home on the label's row stay on the label", (
     tester,
   ) async {

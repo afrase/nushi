@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderEditable;
 import 'package:flutter/services.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/composer_parts.dart' show isLineKey;
@@ -18,7 +19,10 @@ import 'package:nushi/spelling/spell_check.dart';
 ///   The send keys are left to Enter's own, as outside a box: the text
 ///   sent holds the whole block, closing fence and all.
 /// - ↓ on the last row of its code leaves below, ↑ on the first row or the
-///   label's leaves above ([leaveDown], [leaveUp]).
+///   label's leaves above ([leaveDown], [leaveUp]). ↓ on the row just
+///   above a box goes into its first row of code, ↑ on the row just below
+///   into its last, where the caret was across: the fence rows between
+///   draw nothing to stop on.
 /// - Backspace in an empty box takes it away; at a box's edge Backspace and
 ///   Delete, with any modifier, only move the caret ([edgeStop]), and
 ///   Backspace on an empty line after a box takes it, the caret on the
@@ -114,7 +118,17 @@ KeyEventResult? codeBoxKey(
     }
 
     final b = boxAt(boxes, at);
-    if (b == null) return null;
+    if (b == null) {
+      final into = _into(
+        v.text,
+        boxes,
+        at,
+        editable,
+        sameRow,
+        down: key == LogicalKeyboardKey.arrowDown,
+      );
+      return into == null ? null : _set(text, _caret(v, into), field);
+    }
     if (key == LogicalKeyboardKey.arrowDown) {
       final last = v.text.lastIndexOf('\n', b.close - 2) + 1;
       final leaves =
@@ -132,6 +146,47 @@ KeyEventResult? codeBoxKey(
       !keys.isAltPressed) {
     if (!boxes.any((b) => inCode(b, s))) return null;
     return _set(text, keys.isShiftPressed ? outdent(v) : indent(v), field);
+  }
+  return null;
+}
+
+/// Where ↓ ([down]) or ↑ at [at], outside every box, goes into one: from
+/// the last row of the line just above a box to its first row of code, or
+/// from the first row of the line just below to its last, where the caret
+/// is across ([editable]'s rows; without them, the code's start or end).
+/// Null where it moves as usual.
+int? _into(
+  String text,
+  List<CodeBox> boxes,
+  int at,
+  RenderEditable? editable,
+  bool Function(int, int) sameRow, {
+  required bool down,
+}) {
+  for (final b in boxes) {
+    final int row; // the box's row it goes to
+    final int from;
+    final int to;
+    if (down) {
+      if (b.start == 0 || text.indexOf('\n', at) != b.start - 1) continue;
+      if (!sameRow(at, b.start - 1)) return null;
+      final nl = text.indexOf('\n', b.body);
+      (row, from, to) = (b.body, b.body, nl < 0 ? b.close - 1 : nl);
+    } else {
+      if (at == 0 || text.lastIndexOf('\n', at - 1) != b.end) continue;
+      if (!sameRow(at, b.end + 1)) return null;
+      final start = text.lastIndexOf('\n', b.close - 2) + 1;
+      (row, from, to) = (b.close - 1, start, b.close - 1);
+    }
+    if (editable == null || !editable.attached || !editable.hasSize) {
+      return down ? from : to;
+    }
+    final x = editable.getLocalRectForCaret(TextPosition(offset: at)).left;
+    final y = editable.getLocalRectForCaret(TextPosition(offset: row)).center;
+    final p = editable.getPositionForPoint(
+      editable.localToGlobal(Offset(x, y.dy)),
+    );
+    return p.offset.clamp(from, to);
   }
   return null;
 }
