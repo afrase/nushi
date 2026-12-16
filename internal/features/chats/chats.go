@@ -329,9 +329,11 @@ type chat struct {
 	// mending says a roll of the assistant's chat after a failure is under
 	// way (assistant_mend.go): no second one begins meanwhile; again is
 	// the user message last sent again after its turn failed, never sent
-	// a third time.
-	mending bool
-	again   string
+	// a third time; mendNext is a prompt that failed while the roll ran,
+	// to mend once it ends.
+	mending  bool
+	again    string
+	mendNext *mendWant
 }
 
 // emitLocked numbers and publishes one of the chat's events. Holding the

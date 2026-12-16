@@ -269,3 +269,85 @@ func TestAFailedPromptStaysWhenItMayHaveActed(t *testing.T) {
 		})
 	}
 }
+
+// failDuringMend has the assistant's chat fail a reopen, the roll that
+// mends it answer the message that waited and then hang in Rolled (the
+// assistant slow to hear the roll's end), and "plan my day" fail
+// meanwhile. Closing hold ends the roll.
+func failDuringMend(t *testing.T) (svc *Service, agent *fakeAgent, c *chat, rolls *fakeRolls, hold chan struct{}) {
+	t.Helper()
+	svc, agent, c, rolls = newMending(t)
+	hold = make(chan struct{})
+	rolls.mu.Lock()
+	rolls.hold = hold
+	rolls.mu.Unlock()
+	agent.updates = []acp.SessionUpdate{chunk("a2", "Here.")}
+	failReopen(t, svc, agent, c, errors.New("session/load: the session's file can't be read"), "are you there")
+	promptsSent(t, agent, 2)
+	testcheck.Wait(t, "the first roll's end", func() bool { _, _, rolled := rolls.state(); return len(rolled) == 1 })
+	eventually(t, c, func() bool { return c.mending && !c.busyLocked() && c.started.IsZero() })
+	agent.mu.Lock()
+	agent.updates, agent.turnErr = nil, errors.New("overloaded")
+	agent.mu.Unlock()
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "plan my day"}, SendIdle))
+	eventually(t, c, func() bool { return c.mending && !c.busyLocked() && c.started.IsZero() && len(failedIn(c.items)) == 1 })
+	agent.mu.Lock()
+	agent.turnErr = nil
+	agent.mu.Unlock()
+	return svc, agent, c, rolls, hold
+}
+
+// sentIn checks the prompts the agent had and the sessions they went to.
+func sentIn(t *testing.T, agent *fakeAgent, prompts []string, in []acp.SessionID) {
+	t.Helper()
+	got, _ := agent.texts()
+	agent.mu.Lock()
+	gotIn := slices.Clone(agent.promptIn)
+	agent.mu.Unlock()
+	if !slices.Equal(got, prompts) || !slices.Equal(gotIn, in) {
+		t.Errorf("prompts %v in %v", got, gotIn)
+	}
+}
+
+// A prompt that fails while the roll after an earlier failure still
+// runs is mended once that roll ends: the chat rolls again and the
+// prompt goes again, unchanged, to the new session, rather than its
+// failure being dropped.
+func TestAFailureDuringAMendIsMendedAfterIt(t *testing.T) {
+	svc, agent, c, rolls, hold := failDuringMend(t)
+	close(hold)
+	testcheck.Wait(t, "the second roll's end", func() bool { _, _, rolled := rolls.state(); return len(rolled) == 2 })
+	promptsSent(t, agent, 4)
+	eventually(t, c, func() bool { return !c.busyLocked() && !c.mending && c.started.IsZero() })
+	sentIn(t, agent, []string{"hello", "are you there", "plan my day", "plan my day"}, []acp.SessionID{"s1", "s2", "s2", "s3"})
+	c.mu.Lock()
+	n := failedIn(c.items)
+	c.mu.Unlock()
+	if len(n) != 0 {
+		t.Errorf("failed-turn notices left: %s", describe(n))
+	}
+	if r := record(t, svc, c.id); r.SessionID != "s3" {
+		t.Errorf("the chat's session %s", r.SessionID)
+	}
+}
+
+// One a later turn followed before the roll ended keeps its notice: the
+// chat moved on, so nothing rolls or goes again.
+func TestAFailureDuringAMendStaysOnceTheChatMovedOn(t *testing.T) {
+	svc, agent, c, rolls, hold := failDuringMend(t)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "never mind"}, SendIdle))
+	promptsSent(t, agent, 4)
+	eventually(t, c, func() bool { return c.mending && !c.busyLocked() && c.started.IsZero() })
+	close(hold)
+	eventually(t, c, func() bool { return !c.busyLocked() && !c.mending && c.started.IsZero() })
+	sentIn(t, agent, []string{"hello", "are you there", "plan my day", "never mind"}, []acp.SessionID{"s1", "s2", "s2", "s2"})
+	c.mu.Lock()
+	n := failedIn(c.items)
+	c.mu.Unlock()
+	if len(n) != 1 {
+		t.Errorf("failed-turn notices: %s", describe(n))
+	}
+	if prepared, _, rolled := rolls.state(); prepared != 1 || len(rolled) != 1 {
+		t.Errorf("prepared %d, rolled %v", prepared, rolled)
+	}
+}

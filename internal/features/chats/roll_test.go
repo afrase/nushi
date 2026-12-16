@@ -28,6 +28,9 @@ type fakeRolls struct {
 	restored int
 	rolled   []error
 	asked    []bool // RollFirst's asleep, each time
+	// hold, when set, keeps Rolled from returning until it is closed, as
+	// a slow write of assistant.json does.
+	hold chan struct{}
 }
 
 func (r *fakeRolls) probe(chatID string) { _, _ = r.svc.Session(chatID) }
@@ -58,10 +61,14 @@ func (r *fakeRolls) PrepareRoll(chatID string) (func(), error) {
 func (r *fakeRolls) Rolled(chatID string, err error) {
 	r.probe(chatID)
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.rolled = append(r.rolled, err)
 	if err == nil {
 		r.pending = false
+	}
+	hold := r.hold
+	r.mu.Unlock()
+	if hold != nil {
+		<-hold
 	}
 }
 

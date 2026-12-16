@@ -13,7 +13,10 @@ import (
 // a reopen sends them, and its notice goes with the old session
 // (useLocked), so the chat shows no seam. A roll that fails leaves the
 // notice as it was. One roll per failure: nothing begins another while
-// it runs, and a failed roll begins none.
+// it runs, and a failed roll begins none. A prompt that fails while one
+// runs (the messages it sent are answered before the assistant has
+// heard the roll's end) is mended once it ends, as it would have been
+// a moment later.
 //
 // A user's prompt whose turn failed (TurnFailed, not a stop, a refusal or
 // a limit) before any tool call rolls the chat the same way, and goes
@@ -26,8 +29,18 @@ import (
 // chat, the assistant is on, the service isn't ending, and no roll after
 // a failure is under way.
 func (s *Service) mendsLocked(c *chat) bool {
-	return c.record.Assistant && c.parent == nil && s.assistantShown.Load() && !s.ending() && !c.mending && !c.halting
+	return s.mendableLocked(c) && !c.mending
 }
+
+// mendableLocked is mendsLocked but for a roll after a failure under
+// way.
+func (s *Service) mendableLocked(c *chat) bool {
+	return c.record.Assistant && c.parent == nil && s.assistantShown.Load() && !s.ending() && !c.halting
+}
+
+// mendWant is a failed prompt to mend once the roll under way ends: the
+// user message to send again and the turn's notice.
+type mendWant struct{ again, failed string }
 
 // mendReopenLocked rolls the assistant's chat whose reopen just failed
 // with err (its notice said so), once, in the background.
@@ -43,13 +56,19 @@ func (s *Service) mendReopenLocked(c *chat, err error) {
 
 // mendTurnLocked rolls the assistant's chat whose turn just failed with
 // err, its notice failed, and sends its prompt again, when the turn was a
-// user's prompt that made no tool call and wasn't itself sent again.
+// user's prompt that made no tool call and wasn't itself sent again. One
+// that failed while a roll after a failure runs waits for its end
+// (mend).
 func (s *Service) mendTurnLocked(c *chat, err error, failed string) {
-	if !s.mendsLocked(c) || authRequired(err) || c.kind.ready() != nil || c.actedLocked() || c.turnFrom >= len(c.items) {
+	if !s.mendableLocked(c) || authRequired(err) || c.kind.ready() != nil || c.actedLocked() || c.turnFrom >= len(c.items) {
 		return
 	}
 	it := c.items[c.turnFrom]
 	if it.Kind != model.UserMessage || it.Scheduled != "" || it.ID == c.again || it.ToSubagent != "" || it.ToSubagentName != "" {
+		return
+	}
+	if c.mending {
+		c.mendNext = &mendWant{again: it.ID, failed: failed}
 		return
 	}
 	s.mendLater(c, it.ID, failed)
@@ -66,7 +85,9 @@ func (s *Service) mendLater(c *chat, again, failed string) {
 }
 
 // mend rolls the assistant's chat after a failure (Roll: it waits for
-// the reopen under way to end).
+// the reopen under way to end). A prompt that failed meanwhile is mended
+// next, in place of again: the chat moved on past it. One a later turn
+// followed is left with its notice.
 //
 //nolint:contextcheck // the roll runs on the service's life, not a request's
 func (s *Service) mend(c *chat, again, failed string) {
@@ -74,6 +95,15 @@ func (s *Service) mend(c *chat, again, failed string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.mending = false
+	if next := c.mendNext; next != nil {
+		c.mendNext = nil
+		c.logLocked().Info("chat rolled after a failure, then another failed", "rolled", err == nil)
+		// Unless a turn began since that one failed: the chat moved on.
+		if s.mendsLocked(c) && c.indexLocked(next.again) == c.turnFrom {
+			s.mendLater(c, next.again, next.failed)
+		}
+		return
+	}
 	if err != nil {
 		c.logLocked().Warn("chat not rolled after a failure", "err", err)
 		return
