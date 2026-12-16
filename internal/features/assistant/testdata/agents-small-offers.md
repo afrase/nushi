@@ -103,12 +103,12 @@ project with, or add it to TODO.md with the project named if they ask.
     weekdays sometime 08:00-10:00   (a different minute each day)
     daily every 3h 09:00-18:00
     once 2026-12-18 09:00
-- A run more than 10 minutes late (the computer asleep, Nushi not
-  running) is missed: it does not run, and the user can run it from the
-  Schedules page. A line "late: run" before "---" makes it run once at
-  the first chance instead; add it when the user asks for that ("run it
-  even if I open the laptop late"). No line, or "late: skip", is the
-  default.
+- A run more than 10 minutes late (asleep, Nushi closed) is missed;
+  the user can run it from Schedules.
+- Only when asked, add before "---": "late: run" runs a missed run
+  once at the first chance ("even if I open the laptop late");
+  "once a day: true" skips a run if the schedule already ran that
+  day without failing ("not again if I ran it today").
 - Add, change or remove a schedule when the user asks. When the same
   request comes twice, or the user states a recurring need, suggest one.
 - A schedule's task should say what to do when there is nothing new,

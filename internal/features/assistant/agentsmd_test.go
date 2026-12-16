@@ -55,7 +55,7 @@ func smallParts() Parts {
 func TestBuildGoldens(t *testing.T) {
 	got := string(Build(smallParts()))
 	golden(t, "agents-small.md", []byte(got))
-	for _, want := range []string{"## Compact instructions", "## Schedules", "Edit SOUL.md. -->", `A line "late: run" before`} {
+	for _, want := range []string{"## Compact instructions", "## Schedules", "Edit SOUL.md. -->", `"late: run" runs a`, `"once a day: true" skips a run`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q is missing", want)
 		}
