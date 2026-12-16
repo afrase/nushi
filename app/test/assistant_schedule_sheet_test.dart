@@ -826,15 +826,25 @@ void main() {
             on: true,
             task: 'Water the ferns.',
           ),
-      // A front matter's dashes, a late line, the task's indent and a
-      // second dash line kept.
-      '\u{feff}---\nName: B\nwhen: fri 16:00\non: false\nlate: run\n---\n\n'
+      // A front matter's dashes, a late line, a once a day line, the
+      // task's indent and a second dash line kept.
+      '\u{feff}---\nName: B\nwhen: fri 16:00\non: false\nlate: run\n'
+          'Once a day: true\n---\n\n'
           '  - first\n---\nmore\n\n': const ScheduleText(
         name: 'B',
         when: 'fri 16:00',
         late: true,
+        onceADay: true,
         task: '  - first\n---\nmore',
       ),
+      // once a day: false is the default.
+      'name: E\nwhen: daily 07:30\non: true\nonce a day: false\n---\nX':
+          const ScheduleText(
+            name: 'E',
+            when: 'daily 07:30',
+            on: true,
+            task: 'X',
+          ),
       // A line that isn't a header line is passed over; the first of a
       // key twice kept.
       'name: C\nevery morning\nwhen: daily 5am\nwhen: daily 06:00\n---\nX':
@@ -849,8 +859,8 @@ void main() {
     for (final MapEntry(key: text, value: want) in cases.entries) {
       final got = ScheduleText.of(text);
       expect(
-        (got.name, got.when, got.on, got.late, got.task),
-        (want.name, want.when, want.on, want.late, want.task),
+        (got.name, got.when, got.on, got.late, got.onceADay, got.task),
+        (want.name, want.when, want.on, want.late, want.onceADay, want.task),
         reason: text,
       );
     }

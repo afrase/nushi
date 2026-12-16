@@ -15,6 +15,7 @@ final class ScheduleText {
     this.when = '',
     this.on = false,
     this.late = false,
+    this.onceADay = false,
     this.task = '',
   });
 
@@ -57,6 +58,7 @@ final class ScheduleText {
     when: said['when'] ?? '',
     on: said['on'] == 'true',
     late: said['late'] == 'run',
+    onceADay: said['once a day'] == 'true',
     task: task,
   );
 
@@ -68,6 +70,9 @@ final class ScheduleText {
 
   /// Its `late: run` line.
   final bool late;
+
+  /// Its `once a day: true` line.
+  final bool onceADay;
 
   /// The text sent at each run: what follows the dash line, its blank
   /// lines at the start and its blank ends trimmed, as the daemon keeps
