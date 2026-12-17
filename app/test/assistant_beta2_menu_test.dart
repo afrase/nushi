@@ -53,7 +53,8 @@ MenuEntry _row(WidgetTester tester, Daemon d, String label) =>
 Future<void> _pick(WidgetTester tester, String label) async {
   await tester.tap(find.byTooltip('Assistant menu'));
   await tester.pumpAndSettle();
-  // The menu's row: with offers off, Today's Offers card says Offers too.
+  // The menu's row: Today's Offers card, while options.json doesn't
+  // read, says Offers too.
   await tester.tap(
     find.descendant(
       of: find.byType(AssistantHeader),
