@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/dream_card.dart'
+    show dreamRowWarnings, notTidied;
 import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/dreams.dart';
 import 'package:nushi/assistant/schedule_words.dart';
@@ -10,12 +12,13 @@ import 'package:nushi/settings/settings.dart' show dreamSeen;
 
 // The dream's one upfront sign (ADR 0168's amendment of 2026-12-15): a
 // dot on the Memory tab when its newest run failed, stalled, or warns of
-// something that wants a look, until the Memory page has shown it. The
-// runs seen are kept across launches in `dreamSeen` (`app.json`), a few
-// of them, so a flag seen before stays seen when it is the newest again
-// (a failure seen, then a night with nothing to dream, leaves an older
-// warning the newest); the page says it saw one in one line
-// (SeesDreams), the header asks dreamDot.
+// something that wants a look, until the Memory page's Last dream has
+// shown it (amended 2026-12-17). The runs seen are kept across launches
+// in `dreamSeen` (`app.json`), a few of them, so a flag seen before stays
+// seen when it is the newest again (a failure seen, then a night with
+// nothing to dream, leaves an older warning the newest); the page says it
+// saw one in one line (SeesDreams), the header and the Last dream's entry
+// ask dreamDot.
 
 /// A dream run that wants a look: its key (which run, and why), what
 /// the Memory tab's tooltip says of it, and the dot's tone.
@@ -61,16 +64,41 @@ DreamFlag? dreamFlagOf(Daemon daemon) => dreamFlag(
   daemon.dreams.value?.last,
 );
 
-/// The Memory tab's dot: the dream's flag while the Memory page hasn't
-/// shown it; null for none.
+/// The Memory tab's dot, and the Last dream's: the dream's flag while
+/// the Last dream hasn't shown it; null for none.
 DreamFlag? dreamDot(Daemon daemon) => switch (dreamFlagOf(daemon)) {
   final f? when !dreamSeen.value.contains(f.key) => f,
   _ => null,
 };
 
-/// Keeps each dream flag seen while the Memory page shows: made as it
-/// opens, disposed as it goes. A run that fails while it shows is seen
-/// there too.
+/// Why the dream doesn't tidy memory, and the tone it is said in: its
+/// file turned off (muted: a choice), missing (needs) or not reading
+/// (crashed), as the Last dream's card warns ([dreamRowWarnings]); null
+/// while it runs, and until the schedules are listed. The Last dream's
+/// entry says "Off" for it: no dot, since the dream off is no flag to
+/// see, but the page opens on a file and the card's warning is behind
+/// the entry.
+({String why, ScheduleTone tone})? dreamOff(Daemon daemon) {
+  if (!daemon.schedulesListed.value) return null;
+  final row = daemon.schedules.value.where((r) => r.dream).firstOrNull;
+  if (row == null) {
+    return (
+      why: '$notTidied: schedules/dream.md is missing.',
+      tone: ScheduleTone.needs,
+    );
+  }
+  if (row.problem.isNotEmpty) {
+    return (why: row.problem, tone: ScheduleTone.crashed);
+  }
+  if (!row.on) {
+    return (why: '$notTidied: the dream is off.', tone: ScheduleTone.muted);
+  }
+  return null;
+}
+
+/// Keeps each dream flag seen while the Memory page shows the Last dream:
+/// made as it is picked, disposed as another pick or the page's going
+/// hides it. A run that fails while it shows is seen there too.
 final class SeesDreams {
   new(this.daemon) {
     _on.addListener(_see);

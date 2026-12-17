@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/memory_file_list.dart';
+import 'package:nushi/controls/controls.dart' show MenuField;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import '../fake_daemon.dart';
@@ -96,6 +98,27 @@ extension U2Fakes on FakeDaemon {
   }
 }
 
+/// Picks the Memory page's Last dream: its row in the list, or where the
+/// page is narrow its entry in the menu.
+Future<void> pickLastDream(WidgetTester tester) async {
+  final list = find.byType(MemoryFileList);
+  if (list.evaluate().isNotEmpty) {
+    await tester.tap(
+      find.descendant(of: list, matching: find.text(lastDreamName)),
+    );
+  } else {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MemoryFileMenu),
+        matching: find.byType(MenuField),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(lastDreamName).last);
+  }
+  await tester.pumpAndSettle();
+}
+
 /// Last night's run's report, as the dream writes one: Markdown with a
 /// bold lead, a list and inline code, taller than the card's fold.
 const lastNightReport =
@@ -170,4 +193,60 @@ Dream quietRun() => Dream(
   report: 'Nothing to change.',
   days: ['2026-10-26'],
   trackedBefore: 43,
+);
+
+/// A busy night in the garden: twenty-one lines across three files, the
+/// card taller than a wide window, with the earlier runs after it.
+Dream longNightRun() => Dream(
+  run: 'dream-4',
+  commit: 'c4',
+  before: 'c3',
+  started: _ms(const Duration(hours: 8, minutes: 50)),
+  ended: _ms(const Duration(hours: 8, minutes: 44)),
+  report: lastNightReport,
+  days: ['2026-10-26', '2026-10-27', '2026-10-28'],
+  files: [
+    DreamFile(
+      path: 'MEMORY.md',
+      added: [
+        'The bakery stall opens at 07:30 on Saturdays.',
+        'Sourdough starter is fed at 21:00.',
+        'Rye loaves sell out first; bake twelve.',
+        'The greenhouse vents open above 24 degrees.',
+        'Seed order goes out on Friday.',
+      ],
+      removed: [
+        'The stall opens at 08:00.',
+        'Feed the starter twice a day.',
+        'Bake eight rye loaves.',
+      ],
+    ),
+    DreamFile(
+      path: 'memory/garden.md',
+      added: [
+        'Tomatoes in bed 3, beans in bed 4.',
+        'Mulch the roses before the first frost.',
+        'The pear tree needs a stake on its windward side.',
+        'Compost turned every second Sunday.',
+        'Basil goes by the kitchen door.',
+      ],
+      removed: ['Tomatoes in bed 2.', 'Turn the compost weekly.'],
+    ),
+    DreamFile(
+      path: 'memory/bakery.md',
+      added: [
+        'Flour comes from the mill on Tuesdays.',
+        'Croissant dough rests overnight in the cold room.',
+        'The new oven runs 10 degrees hot.',
+        'Cinnamon buns on Sundays only.',
+      ],
+      removed: [
+        'Flour arrives on Mondays.',
+        'Croissant dough rests four hours.',
+      ],
+    ),
+  ],
+  added: 14,
+  removed: 7,
+  trackedBefore: 60,
 );

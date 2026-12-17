@@ -3,6 +3,7 @@ import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/assistant_header.dart';
 import 'package:nushi/assistant/dream_seen.dart';
 import 'package:nushi/assistant/dreams.dart';
+import 'package:nushi/assistant/memory_file_list.dart';
 import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/chats/phase_pill.dart';
 import 'package:nushi/controls/plain_tabs.dart';
@@ -20,8 +21,8 @@ import 'harness.dart';
 
 // The dream's one upfront sign (ADR 0168's amendment of 2026-12-15): a
 // dot on the Memory tab for a dream that failed, stalled or warns, its
-// tooltip saying why, gone once Memory has shown it; none for an ordinary
-// run.
+// tooltip saying why, gone once Memory's Last dream has shown it (the
+// amendment of 2026-12-17); none for an ordinary run.
 
 const _today = AssistantPlace(AssistantPage.today);
 const _memory = AssistantPlace(AssistantPage.memory);
@@ -171,8 +172,10 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a large removal: the dot and why, gone once Memory opened, '
-      'and not back after a relaunch', (tester) async {
+  testWidgets('a large removal: the dot and why, kept while Memory shows a '
+      'file, gone once Last dream shows, and not back after a relaunch', (
+    tester,
+  ) async {
     final fake = _fake(runs: [lastNightRun(removed: 20), nightBeforeRun()]);
     final d = await _open(tester, fake);
     expect(_dot, findsOne);
@@ -189,6 +192,10 @@ void main() {
     final tab = tester.getRect(_memoryTab);
     d.go(_memory);
     await tester.pumpAndSettle();
+    // Memory opens on MEMORY.md: the dream isn't seen yet.
+    expect(_dot, findsOne);
+    expect(dreamSeen.value, isEmpty);
+    await pickLastDream(tester);
     expect(_dot, findsNothing);
     expect(tester.getRect(_memoryTab), tab);
     expect(dreamSeen.value, ['dream dream-3']);
@@ -221,6 +228,7 @@ void main() {
     );
     d.go(_memory);
     await tester.pumpAndSettle();
+    await pickLastDream(tester);
     d.go(_today);
     await tester.pumpAndSettle();
     expect(_dot, findsNothing);
@@ -240,11 +248,12 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a run that fails while Memory shows is seen there', (
+  testWidgets('a run that fails while Last dream shows is seen there', (
     tester,
   ) async {
     final fake = _fake();
     final d = await _open(tester, fake, at: _memory);
+    await pickLastDream(tester);
     final dream = fake.schedules.firstWhere((s) => s.dream);
     fake
       ..schedules = [
@@ -265,6 +274,39 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a run that fails while Memory shows a file is not seen: the '
+      'dot stays on the tab and on Last dream', (tester) async {
+    final fake = _fake();
+    final d = await _open(tester, fake, at: _memory);
+    await pickLastDream(tester);
+    await tester.tap(find.text('SOUL.md'));
+    await tester.pumpAndSettle();
+    final dream = fake.schedules.firstWhere((s) => s.dream);
+    fake
+      ..schedules = [
+        for (final s in fake.schedules)
+          if (s == dream)
+            s.deepCopy()
+              ..last = (s.last.deepCopy()
+                ..id = 'later'
+                ..outcome = 'failed')
+          else
+            s,
+      ]
+      ..sendSchedulesChanged();
+    await tester.pumpAndSettle();
+    expect(_dot, findsOne);
+    expect(
+      find.descendant(
+        of: find.byType(MemoryFileList),
+        matching: find.byType(TabDot),
+      ),
+      findsOne,
+    );
+    expect(dreamSeen.value, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a warning seen, then a failure seen, then a night with '
       'nothing to dream: the warning stays seen', (tester) async {
     final fake = _fake(runs: [lastNightRun(removed: 20), nightBeforeRun()]);
@@ -272,6 +314,7 @@ void main() {
     Future<void> lookAtMemory() async {
       d.go(_memory);
       await tester.pumpAndSettle();
+      await pickLastDream(tester);
       d.go(_today);
       await tester.pumpAndSettle();
     }
@@ -313,6 +356,7 @@ void main() {
   testWidgets('only the last few seen runs are kept', (tester) async {
     dreamSeen.value = [for (var i = 0; i < 8; i++) 'r$i failed'];
     final d = await _open(tester, _fake(outcome: 'failed'), at: _memory);
+    await pickLastDream(tester);
     expect(dreamSeen.value, hasLength(SeesDreams.keptSeen));
     expect(dreamSeen.value.first, 'r1 failed');
     expect(dreamSeen.value.last, endsWith(' failed'));

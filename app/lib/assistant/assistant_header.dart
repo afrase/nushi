@@ -37,10 +37,10 @@ void findInAssistant(Daemon daemon, ChatState chat, AssistantPage page) {
 /// pages' tabs (Today, To do where it shows, Schedules, Memory), then its
 /// chat's state as a pill, Find and ⋯ ([assistantMenu]). The tabs stay
 /// put and keep their words as they're pressed. Memory's tab has a dot,
-/// its tooltip saying why, while the newest dream wants a look and the
-/// Memory page hasn't shown it ([dreamDot]). Narrower than [narrowUnder]
-/// the tabs are a menu field ("Today ▾", the dot on it while not on
-/// Memory) and Find its icon alone.
+/// its tooltip saying why, while the newest dream wants a look and its
+/// Last dream on the Memory page hasn't been shown ([dreamDot]), on
+/// Memory too. Narrower than [narrowUnder] the tabs are a menu field
+/// ("Today ▾", the dot on it) and Find its icon alone.
 class AssistantHeader extends StatelessWidget {
   const new({
     required this.chat,
@@ -89,7 +89,7 @@ class AssistantHeader extends StatelessWidget {
                   style: theme.ui(t.text, size: 14, weight: FontWeight.w600),
                 ),
                 SizedBox(width: narrow ? NushiTheme.barGap : 20),
-                // The dot follows the dream runs and what Memory showed.
+                // The dot follows the dream runs and what was seen of them.
                 ListenableBuilder(
                   listenable: Listenable.merge([
                     daemon.schedules,
@@ -97,9 +97,7 @@ class AssistantHeader extends StatelessWidget {
                     dreamSeen,
                   ]),
                   builder: (context, _) {
-                    final dot = page == AssistantPage.memory
-                        ? null
-                        : dreamDot(daemon);
+                    final dot = dreamDot(daemon);
                     final mark = dot == null
                         ? null
                         : (color: dot.tone.ink(t), tip: dot.why);

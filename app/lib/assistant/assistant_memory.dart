@@ -6,16 +6,20 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/preview/preview.dart' show FileWatch;
+import 'package:nushi/settings/settings.dart' show dreamSeen;
 import 'package:nushi/theme/theme.dart';
 
-/// The assistant's Memory page (spec 10.5): its memory files at its left
-/// (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`), and beside
-/// them the last dream's card with Undo ([DreamCard]) over the picked
-/// file, read only as Markdown. Narrower than [AssistantMemory.listFrom]
-/// the list is a menu over the card. [chat] is the assistant's, whose
-/// files it reads as the Files pane does. Its place asks for
-/// [Daemon.dreams] as it opens (`assistant_area.dart`); while it shows,
-/// the dream runs that want a look are seen, and the Memory tab's dot
+/// The assistant's Memory page (spec 10.5): a list at its left of its
+/// memory files (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`)
+/// and, under them, the Last dream; beside it the pick alone, from its
+/// top: the file read only as Markdown, or the last dream's card with
+/// Undo ([DreamCard]). It opens on `MEMORY.md`: the dream is there to be
+/// looked into, not put first (ADR 0168's amendment of 2026-12-17).
+/// Narrower than [AssistantMemory.listFrom] the list is a menu over the
+/// pick. [chat] is the assistant's, whose files it reads as the Files
+/// pane does. Its place asks for [Daemon.dreams] as it opens
+/// (`assistant_area.dart`); while the Last dream shows, the dream runs
+/// that want a look are seen, and the Memory tab's dot, on its entry too,
 /// goes ([SeesDreams]).
 class AssistantMemory extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
@@ -38,12 +42,20 @@ class AssistantMemory extends StatefulWidget {
 
 class _AssistantMemoryState extends State<AssistantMemory> {
   late MemoryFiles _files;
-  late SeesDreams _seen;
+
+  /// Sees the dream's flags while the Last dream shows.
+  SeesDreams? _seen;
   String _picked = memoryFile;
+
+  /// What the list follows: the files, and what the dream's dot does.
+  late Listenable _listed;
 
   /// The watch of the file shown when it isn't `MEMORY.md`, which
   /// [_files] reads already.
   FileWatch? _other;
+
+  /// The right side's scroll, back to its top at each pick.
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -61,13 +73,20 @@ class _AssistantMemoryState extends State<AssistantMemory> {
   }
 
   void _start() {
-    _seen = SeesDreams(widget.daemon);
     _files = MemoryFiles(widget.daemon, widget.chat)..addListener(_sync);
+    _listed = Listenable.merge([
+      _files,
+      widget.daemon.schedules,
+      widget.daemon.schedulesListed,
+      widget.daemon.dreams,
+      dreamSeen,
+    ]);
     _sync();
   }
 
   void _stop() {
-    _seen.dispose();
+    _seen?.dispose();
+    _seen = null;
     _files
       ..removeListener(_sync)
       ..dispose();
@@ -78,12 +97,21 @@ class _AssistantMemoryState extends State<AssistantMemory> {
   @override
   void dispose() {
     _stop();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// Watches the file the pick shows, as the journal's newest day moves.
+  /// Watches the file the pick shows, as the journal's newest day moves,
+  /// and sees the dream while it shows.
   void _sync() {
-    final path = _files.shown(_picked);
+    final dream = _picked == lastDreamRow;
+    if (!dream) {
+      _seen?.dispose();
+      _seen = null;
+    } else {
+      _seen ??= SeesDreams(widget.daemon);
+    }
+    final path = dream ? null : _files.shown(_picked);
     if (path == _other?.path || (path == memoryFile && _other == null)) {
       return;
     }
@@ -94,22 +122,29 @@ class _AssistantMemoryState extends State<AssistantMemory> {
     if (mounted) setState(() {});
   }
 
+  /// Shows [id] from its top. The scroll goes back rather than being
+  /// keyed by the pick: narrow, the menu scrolls with it and keeps its
+  /// focus through a pick.
   void _pick(String id) {
     setState(() => _picked = id);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     _sync();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
-    final path = _files.shown(_picked);
+    final dream = _picked == lastDreamRow;
+    final path = dream ? null : _files.shown(_picked);
     final watch = path == memoryFile ? _files.memory : _other;
     return ColoredBox(
       color: t.base,
       child: LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= AssistantMemory.listFrom;
+          // A pick shows from the top ([_pick]).
           final page = SingleChildScrollView(
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(
               NushiTheme.gutter,
               20,
@@ -127,24 +162,27 @@ class _AssistantMemoryState extends State<AssistantMemory> {
                   children: [
                     if (!wide) ...[
                       ListenableBuilder(
-                        listenable: _files,
+                        listenable: _listed,
                         builder: (context, _) => MemoryFileMenu(
                           files: _files,
                           chat: widget.chat,
                           picked: _picked,
                           onPick: _pick,
+                          dot: dreamDot(widget.daemon),
+                          off: dreamOff(widget.daemon),
                         ),
                       ),
                       const SizedBox(height: 12),
                     ],
-                    DreamCard(daemon: widget.daemon, chat: widget.chat),
-                    const SizedBox(height: 24),
-                    MemoryFileView(
-                      key: ValueKey(path),
-                      chat: widget.chat,
-                      path: path,
-                      watch: watch,
-                    ),
+                    if (dream)
+                      DreamCard(daemon: widget.daemon, chat: widget.chat)
+                    else
+                      MemoryFileView(
+                        key: ValueKey(path),
+                        chat: widget.chat,
+                        path: path,
+                        watch: watch,
+                      ),
                   ],
                 ),
               ),
@@ -157,12 +195,14 @@ class _AssistantMemoryState extends State<AssistantMemory> {
               SizedBox(
                 width: AssistantMemory.listWidth,
                 child: ListenableBuilder(
-                  listenable: _files,
+                  listenable: _listed,
                   builder: (context, _) => MemoryFileList(
                     files: _files,
                     chat: widget.chat,
                     picked: _picked,
                     onPick: _pick,
+                    dot: dreamDot(widget.daemon),
+                    off: dreamOff(widget.daemon),
                   ),
                 ),
               ),

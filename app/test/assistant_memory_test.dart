@@ -1,12 +1,17 @@
 import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/assistant_memory.dart';
 import 'package:nushi/assistant/dream_card.dart';
 import 'package:nushi/assistant/dream_report.dart';
 import 'package:nushi/assistant/dream_words.dart';
 import 'package:nushi/assistant/memory_file_list.dart';
+import 'package:nushi/assistant/memory_files.dart' show MemoryFileView;
+import 'package:nushi/assistant/schedule_words.dart' show ScheduleTone;
+import 'package:nushi/controls/plain_tabs.dart' show TabDot;
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -18,15 +23,17 @@ import 'package:nushi/markdown/markdown.dart' show AgentMarkdown;
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/theme/theme.dart';
 
 import 'assistant/u2_fakes.dart';
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
-// The assistant's Memory page (beta 2, spec 10.5): its files, the last
-// dream's card with its lines, warnings, Undo and Dream now, and the
-// earlier dreams.
+// The assistant's Memory page (beta 2, spec 10.5): its files, and under
+// them the Last dream, whose card has its lines, warnings, Undo and Dream
+// now, and the earlier dreams. The list decides the whole right side, a
+// pick from its top (ADR 0168's amendment of 2026-12-17).
 
 const _memory = AssistantPlace(AssistantPage.memory);
 
@@ -52,6 +59,18 @@ Future<Daemon> _open(
   return d;
 }
 
+/// The Memory page opened, then its Last dream picked.
+Future<Daemon> _openDream(
+  WidgetTester tester, {
+  FakeDaemon? fake,
+  Size size = const Size(1700, 900),
+  Brightness? brightness,
+}) async {
+  final d = await _open(tester, fake: fake, size: size, brightness: brightness);
+  await pickLastDream(tester);
+  return d;
+}
+
 /// Last night's dream failed before it kept a record: the newest kept
 /// is the night before's.
 FakeDaemon _failedNoRecord() {
@@ -72,6 +91,29 @@ FakeDaemon _failedNoRecord() {
   ];
   return fake;
 }
+
+/// A long night's dream first, the card taller than the window.
+FakeDaemon _longDream() =>
+    _fake(runs: [longNightRun(), lastNightRun(), nightBeforeRun(), quietRun()]);
+
+/// Whether the list's row named [name] is the picked one.
+bool _picked(WidgetTester tester, String name) => tester
+    .widget<Tap>(
+      find
+          .ancestor(
+            of: find.descendant(
+              of: find.byType(MemoryFileList),
+              matching: find.text(name),
+            ),
+            matching: find.byType(Tap),
+          )
+          .first,
+    )
+    .selected;
+
+/// The page's own top: where a pick's first line starts.
+double _pageTop(WidgetTester tester) =>
+    tester.getRect(find.byType(AssistantMemory)).top;
 
 Finder _inCard(Finder f) =>
     find.descendant(of: find.byType(DreamCard), matching: f);
@@ -151,12 +193,16 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
-    testWidgets('narrow, the files are a menu over the card', (tester) async {
+    testWidgets('narrow, the files are a menu over the file', (tester) async {
       final d = await _open(tester, size: const Size(720, 900));
       expect(find.byType(MemoryFileList), findsNothing);
       expect(find.byType(MemoryFileMenu), findsOne);
+      expect(find.byType(DreamCard), findsNothing);
       final menu = tester.getRect(find.byType(MemoryFileMenu));
-      expect(menu.bottom, lessThan(tester.getRect(find.byType(DreamCard)).top));
+      expect(
+        menu.bottom,
+        lessThan(tester.getRect(find.byType(MemoryFileView)).top),
+      );
       await tester.tap(
         find.descendant(
           of: find.byType(MemoryFileMenu),
@@ -193,11 +239,268 @@ void main() {
     }, variant: onMac);
   });
 
+  group('the list decides the right side', () {
+    testWidgets('it opens on MEMORY.md, the dream only in the list', (
+      tester,
+    ) async {
+      final d = await _open(tester, fake: _longDream());
+      expect(_picked(tester, 'MEMORY.md'), isTrue);
+      expect(_picked(tester, lastDreamName), isFalse);
+      expect(find.byType(DreamCard), findsNothing);
+      expect(find.byType(MemoryFileView), findsOne);
+      // The dream's group comes under the files.
+      expect(
+        tester.getRect(find.text(lastDreamName)).top,
+        greaterThan(tester.getRect(find.text('SOUL.md')).bottom),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('a pick past a long dream shows its file from the top', (
+      tester,
+    ) async {
+      // Under the card, the file was below a 900 high window's edge.
+      final d = await _open(tester, fake: _longDream());
+      await pickLastDream(tester);
+      expect(find.byType(DreamCard), findsOne);
+      expect(find.byType(MemoryFileView), findsNothing);
+      // Read down the card, then pick a file.
+      await tester.drag(find.byType(DreamCard), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byType(DreamCard)).top,
+        lessThan(_pageTop(tester)),
+      );
+      await tester.tap(find.text('memory/people.md'));
+      await tester.pumpAndSettle();
+      expect(_picked(tester, 'memory/people.md'), isTrue);
+      expect(find.byType(DreamCard), findsNothing);
+      final file = tester.getRect(find.byType(MemoryFileView));
+      expect(file.top, _pageTop(tester) + 20);
+      expect(tester.getRect(find.text('people')).bottom, lessThan(900));
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('Last dream shows the card alone, from its top, each pick', (
+      tester,
+    ) async {
+      final d = await _open(tester, fake: _longDream());
+      await pickLastDream(tester);
+      expect(_picked(tester, lastDreamName), isTrue);
+      expect(_picked(tester, 'MEMORY.md'), isFalse);
+      final card = tester.getRect(find.byType(DreamCard));
+      expect(card.top, _pageTop(tester) + 20);
+      await tester.drag(find.byType(DreamCard), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('journal'));
+      await tester.pumpAndSettle();
+      expect(find.text('journal/2026-10-28.md'), findsOne);
+      await pickLastDream(tester);
+      expect(tester.getRect(find.byType(DreamCard)), card);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('narrow: Last dream in the menu, under Dream; picked, the '
+        'card alone and its name on the menu', (tester) async {
+      final d = await _open(tester, size: const Size(720, 900));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MemoryFileMenu),
+          matching: find.byType(MenuField),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text(lastDreamName).last).top,
+        greaterThan(tester.getRect(find.text('Dream').last).bottom),
+      );
+      expect(
+        tester.getRect(find.text('Dream').last).top,
+        greaterThan(tester.getRect(find.text('SOUL.md').last).bottom),
+      );
+      await tester.tap(find.text(lastDreamName).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(DreamCard), findsOne);
+      expect(find.byType(MemoryFileView), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(MemoryFileMenu),
+          matching: find.text(lastDreamName),
+        ),
+        findsOne,
+      );
+      expect(
+        tester.getRect(find.byType(MemoryFileMenu)).bottom,
+        lessThan(tester.getRect(find.byType(DreamCard)).top),
+      );
+      expectTextInside(tester, 720);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('narrow: a pick keeps the focus on the menu', (tester) async {
+      // A keyboard user tabs to the menu and opens it; the pick must not
+      // take its field away, or the next Tab starts from the top.
+      final d = await _open(tester, size: const Size(720, 900));
+      bool inMenu() {
+        var found = false;
+        FocusManager.instance.primaryFocus?.context?.visitAncestorElements((e) {
+          found = e.widget is MemoryFileMenu;
+          return !found;
+        });
+        return found;
+      }
+
+      for (var i = 0; i < 40 && !inMenu(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(inMenu(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SOUL.md').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('who keeps a garden'), findsOne);
+      expect(inMenu(), isTrue);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    for (final width in [1700.0, 720.0]) {
+      testWidgets('a dream that wants a look: the dot on Last dream until '
+          'it is picked, ${width.toInt()} wide', (tester) async {
+        final d = await _open(
+          tester,
+          fake: _fake(runs: [lastNightRun(removed: 20), quietRun()]),
+          size: Size(width, 900),
+        );
+        final wide = width > 760;
+        final where = wide
+            ? find.byType(MemoryFileList)
+            : find.byType(MemoryFileMenu);
+        Finder dot() =>
+            find.descendant(of: where, matching: find.byType(TabDot));
+        // Memory opened on a file has not shown the dream.
+        expect(dreamSeen.value, isEmpty);
+        if (wide) {
+          expect(dot(), findsOne);
+          await pickLastDream(tester);
+        } else {
+          // Not on the field, which names MEMORY.md: on the entry.
+          expect(dot(), findsNothing);
+          await tester.tap(
+            find.descendant(of: where, matching: find.byType(MenuField)),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byType(DreamIcon),
+              matching: find.byType(TabDot),
+            ),
+            findsOne,
+          );
+          await tester.tap(find.text(lastDreamName).last);
+          await tester.pumpAndSettle();
+        }
+        expect(dreamSeen.value, ['dream dream-3']);
+        expect(dot(), findsNothing);
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+
+    for (final (what, change, tone) in [
+      ('off', (Schedule s) => s.on = false, ScheduleTone.muted),
+      (
+        'not reading',
+        (Schedule s) => s.problem = "Can't read schedules/dream.md.",
+        ScheduleTone.crashed,
+      ),
+    ]) {
+      testWidgets('the dream $what: Off on Last dream, wide and narrow', (
+        tester,
+      ) async {
+        final fake = _fake();
+        change(fake.schedules.firstWhere((s) => s.dream));
+        final d = await _open(tester, fake: fake);
+        final off = find.descendant(
+          of: find.byType(MemoryFileList),
+          matching: find.text(offWord),
+        );
+        expect(off, findsOne);
+        expect(
+          tester.widget<Text>(off).style?.color,
+          tone.ink(NushiTheme.of(tester.element(off)).t),
+        );
+        // On the entry's row, not a file's.
+        expect(
+          tester.getRect(off).center.dy,
+          moreOrLessEquals(
+            tester.getRect(find.text(lastDreamName)).center.dy,
+            epsilon: 2,
+          ),
+        );
+        viewport(tester, const Size(720, 900));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(MemoryFileMenu),
+            matching: find.byType(MenuField),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // The menu's detail, after the entry's name.
+        final entry = find.textContaining(RegExp('$lastDreamName +$offWord'));
+        expect(entry, findsOne);
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        expect(
+          _inCard(
+            find.textContaining(what == 'off' ? notTidied : "Can't read"),
+          ),
+          findsOne,
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+
+    testWidgets('the dream missing: Off on Last dream', (tester) async {
+      final fake = _fake();
+      fake.schedules = [
+        for (final s in fake.schedules)
+          if (!s.dream) s,
+      ];
+      final d = await _open(tester, fake: fake);
+      final off = find.text(offWord);
+      expect(off, findsOne);
+      expect(
+        tester.widget<Text>(off).style?.color,
+        ScheduleTone.needs.ink(NushiTheme.of(tester.element(off)).t),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('a dream that runs: no Off', (tester) async {
+      final d = await _open(tester);
+      expect(find.text(offWord), findsNothing);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('an ordinary dream: no dot on Last dream', (tester) async {
+      final d = await _open(tester);
+      expect(
+        find.descendant(
+          of: find.byType(MemoryFileList),
+          matching: find.byType(TabDot),
+        ),
+        findsNothing,
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  });
+
   group('the last dream', () {
     testWidgets('its time and counts, its days, its lines under the file', (
       tester,
     ) async {
-      final d = await _open(tester);
+      final d = await _openDream(tester);
       expect(_inCard(find.text('Tidied today at 03:04')), findsOne);
       expect(_inCard(find.text('2 added, 1 removed')), findsOne);
       expect(
@@ -225,7 +528,7 @@ void main() {
 
     testWidgets('the report as Markdown, folded to a few lines; Show all '
         'opens the rest and moves no control', (tester) async {
-      final d = await _open(tester);
+      final d = await _openDream(tester);
       final report = _inCard(find.byType(DreamReport));
       // Drawn as Markdown: no ** or backticks in any text on the card.
       expect(_cardWords(tester), isNot(contains('**')));
@@ -255,7 +558,7 @@ void main() {
     }, variant: onMac);
 
     testWidgets('a short report has no fold', (tester) async {
-      final d = await _open(tester, fake: _fake(runs: [quietRun()]));
+      final d = await _openDream(tester, fake: _fake(runs: [quietRun()]));
       expect(_inCard(find.text(showAllWords)), findsNothing);
       expect(_cardWords(tester), contains('Nothing to change.'));
       await closeView(tester, d);
@@ -279,7 +582,7 @@ void main() {
 
     for (final (removed, warns) in [(11, false), (12, true)]) {
       testWidgets('removed $removed of 44: warned $warns', (tester) async {
-        final d = await _open(
+        final d = await _openDream(
           tester,
           fake: _fake(runs: [lastNightRun(removed: removed)]),
         );
@@ -295,7 +598,7 @@ void main() {
       tester,
     ) async {
       final fake = _fake(runs: [lastNightRun(chatChanged: true)]);
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.text(chatChangedWords)), findsOne);
       await tester.tap(_inCard(buttonLabeled('Restore')));
       await tester.pumpAndSettle();
@@ -305,7 +608,7 @@ void main() {
     }, variant: onMac);
 
     testWidgets('new rules, said in a line', (tester) async {
-      final d = await _open(
+      final d = await _openDream(
         tester,
         fake: _fake(runs: [lastNightRun(newRules: true)]),
       );
@@ -319,7 +622,7 @@ void main() {
       final fake = _fake();
       final dream = fake.schedules.firstWhere((s) => s.dream)
         ..problem = "Can't read schedules/dream.md: 'nightly' is not a when.";
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.text(dream.problem)), findsOne);
       expect(
         tester.widget<Button>(_inCard(buttonLabeled('Dream now'))).onPressed,
@@ -334,7 +637,7 @@ void main() {
     testWidgets('the dream off: not tidied, with Turn on', (tester) async {
       final fake = _fake();
       fake.schedules.firstWhere((s) => s.dream).on = false;
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.text('Memory is not tidied')), findsOne);
       await tester.tap(_inCard(buttonLabeled('Turn on')));
       await tester.pumpAndSettle();
@@ -347,7 +650,7 @@ void main() {
       fake.schedules.firstWhere((s) => s.dream).last
         ..outcome = 'failed'
         ..note = 'the agent stopped answering';
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(
         _inCard(find.text('Failed: the agent stopped answering')),
         findsOne,
@@ -360,7 +663,7 @@ void main() {
 
     testWidgets('a failed run with no record of its own: the head says when '
         'it failed, the counts when the last tidy was', (tester) async {
-      final d = await _open(tester, fake: _failedNoRecord());
+      final d = await _openDream(tester, fake: _failedNoRecord());
       expect(_inCard(find.text('Failed today at 03:04')), findsOne);
       expect(
         _inCard(find.text('Tidied yesterday at 03:02: 1 added')),
@@ -415,14 +718,14 @@ void main() {
         fake.schedules.firstWhere((s) => s.dream).last
           ..outcome = 'interrupted'
           ..note = note;
-        final d = await _open(tester, fake: fake);
+        final d = await _openDream(tester, fake: fake);
         expect(_inCard(find.text(said)), findsOne);
         await closeView(tester, d);
       }, variant: onMac);
     }
 
     testWidgets('no dream yet: when the first runs', (tester) async {
-      final d = await _open(tester, fake: _fake(runs: []));
+      final d = await _openDream(tester, fake: _fake(runs: []));
       expect(
         _inCard(find.textContaining('No dream yet. The first runs ')),
         findsOne,
@@ -443,7 +746,7 @@ void main() {
               ? Completer<ListDreamsResponse>().future
               : null,
         );
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.byType(Skeleton)), findsWidgets);
       expect(_inCard(find.text('Last dream')), findsNothing);
       await closeView(tester, d);
@@ -461,7 +764,7 @@ void main() {
                 )
               : null,
         );
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.byType(Skeleton)), findsNothing);
       expect(
         _inCard(
@@ -492,7 +795,7 @@ void main() {
                 )
               : null,
         );
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.text('Try again')), findsOne);
       expect(
         _inCard(find.text('Failed: the agent quit before it answered')),
@@ -504,7 +807,7 @@ void main() {
     testWidgets('Dream now runs the dream, its spinner on itself, and the '
         'lines give way to skeletons', (tester) async {
       final fake = _fake();
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       final before = tester.getRect(_inCard(buttonLabeled('Dream now')));
       await tester.tap(_inCard(buttonLabeled('Dream now')));
       await tester.pumpAndSettle();
@@ -538,7 +841,7 @@ void main() {
             ? gate.future.then((_) => fake.answerAssistant(i))
             : null,
       );
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       final undo = _inCard(buttonLabeled('Undo last dream'));
       final at = tester.getRect(undo);
       await tester.tap(undo);
@@ -575,7 +878,7 @@ void main() {
     }, variant: onMac);
 
     testWidgets('nothing earlier: Undo off, saying why', (tester) async {
-      final d = await _open(
+      final d = await _openDream(
         tester,
         fake: _fake(
           runs: [lastNightRun(undone: true), nightBeforeRun(undone: true)],
@@ -599,7 +902,7 @@ void main() {
           quietRun(),
         ],
       );
-      final d = await _open(tester, fake: fake);
+      final d = await _openDream(tester, fake: fake);
       expect(
         _inCard(
           find.text(
@@ -640,15 +943,131 @@ void main() {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
         final w = width.toInt();
+        // What each pick shows, a long dream kept to its own entry.
+        for (final (name, pick) in [
+          ('memory', 'MEMORY.md'),
+          ('topic', 'memory/people.md'),
+          ('journal', 'journal'),
+          ('dream', lastDreamName),
+        ]) {
+          renderTest('Memory, $pick picked, $w wide, ${b.name}', (
+            tester,
+          ) async {
+            final d = await _open(
+              tester,
+              fake: _longDream(),
+              size: Size(width, 900),
+              brightness: b,
+            );
+            if (pick == lastDreamName) {
+              await pickLastDream(tester);
+            } else if (pick != 'MEMORY.md') {
+              if (width < AssistantMemory.listFrom) {
+                await tester.tap(
+                  find.descendant(
+                    of: find.byType(MemoryFileMenu),
+                    matching: find.byType(MenuField),
+                  ),
+                );
+                await tester.pumpAndSettle();
+              }
+              // A menu's entry with a count is one rich text.
+              await tester.tap(find.textContaining(pick).last);
+              await tester.pumpAndSettle();
+            }
+            expectTextInside(tester, width);
+            await render(
+              tester,
+              find.byType(NushiApp),
+              'memory_pick_${name}_${w}_${b.name}',
+            );
+            await closeView(tester, d);
+          }, variant: onMac);
+        }
+        renderTest('Memory, a dream unseen, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final d = await _open(
+            tester,
+            fake: _fake(runs: [lastNightRun(removed: 20), quietRun()]),
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'memory_unseen_${w}_${b.name}',
+          );
+          if (width < AssistantMemory.listFrom) {
+            await tester.tap(
+              find.descendant(
+                of: find.byType(MemoryFileMenu),
+                matching: find.byType(MenuField),
+              ),
+            );
+            await tester.pumpAndSettle();
+            await render(
+              tester,
+              find.byType(NushiApp),
+              'memory_unseen_menu_${w}_${b.name}',
+            );
+          }
+          await closeView(tester, d);
+        }, variant: onMac);
+        // A dream that doesn't run: Off on its entry.
+        for (final (name, change) in [
+          ('off', (Schedule s) => s.on = false),
+          (
+            'broken',
+            (Schedule s) => s.problem = "Can't read schedules/dream.md.",
+          ),
+        ]) {
+          renderTest('Memory, the dream $name, $w wide, ${b.name}', (
+            tester,
+          ) async {
+            final fake = _fake();
+            change(fake.schedules.firstWhere((s) => s.dream));
+            final d = await _open(
+              tester,
+              fake: fake,
+              size: Size(width, 900),
+              brightness: b,
+            );
+            if (width < AssistantMemory.listFrom) {
+              await tester.tap(
+                find.descendant(
+                  of: find.byType(MemoryFileMenu),
+                  matching: find.byType(MenuField),
+                ),
+              );
+              await tester.pumpAndSettle();
+            }
+            expectTextInside(tester, width);
+            await render(
+              tester,
+              find.byType(NushiApp),
+              'memory_dream_${name}_${w}_${b.name}',
+            );
+            await closeView(tester, d);
+          }, variant: onMac);
+        }
         renderTest('Memory, $w wide, ${b.name}', (tester) async {
-          final d = await _open(tester, size: Size(width, 900), brightness: b);
+          final d = await _openDream(
+            tester,
+            size: Size(width, 900),
+            brightness: b,
+          );
           await render(tester, find.byType(NushiApp), 'memory_${w}_${b.name}');
           await closeView(tester, d);
         }, variant: onMac);
         renderTest('Memory, its report open, $w wide, ${b.name}', (
           tester,
         ) async {
-          final d = await _open(tester, size: Size(width, 900), brightness: b);
+          final d = await _openDream(
+            tester,
+            size: Size(width, 900),
+            brightness: b,
+          );
           await tester.tap(_inCard(find.text(showAllWords)));
           await tester.pumpAndSettle();
           await render(
@@ -661,7 +1080,7 @@ void main() {
         renderTest('Memory, the dream failed, $w wide, ${b.name}', (
           tester,
         ) async {
-          final d = await _open(
+          final d = await _openDream(
             tester,
             fake: _failedNoRecord(),
             size: Size(width, 900),
@@ -677,7 +1096,7 @@ void main() {
         renderTest('Memory, a large removal, $w wide, ${b.name}', (
           tester,
         ) async {
-          final d = await _open(
+          final d = await _openDream(
             tester,
             fake: _fake(runs: [lastNightRun(removed: 20), quietRun()]),
             size: Size(width, 900),
@@ -700,7 +1119,7 @@ void main() {
               quietRun(),
             ],
           );
-          final d = await _open(
+          final d = await _openDream(
             tester,
             fake: fake,
             size: Size(width, 900),
@@ -727,7 +1146,7 @@ void main() {
                     )
                   : null,
             );
-          final d = await _open(
+          final d = await _openDream(
             tester,
             fake: fake,
             size: Size(width, 900),

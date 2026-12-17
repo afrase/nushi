@@ -11,6 +11,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 
+import 'assistant/u2_fakes.dart';
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -127,6 +128,7 @@ void main() {
             : null,
       );
     final d = await _open(tester, at: _memory, fake: fake);
+    await pickLastDream(tester);
     expect(find.byType(Skeleton), findsWidgets);
     await closeView(tester, d);
   }, variant: onMac);
