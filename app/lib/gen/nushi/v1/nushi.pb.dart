@@ -44847,9 +44847,13 @@ class NushiServiceApi {
 
   /// Switches the assistant's chat to another agent kind: the switch is a
   /// roll, so the next prompt opens a fresh session on that agent, and
-  /// the earlier sessions keep their own agent. Refused while a turn, a
-  /// question, a side chat, a queued message or a scheduled run is in the
-  /// chat. The Mac's only. API 171.
+  /// the earlier sessions keep their own agent. From API 179 a switch the
+  /// chat can't take now (a turn, a question, a side chat, a queued
+  /// message, a scheduled run or the dream in it) is kept as the
+  /// assistant's agent_next and answers OK: the agent stays until the chat
+  /// is free, then the switch runs. The agent it runs on cancels a switch
+  /// kept so. An older daemon refuses such a switch instead. The Mac's
+  /// only. API 171.
   $async.Future<SetAssistantAgentResponse> setAssistantAgent(
           $pb.ClientContext? ctx, SetAssistantAgentRequest request) =>
       _client.invoke<SetAssistantAgentResponse>(ctx, 'NushiService',
