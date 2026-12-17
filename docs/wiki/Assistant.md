@@ -39,9 +39,9 @@ Nushi keeps every version of the home in a git store in its data folder, outside
 While the assistant is on, **Assistant** sits at the top of the sidebar, under **New chat**. Click it, or choose **View › Assistant**, to open its place. It opens on **Today**: the assistant's one chat, with today's date and its cards in a column on the right. A dot on the row means it's working, waiting on you, or has a reply you haven't read.
 
 - **Today**, **To do**, **Schedules** and **Memory** at the top switch pages. In a narrow window they become a menu (**Today ▾**), and the column on the right hides.
-- The column's first card, **To do**, shows the first five items of your list. Click one to open it on the To do page; **See all** opens the whole list. Drag the column's left edge to make it wider or narrower; a double click puts it back.
+- The column's first card, **To do**, shows the first five items of your list. Click one to open it on the To do page; **See all** opens the whole list. Under it come **Offers** (only while its file can't be read), **Coming up**, **Notes** and **MCP servers**; drag a card's title to move it. Drag the column's left edge to make it wider or narrower; a double click puts it back.
 - **Find** (⌘F) searches the whole chat. From Schedules it goes back to Today first.
-- **⋯** has **Open home in Files**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
+- **⋯** has **Offers**, **Open home in Files**, **MCP servers…**, the agent it runs on (opens **Settings › Assistant**), and **Turn off assistant…**.
 - Files, a side chat and the browser open on the right, as in any chat, and stay there when you switch pages.
 
 **Notes** in the column lists the documents the assistant wrote for you, newest first: meeting notes, a page that tracks something. Ask for one ("keep notes of my 1:1s with Hazel") and it writes it in its home's `notes/` folder, one file per person or topic, and keeps it up to date.
@@ -182,7 +182,7 @@ When a reply leaves a useful next step, the assistant ends it with an offer, as 
 - A button always shows all its words, wrapped to at most three lines. An offer too long for that shows as plain text under the reply, with no button. One that starts with `/`, or holds hidden or direction-changing characters, gets no button either.
 - A schedule that missed its time leaves one line in the chat ("Friday wrap-up did not run at 16:00. Run it now?") with **Run now**, which runs it. The button shows pressed once the schedule has run. Only its latest miss is offered; older ones are on **Schedules**. The phone shows the line without the button.
 
-To stop offers, uncheck **Offers** in the place's **⋯**, turn off its switch in **Settings › Assistant**, or ask ("stop offering things"). The buttons go at once, on the Mac and the phone, and from its next session the assistant ends replies without them. To have them back, check **Offers** again in either place, or ask ("offer things again"). The switch is kept in `options.json` in the assistant's home, and in your settings file as `"assistant.offers"`: change either and the other follows. If that file can't be read, an **Offers** card at the top of **Today**'s column says why, with **Restore**, which writes it again as it last read.
+To stop offers, uncheck **Offers** in the place's **⋯**, turn off its switch in **Settings › Assistant**, or ask ("stop offering things"). The buttons go at once, on the Mac and the phone, and from its next session the assistant ends replies without them. To have them back, check **Offers** again in either place, or ask ("offer things again"). The switch is kept in `options.json` in the assistant's home, and in your settings file as `"assistant.offers"`: change either and the other follows. If that file can't be read, an **Offers** card in **Today**'s column (under **To do** unless you've moved the cards) says why, with **Restore**, which writes it again as it last read.
 
 ## MCP servers
 
