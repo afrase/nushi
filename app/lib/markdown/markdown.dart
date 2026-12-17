@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:markdown_view/markdown_view.dart';
 import 'package:nushi/browser/browser_address.dart' show isWebPage;
 import 'package:nushi/browser/browser_local.dart' show isLocalNetwork;
-import 'package:nushi/controls/folder_button.dart' show homePath;
+import 'package:nushi/controls/folder_button.dart' show homePath, tildePath;
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/editor/syntax.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -93,6 +93,22 @@ Future<void> openFileLink(BuildContext context, String path) async {
   }
   open(path);
 }
+
+/// What a link's tooltip shows of [href] ([linkTarget]): a web address
+/// with its host whole ([webTip]); a mail address; a file's path as the
+/// chat names it ([name]: relative inside its folder) with the home
+/// folder as ~; any other target as written; these cut in the middle when
+/// long ([middleCut]).
+String linkTipText(String href, {String Function(String path)? name}) =>
+    switch (linkTarget(href)) {
+      WebTarget(:final url) => webTip(url),
+      MailTarget(:final url) => middleCut(url.path),
+      FileTarget(:final path) when path.startsWith('/') => middleCut(
+        tildePath(name?.call(path) ?? path),
+      ),
+      FileTarget(:final path) => middleCut(path),
+      OtherTarget(:final href) => middleCut(href),
+    };
 
 /// Opens a web link in the default browser. Tests set their own.
 Future<void> Function(Uri url) openWebOutside = openInDefaultBrowser;
@@ -318,6 +334,10 @@ class AgentMarkdown extends StatelessWidget {
         files: files,
         onTapFile: onTapFile,
         headingMark: headingMark,
+        linkTip: (href) => linkTipText(
+          href,
+          name: context.getInheritedWidgetOfExactType<Previews>()?.name,
+        ),
         linkBuilder: chips && mayHoldGitHubLinks(text)
             ? (context, href, text, style) => githubLink(
                 context,

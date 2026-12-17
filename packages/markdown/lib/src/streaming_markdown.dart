@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -18,6 +21,7 @@ part 'code_block.dart';
 part 'file_link.dart';
 part 'heading_mark.dart';
 part 'html_images.dart';
+part 'link_hover.dart';
 part 'markdown_config.dart';
 
 /// The colors and fonts of [StreamingMarkdown].
@@ -125,6 +129,7 @@ class StreamingMarkdown extends StatefulWidget {
     this.caret,
     this.headingMark,
     this.linkBuilder,
+    this.linkTip,
   });
 
   /// The markdown so far.
@@ -179,6 +184,11 @@ class StreamingMarkdown extends StatefulWidget {
     TextStyle style,
   )?
   linkBuilder;
+
+  /// The words of a link's tooltip for its destination, shown while the
+  /// pointer rests on the link, so where it goes is seen before a click;
+  /// null for none.
+  final String Function(String href)? linkTip;
 
   /// Draws a mark at the start of each heading ([HeadingMarkBuilder]), once
   /// [text] has finished streaming.
@@ -235,8 +245,26 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
     return _text;
   }
 
+  // Its links' taps, which open them or only say where they go.
+  late final _taps = _LinkTaps(
+    (href, text) => widget.onTapLink?.call(href, text),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final tip = widget.linkTip;
+    final body = _build();
+    return tip == null
+        ? body
+        : _LinkHover(
+            text: widget.text,
+            tip: tip,
+            hrefOf: _taps.hrefOf,
+            child: body,
+          );
+  }
+
+  Widget _build() {
     final w = widget;
     final text = _nested(w.text, streaming: w.streaming);
     if (!w.streaming) {
@@ -324,7 +352,6 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
     final body = s.body;
     final heading = body.copyWith(fontWeight: FontWeight.w600);
     final size = body.fontSize ?? 14;
-    final onTapLink = w.onTapLink;
     final imageBuilder = w.imageBuilder;
     final faint = (body.color ?? s.muted).withValues(alpha: 0.07);
     return MarkdownBody(
@@ -356,7 +383,7 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
         },
         if (c.headingMarks)
           _HeadingMark.markTag: _HeadingMarkBuilder(w.headingMark!),
-        if (c.chips) 'a': _LinkBuilder(w.linkBuilder!, onTapLink),
+        if (c.chips) 'a': _LinkBuilder(w.linkBuilder!, _taps.tap),
       },
       // A task list's box ("- [x]"), as text so it lines up with the item.
       checkboxBuilder: (checked) => Padding(
@@ -364,7 +391,7 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
         child: Text(checked ? '☑' : '☐', style: body.copyWith(color: s.muted)),
       ),
       onTapLink: (text, href, _) {
-        if (href != null) onTapLink?.call(href, text);
+        if (href != null) _taps.tap(href, text);
       },
       // Its own run in the line, not merged into the line's text: what
       // shows of an image is never matched as prose. Words a builder

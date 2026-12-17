@@ -87,11 +87,39 @@ FileTarget? _file(String encoded) {
 }
 
 /// [text] cut in the middle to [max] characters at most, its start (a
-/// web address's host) and its end (the file's name) kept: a link's
-/// target in a tooltip or a toast.
-String middleCut(String text, {int max = 80}) {
+/// web address's host) and its end (the file's name) kept, [start] of
+/// the room the start's: a link's target in a tooltip or a toast.
+String middleCut(String text, {int max = 80, double start = 0.6}) {
   if (text.length <= max) return text;
-  final head = (max * 0.6).round();
+  final head = (max * start).round();
   return '${text.substring(0, head)}…'
       '${text.substring(text.length - (max - head - 1))}';
+}
+
+/// A web address as a link's tooltip shows it, which is there to show
+/// where the link really goes: its scheme, its whole host (as [Uri] has
+/// it: letters past ASCII percent-escaped, so one that looks like another
+/// name doesn't pass as it) and its port, never cut, a long host wrapping
+/// in the tooltip instead; then its path, query and fragment, cut in the
+/// middle past [max] characters in all, more of their end kept (the
+/// file's name). A user name before the host is
+/// left out, and a second line says so: shown, it could read as the host
+/// (`https://bakery.example@other.example`).
+String webTip(Uri url, {int max = 80}) {
+  final host = url.host.contains(':') ? '[${url.host}]' : url.host;
+  final origin = '${url.scheme}://$host${url.hasPort ? ':${url.port}' : ''}';
+  final rest = [
+    url.path,
+    if (url.hasQuery) '?${url.query}',
+    if (url.hasFragment) '#${url.fragment}',
+  ].join();
+  final room = max - origin.length;
+  final shown =
+      origin +
+      (rest.length <= room
+          ? rest
+          : middleCut(rest, max: room < 24 ? 24 : room, start: 0.4));
+  return url.userInfo.isEmpty
+      ? shown
+      : '$shown\nA user name before the host is left out.';
 }

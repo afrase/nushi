@@ -204,6 +204,8 @@ To copy it as it shows instead, press **⇧⌘C** (Ctrl+Shift+C on Linux) or cli
 
 Click a link in an agent's reply to open it. A web page opens in a browser tab (a dev server on your Mac) or in your browser. A link to a file the agent made, such as `file:///Users/me/bakery/out/desktop.html` or `out/desktop.html`, opens that file in the Files pane, or full screen on the phone. A file that isn't there, or is outside the chat's folder and wasn't written by the chat, says so in a toast; so does a link Nushi can't open, such as `sandbox:`.
 
+To see where a link goes before you click it, rest the pointer on it: a tooltip shows its address, or the file's path.
+
 ## Select text from the keyboard
 
 With Vim mode on, you can move a cursor through the transcript and select text as in Vim, then copy it, reply to it or ask a side chat about it.

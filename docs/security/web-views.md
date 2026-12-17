@@ -196,6 +196,7 @@ A link in an agent's message or tool output can open a page, a mail address or a
   - A link with a user name goes to the default browser.
   - Only http and https reach a browser, either way; `mailto:` goes to the mail app (the platform's, or the phone page's own).
   - A file's link (`file:` on no host, `localhost` or `~`, an absolute or relative path, one from `~/` read as the daemon's home folder) never reaches the system or a browser. It opens in the chat's preview, under the preview's own rule: in the chat's folder or worktree, links not followed out, or a file the chat's tool calls worked on. Anything else is refused with a toast and nothing is read.
+  - Hovering a link shows its target in a tooltip. A web address shows its scheme, its whole host and its port, never cut; only the path is. A host past ASCII shows percent-escaped, as Dart's `Uri` has it, so a look-alike can't pass as another name. A user name before the host is left out, and the tooltip says so, so `https://bank.example@evil.example` shows as evil.example.
   - A `file:` address on another host, and every other scheme (`sandbox:`, `attachment:`, `javascript:`, an app's own), opens nothing: a toast names it.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md), `app/lib/markdown/link_target.dart`.
 
