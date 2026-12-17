@@ -145,7 +145,10 @@ const (
 	//   (OpenTodoFocus with that note). API 173.
 	// - "retried" marks where the agent sent its model request again
 	//   (Freehand's retry line, which it sends as message text): text is
-	//   "Retried", or "Retried 3 times" for several with nothing between.
+	//   "Retried", or "Retried 3 times" for one reply retried three times
+	//   with only its text and thinking between the retries, all on the
+	//   first one's mark; anything else between (a tool call, a user
+	//   message) starts a new mark.
 	//   What streamed before it may repeat after it. API 177.
 	ItemKind_ITEM_KIND_NOTICE ItemKind = 8
 )
