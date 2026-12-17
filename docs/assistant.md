@@ -262,7 +262,7 @@ So a day's prompts and closing replies come with times, and how each turn ended,
 
 ## Switching the agent
 
-Settings › Assistant › Agent moves the assistant to another agent while it is on. A turn, a question, a side chat, a message waiting to go or a running dream refuses the switch, saying why; it goes once that's done.
+Settings › Assistant › Agent moves the assistant to another agent while it is on. While a turn runs, a question or a side chat is open, a message or a scheduled run waits to go, or the dream runs, the switch waits: the Agent row says "Switches to Codex once it is free" ("once its side chat is closed" when an open side chat holds it, which only closing it frees), and it goes once the chat is free. To take a waiting switch back, open Change…, pick the agent it runs on and press Switch. A daemon before API 179 refuses such a switch instead, saying why.
 
 - **What carries over**: the home and all of it: memory, the list, the schedules, `SOUL.md`, and the chat's words, through `chat/` and the `AGENTS.md` Nushi writes for the new agent. The chat shows its whole history as before.
 - **What doesn't**: the old session's context. The next message opens a fresh session on the new agent, as a roll does.
