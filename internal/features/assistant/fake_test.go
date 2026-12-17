@@ -158,6 +158,13 @@ func (f *fakeChats) Sleep(chatID string) error {
 	return nil
 }
 
+func (f *fakeChats) ArchiveSides(context.Context, string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.side, f.sideTodo = "", ""
+	return nil
+}
+
 func (f *fakeChats) Show(on bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

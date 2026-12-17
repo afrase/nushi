@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -36,6 +37,36 @@ func (s *Service) ArchiveSide(ctx context.Context, id string) (string, error) {
 		return "", s.CloseSide(id)
 	}
 	return s.keepSide(ctx, id, true)
+}
+
+// ArchiveSides ends each side chat of chatID as its × does (ArchiveSide),
+// a kept one that isn't open brought back first: for a chat about to
+// sleep for good (the assistant's Turn off), whose sleep would throw them
+// away. An asleep chat's kept side chat stays kept, as its sleep left it.
+func (s *Service) ArchiveSides(ctx context.Context, chatID string) error {
+	c, err := s.find(chatID)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	running := c.agent != nil
+	c.mu.Unlock()
+	if !running {
+		return nil
+	}
+	if _, _, err := s.keptSideAsked(ctx, c); err != nil && !errors.Is(err, errSideNotBack) {
+		return err
+	}
+	c.mu.Lock()
+	ids := slices.Sorted(maps.Keys(c.sides))
+	c.mu.Unlock()
+	var errs []error
+	for _, id := range ids {
+		if _, err := s.ArchiveSide(ctx, id); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // RestoreSide makes an archived side chat (ArchiveSide's) its chat's side

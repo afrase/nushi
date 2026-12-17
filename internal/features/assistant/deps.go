@@ -28,6 +28,9 @@ type Chats interface { //nolint:interfacebloat // what the assistant asks of the
 	Stop(ctx context.Context, chatID string, takeBack bool) (*model.Message, error)
 	// Sleep stops the chat's agent, keeping the chat.
 	Sleep(chatID string) error
+	// ArchiveSides ends the chat's side chats as their x does: one with
+	// messages is kept archived, which a Sleep would throw away.
+	ArchiveSides(ctx context.Context, chatID string) error
 	// Show shows the assistant's chat in every list, or hides it.
 	Show(on bool)
 	// RunHidden runs text in a hidden session in the chat's folder.

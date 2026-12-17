@@ -24,7 +24,7 @@ While a turn runs, a question waits, a side chat is open, messages or a schedule
 
 Whether the assistant is on, and its agent, are in your settings file as `"assistant.enable"` and `"assistant.agent"`. Changing them there works like **Turn on**, **Turn off…** and **Change…**, without the sheet: a settings file copied from another computer with `"assistant.enable": true` turns the assistant on here, with the starter `SOUL.md` when it has no home yet. The Turn on sheet picks the agent the file names.
 
-To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and come back when you turn it on again, on the agent it had or another you pick in the sheet. If that other agent can't take it over yet, the sheet says why and the assistant stays off. Times that passed while it was off don't run.
+To turn it off, click **Turn off…** there. Schedules stop and the place hides. Its home, memory, list and chat stay, and a side or focus chat open beside it is archived as its × does; they come back when you turn it on again, on the agent it had or another you pick in the sheet. If that other agent can't take it over yet, the sheet says why and the assistant stays off. Times that passed while it was off don't run.
 
 Turning it off deletes nothing. Its home stays in `~/.nushi/assistant` (**Open home in Files** shows it), its history and its chat in Nushi's data folder, and its agent keeps its sessions as for any chat. Nushi can't delete them from the app yet. Uninstalling, `--zap` included, leaves the home: it is the assistant's memory, and a Nushi installed again takes it up. `--zap` deletes the history and the chat with the rest of Nushi's data.
 

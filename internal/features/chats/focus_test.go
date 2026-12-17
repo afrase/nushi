@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -157,5 +158,36 @@ func TestAKeptFocusChatComesBackAsItsItems(t *testing.T) {
 	defer side.mu.Unlock()
 	if side.record.Title != "To do: "+sendRosaText {
 		t.Errorf("title %q", side.record.Title)
+	}
+}
+
+// Before the assistant's chat sleeps for Turn off, its focus chat is
+// archived as its x would, not thrown away with the sleep: open, or kept
+// and closed for want of a window. Nothing then holds up a switch.
+func TestAFocusChatIsArchivedBeforeTheChatSleeps(t *testing.T) {
+	for _, idled := range []bool{false, true} {
+		svc, agent, c := newFocusAssistant(t, nil)
+		ctx := t.Context()
+		id, err := svc.OpenFocus(ctx, c.id, sendRosa, sendRosaText)
+		testcheck.NoErr(t, err)
+		agent.updates = []acp.SessionUpdate{chunk("f1", "found them")}
+		turn(t, svc, svc.opened(id), "find the numbers")
+		if idled {
+			svc.sideIdle(id)
+		}
+		testcheck.NoErr(t, svc.ArchiveSides(ctx, c.id))
+		testcheck.NoErr(t, svc.Sleep(c.id))
+		if got := svc.ArchivedFocus(c.id); got[sendRosa] == "" {
+			t.Errorf("idled %v: ArchivedFocus = %v", idled, got)
+		}
+		agent.mu.Lock()
+		deleted := slices.Clone(agent.deleted)
+		agent.mu.Unlock()
+		if slices.Contains(deleted, acp.SessionID(id)) {
+			t.Errorf("idled %v: the focus chat's session %s was deleted", idled, id)
+		}
+		if err := svc.Switchable(c.id); err != nil {
+			t.Errorf("idled %v: Switchable = %v", idled, err)
+		}
 	}
 }

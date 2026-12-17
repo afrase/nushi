@@ -504,6 +504,11 @@ func (s *Service) turnOff(ctx context.Context) error {
 			slog.Warn("the assistant's turn didn't stop", "err", err)
 		}
 	}
+	// Its side or focus chat is archived as its x would, not thrown away
+	// with the sleep: it comes back from Archived's Undo or its item.
+	if err := s.chats.ArchiveSides(ctx, st.Chat); err != nil {
+		slog.Warn("the assistant's side chat wasn't archived", "err", err)
+	}
 	if err := s.chats.Sleep(st.Chat); err != nil {
 		slog.Debug("the assistant's chat didn't sleep", "err", err) // asleep already, as it often is
 	}
