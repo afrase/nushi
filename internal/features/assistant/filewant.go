@@ -18,10 +18,11 @@ import (
 // back, and finds it done. A switch the chat can't take now (a turn, a
 // question, a side chat, a queued message, the dream) waits, and is
 // tried again as a turn ends and at each tick, until the chat is free:
-// AgentNext says so meanwhile. One that fails otherwise says why
-// (AgentProblem) until the file changes or a switch happens. A Turn on,
-// Turn off or switch from the app that doesn't take puts the file back
-// as the assistant stands (unsave).
+// AgentNext says so meanwhile, and AgentNextSideChat when an open side
+// chat holds it, which only the user's closing it frees. One that fails
+// otherwise says why (AgentProblem) until the file changes or a switch
+// happens. A Turn on, Turn off or switch from the app that doesn't take
+// puts the file back as the assistant stands (unsave).
 
 // DefaultAgent is the agent a Turn on from the settings file starts a
 // new chat on when the file names none: assistant.agent's default.
@@ -121,11 +122,15 @@ func (s *Service) AgentNext() string {
 	return s.agentNext
 }
 
-// setNext sets AgentNext, publishing a change.
-func (s *Service) setNext(agent string) {
+// dropNext drops a switch that waits (AgentNext), publishing a change.
+func (s *Service) dropNext() { s.waitNext("", false) }
+
+// waitNext sets AgentNext and whether it waits on an open side chat
+// (side), publishing a change.
+func (s *Service) waitNext(agent string, side bool) {
 	s.mu.Lock()
-	changed := s.agentNext != agent
-	s.agentNext = agent
+	changed := s.agentNext != agent || s.agentNextSide != side
+	s.agentNext, s.agentNextSide = agent, side
 	s.mu.Unlock()
 	if changed {
 		a := s.State()
@@ -179,7 +184,7 @@ func (s *Service) applyWant(ctx context.Context) {
 		return
 	case !on && st.On:
 		s.settleWant(w)
-		s.setNext("")
+		s.dropNext()
 		s.setAgentProblem("")
 		if err := s.turnOff(ctx); err != nil {
 			slog.Warn("the assistant didn't turn off from settings.json", "err", err)
@@ -188,7 +193,7 @@ func (s *Service) applyWant(ctx context.Context) {
 		return
 	}
 	if !st.On || w.agent == "" || w.agent == st.Agent || s.held() {
-		s.setNext("")
+		s.dropNext()
 		if !s.held() {
 			s.setAgentProblem("")
 		}
@@ -199,21 +204,22 @@ func (s *Service) applyWant(ctx context.Context) {
 	}
 	s.settleWant(w)
 	err := s.switchAgent(ctx, st, w.agent)
-	switch {
-	case err == nil:
-		s.setNext("")
+	if err == nil {
+		s.dropNext()
 		s.setAgentProblem("")
 		s.published()
-	case s.waits(err, st.Chat):
-		s.setNext(w.agent)
-		s.setAgentProblem("")
-	default:
-		// Said on the Agent row until the file changes or a switch
-		// happens: the file asks for an agent the chat isn't on.
-		slog.Warn("the assistant's agent didn't switch from settings.json", "agent", w.agent, "err", err)
-		s.setNext("")
-		s.setAgentProblem(err.Error())
+		return
 	}
+	if waits, side := s.waits(err, st.Chat); waits {
+		s.waitNext(w.agent, side)
+		s.setAgentProblem("")
+		return
+	}
+	// Said on the Agent row until the file changes or a switch happens:
+	// the file asks for an agent the chat isn't on.
+	slog.Warn("the assistant's agent didn't switch from settings.json", "agent", w.agent, "err", err)
+	s.dropNext()
+	s.setAgentProblem(err.Error())
 }
 
 // settleWant marks w acted on.
@@ -230,7 +236,13 @@ func (s *Service) published() {
 }
 
 // waits says a switch refused with err is one the chat can take once it
-// is free: the dream runs, or the chats say it can't switch now.
-func (s *Service) waits(err error, chat string) bool {
-	return errors.Is(err, errSwitchDream) || s.switcher != nil && s.switcher.Switchable(chat) != nil
+// is free: the dream runs, or the chats say it can't switch now. side
+// says what holds it is an open side chat, which frees the chat only as
+// the user closes it.
+func (s *Service) waits(err error, chat string) (waits, side bool) {
+	var now error
+	if s.switcher != nil {
+		now = s.switcher.Switchable(chat)
+	}
+	return errors.Is(err, errSwitchDream) || now != nil, errors.Is(now, model.ErrSwitchSideChat)
 }

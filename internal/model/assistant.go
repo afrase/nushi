@@ -1,6 +1,15 @@
 package model
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+// ErrSwitchSideChat refuses the assistant's agent switch while a side
+// chat of its chat is open: it runs on the agent the switch stops. The
+// chats give it; the assistant tells it from the other refusals, since
+// only the user's closing the side chat frees the chat of it.
+var ErrSwitchSideChat = errors.New("a side chat of the assistant is open; close it, then switch its agent")
 
 // Assistant is the assistant as it stands (ADR 0168): whether it is on,
 // its chat, the agent kind it runs on and its home folder. Problem is why
@@ -20,6 +29,11 @@ type Assistant struct {
 	// AgentNext is the agent the chat switches to once it is free (a turn
 	// ends, a side chat closes); "" for none.
 	AgentNext string
+	// AgentNextSideChat says AgentNext waits on an open side chat of the
+	// chat, which only closing it frees (a focus chat can stay open for
+	// days); false while it waits on a turn, a queued message or the
+	// dream, or none waits.
+	AgentNextSideChat bool
 	// AgentProblem is why the switch the settings file asked for didn't
 	// happen; "" once it does, or the file names the agent in force.
 	AgentProblem string

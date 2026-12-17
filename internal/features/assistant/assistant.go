@@ -73,8 +73,10 @@ type Service struct {
 	offersKept func(on bool)
 	slots      Slots
 	// agentNext is the agent the chat switches to once it is free
-	// (filewant.go); "" for none.
-	agentNext string
+	// (filewant.go); "" for none. agentNextSide says it waits on an
+	// open side chat.
+	agentNext     string
+	agentNextSide bool
 
 	// wantMu guards want, settled and saveWant (filewant.go): the
 	// settings file's values as given, the want last acted on, and what
@@ -250,7 +252,7 @@ func (s *Service) State() model.Assistant {
 	defer s.mu.Unlock()
 	a := model.Assistant{On: s.st.On, ChatID: s.st.Chat, Agent: s.st.Agent, Problem: s.problem,
 		OffersOff: !offersOn(s.st), OffersProblem: s.offersProblem, AgentNext: s.agentNext,
-		AgentProblem: s.agentProblem}
+		AgentNextSideChat: s.agentNextSide, AgentProblem: s.agentProblem}
 	if held := s.home.Load().held; held != "" {
 		a.Problem = held
 	}
@@ -515,7 +517,7 @@ func (s *Service) turnOff(ctx context.Context) error {
 	if err := s.update(func(st *state) { st.On = false }); err != nil {
 		return err
 	}
-	s.setNext("")
+	s.dropNext()
 	slog.Info("assistant off", "chat", st.Chat)
 	return nil
 }

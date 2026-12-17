@@ -34,8 +34,9 @@ var (
 	// work, or another step on its session.
 	ErrSwitchBusy = errors.New("the assistant is busy; switch its agent once it's done")
 	// ErrSwitchSideChat refuses a switch while a side chat is open: it
-	// runs on the agent the switch stops.
-	ErrSwitchSideChat = errors.New("a side chat of the assistant is open; close it, then switch its agent")
+	// runs on the agent the switch stops (the model's, which the
+	// assistant reads).
+	ErrSwitchSideChat = model.ErrSwitchSideChat
 	// ErrSwitchQueued refuses a switch while a message waits to go to
 	// the agent, the user's or a schedule's.
 	ErrSwitchQueued = errors.New("a message is waiting to go to the assistant; send or remove it, then switch its agent")

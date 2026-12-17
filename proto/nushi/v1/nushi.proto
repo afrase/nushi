@@ -5293,6 +5293,10 @@ message Assistant {
   // happen, in plain words; empty once it does, or the file names the
   // agent in force. API 179.
   string agent_problem = 9;
+  // agent_next waits on an open side chat of the chat (a focus chat can
+  // stay open for days), which only closing it frees; false while it
+  // waits on a turn, a queued message or the dream. API 181.
+  bool agent_next_side_chat = 10;
 }
 
 message SetAssistantRequest {

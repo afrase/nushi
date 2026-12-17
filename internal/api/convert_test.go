@@ -125,11 +125,11 @@ func TestAssistantFieldsProto(t *testing.T) {
 	}
 	a := model.Assistant{On: true, ChatID: "c_8f2a", Agent: "claude", Home: "/data/assistant/home", Problem: "Install git first.",
 		OffersOff: true, OffersProblem: "Can't read options.json: bad JSON", AgentNext: "codex",
-		AgentProblem: "the agent's session didn't open"}
+		AgentNextSideChat: true, AgentProblem: "the agent's session didn't open"}
 	got := toProto(model.Event{Assistant: &a}, false).GetAssistant()
 	if got.GetOn() != a.On || got.GetChatId() != a.ChatID || got.GetAgent() != a.Agent || got.GetHome() != a.Home || got.GetProblem() != a.Problem ||
 		got.GetOffersOff() != a.OffersOff || got.GetOffersProblem() != a.OffersProblem || got.GetAgentNext() != a.AgentNext ||
-		got.GetAgentProblem() != a.AgentProblem {
+		got.GetAgentNextSideChat() != a.AgentNextSideChat || got.GetAgentProblem() != a.AgentProblem {
 		t.Errorf("the assistant's event: %v", got)
 	}
 	if e := toProto(model.Event{SchedulesChanged: true}, false); !e.GetSchedulesChanged() || e.GetChatId() != "" {

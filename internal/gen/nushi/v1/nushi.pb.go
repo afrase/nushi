@@ -30649,9 +30649,13 @@ type Assistant struct {
 	// Why the switch settings.json's assistant.agent asked for didn't
 	// happen, in plain words; empty once it does, or the file names the
 	// agent in force. API 179.
-	AgentProblem  string `protobuf:"bytes,9,opt,name=agent_problem,json=agentProblem,proto3" json:"agent_problem,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AgentProblem string `protobuf:"bytes,9,opt,name=agent_problem,json=agentProblem,proto3" json:"agent_problem,omitempty"`
+	// agent_next waits on an open side chat of the chat (a focus chat can
+	// stay open for days), which only closing it frees; false while it
+	// waits on a turn, a queued message or the dream. API 181.
+	AgentNextSideChat bool `protobuf:"varint,10,opt,name=agent_next_side_chat,json=agentNextSideChat,proto3" json:"agent_next_side_chat,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Assistant) Reset() {
@@ -30745,6 +30749,13 @@ func (x *Assistant) GetAgentProblem() string {
 		return x.AgentProblem
 	}
 	return ""
+}
+
+func (x *Assistant) GetAgentNextSideChat() bool {
+	if x != nil {
+		return x.AgentNextSideChat
+	}
+	return false
 }
 
 type SetAssistantRequest struct {
@@ -35609,7 +35620,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\tassistant\x18\x01 \x01(\v2\x13.nushi.v1.AssistantR\tassistant\x12\"\n" +
 	"\finstructions\x18\x02 \x01(\tR\finstructions\x12\x1f\n" +
 	"\vdream_steps\x18\x03 \x01(\tR\n" +
-	"dreamSteps\"\x82\x02\n" +
+	"dreamSteps\"\xb3\x02\n" +
 	"\tAssistant\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x14\n" +
@@ -35621,7 +35632,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x0eoffers_problem\x18\a \x01(\tR\roffersProblem\x12\x1d\n" +
 	"\n" +
 	"agent_next\x18\b \x01(\tR\tagentNext\x12#\n" +
-	"\ragent_problem\x18\t \x01(\tR\fagentProblem\"Q\n" +
+	"\ragent_problem\x18\t \x01(\tR\fagentProblem\x12/\n" +
+	"\x14agent_next_side_chat\x18\n" +
+	" \x01(\bR\x11agentNextSideChat\"Q\n" +
 	"\x13SetAssistantRequest\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x14\n" +

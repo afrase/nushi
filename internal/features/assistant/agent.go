@@ -52,23 +52,23 @@ func (s *Service) SetAgent(ctx context.Context, agent string) (model.Assistant, 
 		return s.State(), err
 	}
 	if agent == st.Agent {
-		s.setNext("")
+		s.dropNext()
 		s.setAgentProblem("")
 		return s.State(), nil
 	}
 	if err := s.switchAgent(ctx, st, agent); err != nil {
-		if s.saving() && s.waits(err, st.Chat) {
-			s.setNext(agent)
+		if waits, side := s.waits(err, st.Chat); s.saving() && waits {
+			s.waitNext(agent, side)
 			s.setAgentProblem("")
 			return s.State(), nil
 		}
 		// The app shows the error; the file goes back to the agent in
 		// force, and a switch that waited is dropped with it.
 		s.unsave(nil, st.Agent)
-		s.setNext("")
+		s.dropNext()
 		return s.State(), err
 	}
-	s.setNext("")
+	s.dropNext()
 	s.setAgentProblem("")
 	a := s.State()
 	s.publish(model.Event{Assistant: &a})

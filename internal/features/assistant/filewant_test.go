@@ -2,9 +2,12 @@ package assistant
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
+
+	"github.com/afrase/nushi/internal/model"
 )
 
 // started is the chats the fake started, as "agent folder".
@@ -121,6 +124,42 @@ func TestAnAgentFromTheFileWaitsForTheChat(t *testing.T) {
 	r.s.Tick(t.Context(), r.clock.now())
 	if r.poked() {
 		t.Fatal("a tick tried again with nothing waiting")
+	}
+}
+
+// A switch held by an open side chat says so (AgentNextSideChat), from
+// the file and from the app: only closing it frees the chat. Tried again
+// once the side chat is gone and a turn holds it, it waits on no side
+// chat; and the side chat is dropped with the switch.
+func TestASwitchSaysItWaitsOnASideChat(t *testing.T) {
+	r, sw := switching(t)
+	keepIn(r)
+	sw.mu.Lock()
+	sw.busy = fmt.Errorf("chats: %w", model.ErrSwitchSideChat)
+	sw.mu.Unlock()
+	a, err := r.s.SetAgent(t.Context(), "codex")
+	if err != nil || a.AgentNext != "codex" || !a.AgentNextSideChat {
+		t.Fatalf("held by a side chat, from the app: %+v, %v", a, err)
+	}
+	if p := r.published(); !p[len(p)-1].AgentNextSideChat {
+		t.Fatalf("published %+v", p[len(p)-1])
+	}
+	sw.mu.Lock()
+	sw.busy = errors.New("the assistant is busy; switch its agent once it's done")
+	sw.mu.Unlock()
+	r.s.applyWant(t.Context())
+	if a := r.s.State(); a.AgentNext != "codex" || a.AgentNextSideChat {
+		t.Fatalf("held by a turn once the side chat closed: %+v", a)
+	}
+	sw.mu.Lock()
+	sw.busy = model.ErrSwitchSideChat
+	sw.mu.Unlock()
+	r.s.applyWant(t.Context())
+	if a := r.s.State(); a.AgentNext != "codex" || !a.AgentNextSideChat {
+		t.Fatalf("held by a side chat, from the file: %+v", a)
+	}
+	if a, err := r.s.SetAgent(t.Context(), "claude"); err != nil || a.AgentNext != "" || a.AgentNextSideChat {
+		t.Fatalf("back to its agent: %+v, %v", a, err)
 	}
 }
 

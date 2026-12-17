@@ -39829,6 +39829,7 @@ class Assistant extends $pb.GeneratedMessage {
     $core.String? offersProblem,
     $core.String? agentNext,
     $core.String? agentProblem,
+    $core.bool? agentNextSideChat,
   }) {
     final result = Assistant._();
     if (on != null) result.on = on;
@@ -39840,6 +39841,7 @@ class Assistant extends $pb.GeneratedMessage {
     if (offersProblem != null) result.offersProblem = offersProblem;
     if (agentNext != null) result.agentNext = agentNext;
     if (agentProblem != null) result.agentProblem = agentProblem;
+    if (agentNextSideChat != null) result.agentNextSideChat = agentNextSideChat;
     return result;
   }
 
@@ -39865,6 +39867,7 @@ class Assistant extends $pb.GeneratedMessage {
     ..aOS(7, _omitFieldNames ? '' : 'offersProblem')
     ..aOS(8, _omitFieldNames ? '' : 'agentNext')
     ..aOS(9, _omitFieldNames ? '' : 'agentProblem')
+    ..aOB(10, _omitFieldNames ? '' : 'agentNextSideChat')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -39987,6 +39990,18 @@ class Assistant extends $pb.GeneratedMessage {
   $core.bool hasAgentProblem() => $_has(8);
   @$pb.TagNumber(9)
   void clearAgentProblem() => $_clearField(9);
+
+  /// agent_next waits on an open side chat of the chat (a focus chat can
+  /// stay open for days), which only closing it frees; false while it
+  /// waits on a turn, a queued message or the dream. API 181.
+  @$pb.TagNumber(10)
+  $core.bool get agentNextSideChat => $_getBF(9);
+  @$pb.TagNumber(10)
+  set agentNextSideChat($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAgentNextSideChat() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAgentNextSideChat() => $_clearField(10);
 }
 
 class SetAssistantRequest extends $pb.GeneratedMessage {
