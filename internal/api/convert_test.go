@@ -119,8 +119,8 @@ func TestAssistantFieldsProto(t *testing.T) {
 	if it := itemProto(&model.Item{ID: "t", Kind: model.ToolCall, Compaction: true}, false); !it.GetCompaction() || it.GetQuiet() || it.GetScheduled() != "" {
 		t.Errorf("a compaction: %v", it)
 	}
-	st := statusProto(model.Status{Ended: model.TurnDone, Quiet: true, TurnFirst: "u1", TurnLast: "a3"})
-	if !st.GetQuiet() || st.GetTurnFirst() != "u1" || st.GetTurnLast() != "a3" {
+	st := statusProto(model.Status{Ended: model.TurnDone, Quiet: true})
+	if !st.GetQuiet() {
 		t.Errorf("a quiet turn's end: %v", st)
 	}
 	a := model.Assistant{On: true, ChatID: "c_8f2a", Agent: "claude", Home: "/data/assistant/home", Problem: "Install git first.",

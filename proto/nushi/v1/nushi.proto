@@ -3514,13 +3514,11 @@ message ChatStatus {
   // <nushi-quiet/> (ADR 0168), so it marks nothing unread and notifies
   // nobody. API 170.
   bool quiet = 23;
-  // With ended: the ids of the ended turn's first and last items; empty
-  // for a turn that made none. API 170.
-  string turn_first = 24;
-  string turn_last = 25;
-  // With side_chat: that side chat's To do item note when it is a focus
-  // chat; empty for a plain side chat. API 173.
-  string side_todo = 26;
+  // The ended turn's first and last item ids (API 170) and a focus chat's
+  // item note (API 173): never read (the daemon's assistant reads them in
+  // process, and a focus chat's Chat.todo has the note).
+  reserved 24 to 26;
+  reserved "turn_first", "turn_last", "side_todo";
 }
 
 // How a turn ended, as the daemon judged it (ChatStatus.ended).

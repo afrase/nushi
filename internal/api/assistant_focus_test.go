@@ -86,13 +86,13 @@ func TestOpenTodoFocusRefused(t *testing.T) {
 	}
 }
 
-// A focus chat's parts reach the app: its record's item note and its
-// status's in the main chat.
+// A focus chat's parts reach the app: its record's item note, and the
+// main chat's status naming it.
 func TestFocusChatFields(t *testing.T) {
 	if c := chatProto(model.ChatRecord{ID: "s2", Todo: "todo/a.md"}); c.GetTodo() != "todo/a.md" {
 		t.Errorf("chat %v", c)
 	}
-	if st := statusProto(model.Status{Side: "s2", SideTodo: "todo/a.md"}); st.GetSideChat() != "s2" || st.GetSideTodo() != "todo/a.md" {
+	if st := statusProto(model.Status{Side: "s2"}); st.GetSideChat() != "s2" {
 		t.Errorf("status %v", st)
 	}
 }

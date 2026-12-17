@@ -84,7 +84,7 @@ func TestAFocusChat(t *testing.T) {
 	if as.sentTo(as.a.get(focus).Chat.SessionId, `<nushi-todo note="`+note+`"/>`) != 1 {
 		t.Fatal("the first message went without its item's tag")
 	}
-	if st := as.a.get(as.chat).Status; st.GetSideChat() != focus || st.GetSideTodo() != note {
+	if st := as.a.get(as.chat).Status; st.GetSideChat() != focus || as.a.get(focus).Chat.GetTodo() != note {
 		t.Errorf("main status %v", st)
 	}
 	testcheck.NoErr(t, as.d.chats.Roll(ctx, as.chat))
@@ -93,7 +93,9 @@ func TestAFocusChat(t *testing.T) {
 	as.a = as.d.reopen(t)
 	// The kept focus chat, beside the main chat as the daemon starts again:
 	// what it writes back flows to the main chat without being opened anew.
-	until(t, "the kept focus chat", func() bool { return as.a.get(as.chat).Status.GetSideTodo() == note })
+	until(t, "the kept focus chat", func() bool {
+		return as.a.get(as.chat).Status.GetSideChat() == focus && as.a.get(focus).Chat.GetTodo() == note
+	})
 	told := func() bool {
 		for _, it := range as.a.get(as.chat).Items {
 			if it.GetStatus() == "todo_result" && strings.Contains(it.GetText(), "Result: sent the numbers") {

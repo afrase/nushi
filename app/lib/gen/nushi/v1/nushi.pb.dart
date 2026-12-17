@@ -21934,9 +21934,6 @@ class ChatStatus extends $pb.GeneratedMessage {
     $fixnum.Int64? workingSince,
     $core.String? sideChat,
     $core.bool? quiet,
-    $core.String? turnFirst,
-    $core.String? turnLast,
-    $core.String? sideTodo,
   }) {
     final result = ChatStatus._();
     if (busy != null) result.busy = busy;
@@ -21961,9 +21958,6 @@ class ChatStatus extends $pb.GeneratedMessage {
     if (workingSince != null) result.workingSince = workingSince;
     if (sideChat != null) result.sideChat = sideChat;
     if (quiet != null) result.quiet = quiet;
-    if (turnFirst != null) result.turnFirst = turnFirst;
-    if (turnLast != null) result.turnLast = turnLast;
-    if (sideTodo != null) result.sideTodo = sideTodo;
     return result;
   }
 
@@ -22003,9 +21997,6 @@ class ChatStatus extends $pb.GeneratedMessage {
     ..aInt64(21, _omitFieldNames ? '' : 'workingSince')
     ..aOS(22, _omitFieldNames ? '' : 'sideChat')
     ..aOB(23, _omitFieldNames ? '' : 'quiet')
-    ..aOS(24, _omitFieldNames ? '' : 'turnFirst')
-    ..aOS(25, _omitFieldNames ? '' : 'turnLast')
-    ..aOS(26, _omitFieldNames ? '' : 'sideTodo')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -22271,37 +22262,6 @@ class ChatStatus extends $pb.GeneratedMessage {
   $core.bool hasQuiet() => $_has(21);
   @$pb.TagNumber(23)
   void clearQuiet() => $_clearField(23);
-
-  /// With ended: the ids of the ended turn's first and last items; empty
-  /// for a turn that made none. API 170.
-  @$pb.TagNumber(24)
-  $core.String get turnFirst => $_getSZ(22);
-  @$pb.TagNumber(24)
-  set turnFirst($core.String value) => $_setString(22, value);
-  @$pb.TagNumber(24)
-  $core.bool hasTurnFirst() => $_has(22);
-  @$pb.TagNumber(24)
-  void clearTurnFirst() => $_clearField(24);
-
-  @$pb.TagNumber(25)
-  $core.String get turnLast => $_getSZ(23);
-  @$pb.TagNumber(25)
-  set turnLast($core.String value) => $_setString(23, value);
-  @$pb.TagNumber(25)
-  $core.bool hasTurnLast() => $_has(23);
-  @$pb.TagNumber(25)
-  void clearTurnLast() => $_clearField(25);
-
-  /// With side_chat: that side chat's To do item note when it is a focus
-  /// chat; empty for a plain side chat. API 173.
-  @$pb.TagNumber(26)
-  $core.String get sideTodo => $_getSZ(24);
-  @$pb.TagNumber(26)
-  set sideTodo($core.String value) => $_setString(24, value);
-  @$pb.TagNumber(26)
-  $core.bool hasSideTodo() => $_has(24);
-  @$pb.TagNumber(26)
-  void clearSideTodo() => $_clearField(26);
 }
 
 /// A shell the user runs beside a chat, in the daemon.

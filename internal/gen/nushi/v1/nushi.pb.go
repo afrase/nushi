@@ -17118,14 +17118,7 @@ type ChatStatus struct {
 	// With ended: the turn was a scheduled one that answered only
 	// <nushi-quiet/> (ADR 0168), so it marks nothing unread and notifies
 	// nobody. API 170.
-	Quiet bool `protobuf:"varint,23,opt,name=quiet,proto3" json:"quiet,omitempty"`
-	// With ended: the ids of the ended turn's first and last items; empty
-	// for a turn that made none. API 170.
-	TurnFirst string `protobuf:"bytes,24,opt,name=turn_first,json=turnFirst,proto3" json:"turn_first,omitempty"`
-	TurnLast  string `protobuf:"bytes,25,opt,name=turn_last,json=turnLast,proto3" json:"turn_last,omitempty"`
-	// With side_chat: that side chat's To do item note when it is a focus
-	// chat; empty for a plain side chat. API 173.
-	SideTodo      string `protobuf:"bytes,26,opt,name=side_todo,json=sideTodo,proto3" json:"side_todo,omitempty"`
+	Quiet         bool `protobuf:"varint,23,opt,name=quiet,proto3" json:"quiet,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17312,27 +17305,6 @@ func (x *ChatStatus) GetQuiet() bool {
 		return x.Quiet
 	}
 	return false
-}
-
-func (x *ChatStatus) GetTurnFirst() string {
-	if x != nil {
-		return x.TurnFirst
-	}
-	return ""
-}
-
-func (x *ChatStatus) GetTurnLast() string {
-	if x != nil {
-		return x.TurnLast
-	}
-	return ""
-}
-
-func (x *ChatStatus) GetSideTodo() string {
-	if x != nil {
-		return x.SideTodo
-	}
-	return ""
 }
 
 // A shell the user runs beside a chat, in the daemon.
@@ -34662,7 +34634,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x04item\x18\x01 \x01(\v2\x0e.nushi.v1.ItemR\x04item\x12\x16\n" +
 	"\x06append\x18\x02 \x01(\bR\x06append\x12\x14\n" +
 	"\x05index\x18\x03 \x01(\x05R\x05index\x12%\n" +
-	"\x0eworkflow_ended\x18\x04 \x01(\bR\rworkflowEnded\"\x98\x06\n" +
+	"\x0eworkflow_ended\x18\x04 \x01(\bR\rworkflowEnded\"\xe7\x05\n" +
 	"\n" +
 	"ChatStatus\x12(\n" +
 	"\x10can_write_commit\x18\x0f \x01(\bR\x0ecanWriteCommit\x12\x12\n" +
@@ -34691,12 +34663,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06worked\x18\x14 \x01(\x03H\x00R\x06worked\x88\x01\x01\x12#\n" +
 	"\rworking_since\x18\x15 \x01(\x03R\fworkingSince\x12\x1b\n" +
 	"\tside_chat\x18\x16 \x01(\tR\bsideChat\x12\x14\n" +
-	"\x05quiet\x18\x17 \x01(\bR\x05quiet\x12\x1d\n" +
-	"\n" +
-	"turn_first\x18\x18 \x01(\tR\tturnFirst\x12\x1b\n" +
-	"\tturn_last\x18\x19 \x01(\tR\bturnLast\x12\x1b\n" +
-	"\tside_todo\x18\x1a \x01(\tR\bsideTodoB\t\n" +
-	"\a_workedJ\x04\b\x02\x10\x03R\x05error\"\xde\x01\n" +
+	"\x05quiet\x18\x17 \x01(\bR\x05quietB\t\n" +
+	"\a_workedJ\x04\b\x02\x10\x03J\x04\b\x18\x10\x1bR\x05errorR\n" +
+	"turn_firstR\tturn_lastR\tside_todo\"\xde\x01\n" +
 	"\bTerminal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x16\n" +
