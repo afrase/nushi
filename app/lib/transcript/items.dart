@@ -21,6 +21,7 @@ import 'package:nushi/transcript/chat_column.dart';
 import 'package:nushi/transcript/file_links.dart';
 import 'package:nushi/transcript/findings.dart';
 import 'package:nushi/transcript/findings_card.dart';
+import 'package:nushi/transcript/from_chat_label.dart';
 import 'package:nushi/transcript/history_mark.dart';
 import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/message_pins.dart';
@@ -95,6 +96,9 @@ class ItemView extends StatelessWidget {
       // A schedule's message, on the Mac and the phone (ADR 0168).
       case ItemKind.ITEM_KIND_USER_MESSAGE when item.scheduled.isNotEmpty:
         return ScheduledLabel(item);
+      // The end of a turn another chat was told of (ADR 0170).
+      case ItemKind.ITEM_KIND_USER_MESSAGE when isChatEnded(item):
+        return ChatEndedLabel(item, daemon);
       case ItemKind.ITEM_KIND_USER_MESSAGE:
         final phone = TouchTargets.of(context);
         if (!phone) return _bubble(context);
@@ -384,11 +388,16 @@ class ItemView extends StatelessWidget {
     );
   }
 
-  /// A user message's contents, in its band or its bubble.
+  /// A user message's contents, in its band or its bubble; one another
+  /// chat's agent sent is headed by that chat's pill (ADR 0170).
   Widget _contents(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 6,
     children: [
+      if (isFromChat(item)) ...[
+        FromChatPill(item.fromChat, daemon),
+        const SizedBox(height: 2),
+      ],
       if (item.toSubagentName.isNotEmpty) _ToSubagentMark(item, chat),
       if (item.images.isNotEmpty) Thumbnails(item.images, refs: _refs),
       ?messageFiles(context, item, chat),

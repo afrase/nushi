@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/go_to_chat.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/slow_toast.dart' show RouteMoves;
 import 'package:nushi/controls/toast.dart';
@@ -105,6 +106,11 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
     await openPhoneChat(context, widget.phone, chat);
   }
 
+  /// Opens [chat] over the screen [context] is on, as a fork does; what
+  /// opened it doesn't wait for Back.
+  void _openOver(BuildContext context, ChatState chat) =>
+      unawaited(openPhoneChat(context, widget.phone, chat));
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: _navigator,
@@ -124,8 +130,14 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
         child: TouchTargets(
           child: MediaQuery.withClampedTextScaling(
             minScaleFactor: 1.15,
-            // The toasts at the bottom, near the thumb (ADR 0128).
-            child: RunningHost(child: ToastHost(atBottom: true, child: child!)),
+            // The toasts at the bottom, near the thumb (ADR 0128). A
+            // chat opened from another (its pill, ADR 0170) goes over it.
+            child: ChatOpener(
+              open: _openOver,
+              child: RunningHost(
+                child: ToastHost(atBottom: true, child: child!),
+              ),
+            ),
           ),
         ),
       ),

@@ -72,7 +72,12 @@ Future<void> _pump(
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: QueuePills(chat, onEdit: (_) {}, onRemove: (_) {}),
+            child: QueuePills(
+              chat,
+              daemon: d,
+              onEdit: (_) {},
+              onRemove: (_) {},
+            ),
           ),
         ],
       ),

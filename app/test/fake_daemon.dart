@@ -349,6 +349,9 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
   @override
   final chatItems = <String, List<Item>>{};
 
+  /// What GetChat answers as a chat's queue, by its id: none unless set.
+  final chatQueues = <String, List<QueuedMessage>>{};
+
   /// The side chats the daemon has open (ForkChat, RestoreSideChat), by
   /// id: the id of the chat each came from. GetChat answers them too;
   /// KeepSideChat keeps one of these and refuses any other, as the daemon
@@ -860,6 +863,10 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
       status: _statuses[id] ?? c.status,
       seq: _seqs[id],
       items: chatItems[id],
+      queue: switch (chatQueues[id]) {
+        final q? => ChatQueue(messages: q),
+        null => null,
+      },
     );
   }
 

@@ -1,18 +1,23 @@
 import 'dart:async' show FutureOr;
+import 'dart:math' show min;
 
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/from_chat_label.dart';
 import 'package:nushi/transcript/stop_label.dart';
 
 /// The messages waiting for the agent, as pills over the composer: a click
 /// takes one back to edit ([onEdit]), ⏩ sends it now, in place of the
-/// running turn ([onSendNow]; a turn runs), × drops it ([onRemove]).
+/// running turn ([onSendNow]; a turn runs), × drops it ([onRemove]). One
+/// another chat's agent sent (ADR 0170) leads with that chat's pill and
+/// isn't the user's to edit: no click takes it back, ⏩ and × as ever.
 ///
 /// A pill coming pops in ([Enter.pop], from 0.96); one going (sent, edited or
 /// removed) fades out rising over [Motion.exit], where it was, taking no
@@ -20,6 +25,7 @@ import 'package:nushi/transcript/stop_label.dart';
 class QueuePills extends StatefulWidget {
   const new(
     this.chat, {
+    required this.daemon,
     required this.onEdit,
     required this.onRemove,
     this.onSendNow,
@@ -27,6 +33,7 @@ class QueuePills extends StatefulWidget {
   });
 
   final ChatState chat;
+  final Daemon daemon;
   final FutureOr<void> Function(QueuedMessage) onEdit;
   final FutureOr<void> Function(QueuedMessage) onRemove;
   final FutureOr<void> Function(QueuedMessage)? onSendNow;
@@ -93,48 +100,52 @@ class _QueuePillsState extends State<QueuePills> {
     final onRemove = widget.onRemove;
     final onSendNow = widget.onSendNow;
     return Container(
-      constraints: const BoxConstraints(maxWidth: 300),
+      // One from another chat has its pill's room too.
+      constraints: BoxConstraints(maxWidth: m.hasFromChat() ? 400 : 300),
       // Clipped to its round ends, as an icon button's tint at one isn't.
       clipBehavior: Clip.antiAlias,
       decoration: cardBox(t, radius: NushiTheme.pill),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(
-            child: Tap(
-              onTap: () => onEdit(m),
-              tooltip: 'Edit',
-              radius: NushiTheme.pill,
-              padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  Icon(Icons.schedule, size: 13, color: t.textMuted),
-                  Flexible(
-                    child: m.toSubagentStop
-                        ? Text.rich(
-                            stopLabel(
-                              theme,
-                              t.textSecondary,
-                              chat,
-                              name: m.toSubagentName,
-                              call: m.toSubagent,
+          if (m.hasFromChat())
+            Flexible(child: _fromChat(theme, t, m, widget.daemon))
+          else
+            Flexible(
+              child: Tap(
+                onTap: () => onEdit(m),
+                tooltip: 'Edit',
+                radius: NushiTheme.pill,
+                padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Icon(Icons.schedule, size: 13, color: t.textMuted),
+                    Flexible(
+                      child: m.toSubagentStop
+                          ? Text.rich(
+                              stopLabel(
+                                theme,
+                                t.textSecondary,
+                                chat,
+                                name: m.toSubagentName,
+                                call: m.toSubagent,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : Text(
+                              _label(m),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.ui(t.textSecondary, size: 12),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        : Text(
-                            _label(m),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.ui(t.textSecondary, size: 12),
-                          ),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           if (onSendNow case final now?
               when chat.started != null && !m.toSubagentStop)
             IconTap(
@@ -153,6 +164,56 @@ class _QueuePillsState extends State<QueuePills> {
       ),
     );
   }
+}
+
+/// A queued message from another chat (ADR 0170): its pill, the sender's
+/// title, then its text in a line (an ended turn's has none: how it
+/// ended); no edit. The text's tooltip (a long press on the phone) is
+/// the message whole, to read before Send now or Remove.
+Widget _fromChat(NushiTheme theme, Tokens t, QueuedMessage m, Daemon daemon) =>
+    Padding(
+      padding: const EdgeInsets.fromLTRB(3, 3, 4, 3),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final line = Text(
+            m.fromChat.ended.isNotEmpty
+                ? (m.fromChat.ended == 'failed' ? 'failed' : 'finished')
+                : _label(m),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.ui(t.textSecondary, size: 12),
+          );
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              // The pill's whole up to a point, and never more than 60% of
+              // the room: the text gives way first, but some of it shows.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: min(180, box.maxWidth * 0.6),
+                ),
+                child: FromChatPill(m.fromChat, daemon, compact: true),
+              ),
+              Flexible(
+                child: m.text.trim().isEmpty
+                    ? line
+                    : tooltip(context, _whole(m.text), line),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+/// The most of a queued message its tooltip shows.
+const _wholeMax = 1200;
+
+/// A queued message's text as its tooltip shows it: whole, unless it is
+/// longer than [_wholeMax], then its start.
+String _whole(String text) {
+  final s = text.trim();
+  return s.length <= _wholeMax ? s : '${s.substring(0, _wholeMax)}…';
 }
 
 /// A pill popping in, unless not [play]; [going], fading out rising over

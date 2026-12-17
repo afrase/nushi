@@ -622,6 +622,7 @@ class _ComposerState extends State<Composer> {
                       ? null
                       : QueuePills(
                           chat,
+                          daemon: widget.daemon,
                           onEdit: _unlocked(_unqueue),
                           onRemove: _unlocked((m) => _unqueue(m, drop: true)),
                           onSendNow: _unlocked(_sendNow),

@@ -7,6 +7,7 @@ import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/tasks/workflows.dart';
+import 'package:nushi/transcript/from_chat_label.dart';
 import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/scheduled_label.dart';
 
@@ -122,9 +123,14 @@ class SendingEntry extends StatelessWidget {
 /// Whether [e] is a message of yours, which shows as a band.
 bool isBand(Object e) => e is Item && e.kind == ItemKind.ITEM_KIND_USER_MESSAGE;
 
+/// Whether [e] is a user message drawn as a label in the column: a
+/// schedule's ([ScheduledLabel]) or the end of a turn another chat was
+/// told of ([ChatEndedLabel]).
+bool isColumnLabel(Object? e) => isScheduled(e) || isChatEnded(e);
+
 /// Whether [e] goes edge to edge on the phone: a message of yours, but a
-/// schedule's, whose label keeps to the column ([ScheduledLabel]).
-bool edgeToEdge(Object e) => isBand(e) && !isScheduled(e);
+/// label, which keeps to the column ([isColumnLabel]).
+bool edgeToEdge(Object e) => isBand(e) && !isColumnLabel(e);
 
 /// A user message's band, the agent starting on its own, or where a
 /// reopened chat's history comes from changes.
@@ -142,8 +148,8 @@ double entryGap(
   required bool header,
   required bool phone,
 }) {
-  // A schedule's label heads what its turn said, close above it.
-  if (i > 0 && isScheduled(entries[i - 1])) return 8;
+  // A label heads what its turn said, close above it.
+  if (i > 0 && isColumnLabel(entries[i - 1])) return 8;
   // A retried mark sits halfway between what was cut and what streamed
   // again: below it the room a message's actions keep above it.
   if (!phone &&
