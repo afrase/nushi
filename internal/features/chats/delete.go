@@ -78,6 +78,9 @@ func (s *Service) plan(ctx context.Context, c *chat, probe bool) (DeletePlan, er
 	c.mu.Lock()
 	sess := c.record
 	c.mu.Unlock()
+	// Every session goes to the chat's own agent to delete. An Earlier
+	// entry may name another agent (AgentSession.Agent), but only the
+	// assistant's chat switches agent, and it is never deleted.
 	p := DeletePlan{Sessions: append(slices.Clone(sess.Earlier), model.AgentSession{ID: sess.SessionID, Folder: sess.Folder})}
 	// Only the folder Nushi made for the chat, never one the user picked,
 	// nor one a fork of the chat works in (ADR 0067).
