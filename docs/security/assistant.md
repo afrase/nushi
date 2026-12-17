@@ -55,6 +55,7 @@ The scheduler sends a schedule's text to the assistant's chat as the user, with 
 - **Limits:** never steered into a running turn and never held after a stopped or failed one; it waits for the chat to be idle. Nushi answers no permission or question it brings: they wait for the user (ADR 0007).
 - **Limits:** refused once the daemon rests for a restart (`ErrRestarting`); one queued when the chat closes or its reopen fails is dropped and says so to the scheduler, never sent later.
 - **Not covered:** the schedule's text is whatever its file says, the agent's own words included.
+- **Not covered:** a run that answers only `<nushi-quiet/>` hides its tool calls with it: they stay in the chat's transcript copy and the agent's own session, but nothing shows in the chat, `chat/`, `chats_activity`, a notice or a push, and its row on Schedules says only "stayed quiet". A run that a mail or page it read led to change things outside the home, in a mode that asks nothing, leaves no other trace in Nushi.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0084](../adr/0084-a-code-block-runs-in-your-terminal.md)'s amendment of 2026-12-13, `internal/features/chats/scheduled.go`.
 
 ### A roll
