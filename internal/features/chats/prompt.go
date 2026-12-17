@@ -444,7 +444,7 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	var failed string // the failed turn's notice
 	switch {
 	case err != nil && !quit:
-		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + err.Error()})
+		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + detail(err)})
 	case err != nil:
 	case resp.StopReason == "cancelled":
 		c.noticeLocked(model.NoticeCancelled, "Stopped")

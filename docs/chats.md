@@ -180,7 +180,7 @@ The chat's own actions are also in the menu bar's Chat menu, its ⋯ menu, and i
 
 ## When a turn fails
 
-A turn that fails, say on the agent's API answering "overloaded" until it gives up or your account running out of credit, ends with a red notice saying why, and a button beside it:
+A turn that fails, say on the agent's API answering "overloaded" until it gives up or your account running out of credit, ends with a red notice saying why, in the agent's own words (the reason its error carries, not the protocol's "Internal error (-32603)"), and a button beside it:
 
 - **Continue**, when the turn got somewhere after your last message: the agent wrote, thought, ran a tool, started a subagent, made a plan, or asked you something (a message that only repeats the error, as Claude's "API Error: …" does, doesn't count; nor does a step of a subagent started earlier). It sends "Continue.", what you'd type in Claude Code: the agent already has your message and its work in its history, so sending the message again would have it start over, or answer that it already did that.
 - **Try again**, when nothing came back: it sends your last message once more, with its images, to the subagent it was for, as a new message.

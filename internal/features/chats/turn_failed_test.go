@@ -1,7 +1,9 @@
 package chats
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -48,6 +50,36 @@ func TestAFailedTurnHasItsOwnNotice(t *testing.T) {
 	want := []string{"user:one", "notice:The turn failed: " + errOverloaded.Error()}
 	if got := texts(c); !slices.Equal(got, want) {
 		t.Errorf("transcript %q", got)
+	}
+}
+
+// A failed turn says the agent's reason in its words, not the protocol's
+// wrapping: an internal error's data (codex-acp-go's data.details, a spent
+// limit's data.message), else the error's message.
+func TestAFailedTurnSaysTheAgentsReason(t *testing.T) {
+	internal := func(data string) error {
+		return fmt.Errorf("session/prompt: %w", &acp.Error{Code: acp.ErrorCodeInternalError, Message: "Internal error", Data: json.RawMessage(data)})
+	}
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{internal(`{"details":"Invalid request: missing field ` + "`text`" + `"}`), "Invalid request: missing field `text`"},
+		{internal(`{"message":"You've hit the bakery's usage limit.","codexErrorInfo":"usageLimitExceeded"}`), "You've hit the bakery's usage limit."},
+		{internal(`"the oven is cold"`), "the oven is cold"},
+		{internal(``), "the agent had an internal error and gave no reason"},
+		{fmt.Errorf("session/prompt: %w", &acp.Error{Code: acp.ErrorCodeInternalError, Message: "invalid request: HTTP 412 Precondition Failed: the garden is closed"}),
+			"invalid request: HTTP 412 Precondition Failed: the garden is closed"},
+		{&acp.Error{Code: acp.ErrorCodeInvalidRequest, Message: "The current model does not support image input"}, "The current model does not support image input"},
+		{errOverloaded, errOverloaded.Error()},
+	} {
+		svc, agent, ch := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+		agent.failTurns(c.err)
+		turn(t, svc, ch, "one")
+		lastNoticeIs(t, ch, "turn_failed", "The turn failed: "+c.want)
+		if got := texts(ch); got[len(got)-1] != "notice:The turn failed: "+c.want {
+			t.Errorf("%v: notice %q", c.err, got[len(got)-1])
+		}
 	}
 }
 

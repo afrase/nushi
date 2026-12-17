@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,18 +24,31 @@ import (
 // where it has one (ADR 0047); one without shows its title, its folder and
 // the notice. Nothing of it is touched: its worktrees, its scratch folder.
 
-// detail is an agent's error with the details its data may carry (codex-acp
-// puts the reason there: "session … is archived. Run `codex unarchive …`").
+// detail is an agent's error in its own words, without the protocol's
+// wrapping ("session/prompt: acp: Internal error (-32603)"): the reason its
+// data carries (codex-acp-go puts the app-server's there, "session … is
+// archived. Run `codex unarchive …`", as data.details; a spent limit's as
+// data.message), else its message. An internal error with nothing more
+// says that much. Any other error is as it is; the log keeps each whole.
 func detail(err error) string {
-	if e, ok := errors.AsType[*acp.Error](err); ok {
-		var d struct {
-			Details string `json:"details"`
-		}
-		if json.Unmarshal(e.Data, &d) == nil && d.Details != "" {
-			return err.Error() + ": " + d.Details
-		}
+	e, ok := errors.AsType[*acp.Error](err)
+	if !ok {
+		return err.Error()
 	}
-	return err.Error()
+	var d struct {
+		Details string `json:"details"`
+		Message string `json:"message"`
+	}
+	var s string
+	switch {
+	case json.Unmarshal(e.Data, &d) == nil && cmp.Or(d.Details, d.Message) != "":
+		return cmp.Or(d.Details, d.Message)
+	case json.Unmarshal(e.Data, &s) == nil && s != "":
+		return s
+	case e.Message == "" || e.Code == acp.ErrorCodeInternalError && e.Message == "Internal error":
+		return "the agent had an internal error and gave no reason"
+	}
+	return e.Message
 }
 
 // isGone says the chat's reopen failed with err because its agent no
