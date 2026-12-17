@@ -81,12 +81,16 @@ func problem(file string, err error) string {
 
 // SetOn writes a schedule's on line from its row's switch, under the
 // home's lock. As any edit, it sets notBefore to now, so a slot already
-// past doesn't fire at once; unlike the agent's, it adds no notice.
+// past doesn't fire at once; unlike the agent's, it adds no notice. It
+// is refused while the dream runs (dreamingNow).
 func (s *Service) SetOn(ctx context.Context, file string, on bool) error {
 	s.step.Lock()
 	defer s.step.Unlock()
-	if !s.ticking() {
+	switch {
+	case !s.ticking():
 		return errOff
+	case s.dreamingNow():
+		return errDreaming
 	}
 	files, err := s.home.Schedules()
 	if err != nil {

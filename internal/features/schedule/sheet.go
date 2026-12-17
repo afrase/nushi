@@ -15,7 +15,19 @@ var (
 	errDeleteDream = errors.New("The dream can't be deleted. Turn it off instead.") //nolint:revive // two sentences shown to the user as they are
 	errQueued      = errors.New("It starts after the current turn.")                //nolint:revive // a sentence shown to the user as it is
 	errNoStopper   = errors.New("a scheduled run can't be stopped here")
+	errDreaming    = errors.New("The dream is running. Change it when it ends.") //nolint:revive // a sentence shown to the user as it is
 )
+
+// dreamingNow says the dream runs, for the sheet's writes, called with
+// step held: a dream starts only under step (a tick, Dream now) and ends
+// after its last commit, so a write that finds none lands outside the
+// dream's commits. One that went in would be taken back by Undo last
+// dream with the dream's own change.
+func (s *Service) dreamingNow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dreaming != nil
+}
 
 // Save writes schedule e.File from its sheet (spec 10.4): the file must
 // be there already, since the sheet makes none. Name is one line and not
@@ -26,7 +38,8 @@ var (
 // can mend it. The write goes through Home.Write, under the home's lock,
 // and is read back as SetOn's is: committed "Schedules changed", with
 // notBefore set when its when or on changed, and no notice. It answers
-// the schedule's row as it reads now.
+// the schedule's row as it reads now. It is refused while the dream runs
+// (dreamingNow).
 //
 // With checkOnly it reads e.When alone and answers the row with its
 // Words, or with Problem the plain sentence of why it doesn't read; it
@@ -37,8 +50,11 @@ func (s *Service) Save(ctx context.Context, e model.ScheduleEdit, checkOnly bool
 	}
 	s.step.Lock()
 	defer s.step.Unlock()
-	if !s.ticking() {
+	switch {
+	case !s.ticking():
 		return model.Schedule{}, errOff
+	case s.dreamingNow():
+		return model.Schedule{}, errDreaming
 	}
 	files, err := s.home.Schedules()
 	if err != nil {
@@ -106,15 +122,19 @@ func edited(e model.ScheduleEdit) ([]byte, error) {
 // Delete removes a prompt schedule's file from its sheet, through
 // Home.Remove under the home's lock; the "Schedules changed" commit that
 // follows keeps it in the home's history. A run of it going now goes on
-// in the chat. The dream is refused: it is turned off instead.
+// in the chat. The dream is refused: it is turned off instead. So is any
+// delete while the dream runs (dreamingNow).
 func (s *Service) Delete(ctx context.Context, file string) error {
 	if file == dreamFile {
 		return errDeleteDream
 	}
 	s.step.Lock()
 	defer s.step.Unlock()
-	if !s.ticking() {
+	switch {
+	case !s.ticking():
 		return errOff
+	case s.dreamingNow():
+		return errDreaming
 	}
 	files, err := s.home.Schedules()
 	if err != nil {

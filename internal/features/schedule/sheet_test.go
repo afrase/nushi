@@ -337,3 +337,43 @@ func TestTheSheetIsRefusedWhileOff(t *testing.T) {
 		t.Fatal("the sheet acted while off")
 	}
 }
+
+// While the dream runs the sheet writes nothing: a save, a row's switch
+// and a delete are refused, so none lands in the dream's commits for
+// Undo last dream to take back. Once it ends they work again.
+func TestTheSheetIsRefusedWhileTheDreamRuns(t *testing.T) {
+	r := dreamy(t)
+	evening := schedule("Evening", "daily 18:00", "Wrap up.")
+	r.home.put("evening.md", evening)
+	r.tick()
+	r.until(at(3, 0))
+	c := <-r.dreams.calls
+	ctx := context.Background()
+	e := model.ScheduleEdit{File: "evening.md", Name: "Evening", When: "daily 19:00", Task: "Wrap up.", On: true}
+	if _, err := r.s.Save(ctx, e, false); !errors.Is(err, errDreaming) {
+		t.Errorf("Save err = %v", err)
+	}
+	if sc, err := r.s.Save(ctx, e, true); err != nil || sc.Words != "Daily at 19:00" {
+		t.Errorf("a check of the when: %+v, %v", sc, err)
+	}
+	if err := r.s.SetOn(ctx, "evening.md", false); !errors.Is(err, errDreaming) {
+		t.Errorf("SetOn err = %v", err)
+	}
+	if err := r.s.SetOn(ctx, dreamFile, false); !errors.Is(err, errDreaming) {
+		t.Errorf("SetOn of the dream err = %v", err)
+	}
+	if err := r.s.Delete(ctx, "evening.md"); !errors.Is(err, errDreaming) {
+		t.Errorf("Delete err = %v", err)
+	}
+	if got, ok := r.file("evening.md"); !ok || got != evening {
+		t.Errorf("evening.md = %q, %v", got, ok)
+	}
+	if got, _ := r.file(dreamFile); got != dreamText {
+		t.Errorf("dream.md = %q", got)
+	}
+	r.endDream(c, "Tidied.", nil)
+	testcheck.NoErr(t, r.s.SetOn(ctx, "evening.md", false))
+	if got, _ := r.file("evening.md"); strings.Contains(got, "on: true") {
+		t.Errorf("evening.md after the dream = %q", got)
+	}
+}
