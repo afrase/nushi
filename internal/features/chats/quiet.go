@@ -36,6 +36,15 @@ func quietTurn(items []model.Item) bool {
 	return said && strings.TrimSpace(last) == quietTag
 }
 
+// takesQuiet says a quiet run's mark goes on it: on any item of the
+// run's span but a notice, which is the chat's news whichever turn it
+// came in (a Run now offer or a focus chat's note posted meanwhile, a
+// schedule the run changed). A retried mark is the run's own answer's
+// and goes with it.
+func takesQuiet(it model.Item) bool {
+	return it.Kind != model.Notice || it.Status == model.NoticeRetried
+}
+
 // quietEndLocked marks the turn that just ended quiet if it was a quiet
 // run's (quietTurn; a done one only), each item's change told, and says
 // whether it was.
@@ -44,7 +53,7 @@ func (c *chat) quietEndLocked(end model.TurnEnd) bool {
 		return false
 	}
 	for i := c.turnFrom; i < len(c.items); i++ {
-		if !c.items[i].Quiet {
+		if takesQuiet(c.items[i]) && !c.items[i].Quiet {
 			c.items[i].Quiet = true
 			c.publishLocked(c.items[i])
 		}
@@ -54,7 +63,8 @@ func (c *chat) quietEndLocked(end model.TurnEnd) bool {
 
 // markQuiet marks the items of each quiet run in a transcript put back
 // from a replay and the copy, which may have lost the marks (the replay
-// never has them).
+// never has them). A run's span reaches the next message of the user's,
+// so the notices after it (takesQuiet) keep no mark.
 func markQuiet(items []model.Item) {
 	for i := 0; i < len(items); {
 		j := i + 1
@@ -63,7 +73,7 @@ func markQuiet(items []model.Item) {
 		}
 		if quietTurn(items[i:j]) {
 			for k := i; k < j; k++ {
-				items[k].Quiet = true
+				items[k].Quiet = takesQuiet(items[k])
 			}
 		}
 		i = j

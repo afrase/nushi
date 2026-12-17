@@ -128,6 +128,8 @@ func TestQuietTurns(t *testing.T) {
 	agent := func(text string) model.Item { return model.Item{Kind: model.AgentMessage, Text: text} }
 	tool := model.Item{Kind: model.ToolCall, Title: "ls"}
 	sub := model.Item{Kind: model.AgentMessage, Parent: "t1", Text: "Found two."}
+	offer := model.Item{Kind: model.Notice, Status: model.NoticeMissedRun, Scheduled: "Morning prep", Text: "Morning prep did not run at 08:00. Run it now?"}
+	retried := model.Item{Kind: model.Notice, Status: model.NoticeRetried, Text: "Retried"}
 	cases := []struct {
 		name  string
 		items []model.Item
@@ -139,6 +141,9 @@ func TestQuietTurns(t *testing.T) {
 		{"no answer", []model.Item{sched, tool}, []bool{false, false}},
 		{"the user's turn", []model.Item{user, agent("<nushi-quiet/>")}, []bool{false, false}},
 		{"a message steered in", []model.Item{sched, agent("Looking."), {Kind: model.UserMessage, Text: "And mail?", Steered: true}, agent("<nushi-quiet/>")}, []bool{false, false, false, false}},
+		{"an offer after a quiet run", []model.Item{sched, agent("<nushi-quiet/>"), offer}, []bool{true, true, false}},
+		{"an offer marked by an earlier copy", []model.Item{sched, agent("<nushi-quiet/>"), {Kind: model.Notice, Status: model.NoticeMissedRun, Quiet: true}}, []bool{true, true, false}},
+		{"a retry in a quiet run", []model.Item{sched, retried, agent("<nushi-quiet/>")}, []bool{true, true, true}},
 		{"a quiet run between talk", []model.Item{user, agent("Hi."), sched, agent("<nushi-quiet/>"), user, agent("Yes.")}, []bool{false, false, true, true, false, false}},
 	}
 	for _, tc := range cases {
@@ -187,5 +192,28 @@ func TestAQuietRunStaysQuietWhenAnOfferIsReplaced(t *testing.T) {
 		if it.Kind != model.Notice && !it.Quiet {
 			t.Errorf("the run's %v %q shows", it.Kind, it.Text)
 		}
+	}
+}
+
+// An offer posted while a quiet run goes shows: the run's end marks its
+// own items quiet, not the chat's notices.
+func TestAnOfferPostedDuringAQuietRunShows(t *testing.T) {
+	c, e := quietRunWithOffer(t)
+	if !e.Quiet {
+		t.Errorf("outcome %+v", e)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	offers := 0
+	for _, it := range c.items {
+		if it.Status == model.NoticeMissedRun {
+			offers++
+			if it.Quiet || it.Text != "Morning prep did not run at 09:00. Run it now?" {
+				t.Errorf("offer %+v", it)
+			}
+		}
+	}
+	if offers != 1 {
+		t.Errorf("%d offers", offers)
 	}
 }
