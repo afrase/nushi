@@ -211,16 +211,20 @@ func (s *Service) follow(r *run, ended <-chan model.ScheduledEnd) {
 	now, loc := s.now(), s.clock.Zone()
 	s.mu.Lock()
 	delete(s.live, r.rec.ID)
+	turned := ok && end.End != model.NotEnded // its turn ran, seen or not
 	switch {
-	case s.closed && r.rec.Started.IsZero():
+	case s.closed && r.rec.Started.IsZero() && !turned:
 		// The daemon closed with the prompt still queued: the row stays
 		// open, and the next start gives its slot back.
 	case s.closed:
+		if r.rec.Started.IsZero() {
+			r.rec.Started = now // its start went by unseen: the prompt was sent
+		}
 		r.rec.Ended, r.rec.Outcome, r.rec.Note = now, model.OutcomeInterrupted, "Nushi stopped during the run"
 	default:
 		r.rec.Ended = now
 		r.rec.Outcome, r.rec.Note = outcome(end, ok)
-		if r.rec.Started.IsZero() && ok && end.End != model.NotEnded {
+		if r.rec.Started.IsZero() && turned {
 			r.rec.Started = now // its start went by unseen
 		}
 		if r.rec.Outcome == model.OutcomeFailed && retryable(end, ok) {

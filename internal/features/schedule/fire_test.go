@@ -209,6 +209,27 @@ func TestClosingMidRunInterruptsIt(t *testing.T) {
 	}
 }
 
+// A turn that started and was cut by the close before Follow saw its
+// start is interrupted, not given back: the next start doesn't send the
+// prompt a second time.
+func TestClosingMidRunUnseenInterruptsIt(t *testing.T) {
+	r := morning(t)
+	r.until(at(9, 0))
+	r.s.Close()
+	r.end(0, model.ScheduledEnd{End: model.TurnStopped})
+	row := r.runs()[0]
+	if row.Outcome != model.OutcomeInterrupted || row.Started.IsZero() {
+		t.Fatalf("run = %+v, want interrupted with a start", row)
+	}
+	r.restart(time.Minute)
+	r.tick()
+	r.clock.pass(settleFor)
+	r.tick()
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts after the restart, want the one sent before", n)
+	}
+}
+
 func TestOnlyTheLastHundredRunsAreKept(t *testing.T) {
 	r := morning(t)
 	r.s.mu.Lock()
