@@ -27,9 +27,6 @@ class TodoNotesRefused implements Exception {
   String toString() => words;
 }
 
-/// How long a change's toast, with its Undo, stays.
-const todoUndoFor = Duration(seconds: 10);
-
 /// What the To do page's rows do (ChangeTodo through [TodoWatch]): a
 /// change that moves a row (a tick, Someday, a removal) leaves
 /// it in place, marked, with its Undo there (no toast: one would cover
