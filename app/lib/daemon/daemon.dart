@@ -258,6 +258,11 @@ class Daemon extends ChangeNotifier {
   /// rather than an empty list.
   final schedulesListed = ValueNotifier<bool>(false);
 
+  /// Counts the listings of [schedules], the same list or not: a file's
+  /// task, which no row holds, may have changed with the rows as they
+  /// were (the schedule sheet reads its file again on each).
+  final schedulesSeen = ValueNotifier<int>(0);
+
   /// The assistant's dream runs, the Mac's only: null until they're
   /// listed, while it's off, and for a daemon below [assistantBeta2Api].
   final dreams = ValueNotifier<DreamsState?>(null);

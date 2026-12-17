@@ -113,6 +113,7 @@ extension DaemonAssistant on Daemon {
     final rows = [for (final s in r.schedules) ScheduleRow.of(s)];
     if (!listEquals(rows, schedules.value)) schedules.value = rows;
     schedulesListed.value = true;
+    schedulesSeen.value++;
   }
 
   /// Turns the schedule in [file] on or off; ends once [Daemon.schedules]

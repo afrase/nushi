@@ -494,6 +494,35 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
+    testWidgets('only its task changed: shown as the schedules change, '
+        'typed edits kept', (tester) async {
+      final fake = _fake();
+      final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+      // The row stays as it was: no row holds a task.
+      agentEdits(fake);
+      fake.sendSchedulesChanged();
+      await tester.pumpAndSettle();
+      expect(
+        _text(tester, 'schedule-task'),
+        'Sum up the week, and also check the forum.',
+      );
+      expect(_saveOn(tester), isNull);
+      await tester.enterText(_field('schedule-task'), 'Sum up the week.');
+      await tester.pump();
+      fake
+        ..writeSchedule(
+          'friday-wrap-up.md',
+          name: 'Friday wrap-up',
+          when: 'fri 16:00',
+          on: false,
+          task: 'Count the jars of jam.',
+        )
+        ..sendSchedulesChanged();
+      await tester.pumpAndSettle();
+      expect(_text(tester, 'schedule-task'), 'Sum up the week.');
+      await closeView(tester, d);
+    }, variant: onMac);
+
     testWidgets('Run late if missed writes nothing over it either', (
       tester,
     ) async {

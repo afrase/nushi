@@ -11,15 +11,15 @@ const changedSinceRead =
     'The file changed since you opened it. Its new text is shown.';
 
 /// What a schedule's sheet edits (ADR 0168): its fields, filled from the
-/// schedule's row and its file, which it reads again as the row changes
-/// unless the fields hold edits; the daemon's reading of the when as
+/// schedule's row and its file, which it reads again as the schedules
+/// are listed unless the fields hold edits; the daemon's reading of the when as
 /// typed; and Save, which writes them only over the file as it was read.
 /// On, Run late if missed and Once a day aren't fields: the sheet's
 /// switches act at once, as the row's does.
 class ScheduleForm extends ChangeNotifier {
   new(this.daemon, this.file) {
-    daemon.schedules.addListener(_rowChanged);
-    _rowChanged();
+    daemon.schedulesSeen.addListener(_listed);
+    _listed();
   }
 
   final Daemon daemon;
@@ -52,9 +52,7 @@ class ScheduleForm extends ChangeNotifier {
   bool saved = false;
   String saveError = '';
 
-  /// The row the fields were last filled for, and the newest read's and
-  /// check's numbers: an older answer is dropped.
-  ScheduleRow? _seen;
+  /// The newest read's and check's numbers: an older answer is dropped.
   var _reads = 0;
   var _checks = 0;
   var _gone = false;
@@ -107,7 +105,7 @@ class ScheduleForm extends ChangeNotifier {
   @override
   void dispose() {
     _gone = true;
-    daemon.schedules.removeListener(_rowChanged);
+    daemon.schedulesSeen.removeListener(_listed);
     name.dispose();
     when.dispose();
     task.dispose();
@@ -118,13 +116,12 @@ class ScheduleForm extends ChangeNotifier {
     if (!_gone) notifyListeners();
   }
 
-  /// Reads its file again as its row changes (a save, the agent's edit,
-  /// a run), unless the fields hold edits of the user's.
-  void _rowChanged() {
+  /// Reads its file again as the schedules are listed (a save, a run, the
+  /// agent's edit, one to its task alone, which leaves its row as it
+  /// was), unless the fields hold edits of the user's.
+  void _listed() {
     final r = row;
-    if (r == null || r == _seen) return;
-    _seen = r;
-    if (dirty) return;
+    if (r == null || dirty) return;
     _read(r).ignore();
   }
 
@@ -174,9 +171,10 @@ class ScheduleForm extends ChangeNotifier {
     readError = got.error;
     _said = got.error.isEmpty ? _written(got.text) : null;
     if (!keep) {
-      name.text = base!.name;
-      when.text = base!.when;
-      task.text = base!.task;
+      // Only what differs: setting a field's text moves its caret.
+      _set(name, base!.name);
+      _set(when, base!.when);
+      _set(task, base!.task);
       late = base!.late;
       onceADay = base!.onceADay;
       whenSaid = broken ? null : whenWords(r);
@@ -184,6 +182,10 @@ class ScheduleForm extends ChangeNotifier {
     }
     _changed();
     if (broken && !keep) check().ignore();
+  }
+
+  static void _set(TextEditingController field, String text) {
+    if (field.text != text) field.text = text;
   }
 
   /// What a write would put over in [text]: its name, when, late, once
