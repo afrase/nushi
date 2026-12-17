@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -233,8 +234,10 @@ func TestARollLeavesARunningTurnAlone(t *testing.T) {
 	}
 }
 
-// An asleep chat is loaded first, then rolled; RollFirst hears it slept.
-func TestAnAsleepChatLoadsFirst(t *testing.T) {
+// An asleep chat rolls straight to a fresh session: its old one isn't
+// replayed first only to be closed. RollFirst hears it slept, and the
+// old session goes to Earlier with the transcript kept.
+func TestAnAsleepChatRollsWithoutALoad(t *testing.T) {
 	svc, agent, c, rolls := newRolling(t)
 	testcheck.NoErr(t, svc.Sleep(c.id))
 	rolls.pending = true
@@ -244,8 +247,15 @@ func TestAnAsleepChatLoadsFirst(t *testing.T) {
 	loads := slices.Clone(agent.loads)
 	agent.mu.Unlock()
 	made, _, in := agent.sessionsMade()
-	if len(loads) != 1 || made != 2 || in != "s2" || !slices.Equal(rolls.asked, []bool{true}) {
+	if len(loads) != 0 || made != 2 || in != "s2" || !slices.Equal(rolls.asked, []bool{true}) {
 		t.Errorf("loads %v, made %d, prompt in %s, asked %v", loads, made, in, rolls.asked)
+	}
+	r := record(t, svc, c.id)
+	c.mu.Lock()
+	items, asleep := describe(c.items), c.asleep
+	c.mu.Unlock()
+	if r.SessionID != "s2" || len(r.Earlier) != 1 || r.Earlier[0].ID != "s1" || asleep || !strings.HasPrefix(items, "user:hello") {
+		t.Errorf("record %s earlier %+v, asleep %v, items %q", r.SessionID, r.Earlier, asleep, items)
 	}
 }
 
@@ -302,5 +312,46 @@ func TestRollsAndTurnEndsTogether(t *testing.T) {
 		eventually(t, c, func() bool { return len(c.queue) == 0 && c.op == opTurn })
 		agent.release()
 		idle(t, c)
+	}
+}
+
+// An assistant's chat left asleep by a restart with a side chat kept
+// rolls without replaying its old session, and its kept side chat comes
+// back beside the new one, as its reopen would have brought it.
+func TestAnAsleepChatsKeptSideComesBackAfterTheRoll(t *testing.T) {
+	svc, agent, c, side := askedSide(t)
+	c.mu.Lock()
+	c.record.Assistant = true
+	c.storeLocked()
+	old := c.sid
+	c.mu.Unlock()
+	svc.Close()
+	svc2 := restartedAt(t, agent, svc, c.id, 2*time.Hour)
+	shows(t, svc2, c.id)
+	if st := statusOf(t, svc2, c.id); !st.Asleep {
+		t.Fatalf("after the restart, status %+v (want asleep)", st)
+	}
+	agent.mu.Lock()
+	agent.loads, agent.numberSessions = nil, true
+	agent.mu.Unlock()
+	testcheck.NoErr(t, svc2.Roll(t.Context(), c.id))
+	p := svc2.opened(c.id)
+	idle(t, p)
+	got := svc2.opened(side.id)
+	if got == nil {
+		t.Fatal("the kept side chat isn't back after the roll")
+	}
+	<-got.loaded
+	agent.mu.Lock()
+	loads := slices.Clone(agent.loads)
+	agent.mu.Unlock()
+	if len(loads) != 1 || !strings.HasPrefix(loads[0], side.sid+" in ") {
+		t.Errorf("loads %v: only the side chat's, not the old session %s", loads, old)
+	}
+	if r := record(t, svc2, c.id); r.SessionID == old || len(r.Earlier) != 1 || r.Earlier[0].ID != old {
+		t.Errorf("record %s, earlier %+v", r.SessionID, r.Earlier)
+	}
+	if !slices.Contains(texts(got), "user:Why four each?") {
+		t.Errorf("the side chat lacks its conversation: %q", texts(got))
 	}
 }

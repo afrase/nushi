@@ -41,15 +41,17 @@ func (s *Service) UseRolls(r Rolls) { s.rolls = r }
 // rollStart is a roll begun: what the new session needs, taken under the
 // lock.
 type rollStart struct {
-	agent       Agent // nil: none runs (its session gone, its reopen failed)
+	agent       Agent // nil: none runs (asleep, its session gone, its reopen failed)
 	sid, folder string
+	retiring    Agent // the agent that last left it, to have ended before another starts (retire)
+	woke        bool  // it was asleep: what its reopen would do on success, the roll does
 }
 
-// Roll rolls the assistant's chat to a fresh session now. An asleep chat
-// is loaded first; a running turn refuses it, as a reopen is waited for,
-// till ctx ends. Without a
-// running agent (its session gone, its home gone), a new agent opens the
-// fresh session. If that fails, the chat keeps its session, the home's
+// Roll rolls the assistant's chat to a fresh session now. A running turn
+// refuses it; a reopen is waited for, till ctx ends. Without a running
+// agent (asleep, its session gone, its home gone), a new agent opens the
+// fresh session: an asleep chat's old session isn't replayed first, only
+// to be closed. If that fails, the chat keeps its session, the home's
 // AGENTS.md is put back (PrepareRoll's restore), and the roll stays the
 // assistant's to try again (Rolled).
 func (s *Service) Roll(ctx context.Context, chatID string) error {
@@ -58,15 +60,10 @@ func (s *Service) Roll(ctx context.Context, chatID string) error {
 		return err
 	}
 	c.mu.Lock()
-	assistant, asleep := c.record.Assistant, c.asleep
+	assistant := c.record.Assistant
 	c.mu.Unlock()
 	if !assistant {
 		return errors.New("only the assistant's chat rolls")
-	}
-	if asleep {
-		if err := s.awake(ctx, c); err != nil {
-			return err
-		}
 	}
 	r, err := s.beginRoll(ctx, c)
 	if err != nil {
@@ -92,7 +89,8 @@ func (s *Service) Roll(ctx context.Context, chatID string) error {
 }
 
 // beginRoll waits for the chat to be done with a reopen, then holds it
-// for the roll (opRoll). What a roll would cut short (a turn, a question
+// for the roll (opRoll), an asleep chat woken with no reopen: its items
+// back, its agent left to the roll to start. What a roll would cut short (a turn, a question
 // waiting, work in the background, another step on its session) refuses
 // it: waiting out a turn would hold the prompt, Send now or tick that
 // asked for the roll for as long as the turn runs, and the roll would
@@ -126,9 +124,16 @@ func (s *Service) beginRoll(ctx context.Context, c *chat) (rollStart, error) {
 	if err := c.workingLocked("roll the chat"); err != nil {
 		return rollStart{}, err
 	}
+	woke := c.asleep
+	if woke {
+		c.wantedLocked()
+		c.asleep, c.reopenFailed = false, false
+		c.itemsBackLocked()
+		c.logLocked().Info("chat waking", "for", "roll")
+	}
 	c.beginOpLocked(opRoll)
 	c.statusChangedLocked()
-	return rollStart{agent: c.agent, sid: c.sid, folder: c.record.Folder}, nil
+	return rollStart{agent: c.agent, sid: c.sid, folder: c.record.Folder, retiring: c.retiring, woke: woke}, nil
 }
 
 // roll does the roll beginRoll began: a fresh session, on the running
@@ -140,7 +145,9 @@ func (c *chat) roll(ctx context.Context, r rollStart) error {
 	var o opened
 	var err error
 	if r.agent == nil {
-		o, err = c.openSession(ctx, "", r.folder, byLoad, "")
+		if err = c.retire(ctx, r.retiring); err == nil {
+			o, err = c.openSession(ctx, "", r.folder, byLoad, "")
+		}
 	} else {
 		o.agent = r.agent
 		o.sid, o.config, err = c.newSession(ctx, r.agent, r.folder)
@@ -183,8 +190,12 @@ func (c *chat) roll(ctx context.Context, r rollStart) error {
 	}
 	c.mu.Lock() // busy until the session is on the chat's picks: no prompt before
 	c.endOpLocked()
+	if r.woke { // as its reopen would have, on the new session
+		c.unfinishedNoticeLocked()
+		c.svc.sideBackLocked(c)
+	}
 	c.mu.Unlock()
-	c.log().Info("chat rolled", "old", r.sid, "new", o.sid)
+	c.log().Info("chat rolled", "old", r.sid, "new", o.sid, "woke", r.woke)
 	return nil
 }
 

@@ -104,7 +104,8 @@ func (s *Service) RollFirst(chatID string, asleep bool) bool {
 // ahead of time once the chat is idle, awake, with no side chat open and
 // quiet for quietRoll, or at once for an immediate reason. An asleep
 // chat rolls at its next prompt instead (RollFirst), so no agent is
-// started for it. A roll runs here, for as long as the agent takes to
+// started for it now; that roll starts one on the fresh session, with
+// no replay of the old one. A roll runs here, for as long as the agent takes to
 // open a session. The home's checks (a change of SOUL.md among them)
 // are Check's, which the daemon calls first in each tick. An agent
 // switch that waits for the chat is tried again (filewant.go).
