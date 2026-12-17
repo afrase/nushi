@@ -78,6 +78,34 @@ void main() {
     expect(sets(), [true], reason: 'nothing to give');
   });
 
+  testWidgets("a login item turned off in the system's settings, seen "
+      "before the daemon's first answer, goes into the file and stays off", (
+    tester,
+  ) async {
+    settingsMoved.value = true;
+    startAtLogin.value = true; // app.json's, as the file had it
+    loginItemSeen.value = true;
+    final fake = FakeDaemon([])
+      ..settingsValues['startup.startAtLogin'] = 'true'
+      ..down = true;
+    final d = await fake.connect(tester);
+    addTearDown(d.dispose);
+    expect(d.daemonApi, 0);
+    system = 'notRegistered'; // turned off in System Settings
+    loginItemSync.start(); // its first look
+    await tester.pump();
+    await tester.pump();
+    expect(startAtLogin.value, isFalse);
+
+    fake.down = false;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(settingsWriteAfter);
+    await tester.pump();
+    expect(startAtLogin.value, isFalse);
+    expect(fake.settingsValues['startup.startAtLogin'], 'false');
+    expect(sets(), isEmpty, reason: 'the login item stays off');
+  });
+
   testWidgets('a hand edit of settings.json reaches the login item, and the '
       "row's switch reaches the file", (tester) async {
     settingsMoved.value = true;

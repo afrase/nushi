@@ -126,7 +126,12 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   }
 
   void _look() {
-    if (_disposed || _watch != null || !daemon.connected || !_capable) return;
+    if (_disposed || _watch != null || !daemon.connected) return;
+    if (!_capable) {
+      // Changed before it answered, and it has no file: app.json alone.
+      _unwritten.clear();
+      return;
+    }
     if (_refusedBy == daemon.daemonBuild) return;
     late final StreamSubscription<WatchSettingsResponse> sub;
     _watch = sub = daemon.client
@@ -181,9 +186,15 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     if (_moving || file.broken) return;
     _moving = true;
     final only = settingsMoved.value ? _later : null;
+    // One changed in this run and not written yet (before the daemon
+    // answered, say) isn't moved where missing: [_flush] writes it over
+    // the file's value after.
     final moving = [
       for (final s in appFileSettings)
-        if ((only == null || only.contains(s.id)) && knows(s.id)) s,
+        if ((only == null || only.contains(s.id)) &&
+            knows(s.id) &&
+            !_unwritten.contains(s.id))
+          s,
     ];
     final moved = {for (final s in moving) s.id: s.value};
     final edits = [
@@ -470,12 +481,18 @@ void _listenToPrefs() {
   for (final s in appFileSettings) {
     s.pref.addListener(() {
       final link = _current;
-      // An older daemon, or one that doesn't know it: app.json alone.
-      if (_applying || link != null && (!link._capable || !link.knows(s.id))) {
+      // No link (the phone, or before the daemon's made): app.json alone,
+      // as is a change with an older daemon, or one that doesn't know it.
+      // One not heard from yet (API 0) may have the file: the change
+      // waits, and [SettingsFileLink._look] or [SettingsFileLink._flush]
+      // drops it if the daemon turns out not to know it.
+      if (_applying ||
+          link == null ||
+          link.daemon.daemonApi > 0 && (!link._capable || !link.knows(s.id))) {
         return;
       }
       _unwritten.add(s.id);
-      link?._changed(s);
+      link._changed(s);
     });
   }
 }

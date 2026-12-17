@@ -453,6 +453,49 @@ void main() {
     expect(_edits(fake), [('appearance.chatFullWidth', 'true', false)]);
   });
 
+  testWidgets('a change made before the daemon first answers is written, '
+      "not taken back by the file's older value", (tester) async {
+    settingsMoved.value = true;
+    final fake = FakeDaemon([])
+      ..settingsValues['appearance.chatFullWidth'] = 'false'
+      ..down = true;
+    final d = await fake.connect(tester);
+    addTearDown(d.dispose);
+    expect(d.daemonApi, 0);
+    chatFullWidth.value = true;
+    await tester.pump();
+    fake.down = false;
+    await tester.pump(const Duration(seconds: 3));
+    expect(d.settingsFile.live, isTrue);
+    expect(chatFullWidth.value, isTrue, reason: 'the change, not the file');
+    await tester.pump(settingsWriteAfter);
+    await tester.pump();
+    expect(_edits(fake), [('appearance.chatFullWidth', 'true', false)]);
+    expect(fake.settingsValues['appearance.chatFullWidth'], 'true');
+  });
+
+  testWidgets('a change made before an older daemon first answers stays in '
+      'app.json alone', (tester) async {
+    final fake = FakeDaemon([])
+      ..api = settingsFileApi - 1
+      ..down = true;
+    final d = await fake.connect(tester);
+    addTearDown(d.dispose);
+    vimKeys.value = true;
+    await tester.pump();
+    fake.down = false;
+    await tester.pump(const Duration(seconds: 3));
+    expect(d.settingsFile.live, isFalse);
+    expect(readSaved(), containsPair('vimKeys', true));
+    // A later daemon with the file gets no stale edit.
+    fake.api = settingsAllApi;
+    settingsMoved.value = true;
+    await fake.restart(tester);
+    expect(d.settingsFile.live, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_edits(fake), isEmpty);
+  });
+
   testWidgets('a file broken since the daemon started: a refused change '
       'goes back to the value in force, a relaunch sends nothing, and once '
       "fixed the file's values are in force", (tester) async {
