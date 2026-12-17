@@ -60,6 +60,7 @@ class FileListRow extends StatelessWidget {
     this.row, {
     required this.flat,
     required this.selected,
+    required this.shown,
     required this.keys,
     required this.open,
     required this.comments,
@@ -71,7 +72,12 @@ class FileListRow extends StatelessWidget {
 
   final ChangeRow row;
   final bool flat;
+
+  /// Whether the keys are on it.
   final bool selected;
+
+  /// Whether it's the file whose diff shows: its name semibold.
+  final bool shown;
 
   /// Whether the list has the keys: its picked row on the accent's tint.
   final bool keys;
@@ -134,7 +140,7 @@ class FileListRow extends StatelessWidget {
               row,
               flat: flat,
               comments: comments,
-              open: selected,
+              open: shown,
             ),
             maxLines: 1,
             softWrap: false,

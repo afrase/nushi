@@ -18,8 +18,9 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 
 // The keys of the Changes tab's file list: it has them as the tab opens,
-// ↑ ↓ Home End pick files as a click does (a held arrow's diff only where
-// it rests), Space ticks one; the view's text boxes keep their own.
+// ↑ ↓ go through its rows, Home End pick files as a click does (a held
+// arrow's diff only where it rests), Space ticks one; the view's text
+// boxes keep their own. Its folders' keys: changes_tree_keys_test.dart.
 
 void main() {
   setUpAll(loadFonts);
@@ -76,26 +77,29 @@ void main() {
   });
 
   group('in the file list', () {
-    testWidgets('↑ ↓ pick the file before and after in the order shown, '
-        'stopping at the ends; Home and End the first and last', (
-      tester,
-    ) async {
+    testWidgets('↑ ↓ go to the row before and after in the order shown, '
+        "a folder's leaving the diff, stopping at the ends; Home and End "
+        'the first and last file', (tester) async {
       final (d, _) = await changesApp(tester);
       expect(shownFile(tester), treePaths[0]);
       expect(pickedRow(tester), 'raised.go');
-      for (final (key, path) in [
-        (LogicalKeyboardKey.arrowDown, treePaths[1]),
-        (LogicalKeyboardKey.arrowDown, treePaths[2]), // past the folder's row
-        (LogicalKeyboardKey.arrowDown, treePaths[3]),
-        (LogicalKeyboardKey.arrowDown, treePaths[3]), // the end: it stays
-        (LogicalKeyboardKey.arrowUp, treePaths[2]),
-        (LogicalKeyboardKey.home, treePaths[0]),
-        (LogicalKeyboardKey.arrowUp, treePaths[0]), // the top: it stays
-        (LogicalKeyboardKey.end, treePaths[3]),
+      for (final (key, row, path) in [
+        (LogicalKeyboardKey.arrowDown, 'sunken.go', treePaths[1]),
+        (LogicalKeyboardKey.arrowDown, 'timer.go', treePaths[2]),
+        (LogicalKeyboardKey.arrowDown, 'README.md', treePaths[3]),
+        (LogicalKeyboardKey.arrowDown, 'README.md', treePaths[3]), // the end
+        (LogicalKeyboardKey.arrowUp, 'timer.go', treePaths[2]),
+        (LogicalKeyboardKey.home, 'raised.go', treePaths[0]),
+        (LogicalKeyboardKey.arrowUp, 'beds', treePaths[0]), // a folder's row
+        (LogicalKeyboardKey.arrowUp, 'garden', treePaths[0]),
+        (LogicalKeyboardKey.arrowUp, 'garden', treePaths[0]), // the top
+        (LogicalKeyboardKey.arrowDown, 'beds', treePaths[0]),
+        (LogicalKeyboardKey.arrowDown, 'raised.go', treePaths[0]),
+        (LogicalKeyboardKey.end, 'README.md', treePaths[3]),
       ]) {
         await pressKey(tester, key);
         expect(shownFile(tester), path, reason: '$key');
-        expect(pickedRow(tester), path.split('/').last, reason: '$key');
+        expect(pickedRow(tester), row, reason: '$key');
         expect(listHasKeys, isTrue, reason: '$key keeps the keys in the list');
       }
       await closeView(tester, d);

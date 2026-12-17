@@ -10,10 +10,13 @@ Every chat has a **Changes** tab that shows what the agent changed in your code.
 2. Click **Changes** in the chat's header, beside **Chat** (or press ⌃⌘2). To move between the chat's tabs, press ⌃Tab for the next one and ⌃⇧Tab for the one before, as in a browser. ⇧⌘] and ⇧⌘[ work too while those two keep their own keys, and so do **View › Next Tab** and **Previous Tab**.
 3. Pick a file in the list on the left to see its diff.
 
-The keyboard starts in the list when the tab opens. The picked file is tinted in the accent colour while the list has the keys, and grey when it doesn't.
+The keyboard starts in the list when the tab opens. The row you're on (a file or a folder) is tinted in the accent colour while the list has the keys, and grey when it doesn't.
 
-- **↑** and **↓** pick the file above or below and show its diff. Hold one to run down the list: the diff shows once you let go. **Home** and **End** pick the first and last file.
-- **Space** ticks the picked file's checkbox in **Uncommitted**.
+- **↑** and **↓** move to the row above or below, folders included. On a file they show its diff; on a folder the diff stays as it was. Hold one to run down the list: the diff shows once you let go. **Home** and **End** pick the first and last file.
+- **←** folds a folder. On a file, it folds the folder that holds it and moves to that folder. On a folded folder, it moves up to the folder above.
+- **→** opens a folded folder. On an open folder, it moves to the first row inside.
+- **Return** folds or opens the folder you're on, as a click does. Folding a folder with a click while you're on a file inside it moves you to the folder too.
+- **Space** ticks the checkbox of the file or folder you're on in **Uncommitted**.
 - **Tab** moves the keys to the diff, which shows a ring round it. There **↑** and **↓** scroll a line, **Page Up**, **Page Down** and **Space** a page (**⇧Space** back), and **Home** and **End** go to the top and the bottom. **Esc** or **⇧Tab** goes back to the list. A click in the diff gives it the keys too.
 
 The tabs in the bar at the top pick what you see:

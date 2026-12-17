@@ -100,6 +100,9 @@ main.go +2''');
     expect(picked.last, _long[0]);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     expect(picked.last, _long[1]);
+    // The spec folder's row: no file picked, the diff stays.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(picked, hasLength(3));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     expect(picked.last, _long[2]);
   });

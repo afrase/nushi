@@ -67,6 +67,13 @@ class HeldPick {
   /// Where the keys are: ahead of the view, or what they last showed.
   String? get at => ahead ?? sent;
 
+  /// The keys went to a folder's row: no diff waits, and the diff stays
+  /// on the file it shows.
+  void stay() {
+    _rest?.cancel();
+    ahead = null;
+  }
+
   /// The pick moved by other means (a click, the find): no diff waits.
   void drop() {
     _rest?.cancel();
