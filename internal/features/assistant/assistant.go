@@ -314,27 +314,11 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 		s.setProblem(err.Error()) // nothing is written
 		return nil
 	}
-	// A kept chat stays on its agent, or moves to the one the sheet
-	// picked, once its home is there (switchTo).
-	switchTo := ""
-	if st.Chat != "" {
-		s.markChat(st.Chat)
-		if agent != "" && agent != st.Agent {
-			switchTo = agent
-		}
-		agent = st.Agent
-	}
-	// With none kept, the chats may hold one already (takenUp): it is
-	// taken up as a kept one, its home and its day files as they stand.
-	chat, takenUp := st.Chat, false
-	if chat == "" {
+	if st.Chat == "" {
 		s.starting.Store(true)
 		defer s.starting.Store(false) // past the state's write below
-		if id, kept, ok := s.chats.AssistantChat(); ok {
-			slog.Info("assistant chat taken up", "chat", id)
-			chat, agent, takenUp = id, kept, true
-		}
 	}
+	chat, agent, switchTo, takenUp := s.chatFor(st, agent)
 	if agent == "" {
 		return errors.New("no agent was picked for the assistant")
 	}
@@ -360,21 +344,7 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 		}
 		chat = id
 	}
-	soul, written := "", ""
-	var days []dreamDay
-	if fresh || takenUp {
-		soul, written = s.soulHash(), fromStart
-	}
-	if takenUp {
-		written, days = s.takenUpMarks(chat)
-	}
-	if err := s.update(func(st *state) {
-		st.On, st.Chat, st.Agent, st.DataPath = true, chat, agent, s.dataPath
-		if fresh || takenUp {
-			st.SoulHash, st.Written = soul, written
-		}
-		dreamedAsTheyStand(st, days)
-	}); err != nil {
+	if err := s.keepOn(chat, agent, fresh, takenUp); err != nil {
 		return err
 	}
 	s.setProblem("")
@@ -389,6 +359,48 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	}
 	slog.Info("assistant on", "chat", chat, "agent", agent)
 	return nil
+}
+
+// chatFor is the chat Turn on takes and its agent: the kept chat, on
+// its agent, marked the assistant's again (markChat), with switchTo the
+// agent picked now when it is another, which the chat moves to once its
+// home is there. With none kept, one the chats hold already (takenUp)
+// is taken up as a kept one, its home and its day files as they stand;
+// else none, on agent.
+func (s *Service) chatFor(st state, agent string) (chat, on, switchTo string, takenUp bool) {
+	if st.Chat != "" {
+		s.markChat(st.Chat)
+		if agent != "" && agent != st.Agent {
+			switchTo = agent
+		}
+		return st.Chat, st.Agent, switchTo, false
+	}
+	if id, kept, ok := s.chats.AssistantChat(); ok {
+		slog.Info("assistant chat taken up", "chat", id)
+		return id, kept, "", true
+	}
+	return "", agent, "", false
+}
+
+// keepOn writes the state on, with chat on agent: a fresh chat's from
+// the start of chat/ with SOUL.md as it is now, a taken-up one's where
+// chat/ stands (takenUpMarks).
+func (s *Service) keepOn(chat, agent string, fresh, takenUp bool) error {
+	soul, written := "", ""
+	var days []dreamDay
+	if fresh || takenUp {
+		soul, written = s.soulHash(), fromStart
+	}
+	if takenUp {
+		written, days = s.takenUpMarks(chat)
+	}
+	return s.update(func(st *state) {
+		st.On, st.Chat, st.Agent, st.DataPath = true, chat, agent, s.dataPath
+		if fresh || takenUp {
+			st.SoulHash, st.Written = soul, written
+		}
+		dreamedAsTheyStand(st, days)
+	})
 }
 
 // markChat marks the kept chat the assistant's again where its record

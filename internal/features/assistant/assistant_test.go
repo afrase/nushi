@@ -324,7 +324,7 @@ func TestTurnOnAfterALostStateWritesNothingTwice(t *testing.T) {
 	if got := r.s.current().Dreamed[day]; got != int64(len("## 09:14 User\nOrder more rye flour.\n\n## 09:15 Assistant\nNoted.\n\n")) {
 		t.Errorf("dreamed %d bytes of the day taken up", got)
 	}
-	if now, err := os.ReadFile(filepath.Join(r.dir, homeDir, agentsFile)); err != nil || string(now) != string(agents) {
+	if now, err := os.ReadFile(filepath.Join(r.dir, homeDir, agentsFile)); err != nil || !bytes.Equal(now, agents) {
 		t.Errorf("AGENTS.md was written again (%v)", err)
 	}
 }
