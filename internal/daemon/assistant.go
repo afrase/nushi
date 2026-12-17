@@ -149,6 +149,23 @@ func (a *assistantParts) close() {
 // turns' ends left to write in the day files is written first.
 func (a *assistantParts) closed() { a.svc.Close() }
 
+// unservedAssistant answers for an assistant that didn't start (its
+// state didn't read): off, with why as its Problem, which Settings shows
+// on its off page rather than waiting on an answer for good. Turn on
+// answers the same; nothing is written.
+type unservedAssistant struct{ why string }
+
+// State is the assistant off, saying why it isn't served.
+func (u unservedAssistant) State() model.Assistant { return model.Assistant{Problem: u.why} }
+
+// Instructions are none: they show only while the assistant is on.
+func (unservedAssistant) Instructions() string { return "" }
+
+// Set turns nothing on or off: it answers the state, with why.
+func (u unservedAssistant) Set(context.Context, bool, string, string) (model.Assistant, error) {
+	return u.State(), nil
+}
+
 // assistantChats are the chats as the assistant uses them: its chat
 // started in its home as the assistant's, and shown in the lists or
 // hidden.

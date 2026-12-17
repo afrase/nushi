@@ -6,7 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -296,6 +299,30 @@ func TestTheAssistantIsServed(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if len(s.Msg.GetSchedules()) != 0 {
 		t.Errorf("schedules %v", s.Msg.GetSchedules())
+	}
+}
+
+// An assistant whose state can't be read isn't served, and GetAssistant
+// says why, off, so Settings shows it rather than waiting for good; Turn
+// on answers the same and writes nothing.
+func TestAnUnreadAssistantSaysWhy(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "assistant", "assistant.json"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	d := startedIn(t, &steps{}, dir)
+	srv := httptest.NewServer(d.Socket)
+	t.Cleanup(srv.Close)
+	c := nushiv1connect.NewNushiServiceClient(&http.Client{Transport: bearer{}}, srv.URL)
+	a, err := c.GetAssistant(t.Context(), connect.NewRequest(&nushiv1.GetAssistantRequest{}))
+	testcheck.NoErr(t, err)
+	if got := a.Msg.GetAssistant(); got.GetOn() || !strings.HasPrefix(got.GetProblem(), "Can't start the assistant: ") {
+		t.Errorf("assistant %v", got)
+	}
+	on, err := c.SetAssistant(t.Context(), connect.NewRequest(&nushiv1.SetAssistantRequest{On: true, Agent: "fake"}))
+	testcheck.NoErr(t, err)
+	if got := on.Msg.GetAssistant(); got.GetOn() || got.GetProblem() == "" {
+		t.Errorf("Turn on answered %v", got)
 	}
 }
 

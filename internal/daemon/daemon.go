@@ -156,14 +156,15 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	chatTools.Use(chatSvc)
 	// The assistant (ADR 0168), before any prompt: the chats ask it
 	// whether its chat rolls first. One whose state can't be read is
-	// left out, and its calls answer Unimplemented: the chats go on. Its
+	// left out, the chats go on, and GetAssistant answers it off with why
+	// (unservedAssistant); its other calls answer Unimplemented. Its
 	// home moves to its place now (MoveHome), before the kept terminals
 	// and dev servers start at their folders and before anything of the
 	// assistant runs.
 	al := l.Assistant()
-	asst, err := newAssistant(dir, al, chatSvc, hub.Publish)
-	if err != nil {
-		slog.Error("the assistant isn't served", "err", err)
+	asst, asstErr := newAssistant(dir, al, chatSvc, hub.Publish)
+	if asstErr != nil {
+		slog.Error("the assistant isn't served", "err", asstErr)
 	} else if err := asst.svc.MoveHome(ctx); err != nil {
 		slog.Warn("the assistant's home didn't move", "err", err)
 	}
@@ -204,6 +205,9 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		toolDeps.Zone, toolDeps.ActivityOn = al.Zone, asst.activityOn
 	}
 	chatTools.UseDeps(toolDeps)
+	if asstErr != nil {
+		sv.Assistant = unservedAssistant{why: "Can't start the assistant: " + asstErr.Error()}
+	}
 	if asst != nil {
 		asst.serve(&sv)
 		todoTools.Use(asst.svc)
