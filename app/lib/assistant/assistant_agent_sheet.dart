@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/assistant/assistant.dart' show AssistantState;
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -25,6 +26,17 @@ const switchDream = 'Wait for the dream to end, then switch.';
 const switchCarriesOn =
     'The chat carries on. The new agent starts a fresh session with the '
     "assistant's memory and the latest talk.";
+
+/// The line saying [a]'s agent switch waits for the chat, as Settings'
+/// Agent row shows it: for an open side chat, which only closing it
+/// frees, it says so (API 181); null when none waits.
+String? switchWaits(AssistantState a) {
+  if (a.agentNext.isEmpty) return null;
+  final next = agentTitle(a.agentNext);
+  return a.agentNextSideChat
+      ? 'Switches to $next once its side chat is closed.'
+      : 'Switches to $next once it is free.';
+}
 
 /// Opens the agent switch's sheet (spec 5.6) over Settings › Assistant.
 /// Its Switch runs the call and closes it. Ends when the sheet closes.

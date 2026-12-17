@@ -187,6 +187,21 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a switch waiting on an open side chat says so on the Agent '
+      'row', (tester) async {
+    final fake = _fake();
+    fake.assistant = fake.assistant.deepCopy()
+      ..agentNext = 'codex'
+      ..agentNextSideChat = true;
+    final d = await _settings(tester, fake);
+    expect(_rowSays('Claude'), findsOneWidget);
+    expect(
+      find.text('Switches to Codex once its side chat is closed.'),
+      findsOneWidget,
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a switch settings.json asked for that failed says why on the '
       'Agent row', (tester) async {
     final fake = _fake();
@@ -434,13 +449,18 @@ void main() {
         // A side chat open: the switch waits for it to close.
         fake.on((input) {
           if (input is! SetAssistantAgentRequest) return null;
-          fake.assistant = fake.assistant.deepCopy()..agentNext = input.agent;
+          fake.assistant = fake.assistant.deepCopy()
+            ..agentNext = input.agent
+            ..agentNextSideChat = true;
           return SetAssistantAgentResponse(assistant: fake.assistant);
         });
         d.assistantChat!.side.value = ChatState('side', assistantHome);
         await tester.tap(find.byKey(_switch));
         await tester.pumpAndSettle();
-        expect(find.text('Switches to Freehand once it is free.'), findsOne);
+        expect(
+          find.text('Switches to Freehand once its side chat is closed.'),
+          findsOne,
+        );
         expectTextInside(tester, size.width);
         await render(
           tester,

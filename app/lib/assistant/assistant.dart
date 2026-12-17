@@ -18,6 +18,7 @@ final class AssistantState {
     this.offersOff = false,
     this.offersProblem = '',
     this.agentNext = '',
+    this.agentNextSideChat = false,
     this.agentProblem = '',
     this.instructions = '',
     this.dreamSteps = '',
@@ -35,6 +36,7 @@ final class AssistantState {
         offersOff: a.offersOff,
         offersProblem: a.offersProblem,
         agentNext: a.agentNext,
+        agentNextSideChat: a.agentNextSideChat,
         agentProblem: a.agentProblem,
         instructions: instructions,
         dreamSteps: dreamSteps,
@@ -68,6 +70,11 @@ final class AssistantState {
   /// while it worked; empty for none (and from a daemon below API 179).
   final String agentNext;
 
+  /// [agentNext] waits on an open side chat, which only closing it frees
+  /// (API 181; false from an older daemon, and while a turn, a queued
+  /// message or the dream holds it).
+  final bool agentNextSideChat;
+
   /// Why the switch `settings.json`'s `assistant.agent` asked for didn't
   /// happen, in words; empty once it does or the file names [agent] (and
   /// from a daemon below API 179).
@@ -91,6 +98,7 @@ final class AssistantState {
       other.offersOff == offersOff &&
       other.offersProblem == offersProblem &&
       other.agentNext == agentNext &&
+      other.agentNextSideChat == agentNextSideChat &&
       other.agentProblem == agentProblem &&
       other.instructions == instructions &&
       other.dreamSteps == dreamSteps;
@@ -105,6 +113,7 @@ final class AssistantState {
     offersOff,
     offersProblem,
     agentNext,
+    agentNextSideChat,
     agentProblem,
     instructions,
     dreamSteps,
