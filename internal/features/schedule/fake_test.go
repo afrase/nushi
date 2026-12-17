@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,11 +23,13 @@ func at(hour, minute int) time.Time {
 }
 
 // fakeClock is a wall clock and a monotonic one a test moves: together
-// while the computer is awake, the wall alone while it sleeps.
+// while the computer is awake, the wall alone while it sleeps; and the
+// computer's zone, zone unless a test moves it (travel).
 type fakeClock struct {
 	mu   sync.Mutex
 	wall time.Time
 	mono time.Duration
+	loc  atomic.Pointer[time.Location]
 }
 
 func (c *fakeClock) Now() time.Time {
@@ -56,8 +59,19 @@ func (c *fakeClock) sleep(d time.Duration) {
 	c.wall = c.wall.Add(d)
 }
 
+// travel sets the computer's zone, as a trip or a change in System
+// Settings does.
+func (c *fakeClock) travel(loc *time.Location) {
+	c.loc.Store(loc)
+}
+
 func (c *fakeClock) clock() Clock {
-	return Clock{Now: c.Now, Mono: c.Mono, Zone: func() *time.Location { return zone }}
+	return Clock{Now: c.Now, Mono: c.Mono, Zone: func() *time.Location {
+		if loc := c.loc.Load(); loc != nil {
+			return loc
+		}
+		return zone
+	}}
 }
 
 // fakeHome is a home whose schedules/ is a map.

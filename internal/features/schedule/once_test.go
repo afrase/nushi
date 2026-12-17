@@ -479,3 +479,22 @@ func TestSaveOfTheDreamKeepsNoOnceADayLine(t *testing.T) {
 		t.Fatalf("file = %q, row %+v", got, sc)
 	}
 }
+
+// The day a once a day schedule ran is judged in the zone the computer
+// is in when its next slot comes: after a move from +09:00 to UTC the
+// 23:30 run of the 14th (14:30 in UTC) holds back the UTC 23:30 slot of
+// the same UTC day.
+func TestOnceADayJudgesTheDayInTheZoneOfNow(t *testing.T) {
+	r := bakery(t, "daily 23:30")
+	r.until(at(23, 30))
+	r.started(0)
+	r.end(0, model.ScheduledEnd{End: model.TurnDone})
+	r.clock.travel(time.UTC)
+	r.until(time.Date(2026, 12, 14, 23, 30, 0, 0, time.UTC))
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts, want the 23:30 run alone", n)
+	}
+	if got := r.skipped(); !slices.Equal(got, []string{"08:30 already ran at 14:30"}) {
+		t.Fatalf("skipped = %q, want the UTC 23:30 slot (08:30 in +09:00) skipped", got)
+	}
+}

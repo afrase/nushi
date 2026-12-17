@@ -309,6 +309,24 @@ func TestAnotherChatsEventsAreNotFollowed(t *testing.T) {
 	}
 }
 
+// Slots go by the zone the computer is in at each tick: after a move
+// from +09:00 to UTC, daily 09:00 is 09:00 UTC, not the old zone's.
+func TestASlotFollowsAZoneChange(t *testing.T) {
+	r := morning(t)
+	r.until(at(8, 0))
+	r.clock.travel(time.UTC)
+	r.until(at(9, 0))
+	r.tick()
+	if n := len(r.chat.sent()); n != 0 {
+		t.Fatalf("%d prompts at 09:00 in the old zone", n)
+	}
+	r.until(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
+	sent := r.chat.sent()
+	if len(sent) != 1 || !sent[0].due.Equal(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)) {
+		t.Fatalf("prompts = %d, want 09:00 UTC fired", len(sent))
+	}
+}
+
 // A missed-run notice of the same schedule, which carries its name too,
 // doesn't start a run still queued behind the user's turn.
 func TestAMissedRunNoticeDoesNotStartAQueuedRun(t *testing.T) {
