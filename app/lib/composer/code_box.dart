@@ -155,14 +155,13 @@ TextEditingValue leaveUp(TextEditingValue v, CodeBox b, List<CodeBox> all) {
   );
 }
 
-/// Whether [b] holds nothing: one empty line.
-bool isEmptyBox(String text, CodeBox b) =>
-    b.close == b.body + 1 && text[b.body] == '\n';
+/// Whether [b] holds nothing: one empty line, its break all there is
+/// between its fences.
+bool isEmptyBox(CodeBox b) => b.close == b.body + 1;
 
 /// Whether Backspace at [at] takes [b] away whole: [b] is empty and the
 /// caret is where its code would be.
-bool removesBox(String text, CodeBox b, int at) =>
-    isEmptyBox(text, b) && at == b.body;
+bool removesBox(CodeBox b, int at) => isEmptyBox(b) && at == b.body;
 
 /// [v] without [b]'s lines, the caret on the line they leave.
 TextEditingValue removeBox(TextEditingValue v, CodeBox b) => TextEditingValue(
@@ -213,7 +212,7 @@ TextEditingValue dropLineAfter(TextEditingValue v, CodeBox b) =>
 /// Whether [s] lies in [b]'s lines of code, for Tab: from the start of the
 /// first to the end of the last, not on a fence.
 bool inCode(CodeBox b, TextSelection s) =>
-    b.close > b.body && s.start >= b.body && s.end <= b.close - 1;
+    s.start >= b.body && s.end <= b.close - 1;
 
 /// Tab in code: four spaces at a caret, or each line the selection touches
 /// indented by four (empty lines left alone), the selection kept on them.
@@ -297,7 +296,7 @@ TextEditingValue? closerTypedThrough(
   if (c != '`' && c != '~') return null;
   if (now.text != was.text.replaceRange(at, at, c)) return null;
   for (final b in boxesOf(was.text)) {
-    if (b.close <= b.body || at < b.body || at >= b.close) continue;
+    if (at < b.body || at >= b.close) continue;
     final from = was.text.lastIndexOf('\n', at - 1) + 1;
     if (was.text.indexOf('\n', at) != b.close - 1) return null; // last line
     final line = now.text.substring(from, b.close);

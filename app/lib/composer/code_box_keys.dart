@@ -27,21 +27,19 @@ import 'package:nushi/spelling/spell_check.dart';
 ///   Delete, with any modifier, only move the caret ([edgeStop]), and
 ///   Backspace on an empty line after a box takes it, the caret on the
 ///   code's end ([dropLineAfter]); held, they stop there: the rest of a
-///   hold that began with such a press does nothing.
+///   hold that began with such a press does nothing, until another key
+///   goes down.
 /// - Tab and ⇧Tab indent and outdent its code.
 ///
 /// Nothing while an input method composes, in command mode, or where the
-/// box draws no code boxes. [field] is the box's text field, for where
+/// box draws no code boxes. [e] goes down or repeats: the box keeps a
+/// key's release from here. [field] is the box's text field, for where
 /// its rows wrap and to keep the caret in sight.
 KeyEventResult? codeBoxKey(
   KeyEvent e,
   ComposerText text, {
   required EditableTextState? Function() field,
 }) {
-  if (e is KeyUpEvent) {
-    if (e.logicalKey == _held) _held = null;
-    return null;
-  }
   if (e is KeyDownEvent) {
     _held = null;
     text.pointerGone(); // what moves the caret now is a key
@@ -92,7 +90,7 @@ KeyEventResult? codeBoxKey(
     if (!s.isCollapsed) return null;
     final back = key == LogicalKeyboardKey.backspace;
     for (final b in boxes) {
-      if (back && removesBox(v.text, b, at)) {
+      if (back && removesBox(b, at)) {
         return down ? _hold(key, _set(text, removeBox(v, b), field)) : _stay;
       }
       if (edgeStop(v.text, b, at, back: back) case final to?) {
@@ -204,8 +202,8 @@ bool _undoKey(KeyEvent e) {
 const KeyEventResult _stay = KeyEventResult.handled;
 
 /// The Backspace or Delete held since a press that stopped at a box's
-/// edge or took a box away ([_hold]): its repeats stop, until it's let go
-/// or another key goes down.
+/// edge or took a box away ([_hold]): its repeats stop, until another key
+/// goes down (a new press of it too).
 LogicalKeyboardKey? _held;
 
 KeyEventResult _hold(LogicalKeyboardKey key, KeyEventResult r) {

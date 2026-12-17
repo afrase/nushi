@@ -244,11 +244,6 @@ void main() {
       logicalKey: k,
       timeStamp: Duration.zero,
     );
-    KeyEvent up(LogicalKeyboardKey k) => KeyUpEvent(
-      physicalKey: of(k).$1,
-      logicalKey: k,
-      timeStamp: Duration.zero,
-    );
     Future<void> hold(LogicalKeyboardKey k, String from, String to) async {
       text.value = _v(from);
       await tester.pump();
@@ -258,13 +253,12 @@ void main() {
         expect(key(again(k)), KeyEventResult.handled, reason: from);
         expect(_m(text.value), to, reason: from);
       }
-      expect(key(up(k)), isNull, reason: from);
     }
 
     const back = LogicalKeyboardKey.backspace;
     const del = LogicalKeyboardKey.delete;
     await hold(back, '```py\n|x = 1\n```', '```py|\nx = 1\n```');
-    // Let go, a new press is the field's again.
+    // Let go (the box keeps the release), a new press is the field's again.
     expect(key(down(back)), isNull);
     await hold(back, '```\nx = 1\n```\n|ok', '```\nx = 1|\n```\nok');
     await hold(del, 'ok|\n```\nx = 1\n```', 'ok\n```|\nx = 1\n```');
@@ -283,7 +277,6 @@ void main() {
     expect(key(down(back)), KeyEventResult.handled);
     expect(key(down(LogicalKeyboardKey.keyA)), isNull);
     expect(key(again(back)), isNull);
-    expect(key(up(back)), isNull);
     await close();
   }, variant: onMac);
 

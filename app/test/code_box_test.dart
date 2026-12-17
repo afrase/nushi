@@ -116,8 +116,8 @@ void main() {
       final b = _only('```\n\n```');
       expect(b.close, b.body + 1);
       expect(languageOf('```\n\n```', b), isNull);
-      expect(isEmptyBox('```\n\n```', b), isTrue);
-      expect(isEmptyBox('```\nx\n```', _only('```\nx\n```')), isFalse);
+      expect(isEmptyBox(b), isTrue);
+      expect(isEmptyBox(_only('```\nx\n```')), isFalse);
     });
 
     test('none with no line between its fences: its backticks show', () {
@@ -189,20 +189,20 @@ void main() {
   group('removing an empty box', () {
     test('the whole text', () {
       final v = _v('```\n|\n```');
-      expect(removesBox(v.text, _only(v.text), 4), isTrue);
+      expect(removesBox(_only(v.text), 4), isTrue);
       expect(_m(removeBox(v, _only(v.text))), '|');
     });
 
     test('between prose', () {
       final v = _v('intro\n```py\n|\n```\nafter');
       final b = _only(v.text);
-      expect(removesBox(v.text, b, v.selection.start), isTrue);
+      expect(removesBox(b, v.selection.start), isTrue);
       expect(_m(removeBox(v, b)), 'intro\n|\nafter');
     });
 
     test('not one with code', () {
       const text = '```\nx\n```';
-      expect(removesBox(text, _only(text), 4), isFalse);
+      expect(removesBox(_only(text), 4), isFalse);
     });
   });
 
