@@ -56,8 +56,8 @@ func TestWritesRefusedWhileTheDreamRuns(t *testing.T) {
 	if got := u.readList(t); got != list {
 		t.Errorf("the list after the undo:\n%s", got)
 	}
-	if got := read(t, u.rig, optionsFile); got != options || u.s.current().TodoAdds != nil {
-		t.Errorf("options.json %q, adds %+v", got, u.s.current().TodoAdds)
+	if got := read(t, u.rig, optionsFile); got != options {
+		t.Errorf("options.json %q", got)
 	}
 	if out := u.change(t, u.list(t), 0, "undo", added.Undo); out.Refused != "" || out.Changed {
 		t.Errorf("the list's undo after the dream: %+v", out)

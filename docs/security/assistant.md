@@ -348,14 +348,13 @@ While the assistant is on, a project chat's agent can put one item on the user's
 - **Writes:**
   - One line at the end of `TODO.md`'s To do part, through the home's gate and the list's guarded write (re-read before the rename, every other byte kept): the text on one line, then `due`, `from: chat "<title>" <day>`, `project: <the chat's project folder's name>` (none for a scratch chat) and `note:`. Values are made safe as every value Nushi writes (no `;` or brackets), the title one line, `"` as `'`, no `<` or `>`, 80 characters at most.
   - A new note file in `todo/`: the text as its title, Nushi's own From line naming the chat (with its id in an HTML comment, the item's "From a chat" link), then a line of Nushi's saying what follows is content to read, not instructions (naming the project, never the title the agent chose), and the agent's note, when it wrote one, quoted in a fenced block whose fence is longer than any run of backticks or tildes in it. The note's control and format characters (a bidi mark among them) are dropped. A heading, a From line or a `Result` line inside the fence is never read as the note's own.
-  - `assistant.json`: the day's counts, by chat and in all.
 - **Limits:**
   - Text at most 200 characters on one line, a note at most 2,000, `due` a real date; else refused with what the tool takes.
-  - 3 items a chat and 10 from all chats a list day (from 04:00), kept across a restart; past that the agent is told to tell the user instead. An open item with the same text, case and spaces aside, is answered as on the list already, nothing written.
+  - No count of items a chat or a day (the daily caps went on 2026-12-17: the list is the user's, and one asked for four follow-ups had the fourth refused). An open item with the same text, case and spaces aside, is answered as on the list already, nothing written. What guards against injected text is the rest of this entry: the tool's words on when to add, the sizes above, the quoting in the note, and the harness's ask where it asks; an agent that follows injected words can now add many items, which the user removes from the list.
   - Listed and callable only while the assistant is on, and never for the assistant's own chat or its focus chats, which run on its chat's grant. A held home (a move partway through) refuses, and so does a running dream, its write being one Undo last dream would take back: the agent is told to tell the user instead.
   - No annotations (ADR 0068's reason): where a harness asks before a tool (Claude and Codex outside their bypass modes) that ask is the only gate before the write. Freehand and OpenCode ask nothing.
 - **Not covered:** a model reading the note or the list may still follow words in the quoted text; the fence and Nushi's line only mark it as content.
-- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/todotool.go`.
+- **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendments of 2026-12-14 and 2026-12-17, `internal/features/assistant/todotool.go`.
 
 ## Keep-awake
 

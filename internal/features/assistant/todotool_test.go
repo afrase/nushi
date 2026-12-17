@@ -173,7 +173,7 @@ func TestTodoAddNamesTheProject(t *testing.T) {
 }
 
 // An open item with the same text, case and spaces aside, is answered
-// as on the list already, nothing written and nothing counted.
+// as on the list already, nothing written.
 func TestTodoAddKnowsDuplicates(t *testing.T) {
 	r, set := toolRig(t)
 	r.writeList(t, "# To do\n- [ ] Order  Rye flour (due 2026-12-16)\n\n## Done\n- [x] Call Theo (done 2026-12-10)\n")
@@ -191,41 +191,22 @@ func TestTodoAddKnowsDuplicates(t *testing.T) {
 	}
 }
 
-// A chat adds 3 items a day, all chats 10; the counts start again when
-// the list's day turns at 04:00, and live in the state across a start.
-func TestTodoAddLimits(t *testing.T) {
+// Nothing caps how many items chats add: one chat adds a dozen in a
+// day, other chats more, and each is written and answered as added.
+func TestTodoAddHasNoDailyCap(t *testing.T) {
 	r, set := toolRig(t)
-	items := 0
-	addAs := func(chat string) error {
-		items++
-		_, err := add(t, set, chat, `{"text":"Bake loaf `+strings.Repeat("x", items)+`"}`)
-		return err
+	for i := range 12 {
+		got, err := add(t, set, "chat-p1", `{"text":"Bake loaf `+strings.Repeat("x", i+1)+`"}`)
+		if err != nil || !strings.HasPrefix(got, "Added to the user's To do list") {
+			t.Fatalf("item %d from one chat: %q, %v", i+1, got, err)
+		}
 	}
-	for range 3 {
-		testcheck.NoErr(t, addAs("chat-p1"))
+	for i := range 6 {
+		_, err := add(t, set, "chat-p2", `{"text":"Sow row `+strings.Repeat("y", i+1)+`"}`)
+		testcheck.NoErr(t, err)
 	}
-	if err := addAs("chat-p1"); err == nil || err.Error() != "The list took 3 items from this chat today. Tell the user instead." {
-		t.Errorf("a fourth from one chat: %v", err)
-	}
-	for i := range 7 {
-		r.chats.records["chat-x"+string(rune('a'+i/3))] = model.ChatRecord{ID: "chat-x" + string(rune('a'+i/3)), Title: "Market stall", Folder: "/work/market"}
-		testcheck.NoErr(t, addAs("chat-x"+string(rune('a'+i/3))))
-	}
-	r.chats.records["chat-y"] = model.ChatRecord{ID: "chat-y", Title: "Signs", Folder: "/work/signs"}
-	if err := addAs("chat-y"); err == nil || err.Error() != "The list took 10 items from chats today. Tell the user instead." {
-		t.Errorf("an eleventh in a day: %v", err)
-	}
-	r.open(t)
-	set.Use(r.s)
-	r.clock.add(18*time.Hour + 59*time.Minute) // 03:59 the next morning: still the 14th's list day
-	if err := addAs("chat-y"); err == nil {
-		t.Error("the count didn't last across a start")
-	}
-	r.clock.add(time.Minute)
-	testcheck.NoErr(t, addAs("chat-y"))
-	testcheck.NoErr(t, addAs("chat-p1"))
-	if adds := r.s.current().TodoAdds; adds.Day != "2026-12-15" || adds.Total != 2 || adds.PerChat["chat-p1"] != 1 {
-		t.Errorf("the day's counts %+v", adds)
+	if n := strings.Count(r.readList(t), "- [ ] "); n != 18 {
+		t.Errorf("%d items on the list", n)
 	}
 }
 
@@ -288,16 +269,13 @@ func TestTodoAddQuotesTheChatsText(t *testing.T) {
 }
 
 // The tool writes only through the home's gate: a held home refuses and
-// the day's counts stay.
+// writes nothing.
 func TestTodoAddRefusedWhileTheHomeIsHeld(t *testing.T) {
 	r, set := toolRig(t)
 	r.s.home.Store(&homeIn{path: r.s.homePath(), held: "moving"})
 	_, err := add(t, set, "chat-p1", `{"text":"Order rye flour"}`)
 	if err == nil || err.Error() != "The assistant's home is moving. Tell the user instead." {
 		t.Errorf("held: %v", err)
-	}
-	if r.s.current().TodoAdds != nil {
-		t.Error("a refused add was counted")
 	}
 	if _, err := os.Stat(filepath.Join(r.dir, homeDir, "todo")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a note was written: %v", err)

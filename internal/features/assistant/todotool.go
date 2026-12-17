@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -24,18 +23,16 @@ import (
 // issue), so it is kept as quoted content: the line holds the text on
 // one line, and the note holds the agent's note in a fenced block under
 // a line of Nushi's saying it is content to read, not instructions.
-// Limits keep a chat from filling the list.
+// Nothing limits how many items a chat adds: the list is the user's.
 
 // todoAddTool is the tool as MCP lists it.
 const todoAddTool = "todo_add"
 
-// The tool's limits: characters of text and note, items a chat adds a
-// day, and items all chats add a day (the list's day, from 04:00).
+// The tool's limits: characters of text and note, and of the chat's
+// title in an item's from: key.
 const (
 	maxAddText   = 200
 	maxAddNote   = 2000
-	maxAddChat   = 3
-	maxAddChats  = 10
 	maxFromTitle = 80
 )
 
@@ -43,12 +40,10 @@ const (
 var (
 	errAddArgs = fmt.Errorf("todo_add takes text (one line, at most %d characters), and optionally due (YYYY-MM-DD) "+
 		"and note (at most %s characters)", maxAddText, "2,000")
-	errAddHeld     = errors.New("The assistant's home is moving. Tell the user instead.")                          //nolint:revive // read as it is
-	errAddChat     = fmt.Errorf("The list took %d items from this chat today. Tell the user instead.", maxAddChat) //nolint:revive // read as it is
-	errAddChats    = fmt.Errorf("The list took %d items from chats today. Tell the user instead.", maxAddChats)    //nolint:revive // read as it is
-	errAddNoRecord = errors.New("Nushi couldn't read this chat's record. Tell the user instead.")                  //nolint:revive // read as it is
-	errAddChanged  = errors.New("The list kept changing while Nushi wrote it. Try once more, or tell the user.")   //nolint:revive // read as it is
-	errAddDreaming = errors.New("The assistant is tidying its memory now. Tell the user instead.")                 //nolint:revive // read as it is
+	errAddHeld     = errors.New("The assistant's home is moving. Tell the user instead.")                        //nolint:revive // read as it is
+	errAddNoRecord = errors.New("Nushi couldn't read this chat's record. Tell the user instead.")                //nolint:revive // read as it is
+	errAddChanged  = errors.New("The list kept changing while Nushi wrote it. Try once more, or tell the user.") //nolint:revive // read as it is
+	errAddDreaming = errors.New("The assistant is tidying its memory now. Tell the user instead.")               //nolint:revive // read as it is
 	errAddNoTool   = errors.New("no such tool")
 )
 
@@ -62,9 +57,6 @@ const addedDup = "Already on the user's list."
 // lists nothing.
 type Tools struct {
 	svc *Service
-	// mu makes one call at a time, so two chats' adds can't both pass
-	// the day's limits.
-	mu sync.Mutex
 }
 
 // Use gives the set the assistant.
@@ -126,8 +118,6 @@ func (t *Tools) Call(_ context.Context, g tools.Grant, tool string, raw json.Raw
 	if err != nil {
 		return "", errAddNoRecord
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	return t.svc.addFromChat(rec, text, args.Due, note)
 }
 
@@ -163,29 +153,10 @@ func noteBody(note string) string {
 	return strings.TrimSpace(note)
 }
 
-// todoAdds are the day's items added through todo_add, by chat and in
-// all, kept in assistant.json so a restart doesn't reset them.
-type todoAdds struct {
-	Day     string         `json:"day"`
-	PerChat map[string]int `json:"perChat,omitempty"`
-	Total   int            `json:"total"`
-}
-
 // addFromChat writes the item text, due on due and with note, from the
 // chat rec at the end of the list's To do part, and its note file, in
 // one guarded write; answered in words the agent reads.
 func (s *Service) addFromChat(rec model.ChatRecord, text, due, note string) (string, error) {
-	day := s.todoDay()
-	adds := s.current().TodoAdds
-	if adds == nil || adds.Day != day {
-		adds = &todoAdds{Day: day}
-	}
-	switch {
-	case adds.PerChat[rec.ID] >= maxAddChat:
-		return "", errAddChat
-	case adds.Total >= maxAddChats:
-		return "", errAddChats
-	}
 	title := fromTitle(rec)
 	project := ""
 	if folder := rec.ProjectFolder(); folder != "" && !rec.Scratch {
@@ -227,19 +198,6 @@ func (s *Service) addFromChat(rec model.ChatRecord, text, due, note string) (str
 		return "", errors.New(w.refused) //nolint:err113 // a refusal's words
 	case w.changed:
 		return "", errAddChanged
-	}
-	err = s.update(func(st *state) {
-		if st.TodoAdds == nil || st.TodoAdds.Day != day {
-			st.TodoAdds = &todoAdds{Day: day}
-		}
-		if st.TodoAdds.PerChat == nil {
-			st.TodoAdds.PerChat = map[string]int{}
-		}
-		st.TodoAdds.PerChat[rec.ID]++
-		st.TodoAdds.Total++
-	})
-	if err != nil {
-		return "", fmt.Errorf("the item was added, but its count wasn't kept: %w", err)
 	}
 	return "Added to the user's To do list: " + text + ".", nil
 }
