@@ -56,7 +56,9 @@ func TestTheDreamRunsAtItsTime(t *testing.T) {
 		t.Fatal("still busy after the dream ended")
 	}
 	r.tick()
-	if len(r.dreams.calls) != 0 {
+	// The fake's call comes from the dream's goroutine, maybe after the
+	// tick returns: Busy is set within it.
+	if r.s.Busy() || r.s.Running() != nil || len(r.dreams.calls) != 0 {
 		t.Fatal("a second dream on the same slot")
 	}
 }
@@ -65,7 +67,7 @@ func TestTheDreamRunsLateWithNoAgeLimit(t *testing.T) {
 	r := dreamy(t)
 	r.wakeAt(at(9, 0))
 	r.tick()
-	if len(r.dreams.calls) != 0 {
+	if r.s.Busy() || r.s.Running() != nil || len(r.dreams.calls) != 0 {
 		t.Fatal("dreaming during the settle")
 	}
 	r.tick()
@@ -81,7 +83,7 @@ func TestNothingToDreamIsLoggedAndHandled(t *testing.T) {
 	r.dreams.set(false)
 	r.until(at(3, 0))
 	r.tick()
-	if len(r.dreams.calls) != 0 {
+	if r.s.Busy() || r.s.Running() != nil || len(r.dreams.calls) != 0 {
 		t.Fatal("dreamed with nothing to dream")
 	}
 	if got := r.outcomes(); !slices.Equal(got, []string{"nothing"}) {

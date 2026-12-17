@@ -355,7 +355,7 @@ func TestAClockSetBackDoesNotDreamAgain(t *testing.T) {
 	for range 4 {
 		r.tick()
 	}
-	if n := len(r.dreams.calls); n != 0 {
-		t.Fatalf("%d more dreams on the same slot", n)
+	if r.s.Busy() || r.s.Running() != nil || len(r.dreams.calls) != 0 {
+		t.Fatalf("a dream runs again on the same slot (%d calls seen)", len(r.dreams.calls))
 	}
 }
