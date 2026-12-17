@@ -170,13 +170,15 @@ func (s *Service) entries(items []model.Item, ended time.Time) []dayEntry {
 			e.who = "User"
 			switch {
 			case it.Scheduled != "":
-				e.who = strings.Join(strings.Fields(it.Scheduled), " ")
+				// Named as a schedule's, so one called "User" or "To do"
+				// never reads as the user's words or the flow-back's.
+				e.who = "Schedule " + strings.Join(strings.Fields(it.Scheduled), " ")
 			case it.FromChat != nil: // another chat's agent's words, never the user's (ADR 0170)
 				e.who = chattext.FromWho(*it.FromChat)
 			}
-			e.text = strings.TrimSpace(tag.ReplaceAllString(it.Text, ""))
+			e.text = dayText(it.Text)
 		default:
-			e.who, e.text = assistantWho, strings.TrimSpace(tag.ReplaceAllString(it.Text, ""))
+			e.who, e.text = assistantWho, dayText(it.Text)
 		}
 		if e.text == "" {
 			continue
@@ -190,6 +192,25 @@ func (s *Service) entries(items []model.Item, ended time.Time) []dayEntry {
 		out = append(out, e)
 	}
 	return out
+}
+
+// dayText is a message's text as a day file has it: without bare tags,
+// and with a backslash before the # that starts a line, so no line of a
+// message reads as a heading ("## 09:31 User" quoted from a mail would
+// pass for a turn the user never took, in the dream's eyes and in
+// Restore's).
+func dayText(text string) string {
+	text = strings.TrimSpace(tag.ReplaceAllString(text, ""))
+	if !strings.Contains(text, "#") {
+		return text
+	}
+	lines := strings.SplitAfter(text, "\n")
+	for i, line := range lines {
+		if body := strings.TrimLeft(line, " \t"); strings.HasPrefix(body, "#") {
+			lines[i] = line[:len(line)-len(body)] + "\\" + body
+		}
+	}
+	return strings.Join(lines, "")
 }
 
 // appendDaysLocked appends items to their day files: a heading of the
