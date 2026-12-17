@@ -8,9 +8,10 @@
 // Every answer is "Hello from the fake model.", but for a prompt (the
 // last message, the user's) that holds CALL <tool> and, after it, the
 // call's arguments as JSON: then it calls that tool, when the request
-// offers one of that name. What follows a tool's result is text again,
-// so a turn ends. Each request is logged on stderr: the API, the tools
-// offered and the start of the prompt.
+// offers one of that name (a tool in a namespace, as Codex offers an MCP
+// server's, by <namespace>__<tool>: mcp__nushi__chat_send). What follows
+// a tool's result is text again, so a turn ends. Each request is logged
+// on stderr: the API, the tools offered and the start of the prompt.
 //
 //	go run ./tools/fakemodel -addr 127.0.0.1:8471
 //

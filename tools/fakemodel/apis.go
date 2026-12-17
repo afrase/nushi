@@ -120,7 +120,12 @@ type (
 		Stream bool            `json:"stream"`
 		Input  json.RawMessage `json:"input"` // a string or a list of items
 		Tools  []struct {
+			Type string `json:"type"`
 			Name string `json:"name"`
+			// Tools are a namespace's (Codex's MCP servers, mcp__<server>).
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
 		} `json:"tools"`
 	}
 	responsesText struct {
@@ -136,6 +141,7 @@ type (
 		Role      string          `json:"role,omitempty"`
 		Content   []responsesText `json:"content,omitempty"`
 		CallID    string          `json:"call_id,omitempty"`
+		Namespace string          `json:"namespace,omitempty"`
 		Name      string          `json:"name,omitempty"`
 		Arguments *string         `json:"arguments,omitempty"`
 	}
@@ -188,9 +194,17 @@ func (r responsesRequest) prompt() string {
 	return content(last.Content)
 }
 
+// tools are the tools offered, a namespace's each as <namespace>__<tool>
+// (Codex offers each MCP server's tools in a namespace, mcp__<server>).
 func (r responsesRequest) tools() []string {
 	names := []string{}
 	for _, t := range r.Tools {
+		if t.Type == "namespace" {
+			for _, in := range t.Tools {
+				names = append(names, t.Name+"__"+in.Name)
+			}
+			continue
+		}
 		if t.Name != "" {
 			names = append(names, t.Name)
 		}
@@ -198,13 +212,31 @@ func (r responsesRequest) tools() []string {
 	return names
 }
 
-// responses answers a Responses request with re: the events of one
-// output item, then response.completed; or the response.
-func responses(w http.ResponseWriter, stream bool, re reply) {
+// namespaced is tool, a name tools gave, as its namespace and its name
+// there: "" and tool for one outside a namespace.
+func (r responsesRequest) namespaced(tool string) (namespace, name string) {
+	for _, t := range r.Tools {
+		if t.Type != "namespace" {
+			continue
+		}
+		for _, in := range t.Tools {
+			if t.Name+"__"+in.Name == tool {
+				return t.Name, in.Name
+			}
+		}
+	}
+	return "", tool
+}
+
+// responses answers req, a Responses request, with re: the events of one
+// output item, then response.completed; or the response. A call of a
+// namespace's tool names its namespace.
+func responses(w http.ResponseWriter, stream bool, re reply, req responsesRequest) {
 	item := responsesItem{Type: "message", ID: "msg_1", Status: "completed", Role: "assistant",
 		Content: []responsesText{{Type: "output_text", Text: answerText, Annotations: []string{}}}}
 	if re.tool != "" {
-		item = responsesItem{Type: "function_call", ID: "fc_1", Status: "completed", CallID: "call_1", Name: re.tool, Arguments: &re.args}
+		namespace, name := req.namespaced(re.tool)
+		item = responsesItem{Type: "function_call", ID: "fc_1", Status: "completed", CallID: "call_1", Namespace: namespace, Name: name, Arguments: &re.args}
 	}
 	done := &responsesAnswer{ID: "resp_1", Object: "response", Model: modelID, Status: "completed", Output: []responsesItem{item},
 		Usage: &responsesUsage{Input: 100, Output: 5, Total: 105}}

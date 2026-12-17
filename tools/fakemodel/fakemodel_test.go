@@ -133,6 +133,11 @@ func TestResponses(t *testing.T) {
 		!strings.Contains(body, `"name":"shell"`) || !strings.Contains(body, "response.function_call_arguments.delta") {
 		t.Errorf("a call: %s", body)
 	}
+	namespaced := `{"stream": true, "tools": [{"type": "namespace", "name": "mcp__garden", "tools": [{"type": "function", "name": "plant"}]}],
+		"input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "CALL mcp__garden__plant {\"seed\": \"basil\"}"}]}]}`
+	if _, body := post("POST", "/v1/responses", namespaced); !strings.Contains(body, `"namespace":"mcp__garden","name":"plant"`) {
+		t.Errorf("a namespace's tool: %s", body)
+	}
 	after := `{"stream": false, "tools": [{"type": "function", "name": "shell"}], "input": [
 		{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "CALL shell"}]},
 		{"type": "function_call", "call_id": "call_1", "name": "shell", "arguments": "{}"},

@@ -85,7 +85,7 @@ func handler(logger *log.Logger) http.Handler {
 		}
 		prompt, tools := req.prompt(), req.tools()
 		logger.Printf("responses: tools %v: %.160q", tools, prompt)
-		responses(w, req.Stream, replyTo(prompt, tools))
+		responses(w, req.Stream, replyTo(prompt, tools), req)
 	})
 	return mux
 }
