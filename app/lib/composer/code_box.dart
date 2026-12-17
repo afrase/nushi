@@ -281,25 +281,27 @@ TextEditingValue _eachLine(TextEditingValue v, int Function(String) cut) {
 /// the closing fence that's there, as an editor steps over a closing
 /// bracket. So the old habit, a fence, ⇧⏎, the code, ⇧⏎ and the fence
 /// again, ends with one block, not a stray fence. [old] to [now] must be
-/// one character typed at a caret; null where nothing changes.
+/// one character typed at a caret, or committed there by a dead key or an
+/// input method ([typedFrom]); null where nothing changes.
 TextEditingValue? closerTypedThrough(
   TextEditingValue old,
   TextEditingValue now,
 ) {
-  if (now.composing.isValid && !now.composing.isCollapsed) return null;
-  final s = old.selection;
+  if (_composes(now)) return null;
+  final was = typedFrom(old, now);
+  final s = was.selection;
   if (!s.isValid || !s.isCollapsed) return null;
   final at = s.baseOffset;
-  if (now.text.length != old.text.length + 1) return null;
+  if (now.text.length != was.text.length + 1) return null;
   final c = now.text[at];
   if (c != '`' && c != '~') return null;
-  if (now.text != old.text.replaceRange(at, at, c)) return null;
-  for (final b in boxesOf(old.text)) {
+  if (now.text != was.text.replaceRange(at, at, c)) return null;
+  for (final b in boxesOf(was.text)) {
     if (b.close <= b.body || at < b.body || at >= b.close) continue;
-    final from = old.text.lastIndexOf('\n', at - 1) + 1;
-    if (old.text.indexOf('\n', at) != b.close - 1) return null; // last line
+    final from = was.text.lastIndexOf('\n', at - 1) + 1;
+    if (was.text.indexOf('\n', at) != b.close - 1) return null; // last line
     final line = now.text.substring(from, b.close);
-    final before = old.text.substring(from, b.close - 1);
+    final before = was.text.substring(from, b.close - 1);
     if (!closesFence(line, b.fence) || closesFence(before, b.fence)) {
       return null;
     }
@@ -315,6 +317,24 @@ TextEditingValue? closerTypedThrough(
   }
   return null;
 }
+
+/// [old] as the edit to [now] is read as typing: where [now] commits what
+/// [old] was composing (a dead key's accent, an input method's word), [old]
+/// without that marked text, the caret where it began, so the commit reads
+/// as the characters typed there; [old] as it is otherwise.
+TextEditingValue typedFrom(TextEditingValue old, TextEditingValue now) {
+  final c = old.composing;
+  if (!_composes(old) || _composes(now) || c.end > old.text.length) {
+    return old;
+  }
+  return TextEditingValue(
+    text: old.text.replaceRange(c.start, c.end, ''),
+    selection: TextSelection.collapsed(offset: c.start),
+  );
+}
+
+bool _composes(TextEditingValue v) =>
+    v.composing.isValid && !v.composing.isCollapsed;
 
 /// The prompt box's typed closing fence stepped over
 /// ([closerTypedThrough]), when [on] says the box draws code boxes now.

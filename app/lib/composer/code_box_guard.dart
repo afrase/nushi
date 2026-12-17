@@ -169,7 +169,8 @@ TextEditingValue lineAfterBox(
 }
 
 /// [lineAfterBox] for what's typed or pasted, last of the prompt box's
-/// formatters: an edit that adds text, nothing composing, not an undo.
+/// formatters: an edit that adds text, nothing composing, not an undo. A
+/// commit of what was composing adds what it commits ([typedFrom]).
 class LineAfterBox extends TextInputFormatter {
   new(this.text);
 
@@ -181,7 +182,8 @@ class LineAfterBox extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     if (text.undoing) return newValue;
-    if (newValue.text.length <= oldValue.text.length) return newValue;
+    final was = typedFrom(oldValue, newValue);
+    if (newValue.text.length <= was.text.length) return newValue;
     if (newValue.composing.isValid && !newValue.composing.isCollapsed) {
       return newValue;
     }

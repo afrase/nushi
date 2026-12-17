@@ -305,5 +305,28 @@ void main() {
     test('not above the last line of code', () {
       expect(typed('```\n``|\nx\n```', '`'), isNull);
     });
+
+    test('committed by a dead key, as typed', () {
+      // U.S. International: the third tick is marked text first, then
+      // committed as it is; the commit is the typing.
+      const marked = TextEditingValue(
+        text: '```\nx = 1\n```\n```',
+        selection: TextSelection.collapsed(offset: 13),
+        composing: TextRange(start: 12, end: 13),
+      );
+      expect(closerTypedThrough(_v('```\nx = 1\n``|\n```'), marked), isNull);
+      final committed = marked.copyWith(composing: TextRange.empty);
+      expect(_m(closerTypedThrough(marked, committed)!), '```\nx = 1\n```\n|');
+    });
+
+    test('not an input method word committed in the code', () {
+      const marked = TextEditingValue(
+        text: '```\nbread\n```',
+        selection: TextSelection.collapsed(offset: 9),
+        composing: TextRange(start: 4, end: 9),
+      );
+      final committed = marked.copyWith(composing: TextRange.empty);
+      expect(closerTypedThrough(marked, committed), isNull);
+    });
   });
 }

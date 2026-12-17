@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/code_box_caret.dart';
 import 'package:nushi/composer/code_box_guard.dart';
+import 'package:nushi/composer/code_box_text.dart';
 import 'package:nushi/flutter_ui.dart';
 
 // Where the caret may rest around a code box whose fences are drawn as
@@ -325,10 +326,29 @@ void main() {
       expect(after('```\nx\n~~~\n```|'), '```\nx\n~~~\n```\n|');
     });
 
+    test('a closer committed by a dead key goes on a line after it', () {
+      final f = LineAfterBox(_BoxText());
+      const marked = TextEditingValue(
+        text: 'Look:\n```\nx\n```',
+        selection: TextSelection.collapsed(offset: 15),
+        composing: TextRange(start: 14, end: 15),
+      );
+      final committed = marked.copyWith(composing: TextRange.empty);
+      expect(
+        _m(f.formatEditUpdate(marked, committed)),
+        'Look:\n```\nx\n```\n|',
+      );
+    });
+
     test('nowhere else', () {
       expect(after('```\nx|\n```'), '```\nx|\n```');
       expect(after('Look: ```|'), 'Look: ```|');
       expect(after('```\nx|'), '```\nx|');
     });
   });
+}
+
+class _BoxText extends TextEditingController with CodeBoxText {
+  @override
+  List<CodeBox> boxesIn(String text) => boxesOf(text);
 }
