@@ -166,10 +166,10 @@ If you go back to an older Nushi and change settings there, updating again repla
 
 ## If Nushi can't read one of its files
 
-Nushi keeps your settings, drafts, review comments and comment drafts in files in its data folder (`~/Library/Application Support/Nushi`, on Linux `~/.local/share/nushi`). If one of them can't be read when Nushi starts, a red notice at the top of the window says so, once, and nothing in the file is lost.
+Nushi keeps your window's state, drafts, review comments and comment drafts in files in its data folder (`~/Library/Application Support/Nushi`, on Linux `~/.local/share/nushi`); your settings are in `settings.json` (above). If one of these files can't be read when Nushi starts, a red notice at the top of the window says so, once, and nothing in the file is lost.
 
-- **Nushi couldn't read its settings file, so settings are back to their defaults. The old file is kept as app.json.unreadable-…**: the file was damaged (cut short, or edited by hand). Nushi moved it aside and started fresh. The same for drafts (`drafts.json`), review comments (`reviews.json`) and comment drafts (`comment_drafts.json`). If only some review comments or comment drafts couldn't be read, the notice says some are missing, and a copy of the whole file is kept beside it.
-- **Nushi can't read its settings file, so changes to settings won't be saved until it can.**: the file is there but couldn't be opened (its permissions, a disk error). Nushi leaves it as it is, keeps your changes while it runs, and saves them once it can read the file again.
+- **Nushi couldn't read app.json, where it keeps the window's state, so the window starts fresh. Your settings in settings.json are unchanged. The old file is kept as app.json.unreadable-…**: the file was damaged (cut short, or edited by hand). Nushi moved it aside and started fresh; your settings come from `settings.json` as before, so there is nothing to fix there. The same for drafts (`drafts.json`), review comments (`reviews.json`) and comment drafts (`comment_drafts.json`), which start empty. If only some review comments or comment drafts couldn't be read, the notice says some are missing, and a copy of the whole file is kept beside it.
+- **Nushi can't read app.json, where it keeps the window's state, so changes to the window won't be saved until it can.**: the file is there but couldn't be opened (its permissions, a disk error). Nushi leaves it as it is, keeps your changes while it runs, and saves them once it can read the file again. Settings changes still go into `settings.json`.
 
 To get something back from a kept copy, open it in a text editor. Delete it when you no longer need it. Close a notice with its ×.
 

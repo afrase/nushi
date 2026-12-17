@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/native/file_mode.dart';
 import 'package:nushi/settings/kept_notices.dart';
 import 'package:nushi/settings/kept_trouble.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/settings/settings_file.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -60,6 +62,37 @@ void main() {
       'Nushi can’t read its settings file, so changes to settings won’t be '
       'saved until it can.',
     );
+    // The settings in settings.json: app.json keeps the window's state.
+    expect(
+      keptTroubleText((
+        file: 'app.json',
+        kind: KeptTroubleKind.setAside,
+        aside: 'app.json.unreadable-2026-11-22T10-00-00.000000',
+      ), settingsFile: true),
+      'Nushi couldn’t read app.json, where it keeps the window’s state, so '
+      'the window starts fresh. Your settings in settings.json are '
+      'unchanged. The old file is kept as '
+      'app.json.unreadable-2026-11-22T10-00-00.000000.',
+    );
+    expect(
+      keptTroubleText((
+        file: 'app.json',
+        kind: KeptTroubleKind.unread,
+        aside: null,
+      ), settingsFile: true),
+      'Nushi can’t read app.json, where it keeps the window’s state, so '
+      'changes to the window won’t be saved until it can. Your settings in '
+      'settings.json are unchanged.',
+    );
+    expect(
+      keptTroubleText((
+        file: 'drafts.json',
+        kind: KeptTroubleKind.unread,
+        aside: null,
+      ), settingsFile: true),
+      'Nushi can’t read its drafts file, so changes to drafts won’t be '
+      'saved until it can.',
+    );
     expect(
       keptTroubleText((
         file: 'reviews.json',
@@ -70,6 +103,34 @@ void main() {
       'comments are missing. A copy of the file is kept as '
       'reviews.json.unreadable-x.',
     );
+  });
+
+  testWidgets('with a daemon before the settings file, app.json is still '
+      'the settings file', (tester) async {
+    final fake = FakeDaemon([])
+      ..on(
+        (input) => input is PingRequest
+            ? PingResponse(apiVersion: settingsFileApi - 1)
+            : null,
+      );
+    final d = await fake.connect(tester);
+    noteKeptTrouble(
+      'app.json',
+      KeptTroubleKind.setAside,
+      aside: 'app.json.unreadable-x',
+    );
+    await tester.pumpWidget(themed(const KeptNotices(child: SizedBox())));
+    await tester.pump();
+    expect(
+      find.text(
+        'Nushi couldn’t read its settings file, so settings are back to '
+        'their defaults. The old file is kept as app.json.unreadable-x.',
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(keptNoticeFor);
+    await tester.pumpAndSettle();
+    await closeView(tester, d);
   });
 
   for (final width in [1700.0, 720.0]) {
@@ -87,7 +148,9 @@ void main() {
         FakeDaemon([chat('c', 'claude', 'Fix the parser')]),
         size: Size(width, 900),
       );
-      final setAside = find.textContaining('settings are back to their');
+      final setAside = find.textContaining(
+        'Your settings in settings.json are unchanged.',
+      );
       expect(setAside, findsOneWidget);
       expectTextInside(tester, width);
       await withRealShadows(

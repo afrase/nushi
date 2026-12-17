@@ -114,6 +114,12 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// Whether the file is watched now: the app's settings go through it.
   bool get live => _watch != null && value != null;
 
+  /// Whether the app's settings are the file's, as far as is known yet:
+  /// the daemon has the file, or hasn't answered yet (the app's own
+  /// bundled daemon has it). Only one older than the file keeps them in
+  /// `app.json` alone.
+  bool get holdsSettings => daemon.daemonApi == 0 || _capable;
+
   /// Whether the daemon, as last seen, has the file: a change made while
   /// it's away waits for it.
   bool get _capable => daemon.daemonApi >= settingsFileApi;

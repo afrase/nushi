@@ -35,8 +35,11 @@ const _named = {
   'comment_drafts.json': 'comment drafts',
 };
 
-/// What the window says of [t], in plain words.
-String keptTroubleText(KeptTrouble t) {
+/// What the window says of [t], in plain words. With [settingsFile] (the
+/// settings are in `settings.json`, ADR 0166) `app.json` keeps the
+/// window's state alone, and the words say the settings are unchanged.
+String keptTroubleText(KeptTrouble t, {bool settingsFile = false}) {
+  if (settingsFile && t.file == 'app.json') return _windowStateText(t);
   final what = _named[t.file] ?? t.file;
   final lost = t.file == 'app.json'
       ? 'settings are back to their defaults'
@@ -51,5 +54,23 @@ String keptTroubleText(KeptTrouble t) {
     KeptTroubleKind.unread =>
       'Nushi can’t read its $what file, so changes to $what won’t be '
           'saved until it can.',
+  };
+}
+
+/// What the window says of `app.json`'s [t] when the settings are in
+/// `settings.json`, which its trouble never touches.
+String _windowStateText(KeptTrouble t) {
+  const where = 'app.json, where it keeps the window’s state';
+  const settings = 'Your settings in settings.json are unchanged.';
+  return switch (t.kind) {
+    KeptTroubleKind.setAside =>
+      'Nushi couldn’t read $where, so the window starts fresh. $settings '
+          'The old file is kept as ${t.aside}.',
+    KeptTroubleKind.copiedAside =>
+      'Nushi couldn’t read some of $where, so some of it is missing. '
+          '$settings A copy of the file is kept as ${t.aside}.',
+    KeptTroubleKind.unread =>
+      'Nushi can’t read $where, so changes to the window won’t be saved '
+          'until it can. $settings',
   };
 }

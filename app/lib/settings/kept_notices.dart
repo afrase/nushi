@@ -1,6 +1,7 @@
 import 'package:nushi/controls/toast.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/kept_trouble.dart';
+import 'package:nushi/settings/settings_file.dart';
 
 /// How long a kept file's notice stays, unless closed: long enough to
 /// read two sentences and the name of the copy kept.
@@ -57,7 +58,10 @@ class _KeptNoticesState extends State<KeptNotices> {
     for (final t in all.skip(_said)) {
       showFailure(
         toasts,
-        keptTroubleText(t),
+        keptTroubleText(
+          t,
+          settingsFile: SettingsFileLink.mac?.holdsSettings ?? false,
+        ),
         duration: keptNoticeFor,
         key: ValueKey('kept ${t.file} ${t.kind.name}'),
       );
