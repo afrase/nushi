@@ -65,6 +65,7 @@ type shape struct {
 	CheckedScopes []string `json:"checkedScopes"` // never null: [] for none
 	ProjectShared bool     `json:"projectSwitchShared"`
 	NoSignIn      bool     `json:"noSignIn"`
+	ReadOnly      []string `json:"readOnlyScopes"` // never null: [] for none
 }
 
 func shapeOf(s *nushiv1.McpShape) *shape {
@@ -73,7 +74,7 @@ func shapeOf(s *nushiv1.McpShape) *shape {
 	}
 	return &shape{Scopes: s.Scopes, OffSwitch: s.OffSwitch, Approval: s.Approval, SSE: s.Sse,
 		UserSwitch: s.UserSwitch.String(), CheckedScopes: append([]string{}, s.CheckedScopes...), ProjectShared: s.ProjectSwitchShared,
-		NoSignIn: s.NoSignIn}
+		NoSignIn: s.NoSignIn, ReadOnly: append([]string{}, s.ReadOnlyScopes...)}
 }
 
 // agentFacts is what testdata/agents.json says of each agent, in the order

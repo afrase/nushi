@@ -9065,9 +9065,13 @@ type McpShape struct {
 	// Its servers have no sign-in (Freehand's take static headers), so no
 	// Log in or Log out is offered; false for every agent before it
 	// (API 165).
-	NoSignIn      bool `protobuf:"varint,8,opt,name=no_sign_in,json=noSignIn,proto3" json:"no_sign_in,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NoSignIn bool `protobuf:"varint,8,opt,name=no_sign_in,json=noSignIn,proto3" json:"no_sign_in,omitempty"`
+	// Scopes whose servers are listed but changed only in their own file,
+	// not here (Codex's "project": its own writer changes only your
+	// config.toml); a change to one is refused, naming the file (API 182).
+	ReadOnlyScopes []string `protobuf:"bytes,9,rep,name=read_only_scopes,json=readOnlyScopes,proto3" json:"read_only_scopes,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *McpShape) Reset() {
@@ -9154,6 +9158,13 @@ func (x *McpShape) GetNoSignIn() bool {
 		return x.NoSignIn
 	}
 	return false
+}
+
+func (x *McpShape) GetReadOnlyScopes() []string {
+	if x != nil {
+		return x.ReadOnlyScopes
+	}
+	return nil
 }
 
 type AddMcpServerRequest struct {
@@ -34035,7 +34046,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\bapproved\x18\n" +
 	" \x01(\bR\bapproved\x12\x1c\n" +
 	"\tuntrusted\x18\v \x01(\bR\tuntrusted\x12\x12\n" +
-	"\x04held\x18\f \x01(\tR\x04held\"\xa2\x02\n" +
+	"\x04held\x18\f \x01(\tR\x04held\"\xcc\x02\n" +
 	"\bMcpShape\x12\x16\n" +
 	"\x06scopes\x18\x01 \x03(\tR\x06scopes\x12\x1d\n" +
 	"\n" +
@@ -34047,7 +34058,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x0echecked_scopes\x18\x06 \x03(\tR\rcheckedScopes\x122\n" +
 	"\x15project_switch_shared\x18\a \x01(\bR\x13projectSwitchShared\x12\x1c\n" +
 	"\n" +
-	"no_sign_in\x18\b \x01(\bR\bnoSignIn\"\x8e\x01\n" +
+	"no_sign_in\x18\b \x01(\bR\bnoSignIn\x12(\n" +
+	"\x10read_only_scopes\x18\t \x03(\tR\x0ereadOnlyScopes\"\x8e\x01\n" +
 	"\x13AddMcpServerRequest\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x12\n" +

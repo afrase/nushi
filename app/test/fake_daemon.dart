@@ -47,6 +47,9 @@ List<Agent> readyAgents() => [
           ],
           projectSwitchShared: s['projectSwitchShared']! as bool,
           noSignIn: s['noSignIn']! as bool,
+          readOnlyScopes: [
+            for (final scope in s['readOnlyScopes']! as List) scope as String,
+          ],
         ),
         _ => null,
       },

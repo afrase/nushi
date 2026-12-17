@@ -17,7 +17,8 @@
         "claudeai"
       ],
       "projectSwitchShared": false,
-      "noSignIn": false
+      "noSignIn": false,
+      "readOnlyScopes": []
     },
     "signIn": "",
     "expires": "Claude Code deletes sessions after 30 days by default"
@@ -42,7 +43,8 @@
       "userSwitch": "MCP_USER_SWITCH_UNSPECIFIED",
       "checkedScopes": [],
       "projectSwitchShared": false,
-      "noSignIn": false
+      "noSignIn": false,
+      "readOnlyScopes": []
     },
     "signIn": "",
     "expires": ""
@@ -82,7 +84,8 @@
       "userSwitch": "MCP_USER_SWITCH_EVERYWHERE",
       "checkedScopes": [],
       "projectSwitchShared": true,
-      "noSignIn": false
+      "noSignIn": false,
+      "readOnlyScopes": []
     },
     "signIn": "",
     "expires": ""
@@ -100,7 +103,8 @@
       "userSwitch": "MCP_USER_SWITCH_UNSPECIFIED",
       "checkedScopes": [],
       "projectSwitchShared": false,
-      "noSignIn": true
+      "noSignIn": true,
+      "readOnlyScopes": []
     },
     "signIn": "freehand login",
     "expires": ""

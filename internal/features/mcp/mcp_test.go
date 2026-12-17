@@ -399,6 +399,33 @@ func TestTheShapeSaysWhatIsRefused(t *testing.T) {
 	}
 }
 
+// A scope the agent lists but changes only in its file (Codex's project)
+// is refused before the agent is asked, naming the file.
+func TestAReadOnlyScopeNamesItsFile(t *testing.T) {
+	ctx := context.Background()
+	codex := &fakeConfig{files: []model.MCPServer{{Name: "seed-catalog", Scope: "project", Source: "/p/.codex/config.toml"}},
+		shape: &model.MCPShape{Scopes: []string{"user"}, ReadOnly: []string{"project"}, Switch: true, UserSwitch: model.SwitchEverywhere}}
+	svc := New("codex", codex, nil)
+	want := "this agent's project servers change only in their file: change this one in /p/.codex/config.toml"
+	for what, err := range map[string]error{
+		"edit":   svc.Edit(ctx, "/p", "project", "seed-catalog", `{"command":"x"}`),
+		"remove": svc.Remove(ctx, "/p", "project", "seed-catalog"),
+		"switch": svc.SetOn(ctx, "/p", "project", "seed-catalog", false),
+		"empty":  svc.SetOn(ctx, "/p", "", "seed-catalog", false),
+	} {
+		if err == nil || err.Error() != want {
+			t.Errorf("%s: refused with %v", what, err)
+		}
+	}
+	err := svc.Add(ctx, "/p", "project", "oven-timer", `{"command":"x"}`)
+	if err == nil || err.Error() != "this agent's project servers change only in their file: change this one there" {
+		t.Errorf("add: refused with %v", err)
+	}
+	if len(codex.calls) > 0 {
+		t.Errorf("the agent was asked: %v", codex.calls)
+	}
+}
+
 // A switch on yours that reaches everywhere (PiG's) tells every chat of
 // the agent; one for the project (Claude's) only the project's.
 func TestAnEverywhereSwitchTellsEveryChat(t *testing.T) {

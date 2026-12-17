@@ -11275,6 +11275,7 @@ class McpShape extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? checkedScopes,
     $core.bool? projectSwitchShared,
     $core.bool? noSignIn,
+    $core.Iterable<$core.String>? readOnlyScopes,
   }) {
     final result = McpShape._();
     if (scopes != null) result.scopes.addAll(scopes);
@@ -11286,6 +11287,7 @@ class McpShape extends $pb.GeneratedMessage {
     if (projectSwitchShared != null)
       result.projectSwitchShared = projectSwitchShared;
     if (noSignIn != null) result.noSignIn = noSignIn;
+    if (readOnlyScopes != null) result.readOnlyScopes.addAll(readOnlyScopes);
     return result;
   }
 
@@ -11311,6 +11313,7 @@ class McpShape extends $pb.GeneratedMessage {
     ..pPS(6, _omitFieldNames ? '' : 'checkedScopes')
     ..aOB(7, _omitFieldNames ? '' : 'projectSwitchShared')
     ..aOB(8, _omitFieldNames ? '' : 'noSignIn')
+    ..pPS(9, _omitFieldNames ? '' : 'readOnlyScopes')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11413,6 +11416,12 @@ class McpShape extends $pb.GeneratedMessage {
   $core.bool hasNoSignIn() => $_has(7);
   @$pb.TagNumber(8)
   void clearNoSignIn() => $_clearField(8);
+
+  /// Scopes whose servers are listed but changed only in their own file,
+  /// not here (Codex's "project": its own writer changes only your
+  /// config.toml); a change to one is refused, naming the file (API 182).
+  @$pb.TagNumber(9)
+  $pb.PbList<$core.String> get readOnlyScopes => $_getList(8);
 }
 
 class AddMcpServerRequest extends $pb.GeneratedMessage {

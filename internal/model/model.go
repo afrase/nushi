@@ -457,6 +457,10 @@ type MCPShape struct {
 	// NoSignIn says its servers have no sign-in (Freehand's take static
 	// headers): Login and Logout are refused.
 	NoSignIn bool
+	// ReadOnly are scopes whose servers are listed but changed only in
+	// their own file (Codex's project: its writer changes only your
+	// config.toml); the Service refuses a change to one, naming the file.
+	ReadOnly []string
 }
 
 // Reach is where the switch on a server of yours turns it off and on.
