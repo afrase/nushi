@@ -99,9 +99,17 @@ class McpServers extends ChangeNotifier {
 
   static final _yoursOnly = McpShape(scopes: ['user']);
 
-  /// Its servers are only yours: one scope, the user's.
+  /// Its servers are only yours: one scope, the user's, and no other
+  /// listed (Codex's project servers are, read-only: it has more).
   bool get userOnly =>
-      shape.scopes.length == 1 && shape.scopes.single == 'user';
+      shape.scopes.length == 1 &&
+      shape.scopes.single == 'user' &&
+      shape.readOnlyScopes.isEmpty;
+
+  /// Whether [scope]'s servers are listed but changed only in their file
+  /// (McpShape.read_only_scopes, API 182: Codex's project servers, which
+  /// its own config writer can't change).
+  bool readOnly(String scope) => shape.readOnlyScopes.contains(scope);
 
   /// What the Project group says under it in a folder the agent doesn't
   /// trust ([folderTrusted]), once: the agent loads its servers only once the

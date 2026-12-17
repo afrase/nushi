@@ -236,7 +236,7 @@ Mail, calendar and the like reach the assistant through MCP servers on its agent
 - **A server added while the chat runs** reaches it once the chat restarts: Today's MCP card says "Applies when the chat restarts", with **Reload**.
 - **Yours** (user scope) reach every chat of that agent.
 - **Not offered in the home**: Claude's Local scope and the On/Off switch on Claude's user and local servers, which write `~/.claude.json` under the home, and PiG's project scope, which counts only once PiG trusts the home. Turning it off in the home, in Nushi or in a terminal, would write the agent's own config, so remove it or keep it on.
-- **Per agent**: Claude takes both kinds. PiG, Codex, Ante and Freehand: yours only in the home (Codex's switch on one of yours reaches every folder, as PiG's does). OpenCode, oh-my-pi, Pi and Antigravity keep their servers in their own config, which Nushi doesn't show.
+- **Per agent**: Claude takes both kinds. PiG, Codex, Ante and Freehand: yours only in the home (Codex's switch on one of yours reaches every folder, as PiG's does, so the home keeps it; a `.codex/config.toml` in the home would be listed read-only, as in any folder). OpenCode, oh-my-pi, Pi and Antigravity keep their servers in their own config, which Nushi doesn't show.
 - **Log in** works on a home server as on any other. The sign-in's token stays in the agent's own credential store, and turning a server off doesn't sign out.
 - claude.ai connectors are left out: the assistant's data comes through MCP servers, and the page has no claude.ai group in the home unless the check finds a connector there.
 

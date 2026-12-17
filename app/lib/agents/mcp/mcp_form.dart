@@ -251,6 +251,12 @@ class _FormState extends State<_Form> {
         'Yours, in every folder: $title reads no project’s MCP servers, so '
             'there’s no other scope.$calls',
       _ when list.inHome => list.groupOf(_scope).$2,
+      // An agent that lists a project's servers but changes only yours
+      // (Codex) says where those go, as the Project group does.
+      'user' when !_editing && list.shape.readOnlyScopes.contains('project') =>
+        'Yours, in every folder. A project’s servers go in '
+            '${agentWords(list.agent).mcpProjectFile ?? 'its own file'}: '
+            '$title itself changes only yours.',
       'user' => 'Yours, in every folder.',
       'project' =>
         'In ${agentWords(list.agent).mcpProjectFile ?? 'the repository’s '

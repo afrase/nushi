@@ -18,10 +18,13 @@ import 'package:nushi/theme/theme.dart';
 /// What can be done to a server, on its row: its on/off switch for the
 /// project (a project server's Approve and Reject while it waits for
 /// approval, for an agent whose shape has approval), "Log in" when it
-/// needs a sign-in, and a menu with Edit…, Remove… and, for a server with
-/// a URL, Log out. An agent whose shape has no off switch has no switch.
-/// Whether the agent can sign in or out is the daemon's to say: needs_auth
-/// offers Log in, and a Log out it can't do fails with its error.
+/// needs a sign-in, and a menu with Edit…, Remove… (off, saying where it
+/// changes, for a scope changed only in its file) and, for a server with
+/// a URL, Log out (off, saying why, for such a scope: Codex's logout
+/// reads only your config). An agent whose shape has no off switch has
+/// no switch. Whether the agent can sign in or out is the daemon's to
+/// say: needs_auth offers Log in, and a Log out it can't do fails with
+/// its error.
 class McpActions extends StatefulWidget {
   const new(this.list, this.server, {super.key});
 
@@ -45,6 +48,13 @@ class _McpActionsState extends State<McpActions> {
       list.changed();
     });
     if (mounted) setState(() => _working = false);
+  }
+
+  /// Why a read-only scope's server isn't changed here, and where it is.
+  String get _ownFile {
+    final file = server.source.isEmpty ? 'its file' : tildePath(server.source);
+    return 'Change it in $file: ${agentTitle(list.agent)} itself changes '
+        'only your servers.';
   }
 
   Future<void> _setOn(bool on) => _do(() => setServerOn(list, server, on: on));
@@ -83,7 +93,13 @@ class _McpActionsState extends State<McpActions> {
     // none (Freehand's send static headers).
     final remote = config(server)['url'] != null && !list.shape.noSignIn;
     final menu = [
-      if ({'user', 'project', 'local'}.contains(server.scope)) ...[
+      // A scope the agent lists but changes only in its file (Codex's
+      // project): Edit… and Remove… stay in their places, off, saying
+      // where it changes.
+      if (list.readOnly(server.scope))
+        for (final label in ['Edit…', 'Remove…'])
+          MenuEntry(label, tooltip: _ownFile)
+      else if ({'user', 'project', 'local'}.contains(server.scope)) ...[
         // A local server's edit in the home writes the agent's own config
         // for it; removing it is the way out ([homeNoSwitch]).
         if (!(list.inHome && server.scope == 'local'))
@@ -99,7 +115,14 @@ class _McpActionsState extends State<McpActions> {
           running: 'Removing ${server.name}…',
         ),
       ],
-      if (remote)
+      if (remote && list.readOnly(server.scope))
+        MenuEntry(
+          'Log out',
+          tooltip:
+              '${agentTitle(list.agent)} can’t sign out of a project’s server '
+              'from here: its logout reads only your servers.',
+        )
+      else if (remote)
         MenuEntry(
           'Log out',
           tooltip: 'Forget its sign-in',
@@ -192,7 +215,8 @@ const switchable = {'project', 'user', 'local'};
 /// for one of yours whose agent's switch is its own flag in your file
 /// (McpShape.user_switch, PiG's), for the scopes Nushi can; otherwise a
 /// note that only the agent in a terminal does (its own command, as
-/// [agentWords] names it); nothing for an agent whose shape has no off
+/// [agentWords] names it), or only where it's set for one the daemon
+/// holds (Codex's Other); nothing for an agent whose shape has no off
 /// switch, and an empty place for a server the agent doesn't load
 /// (untrusted). A switch set in another file (off_by) is drawn off with
 /// the reason as its tooltip; one the daemon says can't act here (held)
@@ -257,6 +281,24 @@ class McpSwitch extends StatelessWidget {
           padding: const EdgeInsets.only(left: 6),
           child: Text(
             plugin ? 'Off only with its plugin' : 'Always on here',
+            style: muted,
+          ),
+        ),
+      );
+    }
+    // Set in a file the daemon says Nushi doesn't change (Codex's profile,
+    // system or managed servers, held): off only there, wherever it is.
+    if (!switchable.contains(server.scope) && server.held.isNotEmpty) {
+      final where = server.source.startsWith('/')
+          ? ': ${tildePath(server.source)}'
+          : '';
+      return tooltip(
+        context,
+        '$title turns this off only where it’s set$where.',
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Text(
+            label ? 'Off only where it’s set' : 'Set elsewhere',
             style: muted,
           ),
         ),
