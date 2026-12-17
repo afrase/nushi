@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"slices"
 	"testing"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -147,6 +148,44 @@ func TestQuietTurns(t *testing.T) {
 			if it.Quiet != tc.quiet[i] {
 				t.Errorf("%s: item %d quiet %v", tc.name, i, it.Quiet)
 			}
+		}
+	}
+}
+
+// quietRunWithOffer runs the Inbox check quietly with Morning prep
+// already offered, and has the scheduler offer Morning prep again while
+// the run's turn is going: the new offer replaces the old one, which came
+// before the turn. It returns the run's outcome.
+func quietRunWithOffer(t *testing.T) (*chat, model.ScheduledEnd) {
+	t.Helper()
+	svc, agent, c := newAssistant(t, Options{})
+	testcheck.NoErr(t, svc.AddRunOffer(c.id, "morning-prep.md", "Morning prep", "Morning prep did not run at 08:00. Run it now?"))
+	agent.updates = []acp.SessionUpdate{chunk("a1", "<nushi-quiet/>")}
+	agent.gate = make(chan struct{})
+	end, err := svc.PromptScheduled(t.Context(), c.id, "Inbox check", "Anything new in the inbox?", due)
+	testcheck.NoErr(t, err)
+	eventually(t, c, func() bool {
+		return slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.AgentMessage })
+	})
+	testcheck.NoErr(t, svc.AddRunOffer(c.id, "morning-prep.md", "Morning prep", "Morning prep did not run at 09:00. Run it now?"))
+	agent.release()
+	e := scheduledEnd(t, end)
+	idle(t, c)
+	return c, e
+}
+
+// An offer replaced while a quiet run goes leaves the run quiet: the
+// old offer's going doesn't move where the run's turn starts.
+func TestAQuietRunStaysQuietWhenAnOfferIsReplaced(t *testing.T) {
+	c, e := quietRunWithOffer(t)
+	if !e.Quiet {
+		t.Errorf("outcome %+v", e)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, it := range c.items {
+		if it.Kind != model.Notice && !it.Quiet {
+			t.Errorf("the run's %v %q shows", it.Kind, it.Text)
 		}
 	}
 }

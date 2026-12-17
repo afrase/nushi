@@ -129,11 +129,15 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 }
 
 // unsendLocked takes a message the agent never got out of the transcript,
-// wherever it is: what came after it stays.
+// wherever it is: what came after it stays, and the running turn's first
+// item (turnFrom) stays its first, an item gone before it counted.
 func (c *chat) unsendLocked(id string) {
 	if i := c.indexLocked(id); i >= 0 {
 		c.dropCopyLocked(c.items[i])
 		c.items = slices.Delete(c.items, i, i+1)
+		if i < c.turnFrom {
+			c.turnFrom--
+		}
 		c.emitLocked(model.Event{ChatID: c.id, Dropped: id})
 		c.unpinGoneLocked()
 	}
