@@ -165,14 +165,7 @@ func (s *Service) takeUp(chat string) {
 	if err != nil {
 		slog.Warn("the taken-up home's day files weren't read", "err", err)
 	}
-	if err := s.update(func(st *state) {
-		for _, d := range days {
-			if st.Dreamed == nil {
-				st.Dreamed = map[string]int64{}
-			}
-			st.Dreamed[d.name] = d.to
-		}
-	}); err != nil {
+	if err := s.update(func(st *state) { dreamedAsTheyStand(st, days) }); err != nil {
 		slog.Warn("the taken-up home's day files weren't kept as dreamed", "err", err)
 	}
 	s.say(chat, fmt.Sprintf("The assistant took up the home already at %s: its memory, notes and schedules stay, and the dream starts from what is said from now on.",

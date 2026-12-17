@@ -326,11 +326,22 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 		}
 		agent = st.Agent
 	}
+	// With none kept, the chats may hold one already (takenUp): it is
+	// taken up as a kept one, its home and its day files as they stand.
+	chat, takenUp := st.Chat, false
+	if chat == "" {
+		s.starting.Store(true)
+		defer s.starting.Store(false) // past the state's write below
+		if id, kept, ok := s.chats.AssistantChat(); ok {
+			slog.Info("assistant chat taken up", "chat", id)
+			chat, agent, takenUp = id, kept, true
+		}
+	}
 	if agent == "" {
 		return errors.New("no agent was picked for the assistant")
 	}
 	takeUp := st.Chat == "" && s.takingUp()
-	if err := s.makeHome(ctx, about, st.Chat == ""); err != nil {
+	if err := s.makeHome(ctx, about, chat == ""); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -343,25 +354,28 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 		}
 		agent = switchTo
 	}
-	chat, fresh := st.Chat, false
-	if chat == "" {
-		s.starting.Store(true)
-		defer s.starting.Store(false) // past the state's write below
-		var err error
-		if chat, agent, err = s.newChat(ctx, agent); err != nil {
-			return err
-		}
-		fresh = true
-	}
-	soul := ""
+	fresh := chat == ""
 	if fresh {
-		soul = s.soulHash()
+		id, err := s.chats.Start(ctx, agent, s.homePath())
+		if err != nil {
+			return fmt.Errorf("starting the assistant's chat: %w", err)
+		}
+		chat = id
+	}
+	soul, written := "", ""
+	var days []dreamDay
+	if fresh || takenUp {
+		soul, written = s.soulHash(), fromStart
+	}
+	if takenUp {
+		written, days = s.takenUpMarks(chat)
 	}
 	if err := s.update(func(st *state) {
 		st.On, st.Chat, st.Agent, st.DataPath = true, chat, agent, s.dataPath
-		if fresh {
-			st.SoulHash, st.Written = soul, fromStart
+		if fresh || takenUp {
+			st.SoulHash, st.Written = soul, written
 		}
+		dreamedAsTheyStand(st, days)
 	}); err != nil {
 		return err
 	}
@@ -379,21 +393,40 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	return nil
 }
 
-// newChat is the assistant's chat for a Turn on with none kept, and its
-// agent: a chat the last Turn on made before it could keep its id (a
-// crash, a failed write) is taken up, as one left would be listed for
-// good and refuse Delete as the assistant's; else a new one on agent in
-// the home.
-func (s *Service) newChat(ctx context.Context, agent string) (chat, on string, err error) {
-	if id, kept, ok := s.chats.AssistantChat(); ok {
-		slog.Info("assistant chat taken up", "chat", id)
-		return id, kept, nil
-	}
-	id, err := s.chats.Start(ctx, agent, s.homePath())
+// takenUpMarks are where chat/ stands for a chat the chats held already
+// (turnOn's takenUp): a chat the last Turn on made before it could keep
+// its id (a crash, a failed write), or one whose assistant.json was lost
+// since. Written is its newest kept item (lastKept), so the next turn's
+// end doesn't write the whole chat to the day files again, and fromStart
+// when it has none; "" when the chat can't be read, so only each turn is
+// written as it ends. days are the day files as they stand, counted as
+// dreamed, so the next dream doesn't take in again what an earlier one
+// did.
+func (s *Service) takenUpMarks(chat string) (written string, days []dreamDay) {
+	written = fromStart
+	_, err := s.chats.Transcript(chat, "", func(it model.Item) bool { return it.Kind != model.Notice }, func(it model.Item) bool {
+		written = it.ID
+		return false
+	})
 	if err != nil {
-		return "", "", fmt.Errorf("starting the assistant's chat: %w", err)
+		slog.Warn("the taken-up chat wasn't read", "chat", chat, "err", err)
+		written = ""
 	}
-	return id, agent, nil
+	days, err = s.dreamDays(true)
+	if err != nil {
+		slog.Warn("the taken-up chat's day files weren't read", "err", err)
+	}
+	return written, days
+}
+
+// dreamedAsTheyStand counts days as dreamed up to their size now.
+func dreamedAsTheyStand(st *state, days []dreamDay) {
+	for _, d := range days {
+		if st.Dreamed == nil {
+			st.Dreamed = map[string]int64{}
+		}
+		st.Dreamed[d.name] = d.to
+	}
 }
 
 // makeHome puts back a kept chat's home deleted while off, writes the

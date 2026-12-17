@@ -293,3 +293,38 @@ func TestActivityOnWhileTheChatStarts(t *testing.T) {
 		t.Error("offered after a failed Turn on")
 	}
 }
+
+// A chat whose assistant.json was lost while Nushi was down is taken up
+// as it stands: the next turn's end writes only what is new to chat/,
+// its day files count as dreamed, and its session keeps its AGENTS.md.
+func TestTurnOnAfterALostStateWritesNothingTwice(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(model.Item{ID: "u1", Kind: model.UserMessage, Text: "Order more rye flour.", Sent: at(0, 9, 14)},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "Noted.", Sent: at(0, 9, 15)})
+	r.ended("u1", "a1", false)
+	agents, err := os.ReadFile(filepath.Join(r.dir, homeDir, agentsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.s.Close()
+	if err := os.Remove(filepath.Join(r.dir, stateFile)); err != nil {
+		t.Fatal(err)
+	}
+	r.chats.kept, r.chats.keptAgent = "chat-a1", "claude" // its record is still marked
+	r.open(t)
+	r.on(t, "")
+	r.say(model.Item{ID: "u2", Kind: model.UserMessage, Text: "And the seed potatoes?", Sent: at(0, 10, 2)})
+	r.ended("u2", "u2", false)
+	want := "## 09:14 User\nOrder more rye flour.\n\n## 09:15 Assistant\nNoted.\n\n## 10:02 User\nAnd the seed potatoes?\n\n"
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("chat/ after the take-up\n%s\nwant\n%s", got, want)
+	}
+	day := filepath.ToSlash(filepath.Join(chatDir, "2026-12-14.md"))
+	if got := r.s.current().Dreamed[day]; got != int64(len("## 09:14 User\nOrder more rye flour.\n\n## 09:15 Assistant\nNoted.\n\n")) {
+		t.Errorf("dreamed %d bytes of the day taken up", got)
+	}
+	if now, err := os.ReadFile(filepath.Join(r.dir, homeDir, agentsFile)); err != nil || string(now) != string(agents) {
+		t.Errorf("AGENTS.md was written again (%v)", err)
+	}
+}
