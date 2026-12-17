@@ -213,7 +213,8 @@ class AutoCompactRow extends StatelessWidget {
     }
     final label = autoCompactLabel(a);
     if (picking) {
-      // Its spinner's room comes out of the button's ends, not its width.
+      // Its spinner's room is kept at rest too ([_sized]), never taken
+      // from its ends.
       return _sized(
         Button(
           label: label,
@@ -245,6 +246,10 @@ class AutoCompactRow extends StatelessWidget {
         ],
         builder: (context, open) => Button(
           label: label,
+          // The spinner's room a pick will show, kept unseen (no width
+          // change as a pick starts).
+          runningLabel: label,
+          running: false,
           menu: true,
           roomFor: _room,
           tooltip: gate ?? autoCompactTip,
@@ -265,6 +270,8 @@ class AutoCompactRow extends StatelessWidget {
             opacity: 0,
             child: Button(
               label: '',
+              runningLabel: '',
+              running: false,
               menu: true,
               roomFor: _room,
               onPressed: null,

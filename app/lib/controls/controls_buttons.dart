@@ -131,8 +131,10 @@ class Button extends StatelessWidget {
   /// and ends (docs/design.md's Button). When it is [label] itself (a
   /// card's answer, whose words are the choice), the label stays and the
   /// spinner joins it once the call runs past [Waits.loading], as the busy
-  /// look would; its room comes out of the button's ends, so it keeps its
-  /// width at rest.
+  /// look would. Either way the spinner's room is kept at rest, unseen
+  /// (with its own label, half at each end of the label with its [hint]
+  /// or ▾), never taken from the button's padding: a spinner always has
+  /// the button's whole padding to its left.
   final String? runningLabel;
 
   /// Whether the call [runningLabel] names runs, when the caller says so
@@ -186,13 +188,10 @@ class Button extends StatelessWidget {
     final lines = wrap && touch ? 3 : 1;
     final corners = BorderRadius.circular(size.radius);
     final bare = label.isEmpty && icon != null;
-    // Its label kept as its running words: the spinner's room is lent by
-    // its ends rather than kept at rest (no icon to take the spinner), so
-    // the spinner is a little smaller and closer, the ends not too thin.
+    // Its label kept as its running words (no icon to take the spinner).
     final ownWords = runningLabel == label && icon == null;
-    final mark = ownWords ? size.text - 3 : size.text - 1;
-    final gap = ownWords ? 4.0 : 6.0;
-    final lent = ownWords ? (mark + gap) / 2 : 0.0;
+    final mark = size.text - 1;
+    const gap = 6.0;
     Widget words(String l) => Text(
       l,
       style: style,
@@ -208,7 +207,7 @@ class Button extends StatelessWidget {
           dimension: mark,
           child: seen ? Spinner(color: fg) : null,
         ),
-        SizedBox(width: gap),
+        const SizedBox(width: gap),
         Flexible(child: words(l)),
       ],
     );
@@ -225,9 +224,14 @@ class Button extends StatelessWidget {
       // pointer's and the focus's reach, and off stage to a test's finders
       // (a test that looks for "Copied" finds it only once it's shown).
       // The label it shows needs no copy (its running words, as it runs).
+      // Its own label as its running words, any of them may spin: as it
+      // spins each keeps the spinner's room, which at rest is kept at the
+      // button's ends instead (`spare`, below).
+      Widget kept(String l) =>
+          ownWords && spinning ? spun(l, seen: false) : words(l);
       final room = [
         for (final l in {...roomFor, if (spinning) label})
-          if (l != shownWords && l != runningLabel) words(l),
+          if (l != shownWords && l != runningLabel) kept(l),
         if (runningLabel case final r? when !spinning && !ownWords)
           if (icon == null) spun(r, seen: false) else words(r),
       ];
@@ -253,6 +257,10 @@ class Button extends StatelessWidget {
         final own = ownWords ? look.busy : look.running;
         final spinning = (running ?? own) && runningLabel != null;
         final shown = text(spinning: spinning);
+        // Its own label as its running words, at rest: the spinner's room
+        // added to both ends, around the whole content (label, key and ▾),
+        // so they sit together, centred, and the width holds as it spins.
+        final spare = ownWords && !spinning ? (mark + gap) / 2 : 0.0;
         final drawn = held && (running ?? false) && !look.enabled
             ? _held
             : look;
@@ -266,7 +274,7 @@ class Button extends StatelessWidget {
               minWidth: bare ? 0 : size.minWidth,
             ),
             padding: EdgeInsets.symmetric(
-              horizontal: bare ? 0 : size.pad - (spinning ? lent : 0),
+              horizontal: bare ? 0 : size.pad + spare,
               vertical: lines > 1 ? 5 : 0,
             ),
             decoration: _buttonBox(t, kind, drawn, corners),

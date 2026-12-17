@@ -5,6 +5,7 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
+import 'package:nushi/theme/theme.dart';
 
 import 'harness.dart';
 
@@ -56,6 +57,137 @@ void main() {
       await tester.pumpWidget(_foot(save(running: false)));
       expect(find.byType(Spinner), findsNothing);
       expect(tester.getRect(find.byKey(const ValueKey('save'))), rest);
+    });
+  }
+
+  for (final size in ControlSize.values.where((s) => s.minWidth.isFinite)) {
+    testWidgets('its own label as its running words, ${size.name}: one '
+        'width at rest, running and after, and the spinner past the wait '
+        "with the button's whole padding to its left", (tester) async {
+      final held = Completer<void>();
+      const bake = ValueKey('bake');
+      await tester.pumpWidget(
+        _foot(
+          ControlScale(
+            size: size,
+            child: Button(
+              key: bake,
+              label: 'Bake now',
+              runningLabel: 'Bake now',
+              onPressed: () => held.future,
+            ),
+          ),
+        ),
+      );
+      final rest = tester.getRect(find.byKey(bake));
+      // The label centred in the spinner's room kept at rest.
+      final words = tester.getRect(find.text('Bake now'));
+      expect(words.left - rest.left, closeTo(rest.right - words.right, 0.5));
+      expect(words.left - rest.left, greaterThan(size.pad));
+
+      await tester.tap(find.text('Bake now'));
+      await tester.pump();
+      expect(find.byType(Spinner), findsNothing, reason: 'not before the wait');
+      expect(tester.getRect(find.byKey(bake)), rest);
+
+      await tester.pump(Waits.loading);
+      expect(find.byType(Spinner), findsOne);
+      expect(tester.getRect(find.byKey(bake)), rest);
+      final spinner = tester.getRect(find.byType(Spinner));
+      final running = tester.getRect(find.text('Bake now'));
+      expect(spinner.left - rest.left, greaterThanOrEqualTo(size.pad));
+      // Balanced: as much room before the spinner as after the words.
+      expect(spinner.left - rest.left, closeTo(rest.right - running.right, 1));
+
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(Spinner), findsNothing);
+      expect(tester.getRect(find.byKey(bake)), rest);
+    });
+  }
+
+  for (final (name, hint, menu) in [
+    ('a key', '⏎', false),
+    ('a menu arrow', null, true),
+  ]) {
+    testWidgets('its own label as its running words, with $name: label and '
+        '$name sit as close as without running words, the spinner room at '
+        'both ends of them, and the width holds as it spins', (tester) async {
+      final held = Completer<void>();
+      const bake = ValueKey('bake');
+      const plain = ValueKey('plain');
+      const size = ControlSize.regular;
+      Widget button(Key key, {String? running}) => Button(
+        key: key,
+        label: 'Bake now',
+        runningLabel: running,
+        hint: hint,
+        menu: menu,
+        onPressed: () => held.future,
+      );
+      await tester.pumpWidget(
+        themed(
+          Align(
+            alignment: Alignment.topLeft,
+            child: ControlScale(
+              size: size,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  button(bake, running: 'Bake now'),
+                  button(plain),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final spare = (size.text - 1 + 6) / 2;
+      final rest = tester.getRect(find.byKey(bake));
+      final base = tester.getRect(find.byKey(plain));
+      Rect words(Key key) => tester.getRect(
+        find.descendant(of: find.byKey(key), matching: find.text('Bake now')),
+      );
+      // Its key or ▾.
+      Rect tail(Key key) => tester.getRect(
+        find.descendant(
+          of: find.byKey(key),
+          matching: menu
+              ? find.byIcon(Icons.keyboard_arrow_down)
+              : find.text(hint!),
+        ),
+      );
+      final label = words(bake);
+      final bare = words(plain);
+      final between = tail(plain).left - bare.right;
+      expect(rest.width, closeTo(base.width + 2 * spare, 0.01));
+      // Half the room before the label, half after its key or ▾, and the
+      // two as close together as on a button with no running words.
+      expect(
+        label.left - rest.left,
+        closeTo(bare.left - base.left + spare, 0.01),
+      );
+      expect(tail(bake).left - label.right, closeTo(between, 0.01));
+      expect(
+        rest.right - tail(bake).right,
+        closeTo(base.right - tail(plain).right + spare, 0.01),
+      );
+
+      await tester.tap(find.byKey(bake));
+      await tester.pump(Waits.loading);
+      expect(find.byType(Spinner), findsOne);
+      expect(tester.getRect(find.byKey(bake)), rest);
+      final spinner = tester.getRect(find.byType(Spinner));
+      expect(spinner.left - rest.left, closeTo(size.pad, 0.01));
+      // The key or ▾ as close to the label, the padding past it.
+      expect(tail(bake).left - words(bake).right, closeTo(between, 0.01));
+      expect(rest.right - tail(bake).right, closeTo(size.pad, 0.01));
+
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(Spinner), findsNothing);
+      expect(tester.getRect(find.byKey(bake)), rest);
     });
   }
 

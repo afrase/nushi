@@ -24,14 +24,16 @@ void openScheduleFile(Daemon daemon, ScheduleRow row) {
 }
 
 /// The table's columns: the share of the room each text column takes,
-/// and the fixed widths of the switch's and the button's.
+/// and the fixed widths of the switch's and the button's: [run] holds a
+/// compact Dream now whole with its spinner's room (`Button`'s own
+/// words), in a narrow page's row too (12 less).
 abstract final class ScheduleCols {
   static const name = 3;
   static const when = 5;
   static const last = 5;
   static const next = 4;
   static const on = 56.0;
-  static const run = 104.0;
+  static const run = 124.0;
 }
 
 /// A table row's cells in their columns, each [height] high at least.

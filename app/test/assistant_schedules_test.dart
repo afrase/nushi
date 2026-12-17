@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant_schedules.dart';
 import 'package:nushi/controls/controls.dart';
@@ -100,16 +101,27 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Dream now: Dreaming in its Last run', (tester) async {
-    final fake = _fake();
-    final d = await _open(tester, fake: fake);
-    await tester.tap(_button('Dream'));
-    await tester.pumpAndSettle();
-    expect(fake.runsNow.single.file, 'dream.md');
-    expect(_inRow('Dream', 'Dreaming'), findsOne);
-    expect(_inRow('Dream', 'Running'), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
+  for (final width in const [1700.0, 720.0]) {
+    testWidgets('Dream now: Dreaming in its Last run, its words whole '
+        'beside its spinner, ${width.toInt()}', (tester) async {
+      final fake = _fake();
+      final d = await _open(tester, fake: fake, size: Size(width, 900));
+      await tester.tap(_button('Dream'));
+      await tester.pumpAndSettle();
+      expect(fake.runsNow.single.file, 'dream.md');
+      expect(_inRow('Dream', 'Dreaming'), findsOne);
+      expect(_inRow('Dream', 'Running'), findsNothing);
+      expect(
+        find.descendant(of: _button('Dream'), matching: find.byType(Spinner)),
+        findsOne,
+      );
+      final words = tester.renderObject<RenderParagraph>(
+        _inRow('Dream', 'Dream now'),
+      );
+      expect(words.didExceedMaxLines, isFalse, reason: 'not cut');
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 
   testWidgets('Run now: its spinner on itself, Running in Last run, and it '
       'stays where it is', (tester) async {
