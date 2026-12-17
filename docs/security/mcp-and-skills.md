@@ -69,7 +69,9 @@ A change writes an agent's config for a server it runs as you. So only the Mac's
   - Signing in and out are `macOnly` too. They open the Mac's browser.
   - Reason: the phone has no MCP page, and a change writes an agent's config for a server it runs as you.
   - Listing, with its check, stays open to a paired device.
-- **See:** [`internal/api/api.go`](../../internal/api/api.go) (`macOnly`), [`internal/api/mcp.go`](../../internal/api/mcp.go).
+  - A server's name is checked by the daemon, by the agent's own rule, before any agent's command or writer runs (`features/mcp`'s `target`). The app's form refuses only an empty name or one starting with `-`, so a client is never the check.
+  - A scope the daemon lists read-only (Codex's project servers) is refused there too, naming its file; the app's ⋯ only greys it.
+- **See:** [`internal/api/api.go`](../../internal/api/api.go) (`macOnly`), [`internal/api/mcp.go`](../../internal/api/mcp.go), [`internal/features/mcp`](../../internal/features/mcp/).
 
 ### Claude: the health check
 

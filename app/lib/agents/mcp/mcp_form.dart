@@ -14,16 +14,14 @@ import 'package:nushi/theme/theme.dart';
 /// Opens the form that adds a server to [list]'s folder (for its agent),
 /// or edits [server] (its name and scope stay). The scopes offered, and
 /// SSE, are the agent's McpShape's: Ante's are only yours, and only
-/// Claude speaks SSE. In the assistant's home, those it can add in there,
-/// the home's own first and picked (McpHome.addScopes).
+/// Claude speaks SSE (the others' forms say so). In the assistant's home,
+/// those it can add in there, the home's own first and picked
+/// (McpHome.addScopes).
 Future<void> mcpForm(
   BuildContext context,
   McpServers list, {
   McpServer? server,
 }) => showDialog<void>(context: context, builder: (_) => _Form(list, server));
-
-// As the daemon checks a new name, unless the agent has a rule of its own.
-final _name = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_-]*$');
 
 /// The keys the form shows; others are kept as they are.
 const _known = {'type', 'command', 'args', 'env', 'url', 'headers'};
@@ -164,13 +162,14 @@ class _FormState extends State<_Form> {
 
   /// What's wrong with the form, or ''.
   String _check(Map<String, dynamic> c) {
-    // An edit keeps the name the agent took, which may be one the add
-    // form wouldn't (Freehand's "."): the daemon checks it by the agent.
-    if (!_editing && !_name.hasMatch(_nameCtl.text)) {
-      // design: the hyphen named, not a separator
-      return 'A name can only have letters, digits, - and _, and can’t '
-          'start with -.';
-    }
+    // Only what no agent takes: the rest is each agent's own rule, which
+    // the daemon checks and says (Codex's take : @ / ., Freehand's .), as
+    // the app goes by what the daemon says of an agent (ADR 0077). An edit
+    // keeps the name the agent took.
+    final name = _nameCtl.text;
+    if (!_editing && name.trim().isEmpty) return 'A name is needed.';
+    // design: the hyphen named, not a separator
+    if (!_editing && name.startsWith('-')) return 'A name can’t start with -.';
     final url = '${c['url'] ?? ''}';
     if (c['url'] == null && '${c['command'] ?? ''}'.trim().isEmpty) {
       return 'A command is needed.';
@@ -280,6 +279,17 @@ class _FormState extends State<_Form> {
               ],
               onChanged: (v) => setState(() => _transport = v),
             ),
+            // Not offered, said why rather than left out unseen.
+            if (!shape.sse && _transport != 'sse')
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Text(
+                    '$title doesn’t speak SSE, so it isn’t offered.',
+                    style: muted,
+                  ),
+                ),
+              ),
           ],
         ),
         if (stdio) ...[

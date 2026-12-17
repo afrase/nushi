@@ -207,8 +207,8 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('Edit… saves a server whose name Freehand took and the add '
-      'form wouldn’t (a dot in it)', (tester) async {
+  testWidgets('Edit… saves a server whose name Freehand took with a dot in '
+      'it', (tester) async {
     final (fake, d) = await _daemon(tester);
     final answer = fake.answer;
     fake.answer = (input) => input is EditMcpServerRequest

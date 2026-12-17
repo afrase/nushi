@@ -56,6 +56,78 @@ void main() {
     d.dispose();
   });
 
+  // A name's characters are the agent's rule, which the daemon checks and
+  // says; the form refuses only what no agent takes.
+  for (final (typed, local) in [
+    ('', 'A name is needed.'),
+    ('-v', 'A name can’t start with -.'),
+    ('rye.loaf', null),
+  ]) {
+    testWidgets('a name “$typed”: ${local ?? 'the daemon’s words'}', (
+      tester,
+    ) async {
+      viewport(tester, const Size(900, 900));
+      const refused = 'a name can only have letters, digits, - and _';
+      final fake = FakeDaemon([])
+        ..answer = (input) => input is AddMcpServerRequest
+            ? throw ConnectException(Code.invalidArgument, refused)
+            : null;
+      final d = await fake.connect(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: const NushiTheme(Tokens.dark).toThemeData(),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  mcpForm(context, McpServers.of(d, '/x', agent: 'claude')),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(0), typed);
+      await tester.enterText(find.byType(TextField).at(1), 'proof-mcp');
+      await tester.tap(_button('Add'));
+      await tester.pumpAndSettle();
+      expect(find.text(local ?? refused), findsOne);
+      expect(find.byType(Dialog), findsOne);
+      d.dispose();
+    });
+  }
+
+  // An agent without SSE says so beside the transports, rather than
+  // leaving it out unseen; Claude, which has it, offers it.
+  for (final (agent, sse) in [('claude', true), ('pig', false)]) {
+    testWidgets('$agent’s form: SSE ${sse ? 'offered' : 'said why not'}', (
+      tester,
+    ) async {
+      viewport(tester, const Size(900, 900));
+      final d = await FakeDaemon([]).connect(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: const NushiTheme(Tokens.dark).toThemeData(),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  mcpForm(context, McpServers.of(d, '/x', agent: agent)),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('SSE'), sse ? findsOne : findsNothing);
+      expect(
+        find.text('PiG doesn’t speak SSE, so it isn’t offered.'),
+        sse ? findsNothing : findsOne,
+      );
+      d.dispose();
+    });
+  }
+
   // Edit as JSON turns into Edit in the form and back without moving: it
   // keeps its width, and the dialog its height in both views, so it, Cancel
   // and Add keep their whole rects, for each kind of server, added or
