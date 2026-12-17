@@ -44,7 +44,9 @@ An agent with Nushi's tools can send another chat a message, or start a chat, wh
   - A new chat runs in the agent's remembered mode, never one the caller picks.
 - **Not covered:**
   - Freehand and OpenCode call Nushi's tools from code and ask nothing, so their models message chats unasked.
-  - Whether Codex's sandboxed modes ask before these calls isn't yet checked on a real run.
+  - Codex asks you before each call in Read-only and Workspace access. In Auto review, its default mode, Codex's own reviewer model decides instead of you, and in Full access nothing asks (Codex 0.172.0, checked on a fake model on 2026-12-17).
+  - Claude asks you in Manual and Accept edits. In Auto its classifier decides, and in Bypass permissions nothing asks (Claude Code 2.1.347, the same check).
+  - A new chat's remembered mode is the one last picked for that agent in any chat, so a chat a sandboxed chat starts can run in Full access or Bypass permissions.
 - **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md).
 
 ### Claude's task tools

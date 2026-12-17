@@ -30,7 +30,7 @@ A beta, on by default. Every chat that gets Nushi's tools can send a message to 
 - **Not covered:**
   - The gate is the harness's own ask before each call. Both tools carry MCP annotations `destructiveHint` and `openWorldHint`, so a harness that decides by them asks in its asking modes.
   - Bypass permissions, Codex's Full access or "don't ask again" sends unasked.
-  - That Codex in its sandboxed modes asks before these calls is expected, not yet checked on a real run.
+  - Checked on a fake model on 2026-12-17: Codex 0.172.0 asks you in Read-only and Workspace access, leaves it to its reviewer model in Auto review (its default), and asks nothing in Full access; Claude Code 2.1.347 asks you in Manual and Accept edits and leaves it to its classifier in Auto ([running agents](running-agents.md#agents-messaging-other-chats)).
   - Freehand and OpenCode call them from code and never ask ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
   - Text another chat read (a file, a web page) can carry instructions that ride a message into a third chat. The hop limit and budget bound how far, not what one message does.
 - **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md), `internal/features/otherchats/send.go`, `newchat.go`, `internal/features/chats/from_chat.go`.
