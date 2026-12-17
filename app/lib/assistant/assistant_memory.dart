@@ -114,8 +114,13 @@ class _AssistantMemoryState extends State<AssistantMemory> {
   }
 
   /// Watches the file the pick shows, as the journal's newest day moves,
-  /// and sees the dream while it shows.
+  /// and sees the dream while it shows. A picked topic gone from
+  /// `memory/` (a dream merged it) gives way to `MEMORY.md`.
   void _sync() {
+    if (_files.topicPaths case final topics?
+        when _picked.startsWith('memory/') && !topics.contains(_picked)) {
+      _picked = memoryFile;
+    }
     final dream = _picked == lastDreamRow;
     if (!dream) {
       _seen?.dispose();

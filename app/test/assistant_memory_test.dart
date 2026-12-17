@@ -241,6 +241,50 @@ void main() {
   });
 
   group('the list decides the right side', () {
+    testWidgets('a picked topic gone from memory/ gives way to MEMORY.md', (
+      tester,
+    ) async {
+      final fake = _fake();
+      final was = fake.streams;
+      final topics = StreamController<WatchChatFolderResponse>();
+      addTearDown(topics.close);
+      FolderListing listing(List<String> names) => FolderListing(
+        path: 'memory',
+        entries: [for (final n in names) FolderEntry(name: n, kind: 'file')],
+      );
+      topics.add(
+        WatchChatFolderResponse(
+          folders: [
+            listing(['atlas.md', 'people.md']),
+          ],
+        ),
+      );
+      fake.streams = (i) => i is WatchChatFolderRequest && i.path == 'memory'
+          ? topics.stream
+          : was?.call(i);
+      final d = await _open(tester, fake: fake);
+      await tester.tap(find.text('memory/people.md'));
+      await tester.pumpAndSettle();
+      expect(_picked(tester, 'memory/people.md'), isTrue);
+      // A dream merged it into atlas.md.
+      fake.files.remove('memory/people.md');
+      topics.add(
+        WatchChatFolderResponse(
+          folders: [
+            listing(['atlas.md']),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('memory/people.md'), findsNothing);
+      expect(_picked(tester, 'MEMORY.md'), isTrue);
+      expect(
+        tester.widget<MemoryFileView>(find.byType(MemoryFileView)).path,
+        'MEMORY.md',
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
     testWidgets('it opens on MEMORY.md, the dream only in the list', (
       tester,
     ) async {
