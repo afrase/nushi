@@ -20,7 +20,7 @@ typedef TurnRetry = ({String label, SendPromptRequest request});
 /// archived and no rewind is on its way; and for Try again, unless the
 /// message can go again: not a subagent's task stopped (it has nothing to
 /// send), nor a message for a subagent whose tool call a replay no longer
-/// tells.
+/// tells, nor another chat's message (ADR 0170).
 TurnRetry? failedTurnRetry(ChatState chat, Item notice) {
   final items = chat.items;
   if (notice.status != 'turn_failed' ||
@@ -39,6 +39,8 @@ TurnRetry? failedTurnRetry(ChatState chat, Item notice) {
       .where((it) => it.kind == ItemKind.ITEM_KIND_USER_MESSAGE)
       .firstOrNull;
   if (message == null ||
+      // Another chat's (ADR 0170): sent again it would go as the user's.
+      message.hasFromChat() ||
       message.toSubagentStop ||
       message.toSubagentName.isNotEmpty && message.toSubagent.isEmpty ||
       message.text.isEmpty && message.images.isEmpty) {

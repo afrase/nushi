@@ -422,6 +422,14 @@ void main() {
             parent: it['parent'] as String? ?? '',
             steered: it['steered'] as bool? ?? false,
             scheduled: it['scheduled'] as String? ?? '',
+            fromChat: switch (it['from_chat']) {
+              final String title => FromChat(
+                id: 'a',
+                title: title,
+                ended: it['ended'] as String? ?? '',
+              ),
+              _ => null,
+            },
           ),
         );
       }

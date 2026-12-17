@@ -104,16 +104,18 @@ SplitReply splitOffers(String text, {bool live = false}) {
 /// them. A subagent's messages are no reply, and a quiet run's, drawn as
 /// nothing, are none either: a reply it follows keeps its offers. A
 /// message that leaves the chat unsent (its send failed, taken back from
-/// the queue or on Stop) gives them back.
+/// the queue or on Stop) gives them back. A message from another chat
+/// (ADR 0170) isn't the user's answer: in the chat or queued, it leaves
+/// them, until the assistant's reply to it takes their place.
 bool offersShown(ChatState chat, Item reply) {
   final out = chat.outbox;
   if (out.sending.any((s) => !out.unsent.contains(s.id)) ||
-      chat.queue.isNotEmpty) {
+      chat.queue.any((m) => !m.hasFromChat())) {
     return false;
   }
   for (final it in chat.items.reversed) {
     if (it.id == out.answered) return false;
-    if (it.parent.isNotEmpty || it.quiet) continue;
+    if (it.parent.isNotEmpty || it.quiet || it.hasFromChat()) continue;
     if (it.kind == ItemKind.ITEM_KIND_USER_MESSAGE) return false;
     if (it.kind == ItemKind.ITEM_KIND_AGENT_MESSAGE) return it.id == reply.id;
   }

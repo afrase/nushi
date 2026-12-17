@@ -8,9 +8,14 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// Whether the chat can be rewound to just before [item], a user message,
-/// as the daemon says.
+/// as the daemon says; never one another chat's agent sent (ADR 0170),
+/// which isn't the user's to edit.
 bool canRewindTo(ChatState chat, Item item) =>
-    chat.canRewind && !chat.busy && !chat.archived && item.rewindable;
+    chat.canRewind &&
+    !chat.busy &&
+    !chat.archived &&
+    item.rewindable &&
+    !item.hasFromChat();
 
 /// The longest the composer stays locked: past the minute the daemon gives
 /// a rewind. A Stop that takes a message back has no limit of its own (an
@@ -40,7 +45,7 @@ Future<void> whileRewinding(
 /// its own turn aren't an answer: a background one goes on working past the
 /// turn that started it. After a steered message they are the running
 /// turn's work, as its own steps are. A schedule's message is never taken
-/// back: it isn't the user's to edit.
+/// back: it isn't the user's to edit, nor is another chat's (ADR 0170).
 /// Both sides' tests read internal/features/chats/testdata/unanswered.json.
 bool unanswered(ChatState chat) {
   final items = chat.items;
@@ -48,7 +53,9 @@ bool unanswered(ChatState chat) {
   while (i >= 0 && items[i].kind != ItemKind.ITEM_KIND_USER_MESSAGE) {
     i--;
   }
-  if (i < 0 || items[i].scheduled.isNotEmpty) return false;
+  if (i < 0 || items[i].scheduled.isNotEmpty || items[i].hasFromChat()) {
+    return false;
+  }
   final steered = items[i].steered;
   return !items
       .skip(i + 1)

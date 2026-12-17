@@ -68,8 +68,9 @@ class Outbox {
   }
 
   /// The chat's [items] show a message after [answered]'s item, the user's
-  /// (this app's echo or another device's), not a schedule's: the mark
-  /// goes, the items say it from here. The chat tells its listeners.
+  /// (this app's echo or another device's), not a schedule's nor another
+  /// chat's (ADR 0170): the mark goes, the items say it from here. The
+  /// chat tells its listeners.
   void shownAfter(List<Item> items) {
     final at = _answered;
     if (at == null) return;
@@ -81,7 +82,8 @@ class Outbox {
               (it) =>
                   it.kind == ItemKind.ITEM_KIND_USER_MESSAGE &&
                   it.parent.isEmpty &&
-                  it.scheduled.isEmpty,
+                  it.scheduled.isEmpty &&
+                  !it.hasFromChat(),
             )) {
       return;
     }
@@ -155,9 +157,12 @@ class Outbox {
   }
 
   /// [echo], a user message the daemon shows, takes the place of the
-  /// message on its way with its text, if there is one.
+  /// message on its way with its text, if there is one; another chat's
+  /// (ADR 0170) is no echo of this app's.
   void adopt(Item echo) {
-    if (echo.kind != ItemKind.ITEM_KIND_USER_MESSAGE) return;
+    if (echo.kind != ItemKind.ITEM_KIND_USER_MESSAGE || echo.hasFromChat()) {
+      return;
+    }
     for (final i in echo.images.where(isImageRef)) {
       images?.shown(i.sha256); // kept as any other now
       if (_hashing > 0) _echoed.add(i.sha256);

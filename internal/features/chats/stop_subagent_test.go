@@ -200,6 +200,8 @@ func TestLastUnanswered(t *testing.T) {
 			Name  string
 			Items []struct {
 				Kind, Parent, Scheduled string
+				FromChat                string `json:"from_chat"`
+				Ended                   string
 				Steered                 bool
 			}
 			Unanswered bool
@@ -217,7 +219,11 @@ func TestLastUnanswered(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s: no kind %q", tc.Name, it.Kind)
 			}
-			items = append(items, model.Item{Kind: k, Parent: it.Parent, Steered: it.Steered, Scheduled: it.Scheduled})
+			item := model.Item{Kind: k, Parent: it.Parent, Steered: it.Steered, Scheduled: it.Scheduled}
+			if it.FromChat != "" {
+				item.FromChat = &model.FromChat{ID: "a", Title: it.FromChat, Ended: it.Ended}
+			}
+			items = append(items, item)
 		}
 		got := lastUnanswered(items)
 		if (got >= 0) != tc.Unanswered || got >= 0 && items[got].Kind != model.UserMessage {

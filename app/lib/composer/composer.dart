@@ -292,11 +292,13 @@ class _ComposerState extends State<Composer> {
   }
 
   /// Up in an empty box: your last message back in it, with its files and
-  /// the saved uploads. A long last turn can start above a long chat's
-  /// recent part: the pages back to its message first (ADR 0026).
+  /// the saved uploads, not another chat's (ADR 0170). A long last turn
+  /// can start above a long chat's recent part: the pages back to its
+  /// message first (ADR 0026).
   Future<void> _recall() async {
     final chat = widget.chat;
-    bool mine(Item it) => it.kind == ItemKind.ITEM_KIND_USER_MESSAGE;
+    bool mine(Item it) =>
+        it.kind == ItemKind.ITEM_KIND_USER_MESSAGE && !it.hasFromChat();
     if (!chat.items.any(mine) && chat.older > 0) {
       await widget.daemon.loadOlder(chat, until: mine);
       if (!mounted || _text.text.isNotEmpty) return; // typed meanwhile
