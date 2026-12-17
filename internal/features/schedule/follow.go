@@ -22,7 +22,9 @@ func (s *Service) Follow(e model.Event) {
 	changed, ended := false, false
 	var runs []*run
 	s.mu.Lock()
-	if it := e.Item; it != nil && it.Scheduled != "" && !e.Append {
+	// Only the user message a schedule sent starts its run: a missed-run
+	// notice carries the schedule's name too.
+	if it := e.Item; it != nil && it.Kind == model.UserMessage && it.Scheduled != "" && !e.Append {
 		if r := s.queuedLocked(it.Scheduled); r != nil {
 			r.rec.Started, changed = now, true
 		}

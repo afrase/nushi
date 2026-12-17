@@ -231,6 +231,23 @@ func TestAnotherChatsEventsAreNotFollowed(t *testing.T) {
 	}
 }
 
+// A missed-run notice of the same schedule, which carries its name too,
+// doesn't start a run still queued behind the user's turn.
+func TestAMissedRunNoticeDoesNotStartAQueuedRun(t *testing.T) {
+	r := morning(t)
+	r.until(at(9, 0))
+	r.s.Follow(model.Event{ChatID: "c_test", Item: &model.Item{
+		ID: "n1", Kind: model.Notice, Status: model.NoticeMissedRun, Scheduled: "Morning prep",
+	}})
+	if got := r.runs()[0].Started; !got.IsZero() {
+		t.Fatalf("started = %v from a missed-run notice", got)
+	}
+	r.started(0)
+	if got := r.runs()[0].Started; got.IsZero() {
+		t.Fatal("the run's own message didn't start it")
+	}
+}
+
 // A clock set back after a slot fired never fires that slot again: the
 // clamp lets a far-ahead handled time go, not a slot already dealt with.
 func TestAClockSetBackDoesNotFireASlotAgain(t *testing.T) {
