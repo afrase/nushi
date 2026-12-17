@@ -219,8 +219,10 @@ func (f *File) heardEdited(was, now map[string]json.RawMessage) {
 }
 
 // halfwayRule is what a read does with a halfway text: one newly broken,
-// or with no value at all after values, as an editor writing the file in
-// place (empty first, then the text) leaves it for a moment. Made known,
+// with no value at all after values, as an editor writing the file in
+// place (empty first, then the text) leaves it for a moment, or newly
+// missing after values, as one saving by a rename (the file moved aside,
+// then the new one written) leaves it. Made known,
 // it would drop every value in force, and turn each service the file
 // owns off, then on again at the save's text.
 type halfwayRule int
@@ -257,7 +259,7 @@ func (f *File) lookLocked(rule halfwayRule) {
 		}
 		return
 	}
-	halfway := text.Broken && !was.Text.Broken || text.empty() && len(was.Values) > 0
+	halfway := text.halfwayAfter(was)
 	switch {
 	case halfway && rule == skipHalfway:
 		return
@@ -305,6 +307,16 @@ func (f *File) lookLocked(rule halfwayRule) {
 	if !text.Broken {
 		f.heardEdited(was.Values, now.Values)
 	}
+}
+
+// halfwayAfter says t, read after was, may be a save caught halfway
+// (halfwayRule): newly broken, or with no value at all, there or not,
+// after values.
+func (t Text) halfwayAfter(was State) bool {
+	if t.Broken {
+		return !was.Text.Broken
+	}
+	return len(was.Values) > 0 && (t.empty() || t.Missing && !was.Text.Missing)
 }
 
 // empty says the file is there and reads with no value at all: empty,

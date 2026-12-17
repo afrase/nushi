@@ -429,6 +429,35 @@ func TestAnEmptiedFileWaitsALook(t *testing.T) {
 	}
 }
 
+// A file gone for a moment in a save by a rename (an editor moving it
+// aside, then writing the new one) isn't read as every setting reset: a
+// missing file after one with values waits for the next look. A file
+// deleted for good applies then.
+func TestAFileGoneInARenameWaitsALook(t *testing.T) {
+	path, old := userFile(t), newOld()
+	text := "{\n  \"logs.debugLines\": true,\n  \"chats.sleepAfterMinutes\": 90\n}\n"
+	testcheck.Write(t, path, text)
+	f := Open(path, old)
+	changes := 0
+	f.OnChange(func(_, _ map[string]json.RawMessage) { changes++ })
+	testcheck.NoErr(t, os.Rename(path, path+"~"))
+	f.Look()
+	if !f.DebugLog() || f.SleepAfter() != 90*time.Minute || changes != 0 || old.SleepAfter() != 90*time.Minute {
+		t.Errorf("caught halfway: debug %v, sleep %v, %d changes, old sleep %v", f.DebugLog(), f.SleepAfter(), changes, old.SleepAfter())
+	}
+	testcheck.Write(t, path, text)
+	f.Look()
+	if st, _ := f.State(); !f.DebugLog() || changes != 0 || st.Text.Missing {
+		t.Errorf("saved: debug %v, %d changes, %+v", f.DebugLog(), changes, st.Text)
+	}
+	testcheck.NoErr(t, os.Remove(path))
+	f.Look()
+	f.Look()
+	if f.DebugLog() || f.SleepAfter() != 30*time.Minute || changes != 1 {
+		t.Errorf("deleted: debug %v, sleep %v, %d changes", f.DebugLog(), f.SleepAfter(), changes)
+	}
+}
+
 // A look at a file whose text hasn't changed doesn't parse it again: a
 // large file costs a read and a sum each second, not a parse.
 func TestALookAtAnUnchangedFileDoesntParse(t *testing.T) {
