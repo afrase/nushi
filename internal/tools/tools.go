@@ -26,6 +26,15 @@ type Grant struct {
 	Chat  string           // Nushi's id for the chat
 	Agent string           // the chat's agent, such as "claude"
 	Issue *model.ChatIssue // the Jira issue the chat is on, if it is
+	// Side says the key is a side or focus session's: one of Chat's side
+	// chats, or of the assistant's chat its focus chats, whose calls are
+	// Chat's but which no message from another chat can reach (ADR 0170).
+	Side bool
+	// Hidden says the key is a session of Nushi's own that nobody sees (a
+	// hidden turn, the assistant's dream; a commit message's fork): its
+	// calls are Chat's, but no set gives it a tool that acts beyond the
+	// chat, which nobody would see it call (ADR 0170).
+	Hidden bool
 }
 
 // Tool is a tool as MCP lists it.
@@ -33,6 +42,16 @@ type Tool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	InputSchema json.RawMessage `json:"inputSchema"`
+	Annotations *Annotations    `json:"annotations,omitempty"`
+}
+
+// Annotations are a tool's MCP hints, which a harness may decide its ask
+// by: a tool that changes something beyond the chat (another chat's
+// work) says so, so the harnesses that ask in their asking modes ask
+// before it (ADR 0170). Nushi's other tools carry none (ADR 0068).
+type Annotations struct {
+	DestructiveHint bool `json:"destructiveHint,omitempty"`
+	OpenWorldHint   bool `json:"openWorldHint,omitempty"`
 }
 
 // Schema is a tool's input: an object of props (JSON members, written
@@ -76,12 +95,13 @@ func New(sets ...Set) *Service {
 func (s *Service) Sets() []Set { return slices.Clone(s.sets) }
 
 // Key is the key for a chat's tools: the one it has, or a new one. It
-// lives as long as the daemon runs.
+// lives as long as the daemon runs. A chat's side sessions share one key
+// of their own (Grant.Side), and so do its hidden ones (Grant.Hidden).
 func (s *Service) Key(g Grant) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, have := range s.grants {
-		if have.Chat == g.Chat {
+		if have.Chat == g.Chat && have.Side == g.Side && have.Hidden == g.Hidden {
 			s.grants[k] = g // its issue, kept current
 			return k
 		}

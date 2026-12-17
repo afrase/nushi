@@ -166,7 +166,12 @@ func (c *chat) notOpeningLocked() {
 
 // newSession has agent start a session in folder.
 func (c *chat) newSession(ctx context.Context, agent Agent, folder string) (string, []model.ConfigOption, error) {
-	resp, err := agent.NewSession(ctx, &acp.NewSessionRequest{Cwd: folder, MCPServers: c.mcpServers(), Meta: c.sessionMeta(nil)})
+	return c.newSessionWith(ctx, agent, folder, c.mcpServers())
+}
+
+// newSessionWith is newSession with servers its MCP servers.
+func (c *chat) newSessionWith(ctx context.Context, agent Agent, folder string, servers []acp.MCPServer) (string, []model.ConfigOption, error) {
+	resp, err := agent.NewSession(ctx, &acp.NewSessionRequest{Cwd: folder, MCPServers: servers, Meta: c.sessionMeta(nil)})
 	if err != nil {
 		return "", nil, err
 	}
@@ -178,9 +183,14 @@ func (c *chat) newSession(ctx context.Context, agent Agent, folder string) (stri
 // It goes on when ctx ends (the app went): a fork the agent made would be
 // a copy of the conversation nobody knows of.
 func (c *chat) forkSession(ctx context.Context, agent Agent, sid, folder string, meta Meta) (string, []model.ConfigOption, error) {
+	return c.forkSessionWith(ctx, agent, sid, folder, meta, c.mcpServers())
+}
+
+// forkSessionWith is forkSession with servers the fork's MCP servers.
+func (c *chat) forkSessionWith(ctx context.Context, agent Agent, sid, folder string, meta Meta, servers []acp.MCPServer) (string, []model.ConfigOption, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
-	resp, err := agent.ForkSession(ctx, &acp.ForkSessionRequest{SessionID: acp.SessionID(sid), Cwd: folder, Meta: c.sessionMeta(meta), MCPServers: c.mcpServers()})
+	resp, err := agent.ForkSession(ctx, &acp.ForkSessionRequest{SessionID: acp.SessionID(sid), Cwd: folder, Meta: c.sessionMeta(meta), MCPServers: servers})
 	if err != nil {
 		return "", nil, err
 	}
@@ -204,8 +214,22 @@ func (c *chat) sessionMeta(also Meta) Meta {
 }
 
 // Tools are the MCP servers of Nushi's own tools a chat's sessions get
-// (internal/tools): its id, its agent, its issue.
-type Tools func(chat, agent string, issue *model.ChatIssue) []acp.MCPServer
+// (internal/tools): its id, its agent, its issue, and which of its
+// sessions they are for; a side or a hidden session's key is its own.
+type Tools func(chat, agent string, issue *model.ChatIssue, session Session) []acp.MCPServer
+
+// Session is which of a chat's sessions its tools are for.
+type Session uint8
+
+const (
+	// OwnSession is the chat's own: the one the user sees and writes in.
+	OwnSession Session = iota
+	// SideSession is a side or focus session of the chat's.
+	SideSession
+	// HiddenSession is one of Nushi's own that nobody sees: a hidden turn
+	// (the assistant's dream) or a commit message's fork.
+	HiddenSession
+)
 
 // mcpServers are the MCP servers of Nushi's own tools for the chat, if
 // any; the agent's own come from its config. A harness that doesn't read
@@ -213,11 +237,22 @@ type Tools func(chat, agent string, issue *model.ChatIssue) []acp.MCPServer
 // to say, and a show call nobody knew for one would count in Wrote, and so
 // allow the file it names (ADR 0068). One that calls them from code of
 // its own (MCPInCode) needs none: that call names no file.
-func (c *chat) mcpServers() []acp.MCPServer {
+func (c *chat) mcpServers() []acp.MCPServer { return c.mcpServersFor(OwnSession) }
+
+// sideMCPServers are mcpServers for a side or focus session of the chat:
+// its calls are the chat's, under a key of their own (tools.Grant.Side).
+func (c *chat) sideMCPServers() []acp.MCPServer { return c.mcpServersFor(SideSession) }
+
+// hiddenMCPServers are mcpServers for a session of Nushi's own that
+// nobody sees: its calls are the chat's, under a key of their own
+// (tools.Grant.Hidden) that no tool acting beyond the chat comes with.
+func (c *chat) hiddenMCPServers() []acp.MCPServer { return c.mcpServersFor(HiddenSession) }
+
+func (c *chat) mcpServersFor(session Session) []acp.MCPServer {
 	if c.kind.tools == nil || !c.kind.ClientMCP || c.kind.toolReader == nil && !c.kind.MCPInCode {
 		return nil
 	}
-	return c.kind.tools(c.id, c.kind.Name, c.issue)
+	return c.kind.tools(c.id, c.kind.Name, c.issue, session)
 }
 
 // initialize launches k and initializes the connection, with what its

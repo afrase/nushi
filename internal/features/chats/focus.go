@@ -74,11 +74,11 @@ func (s *Service) SideNow(ctx context.Context, chatID string) (id, todo string, 
 // nobody knows of.
 func (c *chat) sideSession(ctx context.Context, agent Agent, sid, folder string, fresh bool) (string, []model.ConfigOption, error) {
 	if !fresh {
-		return c.forkSession(ctx, agent, sid, folder, nil)
+		return c.forkSessionWith(ctx, agent, sid, folder, nil, c.sideMCPServers())
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
-	return c.newSession(ctx, agent, folder)
+	return c.newSessionWith(ctx, agent, folder, c.sideMCPServers())
 }
 
 // ArchivedFocus is, by item note, the newest archived focus chat of the

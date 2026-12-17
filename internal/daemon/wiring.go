@@ -32,10 +32,12 @@ import (
 
 // MCPTools gives a chat's sessions the MCP server of Nushi's tools for it
 // (ADR 0043), when it has any: exe (nushid) as `tools-mcp`, with the
-// daemon's socket and the chat's key in its environment.
+// daemon's socket and the chat's key in its environment; a side or focus
+// session's key is its own (tools.Grant.Side), and so is a hidden one's
+// (tools.Grant.Hidden).
 func MCPTools(t *tools.Service, exe, socket string) chats.Tools {
-	return func(chat, agent string, issue *model.ChatIssue) []acp.MCPServer {
-		g := tools.Grant{Chat: chat, Agent: agent, Issue: issue}
+	return func(chat, agent string, issue *model.ChatIssue, session chats.Session) []acp.MCPServer {
+		g := tools.Grant{Chat: chat, Agent: agent, Issue: issue, Side: session == chats.SideSession, Hidden: session == chats.HiddenSession}
 		if !t.HasTools(g) {
 			return nil
 		}

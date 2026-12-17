@@ -55,7 +55,7 @@ func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(co
 	}
 	ctx, cancel := context.WithTimeout(ctx, commitWait)
 	defer cancel()
-	fork, config, err := c.forkSession(ctx, agent, sid, folder, nil)
+	fork, config, err := c.forkSessionWith(ctx, agent, sid, folder, nil, c.hiddenMCPServers()) // nobody sees what it calls
 	if err != nil {
 		return "", err
 	}

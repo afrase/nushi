@@ -123,3 +123,44 @@ func TestDecodeTakesKeysAsWritten(t *testing.T) {
 		}
 	}
 }
+
+// A chat's side sessions share a key of their own, which says so, and so
+// do its hidden ones; the chat's own key stays the chat's (ADR 0170).
+func TestSideKeyIsItsOwn(t *testing.T) {
+	s := New(echoSet{})
+	issue := &model.ChatIssue{Key: "BAKE-3"}
+	own := s.Key(Grant{Chat: "c1", Issue: issue})
+	side := s.Key(Grant{Chat: "c1", Issue: issue, Side: true})
+	if own == side {
+		t.Fatal("a side session got the chat's own key")
+	}
+	if again := s.Key(Grant{Chat: "c1", Issue: issue, Side: true}); again != side {
+		t.Error("a second side session got another key")
+	}
+	if g, _ := s.grant(side); !g.Side || g.Chat != "c1" {
+		t.Errorf("the side key grants %+v", g)
+	}
+	if g, _ := s.grant(own); g.Side {
+		t.Errorf("the chat's own key grants %+v", g)
+	}
+	hidden := s.Key(Grant{Chat: "c1", Issue: issue, Hidden: true})
+	if hidden == own || hidden == side {
+		t.Fatal("a hidden session got the chat's own or side key")
+	}
+	if g, _ := s.grant(hidden); !g.Hidden || g.Side || g.Chat != "c1" {
+		t.Errorf("the hidden key grants %+v", g)
+	}
+}
+
+// A tool's hints go to MCP as its annotations, only those set; a tool
+// with none has no annotations key (ADR 0068's tools stay as they were).
+func TestAnnotationsAsMCPHasThem(t *testing.T) {
+	hinted, _ := json.Marshal(Tool{Name: "send", Annotations: &Annotations{DestructiveHint: true, OpenWorldHint: true}})
+	if !strings.Contains(string(hinted), `"annotations":{"destructiveHint":true,"openWorldHint":true}`) {
+		t.Errorf("hinted: %s", hinted)
+	}
+	plain, _ := json.Marshal(Tool{Name: "show"})
+	if strings.Contains(string(plain), "annotations") {
+		t.Errorf("plain: %s", plain)
+	}
+}

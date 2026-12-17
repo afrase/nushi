@@ -311,7 +311,7 @@ func (s *Service) loadSide(p, side *chat, k model.KeptSide, picks map[string]str
 	err := errNoLoad
 	var resp *acp.LoadSessionResponse
 	if canLoad && agent != nil {
-		resp, err = agent.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: acp.SessionID(k.SessionID), Cwd: folder, MCPServers: p.mcpServers(), Meta: p.sessionMeta(nil)})
+		resp, err = agent.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: acp.SessionID(k.SessionID), Cwd: folder, MCPServers: p.sideMCPServers(), Meta: p.sessionMeta(nil)})
 	}
 	side.mu.Lock()
 	replayed, times := side.replay, side.replaySent

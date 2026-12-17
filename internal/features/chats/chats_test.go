@@ -514,7 +514,7 @@ func TestAnEndLineTheCommandPrintedIsntItsEnd(t *testing.T) {
 func TestToolsForAChatOnAnIssue(t *testing.T) {
 	agent := &fakeAgent{}
 	var asked []string
-	tools := func(chat, agent string, issue *model.ChatIssue) []acp.MCPServer {
+	tools := func(chat, agent string, issue *model.ChatIssue, _ Session) []acp.MCPServer {
 		if issue == nil {
 			return nil
 		}
@@ -538,11 +538,74 @@ func TestToolsForAChatOnAnIssue(t *testing.T) {
 	}
 }
 
+// A side chat's session gets the chat's tools under a key of its own
+// (tools.Grant.Side): its calls are the chat's, but it can't ask to be
+// told when another chat's turn ends (ADR 0170).
+func TestSideSessionsAskForASideKey(t *testing.T) {
+	agent := &fakeAgent{}
+	var mu sync.Mutex
+	var asked []string
+	tools := func(chat, _ string, _ *model.ChatIssue, session Session) []acp.MCPServer {
+		mu.Lock()
+		defer mu.Unlock()
+		asked = append(asked, chat+" "+strconv.FormatBool(session == SideSession))
+		return []acp.MCPServer{{Stdio: &acp.MCPServerStdio{Name: "nushi", Command: "/bin/true"}}}
+	}
+	svc := newService(t, []Kind{{Harness: testHarness{Name: "fake", ClientMCP: true}, Launch: agent.launch}}, Options{Tools: tools})
+	id := startChat(t, svc, t.TempDir()).id
+	if _, err := svc.Fork(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []string{id + " false", id + " true"}; !slices.Equal(asked, want) {
+		t.Errorf("asked %q, want %q", asked, want)
+	}
+}
+
+// Nushi's own sessions that nobody sees, a hidden turn's and a commit
+// message's fork, get the chat's tools under a hidden key
+// (tools.Grant.Hidden), which comes with nothing that acts beyond the
+// chat (ADR 0170); the chat's own session keeps its own.
+func TestHiddenSessionsAskForAHiddenKey(t *testing.T) {
+	agent := &fakeAgent{numberSessions: true, deletes: true, updates: []acp.SessionUpdate{chunk("m1", "```\nWater the basil\n```")}}
+	testcheck.NoErr(t, json.Unmarshal([]byte(hiddenSession), &agent.session))
+	var mu sync.Mutex
+	asked := map[string][]Session{}
+	tools := func(chat, _ string, _ *model.ChatIssue, session Session) []acp.MCPServer {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[chat] = append(asked[chat], session)
+		return []acp.MCPServer{{Stdio: &acp.MCPServerStdio{Name: ToolsServer, Command: "/bin/true"}}}
+	}
+	h := readOnlyHarness{testHarness{Name: "fake", ClientMCP: true, once: true}}
+	svc := newService(t, []Kind{{Harness: h, Launch: agent.launch}}, Options{Remembered: &memModes{}, Sessions: &liveSessions{}, Tools: tools})
+	t.Cleanup(svc.Close)
+	assistant, err := svc.StartOn(t.Context(), "", t.TempDir(), StartOptions{Assistant: true})
+	testcheck.NoErr(t, err)
+	_, err = svc.RunHidden(t.Context(), assistant, "Dream.", nil)
+	testcheck.NoErr(t, err)
+	project := startChat(t, svc, t.TempDir())
+	project.mu.Lock()
+	project.record.HasMessages = true
+	project.mu.Unlock()
+	_, err = svc.CommitMessage(t.Context(), project.id, staged)
+	testcheck.NoErr(t, err)
+	mu.Lock()
+	defer mu.Unlock()
+	if got := asked[assistant]; !slices.Equal(got, []Session{OwnSession, HiddenSession}) {
+		t.Errorf("the hidden turn's chat asked %v", got)
+	}
+	if got := asked[project.id]; !slices.Equal(got, []Session{OwnSession, HiddenSession}) {
+		t.Errorf("the commit message's chat asked %v", got)
+	}
+}
+
 // An agent that takes no client MCP servers gets none of Nushi's, whatever
 // the tools would give (ADR 0043).
 func TestNoToolsForAnAgentThatTakesNone(t *testing.T) {
 	agent := &fakeAgent{}
-	tools := func(string, string, *model.ChatIssue) []acp.MCPServer {
+	tools := func(string, string, *model.ChatIssue, Session) []acp.MCPServer {
 		return []acp.MCPServer{{Stdio: &acp.MCPServerStdio{Name: "nushi", Command: "/bin/true"}}}
 	}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "fake"}, Launch: agent.launch}}, Options{Tools: tools})
@@ -557,7 +620,7 @@ func TestNoToolsForAnAgentThatTakesNone(t *testing.T) {
 // for one (ADR 0068).
 func TestNoToolsForAnAgentThatCantReadItsCalls(t *testing.T) {
 	agent := &fakeAgent{}
-	tools := func(string, string, *model.ChatIssue) []acp.MCPServer {
+	tools := func(string, string, *model.ChatIssue, Session) []acp.MCPServer {
 		return []acp.MCPServer{{Stdio: &acp.MCPServerStdio{Name: ToolsServer, Command: "/bin/true"}}}
 	}
 	plain := model.HarnessInfo{Name: "plain", Title: "Plain", ClientMCP: true}
@@ -573,7 +636,7 @@ func TestNoToolsForAnAgentThatCantReadItsCalls(t *testing.T) {
 // no file, so none counts in Wrote (ADR 0068's amendment of 2026-12-08).
 func TestToolsForAnAgentThatCallsThemFromCode(t *testing.T) {
 	agent := &fakeAgent{}
-	tools := func(string, string, *model.ChatIssue) []acp.MCPServer {
+	tools := func(string, string, *model.ChatIssue, Session) []acp.MCPServer {
 		return []acp.MCPServer{{Stdio: &acp.MCPServerStdio{Name: ToolsServer, Command: "/bin/true"}}}
 	}
 	shell := model.HarnessInfo{Name: "shell", Title: "Shell", ClientMCP: true, MCPInCode: true}

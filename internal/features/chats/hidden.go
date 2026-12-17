@@ -29,7 +29,9 @@ import (
 // of each of the session's updates, with no lock held. ctx ends it, the
 // turn cancelled; a turn that ends other than as done is an error. Only
 // the assistant's chat runs one (ErrNotAssistant): a turn in the no-ask
-// mode that nobody sees is the dream's, never a project chat's.
+// mode that nobody sees is the dream's, never a project chat's. Its tools
+// are the chat's hidden session's (HiddenSession): nothing that acts
+// beyond the chat, as nobody sees what it calls.
 func (s *Service) RunHidden(ctx context.Context, chatID, text string, updated func()) (string, error) {
 	if s.resting.Load() {
 		return "", ErrRestarting
@@ -60,7 +62,7 @@ func (s *Service) RunHidden(ctx context.Context, chatID, text string, updated fu
 	// It goes on when ctx ends meanwhile, as a fork does (forkSession): a
 	// session the agent made would be one nobody knows of, never deleted.
 	opening, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-	sid, config, err := c.newSession(opening, agent, folder)
+	sid, config, err := c.newSessionWith(opening, agent, folder, c.hiddenMCPServers())
 	cancel()
 	if err != nil {
 		return "", fmt.Errorf("a hidden session: %w", err)
