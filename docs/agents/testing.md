@@ -67,4 +67,4 @@ They are `internal/testcheck`'s: `NoErr`, `JSON` (a value marshalled, or the tes
 
 ## Live tests
 
-They run only with their variables set: `NUSHI_GITHUB_LIVE` (the throwaway repository `afrase/nushi-gh-test`), `NUSHI_JIRA_TEST_SITE`/`_EMAIL`/`_TOKEN`, `NUSHI_KEYCHAIN_TEST`.
+They run only with their variables set: `NUSHI_GITHUB_LIVE` (the throwaway repository `afrase/nushi-gh-test`), `NUSHI_JIRA_TEST_SITE`/`_EMAIL`/`_TOKEN`, `NUSHI_KEYCHAIN_TEST`, `NUSHI_CODEX_LIVE=1` (`internal/codexmcp`: the `codex` on `PATH` on a throwaway `HOME` and `CODEX_HOME`, sign-in tokens in a file there, never the Keychain; its stdio server is the test binary serving `internal/mcpserver`).

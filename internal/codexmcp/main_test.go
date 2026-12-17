@@ -1,11 +1,14 @@
 package codexmcp
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
 
+	"github.com/afrase/nushi/internal/mcpserver"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -15,6 +18,9 @@ import (
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeCLI) != "" {
 		os.Exit(fakeCodexCLI())
+	}
+	if os.Getenv(fakeMCP) != "" {
+		os.Exit(fakeMCPServer())
 	}
 	testcheck.RunInTempHome(m)
 }
@@ -39,4 +45,27 @@ func fakeCodexCLI() int {
 	}
 	_, _ = fmt.Fprintln(os.Stdout, "Successfully logged in to the MCP server.")
 	return 0
+}
+
+// fakeMCP has the test binary serve MCP on its stdin and stdout instead
+// (fakeMCPServer): the stdio server the live test gives Codex.
+const fakeMCP = "NUSHI_TEST_FAKE_MCP"
+
+// fakeMCPServer serves one tool, "knead", through Nushi's own MCP server
+// code, with no daemon behind it.
+func fakeMCPServer() int {
+	if err := mcpserver.Serve(context.Background(), os.Stdin, os.Stdout, kneadTool{}); err != nil {
+		return 1
+	}
+	return 0
+}
+
+type kneadTool struct{}
+
+func (kneadTool) List(context.Context) (json.RawMessage, string, error) {
+	return json.RawMessage(`[{"name":"knead","description":"Kneads the dough","inputSchema":{"type":"object"}}]`), "", nil
+}
+
+func (kneadTool) Call(context.Context, string, json.RawMessage) (string, bool, error) {
+	return "kneaded", false, nil
 }
