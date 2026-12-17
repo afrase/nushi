@@ -465,7 +465,9 @@ func (s *Service) Follow(e model.Event) {
 	if e.ChatID == "" {
 		return
 	}
-	if e.ChatID != s.current().Chat {
+	// The watch's id, read without a lock or a copy of the state: every
+	// streamed chunk of every chat passes here.
+	if e.ChatID != s.watch.Load().chat {
 		s.followSide(e)
 		s.followFocus(e)
 		return
@@ -479,7 +481,9 @@ func (s *Service) Follow(e model.Event) {
 			if s.AgentNext() != "" {
 				s.poke() // the chat may be free to switch now
 			}
-			st, ended := *e.Status, s.now()
+			// The id, not e, goes to the worker: e kept by a closure
+			// would be moved to the heap at every event.
+			chat, st, ended := e.ChatID, *e.Status, s.now()
 			var failedTwice bool
 			var focusBusy string
 			s.see(func(w *watch) {
@@ -496,7 +500,7 @@ func (s *Service) Follow(e model.Event) {
 				if failedTwice {
 					s.MarkRoll(rollFailed)
 				}
-				s.writeTurn(e.ChatID, st, ended)
+				s.writeTurn(chat, st, ended)
 				s.Check(context.Background()) // the worker's job outlives any caller's context
 			})
 		}

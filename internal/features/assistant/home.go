@@ -328,8 +328,10 @@ func (s *Service) commitLocked(ctx context.Context, msg string) error {
 // Active is the assistant's chat, and whether the assistant is on: not
 // while its home is held, so no schedule runs then.
 func (s *Service) Active() (chatID string, ok bool) {
-	st := s.current()
-	return st.Chat, st.On && !s.held()
+	s.mu.Lock()
+	chatID, on := s.st.Chat, s.st.On // no copy: the scheduler asks at every event
+	s.mu.Unlock()
+	return chatID, on && !s.held()
 }
 
 // Schedules are the files of the home's schedules/ folder by name (only
