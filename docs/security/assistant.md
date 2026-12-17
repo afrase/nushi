@@ -10,7 +10,7 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 
 Nushi keeps the assistant's home in a git store of its own, outside the home, so each change to its memory can be looked at and undone. The store's git runs with none of your git setup, so nothing of yours runs or signs there.
 
-- **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree the home, `~/.nushi/assistant` (`<data>/assistant/home` with `NUSHI_DATA`): `init` when the store opens, which names the work tree in the store's config, then `add --all`, `diff --cached --quiet`, `commit` and `rev-parse` for each commit.
+- **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree the home, `~/.nushi/assistant` (`<data>/assistant/home` with `NUSHI_DATA`): `init` when the store opens, which names the work tree in the store's config, then `add --all`, `diff --cached --quiet`, `commit`, `rev-parse` and `gc --auto` for each commit. The `gc` packs loose objects once there are many (git's `gc.auto`) and runs to its end inside the call, so no git of the store's is left running after it.
 - **Runs:** reads of the store for the assistant's memory pages, Undo, Restore and the missing-home check, with the same settings, in the store's folder so they work while the home is gone: `rev-list` (the last commit and a file's commits), `ls-tree` and `cat-file blob` (a file as it was), `diff --numstat` and `diff -U0` with `--no-ext-diff --no-textconv --no-renames` (what changed between two commits), `grep -I -c` (how many lines the files hold). Revisions come after `--end-of-options` and paths as `:(literal)` pathspecs, so neither is read as an option or a pattern.
 - **Runs:** `merge-file -p` on three versions of one file, written to the call's throwaway home and removed with it.
 - **Runs:** `ls-files` and `ls-files --deleted`, to count the home's tracked files and those gone from it.
@@ -28,6 +28,8 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   commit.gpgsign=false       and commit --no-gpg-sign
   core.fsmonitor=false
   log.showSignature=false
+  maintenance.auto=false     no maintenance detached after a commit
+  gc.autoDetach=false
   GIT_OPTIONAL_LOCKS=0
   GIT_NO_LAZY_FETCH=1
   LC_ALL= LANGUAGE= LC_MESSAGES=C

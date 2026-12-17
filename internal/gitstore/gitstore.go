@@ -163,6 +163,17 @@ func (s *Store) Commit(ctx context.Context, msg string) (hash string, changed bo
 	} else if err != nil {
 		return "", false, err
 	}
+	if changed {
+		// gc --auto packs the loose objects once there are many (gc.auto,
+		// 6700), here and to its end: the maintenance git starts after a
+		// commit runs detached, escapes ctx's kill, outlives the daemon's
+		// close and holds the store's maintenance.lock while the next call
+		// runs, and its tasks differ between git versions. It runs once
+		// the commit's hash is read, so a gc that fails, or that ctx's end
+		// cuts, leaves the commit and its hash be: the next one tries
+		// again.
+		_, _ = s.git(ctx, home, "gc", "--auto", "--quiet")
+	}
 	return strings.TrimSpace(string(out)), changed, nil
 }
 
@@ -230,11 +241,13 @@ func subcommand(args []string) string {
 // system config, home and XDG_CONFIG_HOME a throwaway folder (no
 // excludesFile, attributes or credentials of the user's), hooks, signing,
 // fsmonitor and lazy fetching off, git's messages in English, no optional
-// locks, and Nushi's own name on commits. It is killed with what it
-// started when ctx ends.
+// locks, git's automatic maintenance off (Commit packs the store itself),
+// and Nushi's own name on commits. It is killed with what it started when
+// ctx ends.
 func command(ctx context.Context, gitDir, tree, home string, args ...string) *exec.Cmd {
 	global := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false",
-		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false"}
+		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false",
+		"-c", "maintenance.auto=false", "-c", "gc.autoDetach=false"}
 	cmd := exec.CommandContext(ctx, "git", append(global, args...)...) //nolint:gosec // the store's own calls, words of ours
 	cmd.Dir = tree
 	cmd.Env = append(withoutGitVariables(os.Environ()),
