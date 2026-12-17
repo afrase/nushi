@@ -141,16 +141,21 @@ func TestACheckThatFailsSaysWhy(t *testing.T) {
 		<-slow.Exited() // never answers: the check's time passes
 		return nil, errors.New("gone")
 	})
+	// The short bound is this case's alone: the cases after it answer at
+	// once, and under load even that takes longer than a millisecond.
+	restore := func() { startupDefault, checkSlack = 30*time.Second, 15*time.Second }
+	t.Cleanup(restore)
 	startupDefault, checkSlack = 0, time.Millisecond
-	t.Cleanup(func() { startupDefault, checkSlack = 30*time.Second, 15*time.Second })
-	if _, err := fakeCodex(slow).Check(context.Background(), "/p"); err == nil || err.Error() != "Codex's check took longer than 0 s" {
+	_, err := fakeCodex(slow).Check(context.Background(), "/p")
+	restore()
+	if err == nil || err.Error() != "Codex's check took longer than 0 s" {
 		t.Errorf("too long: %v", err)
 	}
 
 	f := appservertest.New()
 	readAs(f, userLayer(`{}`))
 	f.On("mcpServerStatus/list", appservertest.Fail(appserver.CodeInternal, "failed to reload config: /h/config.toml:2:1: bad \"s3cret\"", nil))
-	_, err := fakeCodex(f).Check(context.Background(), "/p")
+	_, err = fakeCodex(f).Check(context.Background(), "/p")
 	if q, ok := errors.AsType[*codexError](err); !ok || q.Logged() != "Codex's check failed" ||
 		err.Error() != `Codex's check failed: failed to reload config: /h/config.toml:2:1: bad "••••"` {
 		t.Errorf("refused: %v", err)
