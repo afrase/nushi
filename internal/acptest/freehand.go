@@ -1,6 +1,10 @@
 package acptest
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"maps"
+	"slices"
+)
 
 // Freehand makes an Agent answer as `nushid freehand-acp` (wrapping
 // freehand 0.1.3 `freehand acp`) does where Nushi's features follow it
@@ -8,8 +12,11 @@ import "encoding/json"
 // loadSession, image, embeddedContext and http MCP, and of the
 // sessionCapabilities only fork (the bridge's copy; no list, delete or
 // close), offers model and
-// reasoning_effort config options, and returns invalid params (-32602)
-// "Session not found." for a session it doesn't have.
+// reasoning_effort config options, kept by session in the History (each
+// prompt's in PromptOptions), refuses to change them while a prompt runs
+// in the session ("Cannot change model or effort while a prompt is
+// running.", -32000), as the bridge does, and returns invalid params
+// (-32602) "Session not found." for a session it doesn't have.
 
 // freehandAnswer is the answer to f in place of the plain fake's result,
 // where Freehand's differs: its initialize, and its options with a
@@ -19,15 +26,70 @@ func (a *Agent) freehandAnswer(f frame, opened string, result any) any {
 	case "initialize":
 		return a.withSignIn(freehandInit())
 	case "session/new", "session/fork":
-		return freehandSession(opened)
+		return map[string]any{"sessionId": opened, "configOptions": freehandOptions(a.History.freehandSet(opened, "", ""))}
 	case "session/load":
-		return map[string]any{"configOptions": freehandOptions("", "")}
+		return map[string]any{"configOptions": freehandOptions(a.History.freehandSet(opened, "", ""))}
 	case "session/set_config_option":
-		var set struct{ ConfigID, Value string }
+		var set struct{ SessionID, ConfigID, Value string }
 		_ = json.Unmarshal(f.Params, &set)
-		return map[string]any{"configOptions": freehandOptions(set.ConfigID, set.Value)}
+		return map[string]any{"configOptions": freehandOptions(a.History.freehandSet(set.SessionID, set.ConfigID, set.Value))}
 	}
 	return result
+}
+
+// freehandRefuses answers f with the bridge's refusal of an option change
+// while a prompt runs in its session, and says whether it did.
+func (a *Agent) freehandRefuses(f frame) bool {
+	if !a.Freehand || f.Method != "session/set_config_option" {
+		return false
+	}
+	var p struct{ SessionID string }
+	_ = json.Unmarshal(f.Params, &p)
+	a.mu.Lock()
+	busy := a.prompting[p.SessionID]
+	a.mu.Unlock()
+	if busy {
+		a.send(frame{ID: f.ID, Error: &rpcError{Code: -32000, Message: "Cannot change model or effort while a prompt is running."}})
+	}
+	return busy
+}
+
+// freehandSet sets option id of session to value ("": none), and returns
+// the session's options, each at its default until set.
+func (h *History) freehandSet(session, id, value string) map[string]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.freehand == nil {
+		h.freehand = map[string]map[string]string{}
+	}
+	cur := h.freehand[session]
+	if cur == nil {
+		cur = map[string]string{"model": "fh-alpha", "reasoning_effort": "high"}
+		h.freehand[session] = cur
+	}
+	if id != "" {
+		cur[id] = value
+	}
+	return maps.Clone(cur)
+}
+
+// PromptOptions are a Freehand session's options as each of its prompts
+// came, in order.
+func (h *History) PromptOptions(session string) []map[string]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.freehandAt[session])
+}
+
+// freehandPrompted notes session's options as a prompt comes.
+func (h *History) freehandPrompted(session string) {
+	cur := h.freehandSet(session, "", "")
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.freehandAt == nil {
+		h.freehandAt = map[string][]map[string]string{}
+	}
+	h.freehandAt[session] = append(h.freehandAt[session], cur)
 }
 
 func freehandInit() map[string]any {
@@ -44,14 +106,7 @@ func freehandInit() map[string]any {
 	}
 }
 
-func freehandSession(id string) map[string]any {
-	return map[string]any{
-		"sessionId":     id,
-		"configOptions": freehandOptions("", ""),
-	}
-}
-
-func freehandOptions(set, value string) []map[string]any {
+func freehandOptions(cur map[string]string) []map[string]any {
 	opts := []map[string]any{
 		{
 			"id":           "model",
@@ -78,9 +133,7 @@ func freehandOptions(set, value string) []map[string]any {
 		},
 	}
 	for _, o := range opts {
-		if o["id"] == set {
-			o["currentValue"] = value
-		}
+		o["currentValue"] = cur[o["id"].(string)]
 	}
 	return opts
 }

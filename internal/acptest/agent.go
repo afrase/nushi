@@ -130,6 +130,7 @@ type Agent struct {
 	spent        map[string]float64 // each session's cost so far in this process, for "usage"
 	tasks        map[string]task    // the tasks it runs in the background, by id (_session/stopTask)
 	sent         map[string]*sent   // each session's last prompt, for _session/takeBack (takeback.go)
+	prompting    map[string]bool    // the sessions a prompt runs in now
 	served       chan struct{}      // closed once Serve's input has ended
 	agyState     *agyState          // agy's options and sign-in, this process's (antigravity.go)
 }
@@ -198,7 +199,7 @@ func (a *Agent) Serve(r io.Reader, w io.Writer) {
 		a.mu.Unlock()
 		if f.ID != nil && !a.signInAnswered(f) {
 			go func() {
-				if !a.failsNow(f) { // failing.go
+				if !a.failsNow(f) && !a.freehandRefuses(f) { // failing.go, freehand.go
 					a.answer(f)
 				}
 			}()
@@ -404,7 +405,19 @@ func (a *Agent) promptAnswer(session string, blocks []string) map[string]any {
 		return map[string]any{"stopReason": "cancelled"}
 	}
 	a.sentPrompt(session, blocks)
+	a.mu.Lock()
+	if a.prompting == nil {
+		a.prompting = map[string]bool{}
+	}
+	a.prompting[session] = true
+	a.mu.Unlock()
+	if a.Freehand {
+		a.History.freehandPrompted(session)
+	}
 	stop := a.prompt(session, blocks)
+	a.mu.Lock()
+	delete(a.prompting, session)
+	a.mu.Unlock()
 	a.endedPrompt(session, stop)
 	answer := map[string]any{"stopReason": stop}
 	if a.Antigravity && a.agy().usage(session) || strings.Contains(strings.Join(blocks, "\n"), "usage") {
