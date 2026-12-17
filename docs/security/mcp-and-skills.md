@@ -163,7 +163,9 @@ Codex's `config.toml` holds secrets in clear too, masked the same way. Nushi cha
 - **Writes:** only `$CODEX_HOME/config.toml`, through `jsonsettings.EditText`, keeping its mode; a missing one is made 0600.
 - **Writes:** per change, a throwaway temporary folder (0700) holding a copy of `config.toml` as Codex's home, and an empty folder, removed after.
 - **Writes:** in that copy's home, a link to each regular file inside `$CODEX_HOME` that your config names, as Codex's own `config/read` resolves it (an instructions file), so the copy loads as the file does. Never a link to a folder, `config.toml` or a file outside `$CODEX_HOME`.
-- **Runs:** the chats' native `codex app-server`, with their environment and `CODEX_HOME` set, in an empty temporary folder, for each list and change.
+- **Runs:** the chats' native `codex app-server`, with their environment and `CODEX_HOME` set, in an empty temporary folder, for each list, change and check.
+- **Runs:** Check is Codex's thread-less `mcpServerStatus/list`, which starts every enabled server of yours and the managed ones. Opening the page runs it.
+- **Runs:** `codex mcp login -- NAME` and `codex mcp logout -- NAME` for Log in and Log out, in an empty temporary folder.
 - **Sends:** the server list to the Mac's app or a paired device, masked.
 - **Limits:**
   - No server's value goes on a command line: values reach Codex over its stdin.
@@ -179,7 +181,14 @@ Codex's `config.toml` holds secrets in clear too, masked the same way. Nushi cha
   - Each app-server is bound to its process group, killed after it exits or 2 s after its stdin closes.
   - An error quoting Codex's words reaches the log in fixed words only.
   - Codex's words on its config have each double-quoted value masked (a key of the wrong type is quoted whole), and name `config.toml`, not the copy.
+  - Login and logout get the server's name alone, after `--`. Their stdin is a pipe never written.
+  - The check reads no folder's config and isn't gated by the trust card. A project's servers aren't checked.
+  - A check waits as long as Codex gives its slowest enabled server to start, at least 30 s, plus 15 s, at most 5 min.
+  - A sign-in waits 5 min 10 s at most, a sign-out 1 min.
+  - A check's words lose that server's env, header, helper, client secret and token values of 4 characters or more, then go through the text mask.
 - **Not covered:**
+  - A check's server runs as you, as a chat's would.
+  - Sign-in tokens are kept by Codex, in the Keychain or `$CODEX_HOME/.credentials.json`. Nushi neither reads nor removes them.
   - Codex or another tool writing `config.toml` between Nushi's last read and its replace can lose that write.
   - An edit saved as a remove and an add moves that server to the end of the servers and drops the comment line above it.
   - A daemon killed during a change leaves its temporary copy of `config.toml` (0700 folder) until a change 15 minutes or more later removes it.

@@ -59,6 +59,8 @@ internal/claudeskills	TestTheListSaysWhyLinkRefuses	0.76
 internal/claudeskills	TestTrashOnlyASkillsFolder	0.61
 internal/claudetrust	*	1.88
 internal/codex	*	1.64
+internal/codexmcp	*	3.72
+internal/codexmcp	TestSignInIsCodexsOwn	2.10
 internal/codexskills	*	1.39
 internal/codextrust	*	1.43
 internal/daemon	*	3.74
