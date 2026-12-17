@@ -30,6 +30,8 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   log.showSignature=false
   maintenance.auto=false     no maintenance detached after a commit
   gc.autoDetach=false
+  core.fsync=all             every write on disk as the call ends,
+  core.fsyncMethod=batch     as the home's own files are
   GIT_OPTIONAL_LOCKS=0
   GIT_NO_LAZY_FETCH=1
   LC_ALL= LANGUAGE= LC_MESSAGES=C

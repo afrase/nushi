@@ -29,6 +29,11 @@ func NotDurableInTests() {
 	durable = false
 }
 
+// Durable says whether writes are put on disk: always, but in a test
+// binary that called NotDurableInTests. Another writer of Nushi's (the
+// assistant's git store) follows it.
+func Durable() bool { return durable }
+
 // Sync puts f on disk, as Replace does its files (durable).
 func Sync(f *os.File) error {
 	if !durable {

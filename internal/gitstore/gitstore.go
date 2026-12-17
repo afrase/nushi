@@ -242,12 +242,21 @@ func subcommand(args []string) string {
 // excludesFile, attributes or credentials of the user's), hooks, signing,
 // fsmonitor and lazy fetching off, git's messages in English, no optional
 // locks, git's automatic maintenance off (Commit packs the store itself),
-// and Nushi's own name on commits. It is killed with what it started when
+// what it writes synced to disk, and Nushi's own name on commits. It is killed with what it started when
 // ctx ends.
 func command(ctx context.Context, gitDir, tree, home string, args ...string) *exec.Cmd {
 	global := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false",
 		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false",
 		"-c", "maintenance.auto=false", "-c", "gc.autoDetach=false"}
+	if atomicfile.Durable() {
+		// What a call writes is on disk when it returns, as the home's
+		// files are: git's default syncs no loose object, ref or index
+		// (and on macOS only writes the rest out), so a power cut could
+		// leave an empty ref or index that fails every later commit. batch
+		// flushes the disk once for a call's objects; refs and the index
+		// each get a full fsync.
+		global = append(global, "-c", "core.fsync=all", "-c", "core.fsyncMethod=batch")
+	}
 	cmd := exec.CommandContext(ctx, "git", append(global, args...)...) //nolint:gosec // the store's own calls, words of ours
 	cmd.Dir = tree
 	cmd.Env = append(withoutGitVariables(os.Environ()),
