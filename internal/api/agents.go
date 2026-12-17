@@ -112,8 +112,8 @@ func typedWhy(err error) (string, bool) {
 	if q, ok := errors.AsType[*chats.QuitError](err); ok {
 		return "it quit (" + q.Why + ")", true
 	}
-	if e, ok := errors.AsType[*acp.Error](err); ok {
-		return e.Message, true
+	if _, ok := errors.AsType[*acp.Error](err); ok {
+		return chats.ErrorWords(err), true // the reason its data carries (Codex's), else its message
 	}
 	if errors.Is(err, acp.ErrClosed) {
 		return "it quit before it answered", true

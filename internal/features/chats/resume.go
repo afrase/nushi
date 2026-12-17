@@ -243,7 +243,7 @@ func (s *Service) resume(c *chat) {
 		s.sideBackLocked(c)
 	}
 	if err != nil { // the user's messages wait for the next try; a schedule's run, or another chat's message, is over
-		c.dropRunsLocked("Couldn't reopen the chat: "+detail(err), true)
+		c.dropRunsLocked("Couldn't reopen the chat: "+ErrorWords(err), true)
 		s.mendReopenLocked(c, err) // the assistant's: the next try is a fresh session
 	}
 	c.endOpLocked()
@@ -268,7 +268,7 @@ func (c *chat) failedLocked(err error) {
 	} else if in, ok := errors.AsType[*SignInError](err); ok {
 		options = in.Methods
 	}
-	text := "Couldn't reopen the chat: " + detail(err)
+	text := "Couldn't reopen the chat: " + ErrorWords(err)
 	if i := c.indexLocked(c.failure); i >= 0 && i == len(c.items)-1 && c.items[i].Status == reason && c.items[i].Text == text {
 		return // said already
 	}

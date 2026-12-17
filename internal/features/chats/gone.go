@@ -24,13 +24,13 @@ import (
 // where it has one (ADR 0047); one without shows its title, its folder and
 // the notice. Nothing of it is touched: its worktrees, its scratch folder.
 
-// detail is an agent's error in its own words, without the protocol's
+// ErrorWords is an agent's error in its own words, without the protocol's
 // wrapping ("session/prompt: acp: Internal error (-32603)"): the reason its
 // data carries (codex-acp-go puts the app-server's there, "session … is
 // archived. Run `codex unarchive …`", as data.details; a spent limit's as
 // data.message), else its message. An internal error with nothing more
 // says that much. Any other error is as it is; the log keeps each whole.
-func detail(err error) string {
+func ErrorWords(err error) string {
 	e, ok := errors.AsType[*acp.Error](err)
 	if !ok {
 		return err.Error()

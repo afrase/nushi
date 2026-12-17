@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -178,6 +179,8 @@ func TestStartWhy(t *testing.T) {
 		want string
 	}{
 		{start(fmt.Errorf("initialize: %w", &acp.Error{Code: -32603, Message: "Ante isn't installed: there's no ante on PATH"})), "Ante isn't installed: there's no ante on PATH"},
+		{start(fmt.Errorf("session/new: %w", &acp.Error{Code: -32603, Message: "Internal error", Data: json.RawMessage(`{"details":"the bakery's model catalog didn't load"}`)})),
+			"the bakery's model catalog didn't load"},
 		{start(&chats.QuitError{Why: "exit 1: Error: boom", Err: fmt.Errorf("initialize: %w", acp.ErrClosed)}), "it quit (exit 1: Error: boom)"},
 		{start(fmt.Errorf("session/new: %w", acp.ErrClosed)), "it quit before it answered"},
 		{start(errors.New("start agent: exec: \"ante\": executable file not found in $PATH")), `exec: "ante": executable file not found in $PATH`},

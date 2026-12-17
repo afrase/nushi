@@ -99,7 +99,7 @@ func (c *chat) verdictLocked(resp *acp.PromptResponse, err error, quit bool) (mo
 	case err != nil && quit:
 		return model.TurnFailed, "The agent quit mid-turn."
 	case err != nil:
-		return model.TurnFailed, detail(err)
+		return model.TurnFailed, ErrorWords(err)
 	}
 	return model.TurnDone, ""
 }
