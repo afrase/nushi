@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/double_clicks.dart';
 import 'package:nushi/controls/menu.dart';
+import 'package:nushi/controls/tree_arrows.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/files/file_filter.dart';
@@ -15,9 +16,10 @@ import 'package:nushi/theme/theme.dart';
 
 /// The Files pane's tree (ADR 0090, 0123): the chat's folder (its
 /// worktree's, for a worktree chat), at the window's edge right of the
-/// pane's viewer. Folders open as they're clicked (or with →, ← closing
-/// them), listed by the daemon then and kept current ([FolderTree]); a file
-/// that previews opens in the viewer, with a click or ⏎. A dot marks each
+/// pane's viewer. Folders open as they're clicked (or with → and ←, as
+/// the Changes tree's: [treeArrow]), listed by the daemon then and kept
+/// current ([FolderTree]); a file that previews opens in the viewer, with
+/// a click or ⏎. A dot marks each
 /// file that differs from what its change marks count from, and the
 /// folders holding one ([TreeDots]; outside git, the files the chat
 /// wrote). What git ignores is left out unless the eye shows it. The
@@ -131,19 +133,23 @@ class _FilesTreeState extends State<FilesTree> {
         _select(entries[next].path);
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
         if (row != null) _activate(row);
-      case LogicalKeyboardKey.arrowRight
-          when row?.kind == TreeRowKind.folder && _q.isEmpty:
-        if (!row!.open) {
-          _tree.setOpen(row.path, open: true);
-        } else if (i + 1 < entries.length &&
-            parentOf(entries[i + 1].path) == row.path) {
-          _select(entries[i + 1].path);
-        }
-      case LogicalKeyboardKey.arrowLeft when row != null && _q.isEmpty:
-        if (row.kind == TreeRowKind.folder && row.open) {
-          _tree.setOpen(row.path, open: false);
-        } else if (parentOf(row.path) case final up when up.isNotEmpty) {
-          _select(up);
+      case LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowLeft
+          when row != null && _q.isEmpty:
+        final step = treeArrow(
+          [
+            for (final r in entries)
+              (
+                folder: r.kind == TreeRowKind.folder,
+                open: r.open,
+                depth: r.depth,
+              ),
+          ],
+          i,
+          right: e.logicalKey == LogicalKeyboardKey.arrowRight,
+        );
+        if (step case (:final to, :final open)) {
+          if (open != null) _tree.setOpen(entries[to].path, open: open);
+          _select(entries[to].path);
         }
       case LogicalKeyboardKey.escape when _q.isNotEmpty:
         _query.clear();

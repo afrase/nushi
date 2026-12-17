@@ -519,8 +519,10 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('↑↓ move, → opens a folder and goes in, ← closes it and goes '
-      'up, ⏎ opens a file', (tester) async {
+  testWidgets('↑↓ move, → opens a folder and goes in, ← on a file folds '
+      'its folder and goes to it, on a folded one goes up, ⏎ opens a file', (
+    tester,
+  ) async {
     final (d, _) = await _app(tester);
     await tester.tap(_row('app')); // opens app
     await tester.pumpAndSettle();
@@ -533,11 +535,12 @@ void main() {
     expect(_view(tester, 'main.dart').selected, isTrue);
     await _key(tester, LogicalKeyboardKey.enter);
     expect(d.chats['c']!.shownFile, 'app/lib/main.dart');
-    await _key(tester, LogicalKeyboardKey.arrowLeft); // up to lib
+    await _key(tester, LogicalKeyboardKey.arrowLeft); // folds lib, on it
     expect(folderTreeOf(d.chats['c']!).selected, 'app/lib');
-    await _key(tester, LogicalKeyboardKey.arrowLeft); // closes it
     expect(_names(tester), isNot(contains('main.dart')));
-    await _key(tester, LogicalKeyboardKey.arrowUp);
+    await _key(tester, LogicalKeyboardKey.arrowLeft); // up to app, open
+    expect(folderTreeOf(d.chats['c']!).selected, 'app');
+    expect(_names(tester), contains('lib'));
     await _key(tester, LogicalKeyboardKey.enter); // closes app
     expect(_names(tester).first, 'app');
     expect(_names(tester), isNot(contains('lib')));
