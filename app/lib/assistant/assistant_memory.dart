@@ -9,6 +9,16 @@ import 'package:nushi/preview/preview.dart' show FileWatch;
 import 'package:nushi/settings/settings.dart' show dreamSeen;
 import 'package:nushi/theme/theme.dart';
 
+/// Daemons whose next Memory page opens on the Last dream.
+final _dreamAsked = Expando<bool>();
+
+/// Opens [daemon]'s Memory page on the Last dream: the dream's sheet's
+/// See or undo in Memory, which asks for the dream by name.
+void showLastDream(Daemon daemon) {
+  _dreamAsked[daemon] = true;
+  daemon.go(const AssistantPlace(AssistantPage.memory));
+}
+
 /// The assistant's Memory page (spec 10.5): a list at its left of its
 /// memory files (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`)
 /// and, under them, the Last dream; beside it the pick alone, from its
@@ -60,6 +70,7 @@ class _AssistantMemoryState extends State<AssistantMemory> {
   @override
   void initState() {
     super.initState();
+    if (_dreamAsked[widget.daemon] ?? false) _picked = lastDreamRow;
     _start();
   }
 
@@ -73,6 +84,7 @@ class _AssistantMemoryState extends State<AssistantMemory> {
   }
 
   void _start() {
+    _dreamAsked[widget.daemon] = null;
     _files = MemoryFiles(widget.daemon, widget.chat)..addListener(_sync);
     _listed = Listenable.merge([
       _files,

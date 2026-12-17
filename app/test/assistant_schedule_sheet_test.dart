@@ -4,6 +4,7 @@ import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant_schedules.dart';
+import 'package:nushi/assistant/dream_card.dart' show DreamCard;
 import 'package:nushi/assistant/dream_sheet_parts.dart';
 import 'package:nushi/assistant/schedule_form.dart';
 import 'package:nushi/assistant/schedule_sheet.dart';
@@ -694,6 +695,8 @@ void main() {
     await tester.tap(_inSheet(find.text('See or undo in Memory')));
     await tester.pumpAndSettle();
     expect(d.place, const AssistantPlace(AssistantPage.memory));
+    // It asked for the dream: Memory opens on its Last dream.
+    expect(find.byType(DreamCard), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 

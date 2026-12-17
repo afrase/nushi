@@ -152,7 +152,7 @@ To change the dream, ask the assistant ("dream at 5 instead of 3, and never merg
 - **On** turns the dream off or on at once.
 - **Dream now** runs it at once, as on its row.
 - If `schedules/dream.md` doesn't read, its sheet says why, and **Restore** writes back the newest version that read (or the default). While the file reads, **Restore** is off: there's nothing to restore.
-- **See or undo in Memory** opens the **Memory** page, where each dream's changes show and the last can be undone.
+- **See or undo in Memory** opens the **Memory** page on **Last dream**, where each dream's changes show and the last can be undone.
 - **Stop** at the end of its **Last run** stops a dream that's running. Its days of chat are dreamed again next time.
 
 ## Memory

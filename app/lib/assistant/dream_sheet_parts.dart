@@ -1,4 +1,5 @@
 import 'package:nushi/assistant/assistant.dart';
+import 'package:nushi/assistant/assistant_memory.dart' show showLastDream;
 import 'package:nushi/assistant/dreams.dart' show RestoreWhat;
 import 'package:nushi/assistant/schedule_row.dart' show runNowLabel;
 import 'package:nushi/controls/controls.dart';
@@ -133,7 +134,7 @@ class DreamButtons extends StatelessWidget {
 }
 
 /// See or undo in Memory: the dream's runs, each with Undo, on the
-/// assistant's Memory page.
+/// assistant's Memory page, opened on the Last dream.
 class MemoryLink extends StatelessWidget {
   const new({required this.daemon, super.key});
 
@@ -144,7 +145,7 @@ class MemoryLink extends StatelessWidget {
     alignment: Alignment.centerLeft,
     child: LinkText(
       'See or undo in Memory',
-      onTap: () => daemon.go(const AssistantPlace(AssistantPage.memory)),
+      onTap: () => showLastDream(daemon),
     ),
   );
 }
