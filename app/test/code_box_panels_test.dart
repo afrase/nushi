@@ -106,6 +106,34 @@ void main() {
     await close();
   }, variant: onMac);
 
+  testWidgets("a bare opener's place for a language goes with the focus", (
+    tester,
+  ) async {
+    final (text, close) = await _app(tester);
+    const s = 'Sow:\n```\nseeds\n```\nwater';
+    await _show(tester, text, s);
+    text.value = const TextEditingValue(
+      text: s,
+      selection: TextSelection.collapsed(offset: 8), // the opener's end
+    );
+    await tester.pump();
+    final opener = _caret(tester, 5);
+    final focus = tester.widget<TextField>(_field).focusNode!..unfocus();
+    await tester.pump();
+    expect(text.selection, const TextSelection.collapsed(offset: 8));
+    expect(
+      _panels(tester).debugPanels.single.top,
+      closeTo(opener.center.dy, 0.01),
+    );
+    focus.requestFocus();
+    await tester.pump();
+    expect(
+      _panels(tester).debugPanels.single.top,
+      closeTo(opener.center.dy - _row(tester) / 2 - 1, 1),
+    );
+    await close();
+  }, variant: onMac);
+
   testWidgets('a box that starts the text keeps its top edge', (tester) async {
     final (text, close) = await _app(tester);
     for (final s in ['```\nseeds\n```', '```py\nseeds\n```']) {

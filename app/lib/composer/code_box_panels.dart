@@ -16,9 +16,9 @@ import 'package:nushi/theme/theme.dart';
 /// middle of the closing one's, half a row of padding inside and half a
 /// row of space outside. A language word on the opening row is the
 /// panel's label, on a chip, and the panel takes in that row; so it does
-/// with the caret at a bare opener's end, where a muted `language` shows
-/// what typing there adds. Painted behind the field, so no glyph, line
-/// height or caret moves.
+/// with the caret at a bare opener's end while the field has the focus,
+/// where a muted `language` shows what typing there adds. Painted behind
+/// the field, so no glyph, line height or caret moves.
 class CodePanels extends StatelessWidget {
   const new({
     required this.text,
@@ -110,11 +110,11 @@ class _Panels extends LeafRenderObjectWidget {
 
 /// [CodePanels]' painter: it finds the field's [RenderEditable] through its
 /// focus node as it paints, and paints again when the text or the caret
-/// changes or the field scrolls.
+/// changes, the field scrolls, or the focus comes or goes.
 class RenderCodePanels extends RenderBox {
   new(
     this._text,
-    this.focus, {
+    this._focus, {
     required this._fill,
     required this._edge,
     required this._chip,
@@ -131,7 +131,15 @@ class RenderCodePanels extends RenderBox {
     markNeedsPaint();
   }
 
-  FocusNode focus;
+  FocusNode _focus;
+  FocusNode get focus => _focus;
+  set focus(FocusNode v) {
+    if (identical(v, _focus)) return;
+    if (attached) _focus.removeListener(markNeedsPaint);
+    _focus = v;
+    if (attached) _focus.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
 
   Color _fill;
   Color get fill => _fill;
@@ -201,11 +209,13 @@ class RenderCodePanels extends RenderBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _text.addListener(markNeedsPaint);
+    _focus.addListener(markNeedsPaint);
   }
 
   @override
   void detach() {
     _text.removeListener(markNeedsPaint);
+    _focus.removeListener(markNeedsPaint);
     _follow(null);
     super.detach();
   }
@@ -232,7 +242,7 @@ class RenderCodePanels extends RenderBox {
   void paint(PaintingContext context, Offset offset) {
     debugPanels = const [];
     final boxes = _text.boxes;
-    final field = focus.context?.findAncestorStateOfType<EditableTextState>();
+    final field = _focus.context?.findAncestorStateOfType<EditableTextState>();
     final editable = field?.renderEditable;
     _follow(editable?.offset);
     if (boxes.isEmpty ||
@@ -258,8 +268,12 @@ class RenderCodePanels extends RenderBox {
     );
     final text = _text.text;
     final sel = _text.selection;
+    // Only where the caret shows: the field has the focus.
     bool typingLabel(CodeBox b) =>
-        sel.isValid && sel.isCollapsed && sel.baseOffset == b.body - 1;
+        _focus.hasFocus &&
+        sel.isValid &&
+        sel.isCollapsed &&
+        sel.baseOffset == b.body - 1;
     // The panel's top is the opening row's middle, or, with a label or the
     // caret where one is typed, near that row's top; never closer than a
     // seam to the box before. A box scrolled up past the field's top is
