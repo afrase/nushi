@@ -134,6 +134,31 @@ func TestACommandKeepsTheHeldQueueHeld(t *testing.T) {
 	}
 }
 
+// A message on an agent that counts no tokens for any turn (Pi or Ante
+// on a local server that reports none) lets a held queue go once it ends
+// well: only a command's zero count keeps it held.
+func TestAMessageCountingNoTokensLetsTheHeldQueueGo(t *testing.T) {
+	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	agent.gate = make(chan struct{})
+	agent.usage = &acp.Usage{}
+	agent.failTurns(errOverloaded)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "water the ferns"}, SendQueue))
+	agent.release()
+	eventually(t, c, func() bool { return !c.busyLocked() && c.held && len(c.queue) == 1 })
+
+	agent.failTurns(nil)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "try again"}, SendIdle))
+	eventually(t, c, func() bool { got, _ := agent.texts(); return len(got) == 2 })
+	agent.release()
+	eventually(t, c, func() bool { got, _ := agent.texts(); return len(got) == 3 })
+	agent.release()
+	eventually(t, c, func() bool { return !c.busyLocked() && len(c.queue) == 0 })
+	if got, _ := agent.texts(); !slices.Equal(got, []string{"one", "try again", "water the ferns"}) {
+		t.Errorf("prompts %q", got)
+	}
+}
+
 // steeredOf is whether each user message in the transcript is marked as
 // steered into a running turn.
 func steeredOf(c *chat) map[string]bool {

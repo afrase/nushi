@@ -274,6 +274,7 @@ func (c *chat) startLocked(prompt []acp.ContentBlock) {
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
 	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
+	c.commandTurn = c.commandPromptLocked()
 	c.chain = chain{budget: &model.ChatBudget{}} // a turn of its own (from_chat.go); a run's sets its sender's after
 	c.endOwnTurnLocked(model.NotEnded, "")       // the prompt supersedes the agent's own turn
 	c.answeredLocked()                           // and brings an ended task's result to the model with it
@@ -462,12 +463,34 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// the user stopped even when the agent ended it as the stop came. A
 	// schedule's turn leaves a held queue held, and so does a command the
 	// agent ran itself (Claude's /compact, /autocompact from the Context
-	// card), which counts no tokens: it isn't the user going on.
+	// card), which counts no tokens: it isn't the user going on. Its
+	// prompt says it is one: an agent on a server that reports no tokens
+	// (Pi's or Ante's, which answer a zero count) counts none for a
+	// message either.
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
-	c.held = end != model.TurnDone || held || c.heldBefore && used != nil && noTokens(used)
+	c.held = end != model.TurnDone || held || c.heldBefore && c.commandTurn && used != nil && noTokens(used)
 	c.deliverLocked()
 	c.idleAfterTurnLocked()
 	c.tellEndedLocked() // a turn another chat asked to hear of, once nothing follows it
+}
+
+// commandPromptLocked says the turn's prompt, its first item, is one of
+// the agent's commands (slashCommand), or /compact or /autocompact, which
+// the Context card sends whether the agent lists them or not.
+func (c *chat) commandPromptLocked() bool {
+	if c.turnFrom >= len(c.items) || c.items[c.turnFrom].Kind != model.UserMessage {
+		return false
+	}
+	text := c.items[c.turnFrom].Text
+	if _, _, ok := slashCommand(text, c.commandsLocked()); ok {
+		return true
+	}
+	cmds := make([]model.Command, len(noTitleCommands))
+	for i, n := range noTitleCommands {
+		cmds[i].Name = n
+	}
+	_, _, ok := slashCommand(text, cmds)
+	return ok
 }
 
 // noTokens says u counts no tokens at all: the answer to a command the
