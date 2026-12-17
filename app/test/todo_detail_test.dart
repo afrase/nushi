@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markdown_view/markdown_view.dart' show FileLink;
 import 'package:nushi/assistant/todo_page_parts.dart' show TodoFoldHeading;
+import 'package:nushi/assistant/todo_words.dart' show validNote;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -347,7 +348,7 @@ void main() {
     fake.todoEntries
             .firstWhere((e) => e.text == 'Draft the spring menu card')
             .note =
-        'plans/spring-menu.md';
+        'todo/plans/spring-menu.md';
     final d = await openTodo(tester, fake: fake);
     expect(long.bodyLong, isTrue);
 
@@ -360,7 +361,7 @@ void main() {
 
     const menu = 'Draft the spring menu card';
     await _open(tester, menu);
-    expect(inTodoRow(menu, find.text('plans/spring-menu.md')), findsOne);
+    expect(inTodoRow(menu, find.text('todo/plans/spring-menu.md')), findsOne);
     for (final b in ['Edit', 'Chat about this']) {
       expect(_button(tester, menu, b).onPressed, isNull);
       expect(_button(tester, menu, b).tooltip, notesOutside);
@@ -393,7 +394,26 @@ void main() {
     );
     await closeView(tester, d);
   }, variant: onMac);
+
+  test('the note names read are the daemon’s: one .md file directly in '
+      'todo/, no dot file', () {
+    const names = {
+      'todo/a.md': true,
+      'todo/2026-12-15-rake.md': true,
+      'todo/.a.md': false,
+      'todo/a/b.md': false,
+      'notes/a.md': false,
+      'todo/a.txt': false,
+      'todo/': false,
+      r'todo/a\b.md': false,
+      'to self': false,
+    };
+    for (final MapEntry(key: name, value: want) in names.entries) {
+      expect(validNote(name), want, reason: name);
+    }
+  });
 }
 
 const todoGone = 'This item is gone from the list. Copy your notes first.';
-const notesOutside = 'These notes are outside todo/. Open them in Files.';
+const notesOutside =
+    "These notes aren't a .md file directly in todo/. Open them in Files.";

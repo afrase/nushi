@@ -16,13 +16,26 @@ const todoChangedWords = 'The list changed. Here it is again.';
 /// from the list (its box still open).
 const todoGoneWords = 'This item is gone from the list. Copy your notes first.';
 
-/// Why notes outside the home's todo/ folder aren't edited here.
-const notesOutsideWords = 'These notes are outside todo/. Open them in Files.';
+/// Why notes that aren't a note file of the home's todo/ folder aren't
+/// edited here.
+const notesOutsideWords =
+    "These notes aren't a .md file directly in todo/. Open them in Files.";
 
-/// Whether [e]'s note is outside todo/ (an agent pointed note: at
-/// another file): the daemon neither shows nor writes it.
-bool notesOutside(TodoEntry e) =>
-    e.note.isNotEmpty && !e.note.startsWith('todo/');
+/// Whether [e]'s note is no note file of todo/ (an agent pointed note:
+/// at another file): the daemon neither shows nor writes it.
+bool notesOutside(TodoEntry e) => e.note.isNotEmpty && !validNote(e.note);
+
+/// Whether [name] is a note's name the daemon reads: one file directly
+/// in todo/ ending .md, no dot file (validNote in the daemon).
+bool validNote(String name) {
+  if (!name.startsWith('todo/')) return false;
+  final file = name.substring('todo/'.length);
+  return file.isNotEmpty &&
+      !file.contains('/') &&
+      !file.contains(r'\') &&
+      !file.startsWith('.') &&
+      file.endsWith('.md');
+}
 
 /// The day [ymd] (YYYY-MM-DD) names; null for none.
 DateTime? todoDay(String ymd) {

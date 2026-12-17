@@ -135,3 +135,8 @@ schedule-task: where a schedule file's task begins (after the dash line that end
   seen: the schedule sheet reads the task from the file, which the daemon's row leaves out, and saves it back whole, so a task the two read differently is saved changed (assistant beta 2, 2026-12-13)
   daemon: internal/schedulefile/file.go Parse cleanTask
   app: app/lib/assistant/schedule_text.dart ScheduleText _cleanTask
+
+todo-note-name: which note: names the To do list reads and writes (one .md file directly in todo/, no dot file), in the daemon and the app
+  seen: the app took any note: under todo/ as its own, so a note in a folder there showed "No notes yet." with Edit on, and its save was refused (2026-12-17 review)
+  daemon: internal/features/assistant/todonote.go validNote noteOutside
+  app: app/lib/assistant/todo_words.dart validNote notesOutside

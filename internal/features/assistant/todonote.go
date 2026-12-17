@@ -23,8 +23,9 @@ import (
 const todoNotesDir = "todo"
 
 // noteOutside refuses to open or write an item's notes that its note:
-// puts outside todo/, in words the app shows.
-const noteOutside = "These notes are outside todo/. Open them in Files."
+// puts anywhere but a note file of todo/ (validNote), in words the app
+// shows.
+const noteOutside = "These notes aren't a .md file directly in todo/. Open them in Files."
 
 // validNote says name is a note's name Nushi reads: one file in todo/
 // ending .md, no dot file.

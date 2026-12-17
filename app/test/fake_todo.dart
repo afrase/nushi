@@ -1,4 +1,6 @@
 import 'package:connectrpc/connect.dart';
+import 'package:nushi/assistant/todo_words.dart'
+    show notesOutsideWords, validNote;
 import 'package:nushi/daemon/daemon.dart' show todoApi;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
@@ -155,8 +157,8 @@ mixin FakeTodo {
     ChangeTodoResponse refuse(String why) =>
         ChangeTodoResponse(list: todoList(), refused: why);
     if (e.done) return refuse("It's done already.");
-    if (e.note.isNotEmpty && !e.note.startsWith('todo/')) {
-      return refuse('These notes are outside todo/. Open them in Files.');
+    if (e.note.isNotEmpty && !validNote(e.note)) {
+      return refuse(notesOutsideWords);
     }
     if (r.bodyVersion != e.bodyVersion) {
       return refuse('These notes changed since you opened them.');
