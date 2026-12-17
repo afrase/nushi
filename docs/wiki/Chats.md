@@ -396,6 +396,7 @@ An agent can hand work to another chat, or start a new chat, when you ask it to:
 1. Ask the agent in plain words. It finds the chat with `chats_list` and sends the message, or starts a chat in this project (or another project that has an open chat).
 2. Your agent's permission prompt asks first, in its asking modes. Freehand and OpenCode don't ask.
 3. The other chat starts working as if you had written there. Its message shows under a filled **From** pill naming the chat that sent it; click the pill to open that chat.
+4. In the chat that sent it, the call's row says what it did: "Messaged Fix the menu page", or "Started a chat in bakery-site: Price labels". Click the chat's name to open it. A refused call says why under its row.
 
 If the other chat is busy, the message waits in its queue with the same pill; **Send now** sends it as it is. A chat you stopped, or whose last turn failed, takes no such message until you write there. When the sending agent asked to hear back, it gets a small label once the other chat finishes ("Price labels finished, 14:02") and reads the answer itself.
 

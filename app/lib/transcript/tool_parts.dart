@@ -63,16 +63,16 @@ bool isShow(Item it) => it.mcpServer == nushiServer && it.mcpTool == 'show';
 /// The file a show call names, from its input: `path`, inside `arguments`
 /// on Codex. Null while its input hasn't come (Claude's comes just after
 /// the call), or when it was cut short.
-String? showPath(Item it) => isShow(it) ? _argument(it, 'path') : null;
+String? showPath(Item it) => isShow(it) ? toolArgument(it, 'path') : null;
 
 /// The page a show call names (ADR 0100), as [showPath] its file: `url`.
 /// The daemon refused any but a page on this Mac's loopback.
-String? showUrl(Item it) => isShow(it) ? _argument(it, 'url') : null;
+String? showUrl(Item it) => isShow(it) ? toolArgument(it, 'url') : null;
 
 /// A string argument of a call to one of Nushi's tools, from its input
 /// (inside `arguments` on Codex), its unprintable characters marked; null
 /// when it hasn't come, was cut short, or is empty.
-String? _argument(Item it, String key) {
+String? toolArgument(Item it, String key) {
   if (it.input.isEmpty) return null;
   try {
     final input = jsonDecode(it.input);
@@ -128,7 +128,7 @@ final _wholeFence = RegExp(r'^(`{3,})[^`\n]*\n([\s\S]*?)\n\1$');
 
 /// The entry a call to a dev server tool names: its `name`.
 String? serverName(Item it) =>
-    serverTool(it) == null ? null : _argument(it, 'name');
+    serverTool(it) == null ? null : toolArgument(it, 'name');
 
 final _unprintable = RegExp(
   '[\x00-\x1f\x7f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]',

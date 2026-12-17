@@ -15,7 +15,9 @@ import 'package:nushi/text/line_counts.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/call_times.dart';
+import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/collapsible.dart';
+import 'package:nushi/transcript/from_chat_label.dart' show chatIcon;
 import 'package:nushi/transcript/tool_parts.dart';
 import 'package:nushi/transcript/typed.dart';
 
@@ -86,11 +88,17 @@ const _showPageKind = ToolKind(
 /// are [serverVerbs]'.
 const _serverKind = ToolKind(Icons.dns_outlined, 'used', 'server tool');
 
+/// A call to one of Nushi's chat tools (ADR 0170); its row's words are
+/// [chatVerbs]'.
+const _chatKind = ToolKind(chatIcon, 'used', 'chat tool');
+
 /// The kind of tool call [it] is.
 ToolKind kindOf(Item it) => isShow(it)
     ? (showUrl(it) == null ? _showKind : _showPageKind)
     : serverTool(it) != null
     ? _serverKind
+    : chatTool(it) != null
+    ? _chatKind
     : _kinds[it.toolKind] ??
           const ToolKind(Icons.build_outlined, 'used', 'tool');
 
@@ -101,6 +109,7 @@ String doingOf(Item it) {
   return switch ((verb, path)) {
     _ when isCommand(it) => 'Running ${it.title}',
     _ when serverTool(it) != null => callTitle(it),
+    _ when chatTool(it) != null => chatToolLine(it),
     (final v?, final p?) => '$v $p',
     (final v?, null) => v,
     _ => toolTitle(it),
@@ -148,6 +157,8 @@ String callTitle(Item it) {
   final (verb, path) = (_verbOf(it), _named(it));
   return isCommand(it)
       ? '\$ ${it.title}'
+      : chatTool(it) != null
+      ? chatToolLine(it)
       : _pathed(it, verb, path)
       ? '$verb $path'
       : toolTitle(it);
@@ -340,9 +351,14 @@ class ToolCallView extends StatelessWidget {
     this.nested = false,
     this.refs,
     this.offer,
+    this.links,
   });
 
   final Item item;
+
+  /// What names a chat tool's chat and opens it (ADR 0170); without it
+  /// the row says the title its result gave, as plain words.
+  final ChatToolLinks? links;
 
   /// What its row offers at its end, before its time: a call that entered
   /// a worktree, its Move chat here (move_here.dart), the gap before it
@@ -381,9 +397,11 @@ class ToolCallView extends StatelessWidget {
           )
         : TextSpan(text: toolTitle(it), style: theme.ui(t.textSecondary));
     // An MCP call's title is its tool and server; its raw name on hover.
+    // A chat tool's names a chat, a link with its own.
+    final chatCall = chatTool(it) != null;
     final rawName = show
         ? showPath(it) ?? showUrl(it)
-        : mcpOf(it) == null
+        : mcpOf(it) == null || chatCall
         ? null
         : it.title;
     final (added, removed) = callLineCounts([it]);
@@ -397,143 +415,169 @@ class ToolCallView extends StatelessWidget {
     return _withImages(
       [if (images) ...it.images],
       refs,
-      LayoutBuilder(
-        builder: (context, box) {
-          final counts = box.maxWidth >= RowRoom.counts;
-          // Narrow, an open row has it, as long as the row opens.
-          final previewAbove = !body || box.maxWidth >= RowRoom.preview;
-          return Collapsible(
-            ids: [it.id],
-            nested: nested,
-            folded: callFolded(it),
-            // What's beside the title has the row less the icon and the
-            // title's least: its words end in an ellipsis rather than run
-            // past the row's end, in a pane squeezed narrow and in any
-            // font (ADR 0114).
-            header: LayoutBuilder(
-              builder: (context, row) {
-                final room = _AfterTitle.roomIn(row.maxWidth);
-                // Its time keeps its place before the spinner does: it
-                // says the call runs too, ticking. An offer keeps its
-                // place before the time: it's what the row asks of you.
-                final timed =
-                    room >= callTimeRoom + (offer == null ? 0 : moveRoom);
-                return Row(
-                  children: [
-                    Icon(
-                      kindOf(it).icon,
-                      size: 15,
-                      color: failed ? t.crashed : t.toolAccent,
-                    ),
-                    const SizedBox(width: _iconRoom - 15),
-                    // The title types out as the call comes (the path
-                    // after the verb), then shines while it runs, the band
-                    // across the text alone.
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _tooltip(
-                          context,
-                          rawName,
-                          Typed(
-                            title,
-                            keep: pathed ? verb!.length + 1 : 0,
-                            shine: working,
+      _withRefusal(
+        chatCall && failed && it.text.trim().isNotEmpty ? it : null,
+        LayoutBuilder(
+          builder: (context, box) {
+            final counts = box.maxWidth >= RowRoom.counts;
+            // Narrow, an open row has it, as long as the row opens.
+            final previewAbove = !body || box.maxWidth >= RowRoom.preview;
+            return Collapsible(
+              ids: [it.id],
+              nested: nested,
+              folded: callFolded(it),
+              // What's beside the title has the row less the icon and the
+              // title's least: its words end in an ellipsis rather than run
+              // past the row's end, in a pane squeezed narrow and in any
+              // font (ADR 0114).
+              header: LayoutBuilder(
+                builder: (context, row) {
+                  final room = _AfterTitle.roomIn(row.maxWidth);
+                  // Its time keeps its place before the spinner does: it
+                  // says the call runs too, ticking. An offer keeps its
+                  // place before the time: it's what the row asks of you.
+                  final timed =
+                      room >= callTimeRoom + (offer == null ? 0 : moveRoom);
+                  return Row(
+                    children: [
+                      Icon(
+                        kindOf(it).icon,
+                        size: 15,
+                        color: failed ? t.crashed : t.toolAccent,
+                      ),
+                      const SizedBox(width: _iconRoom - 15),
+                      // The title types out as the call comes (the path
+                      // after the verb), then shines while it runs, the band
+                      // across the text alone.
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _tooltip(
+                            context,
+                            rawName,
+                            chatCall
+                                ? ChatToolTitle(
+                                    it,
+                                    links: links,
+                                    shine: working,
+                                  )
+                                : Typed(
+                                    title,
+                                    keep: pathed ? verb!.length + 1 : 0,
+                                    shine: working,
+                                  ),
                           ),
                         ),
                       ),
-                    ),
-                    _AfterTitle(
-                      room: room,
-                      children: [
-                        if (it.diffs.isNotEmpty && counts)
-                          Flexible(child: LineCounts(added, removed, size: 12)),
-                        if (preview != null && previewAbove) ...[
-                          const SizedBox(width: 8),
-                          PreviewButton(preview),
-                        ],
-                        if (page != null && room >= _openRoom) ...[
-                          const SizedBox(width: 8),
-                          OpenPageButton(page),
-                        ],
-                        // The call ends; the command runs on
-                        // (background_commands.dart).
-                        if (it.hasBackgroundCommand()) ...[
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Shine(
-                              on:
-                                  it.backgroundCommand.state == 'running' &&
-                                  !still,
-                              child: Text(
-                                box.maxWidth >= RowRoom.note
-                                    ? 'in the background: '
-                                          '${it.backgroundCommand.state}'
-                                    : it.backgroundCommand.state,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.ui(t.textSecondary, size: 12),
+                      _AfterTitle(
+                        room: room,
+                        children: [
+                          if (it.diffs.isNotEmpty && counts)
+                            Flexible(
+                              child: LineCounts(added, removed, size: 12),
+                            ),
+                          if (preview != null && previewAbove) ...[
+                            const SizedBox(width: 8),
+                            PreviewButton(preview),
+                          ],
+                          if (page != null && room >= _openRoom) ...[
+                            const SizedBox(width: 8),
+                            OpenPageButton(page),
+                          ],
+                          // The call ends; the command runs on
+                          // (background_commands.dart).
+                          if (it.hasBackgroundCommand()) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Shine(
+                                on:
+                                    it.backgroundCommand.state == 'running' &&
+                                    !still,
+                                child: Text(
+                                  box.maxWidth >= RowRoom.note
+                                      ? 'in the background: '
+                                            '${it.backgroundCommand.state}'
+                                      : it.backgroundCommand.state,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.ui(t.textSecondary, size: 12),
+                                ),
                               ),
                             ),
+                          ],
+                          if (failed) ...[
+                            const SizedBox(width: 8),
+                            const Flexible(child: _Failed('failed')),
+                          ],
+                          if (offer case final offer?) Flexible(child: offer),
+                          if (working &&
+                              room >=
+                                  _spinnerRoom +
+                                      (timed ? callTimeRoom : 0)) ...[
+                            const SizedBox(width: _spinnerRoom - 14),
+                            BusySpinner(size: 14, color: t.textSecondary),
+                          ],
+                          // Its time ends the row, where it stays as the
+                          // spinner goes.
+                          if (timed) CallTime([it]),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+              // A call with nothing to show only has its title.
+              body: !body
+                  ? null
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: [
+                        if (preview != null && !previewAbove)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: PreviewButton(preview),
                           ),
-                        ],
-                        if (failed) ...[
-                          const SizedBox(width: 8),
-                          const Flexible(child: _Failed('failed')),
-                        ],
-                        if (offer case final offer?) Flexible(child: offer),
-                        if (working &&
-                            room >=
-                                _spinnerRoom + (timed ? callTimeRoom : 0)) ...[
-                          const SizedBox(width: _spinnerRoom - 14),
-                          BusySpinner(size: 14, color: t.textSecondary),
-                        ],
-                        // Its time ends the row, where it stays as the
-                        // spinner goes.
-                        if (timed) CallTime([it]),
+                        if (command)
+                          // The header cuts it to a line.
+                          FullTitle('\$ ${it.title}', bare: true),
+                        for (final d in it.diffs) DiffBox(d),
+                        if (input)
+                          ToolSection('Input', RawText(shownInput(it))),
+                        if (output && input)
+                          ToolSection('Output', AgentMarkdown(it.text))
+                        else if (output && serverTool(it) != null)
+                          RawText(serverOutput(it.text), folded: 12)
+                        else if (output)
+                          AgentMarkdown(it.text)
+                        else if (showsRawOutput(it))
+                          ToolSection(
+                            'Output',
+                            RawText(it.rawOutput, folded: 12),
+                          ),
                       ],
                     ),
-                  ],
-                );
-              },
-            ),
-            // A call with nothing to show only has its title.
-            body: !body
-                ? null
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
-                    children: [
-                      if (preview != null && !previewAbove)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: PreviewButton(preview),
-                        ),
-                      if (command)
-                        // The header cuts it to a line.
-                        FullTitle('\$ ${it.title}', bare: true),
-                      for (final d in it.diffs) DiffBox(d),
-                      if (input) ToolSection('Input', RawText(shownInput(it))),
-                      if (output && input)
-                        ToolSection('Output', AgentMarkdown(it.text))
-                      else if (output && serverTool(it) != null)
-                        RawText(serverOutput(it.text), folded: 12)
-                      else if (output)
-                        AgentMarkdown(it.text)
-                      else if (showsRawOutput(it))
-                        ToolSection(
-                          'Output',
-                          RawText(it.rawOutput, folded: 12),
-                        ),
-                    ],
-                  ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 }
+
+/// A row, with a failed chat tool's refusal ([refused]) under it, where
+/// its title starts.
+Widget _withRefusal(Item? refused, Widget row) => refused == null
+    ? row
+    : Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          row,
+          ChatToolRefusal(refused, indent: Collapsible.side + _iconRoom),
+        ],
+      );
 
 Widget _tooltip(BuildContext context, String? message, Widget child) =>
     message == null ? child : tooltip(context, message, child);
@@ -560,11 +604,12 @@ Widget _withImages(List<ImageData> images, ImageRefs? refs, Widget child) =>
 /// ends the line and shines ("Read 4 files, searching"). Its end has what
 /// its edits added and removed, all together.
 class RunView extends StatelessWidget {
-  const new(this.calls, {super.key, this.still = false, this.refs});
+  const new(this.calls, {super.key, this.still = false, this.refs, this.links});
 
   final List<Item> calls;
   final bool still; // as ToolCallView's
   final ImageRefs? refs; // as ToolCallView's
+  final ChatToolLinks? links; // as ToolCallView's
 
   @override
   Widget build(BuildContext context) {
@@ -625,6 +670,7 @@ class RunView extends StatelessWidget {
                   images: false,
                   still: still,
                   nested: true,
+                  links: links,
                 ),
             ],
           ),

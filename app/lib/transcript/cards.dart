@@ -10,6 +10,7 @@ import 'package:nushi/markdown/markdown.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/tool_parts.dart';
 import 'package:nushi/web/web_views.dart' show webEmbedded;
 
@@ -236,10 +237,13 @@ class NeedsYou extends StatelessWidget {
 /// The agent's permission prompt, with its own options as buttons: one
 /// answer goes, however many clicks.
 class PermissionCard extends StatefulWidget {
-  const new(this.item, {required this.onAnswer, super.key});
+  const new(this.item, {required this.onAnswer, super.key, this.links});
 
   final Item item;
   final Future<void> Function(String optionId) onAnswer;
+
+  /// What names the chat a chat tool's prompt is about (ADR 0170).
+  final ChatToolLinks? links;
 
   @override
   State<PermissionCard> createState() => _PermissionCardState();
@@ -269,6 +273,11 @@ class _PermissionCardState extends State<PermissionCard> {
     final title = switch (serverVerbs[server]) {
       _ when shown != null => 'Show $shown',
       _ when page != null => 'Show $page',
+      _ when chatTool(item) != null => chatToolLine(
+        item,
+        links: widget.links,
+        ask: true,
+      ),
       (_, _, final ask)? when server == 'preview_list' => ask,
       (_, _, final ask)? => '$ask ${serverName(item) ?? 'a server'}',
       null => toolTitle(item),

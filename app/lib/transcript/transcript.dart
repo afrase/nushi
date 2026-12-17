@@ -25,6 +25,7 @@ import 'package:nushi/motion/motion.dart';
 import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
+import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/day_line.dart';
 import 'package:nushi/transcript/folds.dart';
 import 'package:nushi/transcript/items.dart';
@@ -558,6 +559,7 @@ class _TranscriptState extends State<Transcript> {
       run,
       still: still,
       refs: (images: widget.daemon.images, chatId: widget.chat.id),
+      links: ChatToolLinks(widget.daemon, home: widget.chat.home),
     ),
     final SubagentRun s => SubagentLine(
       s,

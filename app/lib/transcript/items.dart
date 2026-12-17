@@ -18,6 +18,7 @@ import 'package:nushi/tasks/workflows.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/cards.dart';
 import 'package:nushi/transcript/chat_column.dart';
+import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/file_links.dart';
 import 'package:nushi/transcript/findings.dart';
 import 'package:nushi/transcript/findings_card.dart';
@@ -130,6 +131,7 @@ class ItemView extends StatelessWidget {
           still: still,
           refs: _refs,
           offer: moveHere ? MoveHereButton(item, chat, daemon) : null,
+          links: ChatToolLinks(daemon, home: chat.home),
         );
       case ItemKind.ITEM_KIND_QUESTION:
         return QuestionCard(
@@ -256,6 +258,7 @@ class ItemView extends StatelessWidget {
       case ItemKind.ITEM_KIND_PERMISSION:
         return PermissionCard(
           item,
+          links: ChatToolLinks(daemon, home: chat.home),
           onAnswer: (option) => daemon.client.answerPermission(
             AnswerPermissionRequest(
               chatId: chat.id,
