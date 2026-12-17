@@ -308,7 +308,14 @@ func (c *chat) blocks(m model.Message) []acp.ContentBlock {
 		}
 		text, files = c.kind.toSubagents.ToSubagent(r.Agent, r.AgentID, text, paths), nil
 	}
-	prompt := []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: text}}}
+	// No words (an image alone) send no empty text: it tells no agent
+	// anything, and Codex refuses it as codex-acp-go sends it, with no
+	// "text" ("Invalid request: missing field `text`"). A message of
+	// nothing else keeps it, so the prompt isn't empty.
+	var prompt []acp.ContentBlock
+	if text != "" || len(files) == 0 && len(m.Images) == 0 {
+		prompt = append(prompt, acp.ContentBlock{Type: "text", Text: &acp.TextContent{Text: text}})
+	}
 	for _, f := range files {
 		path, name := c.filePath(f), f
 		if filepath.IsAbs(f) {

@@ -381,3 +381,36 @@ func TestSendNowOfAQueuedMessageHoldsARestart(t *testing.T) {
 		t.Errorf("the chat holds a restart once its message went: %s", holding)
 	}
 }
+
+// A message of an image alone goes as the image, with no empty text ahead
+// of it, sent and steered alike: Codex refuses an empty text block as
+// codex-acp-go sends it ("missing field `text`"), and it says nothing to
+// any agent.
+func TestAnImageAloneGoesWithNoEmptyText(t *testing.T) {
+	for _, steer := range []bool{false, true} {
+		svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+		agent.steerable, c.steer = steer, steer
+		agent.gate = make(chan struct{})
+		pic := model.Message{Images: []model.Image{pastedPNG}}
+		if steer {
+			testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "bake the rye"}, SendIdle))
+			testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, pic, SendQueue))
+			ranTool(c, "t1")
+			eventually(t, c, func() bool { _, steered := agent.texts(); return len(steered) == 1 })
+		} else {
+			testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, pic, SendIdle))
+			eventually(t, c, func() bool { prompts, _ := agent.texts(); return len(prompts) == 1 })
+		}
+		agent.mu.Lock()
+		last := agent.prompt
+		if steer {
+			last = agent.steerBlocks
+		}
+		agent.mu.Unlock()
+		if len(last) != 1 || last[0].Image == nil {
+			t.Errorf("steer %v: the agent got %+v, want the image alone", steer, last)
+		}
+		agent.release()
+		idle(t, c)
+	}
+}

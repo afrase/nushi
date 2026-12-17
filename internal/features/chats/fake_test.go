@@ -458,9 +458,9 @@ func (f *fakeAgent) StartPrompt(_ context.Context, req *acp.PromptRequest) (func
 		<-f.sendGate
 	}
 	f.mu.Lock()
-	f.wire = append(f.wire, "prompt "+req.Prompt[0].Text.Text)
+	f.wire = append(f.wire, "prompt "+firstText(req.Prompt))
 	f.prompt = req.Prompt
-	f.prompts = append(f.prompts, req.Prompt[0].Text.Text)
+	f.prompts = append(f.prompts, firstText(req.Prompt))
 	f.promptIn = append(f.promptIn, req.SessionID)
 	f.history = append(f.history, acp.SessionUpdate{SessionUpdate: "user_message_chunk", UserMessageChunk: &acp.ContentChunk{
 		MessageID: acp.MessageID(fmt.Sprintf("u%d", len(f.prompts))), Content: req.Prompt[0]}})
@@ -588,8 +588,18 @@ func (f *fakeAgent) Steer(_ context.Context, _ acp.SessionID, prompt []acp.Conte
 	if f.refuseSteer || f.steerErr != nil {
 		return false, f.steerErr
 	}
-	f.steered, f.steerBlocks = append(f.steered, prompt[0].Text.Text), prompt
+	f.steered, f.steerBlocks = append(f.steered, firstText(prompt)), prompt
 	return true, nil
+}
+
+// firstText is a prompt's first text, "" when it has none (an image alone).
+func firstText(prompt []acp.ContentBlock) string {
+	for _, b := range prompt {
+		if b.Text != nil {
+			return b.Text.Text
+		}
+	}
+	return ""
 }
 
 func (f *fakeAgent) CanFork() bool { return !f.noFork }

@@ -229,7 +229,7 @@ func TestACommandsUploads(t *testing.T) {
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, up("/plan"), SendIdle))
 	eventually(t, c, func() bool { prompts, _ := agent.texts(); return len(prompts) == 2 })
 	agent.release()
-	if p := sent(t, c, agent); len(p) != 2 || p[1].ResourceLink == nil || !strings.HasSuffix(p[1].ResourceLink.URI, "/a.txt") {
+	if p := sent(t, c, agent); len(p) != 1 || p[0].ResourceLink == nil || !strings.HasSuffix(p[0].ResourceLink.URI, "/a.txt") { // no words left: no empty text
 		t.Errorf("prompt %+v", p)
 	}
 }

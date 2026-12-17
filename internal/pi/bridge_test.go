@@ -606,6 +606,15 @@ func TestFlattenTexts(t *testing.T) {
 	}
 }
 
+// A message of an image alone, as Nushi sends one (no text block), is
+// pi's message with no words and the image.
+func TestFlattenAnImageAlone(t *testing.T) {
+	text, images := flatten([]acp.ContentBlock{{Type: "image", Image: &acp.ImageContent{Data: "AAA=", MimeType: "image/png"}}})
+	if text != "" || len(images) != 1 || images[0] != (image{Type: "image", Data: "AAA=", MimeType: "image/png"}) {
+		t.Errorf("flatten = %q, %+v", text, images)
+	}
+}
+
 // A path with a space is quoted, as Pi's editor does, so it reads as one.
 func TestFlattenQuotesSpacedPaths(t *testing.T) {
 	text, _ := flatten([]acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "read"}},
