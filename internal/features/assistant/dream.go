@@ -129,12 +129,25 @@ func newDreamRun(started time.Time) string {
 	return started.UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(b)
 }
 
+// errEarlierDream is a dream that can't begin: an earlier one cut short
+// is still in progress, its "Dream, interrupted" commit failing again.
+var errEarlierDream = errors.New("an earlier dream cut short couldn't be committed")
+
 // beginDream commits the home as "Before dream", taking in the user's
 // own edits since the last commit, and marks the dream in progress with
-// rec, its turn's record so far. It answers the commit's hash.
+// rec, its turn's record so far. It answers the commit's hash. An
+// earlier dream still in progress (its cut's commit failed) is cut
+// first, shared, so its change isn't taken in as the user's; one whose
+// cut fails again keeps this one from beginning.
 func (s *Service) beginDream(ctx context.Context, rec dreamRecord) (string, error) {
 	s.homeMu.Lock()
 	defer s.homeMu.Unlock()
+	if s.current().DreamInProgress {
+		s.dreamCutLocked(ctx, true)
+		if s.current().DreamInProgress {
+			return "", errEarlierDream
+		}
+	}
 	// The dream's text points at rules/todo.md: a home whose chat hasn't
 	// rolled since it went missing gets it now.
 	if err := s.writeRulesLocked(); err != nil {
@@ -176,7 +189,7 @@ func (s *Service) endDream(ctx context.Context, days []dreamDay, rec dreamRecord
 	}
 	commit, changed, err := h.Commit(ctx, "Dream "+rec.Started.In(s.zone()).Format(time.DateOnly))
 	if err != nil {
-		s.dreamCutLocked(ctx)
+		s.dreamCutLocked(ctx, s.undo.shared.Load())
 		return fmt.Errorf("committing the dream: %w", err)
 	}
 	offsets := make(map[string][2]int64, len(days))
@@ -219,69 +232,6 @@ func (s *Service) keepDreamLocked(ctx context.Context, h History, rec dreamRecor
 		rec.Counted = true
 	}
 	return s.addDreamLocked(rec)
-}
-
-// interruptedReport is the report of a dream's turn cut short, as the
-// Memory page shows it.
-const interruptedReport = "Interrupted before it ended. What it changed so far is kept."
-
-// cutTime bounds the "Dream, interrupted" commit, which runs after the
-// dream's own context ended.
-const cutTime = time.Minute
-
-func init() { //nolint:gochecknoinits // adds the dream's step to Start through onStart, the seam assistant.go keeps for it
-	// A dream still in progress as the daemon starts was cut short by
-	// its end: what it changed so far is committed as interrupted.
-	onStart = append(onStart, func(ctx context.Context, s *Service) {
-		if !s.current().DreamInProgress {
-			return
-		}
-		slog.Info("a dream was cut short by the daemon's end")
-		s.homeMu.Lock()
-		defer s.homeMu.Unlock()
-		s.undo.shared.Store(true) // anything may have written the home while no daemon ran
-		s.dreamCutLocked(ctx)
-	})
-}
-
-// dreamCut ends a dream that didn't end normally, under the home lock.
-func (s *Service) dreamCut(ctx context.Context) {
-	s.homeMu.Lock()
-	defer s.homeMu.Unlock()
-	s.dreamCutLocked(ctx)
-}
-
-// dreamCutLocked commits what a dream that didn't end normally changed
-// as "Dream, interrupted", so it is told apart from the user's edits,
-// keeps a commit that changed something in dreams.json as an
-// interrupted turn of its run, so the Memory page lists it and Undo
-// reaches it, and ends the dream's progress; its offsets don't move.
-// The commit runs past ctx's end, for at most cutTime. A commit that
-// fails keeps the dream in progress, for the next start to try again.
-// Under the home lock.
-func (s *Service) dreamCutLocked(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cutTime)
-	defer cancel()
-	h, err := s.historyLocked(ctx)
-	if err != nil {
-		slog.Warn("the cut-short dream wasn't committed", "err", err)
-		return
-	}
-	commit, changed, err := h.Commit(ctx, "Dream, interrupted")
-	if err != nil {
-		slog.Warn("the cut-short dream wasn't committed", "err", err)
-		return
-	}
-	if turn := s.current().DreamTurn; turn != nil && changed {
-		rec := *turn
-		rec.Commit, rec.Ended, rec.Interrupted, rec.Report, rec.Shared = commit, s.now(), true, interruptedReport, s.undo.shared.Load()
-		if err := s.keepDreamLocked(ctx, h, rec); err != nil {
-			slog.Warn("the cut-short dream wasn't kept in dreams.json", "err", err) // it is committed
-		}
-	}
-	if err := s.update(func(st *state) { st.DreamInProgress, st.DreamTurn = false, nil }); err != nil {
-		slog.Warn("the dream's end wasn't kept", "err", err)
-	}
 }
 
 // dreamDay is a day file a dream takes: its path in the home
