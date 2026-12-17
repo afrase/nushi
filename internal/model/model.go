@@ -87,6 +87,10 @@ type ChatRecord struct {
 	// folder is the assistant's home, its agent sessions roll under it, and
 	// it is never archived, moved, forked, rewound or deleted.
 	Assistant bool `json:",omitempty"`
+	// StartedBy is, for a chat another chat's agent started (chat_new, ADR
+	// 0170), that chat's id; "" for one the user started. The app's New
+	// chat default skips such chats.
+	StartedBy string `json:",omitempty"`
 	// Picks are the chat's options the user picked, other than the mode
 	// and Ultracode (the model, the effort, ...), by option ID, at what the
 	// agent is on now: put back whenever its session opens again.

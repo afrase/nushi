@@ -20,7 +20,7 @@ func messageProto(m model.Message) *nushiv1.QueuedMessage {
 // queuedProto is a message for the API; with refs, its larger images go
 // as references (imageProto), as an item's do.
 func queuedProto(m model.Message, refs bool) *nushiv1.QueuedMessage {
-	out := &nushiv1.QueuedMessage{Id: m.ID, Text: m.Text, Files: m.Files, ToSubagent: m.To}
+	out := &nushiv1.QueuedMessage{Id: m.ID, Text: m.Text, Files: m.Files, ToSubagent: m.To, FromChat: fromChatProto(m.FromChat)}
 	if m.ToSubagent != nil {
 		out.ToSubagentName, out.ToSubagentStop = m.ToSubagent.Agent, m.ToSubagent.Stop
 	}
@@ -119,7 +119,8 @@ func itemProto(it *model.Item, refs bool) *nushiv1.Item {
 		ToSubagent: it.ToSubagent, ToSubagentState: it.ToSubagentState, ToSubagentStop: it.ToSubagentStop,
 		Rewindable: it.Rewindable, Steered: it.Steered, Forkable: chats.Forkable(*it), Report: it.Report, Sent: unixMs(it.Sent), Started: unixMs(it.Started), Ended: unixMs(it.Ended),
 		Input: it.Input, RawOutput: it.RawOutput, Files: it.Files, ServerCommand: it.ServerCommand,
-		McpServer: it.MCPServer, McpTool: it.MCPTool, Scheduled: it.Scheduled, Quiet: it.Quiet, Compaction: it.Compaction}
+		McpServer: it.MCPServer, McpTool: it.MCPTool, Scheduled: it.Scheduled, Quiet: it.Quiet, Compaction: it.Compaction,
+		FromChat: fromChatProto(it.FromChat)}
 	if sh := it.BackgroundCommand; sh != nil {
 		out.BackgroundCommand = &nushiv1.BackgroundCommand{Id: sh.ID, State: string(sh.State), Started: unixMs(sh.Started), Ended: unixMs(sh.Ended), Output: sh.Output, End: sh.End}
 	}
@@ -222,9 +223,18 @@ func configProto(opts []model.ConfigOption) []*nushiv1.ConfigOption {
 	return out
 }
 
+// fromChatProto is the chat a message came from (ADR 0170), or nil.
+func fromChatProto(f *model.FromChat) *nushiv1.FromChat {
+	if f == nil {
+		return nil
+	}
+	return &nushiv1.FromChat{Id: f.ID, Title: f.Title, Ended: f.Ended}
+}
+
 func chatProto(s model.ChatRecord) *nushiv1.Chat {
 	out := &nushiv1.Chat{Id: s.ID, Agent: s.Agent, Folder: s.Folder, Title: cmp.Or(s.Name, s.Title),
-		CreatedUnixMs: s.Created.UnixMilli(), Archived: s.Archived, SessionId: s.SessionID, Scratch: s.Scratch, Done: s.Done, Pin: int32(s.Pin), Color: s.Color, ArchivedUnixMs: unixMs(s.ArchivedAt), Assistant: s.Assistant, Todo: s.Todo}
+		CreatedUnixMs: s.Created.UnixMilli(), Archived: s.Archived, SessionId: s.SessionID, Scratch: s.Scratch, Done: s.Done, Pin: int32(s.Pin), Color: s.Color, ArchivedUnixMs: unixMs(s.ArchivedAt), Assistant: s.Assistant, Todo: s.Todo,
+		StartedBy: s.StartedBy}
 	if !s.Updated.IsZero() {
 		out.UpdatedUnixMs = s.Updated.UnixMilli()
 	}

@@ -1128,6 +1128,7 @@ class Chat extends $pb.GeneratedMessage {
     $fixnum.Int64? archivedUnixMs,
     $core.bool? assistant,
     $core.String? todo,
+    $core.String? startedBy,
   }) {
     final result = Chat._();
     if (id != null) result.id = id;
@@ -1154,6 +1155,7 @@ class Chat extends $pb.GeneratedMessage {
     if (archivedUnixMs != null) result.archivedUnixMs = archivedUnixMs;
     if (assistant != null) result.assistant = assistant;
     if (todo != null) result.todo = todo;
+    if (startedBy != null) result.startedBy = startedBy;
     return result;
   }
 
@@ -1200,6 +1202,7 @@ class Chat extends $pb.GeneratedMessage {
     ..aInt64(23, _omitFieldNames ? '' : 'archivedUnixMs')
     ..aOB(24, _omitFieldNames ? '' : 'assistant')
     ..aOS(25, _omitFieldNames ? '' : 'todo')
+    ..aOS(26, _omitFieldNames ? '' : 'startedBy')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1471,6 +1474,18 @@ class Chat extends $pb.GeneratedMessage {
   $core.bool hasTodo() => $_has(23);
   @$pb.TagNumber(25)
   void clearTodo() => $_clearField(25);
+
+  /// For a chat another chat's agent started (chat_new, ADR 0170): that
+  /// chat's id; empty for one the user started. A client's New chat
+  /// default skips such chats. API 180.
+  @$pb.TagNumber(26)
+  $core.String get startedBy => $_getSZ(24);
+  @$pb.TagNumber(26)
+  set startedBy($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(26)
+  $core.bool hasStartedBy() => $_has(24);
+  @$pb.TagNumber(26)
+  void clearStartedBy() => $_clearField(26);
 }
 
 /// A pinned message: its item, and the title a client lists it by. The
@@ -4847,6 +4862,7 @@ class QueuedMessage extends $pb.GeneratedMessage {
     $core.String? toSubagentName,
     $core.String? toSubagent,
     $core.bool? toSubagentStop,
+    FromChat? fromChat,
   }) {
     final result = QueuedMessage._();
     if (id != null) result.id = id;
@@ -4856,6 +4872,7 @@ class QueuedMessage extends $pb.GeneratedMessage {
     if (toSubagentName != null) result.toSubagentName = toSubagentName;
     if (toSubagent != null) result.toSubagent = toSubagent;
     if (toSubagentStop != null) result.toSubagentStop = toSubagentStop;
+    if (fromChat != null) result.fromChat = fromChat;
     return result;
   }
 
@@ -4880,6 +4897,8 @@ class QueuedMessage extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'toSubagentName')
     ..aOS(6, _omitFieldNames ? '' : 'toSubagent')
     ..aOB(7, _omitFieldNames ? '' : 'toSubagentStop')
+    ..aOM<FromChat>(8, _omitFieldNames ? '' : 'fromChat',
+        subBuilder: FromChat.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4960,6 +4979,19 @@ class QueuedMessage extends $pb.GeneratedMessage {
   $core.bool hasToSubagentStop() => $_has(6);
   @$pb.TagNumber(7)
   void clearToSubagentStop() => $_clearField(7);
+
+  /// For a message another chat's agent sent (ADR 0170): that chat, which
+  /// the entry shows; unset for the user's. Send now keeps it. API 180.
+  @$pb.TagNumber(8)
+  FromChat get fromChat => $_getN(7);
+  @$pb.TagNumber(8)
+  set fromChat(FromChat value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasFromChat() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearFromChat() => $_clearField(8);
+  @$pb.TagNumber(8)
+  FromChat ensureFromChat() => $_ensure(7);
 }
 
 /// Every message waiting in a chat's queue, in order.
@@ -7873,6 +7905,7 @@ class Settings extends $pb.GeneratedMessage {
     $core.bool? keepTranscripts,
     $core.int? transcriptDays,
     $core.bool? checkUpdates,
+    $core.bool? agentsMessageChats,
   }) {
     final result = Settings._();
     if (sleepAfterMinutes != null) result.sleepAfterMinutes = sleepAfterMinutes;
@@ -7880,6 +7913,8 @@ class Settings extends $pb.GeneratedMessage {
     if (keepTranscripts != null) result.keepTranscripts = keepTranscripts;
     if (transcriptDays != null) result.transcriptDays = transcriptDays;
     if (checkUpdates != null) result.checkUpdates = checkUpdates;
+    if (agentsMessageChats != null)
+      result.agentsMessageChats = agentsMessageChats;
     return result;
   }
 
@@ -7901,6 +7936,7 @@ class Settings extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'keepTranscripts')
     ..aI(4, _omitFieldNames ? '' : 'transcriptDays')
     ..aOB(5, _omitFieldNames ? '' : 'checkUpdates')
+    ..aOB(9, _omitFieldNames ? '' : 'agentsMessageChats')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7978,6 +8014,19 @@ class Settings extends $pb.GeneratedMessage {
   $core.bool hasCheckUpdates() => $_has(4);
   @$pb.TagNumber(5)
   void clearCheckUpdates() => $_clearField(5);
+
+  /// Agents can start chats and send messages to other chats (chat_new,
+  /// chat_send; ADR 0170); on by default. Off, the tools aren't listed, and
+  /// every queued message from a chat and every pending ended turn is
+  /// dropped. SetSettings leaves it as it is when not given. API 180.
+  @$pb.TagNumber(9)
+  $core.bool get agentsMessageChats => $_getBF(5);
+  @$pb.TagNumber(9)
+  set agentsMessageChats($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAgentsMessageChats() => $_has(5);
+  @$pb.TagNumber(9)
+  void clearAgentsMessageChats() => $_clearField(9);
 }
 
 class ListTranscriptsRequest extends $pb.GeneratedMessage {
@@ -19186,6 +19235,7 @@ class Item extends $pb.GeneratedMessage {
     $core.String? scheduled,
     $core.bool? quiet,
     $core.bool? compaction,
+    FromChat? fromChat,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19234,6 +19284,7 @@ class Item extends $pb.GeneratedMessage {
     if (scheduled != null) result.scheduled = scheduled;
     if (quiet != null) result.quiet = quiet;
     if (compaction != null) result.compaction = compaction;
+    if (fromChat != null) result.fromChat = fromChat;
     return result;
   }
 
@@ -19307,6 +19358,8 @@ class Item extends $pb.GeneratedMessage {
     ..aOS(46, _omitFieldNames ? '' : 'scheduled')
     ..aOB(47, _omitFieldNames ? '' : 'quiet')
     ..aOB(48, _omitFieldNames ? '' : 'compaction')
+    ..aOM<FromChat>(50, _omitFieldNames ? '' : 'fromChat',
+        subBuilder: FromChat.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19796,6 +19849,105 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasCompaction() => $_has(45);
   @$pb.TagNumber(48)
   void clearCompaction() => $_clearField(48);
+
+  /// For a user message another chat's agent sent (chat_send or chat_new,
+  /// ADR 0170): that chat; the text is its agent's own, its tag left out.
+  /// With from_chat.ended set, the item is the label of a turn the other
+  /// chat was told ended, with no text. Unset for any other. API 180.
+  @$pb.TagNumber(50)
+  FromChat get fromChat => $_getN(46);
+  @$pb.TagNumber(50)
+  set fromChat(FromChat value) => $_setField(50, value);
+  @$pb.TagNumber(50)
+  $core.bool hasFromChat() => $_has(46);
+  @$pb.TagNumber(50)
+  void clearFromChat() => $_clearField(50);
+  @$pb.TagNumber(50)
+  FromChat ensureFromChat() => $_ensure(46);
+}
+
+/// The chat a message came from (ADR 0170). API 180.
+class FromChat extends $pb.GeneratedMessage {
+  factory FromChat({
+    $core.String? id,
+    $core.String? title,
+    $core.String? ended,
+  }) {
+    final result = FromChat._();
+    if (id != null) result.id = id;
+    if (title != null) result.title = title;
+    if (ended != null) result.ended = ended;
+    return result;
+  }
+
+  FromChat._();
+
+  factory FromChat.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FromChat()..mergeFromBuffer(data, registry);
+  factory FromChat.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FromChat()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FromChat',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: FromChat.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOS(3, _omitFieldNames ? '' : 'ended')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FromChat clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FromChat copyWith(void Function(FromChat) updates) =>
+      super.copyWith((message) => updates(message as FromChat)) as FromChat;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FromChat() / FromChat.new instead')
+  static FromChat create() => FromChat._();
+  static $pb.GeneratedMessage $_createMessage() => FromChat._();
+  @$core.override
+  FromChat createEmptyInstance() => FromChat._();
+  @$core.pragma('dart2js:noInline')
+  static FromChat getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<FromChat>(FromChat.$_createMessage);
+  static FromChat? _defaultInstance;
+
+  /// Its id, and its title when the message was sent: a client shows the
+  /// live title of the chat with that id, and this one when it has none.
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  /// On the label of a turn a chat was told ended: "done" or "failed";
+  /// empty on a message.
+  @$pb.TagNumber(3)
+  $core.String get ended => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set ended($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEnded() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEnded() => $_clearField(3);
 }
 
 /// Where an agent's tool call says it works once it completes: a worktree

@@ -925,6 +925,10 @@ message Chat {
   // "todo/<file>.md"; its title is "To do: <the item>". Empty for any
   // other chat. API 173.
   string todo = 25;
+  // For a chat another chat's agent started (chat_new, ADR 0170): that
+  // chat's id; empty for one the user started. A client's New chat
+  // default skips such chats. API 180.
+  string started_by = 26;
 }
 
 // A pinned message: its item, and the title a client lists it by. The
@@ -1399,6 +1403,9 @@ message QueuedMessage {
   // It asks the agent to stop that subagent, or the background command
   // to_subagent_name names (StopTask). Named relay_stop before API 92.
   bool to_subagent_stop = 7;
+  // For a message another chat's agent sent (ADR 0170): that chat, which
+  // the entry shows; unset for the user's. Send now keeps it. API 180.
+  FromChat from_chat = 8;
 }
 
 // Every message waiting in a chat's queue, in order.
@@ -1669,6 +1676,11 @@ message Settings {
   // adapter, by agent. Codex always runs through it now (ADR 0142).
   reserved 7, 8;
   reserved "codex_go_agent", "go_agents";
+  // Agents can start chats and send messages to other chats (chat_new,
+  // chat_send; ADR 0170); on by default. Off, the tools aren't listed, and
+  // every queued message from a chat and every pending ended turn is
+  // dropped. SetSettings leaves it as it is when not given. API 180.
+  optional bool agents_message_chats = 9;
 }
 
 message ListTranscriptsRequest {}
@@ -3136,6 +3148,22 @@ message Item {
   // 175: never set.
   reserved 49;
   reserved "todo";
+  // For a user message another chat's agent sent (chat_send or chat_new,
+  // ADR 0170): that chat; the text is its agent's own, its tag left out.
+  // With from_chat.ended set, the item is the label of a turn the other
+  // chat was told ended, with no text. Unset for any other. API 180.
+  FromChat from_chat = 50;
+}
+
+// The chat a message came from (ADR 0170). API 180.
+message FromChat {
+  // Its id, and its title when the message was sent: a client shows the
+  // live title of the chat with that id, and this one when it has none.
+  string id = 1;
+  string title = 2;
+  // On the label of a turn a chat was told ended: "done" or "failed";
+  // empty on a message.
+  string ended = 3;
 }
 
 // Where an agent's tool call says it works once it completes: a worktree

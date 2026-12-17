@@ -201,6 +201,10 @@ type Item struct {
 	// Scheduled is, for a user message a schedule sent (ADR 0168), the
 	// schedule's name; "" for any other.
 	Scheduled string `json:",omitempty"`
+	// FromChat is, for a user message another chat's agent sent (ADR
+	// 0170), that chat; with Ended set, the item is the label of a turn
+	// the other chat was told ended, with no text. nil for any other.
+	FromChat *FromChat `json:",omitempty"`
 	// Quiet says the item is part of a scheduled turn that answered only
 	// <nushi-quiet/>: the app shows none of it, and find skips it.
 	Quiet bool `json:",omitempty"`
@@ -399,7 +403,25 @@ type Message struct {
 	// it.
 	To         string
 	ToSubagent *ToSubagent
+	// FromChat is, for a message another chat's agent sent (ADR 0170),
+	// that chat, as its queue entry shows it; nil for the user's.
+	FromChat *FromChat
 }
+
+// FromChat is the chat a message came from (ADR 0170): its id, and its
+// title when the message was sent, the fallback for its live one. Ended
+// is, on the label of a turn a chat was told ended (notify), how it
+// ended there: "done" or "failed"; "" on a message.
+type FromChat struct {
+	ID, Title string
+	Ended     string `json:",omitempty"`
+}
+
+// The ends a FromChat label says.
+const (
+	ChatEndedDone   = "done"
+	ChatEndedFailed = "failed"
+)
 
 // Upload is a file sent whole with a message: its name and its bytes.
 type Upload struct {

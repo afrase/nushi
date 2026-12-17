@@ -137,6 +137,31 @@ func TestAssistantFieldsProto(t *testing.T) {
 	}
 }
 
+// A message from another chat goes out with that chat, on its item and
+// on its queue entry, and an ended label with how it ended; a chat
+// another chat started names it (ADR 0170).
+func TestFromChatProto(t *testing.T) {
+	from := &model.FromChat{ID: "k3Xq", Title: "Checkout rework"}
+	it := itemProto(&model.Item{ID: "u", Kind: model.UserMessage, Text: "Run the tests.", FromChat: from}, false)
+	if f := it.GetFromChat(); f.GetId() != "k3Xq" || f.GetTitle() != "Checkout rework" || f.GetEnded() != "" {
+		t.Errorf("a message from a chat: %v", it)
+	}
+	label := itemProto(&model.Item{ID: "e", Kind: model.UserMessage, FromChat: &model.FromChat{ID: "p1", Title: "Price labels", Ended: model.ChatEndedDone}}, false)
+	if label.GetFromChat().GetEnded() != "done" || label.GetText() != "" {
+		t.Errorf("an ended label: %v", label)
+	}
+	if itemProto(&model.Item{ID: "m", Kind: model.UserMessage}, false).GetFromChat() != nil {
+		t.Error("the user's own message names a chat")
+	}
+	q := queueProto([]model.Message{{ID: "q1", Text: "Update the seed list.", FromChat: from}, {ID: "q2", Text: "mine"}}, false)
+	if q.GetMessages()[0].GetFromChat().GetId() != "k3Xq" || q.GetMessages()[1].GetFromChat() != nil {
+		t.Errorf("the queue: %v", q)
+	}
+	if chatProto(model.ChatRecord{ID: "n", StartedBy: "k3Xq"}).GetStartedBy() != "k3Xq" || chatProto(model.ChatRecord{ID: "u"}).GetStartedBy() != "" {
+		t.Error("started_by")
+	}
+}
+
 // A schedule goes out with its times in Unix milliseconds (0 for none),
 // and its last and running runs only when it has them.
 func TestScheduleProto(t *testing.T) {
