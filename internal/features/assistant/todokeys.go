@@ -51,8 +51,8 @@ func keyField(k *todoKeys, key string) *string {
 
 // splitKeys splits an item's text after its box into the task and its
 // keys. Each " (" is tried from the right: the keys are the rightmost
-// whose inner text, up to the line's final ")", starts with a known or
-// retired key, so a value holding brackets ("waiting: Theo (the oven
+// whose inner text, up to the line's final ")", reads as keys
+// (keysGroup), so a value holding brackets ("waiting: Theo (the oven
 // guy)") is read whole. part is the keys as written, " (...)", "" for
 // none.
 func splitKeys(text string) (task string, keys todoKeys, part string) {
@@ -63,7 +63,7 @@ func splitKeys(text string) (task string, keys todoKeys, part string) {
 	padded := " " + text // keys with no task before them: "(due ...)"
 	for i := strings.LastIndex(padded, " ("); i >= 0; i = strings.LastIndex(padded[:i], " (") {
 		inner := padded[i+2 : len(padded)-1]
-		if key, _ := keyPart(inner); key == "" || !balanced(inner) {
+		if !keysGroup(inner) || !balanced(inner) {
 			continue
 		}
 		for p := range strings.SplitSeq(inner, ";") {
@@ -80,6 +80,30 @@ func splitKeys(text string) (task string, keys todoKeys, part string) {
 		return task, keys, padded[max(i, 1):]
 	}
 	return strings.TrimSpace(text), todoKeys{}, ""
+}
+
+// keysGroup says inner, a bracket's text, reads as keys rather than a
+// task's own words: it starts with a known or retired key, and one of
+// its parts is surely one, "key: value" or a key and a date ("due
+// 2026-12-20"). "(today after work)" and "(note the stack trace)" are
+// words, left in the title.
+func keysGroup(inner string) bool {
+	if key, _ := keyPart(inner); key == "" {
+		return false
+	}
+	for p := range strings.SplitSeq(inner, ";") {
+		key, value := keyPart(p)
+		if key == "" {
+			continue
+		}
+		if rest := strings.TrimPrefix(strings.TrimSpace(p), key); strings.HasPrefix(rest, ":") {
+			return true
+		}
+		if first, _, _ := strings.Cut(value, " "); isDate(first) {
+			return true
+		}
+	}
+	return false
 }
 
 // balanced says no ")" in s closes more than it opened: "due date)

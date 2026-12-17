@@ -86,6 +86,11 @@ func TestTodoKeys(t *testing.T) {
 		{"- [ ] Half open (due 2026-12-16", "Half open (due 2026-12-16", keysOf{}},
 		{"- [ ] Two (see a) and (due 2026-12-20)", "Two (see a) and", keysOf{Due: "2026-12-20"}},
 		{"- [ ] The (due date) talk (see notes)", "The (due date) talk (see notes)", keysOf{}},
+		{"- [ ] Call the mill (today after work)", "Call the mill (today after work)", keysOf{}},
+		{"- [ ] Fix the oven timer (note the stack trace)", "Fix the oven timer (note the stack trace)", keysOf{}},
+		{"- [ ] Pick up rye (from Theo)", "Pick up rye (from Theo)", keysOf{}},
+		{"- [ ] Rake (done 2026-12-08)", "Rake", keysOf{Done: "2026-12-08"}},
+		{"- [ ] Sow beans (snooze 2026-12-21)", "Sow beans", keysOf{unknown: []string{"snooze 2026-12-21"}}},
 		{"- [X] Big box (done 2026-12-08)", "Big box", keysOf{Done: "2026-12-08"}},
 		{"- [ ] (due 2026-12-20)", "", keysOf{Due: "2026-12-20"}},
 		{"- [ ] 庭の種を注文する (due 2026-12-20)", "庭の種を注文する", keysOf{Due: "2026-12-20"}}, //nolint:gosmopolitan // Japanese text, on purpose
