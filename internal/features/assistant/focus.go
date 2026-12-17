@@ -162,7 +162,3 @@ func (s *Service) focusFlows(context.Context) {
 	}
 	s.flowBack(w.focusNote)
 }
-
-func init() { //nolint:gochecknoinits // adds the focus chat's check to the home's checks through onCheck, the seam assistant.go keeps for it
-	onCheck = append(onCheck, func(ctx context.Context, s *Service) { s.focusFlows(ctx) })
-}

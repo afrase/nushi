@@ -38,10 +38,6 @@ type options struct {
 // optionsText is options.json as Nushi writes it, offers on or off.
 func optionsText(on bool) string { return fmt.Sprintf("{\"offers\": %t}\n", on) }
 
-func init() { //nolint:gochecknoinits // adds the Offers read to the home's checks through onCheck, the seam assistant.go keeps for it
-	onCheck = append(onCheck, func(_ context.Context, s *Service) { s.checkOffers() })
-}
-
 // OffersOn says the agent's replies end with offers: options.json as it
 // last read well, on until it reads "offers": false. The scheduler posts
 // no missed-run notice while it is off.

@@ -129,19 +129,19 @@ func (s *Service) switchAgent(ctx context.Context, st state, agent string) error
 	return nil
 }
 
-func init() { //nolint:gochecknoinits // adds the switch's recovery to Start through onStart, the seam assistant.go keeps for it
-	// A daemon that ended between the chat's record taking the new agent
-	// and assistant.json doing so: the record is what the chat runs on.
-	onStart = append(onStart, func(_ context.Context, s *Service) {
-		st := s.current()
-		id, agent, ok := s.chats.AssistantChat()
-		if !ok || st.Chat == "" || id != st.Chat || agent == "" || agent == st.Agent {
-			return
-		}
-		if err := s.update(func(n *state) { n.Agent = agent }); err != nil {
-			slog.Warn("the assistant's agent wasn't taken from its chat", "err", err)
-			return
-		}
-		slog.Info("assistant agent taken from its chat", "chat", id, "agent", agent)
-	})
+// agentFromChat takes the agent from the chat's record as the daemon
+// starts, after a daemon that ended between the record taking the new
+// agent and assistant.json doing so: the record is what the chat runs
+// on.
+func (s *Service) agentFromChat() {
+	st := s.current()
+	id, agent, ok := s.chats.AssistantChat()
+	if !ok || st.Chat == "" || id != st.Chat || agent == "" || agent == st.Agent {
+		return
+	}
+	if err := s.update(func(n *state) { n.Agent = agent }); err != nil {
+		slog.Warn("the assistant's agent wasn't taken from its chat", "err", err)
+		return
+	}
+	slog.Info("assistant agent taken from its chat", "chat", id, "agent", agent)
 }

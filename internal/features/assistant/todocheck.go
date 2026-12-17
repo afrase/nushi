@@ -14,10 +14,6 @@ import (
 // otherwise (the agent, an editor) or the day turned at 04:00, which
 // moves items between groups.
 
-func init() { //nolint:gochecknoinits // adds the list's check to the home's checks through onCheck, the seam assistant.go keeps for it
-	onCheck = append(onCheck, func(ctx context.Context, s *Service) { s.checkTodo(ctx) })
-}
-
 // checkTodo publishes TodoChanged once when TODO.md changed since it
 // was last seen, or the day turned. It runs at each tick and each turn's end of the
 // assistant's chat, while it is on.

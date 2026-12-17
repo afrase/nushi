@@ -199,15 +199,12 @@ func (s *Service) UseSlots(slots Slots) {
 	s.mu.Unlock()
 }
 
-// onStart are steps the package's other files add (an init's append),
-// which Start runs in order: the dream's recovery from a crash.
-var onStart []func(ctx context.Context, s *Service)
-
 // Start marks the kept chat the assistant's again if its record lost
 // the mark, shows it in the lists when the assistant is on, as the
 // daemon starts, and writes to chat/ what the last daemon left out (a
 // turn a crash cut short, or whose end came after it stopped listening),
-// then runs onStart's steps.
+// takes the agent from the chat's record after a switch a stop cut short
+// (agent.go), and commits a dream the stop cut short (dreamcut.go).
 func (s *Service) Start(ctx context.Context) {
 	st := s.current()
 	s.markChat(st.Chat)
@@ -219,24 +216,22 @@ func (s *Service) Start(ctx context.Context) {
 		s.chats.Show(true)
 		s.work.add(func() { s.catchUp(st.Chat, "", "", s.now()) })
 	}
-	for _, step := range onStart {
-		step(ctx, s)
-	}
+	s.agentFromChat()
+	s.cutAtStart(ctx)
 }
-
-// onCheck are the home's checks the package's other files add (an
-// init's append), which homeChecks runs in order after checkSoul.
-var onCheck []func(ctx context.Context, s *Service)
 
 // homeChecks runs the home's checks: a missing home put back first
 // (recover.go), so no other check reads a home that is gone, then
-// SOUL.md's change, then onCheck's.
+// SOUL.md's change, a dream cut whose commit failed tried again
+// (dreamcut.go), the focus chat's flow-back (focus.go), options.json
+// (offers.go) and TODO.md (todocheck.go).
 func (s *Service) homeChecks(ctx context.Context) {
 	s.checkHome(ctx)
 	s.checkSoul()
-	for _, check := range onCheck {
-		check(ctx, s)
-	}
+	s.cutAgain(ctx)
+	s.focusFlows(ctx)
+	s.checkOffers()
+	s.checkTodo(ctx)
 }
 
 // Check runs the home's checks while the assistant is on: the daemon

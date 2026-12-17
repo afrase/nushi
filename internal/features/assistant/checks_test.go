@@ -1,22 +1,12 @@
 package assistant
 
 import (
-	"context"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
 )
-
-// check registers fn as one of the home's checks for the test.
-func check(t *testing.T, fn func(ctx context.Context, s *Service)) {
-	t.Helper()
-	kept := onCheck
-	onCheck = append(slices.Clone(onCheck), fn)
-	t.Cleanup(func() { onCheck = kept })
-}
 
 // editSoul writes SOUL.md in the rig's home.
 func (r *rig) editSoul(t *testing.T, text string) {
@@ -26,34 +16,35 @@ func (r *rig) editSoul(t *testing.T, text string) {
 	}
 }
 
-// The home's checks run SOUL.md's first, then the registered ones in
-// order, from Check and at a turn's end; Tick runs none, and nothing runs
-// while the assistant is off.
+// The home's checks run SOUL.md's first, then the others (options.json's
+// among them), from Check and at a turn's end; Tick runs none, and
+// nothing runs while the assistant is off.
 func TestHomeChecks(t *testing.T) {
 	r := newRig(t)
-	var ran []string
-	check(t, func(_ context.Context, s *Service) { ran = append(ran, "first "+s.current().RollPending) })
-	check(t, func(context.Context, *Service) { ran = append(ran, "second") })
-
-	r.s.Check(t.Context())
-	if len(ran) != 0 {
-		t.Fatalf("checks ran while off: %q", ran)
-	}
 	r.on(t, "")
-	r.editSoul(t, "# About me\n\nMika, product lead at Atlas.\n")
+	r.editSoul(t, "# About me\n\nI run a small bakery and keep a vegetable garden.\n")
+	putHome(t, r, optionsFile, `{"offers": false}`)
 	r.s.Tick(t.Context(), r.clock.now())
-	if len(ran) != 0 || r.s.current().RollPending != "" {
-		t.Fatalf("Tick ran the checks: %q, pending %q", ran, r.s.current().RollPending)
+	if !r.s.OffersOn() || r.s.current().RollPending != "" {
+		t.Fatalf("Tick ran the checks: offers on %v, pending %q", r.s.OffersOn(), r.s.current().RollPending)
 	}
 	r.s.Check(t.Context())
-	// SOUL.md's check marked its roll before the first registered one ran.
-	if want := []string{"first " + rollSoul, "second"}; !slices.Equal(ran, want) {
-		t.Fatalf("Check ran %q, want %q", ran, want)
+	// SOUL.md's check marked its roll before options.json's read did.
+	if r.s.OffersOn() || r.s.current().RollPending != rollSoul {
+		t.Fatalf("Check: offers on %v, pending %q", r.s.OffersOn(), r.s.current().RollPending)
 	}
-	ran = nil
+	putHome(t, r, optionsFile, `{"offers": true}`)
 	r.ended("", "", false)
-	if want := []string{"first " + rollSoul, "second"}; !slices.Equal(ran, want) {
-		t.Errorf("a turn's end ran %q, want %q", ran, want)
+	if !r.s.OffersOn() {
+		t.Error("a turn's end didn't run the checks")
+	}
+	if _, err := r.s.Set(t.Context(), false, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	putHome(t, r, optionsFile, `{"offers": false}`)
+	r.s.Check(t.Context())
+	if !r.s.OffersOn() {
+		t.Error("the checks ran while off")
 	}
 }
 

@@ -18,20 +18,18 @@ const interruptedReport = "Interrupted before it ended. What it changed so far i
 // dream's own context ended.
 const cutTime = time.Minute
 
-func init() { //nolint:gochecknoinits // adds the dream's steps to Start and the home's checks through onStart and onCheck, the seams assistant.go keeps for them
-	// A dream still in progress as the daemon starts was cut short by
-	// its end: what it changed so far is committed as interrupted,
-	// shared, as anything may have written the home while no daemon ran.
-	onStart = append(onStart, func(ctx context.Context, s *Service) {
-		if !s.current().DreamInProgress {
-			return
-		}
-		slog.Info("a dream was cut short by the daemon's end")
-		s.homeMu.Lock()
-		defer s.homeMu.Unlock()
-		s.dreamCutLocked(ctx, true)
-	})
-	onCheck = append(onCheck, func(ctx context.Context, s *Service) { s.cutAgain(ctx) })
+// cutAtStart commits a dream still in progress as the daemon starts,
+// which its end cut short: what it changed so far is committed as
+// interrupted, shared, as anything may have written the home while no
+// daemon ran.
+func (s *Service) cutAtStart(ctx context.Context) {
+	if !s.current().DreamInProgress {
+		return
+	}
+	slog.Info("a dream was cut short by the daemon's end")
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	s.dreamCutLocked(ctx, true)
 }
 
 // cutAgain tries again the cut of a dream whose "Dream, interrupted"
