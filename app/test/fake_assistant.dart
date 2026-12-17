@@ -191,10 +191,15 @@ mixin FakeAssistant {
     );
   }
 
-  /// The switch: the assistant and its chat on [r]'s agent.
+  /// The switch: the assistant and its chat on [r]'s agent, and a switch
+  /// that waited dropped, as the daemon does (also for the agent it runs
+  /// on).
   SetAssistantAgentResponse _setAgent(SetAssistantAgentRequest r) {
     beta2Calls.add(r);
-    assistant = assistant.deepCopy()..agent = r.agent;
+    assistant = assistant.deepCopy()
+      ..agent = r.agent
+      ..agentNext = ''
+      ..agentNextSideChat = false;
     for (final c in chats.where((c) => c.id == assistant.chatId)) {
       c.agent = r.agent;
     }

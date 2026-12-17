@@ -28,8 +28,8 @@ const switchCarriesOn =
     "assistant's memory and the latest talk.";
 
 /// The line saying [a]'s agent switch waits for the chat, as Settings'
-/// Agent row shows it: for an open side chat, which only closing it
-/// frees, it says so (API 181); null when none waits.
+/// Agent row and the switch's sheet show it: for an open side chat, which
+/// only closing it frees, it says so (API 181); null when none waits.
 String? switchWaits(AssistantState a) {
   if (a.agentNext.isEmpty) return null;
   final next = agentTitle(a.agentNext);
@@ -185,7 +185,9 @@ class SheetProblem extends StatelessWidget {
 /// mode, its MCP servers, the chat carrying on, and its note (11.2).
 /// Switch shows its spinner on itself, then the sheet closes; a refusal
 /// shows beside it, in one line. From API 179 a switch the chat can't take
-/// now waits for it, and Settings' Agent row says so.
+/// now waits for it, and Settings' Agent row says so: the sheet then opens
+/// on the agent it waits to switch to, says so, and Switch on the agent
+/// it runs on drops the waiting switch.
 class AgentSwitchSheet extends StatefulWidget {
   const new(this.daemon, {super.key});
 
@@ -204,8 +206,15 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
   /// The agent it runs on now.
   String get _now => daemon.assistant.value?.agent ?? '';
 
+  /// The agent a switch that waits for the chat goes to; '' for none.
+  String get _next => daemon.assistant.value?.agentNext ?? '';
+
+  /// The agent the chat ends up on with no Switch from here: the waiting
+  /// switch's, or the one it runs on.
+  String get _bound => _next.isEmpty ? _now : _next;
+
   /// The agent picked; it runs on until another is.
-  late String _picked = _now;
+  late String _picked = _bound;
 
   /// Why the last Switch from here didn't switch.
   String? _problem;
@@ -250,7 +259,11 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
         if (installed(a)) a.name,
     ];
     final mcp = knownAgents[picked]?.mcp ?? false;
-    final same = picked == _now;
+    final same = picked == _bound;
+    // Switch on the agent it runs on drops a switch that waits.
+    final dropsNext = _next.isNotEmpty && picked == _now;
+    final state = daemon.assistant.value;
+    final waits = state == null ? null : switchWaits(state);
     Widget line(Widget child) =>
         Padding(padding: const EdgeInsets.only(top: 10), child: child);
     return nushiDialog(
@@ -274,7 +287,11 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                     MenuEntry(
                       agentTitle(a),
                       mark: AgentMark(a, size: 16),
-                      detail: a == _now ? 'Now' : '',
+                      detail: a == _now
+                          ? 'Now'
+                          : a == _next
+                          ? 'Next'
+                          : '',
                       checked: a == picked,
                       onPick: () => setState(() {
                         _picked = a;
@@ -284,38 +301,56 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                 ],
               ),
             ),
-            line(
-              Text(
-                "$title's last mode applies. Change it in the assistant's "
-                'chat.',
-                style: body,
-              ),
-            ),
-            line(
-              Text(
-                "$title's MCP servers apply. Mail and calendar work only "
-                'if $title has them.',
-                style: body,
-              ),
-            ),
-            if (mcp && home.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: LinkText(
-                    "$title's MCP servers",
-                    key: const ValueKey('assistant-switch-mcp-link'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      daemon.showMcp(home, agent: picked);
-                    },
-                  ),
+            if (waits != null)
+              line(
+                Text(
+                  waits,
+                  key: const ValueKey('assistant-switch-waits'),
+                  style: body,
                 ),
               ),
-            line(Text(switchCarriesOn, style: body)),
-            if (assistantAgentNote(picked) != null)
-              line(AssistantAgentNote(picked, home: home)),
+            if (dropsNext)
+              line(
+                Text(
+                  'Switch keeps it on $title and drops the switch to '
+                  '${agentTitle(_next)}.',
+                  style: body,
+                ),
+              )
+            else ...[
+              line(
+                Text(
+                  "$title's last mode applies. Change it in the assistant's "
+                  'chat.',
+                  style: body,
+                ),
+              ),
+              line(
+                Text(
+                  "$title's MCP servers apply. Mail and calendar work only "
+                  'if $title has them.',
+                  style: body,
+                ),
+              ),
+              if (mcp && home.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: LinkText(
+                      "$title's MCP servers",
+                      key: const ValueKey('assistant-switch-mcp-link'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        daemon.showMcp(home, agent: picked);
+                      },
+                    ),
+                  ),
+                ),
+              line(Text(switchCarriesOn, style: body)),
+              if (assistantAgentNote(picked) != null)
+                line(AssistantAgentNote(picked, home: home)),
+            ],
           ],
         ),
       ),
@@ -333,7 +368,11 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                 label: 'Switch',
                 runningLabel: 'Switch',
                 kind: ButtonKind.primary,
-                tooltip: same ? 'It runs on $title now. Pick another.' : '',
+                tooltip: !same
+                    ? ''
+                    : _next.isEmpty
+                    ? 'It runs on $title now. Pick another.'
+                    : 'A switch to $title waits already. Pick another.',
                 onPressed: same ? null : _switch,
               ),
             ],

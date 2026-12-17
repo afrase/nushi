@@ -187,6 +187,50 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a switch that waits: the sheet opens on it, marked Next; '
+      'Switch on the agent it runs on drops it', (tester) async {
+    final fake = _fake();
+    fake.assistant = fake.assistant.deepCopy()..agentNext = 'codex';
+    final d = await _settings(tester, fake);
+    expect(find.text('Switches to Codex once it is free.'), findsOneWidget);
+    await _open(tester);
+    expect(
+      find.descendant(of: find.byKey(_menu), matching: find.text('Codex')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Switches to Codex once it is free.'),
+      ),
+      findsOneWidget,
+    );
+    var sw = tester.widget<Button>(find.byKey(_switch));
+    expect(sw.onPressed, isNull);
+    expect(sw.tooltip, 'A switch to Codex waits already. Pick another.');
+    await tester.tap(find.byKey(_menu));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Next', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Now', findRichText: true), findsOneWidget);
+    await tester.tap(find.textContaining('Claude', findRichText: true).last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Switch keeps it on Claude and drops the switch to Codex.'),
+      findsOneWidget,
+    );
+    expect(find.text(switchCarriesOn), findsNothing);
+    sw = tester.widget<Button>(find.byKey(_switch));
+    expect(sw.onPressed, isNotNull);
+    expect(shownLabel(tester, find.byKey(_switch)), 'Switch');
+    await tester.tap(find.byKey(_switch));
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsNothing);
+    expect(fake.beta2Calls, [SetAssistantAgentRequest(agent: 'claude')]);
+    expect(_rowSays('Claude'), findsOneWidget);
+    expect(find.text('Its chat and every scheduled run use it.'), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a switch waiting on an open side chat says so on the Agent '
       'row', (tester) async {
     final fake = _fake();
@@ -467,6 +511,15 @@ void main() {
           app,
           'assistant_settings_agent_waits_${sizeName}_$theme',
         );
+        // The sheet again: on the waiting switch, then dropping it.
+        await _open(tester);
+        expectTextInside(tester, size.width);
+        await render(tester, app, 'assistant_switch_waits_${sizeName}_$theme');
+        await _pick(tester, 'Claude');
+        expectTextInside(tester, size.width);
+        await render(tester, app, 'assistant_switch_drop_${sizeName}_$theme');
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
         d.assistantChat!.side.value = null;
         await closeView(tester, d);
       }, variant: onMac);
