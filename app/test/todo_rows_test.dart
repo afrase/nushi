@@ -120,6 +120,30 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Space ticks nothing on a row removed or moved to Someday '
+      'here; its Undo stays', (tester) async {
+    final fake = todoFake();
+    final d = await openTodo(tester, fake: fake);
+    const invoice = 'Pay the flour invoice';
+    const binders = 'Sort the old recipe binders';
+    await tester.tap(inTodoRow(invoice, find.text('2 days late')));
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.delete);
+    expect(fake.todoChanges.last.op, 'remove');
+    await press(tester, LogicalKeyboardKey.space);
+    expect(fake.todoChanges.last.op, 'remove');
+    expect(inTodoRow(invoice, find.text('Removed')), findsOne);
+    await _menu(tester, binders, ['Someday']);
+    await tester.tap(inTodoRow(binders, find.text(binders)));
+    await tester.pumpAndSettle();
+    final asked = fake.todoChanges.length;
+    await press(tester, LogicalKeyboardKey.space);
+    expect(fake.todoChanges, hasLength(asked));
+    expect(inTodoRow(binders, find.text('Moved to Someday')), findsOne);
+    expect(_undo(binders), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a refusal because the list changed shows it again', (
     tester,
   ) async {

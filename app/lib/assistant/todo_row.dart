@@ -409,10 +409,9 @@ class _TickBox extends StatelessWidget {
     final on =
         row.mark == TodoMark.ticked ||
         row.entry.done && row.mark != TodoMark.unticked;
-    final can = row.mark != TodoMark.removed && row.mark != TodoMark.someday;
     return TodoTickBox(
       on: on,
-      onTap: can ? () => host.tick(row) : null,
+      onTap: row.canTick ? () => host.tick(row) : null,
       tooltip: withKey(on ? 'Not done' : 'Done', 'Space'),
     );
   }

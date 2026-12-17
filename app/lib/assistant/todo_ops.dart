@@ -107,6 +107,7 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
 
   @override
   Future<void> tick(TodoRow r) {
+    if (!r.canTick) return Future.value();
     if (r.mark == TodoMark.ticked || r.mark == TodoMark.unticked) {
       return undo(r);
     }

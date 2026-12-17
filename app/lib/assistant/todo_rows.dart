@@ -62,6 +62,10 @@ class TodoRow {
   /// Whether the last listing no longer holds it.
   bool gone = false;
 
+  /// Whether a tick can reach it: not once removed or moved to Someday
+  /// here (the tick box and Space alike).
+  bool get canTick => mark != TodoMark.removed && mark != TodoMark.someday;
+
   String get _text => edited ?? entry.text;
 }
 
