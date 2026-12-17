@@ -48,6 +48,7 @@ var (
 	errAddChats    = fmt.Errorf("The list took %d items from chats today. Tell the user instead.", maxAddChats)    //nolint:revive // read as it is
 	errAddNoRecord = errors.New("Nushi couldn't read this chat's record. Tell the user instead.")                  //nolint:revive // read as it is
 	errAddChanged  = errors.New("The list kept changing while Nushi wrote it. Try once more, or tell the user.")   //nolint:revive // read as it is
+	errAddDreaming = errors.New("The assistant is tidying its memory now. Tell the user instead.")                 //nolint:revive // read as it is
 	errAddNoTool   = errors.New("no such tool")
 )
 
@@ -220,6 +221,8 @@ func (s *Service) addFromChat(rec model.ChatRecord, text, due, note string) (str
 		return "", fmt.Errorf("Nushi couldn't write the list: %w", err)
 	case dup:
 		return addedDup, nil
+	case w.refused == todoDreaming:
+		return "", errAddDreaming
 	case w.refused != "":
 		return "", errors.New(w.refused) //nolint:err113 // a refusal's words
 	case w.changed:

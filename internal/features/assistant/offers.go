@@ -54,10 +54,16 @@ func (s *Service) OffersOn() bool {
 // offersOn is the effective Offers switch of st: nil is on.
 func offersOn(st state) bool { return st.Offers == nil || *st.Offers }
 
+// errOffersDreaming refuses the switch while the dream runs: the write
+// would land in the dream's commit, and Undo last dream would take it
+// back.
+var errOffersDreaming = errors.New("The dream is running. Change it when it ends.") //nolint:revive // shown as it is
+
 // SetOffers writes options.json with offers on or off, which also
 // writes a broken file again (the app's Restore sends the last good
 // value), then reads it as a check does. Refused while the assistant is
-// off: nothing is written in the home then.
+// off, as nothing is written in the home then, and while the dream runs
+// (dreamRuns).
 func (s *Service) SetOffers(_ context.Context, on bool) (model.Assistant, error) {
 	s.setMu.Lock() // a Turn off can't come between the check and the write
 	defer s.setMu.Unlock()
@@ -65,6 +71,10 @@ func (s *Service) SetOffers(_ context.Context, on bool) (model.Assistant, error)
 		return s.State(), errOff
 	}
 	s.homeMu.Lock()
+	if s.dreamRuns() {
+		s.homeMu.Unlock()
+		return s.State(), errOffersDreaming
+	}
 	err := s.writeHomeLocked(optionsFile, []byte(optionsText(on)))
 	s.homeMu.Unlock()
 	if err != nil {

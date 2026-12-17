@@ -63,9 +63,10 @@ func (s *Service) writeTodoBody(ref todoRef, version, body string) (todoWrite, e
 	}, false)
 }
 
-// dreamRuns tells whether the dream runs, for a body save, called with
+// dreamRuns tells whether the dream runs, for a write of Nushi's into
+// the home (a list change, a body save, the Offers switch), called with
 // homeMu held: the dream sets dreaming before it commits the home as
-// "Before dream" under homeMu, so a save that finds it unset lands
+// "Before dream" under homeMu, so a write that finds it unset lands
 // before that commit, and one that finds it set would land in the
 // dream's commit, where an Undo of the dream would take it back.
 func (s *Service) dreamRuns() bool {

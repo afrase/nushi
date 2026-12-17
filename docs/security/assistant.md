@@ -181,7 +181,8 @@ The To do page lists the home's `TODO.md`, which the agent, the user's editor an
 - **Sends:** the list to the Mac's app only: each item's line and its parts, its note's source chat, version and one-line summary, for an open item its body and the chat's quote as text (none for a note over 32 KiB), and its project resolved to a folder of the chats' projects.
 - **Limits:** the Mac's only (`macOnly`): a paired device is refused, and the phone has no To do page. Off, the calls are refused; while the home is held partway through its move, nothing is read or written and the answer says why.
 - **Limits:** a change names the item's line as listed and is applied only to that line, found again nearest where it was or by its note; two lines that match as near, or none, refuse it with the list as it is now. Undo keeps the last 50 changes in memory only.
-- **Limits:** a body save names the note's version as listed and is refused when the note changed since. It is refused while the dream runs, so it never lands in the dream's commit or its Undo; also over 32 KiB, for a done item and for a `note:` outside `todo/`. It is not kept for the list's Undo.
+- **Limits:** a body save names the note's version as listed and is refused when the note changed since; also over 32 KiB, for a done item and for a `note:` outside `todo/`. It is not kept for the list's Undo.
+- **Limits:** every change that would write the list or a note (an add, a tick, a body save, a new note, the list's Undo, `todo_add`) is refused while the dream runs ("The dream is running. Try again when it ends."), so it never lands in the dream's commit, where Undo last dream would take it back. One that writes nothing (a duplicate, a note there already) is answered as ever; a refused list Undo stays kept.
 - **Not covered:** the agent may write the file at the same moment as Nushi's rename: the read again narrows that window, it doesn't close it. The home's history commits at its usual moments, not per change.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/todo.go`, `todowrite.go`, `todoedit.go`, `todonote.go`, `todoparts.go`, `todobody.go`, `internal/api/assistant_todo.go`.
 
@@ -293,6 +294,7 @@ The agent ends a reply with `<offer>` lines that the app draws as buttons; the h
 - **Writes:** a new value read from `options.json` into the settings file's `assistant.offers` (one key, as a row's change), so the agent's own flip of the switch lands in `User/settings.json` too.
 - **Sends:** nothing by itself. An offer's text goes to the agent only when the user presses its button, as the user's own message; the daemon never parses or sends one.
 - **Limits:** a file that doesn't read keeps the last good value and says why; it is never replaced unasked.
+- **Limits:** the app's switch is refused while the dream runs ("The dream is running. Change it when it ends."): its write would land in the dream's commit, and Undo last dream would take it back and push the old value into the settings file.
 - **Not covered:** offers off is a request in the agent's instructions (the "Next steps" part left out of `AGENTS.md`), not a filter on what it writes: `<offer>` lines it writes anyway stay in its replies and in `chat/`, hidden in the app while offers are off.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/offers.go`.
 
@@ -342,7 +344,7 @@ While the assistant is on, a project chat's agent can put one item on the user's
 - **Limits:**
   - Text at most 200 characters on one line, a note at most 2,000, `due` a real date; else refused with what the tool takes.
   - 3 items a chat and 10 from all chats a list day (from 04:00), kept across a restart; past that the agent is told to tell the user instead. An open item with the same text, case and spaces aside, is answered as on the list already, nothing written.
-  - Listed and callable only while the assistant is on, and never for the assistant's own chat or its focus chats, which run on its chat's grant. A held home (a move partway through) refuses.
+  - Listed and callable only while the assistant is on, and never for the assistant's own chat or its focus chats, which run on its chat's grant. A held home (a move partway through) refuses, and so does a running dream, its write being one Undo last dream would take back: the agent is told to tell the user instead.
   - No annotations (ADR 0068's reason): where a harness asks before a tool (Claude and Codex outside their bypass modes) that ask is the only gate before the write. Freehand and OpenCode ask nothing.
 - **Not covered:** a model reading the note or the list may still follow words in the quoted text; the fence and Nushi's line only mark it as content.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/todotool.go`.

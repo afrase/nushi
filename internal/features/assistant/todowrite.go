@@ -143,12 +143,19 @@ type todoWrite struct {
 	edits []lineEdit
 }
 
+// todoDreaming refuses a change to the list while the dream runs: it
+// would land in the dream's commit, and Undo last dream would take it
+// back with the dream's own changes.
+const todoDreaming = "The dream is running. Try again when it ends."
+
 // writeTodo applies edit to TODO.md under the home lock and writes the
 // file when it changed something, kept for an Undo when keep says so.
 // The file is read again before the write: when the agent or an editor
 // wrote it meanwhile, edit runs again on the new read, three times at
-// most, then the change is refused as changed. A write publishes
-// TodoChanged.
+// most, then the change is refused as changed. A change that would write
+// while the dream runs is refused (todoDreaming); one that writes
+// nothing (a duplicate, a note there already) is answered as ever. A
+// write publishes TodoChanged.
 func (s *Service) writeTodo(edit todoEdit, keep bool) (todoWrite, error) {
 	w, wrote, err := s.writeTodoLocked(edit, keep)
 	if wrote {
@@ -169,6 +176,9 @@ func (s *Service) writeTodoLocked(edit todoEdit, keep bool) (w todoWrite, wrote 
 		edits, refused, changed := edit(d, s.todoDay())
 		if refused != "" || changed || len(edits) == 0 {
 			return todoWrite{refused: refused, changed: changed}, false, nil
+		}
+		if s.dreamRuns() {
+			return todoWrite{refused: todoDreaming}, false, nil
 		}
 		edits = append(d.headEdits, edits...) // undone last
 		s.todo.mu.Lock()
@@ -241,7 +251,7 @@ func (s *Service) undoTodo(id string) (todoWrite, error) {
 		}
 		return []lineEdit{{}}, "", false // the write's own lines are not undone again
 	}, false)
-	if err == nil && !w.changed {
+	if err == nil && !w.changed && w.refused == "" {
 		w.edits = inverted(edits)
 		s.todo.mu.Lock()
 		s.todo.undos = slices.DeleteFunc(s.todo.undos, func(u todoUndo) bool { return u.id == id })
