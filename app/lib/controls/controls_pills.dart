@@ -230,6 +230,11 @@ enum NoteTone {
 
   /// Grey: a draft, an issue closed as not planned.
   muted,
+
+  /// The accent's solid fill under its ink (`onAccent`): a mark that must
+  /// never pass for what's around it, as the pill heading a message
+  /// another chat's agent sent on the user's own bubble (ADR 0170).
+  solid,
 }
 
 /// A short note in a pill, as `PhasePill` draws a chat's state: [label] in
@@ -239,7 +244,8 @@ enum NoteTone {
 /// given, leads it in the same ink, or while [busy] (a state on its way:
 /// an MCP server's "Checking…") a small spinner does. A file's change
 /// marks' word on the Files pane's path row (ADR 0131); a diff's sent
-/// comments whose lines changed (`SentComments`).
+/// comments whose lines changed (`SentComments`). [body], at the body's
+/// size, heads what it marks (another chat's message, ADR 0170).
 class NotePill extends StatelessWidget {
   const new(
     this.label, {
@@ -251,6 +257,7 @@ class NotePill extends StatelessWidget {
     this.icon,
     this.busy = false,
     this.small = false,
+    this.body = false,
   });
 
   final String label;
@@ -262,6 +269,9 @@ class NotePill extends StatelessWidget {
   /// high, its word a size down, so it reads as the heading's note and
   /// keeps clear of what's under it.
   final bool small;
+
+  /// [bodyHeight] high, its words at the body's size (13).
+  final bool body;
   final VoidCallback? onTap;
   final String tip;
   final IconData? trailing;
@@ -272,6 +282,9 @@ class NotePill extends StatelessWidget {
   /// A [small] one's height.
   static const smallHeight = 18.0;
 
+  /// A [body] one's height.
+  static const bodyHeight = 24.0;
+
   /// [tone]'s ink and fill.
   static (Color, Color) colors(Tokens t, NoteTone tone) => switch (tone) {
     NoteTone.quiet => (t.textSecondary, t.raised),
@@ -281,6 +294,7 @@ class NotePill extends StatelessWidget {
     NoteTone.crashed => (t.crashed, t.crashedSoft),
     NoteTone.subagent => (t.subagentAccent, t.subagentTint),
     NoteTone.muted => (t.textMuted, t.selected),
+    NoteTone.solid => (t.onAccent, t.accent),
   };
 
   @override
@@ -290,7 +304,11 @@ class NotePill extends StatelessWidget {
     final (ink, fill) = colors(t, tone);
     final round = BorderRadius.circular(NushiTheme.pill);
     Widget pill(ControlLook? look) => Container(
-      height: small ? smallHeight : height,
+      height: small
+          ? smallHeight
+          : body
+          ? bodyHeight
+          : height,
       padding: EdgeInsets.only(
         left: (icon == null && !busy ? 9 : 7) - (small ? 2 : 0),
         right: (trailing == null ? 9 : 5) - (small ? 2 : 0),
@@ -310,7 +328,7 @@ class NotePill extends StatelessWidget {
             BusySpinner(color: ink),
             const SizedBox(width: 3),
           ] else if (icon case final lead?) ...[
-            Icon(lead, size: 13, color: ink),
+            Icon(lead, size: body ? 14 : 13, color: ink),
             const SizedBox(width: 2),
           ],
           Flexible(
@@ -321,7 +339,11 @@ class NotePill extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.ui(
                 ink,
-                size: small ? 11 : 12,
+                size: small
+                    ? 11
+                    : body
+                    ? 13
+                    : 12,
                 weight: FontWeight.w600,
               ),
             ),

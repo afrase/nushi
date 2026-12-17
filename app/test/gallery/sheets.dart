@@ -884,7 +884,7 @@ final List<Sheet> sheets = [
   (name: 'buttons', size: const Size(1200, 1200), build: _buttons, open: null),
   (name: 'small', size: const Size(1200, 1060), build: _small, open: null),
   (name: 'fields', size: const Size(1200, 940), build: _fields, open: null),
-  (name: 'pills', size: const Size(1200, 960), build: _pills, open: null),
+  (name: 'pills', size: const Size(1200, 990), build: _pills, open: null),
   (name: 'settings', size: const Size(760, 540), build: _settings, open: null),
   (name: 'phone', size: const Size(1200, 420), build: _phone, open: null),
   (name: 'dialogs', size: const Size(1340, 340), build: _dialogs, open: null),
