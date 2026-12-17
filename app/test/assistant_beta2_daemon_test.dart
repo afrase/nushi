@@ -285,4 +285,24 @@ void main() {
     expect(d.dreams.value!.last!.undone, fixtureNow);
     await closeView(tester, d);
   });
+
+  testWidgets('a daemon restarted: the schedules are listed again', (
+    tester,
+  ) async {
+    final fake = _fake();
+    final d = await fake.connect(tester);
+    await _settle(tester);
+    ScheduleRow? row(String file) =>
+        d.schedules.value.where((r) => r.file == file).firstOrNull;
+    expect(row('morning-prep.md')!.running, isNotNull);
+    // Down, its run was marked interrupted and a schedule was deleted.
+    final prep = fake.schedules.indexWhere((s) => s.file == 'morning-prep.md');
+    fake.schedules[prep] = fake.schedules[prep].deepCopy()..clearRunning();
+    fake.schedules.removeWhere((s) => s.file == 'rain-check.md');
+    await fake.restart(tester);
+    await _settle(tester);
+    expect(row('morning-prep.md')!.running, isNull);
+    expect(row('rain-check.md'), isNull);
+    await closeView(tester, d);
+  });
 }

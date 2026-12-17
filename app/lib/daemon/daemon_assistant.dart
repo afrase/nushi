@@ -73,9 +73,13 @@ extension DaemonAssistant on Daemon {
       dreamSteps: r.dreamSteps,
     );
     // A new subscription (the daemon restarted) may have missed a dream,
-    // and a change to the list (listed already when it just came on).
+    // a run's end or a schedule's change, and a change to the list (listed
+    // already when it just came on).
     if (dreamsAsked) fetchDreams().ignore();
-    if (wasOn) todo.sync();
+    if (wasOn) {
+      fetchSchedules().ignore();
+      todo.sync();
+    }
   }
 
   /// Turns the assistant on (on [agent], '' for the one it had, with the
