@@ -1,14 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
 // FakeDaemon's shared knobs for the assistant's beta 2, as the app sees
-// them: a daemon of beta 1, offers on, off and unreadable, the dream
-// runs, the assistant chat's items and a folder's MCP servers.
+// them: a daemon of beta 1, offers on, off and unreadable, and the dream
+// runs. The assistant chat's items and a folder's MCP servers are seen
+// through the views that show them (the offers, missed run and MCP page
+// tests).
 
 FakeDaemon _fake() =>
     withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')]));
@@ -56,25 +57,6 @@ void main() {
       ('dream-1', 0, 0),
     ]);
     expect(runs.last!.files.single.added, hasLength(2));
-    await closeView(tester, d);
-  });
-
-  testWidgets("the assistant chat's items, and a folder's MCP servers", (
-    tester,
-  ) async {
-    final fake = _fake()
-      ..assistantChatItems = [userSays('a-u9', 'What is due this week?')]
-      ..mcpServersIn[assistantHome] = [
-        McpServer(name: 'mail', scope: 'project', state: 'connected'),
-      ]
-      ..readsMcpOf({'claude'});
-    expect(fake.chatItems[assistantChatId]!.single.id, 'a-u9');
-    expect(fake.agents.where((a) => a.mcp).map((a) => a.name), ['claude']);
-    final d = await fake.connect(tester);
-    final r = await d.client.listMcpServers(
-      ListMcpServersRequest(folder: assistantHome, agent: 'claude'),
-    );
-    expect(r.servers.single.name, 'mail');
     await closeView(tester, d);
   });
 }
