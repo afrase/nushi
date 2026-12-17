@@ -134,6 +134,37 @@ func TestTheAssistantsSideChatIsNotKept(t *testing.T) {
 	}
 }
 
+// A side or focus chat of the assistant's chat its x kept stays archived:
+// unarchived, it would be the chat of its own KeepSide refuses, cut off
+// from its To do item.
+func TestTheAssistantsArchivedSideChatsStayArchived(t *testing.T) {
+	svc, agent, a := newFocusAssistant(t, nil)
+	ctx := t.Context()
+	side, err := svc.Fork(ctx, a.id)
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, svc.Prompt(ctx, side, model.Message{Text: "aside"}, SendIdle))
+	idle(t, svc.opened(side))
+	plain, err := svc.ArchiveSide(ctx, side)
+	testcheck.NoErr(t, err)
+	focus, err := svc.OpenFocus(ctx, a.id, sendRosa, sendRosaText)
+	testcheck.NoErr(t, err)
+	agent.updates = []acp.SessionUpdate{chunk("f1", "found them")}
+	turn(t, svc, svc.opened(focus), "find the numbers")
+	kept, err := svc.ArchiveSide(ctx, focus)
+	testcheck.NoErr(t, err)
+	for _, id := range []string{plain, kept} {
+		if err := svc.Archive(id, false); !errors.Is(err, ErrAssistant) {
+			t.Errorf("unarchive %s: %v, want ErrAssistant", id, err)
+		}
+		if r := record(t, svc, id); !r.Archived || r.SideOf == nil || r.SideOf.Chat != a.id {
+			t.Errorf("after the unarchive %s: %+v", id, r)
+		}
+	}
+	if got := svc.ArchivedFocus(a.id); got[sendRosa] != kept {
+		t.Errorf("ArchivedFocus = %v", got)
+	}
+}
+
 // Stop's take-back in the assistant's chat never falls back to a rewind
 // by fork, which would be a seam in its one chat: with no take-back in
 // place, the message comes back to the box and stays in the agent's

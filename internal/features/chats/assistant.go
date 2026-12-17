@@ -21,6 +21,35 @@ const assistantName = "Assistant"
 // own. A Stop works as in any chat.
 var ErrAssistant = errors.New("the assistant's chat can't be archived, moved, forked, rewound or deleted")
 
+// errAssistantSide refuses unarchiving a side or focus chat of the
+// assistant's chat kept by its x: as a chat of its own it would be the
+// fork KeepSide refuses. It is ErrAssistant to errors.Is.
+var errAssistantSide error = assistantSideError{}
+
+type assistantSideError struct{}
+
+func (assistantSideError) Error() string {
+	return "a side chat of the assistant's chat stays archived: a focus chat opens again from its To do item"
+}
+
+func (assistantSideError) Is(target error) bool { return target == ErrAssistant }
+
+// staysArchived refuses with errAssistantSide to unarchive c when it is
+// an archived side chat of the assistant's chat. A chat it came from that
+// is gone leaves it an ordinary archived chat.
+func (s *Service) staysArchived(c *chat) error {
+	c.mu.Lock()
+	of, archived := c.record.SideOf, c.record.Archived
+	c.mu.Unlock()
+	if !archived || of == nil {
+		return nil
+	}
+	if errors.Is(s.notAssistant(of.Chat), ErrAssistant) {
+		return errAssistantSide
+	}
+	return nil
+}
+
 // notAssistant refuses chat id with ErrAssistant when it is the
 // assistant's, without reopening it or reading its items back. A record
 // is the assistant's from its start for good, so the answer holds after

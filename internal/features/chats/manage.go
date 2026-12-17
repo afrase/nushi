@@ -69,11 +69,17 @@ func (s *Service) Session(id string) (model.ChatRecord, error) {
 // scratch folder if it is empty (clearScratch); its transcript stays
 // readable until the daemon restarts. Unarchiving (archived false) reopens
 // it through session/load, which replays the transcript, in its scratch
-// folder made again.
+// folder made again; a side or focus chat of the assistant's chat stays
+// archived (errAssistantSide).
 func (s *Service) Archive(chatID string, archived bool) error {
 	c, err := s.stored(chatID)
 	if err != nil {
 		return err
+	}
+	if !archived {
+		if err := s.staysArchived(c); err != nil {
+			return err
+		}
 	}
 	c.mu.Lock()
 	if archived && c.record.Assistant {

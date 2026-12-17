@@ -228,19 +228,29 @@ class _Archived extends StatelessWidget {
   final Daemon daemon;
 
   @override
-  Widget build(BuildContext context) => _ReadOnlyBar(
-    words: chat.items.isEmpty
-        ? 'Archived. Unarchive it to see its history and go on.'
-        : 'Archived. Unarchive it to go on.',
-    actions: [
-      Button(
-        label: 'Unarchive',
-        kind: ButtonKind.primary,
-        onPressed: () =>
-            daemon.client.archiveChat(ArchiveChatRequest(chatId: chat.id)),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) => chat.todo.isNotEmpty
+      // A focus chat stays archived (the daemon refuses an unarchive):
+      // it is its item's, and opens again from it.
+      ? const _ReadOnlyBar(
+          words:
+              'Archived focus chat. Chat about this on its To do item '
+              'opens it again.',
+          actions: [],
+        )
+      : _ReadOnlyBar(
+          words: chat.items.isEmpty
+              ? 'Archived. Unarchive it to see its history and go on.'
+              : 'Archived. Unarchive it to go on.',
+          actions: [
+            Button(
+              label: 'Unarchive',
+              kind: ButtonKind.primary,
+              onPressed: () => daemon.client.archiveChat(
+                ArchiveChatRequest(chatId: chat.id),
+              ),
+            ),
+          ],
+        );
 }
 
 /// In place of the composer for a chat that can't go on: a line over it,

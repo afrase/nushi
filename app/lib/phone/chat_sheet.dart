@@ -216,7 +216,7 @@ class _ChatSheetState extends State<ChatSheet> {
                   ),
                   true,
                 ),
-              if (mine)
+              if (mine && !(chat.archived && chat.todo.isNotEmpty))
                 (
                   chat.archived ? 'Unarchive' : 'Archive',
                   () => _after((screen) => archiveChat(screen, chat, d)),

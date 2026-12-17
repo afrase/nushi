@@ -561,7 +561,9 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'Unarchive chat',
       short: 'Unarchive',
-      enabled: chat != null && mine && chat.archived,
+      // A focus chat stays archived (the daemon refuses it): its item's
+      // Chat about this opens it again, as its read-only bar says.
+      enabled: chat != null && mine && chat.archived && chat.todo.isEmpty,
       run: () => archiveChat(context, chat!, d),
       running: 'Unarchiving the chat…',
     ),
