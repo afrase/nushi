@@ -15,9 +15,13 @@ import (
 )
 
 // Mask stands in for the secrets in a server's config, which never leave
-// the daemon: env and header values, a headers helper, an OAuth client's
-// secret (PiG's oauth.clientSecret), and what looks secret in its URL,
-// command and arguments (secrets' shapes too).
+// the daemon: env and header values (Codex's http_headers too, which a
+// table with a "headers" of its own keeps under that name), a headers
+// helper (Claude's
+// headersHelper, Codex's http_headers_helper), an OAuth client's secret
+// (PiG's oauth.clientSecret, Codex's oauth.client_secret), a token
+// written in the file (Codex's leftover bearer_token), and what looks
+// secret in its URL, command and arguments (secrets' shapes too).
 const Mask = "••••"
 
 // masked is a server's config with its secrets replaced by Mask.
@@ -26,22 +30,26 @@ func masked(config string) string {
 	if err != nil {
 		return "{}"
 	}
-	for _, key := range []string{"env", "headers"} {
+	for _, key := range valueSecrets {
 		m := cfg.object(key)
 		for k := range m {
 			m[k] = Mask
 		}
 	}
-	if _, ok := cfg.text("headersHelper"); ok {
-		cfg["headersHelper"] = Mask
+	for _, key := range wholeSecrets {
+		if _, ok := cfg.text(key); ok {
+			cfg[key] = Mask
+		}
 	}
-	if o := cfg.object("oauth"); o["clientSecret"] != nil {
-		o["clientSecret"] = Mask
+	o := cfg.object("oauth")
+	for _, key := range oauthSecrets {
+		if o[key] != nil {
+			o[key] = Mask
+		}
 	}
 	if u, ok := cfg.text("url"); ok {
 		cfg["url"] = maskURL(secrets.Mask(u, Mask, nil))
 	}
-	o := cfg.object("oauth")
 	for _, key := range oauthURLs {
 		if u, ok := o.text(key); ok {
 			o[key] = maskURL(secrets.Mask(u, Mask, nil))
@@ -64,6 +72,20 @@ func masked(config string) string {
 // oauthURLs are the URLs of PiG's oauth block, whose queries may carry
 // a secret as the server's URL may.
 var oauthURLs = []string{"callbackUrl", "authServerMetadataUrl"}
+
+// valueSecrets are the keys whose every value is masked: env and
+// headers, and Codex's http_headers.
+var valueSecrets = []string{"env", "headers", "http_headers"}
+
+// wholeSecrets are the keys whose text is masked whole: a command that
+// prints headers (Claude's headersHelper, Codex's http_headers_helper)
+// and a token (Codex's bearer_token, which it refuses but a file may
+// still hold). oauthSecrets are an oauth block's client secret, PiG's
+// and Codex's.
+var (
+	wholeSecrets = []string{"headersHelper", "http_headers_helper", "bearer_token"}
+	oauthSecrets = []string{"clientSecret", "client_secret"}
+)
 
 // field is a run of what isn't white space: a word of a program's output.
 var field = regexp.MustCompile(`\S+`)
@@ -343,7 +365,7 @@ func unmasked(config, old string) (string, error) {
 	was, _ := decode(old)
 	shown, _ := decode(masked(old))
 	var kept []string // the hidden values put back, by their keys
-	for _, key := range []string{"url", "command", "args", "headersHelper"} {
+	for _, key := range append([]string{"url", "command", "args"}, wholeSecrets...) {
 		if cfg[key] != nil && reflect.DeepEqual(cfg[key], shown[key]) && !reflect.DeepEqual(shown[key], was[key]) {
 			cfg[key], kept = was[key], append(kept, key)
 		}
@@ -351,7 +373,7 @@ func unmasked(config, old string) (string, error) {
 			return "", fmt.Errorf("type the hidden parts of %s again", key)
 		}
 	}
-	for _, key := range []string{"env", "headers"} {
+	for _, key := range valueSecrets {
 		m, prev := cfg.object(key), was.object(key)
 		for _, k := range slices.Sorted(maps.Keys(m)) {
 			if m[k] != Mask {
@@ -369,12 +391,14 @@ func unmasked(config, old string) (string, error) {
 		return "", err
 	}
 	kept = append(kept, k...)
-	if o := cfg.object("oauth"); o["clientSecret"] == Mask {
-		p, ok := was.object("oauth")["clientSecret"]
-		if !ok {
-			return "", errors.New("the OAuth client secret has no value")
+	for _, key := range oauthSecrets {
+		if o := cfg.object("oauth"); o[key] == Mask {
+			p, ok := was.object("oauth")[key]
+			if !ok {
+				return "", errors.New("the OAuth client secret has no value")
+			}
+			o[key], kept = p, append(kept, "oauth."+key)
 		}
-		o["clientSecret"], kept = p, append(kept, "oauth.clientSecret")
 	}
 	if len(kept) > 0 && !reflect.DeepEqual(cfg, was) {
 		return "", typeAgain(kept)

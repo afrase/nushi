@@ -12,7 +12,6 @@ package mcp
 
 import (
 	"context"
-	"errors"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -79,11 +78,13 @@ func (s *Service) ChecksInFolder() bool { return s.config.ChecksInFolder() }
 
 // List returns folder's servers. With check, each gets its state, and a
 // server only the agent knows is added; when checking fails, the servers
-// come back unchecked with checkErr saying why.
+// come back unchecked with checkErr saying why. An error listing is
+// masked as a check's is: an agent's words can quote a value of its
+// config (Codex's on a key of the wrong type).
 func (s *Service) List(ctx context.Context, folder string, check bool) (servers []model.MCPServer, checkErr, err error) {
 	servers, err = s.config.Servers(folder)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, maskedErr(err)
 	}
 	for i := range servers {
 		servers[i].Config = masked(servers[i].Config)
@@ -99,7 +100,7 @@ func (s *Service) List(ctx context.Context, folder string, check bool) (servers 
 	}
 	checked, checkErr := s.config.Check(ctx, folder)
 	if checkErr != nil {
-		return servers, errors.New(maskText(checkErr.Error())), nil
+		return servers, maskedErr(checkErr), nil
 	}
 	for i := range checked { // a failed server's words are its own output (PiG's: its stderr)
 		checked[i].Detail = maskText(checked[i].Detail)

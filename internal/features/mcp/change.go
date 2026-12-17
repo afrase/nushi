@@ -274,8 +274,33 @@ func (s *Service) account(ctx context.Context, folder, name string, do func(cont
 		return fmt.Errorf("%q is not a server's name", name)
 	}
 	if err := do(ctx, folder, name); err != nil {
-		return errors.New(maskText(err.Error())) // the agent's last line: the browser's or a server's words
+		return maskedErr(err) // the agent's last line: the browser's or a server's words
 	}
 	s.notify(folder, "user")
 	return nil
+}
+
+// quiet is an error whose words the log mustn't show, as internal/api's
+// log reads it: Logged says it in fixed words instead (an agent's words
+// may quote a value no mask catches).
+type quiet interface {
+	error
+	Logged() string
+}
+
+// maskedError is an agent's error in masked words, with the fixed words
+// the log says instead, when it had them.
+type maskedError struct{ text, logged string }
+
+func (e maskedError) Error() string  { return e.text }
+func (e maskedError) Logged() string { return e.logged }
+
+// maskedErr is err's words masked (maskText), keeping the fixed words
+// the log says for it when an error in its chain has them (quiet).
+func maskedErr(err error) error {
+	text := maskText(err.Error())
+	if q, ok := errors.AsType[quiet](err); ok {
+		return maskedError{text: text, logged: q.Logged()}
+	}
+	return errors.New(text)
 }

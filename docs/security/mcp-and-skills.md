@@ -24,6 +24,9 @@ Claude's, Ante's, PiG's and Freehand's MCP configs hold secrets in clear. The da
   - `internal/secrets`' token shapes are masked anywhere in the command, its arguments or the URL.
   - PiG: an OAuth client's `clientSecret` is masked.
   - PiG: its `callbackUrl` and `authServerMetadataUrl` are masked as a server's URL.
+  - Claude's `headersHelper` and Codex's `http_headers_helper` are masked whole.
+  - Codex: an OAuth client's `client_secret` and a `bearer_token` left in the file are masked.
+  - A masked value goes back on Edit only into the same server, as every other masked value does.
   - Ante's, PiG's and Freehand's configs are masked the same way as Claude's.
 - **Not covered:**
   - What none of those rules recognizes shows.
@@ -48,6 +51,7 @@ A server check, its error, or a failed sign-in can print a secret. These words g
   - Each rule reads the text as printed. The log's rule runs as the log runs it.
   - The union of what the rules find is masked before the words are.
   - So the app is never sent what the log hides.
+  - A sign-in's or a check's error that carries fixed words for the log keeps them through the mask, so the log shows those words, never the agent's.
 - **Not covered:**
   - A token split across lines shows.
   - A bare base64 blob shows.

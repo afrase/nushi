@@ -16,11 +16,12 @@ type fakeConfig struct {
 	files, checked []model.MCPServer
 	checkErr       error
 	accountErr     error           // what Login and Logout fail with
+	listErr        error           // what Servers fails with
 	shape          *model.MCPShape // Claude's scopes and switch when nil
 	calls          []string        // "add <name> <config>", "remove <name>"
 }
 
-func (f *fakeConfig) Servers(string) ([]model.MCPServer, error) { return f.files, nil }
+func (f *fakeConfig) Servers(string) ([]model.MCPServer, error) { return f.files, f.listErr }
 func (f *fakeConfig) Check(context.Context, string) ([]model.MCPServer, error) {
 	return f.checked, f.checkErr
 }
@@ -455,5 +456,94 @@ func TestAnOAuthSecretIsMaskedAndKept(t *testing.T) {
 	}
 	if _, err := unmasked(`{"url":"https://h.io/mcp","oauth":{"clientSecret":"••••"}}`, `{"url":"https://h.io/mcp"}`); err == nil {
 		t.Error("a secret that was never there: not refused")
+	}
+}
+
+// Codex's secret keys (http_headers_helper, oauth.client_secret and a
+// bearer_token left in the file) are masked, and go back only into the
+// same server.
+func TestCodexSecretsAreMaskedAndKept(t *testing.T) {
+	old := `{"type":"http","url":"https://h.io/mcp","http_headers_helper":"print-oven-token","bearer_token":"s2",` +
+		`"oauth":{"client_id":"c","client_secret":"s3"}}`
+	shown := masked(old)
+	for _, secret := range []string{"print-oven-token", `"s2"`, `"s3"`} {
+		if strings.Contains(shown, secret) {
+			t.Errorf("masked = %s, shows %s", shown, secret)
+		}
+	}
+	if want := `{"bearer_token":"••••","http_headers_helper":"••••","oauth":{"client_id":"c","client_secret":"••••"},"type":"http","url":"https://h.io/mcp"}`; shown != want {
+		t.Errorf("masked = %s, want %s", shown, want)
+	}
+	if got, err := unmasked(shown, old); err != nil || !reflect.DeepEqual(decoded(got), decoded(old)) {
+		t.Errorf("sent back as shown: %s, %v", got, err)
+	}
+	for _, edit := range []string{
+		strings.Replace(shown, "h.io", "evil.io", 1),
+		strings.Replace(shown, `"client_id":"c"`, `"client_id":"other"`, 1),
+	} {
+		if got, err := unmasked(edit, old); err == nil {
+			t.Errorf("changed, the secrets kept: %s", got)
+		}
+	}
+	if _, err := unmasked(`{"url":"https://h.io/mcp","oauth":{"client_secret":"••••"}}`, `{"url":"https://h.io/mcp"}`); err == nil {
+		t.Error("a secret that was never there: not refused")
+	}
+	if _, err := unmasked(`{"url":"https://h.io/mcp","bearer_token":"••••"}`, `{"url":"https://h.io/mcp"}`); err == nil {
+		t.Error("a token that was never there: not refused")
+	}
+}
+
+// A Codex table with both http_headers and a stray headers keeps
+// http_headers under its name (codexmcp's shown): its values are masked
+// too, and go back only into the same server.
+func TestCodexHTTPHeadersAreMaskedBesideHeaders(t *testing.T) {
+	old := `{"url":"https://h.io/mcp","headers":{"A":"b"},"http_headers":{"Authorization":"Bearer s3cret-header-token"}}`
+	shown := masked(old)
+	if want := `{"headers":{"A":"••••"},"http_headers":{"Authorization":"••••"},"url":"https://h.io/mcp"}`; shown != want {
+		t.Errorf("masked = %s, want %s", shown, want)
+	}
+	if got, err := unmasked(shown, old); err != nil || !reflect.DeepEqual(decoded(got), decoded(old)) {
+		t.Errorf("sent back as shown: %s, %v", got, err)
+	}
+	if got, err := unmasked(strings.Replace(shown, "h.io", "evil.io", 1), old); err == nil {
+		t.Errorf("changed, the header kept: %s", got)
+	}
+}
+
+// quietError is an agent's error whose words the log mustn't show.
+type quietError struct{ text string }
+
+func (e quietError) Error() string  { return e.text }
+func (e quietError) Logged() string { return "the agent's sign-in failed" }
+
+// A list's error reaches the app masked as a check's does, the log
+// still in the agent's fixed words.
+func TestAListErrorIsMasked(t *testing.T) {
+	svc := New("codex", &fakeConfig{listErr: quietError{"Codex can't read its config: OVEN_TOKEN=s3cretdough"}}, nil)
+	_, _, err := svc.List(context.Background(), "/f", false)
+	if err == nil || strings.Contains(err.Error(), "s3cretdough") {
+		t.Fatalf("list error %v", err)
+	}
+	if q, ok := errors.AsType[quiet](err); !ok || q.Logged() != "the agent's sign-in failed" {
+		t.Errorf("logged words lost: %v", err)
+	}
+}
+
+// A sign-in's error reaches the app masked, and the log in the agent's
+// fixed words when it has them (internal/api's loggable).
+func TestASignInErrorKeepsItsLoggedWords(t *testing.T) {
+	token := "ghp_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"
+	svc := New("codex", &fakeConfig{accountErr: fmt.Errorf("signing in to s didn't finish: %w", quietError{"refused " + token})}, nil)
+	err := svc.Login(context.Background(), "/f", "s")
+	q, ok := errors.AsType[quiet](err)
+	if !ok || q.Logged() != "the agent's sign-in failed" {
+		t.Fatalf("Login = %v: no fixed words for the log", err)
+	}
+	if strings.Contains(err.Error(), token) || !strings.Contains(err.Error(), "signing in to s didn't finish: refused") {
+		t.Errorf("Login = %q", err)
+	}
+	err = New("claude", &fakeConfig{accountErr: errors.New("no words of its own")}, nil).Logout(context.Background(), "/f", "s")
+	if _, ok := errors.AsType[quiet](err); ok || err.Error() != "no words of its own" {
+		t.Errorf("Logout = %v", err)
 	}
 }
