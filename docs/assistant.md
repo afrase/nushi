@@ -18,7 +18,7 @@ It leans toward people and priorities: mail, calendar and what goes on across pr
 Turn off removes nothing. The home, its files and your memory, is `~/.nushi/assistant` (on Windows `%USERPROFILE%\.nushi\assistant`; [Where the home is](#where-the-home-is)). In Nushi's data folder:
 
 - `assistant/history.git`: the home's git store, every version Nushi committed;
-- `assistant/assistant.json`, `slots.json`, `runs.json` and `dreams.json`: its state, the schedules' slots, the last 100 runs and every dream; `homemove.json`, kept by the home's move;
+- `assistant/assistant.json`, `slots.json`, `runs.json` and `dreams.json`: its state, the schedules' slots, the last 100 runs (missed and skipped ones dropped first) and every dream; `homemove.json`, kept by the home's move;
 - `assistant/home`: after the move, a link to `~/.nushi/assistant` (not on Windows);
 - `sessions/<chat id>.json` and `transcripts/<chat id>/`: the chat's record and its transcript copy, hidden while it's off.
 - the same for each side chat of it closed with its ×, kept archived: a copy of the conversation up to where it opened, in Nushi's copy and in the agent's own session files. Archived lists it only while the assistant is on, and Delete there removes both.

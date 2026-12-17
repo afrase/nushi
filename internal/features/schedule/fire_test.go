@@ -243,6 +243,63 @@ func TestOnlyTheLastHundredRunsAreKept(t *testing.T) {
 	}
 }
 
+// Missed and skipped rows go before a done one, so a long sleep's many
+// missed rows don't push out the run that holds a once a day schedule.
+func TestPruningDropsMissedRowsBeforeTheDaysRun(t *testing.T) {
+	r := morning(t)
+	r.s.mu.Lock()
+	r.s.addRunLocked(&model.ScheduleRun{
+		ID: "r_bread", File: "bread.md", Name: "Bread order", Due: at(8, 0),
+		Started: at(8, 0), Ended: at(8, 5), Outcome: model.OutcomeDone,
+	})
+	for range keptRuns + 5 {
+		r.s.logRunLocked("morning.md", "Morning prep", at(9, 0), at(9, 0), model.OutcomeMissed, "")
+	}
+	r.s.mu.Unlock()
+	r.s.persist()
+	rows := r.runs()
+	if len(rows) != keptRuns || rows[0].ID != "r_bread" {
+		t.Fatalf("%d runs kept, first %q; want %d with the done run kept", len(rows), rows[0].ID, keptRuns)
+	}
+
+	// With only done rows past the limit, the newest missed row stays.
+	r.s.mu.Lock()
+	for range keptRuns {
+		r.s.addRunLocked(&model.ScheduleRun{ID: newID(), File: "bread.md", Due: at(8, 0), Started: at(8, 0), Ended: at(8, 5), Outcome: model.OutcomeDone})
+	}
+	r.s.logRunLocked("morning.md", "Morning prep", at(9, 0), at(9, 1), model.OutcomeMissed, "the last one")
+	r.s.mu.Unlock()
+	r.s.persist()
+	rows = r.runs()
+	if len(rows) != keptRuns || rows[len(rows)-1].Note != "the last one" {
+		t.Fatalf("%d runs kept, last %+v; want the new missed row", len(rows), rows[len(rows)-1])
+	}
+}
+
+// A schedule's only missed row stays while older done rows of another
+// can go: it is that schedule's Last run.
+func TestPruningKeepsEachSchedulesNewestRow(t *testing.T) {
+	r := morning(t)
+	done := func() *model.ScheduleRun {
+		return &model.ScheduleRun{ID: newID(), File: "hourly.md", Due: at(7, 0), Started: at(7, 0), Ended: at(7, 5), Outcome: model.OutcomeDone}
+	}
+	r.s.mu.Lock()
+	for range keptRuns - 1 {
+		r.s.addRunLocked(done())
+	}
+	r.s.logRunLocked("bread.md", "Bread order", at(8, 0), at(8, 11), model.OutcomeMissed, "the Mac was asleep")
+	r.s.addRunLocked(done())
+	last, _ := r.s.lastLocked("bread.md")
+	n := len(r.s.runs)
+	r.s.mu.Unlock()
+	if last == nil || last.Outcome != model.OutcomeMissed {
+		t.Fatalf("bread.md's last run = %+v, want its missed row", last)
+	}
+	if n != keptRuns {
+		t.Fatalf("%d runs kept, want %d", n, keptRuns)
+	}
+}
+
 func TestAnotherChatsEventsAreNotFollowed(t *testing.T) {
 	r := morning(t)
 	r.until(at(9, 0))

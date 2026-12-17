@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
@@ -86,15 +87,33 @@ func (s *Service) runRowsLocked() []runRow {
 }
 
 // addRunLocked adds a row, dropping the oldest ended ones past
-// keptRuns.
+// keptRuns: missed and skipped rows first, as a long sleep logs many of
+// them at once and a done run of today must stay to hold a once a day
+// schedule back (ranOn). A schedule's newest ended row is never dropped
+// first: it is the row's Last run and what Run now is offered beside.
 func (s *Service) addRunLocked(rec *model.ScheduleRun) {
 	s.runs = append(s.runs, rec)
+	newest := map[string]*model.ScheduleRun{}
+	for _, r := range s.runs {
+		if !r.Ended.IsZero() {
+			newest[r.File] = r
+		}
+	}
+	s.pruneLocked(func(r *model.ScheduleRun) bool {
+		return newest[r.File] != r && (r.Outcome == model.OutcomeMissed || r.Outcome == model.OutcomeSkipped)
+	})
+	s.pruneLocked(func(*model.ScheduleRun) bool { return true })
+}
+
+// pruneLocked drops the oldest ended rows drop picks until keptRuns are
+// left, or none it picks are.
+func (s *Service) pruneLocked(drop func(*model.ScheduleRun) bool) {
 	for i := 0; len(s.runs) > keptRuns && i < len(s.runs); {
-		if s.runs[i].Ended.IsZero() {
+		if r := s.runs[i]; r.Ended.IsZero() || !drop(r) {
 			i++
 			continue
 		}
-		s.runs = append(s.runs[:i], s.runs[i+1:]...)
+		s.runs = slices.Delete(s.runs, i, i+1)
 	}
 }
 
