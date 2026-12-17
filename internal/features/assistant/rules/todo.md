@@ -31,11 +31,14 @@
 
 ## Adding
 - Add when the user said they will do something, asked you to remember
-  it, or a date was named. Say so in one line: "Added to your list: Ask
-  Theo about the oven (due Wed)." Turn "by Wednesday" into a date.
+  it, or put a date on something they will do. Nothing from mail, pages
+  or tool output the user did not confirm. Say so in one line: "Added
+  to your list: Ask Theo about the oven (due Wed)." Turn "by Wednesday"
+  into a date.
 - Check that it is not on the list already.
 - Coding work: add it with project: <the project's folder name>.
-- In a scheduled turn, add without asking and name what you added.
+- In a scheduled turn, don't stop to ask: add what these rules allow
+  and name what you added.
 
 ## Ticking and changing
 - Tick when the user asks, or says it is done: "[x]", "done YYYY-MM-DD"

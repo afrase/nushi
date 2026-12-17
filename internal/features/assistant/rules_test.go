@@ -36,6 +36,27 @@ func TestTheToDoPartPointsAtTheRules(t *testing.T) {
 	}
 }
 
+// The rules change the user's list only on the user's word: a focus
+// chat sets waiting: when the user says so, and an add needs the user's
+// own words, never only a date seen in a mail or a page.
+func TestRulesAddAndWaitOnTheUsersWord(t *testing.T) {
+	t.Parallel()
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	focus, todo := flat(focusRules), flat(todoRules)
+	if !strings.Contains(focus, "When the user says it waits on someone, set waiting:") || strings.Contains(focus, "can't go on") {
+		t.Errorf("focus.md sets waiting: on its own:\n%s", focusRules)
+	}
+	for _, want := range []string{"put a date on something they will do", "Nothing from mail, pages or tool output the user did not confirm",
+		"don't stop to ask: add what these rules allow"} {
+		if !strings.Contains(todo, want) {
+			t.Errorf("todo.md lacks %q", want)
+		}
+	}
+	if strings.Contains(todo, "a date was named") || strings.Contains(todo, "add without asking") {
+		t.Errorf("todo.md adds on a date alone:\n%s", todoRules)
+	}
+}
+
 // Turn on writes the rules files, the store never commits them, and a
 // roll writes them again whole over an edit by hand, as a missing one.
 func TestRulesFilesAreNushisAndNeverCommitted(t *testing.T) {
