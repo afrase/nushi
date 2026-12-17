@@ -266,7 +266,7 @@ class _Card extends StatelessWidget {
     }
     final words =
         nextUndoWords(dreams) ??
-        (dreams.last?.undone != null
+        (dreams.last?.undone != null || (dreams.last?.noUndo ?? false)
             ? undoRefused(dreams, dreaming: false)
             : null);
     if (words == null) return null;
@@ -374,7 +374,7 @@ class _Buttons extends StatelessWidget {
     final after = await daemon.undoDream(dreams.next);
     // A clash says so on the card, under the button.
     if (after.undone != null && before != null) {
-      showToast(toasts, undidWords(before), icon: Icons.undo);
+      showToast(toasts, undidWords(before, kept: after.kept), icon: Icons.undo);
     }
   }
 

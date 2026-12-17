@@ -55,6 +55,9 @@ type dreamRecord struct {
 	// run's "Before dream" commit and this turn's (sharedRun): Undo then
 	// keeps the run's files aside rather than putting them back.
 	Shared bool `json:"shared,omitempty"`
+	// NoUndo says Undo was refused for the run as a shared one that only
+	// added files (errUndoShared): it isn't offered again.
+	NoUndo bool `json:"noUndo,omitempty"`
 	// RulesHash is dream.md's rules' hash as the turn ran them, to tell
 	// the first run after they changed.
 	RulesHash string `json:"rulesHash,omitempty"`

@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -180,7 +181,8 @@ func TestUndoKeepsASharedRunAside(t *testing.T) {
 
 // A shared run that only added files has nothing from before it to
 // keep aside, and its files may hold the chat's writes: Undo is refused
-// with words saying so, and the files stay.
+// with words saying so, and the files stay. The run is marked so, in
+// dreams.json and Dreams' answer, and a press again is refused at once.
 func TestUndoOfASharedRunThatOnlyAdded(t *testing.T) {
 	u := newUndoRig(t)
 	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
@@ -194,5 +196,22 @@ func TestUndoOfASharedRunThatOnlyAdded(t *testing.T) {
 	}
 	if read(t, u.rig, "memory/mill.md") != "# The mill\n" || u.next(t) != run {
 		t.Errorf("memory/mill.md %q, next %q", read(t, u.rig, "memory/mill.md"), u.next(t))
+	}
+	if recs := readDreamsOf(t, u.rig); !recs[len(recs)-1].NoUndo {
+		t.Errorf("record %+v", recs[len(recs)-1])
+	}
+	d, err := u.s.Dreams(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Next != run || !d.List[0].NoUndo {
+		t.Errorf("dreams %+v", d)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	u.s.undo.waits = cancel // a press again that waits for the turn gives up
+	u.status(turning)       // a refusal at once doesn't wait for it
+	if _, err := u.s.Undo(ctx, run); !errors.Is(err, errUndoShared) {
+		t.Errorf("undo again: %v", err)
 	}
 }

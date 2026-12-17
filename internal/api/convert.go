@@ -287,7 +287,7 @@ func dreamProto(d *model.Dream) *nushiv1.Dream {
 	return &nushiv1.Dream{Run: d.Run, Commit: d.Commit, Before: d.Before, Started: unixMs(d.Started), Ended: unixMs(d.Ended),
 		Report: d.Report, Days: d.Days, Files: files, Added: int32(d.Added), Removed: int32(d.Removed),
 		TrackedBefore: int32(d.TrackedBefore), ChatChanged: d.ChatChanged, NewRules: d.NewRules,
-		Undone: unixMs(d.Undone), Restored: d.Restored}
+		Undone: unixMs(d.Undone), Restored: d.Restored, Kept: d.Kept, NoUndo: d.NoUndo}
 }
 
 // scheduleProto is a schedule for the API.

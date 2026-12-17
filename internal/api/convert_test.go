@@ -198,13 +198,13 @@ func TestDreamProto(t *testing.T) {
 	at := func(m int64) time.Time { return time.UnixMilli(1_765_000_000_000 + m) }
 	d := model.Dream{Run: "run-1", Commit: "c2", Before: "c0", Started: at(1), Ended: at(2), Report: "Added 3 lines, journal for Sat 12 Dec.",
 		Days: []string{"2026-12-12", "2026-12-13"}, Added: 3, Removed: 1, TrackedBefore: 120, ChatChanged: true, NewRules: true,
-		Undone: at(3), Restored: "restored/2026-12-14",
+		Undone: at(3), Restored: "restored/2026-12-14-3f9a0c1e", Kept: []string{"memory/garden.md"}, NoUndo: true,
 		Files: []model.DreamFile{{Path: "MEMORY.md", Added: []string{"- 2026-12-12 Mika prefers short 1:1s"}, Removed: []string{"- Mika likes long 1:1s"}, More: 2}}}
 	got := dreamProto(&d)
 	if got.GetRun() != d.Run || got.GetCommit() != d.Commit || got.GetBefore() != d.Before || got.GetStarted() != at(1).UnixMilli() ||
 		got.GetEnded() != at(2).UnixMilli() || got.GetReport() != d.Report || !slices.Equal(got.GetDays(), d.Days) ||
 		got.GetAdded() != 3 || got.GetRemoved() != 1 || got.GetTrackedBefore() != 120 || !got.GetChatChanged() || !got.GetNewRules() ||
-		got.GetUndone() != at(3).UnixMilli() || got.GetRestored() != d.Restored {
+		got.GetUndone() != at(3).UnixMilli() || got.GetRestored() != d.Restored || !slices.Equal(got.GetKept(), d.Kept) || !got.GetNoUndo() {
 		t.Errorf("the dream: %v", got)
 	}
 	f := got.GetFiles()
@@ -212,7 +212,7 @@ func TestDreamProto(t *testing.T) {
 		!slices.Equal(f[0].GetRemoved(), d.Files[0].Removed) || f[0].GetMore() != 2 {
 		t.Errorf("its files: %v", f)
 	}
-	if in := dreamProto(&model.Dream{Run: "run-2"}); in.GetUndone() != 0 || len(in.GetFiles()) != 0 || in.GetRestored() != "" {
+	if in := dreamProto(&model.Dream{Run: "run-2"}); in.GetUndone() != 0 || len(in.GetFiles()) != 0 || in.GetRestored() != "" || len(in.GetKept()) != 0 || in.GetNoUndo() {
 		t.Errorf("a dream in place with no files: %v", in)
 	}
 }

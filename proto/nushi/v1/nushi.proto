@@ -5436,8 +5436,14 @@ message Dream {
   // When Undo stepped it back, in Unix milliseconds; 0 while in place.
   int64 undone = 14;
   // The folder an Undo that clashed put the files from before the run
-  // in ("restored/2026-12-14"); empty when none.
+  // in ("restored/2026-12-14-3f9a0c1e"); empty when none.
   string restored = 15;
+  // The files the run added that changed since, which its Undo left in
+  // place ("memory/garden.md"): only in UndoDream's answer.
+  repeated string kept = 16;
+  // Undo was refused for it: a chat took a turn while it ran and it only
+  // added files, which stay. Undo isn't offered for it again.
+  bool no_undo = 17;
 }
 
 // One file a dream run changed, with the diff's lines: at most 200 a

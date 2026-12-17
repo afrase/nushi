@@ -8,6 +8,7 @@ import 'package:nushi/assistant/assistant_memory.dart';
 import 'package:nushi/assistant/dream_card.dart';
 import 'package:nushi/assistant/dream_report.dart';
 import 'package:nushi/assistant/dream_words.dart';
+import 'package:nushi/assistant/dreams.dart' show DreamRow;
 import 'package:nushi/assistant/memory_file_list.dart';
 import 'package:nushi/assistant/memory_files.dart' show MemoryFileView;
 import 'package:nushi/assistant/schedule_words.dart' show ScheduleTone;
@@ -877,6 +878,35 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
+    testWidgets('a file the dream added and that changed since: the toast '
+        'says it stays', (tester) async {
+      final fake = _fake()..undoKept = ['memory/garden.md'];
+      final d = await _openDream(tester, fake: fake);
+      await tester.tap(_inCard(buttonLabeled('Undo last dream')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Undid the dream of Thu 29 Oct. Memory is back to how it was '
+          'at 03:04. memory/garden.md changed since the dream, so it stays.',
+        ),
+        findsOne,
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    test('the toast names several kept files together', () {
+      const d = DreamRow(run: 'dream-1');
+      expect(
+        undidWords(
+          d,
+          kept: ['memory/garden.md', 'memory/bakery.md', 'memory/seeds.md'],
+        ),
+        'Undid the dream. memory/garden.md, memory/bakery.md and '
+        'memory/seeds.md changed since the dream, so they stay.',
+      );
+      expect(undidWords(d), 'Undid the dream.');
+    });
+
     testWidgets('nothing earlier: Undo off, saying why', (tester) async {
       final d = await _openDream(
         tester,
@@ -890,6 +920,24 @@ void main() {
       expect(undo.onPressed, isNull);
       expect(undo.tooltip, 'No earlier dream to undo.');
       expect(_inCard(find.text('No earlier dream to undo.')), findsOne);
+      await closeView(tester, d);
+    }, variant: onMac);
+
+    testWidgets('a run whose Undo was refused for good: Undo off, saying '
+        'why', (tester) async {
+      final d = await _openDream(
+        tester,
+        fake: _fake(runs: [lastNightRun(noUndo: true), nightBeforeRun()]),
+      );
+      const why =
+          "A chat took a turn while this dream ran, so Undo can't tell its "
+          'changes apart. The files it added stay.';
+      final undo = tester.widget<Button>(
+        _inCard(buttonLabeled('Undo last dream')),
+      );
+      expect(undo.onPressed, isNull);
+      expect(undo.tooltip, why);
+      expect(_inCard(find.text(why)), findsOne);
       await closeView(tester, d);
     }, variant: onMac);
 

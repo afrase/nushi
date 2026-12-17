@@ -51,7 +51,9 @@ type undoing struct {
 // the run changed outside chat/ as it was before the run, keeping what
 // changed since where a line merge allows. Every file clean: written,
 // committed "Undo dream", the run's offsets moved back so the next dream
-// takes its days again, its records marked undone, and a roll marked.
+// takes its days again, its records marked undone, and a roll marked;
+// the answer's Kept names each file the run added that stays, as it
+// changed since.
 // A clash changes nothing in place and keeps the files from before the
 // run aside (keepAsideLocked). A shared run (a record's Shared) is a
 // clash on every file it changed: its commits may hold a chat's writes
@@ -70,6 +72,9 @@ func (s *Service) Undo(ctx context.Context, run string) (model.Dream, error) {
 		return model.Dream{}, err
 	}
 	d, err := s.undoRun(ctx, run)
+	if errors.Is(err, errUndoShared) {
+		s.publish(model.Event{SchedulesChanged: true}) // marked NoUndo (refusedLocked)
+	}
 	if err != nil {
 		return model.Dream{}, err
 	}
@@ -77,9 +82,9 @@ func (s *Service) Undo(ctx context.Context, run string) (model.Dream, error) {
 	return d, nil
 }
 
-// undoable says why run can't be undone now: a dream runs, or it isn't
-// the newest run still in place. Dreams takes the home lock: never
-// called under it.
+// undoable says why run can't be undone now: a dream runs, it isn't
+// the newest run still in place, or its Undo was refused for good
+// (NoUndo). Dreams takes the home lock: never called under it.
 func (s *Service) undoable(ctx context.Context, run string) error {
 	if s.undo.dreaming.Load() || s.current().DreamInProgress {
 		return errDreamRuns
@@ -91,7 +96,7 @@ func (s *Service) undoable(ctx context.Context, run string) error {
 	if d.Next == "" || d.Next != run {
 		return errNotNewest
 	}
-	return nil
+	return noUndo(d, run)
 }
 
 // waitQuiet waits until the chat and its focus chat run no turn, as
@@ -129,6 +134,8 @@ type fileUndo struct {
 	want                []byte
 	remove, same, clash bool
 	written             bool
+	// kept says the run added the file and it changed since: it stays.
+	kept bool
 }
 
 // undoRun undoes run under the home lock.
@@ -161,7 +168,7 @@ func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) 
 	}
 	clash, err := sharedClash(recs, files)
 	if err != nil {
-		return model.Dream{}, err
+		return model.Dream{}, s.refusedLocked(run, err)
 	}
 	if !clash {
 		if clash, err = s.writeUndoLocked(files); err != nil {
@@ -188,7 +195,16 @@ func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) 
 	}
 	s.MarkRoll(rollUndo)
 	slog.Info("dream undone", "run", run, "commit", hash)
-	return s.dreamOfLocked(ctx, recs)
+	d, err := s.dreamOfLocked(ctx, recs)
+	if err != nil {
+		return model.Dream{}, err
+	}
+	for _, f := range files {
+		if f.kept {
+			d.Kept = append(d.Kept, f.path)
+		}
+	}
+	return d, nil
 }
 
 // planUndoLocked works out name's Undo: with ours as the run left it,
@@ -215,7 +231,7 @@ func (s *Service) planUndoLocked(ctx context.Context, h History, before, commit,
 	case err == nil && f.hasOurs == hasBase && bytes.Equal(f.ours, base):
 		f.want, f.remove = f.theirs, !f.hasTheirs
 	case !f.hasTheirs:
-		f.same = true
+		f.same, f.kept = true, true
 		slog.Info("a file a dream added stays: it changed since", "file", name)
 	case err != nil:
 		f.clash = true

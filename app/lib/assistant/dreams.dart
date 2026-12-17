@@ -53,6 +53,8 @@ final class DreamRow {
     this.newRules = false,
     this.undone,
     this.restored = '',
+    this.kept = const [],
+    this.noUndo = false,
   });
 
   /// [d] as the daemon sends it.
@@ -72,6 +74,8 @@ final class DreamRow {
     newRules: d.newRules,
     undone: _time(d.undone.toInt()),
     restored: d.restored,
+    kept: [...d.kept],
+    noUndo: d.noUndo,
   );
 
   /// The run's id, what Undo and Restore name.
@@ -108,8 +112,16 @@ final class DreamRow {
   final DateTime? undone;
 
   /// The folder a clashing Undo put the files from before it in
-  /// ("restored/2026-12-14"); empty when none.
+  /// ("restored/2026-12-14-3f9a0c1e"); empty when none.
   final String restored;
+
+  /// The files it added that changed since, which its Undo left in
+  /// place ("memory/garden.md"): only in Undo's answer.
+  final List<String> kept;
+
+  /// Undo was refused for it: a chat took a turn while it ran and it only
+  /// added files, which stay. Undo isn't offered for it again.
+  final bool noUndo;
 
   @override
   bool operator ==(Object other) =>
@@ -128,7 +140,9 @@ final class DreamRow {
       other.chatChanged == chatChanged &&
       other.newRules == newRules &&
       other.undone == undone &&
-      other.restored == restored;
+      other.restored == restored &&
+      listEquals(other.kept, kept) &&
+      other.noUndo == noUndo;
 
   @override
   int get hashCode => Object.hash(
@@ -147,6 +161,8 @@ final class DreamRow {
     newRules,
     undone,
     restored,
+    Object.hashAll(kept),
+    noUndo,
   );
 }
 

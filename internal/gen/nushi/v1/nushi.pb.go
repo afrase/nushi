@@ -31684,8 +31684,14 @@ type Dream struct {
 	// When Undo stepped it back, in Unix milliseconds; 0 while in place.
 	Undone int64 `protobuf:"varint,14,opt,name=undone,proto3" json:"undone,omitempty"`
 	// The folder an Undo that clashed put the files from before the run
-	// in ("restored/2026-12-14"); empty when none.
-	Restored      string `protobuf:"bytes,15,opt,name=restored,proto3" json:"restored,omitempty"`
+	// in ("restored/2026-12-14-3f9a0c1e"); empty when none.
+	Restored string `protobuf:"bytes,15,opt,name=restored,proto3" json:"restored,omitempty"`
+	// The files the run added that changed since, which its Undo left in
+	// place ("memory/garden.md"): only in UndoDream's answer.
+	Kept []string `protobuf:"bytes,16,rep,name=kept,proto3" json:"kept,omitempty"`
+	// Undo was refused for it: a chat took a turn while it ran and it only
+	// added files, which stay. Undo isn't offered for it again.
+	NoUndo        bool `protobuf:"varint,17,opt,name=no_undo,json=noUndo,proto3" json:"no_undo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -31823,6 +31829,20 @@ func (x *Dream) GetRestored() string {
 		return x.Restored
 	}
 	return ""
+}
+
+func (x *Dream) GetKept() []string {
+	if x != nil {
+		return x.Kept
+	}
+	return nil
+}
+
+func (x *Dream) GetNoUndo() bool {
+	if x != nil {
+		return x.NoUndo
+	}
+	return false
 }
 
 // One file a dream run changed, with the diff's lines: at most 200 a
@@ -35656,7 +35676,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x11ListDreamsRequest\"Q\n" +
 	"\x12ListDreamsResponse\x12'\n" +
 	"\x06dreams\x18\x01 \x03(\v2\x0f.nushi.v1.DreamR\x06dreams\x12\x12\n" +
-	"\x04next\x18\x02 \x01(\tR\x04next\"\x9b\x03\n" +
+	"\x04next\x18\x02 \x01(\tR\x04next\"\xc8\x03\n" +
 	"\x05Dream\x12\x10\n" +
 	"\x03run\x18\x01 \x01(\tR\x03run\x12\x16\n" +
 	"\x06commit\x18\x02 \x01(\tR\x06commit\x12\x16\n" +
@@ -35673,7 +35693,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\fchat_changed\x18\f \x01(\bR\vchatChanged\x12\x1b\n" +
 	"\tnew_rules\x18\r \x01(\bR\bnewRules\x12\x16\n" +
 	"\x06undone\x18\x0e \x01(\x03R\x06undone\x12\x1a\n" +
-	"\brestored\x18\x0f \x01(\tR\brestored\"c\n" +
+	"\brestored\x18\x0f \x01(\tR\brestored\x12\x12\n" +
+	"\x04kept\x18\x10 \x03(\tR\x04kept\x12\x17\n" +
+	"\ano_undo\x18\x11 \x01(\bR\x06noUndo\"c\n" +
 	"\tDreamFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
 	"\x05added\x18\x02 \x03(\tR\x05added\x12\x18\n" +

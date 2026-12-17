@@ -41220,6 +41220,8 @@ class Dream extends $pb.GeneratedMessage {
     $core.bool? newRules,
     $fixnum.Int64? undone,
     $core.String? restored,
+    $core.Iterable<$core.String>? kept,
+    $core.bool? noUndo,
   }) {
     final result = Dream._();
     if (run != null) result.run = run;
@@ -41237,6 +41239,8 @@ class Dream extends $pb.GeneratedMessage {
     if (newRules != null) result.newRules = newRules;
     if (undone != null) result.undone = undone;
     if (restored != null) result.restored = restored;
+    if (kept != null) result.kept.addAll(kept);
+    if (noUndo != null) result.noUndo = noUndo;
     return result;
   }
 
@@ -41269,6 +41273,8 @@ class Dream extends $pb.GeneratedMessage {
     ..aOB(13, _omitFieldNames ? '' : 'newRules')
     ..aInt64(14, _omitFieldNames ? '' : 'undone')
     ..aOS(15, _omitFieldNames ? '' : 'restored')
+    ..pPS(16, _omitFieldNames ? '' : 'kept')
+    ..aOB(17, _omitFieldNames ? '' : 'noUndo')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -41419,7 +41425,7 @@ class Dream extends $pb.GeneratedMessage {
   void clearUndone() => $_clearField(14);
 
   /// The folder an Undo that clashed put the files from before the run
-  /// in ("restored/2026-12-14"); empty when none.
+  /// in ("restored/2026-12-14-3f9a0c1e"); empty when none.
   @$pb.TagNumber(15)
   $core.String get restored => $_getSZ(14);
   @$pb.TagNumber(15)
@@ -41428,6 +41434,22 @@ class Dream extends $pb.GeneratedMessage {
   $core.bool hasRestored() => $_has(14);
   @$pb.TagNumber(15)
   void clearRestored() => $_clearField(15);
+
+  /// The files the run added that changed since, which its Undo left in
+  /// place ("memory/garden.md"): only in UndoDream's answer.
+  @$pb.TagNumber(16)
+  $pb.PbList<$core.String> get kept => $_getList(15);
+
+  /// Undo was refused for it: a chat took a turn while it ran and it only
+  /// added files, which stay. Undo isn't offered for it again.
+  @$pb.TagNumber(17)
+  $core.bool get noUndo => $_getBF(16);
+  @$pb.TagNumber(17)
+  set noUndo($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasNoUndo() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearNoUndo() => $_clearField(17);
 }
 
 /// One file a dream run changed, with the diff's lines: at most 200 a

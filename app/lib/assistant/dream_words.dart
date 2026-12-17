@@ -136,23 +136,36 @@ List<String> runWarnings(DreamRow d) => [
   if (d.undone == null && d.newRules) newRulesWords,
 ];
 
-/// The toast after Undo stepped [d] back.
-String undidWords(DreamRow d) {
+/// The toast after Undo stepped [d] back, naming the files it added that
+/// stay, [kept], as they changed since.
+String undidWords(DreamRow d, {List<String> kept = const []}) {
   final at = dreamAt(d);
-  if (at == null) return 'Undid the dream.';
-  return 'Undid the dream of ${dreamDate(at)}. Memory is back to how it '
-      'was at ${clockWords(at)}.';
+  final undid = at == null
+      ? 'Undid the dream.'
+      : 'Undid the dream of ${dreamDate(at)}. Memory is back to how it '
+            'was at ${clockWords(at)}.';
+  if (kept.isEmpty) return undid;
+  final files = kept.length == 1
+      ? kept.single
+      : '${kept.sublist(0, kept.length - 1).join(', ')} and ${kept.last}';
+  final stays = kept.length == 1 ? 'it stays' : 'they stay';
+  return '$undid $files changed since the dream, so $stays.';
 }
 
 /// The line for an Undo that clashed, its files from before the dream
-/// kept aside in [restored] ("restored/2026-12-14").
+/// kept aside in [restored] ("restored/2026-12-14-3f9a0c1e").
 String clashWords(String restored) =>
     'Memory changed since this dream. Its earlier files are in $restored.';
 
-/// Why Undo can't step back now: nothing to undo, or the dream running;
-/// null when it can.
+/// Why Undo can't step back now: nothing to undo, the dream running, or
+/// the next run refused for good ([DreamRow.noUndo]); null when it can.
 String? undoRefused(DreamsState dreams, {required bool dreaming}) {
   if (dreaming) return 'The dream is running.';
+  final next = dreams.list.where((d) => d.run == dreams.next).firstOrNull;
+  if (next != null && next.noUndo) {
+    return "A chat took a turn while this dream ran, so Undo can't tell "
+        'its changes apart. The files it added stay.';
+  }
   if (dreams.next.isNotEmpty) return null;
   return dreams.list.any((d) => d.undone != null)
       ? 'No earlier dream to undo.'

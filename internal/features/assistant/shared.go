@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"errors"
+	"log/slog"
 	"slices"
 
 	"github.com/afrase/nushi/internal/model"
@@ -83,4 +84,26 @@ func sharedClash(recs []dreamRecord, files []*fileUndo) (bool, error) {
 		return false, errUndoShared
 	}
 	return clash, nil
+}
+
+// refusedLocked is err, sharedClash's, as Undo answers it: a run refused
+// as errUndoShared is marked NoUndo first, so Dreams says so and Undo
+// isn't offered for it again. Under the home lock.
+func (s *Service) refusedLocked(run string, err error) error {
+	if !errors.Is(err, errUndoShared) {
+		return err
+	}
+	if _, merr := s.markRunLocked(run, func(rec *dreamRecord) { rec.NoUndo = true }); merr != nil {
+		slog.Warn("a dream whose Undo was refused wasn't marked", "run", run, "err", merr)
+	}
+	return err
+}
+
+// noUndo is errUndoShared when run, in d, is marked NoUndo, else nil.
+func noUndo(d model.Dreams, run string) error {
+	i := slices.IndexFunc(d.List, func(x model.Dream) bool { return x.Run == run })
+	if i >= 0 && d.List[i].NoUndo {
+		return errUndoShared
+	}
+	return nil
 }

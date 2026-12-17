@@ -64,6 +64,12 @@ type Dream struct {
 	// Restored is the folder an Undo that clashed put the files from
 	// before the run in ("restored/2026-12-14-3f9a0c1e"); "" when none.
 	Restored string
+	// Kept are the files the run added that changed since, which its
+	// Undo left in place ("memory/garden.md"): only in Undo's answer.
+	Kept []string
+	// NoUndo says Undo was refused for it: it is shared and only added
+	// files, which stay. It isn't offered again.
+	NoUndo bool
 }
 
 // DreamFile is one file a dream run changed, with the diff's lines: at

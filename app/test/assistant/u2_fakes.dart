@@ -142,6 +142,7 @@ Dream lastNightRun({
   bool newRules = false,
   int removed = 1,
   int trackedBefore = 44,
+  bool noUndo = false,
 }) => Dream(
   run: 'dream-3',
   commit: 'c3',
@@ -167,6 +168,7 @@ Dream lastNightRun({
   newRules: newRules,
   undone: undone ? _ms(const Duration(minutes: 1)) : Int64.ZERO,
   restored: restored,
+  noUndo: noUndo,
 );
 
 /// The night before's: one line added, still in place.

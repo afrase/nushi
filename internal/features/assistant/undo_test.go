@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
@@ -110,6 +111,9 @@ func TestUndoStepsBackADream(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(u.dir, homeDir, "memory", "mill.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the file the dream added is still there: %v", err)
+	}
+	if len(d.Kept) != 0 {
+		t.Errorf("kept %v", d.Kept)
 	}
 	if got := read(t, u.rig, "chat/2026-12-13.md"); got != chatAfter {
 		t.Errorf("chat/ changed by the undo:\n%s", got)
@@ -337,7 +341,7 @@ func TestUndoRefusals(t *testing.T) {
 
 // A file the run added and that was edited since has no earlier version
 // to put back: it stays as it is, edits and all, and is no clash; the
-// rest of the run is undone.
+// rest of the run is undone, and the answer names the file kept.
 func TestUndoKeepsAnAddedFileEditedSince(t *testing.T) {
 	u := newUndoRig(t)
 	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
@@ -348,7 +352,7 @@ func TestUndoKeepsAnAddedFileEditedSince(t *testing.T) {
 	edited := "# People\n\n- Mika bakes.\n- Ben joined the mill.\n"
 	putHome(t, u.rig, "memory/people.md", edited)
 	d := u.undo(t, run)
-	if d.Restored != "" || d.Undone.IsZero() {
+	if d.Restored != "" || d.Undone.IsZero() || !slices.Equal(d.Kept, []string{"memory/people.md"}) {
 		t.Errorf("answer %+v", d)
 	}
 	if got := read(t, u.rig, memoryFile); got != memoryBefore {

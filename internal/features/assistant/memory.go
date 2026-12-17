@@ -111,6 +111,7 @@ func (s *Service) dreamOfLocked(ctx context.Context, run []dreamRecord) (model.D
 		if d.Restored == "" {
 			d.Restored = rec.Restored
 		}
+		d.NoUndo = d.NoUndo || rec.NoUndo
 	}
 	d.Report = strings.Join(reports, "\n\n")
 	restored := chatRestored(run) // what it changed in chat/ is back

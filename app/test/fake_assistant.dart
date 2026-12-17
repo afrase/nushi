@@ -71,6 +71,10 @@ mixin FakeAssistant {
   List<Dream> dreams = [];
   String nextDream = '';
 
+  /// The files UndoDream's answer names as kept, the run's added files
+  /// that changed since (none unless a test sets them).
+  List<String> undoKept = [];
+
   /// What ListAssistantNotes answers: the notes, newest change first,
   /// the first of the request's limit of them, and [notesTotal] (their
   /// count when null).
@@ -224,7 +228,7 @@ mixin FakeAssistant {
     nextDream =
         dreams.skip(at + 1).where((d) => d.undone == 0).firstOrNull?.run ?? '';
     sendSchedulesChanged();
-    return UndoDreamResponse(dream: undone);
+    return UndoDreamResponse(dream: undone.deepCopy()..kept.addAll(undoKept));
   }
 
   RestoreAssistantFileResponse _restore(RestoreAssistantFileRequest r) {
