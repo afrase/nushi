@@ -51,6 +51,10 @@ type dreamRecord struct {
 	// ChatChanged says the turn changed a chat/ file beyond Nushi's own
 	// appends.
 	ChatChanged bool `json:"chatChanged,omitempty"`
+	// Shared says another writer may have written the home between the
+	// run's "Before dream" commit and this turn's (sharedRun): Undo then
+	// keeps the run's files aside rather than putting them back.
+	Shared bool `json:"shared,omitempty"`
 	// RulesHash is dream.md's rules' hash as the turn ran them, to tell
 	// the first run after they changed.
 	RulesHash string `json:"rulesHash,omitempty"`

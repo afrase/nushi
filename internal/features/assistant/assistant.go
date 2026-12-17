@@ -126,7 +126,10 @@ type watch struct {
 	// (immediate).
 	now                bool
 	busy, asleep, side bool
-	lastEnd            time.Time
+	// turn says the chat runs a prompt's turn (promptTurn), for a
+	// dream's shared mark: busy is any step on its session too.
+	turn    bool
+	lastEnd time.Time
 	// failed counts the turns in a row that ended TurnFailed on session,
 	// the agent session the chat's record last showed: the second marks
 	// a roll (a failed turn that ran no tool was rolled and sent again
@@ -142,6 +145,11 @@ type watch struct {
 	focus, focusNote string
 	focusBusy        bool
 	focusIdle        chan struct{}
+	// sideID is the chat's side chat open now, a focus chat or not (""
+	// for none), and sideTurn says it runs a prompt's turn, for a
+	// dream's shared mark (shared.go).
+	sideID   string
+	sideTurn bool
 }
 
 // closedIdle is the idle of a watch with no turn running.
@@ -458,6 +466,7 @@ func (s *Service) Follow(e model.Event) {
 		return
 	}
 	if e.ChatID != s.current().Chat {
+		s.followSide(e)
 		s.followFocus(e)
 		return
 	}
@@ -519,6 +528,10 @@ func (s *Service) saw(st *model.Status) {
 	s.see(func(w *watch) {
 		was = w.focusNote
 		w.busy, w.asleep, w.side = st.Busy, st.Asleep, st.Side != "" && st.SideTodo == ""
+		w.turn = promptTurn(st)
+		if w.sideID != st.Side {
+			w.sideID, w.sideTurn = st.Side, false
+		}
 		if w.focus, w.focusNote = "", ""; st.SideTodo != "" {
 			w.focus, w.focusNote = st.Side, st.SideTodo
 		}
@@ -543,6 +556,7 @@ func (s *Service) see(fn func(*watch)) {
 	w.idle = idleOf(old.busy, w.busy, old.idle)
 	w.focusIdle = idleOf(old.focusBusy, w.focusBusy, old.focusIdle)
 	s.watch.Store(&w)
+	s.sharedIfStarted(old, &w)
 }
 
 // idleOf is the idle channel of a watch busy now that was busy before

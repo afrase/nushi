@@ -35,11 +35,13 @@ var (
 // dream run holds mu for the whole run, an Undo and a Restore for their
 // writes, after the wait for a quiet chat. dreaming says a run holds it,
 // so a press then is refused at once instead of waiting the run out.
-// waits, nil but in tests, is called as a press starts waiting for a
-// turn to end.
+// shared says a writer the run can't hold off may have written the home
+// while it ran (sharedRun). waits, nil but in tests, is called as a
+// press starts waiting for a turn to end.
 type undoing struct {
 	mu       sync.Mutex
 	dreaming atomic.Bool
+	shared   atomic.Bool
 	waits    func()
 }
 
@@ -51,7 +53,9 @@ type undoing struct {
 // committed "Undo dream", the run's offsets moved back so the next dream
 // takes its days again, its records marked undone, and a roll marked.
 // A clash changes nothing in place and keeps the files from before the
-// run aside (keepAsideLocked).
+// run aside (keepAsideLocked). A shared run (a record's Shared) is a
+// clash on every file it changed: its commits may hold a chat's writes
+// beside the dream's, which no merge tells apart.
 func (s *Service) Undo(ctx context.Context, run string) (model.Dream, error) {
 	if err := s.undoable(ctx, run); err != nil {
 		return model.Dream{}, err
@@ -145,7 +149,6 @@ func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) 
 		return model.Dream{}, fmt.Errorf("reading the dream's change: %w", err)
 	}
 	var files []*fileUndo
-	clash := false
 	for _, c := range changes {
 		if inChat(c.Path) {
 			continue
@@ -154,8 +157,11 @@ func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) 
 		if err != nil {
 			return model.Dream{}, err
 		}
-		clash = clash || f.clash
 		files = append(files, f)
+	}
+	clash, err := sharedClash(recs, files)
+	if err != nil {
+		return model.Dream{}, err
 	}
 	if !clash {
 		if clash, err = s.writeUndoLocked(files); err != nil {

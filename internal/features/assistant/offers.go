@@ -100,7 +100,8 @@ func (s *Service) KeepOffersIn(kept func(on bool)) {
 // is kept for Turn on, which writes options.json with it
 // (writeStartersLocked). The settings file's lock is held as it runs,
 // so it takes neither setMu (a Turn on may hold it for seconds) nor
-// anything that edits the file.
+// anything that edits the file. The file's value can't be refused: one
+// written while the dream runs marks the run shared (shared.go).
 func (s *Service) UseOffers(on bool) {
 	if s.OffersOn() == on {
 		return
@@ -115,6 +116,9 @@ func (s *Service) UseOffers(on bool) {
 		return
 	}
 	s.homeMu.Lock()
+	if s.dreamRuns() {
+		s.undo.shared.Store(true)
+	}
 	err := s.writeHomeLocked(optionsFile, []byte(optionsText(on)))
 	s.homeMu.Unlock()
 	if err != nil {

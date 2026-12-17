@@ -54,8 +54,10 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 		return "", err
 	}
 	// The whole run holds Undo off: the days it picks below read offsets
-	// an Undo moves.
+	// an Undo moves. shared starts again before dreaming is set, so a
+	// turn that starts as the run does is never lost (sharedRun).
 	s.undo.mu.Lock()
+	s.undo.shared.Store(false)
 	s.undo.dreaming.Store(true)
 	defer func() {
 		s.undo.dreaming.Store(false)
@@ -146,6 +148,7 @@ func (s *Service) beginDream(ctx context.Context, rec dreamRecord) (string, erro
 	if err != nil {
 		return "", fmt.Errorf("committing before the dream: %w", err)
 	}
+	s.sharedIfBusy()
 	rec.Before = before
 	if err := s.update(func(st *state) { st.DreamInProgress, st.DreamTurn = true, &rec }); err != nil {
 		return "", err
@@ -188,7 +191,7 @@ func (s *Service) endDream(ctx context.Context, days []dreamDay, rec dreamRecord
 	if changed {
 		s.MarkRoll("dream")
 	}
-	rec.Commit, rec.Ended, rec.Offsets = commit, s.now(), offsets
+	rec.Commit, rec.Ended, rec.Offsets, rec.Shared = commit, s.now(), offsets, s.undo.shared.Load()
 	s.keepDreamLocked(ctx, h, rec)
 	slog.Info("dream kept", "commit", commit, "changed", changed)
 	return nil
@@ -228,6 +231,7 @@ func init() { //nolint:gochecknoinits // adds the dream's step to Start through 
 		slog.Info("a dream was cut short by the daemon's end")
 		s.homeMu.Lock()
 		defer s.homeMu.Unlock()
+		s.undo.shared.Store(true) // anything may have written the home while no daemon ran
 		s.dreamCutLocked(ctx)
 	})
 }
@@ -262,7 +266,7 @@ func (s *Service) dreamCutLocked(ctx context.Context) {
 	}
 	if turn := s.current().DreamTurn; turn != nil && changed {
 		rec := *turn
-		rec.Commit, rec.Ended, rec.Interrupted, rec.Report = commit, s.now(), true, interruptedReport
+		rec.Commit, rec.Ended, rec.Interrupted, rec.Report, rec.Shared = commit, s.now(), true, interruptedReport, s.undo.shared.Load()
 		s.keepDreamLocked(ctx, h, rec)
 	}
 	if err := s.update(func(st *state) { st.DreamInProgress, st.DreamTurn = false, nil }); err != nil {

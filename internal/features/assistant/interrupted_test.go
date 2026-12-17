@@ -72,7 +72,8 @@ func TestInterruptedDreamIsKept(t *testing.T) {
 }
 
 // A dream cut short by the daemon's end is kept as interrupted at the
-// next start; one cut short before it changed anything keeps no record.
+// next start, and shared, as the home may have been written before it;
+// one cut short before it changed anything keeps no record.
 func TestInterruptedDreamByTheDaemonsEnd(t *testing.T) {
 	for _, edits := range []bool{true, false} {
 		r := storeRig(t, nil)
@@ -95,7 +96,8 @@ func TestInterruptedDreamByTheDaemonsEnd(t *testing.T) {
 			}
 			continue
 		}
-		if len(recs) != 1 || recs[0].Run != "run-1" || !recs[0].Interrupted || recs[0].Added != 1 || !recs[0].Started.Equal(started) {
+		if len(recs) != 1 || recs[0].Run != "run-1" || !recs[0].Interrupted || recs[0].Added != 1 || !recs[0].Started.Equal(started) ||
+			!recs[0].Shared { // anything may have written the home while no daemon ran
 			t.Fatalf("dreams.json %+v", recs)
 		}
 		if st := r.s.current(); st.DreamInProgress || st.DreamTurn != nil {

@@ -3,6 +3,7 @@ package assistant
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -59,5 +60,139 @@ func TestWritesRefusedWhileTheDreamRuns(t *testing.T) {
 	}
 	if out := u.change(t, u.list(t), 0, "undo", added.Undo); out.Refused != "" || out.Changed {
 		t.Errorf("the list's undo after the dream: %+v", out)
+	}
+}
+
+// chatLine is a line the assistant's chat writes into MEMORY.md while
+// the dream runs.
+const chatLine = "- Ben bakes on Sundays.\n"
+
+// turning is a chat's status while a prompt's turn runs: busy, with the
+// turn's start. Busy with no start is a reopen, which runs no turn.
+var turning = model.Status{Busy: true, Started: time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)}
+
+// A turn of the assistant's chat, or of its side chat, that runs while
+// the dream does may write the home, and its writes land in the dream's
+// commits: Undo of that run keeps the files from before it aside and
+// changes nothing in place, so the chat's line stays. A side chat busy
+// as the dream begins counts too. A run with no such turn is undone in
+// place, as ever: a chat woken during it (the dream's own hidden turn
+// wakes an asleep one) is busy reopening, which is no turn.
+func TestUndoKeepsASharedRunAside(t *testing.T) {
+	cases := []struct {
+		name   string
+		before func(t *testing.T, u *undoRig)
+		during func(t *testing.T, u *undoRig)
+	}{
+		{name: "the chat's turn", during: func(t *testing.T, u *undoRig) {
+			t.Helper()
+			u.status(turning)
+			putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+chatLine)
+			u.status(model.Status{})
+		}},
+		{name: "a side chat's turn", during: func(t *testing.T, u *undoRig) {
+			t.Helper()
+			u.side(true)
+			u.s.Follow(model.Event{ChatID: "side-1", Status: &turning})
+			putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+chatLine)
+			u.s.Follow(model.Event{ChatID: "side-1", Status: &model.Status{}})
+		}},
+		{name: "a side chat busy as it begins", before: func(_ *testing.T, u *undoRig) {
+			u.side(true)
+			u.s.Follow(model.Event{ChatID: "side-1", Status: &turning})
+		}, during: func(t *testing.T, u *undoRig) {
+			t.Helper()
+			putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+chatLine)
+		}},
+		{name: "an Offers value from the settings file", during: func(t *testing.T, u *undoRig) {
+			t.Helper()
+			u.s.UseOffers(false)
+			putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+chatLine)
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			u := newUndoRig(t)
+			u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+			if c.before != nil {
+				c.before(t, u)
+			}
+			run := u.dream(t, func() {
+				putHome(t, u.rig, memoryFile, read(t, u.rig, memoryFile)+"- Mika likes rye bread.\n")
+				c.during(t, u)
+			})
+			after := read(t, u.rig, memoryFile)
+			if recs := readDreamsOf(t, u.rig); !recs[len(recs)-1].Shared {
+				t.Errorf("record %+v", recs[len(recs)-1])
+			}
+			d := u.undo(t, run)
+			if d.Restored != "restored/2026-12-14" || !d.Undone.IsZero() {
+				t.Errorf("answer %+v", d)
+			}
+			if got := read(t, u.rig, memoryFile); got != after {
+				t.Errorf("MEMORY.md changed in place:\n%s", got)
+			}
+			if got := read(t, u.rig, "restored/2026-12-14/MEMORY.md"); got != memoryBefore {
+				t.Errorf("restored MEMORY.md:\n%s", got)
+			}
+		})
+	}
+	woken := model.Status{Busy: true} // a reopen: busy, no turn's start
+	for name, c := range map[string]struct{ before, during func(u *undoRig) }{
+		"a side chat's turn before it": {before: func(u *undoRig) {
+			u.s.Follow(model.Event{ChatID: "side-1", Status: &turning})
+			u.s.Follow(model.Event{ChatID: "side-1", Status: &model.Status{}})
+		}},
+		"the chat woken during it": {during: func(u *undoRig) {
+			u.status(woken)
+			u.status(model.Status{})
+		}},
+		"the side chat woken during it": {during: func(u *undoRig) {
+			u.s.Follow(model.Event{ChatID: "side-1", Status: &woken})
+			u.s.Follow(model.Event{ChatID: "side-1", Status: &model.Status{}})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := newUndoRig(t)
+			u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+			u.side(true)
+			if c.before != nil {
+				c.before(u)
+			}
+			run := u.dream(t, func() {
+				if c.during != nil {
+					c.during(u)
+				}
+				putHome(t, u.rig, memoryFile, memoryBefore+"- Mika likes rye bread.\n")
+			})
+			if recs := readDreamsOf(t, u.rig); recs[len(recs)-1].Shared {
+				t.Errorf("record %+v", recs[len(recs)-1])
+			}
+			if d := u.undo(t, run); d.Undone.IsZero() || d.Restored != "" {
+				t.Errorf("answer %+v", d)
+			}
+			if got := read(t, u.rig, memoryFile); got != memoryBefore {
+				t.Errorf("MEMORY.md:\n%s", got)
+			}
+		})
+	}
+}
+
+// A shared run that only added files has nothing from before it to
+// keep aside, and its files may hold the chat's writes: Undo is refused
+// with words saying so, and the files stay.
+func TestUndoOfASharedRunThatOnlyAdded(t *testing.T) {
+	u := newUndoRig(t)
+	u.talk(t, "2026-12-13", "## 10:30 User\nRye, please.\n\n")
+	run := u.dream(t, func() {
+		u.status(turning)
+		putHome(t, u.rig, "memory/mill.md", "# The mill\n")
+		u.status(model.Status{})
+	})
+	if _, err := u.s.Undo(t.Context(), run); !errors.Is(err, errUndoShared) {
+		t.Errorf("undo: %v", err)
+	}
+	if read(t, u.rig, "memory/mill.md") != "# The mill\n" || u.next(t) != run {
+		t.Errorf("memory/mill.md %q, next %q", read(t, u.rig, "memory/mill.md"), u.next(t))
 	}
 }
