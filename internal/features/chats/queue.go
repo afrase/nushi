@@ -106,9 +106,13 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 			return
 		}
 		c.unsendLocked(id)
-		if err != nil { // said once: the turn's later tool ends don't try again
+		// A steer the agent refused waits, as a queued message does, for
+		// the turn's end, and goes as the next prompt: no notice, since
+		// it isn't lost, and a prompt the agent can't take says why as its
+		// turn fails. The turn's later tool ends don't try again.
+		if err != nil {
 			c.steerFailed = true
-			c.noticeLocked(model.NoticeError, "Couldn't hand your message to the agent; it's back in the queue: "+err.Error())
+			c.logLocked().Warn("steer failed: the message waits for the turn's end", "err", err)
 		}
 		c.queue = append([]model.Message{m}, c.queue...)
 		c.queueChangedLocked()

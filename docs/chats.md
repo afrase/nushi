@@ -187,7 +187,7 @@ A turn that fails, say on the agent's API answering "overloaded" until it gives 
 
 Nothing is rewound, and the box keeps what you've typed. The button shows while the notice is the chat's last line (in an archived chat, or while a rewind is on its way, there's none) and goes grey while the chat is busy; a chat reopened after Nushi restarted shows the same one, as long as Keep transcripts is on (the notice is Nushi's, not the agent's). Nushi never tries again on its own.
 
-A message from the queue steered into the turn is part of it: when the turn got somewhere before it, the button is Continue, as the agent already has that message; when nothing came back at all, Try again sends it.
+A message from the queue steered into the turn is part of it: when the turn got somewhere before it, the button is Continue, as the agent already has that message; when nothing came back at all, Try again sends it. A message the agent refuses to take into a running turn goes back to the queue with no notice and goes as the next prompt once the turn ends, as any queued message does; the rest of that turn steers nothing more.
 
 Messages waiting in the queue stay held after a failed turn, or one you stopped: once you press Stop, none is steered into the turn as it ends. Continue, Try again, or any message you send, goes first, and the queue follows once that turn ends well, each message once; in a chat that went to sleep meanwhile too, as it wakes, and in one you moved to another folder. A command the agent runs itself, with no model call (Compact or an auto-compact pick on the Context card, Claude's `/context`), doesn't let the queue go: it waits for a turn of the model's.
 

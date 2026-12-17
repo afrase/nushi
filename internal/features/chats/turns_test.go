@@ -35,7 +35,7 @@ func TestRewindNeverDropsAnEarlierMessage(t *testing.T) {
 }
 
 // A message the agent didn't take back goes back to the queue, and out of
-// the transcript, wherever it is there.
+// the transcript, wherever it is there, with no notice: it isn't lost.
 func TestAFailedSteerTakesTheMessageOut(t *testing.T) {
 	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
 	agent.steerable, c.steer = true, true
@@ -53,12 +53,15 @@ func TestAFailedSteerTakesTheMessageOut(t *testing.T) {
 	if got := texts(c); slices.Contains(got, "user:two") {
 		t.Errorf("transcript %q", got)
 	}
-	lastNoticeIs(t, c, "error", "Couldn't hand your message")
+	if got := texts(c); slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "notice:") }) {
+		t.Errorf("a notice of a failed steer: %q", got)
+	}
 	agent.release()
 }
 
-// A steer that fails isn't tried again at each tool end of that turn, a
-// notice each time: the message waits, and goes as the next prompt.
+// A steer that fails isn't tried again at each tool end of that turn: the
+// message waits, as a queued one does, and goes as the next prompt, with no
+// notice (one there would fail as a turn, saying why).
 func TestAFailedSteerWaitsForTheNextTurn(t *testing.T) {
 	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
 	agent.steerable, c.steer = true, true
@@ -69,7 +72,7 @@ func TestAFailedSteerWaitsForTheNextTurn(t *testing.T) {
 	notices := func() int {
 		n := 0
 		for _, s := range texts(c) {
-			if strings.HasPrefix(s, "notice:Couldn't hand your message") {
+			if strings.HasPrefix(s, "notice:") {
 				n++
 			}
 		}
@@ -79,8 +82,8 @@ func TestAFailedSteerWaitsForTheNextTurn(t *testing.T) {
 		ranTool(c, id)
 		eventually(t, c, func() bool { return !c.steering && len(c.queue) == 1 })
 	}
-	if n := notices(); n != 1 {
-		t.Errorf("%d notices of a failed steer, want 1", n)
+	if n := notices(); n != 0 {
+		t.Errorf("%d notices of a failed steer, want none", n)
 	}
 	agent.release()
 	eventually(t, c, func() bool { return len(c.queue) == 0 })
