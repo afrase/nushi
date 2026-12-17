@@ -173,6 +173,27 @@ func TestMergeKeepsAFailedTurn(t *testing.T) {
 	}
 }
 
+// An ended turn's label, a user message with no text, pairs with its
+// replay by the chat it names and how that turn ended: shown once after
+// a reload, each label of several its own.
+func TestMergeKeepsEachEndedLabelOnce(t *testing.T) {
+	label := func(it model.Item, chat, end string) model.Item {
+		it.Text, it.FromChat = "", &model.FromChat{ID: chat, Title: "Seeds", Ended: end}
+		return it
+	}
+	copied := items("u:one m:m1:ok u:x m:m2:read u:x m:m3:read")
+	replay := items("U:r1:one m:m1:ok U:r2:x m:m2:read U:r3:x m:m3:read")
+	copied[2], replay[2] = label(copied[2], "seeds", model.ChatEndedDone), label(replay[2], "seeds", model.ChatEndedDone)
+	copied[4], replay[4] = label(copied[4], "seeds", model.ChatEndedFailed), label(replay[4], "seeds", model.ChatEndedFailed)
+	got := merge(copied, replay, claudeHarness)
+	if s := short(got); len(got) != 6 {
+		t.Fatalf("merged %s", s)
+	}
+	if got[2].FromChat == nil || got[2].FromChat.Ended != model.ChatEndedDone || got[4].FromChat == nil || got[4].FromChat.Ended != model.ChatEndedFailed {
+		t.Errorf("labels %+v, %+v", got[2].FromChat, got[4].FromChat)
+	}
+}
+
 // A message with files is the copy's, chips and all, whichever way the
 // agent wrote the files' links into the text it replays, at the end and
 // mid-transcript (where the replay's message has an id of its own).

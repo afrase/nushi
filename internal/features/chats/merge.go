@@ -149,12 +149,16 @@ func idKey(it model.Item) string {
 }
 
 // textKey is what an item is matched by where ids don't tell: its text (a
-// tool call's title and output); "" for none.
+// tool call's title and output), or for an ended turn's label, which has
+// none, the chat it names and how its turn ended (from_chat.go); "" for
+// none.
 func textKey(it model.Item) string {
 	text := strings.TrimSpace(it.Text)
 	switch {
 	case it.Kind == model.ToolCall && text != "":
 		return "tool\x00" + it.Parent + "\x00" + it.Title + "\x00" + text
+	case it.Kind == model.UserMessage && text == "" && it.FromChat != nil && it.FromChat.Ended != "":
+		return "ended\x00" + it.Parent + "\x00" + it.FromChat.ID + "\x00" + it.FromChat.Ended
 	case it.Kind == model.UserMessage:
 		if text != "" || len(it.Images) > 0 || len(it.Files) > 0 {
 			return strconv.Itoa(int(it.Kind)) + "\x00" + it.Parent + "\x00" + userText(text)

@@ -235,10 +235,10 @@ func TestAScheduledRunSaysWhetherItActed(t *testing.T) {
 // act.
 func TestAScheduledRunWithNoAgentNeverActed(t *testing.T) {
 	_, _, c := newAssistant(t, Options{})
-	r := &scheduledRun{name: "Morning prep", due: due, end: make(chan model.ScheduledEnd, 1)}
+	r := &promptRun{name: "Morning prep", due: due, end: make(chan model.ScheduledEnd, 1)}
 	c.mu.Lock()
 	c.agent = nil
-	c.sendScheduledLocked(model.Message{Text: "Look at the calendar."}, r)
+	c.sendRunLocked(model.Message{Text: "Look at the calendar."}, r)
 	c.mu.Unlock()
 	if e := scheduledEnd(t, r.end); e.End != model.NotEnded || e.Failure == "" || e.Acted {
 		t.Errorf("outcome = %+v", e)

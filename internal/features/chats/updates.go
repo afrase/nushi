@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -140,7 +141,11 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 	case "session_info_update":
 		var t string // a title cleared (null) is left as it was
 		if v := u.SessionInfoUpdate.Title.Value; v != nil {
-			t = *v
+			// Without Nushi's notes: an agent that titles a session by its
+			// first message (Codex) takes a note before it, such as another
+			// chat's <nushi-from-chat/> (from_chat.go). One of notes alone
+			// (an ended turn's label) gives none.
+			t = strings.TrimSpace(unnotedText(strings.TrimLeftFunc(*v, unicode.IsSpace)))
 		}
 		forkTitle := c.kind.transcript != nil && c.kind.transcript.ForkTitle(t, c.record.Title)
 		if t != "" && !forkTitle {
@@ -503,4 +508,5 @@ func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
 	default:
 		c.turnEndedLocked(end, failure, false)
 	}
+	c.tellEndedLocked() // a turn another chat asked to hear of, once its own turn ended too
 }

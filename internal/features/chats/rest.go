@@ -85,7 +85,12 @@ func (s *Service) Holding() []model.Hold {
 // and not only for background work its items show running in an archived
 // chat with no agent. Archiving stopped its agent (an archived side
 // chat's session is closed), so nothing of it runs to wait for or stop.
+// An ended turn on its way to the chat that asked of it holds it too
+// (tellEndedLocked): a restart then would lose it.
 func (c *chat) holdsRestartLocked() bool {
+	if c.telling > 0 {
+		return true
+	}
 	if c.record.Archived && c.agent == nil {
 		return !c.quietBesidesBackgroundLocked()
 	}
@@ -103,6 +108,8 @@ func (c *chat) holdLocked() (own, side string) {
 		return "working", "a side chat is working"
 	case len(c.queue) > 0:
 		return "a message queued", "a side chat has a message queued"
+	case c.telling > 0:
+		return "telling another chat", "a side chat is telling another chat"
 	default:
 		return c.inBackgroundLocked(), "a side chat is in background"
 	}

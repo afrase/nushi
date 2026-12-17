@@ -367,13 +367,13 @@ func TestSendNowOfAQueuedMessageHoldsARestart(t *testing.T) {
 	c.mu.Lock()
 	id := c.queue[0].ID
 	c.mu.Unlock()
-	taken, m, at, err := svc.takeToSend(c.id, id)
+	taken, m, at, r, err := svc.takeToSend(c.id, id)
 	testcheck.NoErr(t, err)
 	if ok, _ := svc.Rest(); ok {
 		svc.Unrest()
 		t.Fatal("Rest found the chat quiet with its message on its way")
 	}
-	testcheck.NoErr(t, svc.sendTaken(t.Context(), taken, m, at))
+	testcheck.NoErr(t, svc.sendTaken(t.Context(), taken, m, at, r))
 	agent.release()
 	eventually(t, c, func() bool { got, _ := agent.texts(); return reflect.DeepEqual(got, []string{"one", "a"}) })
 	idle(t, c)

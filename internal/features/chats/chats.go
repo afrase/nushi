@@ -50,6 +50,9 @@ type Service struct {
 	timing    Timing      // Options'
 	meter     Meter       // Options', if usage is kept (usage.go)
 	begun     time.Time   // when it was made: the daemon's start (dormant)
+	// chatMessages says agents may message other chats (ADR 0170):
+	// PromptFrom is refused while it says no.
+	chatMessages func() bool
 
 	// ctx ends with Close, and with it what the service started on its own:
 	// its loops, the background commands it follows, its timers.
@@ -321,10 +324,18 @@ type chat struct {
 	costed                        bool
 	usageModel, costFrom, project string
 
-	// scheduled are the schedules' messages in the queue, by id, and
-	// turnRun the running turn's when one began it (scheduled.go).
-	scheduled map[string]*scheduledRun
-	turnRun   *scheduledRun
+	// runs are the queue's messages that aren't the user's (a schedule's,
+	// another chat's), by id, and turnRun the running turn's when one
+	// began it (scheduled.go).
+	runs    map[string]*promptRun
+	turnRun *promptRun
+	// chain is the hop and budget of the chat's last turn (from_chat.go),
+	// ended the turns other chats asked to be told of, told once the chat
+	// settles, and telling how many of those are on their way, till the
+	// chat told holds them: each holds the restart.
+	chain   chain
+	ended   []endedTurn
+	telling int
 
 	// mending says a roll of the assistant's chat after a failure is under
 	// way (assistant_mend.go): no second one begins meanwhile; again is
@@ -582,6 +593,7 @@ func running(it model.Item) bool {
 func (c *chat) statusChangedLocked() {
 	st := c.statusLocked()
 	c.emitLocked(model.Event{ChatID: c.id, Status: &st})
+	c.tellEndedLocked() // a turn another chat asked to hear of, once the chat settled (from_chat.go)
 }
 
 // cancelLocked stops the chat's running turn, Nushi's or the agent's own

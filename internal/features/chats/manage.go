@@ -187,7 +187,7 @@ func (s *Service) end(c *chat) []string {
 	sides := s.dropSides(c)
 	c.disconnect()
 	c.mu.Lock()
-	c.dropScheduledLocked("The chat closed before its turn.") // no agent takes it now
+	c.dropRunsLocked("The chat closed before its turn.", false) // no agent takes it now
 	c.mu.Unlock()
 	return sides
 }

@@ -18,7 +18,9 @@ import (
 // remembers. Check, when given, looks at the new worktree before the
 // agent starts there: an error drops the worktree and is StartOn's.
 // Assistant makes it the assistant's one chat (ADR 0168), in folder, its
-// home: one never archived, moved, forked, rewound or deleted.
+// home: one never archived, moved, forked, rewound or deleted. StartedBy
+// is the chat whose agent started it (chat_new, ADR 0170), which it
+// remembers.
 type StartOptions struct {
 	Worktree     bool
 	Branch, From string
@@ -26,6 +28,7 @@ type StartOptions struct {
 	GitHub       *model.ChatGitHub
 	Check        func(folder string) error
 	Assistant    bool
+	StartedBy    string
 }
 
 // ErrStart is a new chat whose agent didn't start: "couldn't start Codex:
@@ -74,7 +77,8 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 		return "", err
 	}
 	c.mu.Lock()
-	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant}
+	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant,
+		StartedBy: opts.StartedBy}
 	if opts.Assistant {
 		// Named, never renamed: "Assistant" in chats_list and in its side
 		// chats' titles, not its first message's words, whichever agent.

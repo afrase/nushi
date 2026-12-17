@@ -22,21 +22,37 @@ import (
 // never steered and never held: it waits for the chat to be idle and
 // starts the next turn. Its run's outcome comes back on a channel, once.
 
-// scheduledRun is a schedule's prompt in a chat, queued or in its turn.
-type scheduledRun struct {
+// promptRun is a prompt that isn't the user's own, queued or in its
+// turn: a schedule's (name, due, end), or, with from, another chat's
+// message (from_chat.go). Both are never steered and leave the chat's
+// Updated alone until their turn ends; only a schedule's goes past a held
+// queue.
+type promptRun struct {
 	name string
 	due  time.Time
-	// held says the chat's queue was held when its turn began: the turn's
-	// end holds it again, for the user's next message alone releases it.
+	// held says the chat's queue was held when a schedule's turn began:
+	// the turn's end holds it again, for the user's next message alone
+	// releases it.
 	held bool
-	end  chan model.ScheduledEnd // one value, then closed
+	end  chan model.ScheduledEnd // a schedule's: one value, then closed
+	from *model.ChatRun          // another chat's message
 }
 
-// finish says how the run ended. A run is finished once: whoever takes it
-// out of the chat (its turn's end, the queue's) finishes it.
-func (r *scheduledRun) finish(e model.ScheduledEnd) {
-	r.end <- e
-	close(r.end)
+// scheduled says the run is a schedule's.
+func (r *promptRun) scheduled() bool { return r.from == nil }
+
+// finishLocked says how the run ended. A run is finished once: whoever
+// takes it out of the chat (its turn's end, the queue's) finishes it. A
+// schedule's outcome goes on its channel; another chat's message that
+// asked to be told (notify) waits in c for the chat to settle, when its
+// turn was done or failed, or its reopen failed (reopenFailed).
+func (c *chat) finishLocked(r *promptRun, e model.ScheduledEnd, reopenFailed bool) {
+	if r.scheduled() {
+		r.end <- e
+		close(r.end)
+		return
+	}
+	c.chatRunEndedLocked(r.from, e, reopenFailed)
 }
 
 // dueFormat is how a run's due time goes in its note: the wall clock's
@@ -44,7 +60,7 @@ func (r *scheduledRun) finish(e model.ScheduledEnd) {
 const dueFormat = "2006-01-02T15:04"
 
 // scheduledNote is the note before a run's text.
-func scheduledNote(r *scheduledRun) string {
+func scheduledNote(r *promptRun) string {
 	return note("scheduled", "name", r.name, "due", r.due.Format(dueFormat))
 }
 
@@ -83,34 +99,38 @@ func (s *Service) PromptScheduled(ctx context.Context, chatID, name, text string
 	if s.resting.Load() {
 		return nil, ErrRestarting
 	}
-	r := &scheduledRun{name: name, due: due, end: make(chan model.ScheduledEnd, 1)}
-	if err := s.promptAs(ctx, chatID, model.Message{Text: text}, SendQueue, r); err != nil {
+	r := &promptRun{name: name, due: due, end: make(chan model.ScheduledEnd, 1)}
+	if _, err := s.promptAs(ctx, chatID, model.Message{Text: text}, SendQueue, r); err != nil {
 		return nil, err
 	}
 	return r.end, nil
 }
 
-// queueScheduledLocked puts a schedule's message m, with its id, at the
-// queue's end.
-func (c *chat) queueScheduledLocked(m model.Message, r *scheduledRun) {
-	if c.scheduled == nil {
-		c.scheduled = map[string]*scheduledRun{}
+// queueRunLocked puts a run's message m, with its id, at the queue's end.
+func (c *chat) queueRunLocked(m model.Message, r *promptRun) {
+	if c.runs == nil {
+		c.runs = map[string]*promptRun{}
 	}
-	c.scheduled[m.ID] = r
+	c.runs[m.ID] = r
 	c.queue = append(c.queue, m)
 	c.queueChangedLocked()
 }
 
-// sendScheduledLocked shows a schedule's message in the transcript and
-// starts its turn. Unlike the user's, it leaves the chat's Updated alone:
-// the turn's end sets it, unless the run stayed quiet.
-func (c *chat) sendScheduledLocked(m model.Message, r *scheduledRun) {
+// sendRunLocked shows a run's message in the transcript and starts its
+// turn, its note first. Unlike the user's, it leaves the chat's Updated
+// alone: the turn's end sets it, unless the run stayed quiet.
+func (c *chat) sendRunLocked(m model.Message, r *promptRun) {
 	if c.agent == nil {
-		r.finish(model.ScheduledEnd{Failure: "The agent isn't running."})
+		c.finishLocked(r, model.ScheduledEnd{Failure: "The agent isn't running."}, false)
 		return
 	}
 	it := userItem(m)
-	it.Scheduled = r.name
+	tag := scheduledNote(r)
+	if r.scheduled() {
+		it.Scheduled = r.name
+	} else {
+		it.FromChat, tag = new(r.from.From), fromNote(r.from.From)
+	}
 	c.addLocked(it)
 	t := c.promptTitleLocked(m.Text)
 	c.saveLocked(func(s *model.ChatRecord) {
@@ -119,24 +139,33 @@ func (c *chat) sendScheduledLocked(m model.Message, r *scheduledRun) {
 			s.Title = t
 		}
 	})
-	r.held, c.turnRun = c.held, r
-	tag := acp.ContentBlock{Type: "text", Text: &acp.TextContent{Text: scheduledNote(r)}}
-	c.startLocked(append([]acp.ContentBlock{tag}, c.blocks(m)...))
+	if r.scheduled() {
+		r.held = c.held
+	}
+	c.turnRun = r
+	blocks := []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: tag}}}
+	if m.Text != "" { // an ended turn's label is its tag alone
+		blocks = append(blocks, c.blocks(m)...)
+	}
+	c.startLocked(blocks)
+	if !r.scheduled() { // the chain its sender's turn was on (from_chat.go)
+		c.chain = chain{hop: r.from.Hop, budget: r.from.Budget}
+	}
 }
 
-// scheduledEndLocked finishes the running turn's run, if a schedule's
-// prompt began it, as the turn ended, and says whether the queue stays
-// held: it was when the run began. Whether the turn made a tool call
-// (Acted) is the caller's to say: a failed run that did may have acted,
-// so the scheduler doesn't try it again. Every run that never got its
-// turn ends with Acted false.
-func (c *chat) scheduledEndLocked(e model.ScheduledEnd) (held bool) {
+// runEndLocked finishes the running turn's run, if a run's prompt began
+// it, as the turn ended, and says whether the queue stays held: it was
+// when a schedule's run began. Whether the turn made a tool call (Acted)
+// is the caller's to say: a failed run that did may have acted, so the
+// scheduler doesn't try it again. Every run that never got its turn ends
+// with Acted false.
+func (c *chat) runEndLocked(e model.ScheduledEnd) (held bool) {
 	r := c.turnRun
 	if r == nil {
 		return false
 	}
 	c.turnRun = nil
-	r.finish(e)
+	c.finishLocked(r, e, false)
 	return r.held
 }
 
@@ -148,29 +177,29 @@ func (c *chat) actedLocked() bool {
 	})
 }
 
-// isScheduledLocked says the queued message id is a schedule's.
-func (c *chat) isScheduledLocked(id string) bool { return c.scheduled[id] != nil }
+// isRunLocked says the queued message id is a run's: never steered.
+func (c *chat) isRunLocked(id string) bool { return c.runs[id] != nil }
 
 // unqueuedLocked finishes the run of a message taken out of the queue
-// (Unqueue, Send now), if it is a schedule's.
+// (Unqueue, a schedule's Send now), if it is a run's.
 func (c *chat) unqueuedLocked(id string) {
-	if r := c.scheduled[id]; r != nil {
-		delete(c.scheduled, id)
-		r.finish(model.ScheduledEnd{Failure: "It was taken out of the queue.", Unqueued: true})
+	if r := c.runs[id]; r != nil {
+		delete(c.runs, id)
+		c.finishLocked(r, model.ScheduledEnd{Failure: "It was taken out of the queue.", Unqueued: true}, false)
 	}
 }
 
-// dropScheduledLocked takes every schedule's message out of the queue and
-// finishes its run with why it never ran: the chat closed, or couldn't
+// dropRunsLocked takes every run's message out of the queue and finishes
+// it with why it never ran: the chat closed, or (reopenFailed) couldn't
 // reopen. The user's messages stay, for the next try.
-func (c *chat) dropScheduledLocked(why string) {
-	if len(c.scheduled) == 0 {
+func (c *chat) dropRunsLocked(why string, reopenFailed bool) {
+	if len(c.runs) == 0 {
 		return
 	}
-	c.queue = slices.DeleteFunc(c.queue, func(m model.Message) bool { return c.isScheduledLocked(m.ID) })
-	for id, r := range c.scheduled {
-		delete(c.scheduled, id)
-		r.finish(model.ScheduledEnd{Failure: why})
+	c.queue = slices.DeleteFunc(c.queue, func(m model.Message) bool { return c.isRunLocked(m.ID) })
+	for id, r := range c.runs {
+		delete(c.runs, id)
+		c.finishLocked(r, model.ScheduledEnd{Failure: why}, reopenFailed)
 	}
 	c.queueChangedLocked()
 }
@@ -178,18 +207,21 @@ func (c *chat) dropScheduledLocked(why string) {
 // firstScheduledLocked is the place of the queue's first schedule's
 // message, or -1.
 func (c *chat) firstScheduledLocked() int {
-	return slices.IndexFunc(c.queue, func(m model.Message) bool { return c.isScheduledLocked(m.ID) })
+	return slices.IndexFunc(c.queue, func(m model.Message) bool {
+		r := c.runs[m.ID]
+		return r != nil && r.scheduled()
+	})
 }
 
 // sendQueuedLocked sends the queue's message at i as the next prompt.
 func (c *chat) sendQueuedLocked(i int) {
 	m := c.queue[i]
 	c.queue = slices.Delete(c.queue, i, i+1)
-	r := c.scheduled[m.ID]
-	delete(c.scheduled, m.ID)
+	r := c.runs[m.ID]
+	delete(c.runs, m.ID)
 	c.queueChangedLocked()
 	if r != nil {
-		c.sendScheduledLocked(m, r)
+		c.sendRunLocked(m, r)
 		return
 	}
 	c.sendLocked(c.imagesTakenLocked(m))

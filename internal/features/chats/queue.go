@@ -22,7 +22,7 @@ func (c *chat) deliverLocked() {
 		c.sendQueuedLocked(0)
 	case c.held && !c.busyLocked() && c.firstScheduledLocked() >= 0 && c.mayDeliverHeldLocked():
 		c.sendQueuedLocked(c.firstScheduledLocked()) // a schedule's goes past a held queue
-	case c.mayDeliverLocked() && c.steer && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.isScheduledLocked(c.queue[0].ID):
+	case c.mayDeliverLocked() && c.steer && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.isRunLocked(c.queue[0].ID):
 		c.steering = true
 		go c.steerQueue(c.agent, acp.SessionID(c.sid))
 	}
@@ -78,9 +78,9 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	defer func() { c.steering = false }()
-	// A schedule's message is never steered: the hand-off stops before it,
-	// and it starts the next turn.
-	for len(c.queue) > 0 && !c.isScheduledLocked(c.queue[0].ID) && c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
+	// A run's message (a schedule's, another chat's) is never steered:
+	// the hand-off stops before it, and it starts the next turn.
+	for len(c.queue) > 0 && !c.isRunLocked(c.queue[0].ID) && c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
 		m := c.imagesTakenLocked(c.queue[0])
 		c.queue = c.queue[1:]
 		c.queueChangedLocked()
@@ -94,6 +94,9 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		c.mu.Lock()
 		switch {
 		case taken:
+			// The user wrote into the turn: what its agent sends now is a
+			// round of the user's, as a turn of theirs is (from_chat.go).
+			c.chain = chain{budget: &model.ChatBudget{}}
 			continue
 		case c.indexLocked(id) < 0:
 			return // taken back (Stop) meanwhile: it is in the box
@@ -146,6 +149,9 @@ func (s *Service) Unqueue(chatID, id string) (model.Message, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	m, _, err := c.unqueueLocked(id)
+	if err == nil {
+		c.tellEndedLocked() // the chat may have settled with it gone (from_chat.go)
+	}
 	return m, err
 }
 
@@ -166,46 +172,65 @@ func (c *chat) unqueueLocked(id string) (model.Message, int, error) {
 // SendNow does (the running turn stops first), in one call: if the send
 // fails or ctx ends first (the app went while the agent wound its turn
 // down), the message goes back to its place in the queue, so no failure
-// loses it.
+// loses it. Another chat's message goes as that chat's still, its mark
+// and note kept (ADR 0170); a schedule's goes as the user's.
 func (s *Service) SendQueuedNow(ctx context.Context, chatID, id string) error {
-	c, m, at, err := s.takeToSend(chatID, id)
+	c, m, at, r, err := s.takeToSend(chatID, id)
 	if err != nil {
 		return err
 	}
-	return s.sendTaken(ctx, c, m, at)
+	return s.sendTaken(ctx, c, m, at, r)
 }
 
 // takeToSend takes a message out of the chat's queue for SendQueuedNow,
-// and counts it as a Send now on its way (sendingNow) in the same hold:
-// till sendTaken has sent it, the chat isn't quiet, so a restart can't
-// begin (Rest) and refuse it into a queue that dies with the daemon, and
-// the queue starts nothing ahead of it.
-func (s *Service) takeToSend(chatID, id string) (*chat, model.Message, int, error) {
+// with its run when another chat sent it, and counts it as a Send now on
+// its way (sendingNow) in the same hold: till sendTaken has sent it, the
+// chat isn't quiet, so a restart can't begin (Rest) and refuse it into a
+// queue that dies with the daemon, and the queue starts nothing ahead of
+// it.
+func (s *Service) takeToSend(chatID, id string) (*chat, model.Message, int, *promptRun, error) {
 	c, err := s.lookup(chatID) // a side chat's too
 	if err != nil {
-		return nil, model.Message{}, 0, err
+		return nil, model.Message{}, 0, nil, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	r := c.runs[id]
+	if r != nil && !r.scheduled() {
+		delete(c.runs, id) // kept, not finished: it goes now
+	} else {
+		r = nil
+	}
 	m, at, err := c.unqueueLocked(id)
 	if err == nil {
 		c.sendingNow++
 	}
-	return c, m, at, err
+	return c, m, at, r, err
 }
 
-// sendTaken sends m, which takeToSend took from the queue's place at, and
-// ends its count: the queue goes on, with m back in its place if it
-// didn't go.
-func (s *Service) sendTaken(ctx context.Context, c *chat, m model.Message, at int) error {
+// sendTaken sends m, which takeToSend took from the queue's place at, as
+// r's when it has one, and ends its count: the queue goes on, with m
+// back in its place if it didn't go.
+func (s *Service) sendTaken(ctx context.Context, c *chat, m model.Message, at int, r *promptRun) error {
 	send := m
 	send.ID = "" // a new message, as the box's
-	err := s.Prompt(ctx, c.id, send, SendNow)
+	var err error
+	if r != nil {
+		_, err = s.promptAs(ctx, c.id, send, SendNow, r)
+	} else {
+		err = s.Prompt(ctx, c.id, send, SendNow)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.sendingNow--
 	if err != nil {
 		c.queue = slices.Insert(c.queue, min(at, len(c.queue)), m)
+		if r != nil {
+			if c.runs == nil {
+				c.runs = map[string]*promptRun{}
+			}
+			c.runs[m.ID] = r
+		}
 		c.queueChangedLocked()
 	}
 	if !c.busyLocked() {

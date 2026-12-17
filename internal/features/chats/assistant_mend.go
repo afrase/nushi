@@ -64,7 +64,7 @@ func (s *Service) mendTurnLocked(c *chat, err error, failed string) {
 		return
 	}
 	it := c.items[c.turnFrom]
-	if it.Kind != model.UserMessage || it.Scheduled != "" || it.ID == c.again || it.ToSubagent != "" || it.ToSubagentName != "" {
+	if it.Kind != model.UserMessage || it.Scheduled != "" || it.FromChat != nil || it.ID == c.again || it.ToSubagent != "" || it.ToSubagentName != "" {
 		return
 	}
 	if c.mending {

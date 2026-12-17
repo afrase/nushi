@@ -69,21 +69,24 @@ func (s *Service) uploadThenCommand(ctx context.Context, c *chat, m model.Messag
 
 // prompt is Prompt's, for a message that goes to the agent as it is.
 func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, how Send) error {
-	return s.promptAs(ctx, chatID, m, how, nil)
+	_, err := s.promptAs(ctx, chatID, m, how, nil)
+	return err
 }
 
-// promptAs is prompt for the user's message, or with sched a schedule's
-// (PromptScheduled): never steered, never held, never ahead of the held
-// queue.
-func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, how Send, sched *scheduledRun) error {
+// promptAs is prompt for the user's message, or with sched a run's (a
+// schedule's, PromptScheduled; another chat's, PromptFrom): never
+// steered. A schedule's is never held and never ahead of the held queue;
+// another chat's is refused into a held chat (ErrChatStopped). It says
+// whether the message went to the agent at once.
+func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, how Send, sched *promptRun) (bool, error) {
 	if n := size(m); n > model.MaxAgentMessage-64<<10 {
-		return fmt.Errorf("the message is too large to send: %d MB with its images, and the agent takes about %d MB", n>>20, model.MaxAgentMessage>>20)
+		return false, fmt.Errorf("the message is too large to send: %d MB with its images, and the agent takes about %d MB", n>>20, model.MaxAgentMessage>>20)
 	}
 	// The assistant's chat may roll first, before its lock is taken (roll.go).
 	s.rollFirst(ctx, chatID)
 	c, err := s.unopened(chatID) // reopened below, under the lock the checks hold
 	if err != nil {
-		return err
+		return false, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -101,7 +104,10 @@ func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, 
 	}()
 	for {
 		if err := s.refusesLocked(c); err != nil {
-			return err
+			return false, err
+		}
+		if err := c.refusesRunLocked(sched, how); err != nil {
+			return false, err
 		}
 		if c.asleep {
 			c.logLocked().Info("chat waking", "for", "a message")
@@ -114,7 +120,7 @@ func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, 
 		}
 		done := c.done
 		if err := c.cancelLocked(); err != nil {
-			return err
+			return false, err
 		}
 		waited = true
 		c.sendingNow++
@@ -123,17 +129,17 @@ func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, 
 		case <-done:
 		case <-ctx.Done():
 			c.mu.Lock() // the deferred unlock's, and sendingNow's
-			return ctx.Err()
+			return false, ctx.Err()
 		}
 		c.mu.Lock()
 	}
 	sent, err = s.takeLocked(c, m, how, sched)
-	return err
+	return sent, err
 }
 
 // takeLocked takes m, once the chat may take a prompt: it goes to the
 // agent at once (sent), or waits in the queue, or is refused.
-func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *scheduledRun) (sent bool, err error) {
+func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRun) (sent bool, err error) {
 	if err := c.toSubagentOfLocked(&m); err != nil {
 		return false, err
 	}
@@ -161,9 +167,9 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *schedule
 	switch {
 	case sched != nil && queue:
 		m.ID = rand.Text()
-		c.queueScheduledLocked(m, sched)
+		c.queueRunLocked(m, sched)
 	case sched != nil:
-		c.sendScheduledLocked(m, sched)
+		c.sendRunLocked(m, sched)
 		return true, nil
 	case c.sessionOpLocked() && c.held:
 		// A new message is the held queue's chance, and goes ahead of it,
@@ -268,8 +274,9 @@ func (c *chat) startLocked(prompt []acp.ContentBlock) {
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
 	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
-	c.endOwnTurnLocked(model.NotEnded, "") // the prompt supersedes the agent's own turn
-	c.answeredLocked()                     // and brings an ended task's result to the model with it
+	c.chain = chain{budget: &model.ChatBudget{}} // a turn of its own (from_chat.go); a run's sets its sender's after
+	c.endOwnTurnLocked(model.NotEnded, "")       // the prompt supersedes the agent's own turn
+	c.answeredLocked()                           // and brings an ended task's result to the model with it
 	c.statusChangedLocked()
 	c.logLocked().Info("turn started", "queued", len(c.queue))
 	go c.run(c.agent, &acp.PromptRequest{SessionID: acp.SessionID(c.sid), Prompt: prompt}, notes, sent, done)
@@ -456,10 +463,11 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// schedule's turn leaves a held queue held, and so does a command the
 	// agent ran itself (Claude's /compact, /autocompact from the Context
 	// card), which counts no tokens: it isn't the user going on.
-	held := c.scheduledEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
+	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
 	c.held = end != model.TurnDone || held || c.heldBefore && used != nil && noTokens(used)
 	c.deliverLocked()
 	c.idleAfterTurnLocked()
+	c.tellEndedLocked() // a turn another chat asked to hear of, once nothing follows it
 }
 
 // noTokens says u counts no tokens at all: the answer to a command the

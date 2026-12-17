@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	acp "github.com/afrase/acp-go/unstable"
 
@@ -281,7 +282,9 @@ func toldBefore(sess *model.ChatRecord) {
 
 // unnotedLocked takes the note of a branch renamed out of a user's
 // message the agent replays: it went before the message, not in it. A
-// schedule's note marks the message its run's first (Scheduled).
+// schedule's note marks the message its run's first (Scheduled), and
+// another chat's the chat it came from (FromChat; from_chat.go). Blanks
+// before the notes, as a harness may join its blocks, go with them.
 func (c *chat) unnotedLocked(it *model.Item) bool {
 	if it.Kind != model.UserMessage {
 		return false
@@ -289,7 +292,15 @@ func (c *chat) unnotedLocked(it *model.Item) bool {
 	if name := scheduledName(it.Text); name != "" { // a schedule's run, told by its note alone
 		it.Scheduled = name
 	}
+	if f := fromChat(it.Text); f != nil {
+		it.FromChat = f
+	}
 	text, ok := unnoted(it.Text)
+	if !ok {
+		if t, noted := unnoted(strings.TrimLeftFunc(it.Text, unicode.IsSpace)); noted {
+			text, ok = t, true
+		}
+	}
 	it.Text = text
 	return ok
 }
