@@ -144,7 +144,23 @@ You don't have to click the box first. Start typing anywhere in the chat and the
 - **Attach files or images**: click the **+** in the box and pick **Add files or photos** (**⌘U**), drop files on the chat, or paste a picture. If the agent can't take pictures, Nushi says so and leaves the picture out.
 - **Mention a file**: type `@` and pick one.
 - **Slash commands**: type `/` to see the agent's commands.
-- **Paste a reply into a code block**: type three backticks and **⏎**, paste, then type three backticks to close it. The reply's own code blocks have fences too, so the box makes your block's fences one backtick longer (four) as you paste, and the reply shows as one block when sent. **⌘Z** undoes the paste and the longer fences together.
+- **Paste a reply into a code block**: make a [code box](#write-code-in-a-code-box), then paste inside it. The reply's own code blocks have fences too, so the box makes your block's fences one backtick longer as you paste, and the reply shows as one block when sent. **⌘Z** undoes the paste and the longer fences together.
+
+## Write code in a code box
+
+Three backticks and **⇧⏎** make a box for code in the message box, as in Slack: the code keeps its lines and indents, and the agent gets it as a fenced code block.
+
+1. At the start of a line, type three backticks, and a language after them if you like (`python`, `ruby`, `sh`).
+2. Press **⇧⏎** (**⏎** with **Enter starts a new line** on). A box appears with the cursor inside it; its closing backticks are already in place.
+3. Type or paste the code. **⇧⏎** adds a line, keeping the indent; **Tab** and **⇧Tab** indent and outdent.
+4. Press **↓** on the box's last line to write under it, or the send key (**⏎**, or **⌘⏎** with **Enter starts a new line** on) to send.
+
+- **The Enter keys work as outside the box**: the send key sends the whole message, box and all, and the line key adds a line. With the setting off, three backticks and **⏎** send the backticks, so make the box with **⇧⏎**.
+- **The arrows leave it**: **↓** on its last line goes under it, **↑** on its first line above it. A line is added there when the box ends or starts the message.
+- **The backticks aren't shown**, only the code on its panel, but they're in what's sent and copied. Typing the closing backticks yourself on the last line steps past the box.
+- **A language colours the code** as the sent message will show it, when Nushi knows it (`rb` and `py` too). It's a small label at the box's top left. To add one later, press **←** at the start of the code and type it.
+- **⌫ in an empty box** removes it. At the box's edges **⌫** and **⌦** only move the cursor, so the box never breaks by accident. **⌘Z** takes the box back.
+- A closed code block you paste or bring back with **↑** shows as a box too. Boxes are in the message box and a side chat's, not on the phone, in a command (`!`), a comment or reply box, a quote or a list.
 
 ## Run a command
 
