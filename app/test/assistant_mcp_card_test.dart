@@ -6,6 +6,7 @@ import 'package:nushi/chats/panel_widgets.dart';
 import 'package:nushi/controls/controls.dart' show Toggle;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 
@@ -15,8 +16,9 @@ import 'harness.dart';
 
 // Today's MCP servers card (scope G): the assistant's agent's servers in
 // its home, Ready for one only a terminal asks about, no switch on one
-// of yours; with none, where mail and calendar come from and Add…; an
-// agent whose config Nushi doesn't read, its note; none below beta 2.
+// of yours; with none, where mail and calendar come from and Add…; on
+// Codex, its servers; an agent whose config Nushi doesn't read, its note;
+// none below beta 2.
 
 const _none =
     'No MCP servers. Mail, calendar and the like come from MCP servers you '
@@ -108,6 +110,35 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('on Codex: its servers in the home, its switch on yours, '
+      'Manage… opening the page on Codex', (tester) async {
+    final d = await _today(
+      tester,
+      assistantWithMcp(
+        agent: 'codex',
+        reads: {'codex'},
+        servers: [_codexServer()],
+      ),
+    );
+    expect(_cards(tester).last, 'MCP servers');
+    expect(_inCard(find.text("In Codex's own config")), findsNothing);
+    expect(_inCard(find.text('oven-timer')), findsOne);
+    expect(_inCard(find.text('Connected')), findsOne);
+    // Codex's switch reaches every folder: the home keeps it (no
+    // project-only switch that would write Codex's config for the home).
+    expect(_inCard(find.byType(Toggle)), findsOne);
+    expect(_inCard(find.byTooltip(homeNoSwitch)), findsNothing);
+    mcpFolded.value = {'codex'};
+    await tester.ensureVisible(_inCard(find.text('Manage…')));
+    await tester.pumpAndSettle();
+    await tester.tap(_inCard(find.text('Manage…')));
+    await tester.pumpAndSettle();
+    expect(d.settingsOpen?.section, SettingsSection.mcp);
+    expect(d.mcpFolder, assistantHome);
+    expect(mcpFolded.value, isNot(contains('codex')));
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a daemon of beta 1 has no card', (tester) async {
     final d = await _today(
       tester,
@@ -135,6 +166,51 @@ void main() {
             tester,
             find.byType(NushiApp),
             'assistant_today_mcp_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+        renderTest('Today on Codex with MCP servers, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final d = await _today(
+            tester,
+            assistantWithMcp(
+              agent: 'codex',
+              reads: {'codex'},
+              servers: [
+                _codexServer(),
+                _codexServer(name: 'seed-catalog'),
+              ],
+            ),
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'assistant_today_mcp_codex_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+        renderTest("the home's MCP page on Codex, $w wide, ${b.name}", (
+          tester,
+        ) async {
+          viewport(tester, Size(width, 900), brightness: b);
+          final d = await assistantWithMcp(
+            agent: 'codex',
+            reads: {'codex'},
+            servers: [
+              _codexServer(),
+              _codexServer(name: 'seed-catalog'),
+            ],
+          ).connect(tester);
+          d.showMcp(assistantHome, agent: 'codex');
+          await tester.pumpWidget(NushiApp(daemon: d));
+          await tester.pumpAndSettle();
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'assistant_mcp_page_codex_${w}_${b.name}',
           );
           await closeView(tester, d);
         }, variant: onMac);
@@ -178,3 +254,12 @@ void main() {
     }
   });
 }
+
+/// A Codex server of yours, connected, as the daemon lists it (API 182).
+McpServer _codexServer({String name = 'oven-timer'}) => McpServer(
+  name: name,
+  scope: 'user',
+  source: '/Users/me/.codex/config.toml',
+  configJson: '{"command":"$name-mcp"}',
+  state: 'connected',
+);

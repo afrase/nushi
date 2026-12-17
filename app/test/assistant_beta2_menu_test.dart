@@ -16,7 +16,7 @@ import 'harness.dart';
 // and MCP servers… on the home and the assistant's agent, in the order
 // Offers, Open home in Files, MCP servers…, Agent, Turn off.
 
-/// Nushi reads Claude's MCP servers, not Codex's.
+/// Nushi reads Claude's MCP servers, not OpenCode's.
 FakeDaemon _fake({String agent = 'claude'}) => withAssistant(
   FakeDaemon([chat('c', 'claude', 'Prune the roses')]),
   agent: agent,
@@ -153,6 +153,23 @@ void main() {
     expect(d.mcpFolder, '/Users/me/herbs');
     expect(mcpFolded.value, {'claude'});
     d.showMcp('/Users/me/herbs', agent: 'claude');
+    expect(mcpFolded.value, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('on Codex: MCP servers… opens on the home and Codex', (
+    tester,
+  ) async {
+    mcpFolded.value = {'codex'};
+    final d = await _open(
+      tester,
+      fake: _fake(agent: 'codex')..readsMcpOf({'claude', 'codex'}),
+    );
+    final row = _row(tester, d, 'MCP servers…');
+    expect(row.onPick, isNotNull);
+    expect(row.tooltip, isEmpty);
+    await _pick(tester, 'MCP servers…');
+    expect(d.mcpFolder, assistantHome);
     expect(mcpFolded.value, isEmpty);
     await closeView(tester, d);
   }, variant: onMac);
