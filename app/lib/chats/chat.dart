@@ -202,6 +202,10 @@ class ChatState extends ChangeNotifier {
   }
 
   String agent = ''; // the agent it runs, such as "claude"
+
+  /// The chat whose agent started it (chat_new, ADR 0170); '' for one the
+  /// user started. The New chat default skips it ([lastAgent]).
+  String startedBy = '';
   bool scratch = false; // its folder is a scratch folder: it has none yet
 
   /// The Jira issue it was started from (its site and key), if it was.
@@ -1039,6 +1043,7 @@ class ChatState extends ChangeNotifier {
   void take(Chat c) {
     worktree = c.hasWorktree() ? c.worktree : null;
     agent = c.agent;
+    startedBy = c.startedBy;
     scratch = c.scratch;
     jiraSite = c.jiraSite;
     jiraKey = c.jiraKey;

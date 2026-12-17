@@ -63,4 +63,23 @@ void main() {
     expect(defaultAgent(d, ['ante']), 'ante'); // the last used isn't offered
     expect(defaultAgent(d, []), '');
   });
+
+  test('the New chat default skips chats an agent started (ADR 0170)', () {
+    agentList.value = {
+      for (final a in ['claude', 'codex']) a: Agent(name: a, title: a),
+    };
+    final mine = ChatState('c', '/x')
+      ..agent = 'claude'
+      ..created = DateTime(2026);
+    // The daemon's record says which chat started it.
+    final made = ChatState('p', '/x')
+      ..take(Chat(id: 'p', agent: 'codex', startedBy: 'c'))
+      ..created = DateTime(2026, 2);
+    expect(made.startedBy, 'c');
+    expect(lastAgent([mine, made]), 'claude');
+    made
+      ..take(Chat(id: 'p', agent: 'codex'))
+      ..created = DateTime(2026, 2);
+    expect(lastAgent([mine, made]), 'codex');
+  });
 }

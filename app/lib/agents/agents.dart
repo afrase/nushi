@@ -54,12 +54,14 @@ bool installed(Agent agent) => agent.path.isNotEmpty;
 List<Agent> get mcpAgents =>
     knownAgents.values.where((a) => a.mcp && installed(a)).toList();
 
-/// The agent new chats start with: the newest of [chats]'s, else the
+/// The agent new chats start with: the newest of [chats]'s that the user
+/// started (an agent's chat_new names its own, ADR 0170), else the
 /// default.
 String lastAgent(Iterable<ChatState> chats) {
   ChatState? newest;
   for (final c in chats) {
     if (knownAgents.containsKey(c.agent) &&
+        c.startedBy.isEmpty &&
         (newest == null || c.created.isAfter(newest.created))) {
       newest = c;
     }
