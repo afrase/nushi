@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:nushi/assistant/todo_entry.dart' show TodoList;
 import 'package:nushi/assistant/todo_watch.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -12,7 +13,9 @@ import 'package:nushi/theme/theme.dart';
 /// with text adds it (AddTodo); while that runs a small spinner takes the
 /// key hint's place and the text stays; then the box empties and keeps
 /// the focus. Text already on the list stays in the box, with "Already on
-/// your list." and Show under it. Enter on nothing does nothing.
+/// your list." and Show under it. An add that wrote nothing (the home
+/// held, or TODO.md changing under the write each time) keeps the text
+/// too, and a toast says it wasn't added. Enter on nothing does nothing.
 class TodoCapture extends StatefulWidget {
   const new({
     required this.watch,
@@ -73,6 +76,13 @@ class _TodoCaptureState extends State<TodoCapture> {
       if (!mounted) return;
       if (a.duplicate) {
         setState(() => _same = a.index);
+      } else if (a.undo.isEmpty) {
+        // Nothing was written: an add written has its Undo.
+        showToast(
+          Toasts.maybeOf(context),
+          notAddedWords(a.list),
+          replace: true,
+        );
       } else {
         _text.clear();
         widget.onAdded(a);
@@ -150,3 +160,9 @@ class _TodoCaptureState extends State<TodoCapture> {
     );
   }
 }
+
+/// Why an add wrote nothing, given the list it answered: the home is
+/// held, or the list kept changing under the write.
+String notAddedWords(TodoList list) => list.problem.isNotEmpty
+    ? "The assistant's home is moving, so it wasn't added."
+    : "The list changed meanwhile, so it wasn't added. Enter tries again.";

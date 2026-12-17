@@ -233,6 +233,32 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('an add that wrote nothing keeps its text and says it '
+      'wasn’t added', (tester) async {
+    final fake = todoFake();
+    // The list's file changed under each try: no Undo, no duplicate.
+    fake.answer = (input) => input is AddTodoRequest
+        ? pb.AddTodoResponse(list: fake.todoList())
+        : null;
+    final d = await openTodo(tester, fake: fake);
+    final rows = _rowTexts(tester);
+    final box = find.byKey(const ValueKey('todo-capture'));
+    await tester.enterText(box, 'Call the mill about rye');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(box).controller!.text, isNotEmpty);
+    expect(
+      find.text(
+        "The list changed meanwhile, so it wasn't added. "
+        'Enter tries again.',
+      ),
+      findsOne,
+    );
+    expect(find.text('Just added'), findsNothing);
+    expect(_rowTexts(tester), rows);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('text already on the list stays in the box; Show selects '
       'its row', (tester) async {
     final fake = todoFake();
