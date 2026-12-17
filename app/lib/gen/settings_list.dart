@@ -264,6 +264,14 @@ const settingsList = <SettingInfo>[
     program: 'daemon',
   ),
   SettingInfo(
+    id: 'chats.agentsMessageChats',
+    type: 'boolean',
+    defaultJson: 'true',
+    description: 'Agents can send messages to your other chats and start chats (chat_send, chat_new); off drops every message from a chat still queued.',
+    row: 'General › Chats › Agents can message chats',
+    program: 'daemon',
+  ),
+  SettingInfo(
     id: 'chats.checkSpelling',
     type: 'boolean',
     defaultJson: 'true',

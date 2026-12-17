@@ -122,13 +122,14 @@ func userValues(path string) (map[string]string, bool) {
 	return values, true
 }
 
-// inForce is the daemon's five settings f applies, by id as JSON text.
+// inForce is the daemon's six settings f applies, by id as JSON text.
 func inForce(f interface {
 	SleepAfter() time.Duration
 	DebugLog() bool
 	KeepTranscripts() bool
 	TranscriptDays() int
 	CheckUpdates() bool
+	AgentsMessageChats() bool
 }) map[string]string {
 	j := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 	return map[string]string{
@@ -137,6 +138,7 @@ func inForce(f interface {
 		"history.keepTranscripts":       j(f.KeepTranscripts()),
 		"history.deleteCopiesAfterDays": j(f.TranscriptDays()),
 		"updates.checkForUpdates":       j(f.CheckUpdates()),
+		"chats.agentsMessageChats":      j(f.AgentsMessageChats()),
 	}
 }
 

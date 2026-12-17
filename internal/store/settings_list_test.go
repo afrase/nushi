@@ -37,6 +37,7 @@ func TestDaemonSettingsAreListed(t *testing.T) {
 	defaults := map[string]any{
 		"sleepAfterMinutes": int(s.SleepAfter() / time.Minute), "debugLog": s.DebugLog(),
 		"keepTranscripts": s.KeepTranscripts(), "transcriptDays": s.TranscriptDays(), "checkUpdates": s.CheckUpdates(),
+		"agentsMessageChats": s.AgentsMessageChats(),
 	}
 	for _, e := range usersettings.List() {
 		if !e.OwnOld() {

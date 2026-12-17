@@ -153,6 +153,61 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
+  testWidgets('General: "Agents can message chats" shows once the daemon '
+      'says it, and its switch sets it there', (tester) async {
+    final fake = settingsFake();
+    final d = await pumpSettingsApp(tester, fake, SettingsSection.general);
+    expect(find.text('Agents can message chats'), findsNothing);
+    d.dispose();
+    fake.settings.agentsMessageChats = true;
+    final again = await pumpSettingsApp(tester, fake, SettingsSection.general);
+    final row = find.widgetWithText(SettingsRow, 'Agents can message chats');
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text(
+          'Off drops the messages from chats still waiting in a queue.',
+        ),
+      ),
+      findsOne,
+    );
+    final toggle = find.descendant(
+      of: row,
+      matching: find.byType(SettingsSwitch),
+    );
+    expect(tester.widget<SettingsSwitch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(fake.setSettings.last.agentsMessageChats, isFalse);
+    again.dispose();
+  }, variant: onMac);
+
+  for (final size in const [Size(1700, 1000), Size(720, 900)]) {
+    renderTest('"Agents can message chats", at ${size.width.round()} wide', (
+      tester,
+    ) async {
+      for (final b in Brightness.values) {
+        final fake = settingsFake();
+        fake.settings.agentsMessageChats = true;
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.general,
+          size: size,
+          brightness: b,
+        );
+        expect(expectControlsAtEdge(tester), greaterThan(0));
+        expectTextInside(tester, size.width);
+        await render(
+          tester,
+          find.byType(MaterialApp),
+          'agents-message-chats-${size.width.round()}-${b.name}',
+        );
+        await closeView(tester, d);
+      }
+    }, variant: onMac);
+  }
+
   for (final size in const [Size(1700, 1000), Size(720, 900)]) {
     renderTest('"Copy selected text as", at ${size.width.round()} wide', (
       tester,

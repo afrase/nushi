@@ -151,7 +151,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	chatSvc := chats.New(ctx, kinds, chats.Options{Remembered: st, Sessions: st, Worktrees: git.Worktrees{},
 		Scratch: filepath.Join(dir, "scratch"), Uploads: filepath.Join(dir, "uploads"), Publish: hub.Publish, Tools: l.Tools(toolSvc),
 		Viewers: remoteSvc, Processes: procs, Record: record, Copies: copies, CopiesOn: set.KeepTranscripts, CopyDays: set.TranscriptDays,
-		Sleep: set, Timing: l.Timing(), Meter: usageSvc})
+		Sleep: set, Timing: l.Timing(), Meter: usageSvc, ChatMessages: set.AgentsMessageChats})
 	shows.UseChats(chatSvc)
 	chatTools.Use(chatSvc)
 	// The assistant (ADR 0168), before any prompt: the chats ask it
@@ -188,7 +188,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		owned = append(owned, ownedAssistant(set, asst.svc)...)
 		owned = append(owned, ownedOffers(follow, set, asst.svc))
 	}
-	set.OnChange(settingsChanged(l.Debug, updateSvc, owned))
+	set.OnChange(settingsChanged(l.Debug, updateSvc, chatSvc.DropChatMessages, owned))
 	takeOwned(set, owned)
 	go set.Run(follow)
 	runners := restart.Together{termSvc, srvSvc, updateSvc}
@@ -199,7 +199,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	sv := api.Services{Settings: set, SettingsFile: set, ChatFiles: st, Chats: chatSvc, Agents: agentSvc, MCP: newMCP(known, agentSvc, chatSvc.MCPChanged),
 		Skills: newSkills(known), Terms: termSvc, Trust: trustSvc, Hub: hub, Memory: memory.New(chatSvc), Restart: restarts,
 		Jira: jiraSvc, Remote: remoteSvc, Servers: srvSvc}
-	toolDeps := otherchats.Deps{Untrusted: untrusted(trustSvc)}
+	toolDeps := otherchats.Deps{Untrusted: untrusted(trustSvc), MessageChats: set.AgentsMessageChats}
 	if asst != nil {
 		toolDeps.Zone, toolDeps.ActivityOn = al.Zone, asst.activityOn
 	}

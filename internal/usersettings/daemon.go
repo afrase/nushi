@@ -11,14 +11,15 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// The daemon's own settings' ids: the five it applies, even while the
+// The daemon's own settings' ids: the six it applies, even while the
 // app is quit.
 const (
-	SleepAfterMinutes = "chats.sleepAfterMinutes"
-	DebugLines        = "logs.debugLines"
-	KeepTranscripts   = "history.keepTranscripts"
-	DeleteCopiesAfter = "history.deleteCopiesAfterDays"
-	CheckForUpdates   = "updates.checkForUpdates"
+	SleepAfterMinutes  = "chats.sleepAfterMinutes"
+	DebugLines         = "logs.debugLines"
+	KeepTranscripts    = "history.keepTranscripts"
+	DeleteCopiesAfter  = "history.deleteCopiesAfterDays"
+	CheckForUpdates    = "updates.checkForUpdates"
+	AgentsMessageChats = "chats.agentsMessageChats"
 )
 
 // The settings a service of the daemon keeps a copy of in a file of its
@@ -36,7 +37,7 @@ const (
 )
 
 // Old is the daemon's old settings file (internal/store's settings.json),
-// which keeps a copy of its five settings: what a release before the
+// which keeps a copy of its six settings: what a release before the
 // settings file reads, after a downgrade, and what the daemon uses when
 // the settings file is broken from its start. It is only written once
 // the move is made: a value changed there by a downgraded release is
@@ -50,6 +51,7 @@ type Old interface {
 	KeepTranscripts() bool
 	TranscriptDays() int
 	CheckUpdates() bool
+	AgentsMessageChats() bool
 	ChangeSettings(model.SettingsChange) error
 	Moved() (bool, error)
 	SetMoved() error
@@ -95,14 +97,15 @@ func (f *File) laid(text Text) map[string]json.RawMessage {
 	return values
 }
 
-// fromOld is the old file's five settings, by id.
+// fromOld is the old file's six settings, by id.
 func (f *File) fromOld() map[string]json.RawMessage {
 	return map[string]json.RawMessage{
-		SleepAfterMinutes: number(int(f.old.SleepAfter() / time.Minute)),
-		DebugLines:        boolean(f.old.DebugLog()),
-		KeepTranscripts:   boolean(f.old.KeepTranscripts()),
-		DeleteCopiesAfter: number(f.old.TranscriptDays()),
-		CheckForUpdates:   boolean(f.old.CheckUpdates()),
+		SleepAfterMinutes:  number(int(f.old.SleepAfter() / time.Minute)),
+		DebugLines:         boolean(f.old.DebugLog()),
+		KeepTranscripts:    boolean(f.old.KeepTranscripts()),
+		DeleteCopiesAfter:  number(f.old.TranscriptDays()),
+		CheckForUpdates:    boolean(f.old.CheckUpdates()),
+		AgentsMessageChats: boolean(f.old.AgentsMessageChats()),
 	}
 }
 
@@ -132,9 +135,9 @@ func (f *File) copyToOld(values map[string]json.RawMessage) {
 	}
 	sleep := time.Duration(intOf(values, SleepAfterMinutes)) * time.Minute
 	debug, keep, check := boolOf(values, DebugLines), boolOf(values, KeepTranscripts), boolOf(values, CheckForUpdates)
-	days := intOf(values, DeleteCopiesAfter)
+	days, chats := intOf(values, DeleteCopiesAfter), boolOf(values, AgentsMessageChats)
 	if err := f.old.ChangeSettings(model.SettingsChange{SleepAfter: &sleep, DebugLog: &debug, KeepTranscripts: &keep,
-		TranscriptDays: &days, CheckUpdates: &check}); err != nil {
+		TranscriptDays: &days, CheckUpdates: &check, AgentsMessageChats: &chats}); err != nil {
 		slog.Warn("copying the daemon's settings to its old file", "err", err)
 	}
 }
@@ -164,6 +167,10 @@ func (f *File) TranscriptDays() int { return intOf(f.values(), DeleteCopiesAfter
 // CheckUpdates says whether the daemon asks GitHub for a newer release.
 func (f *File) CheckUpdates() bool { return boolOf(f.values(), CheckForUpdates) }
 
+// AgentsMessageChats says agents can message other chats and start chats
+// (chat_send, chat_new; ADR 0170).
+func (f *File) AgentsMessageChats() bool { return boolOf(f.values(), AgentsMessageChats) }
+
 // ChangeSettings makes an older app's SetSettings in the file: each
 // field given, in one edit.
 func (f *File) ChangeSettings(c model.SettingsChange) error {
@@ -183,6 +190,9 @@ func (f *File) ChangeSettings(c model.SettingsChange) error {
 	}
 	if c.CheckUpdates != nil {
 		add(CheckForUpdates, boolean(*c.CheckUpdates))
+	}
+	if c.AgentsMessageChats != nil {
+		add(AgentsMessageChats, boolean(*c.AgentsMessageChats))
 	}
 	_, err := f.Edit(changes)
 	return err

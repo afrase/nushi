@@ -294,6 +294,8 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
         settings.transcriptDays = (v as int?) ?? 0;
       case 'updates.checkForUpdates':
         settings.checkUpdates = (v as bool?) ?? true;
+      case 'chats.agentsMessageChats':
+        settings.agentsMessageChats = (v as bool?) ?? true;
       default:
         return false;
     }

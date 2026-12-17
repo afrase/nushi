@@ -24,17 +24,19 @@ type oldFile struct {
 	mu                 sync.Mutex
 	sleep              time.Duration
 	debug, drop, check bool
+	chats              bool
 	days, writes       int
 	moved              bool
 }
 
-func newOld() *oldFile { return &oldFile{sleep: 30 * time.Minute, check: true} }
+func newOld() *oldFile { return &oldFile{sleep: 30 * time.Minute, check: true, chats: true} }
 
 func (o *oldFile) SleepAfter() time.Duration { o.mu.Lock(); defer o.mu.Unlock(); return o.sleep }
 func (o *oldFile) DebugLog() bool            { o.mu.Lock(); defer o.mu.Unlock(); return o.debug }
 func (o *oldFile) KeepTranscripts() bool     { o.mu.Lock(); defer o.mu.Unlock(); return !o.drop }
 func (o *oldFile) TranscriptDays() int       { o.mu.Lock(); defer o.mu.Unlock(); return o.days }
 func (o *oldFile) CheckUpdates() bool        { o.mu.Lock(); defer o.mu.Unlock(); return o.check }
+func (o *oldFile) AgentsMessageChats() bool  { o.mu.Lock(); defer o.mu.Unlock(); return o.chats }
 func (o *oldFile) Moved() (bool, error)      { o.mu.Lock(); defer o.mu.Unlock(); return o.moved, nil }
 func (o *oldFile) SetMoved() error           { o.mu.Lock(); defer o.mu.Unlock(); o.moved = true; return nil }
 
@@ -51,6 +53,9 @@ func (o *oldFile) ChangeSettings(c model.SettingsChange) error {
 	defer o.mu.Unlock()
 	o.writes++
 	o.sleep, o.debug, o.drop, o.days, o.check = *c.SleepAfter, *c.DebugLog, !*c.KeepTranscripts, *c.TranscriptDays, *c.CheckUpdates
+	if c.AgentsMessageChats != nil {
+		o.chats = *c.AgentsMessageChats
+	}
 	return nil
 }
 

@@ -21,14 +21,15 @@ type Settings interface {
 	DebugLog() bool
 	KeepTranscripts() bool
 	TranscriptDays() int
+	AgentsMessageChats() bool
 	ChangeSettings(model.SettingsChange) error
 }
 
 func (s *server) GetSettings(context.Context, *connect.Request[nushiv1.GetSettingsRequest]) (*connect.Response[nushiv1.GetSettingsResponse], error) {
 	set := &nushiv1.Settings{SleepAfterMinutes: int32(s.Chats.SleepAfter() / time.Minute)}
 	set.DebugLog = s.Settings.DebugLog()
-	keep, days := s.Settings.KeepTranscripts(), int32(s.Settings.TranscriptDays())
-	set.KeepTranscripts, set.TranscriptDays = &keep, &days
+	keep, days, chats := s.Settings.KeepTranscripts(), int32(s.Settings.TranscriptDays()), s.Settings.AgentsMessageChats()
+	set.KeepTranscripts, set.TranscriptDays, set.AgentsMessageChats = &keep, &days, &chats
 	if s.Updates != nil {
 		on := s.Updates.On()
 		set.CheckUpdates = &on
@@ -49,7 +50,7 @@ func (s *server) SetSettings(_ context.Context, req *connect.Request[nushiv1.Set
 		return nil, invalid(errors.New("transcript_days can't be negative"))
 	}
 	sleep, debug := time.Duration(set.GetSleepAfterMinutes())*time.Minute, set.GetDebugLog()
-	change := model.SettingsChange{SleepAfter: &sleep, DebugLog: &debug, KeepTranscripts: set.KeepTranscripts}
+	change := model.SettingsChange{SleepAfter: &sleep, DebugLog: &debug, KeepTranscripts: set.KeepTranscripts, AgentsMessageChats: set.AgentsMessageChats}
 	if set.TranscriptDays != nil {
 		change.TranscriptDays = new(int(*set.TranscriptDays))
 	}

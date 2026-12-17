@@ -81,6 +81,7 @@ func (noOld) DebugLog() bool                            { return false }
 func (noOld) KeepTranscripts() bool                     { return true }
 func (noOld) TranscriptDays() int                       { return 0 }
 func (noOld) CheckUpdates() bool                        { return true }
+func (noOld) AgentsMessageChats() bool                  { return true }
 func (noOld) ChangeSettings(model.SettingsChange) error { return nil }
 func (noOld) Moved() (bool, error)                      { return true, nil }
 func (noOld) SetMoved() error                           { return nil }

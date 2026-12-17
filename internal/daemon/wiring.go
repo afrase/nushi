@@ -50,10 +50,12 @@ func MCPTools(t *tools.Service, exe, socket string) chats.Tools {
 // for, however it came (a row, a hand edit, an older app's SetSettings):
 // the log's level follows the debug lines (through Leaves.Debug, which
 // sets it at startup too, so the level is set in one place), the update
-// checks start or forget what they found, and an owned setting's service
-// gets its new value. The rest are read where they're used. It runs
-// under the file's lock: what it calls never edits the file.
-func settingsChanged(debug func(on bool), up *updates.Service, settings []owned) func(was, now map[string]json.RawMessage) {
+// checks start or forget what they found, agents messaging chats turned
+// off drops the messages from chats still queued (chatsOff), and an
+// owned setting's service gets its new value. The rest are read where
+// they're used. It runs under the file's lock: what it calls never edits
+// the file.
+func settingsChanged(debug func(on bool), up *updates.Service, chatsOff func(), settings []owned) func(was, now map[string]json.RawMessage) {
 	return func(was, now map[string]json.RawMessage) {
 		for _, o := range settings {
 			if usersettings.Changed(was, now, o.id) {
@@ -69,6 +71,10 @@ func settingsChanged(debug func(on bool), up *updates.Service, settings []owned)
 		}
 		if on := usersettings.Bool(now, usersettings.CheckForUpdates); on != usersettings.Bool(was, usersettings.CheckForUpdates) {
 			up.Turned(on)
+		}
+		if on := usersettings.Bool(now, usersettings.AgentsMessageChats); !on && usersettings.Bool(was, usersettings.AgentsMessageChats) {
+			slog.Info("agents messaging chats", "on", on)
+			chatsOff()
 		}
 	}
 }

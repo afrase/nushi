@@ -101,8 +101,8 @@ const apiVersion = 180;
 const apiFloor = 161;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
-// settings file's are `settingsFileApi`, `settingsMoreApi` and
-// `settingsAllApi` (settings_file.dart), the
+// settings file's are `settingsFileApi`, `settingsMoreApi`,
+// `settingsAllApi` and `agentChatsApi` (settings_file.dart), the
 // assistant's `assistantApi`, `assistantBeta2Api`, `assistantNotesApi`,
 // `todoApi` and `onceADayApi` (daemon_assistant.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a

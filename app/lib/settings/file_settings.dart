@@ -275,6 +275,10 @@ const Set<String> settingsOfAllApi = {
   'assistant.agent',
 };
 
+/// The settings of the file a daemon knows only from `agentChatsApi` on
+/// (ADR 0170): with an older one the row shows nothing to change.
+const Set<String> settingsOfAgentChatsApi = {'chats.agentsMessageChats'};
+
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
 List<String> commaList(String text) => [
@@ -298,6 +302,10 @@ typedef DaemonFileSetting = ({String id, Object? Function(Settings s)? value});
 /// The settings of the file the daemon applies, in the list's order.
 final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'chats.sleepAfterMinutes', value: (s) => s.sleepAfterMinutes),
+  (
+    id: 'chats.agentsMessageChats',
+    value: (s) => !s.hasAgentsMessageChats() || s.agentsMessageChats,
+  ),
   (id: 'updates.checkForUpdates', value: (s) => s.checkUpdates),
   (id: 'history.keepTranscripts', value: (s) => s.keepTranscripts),
   (id: 'history.deleteCopiesAfterDays', value: (s) => s.transcriptDays),

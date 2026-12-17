@@ -47,6 +47,8 @@ void main() {
     fake.settingsValues['github.reviewBots.showFindings'] = 'true';
     // The assistant's Offers row shows only while it is on.
     fake.assistantOn();
+    // Agents messaging chats shows once the daemon says it (API 180).
+    fake.settings.agentsMessageChats = true;
     // The Vim keys' group shows only while Vim mode is on.
     fake.settingsValues['vim.enable'] = 'true';
     final d = await fake.connect(tester);

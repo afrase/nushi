@@ -82,12 +82,12 @@ class GeneralSection extends StatelessWidget {
 }
 
 /// Settings › General's first group, one card of the chat's settings that
-/// were each a group of one row: when idle chats sleep (the daemon's, once
-/// it said), spelling (the app's own preference, where there's a checker;
-/// ADR 0083), whether Enter starts a line in the boxes that send (ADR
-/// 0147), the transcript's Vim keys (ADR 0157; on the desktop), local
-/// links in a browser tab beside the chat (ADR 0094; where there are web
-/// views).
+/// were each a group of one row: when idle chats sleep and whether agents
+/// can message chats (the daemon's, once it said; ADR 0170), spelling
+/// (the app's own preference, where there's a checker; ADR 0083), whether
+/// Enter starts a line in the boxes that send (ADR 0147), the
+/// transcript's Vim keys (ADR 0157; on the desktop), local links in a
+/// browser tab beside the chat (ADR 0094; where there are web views).
 class _ChatsGroup extends StatelessWidget {
   const new(this.settings);
 
@@ -113,6 +113,20 @@ class _ChatsGroup extends StatelessWidget {
             words: _sleepLabel(sleep),
             label: sleep == 0 ? 'Never' : 'After ${_sleepLabel(sleep)}',
             set: (s, minutes) => s.sleepAfterMinutes = minutes,
+          ),
+        ),
+      // From a daemon of agentChatsApi on, which says it (ADR 0170).
+      if (set != null && set.hasAgentsMessageChats())
+        SettingsRow(
+          'Agents can message chats',
+          setting: 'chats.agentsMessageChats',
+          description:
+              'They can send your other chats messages and start chats.',
+          note: 'Off drops the messages from chats still waiting in a queue.',
+          control: SettingsSwitch(
+            value: set.agentsMessageChats,
+            run: ({required on}) =>
+                settings.change((s) => s.agentsMessageChats = on),
           ),
         ),
       if (speller != null)

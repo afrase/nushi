@@ -29,6 +29,11 @@ const settingsMoreApi = 177;
 /// [settingsMoreApi]'s do with one older than it.
 const settingsAllApi = 179;
 
+/// The daemon's API that knows `chats.agentsMessageChats`, agents
+/// messaging other chats and starting chats (ADR 0170,
+/// [settingsOfAgentChatsApi]).
+const agentChatsApi = 180;
+
 /// How long after a row's last change it is written into the file, as
 /// VS Code's Settings editor waits for a simple value
 /// (`SETTING_UPDATE_FAST_DEBOUNCE`): a burst of changes is one edit.
@@ -111,9 +116,11 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
 
   /// Whether the daemon, as last seen, knows setting [id]: one of
   /// [settingsOfMoreApi] needs [settingsMoreApi], one of
-  /// [settingsOfAllApi] [settingsAllApi].
+  /// [settingsOfAllApi] [settingsAllApi], one of
+  /// [settingsOfAgentChatsApi] [agentChatsApi].
   bool knows(String id) {
     final api = daemon.daemonApi;
+    if (settingsOfAgentChatsApi.contains(id)) return api >= agentChatsApi;
     if (settingsOfAllApi.contains(id)) return api >= settingsAllApi;
     return api >= settingsMoreApi || !settingsOfMoreApi.contains(id);
   }

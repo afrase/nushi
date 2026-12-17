@@ -11,4 +11,6 @@ type SettingsChange struct {
 	KeepTranscripts *bool
 	TranscriptDays  *int // 0: for good
 	CheckUpdates    *bool
+	// AgentsMessageChats: agents can message other chats (ADR 0170).
+	AgentsMessageChats *bool
 }

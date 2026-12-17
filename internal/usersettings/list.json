@@ -283,6 +283,15 @@
     "old": "sleepAfterMinutes"
   },
   {
+    "id": "chats.agentsMessageChats",
+    "type": "boolean",
+    "default": true,
+    "description": "Agents can send messages to your other chats and start chats (chat_send, chat_new); off drops every message from a chat still queued.",
+    "row": "General › Chats › Agents can message chats",
+    "program": "daemon",
+    "old": "agentsMessageChats"
+  },
+  {
     "id": "chats.checkSpelling",
     "type": "boolean",
     "default": true,

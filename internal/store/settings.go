@@ -28,6 +28,9 @@ type settings struct {
 	KeepTranscripts   *bool `json:"keepTranscripts,omitempty"`
 	TranscriptDays    int   `json:"transcriptDays,omitempty"`
 	CheckUpdates      *bool `json:"checkUpdates,omitempty"`
+	// AgentsMessageChats is the settings file's chats.agentsMessageChats,
+	// kept since 2026-12-17 (ADR 0170).
+	AgentsMessageChats *bool `json:"agentsMessageChats,omitempty"`
 }
 
 // defaultSleepAfter is how long chats idle before they sleep, until the
@@ -108,6 +111,9 @@ func (s *Store) ChangeSettings(c model.SettingsChange) error {
 		if c.CheckUpdates != nil {
 			set.CheckUpdates = new(*c.CheckUpdates)
 		}
+		if c.AgentsMessageChats != nil {
+			set.AgentsMessageChats = new(*c.AgentsMessageChats)
+		}
 	})
 }
 
@@ -157,6 +163,13 @@ func (s *Store) SetTranscriptDays(days int) error {
 // on until turned off.
 func (s *Store) CheckUpdates() bool {
 	on := s.current().CheckUpdates
+	return on == nil || *on
+}
+
+// AgentsMessageChats says whether agents can message other chats; on
+// until turned off.
+func (s *Store) AgentsMessageChats() bool {
+	on := s.current().AgentsMessageChats
 	return on == nil || *on
 }
 
