@@ -45,6 +45,10 @@ func (l layer) servers() map[string]json.RawMessage {
 	return c.Servers
 }
 
+// readWhat is what an error reading the config says before Codex's
+// words.
+const readWhat = "Codex can't read its config"
+
 // layers is config/read's layers for cwd ("": none's), highest first:
 // each file Codex parsed by its own rules, nothing run (a folder nobody
 // trusted is parsed too).
@@ -58,7 +62,7 @@ func (s *session) layers(ctx context.Context, cwd string) ([]layer, error) {
 	}
 	err := s.call(ctx, "list", "config/read", params, &r)
 	if e, ok := errors.AsType[*appserver.Error](err); ok {
-		return nil, configSaid("Codex can't read its config", e.Message)
+		return nil, s.configSaid(readWhat, e.Message)
 	}
 	return r.Layers, err
 }
@@ -76,7 +80,7 @@ func (s *session) layers(ctx context.Context, cwd string) ([]layer, error) {
 func (c Codex) Servers(folder string) ([]model.MCPServer, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), readFor)
 	defer cancel()
-	s, err := c.start(ctx, codex.Home())
+	s, err := c.start(ctx, codex.Home(), nil)
 	if err != nil {
 		return nil, err
 	}

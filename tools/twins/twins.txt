@@ -61,10 +61,11 @@ settings-links: a project's settings file reached through a link is written by o
   claude: internal/claude/settings.go EditLocal
   pi: internal/piskills/piskills.go Skills.SetSkillOn
 
-mcp-write: a change to an agent's MCP servers rewrites mcp_servers alone, under the agent's own lock where it has one, the file read again inside it
+mcp-write: a change to an agent's MCP servers rewrites mcp_servers alone, under the agent's own lock where it has one, the file read again inside it, or through the agent's own config writer on a copy, its result checked before the file is replaced
   seen: a18f6f7ff moved Freehand from its command to a write under its own lock, as Ante's is (ADR 0163)
   ante: internal/antemcp/antemcp.go change
   ante: internal/ante/settings.go EditSettings
+  codex: internal/codexmcp/change.go Codex.change
   freehand: internal/freehandmcp/change.go change
   pig: internal/pigmcp/change.go PiG.edit
 

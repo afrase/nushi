@@ -14,6 +14,7 @@ Claude's, Ante's, PiG's and Freehand's MCP configs hold secrets in clear. The da
 - **Reads:** Ante's `$ANTE_HOME/settings.json`.
 - **Reads:** PiG's `mcp.json` in its agent folder, and a folder's own `.pig/mcp.json`.
 - **Reads:** Freehand's `$FREEHAND_HOME/config.json`.
+- **Reads:** Codex's `$CODEX_HOME/config.toml` and a folder's `.codex/config.toml`, through Codex's own `config/read`.
 - **Sends:** the server list to the Mac's app or a paired device, masked.
 - **Limits:**
   - Env values are masked.
@@ -153,6 +154,37 @@ Freehand's `config.json` holds secrets in clear too, masked the same way. Nushi 
   - A check's server runs as you, as a chat's would, with what its command does.
 - **See:** [ADR 0163](../adr/0163-freehands-mcp-servers-in-its-config.md), [`internal/freehandmcp`](../../internal/freehandmcp/), [facts](../facts/freehand.md).
 
+### Codex's MCP servers
+
+Codex's `config.toml` holds secrets in clear too, masked the same way. Nushi changes your servers through Codex's own config writer, run on a copy, and swaps the result in only when Codex reads it back as meant, so the Mac's app can add a server Codex runs as you.
+
+- **Reads:** `$CODEX_HOME/config.toml` and a folder's `.codex/config.toml` files, through `codex app-server`'s `config/read`, which parses them and runs nothing.
+- **Reads:** the real `config.toml` as bytes, a regular file of at most 64 MiB, a link followed.
+- **Writes:** only `$CODEX_HOME/config.toml`, through `jsonsettings.EditText`, keeping its mode; a missing one is made 0600.
+- **Writes:** per change, a throwaway temporary folder (0700) holding a copy of `config.toml` as Codex's home, and an empty folder, removed after.
+- **Writes:** in that copy's home, a link to each regular file inside `$CODEX_HOME` that your config names, as Codex's own `config/read` resolves it (an instructions file), so the copy loads as the file does. Never a link to a folder, `config.toml` or a file outside `$CODEX_HOME`.
+- **Runs:** the chats' native `codex app-server`, with their environment and `CODEX_HOME` set, in an empty temporary folder, for each list and change.
+- **Sends:** the server list to the Mac's app or a paired device, masked.
+- **Limits:**
+  - No server's value goes on a command line: values reach Codex over its stdin.
+  - Codex's writer runs on the copy. Codex reads the result back, and it must be the file as before with exactly this change, else nothing is written.
+  - A file whose every line ends in CRLF is written with CRLF line ends when Codex reads that text back as the same change, else as Codex's writer wrote it.
+  - An edit Codex's writer would break is made again on a fresh copy as a remove and an add, then checked the same way.
+  - The real file is replaced only if it still holds the bytes the copy was made from, under the lock every agent-file write of Nushi's takes.
+  - Nushi's own Codex changes run one at a time, at most 20 s each, to the end once begun.
+  - A project's `.codex/config.toml` is never written. A change to one of its servers is refused, naming the file.
+  - Adding a server named `nushi`, editing one or turning it off is refused: merged into Nushi's own tools server, it would stop or change every Codex chat. Removing it, or turning it on, is allowed.
+  - A name must be Codex's: letters, digits and `-_:@/.`, not starting with `-`.
+  - Refused before writing: SSE, both or neither of a command and a URL, a key of the other kind, an env or header name that is empty or holds `=`, a line end in a header, NUL anywhere.
+  - Each app-server is bound to its process group, killed after it exits or 2 s after its stdin closes.
+  - An error quoting Codex's words reaches the log in fixed words only.
+  - Codex's words on its config have each double-quoted value masked (a key of the wrong type is quoted whole), and name `config.toml`, not the copy.
+- **Not covered:**
+  - Codex or another tool writing `config.toml` between Nushi's last read and its replace can lose that write.
+  - An edit saved as a remove and an add moves that server to the end of the servers and drops the comment line above it.
+  - A daemon killed during a change leaves its temporary copy of `config.toml` (0700 folder) until a change 15 minutes or more later removes it.
+- **See:** [`internal/codexmcp`](../../internal/codexmcp/), [facts](../facts/codex.md).
+
 ### Claude: adding, removing and signing in
 
 Nushi runs Claude's own MCP commands, so the Mac's app can add a server Claude runs as you, as a prompt could.
@@ -244,6 +276,7 @@ The switch writes `enabled` in the file that has the server. A switch on one of 
   - A folder Nushi can't write in is refused in plain words.
   - That folder refusal is because Nushi writes the new file beside the old one, where PiG writes in place.
   - These refusals hold for every format, through one path: `jsonsettings.EditText`, which `Edit` and `EditCommented` use too.
+  - Codex's MCP changes are Codex's own text, made by its writer on a copy, swapped in through `EditText` only over the bytes the copy was made from ([Codex's MCP servers](#codexs-mcp-servers)).
   - An agent's JSON file with a comment or a trailing comma is refused (`Edit`): an agent that writes strict JSON might not read one back. Only Nushi's own settings file is read with them (`EditCommented`).
 - **See:** [`internal/jsonsettings`](../../internal/jsonsettings/).
 

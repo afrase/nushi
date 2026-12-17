@@ -427,6 +427,7 @@ Each Codex thread opens with the agent's config. It can load the folder's own Co
   - The session's folder is trusted, so its `.codex/config.toml` loads ([ADR 0029](../adr/0029-warn-before-a-folder-runs-code-for-codex.md)).
   - The client's MCP servers are passed. Stdio ones are commands Codex runs as you.
 - **Sends:** MCP servers' env values and headers go to Codex in the thread's config, over the app-server's stdin. Never on a command line.
+- **Limits:** Nushi's own tools server is `mcp_servers.nushi` in the thread's config. Codex merges a server of yours of that name into it, so Settings refuses to add one ([Codex's MCP servers](mcp-and-skills.md#codexs-mcp-servers)).
 
 ### Codex's approvals, questions and forms
 

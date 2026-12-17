@@ -28,6 +28,7 @@ type session struct {
 	conn    *appserver.Conn
 	proc    appserver.Proc
 	dir     string // its temp folder: its cwd, and a change's copy of Codex's home
+	copied  string // a change's copy of Codex's home, "" on Codex's own
 	version string // Codex's, from initialize, for words
 }
 
@@ -35,10 +36,10 @@ type session struct {
 const tempPrefix = "nushi-codex-mcp-"
 
 // start starts an app-server on Codex's home, the one home names, or,
-// with home "", a copy's in its own temp folder (dir/home, made private
-// and empty: a change puts config.toml there before its first read).
-// It is ready once initialize has its answer.
-func (c Codex) start(ctx context.Context, home string) (*session, error) {
+// with home "", a copy's in its own temp folder (dir/home, made private,
+// which seed fills before Codex starts: a change's config.toml). It is
+// ready once initialize has its answer.
+func (c Codex) start(ctx context.Context, home string, seed func(home string) error) (*session, error) {
 	if c.Run == nil {
 		return nil, errors.New("Codex isn't set up")
 	}
@@ -50,12 +51,18 @@ func (c Codex) start(ctx context.Context, home string) (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	cwd := filepath.Join(dir, "cwd")
+	cwd, copied := filepath.Join(dir, "cwd"), ""
 	if home == "" {
-		home = copyHome(dir)
+		home, copied = copyHome(dir), copyHome(dir)
 	}
 	for _, d := range []string{cwd, home} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
+			_ = os.RemoveAll(dir)
+			return nil, err
+		}
+	}
+	if seed != nil {
+		if err := seed(home); err != nil {
 			_ = os.RemoveAll(dir)
 			return nil, err
 		}
@@ -74,7 +81,7 @@ func (c Codex) start(ctx context.Context, home string) (*session, error) {
 		_ = os.RemoveAll(dir)
 		return nil, fmt.Errorf("Codex didn't start: %w", err)
 	}
-	s := &session{conn: appserver.NewConn(proc.Out, proc.In, declined{}, nil), proc: proc, dir: dir}
+	s := &session{conn: appserver.NewConn(proc.Out, proc.In, declined{}, nil), proc: proc, dir: dir, copied: copied}
 	var hello appserver.InitializeResponse
 	err = s.conn.Call(ctx, "initialize", appserver.InitializeParams{ClientInfo: appserver.ClientInfo{Name: "nushi", Title: "Nushi", Version: "1"},
 		Capabilities: &appserver.InitializeCapabilities{ExperimentalAPI: true}}, &hello)
@@ -171,6 +178,19 @@ type codexError struct{ text, logged string }
 
 func (e *codexError) Error() string  { return e.text }
 func (e *codexError) Logged() string { return e.logged }
+
+// configSaid is configSaid with a copy's paths in Codex's words as Codex's
+// own home's: the copy is gone once the change ends, and config.toml is
+// the file to open.
+func (s *session) configSaid(what, said string) error {
+	if s.copied != "" {
+		if resolved, err := filepath.EvalSymlinks(s.copied); err == nil && resolved != s.copied { // macOS's /var is /private/var
+			said = strings.ReplaceAll(said, resolved, codex.Home())
+		}
+		said = strings.ReplaceAll(said, s.copied, codex.Home())
+	}
+	return configSaid(what, said)
+}
 
 // codexSaid is what, then Codex's words (their first line), logged as
 // what alone.
