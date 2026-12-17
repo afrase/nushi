@@ -20,7 +20,7 @@ A coding chat ends when its task does. An assistant that knows the user for mont
 ## Consequences
 - The assistant chat's transcript copy is always kept and never cleared: `chat/` keeps every word in plain text anyway, and without it Today would show only the talk since the last roll.
 - A schedule an agent writes runs unattended as the user, through tools the agent's mode allows: the price of no approval, said in the security notes.
-- `AGENTS.md` changes only at a roll, so a live session never sees it change under it; a change to `SOUL.md` or memory marks a roll pending.
+- `AGENTS.md` changes only at a roll, so a live session never sees it change under it; a change to `SOUL.md`, a dream that changed the home, or its Undo marks a roll pending; other edits to memory (`MEMORY.md` by hand) reach a session at its next roll.
 - A home whose data folder sits inside a git repository lets the agent's own git find that repository.
 
 ## Alternatives considered
