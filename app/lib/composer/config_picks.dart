@@ -15,7 +15,10 @@ import 'package:nushi/motion/motion.dart';
 /// sends none, and its value shows once the wait is over); then the
 /// daemon's value shows. A failure puts back what the daemon says; of two
 /// picks of one option the later shows, whatever the earlier's call does
-/// meanwhile.
+/// meanwhile. The daemon's value is the change that waits for the chat
+/// (`ConfigOption.pending`, API 183) where one does: a pick then shows as
+/// the waiting value it becomes (the option's current value cancels it),
+/// and once the daemon says the pick waits, the daemon's word shows.
 class ConfigPicks extends ChangeNotifier {
   /// Picks for the options its argument gives, as the daemon says them
   /// now.
@@ -57,7 +60,7 @@ class ConfigPicks extends ChangeNotifier {
     // now, or the wait is over.
     p
       ..returned = true
-      ..daemonHad = _daemon().where((o) => o.id == id).firstOrNull?.current
+      ..daemonHad = _daemon().where((o) => o.id == id).firstOrNull?.bound
       ..wait = Timer(Waits.handover, () => _drop(id, p));
   }
 
@@ -75,14 +78,20 @@ class ConfigPicks extends ChangeNotifier {
     final shown = <ConfigOption>[];
     for (final o in options) {
       final p = _picks[o.id];
-      if (p != null && p.returned && o.current != p.daemonHad) {
-        // The daemon spoke since the call returned: it wins. Dropped here,
-        // as it's built; nothing else needs telling.
+      if (p != null &&
+          (p.returned && o.bound != p.daemonHad ||
+              o.pending.isNotEmpty && o.pending == p.value)) {
+        // The daemon spoke since the call returned, or says the pick
+        // waits: it wins. Dropped here, as it's built; nothing else needs
+        // telling.
         p.wait?.cancel();
         _picks.remove(o.id);
       }
       shown.add(switch (_picks[o.id]) {
         null => o,
+        // A change waits: the pick replaces it, or cancels it.
+        final p when o.pending.isNotEmpty =>
+          o.deepCopy()..pending = p.value == o.current ? '' : p.value,
         final p => o.deepCopy()..current = p.value,
       });
     }
@@ -98,6 +107,12 @@ class ConfigPicks extends ChangeNotifier {
     _picks.clear();
     super.dispose();
   }
+}
+
+/// An option's value as the daemon will have it: the change that waits,
+/// else its current value.
+extension on ConfigOption {
+  String get bound => pending.isEmpty ? current : pending;
 }
 
 class _Pick {

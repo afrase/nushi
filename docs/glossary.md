@@ -60,6 +60,7 @@ Nushi's words, defined once. The UI, the code and the docs use them; a new user-
 | **Mode** | The agent's own permission mode (Auto, Plan…): the only permission control. The picker on the left under the box. | `ConfigOption` category `mode`, `ChatRecord.Mode` | 0007 |
 | **Model**, **Effort** | The model the agent runs and how hard it thinks; the model menu under the box (Effort ▸, More models ▸). | `ConfigOption` categories `model`, `thought_level` | 0060 |
 | **Picks** | The options you chose for a chat, put back whenever its session opens; an agent's last picks start its new chats. | `ChatRecord.Picks` | 0060 |
+| **Queued change** | An option picked while the agent can't take it (mid-turn, or Ultracode while anything runs): kept by the daemon and made once the agent is done, before the next queued message; its menu row's pill says **Queued**. Not **Needs you**: nothing waits on you. | `ConfigOption.pending`, `chat.pending` | 0060 |
 | **Ultracode** | Claude Code's standing multi-agent workflows for a chat; in ⋯ under the box, off by default. | `ChatRecord.Ultracode`, `ultracodeID` | |
 | **Fast** | Claude's fast mode: one of the agent's options in ⋯ under the box, named as the agent names it. | `ConfigOption` id `fast` | |
 | **Slash command** | One of the agent's `/` commands, completed in the box. A few are Nushi's: `/copy` the app answers, and Claude's `/plan`, which Claude refuses outside its terminal, the daemon runs in its place. | `Command`, `ChatCommands`, `TerminalCommands`, `OptionCommand`, `SendPromptResponse.ran_command` | 0075, 0088 |

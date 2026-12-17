@@ -36,7 +36,7 @@ MenuEntry loadingEntry(String label) =>
 /// taken as the menu opened: a Future [onPick] returns is guarded by
 /// [guard], its error shown, and past a moment a toast says [running].
 /// [pill], given, is a short muted note in a pill after the label
-/// (Claude's "Recommended" beside its own pick).
+/// (Claude's "Recommended" beside its own pick), or in [pillTone].
 class MenuEntry {
   const new(
     this.label, {
@@ -57,6 +57,7 @@ class MenuEntry {
     this.guard,
     this.running,
     this.pill = '',
+    this.pillTone = NoteTone.muted,
   }) : heading = false,
        note = false,
        custom = null;
@@ -83,6 +84,7 @@ class MenuEntry {
       guard = null,
       running = null,
       pill = '',
+      pillTone = NoteTone.muted,
       heading = false,
       note = false;
 
@@ -105,6 +107,7 @@ class MenuEntry {
       guard = null,
       running = null,
       pill = '',
+      pillTone = NoteTone.muted,
       heading = true,
       note = false,
       custom = null;
@@ -130,6 +133,7 @@ class MenuEntry {
       guard = null,
       running = null,
       pill = '',
+      pillTone = NoteTone.muted,
       heading = true,
       note = true,
       custom = null;
@@ -140,8 +144,10 @@ class MenuEntry {
   final String label;
   final String detail;
 
-  /// A short note in a muted pill after [label]; '' for none.
+  /// A short note in a pill after [label]; '' for none. Muted unless
+  /// [pillTone] says (an option's change that waits: the accent's).
   final String pill;
+  final NoteTone pillTone;
   final bool checked;
   final FutureOr<void> Function()? onPick;
 
@@ -674,7 +680,7 @@ Widget _row(
       spacing: 8,
       children: [
         Flexible(child: label),
-        NotePill(e.pill, tone: NoteTone.muted, small: true),
+        NotePill(e.pill, tone: e.pillTone, small: true),
       ],
     );
   }

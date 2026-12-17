@@ -23,7 +23,7 @@ Agents start with your login shell's environment, as a new terminal has it, howe
 Nushi runs your `claude` through its own ACP agent, `nushid claude-acp` ([ADR 0066](adr/0066-claude-through-nushis-go-agent.md)): no Node and nothing to set up once `claude` is on your login shell's `PATH`. It uses Claude Code's own login and settings. Until 2026-11-04 Claude ran through the Node adapter, claude-agent-acp; chats from then reopen and resume as they were, and the adapter Set up installed is removed.
 
 - **Code review.** Claude's `/code-review` reports its findings as a card in the transcript (Nushi sets `CLAUDE_CODE_REPORT_FINDINGS` for Claude Code). A review that writes them as JSON gets the same card, with Show JSON. A row opens to how the finding fails; its `file:line` opens the chat's Changes at that line, or the file as it is when it isn't changed.
-- **Ultracode**, in the ⋯ menu under the box, turns on Claude Code's standing multi-agent workflows for the chat. It's off by default; "Ultracode" shows beside the model while it's on. Changing it reopens the chat's session (a second or so), so it waits for a turn to end. The word "ultracode" in a message opts just that turn in, as in the terminal.
+- **Ultracode**, in the ⋯ menu under the box, turns on Claude Code's standing multi-agent workflows for the chat. It's off by default; "Ultracode" shows beside the model while it's on. Changing it reopens the chat's session (a second or so), so while a turn, a background task or a side chat runs the change waits for them, shown with a clock after ⋯, and is made before your next queued message. The word "ultracode" in a message opts just that turn in, as in the terminal.
 
 ### Codex
 

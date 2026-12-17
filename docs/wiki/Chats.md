@@ -283,6 +283,17 @@ The agent's own options are in the box's bottom row, after the **+**. (In a side
 
 A chat remembers your picks, and a new chat starts with the ones you last picked for that agent.
 
+### Change an option while the agent works
+
+Some agents can't change an option in the middle of a turn (Freehand's model and effort, for example), and **Ultracode** restarts Claude, so it waits until nothing runs. You can still pick it: the change waits and is made as soon as the agent is done, before your next queued message, so that message runs with it.
+
+- While it waits, the pill shows the new value in blue with a clock in place of its ▾, and in the menu the new value says **Queued**. Point at the pill to see when it changes. A waiting Ultracode shows after ⋯ with a clock, crossed out when it's turning off.
+- To change your mind, pick another value. To cancel, pick the value that's checked in the menu.
+- **Stop** doesn't cancel it: it's made once the turn has stopped.
+- If the agent refuses it then, a red line in the chat says why and the pill goes back.
+
+Every window and the phone show the same waiting value. It lasts through the chat sleeping, but not a restart of Nushi's background service.
+
 ## Answer the agent ("Needs you")
 
 When the agent asks permission to run something, or asks a question, the chat **needs you**:

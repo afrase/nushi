@@ -17,7 +17,12 @@ import 'package:nushi/theme/theme.dart';
 ///
 /// [onClose] runs when a menu closes (the composer takes the focus back).
 /// A pick shows in its pill at once ([picks], ADR 0153), its call's error
-/// as the menu's pick shows one.
+/// as the menu's pick shows one. A change that waits for the agent to be
+/// done (`ConfigOption.pending`, ADR 0060) shows as the value it will be
+/// in the accent's ink, a clock in its pill's ▾'s place and its tooltip
+/// saying when; in the menu its row has a Queued pill, the check staying
+/// on the value in force, which cancels the wait. One of ⋯'s waits as a
+/// note after it, as Ultracode shows while on.
 class Pickers extends StatelessWidget {
   const new({
     required this.options,
@@ -69,7 +74,13 @@ class Pickers extends StatelessWidget {
           MenuEntry(
             v.name,
             detail: tips ? '' : v.description,
-            tooltip: tips ? v.description : '',
+            tooltip: v.value == o.pending
+                ? waitWords(o)
+                : tips
+                ? v.description
+                : '',
+            pill: v.value == o.pending ? waitingPill : '',
+            pillTone: NoteTone.accent,
             checked: v.value == o.current,
             onPick: () => picks.pick(o.id, v.value, () async {
               await onPick(o.id, v.value);
@@ -87,12 +98,20 @@ class Pickers extends StatelessWidget {
       ];
     }
 
-    MenuEntry submenu(String name, ConfigOption o, [List<ConfigValue>? vs]) =>
-        MenuEntry(
-          name,
-          detail: vs == null ? o.currentName : '',
-          submenu: rows(o, values: vs, tips: o == model),
-        );
+    // A submenu's row has the pill while a value of it waits: More
+    // models' only when the waiting model is one of its own.
+    MenuEntry submenu(String name, ConfigOption o, [List<ConfigValue>? vs]) {
+      final waits =
+          o.waits && (vs == null || vs.any((v) => v.value == o.pending));
+      return MenuEntry(
+        name,
+        detail: vs == null ? o.shownName : '',
+        pill: waits ? waitingPill : '',
+        pillTone: NoteTone.accent,
+        tooltip: waits ? waitWords(o) : '',
+        submenu: rows(o, values: vs, tips: o == model),
+      );
+    }
 
     // Four models: those picked last, the last first, then the agent's
     // first, skipping its "use the default"; the rest (that one included)
@@ -116,17 +135,29 @@ class Pickers extends StatelessWidget {
           Flexible(
             child: MenuField(
               pill: true,
-              tooltip: mode.description.isEmpty ? mode.name : mode.description,
+              waiting: mode.waits,
+              tooltip: mode.waits
+                  ? waitWords(mode)
+                  : mode.description.isEmpty
+                  ? mode.name
+                  : mode.description,
               onClose: onClose,
               entries: rows(mode),
-              label: Text(mode.currentName),
+              label: Text(
+                mode.shownName,
+                style: mode.waits ? theme.ui(t.accentInk, size: 13) : null,
+              ),
             ),
           ),
         if (model != null || effort != null)
           Flexible(
             child: MenuField(
               pill: true,
-              tooltip: [?model?.name, ?effort?.name].join(', '),
+              waiting: (model?.waits ?? false) || (effort?.waits ?? false),
+              tooltip: [
+                for (final o in [?model, ?effort])
+                  if (o.waits) waitWords(o),
+              ].join('\n').ifEmpty([?model?.name, ?effort?.name].join(', ')),
               onClose: onClose,
               digits: true,
               entries: [
@@ -139,12 +170,20 @@ class Pickers extends StatelessWidget {
               label: Text.rich(
                 TextSpan(
                   children: [
-                    if (model != null) TextSpan(text: model.currentName),
+                    if (model != null)
+                      TextSpan(
+                        text: model.shownName,
+                        style: model.waits
+                            ? theme.ui(t.accentInk, size: 13)
+                            : null,
+                      ),
                     if (effort != null)
                       TextSpan(
-                        text:
-                            '${model == null ? '' : '  '}${effort.currentName}',
-                        style: theme.ui(t.textMuted, size: 12),
+                        text: '${model == null ? '' : '  '}${effort.shownName}',
+                        style: theme.ui(
+                          effort.waits ? t.accentInk : t.textMuted,
+                          size: 12,
+                        ),
                       ),
                   ],
                 ),
@@ -158,21 +197,85 @@ class Pickers extends StatelessWidget {
             onClose: onClose,
             entries: [for (final o in rest) submenu(o.name, o)],
           ),
-        if (ultracode?.current == 'true')
-          Padding(
-            padding: const EdgeInsets.only(left: 6),
-            child: tooltip(
-              context,
-              ultracode!.description,
-              Text(
-                'Ultracode',
-                maxLines: 1,
-                softWrap: false,
-                style: theme.ui(t.accentInk, size: 12),
+        for (final o in rest)
+          if (o.waits)
+            _WaitNote(o)
+          else if (o == ultracode && o.current == 'true')
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: tooltip(
+                context,
+                o.description,
+                Text(
+                  'Ultracode',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: theme.ui(t.accentInk, size: 12),
+                ),
               ),
             ),
-          ),
       ],
+    );
+  }
+}
+
+/// The pill a menu's row of a waiting value has: the change is queued
+/// (the glossary's Queued change), not the chat waiting on you.
+const waitingPill = 'Queued';
+
+/// When [o]'s waiting change happens, as its tooltips say it: "Effort
+/// changes to High once the agent is done", true of a turn and of a step
+/// on the session alike; Ultracode's waits for the agent's background
+/// work and side chats too, since it restarts it.
+String waitWords(ConfigOption o) {
+  final when = o.category == 'ultracode'
+      ? 'once the agent is done: no turn, background task or side chat '
+            'running'
+      : 'once the agent is done';
+  if (o.type == 'boolean') {
+    return '${o.name} turns ${o.pending == 'true' ? 'on' : 'off'} $when';
+  }
+  return '${o.name} changes to ${o.nameOf(o.pending)} $when';
+}
+
+/// One of ⋯'s options whose change waits, after it: a clock and the
+/// option's name in the accent's ink, its waiting value after it (struck
+/// through, for Ultracode turning off, whose name alone shows while on).
+class _WaitNote extends StatelessWidget {
+  const new(this.o);
+
+  final ConfigOption o;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final ultracode = o.category == 'ultracode';
+    final style = theme.ui(t.accentInk, size: 12);
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: tooltip(
+        context,
+        waitWords(o),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 3,
+          children: [
+            Icon(Icons.schedule, size: 13, color: t.accentInk),
+            Text(
+              ultracode ? o.name : '${o.name} ${o.shownName}',
+              maxLines: 1,
+              softWrap: false,
+              style: ultracode && o.pending == 'false'
+                  ? style.copyWith(
+                      decoration: TextDecoration.lineThrough,
+                      decorationColor: t.accentInk,
+                    )
+                  : style,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -194,4 +297,14 @@ extension ConfigNames on ConfigOption {
 
   /// The current value's name.
   String get currentName => nameOf(current);
+
+  /// Whether a change of it waits for the agent (ADR 0060).
+  bool get waits => pending.isNotEmpty;
+
+  /// The name its pill shows: the waiting value's, else the current's.
+  String get shownName => nameOf(waits ? pending : current);
+}
+
+extension on String {
+  String ifEmpty(String other) => isEmpty ? other : this;
 }

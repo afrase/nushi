@@ -18,6 +18,9 @@ class FlushMenus extends InheritedWidget {
 /// a picker in a header or a row ("Only me ▾"), drops the fill but keeps
 /// the ▾ and a tint under the pointer; [pill], the composer's, is that as
 /// a pill [PillButton.height] high. With no [entries] it's disabled.
+/// [waiting] says its value is a change that waits (the composer's pickers
+/// while the agent works, ADR 0060): a clock in the accent's ink takes the
+/// ▾'s place, the same size, so the field neither grows nor moves.
 class MenuField extends StatelessWidget {
   const new({
     required this.label,
@@ -30,7 +33,11 @@ class MenuField extends StatelessWidget {
     this.filter = true,
     this.onOpen,
     this.onClose,
+    this.waiting = false,
   });
+
+  /// Whether its value waits ([MenuField]).
+  final bool waiting;
 
   /// Whether a list longer than ten gets a filter field ([Menu.filter]),
   /// which swaps its headings and dividers out: false keeps them.
@@ -63,9 +70,9 @@ class MenuField extends StatelessWidget {
     final size = ControlSize.of(context);
     final flush = compact && !pill && FlushMenus.of(context);
     final caret = Icon(
-      Icons.keyboard_arrow_down,
+      waiting ? Icons.schedule : Icons.keyboard_arrow_down,
       size: compact ? 14 : _caret,
-      color: t.textSecondary,
+      color: waiting ? t.accentInk : t.textSecondary,
     );
     final corners = BorderRadius.circular(
       pill
