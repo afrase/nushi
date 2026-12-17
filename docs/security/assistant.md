@@ -277,7 +277,7 @@ Undo last dream and Restore write the assistant's memory files back to an earlie
 - **Reads:** each changed file in the home, through `os.Root`; a link out of the home or a file over 4 MiB makes a clash.
 - **Writes:** only once the chat's running turn ended (the press waits), never during a dream, under the home lock.
 - **Writes:** each file outside `chat/` (Undo) or in `chat/` (Restore), whole, atomically and 0600, after reading it again; a file changed since the plan makes Undo put back what it wrote.
-- **Writes:** on a clash, the files from before the dream to `restored/YYYY-MM-DD/` in the home: earlier memory in plain text, read by the dream and the agent like any home file.
+- **Writes:** on a clash, the files from before the dream to `restored/YYYY-MM-DD-<the run id's last 8 characters>/` in the home, one folder a run: earlier memory in plain text, read by the dream and the agent like any home file.
 - **Writes:** commits "Undo dream", "Undo dream, kept aside", "Restore chat/" and "Restore schedules/dream.md"; `assistant.json`'s offsets moved back and a roll; `dreams.json`'s run marked undone, or naming the `restored/` folder.
 - **Runs:** `merge-file -p` per changed file on the store's [hardened git](#the-assistants-history); for a `chat/` file, one more with a random marker line, to find Nushi's appends.
 - **Limits:** Undo takes only the newest run still in place; a dream run and an Undo or a `chat/` Restore never overlap; `chat/` is never part of an Undo.

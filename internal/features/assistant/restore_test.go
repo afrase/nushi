@@ -126,14 +126,40 @@ func TestRestoreChatKeepsAClashAside(t *testing.T) {
 	u, run := chatDream(t, func(s string) string { return strings.Replace(s, "Sure.", "Sure, done.", 1) })
 	now := read(t, u.rig, "chat/2026-12-13.md")
 	err := u.s.Restore(t.Context(), model.RestoreChat, run)
-	if err == nil || !strings.Contains(err.Error(), "restored/2026-12-14/chat/2026-12-13.md") {
+	if err == nil || !strings.Contains(err.Error(), keptIn(run)+"/chat/2026-12-13.md") {
 		t.Fatalf("error %v", err)
 	}
 	if got := read(t, u.rig, "chat/2026-12-13.md"); got != now {
 		t.Errorf("the day file changed:\n%s", got)
 	}
-	if got := read(t, u.rig, "restored/2026-12-14/chat/2026-12-13.md"); !strings.HasPrefix(got, dayBefore) {
+	if got := read(t, u.rig, keptIn(run)+"/chat/2026-12-13.md"); !strings.HasPrefix(got, dayBefore) {
 		t.Errorf("kept aside:\n%s", got)
+	}
+}
+
+// Two runs of one date keep their files aside in folders of their own:
+// the second run's Restore doesn't write over the first's copy.
+func TestRestoreChatKeepsRunsApart(t *testing.T) {
+	u, first := chatDream(t, func(s string) string { return strings.Replace(s, "Sure.", "Sure, done.", 1) })
+	second := u.dream(t, func() {
+		putHome(t, u.rig, "chat/2026-12-13.md", strings.Replace(read(t, u.rig, "chat/2026-12-13.md"), "Noted.", "Noted, done.", 1))
+		u.talk(t, "2026-12-13", "## 23:59 User\nAgain.\n\n")
+	})
+	firstDir, secondDir := keptIn(first), keptIn(second)
+	if firstDir == secondDir {
+		t.Fatalf("both runs end %q", first[len(first)-8:])
+	}
+	for _, c := range []struct{ run, dir string }{{first, firstDir}, {second, secondDir}} {
+		err := u.s.Restore(t.Context(), model.RestoreChat, c.run)
+		if err == nil || !strings.Contains(err.Error(), c.dir+"/chat/2026-12-13.md") {
+			t.Fatalf("restoring %s: %v", c.run, err)
+		}
+	}
+	if got := read(t, u.rig, firstDir+"/chat/2026-12-13.md"); !strings.HasPrefix(got, dayBefore) {
+		t.Errorf("the first run's copy:\n%s", got)
+	}
+	if got := read(t, u.rig, secondDir+"/chat/2026-12-13.md"); !strings.Contains(got, "Sure, done.") || strings.Contains(got, "Noted, done.") {
+		t.Errorf("the second run's copy:\n%s", got)
 	}
 }
 

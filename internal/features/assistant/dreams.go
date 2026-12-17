@@ -63,7 +63,7 @@ type dreamRecord struct {
 	Undone     time.Time `json:"undone,omitzero"`
 	UndoCommit string    `json:"undoCommit,omitempty"`
 	// Restored is the folder an Undo that clashed put the files from
-	// before the run in ("restored/2026-12-14").
+	// before the run in ("restored/2026-12-14-3f9a0c1e").
 	Restored string `json:"restored,omitempty"`
 	// ChatRestored is when Restore put back the run's edits of chat/,
 	// zero while they are in place.

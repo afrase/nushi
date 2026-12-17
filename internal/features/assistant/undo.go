@@ -366,16 +366,22 @@ func (s *Service) markRunLocked(run string, fn func(*dreamRecord)) ([]dreamRecor
 // run that an Undo or a Restore couldn't put in place.
 const restoredDir = "restored"
 
-// restoredFor is the folder of run's files kept aside,
-// "restored/<the run's date>", its start's date in the service's zone.
+// restoredFor is the folder of the files kept aside of the run of
+// recs, "restored/<the run's date>-<its id's last 8 characters>": its
+// start's date in the service's zone, then the id's random end, so two
+// runs of one date never keep their files in one folder.
 func (s *Service) restoredFor(recs []dreamRecord) string {
-	return restoredDir + "/" + recs[0].Started.In(s.zone()).Format(time.DateOnly)
+	dir := restoredDir + "/" + recs[0].Started.In(s.zone()).Format(time.DateOnly)
+	if id := runOf(recs[0]); id != "" {
+		dir += "-" + id[max(0, len(id)-8):]
+	}
+	return dir
 }
 
 // keepAsideLocked is an Undo that clashed: nothing in place changes;
-// each file as it was before the run goes to restored/<date>/, over an
-// earlier attempt's, committed "Undo dream, kept aside", and the run's
-// records name the folder. Its offsets and the roll stay as they are.
+// each file as it was before the run goes to the run's folder in
+// restored/ (restoredFor), over an earlier attempt's, committed "Undo
+// dream, kept aside", and the run's records name the folder. Its offsets and the roll stay as they are.
 // With no such file (only a file the run added changed between the plan
 // and the write) nothing is kept and no folder named: errUndoRace, and
 // the next press plans again. Under the home lock.

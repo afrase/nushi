@@ -72,6 +72,10 @@ func (u *undoRig) next(t *testing.T) string {
 	return d.Next
 }
 
+// keptIn is the folder in the home a run of 2026-12-14 keeps its files
+// aside in.
+func keptIn(run string) string { return "restored/2026-12-14-" + run[len(run)-8:] }
+
 // schedulesChanged counts the SchedulesChanged events published.
 func (u *undoRig) schedulesChanged() int {
 	u.mu.Lock()
@@ -188,7 +192,7 @@ func TestUndoMergesAroundALaterLine(t *testing.T) {
 }
 
 // An Undo that clashes changes nothing in place: the files from before
-// the run go to restored/<its date>/, the run names that folder, its
+// the run go to its folder in restored/, the run names that folder, its
 // offsets and the roll stay, and it is still the next to undo; a second
 // press writes the same files again.
 func TestUndoClashKeepsFilesAside(t *testing.T) {
@@ -203,16 +207,16 @@ func TestUndoClashKeepsFilesAside(t *testing.T) {
 	took := u.s.current().Dreamed
 	for press := range 2 {
 		d := u.undo(t, run)
-		if d.Restored != "restored/2026-12-14" || !d.Undone.IsZero() {
+		if d.Restored != keptIn(run) || !d.Undone.IsZero() {
 			t.Errorf("press %d: answer %+v", press, d)
 		}
 		if got := read(t, u.rig, memoryFile); got != edited {
 			t.Errorf("press %d: MEMORY.md changed:\n%s", press, got)
 		}
-		if got := read(t, u.rig, "restored/2026-12-14/MEMORY.md"); got != memoryBefore {
+		if got := read(t, u.rig, keptIn(run)+"/MEMORY.md"); got != memoryBefore {
 			t.Errorf("press %d: restored MEMORY.md:\n%s", press, got)
 		}
-		if _, err := os.Stat(filepath.Join(u.dir, homeDir, "restored", "2026-12-14", "memory")); !errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(filepath.Join(u.dir, homeDir, keptIn(run), "memory")); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("press %d: a file the run added was kept aside: %v", press, err)
 		}
 		if read(t, u.rig, "memory/mill.md") != "# The mill\n" {
@@ -223,7 +227,7 @@ func TestUndoClashKeepsFilesAside(t *testing.T) {
 	if st.Dreamed["chat/2026-12-13.md"] != took["chat/2026-12-13.md"] || st.RollPending != "" || u.next(t) != run {
 		t.Errorf("offsets %v (were %v), roll %q, next %q", st.Dreamed, took, st.RollPending, u.next(t))
 	}
-	if recs := readDreamsOf(t, u.rig); recs[0].Restored != "restored/2026-12-14" || !recs[0].Undone.IsZero() {
+	if recs := readDreamsOf(t, u.rig); recs[0].Restored != keptIn(run) || !recs[0].Undone.IsZero() {
 		t.Errorf("record %+v", recs[0])
 	}
 }

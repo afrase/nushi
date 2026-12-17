@@ -126,13 +126,13 @@ func TestUndoKeepsASharedRunAside(t *testing.T) {
 				t.Errorf("record %+v", recs[len(recs)-1])
 			}
 			d := u.undo(t, run)
-			if d.Restored != "restored/2026-12-14" || !d.Undone.IsZero() {
+			if d.Restored != keptIn(run) || !d.Undone.IsZero() {
 				t.Errorf("answer %+v", d)
 			}
 			if got := read(t, u.rig, memoryFile); got != after {
 				t.Errorf("MEMORY.md changed in place:\n%s", got)
 			}
-			if got := read(t, u.rig, "restored/2026-12-14/MEMORY.md"); got != memoryBefore {
+			if got := read(t, u.rig, keptIn(run)+"/MEMORY.md"); got != memoryBefore {
 				t.Errorf("restored MEMORY.md:\n%s", got)
 			}
 		})

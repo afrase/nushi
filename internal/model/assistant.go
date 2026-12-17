@@ -62,7 +62,7 @@ type Dream struct {
 	// Undone is when Undo stepped it back; zero while it is in place.
 	Undone time.Time
 	// Restored is the folder an Undo that clashed put the files from
-	// before the run in ("restored/2026-12-14"); "" when none.
+	// before the run in ("restored/2026-12-14-3f9a0c1e"); "" when none.
 	Restored string
 }
 

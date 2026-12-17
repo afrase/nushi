@@ -85,7 +85,8 @@ func (s *Service) restoreDream(ctx context.Context) error {
 // out of the file as it is now, so Nushi's appends, during the run and
 // since, stay. A file that won't merge cleanly is left as it is and its
 // text from before the run, with Nushi's appends during the run, goes to
-// restored/<date>/; the error names it. Commits "Restore chat/".
+// the run's folder in restored/ (restoredFor); the error names it.
+// Commits "Restore chat/".
 func (s *Service) restoreChat(ctx context.Context, run string) error {
 	if s.undo.dreaming.Load() || s.current().DreamInProgress {
 		return errDreamRuns
