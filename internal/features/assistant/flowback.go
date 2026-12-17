@@ -14,12 +14,17 @@ import (
 // The service keeps, per note, the item as it was when its focus chat
 // opened, or the daemon found it open, or it last flowed back (in
 // memory: a result written while no daemon ran is not told, the row's
-// detail still shows it); the memory goes as its focus chat closes. At each of
-// the focus chat's turn ends, and at each check while it is open, the
-// item and its note are read again; a new Result line, a tick, a new
-// waiting, or the item gone gives the main chat a notice (the
-// app's alone), a line in today's chat/ file (for the dream and
-// searches) and a hidden tag before its next prompt (for its agent).
+// detail still shows it); the memory goes as its focus chat closes.
+// After a daemon start the memory of a focus chat kept open starts when
+// the worker takes the chat's first status (refocus): a result written
+// between the start and then is taken as the start and never told
+// either. That window is accepted: it is short, and the row's detail
+// shows the result. At each of the focus chat's turn ends, and at each
+// check while it is open, the item and its note are read again; a new
+// Result line, a tick, a new waiting, or the item gone gives the main
+// chat a notice (the app's alone), a line in today's chat/ file (for
+// the dream and searches) and a hidden tag before its next prompt (for
+// its agent).
 // The focus chat's own talk never goes to chat/.
 //
 // The assistant's own chat and its dream write the list too: what they
