@@ -112,7 +112,7 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Writes:** removes a prompt schedule's file when its sheet's Delete is confirmed (`DeleteSchedule`), under the home's lock; the "Schedules changed" commit keeps it in the history. `dream.md` can't be deleted.
 - **Limits:** the row's switch, a sheet's save and its Delete are refused while the dream runs ("The dream is running. Change it when it ends."): the write would land in the dream's commits, and Undo last dream would take it back.
 - **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run when the home changed since the last commit (no empty commits).
-- **Sends:** the schedule's text as a turn of the chat's agent, after a bare `<nushi-scheduled/>` tag, with no approval step. The agent's mode decides what it may do.
+- **Sends:** the schedule's text as a turn of the chat's agent, after a `<nushi-scheduled name="…" due="…"/>` note carrying the schedule's name, escaped, and its slot ([A schedule's prompt](#a-schedules-prompt)), with no approval step. The agent's mode decides what it may do.
 - **Limits:** the sheet's Stop (`StopScheduleRun`) stops a prompt run's turn only while that run is the chat's turn, never a turn of the user's; a run still queued is not stopped.
 - **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped", and Run now (`RunScheduleNow`) is refused.
 - **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
