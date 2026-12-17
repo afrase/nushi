@@ -138,6 +138,10 @@ func TestResponses(t *testing.T) {
 	if _, body := post("POST", "/v1/responses", namespaced); !strings.Contains(body, `"namespace":"mcp__garden","name":"plant"`) {
 		t.Errorf("a namespace's tool: %s", body)
 	}
+	_, first := post("POST", "/v1/responses", `{"input": "Say hi."}`)
+	if _, second := post("POST", "/v1/responses", `{"input": "Say hi."}`); first == second {
+		t.Errorf("two answers with one id: %s", first)
+	}
 	after := `{"stream": false, "tools": [{"type": "function", "name": "shell"}], "input": [
 		{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "CALL shell"}]},
 		{"type": "function_call", "call_id": "call_1", "name": "shell", "arguments": "{}"},

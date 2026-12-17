@@ -2,9 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 )
+
+// answered counts the answers, each of whose ids (a response's, an
+// item's, a call's) is its number: an agent keeps its items by id, so
+// two answers of one id would be one item.
+var answered atomic.Int64
 
 // The chat completions API, as much of it as the CLIs read.
 type (
@@ -75,14 +82,15 @@ func (r chatRequest) tools() []string {
 // chat answers a chat completion with re: a stream of chunks, the usage
 // last, then [DONE]; or one completion.
 func chat(w http.ResponseWriter, stream bool, re reply) {
+	n := answered.Add(1)
 	usage := &chatUsage{Prompt: 100, Completion: 5, Total: 105}
 	answer := func(object string, choices ...chatChoice) chatAnswer {
-		return chatAnswer{ID: "chatcmpl-1", Object: object, Model: modelID, Choices: append([]chatChoice{}, choices...)}
+		return chatAnswer{ID: fmt.Sprintf("chatcmpl-%d", n), Object: object, Model: modelID, Choices: append([]chatChoice{}, choices...)}
 	}
 	var calls []chatCall
 	finish := "stop"
 	if re.tool != "" {
-		calls = []chatCall{{ID: "call_1", Type: "function", Function: chatFunction{Name: re.tool, Arguments: re.args}}}
+		calls = []chatCall{{ID: fmt.Sprintf("call_%d", n), Type: "function", Function: chatFunction{Name: re.tool, Arguments: re.args}}}
 		finish = "tool_calls"
 	}
 	if !stream {
@@ -232,13 +240,15 @@ func (r responsesRequest) namespaced(tool string) (namespace, name string) {
 // output item, then response.completed; or the response. A call of a
 // namespace's tool names its namespace.
 func responses(w http.ResponseWriter, stream bool, re reply, req responsesRequest) {
-	item := responsesItem{Type: "message", ID: "msg_1", Status: "completed", Role: "assistant",
+	n := answered.Add(1)
+	resp, msg, fc := fmt.Sprintf("resp_%d", n), fmt.Sprintf("msg_%d", n), fmt.Sprintf("fc_%d", n)
+	item := responsesItem{Type: "message", ID: msg, Status: "completed", Role: "assistant",
 		Content: []responsesText{{Type: "output_text", Text: answerText, Annotations: []string{}}}}
 	if re.tool != "" {
 		namespace, name := req.namespaced(re.tool)
-		item = responsesItem{Type: "function_call", ID: "fc_1", Status: "completed", CallID: "call_1", Namespace: namespace, Name: name, Arguments: &re.args}
+		item = responsesItem{Type: "function_call", ID: fc, Status: "completed", CallID: fmt.Sprintf("call_%d", n), Namespace: namespace, Name: name, Arguments: &re.args}
 	}
-	done := &responsesAnswer{ID: "resp_1", Object: "response", Model: modelID, Status: "completed", Output: []responsesItem{item},
+	done := &responsesAnswer{ID: resp, Object: "response", Model: modelID, Status: "completed", Output: []responsesItem{item},
 		Usage: &responsesUsage{Input: 100, Output: 5, Total: 105}}
 	if !stream {
 		writeJSON(w, done)
@@ -247,7 +257,7 @@ func responses(w http.ResponseWriter, stream bool, re reply, req responsesReques
 	zero, none := 0, ""
 	e := startEvents(w)
 	e.send("response.created", responsesEvent{Type: "response.created",
-		Response: &responsesAnswer{ID: "resp_1", Object: "response", Model: modelID, Status: "in_progress", Output: []responsesItem{}}})
+		Response: &responsesAnswer{ID: resp, Object: "response", Model: modelID, Status: "in_progress", Output: []responsesItem{}}})
 	added := item
 	added.Status, added.Content = "in_progress", nil
 	if re.tool != "" {
@@ -256,11 +266,11 @@ func responses(w http.ResponseWriter, stream bool, re reply, req responsesReques
 	e.send("response.output_item.added", responsesEvent{Type: "response.output_item.added", OutputIndex: &zero, Item: &added})
 	if re.tool != "" {
 		e.send("response.function_call_arguments.delta", responsesEvent{Type: "response.function_call_arguments.delta",
-			ItemID: "fc_1", OutputIndex: &zero, Delta: re.args})
+			ItemID: fc, OutputIndex: &zero, Delta: re.args})
 	} else {
 		for _, word := range strings.SplitAfter(answerText, " ") {
 			e.send("response.output_text.delta", responsesEvent{Type: "response.output_text.delta",
-				ItemID: "msg_1", OutputIndex: &zero, ContentIndex: &zero, Delta: word})
+				ItemID: msg, OutputIndex: &zero, ContentIndex: &zero, Delta: word})
 		}
 	}
 	e.send("response.output_item.done", responsesEvent{Type: "response.output_item.done", OutputIndex: &zero, Item: &item})
