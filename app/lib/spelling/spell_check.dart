@@ -285,7 +285,7 @@ class SpellCheck extends ChangeNotifier {
       if (menu.word != null) menu.close(); // typed, or something put text in
       _typing = _seen != null; // not what the box opened with
       _seen = v.text;
-      _words = scanWords(_checked(v.text));
+      _words = scanWords(_checked(v.text), text.code);
     } else if (v.selection != _selection) {
       _typing = false;
     }

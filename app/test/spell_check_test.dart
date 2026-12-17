@@ -64,6 +64,19 @@ void main() {
     expect(flagged(chat), ['chekc']);
   });
 
+  spellTest("a box's code is never checked, a ~~~ one's too", (tester) async {
+    final speller = FakeSpeller({'chekc', 'thrid', 'bakng'});
+    final (_, chat) = await spellBox(
+      tester,
+      speller,
+      text: '~~~py\nbakng = thrid\n```\nchekc()\n~~~\nok bakng',
+    );
+    await checked(tester);
+    expect(speller.asked.expand((w) => w), isNot(contains('thrid')));
+    expect(speller.asked.expand((w) => w), isNot(contains('chekc')));
+    expect(flagged(chat), ['bakng']); // the prose after the box only
+  });
+
   spellTest('a hyphenated word is underlined only in its bad part', (
     tester,
   ) async {

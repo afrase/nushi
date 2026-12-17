@@ -1,3 +1,4 @@
+import 'package:nushi/composer/composer_marks.dart' show MarkSpan;
 import 'package:nushi/text/plain_text.dart';
 
 /// A word of the prompt that spell check looks at, and where it is in it.
@@ -28,15 +29,23 @@ final _agentWord = RegExp("[A-Za-z][A-Za-z'’]*");
 /// digits, dots, underscores or colons inside, camelCase and ALLCAPS, words
 /// under three letters, and capitalized words mid-sentence, which are
 /// probably names. A hyphenated word counts part by part.
-List<SpellWord> scanWords(String text) {
-  final code = _code.allMatches(text).toList();
+///
+/// [marked] is the code the box draws, in order (`codeOf`): a `~~~`
+/// block's too, and a block holding a shorter fence, which the backticks
+/// alone don't tell. Backticks are read only outside it, for code still
+/// open.
+List<SpellWord> scanWords(String text, [List<MarkSpan> marked = const []]) {
+  final code = [
+    for (final m in marked) (m.start, m.end),
+    for (final m in _code.allMatches(_blanked(text, marked))) (m.start, m.end),
+  ]..sort((a, b) => a.$1 - b.$1);
   final words = <SpellWord>[];
   var block = 0; // both are in the text's order, so one pass through each
   for (final m in _chunk.allMatches(text)) {
-    while (block < code.length && code[block].end <= m.start) {
+    while (block < code.length && code[block].$2 <= m.start) {
       block++;
     }
-    if (block < code.length && code[block].start < m.end) continue;
+    if (block < code.length && code[block].$1 < m.end) continue;
     final chunk = m[0]!;
     if (_notProse.hasMatch(chunk)) continue;
     final kept = chunk.replaceFirst(_leading, '');
@@ -53,6 +62,25 @@ List<SpellWord> scanWords(String text) {
   }
   return words;
 }
+
+/// [text] with [code]'s runs blanked, its line breaks kept: what's left
+/// to read backticks in.
+String _blanked(String text, List<MarkSpan> code) {
+  if (code.isEmpty) return text;
+  final out = StringBuffer();
+  var at = 0;
+  for (final m in code) {
+    if (m.start < at || m.end > text.length) continue;
+    out
+      ..write(text.substring(at, m.start))
+      ..write(text.substring(m.start, m.end).replaceAll(_notBreak, ' '));
+    at = m.end;
+  }
+  out.write(text.substring(at));
+  return out.toString();
+}
+
+final _notBreak = RegExp(r'[^\n]');
 
 /// Whether what's at [at] in [text] starts a sentence: the text's start, or
 /// after `.`, `!`, `?`, `:` or a new line, with spaces between at most.
