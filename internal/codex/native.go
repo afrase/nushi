@@ -54,6 +54,14 @@ func Native(cli string) (path string, env []string) {
 // installed Codex; it clears them all before it sets its own.
 var managedBy = []string{"CODEX_MANAGED_BY_NPM", "CODEX_MANAGED_BY_BUN", "CODEX_MANAGED_BY_PNPM", "CODEX_MANAGED_BY_VITE_PLUS"}
 
+// Program is cli's native program (Native) and env with what it is run
+// with (nativeEnv): how Nushi runs the user's codex outside a chat, as a
+// chat's agent runs it (internal/codexmcp's app-server and commands).
+func Program(cli string, env []string) (path string, withVars []string) {
+	path, _ = Native(cli)
+	return path, nativeEnv(cli, env)
+}
+
 // nativeEnv is env to run cli in as Native's program: with the launcher's
 // variables when it is npm's binary, any managedBy env already had left
 // out as the launcher leaves them out, and CODEX_PATH naming it.
