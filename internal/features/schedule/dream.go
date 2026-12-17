@@ -30,8 +30,8 @@ type dreamTry struct {
 }
 
 // dream starts the dream when its slot is due: at its time or any time
-// after, with no age limit, once the chat has no turn running and
-// something is dreamable; or a failed dream's retry once its time comes.
+// after, with no age limit, once the chat and its focus chat have no
+// turn running and something is dreamable; or a failed dream's retry once its time comes.
 // One dream at a time; a tick deals with it before the prompt schedules,
 // so on a shared tick it goes first.
 func (s *Service) dream(now time.Time) {
@@ -58,7 +58,7 @@ func (s *Service) dream(now time.Time) {
 		return
 	}
 	chatID, ok := s.home.Active()
-	if !ok {
+	if !ok || !s.dreamer.Quiet() { // a focus chat's turn, which the scheduler doesn't follow
 		return
 	}
 	dreamable := s.dreamer.Dreamable(false)

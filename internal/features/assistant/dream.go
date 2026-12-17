@@ -280,6 +280,13 @@ func (s *Service) dreamDays(today bool) ([]dreamDay, error) {
 	return days, nil
 }
 
+// Quiet says the chat and its focus chat run no turn, as their events
+// show it: what Dream waits for before it starts (waitQuiet).
+func (s *Service) Quiet() bool {
+	w := s.watch.Load()
+	return !w.busy && !w.focusBusy
+}
+
 // Dreamable says there is something to dream: a day file of a past day
 // grew since the last dream, or, with today, today's did. False while
 // the assistant is off.

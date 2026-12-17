@@ -108,6 +108,49 @@ func TestTheDreamWaitsForATurnToEnd(t *testing.T) {
 	r.endDream(<-r.dreams.calls, "", nil)
 }
 
+// A focus chat's turn, which the scheduler doesn't follow, holds the
+// dream as the chat's own turn does.
+func TestTheDreamWaitsForAFocusChatsTurnToEnd(t *testing.T) {
+	r := dreamy(t)
+	r.dreams.setBusy(true)
+	r.until(at(3, 0))
+	r.tick()
+	if r.s.Busy() || r.s.Running() != nil {
+		t.Fatal("the dream started during a focus chat's turn")
+	}
+	r.dreams.setBusy(false)
+	r.tick()
+	if !r.s.Busy() {
+		t.Fatal("the dream didn't start once the focus chat's turn ended")
+	}
+	r.endDream(<-r.dreams.calls, "", nil)
+}
+
+// Dream now during a long turn waits for it with no sign of life: that
+// is no stall. Its count starts once the chats are quiet.
+func TestADreamWaitingOnABusyChatIsNotStalled(t *testing.T) {
+	r := dreamy(t)
+	r.until(at(1, 30))
+	r.dreams.setBusy(true)
+	testcheck.NoErr(t, r.s.RunNow(t.Context(), dreamFile))
+	c := <-r.dreams.calls
+	r.until(at(2, 10))
+	if !r.s.Busy() || r.runs()[0].Outcome != "" {
+		t.Fatalf("run = %+v after a 40 minute wait: a wait is not a stall", r.runs()[0])
+	}
+	r.wantHolds(1, 1)
+	r.dreams.setBusy(false)
+	r.until(at(2, 24))
+	if !r.s.Busy() {
+		t.Fatal("stalled before 15 minutes of quiet")
+	}
+	r.tick()
+	if r.s.Busy() || r.runs()[0].Outcome != model.OutcomeStalled {
+		t.Fatalf("run = %+v, want stalled 15 minutes after the chats went quiet", r.runs()[0])
+	}
+	r.endDream(c, "", nil)
+}
+
 func TestTheDreamGoesFirstAndThePromptWaits(t *testing.T) {
 	r := dreamy(t)
 	r.home.put(dreamFile, "name: Dream\nwhen: daily 09:00\non: true\n---\n")

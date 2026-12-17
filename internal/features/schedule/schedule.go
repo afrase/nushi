@@ -70,9 +70,12 @@ type Dreamer interface {
 	// Dreamable says there is something to dream: day files past days
 	// grew since the last dream, or, with today, today's.
 	Dreamable(today bool) bool
-	// Dream runs the dream and answers its report. updated is called on
-	// each sign of life from its session.
+	// Dream runs the dream and answers its report. It first waits until
+	// Quiet; updated is called on each sign of life from its session.
 	Dream(ctx context.Context, today bool, updated func()) (string, error)
+	// Quiet says the chat and its focus chat run no turn: what the dream
+	// waits for before it starts.
+	Quiet() bool
 }
 
 // Offers are the assistant's offers (internal/features/assistant): its

@@ -81,11 +81,19 @@ func (r *run) showLocked() bool {
 
 // stalls marks the runs with no sign of life for stallAfter as stalled:
 // they let the computer sleep, and the dream no longer holds a restart.
-// Counted on ticks against the wall clock.
+// Counted on ticks against the wall clock. A dream with no sign of life
+// yet while a turn of the chat or its focus chat runs is waiting for it
+// to end (Dreamer.Dream), not stalled: its count starts once they are
+// quiet.
 func (s *Service) stalls(now time.Time) {
 	var stalled []*run
+	quiet := s.dreamer.Quiet()
 	s.mu.Lock()
 	for _, r := range s.live {
+		if r.dream && !r.heard && !quiet {
+			r.last = now
+			continue
+		}
 		if r.waiting || r.stalled || now.Sub(r.last) < stallAfter {
 			continue
 		}
@@ -106,7 +114,7 @@ func (s *Service) stalls(now time.Time) {
 // livelyLocked is a sign of life from r: a stalled run is taken back.
 // It says whether its row changed.
 func (s *Service) livelyLocked(r *run, now time.Time) bool {
-	r.last = now
+	r.last, r.heard = now, true
 	if !r.stalled {
 		return false
 	}

@@ -261,6 +261,9 @@ func TestTheWatchFollowsTheFocusChat(t *testing.T) {
 		t.Error("a focus chat held the roll")
 	}
 	r.s.Follow(model.Event{ChatID: "focus-1", Status: &model.Status{Busy: true}})
+	if r.s.Quiet() {
+		t.Error("Quiet during the focus chat's turn: the scheduler would start the dream")
+	}
 	ctx, cancel := contextWithTimeout(t)
 	defer cancel()
 	if err := r.s.waitQuiet(ctx); err == nil {
@@ -269,8 +272,8 @@ func TestTheWatchFollowsTheFocusChat(t *testing.T) {
 	r.writeNote(t, "# Send Rosa\n\n## Results\nResult 2026-12-14: sent\n")
 	r.s.Follow(model.Event{ChatID: "focus-1", Status: &model.Status{Ended: model.TurnDone}})
 	r.s.work.settle()
-	if err := r.s.waitQuiet(t.Context()); err != nil {
-		t.Errorf("after the turn: %v", err)
+	if err := r.s.waitQuiet(t.Context()); err != nil || !r.s.Quiet() {
+		t.Errorf("after the turn: %v, quiet %v", err, r.s.Quiet())
 	}
 	if len(r.chats.todoNotices) != 1 {
 		t.Errorf("turn's end told %q", r.chats.todoNotices)

@@ -220,6 +220,7 @@ type dreamEnd struct {
 type fakeDreamer struct {
 	mu        sync.Mutex
 	dreamable bool
+	busy      bool   // a turn of the chat or its focus chat runs
 	asked     []bool // Dreamable's today, per call
 	calls     chan *dreamCall
 	// hold, when set, holds Dreamable until it is closed, after saying so
@@ -250,6 +251,22 @@ func (d *fakeDreamer) Dream(ctx context.Context, today bool, updated func()) (st
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
+}
+
+// Quiet is false while the test says a turn of the chat or its focus
+// chat runs.
+func (d *fakeDreamer) Quiet() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return !d.busy
+}
+
+// setBusy says a turn of the chat or its focus chat runs, as the
+// assistant's events show it.
+func (d *fakeDreamer) setBusy(busy bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.busy = busy
 }
 
 func (d *fakeDreamer) set(dreamable bool) {

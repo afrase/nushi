@@ -45,7 +45,10 @@ type run struct {
 	// stalled that it gave no sign of life for stallAfter; ended that it
 	// is over. Each lets the computer sleep.
 	waiting, stalled, ended bool
-	awake                   *awake
+	// heard says a sign of life came since its fire: a dream that has
+	// none yet may still wait for the chats to go quiet (Dreamer.Dream).
+	heard bool
+	awake *awake
 }
 
 // loadRunsLocked reads runs.json into memory.
