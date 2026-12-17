@@ -169,27 +169,39 @@ func (s *Service) writeStartersLocked(about string) error {
 			return fmt.Errorf("writing the home's %s: %w", f.name, err)
 		}
 	}
-	return s.offersToHomeLocked(root)
+	_, err = s.offersToHomeLocked(root)
+	return err
 }
 
 // offersToHomeLocked writes options.json again with the switch as kept,
-// which follows the settings file while the assistant is off
-// (UseOffers), when the home's file reads but says otherwise; a home
-// beta 1 made, with no switch kept, keeps its file's.
-func (s *Service) offersToHomeLocked(root *os.Root) error {
+// which follows the settings file while the file can't (UseOffers), when
+// the home's file reads but says otherwise, and says whether it wrote; a
+// home beta 1 made, with no switch kept, keeps its file's. Once the file
+// says the kept value, nothing is owed it (OffersOwed); a file that
+// doesn't read is left as it is, owed still.
+func (s *Service) offersToHomeLocked(root *os.Root) (wrote bool, err error) {
 	s.mu.Lock()
-	kept := s.st.Offers
+	kept, owed := s.st.Offers, s.st.OffersOwed
 	s.mu.Unlock()
 	if kept == nil {
-		return nil
+		return false, nil
 	}
-	if on, problem, ok := s.readOptions(); !ok || problem != "" || on == *kept {
-		return nil
+	on, problem, ok := s.readOptions()
+	if !ok || problem != "" {
+		return false, nil
 	}
-	if err := atomicfile.ReplaceIn(root, optionsFile, []byte(optionsText(*kept)), 0o600); err != nil {
-		return fmt.Errorf("writing the home's %s: %w", optionsFile, err)
+	if on != *kept {
+		if err := atomicfile.ReplaceIn(root, optionsFile, []byte(optionsText(*kept)), 0o600); err != nil {
+			return false, fmt.Errorf("writing the home's %s: %w", optionsFile, err)
+		}
+		wrote = true
 	}
-	return nil
+	if owed {
+		if err := s.update(func(st *state) { st.OffersOwed = false }); err != nil {
+			return wrote, err
+		}
+	}
+	return wrote, nil
 }
 
 // readHome is the home's file name, at most maxHomeFile of it; nil with

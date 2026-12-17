@@ -80,6 +80,7 @@ func (s *Service) SetOffers(_ context.Context, on bool) (model.Assistant, error)
 	if err != nil {
 		return s.State(), fmt.Errorf("writing options.json: %w", err)
 	}
+	s.offersPaid()
 	s.checkOffers()
 	return s.State(), nil
 }
@@ -107,7 +108,7 @@ func (s *Service) UseOffers(on bool) {
 		return
 	}
 	if !s.current().On || s.held() {
-		if err := s.update(func(st *state) { st.Offers = &on }); err != nil {
+		if err := s.update(func(st *state) { st.Offers, st.OffersOwed = &on, true }); err != nil {
 			slog.Warn("the assistant's Offers switch wasn't kept", "err", err)
 			return
 		}
@@ -123,9 +124,30 @@ func (s *Service) UseOffers(on bool) {
 	s.homeMu.Unlock()
 	if err != nil {
 		slog.Warn("writing the assistant's options.json", "err", err)
+		if err := s.update(func(st *state) { st.Offers, st.OffersOwed = &on, true }); err != nil {
+			slog.Warn("the assistant's Offers switch wasn't kept", "err", err)
+		}
+		a := s.State()
+		s.publish(model.Event{Assistant: &a})
 		return
 	}
+	s.offersPaid()
 	s.checkOffers()
+}
+
+// offersPaid says options.json was just written with a newer value than
+// the one it was owed (OffersOwed), which the next check must not write
+// over it.
+func (s *Service) offersPaid() {
+	s.mu.Lock()
+	owed := s.st.OffersOwed
+	s.mu.Unlock()
+	if !owed {
+		return
+	}
+	if err := s.update(func(st *state) { st.OffersOwed = false }); err != nil {
+		slog.Warn("the assistant's Offers switch wasn't kept", "err", err)
+	}
 }
 
 // checkOffers reads options.json and keeps what it says: a value that
@@ -135,15 +157,20 @@ func (s *Service) UseOffers(on bool) {
 // read and the keep are one step under the home lock, so two checks at
 // once (a tick and a turn's end) see one change between them. A home
 // that is gone is left to its own check: its options.json reads again
-// once the home is back.
+// once the home is back. A value the file is owed (OffersOwed) is
+// written first, and marks a roll as a change read would.
 func (s *Service) checkOffers() {
 	s.homeMu.Lock()
+	paid := s.payOffersLocked()
 	on, problem, ok := s.readOptions()
 	changed, roll := false, false
 	if ok {
 		changed, roll = s.keepOffers(on, problem)
 	}
 	s.homeMu.Unlock()
+	if paid {
+		s.MarkRoll(rollOffers)
+	}
 	if roll {
 		s.MarkRoll(rollOffers)
 		s.mu.Lock()
@@ -157,6 +184,28 @@ func (s *Service) checkOffers() {
 		a := s.State()
 		s.publish(model.Event{Assistant: &a})
 	}
+}
+
+// payOffersLocked writes options.json with the value it is owed
+// (OffersOwed), and says whether that changed the file. Under the home
+// lock.
+func (s *Service) payOffersLocked() bool {
+	s.mu.Lock()
+	owed := s.st.OffersOwed
+	s.mu.Unlock()
+	if !owed {
+		return false
+	}
+	root, err := s.openHome()
+	if err != nil {
+		return false // held or gone: owed still
+	}
+	defer root.Close() //nolint:errcheck // the write's error is logged
+	wrote, err := s.offersToHomeLocked(root)
+	if err != nil {
+		slog.Warn("the assistant's Offers switch didn't reach options.json", "err", err)
+	}
+	return wrote
 }
 
 // readOptions reads options.json: what it says, or why it doesn't read.

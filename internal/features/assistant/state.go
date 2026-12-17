@@ -59,6 +59,11 @@ type state struct {
 	// Offers is options.json's "offers" as it last read well; nil is on,
 	// so a first read of {"offers": true} changes nothing.
 	Offers *bool `json:"offers,omitempty"`
+	// OffersOwed says Offers came from the settings file while
+	// options.json couldn't take it (the assistant off, its home held, a
+	// failed write): the home's file is written with it before it is next
+	// read, rather than read over it.
+	OffersOwed bool `json:"offersOwed,omitempty"`
 	// TodoAdds are the items chats added through todo_add on the list's
 	// day it names, for the tool's daily limits; nil before the first.
 	TodoAdds *todoAdds `json:"todoAdds,omitempty"`
