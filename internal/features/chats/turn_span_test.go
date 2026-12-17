@@ -74,3 +74,24 @@ func TestATurnsEndSaysItsItems(t *testing.T) {
 		t.Errorf("a failed one: first %+v, last %+v", f, l)
 	}
 }
+
+// A turn's end says whether the turn made a tool call: the assistant
+// counts only failures that did toward a roll.
+func TestATurnsEndSaysItActed(t *testing.T) {
+	ends := &turnEnds{}
+	svc, agent, c := newAssistant(t, Options{Publish: ends.publish})
+	agent.updates, agent.turnErr = []acp.SessionUpdate{toolCall("t1", "in_progress"), toolDone("t1")}, errors.New("overloaded")
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Weigh the flour"}, SendIdle))
+	idle(t, c)
+	if st := ends.last(t); st.Ended != model.TurnFailed || !st.Acted {
+		t.Errorf("a failed turn after a tool call: ended %v, acted %v", st.Ended, st.Acted)
+	}
+	agent.updates = []acp.SessionUpdate{chunk("a1", "No signal.")}
+	end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Check the oven", due)
+	testcheck.NoErr(t, err)
+	scheduledEnd(t, end)
+	idle(t, c)
+	if st := ends.last(t); st.Ended != model.TurnFailed || st.Acted {
+		t.Errorf("a failed turn with no tool call: ended %v, acted %v", st.Ended, st.Acted)
+	}
+}

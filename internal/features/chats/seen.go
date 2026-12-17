@@ -55,7 +55,7 @@ func (c *chat) turnEndedLocked(end model.TurnEnd, failure string, quiet bool) {
 		c.copyLocked(true) // the copy has their end, as it has the rest of the turn
 	}
 	st := c.statusLocked()
-	st.Ended, st.Quiet = end, quiet
+	st.Ended, st.Quiet, st.Acted = end, quiet, c.actedLocked()
 	st.TurnFirst, st.TurnLast = c.turnSpanLocked()
 	if end == model.TurnFailed {
 		st.Failure = failure

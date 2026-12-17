@@ -6,11 +6,35 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// endWith sends the end of a turn of the rig's chat that ended with end,
-// and waits until the worker ran what it calls for.
+// endWith sends the end of a turn of the rig's chat that ended with end
+// after a tool call, and waits until the worker ran what it calls for.
 func (r *rig) endWith(end model.TurnEnd) {
-	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Ended: end}})
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Ended: end, Acted: true}})
 	r.s.work.settle()
+}
+
+// failedUnacted sends the end of a failed turn of the rig's chat that
+// made no tool call, and waits as endWith does.
+func (r *rig) failedUnacted() {
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Ended: model.TurnFailed}})
+	r.s.work.settle()
+}
+
+// Failed turns that ran no tool, a morning run's and its retry while the
+// network is down, mark no roll: nothing in the session was wrong.
+func TestUnactedFailedTurnsDontRoll(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.session("s1")
+	for range 3 {
+		r.failedUnacted()
+	}
+	if p := r.s.current().RollPending; p != "" {
+		t.Fatalf("failed turns that ran no tool marked %q", p)
+	}
+	if r.s.RollFirst("chat-a1", false) {
+		t.Error("a prompt after failed turns that ran no tool rolls first")
+	}
 }
 
 // session sends a record of the rig's chat on the agent session sid, as
@@ -39,13 +63,14 @@ func TestTwoFailedTurnsRoll(t *testing.T) {
 }
 
 // What comes between two failed turns starts the count again: a turn
-// that ended otherwise (done or stopped), or a new agent session (a
-// roll); the same session's record changes nothing.
+// that ended otherwise (done, stopped, or failed with no tool call), or a
+// new agent session (a roll); the same session's record changes nothing.
 func TestFailedTurnsCountResets(t *testing.T) {
 	between := map[string]func(r *rig){
 		"done":    func(r *rig) { r.endWith(model.TurnDone) },
 		"stopped": func(r *rig) { r.endWith(model.TurnStopped) },
 		"rolled":  func(r *rig) { r.session("s2") },
+		"unacted": func(r *rig) { r.failedUnacted() },
 	}
 	for name, step := range between {
 		t.Run(name, func(t *testing.T) {

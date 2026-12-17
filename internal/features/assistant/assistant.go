@@ -130,10 +130,12 @@ type watch struct {
 	// dream's shared mark: busy is any step on its session too.
 	turn    bool
 	lastEnd time.Time
-	// failed counts the turns in a row that ended TurnFailed on session,
-	// the agent session the chat's record last showed: the second marks
-	// a roll (a failed turn that ran no tool was rolled and sent again
-	// already), and a new session, a roll's, starts the count again.
+	// failed counts the turns in a row that ended TurnFailed after a tool
+	// call on session, the agent session the chat's record last showed:
+	// the second marks a roll. A failed turn that ran no tool says nothing
+	// of the session (the network was down, a sign-in lapsed; one of the
+	// user's was rolled and sent again already) and, as any other end,
+	// starts the count again, as a new session, a roll's, does.
 	failed  int
 	session string
 	// idle is closed once busy is false: idleNow's answer. A closed one
@@ -459,8 +461,8 @@ func (s *Service) turnOff(ctx context.Context) error {
 
 // Follow sees every event (the hub's subscriber): what it says of the
 // assistant's chat. A turn's end is written to chat/ and runs the home's
-// checks on the worker; the second turn in a row that failed marks a
-// roll there too.
+// checks on the worker; the second turn in a row that failed after a
+// tool call marks a roll there too.
 func (s *Service) Follow(e model.Event) {
 	if e.ChatID == "" {
 		return
@@ -488,7 +490,7 @@ func (s *Service) Follow(e model.Event) {
 			var focusBusy string
 			s.see(func(w *watch) {
 				w.lastEnd, focusBusy = ended, w.busyFocus()
-				if st.Ended == model.TurnFailed {
+				if st.Ended == model.TurnFailed && st.Acted {
 					w.failed++
 				} else {
 					w.failed = 0

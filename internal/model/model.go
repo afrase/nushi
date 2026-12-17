@@ -342,6 +342,10 @@ type Status struct {
 	// Failure is, with TurnFailed, what ended the turn: the agent's error,
 	// or that it quit.
 	Failure string
+	// Acted is set, with Ended, when the ended turn made a tool call (the
+	// harness's compaction is none): the assistant counts only such
+	// failures toward a roll (ADR 0168).
+	Acted bool
 	// Quiet is set, with Ended, on the end of a scheduled turn that
 	// answered only <nushi-quiet/> (ADR 0168): no unread mark, notice or
 	// push comes of it.
