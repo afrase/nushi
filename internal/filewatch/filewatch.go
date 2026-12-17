@@ -59,12 +59,14 @@ func Locate(roots []string, path string) (root, rel string, err error) {
 	return "", "", fmt.Errorf("%s is outside the chat's folder", path)
 }
 
-// Allowed is where a chat's preview may read path from: inside one of
+// Allowed is where a chat's preview may read path from (a leading ~ the
+// daemon's home folder, as a model writes one in a link): inside one of
 // roots, as Locate finds it, or, outside them, a file wrote says one of
 // the chat's tool calls worked on (an agent's notes in its own folder),
 // which it is asked with the path absolute. Links are checked when the
 // file is read.
 func Allowed(roots []string, path string, wrote func(path string) bool) (root, rel string, err error) {
+	path = expandHome(path)
 	root, rel, err = Locate(roots, path)
 	if err != nil {
 		p := filepath.Clean(path)
@@ -74,6 +76,19 @@ func Allowed(roots []string, path string, wrote func(path string) bool) (root, r
 		root, rel = filepath.Dir(p), filepath.Base(p)
 	}
 	return root, rel, nil
+}
+
+// expandHome is path with a leading ~ (alone, or ~/) as the home folder,
+// else path; a home that can't be found leaves it, to be refused.
+func expandHome(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	return filepath.Join(home, path[1:])
 }
 
 // artifacts are the extensions of files made to be looked at: those the

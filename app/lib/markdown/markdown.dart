@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:markdown_view/markdown_view.dart';
 import 'package:nushi/browser/browser_address.dart' show isWebPage;
 import 'package:nushi/browser/browser_local.dart' show isLocalNetwork;
+import 'package:nushi/controls/folder_button.dart' show homePath;
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/editor/syntax.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/github/github_link_chip.dart';
 import 'package:nushi/images/images.dart';
+import 'package:nushi/markdown/link_target.dart';
 import 'package:nushi/markdown/mermaid.dart';
 import 'package:nushi/motion/paced.dart';
 import 'package:nushi/preview/preview.dart' show Previews;
@@ -17,7 +19,7 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/web/web_page.dart'
     show openInBrowserOrSay, openLinkOrSay, openOrSay;
 import 'package:nushi/web/web_views.dart'
-    show openInDefaultBrowser, webEmbedded;
+    show openInDefaultBrowser, openMailLink, webEmbedded;
 
 /// [href] as a link the app opens: http and https only. A file:, a
 /// javascript: or an app's own scheme (an issue's text, an agent's reply)
@@ -63,6 +65,34 @@ Future<void> openWebLink(BuildContext context, Uri url) async {
 /// internet opens in the browser (2026-11-09).
 bool linkInTab(Uri url, {required bool setting, required bool fits}) =>
     setting && fits && isWebPage(url) && isLocalNetwork(url.host);
+
+/// Opens [path], a file a link in a chat's text names (relative to the
+/// chat's folder, or absolute), as a tool row's file opens: in the chat's
+/// preview ([Previews.open]: the Files pane on the Mac, a full-screen
+/// preview on the phone), once the daemon said it may ([Previews.refusal]:
+/// in the chat's folder or worktree, or a file its tool calls worked on);
+/// else a toast says why. Outside a chat (Jira, GitHub, Settings) it
+/// says that it opens only there.
+Future<void> openFileLink(BuildContext context, String path) async {
+  final toasts = Toasts.maybeOf(context);
+  final previews = context.getInheritedWidgetOfExactType<Previews>();
+  final open = previews?.open;
+  final shown = middleCut(path);
+  if (open == null) {
+    showFailure(
+      toasts,
+      'Can’t open “$shown” here: a file opens from its chat.',
+      replace: true,
+    );
+    return;
+  }
+  final why = await previews!.refusal?.call(path);
+  if (why != null) {
+    showFailure(toasts, 'Can’t open “$shown”: $why.', replace: true);
+    return;
+  }
+  open(path);
+}
 
 /// Opens a web link in the default browser. Tests set their own.
 Future<void> Function(Uri url) openWebOutside = openInDefaultBrowser;
@@ -124,10 +154,10 @@ const _extensions = {
   'txt', 'wasm', 'wav', 'webp', 'xml', 'yaml', 'yml', 'zip', 'zsh',
 };
 
-/// Agent markdown in the theme's fonts and colors. Links open in a
-/// browser tab or the browser ([openWebLink]), http and https only, a link
-/// whose text names another address only once the user saw where it goes;
-/// images as [markdownImage] shows them;
+/// Agent markdown in the theme's fonts and colors. A link opens what it
+/// points at ([_open]): a web page in a browser tab or the browser, a file
+/// in the chat's preview, or a toast says why not; images as
+/// [markdownImage] shows them;
 /// ```` ```mermaid ```` blocks as diagrams ([MermaidBlock]).
 class AgentMarkdown extends StatelessWidget {
   const new(
@@ -202,25 +232,42 @@ class AgentMarkdown extends StatelessWidget {
   final Map<String, String>? files;
   final void Function(String path)? onTapFile;
 
+  /// Opens what a link the user clicked points at ([linkTarget]): a web
+  /// page ([openWebLink]), a link whose text names another address only
+  /// once the user saw where it goes; a mail address in the mail app; a
+  /// file in the chat's preview ([openFileLink]). Any other scheme opens
+  /// nothing and says so: none is handed to the system.
   static Future<void> _open(
     BuildContext context,
     String href,
     String text,
   ) async {
-    final uri = webLink(href);
-    if (uri == null) return;
-    if (linkTextElsewhere(text, uri) case final shown?) {
-      if (!await confirm(
-            context,
-            'Open ${uri.host}?',
-            'The link reads $shown, but it goes to $uri.',
-            'Open',
-          ) ||
-          !context.mounted) {
-        return;
-      }
+    switch (linkTarget(href)) {
+      case WebTarget(url: final uri):
+        if (linkTextElsewhere(text, uri) case final shown?) {
+          if (!await confirm(
+                context,
+                'Open ${uri.host}?',
+                'The link reads $shown, but it goes to $uri.',
+                'Open',
+              ) ||
+              !context.mounted) {
+            return;
+          }
+        }
+        await openWebLink(context, uri);
+      case MailTarget(:final url):
+        await openOrSay(context, () => openMailLink(url));
+      case FileTarget(:final path):
+        await openFileLink(context, homePath(path));
+      case OtherTarget(:final href):
+        showFailure(
+          Toasts.maybeOf(context),
+          'Can’t open “${middleCut(href)}”: Nushi opens only web, mail and '
+          'file links.',
+          replace: true,
+        );
     }
-    await openWebLink(context, uri);
   }
 
   @override

@@ -54,6 +54,27 @@ func TestAllowedAsksWroteOnlyOutsideTheRoots(t *testing.T) {
 	}
 }
 
+func TestAllowedReadsATildeAsTheHomeFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	folder := filepath.Join(home, "bakery")
+	outside := filepath.Join(home, "garden", "plan.html")
+	wrote := func(p string) bool { return p == outside }
+	if root, rel, err := Allowed([]string{folder}, "~/bakery/out/menu.html", wrote); err != nil || root != folder || rel != filepath.Join("out", "menu.html") {
+		t.Errorf("inside: %q, %q, %v", root, rel, err)
+	}
+	if root, rel, err := Allowed([]string{folder}, "~/garden/plan.html", wrote); err != nil || root != filepath.Dir(outside) || rel != "plan.html" {
+		t.Errorf("written: %q, %q, %v", root, rel, err)
+	}
+	if root, rel, err := Allowed([]string{folder}, "~/garden/other.html", wrote); err == nil {
+		t.Errorf("not written: %q, %q; want refused", root, rel)
+	}
+	// ~name is a folder's name in the chat's, not another user's home.
+	if root, rel, err := Allowed([]string{folder}, "~bread/a.md", wrote); err != nil || root != folder || rel != filepath.Join("~bread", "a.md") {
+		t.Errorf("~bread: %q, %q, %v", root, rel, err)
+	}
+}
+
 // Go's table and the app's (artifactKinds in app/lib/preview/preview.dart)
 // are one list: app/test/show_tool_test.dart reads the same file.
 func TestArtifactsAreTheAppsList(t *testing.T) {

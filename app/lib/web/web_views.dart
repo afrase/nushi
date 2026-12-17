@@ -81,6 +81,20 @@ Future<void> openInDefaultBrowser(Uri url) async {
   }
 }
 
+/// Opens a `mailto:` address the user clicked with the mail app: the
+/// platform's [WebViews.openMail], or, in the phone's web app, the page's
+/// own (url_launcher).
+Future<void> openMailLink(Uri url) async {
+  if (url.scheme != 'mailto') {
+    throw const BrowserError('Only a mail address opens in Mail.');
+  }
+  if (kIsWeb) {
+    await launchUrl(url);
+  } else {
+    await native.web.openMail(url);
+  }
+}
+
 /// Why the default browser didn't open a page, in words to show as they
 /// are ("No default browser is set…").
 class BrowserError implements Exception {

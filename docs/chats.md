@@ -343,6 +343,8 @@ The open file's name, in the Files pane's top row, shows its path when the point
 
 **Paths in messages.** A path in an agent's message, in code or plain text (`lib/a.dart:12` too), that names a file that previews by its name (one with no extension, such as `scripts/deploy`, stays a word), in the chat's folder or one the chat wrote, opens it too. It's underlined when the pointer is over it; on the phone it opens the full-screen preview.
 
+**Links in messages.** A Markdown link always does something when clicked, in any agent's message, a tool call's output, the assistant's pages and a quote. A web page opens as below (Browser tabs); a mail address opens Mail. A link to a file, by a `file://` address (`file:///Users/me/bakery/out/desktop.html`), an absolute path, a path from `~/` (`file://~/…` too: the home folder of the Mac the daemon runs on) or a path relative to the chat's folder (its worktree's, in a worktree chat), opens it as a path does, in the Files pane on the Mac and the full-screen preview on the phone, with its escapes (`%20`) read and a line after it (`:12`, `#L12`) left off. A file that isn't there says so in a toast (Can't open "out/desktop.html": no such file.), and so does one outside the chat's folder that the chat didn't write. A link of any other kind (`sandbox:`, `attachment:`, `javascript:`) opens nothing: a toast names it and says Nushi opens only web, mail and file links. Outside a chat (Jira, GitHub) a file's link says it opens from its chat.
+
 ### Mermaid diagrams
 
 Mermaid diagrams draw where they appear:

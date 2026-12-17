@@ -17,6 +17,7 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/terminals/terminal_panel.dart';
 import 'package:nushi/transcript/chat_column.dart';
+import 'package:nushi/transcript/file_links.dart' show fileLinkRefusal;
 import 'package:nushi/window/beside.dart';
 import 'package:nushi/window/beside_fit.dart' show PaneSpec;
 import 'package:nushi/window/panes.dart' show Pane;
@@ -413,6 +414,7 @@ class _ChatAreaState extends State<ChatArea> {
               return Previews(
                 // Only the transcript's rows open a preview or a tab.
                 open: onChat ? chat.openInFiles : null,
+                refusal: (path) => fileLinkRefusal(widget.daemon, chat, path),
                 browse: onChat ? (url) => chat.openBrowserTab('$url') : null,
                 browseFits: _browserFits,
                 current: _inFiles,

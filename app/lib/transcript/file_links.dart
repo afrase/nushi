@@ -135,6 +135,36 @@ class FileLinks extends ChangeNotifier {
   }
 }
 
+/// Why a link in [chat]'s messages to [path] (relative to its folder, or
+/// absolute) won't open in its preview, as the daemon has it for the files
+/// its messages name (FindChatFiles: in its folder or worktree, or a file
+/// its tool calls worked on): "no such file", or that it's elsewhere.
+/// Null when it opens, and when the daemon doesn't answer: the preview
+/// then says its own why.
+Future<String?> fileLinkRefusal(
+  Daemon daemon,
+  ChatState chat,
+  String path,
+) async {
+  try {
+    final r = await daemon.client.findChatFiles(
+      FindChatFilesRequest(chatId: chat.id, paths: [path]),
+    );
+    if (r.found.contains(path)) return null;
+  } on Object {
+    return null;
+  }
+  // ~ on the phone: the daemon's home, which the app doesn't know.
+  if (path == '~' || path.startsWith('~/')) {
+    return 'no such file, or it’s outside the chat’s folder';
+  }
+  final inside =
+      !path.startsWith('/') ||
+      insideOf(chat.folder, path) != null ||
+      (chat.worktree != null && insideOf(chat.worktree!.path, path) != null);
+  return inside ? 'no such file' : 'it’s outside the chat’s folder';
+}
+
 typedef _CodeBlock = Widget? Function(
   String language,
   String code,

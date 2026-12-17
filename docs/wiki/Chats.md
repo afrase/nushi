@@ -200,6 +200,10 @@ Text you select in a chat copies as Markdown, so code keeps its backticks and a 
 
 To copy it as it shows instead, press **⇧⌘C** (Ctrl+Shift+C on Linux) or click **Copy as shown**. A word you select inside bold text or a code span copies bare, with no markers. To make as shown the default, set **Copy selected text as** to **As shown** in **Settings › General**; then ⇧⌘C and **Copy as Markdown** give the Markdown. A Markdown preview, a GitHub issue or pull request and a Jira issue copy the same way. **Reply** and **Side chat** always quote the Markdown, which is what the agent reads.
 
+## Open a link from a reply
+
+Click a link in an agent's reply to open it. A web page opens in a browser tab (a dev server on your Mac) or in your browser. A link to a file the agent made, such as `file:///Users/me/bakery/out/desktop.html` or `out/desktop.html`, opens that file in the Files pane, or full screen on the phone. A file that isn't there, or is outside the chat's folder and wasn't written by the chat, says so in a toast; so does a link Nushi can't open, such as `sandbox:`.
+
 ## Select text from the keyboard
 
 With Vim mode on, you can move a cursor through the transcript and select text as in Vim, then copy it, reply to it or ask a side chat about it.

@@ -18,6 +18,7 @@ import 'package:nushi/phone/preview_screen.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/file_links.dart' show fileLinkRefusal;
 import 'package:nushi/transcript/transcript.dart';
 import 'package:nushi/transcript/turn_status.dart';
 
@@ -79,6 +80,7 @@ class ChatScreen extends StatelessWidget {
                 (afterSkeleton) => Previews(
                   open: (path) =>
                       PreviewScreen.open(context, daemon, chat, path),
+                  refusal: (path) => fileLinkRefusal(daemon, chat, path),
                   // Link chips, a tap opens the address as any link
                   // does; no linking on the phone (ADR 0117).
                   child: GitHubLinks(

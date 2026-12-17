@@ -182,10 +182,11 @@ Save screenshot writes a picture of the page. It reads nothing else of the page.
 - **Writes:** a PNG, only where the user picks in the save panel.
 - **See:** `Browser.swift`.
 
-### Web links clicked in a chat
+### Links clicked in a chat
 
-A link in an agent's message or tool output can open a page. Where it opens decides which logins it gets.
+A link in an agent's message or tool output can open a page, a mail address or a file, by an address the model wrote. Where a page opens decides which logins it gets; a file or an unknown scheme handed to the system could open or run something on the Mac.
 
+- **Reads:** a file a link names, through the chat's preview only: the daemon's FindChatFiles, then WatchChatFile.
 - **Limits:**
   - A link to this Mac or the local network opens in a browser tab, not the default browser.
   - That holds while Open local links in built-in browser is on (Settings › General, on at first).
@@ -193,8 +194,10 @@ A link in an agent's message or tool output can open a page. Where it opens deci
   - A link to any other site opens in the default browser.
   - The same check of a link whose text names another address comes first.
   - A link with a user name goes to the default browser.
-  - Only http and https open, either way.
-- **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md).
+  - Only http and https reach a browser, either way; `mailto:` goes to the mail app (the platform's, or the phone page's own).
+  - A file's link (`file:` on no host, `localhost` or `~`, an absolute or relative path, one from `~/` read as the daemon's home folder) never reaches the system or a browser. It opens in the chat's preview, under the preview's own rule: in the chat's folder or worktree, links not followed out, or a file the chat's tool calls worked on. Anything else is refused with a toast and nothing is read.
+  - A `file:` address on another host, and every other scheme (`sandbox:`, `attachment:`, `javascript:`, an app's own), opens nothing: a toast names it.
+- **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md), `app/lib/markdown/link_target.dart`.
 
 ### Page previews on the Mac
 

@@ -18,6 +18,15 @@ String tildePath(String path) {
       : path;
 }
 
+/// [path] with a leading ~ (alone, or ~/) as this Mac's home folder. In
+/// the phone's web app it stays as it is: the daemon reads it as its own
+/// home's, which the phone doesn't know.
+String homePath(String path) {
+  if (kIsWeb || path != '~' && !path.startsWith('~/')) return path;
+  final home = Platform.environment['HOME'] ?? '';
+  return home.isEmpty ? path : '$home${path.substring(1)}';
+}
+
 /// The home folder [path] is in, as the phone guesses it, which doesn't
 /// know the daemon's: `/Users/<name>` on a Mac, `/home/<name>` on Linux;
 /// '' for a path in neither.

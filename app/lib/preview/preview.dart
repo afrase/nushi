@@ -156,9 +156,15 @@ class Previews extends InheritedWidget {
     this.name,
     this.browse,
     this.browseFits,
+    this.refusal,
   });
 
   final void Function(String path)? open;
+
+  /// Why a file a message's link names (relative to the chat's folder, or
+  /// absolute) won't open in [open], in a few words ("no such file"), or
+  /// null when it will or the daemon didn't say (`fileLinkRefusal`).
+  final Future<String?> Function(String path)? refusal;
 
   /// Opens a web address in a new browser tab beside the chat (ADR 0094),
   /// and whether the pane has room to show one now; without them (the
