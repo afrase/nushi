@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"slices"
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -329,7 +328,7 @@ func (s *Service) useLocked(c *chat, o opened) (tookChanged bool) {
 	c.canLoad, c.asleep, c.reapplying = o.load, false, true // until reapply
 	c.mcpChanged = false                                    // the new agent has the MCP servers as they are now
 	c.unsendLocked(c.failure)                               // it runs: why it couldn't is stale
-	c.emitLocked(model.Event{ChatID: c.id, Config: slices.Clone(c.config)})
+	c.emitLocked(model.Event{ChatID: c.id, Config: c.configShownLocked()})
 	go s.watch(c, o.agent)
 	early := c.early
 	c.opening, c.early = false, nil

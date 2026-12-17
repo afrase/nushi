@@ -99,7 +99,7 @@ func (s *Service) terminalCommand(ctx context.Context, c *chat, m model.Message,
 	case i < 0:
 		return s.prompt(ctx, c.id, m, how)
 	case !already:
-		if err := s.SetConfig(ctx, c.id, opt.ID, cmd.Value); err != nil {
+		if err := s.setConfig(ctx, c.id, opt.ID, cmd.Value, false); err != nil {
 			return err
 		}
 		c.mu.Lock()

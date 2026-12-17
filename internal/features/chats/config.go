@@ -87,25 +87,25 @@ func modeIndex(opts []model.ConfigOption) int {
 	return slices.IndexFunc(opts, func(o model.ConfigOption) bool { return o.Category == "mode" })
 }
 
-// ultracodeID is the chat's Ultracode option, Nushi's own: the daemon
-// keeps it, and the agent gets it in its sessions' _meta.
-const ultracodeID = "nushi:ultracode"
-
-func (c *chat) ultracodeOption() model.ConfigOption {
-	return model.ConfigOption{ID: ultracodeID, Name: "Ultracode", Category: "ultracode", Type: "boolean",
-		Current:     strconv.FormatBool(c.ultracode.Load()),
-		Description: "Standing multi-agent workflows on every task; changing it restarts the chat's agent"}
-}
-
 // SetConfig sets one of a chat's options. When the user picks a mode the
 // agent accepts, new chats with this agent start in it; any other option
 // is one of the chat's picks, and new chats with this agent start on it too.
 // A side chat's change is its own session's: an aside, it changes neither
-// its chat nor what new chats start on.
+// its chat nor what new chats start on. One the chat can't take while its
+// agent works waits for it, shown as the option's Pending (pending.go).
 func (s *Service) SetConfig(ctx context.Context, chatID, id, value string) error {
+	return s.setConfig(ctx, chatID, id, value, true)
+}
+
+// setConfig is SetConfig; without wait, a change the chat can't take now
+// is refused, as a terminal command's is (it says it changed the option).
+func (s *Service) setConfig(ctx context.Context, chatID, id, value string, wait bool) error {
 	c, err := s.reopened(chatID)
+	if err == nil && wait && c.rewaited(id, value) {
+		return nil
+	}
 	if err == nil && id == ultracodeID {
-		return s.setUltracode(ctx, c, value == "true")
+		return s.setUltracode(ctx, c, value == "true", wait)
 	}
 	if err == nil {
 		err = s.awake(ctx, c)
@@ -114,21 +114,36 @@ func (s *Service) SetConfig(ctx context.Context, chatID, id, value string) error
 		return err
 	}
 	c.mu.Lock()
-	agent, sid := c.agent, c.sid
+	agent, sid, worked := c.agent, c.sid, c.op == opTurn || c.ownTurn
 	var settling error
 	if c.sessionOpLocked() {
 		settling = c.sessionOpErrLocked()
 	}
-	c.mu.Unlock()
 	switch {
+	case settling != nil && wait && configIndex(c.config, id) >= 0:
+		c.waitLocked(id, value, settling)
+		c.mu.Unlock()
+		return nil
 	case settling != nil:
+		c.mu.Unlock()
 		return settling
 	case agent == nil:
+		c.mu.Unlock()
 		return errors.New("the agent isn't running")
 	}
+	c.mu.Unlock()
 	if err := c.setConfig(ctx, agent, sid, id, value); err != nil {
+		if wait && c.waitsOnRefusal(id, value, worked, err) {
+			return nil
+		}
 		return err
 	}
+	return s.configSet(c, id, value)
+}
+
+// configSet keeps the option the agent just set: the chat's pick, or the
+// mode new chats with its agent start in.
+func (s *Service) configSet(c *chat, id, value string) error {
 	c.mu.Lock()
 	isMode := modeIndex(c.config) >= 0 && c.config[modeIndex(c.config)].ID == id
 	side := c.parent != nil
@@ -219,7 +234,7 @@ func setOption(ctx context.Context, agent Agent, sid string, opt model.ConfigOpt
 // what the agent says an option they have is on (its own /model, a
 // fallback it made for the session), but not then either.
 func (c *chat) configChangedLocked() {
-	c.emitLocked(model.Event{ChatID: c.id, Config: slices.Clone(c.config)})
+	c.emitLocked(model.Event{ChatID: c.id, Config: c.configShownLocked()})
 	if c.record.ID != "" {
 		c.saveLocked(func(s *model.ChatRecord) {
 			if c.reapplying {
@@ -335,44 +350,4 @@ func (c *chat) startMode(ctx context.Context, agent Agent, sid, mode string) err
 		return nil
 	}
 	return c.setConfig(ctx, agent, sid, id, mode)
-}
-
-// setUltracode turns a chat's Ultracode on or off: kept with the chat,
-// and given to the agent when its session next opens. An agent running
-// is put to sleep and woken, so the session opens again now (model and
-// effort kept, as after any sleep); only while the chat is idle, since
-// that ends side chats and would stop a turn or a background task.
-func (s *Service) setUltracode(ctx context.Context, c *chat, on bool) error {
-	c.mu.Lock()
-	switch {
-	case c.kind.UltracodeMeta == nil:
-		c.mu.Unlock()
-		return errors.New("the agent has no ultracode")
-	case c.ultracode.Load() == on:
-		c.mu.Unlock()
-		return nil
-	case c.parent != nil:
-		c.mu.Unlock()
-		return errors.New("a side chat has its chat's ultracode")
-	}
-	running := c.agent != nil
-	if running && !c.idleLocked(0) {
-		c.mu.Unlock()
-		return errors.New("Ultracode changes once the agent is done: no turn, background task or side chat running")
-	}
-	c.ultracode.Store(on)
-	c.saveLocked(func(s *model.ChatRecord) { s.Ultracode = on })
-	if i := configIndex(c.config, ultracodeID); i >= 0 {
-		c.config[i] = c.ultracodeOption()
-	}
-	c.configChangedLocked()
-	c.logLocked().Info("chat ultracode", "on", on, "reopen", running)
-	c.mu.Unlock()
-	if !running {
-		return nil
-	}
-	if err := s.Sleep(c.id); err != nil {
-		return err
-	}
-	return s.awake(ctx, c)
 }

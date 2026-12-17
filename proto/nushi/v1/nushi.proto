@@ -2930,6 +2930,11 @@ message ConfigOption {
   // The current value; "true" or "false" for a boolean.
   string current = 6;
   repeated ConfigValue values = 7;
+  // The value a change waits to set once the chat can take it: a press
+  // the agent can't take while it works waits for its turn to end (or
+  // for Ultracode, no turn, background task or side chat), and applies
+  // before the next queued message. Empty when none waits (API 183).
+  string pending = 8;
 }
 
 message ConfigValue {

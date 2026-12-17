@@ -15,14 +15,20 @@ import (
 // idle, the first message as the next prompt. A turn the user stopped
 // takes nothing more: its end holds the queue (run), and a tool call the
 // stop fails would otherwise steer the next message into it.
+// An option change that waits goes first (pending.go), and while one
+// waits for the turn's end (pendingAtTurnEndLocked) the queue isn't
+// steered into it: a message queued after the change goes with it.
 func (c *chat) deliverLocked() {
+	if c.pendingChanceLocked() {
+		return // delivers once the changes are made
+	}
 	switch {
 	case len(c.queue) == 0 || c.steering:
 	case c.mayStartLocked():
 		c.sendQueuedLocked(0)
 	case c.held && !c.busyLocked() && c.firstScheduledLocked() >= 0 && c.mayDeliverHeldLocked():
 		c.sendQueuedLocked(c.firstScheduledLocked()) // a schedule's goes past a held queue
-	case c.mayDeliverLocked() && c.steer && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.isRunLocked(c.queue[0].ID):
+	case c.mayDeliverLocked() && c.steer && !c.pendingAtTurnEndLocked() && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.isRunLocked(c.queue[0].ID):
 		c.steering = true
 		go c.steerQueue(c.agent, acp.SessionID(c.sid))
 	}

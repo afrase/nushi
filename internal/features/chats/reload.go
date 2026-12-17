@@ -40,6 +40,12 @@ func (s *Service) Reload(chatID string) error {
 	_ = c.cancelLocked() // a prompt or question of the agent's own turn: it won't be answered
 	c.statusChangedLocked()
 	c.mu.Unlock()
+	return s.reloadBegun(c)
+}
+
+// reloadBegun reloads c, whose op is opReload already: its side chats
+// end, its agent stops and a new one loads the session.
+func (s *Service) reloadBegun(c *chat) error {
 	sides := s.dropSides(c)
 	c.disconnect() // its last updates are in once it has ended, which load waits for (retire)
 	c.mu.Lock()

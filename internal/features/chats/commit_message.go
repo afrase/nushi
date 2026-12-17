@@ -70,6 +70,7 @@ func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(co
 		s.throwAway(c, agent, fork)
 		c.mu.Lock()
 		delete(c.probes, fork)
+		c.pendingChanceLocked() // an Ultracode that waited for the probe (pending.go)
 		c.mu.Unlock()
 	}()
 	if err := readOnly(ctx, agent, fork, config, c.kind.readOnly.ReadOnlyMode()); err != nil {

@@ -126,7 +126,7 @@ func TestClaudeSessionMetaMerged(t *testing.T) {
 
 // Ultracode is the chat's: off at first; turned on, kept with the chat
 // and given to the session, which opens again at once (the model kept);
-// refused while a turn runs.
+// waiting while a turn runs, then set before the message queued after it.
 func TestUltracode(t *testing.T) {
 	svc, agent, c := newChat(t, claudeSession, &memModes{})
 	if ultracodeOn(agent.newMeta) || current(c, ultracodeID) != "false" {
@@ -152,13 +152,25 @@ func TestUltracode(t *testing.T) {
 		t.Errorf("restarted for nothing: %d", n)
 	}
 
+	// During a turn the change waits for its end, then restarts the agent.
 	agent.gate = make(chan struct{})
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "two"}, SendIdle))
 	eventually(t, c, func() bool { return c.busyLocked() })
-	if err := svc.SetConfig(context.Background(), c.id, ultracodeID, "false"); err == nil || !c.record.Ultracode {
-		t.Errorf("during a turn: %v", err)
+	testcheck.NoErr(t, svc.SetConfig(context.Background(), c.id, ultracodeID, "false"))
+	if got := pendingOf(c, ultracodeID); got != "false" || !c.ultracode.Load() {
+		t.Errorf("during a turn: pending %q, on %v", got, c.ultracode.Load())
 	}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "three"}, SendQueue))
 	agent.release()
+	queuedSent(t, agent, "three")
+	idle(t, c)
+	agent.mu.Lock()
+	meta, launched, prompts := agent.loadMeta, agent.launches, slices.Clone(agent.prompts)
+	agent.mu.Unlock()
+	if c.record.Ultracode || ultracodeOn(meta) || launched != again+1 || prompts[len(prompts)-1] != "three" {
+		t.Errorf("after the turn: stored %v, load _meta %v, %d launches (was %d), prompts %q", c.record.Ultracode, meta, launched, again, prompts)
+	}
+	testcheck.NoErr(t, svc.SetConfig(context.Background(), c.id, ultracodeID, "true"))
 	idle(t, c)
 
 	// Asleep: kept, the agent left asleep until something needs it.

@@ -507,6 +507,7 @@ func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
 		c.statusChangedLocked()
 	default:
 		c.turnEndedLocked(end, failure, false)
+		c.pendingChanceLocked() // a waiting change, as statusChangedLocked gives the others (pending.go)
 	}
 	c.tellEndedLocked() // a turn another chat asked to hear of, once its own turn ended too
 }

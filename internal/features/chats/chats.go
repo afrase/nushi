@@ -221,6 +221,8 @@ type chat struct {
 	asking       map[string]int                  // the tool calls a permission prompt is pending for, by id: untimed meanwhile (call_times.go)
 	questions    map[string]chan<- []model.Field // questions by item id, for the answer (nil: declined)
 	config       []model.ConfigOption
+	pending      map[string]string // option changes that wait for the chat to take them, by option id (pending.go)
+	applying     bool              // the waiting changes are being put on its session (opApply)
 	commands     []model.Command
 	opening      bool                       // a session is being opened; its id isn't known yet
 	early        []*acp.SessionNotification // what came before its id did (SessionUpdate)
@@ -258,7 +260,7 @@ type chat struct {
 	asleep     bool             // its agent was stopped to sleep, or it was left asleep at the daemon's start (dormant): opening the chat doesn't reopen it
 	reapplying bool             // its session just opened: its picks aren't back on it yet (reapply)
 	retiring   Agent            // the agent that last left it (disconnectLocked), until a reopen has seen it end
-	woke       chan struct{}    // closed when the reopen or reload under way ends (endOpLocked)
+	woke       chan struct{}    // closed when the reopen, reload or opApply under way ends (endOpLocked)
 	loaded     chan struct{}    // a kept side chat brought back (sideBackLocked): closed once its load has ended, back or not
 	restoring  bool             // a kept side chat brought back (sideBackLocked) whose load hasn't put its mode and picks back yet (loadSide)
 	active     time.Time        // its last event
@@ -405,7 +407,7 @@ func (c *chat) snapshotLocked(items []model.Item) model.Chat {
 	return model.Chat{
 		Record:   c.record.Clone(),
 		Items:    items,
-		Config:   slices.Clone(c.config),
+		Config:   c.configShownLocked(),
 		Commands: c.commandsLocked(),
 		Usage:    c.usage,
 		Status:   c.statusLocked(),
@@ -594,7 +596,8 @@ func running(it model.Item) bool {
 func (c *chat) statusChangedLocked() {
 	st := c.statusLocked()
 	c.emitLocked(model.Event{ChatID: c.id, Status: &st})
-	c.tellEndedLocked() // a turn another chat asked to hear of, once the chat settled (from_chat.go)
+	c.tellEndedLocked()     // a turn another chat asked to hear of, once the chat settled (from_chat.go)
+	c.pendingChanceLocked() // a waiting change the chat can take now (pending.go)
 }
 
 // cancelLocked stops the chat's running turn, Nushi's or the agent's own

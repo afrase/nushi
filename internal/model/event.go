@@ -190,9 +190,12 @@ type OptionCommand struct {
 
 // ConfigOption is one of the agent's session settings (mode, model, ...).
 // Category is ACP's ("mode", "model", "thought_level", ...); Type is
-// "select" or "boolean", whose Current is "true" or "false".
+// "select" or "boolean", whose Current is "true" or "false". Pending is
+// the value a change waits to set once the chat can take it (a turn or
+// the agent's other work running; ADR 0060), "" when none waits.
 type ConfigOption struct {
 	ID, Name, Description, Category, Type, Current string
+	Pending                                        string
 	Values                                         []ConfigValue
 }
 

@@ -81,6 +81,7 @@ func (s *Service) RunHidden(ctx context.Context, chatID, text string, updated fu
 		s.throwAway(c, agent, sid)
 		c.mu.Lock()
 		delete(c.probes, sid)
+		c.pendingChanceLocked() // an Ultracode that waited for the probe (pending.go)
 		c.mu.Unlock()
 	}()
 	// Rest counts the probe now, or this sees it resting: a turn can't

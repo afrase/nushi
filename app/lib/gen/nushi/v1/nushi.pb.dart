@@ -18970,6 +18970,7 @@ class ConfigOption extends $pb.GeneratedMessage {
     $core.String? type,
     $core.String? current,
     $core.Iterable<ConfigValue>? values,
+    $core.String? pending,
   }) {
     final result = ConfigOption._();
     if (id != null) result.id = id;
@@ -18979,6 +18980,7 @@ class ConfigOption extends $pb.GeneratedMessage {
     if (type != null) result.type = type;
     if (current != null) result.current = current;
     if (values != null) result.values.addAll(values);
+    if (pending != null) result.pending = pending;
     return result;
   }
 
@@ -19003,6 +19005,7 @@ class ConfigOption extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'current')
     ..pPM<ConfigValue>(7, _omitFieldNames ? '' : 'values',
         subBuilder: ConfigValue.$_createMessage)
+    ..aOS(8, _omitFieldNames ? '' : 'pending')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19086,6 +19089,19 @@ class ConfigOption extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(7)
   $pb.PbList<ConfigValue> get values => $_getList(6);
+
+  /// The value a change waits to set once the chat can take it: a press
+  /// the agent can't take while it works waits for its turn to end (or
+  /// for Ultracode, no turn, background task or side chat), and applies
+  /// before the next queued message. Empty when none waits (API 183).
+  @$pb.TagNumber(8)
+  $core.String get pending => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set pending($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPending() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPending() => $_clearField(8);
 }
 
 class ConfigValue extends $pb.GeneratedMessage {

@@ -132,9 +132,17 @@ type fakeAgent struct {
 	setIn    []acp.SessionID     // the session of each of set
 	setErr   error               // config changes fail with it
 	setHook  func(acp.SessionID) // when set, runs as each config change reaches it
-	prompt   []acp.ContentBlock
-	usage    *acp.Usage // the prompt response's
-	deleted  []acp.SessionID
+	// midTurnRefused makes it refuse a config change while a turn runs,
+	// as Freehand's bridge does; refuseLater fails the next one made
+	// between turns with it. steps are the prompts and config changes it
+	// had, in order.
+	midTurnRefused bool
+	refuseLater    error
+	inTurn         int
+	steps          []string
+	prompt         []acp.ContentBlock
+	usage          *acp.Usage // the prompt response's
+	deleted        []acp.SessionID
 	// deletes makes it able to delete sessions, failing with deleteErr.
 	deletes   bool
 	deleteErr error
@@ -459,6 +467,8 @@ func (f *fakeAgent) StartPrompt(_ context.Context, req *acp.PromptRequest) (func
 	}
 	f.mu.Lock()
 	f.wire = append(f.wire, "prompt "+firstText(req.Prompt))
+	f.steps = append(f.steps, "prompt "+firstText(req.Prompt))
+	f.inTurn++
 	f.prompt = req.Prompt
 	f.prompts = append(f.prompts, firstText(req.Prompt))
 	f.promptIn = append(f.promptIn, req.SessionID)
@@ -488,6 +498,7 @@ func (f *fakeAgent) turn(ctx context.Context, req *acp.PromptRequest, gate chan 
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.inTurn--
 	if f.turnErr != nil {
 		return nil, f.turnErr
 	}
@@ -684,8 +695,37 @@ func (f *fakeAgent) SetSessionConfigOption(_ context.Context, req *acp.SetSessio
 	if f.setErr != nil {
 		return nil, f.setErr
 	}
+	if err := f.refused(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	f.steps = append(f.steps, "set "+string(req.ConfigID)+"="+value)
+	f.mu.Unlock()
 	f.set, f.setIn = append(f.set, string(req.ConfigID)+"="+value), append(f.setIn, req.SessionID)
 	return &acp.SetSessionConfigOptionResponse{}, nil
+}
+
+// refused is a config change's refusal: mid-turn with midTurnRefused, or
+// refuseLater's between turns.
+func (f *fakeAgent) refused() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch {
+	case f.midTurnRefused && f.inTurn > 0:
+		return &acp.Error{Code: -32000, Message: "Cannot change model or effort while a prompt is running."}
+	case f.refuseLater != nil:
+		err := f.refuseLater
+		f.refuseLater = nil
+		return err
+	}
+	return nil
+}
+
+// stepsSoFar is steps, read under its lock.
+func (f *fakeAgent) stepsSoFar() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.steps)
 }
 
 func (f *fakeAgent) SetSessionMode(_ context.Context, req *acp.SetSessionModeRequest) (*acp.SetSessionModeResponse, error) {

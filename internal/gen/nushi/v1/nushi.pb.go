@@ -14848,8 +14848,13 @@ type ConfigOption struct {
 	// "select" or "boolean".
 	Type string `protobuf:"bytes,5,opt,name=type,proto3" json:"type,omitempty"`
 	// The current value; "true" or "false" for a boolean.
-	Current       string         `protobuf:"bytes,6,opt,name=current,proto3" json:"current,omitempty"`
-	Values        []*ConfigValue `protobuf:"bytes,7,rep,name=values,proto3" json:"values,omitempty"`
+	Current string         `protobuf:"bytes,6,opt,name=current,proto3" json:"current,omitempty"`
+	Values  []*ConfigValue `protobuf:"bytes,7,rep,name=values,proto3" json:"values,omitempty"`
+	// The value a change waits to set once the chat can take it: a press
+	// the agent can't take while it works waits for its turn to end (or
+	// for Ultracode, no turn, background task or side chat), and applies
+	// before the next queued message. Empty when none waits (API 183).
+	Pending       string `protobuf:"bytes,8,opt,name=pending,proto3" json:"pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14931,6 +14936,13 @@ func (x *ConfigOption) GetValues() []*ConfigValue {
 		return x.Values
 	}
 	return nil
+}
+
+func (x *ConfigOption) GetPending() string {
+	if x != nil {
+		return x.Pending
+	}
+	return ""
 }
 
 type ConfigValue struct {
@@ -34456,7 +34468,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x04kind\">\n" +
 	"\n" +
 	"ChatConfig\x120\n" +
-	"\aoptions\x18\x01 \x03(\v2\x16.nushi.v1.ConfigOptionR\aoptions\"\xcd\x01\n" +
+	"\aoptions\x18\x01 \x03(\v2\x16.nushi.v1.ConfigOptionR\aoptions\"\xe7\x01\n" +
 	"\fConfigOption\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -34464,7 +34476,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\bcategory\x18\x04 \x01(\tR\bcategory\x12\x12\n" +
 	"\x04type\x18\x05 \x01(\tR\x04type\x12\x18\n" +
 	"\acurrent\x18\x06 \x01(\tR\acurrent\x12-\n" +
-	"\x06values\x18\a \x03(\v2\x15.nushi.v1.ConfigValueR\x06values\"\x8e\x01\n" +
+	"\x06values\x18\a \x03(\v2\x15.nushi.v1.ConfigValueR\x06values\x12\x18\n" +
+	"\apending\x18\b \x01(\tR\apending\"\x8e\x01\n" +
 	"\vConfigValue\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +

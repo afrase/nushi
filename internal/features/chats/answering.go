@@ -94,4 +94,5 @@ func (c *chat) answerQuietPassed(gen int) {
 	}
 	c.logLocked().Info("no answer to a background task came", "after", answerQuiet)
 	c.answeredLocked()
+	c.pendingChanceLocked() // an Ultracode that waited for the answer (pending.go)
 }

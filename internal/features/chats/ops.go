@@ -4,7 +4,7 @@ import "fmt"
 
 // chatOp is what a chat is busy with: a turn, or one of the steps on its
 // session (a reopen, a reload, an open, a start, a fork, a move, a
-// rewind or a roll). They exclude each other: each begins only on a chat busy with
+// rewind, a roll or the waiting option changes). They exclude each other: each begins only on a chat busy with
 // none (busyLocked), but a Move whose session must be replayed hands its
 // own to the reopen that does it. The teardown flags (stopping, halting,
 // held, retiring) are another axis, and stay apart.
@@ -21,18 +21,20 @@ const (
 	opMove          // Move, until the chat runs in its new folder
 	opRewind        // Rewind, until the fork is on the chat's picks
 	opRoll          // Roll, until the fresh session is on the chat's picks
+	opApply         // the option changes that waited put on the session (pending.go)
 )
 
 // busyLocked says the chat is busy with an op: a message waits, and what
 // needs the chat quiet waits or is refused. It is Status.Busy.
 func (c *chat) busyLocked() bool { return c.op != opNone }
 
-// beginOpLocked marks the chat busy with o. A reopen and a reload make
-// woke, which awake waits on until they end; the caller says the status
-// once the rest of its step is set.
+// beginOpLocked marks the chat busy with o. A reopen, a reload and the
+// waiting option changes make woke, which awake and a roll wait on until
+// they end; Ultracode's reload goes on in its changes' place, keeping
+// theirs. The caller says the status once the rest of its step is set.
 func (c *chat) beginOpLocked(o chatOp) {
 	c.op = o
-	if o == opReopen || o == opReload {
+	if (o == opReopen || o == opReload || o == opApply) && c.woke == nil {
 		c.woke = make(chan struct{})
 	}
 }
@@ -76,6 +78,8 @@ func (o chatOp) doing() string {
 		return "rewinding"
 	case opRoll:
 		return "rolling to a fresh session"
+	case opApply:
+		return "changing an option"
 	}
 	return "busy"
 }

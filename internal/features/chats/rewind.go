@@ -140,7 +140,7 @@ func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.
 		related := c.rewoundLocked(c.items[:i])
 		c.items = c.items[:i]
 		c.cutCopyLocked(cut)
-		c.emitLocked(model.Event{ChatID: c.id, Config: slices.Clone(config)})
+		c.emitLocked(model.Event{ChatID: c.id, Config: c.configShownLocked()})
 		c.saveLocked(func(s *model.ChatRecord) {
 			s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder, Agent: s.Agent})
 			s.SessionID = next

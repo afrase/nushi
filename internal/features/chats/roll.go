@@ -3,7 +3,6 @@ package chats
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -88,9 +87,11 @@ func (s *Service) Roll(ctx context.Context, chatID string) error {
 	return err
 }
 
-// beginRoll waits for the chat to be done with a reopen, then holds it
-// for the roll (opRoll), an asleep chat woken with no reopen: its items
-// back, its agent left to the roll to start. What a roll would cut short (a turn, a question
+// beginRoll waits for the chat to be done with a reopen, or with putting
+// the option changes that waited on its session (a failed turn's mend
+// meets those), then holds it for the roll (opRoll), an asleep chat
+// woken with no reopen: its items back, its agent left to the roll to
+// start. What a roll would cut short (a turn, a question
 // waiting, work in the background, another step on its session) refuses
 // it: waiting out a turn would hold the prompt, Send now or tick that
 // asked for the roll for as long as the turn runs, and the roll would
@@ -106,7 +107,7 @@ func (s *Service) beginRoll(ctx context.Context, c *chat) (rollStart, error) {
 			return rollStart{}, ErrRestarting
 		}
 		var wait <-chan struct{}
-		if c.op == opReopen || c.op == opReload {
+		if c.op == opReopen || c.op == opReload || c.op == opApply {
 			wait = c.woke
 		}
 		if wait == nil { // none to wait out: workingLocked refuses a turn or another step
@@ -170,7 +171,7 @@ func (c *chat) roll(ctx context.Context, r rollStart) error {
 		c.sessionGone = false
 	} else {
 		c.sid, c.config, c.reapplying = o.sid, o.config, true
-		c.emitLocked(model.Event{ChatID: c.id, Config: slices.Clone(o.config)})
+		c.emitLocked(model.Event{ChatID: c.id, Config: c.configShownLocked()})
 	}
 	c.saveLocked(func(s *model.ChatRecord) {
 		if s.SessionID != "" {
