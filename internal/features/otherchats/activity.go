@@ -64,7 +64,8 @@ func (s *Set) zone() *time.Location {
 func activityListed() tools.Tool {
 	return tools.Tool{Name: activityTool, Description: "Says what each Nushi chat did between two times, across projects, archived chats included " +
 		"(not side chats or this chat), for questions like what was done yesterday or what is left: for each turn whose prompt was sent " +
-		"in the window, the user's prompt, the agent's last message of the turn and how the turn ended " +
+		"in the window, the user's prompt (or, with from_chat, another chat's agent's message, or with from_chat.turn_ended the note that a turn there ended), " +
+		"the agent's last message of the turn and how the turn ended " +
 		"(done, stopped, failed, refused, limit, running or waiting). " +
 		"from and to are RFC 3339 times or YYYY-MM-DD dates, a date being that day's start in the user's time zone; to defaults to now, " +
 		"so yesterday is from yesterday's date to today's. Times: asked is when the prompt was sent, replied when the reply began to arrive " +
@@ -141,13 +142,23 @@ type activityChat struct {
 	Unread   bool           `json:"unread,omitempty"` // past the chats one call reads: narrow the window
 }
 
-// activityTurn is a turn as chats_activity gives it.
+// activityTurn is a turn as chats_activity gives it. FromChat is the
+// chat whose agent sent its prompt (ADR 0170), never the user.
 type activityTurn struct {
-	Asked   string `json:"asked"`
-	Prompt  string `json:"prompt"`
-	Replied string `json:"replied,omitempty"`
-	Reply   string `json:"reply,omitempty"`
-	Ended   string `json:"ended"`
+	Asked    string        `json:"asked"`
+	FromChat *activityFrom `json:"from_chat,omitempty"`
+	Prompt   string        `json:"prompt"`
+	Replied  string        `json:"replied,omitempty"`
+	Reply    string        `json:"reply,omitempty"`
+	Ended    string        `json:"ended"`
+}
+
+// activityFrom is the chat a prompt came from: its id and title, and,
+// for the note that a turn there ended (no prompt text), how it ended.
+type activityFrom struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	TurnEnd string `json:"turn_ended,omitempty"`
 }
 
 // activityAnswer is chats_activity's answer.
@@ -219,6 +230,9 @@ func (s *Set) activityChat(a model.ChatActivity, z *time.Location) activityChat 
 	}
 	for _, t := range a.Turns {
 		at := activityTurn{Asked: t.Prompt.Sent.In(z).Format(time.RFC3339), Prompt: cut(t.Prompt.Text, maxPrompt, cutMark)}
+		if f := t.Prompt.FromChat; f != nil {
+			at.FromChat = &activityFrom{ID: f.ID, Title: f.Title, TurnEnd: f.Ended}
+		}
 		if t.Reply != nil {
 			at.Reply = cut(t.Reply.Text, maxReply, cutMark)
 			if !t.Reply.Sent.IsZero() {

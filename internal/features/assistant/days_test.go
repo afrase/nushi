@@ -96,6 +96,26 @@ func TestScheduledAndQuietTurns(t *testing.T) {
 	}
 }
 
+// A message from another chat is headed with that chat, never User, and
+// an ended turn's label isn't written (ADR 0170).
+func TestAChatsMessagesInTheDayFiles(t *testing.T) {
+	r := newRig(t)
+	r.on(t, "")
+	r.say(
+		model.Item{ID: "u1", Kind: model.UserMessage, FromChat: &model.FromChat{ID: "k3Xq", Title: "Garden planner"}, Sent: at(0, 3, 0),
+			Text: "The seed list is updated."},
+		model.Item{ID: "a1", Kind: model.AgentMessage, Text: "Noted.", Sent: at(0, 3, 1)},
+		model.Item{ID: "u2", Kind: model.UserMessage, FromChat: &model.FromChat{ID: "k3Xq", Title: "Garden planner", Ended: model.ChatEndedDone}, Sent: at(0, 3, 5)},
+		model.Item{ID: "a2", Kind: model.AgentMessage, Text: "It finished.", Sent: at(0, 3, 6)},
+	)
+	r.ended("u1", "a1", false)
+	r.ended("u2", "a2", false)
+	want := "## 03:00 From chat \"Garden planner\"\nThe seed list is updated.\n\n## 03:01 Assistant\nNoted.\n\n## 03:06 Assistant\nIt finished.\n\n"
+	if got := dayFile(t, r, "2026-12-14"); got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
 // A turn is written from its first item to its last; the agent's own
 // turn starts after the prompt before it; ids that aren't in the chat
 // write nothing.

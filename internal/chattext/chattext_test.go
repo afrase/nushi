@@ -21,6 +21,8 @@ func TestReadable(t *testing.T) {
 		{model.Item{Kind: model.ToolCall, Parent: "item-1"}, false},
 		{model.Item{Kind: model.Thought}, false},
 		{model.Item{Kind: model.Notice}, false},
+		{model.Item{Kind: model.UserMessage, FromChat: &model.FromChat{ID: "k3Xq"}}, true},
+		{model.Item{Kind: model.UserMessage, FromChat: &model.FromChat{ID: "k3Xq", Ended: model.ChatEndedDone}}, false},
 	} {
 		if got := Readable(c.it); got != c.want {
 			t.Errorf("Readable(%+v) = %v", c.it, got)
@@ -38,6 +40,19 @@ func TestEntryInAZone(t *testing.T) {
 	}
 	if got := Entry(model.Item{Kind: model.AgentMessage, Text: "Room four."}, "Codex", tokyo); got != "## Codex\nRoom four.\n" {
 		t.Errorf("agent, no time: %q", got)
+	}
+}
+
+// Another chat's message is headed with that chat, never as the user's
+// (ADR 0170).
+func TestEntryFromAChat(t *testing.T) {
+	it := model.Item{Kind: model.UserMessage, Text: "Run the tests.", FromChat: &model.FromChat{ID: "k3Xq", Title: "Checkout rework"}}
+	if got := Entry(it, "Codex", time.UTC); got != "## From chat \"Checkout rework\"\nRun the tests.\n" {
+		t.Errorf("got %q", got)
+	}
+	it.FromChat.Title = ""
+	if got := Entry(it, "Codex", time.UTC); !strings.HasPrefix(got, "## From chat \"untitled\"\n") {
+		t.Errorf("untitled: %q", got)
 	}
 }
 

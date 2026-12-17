@@ -168,8 +168,11 @@ func (s *Service) entries(items []model.Item, ended time.Time) []dayEntry {
 			e.who, e.text = assistantWho, chattext.ToolLine(it)
 		case model.UserMessage:
 			e.who = "User"
-			if it.Scheduled != "" {
+			switch {
+			case it.Scheduled != "":
 				e.who = strings.Join(strings.Fields(it.Scheduled), " ")
+			case it.FromChat != nil: // another chat's agent's words, never the user's (ADR 0170)
+				e.who = chattext.FromWho(*it.FromChat)
 			}
 			e.text = strings.TrimSpace(tag.ReplaceAllString(it.Text, ""))
 		default:

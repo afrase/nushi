@@ -17,28 +17,42 @@ import (
 const maxTitle = 200
 
 // Readable says an item is part of a transcript as text: the user's and
-// the agent's messages and the agent's own tool calls, not a subagent's
-// steps (Parent), thoughts, plans, prompts, questions or notices.
+// the agent's messages, another chat's (ADR 0170), and the agent's own
+// tool calls, not a subagent's steps (Parent), thoughts, plans, prompts,
+// questions, notices or the labels of another chat's ended turns.
 func Readable(it model.Item) bool {
+	if it.FromChat != nil && it.FromChat.Ended != "" {
+		return false
+	}
 	return it.Parent == "" && (it.Kind == model.UserMessage || it.Kind == model.AgentMessage || it.Kind == model.ToolCall)
 }
 
 // Entry is an item as text, as the chat shows it (nothing masked: the
 // reading agent could read the transcript's file anyway): a message under
-// a heading that says whose it is (who, or "User" for the user's) and
-// when it was sent, in loc; a tool call as its ToolLine.
+// a heading that says whose it is (who, "User" for the user's, or the
+// chat it came from: FromWho) and when it was sent, in loc; a tool call
+// as its ToolLine.
 func Entry(it model.Item, who string, loc *time.Location) string {
 	if it.Kind == model.ToolCall {
 		return ToolLine(it) + "\n"
 	}
 	if it.Kind == model.UserMessage {
 		who = "User"
+		if it.FromChat != nil {
+			who = FromWho(*it.FromChat)
+		}
 	}
 	head := "## " + who
 	if !it.Sent.IsZero() {
 		head += " (" + it.Sent.In(loc).Format(time.DateOnly+" 15:04") + ")"
 	}
 	return head + "\n" + strings.TrimSpace(it.Text) + "\n"
+}
+
+// FromWho heads a message another chat's agent sent: From chat "<its
+// title>", so a reader never takes those words for the user's.
+func FromWho(f model.FromChat) string {
+	return `From chat "` + oneLine(firstOf(f.Title, "untitled")) + `"`
 }
 
 // ToolLine is a tool call as one line: its title alone (or its tool's

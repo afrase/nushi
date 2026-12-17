@@ -189,3 +189,20 @@ func TestChatsActivityStopsAtItsSize(t *testing.T) {
 		t.Errorf("unread %+v, more %q", last, got.More)
 	}
 }
+
+// A turn another chat's message started says so, with that chat, and
+// the note that a turn there ended says how it ended (ADR 0170).
+func TestChatsActivityFromAChat(t *testing.T) {
+	s, f := activitySet(true)
+	f.activity = []model.ChatActivity{{Record: model.ChatRecord{ID: "seeds", Agent: "claude", Title: "Seed list", Folder: "/work/garden", HasMessages: true}, Copy: true,
+		Turns: []model.TurnActivity{
+			{Prompt: &model.Item{Text: "Update the seed list.", Sent: day(3, 0), FromChat: &model.FromChat{ID: "asst", Title: "Assistant"}}, End: "done"},
+			{Prompt: &model.Item{Sent: day(3, 9), FromChat: &model.FromChat{ID: "prices", Title: "Price labels", Ended: model.ChatEndedDone}}, End: "done"},
+		}}}
+	_, text, err := grantCall(t, s, activityTool, `{"from":"2026-03-10","to":"2026-03-11"}`)
+	testcheck.NoErr(t, err)
+	if !strings.Contains(text, `"from_chat":{"id":"asst","title":"Assistant"},"prompt":"Update the seed list."`) ||
+		!strings.Contains(text, `"from_chat":{"id":"prices","title":"Price labels","turn_ended":"done"},"prompt":""`) {
+		t.Errorf("got %s", text)
+	}
+}
