@@ -317,6 +317,90 @@ func TestFlowBackForgetsAClosedFocusChat(t *testing.T) {
 	}
 }
 
+// A tick by the assistant's own chat is its own, not told as the focus
+// chat's: not by a check while its turn runs, nor at its end. What
+// changed before the turn started is told as it starts, and a Result
+// line after it still is.
+func TestFlowBackLeavesTheMainChatsTick(t *testing.T) {
+	r := focusRig(t, "# To do\n"+rosaLine+"\n")
+	r.openFocus(t)
+	focused := func(st model.Status) *model.Status {
+		st.Side, st.SideTodo = "focus-1", rosaNote
+		return &st
+	}
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: focused(model.Status{})})
+	r.s.work.settle()
+	r.writeList(t, "# To do\n- [ ] Send Rosa the sourdough order numbers (from: me 2026-12-13; waiting: Theo; note: "+rosaNote+")\n")
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: focused(model.Status{Busy: true})})
+	r.s.work.settle()
+	if len(r.chats.todoNotices) != 1 || !strings.Contains(r.chats.todoNotices[0], "Waiting on Theo") {
+		t.Fatalf("before the turn: %q", r.chats.todoNotices)
+	}
+	r.writeList(t, "# To do\n\n## Done\n- [x] Send Rosa the sourdough order numbers (from: me 2026-12-13; waiting: Theo; note: "+rosaNote+"; done 2026-12-14)\n")
+	r.s.Check(t.Context()) // a tick while the turn runs
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: focused(model.Status{Ended: model.TurnDone})})
+	r.s.work.settle()
+	if len(r.chats.todoNotices) != 1 {
+		t.Fatalf("the main chat's tick told: %q", r.chats.todoNotices)
+	}
+	r.writeNote(t, "# Send Rosa\n\n## Results\nResult 2026-12-14: sent\n")
+	r.s.Check(t.Context())
+	if len(r.chats.todoNotices) != 2 || !strings.Contains(r.chats.todoNotices[1], "Result for Send Rosa") {
+		t.Errorf("the result after: %q", r.chats.todoNotices)
+	}
+}
+
+// A focus chat's turn that runs on past a turn of the main chat keeps
+// its item's memory: its own tick, written while both ran, is told,
+// though the main chat's turn ended after it was written.
+func TestFlowBackTellsAFocusTickOverlappingTheMainTurn(t *testing.T) {
+	r := focusRig(t, "# To do\n"+rosaLine+"\n")
+	r.openFocus(t)
+	focused := func(st model.Status) *model.Status {
+		st.Side, st.SideTodo = "focus-1", rosaNote
+		return &st
+	}
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: focused(model.Status{})})
+	r.s.work.settle()
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: focused(model.Status{Busy: true})})
+	r.s.work.settle()
+	r.s.Follow(model.Event{ChatID: "focus-1", Status: &model.Status{Busy: true}})
+	r.writeList(t, "# To do\n\n## Done\n- [x] Send Rosa the sourdough order numbers (from: me 2026-12-13; note: "+rosaNote+"; done 2026-12-14)\n")
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: focused(model.Status{Ended: model.TurnDone})})
+	r.s.work.settle()
+	r.s.Follow(model.Event{ChatID: "focus-1", Status: &model.Status{Ended: model.TurnDone}})
+	r.s.work.settle()
+	if len(r.chats.todoNotices) != 1 || !strings.Contains(r.chats.todoNotices[0], "Done in its focus chat") {
+		t.Errorf("notices %q", r.chats.todoNotices)
+	}
+}
+
+// A tick by the dream is its own: not told by a check while it runs,
+// nor after.
+func TestFlowBackLeavesTheDreamsTick(t *testing.T) {
+	ticked := "# To do\n\n## Done\n- [x] Send Rosa the sourdough order numbers (from: me 2026-12-13; note: " + rosaNote + "; done 2026-12-14)\n"
+	var r *rig
+	r, _, _ = dreamRig(t, func(ctx context.Context, _ string) (string, error) {
+		r.writeList(t, ticked)
+		r.s.focusFlows(ctx) // a tick while the dream runs
+		return "Ticked 1 item.", nil
+	})
+	r.writeList(t, "# To do\n"+rosaLine+"\n")
+	r.writeNote(t, "# Send Rosa the sourdough order numbers\n\nFrom you, 2026-12-14 09:00.\n\n## Results\n")
+	r.openFocus(t)
+	r.s.Follow(model.Event{ChatID: "chat-a1", Status: &model.Status{Side: "focus-1", SideTodo: rosaNote}})
+	r.s.work.settle()
+	putHome(t, r, "chat/2026-12-13.md", "## 10:30 User\nSent Rosa the numbers.\n\n")
+	r.clock.add(time.Hour)
+	if _, err := r.s.Dream(t.Context(), false, func() {}); err != nil {
+		t.Fatal(err)
+	}
+	r.s.flowBack(rosaNote)
+	if len(r.chats.todoNotices) != 0 {
+		t.Errorf("the dream's tick told: %q", r.chats.todoNotices)
+	}
+}
+
 // contextWithTimeout is a context that ends soon, for a wait that must
 // not end on its own.
 func contextWithTimeout(t *testing.T) (context.Context, context.CancelFunc) {

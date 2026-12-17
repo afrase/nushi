@@ -472,15 +472,18 @@ func (s *Service) Follow(e model.Event) {
 	}
 	switch {
 	case e.Status != nil:
-		s.saw(e.Status)
+		if s.saw(e.Status) {
+			s.work.add(s.flowBackAll) // what the focus chat did is told before the turn writes
+		}
 		if e.Status.Ended != model.NotEnded {
 			if s.AgentNext() != "" {
 				s.poke() // the chat may be free to switch now
 			}
 			st, ended := *e.Status, s.now()
 			var failedTwice bool
+			var focusBusy string
 			s.see(func(w *watch) {
-				w.lastEnd = ended
+				w.lastEnd, focusBusy = ended, w.busyFocus()
 				if st.Ended == model.TurnFailed {
 					w.failed++
 				} else {
@@ -489,6 +492,7 @@ func (s *Service) Follow(e model.Event) {
 				failedTwice = w.failed >= 2
 			})
 			s.work.add(func() {
+				s.sawOwnTurn(focusBusy) // before the check's flow-back, so the turn's own edits aren't told
 				if failedTwice {
 					s.MarkRoll(rollFailed)
 				}
@@ -522,11 +526,11 @@ func (s *Service) held() bool { return s.home.Load().held != "" }
 
 // saw keeps what a status of the chat says: busy, asleep, a side chat
 // open, and which is its focus chat when it is one. A focus chat holds
-// no roll: its session is its own.
-func (s *Service) saw(st *model.Status) {
+// no roll: its session is its own. It says whether a turn started.
+func (s *Service) saw(st *model.Status) (started bool) {
 	var was, now string
 	s.see(func(w *watch) {
-		was = w.focusNote
+		was, started = w.focusNote, st.Busy && !w.busy
 		w.busy, w.asleep, w.side = st.Busy, st.Asleep, st.Side != "" && st.SideTodo == ""
 		w.turn = promptTurn(st)
 		if w.sideID != st.Side {
@@ -543,6 +547,7 @@ func (s *Service) saw(st *model.Status) {
 	if now != was {
 		s.work.add(func() { s.refocus(was, now) })
 	}
+	return started
 }
 
 // see changes the snapshot with fn: a new one, so a reader holds a

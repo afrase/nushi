@@ -21,6 +21,17 @@ import (
 // app's alone), a line in today's chat/ file (for the dream and
 // searches) and a hidden tag before its next prompt (for its agent).
 // The focus chat's own talk never goes to chat/.
+//
+// The assistant's own chat and its dream write the list too: what they
+// change is theirs, never told as the focus chat's. As one of their
+// turns starts, what changed until then flows back; the checks tell
+// nothing while it runs; as it ends, the item's line as it stands is
+// taken in untold (sawOwnTurn), its note's results left to tell. So an
+// edit by hand to that line while such a turn runs is taken in as the
+// turn's. A focus chat whose turn still runs then keeps its item's
+// memory as it was: what it does is told at its own turn's end, and
+// what the other wrote on that line before is told with it, as the
+// focus chat's.
 
 // focusMemory is the items as the flow-back last saw them, by note,
 // under mu, which one flow-back holds through so two never tell the same
@@ -152,6 +163,46 @@ func (f focusSeen) took(was todoItem, wasThere bool, now todoItem, nowThere bool
 func (s *Service) flowBack(note string) {
 	s.focus.mu.Lock()
 	defer s.focus.mu.Unlock()
+	s.flowBackLocked(note)
+}
+
+// flowBackAll flows back every item the flow-back remembers, before a
+// turn of the assistant's own chat or a dream starts writing the list.
+func (s *Service) flowBackAll() {
+	s.focus.mu.Lock()
+	defer s.focus.mu.Unlock()
+	for note := range s.focus.seen {
+		s.flowBackLocked(note)
+	}
+}
+
+// sawOwnTurn takes what a turn of the assistant's own chat or a dream
+// did to each remembered item's line into the flow-back's memory,
+// untold: its text, tick and waiting as they stand, or it gone. Its
+// note's results stay as last seen, so a Result line is still told.
+// The item of busy, the note of a focus chat running a turn as the
+// other's ended ("" for none), is left for that turn's own end to tell.
+func (s *Service) sawOwnTurn(busy string) {
+	s.focus.mu.Lock()
+	defer s.focus.mu.Unlock()
+	for note, was := range s.focus.seen {
+		if note == busy {
+			continue
+		}
+		it, found, err := s.itemOfNote(note)
+		if err != nil {
+			continue
+		}
+		was.there, was.done, was.waiting = found, it.Done, it.Keys.Waiting
+		if found {
+			was.text = it.Text
+		}
+		s.focus.seen[note] = was
+	}
+}
+
+// flowBackLocked is flowBack under focus.mu.
+func (s *Service) flowBackLocked(note string) {
 	was, ok := s.focus.seen[note]
 	if !ok {
 		return // not opened since the daemon started: nothing to tell from

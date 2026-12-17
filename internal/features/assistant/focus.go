@@ -142,12 +142,25 @@ func (s *Service) followFocus(e model.Event) {
 	}
 }
 
-// focusFlows is the home's check that flows back what the open focus
-// chat wrote meanwhile: an edit made between its turns, or by hand.
-func (s *Service) focusFlows(context.Context) {
-	if note := s.watch.Load().focusNote; note != "" {
-		s.flowBack(note)
+// busyFocus is the note of the chat's focus chat when it runs a turn,
+// "" when none does: the item sawOwnTurn leaves to that turn's end.
+func (w *watch) busyFocus() string {
+	if !w.focusBusy {
+		return ""
 	}
+	return w.focusNote
+}
+
+// focusFlows is the home's check that flows back what the open focus
+// chat wrote meanwhile: an edit made between its turns, or by hand. It
+// tells nothing while the assistant's own chat runs a turn or a dream
+// runs: what changes then is theirs until it ends (sawOwnTurn).
+func (s *Service) focusFlows(context.Context) {
+	w := s.watch.Load()
+	if w.focusNote == "" || w.busy || s.undo.dreaming.Load() {
+		return
+	}
+	s.flowBack(w.focusNote)
 }
 
 func init() { //nolint:gochecknoinits // adds the focus chat's check to the home's checks through onCheck, the seam assistant.go keeps for it

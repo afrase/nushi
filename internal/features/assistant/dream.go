@@ -53,6 +53,7 @@ func (s *Service) Dream(ctx context.Context, today bool, updated func()) (string
 	if err := s.waitQuiet(ctx); err != nil {
 		return "", err
 	}
+	s.flowBackAll() // what the focus chat did is told before the dream writes
 	// The whole run holds Undo off: the days it picks below read offsets
 	// an Undo moves. shared starts again before dreaming is set, so a
 	// turn that starts as the run does is never lost (sharedRun).
@@ -109,6 +110,7 @@ func (s *Service) dreamTurn(ctx context.Context, chat, run string, days []dreamD
 	}
 	slog.Info("dream turn", "days", len(days))
 	report, err := s.chats.RunHidden(ctx, chat, text, updated)
+	s.sawOwnTurn(s.watch.Load().busyFocus()) // its ticks are the dream's, not the focus chat's, kept or cut
 	if err == nil {
 		err = ctx.Err() // stopped as it ended: not a dream to keep
 	}
