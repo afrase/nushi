@@ -260,7 +260,7 @@ Each night, or on Dream now, Nushi runs a hidden turn on the assistant's agent i
 
 ### A dream run's record
 
-Each turn of a dream adds a record to `dreams.json`, which the Memory page and Undo read; a turn cut short adds one marked interrupted when its "Dream, interrupted" commit changed something, at once or at the next start. Besides the dream's commits, times, offsets and reply, it keeps counts and names, not the changed lines.
+Each turn of a dream adds a record to `dreams.json`, which the Memory page and Undo read; a turn cut short adds one marked interrupted when its "Dream, interrupted" commit changed something, at once or at the next start. A turn's record is written before its offsets move: one that can't be written ends the dream with an error and leaves the offsets, so its days are dreamed again. Besides the dream's commits, times, offsets and reply, it keeps counts and names, not the changed lines.
 
 - **Reads:** the home's git store, as the dream's turn ends and under the home lock: `diff --numstat` and `diff -U0` between "Before dream" and "Dream YYYY-MM-DD" (or "Dream, interrupted"), `grep -I -c` at "Before dream", and `cat-file blob` of each changed `chat/` file at both commits.
 - **Reads:** for the Memory page (`ListDreams`), under the home lock: `dreams.json`, its turns taken together by run, and the newest run's lines from the store's diff between its first "Before dream" and its last commit, `chat/` left out, at most 200 lines in all, each cut to 400 bytes.

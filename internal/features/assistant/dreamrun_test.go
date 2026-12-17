@@ -289,6 +289,27 @@ func TestDreamCommitFails(t *testing.T) {
 	}
 }
 
+// A dream whose record can't be kept moves no offset and ends with an
+// error: a dream with no record couldn't be undone, while its days are
+// dreamed again.
+func TestDreamRecordFails(t *testing.T) {
+	r, _, _ := dreamRig(t, func(context.Context, string) (string, error) { return "Done.", nil })
+	// dreams.json as a folder: it won't read or write.
+	if err := os.Mkdir(filepath.Join(r.dir, dreamsFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	putHome(t, r, "chat/2026-12-13.md", "## 10:30 User\nCall the mill.\n\n")
+	if _, err := r.s.Dream(t.Context(), false, func() {}); err == nil || !strings.Contains(err.Error(), "keeping the dream") {
+		t.Fatalf("err %v", err)
+	}
+	if st := r.s.current(); st.DreamInProgress || st.DreamTurn != nil || len(st.Dreamed) != 0 || st.RollPending != "" {
+		t.Errorf("state %+v", st)
+	}
+	if !r.s.Dreamable(false) {
+		t.Error("the day isn't dreamable again")
+	}
+}
+
 // A dream in progress as the service starts was cut short by the
 // daemon's end: Start commits it as interrupted and ends it. A commit
 // that fails keeps it in progress, for the next start.
