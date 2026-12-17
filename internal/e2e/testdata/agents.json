@@ -26,7 +26,21 @@
   {
     "name": "codex",
     "title": "Codex",
-    "mcpShape": null,
+    "mcpShape": {
+      "scopes": [
+        "user"
+      ],
+      "offSwitch": true,
+      "approval": false,
+      "sse": false,
+      "userSwitch": "MCP_USER_SWITCH_EVERYWHERE",
+      "checkedScopes": [],
+      "projectSwitchShared": false,
+      "noSignIn": false,
+      "readOnlyScopes": [
+        "project"
+      ]
+    },
     "signIn": "codex login",
     "expires": ""
   },

@@ -3107,7 +3107,8 @@ class Agent extends $pb.GeneratedMessage {
   void clearResume() => $_clearField(3);
 
   /// Nushi shows and changes its MCP servers (ListMcpServers): Claude's,
-  /// Ante's from API 80, PiG's from API 157.
+  /// Ante's from API 80, PiG's from API 157, Freehand's from API 165,
+  /// Codex's from API 182.
   @$pb.TagNumber(4)
   $core.bool get mcp => $_getBF(3);
   @$pb.TagNumber(4)
@@ -44134,6 +44135,10 @@ class NushiServiceApi {
   /// agent folder's mcp.json and the folder's own .pig/mcp.json (untrusted
   /// until PiG trusts the folder), checked by `pig mcp list --json` in the
   /// folder and signed in to by `pig mcp login`; McpShape says what it has.
+  /// Codex's (API 182): yours in $CODEX_HOME/config.toml and a project's
+  /// .codex/config.toml (read-only: McpShape.read_only_scopes), read by
+  /// Codex's config/read, checked by its thread-less mcpServerStatus/list
+  /// in an empty folder, signed in to by `codex mcp login`.
   $async.Future<ListMcpServersResponse> listMcpServers(
           $pb.ClientContext? ctx, ListMcpServersRequest request) =>
       _client.invoke<ListMcpServersResponse>(ctx, 'NushiService',

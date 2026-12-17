@@ -159,10 +159,10 @@ void main() {
 
   testWidgets('an agent whose servers Nushi reads not: MCP servers… says '
       'why', (tester) async {
-    final d = await _open(tester, fake: _fake(agent: 'codex'));
+    final d = await _open(tester, fake: _fake(agent: 'opencode'));
     final row = _row(tester, d, 'MCP servers…');
     expect(row.onPick, isNull);
-    expect(row.tooltip, 'In Codex’s own config');
+    expect(row.tooltip, 'In OpenCode’s own config');
     await closeView(tester, d);
   }, variant: onMac);
 

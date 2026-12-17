@@ -62,7 +62,7 @@ A server check, its error, or a failed sign-in can print a secret. These words g
 
 ### Who may change MCP servers
 
-A change writes an agent's config for a server it runs as you. So only the Mac's app may make one. This holds for every agent: Claude, Ante, PiG and Freehand alike.
+A change writes an agent's config for a server it runs as you. So only the Mac's app may make one. This holds for every agent: Claude, Codex, Ante, PiG and Freehand alike.
 
 - **Limits:**
   - Adding, editing, removing and switching a server are `macOnly`: the Mac's app's alone.
@@ -192,7 +192,7 @@ Codex's `config.toml` holds secrets in clear too, masked the same way. Nushi cha
   - Codex or another tool writing `config.toml` between Nushi's last read and its replace can lose that write.
   - An edit saved as a remove and an add moves that server to the end of the servers and drops the comment line above it.
   - A daemon killed during a change leaves its temporary copy of `config.toml` (0700 folder) until a change 15 minutes or more later removes it.
-- **See:** [`internal/codexmcp`](../../internal/codexmcp/), [facts](../facts/codex.md).
+- **See:** [ADR 0171](../adr/0171-codexs-mcp-servers-through-its-own-writer.md), [`internal/codexmcp`](../../internal/codexmcp/), [facts](../facts/codex.md).
 
 ### Claude: adding, removing and signing in
 

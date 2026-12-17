@@ -1,7 +1,7 @@
 // Package knownagents is the one table of the agents Nushi runs: each
 // agent's harness (capabilities.go lists what each has) and its facts, as
 // every feature takes them (finding and setting it up, its skills, its
-// trust, its MCP servers: Claude's, Ante's, PiG's and Freehand's). It is wiring, as cmd/nushid is: main builds the
+// trust, its MCP servers: Claude's, Codex's, Ante's, PiG's and Freehand's). It is wiring, as cmd/nushid is: main builds the
 // features from it, and the e2e tests run its harnesses on fake agents. What
 // each agent does is in its own packages: internal/claude*, internal/codex*,
 // internal/ante* (Ante's bridge too, ADR 0030), internal/omp*,
@@ -28,6 +28,7 @@ import (
 	"github.com/afrase/nushi/internal/claudeskills"
 	"github.com/afrase/nushi/internal/claudetrust"
 	"github.com/afrase/nushi/internal/codex"
+	"github.com/afrase/nushi/internal/codexmcp"
 	"github.com/afrase/nushi/internal/codexskills"
 	"github.com/afrase/nushi/internal/codextrust"
 	"github.com/afrase/nushi/internal/features/agents"
@@ -102,6 +103,10 @@ func All(projects string) []Agent {
 			Harness: codex.Harness{}, Local: codex.Local{},
 			Agent:  agents.Agent{CLI: codex.CLI, Tested: codex.Tested, SignIn: "codex login", NoSignIn: codex.NoSignIn},
 			Skills: codexskills.Codex{}, Trust: codextrust.Trust{},
+			// Its servers are read, changed and checked through its own
+			// app-server (config/read, config/batchWrite on a copy,
+			// mcpServerStatus/list), signed in to by `codex mcp login`.
+			MCP: func(run func() (model.AgentRun, error)) mcp.Config { return codexmcp.Codex{Run: run} },
 		},
 		{
 			Harness: ante.Harness{}, Local: ante.Local{},

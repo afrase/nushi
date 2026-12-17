@@ -218,7 +218,7 @@ func (c *codexes) serve(r io.Reader, w io.Writer) {
 }
 
 // A Codex chat, through Nushi's Go agent on a fake app-server, with no
-// Node and no adapter (ADR 0142): its features follow what the agent
+// Node and no adapter (ADR 0142), its MCP servers shown: its features follow what the agent
 // reports (fork, no /context), the mode, model and effort options (and
 // Codex's collaboration mode), a mode picked kept for the next Codex chat
 // only, a command's output, the turn's end; a rewind forks the thread at
@@ -231,7 +231,7 @@ func TestACodexChat(t *testing.T) {
 	a := open(t, d)
 	agents := must(a.c.ListAgents(ctx, connect.NewRequest(&nushiv1.ListAgentsRequest{}))).Agents
 	if i := slices.IndexFunc(agents, func(ag *nushiv1.Agent) bool { return ag.Name == "codex" }); i < 0 ||
-		agents[i].Resume != "codex resume" || !agents[i].DeleteArchives {
+		agents[i].Resume != "codex resume" || !agents[i].DeleteArchives || !agents[i].Mcp {
 		t.Fatalf("agents = %v", agents)
 	}
 	first := a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})

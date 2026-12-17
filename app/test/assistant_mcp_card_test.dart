@@ -102,9 +102,9 @@ void main() {
   testWidgets("an agent whose config Nushi doesn't read: its own config", (
     tester,
   ) async {
-    final d = await _today(tester, assistantWithMcp(agent: 'codex'));
+    final d = await _today(tester, assistantWithMcp(agent: 'opencode'));
     expect(_cards(tester).last, 'MCP servers');
-    expect(_inCard(find.text("In Codex's own config")), findsOne);
+    expect(_inCard(find.text("In OpenCode's own config")), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 

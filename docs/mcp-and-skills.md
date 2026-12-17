@@ -2,7 +2,7 @@
 
 ## MCP servers
 
-Settings › MCP servers (also a chat's ⋯ › MCP servers…, or the palette) lists the servers Claude, Ante, PiG and Freehand use in a folder, by scope, each with its state. Only agents installed on this machine have a part (ADR [0037](adr/0037-agents-you-set-up.md)'s note of 2026-12-09): one whose CLI isn't found has none, though its config stays, and a chat of it says so in its MCP widget, its ⋯ without MCP servers…. The page lists the agents again as it opens, showing "Reading…" until the daemon answers, and on Check again, before it checks: no check runs for an agent removed while the app ran.
+Settings › MCP servers (also a chat's ⋯ › MCP servers…, or the palette) lists the servers Claude, Codex, Ante, PiG and Freehand use in a folder, by scope, each with its state. Only agents installed on this machine have a part (ADR [0037](adr/0037-agents-you-set-up.md)'s note of 2026-12-09): one whose CLI isn't found has none, though its config stays, and a chat of it says so in its MCP widget, its ⋯ without MCP servers…. The page lists the agents again as it opens, showing "Reading…" until the daemon answers, and on Check again, before it checks: no check runs for an agent removed while the app ran.
 
 Each agent's servers are under a header of its own: its mark, its name and a summary at the end ("2 servers", "None", or nothing while the first check runs), with each problem in a pill of its state's colour, what failed first ("Couldn’t check", "1 failed", "2 need login", "1 waiting for approval", "Folder not trusted"). Where they don't all fit, the count goes first, then the last pills into one saying how many more ("2 more"), which names them on hover. A click on the header folds that agent's groups away, the header staying under the pointer (at the page's end the room left stays, blank, until you scroll up); the app remembers which agents are folded (`mcpFolded` in `app.json`), and the summary stays the same folded, so a failure still shows. With only one agent on the page its header stays but doesn't fold.
 
@@ -39,6 +39,16 @@ A server that's off stays listed, dimmed. A running chat keeps its servers until
 - **Check again** runs `freehand mcp tools <name> --json` for each server, which starts it or posts to its URL and stops it again. A persistent server shows "Not checked", with the reason under its row: a check would leave Freehand's background process running.
 - Freehand calls MCP tools from its `bash` tool, without asking first.
 - A change applies to new Freehand sessions, or a running chat's Reload.
+
+**Codex's servers** are listed under Codex (Add server ▾ › For Codex…) ([ADR 0171](adr/0171-codexs-mcp-servers-through-its-own-writer.md), [facts](facts/codex.md)):
+
+- **User**: yours, `[mcp_servers.<name>]` in `~/.codex/config.toml` (or `$CODEX_HOME`). **Project**: a project's `.codex/config.toml`, which Nushi's Codex chats always load, and which is merged with one of yours of the same name key by key, its keys winning. Other layers Codex reads (a profile's, the system's, a managed one) show under Other.
+- Add, Edit, Remove and the switch change only your file, through Codex's own config writer: Nushi runs it on a copy, Codex reads the result back, and only a result that is your file with exactly that change replaces it, and only if the file is still as it was read. Comments, order and keys Nushi doesn't know stay. An edit Codex's writer would save broken is saved as a remove and an add, which moves that server to the end and drops the comment line above it; if that fails too, nothing is saved and the page says to change the file by hand.
+- A project's servers are listed read-only: Codex's writer changes only your file, and Nushi doesn't write a file everyone on the repository shares. Edit, Remove and the switch say to change them in that file.
+- stdio or HTTP; Codex doesn't speak SSE. Keys the form doesn't show (`bearer_token_env_var`, `env_vars`, `cwd`, timeouts, tool lists, `oauth`) stay through an edit; change them in Edit as JSON. A server can't be named `nushi`: Codex would merge it into Nushi's own tools server.
+- The switch is Codex's own `enabled`, in your file, "in every folder"; on takes the key out.
+- **Check again** has Codex start your servers as a new session would, in an empty folder. A project's servers say "Not checked": Codex starts them only in a chat in that folder. **Log in** and **⋯ › Log out** run `codex mcp login` and `codex mcp logout`; Codex keeps the token (the Keychain, or `.credentials.json` in its folder).
+- A change applies to new Codex sessions, or a running chat's Reload.
 
 **The other agents' servers** aren't listed: change them with the agent itself (`agy mcp` for Antigravity).
 

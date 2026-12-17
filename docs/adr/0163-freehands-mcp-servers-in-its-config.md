@@ -23,3 +23,4 @@ The first decision had Nushi never write the file and run Freehand's own `freeha
 - A check starts a command's server in a temporary folder, where a chat starts it in the chat's folder, so a server that depends on its folder can check otherwise than it runs.
 - On native Windows the check fails, saying Freehand needs WSL2; Freehand itself takes no lock there.
 - Freehand's shape says it has no sign-in (`McpShape.no_sign_in`, API 165), so a URL's server offers no Log out there.
+- Codex follows, through its own writer (ADR 0171).

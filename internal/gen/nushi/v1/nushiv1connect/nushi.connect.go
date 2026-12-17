@@ -911,6 +911,10 @@ type NushiServiceClient interface {
 	// agent folder's mcp.json and the folder's own .pig/mcp.json (untrusted
 	// until PiG trusts the folder), checked by `pig mcp list --json` in the
 	// folder and signed in to by `pig mcp login`; McpShape says what it has.
+	// Codex's (API 182): yours in $CODEX_HOME/config.toml and a project's
+	// .codex/config.toml (read-only: McpShape.read_only_scopes), read by
+	// Codex's config/read, checked by its thread-less mcpServerStatus/list
+	// in an empty folder, signed in to by `codex mcp login`.
 	ListMcpServers(context.Context, *connect.Request[v1.ListMcpServersRequest]) (*connect.Response[v1.ListMcpServersResponse], error)
 	// Add, edit and remove an MCP server in a scope ("user", "project",
 	// "local"), through the agent's own CLI; the folder names the project.
@@ -3943,6 +3947,10 @@ type NushiServiceHandler interface {
 	// agent folder's mcp.json and the folder's own .pig/mcp.json (untrusted
 	// until PiG trusts the folder), checked by `pig mcp list --json` in the
 	// folder and signed in to by `pig mcp login`; McpShape says what it has.
+	// Codex's (API 182): yours in $CODEX_HOME/config.toml and a project's
+	// .codex/config.toml (read-only: McpShape.read_only_scopes), read by
+	// Codex's config/read, checked by its thread-less mcpServerStatus/list
+	// in an empty folder, signed in to by `codex mcp login`.
 	ListMcpServers(context.Context, *connect.Request[v1.ListMcpServersRequest]) (*connect.Response[v1.ListMcpServersResponse], error)
 	// Add, edit and remove an MCP server in a scope ("user", "project",
 	// "local"), through the agent's own CLI; the folder names the project.

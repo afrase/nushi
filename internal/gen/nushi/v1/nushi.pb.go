@@ -2692,7 +2692,8 @@ type Agent struct {
 	// session id, such as "claude --resume".
 	Resume string `protobuf:"bytes,3,opt,name=resume,proto3" json:"resume,omitempty"`
 	// Nushi shows and changes its MCP servers (ListMcpServers): Claude's,
-	// Ante's from API 80, PiG's from API 157.
+	// Ante's from API 80, PiG's from API 157, Freehand's from API 165,
+	// Codex's from API 182.
 	Mcp bool `protobuf:"varint,4,opt,name=mcp,proto3" json:"mcp,omitempty"`
 	// Deleting a chat archives the agent's history of it rather than
 	// deleting it: the resume command still offers it.
