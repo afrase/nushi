@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/afrase/nushi/internal/api"
 	"github.com/afrase/nushi/internal/features/restart"
@@ -115,6 +116,22 @@ func TestTheSwitchWritesTheFileWithNoNotice(t *testing.T) {
 	r.tick()
 	if n := len(r.chat.sent()); n != 0 {
 		t.Fatalf("%d prompts: switching on fired a past slot", n)
+	}
+}
+
+func TestTheSwitchSetsNotBeforeToItsOwnWrite(t *testing.T) {
+	r := morning(t)
+	testcheck.NoErr(t, r.s.SetOn(context.Background(), "morning.md", false))
+	r.clock.pass(at(8, 59).Add(50*time.Second).Sub(r.clock.Now()) - time.Minute)
+	r.tick() // the last read, at 08:59:50
+	r.clock.pass(40 * time.Second)
+	testcheck.NoErr(t, r.s.SetOn(context.Background(), "morning.md", true))
+	if got := r.slots().Schedules["morning.md"].NotBefore; !got.Equal(at(9, 0).Add(30 * time.Second)) {
+		t.Fatalf("notBefore = %v, want the switch's 09:00:30", got)
+	}
+	r.tick()
+	if n := len(r.chat.sent()); n != 0 {
+		t.Fatalf("%d prompts: switching on at 09:00:30 fired 09:00", n)
 	}
 }
 

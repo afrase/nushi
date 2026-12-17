@@ -150,6 +150,10 @@ type Service struct {
 	prev    tickMark
 	// settle is when firing may start again after a wake or a start.
 	settle time.Time
+	// lastRead is when schedules/ was last read, or Start or Turn on, at
+	// which no read was yet, on both clocks: an edit a read finds was
+	// made after it, while the computer was awake.
+	lastRead tickMark
 	// wake is the last sleep a tick found; down the time the daemon was
 	// not running before this start: why a slot in them was missed.
 	wake, down span
@@ -219,7 +223,7 @@ func (s *Service) TurnedOn() error {
 // turnOn loads the state once and starts the ticks; fresh says the
 // assistant was just turned on, so no slot of the time it was off runs.
 func (s *Service) turnOn(fresh bool) error {
-	now := s.now()
+	now, mono := s.now(), s.clock.Mono()
 	if err := s.load(); err != nil {
 		return err
 	}
@@ -239,6 +243,7 @@ func (s *Service) turnOn(fresh bool) error {
 	// while the scheduler was off, and wasn't followed, must not hold the
 	// dream until the next turn.
 	s.on, s.prev, s.busy, s.notices = true, tickMark{}, false, nil
+	s.lastRead = tickMark{wall: now, mono: mono, ok: true}
 	if !fresh {
 		s.down = span{from: s.state.LastTick, to: now}
 		s.settle = now.Add(settleFor)

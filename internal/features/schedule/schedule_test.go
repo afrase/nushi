@@ -19,8 +19,8 @@ func TestReadingAScheduleAddsIt(t *testing.T) {
 	testcheck.NoErr(t, r.s.Start())
 	r.tick()
 	st := r.slots().Schedules["morning.md"]
-	if !st.Added.Equal(at(7, 1)) || !st.NotBefore.Equal(at(7, 1)) || st.Sum == "" || !st.Handled.IsZero() {
-		t.Fatalf("slot = %+v, want added and notBefore 07:01", st)
+	if !st.Added.Equal(at(7, 1)) || !st.NotBefore.Equal(at(7, 0)) || st.Sum == "" || !st.Handled.IsZero() {
+		t.Fatalf("slot = %+v, want added 07:01 and notBefore the start's 07:00", st)
 	}
 	if got := r.home.committed(); !slices.Equal(got, []string{"Schedules changed"}) {
 		t.Fatalf("commits = %q", got)
@@ -53,8 +53,8 @@ func TestAnEditSetsNotBeforeAndKeepsAdded(t *testing.T) {
 	r.home.put("morning.md", schedule("Morning prep", "daily 08:00", "Look over the day."))
 	r.tick()
 	st := r.slots().Schedules["morning.md"]
-	if !st.Added.Equal(at(7, 1)) || !st.NotBefore.Equal(at(7, 2)) {
-		t.Fatalf("slot = %+v, want added 07:01, notBefore 07:02", st)
+	if !st.Added.Equal(at(7, 1)) || !st.NotBefore.Equal(at(7, 1)) {
+		t.Fatalf("slot = %+v, want added 07:01, notBefore the last read's 07:01", st)
 	}
 	if got := r.home.committed(); len(got) != 2 {
 		t.Fatalf("commits = %q, want two", got)
@@ -90,8 +90,84 @@ func TestAnEditWhileTheDaemonWasDownCounts(t *testing.T) {
 	testcheck.NoErr(t, r.s.Start())
 	r.tick()
 	st := r.slots().Schedules["morning.md"]
-	if !st.NotBefore.Equal(at(8, 2)) || !st.Added.Equal(at(7, 1)) {
-		t.Fatalf("slot = %+v, want notBefore 08:02 and added kept", st)
+	if !st.NotBefore.Equal(at(8, 1)) || !st.Added.Equal(at(7, 1)) {
+		t.Fatalf("slot = %+v, want notBefore the start's 08:01 and added kept", st)
+	}
+}
+
+func TestAScheduleWrittenSecondsBeforeItsSlotFires(t *testing.T) {
+	for _, when := range []string{"once 2026-12-14 09:00", "daily 09:00"} {
+		t.Run(when, func(t *testing.T) {
+			r := newRig(t, at(7, 0))
+			testcheck.NoErr(t, r.s.Start())
+			r.tick()
+			r.clock.pass(at(8, 59).Add(10*time.Second).Sub(r.clock.Now()) - time.Minute)
+			r.tick() // the last read before the write, at 08:59:10
+			r.clock.pass(30 * time.Second)
+			r.home.put("bread.md", schedule("Bread order", when, "Order the flour."))
+			r.clock.pass(30 * time.Second)
+			r.step() // 09:00:10
+			sent := r.chat.sent()
+			if len(sent) != 1 || !sent[0].due.Equal(at(9, 0)) {
+				t.Fatalf("prompts = %d, want the 09:00 slot fired", len(sent))
+			}
+			if got := r.slots().Schedules["bread.md"].NotBefore; !got.Equal(at(8, 59).Add(10 * time.Second)) {
+				t.Fatalf("notBefore = %v, want the last read's 08:59:10", got)
+			}
+		})
+	}
+}
+
+func TestAScheduleWrittenBeforeTheFirstTickAfterAStartFires(t *testing.T) {
+	r := newRig(t, at(8, 59))
+	testcheck.NoErr(t, r.s.Start())
+	r.home.put("bread.md", schedule("Bread order", "once 2026-12-14 09:00", "Order the flour."))
+	r.clock.pass(70 * time.Second)
+	r.step() // 09:00:10, the first read since the start
+	r.clock.pass(settleFor)
+	r.step() // past the start's settle
+	if n := len(r.chat.sent()); n != 1 {
+		t.Fatalf("%d prompts, want the 09:00 slot fired", n)
+	}
+}
+
+func TestAnEditJustAfterAWakeDoesNotCountTheSleep(t *testing.T) {
+	for _, wake := range []time.Time{at(9, 31), at(10, 0)} {
+		t.Run(wake.Format("15:04"), func(t *testing.T) {
+			r := newRig(t, at(7, 0))
+			testcheck.NoErr(t, r.s.Start())
+			r.home.put("bread.md", schedule("Bread order", "daily 08:00", "Order the flour."))
+			r.tick()
+			r.tick() // the last read before the sleep, at 07:02
+			r.clock.sleep(wake.Sub(r.clock.Now()))
+			r.home.put("bread.md", schedule("Bread order", "daily 09:30", "Order the flour."))
+			r.clock.pass(10 * time.Second)
+			r.step() // the wake's tick sees the edit made after it
+			if got := r.slots().Schedules["bread.md"].NotBefore; !got.Equal(wake) {
+				t.Fatalf("notBefore = %v, want the wake's %v", got, wake)
+			}
+			for range 4 {
+				r.tick()
+			}
+			if n := len(r.chat.sent()); n != 0 {
+				t.Fatalf("%d prompts: 09:30, set after it passed, fired", n)
+			}
+			if got := r.missed(); len(got) != 0 {
+				t.Fatalf("missed = %q: 09:30, set after it passed, was missed", got)
+			}
+		})
+	}
+}
+
+func TestAnEditSeenAfterTheClockWentBackIsNotBeforeNow(t *testing.T) {
+	r := newRig(t, at(9, 30))
+	testcheck.NoErr(t, r.s.Start())
+	r.tick()
+	r.clock.pass(-time.Hour)
+	r.home.put("bread.md", schedule("Bread order", "daily 08:00", "Order the flour."))
+	r.step()
+	if got := r.slots().Schedules["bread.md"].NotBefore; !got.Equal(at(8, 31)) {
+		t.Fatalf("notBefore = %v, want now, 08:31", got)
 	}
 }
 

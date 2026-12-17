@@ -26,18 +26,28 @@ type change struct {
 // file's hash in slots.json, so an edit made while the daemon was down
 // counts too. A new, edited or removed file is committed as "Schedules
 // changed". A new file, or an edit of its when or on, sets that
-// schedule's notBefore to now (a new one's added too): moving 09:00 to
-// 08:00 at 08:30 doesn't fire 08:00. An edit of the task, the dream's
-// rules or the late line keeps a slot that is due (spec 6.4). No file
-// watcher: a tick and each turn's end are enough at a minute's
+// schedule's notBefore to the last read, the latest time the edit can
+// have been made before, later by any sleep since it (a new one's added
+// at now): moving 09:00 to
+// 08:00 at 08:30 doesn't fire 08:00, and a file written at 08:59:40 and
+// first read at 09:00:10 still fires 09:00. An edit of the task, the
+// dream's rules or the late line keeps a slot that is due (spec 6.4). No
+// file watcher: a tick and each turn's end are enough at a minute's
 // resolution (ADR 0168).
 func (s *Service) read(ctx context.Context, now time.Time) []change {
+	return s.readOwn(ctx, now, "")
+}
+
+// readOwn is read, with own the file the app itself just wrote: its edit
+// is known to be now, so its notBefore is now.
+func (s *Service) readOwn(ctx context.Context, now time.Time, own string) []change {
 	data, err := s.home.Schedules()
 	if err != nil {
 		slog.Warn("schedules not read", "err", err)
 		return nil
 	}
 	files := parseAll(data)
+	mono := s.clock.Mono()
 	var changes []change
 	s.mu.Lock()
 	for _, file := range slices.Sorted(maps.Keys(data)) {
@@ -51,7 +61,10 @@ func (s *Service) read(ctx context.Context, now time.Time) []change {
 			kind, st.Added = "added", now
 		}
 		if !known || st.Key != key {
-			st.NotBefore = now
+			st.NotBefore = s.editedAfterLocked(now, mono)
+			if file == own {
+				st.NotBefore = now
+			}
 		}
 		st.Sum, st.Key = sum, key
 		s.state.Schedules[file] = st
@@ -64,7 +77,7 @@ func (s *Service) read(ctx context.Context, now time.Time) []change {
 		delete(s.state.Schedules, file)
 		changes = append(changes, change{file: file, kind: "removed", name: nameOf(file, s.files[file])})
 	}
-	s.files = files
+	s.files, s.lastRead = files, tickMark{wall: now, mono: mono, ok: true}
 	s.mu.Unlock()
 	if len(changes) == 0 {
 		return nil
@@ -75,6 +88,23 @@ func (s *Service) read(ctx context.Context, now time.Time) []change {
 	s.persist()
 	s.publish(model.Event{SchedulesChanged: true})
 	return changes
+}
+
+// editedAfterLocked is the earliest time an edit found at now, with mono
+// the monotonic reading, can have been made: the last read, which saw
+// the file as it was before, or Start or Turn on when no read came since;
+// now when the clock was set back past it. The edit was made while the
+// computer was awake, so a sleep since the read doesn't count: no earlier
+// than now less the monotonic time since it.
+func (s *Service) editedAfterLocked(now time.Time, mono time.Duration) time.Time {
+	last := s.lastRead
+	if !last.ok || last.wall.After(now) {
+		return now
+	}
+	if awake := now.Add(-(mono - last.mono)); awake.After(last.wall) {
+		return awake
+	}
+	return last.wall
 }
 
 // baselineLocked takes schedules/ as Turn on finds it as the last read,

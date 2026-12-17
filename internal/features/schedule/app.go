@@ -116,12 +116,12 @@ func (s *Service) SetOn(ctx context.Context, file string, on bool) error {
 }
 
 // readBack reads schedules/ after the app wrote or removed file, as a
-// tick would: the change is committed and sets notBefore as any edit's.
-// It earns no notice, since it was the user's own; what else changed
+// tick would: the change is committed and sets notBefore to now, the
+// time of the write. It earns no notice, since it was the user's own; what else changed
 // keeps the notices a tick would give it.
 func (s *Service) readBack(ctx context.Context, file string) {
 	var others []change
-	for _, c := range s.read(ctx, s.now()) {
+	for _, c := range s.readOwn(ctx, s.now(), file) {
 		if c.file != file {
 			others = append(others, c)
 		}
