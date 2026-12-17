@@ -365,9 +365,25 @@ extension DaemonAssistant on Daemon {
     } else if (e.hasAssistant()) {
       _tookAssistant(e.assistant);
     } else if (e.schedulesChanged) {
-      fetchSchedules().ignore();
-      // Every dream's end and every Undo send it too.
-      if (dreamsAsked) fetchDreams().ignore();
+      _schedulesChanged().ignore();
     }
   }
+
+  /// The schedules changed, or their runs: listed again, and the dreams,
+  /// once a page asked for them, when the listing says they may have
+  /// changed too: `dream.md`'s row changed (a dream started or ended), or
+  /// no row did (an Undo and a Restore send the event as well). Another
+  /// schedule's run, which an hourly one sends all day, is none of theirs.
+  Future<void> _schedulesChanged() async {
+    final was = schedules.value;
+    await fetchSchedules();
+    final now = schedules.value;
+    if (dreamsAsked &&
+        (identical(now, was) || _dreamRow(now) != _dreamRow(was))) {
+      await fetchDreams();
+    }
+  }
+
+  static ScheduleRow? _dreamRow(List<ScheduleRow> rows) =>
+      rows.where((r) => r.dream).firstOrNull;
 }

@@ -169,6 +169,35 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('dreams: another schedule’s run lists none, the dream’s does', (
+    tester,
+  ) async {
+    final fake = _fake();
+    final d = await fake.connect(tester);
+    d.askDreams();
+    await _settle(tester);
+    expect(_asked<ListDreamsRequest>(fake), 1);
+    void ran(String file) {
+      final at = fake.schedules.indexWhere((s) => s.file == file);
+      final s = fake.schedules[at].deepCopy();
+      s.last.ended = Int64(s.last.ended.toInt() + 60000);
+      fake
+        ..schedules[at] = s
+        ..sendSchedulesChanged();
+    }
+
+    // Rain check ran: its row changed, dream.md's didn't.
+    ran('rain-check.md');
+    await _settle(tester);
+    expect(_asked<ListSchedulesRequest>(fake), greaterThan(1));
+    expect(_asked<ListDreamsRequest>(fake), 1);
+    // The dream ended.
+    ran('dream.md');
+    await _settle(tester);
+    expect(_asked<ListDreamsRequest>(fake), 2);
+    await closeView(tester, d);
+  });
+
   testWidgets('Undo and Restore end once the dreams show them', (tester) async {
     final fake = _fake()..nextDream = 'run-2';
     final d = await fake.connect(tester);
