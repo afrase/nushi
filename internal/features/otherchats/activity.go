@@ -33,13 +33,20 @@ const cutMark = " (cut; chat_read has the rest)"
 // maxTime bounds a time an agent sends, past any RFC 3339 one.
 const maxTime = 64
 
-// Deps are what chats_activity needs beside the chats.
+// Deps are what chats_activity, chat_send and chat_new need beside the
+// chats.
 type Deps struct {
 	// Zone is the user's time zone, which a date is read in and times are
 	// written in.
 	Zone func() *time.Location
 	// ActivityOn says chats_activity is offered: while the assistant is on.
 	ActivityOn func() bool
+	// MessageChats says chat_send and chat_new are offered: the setting
+	// chats.agentsMessageChats; nil: they are.
+	MessageChats func() bool
+	// Untrusted says folder brings code of its own for agent to run that
+	// nobody trusted (ADR 0023's check, trust.Service.Check).
+	Untrusted func(agent, folder string) bool
 }
 
 // UseDeps gives the set its Deps, before any agent can call.

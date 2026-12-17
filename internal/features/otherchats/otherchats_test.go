@@ -24,6 +24,7 @@ type fakeChats struct {
 	// asked for.
 	activity []model.ChatActivity
 	windows  [][2]time.Time
+	sending  // chat_send's and chat_new's (send_test.go)
 }
 
 func (f *fakeChats) List() ([]model.ChatRecord, error)      { return f.records, nil }
@@ -162,7 +163,7 @@ func TestChatReadOlderText(t *testing.T) {
 	}
 }
 
-// The two tools, listed with their schemas: no annotations, chat_read's id
+// The two reads, listed with their schemas: no annotations, chat_read's id
 // required, and neither takes a path a harness or the app could read as a
 // file.
 func TestToolsListed(t *testing.T) {
@@ -171,6 +172,7 @@ func TestToolsListed(t *testing.T) {
 	}
 	s := &Set{}
 	s.Use(someChats())
+	s.UseDeps(Deps{MessageChats: func() bool { return false }}) // chat_send's and chat_new's: send_test.go
 	b, err := json.Marshal(s.Tools(tools.Grant{Chat: "caller"}))
 	testcheck.NoErr(t, err)
 	want := `[{"name":"chats_list","description":"` + s.Tools(tools.Grant{})[0].Description + `","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},` +

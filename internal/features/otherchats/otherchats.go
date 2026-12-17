@@ -27,8 +27,8 @@ const (
 // maxID bounds an id or a before an agent sends, past any Nushi makes.
 const maxID = 128
 
-// Chats is what the set needs of the chats: chats.Service. None of it
-// reopens a chat, reads its items back or marks it seen.
+// Chats is what the set needs of the chats: chats.Service. None of its
+// reads reopens a chat, reads its items back or marks it seen.
 type Chats interface {
 	List() ([]model.ChatRecord, error)
 	Status(model.ChatRecord) model.Status
@@ -36,6 +36,22 @@ type Chats interface {
 	AgentTitle(name string) string
 	Transcript(id, before string, want, yield func(model.Item) bool) (model.ChatRecord, error)
 	Activity(from, to time.Time, skip string, yield func(model.ChatActivity) bool) error
+	Sender
+}
+
+// Sender is what chat_send and chat_new need of the chats (send.go,
+// newchat.go): PromptFrom sends another chat's message as a turn of its
+// own, StartFrom starts a chat and Unstart deletes one it started whose
+// first message was refused, Chain is a chat's turn's hop and budget,
+// Resting says the daemon rests for a restart, AgentStates which agents
+// can start.
+type Sender interface {
+	PromptFrom(ctx context.Context, chatID string, run model.ChatRun, text string) (bool, error)
+	StartFrom(ctx context.Context, agent, folder, startedBy string) (string, error)
+	Unstart(ctx context.Context, id string) error
+	Chain(chatID string, side bool) (int, *model.ChatBudget)
+	Resting() bool
+	AgentStates() []model.AgentState
 }
 
 // Set is the tool set, for every grant: only agents that take client MCP
@@ -55,14 +71,20 @@ func (s *Set) Use(c Chats) { s.chats = c }
 // and nothing of them is added to what the agent is told.
 func (*Set) Instructions(tools.Grant) string { return "" }
 
-// Tools is chats_list and chat_read, and chats_activity while the
-// assistant is on (activityOn). They carry no annotations, as
-// Nushi's other tools don't (ADR 0068's reason): a readOnlyHint could let
-// a harness run them unasked, and where a harness asks (Claude, Codex),
-// its ask is the one gate before another chat's text reaches this one's
-// agent. One that never asks (MCPInCode: Freehand, OpenCode) runs them
-// unasked (ADR 0068's amendment of 2026-12-08).
-func (s *Set) Tools(tools.Grant) []tools.Tool {
+// Tools is chats_list and chat_read, chats_activity while the assistant
+// is on (activityOn), and chat_send and chat_new while the setting lets
+// agents message chats (messageChatsOn; ADR 0170). The reads carry no
+// annotations, as Nushi's other tools don't (ADR 0068's reason): a
+// readOnlyHint could let a harness run them unasked, and where a harness
+// asks (Claude, Codex), its ask is the one gate before another chat's
+// text reaches this one's agent. The two that write carry
+// destructiveHint and openWorldHint, so a harness that asks by them asks.
+// One that never asks (MCPInCode: Freehand, OpenCode) runs them all
+// unasked (ADR 0068's amendment of 2026-12-08). A hidden session
+// (tools.Grant.Hidden: the assistant's dream, a commit message's fork)
+// gets neither of the two: nobody sees it call them, and its mode may
+// ask nothing.
+func (s *Set) Tools(g tools.Grant) []tools.Tool {
 	if s.chats == nil {
 		return nil
 	}
@@ -79,6 +101,9 @@ func (s *Set) Tools(tools.Grant) []tools.Tool {
 	if s.activityOn() {
 		set = append(set, activityListed())
 	}
+	if s.messageChatsOn() && !g.Hidden {
+		set = append(set, sendListed(), newListed(s.readyTitles()))
+	}
 	return set
 }
 
@@ -93,9 +118,11 @@ var (
 	errTool     = errors.New("no such tool")
 )
 
-// Call runs one of the tools for the chat g names; none ever reads that
-// chat itself. chats_activity while the assistant is off is no tool.
-func (s *Set) Call(_ context.Context, g tools.Grant, tool string, raw json.RawMessage) (string, error) {
+// Call runs one of the tools for the chat g names; none ever reads or
+// sends to that chat itself. chats_activity while the assistant is off,
+// and chat_send and chat_new with the setting off or for a hidden
+// session, are no tools.
+func (s *Set) Call(ctx context.Context, g tools.Grant, tool string, raw json.RawMessage) (string, error) {
 	switch tool {
 	case listTool:
 		if err := tools.Decode(raw, &struct{}{}); err != nil {
@@ -114,6 +141,14 @@ func (s *Set) Call(_ context.Context, g tools.Grant, tool string, raw json.RawMe
 	case activityTool:
 		if s.activityOn() {
 			return s.activity(g.Chat, raw)
+		}
+	case sendTool:
+		if s.messageChatsOn() && !g.Hidden {
+			return s.send(ctx, g, raw)
+		}
+	case newTool:
+		if s.messageChatsOn() && !g.Hidden {
+			return s.newChat(ctx, g, raw)
 		}
 	}
 	return "", errTool

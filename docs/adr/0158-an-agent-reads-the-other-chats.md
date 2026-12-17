@@ -1,6 +1,6 @@
 # 0158. An agent reads the other chats with two read-only tools
 
-Status: accepted, 2026-12-07, as a beta.
+Status: accepted, 2026-12-07, as a beta. Its turned-down tool that starts a chat, and the amendment of 2026-12-13 that nobody starts one, are superseded by [0170](0170-agents-start-chats-and-message-other-chats.md).
 
 ## Context
 One chat's agent can't see what another chat did: a Claude chat can't read what an Ante chat on another model wrote, short of the user pasting it across. The aim was put as "a simple MCP server that allowed an agent to see the tabs you have in Nushi and get access to the transcripts". A larger design (spawning chats on other agents, links between chats, a card of its own) was turned down as more than that needs.

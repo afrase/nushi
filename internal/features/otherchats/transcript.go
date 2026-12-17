@@ -1,9 +1,10 @@
-// Package otherchats is the agent's read of the other chats open in
-// Nushi (ADR 0158): the chats_list and chat_read tools every chat with
-// Nushi's tools gets, and chats_activity while the assistant is on,
-// read-only, beside show and the dev server tools. A
-// read never wakes, reopens or marks seen the chat it reads; the
-// harness's own ask before each call is the only gate.
+// Package otherchats is the agent's reach into the other chats open in
+// Nushi (ADR 0158, 0170): the chats_list and chat_read tools every chat
+// with Nushi's tools gets, and chats_activity while the assistant is on,
+// read-only, beside show and the dev server tools; and chat_send and
+// chat_new, which message another chat or start one, while the setting
+// lets them. A read never wakes, reopens or marks seen the chat it
+// reads; the harness's own ask before each call is the only gate.
 package otherchats
 
 import (

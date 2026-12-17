@@ -81,6 +81,7 @@ The assistant's dream runs as a turn of Nushi's own in a new session of the chat
 - **Limits:** a permission the agent asks anyway is answered cancelled, and a question is declined.
 - **Limits:** no time cut; the caller's context ends it, cancelling the turn. Refused once the daemon rests for a restart, which waits for one that runs.
 - **Limits:** the session is deleted when its turn ends, as a side chat's is.
+- **Limits:** its Nushi tools are under a key of their own that leaves out `chat_send` and `chat_new` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)): text in the day files, which hold other chats' words, can't have it message or start chats unseen. A commit message's fork gets the same key.
 - **Not covered:** what the agent does in the home is whatever the dream's text and the home's files lead it to, through any tool the no-ask mode allows.
 - **See:** [ADR 0007](../adr/0007-harness-owns-permissions.md) and [ADR 0079](../adr/0079-stage-and-commit-from-changes.md)'s amendments of 2026-12-13, `internal/features/chats/hidden.go`.
 

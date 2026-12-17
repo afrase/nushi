@@ -1,7 +1,6 @@
 package chats
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
@@ -11,7 +10,7 @@ import (
 // ErrRestarting refuses a prompt (or a wake) once the daemon has decided
 // to restart into a newer build (Rest): the app sends it again to the new
 // daemon.
-var ErrRestarting = errors.New("the daemon is restarting into a newer build: the message goes once it's back")
+var ErrRestarting = model.ErrRestarting
 
 // Rest says whether every chat is quiet (quietLocked: nothing running,
 // waiting on the user or queued; a chat open between turns is quiet), and

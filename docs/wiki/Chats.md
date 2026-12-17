@@ -389,6 +389,18 @@ Settings has a Usage page (today's spend at the bottom of the sidebar opens it):
 
 Spend is what the agent reports. On a subscription that's what the API would charge for the same tokens, not what you pay. Codex and Ante report no cost, so the page says so and counts their tokens. Tokens are what was sent and received fresh. **Cached** is what the agent read back from its cache, apart from the tokens: it's often many times the tokens, and much cheaper. A limit shows as the agent last said it, and changes only while one of its chats runs. Usage counts from the first turn after you updated to a version that keeps it; turns Nushi runs out of sight, such as a commit message it drafts or a workflow's agents, aren't counted. The phone doesn't have this page.
 
+## Let agents message other chats
+
+An agent can hand work to another chat, or start a new chat, when you ask it to: "Ask the Bakery site chat to run the tests and fix what fails." It's a beta, on by default.
+
+1. Ask the agent in plain words. It finds the chat with `chats_list` and sends the message, or starts a chat in this project (or another project that has an open chat).
+2. Your agent's permission prompt asks first, in its asking modes. Freehand and OpenCode don't ask.
+3. The other chat starts working as if you had written there. Its message shows under a filled **From** pill naming the chat that sent it; click the pill to open that chat.
+
+If the other chat is busy, the message waits in its queue with the same pill; **Send now** sends it as it is. A chat you stopped, or whose last turn failed, takes no such message until you write there. When the sending agent asked to hear back, it gets a small label once the other chat finishes ("Price labels finished, 14:02") and reads the answer itself.
+
+The 10th message in a row between chats is refused, and so is a request's 101st message or new chat; your next message starts the count again. To turn it all off, open **Settings › General › Chats** and turn off **Agents can message chats**. That also drops every message from a chat still waiting in a queue.
+
 ## Good to know
 
 - **Chats belong to your agent.** Each is the agent's own session, so its own resume command, run in the chat's folder, picks it up in a terminal.

@@ -109,6 +109,16 @@ func newTrust(known []knownagents.Agent, st trust.Store) *trust.Service {
 	return trust.New(byName, st)
 }
 
+// untrusted says folder brings code of its own for agent to run that
+// nobody trusted, by the trust card's check (ADR 0023); a folder it
+// can't look at counts as one.
+func untrusted(t *trust.Service) func(agent, folder string) bool {
+	return func(agent, folder string) bool {
+		runs, _, err := t.Check(agent, folder)
+		return err != nil || len(runs) > 0
+	}
+}
+
 // openUsage keeps usage in the database at path (ADR 0136), and returns
 // what closes them both, usage first. A database that won't open is
 // logged and the daemon goes on without usage: chats never depend on it.

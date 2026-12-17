@@ -3,7 +3,6 @@ package chats
 import (
 	"cmp"
 	"context"
-	"errors"
 	"log/slog"
 	"maps"
 	"regexp"
@@ -30,11 +29,11 @@ import (
 // sent the message.
 
 // Errors of PromptFrom, beside the prompt's own (ErrRestarting, an
-// archived chat's).
+// archived chat's): model's, which the tools tell apart.
 var (
-	ErrChatStopped     = errors.New("the chat was stopped, or its last turn failed: it takes messages from other chats once the user writes there")
-	ErrChatMessagesOff = errors.New("agents don't message other chats: the setting is off")
-	ErrNoSuchChat      = errors.New("no open chat has this id")
+	ErrChatStopped     = model.ErrChatStopped
+	ErrChatMessagesOff = model.ErrChatMessagesOff
+	ErrNoSuchChat      = model.ErrNoSuchChat
 )
 
 // maxFromTitle is how many characters of the sender's title its note
@@ -274,10 +273,28 @@ func (s *Service) Chain(chatID string, side bool) (int, *model.ChatBudget) {
 	return c.chain.hop, c.chain.budget
 }
 
+// AgentStates is each agent the chats run, as chat_new and chat_send see it:
+// ready when Kind.Ready finds it can start (its CLI found; no CLI is run,
+// so a sign-in isn't checked).
+func (s *Service) AgentStates() []model.AgentState {
+	out := make([]model.AgentState, 0, len(s.kinds))
+	for _, k := range s.kinds {
+		out = append(out, model.AgentState{Name: k.Name, Title: cmp.Or(k.Title, k.Name), Ready: k.ready() == nil})
+	}
+	return out
+}
+
 // StartFrom starts a chat with agent in folder for another chat's agent
 // (chat_new): one that remembers it was started by that chat.
 func (s *Service) StartFrom(ctx context.Context, agent, folder, startedBy string) (string, error) {
 	return s.StartOn(ctx, agent, folder, StartOptions{StartedBy: startedBy})
+}
+
+// Unstart deletes chat id, which StartFrom started, when its first
+// message was refused: chat_new makes no chat that doesn't start. Its
+// folder and worktrees stay (Delete with no options).
+func (s *Service) Unstart(ctx context.Context, id string) error {
+	return s.Delete(ctx, id, nil)
 }
 
 // DropChatMessages takes every queued message from another chat out of
