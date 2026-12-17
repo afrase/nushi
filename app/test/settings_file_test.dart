@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -451,6 +453,40 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
     expect(_edits(fake), [('appearance.chatFullWidth', 'true', false)]);
+  });
+
+  testWidgets("an edit's answer older than the watch's last word doesn't "
+      'set the file or the prefs back', (tester) async {
+    final held = Completer<EditSettingsResponse>();
+    final (fake, d) = await _linked(
+      tester,
+      before: (f) => f.on(
+        (input) => input is EditSettingsRequest && !held.isCompleted
+            ? held.future
+            : null,
+      ),
+    );
+    chatFullWidth.value = true;
+    await tester.pump(settingsWriteAfter);
+    expect(fake.settingsEdits, hasLength(1));
+    // The daemon wrote it and its watch said so; the answer is held.
+    final answer = fake.answerEditSettings(fake.settingsEdits.single);
+    await tester.pump();
+    // A hand edit after it, said by the watch before the answer comes.
+    fake
+      ..settingsValues['vim.enable'] = 'true'
+      ..settingsChanged();
+    await tester.pump();
+    expect(vimKeys.value, isTrue);
+    final newest = d.settingsFile.value!.version;
+    held.complete(answer);
+    await tester.pump();
+    await tester.pump();
+    expect(vimKeys.value, isTrue, reason: 'not set back by the answer');
+    expect(d.settingsFile.value!.version, newest);
+    expect(chatFullWidth.value, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(fake.settingsEdits, hasLength(1), reason: 'marked written');
   });
 
   testWidgets('a change made before the daemon first answers is written, '

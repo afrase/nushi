@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nushi/app_log.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -85,6 +86,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   bool get hasText => live && daemon.daemonApi >= settingsJsonApi;
 
   StreamSubscription<WatchSettingsResponse>? _watch;
+  // The newest file's version taken since the watch began ([_newer]); the
+  // daemon counts from 1 each run, so each watch starts it again.
+  Int64? _seen;
   String? _refusedBy; // the daemon build that has no watch for it
   bool _disposed = false;
 
@@ -133,6 +137,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       return;
     }
     if (_refusedBy == daemon.daemonBuild) return;
+    _seen = null;
     late final StreamSubscription<WatchSettingsResponse> sub;
     _watch = sub = daemon.client
         .watchSettings(WatchSettingsRequest())
@@ -154,9 +159,8 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   }
 
   void _got(SettingsFile file) {
-    if (_disposed) return;
     final was = value;
-    value = file;
+    if (!_newer(file)) return;
     if (file.broken && (was == null || !was.broken)) {
       if (!jsonShows) _say(_broken(file), broken: true);
     } else if (!file.broken && (was?.broken ?? false)) {
@@ -219,8 +223,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
         ...settingsMovedLater.value,
         ...settingsAddedLater.where(knows),
       };
-      value = after;
-      _apply(after);
+      if (_newer(after)) _apply(after);
       unawaited(_flush());
     } on Object catch (e) {
       appLog.warn('moving the settings into settings.json', {'err': '$e'});
@@ -317,10 +320,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
           _written(s.id);
         }
       }
-      if (!_disposed) {
-        value = r.file;
-        _apply(r.file);
-      }
+      if (_newer(r.file)) _apply(r.file);
     } on Object catch (e) {
       if (!daemonGone(e)) _refused(sent.keys.toSet(), e);
     } finally {
@@ -350,6 +350,18 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     _say(_refusal(e));
   }
 
+  /// Takes [file] as the file now, unless it's older than one taken
+  /// already: an edit's answer can come after the watch said a later
+  /// read (another edit's, or a hand edit's), and mustn't set the file or
+  /// the prefs back to it. True when taken.
+  bool _newer(SettingsFile file) {
+    if (_disposed) return false;
+    if (_seen case final seen? when file.version < seen) return false;
+    _seen = file.version;
+    value = file;
+    return true;
+  }
+
   /// [id] needs no write now: written, or its change given up.
   void _written(String id) => _unwritten.remove(id);
 
@@ -367,7 +379,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
           ],
         ),
       );
-      if (!_disposed) value = r.file;
+      _newer(r.file);
       return r.file;
     } on ConnectException catch (e) {
       if (e.code != Code.failedPrecondition) rethrow;
@@ -385,9 +397,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
       final r = await daemon.client.editSettings(
         EditSettingsRequest(edits: [SettingsEdit(key: id)]),
       );
-      if (_disposed) return;
-      value = r.file;
-      _apply(r.file);
+      if (_newer(r.file)) _apply(r.file);
     } on ConnectException catch (e) {
       if (e.code != Code.failedPrecondition) rethrow;
       _say(_refusal(e));
