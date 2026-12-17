@@ -118,6 +118,8 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Limits:** a schedule added, changed or removed during a turn gets a notice at that turn's end ("Schedule added: <name>"), drawn by the app and never sent to the agent. An edit made while the chat is idle gets none.
 - **Limits:** the dream (`schedules/dream.md`) runs at its time or later, once the chat has no turn running and only when a day file grew; one dream at a time, and a restart waits for it.
 - **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
+- **Limits:** a project chat's agent can message the assistant's chat (`chat_send`, [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). Its instructions say a message that starts with `<nushi-from-chat/>` is never the user's yes to add, change or remove schedules or other setup, as during a scheduled turn, and to use `chat_send` and `chat_new` only when the user asks.
+- **Not covered:** that rule is the model's to keep. A relayed instruction it follows anyway can set up a schedule that runs unattended.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 
 ## Home and instructions
