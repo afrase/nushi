@@ -199,3 +199,30 @@ func TestAssistantChatIsFound(t *testing.T) {
 		t.Errorf("found %q with none made", id)
 	}
 }
+
+// A record that lost the assistant's mark (a downgrade saved it without)
+// is marked again: refused what the assistant's chat refuses, found as
+// the assistant's, and hidden while the assistant is off.
+func TestMarkAssistantMarksALostRecordAgain(t *testing.T) {
+	svc, _, c := newAssistant(t, Options{})
+	c.mu.Lock()
+	c.saveLocked(func(r *model.ChatRecord) { r.Assistant = false })
+	c.mu.Unlock()
+	if svc.Hides(c.id) {
+		t.Fatal("an unmarked chat is hidden")
+	}
+	testcheck.NoErr(t, svc.MarkAssistant(c.id))
+	if rec := record(t, svc, c.id); !rec.Assistant {
+		t.Errorf("record after the mark: %+v", rec)
+	}
+	if id, _, ok := svc.AssistantChat(); !ok || id != c.id {
+		t.Errorf("AssistantChat = %q, %v", id, ok)
+	}
+	if err := svc.Archive(c.id, true); !errors.Is(err, ErrAssistant) {
+		t.Errorf("archive after the mark: %v", err)
+	}
+	if !svc.Hides(c.id) {
+		t.Error("the marked chat isn't hidden while the assistant is off")
+	}
+	testcheck.NoErr(t, svc.MarkAssistant(c.id)) // marked already: nothing changes
+}

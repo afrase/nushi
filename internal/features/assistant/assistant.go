@@ -203,12 +203,14 @@ func (s *Service) UseSlots(slots Slots) {
 // which Start runs in order: the dream's recovery from a crash.
 var onStart []func(ctx context.Context, s *Service)
 
-// Start shows the assistant's chat in the lists when the assistant is
-// on, as the daemon starts, and writes to chat/ what the last daemon
-// left out (a turn a crash cut short, or whose end came after it stopped
-// listening), then runs onStart's steps.
+// Start marks the kept chat the assistant's again if its record lost
+// the mark, shows it in the lists when the assistant is on, as the
+// daemon starts, and writes to chat/ what the last daemon left out (a
+// turn a crash cut short, or whose end came after it stopped listening),
+// then runs onStart's steps.
 func (s *Service) Start(ctx context.Context) {
 	st := s.current()
+	s.markChat(st.Chat)
 	if s.held() {
 		s.chats.Show(st.On) // its chat says why it is paused
 		return
@@ -321,6 +323,7 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	// picked, once its home is there (switchTo).
 	switchTo := ""
 	if st.Chat != "" {
+		s.markChat(st.Chat)
 		if agent != "" && agent != st.Agent {
 			switchTo = agent
 		}
@@ -391,6 +394,19 @@ func (s *Service) turnOn(ctx context.Context, agent, about string) error {
 	}
 	slog.Info("assistant on", "chat", chat, "agent", agent)
 	return nil
+}
+
+// markChat marks the kept chat the assistant's again where its record
+// lost the mark: a release from before it saves the whole record
+// without, and an unmarked chat fails every dream, never rolls and is
+// listed while the assistant is off. "" for no kept chat.
+func (s *Service) markChat(chat string) {
+	if chat == "" {
+		return
+	}
+	if err := s.chats.MarkAssistant(chat); err != nil {
+		slog.Warn("the assistant's chat wasn't marked as its own", "chat", chat, "err", err)
+	}
 }
 
 // takenUpMarks are where chat/ stands for a chat the chats held already

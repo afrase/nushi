@@ -52,6 +52,8 @@ type fakeChats struct {
 	// told are NoteTodoResult's notes, todoNotices AddTodoNotice's
 	// ("<status>|<text>|<note>").
 	told, todoNotices []string
+	// marked are the chats MarkAssistant was asked to mark.
+	marked []string
 	// records are other chats' records, by id, for Session.
 	records map[string]model.ChatRecord
 }
@@ -85,6 +87,13 @@ func (f *fakeChats) Rehome(_, folder string) error {
 	}
 	f.folder, f.session = folder, ""
 	f.rehomed = append(f.rehomed, folder)
+	return nil
+}
+
+func (f *fakeChats) MarkAssistant(chatID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.marked = append(f.marked, chatID)
 	return nil
 }
 

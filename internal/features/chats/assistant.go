@@ -58,6 +58,29 @@ func (s *Service) AssistantChat() (chatID, agent string, ok bool) {
 	return found.ID, found.Agent, true
 }
 
+// MarkAssistant marks chat id the assistant's again when its record lost
+// the mark: a release from before the mark saves the whole record
+// without it, so a downgrade and a change made there leave the chat an
+// ordinary one for good. A record marked already changes nothing; a
+// side chat is refused.
+func (s *Service) MarkAssistant(id string) error {
+	c, err := s.listed(id)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	marked := c.record.Assistant
+	if !marked {
+		c.saveLocked(func(r *model.ChatRecord) { r.Assistant = true })
+		c.logLocked().Info("the assistant's chat was marked as its own again")
+	}
+	c.mu.Unlock()
+	if !marked {
+		s.ShowAssistant(s.assistantShown.Load()) // Hides' set, built without it, goes
+	}
+	return nil
+}
+
 // ErrNotAssistant refuses a hidden turn (RunHidden) in a chat that isn't
 // the assistant's.
 var ErrNotAssistant = errors.New("only the assistant's chat runs a hidden turn")

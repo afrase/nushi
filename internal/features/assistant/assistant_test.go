@@ -328,3 +328,25 @@ func TestTurnOnAfterALostStateWritesNothingTwice(t *testing.T) {
 		t.Errorf("AGENTS.md was written again (%v)", err)
 	}
 }
+
+// The kept chat is marked the assistant's again at each start and Turn
+// on, whether the assistant is on or off, so a record a downgrade saved
+// without the mark gets it back; with no kept chat nothing is marked.
+func TestStartAndTurnOnMarkTheKeptChat(t *testing.T) {
+	r := newRig(t)
+	r.s.Start(t.Context())
+	r.on(t, "")
+	if len(r.chats.marked) != 0 {
+		t.Fatalf("marked %q with no chat kept", r.chats.marked)
+	}
+	if _, err := r.s.Set(t.Context(), false, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	r.s.Close()
+	r.open(t)
+	r.s.Start(t.Context())
+	r.on(t, "")
+	if !slices.Equal(r.chats.marked, []string{"chat-a1", "chat-a1"}) {
+		t.Errorf("marked %q, want the kept chat at the start and at Turn on", r.chats.marked)
+	}
+}

@@ -13,6 +13,9 @@ import (
 type Chats interface { //nolint:interfacebloat // what the assistant asks of the chats, which the daemon's wiring fills
 	// Start makes the assistant's chat on agent in folder, the home.
 	Start(ctx context.Context, agent, folder string) (string, error)
+	// MarkAssistant marks the chat the assistant's again when its record
+	// lost the mark (a downgrade to a release from before it).
+	MarkAssistant(chatID string) error
 	// AssistantChat is an assistant's chat the chats hold already, and
 	// its agent: one a Turn on made but couldn't keep the id of.
 	AssistantChat() (chatID, agent string, ok bool)
