@@ -23,12 +23,12 @@ import 'package:nushi/theme/theme.dart';
 /// one whose CLI is gone has no part, though its config stays), in the
 /// groups its McpShape offers (Claude's user, project and local; Ante's
 /// yours only; PiG's yours and the folder's own; Codex's yours and a
-/// project's, listed read-only), each with its state, transport and
-/// command or URL (secrets masked). "Reading…" until the daemon has
-/// listed its agents again as the page opens, which Check again also does
-/// before it checks: one installed or removed while the app ran shows as
-/// it is now, as the New chat dialog's agents do, and one removed never
-/// shows a check that failed for want of its CLI.
+/// project's, read-only from an older daemon), each with its state,
+/// transport and command or URL (secrets masked). "Reading…" until the
+/// daemon has listed its agents again as the page opens, which Check
+/// again also does before it checks: one installed or removed while the
+/// app ran shows as it is now, as the New chat dialog's agents do, and
+/// one removed never shows a check that failed for want of its CLI.
 class McpView extends StatefulWidget {
   const new({required this.daemon, required this.folder, super.key});
 
@@ -260,8 +260,8 @@ String _withPluginCommand(String about, String agent) => switch (agentWords(
 };
 
 /// [about] with where a read-only scope's servers change
-/// (McpServers.readOnly): in their file, since [agent]'s own writer
-/// changes only yours.
+/// (McpServers.readOnly, an older daemon's Codex's project): in their
+/// file, since that daemon changed only yours.
 String _withOwnFile(String about, String agent) =>
     '$about Change them in that file: ${agentTitle(agent)} itself changes '
     'only yours.';

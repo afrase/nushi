@@ -74,7 +74,7 @@ void main() {
 
   testWidgets('the page lists Codex’s servers beside Claude’s, each in its '
       'state, with Codex’s words for why', (tester) async {
-    final (fake, d) = await codexPage(tester, claude: true);
+    final (fake, d) = await codexPage(older: true, tester, claude: true);
     final asked = fake.calls.whereType<ListMcpServersRequest>();
     expect(asked.map((r) => r.agent).toSet(), {'claude', 'codex'});
     expect(asked.where((r) => r.agent == 'codex' && r.checkHealth), isNotEmpty);
@@ -140,7 +140,7 @@ void main() {
 
   testWidgets('a project server’s Edit… and Remove… stay in its menu, off, '
       'saying where it changes; yours open the form', (tester) async {
-    final (fake, d) = await codexPage(tester);
+    final (fake, d) = await codexPage(older: true, tester);
     await tester.tap(_more('recipe-box', 'project'));
     await tester.pumpAndSettle();
     final why =
@@ -172,9 +172,10 @@ void main() {
   testWidgets('a project server’s Log out stays in its menu, off, saying '
       'why; yours signs out', (tester) async {
     final (fake, d) = await codexPage(
+      older: true,
       tester,
       servers: () => [
-        ...codexServers(),
+        ...codexOlderServers(),
         McpServer(
           name: 'seed-plot',
           scope: 'project',
@@ -216,7 +217,7 @@ void main() {
   testWidgets('Remove… on one of yours asks first, then removes it', (
     tester,
   ) async {
-    final (fake, d) = await codexPage(tester);
+    final (fake, d) = await codexPage(older: true, tester);
     await tester.tap(_more('broken-mixer', 'user'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove…'));
@@ -235,7 +236,7 @@ void main() {
 
   testWidgets('the switch turns one of yours on in every folder, saying '
       'where it’s set', (tester) async {
-    final (fake, d) = await codexPage(tester);
+    final (fake, d) = await codexPage(older: true, tester);
     expect(
       _tips(),
       contains(
@@ -257,7 +258,7 @@ void main() {
       'why not; a name with Codex’s : @ / . goes to the daemon', (
     tester,
   ) async {
-    final (fake, d) = await codexPage(tester, claude: true);
+    final (fake, d) = await codexPage(older: true, tester, claude: true);
     await tester.tap(find.text('Add server'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('For Codex…'));
@@ -302,7 +303,7 @@ void main() {
   testWidgets('an HTTP server for Codex goes with its URL and headers', (
     tester,
   ) async {
-    final (fake, d) = await codexDaemon(tester);
+    final (fake, d) = await codexDaemon(older: true, tester);
     viewport(tester, const Size(1000, 900), ratio: 3);
     await openCodexForm(tester, d);
     await tester.tap(_inForm(find.text('HTTP')));
@@ -324,7 +325,11 @@ void main() {
 
   testWidgets('an add the daemon refuses keeps the form, saying why in '
       'Codex’s words', (tester) async {
-    final (_, d) = await codexDaemon(tester, addError: codexNushiRefused);
+    final (_, d) = await codexDaemon(
+      older: true,
+      tester,
+      addError: codexNushiRefused,
+    );
     viewport(tester, const Size(1000, 900), ratio: 3);
     await openCodexForm(tester, d);
     await tester.enterText(_inForm(find.byType(TextField)).at(0), 'nushi');
@@ -339,7 +344,7 @@ void main() {
   testWidgets('a name starting with - is refused before the daemon', (
     tester,
   ) async {
-    final (fake, d) = await codexDaemon(tester);
+    final (fake, d) = await codexDaemon(older: true, tester);
     viewport(tester, const Size(1000, 900), ratio: 3);
     await openCodexForm(tester, d);
     await tester.enterText(_inForm(find.byType(TextField)).at(0), '-v');
@@ -353,9 +358,9 @@ void main() {
 
   testWidgets('Edit… keeps a masked secret and the keys the form doesn’t '
       'show', (tester) async {
-    final (fake, d) = await codexDaemon(tester);
+    final (fake, d) = await codexDaemon(older: true, tester);
     viewport(tester, const Size(1000, 900), ratio: 3);
-    await openCodexForm(tester, d, server: codexServers().first);
+    await openCodexForm(tester, d, server: codexOlderServers().first);
     expect(find.text('Edit Codex’s oven-timer'), findsOneWidget);
     expect(_inForm(find.text('••••')), findsOne);
     expect(
@@ -380,9 +385,9 @@ void main() {
 
   testWidgets('Edit as JSON shows Codex’s HTTP server as the daemon gives '
       'it, and saves it back', (tester) async {
-    final (fake, d) = await codexDaemon(tester);
+    final (fake, d) = await codexDaemon(older: true, tester);
     viewport(tester, const Size(1000, 900), ratio: 3);
-    final server = codexServers()[1]; // seed-catalog
+    final server = codexOlderServers()[1]; // seed-catalog
     await openCodexForm(tester, d, server: server);
     await tester.tap(find.text('Edit as JSON'));
     await tester.pumpAndSettle();
@@ -398,7 +403,7 @@ void main() {
   testWidgets('Check again lists Codex’s servers again and checks them', (
     tester,
   ) async {
-    final (fake, d) = await codexPage(tester);
+    final (fake, d) = await codexPage(older: true, tester);
     final before = fake.calls
         .whereType<ListMcpServersRequest>()
         .where((r) => r.agent == 'codex' && r.checkHealth)
@@ -415,7 +420,7 @@ void main() {
 
   testWidgets('a Codex chat’s MCP widget lists the servers it uses, the '
       'project’s switch held', (tester) async {
-    final (fake, d) = await codexDaemon(tester);
+    final (fake, d) = await codexDaemon(older: true, tester);
     final chat = ChatState('c1', codexFolder)..agent = 'codex';
     viewport(tester, const Size(340, 600), ratio: 3);
     await tester.pumpWidget(themed(PanelWidgets([mcpWidget(chat, d)])));
@@ -437,7 +442,7 @@ void main() {
       'on its folder', (tester) async {
     showDetails.value = false;
     viewport(tester, const Size(1700, 900));
-    final fake = codexFake()
+    final fake = codexFake(older: true)
       ..chats.add(chat('c', 'codex', 'Proof the rye', folder: codexFolder));
     final d = await fake.connect(tester)
       ..select('c');
@@ -459,7 +464,7 @@ void main() {
   testWidgets('an older daemon: Codex keeps its servers in its own config', (
     tester,
   ) async {
-    final (fake, d) = await codexDaemon(tester, claude: true);
+    final (fake, d) = await codexDaemon(older: true, tester, claude: true);
     for (final a in fake.agents) {
       if (a.name == 'codex') {
         a
@@ -494,6 +499,7 @@ void main() {
   ]) {
     testWidgets('golden, Codex’s servers, $name', (tester) async {
       final (_, d) = await codexPage(
+        older: true,
         tester,
         size: Size(width, 1100),
         tokens: tokens,

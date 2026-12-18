@@ -100,15 +100,16 @@ class McpServers extends ChangeNotifier {
   static final _yoursOnly = McpShape(scopes: ['user']);
 
   /// Its servers are only yours: one scope, the user's, and no other
-  /// listed (Codex's project servers are, read-only: it has more).
+  /// listed (an older daemon's Codex lists a project's, read-only: it has
+  /// more).
   bool get userOnly =>
       shape.scopes.length == 1 &&
       shape.scopes.single == 'user' &&
       shape.readOnlyScopes.isEmpty;
 
   /// Whether [scope]'s servers are listed but changed only in their file
-  /// (McpShape.read_only_scopes, API 182: Codex's project servers, which
-  /// its own config writer can't change).
+  /// (McpShape.read_only_scopes, API 182: an older daemon's Codex's
+  /// project servers).
   bool readOnly(String scope) => shape.readOnlyScopes.contains(scope);
 
   /// What the Project group says under it in a folder the agent doesn't
@@ -118,12 +119,17 @@ class McpServers extends ChangeNotifier {
   /// assistant's home ([home]) trusting it would write the agent's own
   /// config for the home, so the note says why they stay unloaded and
   /// sends no one to a terminal (the daemon's errTrustedProjectInHome).
+  /// An agent whose chats here load them anyway (Codex's) says so
+  /// ([AgentWords]' mcpTerminalTrust).
   static String untrustedNote(String agent, {bool home = false}) =>
       switch (agentWords(agent).command) {
         _ when home =>
           'Folder not trusted: ${agentTitle(agent)} loads these only in a '
               'folder it trusts, and trusting the home would change its '
               'own settings.',
+        _ when agentWords(agent).mcpTerminalTrust != null =>
+          'Folder not trusted in ${agentTitle(agent)}: '
+              '${agentWords(agent).mcpTerminalTrust!}',
         final command? =>
           'Folder not trusted: run $command here in a terminal and trust '
               'it, then Check again.',

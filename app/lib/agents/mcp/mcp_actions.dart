@@ -19,9 +19,13 @@ import 'package:nushi/theme/theme.dart';
 /// project (a project server's Approve and Reject while it waits for
 /// approval, for an agent whose shape has approval), "Log in" when it
 /// needs a sign-in, and a menu with Edit…, Remove… (off, saying where it
-/// changes, for a scope changed only in its file) and, for a server with
-/// a URL, Log out (off, saying why, for such a scope: Codex's logout
-/// reads only your config). An agent whose shape has no off switch has
+/// changes, for a scope an older daemon changes only in its file) and,
+/// for a server with a URL, Log out (off, saying why, for such a scope:
+/// that Codex's logout read only your config). A project's server with a
+/// URL the check didn't reach (Codex checks a project's only in a chat)
+/// has Log in there too; in a folder the agent in a terminal doesn't
+/// trust, both are off, saying so, since it signs in to a project's only
+/// where it trusts the folder. An agent whose shape has no off switch has
 /// no switch. Whether the agent can sign in or out is the daemon's to
 /// say: needs_auth offers Log in, and a Log out it can't do fails with
 /// its error.
@@ -59,6 +63,28 @@ class _McpActionsState extends State<McpActions> {
 
   Future<void> _setOn(bool on) => _do(() => setServerOn(list, server, on: on));
 
+  /// Why a project's server can't be signed in to or out of here: the
+  /// agent finds it only in a folder it trusts, which only it does.
+  String get _signInHeld {
+    final title = agentTitle(list.agent);
+    final command = agentWords(list.agent).command;
+    final how = command == null
+        ? 'trust it in $title first'
+        : 'run $command here in a terminal and trust it first';
+    return '$title signs in to a project’s server only in a folder it '
+        'trusts: $how.';
+  }
+
+  Future<void> _login() => _do(
+    () => list.daemon.client.loginMcpServer(
+      LoginMcpServerRequest(
+        agent: list.agent,
+        folder: list.folder,
+        name: server.name,
+      ),
+    ),
+  );
+
   Future<void> _remove() async {
     final (scope, about) = list.groupOf(server.scope);
     final ok = await confirm(
@@ -92,6 +118,17 @@ class _McpActionsState extends State<McpActions> {
     // A URL's server may have a sign-in to forget, unless the agent has
     // none (Freehand's send static headers).
     final remote = config(server)['url'] != null && !list.shape.noSignIn;
+    // A project's server the agent loads (no untrusted row) in a folder
+    // its terminal doesn't trust: signing in is held (Codex's).
+    final signInHeld =
+        project && !server.untrusted && list.folderTrusted == false;
+    // A project's server the check didn't reach has its Log in here.
+    final unchecked =
+        remote &&
+        project &&
+        !server.untrusted &&
+        server.state == 'unknown' &&
+        !list.readOnly(server.scope);
     final menu = [
       // A scope the agent lists but changes only in its file (Codex's
       // project): Edit… and Remove… stay in their places, off, saying
@@ -115,6 +152,16 @@ class _McpActionsState extends State<McpActions> {
           running: 'Removing ${server.name}…',
         ),
       ],
+      if (unchecked && signInHeld)
+        MenuEntry('Log in', tooltip: _signInHeld)
+      else if (unchecked)
+        MenuEntry(
+          'Log in',
+          tooltip: 'Sign in through the browser',
+          guard: ('mcp', list.agent, list.folder, server.name),
+          running: 'Finish signing in to ${server.name} in the browser…',
+          onPick: _login,
+        ),
       if (remote && list.readOnly(server.scope))
         MenuEntry(
           'Log out',
@@ -122,6 +169,8 @@ class _McpActionsState extends State<McpActions> {
               '${agentTitle(list.agent)} can’t sign out of a project’s server '
               'from here: its logout reads only your servers.',
         )
+      else if (remote && signInHeld)
+        MenuEntry('Log out', tooltip: _signInHeld)
       else if (remote)
         MenuEntry(
           'Log out',
@@ -151,18 +200,7 @@ class _McpActionsState extends State<McpActions> {
         if (_working && server.state == 'needs_auth')
           const BusyWords('Finish in the browser…')
         else if (server.state == 'needs_auth')
-          button(
-            'Log in',
-            () => _do(
-              () => daemon.client.loginMcpServer(
-                LoginMcpServerRequest(
-                  agent: list.agent,
-                  folder: list.folder,
-                  name: server.name,
-                ),
-              ),
-            ),
-          ),
+          button('Log in', _login),
         if (project &&
             !list.inHome &&
             list.shape.approval &&

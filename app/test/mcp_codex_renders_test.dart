@@ -30,18 +30,40 @@ void main() {
         await render(tester, find.byType(MaterialApp), 'mcp_codex_page_$at');
         await closeView(tester, d);
       }, variant: onMac);
+      renderTest('Codex’s project servers, folder not trusted, $at', (
+        tester,
+      ) async {
+        final (_, d) = await codexPage(
+          tester,
+          size: Size(width, 1100),
+          tokens: tokens,
+          trusted: false,
+        );
+        viewport(tester, Size(width, 1100));
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(MaterialApp),
+          'mcp_codex_project_untrusted_$at',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
       renderTest('Codex’s project server’s menu, $at', (tester) async {
         final (_, d) = await codexPage(
           tester,
           size: Size(width, 1100),
           tokens: tokens,
+          trusted: false,
         );
         viewport(tester, Size(width, 1100));
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
             of: find.byWidgetPredicate(
-              (w) => w is McpActions && w.server.scope == 'project',
+              (w) =>
+                  w is McpActions &&
+                  w.server.scope == 'project' &&
+                  w.server.name == 'seed-plot',
             ),
             matching: find.byTooltip('More'),
           ),
@@ -53,7 +75,7 @@ void main() {
           kind: PointerDeviceKind.mouse,
         );
         addTearDown(gesture.removePointer);
-        await gesture.moveTo(tester.getCenter(find.text('Edit…')));
+        await gesture.moveTo(tester.getCenter(find.text('Log in').last));
         await tester.pumpAndSettle(const Duration(seconds: 2));
         await render(
           tester,
@@ -70,6 +92,27 @@ void main() {
         await openCodexForm(tester, d, tokens: tokens);
         await _fill(tester, 'oven-timer', 'oven-timer-mcp');
         await render(tester, find.byType(MaterialApp), 'mcp_codex_add_$at');
+        await closeView(tester, d);
+      }, variant: onMac);
+      renderTest('Codex’s add form, the project’s scope, $at', (tester) async {
+        final (_, d) = await codexDaemon(tester);
+        viewport(tester, Size(width, 900));
+        await openCodexForm(tester, d, tokens: tokens);
+        await tester.tap(_inForm(find.text('Project')));
+        await tester.pumpAndSettle();
+        await _fill(tester, 'oven-timer', 'oven-timer-mcp');
+        await render(
+          tester,
+          find.byType(MaterialApp),
+          'mcp_codex_add_project_$at',
+        );
+        await tester.tap(_inForm(find.text('HTTP')));
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(MaterialApp),
+          'mcp_codex_add_project_http_$at',
+        );
         await closeView(tester, d);
       }, variant: onMac);
       renderTest('Codex’s add form, HTTP, $at', (tester) async {

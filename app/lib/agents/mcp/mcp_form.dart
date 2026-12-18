@@ -237,10 +237,16 @@ class _FormState extends State<_Form> {
     final userOnly = list.userOnly;
     final title = agentTitle(list.agent);
     // An agent with folder trust of its own loads a project's servers only
-    // in a folder it trusts: said where the daemon says it doesn't.
-    final untrusted = list.folderTrusted == false
-        ? ' $title loads it once you trust this folder.'
-        : '';
+    // in a folder it trusts: said where the daemon says it doesn't. One
+    // whose chats here load them anyway (Codex's) says both, unless the
+    // daemon says the folder is trusted.
+    final words = agentWords(list.agent);
+    final untrusted = switch (list.folderTrusted) {
+      true => '',
+      _ when words.mcpTerminalTrust != null => ' ${words.mcpTerminalTrust}',
+      false => ' $title loads it once you trust this folder.',
+      null => '',
+    };
     final calls = switch (agentWords(list.agent).mcpCalls) {
       final c? => ' $c',
       null => '',
@@ -251,8 +257,8 @@ class _FormState extends State<_Form> {
         'Yours, in every folder: $title reads no project’s MCP servers, so '
             'there’s no other scope.$calls',
       _ when list.inHome => list.groupOf(_scope).$2,
-      // An agent that lists a project's servers but changes only yours
-      // (Codex) says where those go, as the Project group does.
+      // An older daemon's agent that lists a project's servers but changes
+      // only yours (Codex) says where those go, as the Project group does.
       'user' when !_editing && list.shape.readOnlyScopes.contains('project') =>
         'Yours, in every folder. A project’s servers go in '
             '${agentWords(list.agent).mcpProjectFile ?? 'its own file'}: '
@@ -267,6 +273,21 @@ class _FormState extends State<_Form> {
       padding: const EdgeInsets.only(top: 12, bottom: 4),
       child: Text(text, style: theme.ui(t.textSecondary, size: 12)),
     );
+    // Under a project server's env and headers: its file is usually
+    // committed, so a token typed there goes to everyone on it.
+    final committed = _scope == 'project' && !list.inHome
+        ? Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'This file is usually committed: keep tokens out of it.'
+              '${switch (words.mcpTokenFromEnv) {
+                final env? => ' $env',
+                null => '',
+              }}',
+              style: muted,
+            ),
+          )
+        : null;
     // The form's own fields, below the name and scope both views show.
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -319,6 +340,7 @@ class _FormState extends State<_Form> {
           ),
           label('Environment variables'),
           PairRows(_env, 'NAME', () => setState(() {})),
+          ?committed,
         ] else ...[
           label('URL'),
           TextField(
@@ -342,6 +364,7 @@ class _FormState extends State<_Form> {
             ),
           label('Headers'),
           PairRows(_headers, 'Header', () => setState(() {})),
+          ?committed,
         ],
         if (_editing)
           Padding(

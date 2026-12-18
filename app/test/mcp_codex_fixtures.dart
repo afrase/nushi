@@ -20,16 +20,35 @@ const codexProject = '/Users/me/bakery/.codex/config.toml';
 /// The folder the page is on.
 const codexFolder = '/Users/me/bakery';
 
-/// The daemon's words on a project row (codexmcp's read and check).
+/// The daemon's words on a project row (codexmcp's read and check); the
+/// held words an older daemon's.
 const codexProjectHeld = "Set in the project's .codex/config.toml";
 const codexNotChecked = "Codex checks a project's servers only in a chat here.";
 const codexOtherHeld = 'Set outside your config.toml';
 
 /// Codex's servers in every state the daemon gives them: yours connected,
 /// needing a sign-in, failed in Codex's words and off; one of yours a
-/// project server of its name hides; the project's, listed read-only and
-/// not checked; one from a profile (Other).
+/// project server of its name hides; the project's, not checked (a
+/// command's, and a URL's, one off); one from a profile (Other).
 List<McpServer> codexServers() => [
+  for (final s in codexOlderServers())
+    s.deepCopy()..held = s.scope == 'project' ? '' : s.held,
+  McpServer(
+    name: 'seed-plot',
+    scope: 'project',
+    source: codexProject,
+    configJson:
+        '{"type":"http","url":"https://plots.example.com/mcp",'
+        '"bearer_token_env_var":"PLOT_TOKEN","enabled":false}',
+    state: 'unknown',
+    detail: codexNotChecked,
+    off: true,
+  ),
+];
+
+/// [codexServers] as an older daemon gave them: the project's read-only,
+/// held by its file.
+List<McpServer> codexOlderServers() => [
   McpServer(
     name: 'oven-timer',
     scope: 'user',
@@ -90,28 +109,43 @@ List<McpServer> codexServers() => [
 ];
 
 /// A fake daemon with Codex's MCP servers ([servers]), Claude's too when
-/// [claude], connected.
+/// [claude], connected; an [older] one's (codexOlderShape).
 Future<(FakeDaemon, Daemon)> codexDaemon(
   WidgetTester tester, {
-  List<McpServer> Function() servers = codexServers,
+  List<McpServer> Function()? servers,
   bool claude = false,
   String addError = '',
+  bool older = false,
+  bool? trusted,
 }) async {
-  final fake = codexFake(servers: servers, claude: claude, addError: addError);
+  final fake = codexFake(
+    servers: servers,
+    claude: claude,
+    addError: addError,
+    older: older,
+    trusted: trusted,
+  );
   return (fake, await fake.connect(tester));
 }
 
-/// [codexDaemon]'s fake, not connected yet. An add fails with [addError]
-/// when set, as the daemon refuses one; every other change succeeds.
+/// [codexDaemon]'s fake, not connected yet: its servers [servers], else
+/// [codexServers] ([codexOlderServers] when [older]), the folder's trust
+/// in Codex [trusted] as the daemon says it (none: not known). An add
+/// fails with [addError] when set, as the daemon refuses one; every other
+/// change succeeds.
 FakeDaemon codexFake({
-  List<McpServer> Function() servers = codexServers,
+  List<McpServer> Function()? servers,
   bool claude = false,
   String addError = '',
+  bool older = false,
+  bool? trusted,
 }) {
+  final rows = servers ?? (older ? codexOlderServers : codexServers);
   final fake = FakeDaemon([])
     ..answer = (input) => switch (input) {
       ListMcpServersRequest(agent: 'codex') => ListMcpServersResponse(
-        servers: servers(),
+        servers: rows(),
+        folderTrusted: trusted,
       ),
       ListMcpServersRequest() => ListMcpServersResponse(
         servers: [
@@ -132,12 +166,13 @@ FakeDaemon codexFake({
       EditMcpServerRequest() => EditMcpServerResponse(),
       RemoveMcpServerRequest() => RemoveMcpServerResponse(),
       SetMcpServerOnRequest() => SetMcpServerOnResponse(),
+      LoginMcpServerRequest() => LoginMcpServerResponse(),
       LogoutMcpServerRequest() => LogoutMcpServerResponse(),
       _ => null,
     };
   for (final a in fake.agents) {
     a.mcp = a.name == 'codex' || (claude && a.name == 'claude');
-    if (a.name == 'codex') a.mcpShape = codexOlderShape();
+    if (a.name == 'codex' && older) a.mcpShape = codexOlderShape();
   }
   return fake;
 }
@@ -154,12 +189,20 @@ McpShape codexOlderShape() => McpShape(
 /// Codex's page on a fake daemon, settled.
 Future<(FakeDaemon, Daemon)> codexPage(
   WidgetTester tester, {
-  List<McpServer> Function() servers = codexServers,
+  List<McpServer> Function()? servers,
   bool claude = false,
   Size size = const Size(1000, 1100),
   Tokens tokens = Tokens.dark,
+  bool older = false,
+  bool? trusted,
 }) async {
-  final (fake, d) = await codexDaemon(tester, servers: servers, claude: claude);
+  final (fake, d) = await codexDaemon(
+    tester,
+    servers: servers,
+    claude: claude,
+    older: older,
+    trusted: trusted,
+  );
   viewport(tester, size, ratio: 3);
   await tester.pumpWidget(
     themed(

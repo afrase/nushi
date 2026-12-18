@@ -4,8 +4,10 @@
 /// project's MCP servers are kept when it isn't the repository's
 /// .mcp.json, how it calls its MCP servers' tools when that isn't as
 /// tools of its own, what a server says that one of another scope of its
-/// name hides when the agent merges the two rather than using one, and
-/// its program as typed in a terminal. Wording
+/// name hides when the agent merges the two rather than using one, what
+/// a project's servers do in a folder a terminal's agent doesn't trust
+/// when Nushi's chats load them anyway, how a token stays out of a
+/// project's file, and its program as typed in a terminal. Wording
 /// only, keyed by name as per-agent words may be (ADR 0077): nothing is
 /// shown or offered by it. Null where Nushi doesn't know the agent's, and
 /// the words then go without.
@@ -16,6 +18,8 @@ typedef AgentWords = ({
   String? mcpProjectFile,
   String? mcpCalls,
   String Function(String scope)? mcpMerged,
+  String? mcpTerminalTrust,
+  String? mcpTokenFromEnv,
   String? command,
 });
 
@@ -28,6 +32,8 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpProjectFile: null,
     mcpCalls: null,
     mcpMerged: null,
+    mcpTerminalTrust: null,
+    mcpTokenFromEnv: null,
     command: 'claude',
   ),
   'pig' => (
@@ -37,9 +43,10 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpProjectFile: 'this folder’s .pig/mcp.json',
     mcpCalls: null,
     mcpMerged: null,
+    mcpTerminalTrust: null,
+    mcpTokenFromEnv: null,
     command: 'pig',
   ),
-  // A project's servers are listed read-only (docs/facts/codex.md).
   'codex' => (
     mcpCommand: null,
     pluginCommand: null,
@@ -48,6 +55,16 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: null,
     // docs/facts/codex.md: entries of one name are merged key by key.
     mcpMerged: _codexMerged,
+    // docs/facts/codex.md: Nushi opens each thread trusted; a terminal's
+    // Codex loads a project's file once your config.toml trusts it.
+    mcpTerminalTrust:
+        'Codex chats in Nushi use a project’s servers. Codex in a terminal '
+        'uses them once you trust this folder there.',
+    // Its own keys that name an environment variable rather than hold a
+    // value (docs/facts/codex.md).
+    mcpTokenFromEnv:
+        'Codex can take one from your environment by its name: '
+        'env_vars or bearer_token_env_var, in Edit as JSON.',
     command: 'codex',
   ),
   // Its MCP servers aren't listed (docs/facts/antigravity.md), so only
@@ -59,6 +76,8 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpProjectFile: 'this folder’s .agents/mcp_config.json',
     mcpCalls: null,
     mcpMerged: null,
+    mcpTerminalTrust: null,
+    mcpTokenFromEnv: null,
     command: 'agy',
   ),
   'freehand' => (
@@ -69,6 +88,8 @@ AgentWords agentWords(String agent) => switch (agent) {
     // docs/facts/freehand.md: no MCP tool of its own, no prompt.
     mcpCalls: 'Freehand calls MCP tools from its bash tool, without asking.',
     mcpMerged: null,
+    mcpTerminalTrust: null,
+    mcpTokenFromEnv: null,
     command: 'freehand',
   ),
   _ => (
@@ -78,6 +99,8 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpProjectFile: null,
     mcpCalls: null,
     mcpMerged: null,
+    mcpTerminalTrust: null,
+    mcpTokenFromEnv: null,
     command: null,
   ),
 };
