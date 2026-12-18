@@ -123,8 +123,8 @@ void main() {
     expect(find.text('Remove recipe-box?'), findsOne);
     expect(
       find.text(
-        'It goes from the Project scope: the project’s .codex/config.toml, '
-        'shared with everyone on it.',
+        'It goes from ${tildePath(codexProject)}, shared with everyone on '
+        'the project.',
       ),
       findsOne,
     );

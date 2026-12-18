@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"slices"
 	"strings"
 	"time"
 
@@ -63,14 +62,15 @@ func offers(ctx context.Context, r model.AgentRun, group string) bool {
 
 // account is what Login and Logout start from: Ante's command for a
 // server you have. `ante auth login` also takes a provider's or an OAuth
-// profile's name, so one that isn't your server never reaches it.
-func (a Ante) account(ctx context.Context, name string) (model.AgentRun, string, error) {
-	servers, err := a.Servers("")
+// profile's name, so one that isn't your server never reaches it, and
+// one only folder's project has is refused saying why (projectOnly).
+func (a Ante) account(ctx context.Context, folder, name string) (model.AgentRun, string, error) {
+	servers, err := a.servers(ctx, "")
 	if err != nil {
 		return model.AgentRun{}, "", err
 	}
-	if !slices.ContainsFunc(servers, func(s model.MCPServer) bool { return s.Name == name }) {
-		return model.AgentRun{}, "", fmt.Errorf("Ante has no server named %s", name)
+	if err := projectOnly(folder, name, servers); err != nil {
+		return model.AgentRun{}, "", err
 	}
 	return a.signIn(ctx)
 }
@@ -85,8 +85,8 @@ func (a Ante) account(ctx context.Context, name string) (model.AgentRun, string,
 // who types nothing, not an input that ended. 0.2.15 needs --force, or it
 // finds the token the server just refused, says it is signed in and opens no
 // browser; from 0.3.0 login always signs in again and the flag is gone.
-func (a Ante) Login(ctx context.Context, _, name string) error {
-	r, group, err := a.account(ctx, name)
+func (a Ante) Login(ctx context.Context, folder, name string) error {
+	r, group, err := a.account(ctx, folder, name)
 	if err != nil {
 		return err
 	}
@@ -117,8 +117,8 @@ func (a Ante) Login(ctx context.Context, _, name string) error {
 
 // Logout forgets a server's sign-in (`ante auth logout`, or 0.2.15's
 // `ante mcp logout`).
-func (a Ante) Logout(ctx context.Context, _, name string) error {
-	r, group, err := a.account(ctx, name)
+func (a Ante) Logout(ctx context.Context, folder, name string) error {
+	r, group, err := a.account(ctx, folder, name)
 	if err != nil {
 		return err
 	}

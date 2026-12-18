@@ -1,6 +1,7 @@
 // Package antemcp reads and changes the MCP servers Ante uses: yours,
-// "mcp_servers" in $ANTE_HOME/settings.json, the only ones it reads (a
-// project's .ante/settings.json can't add any). Ante 0.2.14's format (see
+// "mcp_servers" in $ANTE_HOME/settings.json, and from Ante 0.4.1 a
+// project's, in the nearest .ante/settings.json and .mcp.json
+// (project.go; 0.2.14 ignored a project's). Ante 0.2.14's format (see
 // docs/facts/ante.md): a server by name, with "command", "args", "env"
 // (stdio) or "url" (Streamable HTTP; "headers" from Ante 0.2.15), and
 // "transport" ("stdio", "streamable-http" or "http"; inferred when
@@ -50,32 +51,65 @@ func read() (map[string]json.RawMessage, error) {
 	return s.Servers, err
 }
 
-// Servers returns your servers, sorted by name, in user scope: Ante's
-// are the same in every folder. Each config is in the shape Nushi's form
-// writes (shown), which Add turns back into Ante's.
-func (Ante) Servers(string) ([]model.MCPServer, error) {
+// Servers returns your servers, sorted by name, in user scope, then
+// folder's project's (projectRows), one of yours a project's of its name
+// replaces shadowed. Each config is in the shape Nushi's form writes
+// (shown; a .mcp.json's is Claude's already), which Add turns back into
+// Ante's. An Ante older than 0.4.1 reads no project's: their rows say
+// so, and replace none of yours.
+func (a Ante) Servers(folder string) ([]model.MCPServer, error) {
+	return a.servers(context.Background(), folder)
+}
+
+// servers is Servers, asking Ante its version within ctx.
+func (a Ante) servers(ctx context.Context, folder string) ([]model.MCPServer, error) {
 	servers, err := read()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]model.MCPServer, 0, len(servers))
+	project := projectRows(folder)
+	replaces := len(project) > 0
+	if replaces {
+		if old, err := a.tooOld(ctx); err == nil && old != "" {
+			replaces = false
+			for i := range project {
+				project[i].Held = fmt.Sprintf("Ante %s doesn't read a project's servers (%s does): run `ante update`", old, projectSince)
+			}
+		}
+	}
+	out := make([]model.MCPServer, 0, len(servers)+len(project))
 	for name, raw := range servers {
-		out = append(out, model.MCPServer{Name: name, Scope: "user", Source: ante.SettingsFile(), Config: shown(raw)})
+		hidden := replaces && slices.ContainsFunc(project, func(p model.MCPServer) bool { return p.Name == name })
+		out = append(out, model.MCPServer{Name: name, Scope: "user", Source: ante.SettingsFile(), Config: shown(raw), Shadowed: hidden})
 	}
 	slices.SortFunc(out, func(a, b model.MCPServer) int { return cmp.Compare(a.Name, b.Name) })
-	return out, nil
+	return append(out, project...), nil
 }
 
 // Check has a throwaway Ante host connect to your servers (ante.CheckMCP)
-// and returns each one's state: "connected", "failed" with Ante's words,
-// "unknown" for one it didn't report on, or "needs_auth" for one that
-// wants a sign-in this Ante can do (one that can't stays "failed", in
-// Ante's words). A new host reads what's stored each time, so a check
-// after a sign-in sees it; nothing here is kept between checks.
+// and returns each one's state, by scope: "connected", "failed" with
+// Ante's words, "unknown" for one it didn't report on, or "needs_auth"
+// for one that wants a sign-in this Ante can do (one that can't stays
+// "failed", in Ante's words). A new host reads what's stored each time,
+// so a check after a sign-in sees it; nothing here is kept between
+// checks. The host runs in an empty folder: a project's servers are
+// "unknown", and one of yours a project's replaces isn't reported.
 func (a Ante) Check(ctx context.Context, folder string) ([]model.MCPServer, error) {
-	servers, err := a.Servers(folder)
-	if err != nil || len(servers) == 0 {
+	all, err := a.servers(ctx, folder)
+	if err != nil {
 		return nil, err
+	}
+	var servers, out []model.MCPServer
+	for _, sv := range all {
+		switch {
+		case sv.Scope == "project" && !sv.Shadowed:
+			out = append(out, model.MCPServer{Name: sv.Name, Scope: "project", State: "unknown", Detail: notChecked})
+		case sv.Scope == "user" && !sv.Shadowed:
+			servers = append(servers, sv)
+		}
+	}
+	if len(servers) == 0 {
+		return out, nil
 	}
 	spawn, err := a.Spawn()
 	if err != nil {
@@ -88,26 +122,34 @@ func (a Ante) Check(ctx context.Context, folder string) ([]model.MCPServer, erro
 		return nil, err
 	}
 	canSignIn := sync.OnceValue(func() bool { _, _, err := a.signIn(ctx); return err == nil })
-	out := make([]model.MCPServer, len(servers))
-	for i, sv := range servers {
-		out[i] = model.MCPServer{Name: sv.Name, State: "unknown", Detail: "Ante didn't say"}
+	for _, sv := range servers {
+		r := model.MCPServer{Name: sv.Name, Scope: "user", State: "unknown", Detail: "Ante didn't say"}
 		why, ok := got[sv.Name]
 		switch {
 		case ok && why == "":
-			out[i].State, out[i].Detail = "connected", ""
+			r.State, r.Detail = "connected", ""
 		case ok && strings.Contains(why, needsSignIn) && canSignIn():
-			out[i].State, out[i].Detail = "needs_auth", ""
+			r.State, r.Detail = "needs_auth", ""
 		case ok:
-			out[i].State, out[i].Detail = "failed", why
+			r.State, r.Detail = "failed", why
 		}
+		out = append(out, r)
 	}
 	return out, nil
 }
 
-// Add adds a server to your settings. Nushi's form says "type" as
-// Claude does: it's turned into Ante's way (a command is stdio, a URL
-// Streamable HTTP), and SSE is refused, which Ante doesn't speak.
-func (Ante) Add(_ context.Context, _, _, name, config string) error {
+// ChecksByScope is true: Check says each result's scope (mcp's byScope),
+// so a result for your server isn't taken for a project's of its name.
+func (Ante) ChecksByScope() bool { return true }
+
+// Add adds a server to your settings, or a project's (addToProject).
+// Nushi's form says "type" as Claude does: it's turned into Ante's way (a
+// command is stdio, a URL Streamable HTTP), and SSE is refused, which
+// Ante doesn't speak.
+func (a Ante) Add(ctx context.Context, folder, scope, name, config string) error {
+	if scope == "project" {
+		return a.addToProject(ctx, folder, name, config)
+	}
 	raw, err := normalize(config)
 	if err != nil {
 		return err
@@ -121,8 +163,12 @@ func (Ante) Add(_ context.Context, _, _, name, config string) error {
 	})
 }
 
-// Remove takes a server out of your settings.
-func (Ante) Remove(_ context.Context, _, _, name string) error {
+// Remove takes a server out of your settings, or out of the project's
+// file that has it.
+func (Ante) Remove(_ context.Context, folder, scope, name string) error {
+	if scope == "project" {
+		return changeInProject(folder, name, nil)
+	}
 	return change(func(servers map[string]json.RawMessage) error {
 		if _, ok := servers[name]; !ok {
 			return fmt.Errorf("Ante has no server named %s", name)
@@ -134,8 +180,12 @@ func (Ante) Remove(_ context.Context, _, _, name string) error {
 
 // Replace changes a server's config in your settings in one change, so
 // no lock wait or stop between a remove and an add can lose it: the new
-// config is checked (normalize) before anything is written.
-func (Ante) Replace(_ context.Context, _, _, name, config string) error {
+// config is checked (normalize) before anything is written. A project's
+// is replaced in the file that has it.
+func (Ante) Replace(_ context.Context, folder, scope, name, config string) error {
+	if scope == "project" {
+		return changeInProject(folder, name, &config)
+	}
 	raw, err := normalize(config)
 	if err != nil {
 		return err
@@ -270,7 +320,7 @@ func jsonEmpty(v json.RawMessage) bool {
 	return json.Unmarshal(v, &m) == nil && len(m) == 0
 }
 
-// Project is folder: Ante's servers don't depend on it.
+// Project is folder: a project's file counts in the folders under it.
 func (Ante) Project(folder string) string { return folder }
 
 // SetOn is refused: Ante has no off switch for a server.
@@ -278,9 +328,9 @@ func (Ante) SetOn(context.Context, string, string, string, bool) error {
 	return errors.New("Ante can't turn a server off: remove it instead")
 }
 
-// Shape is yours alone: all it reads, with no off switch or legacy SSE
-// (mcp.Config).
-func (Ante) Shape() model.MCPShape { return model.MCPShape{Scopes: []string{"user"}} }
+// Shape is yours and a project's, with no off switch or legacy SSE
+// (mcp.Config); a project's loads with no trust or approval.
+func (Ante) Shape() model.MCPShape { return model.MCPShape{Scopes: []string{"user", "project"}} }
 
 // ChecksInFolder is false: Check runs `ante serve` in an empty temp
 // folder (ante.CheckMCP), never in the folder named (mcp.Config).

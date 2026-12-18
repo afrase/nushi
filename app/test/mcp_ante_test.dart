@@ -16,6 +16,10 @@ import 'package:nushi/theme/theme.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
+/// Ante's shape as a daemon before a project's servers were Ante's said
+/// it: yours alone. A project's are mcp_ante_project_test.dart's.
+final anteOlderShape = McpShape(scopes: ['user']);
+
 /// Claude's servers and Ante's (API 80), by the agent asked about.
 Future<(FakeDaemon, Daemon)> _daemon(
   WidgetTester tester, {
@@ -58,6 +62,7 @@ Future<(FakeDaemon, Daemon)> _daemon(
     };
   for (final a in fake.agents) {
     a.mcp = a.name == 'claude' || a.name == 'ante';
+    if (a.name == 'ante') a.mcpShape = anteOlderShape;
   }
   return (fake, await fake.connect(tester));
 }
@@ -87,6 +92,7 @@ Future<(FakeDaemon, Daemon)> _signIn(WidgetTester tester) async {
     };
   for (final a in fake.agents) {
     a.mcp = a.name == 'claude' || a.name == 'ante';
+    if (a.name == 'ante') a.mcpShape = anteOlderShape;
   }
   return (fake, await fake.connect(tester));
 }

@@ -249,9 +249,14 @@ const scopes = {
 
 /// [scope]'s heading and what it means for [agent]: [scopes]', but a
 /// project's file where the agent keeps it elsewhere ([agentWords]'
-/// mcpProjectFile: PiG's own folder's file).
+/// mcpProjectFile: PiG's own folder's file), or its own words where it
+/// reads more than one (mcpProjectAbout: Ante's).
 (String, String) scopeOf(String agent, String scope) =>
     switch ((scope, agentWords(agent).mcpProjectFile)) {
+      ('project', _) when agentWords(agent).mcpProjectAbout != null => (
+        'Project',
+        agentWords(agent).mcpProjectAbout!,
+      ),
       ('project', final file?) => (
         'Project',
         '${capital(file)}, shared with everyone '

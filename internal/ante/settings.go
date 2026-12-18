@@ -23,8 +23,7 @@ func SettingsFile() string { return filepath.Join(Home(), "settings.json") }
 // so a link to one of Ante's folders is that folder. The trust card
 // (antetrust) and the skills' switches (anteskills) read by it.
 func ProjectSettings(folder string) string {
-	home, _ := os.UserHomeDir()
-	own := []string{realpath.Of(Home()), realpath.Of(filepath.Join(home, ".ante"))}
+	own := ownFolders()
 	for dir := realpath.Of(folder); ; dir = filepath.Dir(dir) {
 		root := filepath.Join(dir, ".ante")
 		if !slices.Contains(own, realpath.Of(root)) {
@@ -37,6 +36,17 @@ func ProjectSettings(folder string) string {
 		}
 	}
 }
+
+// ownFolders are Ante's own folders by their real paths: $ANTE_HOME, and
+// ~/.ante.
+func ownFolders() []string {
+	home, _ := os.UserHomeDir()
+	return []string{realpath.Of(Home()), realpath.Of(filepath.Join(home, ".ante"))}
+}
+
+// Own says root, a folder's .ante, is one of Ante's own folders (a link
+// to one counts): your settings, never a project's.
+func Own(root string) bool { return slices.Contains(ownFolders(), realpath.Of(root)) }
 
 // fileThere says path is there, a link followed.
 func fileThere(path string) bool {

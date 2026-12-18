@@ -252,6 +252,11 @@ class _FormState extends State<_Form> {
       null => '',
     };
     final offered = list.addScopes;
+    final ownFile = _editing ? widget.server!.source : '';
+    // An agent that keeps a project's servers in a file of its own and
+    // reads a .mcp.json too (Ante) shares that one with Claude.
+    final claudesToo =
+        words.mcpProjectFile != null && ownFile.endsWith('/.mcp.json');
     final where = switch (_scope) {
       _ when userOnly =>
         'Yours, in every folder: $title reads no project’s MCP servers, so '
@@ -264,6 +269,12 @@ class _FormState extends State<_Form> {
             '${agentWords(list.agent).mcpProjectFile ?? 'its own file'}: '
             '$title itself changes only yours.',
       'user' => 'Yours, in every folder.',
+      // Editing names the server's own file: an agent may read more than
+      // one (Ante's .ante/settings.json and .mcp.json, Codex's nested
+      // folders').
+      'project' when ownFile.isNotEmpty =>
+        'In ${tildePath(ownFile)}, shared with everyone on it.'
+            '${claudesToo ? ' Claude reads this file too.' : ''}$untrusted',
       'project' =>
         'In ${agentWords(list.agent).mcpProjectFile ?? 'the repository’s '
                 '.mcp.json'}, shared with everyone on it.$untrusted',

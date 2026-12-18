@@ -63,16 +63,29 @@ class _McpActionsState extends State<McpActions> {
 
   Future<void> _setOn(bool on) => _do(() => setServerOn(list, server, on: on));
 
-  /// Why a project's server can't be signed in to or out of here: the
-  /// agent finds it only in a folder it trusts, which only it does.
+  /// Why a project's server can't be signed in to or out of here, or ''
+  /// when it can: the agent finds it only in a folder it trusts, which
+  /// only it does (Codex's, where the daemon says its terminal doesn't);
+  /// or, for an agent with neither a folder trust Nushi knows nor
+  /// approvals (Ante's), only when run in the project's folder, which the
+  /// daemon doesn't do (antemcp's projectOnly).
   String get _signInHeld {
+    if (server.scope != 'project' || server.untrusted) return '';
     final title = agentTitle(list.agent);
     final command = agentWords(list.agent).command;
-    final how = command == null
-        ? 'trust it in $title first'
-        : 'run $command here in a terminal and trust it first';
-    return '$title signs in to a project’s server only in a folder it '
-        'trusts: $how.';
+    if (list.folderTrusted == false) {
+      final how = command == null
+          ? 'trust it in $title first'
+          : 'run $command here in a terminal and trust it first';
+      return '$title signs in to a project’s server only in a folder it '
+          'trusts: $how.';
+    }
+    if (list.folderTrusted == null && !list.shape.approval) {
+      final where = command == null ? '' : ': run $command there in a terminal';
+      return '$title signs in to a project’s server only when run in its '
+          'folder, which Nushi doesn’t do$where.';
+    }
+    return '';
   }
 
   Future<void> _login() => _do(
@@ -93,6 +106,13 @@ class _McpActionsState extends State<McpActions> {
       list.userOnly
           ? 'It goes from your ${agentTitle(list.agent)} settings '
                 '(${tildePath(server.source)}).'
+          // A project's file named: an agent may read more than one
+          // (Ante's .ante/settings.json and Claude's .mcp.json).
+          : server.scope == 'project' &&
+                !list.inHome &&
+                server.source.startsWith('/')
+          ? 'It goes from ${tildePath(server.source)}, shared with everyone '
+                'on the project.'
           : 'It goes from the $scope scope: ${about[0].toLowerCase()}'
                 '${about.substring(1)}',
       'Remove',
@@ -118,10 +138,10 @@ class _McpActionsState extends State<McpActions> {
     // A URL's server may have a sign-in to forget, unless the agent has
     // none (Freehand's send static headers).
     final remote = config(server)['url'] != null && !list.shape.noSignIn;
-    // A project's server the agent loads (no untrusted row) in a folder
-    // its terminal doesn't trust: signing in is held (Codex's).
-    final signInHeld =
-        project && !server.untrusted && list.folderTrusted == false;
+    // A project's server the agent signs in to only where Nushi doesn't
+    // run it: signing in is held, saying why.
+    final held = _signInHeld;
+    final signInHeld = held.isNotEmpty;
     // A project's server the check didn't reach has its Log in here.
     final unchecked =
         remote &&
@@ -153,7 +173,7 @@ class _McpActionsState extends State<McpActions> {
         ),
       ],
       if (unchecked && signInHeld)
-        MenuEntry('Log in', tooltip: _signInHeld)
+        MenuEntry('Log in', tooltip: held)
       else if (unchecked)
         MenuEntry(
           'Log in',
@@ -170,7 +190,7 @@ class _McpActionsState extends State<McpActions> {
               'from here: its logout reads only your servers.',
         )
       else if (remote && signInHeld)
-        MenuEntry('Log out', tooltip: _signInHeld)
+        MenuEntry('Log out', tooltip: held)
       else if (remote)
         MenuEntry(
           'Log out',

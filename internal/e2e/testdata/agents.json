@@ -48,7 +48,8 @@
     "title": "Ante",
     "mcpShape": {
       "scopes": [
-        "user"
+        "user",
+        "project"
       ],
       "offSwitch": false,
       "approval": false,

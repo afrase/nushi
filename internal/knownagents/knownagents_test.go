@@ -241,7 +241,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 var mcpShapes = map[string]model.MCPShape{
 	"claude": {Scopes: []string{"user", "project", "local"}, Switch: true, UserSwitch: model.SwitchProject, Approval: true, SSE: true,
 		Checked: []string{"plugin", "claudeai"}},
-	"ante":     {Scopes: []string{"user"}},
+	"ante":     {Scopes: []string{"user", "project"}},
 	"pig":      {Scopes: []string{"user", "project"}, Switch: true, UserSwitch: model.SwitchEverywhere, ProjectShared: true},
 	"freehand": {Scopes: []string{"user"}, NoSignIn: true},
 	"codex":    {Scopes: []string{"user", "project"}, Switch: true, UserSwitch: model.SwitchEverywhere, ProjectShared: true},

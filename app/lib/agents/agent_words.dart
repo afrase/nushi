@@ -2,7 +2,8 @@
 /// agent: the command that manages its MCP servers, the one that manages
 /// its plugins, the setting that turns its built-in skills off, where a
 /// project's MCP servers are kept when it isn't the repository's
-/// .mcp.json, how it calls its MCP servers' tools when that isn't as
+/// .mcp.json (and what its Project group says when it reads more than
+/// that one file), how it calls its MCP servers' tools when that isn't as
 /// tools of its own, what a server says that one of another scope of its
 /// name hides when the agent merges the two rather than using one, what
 /// a project's servers do in a folder a terminal's agent doesn't trust
@@ -16,6 +17,7 @@ typedef AgentWords = ({
   String? pluginCommand,
   String? builtInSetting,
   String? mcpProjectFile,
+  String? mcpProjectAbout,
   String? mcpCalls,
   String Function(String scope)? mcpMerged,
   String? mcpTerminalTrust,
@@ -30,6 +32,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     pluginCommand: '/plugin',
     builtInSetting: 'disableBundledSkills',
     mcpProjectFile: null,
+    mcpProjectAbout: null,
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
@@ -41,6 +44,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     pluginCommand: null,
     builtInSetting: null,
     mcpProjectFile: 'this folder’s .pig/mcp.json',
+    mcpProjectAbout: null,
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
@@ -52,6 +56,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     pluginCommand: null,
     builtInSetting: null,
     mcpProjectFile: 'the project’s .codex/config.toml',
+    mcpProjectAbout: null,
     mcpCalls: null,
     // docs/facts/codex.md: entries of one name are merged key by key.
     mcpMerged: _codexMerged,
@@ -74,17 +79,35 @@ AgentWords agentWords(String agent) => switch (agent) {
     pluginCommand: null,
     builtInSetting: null,
     mcpProjectFile: 'this folder’s .agents/mcp_config.json',
+    mcpProjectAbout: null,
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
     mcpTokenFromEnv: null,
     command: 'agy',
   ),
+  // From Ante 0.4.1 (docs/facts/ante.md): the nearest .ante/settings.json,
+  // where Nushi adds one, and the nearest .mcp.json, Claude's too.
+  'ante' => (
+    mcpCommand: null,
+    pluginCommand: null,
+    builtInSetting: null,
+    mcpProjectFile: 'the nearest .ante/settings.json',
+    mcpProjectAbout:
+        'The nearest .ante/settings.json and .mcp.json, shared with everyone '
+        'on the repository. Claude reads .mcp.json too.',
+    mcpCalls: null,
+    mcpMerged: null,
+    mcpTerminalTrust: null,
+    mcpTokenFromEnv: null,
+    command: 'ante',
+  ),
   'freehand' => (
     mcpCommand: null,
     pluginCommand: null,
     builtInSetting: null,
     mcpProjectFile: null,
+    mcpProjectAbout: null,
     // docs/facts/freehand.md: no MCP tool of its own, no prompt.
     mcpCalls: 'Freehand calls MCP tools from its bash tool, without asking.',
     mcpMerged: null,
@@ -97,6 +120,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     pluginCommand: null,
     builtInSetting: null,
     mcpProjectFile: null,
+    mcpProjectAbout: null,
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,

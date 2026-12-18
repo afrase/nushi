@@ -247,7 +247,7 @@ func TestCheckNeedsAuth(t *testing.T) {
 		t.Run(version, func(t *testing.T) {
 			home(t, gateway)
 			run, _ := fakeAnte(t, version, "")
-			want := []model.MCPServer{{Name: "example-gateway", State: "needs_auth"}, {Name: "local-tools", State: "connected"}}
+			want := []model.MCPServer{{Name: "example-gateway", Scope: "user", State: "needs_auth"}, {Name: "local-tools", Scope: "user", State: "connected"}}
 			if got := check(t, Ante{Run: run}, why); !reflect.DeepEqual(got, want) {
 				t.Errorf("Check = %+v, want %+v", got, want)
 			}
@@ -291,7 +291,7 @@ func TestCheckNeedsAuthAnte04(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []model.MCPServer{{Name: "example-gateway", State: "needs_auth"}, {Name: "local-tools", State: "connected"}}
+	want := []model.MCPServer{{Name: "example-gateway", Scope: "user", State: "needs_auth"}, {Name: "local-tools", Scope: "user", State: "connected"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Check = %+v, want %+v", got, want)
 	}

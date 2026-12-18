@@ -107,10 +107,12 @@ The check runs `pig mcp list --json`, which starts servers. In a folder PiG does
 
 ### Ante's MCP servers
 
-Ante's settings hold secrets in clear too, masked the same way. Nushi writes Ante's server list and runs Ante's check and sign-in, so the Mac's app can add a server Ante runs as you.
+Ante's settings hold secrets in clear too, masked the same way, and so may a project's files. Nushi writes Ante's server lists and runs Ante's check and sign-in, so the Mac's app can add a server Ante runs as you, or one everyone on a repository runs (Ante 0.4.1 loads a project's servers with no trust check and asks nothing).
 
+- **Reads:** your `$ANTE_HOME/settings.json`, and for the folder the nearest `.ante/settings.json` (never Ante's own folders) and the nearest `.mcp.json`, each a regular file of at most 64 MiB.
 - **Writes:** only `mcp_servers` of `$ANTE_HOME/settings.json`, under Ante's flock, atomically, keeping its mode.
-- **Runs:** Check runs `ante serve` in an empty temp folder. That starts every server in your settings.
+- **Writes:** a project's server: only `mcp_servers` of the nearest `.ante/settings.json`, or `mcpServers` of the `.mcp.json` that has it (Claude's format, Claude's file too), through `jsonsettings.EditIn` held in the folder that holds it (no link out followed), every other byte kept, keeping its mode; a new one is made 0644 in a new 0755 `.ante` in the page's folder. Adding is refused for an Ante older than 0.4.1, which reads no project's servers, and where the page's folder's `.ante` is one of Ante's own folders (your settings, written only under Ante's lock).
+- **Runs:** Check runs `ante serve` in an empty temp folder. That starts every server in your settings; a project's aren't checked.
 - **Runs:** Log in runs `ante auth login`, or `ante mcp login --force` on Ante 0.2.15, as you, in `$ANTE_HOME`.
 - **Runs:** Nushi first asks `ante <group> login --help` which of the two it is.
 - **Runs:** the API's Logout runs `ante auth logout`, with the same check as Log in.
@@ -119,7 +121,8 @@ Ante's settings hold secrets in clear too, masked the same way. Nushi writes Ant
   - The check isn't gated by the trust card, since it runs in an empty temp folder.
   - Log in runs under `/usr/bin/script`, as Claude's does.
   - The server name is checked and passed after `--`.
-  - Only a name in your `mcp_servers` is accepted, because the command also signs in to providers.
+  - Only a name in your `mcp_servers` is accepted, because the command also signs in to providers. A project's server is refused, saying so: Ante signs in to one only when run in its folder, which Nushi doesn't do.
+  - A project's file is usually committed: the form says so where env and header values are typed.
   - Ante opens the browser, listens on a local port and keeps the token in its own files. Nushi never reads them.
   - Only the Mac's app can start a sign-in, as for Claude's.
 - **See:** [ADR 0058](../adr/0058-antes-mcp-servers-in-its-settings.md), [`internal/antemcp`](../../internal/antemcp/).

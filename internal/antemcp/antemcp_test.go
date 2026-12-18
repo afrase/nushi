@@ -253,7 +253,7 @@ func TestCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []model.MCPServer{{Name: "fs", State: "connected"}, {Name: "web", State: "failed", Detail: "timed out connecting to MCP server 'web' after 15s"}}
+	want := []model.MCPServer{{Name: "fs", Scope: "user", State: "connected"}, {Name: "web", Scope: "user", State: "failed", Detail: "timed out connecting to MCP server 'web' after 15s"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Check = %+v, want %+v", got, want)
 	}
