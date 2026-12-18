@@ -11,10 +11,10 @@ import 'package:nushi/worktrees/related_worktrees.dart';
 // 2026-12-11): the Changes view says so where its diff would be, and the
 // Changes widget in a row of its own.
 
-/// The worktrees [chat]'s own agent made (`own`, API 169: an older daemon
-/// sends none) that are there, hold commits of their own and aren't
-/// merged, but the chat's own folder: the newest first. A subagent's or a
-/// run's are the Worktrees widget's to show.
+/// The worktrees [chat]'s own agent made (`own`, API 169) that are there,
+/// hold commits of their own and aren't merged, but the chat's own folder:
+/// the newest first. A subagent's or a run's are the Worktrees widget's to
+/// show.
 List<RelatedWorktree> commitsElsewhere(ChatState chat) => [
   for (final w in chat.relatedElsewhere)
     if (w.own &&
