@@ -21,25 +21,33 @@ import (
 )
 
 // session is a codex app-server Nushi started for one list, change or
-// check, and its connection: the chats' codex as its native binary, with
-// their environment and the CODEX_HOME asked for, in an empty folder of
-// its own. close stops it, with all it started, and removes the folder.
+// check, and its connection: the chats' codex as its native binary, in
+// an empty folder of its own, with the chats' environment and the
+// CODEX_HOME asked for, or, on a change's copy, the little copyEnv keeps. close stops it, with all it started, and removes the folder.
 type session struct {
 	conn    *appserver.Conn
 	proc    appserver.Proc
 	dir     string // its temp folder: its cwd, and a change's copy of Codex's home
 	copied  string // a change's copy of Codex's home, "" on Codex's own
 	version string // Codex's, from initialize, for words
+	// home and file are what a change's copy stands for, as its words
+	// name them: Codex's home and your config.toml, or a project's
+	// .codex folder and its config.toml.
+	home, file string
+	project    bool // the copy is a project's file
 }
 
 // tempPrefix names the temp folders of Nushi's Codex app-servers.
 const tempPrefix = "nushi-codex-mcp-"
 
-// start starts an app-server on Codex's home, the one home names, or,
-// with home "", a copy's in its own temp folder (dir/home, made private,
-// which seed fills before Codex starts: a change's config.toml). It is
-// ready once initialize has its answer.
-func (c Codex) start(ctx context.Context, home string, seed func(home string) error) (*session, error) {
+// start starts an app-server on Codex's home, the one home names, with
+// the chats' environment, or, with home "", on a copy in its own temp
+// folder (dir/home, made private, which seed fills before Codex starts:
+// a project's copy with its config.toml alone)
+// with only the environment Codex needs to start (copyEnv) and the
+// copied file's side effects turned off (copyFlags). It is ready once
+// initialize has its answer.
+func (c Codex) start(ctx context.Context, home string, seed *copySeed) (*session, error) {
 	if c.Run == nil {
 		return nil, errors.New("Codex isn't set up")
 	}
@@ -51,9 +59,17 @@ func (c Codex) start(ctx context.Context, home string, seed func(home string) er
 	if err != nil {
 		return nil, err
 	}
-	cwd, copied := filepath.Join(dir, "cwd"), ""
+	cwd, copied, args := filepath.Join(dir, "cwd"), "", []string{"app-server"}
 	if home == "" {
 		home, copied = copyHome(dir), copyHome(dir)
+		instructions := ""
+		if seed != nil && seed.project {
+			if instructions, err = copyInstructions(dir); err != nil {
+				_ = os.RemoveAll(dir)
+				return nil, err
+			}
+		}
+		args = append(args, copyFlags(home, instructions)...)
 	}
 	for _, d := range []string{cwd, home} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -61,8 +77,8 @@ func (c Codex) start(ctx context.Context, home string, seed func(home string) er
 			return nil, err
 		}
 	}
-	if seed != nil {
-		if err := seed(home); err != nil {
+	if seed != nil && seed.fill != nil {
+		if err := seed.fill(home); err != nil {
 			_ = os.RemoveAll(dir)
 			return nil, err
 		}
@@ -72,16 +88,22 @@ func (c Codex) start(ctx context.Context, home string, seed func(home string) er
 		env = os.Environ()
 	}
 	path, env := codex.Program(r.CLI, env)
+	if copied != "" {
+		env = copyEnv(env, dir, home, seed != nil && seed.project)
+	} else {
+		env = withHome(env, home)
+	}
 	spawn := c.spawn
 	if spawn == nil {
 		spawn = spawnBound
 	}
-	proc, err := spawn(appserver.Spec{Path: path, Args: []string{"app-server"}, Dir: cwd, Env: withHome(env, home)})
+	proc, err := spawn(appserver.Spec{Path: path, Args: args, Dir: cwd, Env: env})
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, fmt.Errorf("Codex didn't start: %w", err)
 	}
-	s := &session{conn: appserver.NewConn(proc.Out, proc.In, declined{}, nil), proc: proc, dir: dir, copied: copied}
+	s := &session{conn: appserver.NewConn(proc.Out, proc.In, declined{}, nil), proc: proc, dir: dir, copied: copied,
+		home: codex.Home(), file: configFile()}
 	var hello appserver.InitializeResponse
 	err = s.conn.Call(ctx, "initialize", appserver.InitializeParams{ClientInfo: appserver.ClientInfo{Name: "nushi", Title: "Nushi", Version: "1"},
 		Capabilities: &appserver.InitializeCapabilities{ExperimentalAPI: true}}, &hello)
@@ -99,9 +121,6 @@ func (c Codex) start(ctx context.Context, home string, seed func(home string) er
 	s.version = versionOf(hello.UserAgent)
 	return s, nil
 }
-
-// copyHome is the home a change's copy of config.toml is in, in dir.
-func copyHome(dir string) string { return filepath.Join(dir, "home") }
 
 // close stops the app-server, what it started with it, and removes its
 // folder.
@@ -179,15 +198,16 @@ type codexError struct{ text, logged string }
 func (e *codexError) Error() string  { return e.text }
 func (e *codexError) Logged() string { return e.logged }
 
-// configSaid is configSaid with a copy's paths in Codex's words as Codex's
-// own home's: the copy is gone once the change ends, and config.toml is
-// the file to open.
+// configSaid is configSaid with a copy's paths in Codex's words as the
+// folder the copy stands for (Codex's own home, or a project's .codex):
+// the copy is gone once the change ends, and that config.toml is the
+// file to open.
 func (s *session) configSaid(what, said string) error {
 	if s.copied != "" {
 		if resolved, err := filepath.EvalSymlinks(s.copied); err == nil && resolved != s.copied { // macOS's /var is /private/var
-			said = strings.ReplaceAll(said, resolved, codex.Home())
+			said = strings.ReplaceAll(said, resolved, s.home)
 		}
-		said = strings.ReplaceAll(said, s.copied, codex.Home())
+		said = strings.ReplaceAll(said, s.copied, s.home)
 	}
 	return configSaid(what, said)
 }

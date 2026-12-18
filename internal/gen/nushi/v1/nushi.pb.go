@@ -8826,6 +8826,9 @@ type ListMcpServersResponse struct {
 	// Whether the agent trusts the folder, so loads its project servers
 	// (PiG's trust.json, as its servers' untrusted says); absent for an
 	// agent with no folder trust of its own (Claude's, Ante's) (API 157).
+	// Codex's is whether Codex in a terminal does (your config.toml's
+	// trust_level), which Nushi's chats don't need, known only where the
+	// folder has a project's file; absent elsewhere.
 	FolderTrusted *bool `protobuf:"varint,3,opt,name=folder_trusted,json=folderTrusted,proto3,oneof" json:"folder_trusted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -9039,8 +9042,8 @@ func (x *McpServer) GetHeld() string {
 type McpShape struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Where its servers are added and changed, in the order offered:
-	// Claude's "user", "project", "local"; Ante's "user"; PiG's "user",
-	// "project".
+	// Claude's "user", "project", "local"; Ante's "user"; PiG's and
+	// Codex's "user", "project".
 	Scopes []string `protobuf:"bytes,1,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	// A server turns off and on (SetMcpServerOn): Claude's and PiG's
 	// (PiG's by "enabled" in the file that has it); user_switch says where
@@ -9059,7 +9062,8 @@ type McpShape struct {
 	// agent's gives: Claude's "plugin" and "claudeai" (API 157).
 	CheckedScopes []string `protobuf:"bytes,6,rep,name=checked_scopes,json=checkedScopes,proto3" json:"checked_scopes,omitempty"`
 	// A project server's switch writes the project's own file, which
-	// everyone on the repository shares (PiG's .pig/mcp.json); false: a
+	// everyone on the repository shares (PiG's .pig/mcp.json, Codex's
+	// .codex/config.toml); false: a
 	// file of yours alone (Claude's .claude/settings.local.json, kept out of
 	// git) (API 157).
 	ProjectSwitchShared bool `protobuf:"varint,7,opt,name=project_switch_shared,json=projectSwitchShared,proto3" json:"project_switch_shared,omitempty"`
@@ -9068,8 +9072,9 @@ type McpShape struct {
 	// (API 165).
 	NoSignIn bool `protobuf:"varint,8,opt,name=no_sign_in,json=noSignIn,proto3" json:"no_sign_in,omitempty"`
 	// Scopes whose servers are listed but changed only in their own file,
-	// not here (Codex's "project": its own writer changes only your
-	// config.toml); a change to one is refused, naming the file (API 182).
+	// not here; a change to one is refused, naming the file (API 182).
+	// Only an older daemon names one (Codex's "project"): a project's
+	// .codex/config.toml now changes through Codex's own writer on a copy.
 	ReadOnlyScopes []string `protobuf:"bytes,9,rep,name=read_only_scopes,json=readOnlyScopes,proto3" json:"read_only_scopes,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

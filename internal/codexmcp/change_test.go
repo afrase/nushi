@@ -33,6 +33,7 @@ type writer struct {
 	writes  []string
 	refuse  string
 	home    string
+	layers  []map[string]any // the home's layers, when set (a project's)
 	during  func(n int, copied string)
 
 	mu    sync.Mutex
@@ -103,6 +104,9 @@ func (w *writer) copied() string {
 func (w *writer) codex() Codex {
 	home := appservertest.New()
 	home.On("config/read", func(json.RawMessage) (any, error) {
+		if w.layers != nil {
+			return map[string]any{"config": map[string]any{}, "origins": map[string]any{}, "layers": w.layers}, nil
+		}
 		if w.home != "" {
 			return map[string]any{"config": map[string]any{}, "origins": map[string]any{}, "layers": []any{userLayer(w.home)}}, nil
 		}

@@ -812,9 +812,12 @@ abstract final class NushiService {
   /// until PiG trusts the folder), checked by `pig mcp list --json` in the
   /// folder and signed in to by `pig mcp login`; McpShape says what it has.
   /// Codex's (API 182): yours in $CODEX_HOME/config.toml and a project's
-  /// .codex/config.toml (read-only: McpShape.read_only_scopes), read by
-  /// Codex's config/read, checked by its thread-less mcpServerStatus/list
-  /// in an empty folder, signed in to by `codex mcp login`.
+  /// .codex/config.toml (each changed through Codex's own config writer on
+  /// a copy; a project's read-only in older daemons:
+  /// McpShape.read_only_scopes), read by Codex's config/read, checked by
+  /// its thread-less mcpServerStatus/list in an empty folder (a project's
+  /// left unchecked), signed in to by `codex mcp login` (a project's in its
+  /// folder, once Codex trusts it there: folder_trusted).
   static const listMcpServers = connect.Spec(
     '/$name/ListMcpServers',
     connect.StreamType.unary,

@@ -11047,6 +11047,9 @@ class ListMcpServersResponse extends $pb.GeneratedMessage {
   /// Whether the agent trusts the folder, so loads its project servers
   /// (PiG's trust.json, as its servers' untrusted says); absent for an
   /// agent with no folder trust of its own (Claude's, Ante's) (API 157).
+  /// Codex's is whether Codex in a terminal does (your config.toml's
+  /// trust_level), which Nushi's chats don't need, known only where the
+  /// folder has a project's file; absent elsewhere.
   @$pb.TagNumber(3)
   $core.bool get folderTrusted => $_getBF(2);
   @$pb.TagNumber(3)
@@ -11338,8 +11341,8 @@ class McpShape extends $pb.GeneratedMessage {
   static McpShape? _defaultInstance;
 
   /// Where its servers are added and changed, in the order offered:
-  /// Claude's "user", "project", "local"; Ante's "user"; PiG's "user",
-  /// "project".
+  /// Claude's "user", "project", "local"; Ante's "user"; PiG's and
+  /// Codex's "user", "project".
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get scopes => $_getList(0);
 
@@ -11394,7 +11397,8 @@ class McpShape extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get checkedScopes => $_getList(5);
 
   /// A project server's switch writes the project's own file, which
-  /// everyone on the repository shares (PiG's .pig/mcp.json); false: a
+  /// everyone on the repository shares (PiG's .pig/mcp.json, Codex's
+  /// .codex/config.toml); false: a
   /// file of yours alone (Claude's .claude/settings.local.json, kept out of
   /// git) (API 157).
   @$pb.TagNumber(7)
@@ -11419,8 +11423,9 @@ class McpShape extends $pb.GeneratedMessage {
   void clearNoSignIn() => $_clearField(8);
 
   /// Scopes whose servers are listed but changed only in their own file,
-  /// not here (Codex's "project": its own writer changes only your
-  /// config.toml); a change to one is refused, naming the file (API 182).
+  /// not here; a change to one is refused, naming the file (API 182).
+  /// Only an older daemon names one (Codex's "project"): a project's
+  /// .codex/config.toml now changes through Codex's own writer on a copy.
   @$pb.TagNumber(9)
   $pb.PbList<$core.String> get readOnlyScopes => $_getList(8);
 }
@@ -44152,9 +44157,12 @@ class NushiServiceApi {
   /// until PiG trusts the folder), checked by `pig mcp list --json` in the
   /// folder and signed in to by `pig mcp login`; McpShape says what it has.
   /// Codex's (API 182): yours in $CODEX_HOME/config.toml and a project's
-  /// .codex/config.toml (read-only: McpShape.read_only_scopes), read by
-  /// Codex's config/read, checked by its thread-less mcpServerStatus/list
-  /// in an empty folder, signed in to by `codex mcp login`.
+  /// .codex/config.toml (each changed through Codex's own config writer on
+  /// a copy; a project's read-only in older daemons:
+  /// McpShape.read_only_scopes), read by Codex's config/read, checked by
+  /// its thread-less mcpServerStatus/list in an empty folder (a project's
+  /// left unchecked), signed in to by `codex mcp login` (a project's in its
+  /// folder, once Codex trusts it there: folder_trusted).
   $async.Future<ListMcpServersResponse> listMcpServers(
           $pb.ClientContext? ctx, ListMcpServersRequest request) =>
       _client.invoke<ListMcpServersResponse>(ctx, 'NushiService',

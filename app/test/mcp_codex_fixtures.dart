@@ -137,9 +137,19 @@ FakeDaemon codexFake({
     };
   for (final a in fake.agents) {
     a.mcp = a.name == 'codex' || (claude && a.name == 'claude');
+    if (a.name == 'codex') a.mcpShape = codexOlderShape();
   }
   return fake;
 }
+
+/// Codex's shape as a daemon before a project's servers were changeable
+/// said it (API 182): yours alone, the project's read-only.
+McpShape codexOlderShape() => McpShape(
+  scopes: ['user'],
+  offSwitch: true,
+  userSwitch: McpUserSwitch.MCP_USER_SWITCH_EVERYWHERE,
+  readOnlyScopes: ['project'],
+);
 
 /// Codex's page on a fake daemon, settled.
 Future<(FakeDaemon, Daemon)> codexPage(

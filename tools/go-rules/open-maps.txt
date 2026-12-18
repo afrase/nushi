@@ -31,7 +31,7 @@ internal/codexskills/config.go list: the skills list of that table
 internal/codexmcp/change.go config: Codex's config.toml as its config/read gives it, of any keys, compared whole before and after a change
 internal/codexmcp/change.go decoded: reads that config
 internal/codexmcp/change.go op.apply: makes a server change to that config, its servers and their keys as decoded
-internal/codexmcp/change.go texts: walks a config/read layer of any keys for the strings in it, the paths of the files a copy of config.toml needs beside it
+internal/codexmcp/where.go texts: walks a config/read layer of any keys for the strings in it, the paths of the files a copy of config.toml needs beside it
 internal/codexskills/config.go stringKey: a string of an entry, one of another type read as unset
 internal/codexskills/config.go boolKey: a bool of an entry, one of another type read as unset
 internal/codexskills/config.go only: compares the table before and after an edit, the skills list aside

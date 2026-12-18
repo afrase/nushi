@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -31,6 +30,9 @@ type layer struct {
 		DotCodexFolder string  `json:"dotCodexFolder"`
 	} `json:"name"`
 	Config json.RawMessage `json:"config"`
+	// DisabledReason is why Codex in a terminal doesn't load the layer
+	// (a project's in a folder your config.toml doesn't trust).
+	DisabledReason *string `json:"disabledReason"`
 }
 
 // yours says l is your config.toml: the user layer without a profile.
@@ -69,8 +71,8 @@ func (s *session) layers(ctx context.Context, cwd string) ([]layer, error) {
 
 // Servers returns the servers Codex gives folder, layer by layer as
 // config/read says them, highest first, each layer's by name: a
-// project's .codex/config.toml (scope "project", changed only in its
-// file: its switch is held), your config.toml ("user"), and every other
+// project's .codex/config.toml (scope "project"), your config.toml
+// ("user"), and every other
 // layer (a profile's, the system's, a managed one: "other"). A name a
 // higher layer has too is shadowed: Codex merges the two key by key, the
 // higher one's keys winning, and the row shows that one's own keys. The
@@ -89,6 +91,8 @@ func (c Codex) Servers(folder string) ([]model.MCPServer, error) {
 	if err != nil {
 		return nil, err
 	}
+	trusted, known := trustOf(layers)
+	trustSeen.Store(folder, [2]bool{trusted, known})
 	return rows(layers), nil
 }
 
@@ -111,7 +115,7 @@ func rows(layers []layer) []model.MCPServer {
 		scope, source, held := "other", cmp.Or(l.Name.File, l.Name.Type), "Set outside your config.toml"
 		switch {
 		case l.Name.Type == "project":
-			scope, source, held = "project", filepath.Join(l.Name.DotCodexFolder, "config.toml"), "Set in the project's .codex/config.toml"
+			scope, source, held = "project", sourceOf(l), ""
 		case l.yours():
 			scope, held = "user", ""
 		}

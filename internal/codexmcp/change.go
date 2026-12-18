@@ -7,11 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"iter"
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,17 +17,18 @@ import (
 	"github.com/afrase/codex-acp-go/appserver"
 
 	"github.com/afrase/nushi/internal/codex"
-	"github.com/afrase/nushi/internal/jsonsettings"
 )
 
-// Nushi changes your servers through Codex's own config writer, its
-// app-server's config/batchWrite, which keeps comments, order and keys it
-// doesn't know (its CLI's add rewrites the whole section and takes values
-// on its command line). That writer can leave config.toml unreadable
-// (docs/facts/codex.md), so it never runs on the file file: it runs on a
-// copy in a throwaway home, Codex reads the result back, and only a
-// result that is the file as before with exactly this change is swapped
-// in, and only over the bytes it was made from (ADR 0171).
+// Nushi changes your servers, and a project's, through Codex's own config
+// writer, its app-server's config/batchWrite, which keeps comments, order
+// and keys it doesn't know (its CLI's add rewrites the whole section and
+// takes values on its command line). That writer can leave config.toml
+// unreadable (docs/facts/codex.md), and writes only your file, so it
+// never runs on the file itself: it runs on a copy in a throwaway home,
+// the copy standing for your config.toml (a project's copied there too,
+// project.go), Codex reads the result back, and only a result that is the
+// file as before with exactly this change is swapped in, and only over
+// the bytes it was made from (ADR 0171).
 
 // changeFor bounds a change: two app-server calls on a copy, twice at
 // most.
@@ -63,18 +62,20 @@ const (
 	remove
 	turnOn
 	turnOff
+	turnOnSet // on with "enabled = true": a lower layer turns it off (project.go)
 )
 
-// op is a change of one server of yours.
+// op is a change of one server, of yours or a project's.
 type op struct {
 	kind  kind
 	name  string
 	entry json.RawMessage // add's and replace's
 }
 
-// Add adds a server to your config.toml. A name already there is
-// refused, and so is [toolsServer].
-func (c Codex) Add(ctx context.Context, _, _, name, config string) error {
+// Add adds a server to your config.toml (scope "user") or to the
+// project's (project.go). A name already there is refused, and so is
+// [toolsServer].
+func (c Codex) Add(ctx context.Context, folder, scope, name, config string) error {
 	if name == toolsServer {
 		return fmt.Errorf("Codex chats in Nushi already have a server named %s (Nushi's own tools); pick another name", name)
 	}
@@ -82,14 +83,14 @@ func (c Codex) Add(ctx context.Context, _, _, name, config string) error {
 	if err != nil {
 		return err
 	}
-	return c.change(ctx, op{kind: add, name: name, entry: entry})
+	return c.change(ctx, folder, scope, op{kind: add, name: name, entry: entry})
 }
 
 // Replace changes a server's config in one write (mcp's replacer): keys
 // the form doesn't show come back from it as they were. One of yours
 // named [toolsServer] (added in a terminal) isn't changed here, since
 // Codex merges it into Nushi's own: removing it is the way out.
-func (c Codex) Replace(ctx context.Context, _, _, name, config string) error {
+func (c Codex) Replace(ctx context.Context, folder, scope, name, config string) error {
 	if name == toolsServer {
 		return errMergedIntoTools
 	}
@@ -97,23 +98,24 @@ func (c Codex) Replace(ctx context.Context, _, _, name, config string) error {
 	if err != nil {
 		return err
 	}
-	return c.change(ctx, op{kind: replace, name: name, entry: entry})
+	return c.change(ctx, folder, scope, op{kind: replace, name: name, entry: entry})
 }
 
-// Remove takes a server out of your config.toml, with the comment line
-// just above its table, as Codex's writer does.
-func (c Codex) Remove(ctx context.Context, _, _, name string) error {
+// Remove takes a server out of your config.toml or the project's file
+// that has it, with the comment line just above its table, as Codex's
+// writer does.
+func (c Codex) Remove(ctx context.Context, folder, scope, name string) error {
 	if err := (Codex{}).NameError(name); err != nil {
 		return err
 	}
-	return c.change(ctx, op{kind: remove, name: name})
+	return c.change(ctx, folder, scope, op{kind: remove, name: name})
 }
 
-// SetOn turns a server of yours off ("enabled = false") or on (the key
-// taken out: Codex's default), everywhere; features/mcp refuses a
-// project's or another layer's before it gets here. One named
-// [toolsServer] isn't turned off: that would turn Nushi's tools off.
-func (c Codex) SetOn(ctx context.Context, _, _, name string, on bool) error {
+// SetOn turns a server off ("enabled = false") or on (the key taken out:
+// Codex's default), in the file that has it: one of yours everywhere, a
+// project's for everyone on the project. One named [toolsServer] isn't
+// turned off: that would turn Nushi's tools off.
+func (c Codex) SetOn(ctx context.Context, folder, scope, name string, on bool) error {
 	if err := (Codex{}).NameError(name); err != nil {
 		return err
 	}
@@ -124,7 +126,7 @@ func (c Codex) SetOn(ctx context.Context, _, _, name string, on bool) error {
 	if on {
 		k = turnOn
 	}
-	return c.change(ctx, op{kind: k, name: name})
+	return c.change(ctx, folder, scope, op{kind: k, name: name})
 }
 
 // prepare refuses a name Codex doesn't take, and returns config as its
@@ -163,19 +165,26 @@ func (o op) edits(split bool) []edit {
 		return []edit{{keyPath(o.name), null, "replace"}}
 	case o.kind == turnOff:
 		return []edit{{keyPath(o.name, "enabled"), json.RawMessage("false"), "replace"}}
+	case o.kind == turnOnSet:
+		return []edit{{keyPath(o.name, "enabled"), json.RawMessage("true"), "replace"}}
 	}
 	return []edit{{keyPath(o.name, "enabled"), null, "replace"}}
 }
 
-// apply makes o's change to your config as decoded (config/read's user
-// layer), or says why it can't be made: the config Codex must read back.
-func (o op) apply(c config) error {
+// apply makes o's change to the config as decoded (config/read's user
+// layer of the copy), or says why it can't be made, in w's words: the
+// config Codex must read back.
+func (o op) apply(c config, w where) error {
 	servers, _ := c["mcp_servers"].(map[string]any)
 	if servers == nil {
 		servers = map[string]any{}
 	}
 	server, there := servers[o.name].(map[string]any)
 	switch {
+	case o.kind == add && there && w.project():
+		return fmt.Errorf("%s already has a server named %s", w.file, o.name)
+	case o.kind != add && !there && w.project():
+		return fmt.Errorf("%s has no server named %s", w.file, o.name)
 	case o.kind == add && there:
 		return fmt.Errorf("Codex already has a server of yours named %s", o.name)
 	case o.kind != add && !there:
@@ -194,6 +203,8 @@ func (o op) apply(c config) error {
 		server["enabled"] = false
 	case turnOn:
 		delete(server, "enabled")
+	case turnOnSet:
+		server["enabled"] = true
 	}
 	if len(servers) == 0 {
 		delete(c, "mcp_servers")
@@ -206,131 +217,56 @@ func (o op) apply(c config) error {
 // configFile is your config.toml.
 func configFile() string { return filepath.Join(codex.Home(), "config.toml") }
 
-// change makes o through Codex's writer on a copy of your config.toml,
-// and swaps the result in when Codex reads it back as meant (the note at
-// the top). It runs to the end once begun, within changeFor.
-func (c Codex) change(ctx context.Context, o op) error {
+// change makes o, in your config.toml for scope "user" or the project's
+// file for "project", through Codex's writer on a copy, and swaps the
+// result in when Codex reads it back as meant (the note at the top). It
+// runs to the end once begun, within changeFor.
+func (c Codex) change(ctx context.Context, folder, scope string, o op) error {
 	changing.Lock()
 	defer changing.Unlock()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), changeFor)
 	defer cancel()
 	removeStale()
-	beside, err := c.beside(ctx)
+	var w where
+	var err error
+	switch scope {
+	case "user":
+		w, err = c.yourFile(ctx)
+	case "project":
+		w, o, err = c.projectFile(ctx, folder, o)
+	default:
+		err = fmt.Errorf("Codex has no %s servers", scope)
+	}
 	if err != nil {
 		return err
 	}
-	file := configFile()
-	b0, err := jsonsettings.ReadFile(file)
-	missing := errors.Is(err, fs.ErrNotExist)
-	if err != nil && !missing {
-		return fmt.Errorf("reading %s: %w", file, err)
+	b0, missing, err := w.read()
+	if err != nil {
+		return err
+	}
+	if w.project() {
+		if err := projectKeys(w, b0, o.name); err != nil {
+			return err
+		}
 	}
 	copied := ""
-	s, err := c.start(ctx, "", func(home string) error {
+	s, err := c.start(ctx, "", &copySeed{project: w.project(), fill: func(home string) error {
 		copied = filepath.Join(home, "config.toml")
-		if err := reset(copied, b0, missing); err != nil {
-			return err
+		if err := reset(copied, b0, missing); err != nil || w.project() {
+			return err // a project's copy holds its config.toml alone (copyInstructions)
 		}
-		return link(home, beside)
-	})
+		return link(home, w.home, w.beside)
+	}})
 	if err != nil {
 		return err
 	}
 	defer s.close()
-	b1, err := s.write(ctx, o, copied, b0, missing)
+	s.home, s.file, s.project = w.home, w.file, w.project()
+	b1, err := s.write(ctx, o, w, copied, b0, missing)
 	if err != nil {
 		return err
 	}
-	_, err = jsonsettings.EditText(file, func(old []byte) ([]byte, error) {
-		if !bytes.Equal(old, b0) {
-			return nil, errors.New("config.toml changed while saving: try again")
-		}
-		return b1, nil
-	})
-	return err
-}
-
-// beside is each file beside config.toml your config names (an
-// instructions file), relative to Codex's home: read through Codex's own
-// config/read, which resolves a path key's value against the home, so a
-// copy of config.toml needs them beside it too. What can't be read here
-// is Codex's words on your config.toml, which no change would read
-// either.
-func (c Codex) beside(ctx context.Context) ([]string, error) {
-	s, err := c.start(ctx, codex.Home(), nil)
-	if err != nil {
-		return nil, err
-	}
-	defer s.close()
-	layers, err := s.layers(ctx, "")
-	if err != nil {
-		return nil, err
-	}
-	homes := []string{codex.Home()}
-	if resolved, err := filepath.EvalSymlinks(codex.Home()); err == nil && resolved != homes[0] {
-		homes = append(homes, resolved)
-	}
-	var out []string
-	for _, l := range layers {
-		var v any
-		_ = json.Unmarshal(l.Config, &v) // Codex's own JSON
-		for text := range texts(v) {
-			for _, home := range homes {
-				rel, err := filepath.Rel(home, text)
-				if err != nil || !filepath.IsAbs(text) || !filepath.IsLocal(rel) || rel == "config.toml" || slices.Contains(out, rel) {
-					continue
-				}
-				if fi, err := os.Stat(text); err == nil && fi.Mode().IsRegular() {
-					out = append(out, rel)
-				}
-			}
-		}
-	}
-	return out, nil
-}
-
-// texts yields every string in v, a decoded JSON value.
-func texts(v any) iter.Seq[string] {
-	return func(yield func(string) bool) {
-		var walk func(v any) bool
-		walk = func(v any) bool {
-			switch v := v.(type) {
-			case string:
-				return yield(v)
-			case []any:
-				for _, e := range v {
-					if !walk(e) {
-						return false
-					}
-				}
-			case map[string]any:
-				for _, e := range v {
-					if !walk(e) {
-						return false
-					}
-				}
-			}
-			return true
-		}
-		walk(v)
-	}
-}
-
-// link puts a link to each of beside's files (relative to Codex's home)
-// in the copy's home, a folder of the copy's own above one in a folder:
-// never a link to a folder, so nothing Codex writes as it starts lands
-// in its real home.
-func link(home string, beside []string) error {
-	for _, rel := range beside {
-		at := filepath.Join(home, rel)
-		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
-			return err
-		}
-		if err := os.Symlink(filepath.Join(codex.Home(), rel), at); err != nil {
-			return err
-		}
-	}
-	return nil
+	return w.swap(b0, missing, b1)
 }
 
 // reset puts the copy back to the file file's bytes b0 (none: missing).
@@ -348,18 +284,16 @@ func reset(copied string, b0 []byte, missing bool) error {
 // Codex reads them back as its config before with exactly o's change. A
 // replace that doesn't is made again on a fresh copy as a remove and an
 // add, which Codex writes where its replace would break the file.
-func (s *session) write(ctx context.Context, o op, copied string, b0 []byte, missing bool) ([]byte, error) {
+func (s *session) write(ctx context.Context, o op, w where, copied string, b0 []byte, missing bool) ([]byte, error) {
 	before, err := s.yours(ctx)
-	if q, ok := errors.AsType[*codexError](err); ok { // Codex read your own file (beside)
-		const what = "Codex can't read a copy of config.toml without the files beside it"
-		return nil, &codexError{text: fmt.Sprintf("%s, so nothing was saved: change %s in %s (Codex says%s)",
-			what, o.name, configFile(), strings.TrimPrefix(q.text, readWhat)), logged: what}
+	if q, ok := errors.AsType[*codexError](err); ok {
+		return nil, unreadCopy(o, w, q)
 	}
 	if err != nil {
 		return nil, err
 	}
 	want := decoded(before)
-	if err := o.apply(want); err != nil {
+	if err := o.apply(want, w); err != nil {
 		return nil, err
 	}
 	broken, err := s.tryWrite(ctx, o, false, want)
@@ -373,13 +307,29 @@ func (s *session) write(ctx context.Context, o op, copied string, b0 []byte, mis
 	case err != nil:
 		return nil, err
 	case broken != "":
-		return nil, fmt.Errorf("%s, so nothing was saved: change %s in %s", broken, o.name, configFile())
+		return nil, fmt.Errorf("%s, so nothing was saved: change %s in %s", broken, o.name, w.file)
 	}
 	b1, err := os.ReadFile(copied) //nolint:gosec // the copy in our own temp folder
 	if err != nil {
 		return nil, err
 	}
 	return s.lineEnds(ctx, copied, b0, b1, want)
+}
+
+// unreadCopy is why a copy Codex can't read before the change was saved
+// nothing, in Codex's words q: your config.toml read only in its own
+// home (beside), or a project's file Codex takes only as a project's (a
+// partial server entry, which merges with yours there; the keys Codex
+// drops from a project's layer are refused before, projectKeys).
+func unreadCopy(o op, w where, q *codexError) error {
+	said := strings.TrimPrefix(q.text, readWhat)
+	if w.project() {
+		const what = "Codex can't read a copy of a project's config.toml"
+		return &codexError{text: fmt.Sprintf("Codex can't change %s through its own writer: it reads some of its keys only as a project's, "+
+			"so nothing was saved. Change %s in it yourself (Codex says%s)", w.file, o.name, said), logged: what}
+	}
+	const what = "Codex can't read a copy of config.toml without the files beside it"
+	return &codexError{text: fmt.Sprintf("%s, so nothing was saved: change %s in %s (Codex says%s)", what, o.name, w.file, said), logged: what}
 }
 
 // lineEnds is b1 with b0's CRLF line ends when every line of b0 has one
@@ -428,11 +378,19 @@ func (s *session) tryWrite(ctx context.Context, o op, split bool, want config) (
 }
 
 // refusal is Codex's refusal of a change, in its words without its
-// "Invalid configuration: " (configSaid's), which the log doesn't get.
+// "Invalid configuration: " (configSaid's), which the log doesn't get;
+// for a project's file, naming it.
 func (s *session) refusal(message string) error {
 	const prefix = "Invalid configuration: "
 	if len(message) > len(prefix) && message[:len(prefix)] == prefix {
 		message = message[len(prefix):]
+	}
+	if s.project {
+		err := s.configSaid("Codex refused the change to "+s.file, message)
+		if q, ok := errors.AsType[*codexError](err); ok {
+			q.logged = "Codex refused it"
+		}
+		return err
 	}
 	return s.configSaid("Codex refused it", message)
 }

@@ -5,9 +5,9 @@
 // local, plugin, claudeai) and project approvals are Claude Code's model;
 // which server of a name wins is the agent's Config's to say, and an
 // agent with less (Ante and Freehand: user scope only; PiG: user and
-// project, a project's loaded with the folder's trust; Codex: user, a
-// project's listed but changed only in its file) says so in its
-// Shape: the Service refuses a scope or a switch the Shape hasn't before
+// project, a project's loaded with the folder's trust; Codex: user and
+// project, a project's loaded by Nushi's chats whatever a terminal's
+// trust) says so in its Shape: the Service refuses a scope or a switch the Shape hasn't before
 // the agent is asked, and its Config refuses the rest.
 package mcp
 
@@ -132,12 +132,24 @@ func (s *Service) List(ctx context.Context, folder string, check bool) (servers 
 // only when it trusts the folder (PiG's trust.json, pi.Flavor.Trusts).
 type folderTrust interface{ TrustsFolder(folder string) bool }
 
+// knownTrust is a Config whose agent in a terminal loads a folder's
+// project servers only once it trusts the folder, which Nushi knows only
+// where the folder has a project's file (Codex's, listed with why it
+// isn't loaded); Nushi's chats load them either way.
+type knownTrust interface {
+	FolderTrust(folder string) (trusted, known bool)
+}
+
 // TrustsFolder says whether the agent trusts folder, so loads its
 // project servers; ok is false for an agent with no folder trust of its
-// own (Claude's approvals, Ante's user servers).
+// own (Claude's approvals, Ante's user servers), and where its trust
+// isn't known (knownTrust).
 func (s *Service) TrustsFolder(folder string) (trusted, ok bool) {
-	if f, isTrust := s.config.(folderTrust); isTrust {
+	switch f := s.config.(type) {
+	case folderTrust:
 		return f.TrustsFolder(folder), true
+	case knownTrust:
+		return f.FolderTrust(folder)
 	}
 	return false, false
 }

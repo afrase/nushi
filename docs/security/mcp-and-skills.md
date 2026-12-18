@@ -70,7 +70,7 @@ A change writes an agent's config for a server it runs as you. So only the Mac's
   - Reason: the phone has no MCP page, and a change writes an agent's config for a server it runs as you.
   - Listing, with its check, stays open to a paired device.
   - A server's name is checked by the daemon, by the agent's own rule, before any agent's command or writer runs (`features/mcp`'s `target`). The app's form refuses only an empty name or one starting with `-`, so a client is never the check.
-  - A scope the daemon lists read-only (Codex's project servers) is refused there too, naming its file; the app's ⋯ only greys it.
+  - A scope an older daemon lists read-only (its Codex's project servers) is refused there, naming its file; the app's ⋯ only greys it.
 - **See:** [`internal/api/api.go`](../../internal/api/api.go) (`macOnly`), [`internal/api/mcp.go`](../../internal/api/mcp.go), [`internal/features/mcp`](../../internal/features/mcp/).
 
 ### Claude: the health check
@@ -158,16 +158,19 @@ Freehand's `config.json` holds secrets in clear too, masked the same way. Nushi 
 
 ### Codex's MCP servers
 
-Codex's `config.toml` holds secrets in clear too, masked the same way. Nushi changes your servers through Codex's own config writer, run on a copy, and swaps the result in only when Codex reads it back as meant, so the Mac's app can add a server Codex runs as you.
+Codex's `config.toml` holds secrets in clear too, masked the same way, and so may a project's `.codex/config.toml`. Nushi changes your servers and a project's through Codex's own config writer, run on a copy standing for your `config.toml`, and swaps the result in only when Codex reads it back as meant, so the Mac's app can add a server Codex runs as you, or one everyone on a repository runs.
 
 - **Reads:** `$CODEX_HOME/config.toml` and a folder's `.codex/config.toml` files, through `codex app-server`'s `config/read`, which parses them and runs nothing.
-- **Reads:** the real `config.toml` as bytes, a regular file of at most 64 MiB, a link followed.
-- **Writes:** only `$CODEX_HOME/config.toml`, through `jsonsettings.EditText`, keeping its mode; a missing one is made 0600.
-- **Writes:** per change, a throwaway temporary folder (0700) holding a copy of `config.toml` as Codex's home, and an empty folder, removed after.
-- **Writes:** in that copy's home, a link to each regular file inside `$CODEX_HOME` that your config names, as Codex's own `config/read` resolves it (an instructions file), so the copy loads as the file does. Never a link to a folder, `config.toml` or a file outside `$CODEX_HOME`.
-- **Runs:** the chats' native `codex app-server`, with their environment and `CODEX_HOME` set, in an empty temporary folder, for each list, change and check.
+- **Reads:** the real `config.toml` as bytes, a regular file of at most 64 MiB, a link followed; a project's through `jsonsettings.ReadIn`, a link followed only while it stays inside the project's root.
+- **Writes:** `$CODEX_HOME/config.toml`, through `jsonsettings.EditText`, keeping its mode; a missing one is made 0600.
+- **Writes:** a project's `.codex/config.toml`, through `jsonsettings.EditTextIn` held in the project's root (an `os.Root`: no link out of it followed, even one swapped in meanwhile), a new file beside it renamed over it, keeping its mode; a missing one is made 0644 in a new 0755 `.codex` folder. An add goes in the root's file (the nearest folder with a `.git` holding a `HEAD`, a `.git` file, or a marker your `project_root_markers` names; else the folder itself); any other change in the file that has the server, one of those from the root down to the folder.
+- **Writes:** per change, a throwaway temporary folder (0700) holding a copy of the file as Codex's home's `config.toml`, and an empty folder, removed after.
+- **Writes:** in a copy of your `config.toml`'s home, a link to each regular file inside `$CODEX_HOME` that it names, as Codex's own `config/read` resolves it (an instructions file), so the copy loads as the file does. Never a link to a folder, `config.toml` or a file outside `$CODEX_HOME`.
+- **Writes:** in a project's copy's home, `config.toml` alone: nothing else of the project's, since a file it named would land where Codex keeps its own (`hooks.json`, a `.toml`, `rules/`). Beside that home, a one-line instructions file of Nushi's own, which `-c model_instructions_file` names, so Codex never reads the one the project's file names.
+- **Runs:** the chats' native `codex app-server`, with their environment and `CODEX_HOME` set, in an empty temporary folder, for each list and check, and on Codex's own home for a change.
+- **Runs:** on a change's copy, the same app-server with a minimal environment, an allowlist: `PATH`, `LANG`, `LC_*`, the launcher's `CODEX_PATH` and `CODEX_MANAGED_*`, `TMPDIR` its temp folder, `CODEX_HOME` the copy's home, `HOME` that temp folder for a project's file (yours for your own, as Codex expands `~` in your path keys against it), and on Windows `SystemRoot`, `SystemDrive`, `windir`, `ComSpec`, `PATHEXT`, `TEMP` and `TMP`. No key, token, proxy setting or SSH agent. It runs with `-c features.plugins=false`, the three `otel` exporters `"none"`, `-c analytics.enabled=false`, `-c model_provider="openai"`, `-c mcp_oauth_credentials_store="file"`, and `sqlite_home` and `log_dir` inside the copy's home: the copied file is read as the app-server's own config, and run on Codex 0.172.0 a project's file there could run a provider's auth command and `[otel]`'s headers helper, post telemetry, run git against a marketplace URL and put Codex's databases anywhere. A `-c` layer is never written.
 - **Runs:** Check is Codex's thread-less `mcpServerStatus/list`, which starts every enabled server of yours and the managed ones. Opening the page runs it.
-- **Runs:** `codex mcp login -- NAME` and `codex mcp logout -- NAME` for Log in and Log out, in an empty temporary folder.
+- **Runs:** `codex mcp login -- NAME` and `codex mcp logout -- NAME` for Log in and Log out, in an empty temporary folder; for a project's server, in the folder, and only when Codex's `config/read` lists the project's file as loaded (your `config.toml` trusts the folder). In a folder it doesn't trust, refused before anything runs.
 - **Sends:** the server list to the Mac's app or a paired device, masked.
 - **Limits:**
   - No server's value goes on a command line: values reach Codex over its stdin.
@@ -176,13 +179,15 @@ Codex's `config.toml` holds secrets in clear too, masked the same way. Nushi cha
   - An edit Codex's writer would break is made again on a fresh copy as a remove and an add, then checked the same way.
   - The real file is replaced only if it still holds the bytes the copy was made from, under the lock every agent-file write of Nushi's takes.
   - Nushi's own Codex changes run one at a time, at most 20 s each, to the end once begun.
-  - A project's `.codex/config.toml` is never written. A change to one of its servers is refused, naming the file.
+  - A project's file is run as a copy only when every top-level key it holds (a dotted key or an inline table by its first part) is one of the servers or the settings Codex reads only when a chat runs (`codexmcp`'s `copyKeys`); any other key (`notify`, `otel`, `model_providers`, `marketplaces`, `hooks`, `features`, one a later Codex adds) refuses the change before Codex runs on the copy, naming the file and the key, and so does a file Nushi can't read as TOML. An allowlist, so an unknown key fails safe.
+  - A project's change is refused, naming the file, when the name is in two of the project's files, when the file isn't one of the folder's own from the project's root down, when the `.codex` folder is Codex's own home, when an add or an edit merged with another layer's server of its name (yours) would mix a command with a URL's keys, which Codex can't read in a trusted folder, and when Codex can't read the copy as your file (a partial server entry).
+  - A copy's app-server keeps its state and logs in the copy's home whatever the copied file says.
   - Adding a server named `nushi`, editing one or turning it off is refused: merged into Nushi's own tools server, it would stop or change every Codex chat. Removing it, or turning it on, is allowed.
   - A name must be Codex's: letters, digits and `-_:@/.`, not starting with `-`.
   - Refused before writing: SSE, both or neither of a command and a URL, a key of the other kind, an env or header name that is empty or holds `=`, a line end in a header, NUL anywhere.
   - Each app-server is bound to its process group, killed after it exits or 2 s after its stdin closes.
   - An error quoting Codex's words reaches the log in fixed words only.
-  - Codex's words on its config have each double-quoted value masked (a key of the wrong type is quoted whole), and name `config.toml`, not the copy.
+  - Codex's words on its config have each double-quoted value masked (a key of the wrong type is quoted whole), and name the file changed, not the copy.
   - Login and logout get the server's name alone, after `--`. Their stdin is a pipe never written.
   - The check reads no folder's config and isn't gated by the trust card. A project's servers aren't checked.
   - A check waits as long as Codex gives its slowest enabled server to start, at least 30 s, plus 15 s, at most 5 min.
@@ -191,7 +196,10 @@ Codex's `config.toml` holds secrets in clear too, masked the same way. Nushi cha
 - **Not covered:**
   - A check's server runs as you, as a chat's would.
   - Sign-in tokens are kept by Codex, in the Keychain or `$CODEX_HOME/.credentials.json`. Nushi neither reads nor removes them.
-  - Codex or another tool writing `config.toml` between Nushi's last read and its replace can lose that write.
+  - Codex or another tool writing `config.toml` between Nushi's last read and its replace can lose that write; the same holds for a project's file.
+  - A project's file is usually committed: a token typed into a project's server goes to everyone on the repository. The page says so where env and header values are typed.
+  - A later Codex that acts as it starts on a key the allowlist lets through (an `[mcp_servers]` entry's `command` or `http_headers_helper`, which Codex 0.172.0 never started for config alone) would act on a copy, with no secret in its environment.
+  - Your own file's keys reach your file's copy: the overrides turn off only what was seen acting at start, and the app-server on Codex's own home runs your config as any Codex start does.
   - An edit saved as a remove and an add moves that server to the end of the servers and drops the comment line above it.
   - A daemon killed during a change leaves its temporary copy of `config.toml` (0700 folder) until a change 15 minutes or more later removes it.
 - **See:** [ADR 0171](../adr/0171-codexs-mcp-servers-through-its-own-writer.md), [`internal/codexmcp`](../../internal/codexmcp/), [facts](../facts/codex.md).
@@ -287,7 +295,7 @@ The switch writes `enabled` in the file that has the server. A switch on one of 
   - A folder Nushi can't write in is refused in plain words.
   - That folder refusal is because Nushi writes the new file beside the old one, where PiG writes in place.
   - These refusals hold for every format, through one path: `jsonsettings.EditText`, which `Edit` and `EditCommented` use too.
-  - Codex's MCP changes are Codex's own text, made by its writer on a copy, swapped in through `EditText` only over the bytes the copy was made from ([Codex's MCP servers](#codexs-mcp-servers)).
+  - Codex's MCP changes are Codex's own text, made by its writer on a copy, swapped in through `EditText` (yours) or `EditTextIn` (a project's, held in its root as `EditIn` is) only over the bytes the copy was made from ([Codex's MCP servers](#codexs-mcp-servers)).
   - An agent's JSON file with a comment or a trailing comma is refused (`Edit`): an agent that writes strict JSON might not read one back. Only Nushi's own settings file is read with them (`EditCommented`).
 - **See:** [`internal/jsonsettings`](../../internal/jsonsettings/).
 

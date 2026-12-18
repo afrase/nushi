@@ -60,8 +60,6 @@ type namer interface{ NameError(name string) error }
 // and _ (the agent's own rule, where it has one: namer).
 func (s *Service) target(folder, scope, name string) error {
 	switch shape := s.config.Shape(); {
-	case slices.Contains(shape.ReadOnly, scope):
-		return s.readOnly(folder, scope, name)
 	case !slices.Contains(shape.Scopes, scope):
 		return fmt.Errorf("this agent has no %s servers: add it for %s", scope, scopeWords(shape.Scopes))
 	case !filepath.IsAbs(folder) || filepath.Clean(folder) != folder:
@@ -76,22 +74,6 @@ func (s *Service) target(folder, scope, name string) error {
 		return errors.New("a name can only have letters, digits, - and _, and can't start with -")
 	}
 	return nil
-}
-
-// readOnly refuses a change to a server of a scope the agent lists but
-// changes only in its file (Shape's ReadOnly: Codex's project servers),
-// naming the file that has it when there is one.
-func (s *Service) readOnly(folder, scope, name string) error {
-	if filepath.IsAbs(folder) && filepath.Clean(folder) == folder {
-		if servers, err := s.config.Servers(folder); err == nil {
-			for _, sv := range servers {
-				if sv.Scope == scope && sv.Name == name && sv.Source != "" {
-					return fmt.Errorf("this agent's %s servers change only in their file: change this one in %s", scope, sv.Source)
-				}
-			}
-		}
-	}
-	return fmt.Errorf("this agent's %s servers change only in their file: change this one there", scope)
 }
 
 // scopeWords says whose servers scopes are, as a refusal offers them:

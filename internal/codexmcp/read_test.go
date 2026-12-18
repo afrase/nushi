@@ -41,7 +41,7 @@ func row(sv model.MCPServer) string {
 }
 
 // Servers lists each layer config/read gives the folder, highest first:
-// a project's, read-only, shadowing yours of its name; yours; a
+// a project's, shadowing yours of its name; yours; a
 // profile's and the system's as other. Each config is in the form's
 // shape, its numbers as written.
 func TestServersAreCodexsLayers(t *testing.T) {
@@ -65,8 +65,8 @@ func TestServersAreCodexsLayers(t *testing.T) {
 	user := filepath.Join(codex.Home(), "config.toml")
 	want := []string{
 		// Off as Codex merges it: your file turns the project's off too.
-		`project oven-timer /p/.codex/config.toml shadowed=false off=true held="Set in the project's .codex/config.toml" {"command":"echo"}`,
-		`project recipe-box /p/.codex/config.toml shadowed=false off=false held="Set in the project's .codex/config.toml" {"command":"bake"}`,
+		`project oven-timer /p/.codex/config.toml shadowed=false off=true held="" {"command":"echo"}`,
+		`project recipe-box /p/.codex/config.toml shadowed=false off=false held="" {"command":"bake"}`,
 		`user flour.scale ` + user + ` shadowed=false off=false held="" {"command":"scale"}`,
 		`user oven-timer ` + user + ` shadowed=true off=true held="" {"args":["-I","oven.py"],"command":"python3","enabled":false,"env":{"BAKE_TOKEN":"s3cret"},"startup_timeout_sec":9.0,"unknown_thing":"kept"}`,
 		`user seed-catalog ` + user + ` shadowed=false off=true held="" {"bearer_token_env_var":"SEED_TOKEN","enabled":false,"headers":{"X-Garden":"rose"},"tool_timeout_sec":30,"type":"http","url":"http://127.0.0.1:9/mcp"}`,

@@ -452,15 +452,12 @@ type MCPShape struct {
 	Checked []string
 	// ProjectShared says a project server's switch writes the project's
 	// own file, which everyone on the repository shares (PiG's
-	// .pig/mcp.json), not a file of yours alone (Claude's local settings).
+	// .pig/mcp.json, Codex's .codex/config.toml), not a file of yours
+	// alone (Claude's local settings).
 	ProjectShared bool
 	// NoSignIn says its servers have no sign-in (Freehand's take static
 	// headers): Login and Logout are refused.
 	NoSignIn bool
-	// ReadOnly are scopes whose servers are listed but changed only in
-	// their own file (Codex's project: its writer changes only your
-	// config.toml); the Service refuses a change to one, naming the file.
-	ReadOnly []string
 }
 
 // Reach is where the switch on a server of yours turns it off and on.

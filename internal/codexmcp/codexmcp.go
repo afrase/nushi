@@ -15,8 +15,7 @@
 // (change.go); the check through its thread-less mcpServerStatus/list
 // in an empty folder (check.go); sign-in through `codex mcp login` and
 // `logout` (login.go). Codex's writer changes only your file, so a
-// project's servers are listed and changed in their file by hand (the
-// shape's ReadOnly).
+// project's file is changed as a copy standing for yours (project.go).
 package codexmcp
 
 import (
@@ -51,16 +50,17 @@ func (Codex) NameError(name string) error {
 	return nil
 }
 
-// Shape is yours to add, edit and remove, a project's listed but changed
-// only in its file (Codex's writer changes only your config.toml), an
-// "enabled" switch that reaches every folder, sign-in, and no legacy
-// SSE (mcp.Config).
+// Shape is yours and a project's to add, edit and remove, an "enabled"
+// switch in the file that has the server (yours reaching every folder, a
+// project's everyone on it), sign-in, and no legacy SSE (mcp.Config).
 func (Codex) Shape() model.MCPShape {
-	return model.MCPShape{Scopes: []string{"user"}, ReadOnly: []string{"project"}, Switch: true, UserSwitch: model.SwitchEverywhere}
+	return model.MCPShape{Scopes: []string{"user", "project"}, Switch: true, UserSwitch: model.SwitchEverywhere, ProjectShared: true}
 }
 
-// Project is folder: Codex finds a folder's project files from it.
-func (Codex) Project(folder string) string { return folder }
+// Project is folder's project root as Codex finds it by default (the
+// nearest folder with a .git): a change to a project's file reaches the
+// chats under it. A project_root_markers of yours isn't read here.
+func (Codex) Project(folder string) string { return projectRoot(folder, defaultMarkers) }
 
 // ChecksInFolder is false: Check runs Codex in an empty temp folder,
 // where it reads no folder's config and runs none of its servers

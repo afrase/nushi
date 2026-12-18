@@ -23,10 +23,11 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 import 'mcp_codex_fixtures.dart';
 
-// Codex on Settings › MCP servers (API 182): yours to add, edit, remove
-// and turn off in every folder; a project's listed, changed only in its
-// file, saying so; Other's from a profile; Codex's own words for what
-// failed. Its tests; the renders are mcp_codex_renders_test.dart.
+// Codex on Settings › MCP servers (API 182), as an older daemon says it
+// (codexOlderShape): yours to add, edit, remove and turn off in every
+// folder; a project's listed, changed only in its file, saying so;
+// Other's from a profile; Codex's own words for what failed. Its tests;
+// the renders are mcp_codex_renders_test.dart.
 
 /// The ⋯ of [name]'s row in [scope].
 Finder _more(String name, String scope) => find.descendant(
@@ -62,11 +63,12 @@ List<String> _tips() => [
 void main() {
   setUpAll(loadFonts);
 
-  test('Codex’s shape isn’t yours only: its project servers are listed, '
-      'read-only', () {
+  test('Codex’s shape is yours and a project’s, each switch in the file '
+      'that has the server', () {
     final codex = readyAgents().firstWhere((a) => a.name == 'codex');
-    expect(codex.mcpShape.scopes, ['user']);
-    expect(codex.mcpShape.readOnlyScopes, ['project']);
+    expect(codex.mcpShape.scopes, ['user', 'project']);
+    expect(codex.mcpShape.readOnlyScopes, isEmpty);
+    expect(codex.mcpShape.projectSwitchShared, isTrue);
     expect(codex.mcpShape.sse, isFalse);
   });
 

@@ -28,31 +28,41 @@ const maxOutput = 1 << 20
 // Login signs in to a server (`codex mcp login -- NAME`), as Claude's and
 // PiG's do: Codex opens the browser, waits for its callback and keeps
 // the tokens in its own store (the Keychain, or its .credentials.json),
-// which Nushi never reads.
-func (c Codex) Login(ctx context.Context, _, name string) error {
+// which Nushi never reads. A project's server is signed in to from its
+// folder, which Codex must trust (signInFolder).
+func (c Codex) Login(ctx context.Context, folder, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, signInFor+10*time.Second)
 	defer cancel()
-	if out, err := c.mcp(ctx, "login", "--", name); err != nil {
+	dir, err := c.signInFolder(ctx, folder, name)
+	if err != nil {
+		return err
+	}
+	if out, err := c.mcp(ctx, dir, "login", "--", name); err != nil {
 		return codexSaid(fmt.Sprintf("signing in to %s didn't finish", name), out)
 	}
 	return nil
 }
 
-// Logout forgets a server's sign-in (`codex mcp logout -- NAME`).
-func (c Codex) Logout(ctx context.Context, _, name string) error {
+// Logout forgets a server's sign-in (`codex mcp logout -- NAME`), a
+// project's from its folder, as Login.
+func (c Codex) Logout(ctx context.Context, folder, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, signOutFor)
 	defer cancel()
-	if out, err := c.mcp(ctx, "logout", "--", name); err != nil {
+	dir, err := c.signInFolder(ctx, folder, name)
+	if err != nil {
+		return err
+	}
+	if out, err := c.mcp(ctx, dir, "logout", "--", name); err != nil {
 		return codexSaid(fmt.Sprintf("signing out of %s failed", name), out)
 	}
 	return nil
 }
 
 // mcp runs `codex mcp <args>` as the chats' codex, with their
-// environment and Codex's home, in an empty temp folder, its group killed
-// when ctx ends, its stdin a pipe never written (nothing waits on a
-// terminal); it returns its last line.
-func (c Codex) mcp(ctx context.Context, args ...string) (string, error) {
+// environment and Codex's home, in dir (a project's folder), or "" an
+// empty temp folder, its group killed when ctx ends, its stdin a pipe
+// never written (nothing waits on a terminal); it returns its last line.
+func (c Codex) mcp(ctx context.Context, dir string, args ...string) (string, error) {
 	if c.Run == nil {
 		err := errors.New("Codex isn't set up")
 		return err.Error(), err
@@ -61,11 +71,14 @@ func (c Codex) mcp(ctx context.Context, args ...string) (string, error) {
 	if err != nil {
 		return err.Error(), err
 	}
-	dir, err := os.MkdirTemp("", tempPrefix)
-	if err != nil {
-		return err.Error(), err
+	if dir == "" {
+		tmp, err := os.MkdirTemp("", tempPrefix)
+		if err != nil {
+			return err.Error(), err
+		}
+		defer func() { _ = os.RemoveAll(tmp) }()
+		dir = tmp
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
 	env := r.Env
 	if env == nil {
 		env = os.Environ()

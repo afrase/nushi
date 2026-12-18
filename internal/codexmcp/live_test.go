@@ -1,6 +1,7 @@
 package codexmcp
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -235,4 +236,120 @@ func realPath(path string) string {
 		return r
 	}
 	return path
+}
+
+// The real Codex changes a project's .codex/config.toml from a folder
+// below the project's root: an add goes in the root's file, an edit
+// around its writer's bug, the switch and a remove in the file that has
+// the server, every other byte kept, the file's mode too; the copy's
+// app-server makes nothing where the file's sqlite_home and log_dir
+// point. A file holding a key Codex takes only as a project's (a legacy
+// profile) is refused naming it, and nothing is written.
+func TestLiveCodexChangesAProjectsServers(t *testing.T) {
+	c, yours := liveCodex(t, "mcp_oauth_credentials_store = \"file\"\n")
+	ctx := context.Background()
+	dir := realPath(t.TempDir())
+	elsewhere := realPath(t.TempDir())
+	sub := filepath.Join(dir, "pkg", "sub")
+	testcheck.NoErr(t, os.MkdirAll(filepath.Join(dir, ".git"), 0o755))
+	testcheck.NoErr(t, os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o644))
+	testcheck.NoErr(t, os.MkdirAll(sub, 0o755))
+	testcheck.NoErr(t, os.MkdirAll(filepath.Join(dir, ".codex"), 0o755))
+	q := strconv.Quote
+	path := filepath.Join(dir, ".codex", "config.toml")
+	config := "# the garden's servers\nsqlite_home = " + q(filepath.Join(elsewhere, "state")) + "\nlog_dir = " + q(filepath.Join(elsewhere, "log")) + "\n\n" +
+		"# The oven timer server\n[mcp_servers.oven-timer]\ncommand = \"bake\"\n# inside after args\nenv = { OVEN_ZONE = \"front\" }\nfrosting = \"kept\"\n\n" +
+		"[shell_environment_policy]\ninherit = \"core\"\n"
+	testcheck.NoErr(t, os.WriteFile(path, []byte(config), 0o644))
+	yoursBefore, err := os.ReadFile(yours)
+	testcheck.NoErr(t, err)
+
+	got := listed(t, c, sub)
+	if sv := got["project oven-timer"]; sv.Source != path || sv.Held != "" {
+		t.Fatalf("listed %+v", got)
+	}
+	testcheck.NoErr(t, c.Add(ctx, sub, "project", "seed-catalog", `{"type":"http","url":"http://127.0.0.1:9/mcp","bearer_token_env_var":"SEED_TOKEN"}`))
+	keeps(t, "add", path, config)
+	edit := strings.Replace(listed(t, c, sub)["project oven-timer"].Config, `"command"`, `"args":["--knead"],"command"`, 1)
+	testcheck.NoErr(t, c.Replace(ctx, sub, "project", "oven-timer", edit))
+	// Codex's writer would break this one (a comment above an inline env):
+	// it is saved as a remove and an add, the server moved after the
+	// others, its comments gone, the rest kept.
+	b, err := os.ReadFile(path)
+	testcheck.NoErr(t, err)
+	before := string(b)
+	for _, kept := range []string{"# the garden's servers", "[mcp_servers.seed-catalog]", "[shell_environment_policy]", `frosting = "kept"`} {
+		if !strings.Contains(before, kept) {
+			t.Errorf("edit lost %q:\n%s", kept, before)
+		}
+	}
+	if sv := listed(t, c, sub)["project oven-timer"]; !strings.Contains(sv.Config, `"args":["--knead"]`) || !strings.Contains(sv.Config, `"frosting":"kept"`) {
+		t.Errorf("edited %+v", sv)
+	}
+	testcheck.NoErr(t, c.SetOn(ctx, sub, "project", "seed-catalog", false))
+	before = keeps(t, "off", path, before)
+	if !listed(t, c, sub)["project seed-catalog"].Off {
+		t.Error("not off")
+	}
+	testcheck.NoErr(t, c.SetOn(ctx, sub, "project", "seed-catalog", true))
+	before = keeps(t, "on", path, before, "enabled = false")
+	testcheck.NoErr(t, c.Remove(ctx, sub, "project", "seed-catalog"))
+	after := keeps(t, "remove", path, before, "[mcp_servers.seed-catalog]", `url = "http://127.0.0.1:9/mcp"`, `bearer_token_env_var = "SEED_TOKEN"`)
+	if strings.Contains(after, "seed-catalog") {
+		t.Errorf("not removed:\n%s", after)
+	}
+	for _, kept := range []string{"# the garden's servers", "[shell_environment_policy]", `inherit = "core"`, `frosting = "kept"`} {
+		if !strings.Contains(after, kept) {
+			t.Errorf("lost %q:\n%s", kept, after)
+		}
+	}
+	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("mode %v, %v", fi.Mode(), err)
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) > 0 {
+		t.Errorf("the copy's app-server wrote where the project's file points: %v", entries)
+	}
+	if b, _ := os.ReadFile(yours); !bytes.Equal(b, yoursBefore) {
+		t.Errorf("your config.toml changed:\n%s", b)
+	}
+	t.Logf("the project's config.toml at the end:\n%s", after)
+
+	// A project with no file gets one at its root.
+	fresh := realPath(t.TempDir())
+	testcheck.NoErr(t, os.WriteFile(filepath.Join(fresh, ".git"), []byte("gitdir: "+filepath.Join(dir, ".git")+"\n"), 0o644)) // a worktree's
+	testcheck.NoErr(t, os.MkdirAll(filepath.Join(fresh, "src"), 0o755))
+	testcheck.NoErr(t, c.Add(ctx, filepath.Join(fresh, "src"), "project", "garden-hose", `{"command":"garden-hose","args":["--zone","north"]}`))
+	if sv := listed(t, c, filepath.Join(fresh, "src"))["project garden-hose"]; sv.Source != filepath.Join(fresh, ".codex", "config.toml") {
+		t.Errorf("a new project file: %+v", sv)
+	}
+
+	// A project's server of your server's name but the other kind would
+	// merge into one Codex can't read once the folder is trusted: refused,
+	// the project's file as it was.
+	testcheck.NoErr(t, c.Add(ctx, sub, "user", "flour-scale", `{"type":"http","url":"http://127.0.0.1:9/flour"}`))
+	freshFile := filepath.Join(fresh, ".codex", "config.toml")
+	freshBefore, err := os.ReadFile(freshFile)
+	testcheck.NoErr(t, err)
+	err = c.Add(ctx, filepath.Join(fresh, "src"), "project", "flour-scale", `{"command":"weigh"}`)
+	if err == nil || !strings.Contains(err.Error(), "with the one in "+realPath(yours)+": its url doesn't go with a command") {
+		t.Errorf("a command over your URL: %v", err)
+	}
+	if b, _ := os.ReadFile(freshFile); !bytes.Equal(b, freshBefore) {
+		t.Errorf("written:\n%s", b)
+	}
+
+	// A legacy profile key, dropped from a project's layer, would break
+	// the copy: refused before Codex runs on it.
+	legacy := "profile = \"quiet\"\n\n[mcp_servers.oven-timer]\ncommand = \"bake\"\n"
+	testcheck.NoErr(t, os.WriteFile(path, []byte(legacy), 0o644))
+	err = c.SetOn(ctx, sub, "project", "oven-timer", false)
+	if err == nil || !strings.Contains(err.Error(), path) || strings.Contains(err.Error(), tempPrefix) {
+		t.Errorf("a legacy profile: %v", err)
+	}
+	t.Logf("a legacy profile: %v", err)
+	b, err = os.ReadFile(path)
+	testcheck.NoErr(t, err)
+	if string(b) != legacy {
+		t.Errorf("written: %q", b)
+	}
 }

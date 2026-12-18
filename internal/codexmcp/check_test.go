@@ -195,8 +195,9 @@ func TestACheckGoesToTheRowCodexUses(t *testing.T) {
 }
 
 // selfCodex is Codex run as this test binary, a fake codex that records
-// how it was run in record (fakeCodexCLI), failing when fail.
-func selfCodex(t *testing.T, record string, fail bool) Codex {
+// how it was run in record (fakeCodexCLI), failing when fail; its
+// app-server, a fake, lists layers.
+func selfCodex(t *testing.T, record string, fail bool, layers ...map[string]any) Codex {
 	t.Helper()
 	self, err := os.Executable()
 	testcheck.NoErr(t, err)
@@ -204,7 +205,15 @@ func selfCodex(t *testing.T, record string, fail bool) Codex {
 	if fail {
 		env = append(env, fakeCLI+"_FAIL=1")
 	}
-	return Codex{Run: func() (model.AgentRun, error) { return model.AgentRun{CLI: self, Env: env}, nil }}
+	if layers == nil {
+		layers = []map[string]any{userLayer(`{}`)}
+	}
+	return Codex{Run: func() (model.AgentRun, error) { return model.AgentRun{CLI: self, Env: env}, nil },
+		spawn: func(spec appserver.Spec) (appserver.Proc, error) {
+			f := appservertest.New()
+			readAs(f, layers...)
+			return f.Spawn(spec)
+		}}
 }
 
 // Log in and Log out run Codex's own `codex mcp login|logout -- NAME` in
