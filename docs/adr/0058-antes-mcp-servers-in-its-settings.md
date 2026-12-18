@@ -16,3 +16,13 @@ The request: edit Ante's MCP servers as Claude's are. ADR 0021 changes Claude's 
 - A second writer: Ante writing between Nushi's read and write is prevented only by the lock it does take; an older or newer Ante that stops taking it could lose one side's change.
 - A key Ante doesn't know (headers before 0.2.15) is dropped the next time Ante rewrites the file.
 - Check starts your MCP servers as Ante would, in a folder of its own.
+
+## Amendment (2026-12-18): a project's servers, from Ante 0.4.1
+Ante 0.4.1 reads a project's servers, run in a throwaway home ([facts](../facts/ante.md)): the nearest `.ante/settings.json`'s `mcp_servers` and the nearest `.mcp.json`'s `mcpServers` (Claude's format; Claude reads it too), the first winning on a name, a project's server replacing yours of its name, loaded with no trust check. Ante's own `ante mcp add` and `remove` write your settings only.
+- Ante's shape has `project` beside `user`. The page lists a project's servers in a Project group; one of yours a project's replaces says so.
+- An add goes in the nearest `.ante/settings.json`, made in the page's folder when there is none, and is refused for an Ante older than 0.4.1, and where the folder's `.ante` is Ante's own home (the page on your home folder, say): that file is your settings, written only under Ante's lock. An edit or a removal goes in the file that has the server, a `.mcp.json` kept in Claude's format. Each changes that key alone, every other byte kept, through `jsonsettings.EditIn` held in the file's folder, without Ante's lock, which guards only your settings.
+- For an Ante older than 0.4.1, asked once per binary, a project's rows say that it doesn't read them, and replace none of yours. A project's file that doesn't read is left out and logged, as PiG's is: yours still list.
+- The check still runs Ante in an empty folder: a project's servers show "Not checked", and one of yours a project's replaces isn't reported.
+- A sign-in to a project's server is refused, and the app holds its Log in and Log out with the reason: Ante's guide says it signs in to one when run in the project's folder, which wasn't seen working.
+- Consequence: a change to a `.mcp.json` row from Ante's part changes Claude's servers in that folder too: the Project group names both files and says Claude reads `.mcp.json`, and the edit form and the Remove confirmation name the server's own file.
+- Known mismatch: an app from before this change, on a newer daemon, offers Ante's Project scope with the default words, "the repository's .mcp.json", while the daemon adds to `.ante/settings.json`. Nothing is lost; the server is listed in its file.
