@@ -1,7 +1,5 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:nushi/controls/widgets.dart';
-import 'package:nushi/daemon/daemon.dart';
-import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -9,14 +7,6 @@ import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/remote.dart' show remoteState;
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
-
-/// The daemon's API from which it knows ResetRemote (ADR 0159).
-const resetRemoteApi = 164;
-
-/// Whether [daemon] knows ResetRemote; a section built without one (a test
-/// of the section alone) takes it as the app's own.
-bool resetsRemote(Daemon? daemon) =>
-    daemon == null || daemon.daemonApi >= resetRemoteApi;
 
 /// Settings › Forget this Mac, its spaces unbreakable so a wrap never
 /// splits the path.
@@ -49,14 +39,12 @@ Future<void> resetAsking(
   required List<Device> devices,
   required VoidCallback pair,
   Device? lost,
-  Daemon? daemon,
 }) => showDialog<void>(
   context: context,
   builder: (_) => RevokeDialog(
     client,
     devices: List.of(devices),
     lost: lost,
-    daemon: daemon,
     pair: pair,
   ),
 );
@@ -68,7 +56,6 @@ class RevokeDialog extends StatefulWidget {
     required this.devices,
     required this.pair,
     this.lost,
-    this.daemon,
     super.key,
   });
 
@@ -79,7 +66,6 @@ class RevokeDialog extends StatefulWidget {
 
   /// The device revoked; null for Start over.
   final Device? lost;
-  final Daemon? daemon;
 
   /// Opens the pairing dialog, once this one has closed.
   final VoidCallback pair;
@@ -141,11 +127,9 @@ class _RevokeDialogState extends State<RevokeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final daemon = widget.daemon;
-    // The old daemon's form turns into the reset's once it restarts, and
     // Pair a phone follows remote access's switch.
     return ListenableBuilder(
-      listenable: Listenable.merge([remoteState, ?daemon]),
+      listenable: remoteState,
       builder: (context, _) => _build(context),
     );
   }
@@ -169,10 +153,10 @@ class _RevokeDialogState extends State<RevokeDialog> {
     // The done step as the snapshot foresees it, so the dialog keeps one
     // size across the press; the daemon's answer, once it comes, is what
     // shows (it grows the dialog only if it says more than foreseen).
-    // A daemon without the reset has no done step to make room for.
-    final foreseen = resetsRemote(widget.daemon)
-        ? _doneStep(context, ResetRemoteResponse(kept: kept, pairAgain: again))
-        : null;
+    final foreseen = _doneStep(
+      context,
+      ResetRemoteResponse(kept: kept, pairAgain: again),
+    );
     final step = done == null ? ask : _doneStep(context, done);
     return nushiDialog(
       step.title,
@@ -180,7 +164,7 @@ class _RevokeDialogState extends State<RevokeDialog> {
         index: done == null ? 0 : 2,
         children: [
           ask.content,
-          foreseen?.content ?? const SizedBox.shrink(),
+          foreseen.content,
           if (done != null) step.content else const SizedBox.shrink(),
         ],
       ),
@@ -234,21 +218,12 @@ class _RevokeDialogState extends State<RevokeDialog> {
   }
 
   /// Revoke's question: Revoke, or Revoke and reset with the devices that
-  /// pair again; to a daemon without the reset, Revoke alone, with Restart
-  /// daemon.
+  /// pair again.
   _Step _revokeStep(BuildContext context, Device lost, List<String> again) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final machine = conventions.machine;
     final body = theme.ui(t.text);
-    final canReset = resetsRemote(widget.daemon);
-    final revoke = Button(
-      label: 'Revoke',
-      roomFor: const ['Revoke'],
-      kind: canReset ? ButtonKind.secondary : ButtonKind.destructive,
-      onPressed: _unless('revoke', _revoke),
-    );
-    final daemon = widget.daemon;
     return (
       title: 'Revoke ${lost.name}?',
       content: Column(
@@ -260,40 +235,29 @@ class _RevokeDialogState extends State<RevokeDialog> {
             '${lost.name} will no longer be able to reach this $machine.',
             style: body,
           ),
-          if (canReset) ...[
-            Text(
-              'If it was lost or stolen, or isn’t yours, use Revoke and '
-              'reset. That also replaces this $machine’s remote access keys, '
-              'which it could have copied.',
-              style: body,
-            ),
-            if (again.isNotEmpty)
-              Text('After a reset, pair again: ${listed(again)}.', style: body),
-          ] else
-            // Restarted, the daemon is the app's own, and this dialog
-            // turns into the one with Revoke and reset.
-            Text(
-              'If it was lost or stolen, or isn’t yours, press Restart '
-              'daemon first. Revoke and reset then shows here.',
-              style: theme.ui(t.crashed),
-            ),
+          Text(
+            'If it was lost or stolen, or isn’t yours, use Revoke and '
+            'reset. That also replaces this $machine’s remote access keys, '
+            'which it could have copied.',
+            style: body,
+          ),
+          if (again.isNotEmpty)
+            Text('After a reset, pair again: ${listed(again)}.', style: body),
         ],
       ),
       actions: [
         _cancel(context),
-        if (canReset) ...[
-          revoke,
-          Button(
-            label: 'Revoke and reset',
-            roomFor: const ['Revoke and reset', 'Pair a phone'],
-            kind: ButtonKind.destructive,
-            onPressed: _unless('reset', _reset),
-          ),
-        ] else ...[
-          if (daemon != null)
-            RestartDaemonButton(daemon, label: 'Restart daemon'),
-          revoke,
-        ],
+        Button(
+          label: 'Revoke',
+          roomFor: const ['Revoke'],
+          onPressed: _unless('revoke', _revoke),
+        ),
+        Button(
+          label: 'Revoke and reset',
+          roomFor: const ['Revoke and reset', 'Pair a phone'],
+          kind: ButtonKind.destructive,
+          onPressed: _unless('reset', _reset),
+        ),
       ],
     );
   }

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:crypto/crypto.dart';
 import 'package:nushi/controls/widgets.dart';
-import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -44,13 +43,9 @@ String _sentence(String s) =>
 /// this computer's key, Start over, then the paired phones and Pair a
 /// phone.
 class RemoteSection extends StatefulWidget {
-  const new(this.client, {this.daemon, super.key});
+  const new(this.client, {super.key});
 
   final NushiServiceClient client;
-
-  /// For its API version (Revoke and reset, Start over: ADR 0159) and
-  /// Restart now; null in a test of the section alone, as the app's API.
-  final Daemon? daemon;
 
   @override
   State<RemoteSection> createState() => _RemoteSectionState();
@@ -103,10 +98,8 @@ class _RemoteSectionState extends State<RemoteSection> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final daemon = widget.daemon;
-    // The daemon too: Start over shows once it knows the call.
     return ListenableBuilder(
-      listenable: Listenable.merge([remoteState, ?daemon]),
+      listenable: remoteState,
       builder: (context, _) {
         final r = remoteState.value;
         if (r == null) return const SizedBox.shrink();
@@ -174,24 +167,22 @@ class _RemoteSectionState extends State<RemoteSection> {
                       style: theme.code(t.textSecondary),
                     ),
                   ),
-                if (resetsRemote(widget.daemon))
-                  SettingsRow(
-                    'Start over',
-                    description:
-                        'New remote access keys, and every device pairs again',
-                    stackBelow: 520,
-                    control: Button(
-                      label: 'Reset…',
-                      kind: ButtonKind.destructive,
-                      onPressed: () => resetAsking(
-                        context,
-                        widget.client,
-                        devices: r.devices,
-                        daemon: widget.daemon,
-                        pair: _pairLater,
-                      ),
+                SettingsRow(
+                  'Start over',
+                  description:
+                      'New remote access keys, and every device pairs again',
+                  stackBelow: 520,
+                  control: Button(
+                    label: 'Reset…',
+                    kind: ButtonKind.destructive,
+                    onPressed: () => resetAsking(
+                      context,
+                      widget.client,
+                      devices: r.devices,
+                      pair: _pairLater,
                     ),
                   ),
+                ),
               ],
             ),
             SettingsGroup(
@@ -219,7 +210,6 @@ class _RemoteSectionState extends State<RemoteSection> {
                     d,
                     r.devices,
                     widget.client,
-                    widget.daemon,
                     pair: _pairLater,
                   ),
               ],
@@ -248,14 +238,13 @@ Widget? _phonesNote(Remote r) {
 /// gets notifications, and when it was last seen; Send a test notification
 /// and Revoke.
 class _DeviceRow extends StatelessWidget {
-  const new(this.d, this.all, this.client, this.daemon, {required this.pair});
+  const new(this.d, this.all, this.client, {required this.pair});
 
   final Device d;
 
   /// Every paired device, for Revoke's dialog.
   final List<Device> all;
   final NushiServiceClient client;
-  final Daemon? daemon;
 
   /// Opens the pairing dialog from the section, which outlives this row.
   final VoidCallback pair;
@@ -323,7 +312,6 @@ class _DeviceRow extends StatelessWidget {
               client,
               devices: all,
               lost: d,
-              daemon: daemon,
               pair: pair,
             ),
           ),

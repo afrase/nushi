@@ -11,7 +11,6 @@ import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/remote_reset.dart';
 import 'package:nushi/settings/remote_revoke.dart';
 import 'package:nushi/settings/settings_rows.dart';
-import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart' show FakeDaemon, loadFonts;
 import 'harness.dart';
@@ -292,71 +291,6 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await closeView(tester, d);
   }, variant: onMac);
-
-  for (final (width, b) in [
-    (1700.0, Brightness.dark),
-    (720.0, Brightness.dark),
-    (1700.0, Brightness.light),
-    (720.0, Brightness.light),
-  ]) {
-    testWidgets('an older daemon: the plain choice, Restart daemon, and the '
-        'reset once it is back at the new API ($width, ${b.name})', (
-      tester,
-    ) async {
-      if (lightCopy(b)) return;
-      var api = resetRemoteApi - 1;
-      final fake = FakeDaemon([])
-        ..on(
-          (input) =>
-              input is PingRequest ? PingResponse(apiVersion: api) : null,
-        );
-      final d = (await fake.connect(tester))..daemonApi = api;
-      viewport(tester, Size(width, 900), brightness: b);
-      remoteState.value = _remote();
-      // The section alone: the whole app below its API shows the update's
-      // own screen instead.
-      await tester.pumpWidget(
-        themed(
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: RemoteSection(d.client, daemon: d),
-          ),
-          tokens: b == Brightness.dark ? Tokens.dark : Tokens.light,
-          banner: false,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Start over'), findsNothing);
-      await tester.tap(_revokeOf('Pixel 9'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'If it was lost or stolen, or isn’t yours, press Restart daemon '
-          'first. Revoke and reset then shows here.',
-        ),
-        findsOne,
-      );
-      expect(_inDialog('Restart daemon'), findsOne);
-      expectTextInside(tester, width);
-      expect(_inDialog('Revoke and reset'), findsNothing);
-      await render(
-        tester,
-        find.byType(MaterialApp),
-        'remote_revoke_old_daemon_${width.toInt()}_${b.name}',
-      );
-      api = resetRemoteApi;
-      d
-        ..daemonApi = api
-        ..listChanged();
-      await tester.pumpAndSettle();
-      expect(_inDialog('Revoke and reset'), findsOne);
-      expect(find.text('After a reset, pair again: Work iPad.'), findsOne);
-      expect(find.text('Start over'), findsOne);
-      await tester.tap(_inDialog('Cancel'));
-      await tester.pumpAndSettle();
-      await closeView(tester, d);
-    }, variant: onMac);
-  }
 
   for (final (width, b) in [
     (1700.0, Brightness.dark),

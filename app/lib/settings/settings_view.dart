@@ -136,7 +136,7 @@ class _SettingsViewState extends State<SettingsView> {
     SettingsSection.assistant => AssistantSection(daemon: daemon),
     SettingsSection.remote => SettingsPage(
       title: s.title,
-      children: [RemoteSection(daemon.client, daemon: daemon)],
+      children: [RemoteSection(daemon.client)],
     ),
     SettingsSection.agents => SettingsPage(
       title: s.title,
