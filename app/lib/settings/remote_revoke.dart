@@ -41,12 +41,8 @@ Future<void> resetAsking(
   Device? lost,
 }) => showDialog<void>(
   context: context,
-  builder: (_) => RevokeDialog(
-    client,
-    devices: List.of(devices),
-    lost: lost,
-    pair: pair,
-  ),
+  builder: (_) =>
+      RevokeDialog(client, devices: List.of(devices), lost: lost, pair: pair),
 );
 
 /// The dialog [resetAsking] shows.

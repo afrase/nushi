@@ -385,25 +385,6 @@ void main() {
     expect(vimKeys.value, isFalse);
   });
 
-  testWidgets('a daemon before the settings file keeps app.json alone', (
-    tester,
-  ) async {
-    final fake = FakeDaemon([])
-      ..on(
-        (input) => input is PingRequest
-            ? PingResponse(apiVersion: settingsFileApi - 1)
-            : null,
-      );
-    final d = await fake.connect(tester);
-    addTearDown(d.dispose);
-    vimKeys.value = true;
-    await tester.pump();
-    expect(d.settingsFile.live, isFalse);
-    expect(fake.calls.whereType<WatchSettingsRequest>(), isEmpty);
-    expect(fake.settingsEdits, isEmpty);
-    expect(readSaved(), containsPair('vimKeys', true));
-  });
-
   testWidgets('a daemon before the later settings keeps them in app.json '
       'alone, and the rest go through the file as before', (tester) async {
     const kept = <String, Object?>{'settingsMoved': true, 'tabSize': 2};
@@ -508,28 +489,6 @@ void main() {
     await tester.pump();
     expect(_edits(fake), [('appearance.chatFullWidth', 'true', false)]);
     expect(fake.settingsValues['appearance.chatFullWidth'], 'true');
-  });
-
-  testWidgets('a change made before an older daemon first answers stays in '
-      'app.json alone', (tester) async {
-    final fake = FakeDaemon([])
-      ..api = settingsFileApi - 1
-      ..down = true;
-    final d = await fake.connect(tester);
-    addTearDown(d.dispose);
-    vimKeys.value = true;
-    await tester.pump();
-    fake.down = false;
-    await tester.pump(const Duration(seconds: 3));
-    expect(d.settingsFile.live, isFalse);
-    expect(readSaved(), containsPair('vimKeys', true));
-    // A later daemon with the file gets no stale edit.
-    fake.api = settingsAllApi;
-    settingsMoved.value = true;
-    await fake.restart(tester);
-    expect(d.settingsFile.live, isTrue);
-    await tester.pump(const Duration(seconds: 1));
-    expect(_edits(fake), isEmpty);
   });
 
   testWidgets('a file broken since the daemon started: a refused change '

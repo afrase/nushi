@@ -12,7 +12,6 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
-import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_view.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -198,66 +197,6 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
   }
-
-  testWidgets("updating from a daemon before the file: the app's "
-      'preferences move in at the first link, and JSON works, '
-      'with no restart of the app', (tester) async {
-    // A release before the settings file (0.68.0's API) ran last: its
-    // app.json has a changed preference, and no move made.
-    var api = settingsFileApi - 1;
-    var build = 'old';
-    final fake = settingsFake()
-      ..on(
-        (input) => input is PingRequest
-            ? PingResponse(apiVersion: api, build: build)
-            : null,
-      );
-    vimKeys.value = true;
-    expect(settingsMoved.value, isFalse);
-    viewport(tester, const Size(1700, 1000));
-    final d = await fake.connect(tester)
-      // The new app's own daemon, which the old one restarts into.
-      ..bundled = 'new'
-      ..openSettings(section: SettingsSection.general);
-    await tester.pumpWidget(NushiApp(daemon: d));
-    await tester.pumpAndSettle();
-    expect(find.text('Sleep idle chats'), findsOne, reason: 'Settings shows');
-    expect(jsonToggle, findsOne, reason: 'there, faded');
-    await tester.tap(jsonPick);
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsJsonView), findsNothing);
-    expect(find.textContaining("Restart Nushi's daemon"), findsOne);
-    // Shut by a click on the page, Settings left open.
-    await tester.tapAt(tester.getCenter(find.text('Notifications')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining("Restart Nushi's daemon"), findsNothing);
-    expect(d.settingsOpen, isNotNull);
-    expect(fake.calls.whereType<WatchSettingsRequest>(), isEmpty);
-
-    // The update's own restart of the daemon: the new one answers.
-    fake.down = true;
-    await tester.pump(const Duration(seconds: 2));
-    (api, build) = (apiVersion, 'new');
-    fake.down = false;
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(
-      [
-        for (final r in fake.settingsEdits)
-          for (final e in r.edits) (e.key, e.value, e.ifMissing),
-      ],
-      [('vim.enable', 'true', true)],
-    );
-    expect(settingsMoved.value, isTrue);
-    expect(
-      tester.widget<Segmented<bool>>(jsonToggle).waits,
-      isEmpty,
-      reason: 'it works now',
-    );
-    await openJson(tester);
-    expect(find.byType(SettingsJsonView), findsOneWidget);
-    await closeView(tester, d);
-  }, variant: onMac);
 
   for (final (_, w) in _sizes) {
     testWidgets("a page scrolls under its title's line: the title and "

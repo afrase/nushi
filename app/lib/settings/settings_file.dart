@@ -14,11 +14,6 @@ import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_json.dart';
 
-/// The daemon's API with the settings file's calls (`WatchSettings`,
-/// `EditSettings`; ADR 0166): an older daemon keeps the app on `app.json`
-/// alone, as before.
-const settingsFileApi = 167;
-
 /// The daemon's API that knows the settings added to the file on
 /// 2026-12-15 ([settingsOfMoreApi]): an older one refuses each as a key it
 /// doesn't know, so with one of those they stay as before, the app's in
@@ -51,13 +46,13 @@ const settingsWriteAfterTyping = Duration(seconds: 1);
 typedef SettingsNotice = ({String text, String path, bool broken});
 
 /// The Mac's link to the settings file, `User/settings.json` (ADR 0166),
-/// whose only writer is the daemon: watched from the daemon while it has
-/// the calls, the values taken into the app's prefs as they come, and
-/// each change of a pref of the file ([appFileSettings]) written there,
-/// from a row, a menu or anywhere. The prefs keep their copy in
-/// `app.json` as before (the first frame's values, and a downgrade's), so
-/// with an older daemon, or none, nothing changes. Its value is the file
-/// as the daemon last said; null until it has.
+/// whose only writer is the daemon: watched from the daemon while it
+/// answers, the values taken into the app's prefs as they come, and each
+/// change of a pref of the file ([appFileSettings]) written there, from a
+/// row, a menu or anywhere. The prefs keep their copy in `app.json` as
+/// before (the first frame's values, and a downgrade's), so with no
+/// daemon nothing changes. Its value is the file as the daemon last said;
+/// null until it has.
 final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   new(this.daemon) : super(null);
 
@@ -101,7 +96,7 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   static SettingsFileLink? get mac => _current;
 
   /// Starts following the daemon: it watches the file whenever the
-  /// daemon answers and has the calls. The Mac's only.
+  /// daemon answers. The Mac's only.
   void start() {
     _current = this;
     _listenToPrefs();
@@ -113,16 +108,6 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
 
   /// Whether the file is watched now: the app's settings go through it.
   bool get live => _watch != null && value != null;
-
-  /// Whether the app's settings are the file's, as far as is known yet:
-  /// the daemon has the file, or hasn't answered yet (the app's own
-  /// bundled daemon has it). Only one older than the file keeps them in
-  /// `app.json` alone.
-  bool get holdsSettings => daemon.daemonApi == 0 || _capable;
-
-  /// Whether the daemon, as last seen, has the file: a change made while
-  /// it's away waits for it.
-  bool get _capable => daemon.daemonApi >= settingsFileApi;
 
   /// Whether the daemon, as last seen, knows setting [id]: one of
   /// [settingsOfMoreApi] needs [settingsMoreApi], one of
@@ -137,11 +122,6 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
 
   void _look() {
     if (_disposed || _watch != null || !daemon.connected) return;
-    if (!_capable) {
-      // Changed before it answered, and it has no file: app.json alone.
-      _unwritten.clear();
-      return;
-    }
     if (_refusedBy == daemon.daemonBuild) return;
     _seen = null;
     late final StreamSubscription<WatchSettingsResponse> sub;
@@ -498,13 +478,12 @@ void _listenToPrefs() {
     s.pref.addListener(() {
       final link = _current;
       // No link (the phone, or before the daemon's made): app.json alone,
-      // as is a change with an older daemon, or one that doesn't know it.
-      // One not heard from yet (API 0) may have the file: the change
-      // waits, and [SettingsFileLink._look] or [SettingsFileLink._flush]
-      // drops it if the daemon turns out not to know it.
+      // as is a change with a daemon that doesn't know it. One not heard
+      // from yet (API 0) may know it: the change waits, and
+      // [SettingsFileLink._flush] drops it if the daemon turns out not to.
       if (_applying ||
           link == null ||
-          link.daemon.daemonApi > 0 && (!link._capable || !link.knows(s.id))) {
+          link.daemon.daemonApi > 0 && !link.knows(s.id)) {
         return;
       }
       _unwritten.add(s.id);

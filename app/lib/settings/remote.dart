@@ -206,12 +206,7 @@ class _RemoteSectionState extends State<RemoteSection> {
               footer: _phonesNote(r),
               children: [
                 for (final d in r.devices)
-                  _DeviceRow(
-                    d,
-                    r.devices,
-                    widget.client,
-                    pair: _pairLater,
-                  ),
+                  _DeviceRow(d, r.devices, widget.client, pair: _pairLater),
               ],
             ),
           ],
@@ -307,13 +302,8 @@ class _DeviceRow extends StatelessWidget {
             kind: ButtonKind.destructive,
             // Asks first whether it's lost, with Revoke and reset (ADR
             // 0159).
-            onPressed: () => resetAsking(
-              context,
-              client,
-              devices: all,
-              lost: d,
-              pair: pair,
-            ),
+            onPressed: () =>
+                resetAsking(context, client, devices: all, lost: d, pair: pair),
           ),
         ],
       ),

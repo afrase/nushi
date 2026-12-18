@@ -4,10 +4,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
-import 'package:nushi/settings/settings_file.dart';
 
 import 'fake_daemon.dart';
 import 'fake_desktop.dart';
@@ -68,25 +66,6 @@ void main() {
       ['-R', '/data/User/settings.json'],
     ]);
     expect(fake.settingsEdits, hasLength(1), reason: 'made once');
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a daemon before the settings file has no Open in…', (
-    tester,
-  ) async {
-    viewport(tester, const Size(1200, 900));
-    final fake = FakeDaemon([])
-      ..on(
-        (input) => input is PingRequest
-            ? PingResponse(apiVersion: settingsFileApi - 1)
-            : null,
-      );
-    // Settings alone: the whole app shows only its Restart screen for a
-    // daemon older than it, where nothing would be found either way.
-    final d = await fake.connect(tester);
-    await pumpSettings(tester, d, SettingsSection.general);
-    expect(find.text('Sleep idle chats'), findsOneWidget);
-    expect(_openIn, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 

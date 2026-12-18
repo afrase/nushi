@@ -2,13 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/native/file_mode.dart';
 import 'package:nushi/settings/kept_notices.dart';
 import 'package:nushi/settings/kept_trouble.dart';
 import 'package:nushi/settings/settings.dart';
-import 'package:nushi/settings/settings_file.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -103,34 +101,6 @@ void main() {
       'comments are missing. A copy of the file is kept as '
       'reviews.json.unreadable-x.',
     );
-  });
-
-  testWidgets('with a daemon before the settings file, app.json is still '
-      'the settings file', (tester) async {
-    final fake = FakeDaemon([])
-      ..on(
-        (input) => input is PingRequest
-            ? PingResponse(apiVersion: settingsFileApi - 1)
-            : null,
-      );
-    final d = await fake.connect(tester);
-    noteKeptTrouble(
-      'app.json',
-      KeptTroubleKind.setAside,
-      aside: 'app.json.unreadable-x',
-    );
-    await tester.pumpWidget(themed(const KeptNotices(child: SizedBox())));
-    await tester.pump();
-    expect(
-      find.text(
-        'Nushi couldn’t read its settings file, so settings are back to '
-        'their defaults. The old file is kept as app.json.unreadable-x.',
-      ),
-      findsOneWidget,
-    );
-    await tester.pump(keptNoticeFor);
-    await tester.pumpAndSettle();
-    await closeView(tester, d);
   });
 
   for (final width in [1700.0, 720.0]) {

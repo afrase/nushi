@@ -58,10 +58,7 @@ class _KeptNoticesState extends State<KeptNotices> {
     for (final t in all.skip(_said)) {
       showFailure(
         toasts,
-        keptTroubleText(
-          t,
-          settingsFile: SettingsFileLink.mac?.holdsSettings ?? false,
-        ),
+        keptTroubleText(t, settingsFile: SettingsFileLink.mac != null),
         duration: keptNoticeFor,
         key: ValueKey('kept ${t.file} ${t.kind.name}'),
       );
