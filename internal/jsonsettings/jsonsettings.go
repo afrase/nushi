@@ -175,6 +175,40 @@ func edit(path string, change func(b []byte, missing bool) ([]byte, error)) (cre
 // follows it, while it stays in base (linked); os.Root then holds the
 // write to base, should a link be swapped in meanwhile.
 func EditIn(base, name string, change func(map[string]json.RawMessage) error) (created bool, err error) {
+	return editIn(base, name, func(path string, b []byte, missing bool) ([]byte, error) {
+		return apply(path, b, missing, "  ", change)
+	})
+}
+
+// EditTextIn is EditText for the file name inside the folder base, held
+// in base as EditIn is (a repository's .codex/config.toml): change gets
+// its text and whether it is missing, and returns the new text, which
+// replaces the file through a new one beside it, keeping its mode (a new
+// one is 0644, its folder made 0755).
+func EditTextIn(base, name string, change func(old []byte, missing bool) ([]byte, error)) (created bool, err error) {
+	return editIn(base, name, func(_ string, b []byte, missing bool) ([]byte, error) { return change(b, missing) })
+}
+
+// ReadIn reads the file name inside the folder base as EditIn finds it:
+// a link on the way followed while it stays in base, one that leads out
+// refused in the words EditIn's are.
+func ReadIn(base, name string) ([]byte, error) {
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close() //nolint:errcheck // read-only
+	full := filepath.Join(base, name)
+	if name, err = linked(base, name); err != nil {
+		return nil, plain(full, err)
+	}
+	return regularfile.ReadIn(root, name, maxFile)
+}
+
+// editIn is EditIn's and EditTextIn's work: change gets the file's path,
+// its bytes and whether it is missing, under mu from the read to the
+// write.
+func editIn(base, name string, change func(path string, b []byte, missing bool) ([]byte, error)) (created bool, err error) {
 	root, err := os.OpenRoot(base)
 	if err != nil {
 		return false, err
@@ -192,7 +226,7 @@ func EditIn(base, name string, change func(map[string]json.RawMessage) error) (c
 	if err != nil && !created {
 		return false, fmt.Errorf("reading %s: %w", path, err)
 	}
-	out, err := apply(path, b, created, "  ", change)
+	out, err := change(path, b, created)
 	if err != nil || bytes.Equal(out, b) {
 		return false, err // unchanged: not written
 	}

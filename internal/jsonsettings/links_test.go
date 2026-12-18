@@ -305,3 +305,61 @@ func TestEditTextRefusesWhatEditRefuses(t *testing.T) {
 		t.Errorf("a new file's mode: %v", err)
 	}
 }
+
+// EditTextIn and ReadIn, which change and read a repository's
+// .codex/config.toml, stay in the folder as EditIn does: a link inside
+// is followed, one out refused in the same words, nothing written
+// outside; a file keeps its mode, and a new one is 0644 in a new 0755
+// folder.
+func TestEditTextInStaysInTheFolder(t *testing.T) {
+	base, outside := t.TempDir(), t.TempDir()
+	victim := filepath.Join(outside, "config.toml")
+	if err := os.WriteFile(victim, []byte("k = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	layout(t, base, map[string]string{"in/.codex/config.toml": "-> ../../shared.toml", "shared.toml": "k = 1\n",
+		"out/.codex/config.toml": "-> " + victim, "dir/.codex": "-> " + outside})
+	add := func(old []byte, missing bool) ([]byte, error) {
+		if missing {
+			return []byte("new = 1\n"), nil
+		}
+		return append(old, "j = 2\n"...), nil
+	}
+	name := func(dir string) string { return filepath.Join(dir, ".codex", "config.toml") }
+	if b, err := ReadIn(base, name("in")); err != nil || string(b) != "k = 1\n" {
+		t.Errorf("read through a link inside: %q, %v", b, err)
+	}
+	if _, err := EditTextIn(base, name("in"), add); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(base, "shared.toml")); string(b) != "k = 1\nj = 2\n" {
+		t.Errorf("the link's target is %q", b)
+	}
+	if fi, _ := os.Stat(filepath.Join(base, "shared.toml")); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", fi.Mode())
+	}
+	for _, dir := range []string{"out", "dir"} {
+		want := filepath.Join(base, name(dir)) + " is a link out of its folder: Nushi changes it only inside the folder"
+		if _, err := ReadIn(base, name(dir)); err == nil || err.Error() != want {
+			t.Errorf("%s read: %v", dir, err)
+		}
+		if created, err := EditTextIn(base, name(dir), add); err == nil || err.Error() != want || created {
+			t.Errorf("%s: %v, created %v", dir, err, created)
+		}
+	}
+	if b, _ := os.ReadFile(victim); string(b) != "k = 1\n" {
+		t.Errorf("the file outside became %q", b)
+	}
+	created, err := EditTextIn(base, name("fresh"), add)
+	if err != nil || !created {
+		t.Fatalf("a new file: %v, created %v", err, created)
+	}
+	for path, want := range map[string]os.FileMode{name("fresh"): 0o644, filepath.Join("fresh", ".codex"): 0o755} {
+		if fi, err := os.Stat(filepath.Join(base, path)); err != nil || fi.Mode().Perm() != want {
+			t.Errorf("%s: %v, %v", path, fi.Mode(), err)
+		}
+	}
+	if _, err := ReadIn(base, name("none")); !os.IsNotExist(err) {
+		t.Errorf("a missing file: %v", err)
+	}
+}
