@@ -198,9 +198,9 @@ class _SharedRow extends StatelessWidget {
           ),
         skillMenu(skill, [
           // The daemon says what it would refuse to link or to move to the
-          // Trash (a file; for a link, one in a group too), and since API
-          // 162 why: a refused row shows off, its reason as its tooltip.
-          // One an older daemon refuses unsaid is left out.
+          // Trash (a file; for a link, one in a group too) and why: a
+          // refused row shows off, its reason as its tooltip. A link
+          // refused unsaid (an agent Nushi doesn't link for) is left out.
           if (canLink && (!skill.noLink || skill.linkWhy.isNotEmpty))
             MenuEntry(
               'Link for $title…',
@@ -209,21 +209,20 @@ class _SharedRow extends StatelessWidget {
               guard: ('skill', skill.path),
               running: 'Linking ${skill.name}…',
             ),
-          if (!skill.noTrash || skill.trashWhy.isNotEmpty)
-            MenuEntry(
-              'Delete…',
-              tooltip: skill.noTrash ? skill.trashWhy : '',
-              onPick: skill.noTrash ? null : () => _delete(context),
-              guard: ('skill', skill.path),
-              running: 'Deleting ${skill.name}…',
-            ),
+          MenuEntry(
+            'Delete…',
+            tooltip: skill.noTrash ? skill.trashWhy : '',
+            onPick: skill.noTrash ? null : () => _delete(context),
+            guard: ('skill', skill.path),
+            running: 'Deleting ${skill.name}…',
+          ),
         ]),
       ],
     );
   }
 }
 
-/// [child] with [why] as its tooltip, or alone when there is none (a
-/// daemon before API 162 gives no reason).
+/// [child] with [why] as its tooltip, or alone when there is none (an
+/// agent Nushi doesn't link for).
 Widget _why(BuildContext context, String why, Widget child) =>
     why.isEmpty ? child : tooltip(context, why, child);

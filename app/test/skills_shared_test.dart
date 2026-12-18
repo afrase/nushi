@@ -276,8 +276,8 @@ void main() {
   });
 
   testWidgets('for Claude, a shared skill the daemon says it won’t link '
-      '(one in a group) has no Link for Claude…, and one it won’t move to '
-      'the Trash (a file) no Delete… either', (tester) async {
+      '(one in a group) has Link for Claude… off, and one it won’t move to '
+      'the Trash (a file) Delete… off too', (tester) async {
     final opened = fakeDesktop();
     const shared = '$_home/app/.agents/skills';
     final agents = [SkillAgent(agent: 'opencode', state: 'on')];
@@ -291,6 +291,7 @@ void main() {
                   source: 'shared',
                   path: '$shared/group/deep',
                   noLink: true,
+                  linkWhy: 'Claude reads no skill in a group',
                   agents: agents,
                 ),
                 Skill(
@@ -299,7 +300,9 @@ void main() {
                   path: '$shared/notes.md',
                   oneFile: true,
                   noTrash: true,
+                  trashWhy: 'Nushi doesn’t move a one-file skill to the Trash',
                   noLink: true,
+                  linkWhy: 'Claude reads no one-file skill',
                   agents: agents,
                 ),
               ],
@@ -321,13 +324,13 @@ void main() {
       await tester.tap(find.byTooltip('More').at(at));
       await tester.pumpAndSettle();
       expect(
-        find.text('Link for Claude…'),
-        link ? findsOneWidget : findsNothing,
+        _entry(tester, 'Link for Claude…').onPressed,
+        link ? isNotNull : isNull,
         reason: file,
       );
       expect(
-        find.text('Delete…'),
-        delete ? findsOneWidget : findsNothing,
+        _entry(tester, 'Delete…').onPressed,
+        delete ? isNotNull : isNull,
         reason: file,
       );
       await tester.tap(find.text('Open ${file.split('/').last}'));
@@ -337,96 +340,110 @@ void main() {
     await closeView(tester, d);
   });
 
-  // From API 162 the daemon says why it would refuse: the row shows off,
-  // the reason as its tooltip, and Not read by Claude says it too. A
-  // daemon that says no reason gets the rows left out, as before.
-  for (final said in [true, false]) {
-    testWidgets(
-      said
-          ? 'a Link for Claude… or a Delete… the daemon says why it '
-                'refuses shows off, with the reason as its tooltip'
-          : 'from a daemon that gives no reason, a refused Link for '
-                'Claude… or Delete… is left out, as before',
-      (tester) async {
-        const linkWhy =
-            '~/.claude/skills/lantern is already there, a broken link';
-        const trashWhy =
-            'Nushi doesn’t move a skill to the Trash from '
-            '~/garden/.agents/skills: it goes through a link';
-        final agents = [SkillAgent(agent: 'codex', state: 'on')];
-        final fake = FakeDaemon([])
-          ..answer = (input) => input is ListSkillsRequest
-              ? ListSkillsResponse(
-                  skills: [
-                    Skill(
-                      name: 'lantern',
-                      description: 'Lights up a dim corner of the code.',
-                      source: 'shared',
-                      path: '$_home/.agents/skills/lantern',
-                      everywhere: true,
-                      tokens: 12,
-                      noLink: true,
-                      linkWhy: said ? linkWhy : '',
-                      agents: agents,
-                    ),
-                    Skill(
-                      name: 'fennel',
-                      description: 'Seasons commit messages.',
-                      source: 'shared',
-                      path: '$_home/garden/.agents/skills/fennel',
-                      tokens: 8,
-                      noTrash: true,
-                      trashWhy: said ? trashWhy : '',
-                      agents: agents,
-                    ),
-                  ],
-                )
-              : null;
-        final d = await fake.connect(tester);
-        d.skillsAgent = 'claude';
-        viewport(tester, const Size(1000, 560), ratio: 3);
-        await tester.pumpWidget(
-          themed(SkillsView(daemon: d, folder: '$_home/garden'), banner: false),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Not read by Claude'), findsNWidgets(2));
-        // Not read by Claude says why there is no link.
-        expect(find.byTooltip(linkWhy), said ? findsOne : findsNothing);
-
-        await tester.tap(find.byTooltip('More').at(0)); // lantern
-        await tester.pumpAndSettle();
-        if (said) {
-          expect(_entry(tester, 'Link for Claude…').onPressed, isNull);
-          expect(find.byTooltip(linkWhy), findsNWidgets(2));
-          final mouse = await addMouse(tester);
-          await mouse.moveTo(tester.getCenter(find.text('Link for Claude…')));
-          await tester.pump(const Duration(seconds: 2));
-          await tester.pumpAndSettle();
-        } else {
-          expect(find.text('Link for Claude…'), findsNothing);
-        }
-        expect(_entry(tester, 'Delete…').onPressed, isNotNull);
-        await render(
-          tester,
-          find.byType(MaterialApp),
-          said ? 'skills_link_why_after' : 'skills_link_why_before',
-        );
-        await tester.tapAt(const Offset(4, 4)); // the menu closes
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byTooltip('More').at(1)); // fennel
-        await tester.pumpAndSettle();
-        expect(_entry(tester, 'Link for Claude…').onPressed, isNotNull);
-        if (said) {
-          expect(_entry(tester, 'Delete…').onPressed, isNull);
-          expect(find.byTooltip(trashWhy), findsOne);
-        } else {
-          expect(find.text('Delete…'), findsNothing);
-        }
-        await closeView(tester, d);
-      },
+  // The daemon says why it would refuse: the row shows off, the reason as
+  // its tooltip, and Not read by Claude says it too.
+  testWidgets('a Link for Claude… or a Delete… the daemon says why it '
+      'refuses shows off, with the reason as its tooltip', (tester) async {
+    const linkWhy = '~/.claude/skills/lantern is already there, a broken link';
+    const trashWhy =
+        'Nushi doesn’t move a skill to the Trash from '
+        '~/garden/.agents/skills: it goes through a link';
+    final agents = [SkillAgent(agent: 'codex', state: 'on')];
+    final fake = FakeDaemon([])
+      ..answer = (input) => input is ListSkillsRequest
+          ? ListSkillsResponse(
+              skills: [
+                Skill(
+                  name: 'lantern',
+                  description: 'Lights up a dim corner of the code.',
+                  source: 'shared',
+                  path: '$_home/.agents/skills/lantern',
+                  everywhere: true,
+                  tokens: 12,
+                  noLink: true,
+                  linkWhy: linkWhy,
+                  agents: agents,
+                ),
+                Skill(
+                  name: 'fennel',
+                  description: 'Seasons commit messages.',
+                  source: 'shared',
+                  path: '$_home/garden/.agents/skills/fennel',
+                  tokens: 8,
+                  noTrash: true,
+                  trashWhy: trashWhy,
+                  agents: agents,
+                ),
+              ],
+            )
+          : null;
+    final d = await fake.connect(tester);
+    d.skillsAgent = 'claude';
+    viewport(tester, const Size(1000, 560), ratio: 3);
+    await tester.pumpWidget(
+      themed(SkillsView(daemon: d, folder: '$_home/garden'), banner: false),
     );
-  }
+    await tester.pumpAndSettle();
+    expect(find.text('Not read by Claude'), findsNWidgets(2));
+    // Not read by Claude says why there is no link.
+    expect(find.byTooltip(linkWhy), findsOne);
+
+    await tester.tap(find.byTooltip('More').at(0)); // lantern
+    await tester.pumpAndSettle();
+    expect(_entry(tester, 'Link for Claude…').onPressed, isNull);
+    expect(find.byTooltip(linkWhy), findsNWidgets(2));
+    final mouse = await addMouse(tester);
+    await mouse.moveTo(tester.getCenter(find.text('Link for Claude…')));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(_entry(tester, 'Delete…').onPressed, isNotNull);
+    await render(tester, find.byType(MaterialApp), 'skills_link_why');
+    await tester.tapAt(const Offset(4, 4)); // the menu closes
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('More').at(1)); // fennel
+    await tester.pumpAndSettle();
+    expect(_entry(tester, 'Link for Claude…').onPressed, isNotNull);
+    expect(_entry(tester, 'Delete…').onPressed, isNull);
+    expect(find.byTooltip(trashWhy), findsOne);
+    await closeView(tester, d);
+  });
+
+  // The daemon gives no reason for a link an agent Nushi doesn't link for
+  // refuses: Link is left out, and Delete still shows.
+  testWidgets('a link the daemon refuses without a reason leaves Link for '
+      'Claude… out, and Delete… stays', (tester) async {
+    final fake = FakeDaemon([])
+      ..answer = (input) => input is ListSkillsRequest
+          ? ListSkillsResponse(
+              skills: [
+                Skill(
+                  name: 'sourdough',
+                  description: 'Keeps the starter fed.',
+                  source: 'shared',
+                  path: '$_home/garden/.agents/skills/sourdough',
+                  tokens: 9,
+                  noLink: true,
+                  agents: [SkillAgent(agent: 'codex', state: 'on')],
+                ),
+              ],
+            )
+          : null;
+    final d = await fake.connect(tester);
+    d.skillsAgent = 'claude';
+    viewport(tester, const Size(1000, 560), ratio: 3);
+    await tester.pumpWidget(
+      themed(SkillsView(daemon: d, folder: '$_home/garden'), banner: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Link for Claude…'), findsNothing);
+    expect(_entry(tester, 'Delete…').onPressed, isNotNull);
+    await tester.tapAt(const Offset(4, 4)); // the menu closes
+    await tester.pumpAndSettle();
+    await closeView(tester, d);
+  });
 
   for (final (name, tokens) in [
     ('dark', Tokens.dark),

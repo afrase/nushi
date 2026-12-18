@@ -19,6 +19,10 @@ import 'one_spinner.dart';
 
 const _home = '/Users/me';
 
+MenuItemButton _entry(WidgetTester tester, String label) => tester.widget(
+  find.ancestor(of: find.text(label), matching: find.byType(MenuItemButton)),
+);
+
 ListSkillsResponse _skills() => ListSkillsResponse(
   hasBuiltIn: true,
   hasPlugins: true,
@@ -127,6 +131,7 @@ ListSkillsResponse _opencode() => ListSkillsResponse(
         path: source == 'user' ? '$_home/.config/opencode/skills/$path' : path,
         oneFile: oneFile,
         noTrash: noTrash,
+        trashWhy: noTrash ? 'Nushi doesn’t move $name to the Trash' : '',
         noLink: source == 'shared',
         state: 'on',
         tokens: 3,
@@ -265,7 +270,7 @@ void main() {
 
   testWidgets('OpenCode: where it reads skills and keeps a switch; a skill '
       'the daemon says is one file opens as itself, and one it says its '
-      'Trash refuses has no Delete…', (tester) async {
+      'Trash refuses has Delete… off, saying why', (tester) async {
     final opened = fakeDesktop();
     final fake = FakeDaemon([])
       ..answer = (input) => input is ListSkillsRequest ? _opencode() : null;
@@ -292,7 +297,7 @@ void main() {
     );
     expect(find.text('in your OpenCode config'), findsNWidgets(5));
     expect(find.text('for OpenCode'), findsOneWidget);
-    // Each skill's menu: what opens, and whether Delete… is there.
+    // Each skill's menu: what opens, and whether Delete… works.
     for (final (at, open, file, deletable) in [
       (0, 'Open SKILL.md', '.config/opencode/skills/mine/SKILL.md', true),
       (1, 'Open loose.md', '.config/opencode/skills/loose.md', false),
@@ -316,8 +321,8 @@ void main() {
       await tester.tap(find.byTooltip('More').at(at));
       await tester.pumpAndSettle();
       expect(
-        find.text('Delete…'),
-        deletable ? findsOneWidget : findsNothing,
+        _entry(tester, 'Delete…').onPressed,
+        deletable ? isNotNull : isNull,
         reason: file,
       );
       await tester.tap(find.text(open));
