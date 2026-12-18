@@ -64,6 +64,13 @@ List<Skill> _shared() => [
 ListSkillsResponse _skills(String agent) => switch (agent) {
   'codex' => ListSkillsResponse(
     readsShared: true,
+    about: {
+      'user': 'In every folder: skills in your Codex folder.',
+      'project':
+          'In this folder: .codex/skills here and in the folders above it, up '
+          'to the repository’s root.',
+      'system': 'Installed with Codex, which puts them back.',
+    }.entries,
     skills: [
       Skill(
         name: 'mine',

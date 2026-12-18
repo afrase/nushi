@@ -250,7 +250,7 @@ class _SkillsViewState extends State<SkillsView> {
                   'system' => '${agentTitle(agent)}’s own',
                   _ => plugins[from]?.name ?? from,
                 },
-                about: r.about[from] ?? _about(agent, from),
+                about: r.about[from] ?? _about(from),
                 skills: skills,
               ),
         if (list.loaded && builtIn) BuiltInGroup(list),
@@ -263,59 +263,12 @@ class _SkillsViewState extends State<SkillsView> {
   }
 }
 
-/// The line under a group's title where the daemon sends none: a
-/// plugin's, and every group's from a daemon before API 166, whose
-/// readers didn't say where they read (`ListSkillsResponse.about`).
-// The arms naming an agent are for such a daemon: they go once apiFloor
-// reaches 166, after the v0.68.0 tag at the earliest, leaving the plugin's
-// arm.
-String _about(String agent, String from) => switch ((agent, from)) {
-  ('claude', 'user') => 'In every folder: skills in your Claude folder.',
-  ('claude', 'project') =>
-    'In this folder: .claude/skills here and in the folders above it.',
-  ('codex', 'user') => 'In every folder: skills in your Codex folder.',
-  ('codex', 'project') =>
-    'In this folder: .codex/skills here and in the folders above it, up to '
-        'the repository’s root.',
-  ('codex', 'system') => 'Installed with Codex, which puts them back.',
-  ('ante', 'user') =>
-    'In every folder: skills in Ante’s folder, and Claude’s ~/.claude/skills.',
-  ('ante', 'project') =>
-    'In this folder only: .ante/skills and Claude’s .claude/skills.',
-  ('ante', 'system') => 'Bundled with Ante, which rewrites them on updates.',
-  ('omp', 'user') =>
-    'In every folder: skills in oh-my-pi’s agent folder and ~/.agent/skills.',
-  ('omp', 'project') =>
-    'In this folder: .omp/skills, Claude’s .claude/skills and .agent/skills '
-        'here and above it, up to the repository’s root; .codex/skills here '
-        'only.',
-  ('pi', 'user') => 'In every folder: skills in Pi’s agent folder.',
-  ('pi', 'project') =>
-    'In this folder only: .pi/skills, once Pi trusts the folder.',
-  ('pig', 'user') => 'In every folder: skills in PiG’s agent folder.',
-  ('pig', 'project') =>
-    'In this folder only: .pig/skills, once PiG trusts the folder.',
-  ('opencode', 'user') =>
-    'In every folder: skills in your OpenCode config folder, and Claude’s '
-        '~/.claude/skills.',
-  ('opencode', 'project') =>
-    'In this folder: .opencode/skills, .opencode/skill and Claude’s '
-        '.claude/skills, here and in every folder above it.',
-  ('freehand', 'user') => 'In every folder: skills in your Freehand folder.',
-  ('freehand', 'project') =>
-    'In this folder: .freehand/skills here and in the repository’s root, '
-        'once Freehand trusts the folder.',
-  ('antigravity', 'user') =>
-    'In every folder: skills in ~/.gemini’s config/skills, skills, '
-        'antigravity-cli/skills and antigravity/skills.',
-  ('antigravity', 'project') =>
-    'In this folder: .agent/skills, _agents/skills and _agent/skills, here '
-        'and in the folders above it, up to the repository’s root.',
-  ('antigravity', 'system') =>
-    'Bundled with Antigravity, which puts them back.',
-  (_, 'user') => 'In every folder.',
-  (_, 'project') => 'In this folder.',
-  (_, 'system') => 'The agent’s own.',
-  (_, final from) =>
-    'From the plugin $from: on and off with it, under Plugins.',
+/// The line under a group's title where the daemon sends none
+/// (`ListSkillsResponse.about`): a plugin's, or a plain one for an agent's
+/// own group its reader says nothing of.
+String _about(String from) => switch (from) {
+  'user' => 'In every folder.',
+  'project' => 'In this folder.',
+  'system' => 'The agent’s own.',
+  _ => 'From the plugin $from: on and off with it, under Plugins.',
 };

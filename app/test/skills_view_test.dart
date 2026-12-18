@@ -22,6 +22,11 @@ const _home = '/Users/me';
 ListSkillsResponse _skills() => ListSkillsResponse(
   hasBuiltIn: true,
   hasPlugins: true,
+  about: {
+    'user': 'In every folder: skills in your Claude folder.',
+    'project':
+        'In this folder: .claude/skills here and in the folders above it.',
+  }.entries,
   skills: [
     Skill(
       name: 'release-notes',
@@ -99,6 +104,14 @@ ListSkillsResponse _skills() => ListSkillsResponse(
 /// reads too, and a shared lone file.
 ListSkillsResponse _opencode() => ListSkillsResponse(
   readsShared: true,
+  about: {
+    'user':
+        'In every folder: skills in your OpenCode config folder, and Claude’s '
+        '~/.claude/skills.',
+    'project':
+        'In this folder: .opencode/skills, .opencode/skill and Claude’s '
+        '.claude/skills, here and in every folder above it.',
+  }.entries,
   skills: [
     for (final (name, source, path, oneFile, noTrash) in [
       ('mine', 'user', 'mine', false, false),
@@ -311,40 +324,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened.last, ['-t', '$_home/$file']);
     }
-    await closeView(tester, d);
-  });
-
-  testWidgets("oh-my-pi's folders are those omp 19 reads: .codex/skills "
-      'here only, no .github/skills', (tester) async {
-    final fake = FakeDaemon([])
-      ..answer = (input) => input is ListSkillsRequest
-          ? ListSkillsResponse(
-              skills: [
-                Skill(
-                  name: 'tidy',
-                  source: 'project',
-                  path: '$_home/app/.omp/skills/tidy',
-                  state: 'on',
-                  tokens: 4,
-                ),
-              ],
-            )
-          : null;
-    final d = await fake.connect(tester);
-    d.skillsAgent = 'omp';
-    viewport(tester, const Size(1000, 860), ratio: 3);
-    await tester.pumpWidget(
-      themed(SkillsView(daemon: d, folder: '$_home/app')),
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'In this folder: .omp/skills, Claude’s .claude/skills and '
-        '.agent/skills here and above it, up to the repository’s root; '
-        '.codex/skills here only.',
-      ),
-      findsOne,
-    );
     await closeView(tester, d);
   });
 

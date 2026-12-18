@@ -10,7 +10,7 @@ import 'harness.dart';
 
 const _home = '/Users/me';
 
-/// What a daemon since API 166 says under each group, for each agent, as
+/// What the daemon says under each group, for each agent, as
 /// its reader writes it for an invented folder in a repository: some at
 /// their usual places, some moved or turned off, to show both.
 const _abouts = <String, Map<String, String>>{
@@ -184,69 +184,36 @@ void main() {
     final d = await _show(tester, 'omp', _abouts['omp']!);
     expect(find.text(_abouts['omp']!['user']!), findsOne);
     expect(find.text(_abouts['omp']!['project']!), findsOne);
-    // Not the built-in line, which knows nothing of omp's settings.
-    expect(
-      find.text(
-        'In this folder: .omp/skills, Claude’s .claude/skills and '
-        '.agent/skills here and above it, up to the repository’s root; '
-        '.codex/skills here only.',
-      ),
-      findsNothing,
-    );
     await closeView(tester, d);
   });
 
-  testWidgets('an older daemon’s empty about keeps the built-in lines, '
-      'and a group the daemon says nothing of keeps its own', (tester) async {
-    final old = await _show(tester, 'ante', {});
-    expect(
-      find.text(
-        'In every folder: skills in Ante’s folder, and Claude’s '
-        '~/.claude/skills.',
-      ),
-      findsOne,
-    );
-    expect(
-      find.text(
-        'In this folder only: .ante/skills and Claude’s .claude/skills.',
-      ),
-      findsOne,
-    );
-    expect(
-      find.text('Bundled with Ante, which rewrites them on updates.'),
-      findsOne,
-    );
-    await closeView(tester, old);
+  testWidgets('a group the daemon says nothing of keeps a plain line', (
+    tester,
+  ) async {
     final d = await _show(tester, 'codex', {
       'user': 'In every folder: skills here.',
     });
     expect(find.text('In every folder: skills here.'), findsOne);
-    expect(find.text('Installed with Codex, which puts them back.'), findsOne);
+    expect(find.text('The agent’s own.'), findsOne);
     await closeView(tester, d);
   });
 
-  // Each agent's page, before (an older daemon: the built-in lines) and
-  // after (the daemon's lines), wide and narrow: to look at (`make
-  // renders`).
+  // Each agent's page with the daemon's lines, wide and narrow: to look
+  // at (`make renders`).
   for (final agent in _abouts.keys) {
-    for (final (phase, about) in [
-      ('before', null),
-      ('after', _abouts[agent]),
-    ]) {
-      for (final width in [1700.0, 720.0]) {
-        final name = 'skills_about_${agent}_${phase}_${width.toInt()}';
-        renderTest('render: $name', (tester) async {
-          final d = await _show(
-            tester,
-            agent,
-            about ?? const {},
-            size: Size(width, 860),
-          );
-          expectTextInside(tester, width);
-          await render(tester, find.byType(MaterialApp), name);
-          await closeView(tester, d);
-        });
-      }
+    for (final width in [1700.0, 720.0]) {
+      final name = 'skills_about_${agent}_${width.toInt()}';
+      renderTest('render: $name', (tester) async {
+        final d = await _show(
+          tester,
+          agent,
+          _abouts[agent]!,
+          size: Size(width, 860),
+        );
+        expectTextInside(tester, width);
+        await render(tester, find.byType(MaterialApp), name);
+        await closeView(tester, d);
+      });
     }
   }
 

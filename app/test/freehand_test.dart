@@ -64,6 +64,12 @@ void main() {
           ListSkillsRequest(agent: 'freehand') => ListSkillsResponse(
             readsShared: true,
             noSwitch: 'Freehand has no setting to turn a skill off.',
+            about: {
+              'user': 'In every folder: skills in your Freehand folder.',
+              'project':
+                  'In this folder: .freehand/skills here and in the '
+                  'repository’s root, once Freehand trusts the folder.',
+            }.entries,
             skills: [
               Skill(
                 name: 'release',
