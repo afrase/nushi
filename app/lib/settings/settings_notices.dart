@@ -14,8 +14,8 @@ const settingsNoticeFor = Duration(seconds: 12);
 /// ([SettingsFileLink.notices]) as failure toasts, under the window's
 /// [ToastHost]: a file noticed broken, once until it reads again (taken
 /// away when it does), and a change it refused. Each has **Edit as
-/// JSON**, the file in Settings, where it is fixed (with a daemon before
-/// the file's text calls, **Open file**: the user's editor).
+/// JSON**, the file in Settings, where it is fixed (while the file isn't
+/// watched, **Open file**: the user's editor).
 class SettingsNotices extends StatefulWidget {
   const new({required this.daemon, required this.child, super.key});
 
@@ -64,7 +64,7 @@ class _SettingsNoticesState extends State<SettingsNotices> {
       action: switch (n.path) {
         '' => null,
         // The file in Settings itself, as VS Code's Open Settings.
-        _ when widget.daemon.settingsFile.hasText => (
+        _ when widget.daemon.settingsFile.live => (
           label: 'Edit as JSON',
           onPressed: () => widget.daemon.openSettings(json: true),
         ),

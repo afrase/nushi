@@ -9,11 +9,9 @@ import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/file_settings.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_file.dart';
-import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_notices.dart';
 
 import 'fake_daemon.dart';
-import 'fake_desktop.dart';
 import 'harness.dart';
 
 /// The daemon's edits, as key and value, in order.
@@ -138,37 +136,6 @@ void main() {
     await tester.tap(buttonLabeled('Edit as JSON'));
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.json, isTrue);
-  });
-
-  testWidgets("with a daemon before the file's text calls, the toast's "
-      'button opens the file in your editor', (tester) async {
-    final (fake, d) = await _linked(
-      tester,
-      before: (f) => f.on(
-        (input) => input is PingRequest
-            ? PingResponse(apiVersion: settingsJsonApi - 1)
-            : null,
-      ),
-    );
-    await tester.pumpWidget(
-      themed(
-        ToastHost(
-          child: SettingsNotices(daemon: d, child: const SizedBox()),
-        ),
-      ),
-    );
-    fake
-      ..settingsBrokenAt = 4
-      ..settingsChanged()
-      ..settingsChanged();
-    await tester.pump();
-    await tester.pump();
-    await tester.tap(buttonLabeled('Open file'));
-    await tester.pumpAndSettle();
-    expect(fakeDesktop(), [
-      ['-t', '/data/User/settings.json'],
-    ]);
-    expect(d.settingsOpen, isNull);
   });
 
   testWidgets('the toast that says the file is broken goes once it reads '

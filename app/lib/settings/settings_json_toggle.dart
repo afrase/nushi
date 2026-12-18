@@ -1,11 +1,7 @@
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/menu.dart';
-import 'package:nushi/daemon/app_install.dart';
 import 'package:nushi/daemon/daemon.dart';
-import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/native/native.dart';
-import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// Settings' **Settings** and **JSON** (ADR 0166), at its top right
@@ -17,13 +13,9 @@ import 'package:nushi/theme/theme.dart';
 /// file's view keeps unsaved edits and the rows show (a move the user
 /// didn't make), **Unsaved** before it says so. None on the phone.
 ///
-/// With a daemon before the file's text calls (an update waiting for the
-/// daemon's restart, which comes once the chats are idle), or one that
-/// doesn't answer, it is there all the same: Settings as ever, JSON
-/// muted with a restart mark (or a warning one) after it. A press on JSON
-/// says why, and for an older daemon offers the update bar's Restart now,
-/// the same restart that asks before it stops anything. A spinner takes
-/// the mark's place while the daemon restarts.
+/// With a daemon that doesn't answer it is there all the same: Settings
+/// as ever, JSON muted with a warning mark after it. A press on JSON says
+/// why. A spinner takes the mark's place while the daemon restarts.
 ///
 /// With [ghost] it is a copy that only keeps its room in a page's title
 /// (`SettingsCorner`): no keys, nothing pressed.
@@ -52,10 +44,7 @@ class SettingsJsonToggle extends StatelessWidget {
   static bool shows(Daemon daemon) => !daemon.remote && daemon.daemonApi > 0;
 
   /// Whether it works for [daemon] now: the file's text can be read.
-  static bool works(Daemon daemon) => daemon.settingsFile.hasText;
-
-  /// Whether [daemon] is too old for the file's view.
-  static bool older(Daemon daemon) => daemon.daemonApi < settingsJsonApi;
+  static bool works(Daemon daemon) => daemon.settingsFile.live;
 
   /// Its two segments: the rows (false) and the file (true).
   static const _segments = [(false, 'Settings'), (true, 'JSON')];
@@ -100,21 +89,18 @@ class SettingsJsonToggle extends StatelessWidget {
     );
   }
 
-  /// Settings as ever, JSON muted with a mark of what it waits on (a
-  /// restart, or the daemon's answer): a press on JSON opens the menu that
-  /// says why, ending under the segments' right edge, inside Settings.
+  /// Settings as ever, JSON muted with a mark of what it waits on (the
+  /// daemon's answer): a press on JSON opens the menu that says why,
+  /// ending under the segments' right edge, inside Settings.
   Widget _off(BuildContext context) {
-    final old = older(daemon);
-    final why = old
-        ? "Restart Nushi's daemon to edit settings as JSON"
-        : "Nushi's daemon isn't answering, so settings.json can't open";
+    const why = "Nushi's daemon isn't answering, so settings.json can't open";
     Widget segments(OpenMenu? open) => Segmented<bool>(
       key: ghost ? null : const ValueKey('settings-json-toggle'),
       value: false,
       segments: _segments,
       tooltip: (file) => file ? why : 'Settings as rows',
-      waits: {true: old ? Icons.restart_alt : Icons.error_outline},
-      // The restart Restart now started: JSON's on its way.
+      waits: const {true: Icons.error_outline},
+      // A restart under way: JSON's on its way.
       busy: daemon.restarting ? true : null,
       onChanged: (file) {
         if (file) open?.call();
@@ -126,28 +112,13 @@ class SettingsJsonToggle extends StatelessWidget {
           ? segments(null)
           : TrailingMenus(
               child: Menu(
-                entries: [
-                  MenuEntry.row((_) => _Why('$why.')),
-                  if (old && daemon.updatesWhenIdle)
-                    const MenuEntry.row(_waits),
-                  if (old && native.install.restartsDaemon)
-                    MenuEntry(
-                      'Restart now',
-                      icon: Icons.restart_alt,
-                      running: '',
-                      onPick: () => restartDaemonAsking(context, daemon),
-                    ),
-                ],
+                entries: [MenuEntry.row((_) => const _Why('$why.'))],
                 builder: (context, open) => segments(open),
               ),
             ),
     );
   }
 }
-
-/// The update bar's words: the daemon updates by itself.
-Widget _waits(VoidCallback _) =>
-    const _Why('Nushi will update its daemon when the chats are idle.');
 
 /// A line in the menu saying why the file can't open here.
 class _Why extends StatelessWidget {

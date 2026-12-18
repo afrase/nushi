@@ -170,11 +170,11 @@ class _SettingsViewState extends State<SettingsView> {
   };
 
   /// Whether the settings file shows in place of the rows (the JSON
-  /// segment): only with a daemon that has its text.
+  /// segment): only while the file is watched.
   bool get _json =>
       (daemon.settingsOpen?.json ?? false) &&
       !daemon.remote &&
-      daemon.settingsFile.hasText;
+      daemon.settingsFile.live;
 
   @override
   Widget build(BuildContext context) {

@@ -9,14 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
-import 'package:nushi/settings/settings.dart';
-import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/settings/settings_json_view.dart';
 import 'package:nushi/settings/settings_rows.dart';
 
-import 'fake_app_install.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 import 'settings_harness.dart';
@@ -104,80 +100,37 @@ void main() {
   }
 
   for (final (size, w) in _sizes) {
-    testWidgets('a daemon before the text calls: Settings and JSON is in '
-        'its place, faded, and a press on JSON says to restart the daemon, '
-        "with the update bar's Restart now, $w", (tester) async {
-      Future<(Daemon, Rect)> app(FakeDaemon fake) async {
-        final d = await jsonApp(tester, fake, size: size);
-        return (d, tester.getRect(jsonToggle));
-      }
-
-      final (now, at) = await app(settingsFake());
-      await closeView(tester, now);
-
-      fakeInstall.daemon = '/Applications/Nushi.app/nushid';
-      settingsMoved.value = true;
-      viewport(tester, size);
-      final older = settingsFake()
-        // A turn running: Restart now asks before it stops it.
-        ..chats.add(
-          chat(
-            'a',
-            'claude',
-            'Fix the login redirect',
-            status: ChatStatus(busy: true),
-          ),
-        )
-        ..on(
-          (input) => input is PingRequest
-              ? PingResponse(apiVersion: settingsJsonApi - 1, build: 'old')
-              : null,
-        );
-      final d = await older.connect(tester)
-        // An update waiting for the daemon to restart into the new one.
-        ..bundled = 'new'
-        ..openSettings(section: SettingsSection.general);
-      await tester.pumpWidget(NushiApp(daemon: d));
+    testWidgets("a daemon that doesn't answer: Settings and JSON is in its "
+        'place, faded, and a press on JSON says why, $w', (tester) async {
+      final fake = settingsFake();
+      final d = await jsonApp(tester, fake, size: size);
+      final at = tester.getRect(jsonToggle);
+      fake.down = true;
+      await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
-      // In its place: its right edge and its line kept, JSON's restart
+      // In its place: its right edge and its line kept, JSON's warning
       // mark adding to its left.
       final off = tester.getRect(jsonToggle);
       expect((off.right, off.top, off.bottom), (at.right, at.top, at.bottom));
-      // Settings as ever; JSON muted, with a restart mark after it.
       final segments = tester.widget<Segmented<bool>>(jsonToggle);
       expect(segments.value, isFalse);
-      expect(segments.waits, {true: Icons.restart_alt});
-      expect(
-        find.descendant(
-          of: jsonToggle,
-          matching: find.byIcon(Icons.restart_alt),
-        ),
-        findsOne,
-      );
+      expect(segments.waits, {true: Icons.error_outline});
       for (final r in _pageInk(tester)) {
         expect(r.overlaps(off), isFalse, reason: '$r');
       }
-      await render(tester, find.byType(NushiApp), 'settings_global_older_$w');
+      await render(tester, find.byType(NushiApp), 'settings_global_away_$w');
 
       await tester.tap(jsonPick);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsJsonView), findsNothing);
-      expect(
-        find.text("Restart Nushi's daemon to edit settings as JSON."),
-        findsOne,
-      );
-      expect(
-        find.text('Nushi will update its daemon when the chats are idle.'),
-        findsWidgets,
-      );
+      const why =
+          "Nushi's daemon isn't answering, so settings.json can't open.";
+      expect(find.text(why), findsOne);
       expectTextInside(tester, size.width);
       // Under the segments, ending under their right edge: inside Settings.
       final menu = tester.getRect(
         find
-            .ancestor(
-              of: find.text('Restart now').last,
-              matching: find.byType(Material),
-            )
+            .ancestor(of: find.text(why), matching: find.byType(Material))
             .first,
       );
       expect(menu.right, lessThanOrEqualTo(tester.getRect(jsonToggle).right));
@@ -185,15 +138,11 @@ void main() {
       await render(
         tester,
         find.byType(NushiApp),
-        'settings_global_older_menu_$w',
+        'settings_global_away_menu_$w',
       );
-      await tester.tap(find.text('Restart now').last);
+      await tester.tapAt(const Offset(4, 4)); // the menu closes
       await tester.pumpAndSettle();
-      // The update bar's restart: it asks before it stops the chats.
-      expect(find.text('Restart the daemon?'), findsOne);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(fakeInstall.stopped, isEmpty);
+      fake.down = false;
       await closeView(tester, d);
     }, variant: onMac);
   }

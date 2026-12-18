@@ -348,25 +348,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets("a daemon before the text calls: JSON doesn't open the "
-      'view', (tester) async {
-    settingsMoved.value = true;
-    final fake = settingsFake()
-      ..on(
-        (input) => input is PingRequest
-            ? PingResponse(apiVersion: settingsJsonApi - 1)
-            : null,
-      );
-    final d = await fake.connect(tester);
-    await pumpSettings(tester, d, SettingsSection.general);
-    expect(jsonToggle, findsOneWidget, reason: 'faded, saying why');
-    d.openSettings(json: true);
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsJsonView), findsNothing);
-    expect(find.text('General'), findsWidgets, reason: 'the rows instead');
-    await closeView(tester, d);
-  }, variant: onMac);
-
   test('a key is found on its own line, at its quote', () {
     const text = '// "vim.enable": no\n{\n    "vim.enable": true\n}\n';
     expect(keyPlace(text, 'vim.enable'), (line: 2, column: 4));

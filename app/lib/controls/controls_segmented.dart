@@ -35,9 +35,9 @@ class Segmented<T> extends StatelessWidget {
   final Map<T, String> badges;
 
   /// Segments that can't be shown yet, each with the icon after its label
-  /// that says what they wait on (Settings' JSON with an older daemon: a
-  /// restart, in `needs`): the label muted, the icon in full. A press
-  /// still calls [onChanged], for what holds it to say why.
+  /// that says what they wait on (Settings' JSON while the daemon doesn't
+  /// answer: a warning, in `needs`): the label muted, the icon in full. A
+  /// press still calls [onChanged], for what holds it to say why.
   final Map<T, IconData> waits;
 
   /// One of [waits] whose wait is under way (the daemon restarting): a

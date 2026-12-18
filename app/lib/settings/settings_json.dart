@@ -12,10 +12,6 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:sumi/sumi.dart';
 
-/// The daemon's API with the settings file's text (`ReadSettingsText`,
-/// `SaveSettingsText`; ADR 0166): an older daemon shows no JSON view.
-const settingsJsonApi = 168;
-
 /// What a file deleted while the view shows holds: an empty object under
 /// a line that says what goes in it. A save makes the file again. (The
 /// view's first read makes a file not made yet, as VS Code does.)

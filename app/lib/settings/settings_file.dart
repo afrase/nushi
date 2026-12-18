@@ -76,10 +76,6 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// a file newly broken isn't said in a toast over it.
   bool jsonShows = false;
 
-  /// Whether the daemon, as last seen, has the file's text calls: the
-  /// JSON view and the rows' Show in settings.json.
-  bool get hasText => live && daemon.daemonApi >= settingsJsonApi;
-
   StreamSubscription<WatchSettingsResponse>? _watch;
   // The newest file's version taken since the watch began ([_newer]); the
   // daemon counts from 1 each run, so each watch starts it again.
@@ -106,7 +102,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
     _look();
   }
 
-  /// Whether the file is watched now: the app's settings go through it.
+  /// Whether the file is watched now: the app's settings go through it,
+  /// and its text can be read (the JSON view, the rows' Show in
+  /// settings.json).
   bool get live => _watch != null && value != null;
 
   /// Whether the daemon, as last seen, knows setting [id]: one of

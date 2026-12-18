@@ -60,7 +60,7 @@ List<MenuEntry> settingMenu(
           ? () => link.reset(id)
           : null,
     ),
-    if (link.hasText && settingWritten(file, id))
+    if (link.live && settingWritten(file, id))
       MenuEntry(
         'Show in settings.json',
         icon: Icons.data_object,
