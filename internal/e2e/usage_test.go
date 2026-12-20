@@ -27,7 +27,10 @@ func TestUsage(t *testing.T) {
 		a.send(id, text)
 		a.waitFor("the turn to end", turnEnded(id))
 	}
-	before := time.Now()
+	// A turn is kept to the millisecond and the range counts its first one:
+	// a start a millisecond on is after both turns even when the second
+	// ended in this one.
+	before := time.Now().Add(time.Millisecond)
 	u := must(a.c.GetUsage(ctx, connect.NewRequest(&nushiv1.GetUsageRequest{})))
 	totals := u.GetTotals()
 	if totals.GetTurns() != 2 || len(totals.GetCost()) != 1 || totals.GetCost()[0].GetAmount() != 0.5 || totals.GetCost()[0].GetCurrency() != "USD" ||
