@@ -63,7 +63,7 @@ Then open Nushi: **Settings › Agents** shows the agents it found. To install f
 - [MCP servers and skills](docs/mcp-and-skills.md)
 - [Jira](docs/jira.md) and [GitHub](docs/github.md)
 - [Remote access and the phone](docs/remote.md): pairing, and running your own relay
-- [The assistant](docs/assistant.md): one long chat with memory, schedules and a nightly dream (a beta)
+- [The assistant](docs/assistant.md): one long chat with memory, schedules and a nightly memory consolidation (a beta)
 - [Development](docs/development.md): building, testing, and the decisions in [`docs/adr/`](docs/adr/README.md)
 - [Contributing](CONTRIBUTING.md): setting up, checking a change, and opening a pull request
 - [Security policy](SECURITY.md): supported versions and how to report a vulnerability privately

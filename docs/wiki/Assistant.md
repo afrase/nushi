@@ -20,7 +20,7 @@ To move it to another agent:
 2. Pick the **Agent**. The sheet says what changes: that agent's last mode and its MCP servers apply (mail and calendar work only if that agent has them), and the chat carries on, the new agent starting a fresh session with the assistant's memory and the latest talk.
 3. Click **Switch**.
 
-While a turn runs, a question waits, a side chat is open, messages or a scheduled run wait, or the dream runs, the switch waits: the **Agent** row says "Switches to Codex once it is free" (or "once its side chat is closed", since only closing it frees the chat), and it switches as soon as the chat is free. To take it back, open **Change…**, pick the agent it runs on and press **Switch**. With a daemon older than the app, the sheet says what to finish first instead, and **Switch** changes nothing. The old agent's sessions stay in its own history.
+While a turn runs, a question waits, a side chat is open, messages or a scheduled run wait, or the consolidation runs, the switch waits: the **Agent** row says "Switches to Codex once it is free" (or "once its side chat is closed", since only closing it frees the chat), and it switches as soon as the chat is free. To take it back, open **Change…**, pick the agent it runs on and press **Switch**. With a daemon older than the app, the sheet says what to finish first instead, and **Switch** changes nothing. The old agent's sessions stay in its own history.
 
 Whether the assistant is on, and its agent, are in your settings file as `"assistant.enable"` and `"assistant.agent"`. Changing them there works like **Turn on**, **Turn off…** and **Change…**, without the sheet: a settings file copied from another computer with `"assistant.enable": true` turns the assistant on here, with the starter `SOUL.md` when it has no home yet. The Turn on sheet picks the agent the file names.
 
@@ -30,7 +30,7 @@ Turning it off deletes nothing. Its home stays in `~/.nushi/assistant` (**Open h
 
 Until beta 3 the home was in Nushi's data folder. The first start of beta 3 moves it to `~/.nushi/assistant` by itself, and a line in the chat says so; the chat goes on in a fresh session there. In a terminal in the new home, Claude asks again whether to trust the folder and its MCP servers, and its list of sessions there starts at the move (an older session still resumes by its id). If the move can't happen yet, the chat says why and the home stays where it was. A few things stay outside it too, such as an MCP server's sign-in: [What stays on disk](https://github.com/afrase/nushi/blob/main/docs/assistant.md#what-stays-on-disk) lists them.
 
-Nushi keeps every version of the home in a git store in its data folder, outside the home: it commits before each run, before and after each dream, and when a schedule changes. Your own git settings and hooks aren't used there.
+Nushi keeps every version of the home in a git store in its data folder, outside the home: it commits before each run, before and after each memory consolidation, and when a schedule changes. Your own git settings and hooks aren't used there.
 
 **Settings › Chat history** never lists the assistant's chat: its copy is always kept, and every word is also in its home's `chat/` folder.
 
@@ -109,7 +109,7 @@ A schedule is a prompt the assistant runs on its own at set times: every weekday
 3. Click a row to open its sheet on the right.
 
 - **On** turns a schedule off or on. Turning one on never runs a time that already passed today.
-- **Run now** runs it at once. While a run goes, the button stays where it is, held down with a spinner on it, and **Last run** says **Running 4 min** (the dream's **Dreaming 4 min**, in Today's **Coming up** too), or **Waiting for you** when it needs an answer in the chat.
+- **Run now** runs it at once. While a run goes, the button reads **Running…** (**Consolidating…** on the **Memory consolidation** row), held down with a spinner on it at the same size and place, and **Last run** says **Running 4 min** (the consolidation's **Consolidating 4 min**, in Today's **Coming up** too), or **Waiting for you** when it needs an answer in the chat.
 - A run that finds nothing to say stays quiet: nothing shows in the chat, and **Last run** says **stayed quiet**.
 - A run waits 2 minutes after the Mac wakes or Nushi starts, so the network is back.
 - A schedule that couldn't run on time, within 10 minutes of its time (or inside its "sometime" window), doesn't run late by itself. **Last run** says why, for example **Missed 09:00: the Mac was asleep**, and **Run now** beside it runs it. A schedule whose file has a `late: run` line instead runs once at the first chance after; its row says **Runs late if missed**. Ask the assistant to "run it even if I open the laptop late" to get that.
@@ -124,52 +124,52 @@ To change a schedule, ask the assistant, edit its file, or use its sheet:
 2. Change its **Name**, **When** (its reading in words shows under it as you type, or why it doesn't read) or the **Task**.
 3. Click **Save**. Only a when that reads is saved. **Saved** shows beside the button until your next change.
 
-- **On** in the sheet acts at once, as the row's switch does, and so do **Run late if missed** and **Once a day**. None of them saves what you typed in the fields. The dream's sheet has neither of the last two.
+- **On** in the sheet acts at once, as the row's switch does, and so do **Run late if missed** and **Once a day**. None of them saves what you typed in the fields. The **Memory consolidation** sheet has neither of the last two.
 - If the file changed while the sheet was open (the assistant edited it, say), **Save**, **Run late if missed** and **Once a day** write nothing: the sheet says so and shows the file's new text, for you to change again.
 - Closing the sheet, or clicking another row, with changes not saved asks first: **Discard** drops them, **Cancel** keeps the sheet. Leaving **Schedules** drops them without asking.
-- **Delete…** removes a schedule's file after you confirm; the home's history keeps it. The dream has no **Delete…**: turn it off instead.
+- **Delete…** removes a schedule's file after you confirm; the home's history keeps it. **Memory consolidation** has no **Delete…**: turn it off instead.
 - A file that doesn't read shows why at the top of its sheet, with what the file holds in the fields. Fix them and click **Save** to write the file again.
 - **Stop**, at the end of **Last run**, stops the run going now, with a spinner on itself while it does. It's off while nothing runs, and while a run waits behind another turn (the sheet says **Waits for the current turn**): that run starts after the turn. If the run ended just as you pressed it, the sheet says so and nothing else is stopped.
 - **Open in Files** opens the file itself.
 - A change saved in the sheet gets no notice in the chat, and a time already past today doesn't run because of it.
 
-## The dream
+## Memory consolidation
 
-Each night the assistant tidies its memory from the days of its chat: the dream. It runs in a hidden session in its home, so nothing of it shows in the chat, and commits the home before and after.
+Each night the assistant consolidates its memory from the days of its chat. It runs in a hidden session in its home, so nothing of it shows in the chat, and commits the home before and after.
 
-- It's the **Dream** row on **Schedules**, at 03:00 unless you ask for another time. Unlike your schedules, it may run late: if the Mac was asleep or Nushi wasn't running, it runs at the first chance after. It runs only when there's new chat to dream.
-- **Dream now** on its row runs it at once, today's chat included.
-- The dream is the assistant's own upkeep, so it doesn't show on **Today**. What it did is on the **Memory** page ([Memory](#memory)).
-- When the last dream failed, stalled, or did something worth a look (such as removing a large share of memory's lines), the **Memory** tab shows a small dot, and so does **Last dream** on the **Memory** page; point at either to see why. Both go once you've opened **Last dream**.
-- With the dream off, **Last dream** on the **Memory** page says **Off**; its card says **Memory is not tidied**, with **Turn on**. A `schedules/dream.md` that's missing or can't be read shows **Off** there too, and its card has **Restore**.
+- It's the **Memory consolidation** row on **Schedules**, at 03:00 unless you ask for another time. Unlike your schedules, it may run late: if the Mac was asleep or Nushi wasn't running, it runs at the first chance after. It runs only when there's new chat to consolidate.
+- **Consolidate now** on its row runs it at once, today's chat included.
+- Memory consolidation is the assistant's own upkeep, so it doesn't show on **Today**. What it did is on the **Memory** page ([Memory](#memory)).
+- When the last consolidation failed, stalled, or did something worth a look (such as removing a large share of memory's lines), the **Memory** tab shows a small dot, and so does **Last consolidation** on the **Memory** page; point at either to see why. Both go once you've opened **Last consolidation**.
+- With memory consolidation off, **Last consolidation** on the **Memory** page says **Off**; its card says **Memory is not tidied**, with **Turn on**. A `schedules/dream.md` that's missing or can't be read shows **Off** there too, and its card has **Restore**.
 
-To change the dream, ask the assistant ("dream at 5 instead of 3, and never merge anything about the hiring plan"), or use its sheet:
+To change memory consolidation, ask the assistant ("consolidate at 5 instead of 3, and never merge anything about the hiring plan"), or use its sheet:
 
-1. Click the **Dream** row on **Schedules**.
-2. Change **When**, or write **Your dream rules**: plain words that win over the built-in steps. **Show built-in steps** shows those steps, to read.
+1. Click the **Memory consolidation** row on **Schedules**.
+2. Change **When**, or write **Your consolidation rules**: plain words that win over the built-in steps. **Show built-in steps** shows those steps, to read.
 3. Click **Save**.
 
-- **On** turns the dream off or on at once.
-- **Dream now** runs it at once, as on its row.
+- **On** turns memory consolidation off or on at once.
+- **Consolidate now** runs it at once, as on its row.
 - If `schedules/dream.md` doesn't read, its sheet says why, and **Restore** writes back the newest version that read (or the default). While the file reads, **Restore** is off: there's nothing to restore.
-- **See or undo in Memory** opens the **Memory** page on **Last dream**, where each dream's changes show and the last can be undone.
-- **Stop** at the end of its **Last run** stops a dream that's running. Its days of chat are dreamed again next time.
+- **See or undo in Memory** opens the **Memory** page on **Last consolidation**, where each consolidation's changes show and the last can be undone.
+- **Stop** at the end of its **Last run** stops a consolidation that's running. Its days of chat are consolidated again next time.
 
 ## Memory
 
-The **Memory** page shows what the assistant keeps and what the last dream changed in it, and steps a dream back when it got something wrong.
+The **Memory** page shows what the assistant keeps and what the last consolidation changed in it, and steps a consolidation back when it got something wrong.
 
 1. Open the **Assistant** place and click **Memory**.
 2. On the left are its files: `MEMORY.md` with its line count, each topic in `memory/`, **journal** with its day count (a click shows the newest day), and `SOUL.md`. Click one to read it on the right, from its top; **Open in Files** opens it to edit, and **Open home in Files** the whole home. The page opens on `MEMORY.md`.
-3. Under the files, click **Dream** › **Last dream**. Its card takes the right side: it shows when it ran ("Tidied today at 09:13", "Tidied yesterday at 03:00", or "Failed today at 03:04" when the last one failed), how many lines it added and removed, the days of chat it took, and each line under its file's name: added with a plus, removed struck through. Under them, **Report** shows what the dream said it did, as formatted text, its first few lines; **Show all** opens the rest. **Earlier dreams** lists the ones before.
+3. Under the files, click **Consolidation** › **Last consolidation**. Its card takes the right side: it shows when it ran ("Tidied today at 09:13", "Tidied yesterday at 03:00", or "Failed today at 03:04" when the last one failed), how many lines it added and removed, the days of chat it took, and each line under its file's name: added with a plus, removed struck through. Under them, **Report** shows what the consolidation said it did, as formatted text, its first few lines; **Show all** opens the rest. **Earlier consolidations** lists the ones before.
 
-- **Undo last dream** puts memory back as it was before that dream. If a turn is running, it waits for the turn to end, with a spinner on the button. The card then shows **Undone**, strikes its lines, and names the dream the next press steps back ("Pressing it again undoes the dream of Sun 13 Dec."). The next dream does those days again.
-- If memory changed since in a way the undo can't merge, nothing is changed: the files from before the dream go to `restored/` and the card says where, with **Open in Files**.
-- Undo leaves `chat/`, the conversation record, alone. When a dream changed `chat/` itself, the card says so with **Restore**, which puts those files back and keeps what was said since.
-- **Dream now** runs the dream at once; its lines show as placeholders until it ends.
-- The card warns when a dream removed more than a quarter of memory's lines, when it was the first with new dream rules, when the last dream failed or stalled, and when `schedules/dream.md` is off (**Turn on**), missing or can't be read (**Restore** brings back its last good version).
+- **Undo last consolidation** puts memory back as it was before that consolidation. If a turn is running, it waits for the turn to end, with a spinner on the button. The card then shows **Undone**, strikes its lines, and names the consolidation the next press steps back ("Pressing it again undoes the consolidation of Sun 13 Dec."). The next consolidation does those days again.
+- If memory changed since in a way the undo can't merge, nothing is changed: the files from before the consolidation go to `restored/` and the card says where, with **Open in Files**.
+- Undo leaves `chat/`, the conversation record, alone. When a consolidation changed `chat/` itself, the card says so with **Restore**, which puts those files back and keeps what was said since.
+- **Consolidate now** runs the consolidation at once; its lines show as placeholders until it ends.
+- The card warns when a consolidation removed more than a quarter of memory's lines, when it was the first with new consolidation rules, when the last consolidation failed or stalled, and when `schedules/dream.md` is off (**Turn on**), missing or can't be read (**Restore** brings back its last good version).
 
-In a narrow window the list is a menu over what you picked, **Last dream** under **Dream** at its end.
+In a narrow window the list is a menu over what you picked, **Last consolidation** under **Consolidation** at its end.
 
 ## Offers
 

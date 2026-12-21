@@ -18,7 +18,7 @@ A beta, on by default. Every chat that gets Nushi's tools can send a message to 
   - A turn in the other chat, in that chat's mode: a chat in a sandboxed or asking mode can send words to a chat in Bypass permissions, which runs them unasked (see [running agents](running-agents.md#agents-messaging-other-chats)).
   - `chat_new` starts the agent's CLI in the folder, as New chat does, on its remembered mode and model.
 - **Limits:**
-  - The caller is the chat whose key the tools server holds (ADR 0043). A side or focus session's key is its own: its calls are its chat's, `notify` is refused there, and no message reaches a side chat. Nushi's own sessions that nobody sees (the assistant's dream, a commit message's fork) have a key of their own that gets neither tool.
+  - The caller is the chat whose key the tools server holds (ADR 0043). A side or focus session's key is its own: its calls are its chat's, `notify` is refused there, and no message reaches a side chat. Nushi's own sessions that nobody sees (the assistant's memory consolidation, a commit message's fork) have a key of their own that gets neither tool.
   - A chat can't message itself (a side chat's chat counts as itself).
   - Never into an archived chat, or one the user stopped or whose last turn failed, until the user writes there. Never handed into a running turn: it waits in the queue.
   - The 10th message between chats in a row is refused, counted from a turn the user or a schedule started; so is the 101st `chat_new` or `chat_send` call for everything one such turn leads to. Both in memory only.

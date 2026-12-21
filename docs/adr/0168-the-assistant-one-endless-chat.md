@@ -112,3 +112,7 @@ A coding chat ends when its task does. An assistant that knows the user for mont
 - **The case**: asked to put four follow-ups on the list, a project chat had the fourth refused ("The list took 3 items from this chat today"). The list is the user's; a cap on what goes on it, at the user's own request, gets in the way.
 - **The caps are gone**: no count a chat a day, none from all chats a day, and `assistant.json` no longer keeps the day's counts (an older file's `todoAdds` is read past and dropped at the next write).
 - **What stays**: text and note sizes (200 and 2,000 characters), an open item with the same text answered as on the list already, the refusals for a held home, an unreadable chat record and a running dream, the tool listed only while the assistant is on and never for its chat or focus chats, and the tool's words on when to add.
+
+## Note (2026-12-21): the UI says consolidation
+- **The word**: what the user reads calls the dream **memory consolidation** (a run, a consolidation): **Consolidate now**, **Last consolidation**, the schedule's row **Memory consolidation**, the daemon's refusals and notes, the run's own text to the agent and the docs. "Dream" said nothing of what it does.
+- **What keeps the old name**: the code, the API (`ListDreams`, `UndoDream`), `schedules/dream.md`, `dreams.json`, stored keys and the history's commit messages ("Before dream", "Dream YYYY-MM-DD"). An older home's `name: Dream` line stays in its file; the daemon names the schedule Memory consolidation whatever the line says.
