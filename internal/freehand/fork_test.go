@@ -75,6 +75,7 @@ func inventSession(t *testing.T, home, folder string) string {
 		"log/outputs/t001_c1.txt":             "$ pwd\n" + folder + "\n",
 		"log/harness.log":                     "started\n",
 		"images/0001.png":                     "png",
+		"image-blobs/3f9a":                    "png, as sent",
 		"snapshots.json":                      `{"owner":"` + sourceID + `"}`,
 		"snapshots.git/HEAD":                  "ref: refs/heads/main\n",
 		"notes-of-a-later-freehand.json":      `{"cwd":` + quote(folder) + `}`,
@@ -163,12 +164,12 @@ func TestForkCopiesTheSessionIntoAnotherFolder(t *testing.T) {
 		t.Errorf("the copy's load was replayed to the client: %s", kinds)
 	}
 	got := files(t, filepath.Join(home, "sessions", id))
-	want := []string{".state/meta.json", ".state/transcript.last_good.json", "config.json", "images/0001.png", "log/journal.jsonl",
+	want := []string{".state/meta.json", ".state/transcript.last_good.json", "config.json", "image-blobs/3f9a", "images/0001.png", "log/journal.jsonl",
 		"log/outputs/compaction-0001-ab.json", "log/outputs/t001_c1.txt", "messages.json", "prompt.md", "session.json", "transcript.json"}
 	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {
 		t.Errorf("the copy holds %v, want %v", names, want)
 	}
-	for _, same := range []string{"prompt.md", "messages.json", "transcript.json", ".state/transcript.last_good.json", "images/0001.png", "log/outputs/t001_c1.txt"} {
+	for _, same := range []string{"prompt.md", "messages.json", "transcript.json", ".state/transcript.last_good.json", "images/0001.png", "image-blobs/3f9a", "log/outputs/t001_c1.txt"} {
 		if got[same] != before[same] {
 			t.Errorf("%s copied as %q, want %q", same, got[same], before[same])
 		}

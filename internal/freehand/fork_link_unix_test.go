@@ -30,6 +30,8 @@ func TestForkRefusesLinks(t *testing.T) {
 		{"journal", "log/journal.jsonl", "isn't a plain file", func(_, o string) string { return filepath.Join(o, "secret.txt") }},
 		{"config", "config.json", "isn't a plain file", func(_, o string) string { return filepath.Join(o, "secret.txt") }},
 		{"an image", "images/0002.png", "isn't a plain file", func(_, o string) string { return filepath.Join(o, "secret.txt") }},
+		{"an image as sent", "image-blobs/7c1e", "isn't a plain file", func(_, o string) string { return filepath.Join(o, "secret.txt") }},
+		{"images as sent", "image-blobs", "image-blobs is a link", func(_, o string) string { return o }},
 		{"log folder", "log", "log is a link", func(_, o string) string { return o }},
 		{"state folder", ".state", ".state is a link", func(_, o string) string { return o }},
 		{"session folder", "", "Session not found", func(h, _ string) string {

@@ -28,7 +28,10 @@ import (
 var (
 	copiedFiles = []string{"prompt.md", "messages.json", "transcript.json"}
 	copiedState = []string{"transcript.last_good.json"}
-	copiedDirs  = []string{"images", filepath.Join("log", "outputs")}
+	// image-blobs (Freehand 0.1.6): each attached image as it was sent,
+	// named by its hash; the transcript names them, and a request without
+	// one goes with "image not sent" in its place.
+	copiedDirs = []string{"images", "image-blobs", filepath.Join("log", "outputs")}
 )
 
 // copySession copies session sid into a new session of Freehand's for
