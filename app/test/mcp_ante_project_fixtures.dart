@@ -52,12 +52,15 @@ List<McpServer> anteProjectServers() => [
   ),
 ];
 
-/// A fake daemon with Ante's [anteProjectServers], connected.
-Future<(FakeDaemon, Daemon)> anteProjectDaemon(WidgetTester tester) async {
+/// A fake daemon with Ante's [anteProjectServers] and [more], connected.
+Future<(FakeDaemon, Daemon)> anteProjectDaemon(
+  WidgetTester tester, {
+  List<McpServer> more = const [],
+}) async {
   final fake = FakeDaemon([])
     ..answer = (input) => switch (input) {
       ListMcpServersRequest() => ListMcpServersResponse(
-        servers: anteProjectServers(),
+        servers: [...anteProjectServers(), ...more],
       ),
       AddMcpServerRequest() => AddMcpServerResponse(),
       RemoveMcpServerRequest() => RemoveMcpServerResponse(),
@@ -75,8 +78,9 @@ Future<(FakeDaemon, Daemon)> antePage(
   WidgetTester tester, {
   Size size = const Size(1000, 900),
   Tokens tokens = Tokens.dark,
+  List<McpServer> more = const [],
 }) async {
-  final (fake, d) = await anteProjectDaemon(tester);
+  final (fake, d) = await anteProjectDaemon(tester, more: more);
   viewport(tester, size, ratio: 3);
   await tester.pumpWidget(
     themed(

@@ -61,6 +61,22 @@ class _McpActionsState extends State<McpActions> {
         'only your servers.';
   }
 
+  /// Why this row of a project's isn't changed here, or '' when it is: the
+  /// project has the name in two files (Ante's .ante/settings.json and
+  /// .mcp.json), and a change, asked for by name, goes to the one in use.
+  String get _otherFile {
+    if (server.scope != 'project' || !server.shadowed) return '';
+    final used = list.servers
+        .where(
+          (s) => s.scope == 'project' && !s.shadowed && s.name == server.name,
+        )
+        .firstOrNull;
+    if (used == null) return '';
+    return 'Change it in ${tildePath(server.source)}: from here, '
+        '${server.name} is changed in ${tildePath(used.source)}, '
+        'the one in use.';
+  }
+
   Future<void> _setOn(bool on) => _do(() => setServerOn(list, server, on: on));
 
   /// Why a project's server can't be signed in to or out of here, or ''
@@ -142,6 +158,7 @@ class _McpActionsState extends State<McpActions> {
     // run it: signing in is held, saying why.
     final held = _signInHeld;
     final signInHeld = held.isNotEmpty;
+    final readOnly = list.readOnly(server.scope) ? _ownFile : _otherFile;
     // A project's server the check didn't reach has its Log in here.
     final unchecked =
         remote &&
@@ -152,10 +169,11 @@ class _McpActionsState extends State<McpActions> {
     final menu = [
       // A scope the agent lists but changes only in its file (Codex's
       // project): Edit… and Remove… stay in their places, off, saying
-      // where it changes.
-      if (list.readOnly(server.scope))
+      // where it changes; so do an unused row's whose name the project's
+      // other file has too.
+      if (readOnly.isNotEmpty)
         for (final label in ['Edit…', 'Remove…'])
-          MenuEntry(label, tooltip: _ownFile)
+          MenuEntry(label, tooltip: readOnly)
       else if ({'user', 'project', 'local'}.contains(server.scope)) ...[
         // A local server's edit in the home writes the agent's own config
         // for it; removing it is the way out ([homeNoSwitch]).

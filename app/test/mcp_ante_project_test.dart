@@ -92,6 +92,52 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('a name in both of the project’s files: the unused row’s '
+      'Edit… and Remove… are off, saying where, the used one’s work', (
+    tester,
+  ) async {
+    final (_, d) = await antePage(
+      tester,
+      more: [
+        McpServer(
+          name: 'seed-catalog',
+          scope: 'project',
+          source: anteClaudeFile,
+          configJson: '{"type":"http","url":"https://seeds.example.com/v1"}',
+          shadowed: true,
+        ),
+      ],
+    );
+    List<MenuEntry> menu({required bool shadowed}) => tester
+        .widget<Menu>(
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (w) =>
+                  w is McpActions &&
+                  w.server.name == 'seed-catalog' &&
+                  w.server.scope == 'project' &&
+                  w.server.shadowed == shadowed,
+            ),
+            matching: find.byType(Menu),
+          ),
+        )
+        .entries;
+    for (final e in menu(shadowed: true).take(2)) {
+      expect(e.onPick, isNull, reason: e.label);
+      expect(
+        e.tooltip,
+        'Change it in ${tildePath(anteClaudeFile)}: from here, seed-catalog '
+        'is changed in ${tildePath(anteProjectFile)}, the one in use.',
+      );
+    }
+    for (final e in menu(shadowed: false).take(2)) {
+      expect(e.onPick, isNotNull, reason: e.label);
+    }
+    // Yours, replaced by the project's, is a file of its own: changed here.
+    expect(_menu(tester, 'seed-catalog', 'user').first.onPick, isNotNull);
+    await closeView(tester, d);
+  });
+
   for (final (which, server, words) in [
     (
       'a .mcp.json as Claude’s too',
