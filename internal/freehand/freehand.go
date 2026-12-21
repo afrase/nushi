@@ -28,15 +28,18 @@ import (
 // Command is the nushid subcommand that runs the bridge.
 const Command = "freehand-acp"
 
-// CLI is freehand's program, Min the oldest Nushi takes (`freehand acp`
-// ships in 0.1.3: docs/facts/freehand.md).
+// CLI is freehand's program, Min the oldest Nushi takes: before 0.1.6
+// Freehand started its MCP worker with `python -m` in the chat's folder,
+// so a project's own `freehand/` folder or `json.py` ran in its place as
+// soon as a chat used a server Nushi handed it
+// (docs/facts/freehand.md's Freehand 0.1.6).
 const (
 	CLI = "freehand"
-	Min = "0.1.3"
+	Min = "0.1.6"
 )
 
 // Tested are the freehand versions Nushi was built against.
-var Tested = []string{"0.1.3"}
+var Tested = []string{"0.1.6"}
 
 // Harness is freehand as Nushi runs it, for the chats feature's
 // interfaces. Nothing here reads freehand's files.

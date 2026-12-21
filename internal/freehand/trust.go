@@ -13,7 +13,8 @@ import (
 // Trust is Freehand's side of the trust card (ADR 0023): it shows nothing.
 // Freehand has no project configuration: a repository cannot change its
 // settings, add hooks or add MCP servers, and opening a folder runs
-// nothing from it (git runs with core.fsmonitor=false). Project
+// nothing from it (git runs with core.fsmonitor=false; its Python helpers
+// start without the folder on their import path since 0.1.6, Min). Project
 // instructions (AGENTS.md, CLAUDE.md) and project skills (.agents/skills,
 // .freehand/skills) load only once the user has trusted the folder in
 // Freehand (`projects` in ~/.freehand/config.json), and `freehand acp`

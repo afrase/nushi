@@ -103,7 +103,7 @@ Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your log
 
 ### Freehand
 
-[Freehand](https://github.com/microsoft/FreeHand) runs through Nushi's thin wrapper `nushid freehand-acp` over your `freehand acp`. Nothing to set up once `freehand` is on your login shell's `PATH`. Nushi needs a Freehand with `freehand acp`, which so far only Freehand's install script installs (`curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh`). The PyPI release of 0.1.3 (`pip install freehand-ai`) has none (it answers that it needs a terminal), and Settings › Agents says so.
+[Freehand](https://github.com/microsoft/FreeHand) runs through Nushi's thin wrapper `nushid freehand-acp` over your `freehand acp`. Nothing to set up once `freehand` is on your login shell's `PATH`. Nushi needs Freehand 0.1.6 or newer (`freehand update`, or `uv tool upgrade freehand-ai`); Settings › Agents says so for an older one.
 
 - It uses Freehand's own config and login in `~/.freehand` (or `$FREEHAND_HOME`): sign in with `freehand login` in a terminal.
 - **Freehand has no permission prompts and no sandbox**: every command runs with your permissions without asking.

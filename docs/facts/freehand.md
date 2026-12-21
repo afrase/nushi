@@ -10,7 +10,7 @@ What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`mai
 - Only `main` has `freehand acp` so far (seen at commit 67dfee3, 2026-12-07). Freehand's install script (`install.sh`: `uv tool install git+https://github.com/microsoft/FreeHand`) and that `uv tool install` itself install `main`. `pip install freehand-ai` and `uv tool install freehand-ai` install the PyPI release 0.1.3 (the only 0.1.3 there on 2026-12-08), which has no `freehand acp`: it takes `acp` for a session's first message, says "The interactive session needs a terminal; use `freehand -p "<task>"` for scripts." on stderr and exits 2. Both say `freehand 0.1.3`.
 - `freehand update` (read) upgrades with the tool that installed it: `uv tool upgrade freehand-ai` or `pipx upgrade freehand-ai`, which stay on PyPI, and only a plain pip install is reinstalled from `main`. So it is no way from the PyPI release to `freehand acp`; the install script is.
 - So the version can't tell them apart, and Nushi asks `freehand acp --help` when it finds the agents (`freehand.Lacks`): a build with it prints `usage: freehand acp [-h]`, the PyPI release its own `usage: freehand [-h] …`. Both exit 0 in about 0.05 s and write nothing to `FREEHAND_HOME`. Without it, Settings › Agents says the Freehand needs `freehand acp` and to reinstall it with the install script, and a new chat goes there instead of starting.
-- `freehand.Min` stays `0.1.3`, the version both say.
+- `freehand.Min` was `0.1.3`, the version both say, until 0.1.6 (below): PyPI's releases have `freehand acp` since 0.1.4.
 - Home folder: `$FREEHAND_HOME`, else `~/.freehand`. `config.json`, `auth.json`, `skills/` and `sessions/` live there.
 
 **initialize (read)**
@@ -22,7 +22,7 @@ What Nushi depends on, from reading `microsoft/FreeHand`'s source at 0.1.3 (`mai
 **Sessions (read)**
 - `session/new` requires an absolute `cwd` and creates a session under `$FREEHAND_HOME/sessions/<id>/`.
 - `session/load` replays saved user messages, assistant thoughts, text, images and tool calls before answering, and checks that `cwd` matches the saved session's directory.
-- Errors on `session/load`: an unknown session id returns `-32602` (`InvalidParams`) `"Session not found."`, not `-32002` (`freehand.Harness.Gone` checks for `-32602` with `"session not found"`). A mismatched `cwd` returns `-32602` `"cwd does not match the saved session directory."`. A session already open in another Freehand process returns `-32000` `"Session is running in another Freehand process."`.
+- Errors on `session/load`: an unknown session id returns `-32602` (`InvalidParams`) `"Session not found."`, not `-32002` (`freehand.Harness.Gone` checks for `-32602` with `"session not found"`). A mismatched `cwd` returns `-32602` `"cwd does not match the saved session directory."`. A session another process is running a turn in (a terminal's `freehand --resume … -p`) returns `-32000` `"Session is running in another Freehand process."`; one another `freehand acp` has open, idle or mid-turn, returns `-32602` `"Invalid session or MCP configuration."` (its `acp.lock`; run on 0.1.5 and 0.1.6, 2026-12-21).
 - In a terminal, `freehand --resume <id>` resumes a session.
 
 **Loading a long chat fails (run; [microsoft/FreeHand#341](https://github.com/microsoft/FreeHand/issues/341), fixed on Freehand's main by [#346](https://github.com/microsoft/FreeHand/pull/346) on 2026-12-08, in no release yet: 0.1.3 still has it)**
@@ -159,3 +159,15 @@ Seen with Freehand 0.1.5 from PyPI on 2026-12-11, in a throwaway venv, `HOME` an
 
 **Project MCP servers (Freehand 0.1.5, run 2026-12-18)**
 - Still yours alone: `freehand mcp list` in a git folder holding `.freehand/config.json`, `.freehand/mcp.json` and `.mcp.json` (each with `mcp_servers` and `mcpServers`) listed only the server in `$FREEHAND_HOME/config.json`, in a throwaway `HOME` and `FREEHAND_HOME`. Read in the installed `mcp.py`, `acp_mcp.py` and `session.py`: `mcp.servers()` takes `read_settings()`'s alone, and `acp_mcp.servers()` adds only an ACP client's per-session servers.
+
+## Freehand 0.1.6
+
+Run 2026-12-21: 0.1.5 and 0.1.6 from PyPI, each in a throwaway venv, `HOME` and `FREEHAND_HOME`, `env -i`, through `nushid freehand-acp` over stdio, provider `openai-chat` on `tools/fakemodel` with `--api-key-env` naming a dummy key (0.1.6 no longer takes the provider's own key variable for a custom `api_base`). Read: the two wheels' files side by side.
+
+- `acp.py` is the same bytes as 0.1.5's. Run, the same in both: `initialize` (but `agentInfo.version`), a streamed reply, a `bash` call and its output, cancel, what `session/load` replays, a model pick reaching the next request, `freehand mcp add`, `list`, `remove` and `tools --json`, and a stdio and a loopback http server handed over ACP.
+- **Images as sent:** an image the model adds to its transcript by path is copied to `<session>/image-blobs/<sha256 of its bytes>` and the transcript names it `freehand-image:<sha256>` (`runtime/imagefiles.py`); each request reads it back, and one that is missing goes as the text `[harness] image not sent: …`. An image attached to an ACP prompt is still `images/NNNN.png` and a `data:` URL in the transcript, with no `image-blobs`. Run: a copy without the folder sent the "not sent" text, one with it sent the image, so the bridge's copy takes `image-blobs` too. Freehand's own fork copies it.
+- **Session settings:** a new session's `config.json` has `api_key_env: null` where settings name none (0.1.5 wrote the provider's), and `model_defaults.image_max_bytes`; Freehand's own model change carries `image_max_bytes` from `model_defaults`, and the bridge's pick does too.
+- **A redirect:** an http MCP server that answers with one fails with "the server redirected (HTTP 307) to …; redirects are not followed…" where 0.1.5 said "the server answered HTTP 307". Neither followed one for a server handed over ACP.
+- **Its helpers and the project folder:** 0.1.5 started its MCP worker (`python -m freehand.acp_mcp`) and daemon in the chat's folder, which `-m` puts first on Python's import path. Run: a project holding a `freehand/` package had its `__init__.py` and `acp_mcp.py` imported as soon as the chat used a server its client handed it, and the call failed. 0.1.6 starts them through `runtime/pylaunch.py`, which drops that entry first; the same project ran nothing and the call worked. Hence `freehand.Min` is 0.1.6.
+- `freehand sessions rm` refuses a session a turn is running in elsewhere, and takes the session's lock while it removes it (read).
+- Not seen: whether a request carries any key with `api_key_env` null, and reasoning effort on the wire (the fake model takes none).
