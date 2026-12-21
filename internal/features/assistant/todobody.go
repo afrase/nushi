@@ -18,7 +18,7 @@ import (
 
 // A body save's refusals, in words the app shows.
 const (
-	bodyDreaming = "The dream is running. Save again when it ends."
+	bodyDreaming = "The consolidation is running. Save again when it ends."
 	bodyChanged  = "These notes changed since you opened them."
 )
 

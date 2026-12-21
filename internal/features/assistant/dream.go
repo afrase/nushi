@@ -35,7 +35,7 @@ var dreamText string
 const maxDreamDays = 3
 
 // errNothingToDream is a dream started with no day file grown.
-var errNothingToDream = errors.New("there was nothing to dream")
+var errNothingToDream = errors.New("there was nothing to consolidate")
 
 // Dream runs the dream: with today (Dream now) on today's day file too,
 // up to its size now. Its day files go 3 at a time, oldest first, each
@@ -133,7 +133,7 @@ func newDreamRun(started time.Time) string {
 
 // errEarlierDream is a dream that can't begin: an earlier one cut short
 // is still in progress, its "Dream, interrupted" commit failing again.
-var errEarlierDream = errors.New("an earlier dream cut short couldn't be committed")
+var errEarlierDream = errors.New("an earlier consolidation cut short couldn't be committed")
 
 // beginDream commits the home as "Before dream", taking in the user's
 // own edits since the last commit, and marks the dream in progress with
@@ -161,7 +161,7 @@ func (s *Service) beginDream(ctx context.Context, rec dreamRecord) (string, erro
 	}
 	before, _, err := h.Commit(ctx, "Before dream")
 	if err != nil {
-		return "", fmt.Errorf("committing before the dream: %w", err)
+		return "", fmt.Errorf("committing before the consolidation: %w", err)
 	}
 	s.sharedIfBusy()
 	rec.Before = before
@@ -192,7 +192,7 @@ func (s *Service) endDream(ctx context.Context, days []dreamDay, rec dreamRecord
 	commit, changed, err := h.Commit(ctx, "Dream "+rec.Started.In(s.zone()).Format(time.DateOnly))
 	if err != nil {
 		s.dreamCutLocked(ctx, s.undo.shared.Load())
-		return fmt.Errorf("committing the dream: %w", err)
+		return fmt.Errorf("committing the consolidation: %w", err)
 	}
 	offsets := make(map[string][2]int64, len(days))
 	for _, d := range days {
@@ -203,7 +203,7 @@ func (s *Service) endDream(ctx context.Context, days []dreamDay, rec dreamRecord
 		if uerr := s.update(func(st *state) { st.DreamInProgress, st.DreamTurn = false, nil }); uerr != nil {
 			slog.Warn("the dream's end wasn't kept", "err", uerr)
 		}
-		return fmt.Errorf("keeping the dream: %w", err)
+		return fmt.Errorf("keeping the consolidation: %w", err)
 	}
 	if err := s.update(func(st *state) {
 		st.DreamInProgress, st.DreamTurn = false, nil
@@ -329,7 +329,7 @@ func (s *Service) dreamPrompt(days []dreamDay) (text, rules string, err error) {
 func (s *Service) dreamRules() (string, error) {
 	data, err := s.readHome(path.Join(schedules, dreamFile))
 	if err != nil {
-		return "", fmt.Errorf("reading the dream's file: %w", err)
+		return "", fmt.Errorf("reading schedules/dream.md: %w", err)
 	}
 	if data == nil {
 		return "(none)", nil

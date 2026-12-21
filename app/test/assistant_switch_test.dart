@@ -413,7 +413,7 @@ void main() {
         (input) => input is SetAssistantRequest
             ? Future<Object?>.error(
                 Exception(
-                  'the dream is running; switch the agent once '
+                  'the consolidation is running; switch the agent once '
                   "it's done",
                 ),
               )

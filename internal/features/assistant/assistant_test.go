@@ -79,7 +79,7 @@ func TestTurnOnMakesTheHome(t *testing.T) {
 		todoFile:                "# To do\n\n## Done\n",
 		"CLAUDE.md":             "@AGENTS.md\n",
 		".claude/settings.json": "{\"autoMemoryEnabled\": false}\n",
-		"schedules/dream.md":    "name: Dream\nwhen: daily 03:00\non: true\n---\n",
+		"schedules/dream.md":    "name: Memory consolidation\nwhen: daily 03:00\non: true\n---\n",
 	} {
 		if got := read(t, r, name); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
@@ -94,7 +94,7 @@ func TestTurnOnMakesTheHome(t *testing.T) {
 		t.Errorf("a todo/ folder, which nothing in beta 1 uses: %v", err)
 	}
 	dream, err := schedulefile.Parse([]byte(read(t, r, "schedules/dream.md")))
-	if err != nil || dream.Name != "Dream" || !dream.On || dream.Task != "" {
+	if err != nil || dream.Name != "Memory consolidation" || !dream.On || dream.Task != "" {
 		t.Errorf("the dream file reads as %+v, %v", dream, err)
 	}
 	if got := r.git.messages(); !slices.Equal(got, []string{"Start"}) {

@@ -68,13 +68,13 @@ func (s *Service) dream(now time.Time) {
 	if !dreamable {
 		s.mu.Lock()
 		s.handleLocked(dreamFile, at)
-		s.logRunLocked(dreamFile, e.file.Name, at, now, model.OutcomeNothing, "")
+		s.logRunLocked(dreamFile, dreamName, at, now, model.OutcomeNothing, "")
 		s.mu.Unlock()
 		slog.Info("nothing to dream", "slot", at)
 		s.changed()
 		return
 	}
-	s.startDream(chatID, e.file.Name, at, now, false)
+	s.startDream(chatID, at, now, false)
 }
 
 // busyLocked says a turn of the chat runs or a scheduled prompt waits
@@ -94,12 +94,12 @@ func (s *Service) busyLocked() bool {
 // startDream runs the dream in the background; today says Dream now,
 // which takes today's day file too. due is its slot, or now for Dream
 // now: every slot up to it counts as handled.
-func (s *Service) startDream(chatID, name string, due, now time.Time, today bool) {
+func (s *Service) startDream(chatID string, due, now time.Time, today bool) {
 	ctx, cancel := context.WithCancel(s.ctx)
 	r := &run{
-		rec:    &model.ScheduleRun{ID: newID(), File: dreamFile, Name: name, Due: due, Started: now},
+		rec:    &model.ScheduleRun{ID: newID(), File: dreamFile, Name: dreamName, Due: due, Started: now},
 		chatID: chatID, last: now, dream: true, cancel: cancel,
-		awake: s.newAwake("The assistant is dreaming"),
+		awake: s.newAwake("The assistant is consolidating its memory"),
 	}
 	s.syncAwake(r)
 	s.mu.Lock()
@@ -134,7 +134,7 @@ func (s *Service) dreamRun(ctx context.Context, r *run, today bool) {
 		r.rec.Outcome, r.rec.Report = model.OutcomeDone, report
 		s.dreamTry = dreamTry{}
 	case ctx.Err() != nil:
-		r.rec.Outcome, r.rec.Note = model.OutcomeInterrupted, "the dream was stopped"
+		r.rec.Outcome, r.rec.Note = model.OutcomeInterrupted, "the consolidation was stopped"
 	default:
 		r.rec.Outcome, r.rec.Note = model.OutcomeFailed, err.Error()
 		if !today {
@@ -239,7 +239,7 @@ func (s *Service) Running() []model.Hold {
 	if s.dreaming == nil || s.dreaming.stalled {
 		return nil
 	}
-	return []model.Hold{{ChatID: s.dreaming.chatID, Why: "dreaming"}}
+	return []model.Hold{{ChatID: s.dreaming.chatID, Why: "consolidating memory"}}
 }
 
 // stopDream stops a running dream: the assistant was turned off, or the

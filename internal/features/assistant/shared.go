@@ -64,7 +64,7 @@ func (s *Service) followSide(e model.Event) {
 // errUndoShared is a shared run that only added files: none can go, as
 // a chat may have written in them, and none has an earlier version to
 // keep aside.
-var errUndoShared = errors.New("A chat took a turn while this dream ran, so Undo can't tell the dream's changes apart. The files it added stay.") //nolint:revive // shown as it is
+var errUndoShared = errors.New("A chat took a turn while this consolidation ran, so Undo can't tell its changes apart. The files it added stay.") //nolint:revive // shown as it is
 
 // sharedClash says files, a run's planned Undo, clash: one of them does,
 // or the run is shared (one of recs is) and one of them changed since

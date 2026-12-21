@@ -152,9 +152,18 @@ func parseAll(data map[string][]byte) map[string]entry {
 	return files
 }
 
-// nameOf is a schedule's name for a notice: the one its file gives, or
-// the file's own without ".md" when it gives none or doesn't read.
+// dreamName is the dream's name wherever it shows: the user reads
+// "consolidation", whatever name line an older home's dream.md keeps
+// (ADR 0168's note of 2026-12-21).
+const dreamName = "Memory consolidation"
+
+// nameOf is a schedule's name for a row or a notice: the dream's own
+// (dreamName), else the one its file gives, or the file's own without
+// ".md" when it gives none or doesn't read.
 func nameOf(file string, e entry) string {
+	if file == dreamFile {
+		return dreamName
+	}
 	if e.err == nil && e.file.Name != "" {
 		return e.file.Name
 	}

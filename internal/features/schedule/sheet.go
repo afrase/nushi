@@ -12,17 +12,17 @@ import (
 
 // The sheet's refusals, in the words it shows.
 var (
-	errDeleteDream = errors.New("The dream can't be deleted. Turn it off instead.") //nolint:revive // two sentences shown to the user as they are
-	errQueued      = errors.New("It starts after the current turn.")                //nolint:revive // a sentence shown to the user as it is
+	errDeleteDream = errors.New("Memory consolidation can't be deleted. Turn it off instead.") //nolint:revive // two sentences shown to the user as they are
+	errQueued      = errors.New("It starts after the current turn.")                           //nolint:revive // a sentence shown to the user as it is
 	errNoStopper   = errors.New("a scheduled run can't be stopped here")
-	errDreaming    = errors.New("The dream is running. Change it when it ends.") //nolint:revive // a sentence shown to the user as it is
+	errDreaming    = errors.New("The consolidation is running. Change it when it ends.") //nolint:revive // a sentence shown to the user as it is
 )
 
 // dreamingNow says the dream runs, for the sheet's writes, called with
 // step held: a dream starts only under step (a tick, Dream now) and ends
 // after its last commit, so a write that finds none lands outside the
 // dream's commits. One that went in would be taken back by Undo last
-// dream with the dream's own change.
+// consolidation with the dream's own change.
 func (s *Service) dreamingNow() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -31,7 +31,8 @@ func (s *Service) dreamingNow() bool {
 
 // Save writes schedule e.File from its sheet (spec 10.4): the file must
 // be there already, since the sheet makes none. Name is one line and not
-// empty, When must read, Late and OnceADay are dropped for dream.md (the
+// empty (dream.md keeps the name its file has, since the sheet shows
+// dreamName for it), When must read, Late and OnceADay are dropped for dream.md (the
 // dream always runs late, and keeps its own rules), OnceADay nil keeps
 // the file's line, and Task is the text sent at each run, the dream's
 // rules for dream.md. A file that doesn't read is written whole, so the sheet
@@ -64,9 +65,12 @@ func (s *Service) Save(ctx context.Context, e model.ScheduleEdit, checkOnly bool
 	if !ok {
 		return model.Schedule{}, errNoSchedule
 	}
+	was, werr := schedulefile.Parse(old) // one that doesn't read has nothing to keep
 	if e.OnceADay == nil {
-		was, _ := schedulefile.Parse(old) // one that doesn't read has none to keep
 		e.OnceADay = &was.OnceADay
+	}
+	if e.File == dreamFile && werr == nil && was.Name != "" {
+		e.Name = was.Name // the sheet shows dreamName; the file keeps its own line
 	}
 	data, err := edited(e)
 	if err != nil {
@@ -174,7 +178,7 @@ func (s *Service) Stop(ctx context.Context, file string) error {
 		d := s.dreaming
 		s.mu.Unlock()
 		if d == nil {
-			return errors.New("the dream isn't running")
+			return errors.New("the consolidation isn't running")
 		}
 		d.cancel()
 		return nil

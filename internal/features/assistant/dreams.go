@@ -81,7 +81,7 @@ func readDreams(file string) ([]dreamRecord, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("reading the dreams: %w", err)
+		return nil, fmt.Errorf("reading the consolidations: %w", err)
 	}
 	var dreams []dreamRecord
 	if err := json.Unmarshal(data, &dreams); err != nil {
@@ -107,7 +107,7 @@ func (s *Service) addDreamLocked(rec dreamRecord) error {
 		return err
 	}
 	if err := atomicfile.Replace(file, append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("writing the dreams: %w", err)
+		return fmt.Errorf("writing the consolidations: %w", err)
 	}
 	return nil
 }

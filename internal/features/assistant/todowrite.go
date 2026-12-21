@@ -146,7 +146,7 @@ type todoWrite struct {
 // todoDreaming refuses a change to the list while the dream runs: it
 // would land in the dream's commit, and Undo last dream would take it
 // back with the dream's own changes.
-const todoDreaming = "The dream is running. Try again when it ends."
+const todoDreaming = "The consolidation is running. Try again when it ends."
 
 // writeTodo applies edit to TODO.md under the home lock and writes the
 // file when it changed something, kept for an Undo when keep says so.

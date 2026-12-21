@@ -43,7 +43,7 @@ func TestTheDreamRunsAtItsTime(t *testing.T) {
 	if !r.s.Busy() {
 		t.Fatal("Busy is false while the dream runs: a restart would stop it")
 	}
-	if got := r.s.Running(); !slices.Equal(got, []model.Hold{{ChatID: "c_test", Why: "dreaming"}}) {
+	if got := r.s.Running(); !slices.Equal(got, []model.Hold{{ChatID: "c_test", Why: "consolidating memory"}}) {
 		t.Fatalf("Running = %+v", got)
 	}
 	r.clock.pass(5 * time.Minute)

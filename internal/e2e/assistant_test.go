@@ -136,7 +136,7 @@ func TestTheAssistant(t *testing.T) {
 	}).GetItem().GetItem()
 	as.write("schedules/dream.md", "name: Dream\nwhen: daily 05:00\non: true\n---\nappend to MEMORY.md: - Likes green tea in the morning\n")
 	must(a.c.AnswerPermission(t.Context(), connect.NewRequest(&nushiv1.AnswerPermissionRequest{ChatId: chat, ItemId: perm.GetId(), OptionId: "allow"})))
-	as.notice("Schedule changed: Dream")
+	as.notice("Schedule changed: Memory consolidation")
 	as.inDays("permission for a late note")
 
 	// 05:00: the dream, in a hidden session of its own, between its two

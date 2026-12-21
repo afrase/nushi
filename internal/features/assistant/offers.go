@@ -53,7 +53,7 @@ func offersOn(st state) bool { return st.Offers == nil || *st.Offers }
 // errOffersDreaming refuses the switch while the dream runs: the write
 // would land in the dream's commit, and Undo last dream would take it
 // back.
-var errOffersDreaming = errors.New("The dream is running. Change it when it ends.") //nolint:revive // shown as it is
+var errOffersDreaming = errors.New("The consolidation is running. Change it when it ends.") //nolint:revive // shown as it is
 
 // SetOffers writes options.json with offers on or off, which also
 // writes a broken file again (the app's Restore sends the last good

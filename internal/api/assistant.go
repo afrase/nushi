@@ -212,7 +212,7 @@ func (s *server) UndoDream(ctx context.Context, req *connect.Request[nushiv1.Und
 	}
 	run := req.Msg.GetRun()
 	if run == "" {
-		return nil, invalid(errors.New("no dream was named"))
+		return nil, invalid(errors.New("no consolidation was named"))
 	}
 	d, err := s.Dreams.Undo(ctx, run)
 	if err != nil {
@@ -232,7 +232,7 @@ func (s *server) RestoreAssistantFile(ctx context.Context, req *connect.Request[
 	case what != model.RestoreDream && what != model.RestoreChat:
 		return nil, invalid(fmt.Errorf("can't restore %q", what))
 	case what == model.RestoreChat && run == "":
-		return nil, invalid(errors.New("no dream was named"))
+		return nil, invalid(errors.New("no consolidation was named"))
 	}
 	return done[nushiv1.RestoreAssistantFileResponse](s.Dreams.Restore(ctx, what, run), func(err error) error { return waitErr(ctx, err) })
 }

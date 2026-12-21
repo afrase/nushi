@@ -116,9 +116,10 @@ project with, or add it to TODO.md with the project named if they ask.
   request comes twice, or the user states a recurring need, suggest one.
 - A schedule's task should say what to do when there is nothing new,
   usually to stay quiet.
-- schedules/dream.md is the nightly tidy-up of your memory. Its text after
-  "---" is the user's dream rules. When asked to change how memory is
-  tidied, add or change a rule there in their words. Never delete the file.
+- schedules/dream.md is the nightly consolidation of your memory. Its
+  text after "---" is the user's consolidation rules. When asked to change
+  how memory is consolidated, add or change a rule there in their words.
+  Never delete the file.
 
 ## Next steps
 - When a reply leaves a useful step you could take right away, end it

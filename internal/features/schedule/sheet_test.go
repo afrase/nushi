@@ -206,16 +206,18 @@ func TestCheckOnlyWritesNothing(t *testing.T) {
 	}
 }
 
+// The sheet sends the name it shows, dreamName; the file keeps its own
+// line, here an older home's "Dream".
 func TestSaveOfTheDreamKeepsNoLateLine(t *testing.T) {
 	r := dreamy(t)
-	e := model.ScheduleEdit{File: dreamFile, Name: "Dream", When: "daily 04:00", Task: "Keep notes about Dana short.", On: true, Late: true}
+	e := model.ScheduleEdit{File: dreamFile, Name: dreamName, When: "daily 04:00", Task: "Keep notes about Dana short.", On: true, Late: true}
 	sc, err := r.s.Save(context.Background(), e, false)
 	testcheck.NoErr(t, err)
 	want := "name: Dream\nwhen: daily 04:00\non: true\n---\nKeep notes about Dana short.\n"
 	if got, _ := r.file(dreamFile); got != want {
 		t.Fatalf("file = %q, want %q", got, want)
 	}
-	if !sc.Dream || sc.Late {
+	if !sc.Dream || sc.Late || sc.Name != "Memory consolidation" {
 		t.Fatalf("row = %+v", sc)
 	}
 }
@@ -251,7 +253,7 @@ func TestDeleteRemovesAndCommits(t *testing.T) {
 func TestTheDreamCannotBeDeleted(t *testing.T) {
 	r := dreamy(t)
 	err := r.s.Delete(context.Background(), dreamFile)
-	if err == nil || err.Error() != "The dream can't be deleted. Turn it off instead." {
+	if err == nil || err.Error() != "Memory consolidation can't be deleted. Turn it off instead." {
 		t.Fatalf("err = %v", err)
 	}
 	if _, ok := r.file(dreamFile); !ok {
@@ -266,10 +268,10 @@ func TestStopTheDream(t *testing.T) {
 	testcheck.NoErr(t, r.s.Stop(context.Background(), dreamFile))
 	r.s.dreamers.Wait()
 	rows := r.runs()
-	if len(rows) != 1 || rows[0].Outcome != model.OutcomeInterrupted || rows[0].Note != "the dream was stopped" {
+	if len(rows) != 1 || rows[0].Outcome != model.OutcomeInterrupted || rows[0].Note != "the consolidation was stopped" {
 		t.Fatalf("runs = %+v", rows)
 	}
-	if err := r.s.Stop(context.Background(), dreamFile); err == nil || err.Error() != "the dream isn't running" {
+	if err := r.s.Stop(context.Background(), dreamFile); err == nil || err.Error() != "the consolidation isn't running" {
 		t.Fatalf("err = %v stopping no dream", err)
 	}
 }

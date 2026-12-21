@@ -60,7 +60,7 @@ type starter struct{ name, text string }
 
 // defaultDream is the default dream file: nightly at 03:00, no rules of
 // the user's.
-const defaultDream = "name: Dream\nwhen: daily 03:00\non: true\n---\n"
+const defaultDream = "name: Memory consolidation\nwhen: daily 03:00\non: true\n---\n"
 
 // starters are the home's starter files, but SOUL.md, which takes the
 // sheet's About you, and options.json, which takes the Offers switch.

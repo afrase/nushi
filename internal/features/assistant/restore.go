@@ -22,9 +22,9 @@ import (
 
 // The refusals, in words the app shows.
 var (
-	errReadsFine   = errors.New("Nothing to restore. This file reads fine.")           //nolint:revive // shown as it is
-	errChatAsItWas = errors.New("Nothing to restore. The dream left chat/ as it was.") //nolint:revive // shown as it is
-	errChatBack    = errors.New("Nothing to restore. chat/ was restored already.")     //nolint:revive // shown as it is
+	errReadsFine   = errors.New("Nothing to restore. This file reads fine.")                   //nolint:revive // shown as it is
+	errChatAsItWas = errors.New("Nothing to restore. The consolidation left chat/ as it was.") //nolint:revive // shown as it is
+	errChatBack    = errors.New("Nothing to restore. chat/ was restored already.")             //nolint:revive // shown as it is
 )
 
 // Restore brings back what: dream.md as its newest version that reads
@@ -57,13 +57,13 @@ func (s *Service) restoreDream(ctx context.Context) error {
 	}
 	commits, err := h.Log(ctx, name, 0)
 	if err != nil {
-		return fmt.Errorf("reading the dream file's history: %w", err)
+		return fmt.Errorf("reading schedules/dream.md's history: %w", err)
 	}
 	text := []byte(defaultDream)
 	for _, c := range commits {
 		old, ok, err := h.Show(ctx, c, name)
 		if err != nil {
-			return fmt.Errorf("reading the dream file's history: %w", err)
+			return fmt.Errorf("reading schedules/dream.md's history: %w", err)
 		}
 		if _, perr := schedulefile.Parse(old); ok && perr == nil {
 			text = old
@@ -112,7 +112,7 @@ func (s *Service) restoreChat(ctx context.Context, run string) error {
 	before, commit := recs[0].Before, recs[len(recs)-1].Commit
 	changes, err := h.Changes(ctx, before, commit, 0)
 	if err != nil {
-		return fmt.Errorf("reading the dream's change: %w", err)
+		return fmt.Errorf("reading the consolidation's change: %w", err)
 	}
 	dir, edited := s.restoredFor(recs), false
 	var aside []string
@@ -138,7 +138,7 @@ func (s *Service) restoreChat(ctx context.Context, run string) error {
 		if err := s.writeHomeLocked(to, f.theirs); err != nil {
 			return fmt.Errorf("keeping %s aside: %w", f.path, err)
 		}
-		aside = append(aside, fmt.Sprintf("%s changed since the dream, so it was left as it is. Its text from before the dream is in %s.", f.path, to))
+		aside = append(aside, fmt.Sprintf("%s changed since the consolidation, so it was left as it is. Its text from before the consolidation is in %s.", f.path, to))
 	}
 	if !edited {
 		return errChatAsItWas

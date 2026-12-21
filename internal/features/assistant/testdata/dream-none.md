@@ -1,5 +1,5 @@
-<nushi-scheduled name="Dream"/>
-Tidy-up of your memory. Nobody is watching and nobody will reply.
+<nushi-scheduled name="Memory consolidation"/>
+Consolidation of your memory. Nobody is watching and nobody will reply.
 Only edit files in this folder, then end with a short report.
 The user may be talking to you in another session right now, so edit
 lines in place and never rewrite a whole file.
@@ -42,5 +42,5 @@ Always:
 Report: counts of lines added, changed, merged, moved to topics and
 removed, and the journal days written.
 
-# Your dream rules. These win over steps 1 to 5, not over "Always".
+# Your consolidation rules. These win over steps 1 to 5, not over "Always".
 (none)

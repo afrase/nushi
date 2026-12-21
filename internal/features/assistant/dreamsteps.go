@@ -9,5 +9,5 @@ import (
 // day files and the user's rules named in place of what a run fills in.
 func (s *Service) DreamSteps() string {
 	text := strings.TrimLeft(tag.ReplaceAllString(dreamText, ""), "\n")
-	return strings.NewReplacer("{days}", "(the day files it takes)", "{rules}", "(your dream rules)").Replace(text)
+	return strings.NewReplacer("{days}", "(the day files it takes)", "{rules}", "(your consolidation rules)").Replace(text)
 }

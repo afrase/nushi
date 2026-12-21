@@ -33,7 +33,7 @@ type Switcher interface {
 var (
 	errSwitchOff   = errors.New("turn the assistant on to switch its agent")
 	errNoSwitch    = errors.New("this Nushi can't switch the assistant's agent")
-	errSwitchDream = errors.New("the dream is running; switch the agent once it's done")
+	errSwitchDream = errors.New("the consolidation is running; switch the agent once it's done")
 )
 
 // SetAgent switches the assistant's chat to agent, while the assistant

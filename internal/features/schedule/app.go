@@ -155,7 +155,7 @@ func (s *Service) RunNow(ctx context.Context, file string) error {
 		return errNoChat
 	}
 	if file == dreamFile {
-		return s.dreamNow(chatID, e.file.Name, now) //nolint:contextcheck // the dream outlives the call: it runs on the service's own context, which Close ends
+		return s.dreamNow(chatID, now) //nolint:contextcheck // the dream outlives the call: it runs on the service's own context, which Close ends
 	}
 	s.mu.Lock()
 	live := s.liveLocked(file)
@@ -171,21 +171,21 @@ func (s *Service) RunNow(ctx context.Context, file string) error {
 }
 
 // dreamNow is the dream's Run now.
-func (s *Service) dreamNow(chatID, name string, now time.Time) error {
+func (s *Service) dreamNow(chatID string, now time.Time) error {
 	s.mu.Lock()
 	dreaming := s.dreaming != nil
 	s.mu.Unlock()
 	if dreaming {
-		return errors.New("the dream is running already")
+		return errors.New("the consolidation is running already")
 	}
 	if !s.dreamer.Dreamable(true) {
 		s.mu.Lock()
 		s.handleLocked(dreamFile, now)
-		s.logRunLocked(dreamFile, name, now, now, model.OutcomeNothing, "")
+		s.logRunLocked(dreamFile, dreamName, now, now, model.OutcomeNothing, "")
 		s.mu.Unlock()
 		s.changed()
 		return nil
 	}
-	s.startDream(chatID, name, now, now, true)
+	s.startDream(chatID, now, now, true)
 	return nil
 }

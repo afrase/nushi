@@ -765,7 +765,10 @@ void main() {
     });
 
     for (final (note, said) in [
-      ('the dream was stopped', 'Interrupted: the dream was stopped'),
+      (
+        'the consolidation was stopped',
+        'Interrupted: the consolidation was stopped',
+      ),
       ('', 'Interrupted'),
     ]) {
       testWidgets('the last dream interrupted: says so ($said)', (

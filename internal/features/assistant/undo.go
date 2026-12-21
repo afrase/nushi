@@ -26,9 +26,9 @@ import (
 
 // The refusals, in words the app shows.
 var (
-	errNotNewest = errors.New("Only the newest dream still in place can be undone.")         //nolint:revive // shown as it is
-	errDreamRuns = errors.New("The dream is running.")                                       //nolint:revive // shown as it is
-	errUndoRace  = errors.New("Memory changed while the dream was being undone. Try again.") //nolint:revive // shown as it is
+	errNotNewest = errors.New("Only the newest consolidation still in place can be undone.")         //nolint:revive // shown as it is
+	errDreamRuns = errors.New("The consolidation is running.")                                       //nolint:revive // shown as it is
+	errUndoRace  = errors.New("Memory changed while the consolidation was being undone. Try again.") //nolint:revive // shown as it is
 )
 
 // undoing holds a dream run and an Undo or a chat/ Restore apart: a
@@ -153,7 +153,7 @@ func (s *Service) undoRun(ctx context.Context, run string) (model.Dream, error) 
 	before, commit := recs[0].Before, recs[len(recs)-1].Commit
 	changes, err := h.Changes(ctx, before, commit, 0)
 	if err != nil {
-		return model.Dream{}, fmt.Errorf("reading the dream's change: %w", err)
+		return model.Dream{}, fmt.Errorf("reading the consolidation's change: %w", err)
 	}
 	var files []*fileUndo
 	for _, c := range changes {
@@ -329,7 +329,7 @@ func offsetsBack(st *state, recs []dreamRecord) {
 }
 
 // errNoDream is a run dreams.json doesn't hold.
-var errNoDream = errors.New("There is no such dream.") //nolint:revive // shown as it is
+var errNoDream = errors.New("There is no such consolidation.") //nolint:revive // shown as it is
 
 // runRecords are run's records in dreams.json at file, oldest first.
 func runRecords(file, run string) ([]dreamRecord, error) {
@@ -373,7 +373,7 @@ func (s *Service) markRunLocked(run string, fn func(*dreamRecord)) ([]dreamRecor
 		return nil, err
 	}
 	if err := atomicfile.Replace(file, append(data, '\n'), 0o600); err != nil {
-		return nil, fmt.Errorf("writing the dreams: %w", err)
+		return nil, fmt.Errorf("writing the consolidations: %w", err)
 	}
 	return mine, nil
 }

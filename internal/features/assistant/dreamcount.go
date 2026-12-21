@@ -34,7 +34,7 @@ func countDream(ctx context.Context, h History, before, commit string) (dreamCou
 	var n dreamCount
 	changes, err := h.Changes(ctx, before, commit, allLines)
 	if err != nil {
-		return n, fmt.Errorf("reading the dream's change: %w", err)
+		return n, fmt.Errorf("reading the consolidation's change: %w", err)
 	}
 	for _, c := range changes {
 		if !inChat(c.Path) {
@@ -50,7 +50,7 @@ func countDream(ctx context.Context, h History, before, commit string) (dreamCou
 		}
 	}
 	if n.trackedBefore, err = h.Lines(ctx, before, chatDir); err != nil {
-		return n, fmt.Errorf("counting the lines before the dream: %w", err)
+		return n, fmt.Errorf("counting the lines before the consolidation: %w", err)
 	}
 	return n, nil
 }

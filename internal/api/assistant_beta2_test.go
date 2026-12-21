@@ -32,7 +32,7 @@ func (f *fakeSettings) SetOffers(_ context.Context, on bool) (model.Assistant, e
 	return f.state, f.err
 }
 
-func (f *fakeSettings) DreamSteps() string { return "Tidy-up of your memory." }
+func (f *fakeSettings) DreamSteps() string { return "Consolidation of your memory." }
 
 // fakeDreams are Dreams that record what they are asked.
 type fakeDreams struct {
@@ -88,7 +88,7 @@ func TestAssistantBeta2Calls(t *testing.T) {
 	ctx := t.Context()
 
 	got, err := s.GetAssistant(ctx, connect.NewRequest(&nushiv1.GetAssistantRequest{}))
-	if err != nil || got.Msg.GetDreamSteps() != "Tidy-up of your memory." || !got.Msg.GetAssistant().GetOffersOff() ||
+	if err != nil || got.Msg.GetDreamSteps() != "Consolidation of your memory." || !got.Msg.GetAssistant().GetOffersOff() ||
 		got.Msg.GetAssistant().GetOffersProblem() == "" {
 		t.Fatalf("GetAssistant: %v, %v", got, err)
 	}

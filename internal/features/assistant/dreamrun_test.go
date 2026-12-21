@@ -299,7 +299,7 @@ func TestDreamRecordFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	putHome(t, r, "chat/2026-12-13.md", "## 10:30 User\nCall the mill.\n\n")
-	if _, err := r.s.Dream(t.Context(), false, func() {}); err == nil || !strings.Contains(err.Error(), "keeping the dream") {
+	if _, err := r.s.Dream(t.Context(), false, func() {}); err == nil || !strings.Contains(err.Error(), "keeping the consolidation") {
 		t.Fatalf("err %v", err)
 	}
 	if st := r.s.current(); st.DreamInProgress || st.DreamTurn != nil || len(st.Dreamed) != 0 || st.RollPending != "" {
