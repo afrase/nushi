@@ -473,7 +473,7 @@ Nushi runs your `opencode acp`, 2.0.0 or newer, found and started as every agent
 
 ### Freehand bridge
 
-Nushi runs your `freehand acp`, 0.1.6 or newer (an older one started its MCP worker with the chat's folder on Python's import path, so a project's `freehand/` folder or `json.py` ran in its place), through its thin ACP wrapper `nushid freehand-acp`, found and started as every agent is. Freehand 0.1.3 has no ACP config options, so the wrapper offers the model and reasoning-effort pickers itself.
+Nushi runs your `freehand acp`, 0.1.6 or newer (an older one started its MCP worker with the chat's folder on Python's import path, so a project's `freehand/` folder or `json.py` ran in its place; the version is checked where agents are found, so new chats need it and a chat you already have still opens on an older one), through its thin ACP wrapper `nushid freehand-acp`, found and started as every agent is. Freehand 0.1.3 has no ACP config options, so the wrapper offers the model and reasoning-effort pickers itself.
 
 - **Runs:** `freehand acp --help` when Nushi finds the agents, bounded as `--version` is, to tell a Freehand with `freehand acp` from the PyPI release of 0.1.3, which has none; it prints its usage and writes nothing.
 
