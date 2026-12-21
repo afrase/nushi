@@ -45,7 +45,8 @@ const tempPrefix = "nushi-codex-mcp-"
 // folder (dir/home, made private, which seed fills before Codex starts:
 // a project's copy with its config.toml alone)
 // with only the environment Codex needs to start (copyEnv) and the
-// copied file's side effects turned off (copyFlags). It is ready once
+// copied file's side effects turned off (copyFlags), never through a
+// version manager's shim (unshimmed). It is ready once
 // initialize has its answer.
 func (c Codex) start(ctx context.Context, home string, seed *copySeed) (*session, error) {
 	if c.Run == nil {
@@ -87,7 +88,11 @@ func (c Codex) start(ctx context.Context, home string, seed *copySeed) (*session
 	if env == nil {
 		env = os.Environ()
 	}
-	path, env := codex.Program(r.CLI, env)
+	cli := r.CLI
+	if copied != "" {
+		cli = unshimmed(ctx, cli, cwd, env)
+	}
+	path, env := codex.Program(cli, env)
 	if copied != "" {
 		env = copyEnv(env, dir, home, seed != nil && seed.project)
 	} else {
