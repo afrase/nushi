@@ -168,7 +168,7 @@ func applyConfigChange(root *os.Root, sid string, cfg sessionConfig, cache model
 
 func applyModelOptions(cfg sessionConfig, cache modelsCache, modelName string) {
 	defaults := cfg.object("model_defaults")
-	for _, k := range []string{"context_window", "max_output_tokens", "request_extra", "service_tier", "reasoning_effort"} {
+	for _, k := range []string{"context_window", "max_output_tokens", "image_max_bytes", "request_extra", "service_tier", "reasoning_effort"} {
 		if v, exists := defaults.value(k); exists {
 			cfg.set(k, v)
 		}

@@ -19,7 +19,7 @@ const sessionConfigIn = `{
   "reasoning_effort": "high",
   "context_window": 128000,
   "gateway": {"api_base": "https://gateway.example.invalid/v1", "headers": {"x-team": "otters"}},
-  "model_defaults": {"context_window": 200000, "service_tier": "flex", "unknown_default": true},
+  "model_defaults": {"context_window": 200000, "image_max_bytes": 4000000, "service_tier": "flex", "unknown_default": true},
   "model_options": {
     "claude-birch-2": {"max_output_tokens": 64000, "request_extra": {"thinking": {"budget": 2}}, "dropped": null},
     "meadow-1": {"service_tier": "auto"}
@@ -64,10 +64,12 @@ func TestSessionConfigBytes(t *testing.T) {
    "three": 3
   }
  ],
+ "image_max_bytes": 4000000,
  "max_output_tokens": 64000,
  "model": "claude-birch-2",
  "model_defaults": {
   "context_window": 200000,
+  "image_max_bytes": 4000000,
   "service_tier": "flex",
   "unknown_default": true
  },
@@ -122,6 +124,7 @@ func TestSessionConfigBytes(t *testing.T) {
  "model": "meadow-1",
  "model_defaults": {
   "context_window": 200000,
+  "image_max_bytes": 4000000,
   "service_tier": "flex",
   "unknown_default": true
  },
