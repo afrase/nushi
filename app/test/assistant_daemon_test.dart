@@ -69,7 +69,7 @@ void main() {
     ]);
     final byFile = {for (final s in rows) s.file: s};
     expect(byFile['dream.md']!.dream, isTrue);
-    expect(byFile['dream.md']!.last!.report, startsWith('Tidied'));
+    expect(byFile['dream.md']!.last!.report, startsWith('Consolidated'));
     expect(byFile['friday-wrap-up.md']!.on, isFalse);
     expect(byFile['friday-wrap-up.md']!.next, isNull);
     expect(byFile['garden-log.md']!.problem, contains("'5am'"));

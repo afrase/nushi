@@ -141,7 +141,7 @@ Each night the assistant consolidates its memory from the days of its chat. It r
 - **Consolidate now** on its row runs it at once, today's chat included.
 - Memory consolidation is the assistant's own upkeep, so it doesn't show on **Today**. What it did is on the **Memory** page ([Memory](#memory)).
 - When the last consolidation failed, stalled, or did something worth a look (such as removing a large share of memory's lines), the **Memory** tab shows a small dot, and so does **Last consolidation** on the **Memory** page; point at either to see why. Both go once you've opened **Last consolidation**.
-- With memory consolidation off, **Last consolidation** on the **Memory** page says **Off**; its card says **Memory is not tidied**, with **Turn on**. A `schedules/dream.md` that's missing or can't be read shows **Off** there too, and its card has **Restore**.
+- With memory consolidation off, **Last consolidation** on the **Memory** page says **Off**; its card says **Memory is not consolidated**, with **Turn on**. A `schedules/dream.md` that's missing or can't be read shows **Off** there too, and its card has **Restore**.
 
 To change memory consolidation, ask the assistant ("consolidate at 5 instead of 3, and never merge anything about the hiring plan"), or use its sheet:
 
@@ -161,7 +161,7 @@ The **Memory** page shows what the assistant keeps and what the last consolidati
 
 1. Open the **Assistant** place and click **Memory**.
 2. On the left are its files: `MEMORY.md` with its line count, each topic in `memory/`, **journal** with its day count (a click shows the newest day), and `SOUL.md`. Click one to read it on the right, from its top; **Open in Files** opens it to edit, and **Open home in Files** the whole home. The page opens on `MEMORY.md`.
-3. Under the files, click **Consolidation** › **Last consolidation**. Its card takes the right side: it shows when it ran ("Tidied today at 09:13", "Tidied yesterday at 03:00", or "Failed today at 03:04" when the last one failed), how many lines it added and removed, the days of chat it took, and each line under its file's name: added with a plus, removed struck through. Under them, **Report** shows what the consolidation said it did, as formatted text, its first few lines; **Show all** opens the rest. **Earlier consolidations** lists the ones before.
+3. Under the files, click **Consolidation** › **Last consolidation**. Its card takes the right side: it shows when it ran ("Consolidated today at 09:13", "Consolidated yesterday at 03:00", or "Failed today at 03:04" when the last one failed), how many lines it added and removed, the days of chat it took, and each line under its file's name: added with a plus, removed struck through. Under them, **Report** shows what the consolidation said it did, as formatted text, its first few lines; **Show all** opens the rest. **Earlier consolidations** lists the ones before.
 
 - **Undo last consolidation** puts memory back as it was before that consolidation. If a turn is running, it waits for the turn to end, with a spinner on the button. The card then shows **Undone**, strikes its lines, and names the consolidation the next press steps back ("Pressing it again undoes the consolidation of Sun 13 Dec."). The next consolidation does those days again.
 - If memory changed since in a way the undo can't merge, nothing is changed: the files from before the consolidation go to `restored/` and the card says where, with **Open in Files**.

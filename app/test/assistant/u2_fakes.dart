@@ -122,7 +122,7 @@ Future<void> pickLastDream(WidgetTester tester) async {
 /// Last night's run's report, as the dream writes one: Markdown with a
 /// bold lead, a list and inline code, taller than the card's fold.
 const lastNightReport =
-    '**Tidied memory.** Merged the two on-call lines and added the seed '
+    '**Consolidated memory.** Merged the two on-call lines and added the seed '
     'order date.\n'
     '\n'
     '- Moved the hiring note to `memory/people.md`.\n'

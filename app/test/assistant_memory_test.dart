@@ -546,7 +546,7 @@ void main() {
       tester,
     ) async {
       final d = await _openDream(tester);
-      expect(_inCard(find.text('Tidied today at 03:04')), findsOne);
+      expect(_inCard(find.text('Consolidated today at 03:04')), findsOne);
       expect(_inCard(find.text('2 added, 1 removed')), findsOne);
       expect(
         _inCard(find.text('From chat, Tue 27 Oct to Wed 28 Oct')),
@@ -578,7 +578,7 @@ void main() {
       // Drawn as Markdown: no ** or backticks in any text on the card.
       expect(_cardWords(tester), isNot(contains('**')));
       expect(_cardWords(tester), isNot(contains('`')));
-      expect(_cardWords(tester), contains('Tidied memory.'));
+      expect(_cardWords(tester), contains('Consolidated memory.'));
       expect(_cardWords(tester), contains('memory/people.md'));
       expect(
         find.descendant(of: report, matching: find.byType(AgentMarkdown)),
@@ -623,15 +623,15 @@ void main() {
       final now = DateTime(2026, 12, 15, 10);
       expect(
         tidiedWords(DateTime(2026, 12, 15, 9, 13), now),
-        'Tidied today at 09:13',
+        'Consolidated today at 09:13',
       );
       expect(
         tidiedWords(DateTime(2026, 12, 14, 3), now),
-        'Tidied yesterday at 03:00',
+        'Consolidated yesterday at 03:00',
       );
       expect(
         tidiedWords(DateTime(2026, 12, 12, 3), now),
-        'Tidied on Sat 12 Dec at 03:00',
+        'Consolidated on Sat 12 Dec at 03:00',
       );
     });
 
@@ -695,7 +695,7 @@ void main() {
       final fake = _fake();
       fake.schedules.firstWhere((s) => s.dream).on = false;
       final d = await _openDream(tester, fake: fake);
-      expect(_inCard(find.text('Memory is not tidied')), findsOne);
+      expect(_inCard(find.text('Memory is not consolidated')), findsOne);
       await tester.tap(_inCard(buttonLabeled('Turn on')));
       await tester.pumpAndSettle();
       expect(fake.schedulesSetOn.single.on, isTrue);
@@ -714,7 +714,7 @@ void main() {
       );
       // Its head says the run failed, not that it tidied.
       expect(_inCard(find.text('Failed today at 03:04')), findsOne);
-      expect(_inCard(find.text('Tidied today at 03:04')), findsNothing);
+      expect(_inCard(find.text('Consolidated today at 03:04')), findsNothing);
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -723,10 +723,10 @@ void main() {
       final d = await _openDream(tester, fake: _failedNoRecord());
       expect(_inCard(find.text('Failed today at 03:04')), findsOne);
       expect(
-        _inCard(find.text('Tidied yesterday at 03:02: 1 added')),
+        _inCard(find.text('Consolidated yesterday at 03:02: 1 added')),
         findsOne,
       );
-      expect(_inCard(find.text('Tidied today at 03:04')), findsNothing);
+      expect(_inCard(find.text('Consolidated today at 03:04')), findsNothing);
       await closeView(tester, d);
     }, variant: onMac);
 

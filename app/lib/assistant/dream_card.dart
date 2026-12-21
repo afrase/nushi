@@ -14,7 +14,7 @@ import 'package:nushi/theme/theme.dart';
 
 /// What the card says while the dream doesn't run: its file is off,
 /// missing or doesn't read.
-const notTidied = 'Memory is not tidied';
+const notTidied = 'Memory is not consolidated';
 
 /// A line the card warns with, in its tone's ink, and what can be done
 /// about it beside it.
@@ -22,7 +22,7 @@ typedef DreamWarning = ({String words, ScheduleTone tone, Widget? action});
 
 /// What the dream's own row warns of (spec 3.5, 7.6): its last run
 /// stalled, failed, or was interrupted (Stop, or Nushi quit during it);
-/// its file off ("Memory is not tidied" with Turn on), missing (with
+/// its file off ("Memory is not consolidated" with Turn on), missing (with
 /// Restore) or not reading (its words, with Restore).
 List<DreamWarning> dreamRowWarnings(Daemon daemon, ScheduleRow? row) {
   Widget restore() => Button(
@@ -75,7 +75,7 @@ List<DreamWarning> dreamRowWarnings(Daemon daemon, ScheduleRow? row) {
 }
 
 /// The Memory page's last dream card (spec 2.9, 2.10, 7.6, 7.7, 10.5):
-/// the newest dream run's time ("Tidied today at 09:13") and counts, the
+/// the newest dream run's time ("Consolidated today at 09:13") and counts, the
 /// day files it took, **Undo last consolidation** and **Consolidate
 /// now**, each line it added or removed under its file's name, its
 /// warnings, its report as Markdown, folded to a few lines
@@ -282,7 +282,7 @@ class _Card extends StatelessWidget {
 }
 
 /// "Last consolidation", the Undone chip once it is undone, and at the
-/// right when it ran, as it was: "Tidied today at 09:13" for a run that
+/// right when it ran, as it was: "Consolidated today at 09:13" for a run that
 /// caught up in the morning, never "last night" ([tidiedWords]); "Failed
 /// today at 03:04" when the newest run is [untidied] ([untidiedWords]).
 class _Head extends StatelessWidget {

@@ -23,10 +23,12 @@ String dreamDate(DateTime at, [DateTime? now]) {
 /// When [d] ran: its start, or its end for a record without one.
 DateTime? dreamAt(DreamRow d) => d.started ?? d.ended;
 
-/// When a dream ran, as the card's head says it: "Tidied today at
-/// 09:13", "Tidied yesterday at 03:00", "Tidied on Sat 12 Dec at 03:00".
+/// When a dream ran, as the card's head says it: "Consolidated today at
+/// 09:13", "Consolidated yesterday at 03:00", "Consolidated on Sat 12 Dec
+/// at 03:00".
 /// A run that caught up in the morning says so: never "last night".
-String tidiedWords(DateTime at, [DateTime? now]) => _dayAt('Tidied', at, now);
+String tidiedWords(DateTime at, [DateTime? now]) =>
+    _dayAt('Consolidated', at, now);
 
 /// The dream's last run when it ended without tidying (it failed, was
 /// interrupted or stalled) and is no older than [last], the newest run

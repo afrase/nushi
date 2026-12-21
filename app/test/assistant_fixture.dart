@@ -141,7 +141,7 @@ List<Schedule> schedulesInEveryState() => [
       'Memory consolidation',
       const Duration(hours: 6),
       'done',
-      report: 'Tidied memory/garden.md and moved two old items to done.',
+      report: 'Consolidated memory/garden.md and moved two old items to done.',
     ),
   ),
   Schedule(

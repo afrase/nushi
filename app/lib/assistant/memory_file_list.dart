@@ -138,7 +138,7 @@ class DreamIcon extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Icon(Icons.bedtime_outlined, size: 15, color: t.textMuted),
+        Icon(Icons.merge_outlined, size: 15, color: t.textMuted),
         if (dot != null)
           Positioned(top: -2, right: -3, child: TabDot(dot.tone.ink(t))),
       ],

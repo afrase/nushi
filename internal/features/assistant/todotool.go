@@ -43,7 +43,7 @@ var (
 	errAddHeld     = errors.New("The assistant's home is moving. Tell the user instead.")                        //nolint:revive // read as it is
 	errAddNoRecord = errors.New("Nushi couldn't read this chat's record. Tell the user instead.")                //nolint:revive // read as it is
 	errAddChanged  = errors.New("The list kept changing while Nushi wrote it. Try once more, or tell the user.") //nolint:revive // read as it is
-	errAddDreaming = errors.New("The assistant is tidying its memory now. Tell the user instead.")               //nolint:revive // read as it is
+	errAddDreaming = errors.New("The assistant is consolidating its memory now. Tell the user instead.")         //nolint:revive // read as it is
 	errAddNoTool   = errors.New("no such tool")
 )
 
