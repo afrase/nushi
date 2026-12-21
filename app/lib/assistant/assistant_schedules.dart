@@ -33,8 +33,9 @@ class AssistantSchedules extends StatefulWidget {
 
   final Daemon daemon;
 
-  /// The page's width from which its rows are a table's.
-  static const tableFrom = 760.0;
+  /// The page's width from which its rows are a table's: where the name
+  /// column holds "consolidation" whole beside Consolidate now's column.
+  static const tableFrom = 840.0;
 
   /// The page's width from which a row's sheet shows beside the rows,
   /// not over them.

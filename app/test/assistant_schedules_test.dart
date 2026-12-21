@@ -183,6 +183,28 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Memory consolidation and its button words show whole at '
+      'every width, running too', (tester) async {
+    final d = await _open(tester);
+    await tester.tap(_button('Memory consolidation'));
+    await tester.pumpAndSettle();
+    for (var w = 1300.0; w >= 640; w -= 2) {
+      viewport(tester, Size(w, 900));
+      await tester.pump();
+      final name = tester.renderObject<RenderParagraph>(
+        _inRow('Memory consolidation', 'Memory consolidation'),
+      );
+      expect(name.didExceedMaxLines, isFalse, reason: 'name cut at $w');
+      for (final row in ['Memory consolidation', 'Morning prep']) {
+        final words = tester.renderObject<RenderParagraph>(
+          find.descendant(of: _button(row), matching: find.byType(RichText)),
+        );
+        expect(words.didExceedMaxLines, isFalse, reason: '$row cut at $w');
+      }
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('the dream’s row has Dream now', (tester) async {
     final fake = _fake();
     final d = await _open(tester, fake: fake);
@@ -338,6 +360,32 @@ void main() {
             tester,
             find.byType(NushiApp),
             'assistant_schedules_skipped_${width.toInt()}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+
+        // Memory consolidation running beside Morning prep's run: each
+        // button says what it does, its words whole.
+        renderTest('Schedules, consolidation running, ${width.toInt()} '
+            'wide, ${b.name}', (tester) async {
+          sidebarHidden.value = true;
+          final d = await _open(tester, size: Size(width, 900), brightness: b);
+          await tester.tap(_button('Memory consolidation'));
+          await tester.pumpAndSettle();
+          for (final row in ['Memory consolidation', 'Morning prep']) {
+            final words = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: _button(row),
+                matching: find.byType(RichText),
+              ),
+            );
+            expect(words.didExceedMaxLines, isFalse, reason: row);
+          }
+          expectTextInside(tester, width);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'assistant_schedules_consolidating_${width.toInt()}_${b.name}',
           );
           await closeView(tester, d);
         }, variant: onMac);

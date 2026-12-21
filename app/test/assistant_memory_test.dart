@@ -1164,6 +1164,25 @@ void main() {
             await closeView(tester, d);
           }, variant: onMac);
         }
+        renderTest('Memory, a consolidation running, $w wide, ${b.name}', (
+          tester,
+        ) async {
+          final d = await _openDream(
+            tester,
+            size: Size(width, 900),
+            brightness: b,
+          );
+          await tester.tap(_inCard(buttonLabeled('Consolidate now')));
+          await tester.pumpAndSettle();
+          expect(_inCard(buttonLabeled('Consolidating…')), findsOne);
+          expectTextInside(tester, width);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'memory_consolidating_${w}_${b.name}',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
         renderTest('Memory, $w wide, ${b.name}', (tester) async {
           final d = await _openDream(
             tester,
