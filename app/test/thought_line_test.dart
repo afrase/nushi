@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/theme/theme.dart';
@@ -33,6 +35,23 @@ void main() {
     final b = latestSentence('First. Second grows');
     expect(a.start, b.start, reason: 'the same sentence growing');
     expect(latestSentence('First. Second. Third').start, isNot(a.start));
+  });
+
+  testWidgets("a thought's header leaves room past its last letter, so the "
+      "pointer's tint isn't cut at the word", (tester) async {
+    await tester.pumpWidget(_app('The oven is warm.', live: false));
+    final label = tester.getRect(find.text('Thought'));
+    final header = tester.getRect(
+      find.ancestor(of: find.text('Thought'), matching: find.byType(Tap)),
+    );
+    expect(header.right - label.right, 8);
+    expect(header.left, lessThan(label.left));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: label.center);
+    addTearDown(mouse.removePointer);
+    await tester.pumpAndSettle();
+    await render(tester, find.byType(ThoughtView), 'thought-hover');
   });
 
   testWidgets('folded, the newest sentence streams under "Thinking…"; a '

@@ -148,7 +148,10 @@ class _FoldedState extends State<Folded> implements FoldControl {
             text: _open ? '' : widget.text,
             builder: (context, found) => Tap(
               onTap: _toggle,
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              // Room past the label's last letter, as the chevron's own
+              // glyph leaves before it: the pointer's tint isn't cut at
+              // the word.
+              padding: const EdgeInsets.only(top: 2, bottom: 2, right: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
