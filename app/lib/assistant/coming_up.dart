@@ -1,5 +1,6 @@
 import 'package:nushi/assistant/assistant.dart';
-import 'package:nushi/assistant/schedule_row.dart' show runNowLabel;
+import 'package:nushi/assistant/schedule_row.dart'
+    show runNowLabel, runningNowLabel;
 import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/assistant/two_lines.dart';
 import 'package:nushi/chats/panel_widgets.dart';
@@ -170,7 +171,7 @@ class _Missed extends StatelessWidget {
             const SizedBox(width: 12),
             Button(
               label: label,
-              runningLabel: label,
+              runningLabel: runningNowLabel(row),
               onPressed: () => daemon.runScheduleNow(row.file),
             ),
           ],

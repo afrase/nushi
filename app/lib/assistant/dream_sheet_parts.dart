@@ -1,7 +1,8 @@
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/assistant_memory.dart' show showLastDream;
 import 'package:nushi/assistant/dreams.dart' show RestoreWhat;
-import 'package:nushi/assistant/schedule_row.dart' show runNowLabel;
+import 'package:nushi/assistant/schedule_row.dart'
+    show runNowLabel, runningNowLabel;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -108,7 +109,7 @@ class DreamButtons extends StatelessWidget {
           children: [
             Button(
               label: label,
-              runningLabel: label,
+              runningLabel: runningNowLabel(row),
               running: runs,
               held: true,
               tooltip: broken ? 'Fix its file first' : '',

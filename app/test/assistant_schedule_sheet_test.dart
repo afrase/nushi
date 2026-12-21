@@ -717,9 +717,12 @@ void main() {
     await tester.tap(now);
     await tester.pumpAndSettle();
     expect(fake.runsNow.single.file, 'dream.md');
-    expect(tester.widget<Button>(now).onPressed, isNull);
-    expect(tester.widget<Button>(now).running, isTrue);
-    expect(tester.getRect(now), nowAt);
+    // It says what it does while the run goes on, at its size.
+    expect(now, findsNothing);
+    final running = _inSheet(buttonLabeled('Dreaming…'));
+    expect(tester.widget<Button>(running).onPressed, isNull);
+    expect(tester.widget<Button>(running).running, isTrue);
+    expect(tester.getRect(running), nowAt);
     expect(_inSheet(find.text('Dreaming')), findsOne);
     await tester.tap(_inSheet(find.text('See or undo in Memory')));
     await tester.pumpAndSettle();

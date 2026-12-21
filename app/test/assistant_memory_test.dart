@@ -857,10 +857,11 @@ void main() {
       await tester.tap(_inCard(buttonLabeled('Dream now')));
       await tester.pumpAndSettle();
       expect(fake.runsNow.single.file, 'dream.md');
-      expect(tester.getRect(_inCard(buttonLabeled('Dream now'))), before);
+      expect(_inCard(buttonLabeled('Dream now')), findsNothing);
+      expect(tester.getRect(_inCard(buttonLabeled('Dreaming…'))), before);
       expect(
         find.descendant(
-          of: _inCard(buttonLabeled('Dream now')),
+          of: _inCard(buttonLabeled('Dreaming…')),
           matching: find.byType(Spinner),
         ),
         findsOne,

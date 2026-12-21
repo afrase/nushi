@@ -12,6 +12,10 @@ import 'package:nushi/theme/theme.dart';
 /// A row's button: Run now, or Dream now on the dream's.
 String runNowLabel(ScheduleRow row) => row.dream ? 'Dream now' : 'Run now';
 
+/// What that button says while the run it started goes on, the room for
+/// it kept so the button stays its size.
+String runningNowLabel(ScheduleRow row) => row.dream ? 'Dreaming…' : 'Running…';
+
 /// Opens [row]'s file in the assistant's Files pane beside the place, as
 /// its source: a schedule's header lines are what it is.
 void openScheduleFile(Daemon daemon, ScheduleRow row) {
@@ -175,7 +179,7 @@ class _RunNow extends StatelessWidget {
     final broken = row.problem.isNotEmpty;
     return Button(
       label: label,
-      runningLabel: label,
+      runningLabel: runningNowLabel(row),
       running: runs,
       held: true,
       tooltip: broken ? 'Fix its file first' : '',

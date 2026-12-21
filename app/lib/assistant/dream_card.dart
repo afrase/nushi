@@ -397,7 +397,7 @@ class _Buttons extends StatelessWidget {
         ),
         Button(
           label: 'Dream now',
-          runningLabel: 'Dream now',
+          runningLabel: 'Dreaming…',
           running: dreaming,
           held: true,
           tooltip: broken ? 'Fix schedules/dream.md first' : '',

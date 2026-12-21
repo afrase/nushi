@@ -106,17 +106,20 @@ void main() {
         'beside its spinner, ${width.toInt()}', (tester) async {
       final fake = _fake();
       final d = await _open(tester, fake: fake, size: Size(width, 900));
+      final at = tester.getRect(_button('Dream'));
       await tester.tap(_button('Dream'));
       await tester.pumpAndSettle();
       expect(fake.runsNow.single.file, 'dream.md');
+      expect(tester.getRect(_button('Dream')), at, reason: 'kept its size');
       expect(_inRow('Dream', 'Dreaming'), findsOne);
       expect(_inRow('Dream', 'Running'), findsNothing);
       expect(
         find.descendant(of: _button('Dream'), matching: find.byType(Spinner)),
         findsOne,
       );
+      expect(shownLabel(tester, _button('Dream')), 'Dreaming…');
       final words = tester.renderObject<RenderParagraph>(
-        _inRow('Dream', 'Dream now'),
+        _inRow('Dream', 'Dreaming…'),
       );
       expect(words.didExceedMaxLines, isFalse, reason: 'not cut');
       await closeView(tester, d);
@@ -133,6 +136,7 @@ void main() {
     Finder faded(String name) =>
         find.descendant(of: _button(name), matching: find.byType(Opacity));
     expect(faded('Morning prep'), findsNothing);
+    expect(shownLabel(tester, _button('Morning prep')), 'Running…');
     expect(faded('Garden log'), findsOne);
     expect(
       find.descendant(
@@ -155,7 +159,7 @@ void main() {
     expect(fake.runsNow.single.file, 'seed-order.md');
     expect(_inRow('Seed order', 'Running'), findsOne);
     expect(_pressOf(tester, 'Seed order'), isNull);
-    expect(shownLabel(tester, _button('Seed order')), 'Run now');
+    expect(shownLabel(tester, _button('Seed order')), 'Running…');
     expect(faded('Seed order'), findsNothing);
     expect(
       find.descendant(
