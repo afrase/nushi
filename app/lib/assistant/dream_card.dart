@@ -76,12 +76,13 @@ List<DreamWarning> dreamRowWarnings(Daemon daemon, ScheduleRow? row) {
 
 /// The Memory page's last dream card (spec 2.9, 2.10, 7.6, 7.7, 10.5):
 /// the newest dream run's time ("Tidied today at 09:13") and counts, the
-/// day files it took, **Undo last dream** and **Dream now**, each line it
-/// added or removed under its file's name, its warnings, its report as
-/// Markdown, folded to a few lines ([DreamReport]), then the earlier
-/// dreams. Undone, it says so in a chip and strikes its lines.
-/// Skeletons while the dreams are listed, and in its lines' place while
-/// the dream runs; why, with Try again, when they couldn't be listed.
+/// day files it took, **Undo last consolidation** and **Consolidate
+/// now**, each line it added or removed under its file's name, its
+/// warnings, its report as Markdown, folded to a few lines
+/// ([DreamReport]), then the earlier dreams. Undone, it says so in a
+/// chip and strikes its lines. Skeletons while the dreams are listed, and
+/// in its lines' place while the dream runs; why, with Try again, when
+/// they couldn't be listed.
 class DreamCard extends StatelessWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -143,7 +144,10 @@ class _NotListed extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text("The dreams didn't load: $why", style: theme.ui(theme.t.crashed)),
+        Text(
+          "The consolidations didn't load: $why",
+          style: theme.ui(theme.t.crashed),
+        ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
@@ -277,10 +281,10 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// "Last dream", the Undone chip once it is undone, and at the right
-/// when it ran, as it was: "Tidied today at 09:13" for a run that caught
-/// up in the morning, never "last night" ([tidiedWords]); "Failed today
-/// at 03:04" when the newest run is [untidied] ([untidiedWords]).
+/// "Last consolidation", the Undone chip once it is undone, and at the
+/// right when it ran, as it was: "Tidied today at 09:13" for a run that
+/// caught up in the morning, never "last night" ([tidiedWords]); "Failed
+/// today at 03:04" when the newest run is [untidied] ([untidiedWords]).
 class _Head extends StatelessWidget {
   const new({required this.last, required this.untidied});
 
@@ -304,7 +308,7 @@ class _Head extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            'Last dream',
+            'Last consolidation',
             style: theme.ui(t.text, size: 14, weight: FontWeight.w600),
           ),
           if (last?.undone != null) ...[
@@ -357,10 +361,10 @@ class _Warning extends StatelessWidget {
   }
 }
 
-/// Undo last dream and Dream now, where they are in every state: Undo
-/// disabled with why while nothing can be undone or the dream runs; Dream
-/// now held with its spinner on itself while the dream runs, disabled
-/// while its file doesn't read.
+/// Undo last consolidation and Consolidate now, where they are in every
+/// state: Undo disabled with why while nothing can be undone or the dream
+/// runs; Consolidate now held, saying Consolidating… with its spinner,
+/// while the dream runs, disabled while its file doesn't read.
 class _Buttons extends StatelessWidget {
   const new({required this.daemon, required this.dreams, required this.row});
 
@@ -389,15 +393,15 @@ class _Buttons extends StatelessWidget {
       runSpacing: 8,
       children: [
         Button(
-          label: 'Undo last dream',
-          runningLabel: 'Undo last dream',
+          label: 'Undo last consolidation',
+          runningLabel: 'Undo last consolidation',
           icon: Icons.undo,
           tooltip: refused ?? '',
           onPressed: refused != null ? null : () => _undo(context),
         ),
         Button(
-          label: 'Dream now',
-          runningLabel: 'Dreaming…',
+          label: 'Consolidate now',
+          runningLabel: 'Consolidating…',
           running: dreaming,
           held: true,
           tooltip: broken ? 'Fix schedules/dream.md first' : '',

@@ -148,12 +148,12 @@ void main() {
     final d = await _open(tester, fake: fake);
     expect(_inColumn(find.text('Coming up')), findsOne);
     expect(_inColumn(find.text('Last night')), findsNothing);
-    expect(_inColumn(find.text('Dream')), findsNothing);
+    expect(_inColumn(find.text('Memory consolidation')), findsNothing);
     expect(_inColumn(find.text('Tonight 03:00')), findsNothing);
     expect(_inColumn(find.textContaining('memory/garden.md')), findsNothing);
     await d.runScheduleNow('dream.md');
     await tester.pumpAndSettle();
-    expect(_inColumn(find.textContaining('Dreaming')), findsNothing);
+    expect(_inColumn(find.textContaining('Consolidating')), findsNothing);
     // Failed, or off: still not on Today.
     final dream = fake.schedules.first;
     fake

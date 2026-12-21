@@ -20,7 +20,7 @@ const switchSideChat = 'Close the side chat first, then switch.';
 const switchQueued =
     'Wait until the queued messages and runs have gone, then switch.';
 const switchQuestion = "Answer the assistant's question first, then switch.";
-const switchDream = 'Wait for the dream to end, then switch.';
+const switchDream = 'Wait for the consolidation to end, then switch.';
 
 /// What the switch sheet says of the chat's carrying on.
 const switchCarriesOn =
@@ -79,16 +79,17 @@ String? switchRefusal(Daemon d) {
   return null;
 }
 
-/// The note shown with an agent that has a real gap for the assistant
-/// (spec 11.2): Freehand forgets in a home it doesn't trust, and an agent
-/// that can't delete a session keeps each dream's; null for the others.
+/// The note shown with an agent that has a real gap for the assistant (spec
+/// 11.2): Freehand forgets in a home it doesn't trust, and an agent that
+/// can't delete a session keeps each consolidation's; null for the others.
 String? assistantAgentNote(String agent) => switch (agent) {
   'freehand' =>
     "Run freehand once in a terminal in the assistant's home, or it "
-        'forgets between sessions. Each dream leaves one session in '
+        'forgets between sessions. Each consolidation leaves one session in '
         "${agentTitle(agent)}'s session list.",
   'omp' =>
-    "Each dream leaves one session in ${agentTitle(agent)}'s session list.",
+    "Each consolidation leaves one session in ${agentTitle(agent)}'s "
+        'session list.',
   _ => null,
 };
 

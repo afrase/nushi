@@ -32,19 +32,18 @@ String deleteQuestion(String name) => 'Delete $name?';
 const deleteNote = 'Its file goes; the history keeps it.';
 
 /// A schedule's sheet on the Schedules page (spec 10.4, ADR 0168): its
-/// file's header and task as fields ([ScheduleForm]), saved whole by
-/// Save (the daemon's SaveSchedule, which writes only a when that
-/// reads), its On switch, which acts at once as its row's does, Run
-/// late if missed and Once a day, which write at once too, its last and
-/// next run, Delete… and Open in Files. The dream's has no name, no late
-/// or once a day switch and no Delete…: its task is the user's dream
-/// rules, with its built-in steps to read, Dream now, Restore and its
-/// runs in Memory. A file that doesn't read shows why over the fields,
-/// filled from what it holds, so a save can mend it. [covers]: it lies
-/// over the table where the page is too narrow for both, a back arrow in
-/// place of its ×. Keyed by its file: another schedule's sheet is another
-/// sheet. The page keeps its [form], so a close or another row's press
-/// asks before typed edits go.
+/// file's header and task as fields ([ScheduleForm]), saved whole by Save
+/// (the daemon's SaveSchedule, which writes only a when that reads), its On
+/// switch, which acts at once as its row's does, Run late if missed and
+/// Once a day, which write at once too, its last and next run, Delete… and
+/// Open in Files. The dream's has no name, no late or once a day switch and
+/// no Delete…: its task is the user's consolidation rules, with its
+/// built-in steps to read, Consolidate now, Restore and its runs in Memory.
+/// A file that doesn't read shows why over the fields, filled from what it
+/// holds, so a save can mend it. [covers]: it lies over the table where the
+/// page is too narrow for both, a back arrow in place of its ×. Keyed by
+/// its file: another schedule's sheet is another sheet. The page keeps its
+/// [form], so a close or another row's press asks before typed edits go.
 class ScheduleSheet extends StatefulWidget {
   const new({
     required this.daemon,
@@ -175,7 +174,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
       ]),
       const SizedBox(height: 16),
       if (row.dream)
-        const SheetLabel('Your dream rules', note: dreamRulesNote)
+        const SheetLabel('Your consolidation rules', note: dreamRulesNote)
       else
         const SheetLabel('Task'),
       _taskField(),

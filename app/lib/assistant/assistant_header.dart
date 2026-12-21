@@ -38,7 +38,7 @@ void findInAssistant(Daemon daemon, ChatState chat, AssistantPage page) {
 /// chat's state as a pill, Find and ⋯ ([assistantMenu]). The tabs stay
 /// put and keep their words as they're pressed. Memory's tab has a dot,
 /// its tooltip saying why, while the newest dream wants a look and its
-/// Last dream on the Memory page hasn't been shown ([dreamDot]), on
+/// Last consolidation on the Memory page hasn't been shown ([dreamDot]), on
 /// Memory too. Narrower than [narrowUnder] the tabs are a menu field
 /// ("Today ▾", the dot on it) and Find its icon alone.
 class AssistantHeader extends StatelessWidget {

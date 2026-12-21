@@ -123,8 +123,8 @@ extension DaemonAssistant on Daemon {
     await fetchSchedules();
   }
 
-  /// Runs the schedule in [file] now (`dream.md`'s is Dream now); ends
-  /// once [Daemon.schedules] shows its run.
+  /// Runs the schedule in [file] now (`dream.md`'s is Consolidate now);
+  /// ends once [Daemon.schedules] shows its run.
   Future<void> runScheduleNow(String file) async {
     await client.runScheduleNow(RunScheduleNowRequest(file: file));
     await fetchSchedules();

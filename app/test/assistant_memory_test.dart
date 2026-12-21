@@ -357,10 +357,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.text(lastDreamName).last).top,
-        greaterThan(tester.getRect(find.text('Dream').last).bottom),
+        greaterThan(tester.getRect(find.text('Consolidation').last).bottom),
       );
       expect(
-        tester.getRect(find.text('Dream').last).top,
+        tester.getRect(find.text('Consolidation').last).top,
         greaterThan(tester.getRect(find.text('SOUL.md').last).bottom),
       );
       await tester.tap(find.text(lastDreamName).last);
@@ -565,7 +565,7 @@ void main() {
       // No warning for a run that removed little.
       expect(_inCard(find.textContaining('removed 1 of')), findsNothing);
       // The earlier dreams, each a line.
-      expect(_inCard(find.text('Earlier dreams')), findsOne);
+      expect(_inCard(find.text('Earlier consolidations')), findsOne);
       expect(_inCard(find.text('Wed 28 Oct 03:02, 1 added')), findsOne);
       expect(_inCard(find.text('Tue 27 Oct 03:05, nothing changed')), findsOne);
       await closeView(tester, d);
@@ -587,15 +587,25 @@ void main() {
       final folded = tester.getSize(report).height;
       expect(folded, lessThan(DreamReport.folded + 60));
       final fold = tester.getRect(_inCard(find.text(showAllWords)));
-      final undo = tester.getRect(_inCard(buttonLabeled('Undo last dream')));
-      final dreamNow = tester.getRect(_inCard(buttonLabeled('Dream now')));
+      final undo = tester.getRect(
+        _inCard(buttonLabeled('Undo last consolidation')),
+      );
+      final dreamNow = tester.getRect(
+        _inCard(buttonLabeled('Consolidate now')),
+      );
       await tester.tap(_inCard(find.text(showAllWords)));
       await tester.pumpAndSettle();
       expect(tester.getSize(report).height, greaterThan(folded));
       // Its words and place stay; the buttons above it don't move.
       expect(tester.getRect(_inCard(find.text(showAllWords))), fold);
-      expect(tester.getRect(_inCard(buttonLabeled('Undo last dream'))), undo);
-      expect(tester.getRect(_inCard(buttonLabeled('Dream now'))), dreamNow);
+      expect(
+        tester.getRect(_inCard(buttonLabeled('Undo last consolidation'))),
+        undo,
+      );
+      expect(
+        tester.getRect(_inCard(buttonLabeled('Consolidate now'))),
+        dreamNow,
+      );
       await tester.tap(_inCard(find.text(showAllWords)));
       await tester.pumpAndSettle();
       expect(tester.getSize(report).height, folded);
@@ -632,7 +642,7 @@ void main() {
           fake: _fake(runs: [lastNightRun(removed: removed)]),
         );
         expect(
-          _inCard(find.text('The dream removed $removed of 44 lines.')),
+          _inCard(find.text('The consolidation removed $removed of 44 lines.')),
           warns ? findsOne : findsNothing,
         );
         await closeView(tester, d);
@@ -670,7 +680,9 @@ void main() {
       final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.text(dream.problem)), findsOne);
       expect(
-        tester.widget<Button>(_inCard(buttonLabeled('Dream now'))).onPressed,
+        tester
+            .widget<Button>(_inCard(buttonLabeled('Consolidate now')))
+            .onPressed,
         isNull,
       );
       await tester.tap(_inCard(buttonLabeled('Restore')));
@@ -724,7 +736,7 @@ void main() {
       ScheduleRunRow ran(ScheduleOutcome o, DateTime at) => ScheduleRunRow(
         id: 'r1',
         file: 'dream.md',
-        name: 'Dream',
+        name: 'Memory consolidation',
         started: at,
         ended: at,
         outcome: o,
@@ -772,15 +784,15 @@ void main() {
     testWidgets('no dream yet: when the first runs', (tester) async {
       final d = await _openDream(tester, fake: _fake(runs: []));
       expect(
-        _inCard(find.textContaining('No dream yet. The first runs ')),
+        _inCard(find.textContaining('No consolidation yet. The first runs ')),
         findsOne,
       );
-      expect(_inCard(find.text('Earlier dreams')), findsNothing);
+      expect(_inCard(find.text('Earlier consolidations')), findsNothing);
       final undo = tester.widget<Button>(
-        _inCard(buttonLabeled('Undo last dream')),
+        _inCard(buttonLabeled('Undo last consolidation')),
       );
       expect(undo.onPressed, isNull);
-      expect(undo.tooltip, 'No dream with changes to undo.');
+      expect(undo.tooltip, 'No consolidation with changes to undo.');
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -793,7 +805,7 @@ void main() {
         );
       final d = await _openDream(tester, fake: fake);
       expect(_inCard(find.byType(Skeleton)), findsWidgets);
-      expect(_inCard(find.text('Last dream')), findsNothing);
+      expect(_inCard(find.text('Last consolidation')), findsNothing);
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -814,7 +826,8 @@ void main() {
       expect(
         _inCard(
           find.text(
-            "The dreams didn't load: The home's history can't be opened",
+            "The consolidations didn't load: "
+            "The home's history can't be opened",
           ),
         ),
         findsOne,
@@ -825,7 +838,7 @@ void main() {
       await tester.tap(_inCard(find.text('Try again')));
       await tester.pumpAndSettle();
       expect(_inCard(find.text('Try again')), findsNothing);
-      expect(_inCard(find.text('Last dream')), findsOne);
+      expect(_inCard(find.text('Last consolidation')), findsOne);
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -853,15 +866,15 @@ void main() {
         'lines give way to skeletons', (tester) async {
       final fake = _fake();
       final d = await _openDream(tester, fake: fake);
-      final before = tester.getRect(_inCard(buttonLabeled('Dream now')));
-      await tester.tap(_inCard(buttonLabeled('Dream now')));
+      final before = tester.getRect(_inCard(buttonLabeled('Consolidate now')));
+      await tester.tap(_inCard(buttonLabeled('Consolidate now')));
       await tester.pumpAndSettle();
       expect(fake.runsNow.single.file, 'dream.md');
-      expect(_inCard(buttonLabeled('Dream now')), findsNothing);
-      expect(tester.getRect(_inCard(buttonLabeled('Dreaming…'))), before);
+      expect(_inCard(buttonLabeled('Consolidate now')), findsNothing);
+      expect(tester.getRect(_inCard(buttonLabeled('Consolidating…'))), before);
       expect(
         find.descendant(
-          of: _inCard(buttonLabeled('Dreaming…')),
+          of: _inCard(buttonLabeled('Consolidating…')),
           matching: find.byType(Spinner),
         ),
         findsOne,
@@ -869,9 +882,9 @@ void main() {
       expect(_inCard(find.byType(Skeleton)), findsWidgets);
       expect(
         tester
-            .widget<Button>(_inCard(buttonLabeled('Undo last dream')))
+            .widget<Button>(_inCard(buttonLabeled('Undo last consolidation')))
             .tooltip,
-        'The dream is running.',
+        'The consolidation is running.',
       );
       await closeView(tester, d);
     }, variant: onMac);
@@ -888,7 +901,7 @@ void main() {
             : null,
       );
       final d = await _openDream(tester, fake: fake);
-      final undo = _inCard(buttonLabeled('Undo last dream'));
+      final undo = _inCard(buttonLabeled('Undo last consolidation'));
       final at = tester.getRect(undo);
       await tester.tap(undo);
       await tester.pump(Waits.loading * 2);
@@ -905,7 +918,7 @@ void main() {
       );
       expect(
         find.text(
-          'Undid the dream of Thu 29 Oct. Memory is back to how it was '
+          'Undid the consolidation of Thu 29 Oct. Memory is back to how it was '
           'at 03:04.',
         ),
         findsOne,
@@ -916,7 +929,11 @@ void main() {
       );
       expect(added.style?.decoration, TextDecoration.lineThrough);
       expect(
-        _inCard(find.text('Pressing it again undoes the dream of Wed 28 Oct.')),
+        _inCard(
+          find.text(
+            'Pressing it again undoes the consolidation of Wed 28 Oct.',
+          ),
+        ),
         findsOne,
       );
       expect(tester.getRect(undo), at);
@@ -927,12 +944,12 @@ void main() {
         'says it stays', (tester) async {
       final fake = _fake()..undoKept = ['memory/garden.md'];
       final d = await _openDream(tester, fake: fake);
-      await tester.tap(_inCard(buttonLabeled('Undo last dream')));
+      await tester.tap(_inCard(buttonLabeled('Undo last consolidation')));
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Undid the dream of Thu 29 Oct. Memory is back to how it was '
-          'at 03:04. memory/garden.md changed since the dream, so it stays.',
+          'Undid the consolidation of Thu 29 Oct. Memory is back to how it was '
+          'at 03:04. memory/garden.md changed since the consolidation, so it stays.',
         ),
         findsOne,
       );
@@ -946,10 +963,10 @@ void main() {
           d,
           kept: ['memory/garden.md', 'memory/bakery.md', 'memory/seeds.md'],
         ),
-        'Undid the dream. memory/garden.md, memory/bakery.md and '
-        'memory/seeds.md changed since the dream, so they stay.',
+        'Undid the consolidation. memory/garden.md, memory/bakery.md and '
+        'memory/seeds.md changed since the consolidation, so they stay.',
       );
-      expect(undidWords(d), 'Undid the dream.');
+      expect(undidWords(d), 'Undid the consolidation.');
     });
 
     testWidgets('nothing earlier: Undo off, saying why', (tester) async {
@@ -960,11 +977,11 @@ void main() {
         ),
       );
       final undo = tester.widget<Button>(
-        _inCard(buttonLabeled('Undo last dream')),
+        _inCard(buttonLabeled('Undo last consolidation')),
       );
       expect(undo.onPressed, isNull);
-      expect(undo.tooltip, 'No earlier dream to undo.');
-      expect(_inCard(find.text('No earlier dream to undo.')), findsOne);
+      expect(undo.tooltip, 'No earlier consolidation to undo.');
+      expect(_inCard(find.text('No earlier consolidation to undo.')), findsOne);
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -975,10 +992,10 @@ void main() {
         fake: _fake(runs: [lastNightRun(noUndo: true), nightBeforeRun()]),
       );
       const why =
-          "A chat took a turn while this dream ran, so Undo can't tell its "
-          'changes apart. The files it added stay.';
+          'A chat took a turn while this consolidation ran, so Undo '
+          "can't tell its changes apart. The files it added stay.";
       final undo = tester.widget<Button>(
-        _inCard(buttonLabeled('Undo last dream')),
+        _inCard(buttonLabeled('Undo last consolidation')),
       );
       expect(undo.onPressed, isNull);
       expect(undo.tooltip, why);
@@ -999,7 +1016,7 @@ void main() {
       expect(
         _inCard(
           find.text(
-            'Memory changed since this dream. Its earlier files are in '
+            'Memory changed since this consolidation. Its earlier files are in '
             'restored/2026-10-29.',
           ),
         ),
@@ -1011,7 +1028,7 @@ void main() {
       // Its button stays: a press again writes the same files.
       expect(
         tester
-            .widget<Button>(_inCard(buttonLabeled('Undo last dream')))
+            .widget<Button>(_inCard(buttonLabeled('Undo last consolidation')))
             .onPressed,
         isNotNull,
       );

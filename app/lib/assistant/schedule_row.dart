@@ -9,12 +9,14 @@ import 'package:nushi/theme/theme.dart';
 // A schedule's row on the Schedules page (ADR 0168): its cells in the
 // table's columns, or its block of lines where the page is narrow.
 
-/// A row's button: Run now, or Dream now on the dream's.
-String runNowLabel(ScheduleRow row) => row.dream ? 'Dream now' : 'Run now';
+/// A row's button: Run now, or Consolidate now on the dream's.
+String runNowLabel(ScheduleRow row) =>
+    row.dream ? 'Consolidate now' : 'Run now';
 
 /// What that button says while the run it started goes on, the room for
 /// it kept so the button stays its size.
-String runningNowLabel(ScheduleRow row) => row.dream ? 'Dreaming…' : 'Running…';
+String runningNowLabel(ScheduleRow row) =>
+    row.dream ? 'Consolidating…' : 'Running…';
 
 /// Opens [row]'s file in the assistant's Files pane beside the place, as
 /// its source: a schedule's header lines are what it is.
@@ -29,15 +31,15 @@ void openScheduleFile(Daemon daemon, ScheduleRow row) {
 
 /// The table's columns: the share of the room each text column takes,
 /// and the fixed widths of the switch's and the button's: [run] holds a
-/// compact Dream now whole with its spinner's room (`Button`'s own
-/// words), in a narrow page's row too (12 less).
+/// compact Consolidate now and Consolidating… whole with the spinner's
+/// room (134 at Inter's widths), in a narrow page's row too (12 less).
 abstract final class ScheduleCols {
   static const name = 3;
   static const when = 5;
   static const last = 5;
   static const next = 4;
   static const on = 56.0;
-  static const run = 124.0;
+  static const run = 150.0;
 }
 
 /// A table row's cells in their columns, each [height] high at least.
@@ -158,14 +160,14 @@ class ScheduleOnSwitch extends StatelessWidget {
   }
 }
 
-/// A schedule's Run now (Dream now on the dream's): where it is in every
-/// state, held pressed at full strength with its spinner on itself while
-/// its run runs (ADR 0153: the press's effect shows), and
-/// disabled with why while its file doesn't read. Its own label as its
-/// running words keeps its width as it spins; it sits at the end of a
-/// slot of fixed room, so Run now and Dream now leave the switch before
-/// them in one place down the rows (room kept for both labels would
-/// narrow it as it spins).
+/// A schedule's Run now (Consolidate now on the dream's): where it is in
+/// every state, held pressed at full strength with its spinner on itself
+/// while its run runs (ADR 0153: the press's effect shows), saying
+/// Running… or Consolidating… then, and disabled with why while its file
+/// doesn't read. It keeps room for its label and its running words, so it
+/// keeps its width as it spins; it sits at the end of a slot of fixed
+/// room, so Run now and Consolidate now leave the switch before them in
+/// one place down the rows.
 class _RunNow extends StatelessWidget {
   const new({required this.daemon, required this.row});
 

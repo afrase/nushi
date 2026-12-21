@@ -10,22 +10,22 @@ import 'package:nushi/files/files_pane.dart' show showInFiles;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The Last dream's entry in the Memory page's list: its pick shows the
-/// last dream's card in the file's place.
+/// The Last consolidation's entry in the Memory page's list: its pick shows
+/// the last dream's card in the file's place.
 const lastDreamRow = ':last-dream';
 
 /// What the list calls [lastDreamRow].
-const lastDreamName = 'Last dream';
+const lastDreamName = 'Last consolidation';
 
-/// What the Last dream's entry says while the dream doesn't run.
+/// What the Last consolidation's entry says while the dream doesn't run.
 const offWord = 'Off';
 
 /// The Memory page's list, at its left: "Files" with **Open home in
-/// Files**, then a row a file; under them "Dream", with **Last dream**,
-/// marked with the Memory tab's dot while its flag is unseen ([dot]), and
-/// "Off" in its count's place while the dream doesn't run ([off]). The
-/// picked row is selected; skeleton rows for the topics while `memory/`
-/// is listed.
+/// Files**, then a row a file; under them "Consolidation", with **Last
+/// consolidation**, marked with the Memory tab's dot while its flag is
+/// unseen ([dot]), and "Off" in its count's place while the dream doesn't
+/// run ([off]). The picked row is selected; skeleton rows for the topics
+/// while `memory/` is listed.
 class MemoryFileList extends StatelessWidget {
   const new({
     required this.files,
@@ -80,7 +80,7 @@ class MemoryFileList extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 20, 10, 8),
           child: Text(
-            'Dream',
+            'Consolidation',
             style: theme.ui(t.textSecondary, weight: FontWeight.w600),
           ),
         ),
@@ -123,7 +123,7 @@ class _FileIcon extends StatelessWidget {
   );
 }
 
-/// The Last dream's icon; in the narrow menu, where its words can't
+/// The Last consolidation's icon; in the narrow menu, where its words can't
 /// carry it, the Memory tab's dot over its top right corner while [dot]
 /// is unseen.
 class DreamIcon extends StatelessWidget {
@@ -253,10 +253,10 @@ class _TopicsLoading extends StatelessWidget {
 }
 
 /// The list where the page is narrow: a menu of the files and, under
-/// "Dream", **Last dream**, the Memory tab's dot on its icon while the
-/// dream's flag is unseen ([dot]) and "Off" beside it while the dream
-/// doesn't run ([off]), over what the pick shows, the picked one's name
-/// on it; and **Open home in Files**.
+/// "Consolidation", **Last consolidation**, the Memory tab's dot on its
+/// icon while the dream's flag is unseen ([dot]) and "Off" beside it while
+/// the dream doesn't run ([off]), over what the pick shows, the picked
+/// one's name on it; and **Open home in Files**.
 class MemoryFileMenu extends StatelessWidget {
   const new({
     required this.files,
@@ -303,7 +303,7 @@ class MemoryFileMenu extends StatelessWidget {
                 checked: r.id == picked,
                 onPick: () => onPick(r.id),
               ),
-            const MenuEntry.heading('Dream'),
+            const MenuEntry.heading('Consolidation'),
             MenuEntry(
               lastDreamName,
               mark: DreamIcon(dot: dot),

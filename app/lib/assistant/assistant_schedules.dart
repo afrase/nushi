@@ -21,7 +21,7 @@ const schedulesFoot =
 
 /// The assistant's Schedules page (ADR 0168): its schedules in a table,
 /// each row's name, when, last run, next run, its On switch and Run now
-/// (Dream now on the dream's). A row's press opens its sheet
+/// (Consolidate now on the dream's). A row's press opens its sheet
 /// ([ScheduleSheet]) at the page's right, or over the table where the
 /// page is narrower than [sheetBesideFrom]; from a daemon without the
 /// sheet's calls (below API 171) it opens the row's file in the Files

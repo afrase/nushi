@@ -129,7 +129,7 @@ ScheduleRun _ran(
 List<Schedule> schedulesInEveryState() => [
   Schedule(
     file: 'dream.md',
-    name: 'Dream',
+    name: 'Memory consolidation',
     when: 'daily 03:00',
     words: 'Daily at 03:00',
     on: true,
@@ -138,7 +138,7 @@ List<Schedule> schedulesInEveryState() => [
     next: _msAhead(const Duration(hours: 15)),
     last: _ran(
       'dream.md',
-      'Dream',
+      'Memory consolidation',
       const Duration(hours: 6),
       'done',
       report: 'Tidied memory/garden.md and moved two old items to done.',

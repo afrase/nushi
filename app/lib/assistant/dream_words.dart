@@ -4,6 +4,8 @@ import 'package:nushi/assistant/schedule_words.dart';
 import 'package:nushi/text/clock.dart';
 
 // What the Memory page's dream card and its tab's dot say of a dream run
+// ("consolidation" in every word the user reads, ADR 0168's note of
+// 2026-12-21)
 // (spec 7.6, 10.5; lean call 3), in one place, so the two never word one
 // run two ways.
 
@@ -118,14 +120,15 @@ bool largeRemoval(DreamRow d) =>
 
 /// The large removal's line.
 String largeRemovalWords(DreamRow d) =>
-    'The dream removed ${d.removed} of ${d.trackedBefore} lines.';
+    'The consolidation removed ${d.removed} of ${d.trackedBefore} lines.';
 
 /// The line for a dream that changed `chat/` beyond Nushi's own appends,
 /// with Restore beside it.
-const chatChangedWords = 'The dream changed the conversation record in chat/.';
+const chatChangedWords =
+    'The consolidation changed the conversation record in chat/.';
 
 /// The line for the first dream after `dream.md`'s rules changed.
-const newRulesWords = 'First dream with your new rules';
+const newRulesWords = 'First consolidation with your new rules';
 
 /// What a dream run warns of, each a line: a large removal and new rules
 /// while it is in place, `chat/` changed whether or not (Undo leaves
@@ -141,46 +144,50 @@ List<String> runWarnings(DreamRow d) => [
 String undidWords(DreamRow d, {List<String> kept = const []}) {
   final at = dreamAt(d);
   final undid = at == null
-      ? 'Undid the dream.'
-      : 'Undid the dream of ${dreamDate(at)}. Memory is back to how it '
-            'was at ${clockWords(at)}.';
+      ? 'Undid the consolidation.'
+      : 'Undid the consolidation of ${dreamDate(at)}. Memory is back to '
+            'how it was at ${clockWords(at)}.';
   if (kept.isEmpty) return undid;
   final files = kept.length == 1
       ? kept.single
       : '${kept.sublist(0, kept.length - 1).join(', ')} and ${kept.last}';
   final stays = kept.length == 1 ? 'it stays' : 'they stay';
-  return '$undid $files changed since the dream, so $stays.';
+  return '$undid $files changed since the consolidation, so $stays.';
 }
 
 /// The line for an Undo that clashed, its files from before the dream
 /// kept aside in [restored] ("restored/2026-12-14-3f9a0c1e").
 String clashWords(String restored) =>
-    'Memory changed since this dream. Its earlier files are in $restored.';
+    'Memory changed since this consolidation. Its earlier files are in '
+    '$restored.';
 
 /// Why Undo can't step back now: nothing to undo, the dream running, or
 /// the next run refused for good ([DreamRow.noUndo]); null when it can.
 String? undoRefused(DreamsState dreams, {required bool dreaming}) {
-  if (dreaming) return 'The dream is running.';
+  if (dreaming) return 'The consolidation is running.';
   final next = dreams.list.where((d) => d.run == dreams.next).firstOrNull;
   if (next != null && next.noUndo) {
-    return "A chat took a turn while this dream ran, so Undo can't tell "
-        'its changes apart. The files it added stay.';
+    return "A chat took a turn while this consolidation ran, so Undo can't "
+        'tell its changes apart. The files it added stay.';
   }
   if (dreams.next.isNotEmpty) return null;
   return dreams.list.any((d) => d.undone != null)
-      ? 'No earlier dream to undo.'
-      : 'No dream with changes to undo.';
+      ? 'No earlier consolidation to undo.'
+      : 'No consolidation with changes to undo.';
 }
 
 /// What the card says the next Undo steps back, when it isn't the dream
-/// the card shows: "Pressing it again undoes the dream of Sun 13 Dec."
+/// the card shows: "Pressing it again undoes the consolidation of Sun 13
+/// Dec."
 /// once a newer one is undone. Null when it's the dream shown, or none.
 String? nextUndoWords(DreamsState dreams) {
   final next = dreams.list.where((d) => d.run == dreams.next).firstOrNull;
   final last = dreams.last;
   if (next == null || last == null || next.run == last.run) return null;
   final at = dreamAt(next);
-  final of = at == null ? 'an earlier dream' : 'the dream of ${dreamDate(at)}';
+  final of = at == null
+      ? 'an earlier consolidation'
+      : 'the consolidation of ${dreamDate(at)}';
   final again = dreams.list
       .takeWhile((d) => d.run != next.run)
       .any((d) => d.undone != null);
@@ -195,12 +202,12 @@ DreamRow? clashed(DreamsState dreams) => dreams.list
     )
     .firstOrNull;
 
-/// "No dream yet." and when the first runs, from the dream's row: "The
-/// first runs tonight at 03:00."
+/// "No consolidation yet." and when the first runs, from the dream's row:
+/// "The first runs tonight at 03:00."
 String noDreamWords(ScheduleRow? row) {
   final next = row?.next;
   if (row == null || !row.on || row.problem.isNotEmpty || next == null) {
-    return 'No dream yet.';
+    return 'No consolidation yet.';
   }
   final slot = slotWords(next);
   final cut = slot.lastIndexOf(' ');
@@ -208,5 +215,6 @@ String noDreamWords(ScheduleRow? row) {
   final lower = const {'Tonight', 'Today', 'Tomorrow'}.contains(day)
       ? day.toLowerCase()
       : day;
-  return 'No dream yet. The first runs $lower at ${slot.substring(cut + 1)}.';
+  return 'No consolidation yet. The first runs $lower at '
+      '${slot.substring(cut + 1)}.';
 }

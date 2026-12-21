@@ -10,13 +10,13 @@ import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/theme/theme.dart';
 
 // The dream's own parts of its schedule sheet (spec 10.4, 7.8, ADR
-// 0168): its built-in steps, Dream now and Restore, and the way to its
-// runs in Memory.
+// 0168): its built-in steps, Consolidate now and Restore, and the way to
+// its runs in Memory.
 
 /// The words under the dream's On.
 const dreamOnNote = 'Tidies memory each night.';
 
-/// The words under Your dream rules.
+/// The words under Your consolidation rules.
 const dreamRulesNote = 'Plain words. They win over the built-in steps.';
 
 /// Why Restore is off while the dream's file reads.
@@ -84,10 +84,10 @@ class _DreamStepsState extends State<DreamSteps> {
   }
 }
 
-/// Dream now and Restore. Dream now is held pressed with its spinner on
-/// itself while the dream runs, as its row's; Restore writes back the
-/// newest version of `schedules/dream.md` that read (or the default) and
-/// is off, saying why, while the file reads.
+/// Consolidate now and Restore. Consolidate now is held pressed, saying
+/// Consolidating… with its spinner, while the dream runs, as its row's;
+/// Restore writes back the newest version of `schedules/dream.md` that read
+/// (or the default) and is off, saying why, while the file reads.
 class DreamButtons extends StatelessWidget {
   const new({required this.daemon, required this.row, super.key});
 
@@ -135,7 +135,7 @@ class DreamButtons extends StatelessWidget {
 }
 
 /// See or undo in Memory: the dream's runs, each with Undo, on the
-/// assistant's Memory page, opened on the Last dream.
+/// assistant's Memory page, opened on the Last consolidation.
 class MemoryLink extends StatelessWidget {
   const new({required this.daemon, super.key});
 

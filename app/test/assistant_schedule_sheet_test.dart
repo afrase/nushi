@@ -446,7 +446,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('the dream’s sheet has no Once a day', (tester) async {
-    final d = await _open(tester, open: 'Dream');
+    final d = await _open(tester, open: 'Memory consolidation');
     expect(_inSheet(find.text('Once a day')), findsNothing);
     expect(_field('schedule-once'), findsNothing);
     await closeView(tester, d);
@@ -682,12 +682,12 @@ void main() {
   testWidgets('the dream’s sheet: its rules, built-in steps folded, Dream '
       'now, Restore off saying why, its runs in Memory', (tester) async {
     final fake = _fake();
-    final d = await _open(tester, fake: fake, open: 'Dream');
+    final d = await _open(tester, fake: fake, open: 'Memory consolidation');
     expect(_field('schedule-name'), findsNothing);
     expect(_inSheet(find.text('Run late if missed')), findsNothing);
     expect(_inSheet(buttonLabeled('Delete…')), findsNothing);
     expect(_inSheet(find.text(dreamOnNote)), findsOne);
-    expect(_inSheet(find.text('Your dream rules')), findsOne);
+    expect(_inSheet(find.text('Your consolidation rules')), findsOne);
     expect(_inSheet(find.text(dreamRulesNote)), findsOne);
     expect(
       _text(tester, 'schedule-task'),
@@ -712,18 +712,18 @@ void main() {
     expect(tester.widget<Button>(restore).tooltip, restoreWhy);
     expect(_inSheet(find.text(restoreWhy)), findsOne);
     // Dream now: its spinner on itself, held where it is.
-    final now = _inSheet(buttonLabeled('Dream now'));
+    final now = _inSheet(buttonLabeled('Consolidate now'));
     final nowAt = tester.getRect(now);
     await tester.tap(now);
     await tester.pumpAndSettle();
     expect(fake.runsNow.single.file, 'dream.md');
     // It says what it does while the run goes on, at its size.
     expect(now, findsNothing);
-    final running = _inSheet(buttonLabeled('Dreaming…'));
+    final running = _inSheet(buttonLabeled('Consolidating…'));
     expect(tester.widget<Button>(running).onPressed, isNull);
     expect(tester.widget<Button>(running).running, isTrue);
     expect(tester.getRect(running), nowAt);
-    expect(_inSheet(find.text('Dreaming')), findsOne);
+    expect(_inSheet(find.text('Consolidating')), findsOne);
     await tester.tap(_inSheet(find.text('See or undo in Memory')));
     await tester.pumpAndSettle();
     expect(d.place, const AssistantPlace(AssistantPage.memory));
@@ -734,7 +734,7 @@ void main() {
 
   testWidgets('the dream’s rules saved, with no late line', (tester) async {
     final fake = _fake();
-    final d = await _open(tester, fake: fake, open: 'Dream');
+    final d = await _open(tester, fake: fake, open: 'Memory consolidation');
     await tester.enterText(_field('schedule-when'), 'daily 05:00');
     await tester.enterText(
       _field('schedule-task'),
@@ -752,7 +752,7 @@ void main() {
       (saved.file, saved.name, saved.when, saved.task, saved.late),
       (
         'dream.md',
-        'Dream',
+        'Memory consolidation',
         'daily 05:00',
         'Never merge lines about the greenhouse plan.',
         false,
@@ -771,14 +771,16 @@ void main() {
       ..on = false
       ..clearNext();
     fake.scheduleFiles();
-    final d = await _open(tester, fake: fake, open: 'Dream');
+    final d = await _open(tester, fake: fake, open: 'Memory consolidation');
     expect(
       _inSheet(find.textContaining("Can't read schedules/dream.md")),
       findsOne,
     );
     expect(_inSheet(find.text(restoreWhy)), findsNothing);
     expect(
-      tester.widget<Button>(_inSheet(buttonLabeled('Dream now'))).onPressed,
+      tester
+          .widget<Button>(_inSheet(buttonLabeled('Consolidate now')))
+          .onPressed,
       isNull,
     );
     final gate = _hold<RestoreAssistantFileRequest>(fake);
@@ -819,11 +821,11 @@ void main() {
     fake.schedules.first.running = ScheduleRun(
       id: 'dream-now',
       file: 'dream.md',
-      name: 'Dream',
+      name: 'Memory consolidation',
       started: msAgo(const Duration(minutes: 2)),
     );
-    final d = await _open(tester, fake: fake, open: 'Dream');
-    expect(_inSheet(find.text('Dreaming 2 min')), findsOne);
+    final d = await _open(tester, fake: fake, open: 'Memory consolidation');
+    expect(_inSheet(find.text('Consolidating 2 min')), findsOne);
     await tester.tap(stop());
     await tester.pumpAndSettle();
     expect(fake.asked<StopScheduleRunRequest>().single.file, 'dream.md');
@@ -973,7 +975,7 @@ void main() {
         tester,
         size: const Size(1500, 900),
         brightness: b,
-        open: 'Dream',
+        open: 'Memory consolidation',
       );
       await tester.tap(_inSheet(find.text('Show built-in steps')));
       await tester.pumpAndSettle();
@@ -1003,7 +1005,11 @@ void main() {
   group('renders', () {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
-        for (final name in ['Morning prep', 'Garden log', 'Dream']) {
+        for (final name in [
+          'Morning prep',
+          'Garden log',
+          'Memory consolidation',
+        ]) {
           final w = width.toInt();
           final slug = name.toLowerCase().replaceAll(' ', '_');
           renderTest('the sheet of $name, $w wide, ${b.name}', (tester) async {

@@ -102,7 +102,7 @@ String _with(String base, String note) => note.isEmpty ? base : '$base: $note';
 
 /// What a run going now says: "Waiting for you" while it waits on the
 /// user, "Stalled" with no sign of life, "Queued" before its turn starts,
-/// else "Running 4 min", or "Dreaming 4 min" for the [dream]'s run.
+/// else "Running 4 min", or "Consolidating 4 min" for the [dream]'s run.
 ScheduleSaid runningWords(
   ScheduleRunRow run, {
   DateTime? now,
@@ -112,7 +112,7 @@ ScheduleSaid runningWords(
   final minutes = started == null
       ? 0
       : (now ?? clock()).difference(started).inMinutes;
-  final doing = dream ? 'Dreaming' : 'Running';
+  final doing = dream ? 'Consolidating' : 'Running';
   return switch (run.outcome) {
     ScheduleOutcome.waiting => (
       words: 'Waiting for you',
@@ -187,7 +187,7 @@ ScheduleSaid lastRunWords(ScheduleRow row, [DateTime? now]) {
       tone: ScheduleTone.plain,
     ),
     ScheduleOutcome.nothing => (
-      words: after('nothing to dream'),
+      words: after('nothing to consolidate'),
       tone: ScheduleTone.plain,
     ),
     ScheduleOutcome.skipped => (

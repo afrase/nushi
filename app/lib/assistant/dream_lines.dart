@@ -111,7 +111,7 @@ class EarlierDreams extends StatelessWidget {
           child: Divider(height: 1, thickness: 1, color: t.line),
         ),
         Text(
-          'Earlier dreams',
+          'Earlier consolidations',
           style: theme.ui(t.text, weight: FontWeight.w500),
         ),
         const SizedBox(height: 6),

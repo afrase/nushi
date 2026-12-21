@@ -353,7 +353,8 @@ final class ScheduleEdit {
   /// Its when as written ("weekdays 08:00").
   final String when;
 
-  /// The text sent at each run; `dream.md`'s is the user's dream rules.
+  /// The text sent at each run; `dream.md`'s is the user's consolidation
+  /// rules.
   final String task;
   final bool on;
 

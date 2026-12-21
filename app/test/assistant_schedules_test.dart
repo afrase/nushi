@@ -81,8 +81,8 @@ void main() {
     expect(find.text(schedulesLead), findsOne);
     expect(find.text(schedulesFoot), findsOne);
     // Done, with the dream's next slot tonight.
-    expect(_inRow('Dream', 'Thu 05:59'), findsOne);
-    expect(_inRow('Dream', 'Tonight 03:00'), findsOne);
+    expect(_inRow('Memory consolidation', 'Thu 05:59'), findsOne);
+    expect(_inRow('Memory consolidation', 'Tonight 03:00'), findsOne);
     // Off, never run.
     expect(_inRow('Friday wrap-up', 'Not run yet'), findsOne);
     expect(_inRow('Friday wrap-up', 'Off'), findsOne);
@@ -106,20 +106,30 @@ void main() {
         'beside its spinner, ${width.toInt()}', (tester) async {
       final fake = _fake();
       final d = await _open(tester, fake: fake, size: Size(width, 900));
-      final at = tester.getRect(_button('Dream'));
-      await tester.tap(_button('Dream'));
+      final at = tester.getRect(_button('Memory consolidation'));
+      await tester.tap(_button('Memory consolidation'));
       await tester.pumpAndSettle();
       expect(fake.runsNow.single.file, 'dream.md');
-      expect(tester.getRect(_button('Dream')), at, reason: 'kept its size');
-      expect(_inRow('Dream', 'Dreaming'), findsOne);
-      expect(_inRow('Dream', 'Running'), findsNothing);
       expect(
-        find.descendant(of: _button('Dream'), matching: find.byType(Spinner)),
+        tester.getRect(_button('Memory consolidation')),
+        at,
+        reason: 'kept its size',
+      );
+      expect(_inRow('Memory consolidation', 'Consolidating'), findsOne);
+      expect(_inRow('Memory consolidation', 'Running'), findsNothing);
+      expect(
+        find.descendant(
+          of: _button('Memory consolidation'),
+          matching: find.byType(Spinner),
+        ),
         findsOne,
       );
-      expect(shownLabel(tester, _button('Dream')), 'Dreaming…');
+      expect(
+        shownLabel(tester, _button('Memory consolidation')),
+        'Consolidating…',
+      );
       final words = tester.renderObject<RenderParagraph>(
-        _inRow('Dream', 'Dreaming…'),
+        _inRow('Memory consolidation', 'Consolidating…'),
       );
       expect(words.didExceedMaxLines, isFalse, reason: 'not cut');
       await closeView(tester, d);
@@ -176,9 +186,9 @@ void main() {
   testWidgets('the dream’s row has Dream now', (tester) async {
     final fake = _fake();
     final d = await _open(tester, fake: fake);
-    expect(_inRow('Dream', 'Dream now'), findsOne);
-    expect(find.text('Dream now'), findsOne);
-    await tester.tap(_button('Dream'));
+    expect(_inRow('Memory consolidation', 'Consolidate now'), findsOne);
+    expect(find.text('Consolidate now'), findsOne);
+    await tester.tap(_button('Memory consolidation'));
     await tester.pumpAndSettle();
     expect(fake.runsNow.single.file, 'dream.md');
     await closeView(tester, d);
@@ -254,12 +264,12 @@ void main() {
     final d = await _open(tester, fake: fake, settle: false);
     await tester.pump(Waits.loading * 2);
     expect(find.byType(Skeleton), findsWidgets);
-    expect(find.text('Dream'), findsNothing);
+    expect(find.text('Memory consolidation'), findsNothing);
     expect(find.text(schedulesLead), findsOne);
     listed.complete(ListSchedulesResponse(schedules: fake.schedules));
     await tester.pumpAndSettle();
     expect(find.byType(Skeleton), findsNothing);
-    expect(find.text('Dream'), findsOne);
+    expect(find.text('Memory consolidation'), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -280,7 +290,7 @@ void main() {
     expect(_inRow('Seed order', 'Missed 07:00: the Mac was asleep'), findsOne);
     // The switches line up whatever the button beside them says.
     expect(
-      tester.getRect(_switch('Dream')).left,
+      tester.getRect(_switch('Memory consolidation')).left,
       tester.getRect(_switch('Seed order')).left,
     );
     expect(

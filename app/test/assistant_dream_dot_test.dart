@@ -90,13 +90,13 @@ void main() {
       String note = '',
     }) => ScheduleRow(
       file: 'dream.md',
-      name: 'Dream',
+      name: 'Memory consolidation',
       dream: true,
       on: true,
       last: ScheduleRunRow(
         id: 'r1',
         file: 'dream.md',
-        name: 'Dream',
+        name: 'Memory consolidation',
         started: when,
         ended: when,
         outcome: last,
@@ -107,7 +107,7 @@ void main() {
           : ScheduleRunRow(
               id: 'r2',
               file: 'dream.md',
-              name: 'Dream',
+              name: 'Memory consolidation',
               started: when,
               outcome: going,
             ),
@@ -134,7 +134,7 @@ void main() {
         row(last: ScheduleOutcome.failed, note: 'the agent quit'),
         run(),
       );
-      expect(f?.why, 'The last dream failed: the agent quit');
+      expect(f?.why, 'The last consolidation failed: the agent quit');
       expect(f?.tone, ScheduleTone.crashed);
       expect(f?.key, 'r1 failed');
     });
@@ -157,7 +157,7 @@ void main() {
 
     test('a large removal: its warning', () {
       final f = dreamFlag(row(), run(removed: 20));
-      expect(f?.why, 'The dream removed 20 of 40 lines.');
+      expect(f?.why, 'The consolidation removed 20 of 40 lines.');
       expect(f?.tone, ScheduleTone.needs);
       expect(f?.key, 'dream dream-9');
     });
@@ -184,7 +184,7 @@ void main() {
     expect(
       find.ancestor(
         of: _memoryTab,
-        matching: find.byTooltip('The dream removed 20 of 44 lines.'),
+        matching: find.byTooltip('The consolidation removed 20 of 44 lines.'),
       ),
       findsOne,
     );
@@ -222,7 +222,9 @@ void main() {
     expect(
       find.ancestor(
         of: _memoryTab,
-        matching: find.byTooltip('The last dream failed: the agent quit'),
+        matching: find.byTooltip(
+          'The last consolidation failed: the agent quit',
+        ),
       ),
       findsOne,
     );
@@ -416,7 +418,7 @@ void main() {
     );
     expect(_dot, findsOne);
     expect(
-      find.byTooltip('Pages. The last dream failed: the agent quit'),
+      find.byTooltip('Pages. The last consolidation failed: the agent quit'),
       findsOne,
     );
     await closeView(tester, d);

@@ -339,7 +339,9 @@ void main() {
     expect(find.byKey(copy), findsOneWidget);
     await _pick(tester, 'oh-my-pi');
     expect(
-      find.text("Each dream leaves one session in oh-my-pi's session list."),
+      find.text(
+        "Each consolidation leaves one session in oh-my-pi's session list.",
+      ),
       findsOneWidget,
     );
     expect(find.byKey(copy), findsNothing);

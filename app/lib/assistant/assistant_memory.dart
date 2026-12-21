@@ -9,11 +9,11 @@ import 'package:nushi/preview/preview.dart' show FileWatch;
 import 'package:nushi/settings/settings.dart' show dreamSeen;
 import 'package:nushi/theme/theme.dart';
 
-/// Daemons whose next Memory page opens on the Last dream.
+/// Daemons whose next Memory page opens on the Last consolidation.
 final _dreamAsked = Expando<bool>();
 
-/// Opens [daemon]'s Memory page on the Last dream: the dream's sheet's
-/// See or undo in Memory, which asks for the dream by name.
+/// Opens [daemon]'s Memory page on the Last consolidation: the dream's
+/// sheet's See or undo in Memory, which asks for the dream by name.
 void showLastDream(Daemon daemon) {
   _dreamAsked[daemon] = true;
   daemon.go(const AssistantPlace(AssistantPage.memory));
@@ -21,16 +21,16 @@ void showLastDream(Daemon daemon) {
 
 /// The assistant's Memory page (spec 10.5): a list at its left of its
 /// memory files (`MEMORY.md`, `memory/`'s topics, the journal, `SOUL.md`)
-/// and, under them, the Last dream; beside it the pick alone, from its
-/// top: the file read only as Markdown, or the last dream's card with
+/// and, under them, the Last consolidation; beside it the pick alone, from
+/// its top: the file read only as Markdown, or the last dream's card with
 /// Undo ([DreamCard]). It opens on `MEMORY.md`: the dream is there to be
 /// looked into, not put first (ADR 0168's amendment of 2026-12-17).
 /// Narrower than [AssistantMemory.listFrom] the list is a menu over the
-/// pick. [chat] is the assistant's, whose files it reads as the Files
-/// pane does. Its place asks for [Daemon.dreams] as it opens
-/// (`assistant_area.dart`); while the Last dream shows, the dream runs
-/// that want a look are seen, and the Memory tab's dot, on its entry too,
-/// goes ([SeesDreams]).
+/// pick. [chat] is the assistant's, whose files it reads as the Files pane
+/// does. Its place asks for [Daemon.dreams] as it opens
+/// (`assistant_area.dart`); while the Last consolidation shows, the dream
+/// runs that want a look are seen, and the Memory tab's dot, on its entry
+/// too, goes ([SeesDreams]).
 class AssistantMemory extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 
@@ -53,7 +53,7 @@ class AssistantMemory extends StatefulWidget {
 class _AssistantMemoryState extends State<AssistantMemory> {
   late MemoryFiles _files;
 
-  /// Sees the dream's flags while the Last dream shows.
+  /// Sees the dream's flags while the Last consolidation shows.
   SeesDreams? _seen;
   String _picked = memoryFile;
 
