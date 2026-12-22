@@ -41,9 +41,9 @@ CleanUpPull cleanUpOfPull(GitHubPull p) => (
 /// the turn to end, or stops it. Nothing goes that the dialog didn't name.
 ///
 /// [openOnBranch] are the chat's other pull requests still open on its
-/// branch (ADR 0117): while there are any, only [pull]'s branch on GitHub
-/// can go; the dialog names them, and the worktree, the local branch and
-/// archiving wait until they merge or close.
+/// branch (ADR 0117): while there are any, only the branch on GitHub of a
+/// [pull] that merged or closed can go; the dialog names them, and the
+/// worktree, the local branch and archiving wait until they merge or close.
 ///
 /// [readWhole], given when [pull] is a row's item, reads the pull request
 /// whole behind the open dialog: a fork's branch on GitHub gains its
@@ -104,8 +104,10 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
   CleanUpPull? get _pull => widget.pull;
 
   /// The worktree, the local branch and archiving are offered: no other
-  /// pull request is still open on the chat's branch.
-  bool get _local => widget.openOnBranch.isEmpty;
+  /// pull request is still open on the chat's branch, or [_pull] is open
+  /// itself (the chat's menu asks for any), with no branch on GitHub to
+  /// offer alone.
+  bool get _local => widget.openOnBranch.isEmpty || !_hasRemote;
   bool get _merged => _pull?.state == 'merged';
   bool get _hasRemote => _pull != null && (_merged || _pull!.state == 'closed');
 

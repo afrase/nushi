@@ -47,16 +47,17 @@ GitHubItem _item(int n, String state, String head) => GitHubItem(
   headOid: '$n'.padRight(40, 'a'),
 );
 
-/// The app on a chat in the worktree of cursor-ties, with #215 merged
-/// (feed-cursor), #221 on cursor-ties ([state221]) and #224 open on
-/// another branch; the details panel shown.
+/// The app on a chat in the worktree of cursor-ties, with #215 merged (or
+/// [state215], feed-cursor), #221 on cursor-ties ([state221]) and #224 open
+/// on another branch; the details panel shown.
 Future<(Daemon, FakeDaemon)> _app(
   WidgetTester tester, {
   required String state221,
+  String state215 = 'merged',
 }) async {
   widgetOrder.value = ['Pull request'];
   final items = {
-    215: _item(215, 'merged', 'feed-cursor'),
+    215: _item(215, state215, 'feed-cursor'),
     221: _item(221, state221, 'cursor-ties'),
     224: _item(224, 'open', 'older-posts'),
   };
@@ -93,6 +94,14 @@ Future<(Daemon, FakeDaemon)> _app(
     };
   final d = await openApp(tester, fake);
   return (d, fake);
+}
+
+/// Opens Clean up… from the chat's ⋯, after its primary (#215).
+Future<void> _cleanUpFromChat(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Chat menu').first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Clean up…').hitTestable().first);
+  await tester.pumpAndSettle();
 }
 
 /// Opens Clean up… from [n]'s row's ⋯.
@@ -138,6 +147,29 @@ void main() {
     expect(fake.calls.whereType<RemoveChatWorktreeRequest>(), isEmpty);
     expect(fake.calls.whereType<DeleteChatBranchRequest>(), isEmpty);
     expect(fake.calls.whereType<ArchiveChatRequest>(), isEmpty);
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets("the chat's ⋯ keeps the rest too while one is open on the "
+      'branch', (tester) async {
+    final (d, _) = await _app(tester, state221: 'open');
+    await _cleanUpFromChat(tester);
+    expect(find.text('Clean up after #215'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cleanup-still-open')), findsOneWidget);
+    expect(find.text('Delete the worktree'), findsNothing);
+    expect(find.text('Delete the local branch'), findsNothing);
+    expect(find.text('Archive this chat'), findsNothing);
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets("the chat's ⋯ after one that is open itself offers the "
+      'worktree, never an empty dialog', (tester) async {
+    final (d, _) = await _app(tester, state215: 'open', state221: 'open');
+    await _cleanUpFromChat(tester);
+    expect(find.byKey(const ValueKey('cleanup-still-open')), findsNothing);
+    expect(find.text('Delete the worktree'), findsOneWidget);
+    expect(find.text('Delete the branch on GitHub'), findsNothing);
+    expect(find.text('Archive this chat'), findsOneWidget);
     d.dispose();
   }, variant: onMac);
 

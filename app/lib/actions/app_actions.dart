@@ -29,6 +29,8 @@ import 'package:nushi/files/view_options.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show GitHubPull;
 import 'package:nushi/github/pulls/pull_link.dart';
 import 'package:nushi/github/pulls/pull_link_dialog.dart';
+import 'package:nushi/github/pulls/pull_rows.dart'
+    show chatBranch, openOnBranch;
 import 'package:nushi/github/send_where.dart';
 import 'package:nushi/keys/chat_keys.dart';
 import 'package:nushi/native/native.dart';
@@ -405,7 +407,15 @@ Future<void> _cleanUp(BuildContext context, Daemon d, ChatState chat) async {
     if (!context.mounted || routeOver(context) != null) return;
     pull = whole == null ? null : cleanUpOfPull(whole);
   }
-  await showCleanUp(context, d, chat, pull: pull, readWhole: readWhole);
+  await showCleanUp(
+    context,
+    d,
+    chat,
+    pull: pull,
+    openOnBranch: l == null ? const [] : openOnBranch(cp, l),
+    branch: chatBranch(cp),
+    readWhole: readWhole,
+  );
 }
 
 /// The spell check ⌘; goes through in [chat], while it runs: its prompt
