@@ -5,7 +5,8 @@ import 'package:nushi/theme/theme.dart';
 /// `+3 −1`: the lines a change added in green and removed in red, in the
 /// code font at [size], a space between. [zeros] false leaves each count
 /// out when it's 0; [muted] draws both in the muted ink (a worktree that's
-/// gone); [lead] goes before the first one shown.
+/// gone); [github] draws the added in GitHub's green, beside its states;
+/// [lead] goes before the first one shown.
 List<TextSpan> lineCountSpans(
   NushiTheme theme,
   int added,
@@ -13,11 +14,13 @@ List<TextSpan> lineCountSpans(
   double size = 11,
   bool zeros = true,
   bool muted = false,
+  bool github = false,
   String lead = '',
 }) {
   final t = theme.t;
   final parts = [
-    if (zeros || added > 0) ('+$added', muted ? t.textMuted : t.done),
+    if (zeros || added > 0)
+      ('+$added', muted ? t.textMuted : (github ? t.githubGood : t.done)),
     if (zeros || removed > 0) ('−$removed', muted ? t.textMuted : t.crashed),
   ];
   return [
@@ -38,6 +41,7 @@ class LineCounts extends StatelessWidget {
     super.key,
     this.size = 11,
     this.zeros = true,
+    this.github = false,
     this.lead = '',
   });
 
@@ -45,6 +49,7 @@ class LineCounts extends StatelessWidget {
   final int removed;
   final double size;
   final bool zeros;
+  final bool github;
   final String lead;
 
   @override
@@ -56,6 +61,7 @@ class LineCounts extends StatelessWidget {
         removed,
         size: size,
         zeros: zeros,
+        github: github,
         lead: lead,
       ),
     ),

@@ -349,7 +349,7 @@ class _GitHubFilesState extends State<GitHubFiles> {
             ],
             if (drafts > 0)
               Text('✎$drafts ', style: theme.ui(t.link, size: 11.5)),
-            LineCounts(f.added, f.removed, size: 11.5),
+            LineCounts(f.added, f.removed, size: 11.5, github: true),
           ],
         ),
       ),

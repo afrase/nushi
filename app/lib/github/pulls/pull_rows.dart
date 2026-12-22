@@ -525,7 +525,13 @@ class _PullRowState extends State<PullRow> {
         : pullRowMenu(context, cp, l, it, onShow: widget.onShow);
     final changes = <InlineSpan>[
       if (it != null && (it.additions > 0 || it.deletions > 0))
-        ...lineCountSpans(theme, it.additions, it.deletions, lead: ' '),
+        ...lineCountSpans(
+          theme,
+          it.additions,
+          it.deletions,
+          lead: ' ',
+          github: true,
+        ),
     ];
     final badge = it == null ? null : badgeCounts(it);
     // The title line's end: Clean up… on a merged row that offers it, as

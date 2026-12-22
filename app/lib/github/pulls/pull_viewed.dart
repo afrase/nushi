@@ -178,7 +178,7 @@ class FileHead extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                LineCounts(f.added, f.removed, size: 11.5),
+                LineCounts(f.added, f.removed, size: 11.5, github: true),
                 if (changed) ...[
                   const SizedBox(width: 8),
                   Container(

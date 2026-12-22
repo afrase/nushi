@@ -319,7 +319,7 @@ class PullHeader extends StatelessWidget {
                 branch(p.crossRepo ? '${p.headRepo}:${p.head}' : p.head),
               ],
             ),
-            LineCounts(p.additions, p.deletions, size: 12),
+            LineCounts(p.additions, p.deletions, size: 12, github: true),
           ],
         ),
       ],

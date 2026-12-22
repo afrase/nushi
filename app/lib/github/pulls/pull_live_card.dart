@@ -228,7 +228,14 @@ class _LivePullCardState extends State<LivePullCard> {
                     const SizedBox(width: 12),
                     _Tag(Text(filesWords(it.changedFiles), style: muted)),
                     const SizedBox(width: 6),
-                    _Tag(LineCounts(it.additions, it.deletions, size: 12)),
+                    _Tag(
+                      LineCounts(
+                        it.additions,
+                        it.deletions,
+                        size: 12,
+                        github: true,
+                      ),
+                    ),
                   ],
                 ],
               ),

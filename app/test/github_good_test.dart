@@ -95,9 +95,9 @@ void main() {
   setUpAll(loadFonts);
 
   // Nord's: its done is no other token's color, so what is left in it
-  // shows. Only the lines added keep it, a diff's count.
-  testWidgets("a pull request's good states take githubGood, and only its "
-      'added lines keep done', (tester) async {
+  // shows.
+  testWidgets("a pull request's good states take githubGood, its added "
+      'lines too, and nothing done', (tester) async {
     colorTheme.value = 'nord';
     final (d, _) = await openPullTab(
       tester,
@@ -106,12 +106,13 @@ void main() {
       details: true,
       commits: fixtureCommits(many: true),
     );
-    expect(_drawnIn(tester, nordDark.done), {'+48'});
+    expect(_drawnIn(tester, nordDark.done), isEmpty);
     expect(
       _drawnIn(tester, nordDark.githubGood),
       containsAll([
         'fill', // the segments' bars
         'Open',
+        '+48',
         'Resolved',
         'icon ${Icons.check.codePoint}', // basil's approval, a commit
         'icon ${Icons.check_circle_outline.codePoint}', // the review
@@ -119,7 +120,7 @@ void main() {
     );
     await tester.tap(find.textContaining('Checks  '));
     await tester.pumpAndSettle();
-    expect(_drawnIn(tester, nordDark.done), {'+48'});
+    expect(_drawnIn(tester, nordDark.done), isEmpty);
     expect(_drawnIn(tester, nordDark.githubGood), contains('5 passed'));
     await closeView(tester, d);
   }, variant: onMac);

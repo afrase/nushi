@@ -194,7 +194,7 @@ class _GitHubCardBody extends StatelessWidget {
               ),
             ),
             if (it.pull) ...[
-              LineCounts(it.additions, it.deletions, size: 11.5),
+              LineCounts(it.additions, it.deletions, size: 11.5, github: true),
               const SizedBox(width: 2),
               Text(filesWords(it.changedFiles), style: muted),
             ] else
