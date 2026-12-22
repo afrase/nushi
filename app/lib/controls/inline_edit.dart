@@ -70,14 +70,15 @@ class _InlineEditState extends State<InlineEdit> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final style = widget.style ?? theme.ui(theme.t.text);
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            _finish(save: false),
-      },
-      // A menu around it (a sidebar row's) takes the arrow keys for itself:
-      // these come first, so the caret moves.
-      child: DefaultTextEditingShortcuts(
+    // A menu around it (a sidebar row's) takes the arrow keys for itself:
+    // these come first, so the caret moves. Esc comes before them: on the
+    // Mac they leave it to the system, which has nothing here to cancel.
+    return DefaultTextEditingShortcuts(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              _finish(save: false),
+        },
         child: Stack(
           clipBehavior: Clip.none,
           children: [

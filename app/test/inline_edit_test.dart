@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_header.dart';
 import 'package:nushi/chats/chat_menu.dart';
+import 'package:nushi/controls/inline_edit.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings.dart';
@@ -16,6 +17,21 @@ import 'sidebar_fixture.dart';
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('Esc cancels the edit', (tester) async {
+    final done = <String?>[];
+    await tester.pumpWidget(
+      themed(
+        Center(
+          child: InlineEdit(text: 'Garden', onDone: done.add),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Bakery');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(done, [null]);
+  }, variant: macAndLinux);
 
   testWidgets('the arrow keys move the caret when renaming from the sidebar', (
     tester,
