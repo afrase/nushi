@@ -211,6 +211,85 @@ void main() {
     d.dispose();
   });
 
+  /// The box alone, its calls answered by [commit] and [write].
+  Future<ChatState> box(
+    WidgetTester tester, {
+    Future<void> Function()? commit,
+    Future<String> Function()? write,
+  }) async {
+    viewport(tester, const Size(700, 500));
+    final chat = ChatState('c', '/x')
+      ..canWriteCommit = true
+      ..commitMessage.text = 'Plant the kale';
+    await tester.pumpWidget(
+      themed(
+        CommitBox(
+          chat: chat,
+          files: _changes(),
+          onStage: (_, {required on}) {},
+          onCommit: (_) async => await commit?.call(),
+          onWrite: () async => await write?.call() ?? '',
+        ),
+      ),
+    );
+    return chat;
+  }
+
+  testWidgets('what is typed while a commit runs stays', (tester) async {
+    final hook = Completer<void>();
+    final chat = await box(tester, commit: () => hook.future);
+    await tester.tap(find.text('Commit 2 files'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Water it');
+    hook.complete();
+    await tester.pumpAndSettle();
+    expect(chat.commitMessage.text, 'Water it');
+  });
+
+  testWidgets("what is typed while the agent writes stays, its message isn't "
+      'put over it', (tester) async {
+    final written = Completer<String>();
+    final chat = await box(tester, write: () => written.future);
+    await tester.tap(find.byIcon(Icons.auto_awesome_outlined));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Water it');
+    written.complete('Plant kale in the north bed');
+    await tester.pumpAndSettle();
+    expect(chat.commitMessage.text, 'Water it');
+  });
+
+  testWidgets('a commit or a written message that fails once the box is '
+      'gone says so in a toast', (tester) async {
+    final hook = Completer<void>();
+    final chat = await box(tester, commit: () => hook.future);
+    await tester.tap(find.text('Commit 2 files'));
+    await tester.pump();
+    await tester.pumpWidget(themed(const SizedBox())); // another tab
+    hook.completeError(
+      StateError([for (var i = 1; i <= 40; i++) 'check $i'].join('\n')),
+    );
+    await tester.pumpAndSettle();
+    final said = tester
+        .widget<Text>(find.textContaining("Couldn't commit: "))
+        .data!;
+    expect(said.split('\n'), hasLength(6));
+    expect(said, endsWith('check 40'));
+    expect(chat.commitMessage.text, 'Plant the kale');
+    await tester.pumpWidget(const SizedBox());
+
+    final written = Completer<String>();
+    await box(tester, write: () => written.future);
+    await tester.tap(find.byIcon(Icons.auto_awesome_outlined));
+    await tester.pump();
+    await tester.pumpWidget(themed(const SizedBox()));
+    written.completeError(StateError('the agent is asleep'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining("Couldn't write the commit message: "),
+      findsOne,
+    );
+  });
+
   testWidgets('the agent writes the message, into the field', (tester) async {
     final (d, state, asked) = await _view(tester, _changes());
     expect(find.byIcon(Icons.auto_awesome_outlined), findsNothing);

@@ -115,16 +115,21 @@ class _CommitBoxState extends State<CommitBox> {
       _staged > 0 &&
       widget.chat.commitMessage.text.trim().isNotEmpty;
 
-  /// Puts the agent's message in the field, where it can be edited.
+  /// Puts the agent's message in the field, where it can be edited; what
+  /// was typed there meanwhile stays instead.
   Future<void> _write() async {
+    final field = widget.chat.commitMessage;
+    final before = field.text;
+    final toasts = Toasts.maybeOf(context);
     setState(() {
       _writing = true;
       _error = null;
     });
     try {
-      widget.chat.commitMessage.text = await widget.onWrite();
+      final written = await widget.onWrite();
+      if (field.text == before) field.text = written;
     } on Object catch (e) {
-      _error = errorText(e);
+      _failed(toasts, "Couldn't write the commit message", e);
     } finally {
       if (mounted) setState(() => _writing = false);
     }
@@ -132,18 +137,38 @@ class _CommitBoxState extends State<CommitBox> {
 
   Future<void> _commit() async {
     if (!_ready) return;
+    final field = widget.chat.commitMessage;
+    final message = field.text;
+    final toasts = Toasts.maybeOf(context);
     setState(() {
       _running = true;
       _error = null;
     });
     try {
-      await widget.onCommit(widget.chat.commitMessage.text);
-      widget.chat.commitMessage.clear();
+      await widget.onCommit(message);
+      // The next one's, typed while this ran, stays.
+      if (field.text == message) field.clear();
     } on Object catch (e) {
-      _error = errorText(e);
+      _failed(toasts, "Couldn't commit", e);
     } finally {
       if (mounted) setState(() => _running = false);
     }
+  }
+
+  /// Shows a failure here, or in a toast once the box is gone (another tab
+  /// or chat): [what] says there which call it was, and a hook's long
+  /// output is cut to its end, where its failure is.
+  void _failed(Toasts? toasts, String what, Object e) {
+    final error = errorText(e);
+    if (mounted) {
+      _error = error;
+      return;
+    }
+    final lines = error.split('\n');
+    final end = lines.length > 6
+        ? ['…', ...lines.sublist(lines.length - 5)].join('\n')
+        : error;
+    showFailure(toasts, '$what: $end');
   }
 
   @override
