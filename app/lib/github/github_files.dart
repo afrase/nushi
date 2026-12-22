@@ -51,18 +51,25 @@ class GitHubFiles extends StatefulWidget {
 final Map<String, List<FileChange>> _read = runMap();
 const _readMost = 20;
 
+/// The lines a new comment is being written for, and the head they're of.
+typedef _Writing = ({LineSelection lines, String head});
+
 /// Where each pull request's Files tab was left, while the app runs: the
 /// file picked and the lines a comment was being written for, so a look
 /// at a chat finds them (and the comment's text, kept by its box) again.
-final Map<String, (String?, LineSelection?)> _left = runMap();
+final Map<String, (String?, _Writing?)> _left = runMap();
 
 class _GitHubFilesState extends State<GitHubFiles> {
   List<FileChange>? _files;
+
+  /// The head [_files] are of: the pull request's, or the one before while
+  /// a push's are read. A comment is on the lines it was written on.
+  String _head = '';
   String? _error;
   String? _path;
 
   /// The lines a new comment is being written for.
-  LineSelection? _writing;
+  _Writing? _writing;
 
   /// What the user marked viewed, from GitHub.
   late final _viewed = PullViewed(widget.daemon, widget.pull);
@@ -167,6 +174,13 @@ class _GitHubFilesState extends State<GitHubFiles> {
 
   void _pick(List<FileChange> files) {
     _files = files;
+    _head = widget.pull.headOid;
+    // Nothing written on the lines of a head gone: nothing to keep.
+    if (_writing case final w?
+        when w.head != _head &&
+            commentDraft(_linesKey(_path ?? '', w.lines)).isEmpty) {
+      _writing = null;
+    }
     if (!files.any((f) => f.path == _path)) {
       _path = _ordered(files).firstOrNull?.path;
       _writing = null;
@@ -290,7 +304,9 @@ class _GitHubFilesState extends State<GitHubFiles> {
   Widget _fileRow(NushiTheme theme, FileChange f) {
     final t = theme.t;
     final threads = _threadsOf(f.path).where((x) => !x.resolved).length;
-    final drafts = reviewDrafts(_ref).where((d) => d.path == f.path).length;
+    final drafts = reviewDrafts(_ref)
+        .where((d) => d.comment.path == f.path)
+        .length;
     final viewed = _isViewed(f);
     // Its fill is set in from the pane's edges, as a row's in the sidebar
     // and the Changes tree; the name stays where the group's label is.
@@ -358,9 +374,19 @@ class _GitHubFilesState extends State<GitHubFiles> {
           line: x.outdated || x.onFile ? 0 : x.line,
         ),
       for (final (i, d) in drafts.indexed)
-        if (d.path == f.path)
-          (id: 'draft:$i', old: d.side == 'left', line: d.line),
-      if (w != null) (id: 'new', old: w.side == PaneSide.old, line: w.span.end),
+        if (d.comment.path == f.path)
+          (
+            id: 'draft:$i',
+            old: d.comment.side == 'left',
+            // Above the file once a push may have moved its lines.
+            line: d.head == _head ? d.comment.line : 0,
+          ),
+      if (w != null)
+        (
+          id: 'new',
+          old: w.lines.side == PaneSide.old,
+          line: w.head == _head ? w.lines.span.end : 0,
+        ),
     ];
     final diff = DiffBox(
       f,
@@ -368,14 +394,15 @@ class _GitHubFilesState extends State<GitHubFiles> {
       fit: false,
       sunk: true,
       notes: notes,
-      onLines: (sel) => setState(() => _writing = sel),
+      onLines: (sel) => setState(() => _writing = (lines: sel, head: _head)),
       note: (id) {
         if (id == 'new' && w != null) return _newDraft(f, w);
         if (id.startsWith('draft:')) {
           final i = int.parse(id.substring(6));
           return i < drafts.length
               ? _DraftCard(
-                  drafts[i],
+                  drafts[i].comment,
+                  older: drafts[i].head != _head,
                   onRemove: () => setDrafts(_ref, [...drafts]..removeAt(i)),
                 )
               : const SizedBox();
@@ -410,15 +437,29 @@ class _GitHubFilesState extends State<GitHubFiles> {
     );
   }
 
-  Widget _newDraft(FileChange f, LineSelection w) {
-    final s = w.span;
+  /// The key of the text written for [lines] of [path] ([CommentBox.draft]).
+  String _linesKey(String path, LineSelection lines) => githubDraft(
+    _ref,
+    'line $path ${lines.side.name} ${lines.span.start}-${lines.span.end}',
+  );
+
+  Widget _newDraft(FileChange f, _Writing w) {
+    final s = w.lines.span;
+    final comment = GitHubDraft(
+      path: f.path,
+      side: w.lines.side == PaneSide.old ? 'left' : 'right',
+      line: s.end,
+      startLine: s.length > 1 ? s.start + 1 : 0,
+    );
+    final gone = w.head == _head
+        ? ''
+        : 'Written on ${draftLines(comment)} of an older commit. '
+              'Copy the text and select its lines again.';
     return Inlay(
       child: CommentBox(
-        draft: githubDraft(
-          _ref,
-          'line ${f.path} ${w.side.name} ${s.start}'
-          '-${s.end}',
-        ),
+        draft: _linesKey(f.path, w.lines),
+        note: gone,
+        blocked: gone,
         hint: s.length == 1
             ? 'Line ${s.end}: a comment of your review'
             : 'Lines ${s.start + 1}–${s.end}: a comment of your review',
@@ -428,13 +469,7 @@ class _GitHubFilesState extends State<GitHubFiles> {
         onPost: (text) async {
           setDrafts(_ref, [
             ...reviewDrafts(_ref),
-            GitHubDraft(
-              path: f.path,
-              side: w.side == PaneSide.old ? 'left' : 'right',
-              line: s.end,
-              startLine: s.length > 1 ? s.start + 1 : 0,
-              body: text,
-            ),
+            (comment: comment..body = text, head: w.head),
           ]);
           setState(() => _writing = null);
         },
@@ -444,9 +479,13 @@ class _GitHubFilesState extends State<GitHubFiles> {
 }
 
 class _DraftCard extends StatelessWidget {
-  const new(this.draft, {required this.onRemove});
+  const new(this.draft, {required this.older, required this.onRemove});
 
   final GitHubDraft draft;
+
+  /// Written on the lines of an older commit, so not sent
+  /// ([submitReview]).
+  final bool older;
   final VoidCallback onRemove;
 
   @override
@@ -462,10 +501,11 @@ class _DraftCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Your review on '
-                  '${d.startLine > 0 ? 'lines ${d.startLine}–' : 'line '}'
-                  '${d.line}, not sent',
-                  style: theme.ui(t.link, size: 11.5),
+                  older
+                      ? 'Your review on ${draftLines(d)} of an older commit, '
+                            "won't be sent"
+                      : 'Your review on ${draftLines(d)}, not sent',
+                  style: theme.ui(older ? t.needs : t.link, size: 11.5),
                 ),
               ),
               IconTap(

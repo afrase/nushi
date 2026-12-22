@@ -8,6 +8,7 @@ ADR 0062 keeps a chat's draft across a crash or restart and left comment boxes o
 - A draft goes as it did: posted, emptied or cancelled, an inline comment removed or sent with the review.
 - The phone keeps none: it has no such boxes.
 - Amended 2026-11-22: a pull request's title or description edit left open keeps, beside its text, what GitHub's text was when it began (`began`), so after a restart the editor comes back open with the text, and Save still refuses when GitHub's text changed since (API 128). A file without `began` (from before) reads as no edit open.
+- Amended 2026-12-22: an inline comment keeps the head commit it was written on (`head`), and goes with a review only while the pull request is still at that commit. After a push it shows above its file, and Submit review lists it, to copy or remove: the same line number is other code then, and a review joining one pending on GitHub can't name a commit. One without `head` (a file from before) counts as on an older commit.
 
 ## Consequences
 - A draft for a pull request or issue you never go back to stays in the file; it's small, and it shows if you do go back.

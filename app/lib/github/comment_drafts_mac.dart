@@ -52,13 +52,13 @@ final class CommentDraftFile {
     final boxes = _strings(j['boxes'], drop);
     // None in a file from before edits were kept.
     final began = _strings(j['began'], drop);
-    final reviews = <String, List<GitHubDraft>>{};
+    final reviews = <String, List<ReviewDraft>>{};
     switch (j['reviews']) {
       case null:
         break;
       case final Map<String, Object?> m:
         for (final MapEntry(:key, :value) in m.entries) {
-          final drafts = <GitHubDraft>[];
+          final drafts = <ReviewDraft>[];
           for (final d in value is List ? value : [value]) {
             if (_draft(d) case final draft?) {
               drafts.add(draft);
@@ -111,10 +111,20 @@ final class CommentDraftFile {
     return strings;
   }
 
-  /// A pull request's inline comment as kept, or null when it doesn't read.
-  static GitHubDraft? _draft(Object? d) {
+  /// A pull request's inline comment as kept, or null when it doesn't
+  /// read. A file from before the commit was kept has no `head`: the
+  /// comment counts as one on an older commit.
+  static ReviewDraft? _draft(Object? d) {
     try {
-      return GitHubDraft()..mergeFromProto3Json(d, ignoreUnknownFields: true);
+      final comment = GitHubDraft()
+        ..mergeFromProto3Json(d, ignoreUnknownFields: true);
+      return (
+        comment: comment,
+        head: switch (d) {
+          {'head': final String head} => head,
+          _ => '',
+        },
+      );
     } on Object {
       return null;
     }
@@ -141,7 +151,14 @@ final class CommentDraftFile {
   void _write() {
     final reviews = {
       for (final MapEntry(:key, :value) in keptReviewDrafts.entries)
-        if (value.isNotEmpty) key: [for (final d in value) d.toProto3Json()],
+        if (value.isNotEmpty)
+          key: [
+            for (final d in value)
+              {
+                ...d.comment.toProto3Json()! as Map<String, Object?>,
+                'head': d.head,
+              },
+          ],
     };
     try {
       if (keptCommentDrafts.isEmpty &&

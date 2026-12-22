@@ -9,10 +9,19 @@ import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 
+/// An inline comment of my review not sent yet, and the head commit its
+/// lines are of: a push moves the lines, so it's sent only while the pull
+/// request is still at that head.
+typedef ReviewDraft = ({GitHubDraft comment, String head});
+
+/// The lines [d] is on, as they're said: `line 5`, `lines 3–5`.
+String draftLines(GitHubDraft d) =>
+    d.startLine > 0 ? 'lines ${d.startLine}–${d.line}' : 'line ${d.line}';
+
 /// My review's inline comments not sent yet, by pull request; on the Mac
 /// they outlive a restart (ADR 0073). They go to GitHub with the review
 /// (Review…), never before.
-final Map<String, List<GitHubDraft>> _drafts = runMap();
+final Map<String, List<ReviewDraft>> _drafts = runMap();
 
 /// Says the drafts changed, for the views that show them.
 final ValueNotifier<int> draftsChanged = ValueNotifier(0);
@@ -25,18 +34,18 @@ String _key(GitHubRef r) => '${r.host} ${r.repo} ${r.number}';
 String githubDraft(GitHubRef r, String what) => 'github ${_key(r)} $what';
 
 /// Every pull request's drafts, by key.
-Map<String, List<GitHubDraft>> get keptReviewDrafts => _drafts;
+Map<String, List<ReviewDraft>> get keptReviewDrafts => _drafts;
 
 /// Puts back the drafts read at start.
-void restoreReviewDrafts(Map<String, List<GitHubDraft>> drafts) => _drafts
+void restoreReviewDrafts(Map<String, List<ReviewDraft>> drafts) => _drafts
   ..clear()
   ..addAll(drafts);
 
 /// A pull request's drafts.
-List<GitHubDraft> reviewDrafts(GitHubRef r) => _drafts[_key(r)] ?? const [];
+List<ReviewDraft> reviewDrafts(GitHubRef r) => _drafts[_key(r)] ?? const [];
 
 /// Keeps a pull request's drafts.
-void setDrafts(GitHubRef r, List<GitHubDraft> drafts) {
+void setDrafts(GitHubRef r, List<ReviewDraft> drafts) {
   _drafts[_key(r)] = drafts;
   draftsChanged.value++;
 }
@@ -50,8 +59,9 @@ void forgetReviewDrafts() {
 
 /// Asks for the review (comment, approve, request changes, and what it
 /// says) and submits it with the drafts, and with my review pending on
-/// GitHub if there is one; then [onDone]. On [mine], my own pull request,
-/// it only comments: GitHub refuses the rest.
+/// GitHub if there is one; then [onDone]. The drafts of an older head
+/// aren't sent: they're listed, to copy or remove. On [mine], my own pull
+/// request, it only comments: GitHub refuses the rest.
 Future<void> submitReview(
   BuildContext context,
   Daemon daemon,
@@ -103,7 +113,10 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       _busy = true;
       _error = null;
     });
-    final drafts = reviewDrafts(p.item.ref);
+    final drafts = [
+      for (final d in reviewDrafts(p.item.ref))
+        if (d.head == p.headOid) d.comment,
+    ];
     try {
       await widget.daemon.client.submitGitHubReview(
         SubmitGitHubReviewRequest(
@@ -120,7 +133,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       // they must never go with another review.
       setDrafts(p.item.ref, [
         for (final d in reviewDrafts(p.item.ref))
-          if (!drafts.any((s) => identical(s, d))) d,
+          if (!drafts.any((s) => identical(s, d.comment))) d,
       ]);
       keepCommentDraft(_draft, '');
       if (mounted) Navigator.pop(context, true);
@@ -136,7 +149,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final p = widget.pull;
-    final n = reviewDrafts(p.item.ref).length;
+    final drafts = reviewDrafts(p.item.ref);
+    final older = drafts.where((d) => d.head != p.headOid).toList();
+    final n = drafts.length - older.length;
     final inline = [
       if (n > 0) '${counted(n, 'inline comment')} from here',
       if (p.pendingComments > 0)
@@ -189,6 +204,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                   : 'With ${inline.join(' and ')}.',
               style: theme.ui(t.textMuted, size: 12),
             ),
+            if (older.isNotEmpty) ..._older(theme, older),
             if (_error case final e?)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -212,5 +228,70 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       ],
     );
     return PopScope(canPop: !_busy, child: dialog);
+  }
+
+  /// The drafts of an [older] head, which stay here: a push may have moved
+  /// their lines, or taken their file out of the diff, where nothing else
+  /// would show them.
+  List<Widget> _older(NushiTheme theme, List<ReviewDraft> older) {
+    final t = theme.t;
+    return [
+      const SizedBox(height: 12),
+      Text(
+        '${counted(older.length, 'inline comment')} from an older commit '
+        "won't be sent: the lines may have moved. Copy the text to new "
+        'lines in Files, or remove it.',
+        style: theme.ui(t.needs, size: 12),
+      ),
+      const SizedBox(height: 6),
+      // Less of it in a short window: the rest scrolls.
+      Flexible(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final d in older) _olderRow(theme, d)],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _olderRow(NushiTheme theme, ReviewDraft d) {
+    final t = theme.t;
+    final ref = widget.pull.item.ref;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${d.comment.path}, ${draftLines(d.comment)}',
+                  style: theme.ui(t.textMuted, size: 11.5),
+                ),
+                SelectableText(d.comment.body, style: theme.ui(t.text)),
+              ],
+            ),
+          ),
+        ),
+        IconTap(
+          Icons.close,
+          size: 13,
+          tooltip: 'Remove',
+          onTap: () => setState(
+            () => setDrafts(ref, [
+              for (final x in reviewDrafts(ref))
+                if (!identical(x.comment, d.comment)) x,
+            ]),
+          ),
+        ),
+      ],
+    );
   }
 }

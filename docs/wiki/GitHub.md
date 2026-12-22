@@ -135,6 +135,8 @@ The top of the list counts them, such as **1 / 4 files viewed**. A file that cha
 - To write an inline comment in **Files**, hover over a line and click the blue **+**, or click or drag across line numbers.
 - Click **Submit review** at the right of the title to send your review: **Comment**, **Approve** or **Request changes**, then **Submit review**.
 
+If someone pushes before you send your review, the inline comments you wrote stay unsent, as their lines may have moved. **Submit review** lists them: copy the text to a new comment in **Files**, or click **×** to remove it.
+
 ## Edit the title or description
 
 You can change a pull request's title and description here, if GitHub lets you (you opened it, or you can write to the repository).

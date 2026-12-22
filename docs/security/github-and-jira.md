@@ -249,6 +249,7 @@ A review can join one already pending on GitHub. Sending it twice could post com
 
 - **Reads:** that pending review first.
 - **Sends:** only the inline comments it doesn't hold yet, so sending again after a failure never posts one twice.
+- **Limits:** the app sends an inline comment, in a pending review or a new one, only while the pull request is at the commit it was written on; one from before a push stays unsent until the user removes it.
 - **See:** [ADR 0045](../adr/0045-github-through-our-own-client-gh-login-first.md)
 
 ## GitHub data on disk

@@ -13,12 +13,18 @@ import 'harness.dart';
 void main() {
   late Directory dir;
   final ref = GitHubRef(host: 'github.com', repo: 'o/r', number: 7);
-  final inline = GitHubDraft(
+  final comment = GitHubDraft(
     path: 'a.go',
     side: 'RIGHT',
     line: 3,
     body: 'Why?',
   );
+  final inline = (comment: comment, head: 'b' * 40);
+
+  /// [inline] as a file from before its commit was kept has it, and as it
+  /// reads: on no known commit.
+  final before = comment.toProto3Json();
+  final beforeRead = (comment: comment, head: '');
 
   File file() => File('${dir.path}/comment_drafts.json');
 
@@ -99,7 +105,7 @@ void main() {
       'boxes': {'k': 'text', 'n': 7},
       'reviews': {
         'github.com o/r 7': [
-          inline.toProto3Json(),
+          before,
           {'line': 'three'},
         ],
       },
@@ -108,7 +114,7 @@ void main() {
     final kept = CommentDraftFile(dir.path);
     addTearDown(kept.close);
     expect(keptCommentDrafts, {'k': 'text'});
-    expect(reviewDrafts(ref), [inline]);
+    expect(reviewDrafts(ref), [beforeRead]);
     expect(aside().single.readAsStringSync(), was);
 
     keepCommentDraft('k', 'more');
@@ -135,17 +141,18 @@ void main() {
     expect(keptCommentDrafts, {'k': 'text'});
   });
 
-  test('a file without boxes still gives its reviews', () {
+  test('a file without boxes, from before a comment kept its commit, still '
+      'gives its reviews', () {
     file().writeAsStringSync(
       jsonEncode({
         'reviews': {
-          'github.com o/r 7': [inline.toProto3Json()],
+          'github.com o/r 7': [before],
         },
       }),
     );
     final kept = CommentDraftFile(dir.path);
     addTearDown(kept.close);
-    expect(reviewDrafts(ref), [inline]);
+    expect(reviewDrafts(ref), [beforeRead]);
     expect(aside(), isEmpty);
   });
 
@@ -168,7 +175,7 @@ void main() {
       jsonEncode({
         'boxes': {'k': 'text', 'j': 'old'},
         'reviews': {
-          'github.com o/r 7': [inline.toProto3Json()],
+          'github.com o/r 7': [before],
         },
       }),
     );
@@ -183,7 +190,7 @@ void main() {
     keepCommentDraft('m', 'more');
     kept.flush();
     expect(keptCommentDrafts, {'k': 'text', 'j': 'new', 'm': 'more'});
-    expect(reviewDrafts(ref), [inline]);
+    expect(reviewDrafts(ref), [beforeRead]);
     final j = jsonDecode(file().readAsStringSync()) as Map<String, dynamic>;
     expect(j['boxes'], {'k': 'text', 'j': 'new', 'm': 'more'});
     expect(aside(), isEmpty);

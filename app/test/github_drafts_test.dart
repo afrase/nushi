@@ -243,6 +243,198 @@ void main() {
     await closeView(tester, d);
   });
 
+  /// Pull request 1's Files tab, and a push to it: the head moves to
+  /// `ccc…`, whose files are [after]'s once [hold] ends.
+  Future<(FakeDaemon, Daemon, Future<void> Function())> pushable(
+    WidgetTester tester,
+    List<FileChange> after, {
+    Future<void>? hold,
+  }) async {
+    var pushed = false;
+    final (fake, d) = await _files(
+      tester,
+      more: (input) => switch (input) {
+        GetGitHubPullRequest() when pushed => GetGitHubPullResponse(
+          pull: pull()..headOid = 'c' * 40,
+        ),
+        GetGitHubFilesRequest(:final headOid) when headOid == 'c' * 40 =>
+          (hold ?? Future.value()).then(
+            (_) => GetGitHubFilesResponse(files: after),
+          ),
+        _ => null,
+      },
+    );
+    return (
+      fake,
+      d,
+      () async {
+        pushed = true;
+        await tester.tap(find.byTooltip(RegExp('^Refresh')).first);
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
+  /// sub.go with ten lines added above what [_files] shows of it.
+  FileChange longer() => FileChange(
+    path: 'sub.go',
+    status: 'added',
+    newText:
+        '// Copyright\n${'// more\n' * 9}package add\n\n'
+        '// Sub returns a minus b.\nfunc Sub(a, b int) int {\n'
+        '\treturn a - b\n}\n',
+    added: 16,
+  );
+  final other = FileChange(
+    path: 'FAIL',
+    status: 'added',
+    newText: 'Fails on purpose.\n',
+    added: 1,
+  );
+
+  /// Lines [from] to [to] (from 0) picked in the diff.
+  Future<void> pick(WidgetTester tester, int from, int to) async {
+    tester.widget<DiffBox>(find.byType(DiffBox)).onLines!(
+      LineSelection(side: PaneSide.neu, anchor: from, focus: to),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// The line each note of the diff that isn't a thread is under.
+  Map<String, int> notes(WidgetTester tester) => {
+    for (final n in tester.widget<DiffBox>(find.byType(DiffBox)).notes)
+      if (!n.id.startsWith('thread:')) n.id: n.line,
+  };
+
+  Future<void> openReview(WidgetTester tester, String label) async {
+    final review = find.text(label, skipOffstage: false).last;
+    await tester.ensureVisible(review);
+    await tester.pumpAndSettle();
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('an inline comment from before a push leaves its line and is '
+      'not sent; one on the new lines is', (tester) async {
+    final (fake, d, push) = await pushable(tester, [longer(), other]);
+    await pick(tester, 4, 4);
+    await tester.enterText(find.byType(TextField).last, 'Can this overflow?');
+    await _post(tester);
+    expect(notes(tester), {'draft:0': 5});
+    await push();
+    expect(notes(tester), {'draft:0': 0});
+    expect(
+      find.text("Your review on line 5 of an older commit, won't be sent"),
+      findsOneWidget,
+    );
+    await pick(tester, 12, 13);
+    await tester.enterText(find.byType(TextField).last, 'Call it Minus?');
+    await _post(tester);
+    expect(notes(tester), {'draft:0': 0, 'draft:1': 14});
+    await render(tester, find.byType(MaterialApp), 'older_comment_files');
+    await openReview(tester, 'Submit review (2)');
+    expect(find.text('With 1 inline comment from here.'), findsOneWidget);
+    expect(_inDialog('sub.go, line 5'), findsOneWidget);
+    await render(tester, find.byType(MaterialApp), 'older_comment_review');
+    await tester.tap(_inDialog('Submit review'));
+    await tester.pumpAndSettle();
+    final sent = fake.calls.whereType<SubmitGitHubReviewRequest>().single;
+    expect(sent.headOid, 'c' * 40);
+    expect(sent.drafts.map((x) => x.body), ['Call it Minus?']);
+    expect(reviewDrafts(pull().item.ref).map((x) => (x.comment.body, x.head)), [
+      ('Can this overflow?', 'b' * 40),
+    ], reason: 'kept, to copy or remove');
+    await closeView(tester, d);
+  });
+
+  testWidgets('a push that takes the file out of the diff: its comment is '
+      'listed in the review, to remove', (tester) async {
+    final (fake, d, push) = await pushable(tester, [other]);
+    await pick(tester, 2, 4);
+    await tester.enterText(find.byType(TextField).last, 'Can this overflow?');
+    await _post(tester);
+    await push();
+    expect(notes(tester), isEmpty);
+    await openReview(tester, 'Submit review (1)');
+    expect(_inDialog('sub.go, lines 3–5'), findsOneWidget);
+    expect(_inDialog('Can this overflow?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove'));
+    await tester.pumpAndSettle();
+    expect(_inDialog('sub.go, lines 3–5'), findsNothing);
+    expect(reviewDrafts(pull().item.ref), isEmpty);
+    expect(fake.calls.whereType<SubmitGitHubReviewRequest>(), isEmpty);
+    await closeView(tester, d);
+  });
+
+  testWidgets('many comments from before a push, a long review and a short '
+      'window: the list scrolls, nothing is cut off', (tester) async {
+    final (_, d) = await openView(tester, size: const Size(900, 600));
+    final p = pull();
+    setDrafts(p.item.ref, [
+      for (var i = 1; i <= 8; i++)
+        (
+          comment: GitHubDraft(path: 'beds.go', line: i, body: 'Water it?'),
+          head: 'a' * 40,
+        ),
+    ]);
+    keepCommentDraft(githubDraft(p.item.ref, 'review'), 'A line\n' * 9);
+    unawaited(
+      submitReview(
+        tester.element(find.byType(Scaffold).first),
+        d,
+        p,
+        onDone: () async {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(_inDialog('beds.go, line 8'));
+    await tester.pumpAndSettle();
+    expect(_inDialog('beds.go, line 8').hitTestable(), findsOneWidget);
+    await closeView(tester, d);
+  });
+
+  testWidgets('a push while a comment is being written: its text stays to '
+      'copy, and it can’t join the review', (tester) async {
+    final read = Completer<void>();
+    final (_, d, push) = await pushable(tester, [
+      longer(),
+      other,
+    ], hold: read.future);
+    await push();
+    // The files of the commit before still show: these are its lines.
+    await pick(tester, 4, 4);
+    await tester.enterText(find.byType(TextField).last, 'Can this overflow?');
+    expect(notes(tester), {'new': 5});
+    read.complete();
+    await tester.pumpAndSettle();
+    expect(notes(tester), {'new': 0});
+    expect(_box('Can this overflow?'), findsOneWidget);
+    expect(
+      find.text(
+        'Written on line 5 of an older commit. '
+        'Copy the text and select its lines again.',
+      ),
+      findsOneWidget,
+    );
+    await render(tester, find.byType(MaterialApp), 'older_comment_box');
+    await tester.showKeyboard(_box('Can this overflow?'));
+    await _post(tester);
+    expect(reviewDrafts(pull().item.ref), isEmpty);
+    await closeView(tester, d);
+  });
+
+  testWidgets('a push while an empty comment box is open closes it', (
+    tester,
+  ) async {
+    final (_, d, push) = await pushable(tester, [longer(), other]);
+    await pick(tester, 4, 4);
+    expect(notes(tester), {'new': 5});
+    await push();
+    expect(notes(tester), isEmpty);
+    await closeView(tester, d);
+  });
+
   testWidgets('Submit review keeps its width while it reads Submitting…, '
       'so Cancel beside it stays put', (tester) async {
     final hold = Completer<void>();
