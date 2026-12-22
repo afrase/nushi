@@ -4,8 +4,8 @@ part of 'menu.dart';
 // the tap itself.
 
 /// A long list under a field that takes the focus and narrows it by name
-/// and description as you type. ↑ and ↓ move, Enter picks, Escape clears
-/// the field, then closes the menu.
+/// and description as you type, wherever the focus is by then. ↑ and ↓ move,
+/// Enter picks, Escape clears the field, then closes the menu.
 class _Filtered extends StatefulWidget {
   const new(this.entries, this.close, this.pick);
 
@@ -19,6 +19,7 @@ class _Filtered extends StatefulWidget {
 
 class _FilteredState extends State<_Filtered> {
   final _text = TextEditingController();
+  final _field = FocusNode(debugLabel: 'menu filter');
   final GlobalKey<State<StatefulWidget>> _lit = GlobalKey();
   // The row Enter picks, of those shown: the current one at first.
   late int _at = max(0, _shown.indexWhere((e) => e.checked));
@@ -28,6 +29,7 @@ class _FilteredState extends State<_Filtered> {
   @override
   void initState() {
     super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_typed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_lit.currentContext case final c? when _at > 0) {
         Scrollable.ensureVisible(c, alignment: 0.5);
@@ -37,6 +39,8 @@ class _FilteredState extends State<_Filtered> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_typed);
+    _field.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -48,9 +52,46 @@ class _FilteredState extends State<_Filtered> {
         e,
   ];
 
+  void _changed() => setState(() => _at = 0);
+
+  /// The text a key types, or null: a key's release, a shortcut, an arrow.
+  static String? _textOf(KeyEvent e) {
+    final keys = HardwareKeyboard.instance;
+    final c = e is KeyUpEvent ? null : e.character;
+    return c == null ||
+            c.isEmpty ||
+            keys.isMetaPressed ||
+            keys.isControlPressed ||
+            c.runes.any((r) => r < 0x20 || r == 0x7f)
+        ? null
+        : c;
+  }
+
+  /// A key typed while the menu is open and the focus is elsewhere (on the
+  /// row that opened this list, in the box under the menu) is the field's,
+  /// before what has the focus sees it: a numbered menu would pick a row by
+  /// a digit.
+  KeyEventResult _typed(KeyEvent e) {
+    final text = _textOf(e);
+    // A space with nothing typed is the focused row's, as Enter is.
+    if (text == null ||
+        _field.hasFocus ||
+        (text == ' ' && _text.text.isEmpty)) {
+      return KeyEventResult.ignored;
+    }
+    final all = _text.text + text;
+    _text.value = TextEditingValue(
+      text: all,
+      selection: TextSelection.collapsed(offset: all.length),
+    );
+    _field.requestFocus();
+    _changed();
+    return KeyEventResult.handled;
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     final shown = _shown;
-    return pickKey(
+    final result = pickKey(
       e,
       count: shown.length,
       at: _at,
@@ -66,9 +107,14 @@ class _FilteredState extends State<_Filtered> {
           ? null
           : () {
               _text.clear();
-              setState(() => _at = 0);
+              _changed();
             },
     );
+    // Text goes on to the field alone, not to the menu this list opened
+    // from, whose rows a digit picks.
+    return result == KeyEventResult.ignored && _textOf(e) != null
+        ? KeyEventResult.skipRemainingHandlers
+        : result;
   }
 
   @override
@@ -85,9 +131,12 @@ class _FilteredState extends State<_Filtered> {
           skipTraversal: true,
           child: TextField(
             controller: _text,
+            focusNode: _field,
             autofocus: true,
+            // The next key goes after the one that took the focus here.
+            selectAllOnFocus: false,
             style: theme.ui(t.text),
-            onChanged: (_) => setState(() => _at = 0),
+            onChanged: (_) => _changed(),
             decoration: const InputDecoration(
               hintText: 'Filter',
               border: InputBorder.none,
@@ -112,6 +161,8 @@ class _FilteredState extends State<_Filtered> {
                     widget.pick,
                     icons: widget.entries.any((e) => e._hasIcon),
                     lit: i == _at,
+                    // The pointer over a row leaves the field its focus.
+                    keepFocus: true,
                     key: i == _at ? _lit : null,
                   ),
                 if (shown.isEmpty)
