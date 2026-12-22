@@ -199,17 +199,24 @@ class ScheduleForm extends ChangeNotifier {
   /// Whether the file still says what the sheet read or last wrote. When
   /// it doesn't (the agent, or an editor, changed it), the fields take
   /// its new text, what was typed going, and [saveError] says so; nothing
-  /// is written over a change the sheet hasn't shown.
+  /// is written over a change the sheet hasn't shown. A file that can't
+  /// be read now (the daemon away) says nothing of a change: [saveError]
+  /// says why, and what was typed stays.
   Future<bool> _stillAsRead() async {
     final got = await _fetch(file);
     if (_gone) return false;
-    if (got.error.isEmpty && _written(got.text) == _said) return true;
+    if (got.error.isNotEmpty) {
+      saveError = got.error;
+      _changed();
+      return false;
+    }
+    if (_written(got.text) == _said) return true;
     final r = row;
     if (r != null) {
       ++_reads; // an older read's answer is dropped
       _fill(r, got, keep: false);
     }
-    saveError = got.error.isEmpty ? changedSinceRead : got.error;
+    saveError = changedSinceRead;
     _changed();
     return false;
   }

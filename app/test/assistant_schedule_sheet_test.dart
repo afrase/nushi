@@ -494,6 +494,51 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
+    testWidgets('a file that can’t be read as Save, Run late if missed or '
+        'Once a day is pressed: it says why and keeps what was typed', (
+      tester,
+    ) async {
+      var away = false;
+      final fake = _fake()
+        ..on(
+          (input) => away && input is GetFileRequest
+              ? throw ConnectException(Code.unavailable, 'Nushi is restarting')
+              : null,
+        );
+      final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
+      await tester.enterText(_field('schedule-name'), 'Week in review');
+      await tester.enterText(_field('schedule-task'), 'Count the loaves.');
+      await tester.pump();
+      for (final press in [_save, _lateToggle, _onceToggle]) {
+        away = true;
+        await tester.tap(press);
+        await tester.pumpAndSettle();
+        expect(
+          _inSheet(
+            find.text(
+              "Can't read schedules/friday-wrap-up.md: Nushi is restarting",
+            ),
+          ),
+          findsOne,
+        );
+        expect(_text(tester, 'schedule-name'), 'Week in review');
+        expect(_text(tester, 'schedule-task'), 'Count the loaves.');
+        // Back, and listed again: still as typed.
+        away = false;
+        fake.sendSchedulesChanged();
+        await tester.pumpAndSettle();
+        expect(_text(tester, 'schedule-task'), 'Count the loaves.');
+      }
+      expect(written(fake), isEmpty);
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(
+        (written(fake).single.name, written(fake).single.task),
+        ('Week in review', 'Count the loaves.'),
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+
     testWidgets('only its task changed: shown as the schedules change, '
         'typed edits kept', (tester) async {
       final fake = _fake();
