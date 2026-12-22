@@ -274,6 +274,7 @@ func (c *chat) startLocked(prompt []acp.ContentBlock) {
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
 	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
+	c.promptTold = true
 	c.commandTurn = c.commandPromptLocked()
 	c.chain = chain{budget: &model.ChatBudget{}} // a turn of its own (from_chat.go); a run's sets its sender's after
 	c.endOwnTurnLocked(model.NotEnded, "")       // the prompt supersedes the agent's own turn
@@ -477,6 +478,7 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
 	c.held = end != model.TurnDone || held || c.heldBefore && c.commandTurn && used != nil && noTokens(used)
 	c.deliverLocked()
+	c.goesOnLocked()
 	c.idleAfterTurnLocked()
 	c.tellEndedLocked() // a turn another chat asked to hear of, once nothing follows it
 }

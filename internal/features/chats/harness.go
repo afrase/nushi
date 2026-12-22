@@ -65,6 +65,14 @@ type NoticeReader interface {
 	Notice(meta Meta, text string) (model.AgentNotice, bool)
 }
 
+// TurnTeller reads whether the agent has a turn running from a session
+// update's _meta (Codex's thread status); told is false for one that
+// doesn't say. Its own turns then start and end with its word, also while
+// it waits on its model and nothing comes of it.
+type TurnTeller interface {
+	TurnRuns(meta Meta) (runs, told bool)
+}
+
 // Transcript is what in the agent's updates and replays isn't what it seems.
 type Transcript interface {
 	// OwnTurnEnded says a usage update ends the agent's own turn: one that

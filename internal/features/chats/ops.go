@@ -55,6 +55,7 @@ func (c *chat) endOpLocked() {
 	}
 	c.statusChangedLocked()
 	c.deliverLocked()
+	c.goesOnLocked()
 }
 
 // doing is what a chat busy with o is doing, as its refusals say it.

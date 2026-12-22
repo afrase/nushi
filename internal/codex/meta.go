@@ -44,3 +44,12 @@ func readTerminal(m meta) terminal {
 	}
 	return t
 }
+
+// TurnRuns reads the thread's status, which Codex sends as each of its turns
+// starts and ends, one it takes on its own (a goal's) included.
+func (Harness) TurnRuns(m meta) (runs, told bool) {
+	codex, _ := m["codex"].(meta)
+	status, _ := codex["threadStatus"].(meta)
+	kind, told := status["type"].(string)
+	return kind == "active", told
+}

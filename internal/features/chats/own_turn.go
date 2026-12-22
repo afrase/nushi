@@ -12,6 +12,10 @@
 // answer of the user's. It is a guess, not the agent's word: a model step
 // slower than the quiet to start ends the turn early, and its first update
 // starts it again, in the same chapter of the transcript.
+//
+// Codex says when a turn of its runs (TurnTeller): a goal it works on has it
+// start turn after turn, and most of one is a wait for the model, with
+// nothing to see but that word.
 
 package chats
 
@@ -20,6 +24,51 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 )
+
+// beginOwnTurnLocked starts the agent's own turn, unless one runs. It ends
+// with the usage_update that ends the turn, the agent's word (toldTurnLocked)
+// or its quiet.
+func (c *chat) beginOwnTurnLocked() {
+	if c.ownTurn {
+		return
+	}
+	c.ownTurn = true
+	c.turnFrom = len(c.items) // its notice, or its first step
+	c.answeredLocked()        // the turn holds the chat from here
+	c.statusChangedLocked()
+}
+
+// toldTurnLocked takes the agent's word on whether a turn of its runs, from
+// an update's meta. As a prompt of Nushi's starts it is that prompt's turn,
+// until the agent says that one ended.
+func (c *chat) toldTurnLocked(meta Meta) {
+	if c.kind.turnTeller == nil {
+		return
+	}
+	runs, told := c.kind.turnTeller.TurnRuns(meta)
+	if !told {
+		return
+	}
+	c.ownTold, c.promptTold = runs, runs && c.promptTold
+	switch {
+	case runs:
+		c.goesOnLocked()
+	case c.ownTurn && !c.busyLocked() && c.started.IsZero():
+		c.copyLocked(true) // its items have settled
+		c.meterLocked(model.UsageOwn, nil)
+		c.endOwnTurnLocked(model.TurnDone, "")
+	}
+}
+
+// goesOnLocked starts the agent's own turn when it said one runs, once the
+// chat isn't busy: its word can come before the prompt's answer does, or
+// while the chat reopens (Codex takes an active goal up as its session
+// loads). The word on a prompt's own turn starts none.
+func (c *chat) goesOnLocked() {
+	if c.ownTold && !c.promptTold && c.agent != nil && !c.busyLocked() && c.started.IsZero() {
+		c.beginOwnTurnLocked()
+	}
+}
 
 // ownQuiet is the wait for the quiet of the chat's own turn: the wait
 // running, if one is, its generation (a wait of an earlier one finds

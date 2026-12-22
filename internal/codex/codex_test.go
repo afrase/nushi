@@ -118,4 +118,23 @@ func TestGone(t *testing.T) {
 	}
 }
 
+// Codex's thread status, as codex-acp-go passes it on, says a turn runs.
+func TestTurnRuns(t *testing.T) {
+	for data, want := range map[string][2]bool{
+		`{"codex":{"threadStatus":{"type":"active","activeFlags":[]}}}`: {true, true},
+		`{"codex":{"threadStatus":{"type":"idle"}}}`:                    {false, true},
+		`{"codex":{"threadStatus":{"type":"systemError"}}}`:             {false, true},
+		`{"codex":{}}`: {false, false},
+		`null`:         {false, false},
+	} {
+		var m meta
+		if err := json.Unmarshal([]byte(data), &m); err != nil {
+			t.Fatal(err)
+		}
+		if runs, told := harness.TurnRuns(m); runs != want[0] || told != want[1] {
+			t.Errorf("%s: runs %v, told %v", data, runs, told)
+		}
+	}
+}
+
 var harness Harness

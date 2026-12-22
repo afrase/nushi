@@ -15,6 +15,7 @@
 internal/model/meta.go *: model.Meta and the typed pairs that build and read Nushi's own _meta keys, merge two and test a key
 internal/claude/meta.go *: claude's readers of the keys claude-acp-go puts in _meta, key by key so a string keeps its bytes
 internal/codex/meta.go readTerminal: codex's reader of the terminal keys its Go agent puts in a command's _meta
+internal/codex/meta.go Harness.TurnRuns: reads the thread's status from the _meta of codex's session info
 
 # Another tool's config, which Nushi reads or edits and must leave with
 # every key it holds.

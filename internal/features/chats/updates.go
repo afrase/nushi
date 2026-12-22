@@ -45,18 +45,11 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 		// Its work after a turn of the user's starts a chapter of its own in
 		// the transcript; an update to a call it made before (a late
 		// result) doesn't.
-		if !c.ownTurn {
-			c.turnFrom = len(c.items) // its notice, or its first step
-		}
+		c.beginOwnTurnLocked()
 		if !c.ownNoted && n.Update.SessionUpdate != "tool_call_update" &&
 			slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage }) {
 			c.ownNoted = true
 			c.noticeLocked(model.NoticeOwnTurn, "On its own")
-		}
-		if !c.ownTurn {
-			c.ownTurn = true   // until the usage_update that ends the turn, or its quiet (own_turn.go)
-			c.answeredLocked() // the turn holds the chat from here
-			c.statusChangedLocked()
 		}
 	}
 	c.stirOwnTurnLocked()
@@ -120,9 +113,10 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 	case "usage_update":
 		u := u.UsageUpdate
 		// The agent's own turn ends with the usage_update its harness says
-		// ends it (Transcript.OwnTurnEnded); without a Transcript, any.
+		// ends it (Transcript.OwnTurnEnded); without a Transcript, any,
+		// unless the agent tells its turns (TurnTeller).
 		var ownEnded bool // the turn that ends here, for the meter once the cost is in
-		if ends := c.kind.transcript == nil || c.kind.transcript.OwnTurnEnded(u); ends {
+		if ends := c.kind.transcript == nil && !c.ownTold || c.kind.transcript != nil && c.kind.transcript.OwnTurnEnded(u); ends {
 			ownEnded, c.ownNoted = c.ownTurn, false // ended below, once its usage is in
 		}
 		// The end of the agent's own turn: its items have settled. During one of
@@ -139,6 +133,7 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 			c.endOwnTurnLocked(model.TurnDone, "")
 		}
 	case "session_info_update":
+		c.toldTurnLocked(u.SessionInfoUpdate.Meta)
 		var t string // a title cleared (null) is left as it was
 		if v := u.SessionInfoUpdate.Title.Value; v != nil {
 			// Without Nushi's notes: an agent that titles a session by its

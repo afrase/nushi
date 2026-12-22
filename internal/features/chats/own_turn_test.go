@@ -2,6 +2,7 @@ package chats
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -166,5 +167,132 @@ func TestAnOwnTurnsEndStopsItsCallsClocks(t *testing.T) {
 	}
 	if got := f.ends(c.id, n); len(got) != 0 {
 		t.Errorf("verdicts %v, want none", got)
+	}
+}
+
+// tellerHarness is an agent that tells its turns (TurnTeller), as Codex.
+type tellerHarness struct{ model.HarnessInfo }
+
+func (h tellerHarness) Info() model.HarnessInfo { return h.HarnessInfo }
+
+func (tellerHarness) TurnRuns(m Meta) (runs, told bool) {
+	runs, told = m["runs"].(bool)
+	return runs, told
+}
+
+func tellerChat(t *testing.T) (*Service, *fakeAgent, *chat) {
+	t.Helper()
+	agent := &fakeAgent{}
+	testcheck.NoErr(t, json.Unmarshal([]byte(`{"sessionId":"s1"}`), &agent.session))
+	svc := newService(t, []Kind{{Harness: tellerHarness{model.HarnessInfo{Name: "teller"}}, Launch: agent.launch}}, Options{})
+	t.Cleanup(svc.Close)
+	return svc, agent, startChat(t, svc, t.TempDir())
+}
+
+// says is the agent's word on whether a turn of its runs.
+func says(runs bool) acp.SessionUpdate {
+	return acp.SessionUpdate{SessionUpdate: "session_info_update", SessionInfoUpdate: &acp.SessionInfoUpdate{Meta: map[string]any{"runs": runs}}}
+}
+
+// The word on the next turn of its own can come before the prompt's answer:
+// the own turn then starts as Nushi's ends. The word on the prompt's turn,
+// which the agent may say ended only after its answer, starts none.
+func TestAnAgentsWordDuringAPromptCounts(t *testing.T) {
+	for name, tc := range map[string]struct {
+		words []acp.SessionUpdate
+		own   bool
+	}{
+		"goes on":              {[]acp.SessionUpdate{says(true), says(false), says(true)}, true},
+		"ends":                 {[]acp.SessionUpdate{says(true), says(false)}, false},
+		"its end not said yet": {[]acp.SessionUpdate{says(true)}, false},
+		"goes on and ends":     {[]acp.SessionUpdate{says(true), says(false), says(true), says(false)}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, agent, c := tellerChat(t)
+			agent.updates = tc.words
+			turn(t, svc, c, "bake until the shelf is full")
+			if got := ownTurnOf(c); got != tc.own {
+				t.Errorf("own turn %v after the prompt, want %v", got, tc.own)
+			}
+			send(c, says(false))
+			if ownTurnOf(c) {
+				t.Error("told it ended: still on its own")
+			}
+		})
+	}
+}
+
+// So can its word on a turn it takes up as its session loads: it comes
+// before the load's answer. The word of the agent before is not its.
+func TestAnAgentsWordDuringAReopenCounts(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before, loading []acp.SessionUpdate
+		own             bool
+	}{
+		"takes a turn up":         {nil, []acp.SessionUpdate{says(true)}, true},
+		"and ends it":             {nil, []acp.SessionUpdate{says(true), says(false)}, false},
+		"says nothing":            {nil, nil, false},
+		"only the one before":     {[]acp.SessionUpdate{says(true)}, nil, false},
+		"idle, the one before on": {[]acp.SessionUpdate{says(true)}, []acp.SessionUpdate{says(false)}, false},
+	} {
+		for how, reopen := range map[string]func(*Service, string) error{
+			"wake": func(s *Service, id string) error {
+				c := s.opened(id)
+				c.disconnect()
+				for _, u := range tc.before { // said as it stopped
+					send(c, u)
+				}
+				return s.Reopen(id)
+			},
+			"reload": (*Service).Reload,
+		} {
+			t.Run(name+"/"+how, func(t *testing.T) {
+				svc, agent, c := tellerChat(t)
+				turn(t, svc, c, "bake until the shelf is full")
+				for _, u := range tc.before {
+					send(c, u)
+				}
+				for _, u := range tc.loading {
+					agent.replay = append(agent.replay, acp.SessionNotification{SessionID: "s1", Update: u})
+				}
+				testcheck.NoErr(t, reopen(svc, c.id))
+				eventually(t, c, func() bool { return c.agent != nil && !c.sessionOpLocked() })
+				if got := ownTurnOf(c); got != tc.own {
+					t.Errorf("own turn %v once reopened, want %v", got, tc.own)
+				}
+			})
+		}
+	}
+}
+
+// An agent that tells its turns works on its own from its word, before
+// anything of the turn shows, through a usage report, to its word: Stop
+// reaches it all that while. During Nushi's turn its word starts none.
+func TestAnAgentsWordStartsAndEndsItsOwnTurn(t *testing.T) {
+	svc, agent, c := tellerChat(t)
+	agent.updates = []acp.SessionUpdate{says(true), says(false)}
+	turn(t, svc, c, "bake until the shelf is full")
+	if ownTurnOf(c) {
+		t.Fatal("an own turn from the word on Nushi's")
+	}
+	send(c, says(true))
+	if !ownTurnOf(c) || ownNotices(c) != 0 {
+		t.Fatalf("told it runs: own turn %v, %d notices before a step shows", ownTurnOf(c), ownNotices(c))
+	}
+	send(c, chunk("m2", "One more loaf."), ownResult())
+	if !ownTurnOf(c) || ownNotices(c) != 1 {
+		t.Fatalf("after a usage report: own turn %v, %d notices", ownTurnOf(c), ownNotices(c))
+	}
+	send(c, says(false))
+	if ownTurnOf(c) {
+		t.Fatal("told it ended: still on its own")
+	}
+	send(c, says(true))
+	_, err := svc.Stop(t.Context(), c.id, true)
+	testcheck.NoErr(t, err)
+	agent.mu.Lock()
+	defer agent.mu.Unlock()
+	if !slices.Contains(agent.wire, "cancel") || ownTurnOf(c) {
+		t.Errorf("stopped as it waits on its model: %q reached the agent, own turn %v", agent.wire, ownTurnOf(c))
 	}
 }

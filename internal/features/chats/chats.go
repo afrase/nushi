@@ -204,6 +204,8 @@ type chat struct {
 	steerFailed  bool                            // a steer failed in the running turn: the rest waits for the next (queue.go)
 	sendingNow   int                             // SendNow prompts waiting on the turn they stop: the queue waits too
 	ownTurn      bool                            // the agent works on its own, outside a turn of Nushi's
+	ownTold      bool                            // the agent's last word (TurnTeller) is that a turn of its runs: its word ends it, not a usage report
+	promptTold   bool                            // and that turn is Nushi's prompt's: the agent hasn't said it ended
 	ownNoted     bool                            // the transcript says so, since the last user message or usage report
 	ownQuiet     ownQuiet                        // the wait for its own turn's quiet, for an agent that ends none (own_turn.go)
 	answering    answering                       // tasks that ended, which the agent hasn't answered yet (answering.go)

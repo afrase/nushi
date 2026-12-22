@@ -94,6 +94,7 @@ func (c *chat) openSession(ctx context.Context, sid, folder string, how openHow,
 	clear(c.children) // the last agent's: a replay announces them again
 	clear(c.tasks)    // and its word on background commands, which a replay tells again (ADR 0130)
 	c.opening = true
+	c.ownTold, c.promptTold = false, false // the agent before's word: the new one's can come before its session is open
 	c.mu.Unlock()
 	if err := c.svc.scratchBack(folder); err != nil { // an archived chat's, removed while empty
 		c.notOpeningLocked()

@@ -52,6 +52,7 @@ var (
 	_ chats.Forker     = codex.Harness{}
 	_ chats.ReadOnly   = codex.Harness{}
 	_ chats.ToolReader = codex.Harness{}
+	_ chats.TurnTeller = codex.Harness{}
 	_ chats.GoneReader = codex.Harness{}
 
 	_ chats.OpenFinder      = codex.Local{}
