@@ -233,9 +233,10 @@ class _TodoRowViewState extends State<TodoRowView> {
             right: 0,
             top: 0,
             child: InlineEdit(
-              text: text,
+              text: _row.typed ?? text,
               style: style.copyWith(decoration: TextDecoration.none),
-              onDone: (now) => widget.host.saveEdit(_row, now),
+              onDone: (now) =>
+                  tryOrShow(context, () => widget.host.saveEdit(_row, now)),
             ),
           ),
         ],

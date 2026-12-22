@@ -322,6 +322,20 @@ void main() {
     expect(rows.all.single, same(r));
   });
 
+  test('rows: a refused edit’s row is found by its old text where the item '
+      'is now, a new one at its line', () {
+    final rows = TodoRows()..take(_list([_e(1, 'Order rye', 'next')]));
+    final r = rows.all.single..edited = 'Order 20 kg of rye';
+    rows.take(
+      _list([
+        _e(1, 'Water the seed trays', 'next'),
+        _e(2, 'Order rye', 'next'),
+      ]),
+    );
+    expect(rows.all.last, same(r));
+    expect(r.entry.text, 'Order rye');
+  });
+
   test('a row’s due date says Due', () {
     const day = '2026-10-29';
     expect(dueLabel('2026-10-29', day), 'Due today');

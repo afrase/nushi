@@ -132,18 +132,29 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   /// Takes [r] off the list.
   Future<void> remove(TodoRow r) => _mark(r, TodoMark.removed, 'remove');
 
+  /// Saves [text] as [r]'s title; null cancels. A refusal or an error
+  /// keeps it on the row for the next Edit title ([TodoRow.typed]).
   @override
   Future<void> saveEdit(TodoRow r, String? text) async {
     stopEdit();
+    r.typed = null;
     if (text == null || text.isEmpty || text == r.entry.text) return;
     final was = r.entry.text;
-    r.edited = text;
+    r
+      ..edited = text
+      ..typed = text;
     try {
-      final c = await watch.change(r.entry, 'edit', value: text);
+      final c = await watch.change(
+        r.entry,
+        'edit',
+        value: text,
+        from: rows.list,
+      );
       if (_refused(c)) {
         r.edited = null;
         return;
       }
+      r.typed = null;
       // As the daemon wrote it (one space for two, say), which the row has
       // by now; as typed when the page was left meanwhile.
       final now = r.entry.text;

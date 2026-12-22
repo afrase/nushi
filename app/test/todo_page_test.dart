@@ -9,15 +9,17 @@ import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart' show todoToShow;
+import 'package:nushi/assistant/todo_words.dart' show todoChangedWords;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/toast.dart' show failureFor;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
-    show AddTodoRequest, ListTodoRequest;
+    show AddTodoRequest, ChangeTodoRequest, ChangeTodoResponse, ListTodoRequest;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -198,6 +200,81 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.todoChanges.last.op, 'edit');
     expect(fake.todoChanges.last.value, 'Order 25 kg of rye flour');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a title edit refused, or not answered, is what the next Edit '
+      'title starts from; Esc drops it', (tester) async {
+    const rye = 'Order 20 kg of rye flour';
+    const typed = 'Order 25 kg of rye flour';
+    const running = 'The consolidation is running. Try again when it ends.';
+    final fake = todoFake();
+    Object? Function(ChangeTodoRequest)? refuses;
+    fake.on(
+      (input) => input is ChangeTodoRequest ? refuses?.call(input) : null,
+    );
+    final d = await openTodo(tester, fake: fake);
+    final field = find.descendant(
+      of: todoRow(rye),
+      matching: find.byType(EditableText),
+    );
+    Future<void> edit() async {
+      await tester.tap(inTodoRow(rye, find.byType(IconTap)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit title'));
+      await tester.pumpAndSettle();
+    }
+
+    String shown() => tester.widget<EditableText>(field).controller.text;
+    Future<void> enter() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text(rye), findsOne);
+    }
+
+    refuses = (_) =>
+        ChangeTodoResponse(list: fake.todoList(), refused: running);
+    await edit();
+    await tester.enterText(field, typed);
+    await enter();
+    expect(find.text(running), findsOne);
+
+    refuses = (_) => throw ConnectException(Code.unavailable, 'away');
+    await edit();
+    expect(shown(), typed);
+    await enter();
+    expect(find.text('away'), findsOne);
+    await tester.pump(failureFor);
+
+    // Esc drops what was kept.
+    await edit();
+    expect(shown(), typed);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await edit();
+    expect(shown(), rye);
+
+    // The agent dates its line while the pointer holds the listing back:
+    // the edit names the list its row came from.
+    refuses = null;
+    final version = fake.todoList().version;
+    final mouse = await addMouse(tester);
+    await mouse.moveTo(tester.getCenter(todoRow(rye)));
+    await tester.pumpAndSettle();
+    final e = fake.todoEntries.firstWhere((e) => e.text == rye)
+      ..line = '- [ ] $rye (due 2026-11-03)';
+    fake.setTodoBody(e, '');
+    await tester.pumpAndSettle();
+    await tester.enterText(field, typed);
+    await enter();
+    expect(fake.todoChanges.single.version, version);
+    expect(find.text(todoChangedWords), findsOne);
+    await edit();
+    expect(shown(), typed);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text(typed), findsOne);
+    expect(find.text(rye), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 

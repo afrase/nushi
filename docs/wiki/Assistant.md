@@ -90,7 +90,7 @@ To change the notes:
 2. Write in the box and click **Save**. Cancel, or Esc, drops your change.
 3. If the notes changed meanwhile (the assistant wrote to them), Nushi shows them under the box: **Save** again replaces them, **Cancel** keeps theirs.
 
-The row's **⋯** has **Edit title**, **Due date…**, **Waiting on…**, **Someday** (or **Back to the list**), **Chat about this** and **Remove**. The keyboard works too: arrows move, Enter opens, Space ticks, E edits the title, Delete removes.
+The row's **⋯** has **Edit title**, **Due date…**, **Waiting on…**, **Someday** (or **Back to the list**), **Chat about this** and **Remove**. The keyboard works too: arrows move, Enter opens, Space ticks, E edits the title, Delete removes. If a new title can't be saved, **Edit title** starts from what you typed until you leave the page.
 
 **Chat about this** gives an item its own chat, a focus chat, beside the assistant's chat:
 

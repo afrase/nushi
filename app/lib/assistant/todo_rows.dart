@@ -52,6 +52,10 @@ class TodoRow {
   /// finds it.
   String? edited;
 
+  /// The title typed in an edit not saved yet, or refused: what the next
+  /// Edit title starts from. Null once saved or cancelled.
+  String? typed;
+
   /// Whether the user added it on this visit.
   bool added = false;
 
@@ -172,6 +176,7 @@ class TodoRows {
 
   /// Which item each of [rows] is now: first the same line at the same
   /// index, then the same line, then the same note, then the same text,
+  /// an edit's first and then the one before it (the edit was refused),
   /// the nearest to where it was; last, an edited row's line, as the
   /// daemon tidies a title it writes.
   Map<TodoRow, TodoEntry> _match(List<TodoRow> rows, List<TodoEntry> now) {
@@ -202,6 +207,7 @@ class TodoRows {
     pass((r, e) => r.edited == null && e.line == r.entry.line);
     pass((r, e) => r.entry.note.isNotEmpty && e.note == r.entry.note);
     pass((r, e) => e.text == r._text);
+    pass((r, e) => e.text == r.entry.text);
     pass((r, e) => r.edited != null && e.index == r.entry.index);
     return found;
   }
