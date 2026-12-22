@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -201,6 +202,25 @@ func TestAPromptInTheAgentsOwnTurn(t *testing.T) {
 	}
 }
 
+// askedCard is the card a permission request for call shows in c, the
+// request then withdrawn.
+func askedCard(t *testing.T, c *chat, call acp.ToolCallUpdate) model.Item {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		_, _ = c.RequestPermission(ctx, &acp.RequestPermissionRequest{SessionID: "s1", ToolCall: call,
+			Options: []acp.PermissionOption{{OptionID: "yes", Name: "Yes", Kind: "allow_once"}}})
+	}()
+	eventually(t, c, func() bool { return len(c.waiting) == 1 })
+	c.mu.Lock()
+	it := c.items[len(c.items)-1]
+	c.mu.Unlock()
+	cancel()
+	eventually(t, c, func() bool { return len(c.waiting) == 0 })
+	return it
+}
+
 // A show call's card keeps its input, the file being allowed: Claude's in
 // the request, Codex's only on the call it refers to. Another's doesn't,
 // which would keep a command's or a file's text twice.
@@ -209,29 +229,66 @@ func TestAShowPromptSaysWhichFile(t *testing.T) {
 	c.mu.Lock()
 	c.addLocked(model.Item{ID: "codex", Kind: model.ToolCall, Title: "mcp.nushi.show", MCPServer: "nushi", MCPTool: "show", Input: `{"arguments":{"path":"b.md"}}`})
 	c.mu.Unlock()
-	asked := func(call acp.ToolCallUpdate) model.Item {
-		t.Helper()
-		ctx, cancel := context.WithCancel(t.Context())
-		go func() {
-			_, _ = c.RequestPermission(ctx, &acp.RequestPermissionRequest{SessionID: "s1", ToolCall: call,
-				Options: []acp.PermissionOption{{OptionID: "yes", Name: "Yes", Kind: "allow_once"}}})
-		}()
-		eventually(t, c, func() bool { return len(c.waiting) == 1 })
-		c.mu.Lock()
-		it := c.items[len(c.items)-1]
-		c.mu.Unlock()
-		cancel()
-		eventually(t, c, func() bool { return len(c.waiting) == 0 })
-		return it
-	}
-	if it := asked(acp.ToolCallUpdate{ToolCallID: "claude", Title: "mcp__nushi__show", RawInput: json.RawMessage(`{"path":"a.md"}`)}); !strings.Contains(it.Input, "a.md") {
+	if it := askedCard(t, c, acp.ToolCallUpdate{ToolCallID: "claude", Title: "mcp__nushi__show", RawInput: json.RawMessage(`{"path":"a.md"}`)}); !strings.Contains(it.Input, "a.md") {
 		t.Errorf("Claude's card: %+v", it)
 	}
-	if it := asked(acp.ToolCallUpdate{ToolCallID: "codex"}); it.Title != "mcp.nushi.show" || !strings.Contains(it.Input, "b.md") {
+	if it := askedCard(t, c, acp.ToolCallUpdate{ToolCallID: "codex"}); it.Title != "mcp.nushi.show" || !strings.Contains(it.Input, "b.md") {
 		t.Errorf("Codex's card: %+v", it)
 	}
-	if it := asked(acp.ToolCallUpdate{ToolCallID: "other", Title: "Bash", RawInput: json.RawMessage(`{"command":"ls"}`)}); it.Input != "" {
+	if it := askedCard(t, c, acp.ToolCallUpdate{ToolCallID: "other", Title: "Bash", RawInput: json.RawMessage(`{"command":"ls"}`)}); it.Input != "" {
 		t.Errorf("another card: %+v", it)
+	}
+}
+
+// An ask for a call the chat never saw (a Codex subagent's) says the
+// command or the files it asks about, whichever agent sent it; one whose
+// call shows, or whose title says it already, keeps its title.
+func TestAnAskForAnUnseenCallSaysWhat(t *testing.T) {
+	_, _, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	c.mu.Lock()
+	c.addLocked(model.Item{ID: "seen", Kind: model.ToolCall, Title: "rm -rf crumbs"})
+	folder := c.record.Folder
+	c.mu.Unlock()
+	command := func(cmd string) json.RawMessage {
+		b, err := json.Marshal(map[string]string{"command": cmd, "cwd": folder})
+		testcheck.NoErr(t, err)
+		return b
+	}
+	at := func(names ...string) (out []acp.ToolCallLocation) {
+		for _, n := range names {
+			out = append(out, acp.ToolCallLocation{Path: filepath.Join(folder, n)})
+		}
+		return out
+	}
+	long := strings.Repeat("oven ", 20<<10)
+	for name, tc := range map[string]struct {
+		call acp.ToolCallUpdate
+		want string
+	}{
+		"a command":         {acp.ToolCallUpdate{Title: "Run command", Kind: "execute", RawInput: command("rm -rf build")}, "Run command: rm -rf build"},
+		"a short one":       {acp.ToolCallUpdate{Title: "List files", Kind: "execute", RawInput: command("ls"), Locations: at("beds")}, "List files: ls"},
+		"files":             {acp.ToolCallUpdate{Title: "Edit files", Kind: "edit", Locations: at("beds/tulips.txt", "oven.txt")}, "Edit files: beds/tulips.txt, oven.txt"},
+		"not in a word":     {acp.ToolCallUpdate{Title: "Show all tools", Kind: "execute", RawInput: command("ls\n")}, "Show all tools: ls"},
+		"no title":          {acp.ToolCallUpdate{Kind: "execute", RawInput: command("make bread")}, "make bread"},
+		"nothing more":      {acp.ToolCallUpdate{Title: "Run command", RawInput: json.RawMessage(`{"command":["ls"]}`)}, "Run command"},
+		"the title says it": {acp.ToolCallUpdate{Title: "`make bread`", RawInput: command("make bread")}, "`make bread`"},
+		"another says it":   {acp.ToolCallUpdate{Title: "Safe, unlike rm -rf build", RawInput: command("rm -rf build")}, "Safe, unlike rm -rf build: rm -rf build"},
+		"quoted in it":      {acp.ToolCallUpdate{Title: "Run `make bread`", RawInput: command("make bread")}, "Run `make bread`"},
+		"a key in capitals": {acp.ToolCallUpdate{Title: "Run command", RawInput: json.RawMessage(`{"command":"rm -rf build","Command":"ls"}`)}, "Run command: rm -rf build"},
+		"a file it names":   {acp.ToolCallUpdate{Title: "Edit beds/tulips.txt", Locations: at("beds/tulips.txt")}, "Edit beds/tulips.txt"},
+		"in a sentence":     {acp.ToolCallUpdate{Title: "$ make bread", RawInput: command("make bread\n")}, "$ make bread"},
+		"its diff shows it": {acp.ToolCallUpdate{Title: "Edit files", Locations: at("oven.txt"),
+			Content: []acp.ToolCallContent{{Diff: &acp.Diff{Path: filepath.Join(folder, "oven.txt"), NewText: "hot"}}}}, "Edit files"},
+		"a secret":      {acp.ToolCallUpdate{Title: "Run command", RawInput: command("OVEN_TOKEN=rye-and-spelt bake")}, "Run command: OVEN_TOKEN=•••• bake"},
+		"cut, and said": {acp.ToolCallUpdate{Title: "Run command", RawInput: command(long)}, "Run command: " + long[:shellCap] + "\n…"},
+		"a seen call":   {acp.ToolCallUpdate{ToolCallID: "seen", Title: "Run command", RawInput: command("rm -rf crumbs")}, "Run command"},
+	} {
+		if tc.call.ToolCallID == "" {
+			tc.call.ToolCallID = "unseen"
+		}
+		if got := askedCard(t, c, tc.call).Title; got != tc.want {
+			t.Errorf("%s: titled %.200q (%d bytes), want %.200q (%d bytes)", name, got, len(got), tc.want, len(tc.want))
+		}
 	}
 }
 

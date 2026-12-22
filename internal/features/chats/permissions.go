@@ -11,6 +11,7 @@ import (
 	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/secrets"
 )
 
 // entryName is the name a preview_start call's input gives: `name`,
@@ -33,6 +34,36 @@ func entryName(input string) string {
 		return ""
 	}
 	return name
+}
+
+// saysWhat is an ask's title with what it would run or touch after it: the
+// command in its input, masked as an input is, else its files, unless its
+// title says them already or its diffs show them. An ask for a call the
+// agent never showed (a Codex subagent's) may be titled only "Run command".
+func saysWhat(ask model.Item, input json.RawMessage, paths []string) string {
+	var in map[string]json.RawMessage // its keys as written, as entryName reads them
+	_ = json.Unmarshal(input, &in)
+	var what string
+	_ = json.Unmarshal(in["command"], &what) // an input of another shape names no command
+	what = strings.TrimSpace(what)
+	said := ask.Title == what || ask.Title == "$ "+what || strings.HasSuffix(ask.Title, "`"+what+"`")
+	if what == "" && len(ask.Diffs) == 0 {
+		what = strings.Join(paths, ", ")
+		// Said only as words of its own: "Edit cocoa" doesn't say coa.
+		before, ends := strings.CutSuffix(strings.TrimRight(ask.Title, "`"), what)
+		said = ends && (before == "" || strings.ContainsAny(before[len(before)-1:], " `/"))
+	}
+	if what == "" || said {
+		return ask.Title
+	}
+	what, whole := secrets.MaskInputHead(what, shellCap)
+	if !whole {
+		what += "\n…"
+	}
+	if ask.Title == "" {
+		return what
+	}
+	return ask.Title + ": " + what
 }
 
 // requestPermission shows the agent's permission prompt and waits for the
@@ -60,6 +91,9 @@ func (c *chat) requestPermission(ctx context.Context, req *acp.RequestPermission
 	}
 	// An ask for a call not seen: its harness reads the request's.
 	c.mcpLocked(&item, req.ToolCall.Meta, req.ToolCall.RawInput)
+	if call == nil && item.MCPServer == "" { // no row above the card says what it would do
+		item.Title = saysWhat(item, req.ToolCall.RawInput, c.paths(req.ToolCall.Locations))
+	}
 	if isShow(item) || isPreviewStart(item) { // the card says which file or server: what's being allowed (ADR 0068, 0100)
 		item.Input = inputText(req.ToolCall.RawInput)
 		if item.Input == "" && call != nil {

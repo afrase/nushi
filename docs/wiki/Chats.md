@@ -298,7 +298,7 @@ Every window and the phone show the same waiting value. It lasts through the cha
 
 When the agent asks permission to run something, or asks a question, the chat **needs you**:
 
-- A card shows in the chat: a **Permission** card with the agent's choices (such as Allow or Deny), or a question card with **Send** and **Skip** (**Submit** once it asks several questions).
+- A card shows in the chat: a **Permission** card with what the agent wants to run or change and its choices (such as Allow or Deny), or a question card with **Send** and **Skip** (**Submit** once it asks several questions).
 - The chat's dot in the sidebar turns amber and its row says **Needs you**, and Nushi's app icon shows how many chats need you.
 - If you've scrolled up, a **Needs you** chip takes you down to the card.
 
