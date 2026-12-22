@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Opencode makes an Agent answer as opencode 2.2.6 (`opencode acp`) does
@@ -13,9 +14,10 @@ import (
 // config options "model", "effort" (only for a model that has levels) and
 // "mode" (build or plan), kept with the session, and setting one is
 // answered with them all and no update; it lists its commands once it has
-// answered a session/new, load or fork; a session it doesn't have is
-// invalid params (-32602), not ACP's resource not found; the prompt
-// "permission" writes a file, the call pending with no input before it
+// answered a session/new, load or fork; History.LateModel is in its list
+// only a moment after the first session has opened, as from a catalogue it
+// fetches; a session it doesn't have is invalid params (-32602), not ACP's
+// resource not found; the prompt "permission" writes a file, the call pending with no input before it
 // runs with it, asking with the options "once", "always" and "reject"; the
 // prompt "question" asks with an "Other" field named "<id>_custom"; a
 // rejected permission or a dismissed question ends the turn "cancelled";
@@ -72,6 +74,11 @@ func (a *Agent) opencodeAnswer(f frame, opened string, result any) {
 	a.send(frame{ID: f.ID, Result: r})
 	if opened != "" {
 		a.live(opened, opencodeCommands)
+		if a.History.fetches() {
+			time.AfterFunc(opencodeFetch, func() {
+				a.live(opened, map[string]any{"sessionUpdate": "config_option_update", "configOptions": a.History.opencodeFetched(opened)})
+			})
+		}
 	}
 	if f.Method == "session/prompt" {
 		a.mu.Lock()
@@ -82,6 +89,25 @@ func (a *Agent) opencodeAnswer(f frame, opened string, result any) {
 			late()
 		}
 	}
+}
+
+// opencodeFetch is how long the fake's catalogue takes to come: long
+// enough that a client that doesn't wait for it has gone on.
+const opencodeFetch = 300 * time.Millisecond
+
+// fetches says LateModel is still to come.
+func (h *History) fetches() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.LateModel != "" && !h.fetched
+}
+
+// opencodeFetched is session's config options once the catalogue has come.
+func (h *History) opencodeFetched(session string) []map[string]any {
+	h.mu.Lock()
+	h.fetched = true
+	h.mu.Unlock()
+	return h.opencodeOptions(session, "", "")
 }
 
 // opencodeScript plays the prompts opencode has its own script for, and
@@ -130,8 +156,11 @@ func (h *History) opencodeOptions(session, id, value string) []map[string]any {
 	option := func(id, name, category string, choices ...map[string]any) map[string]any {
 		return map[string]any{"id": id, "name": name, "category": category, "type": "select", "currentValue": cur[id], "options": choices}
 	}
-	out := []map[string]any{option("model", "Model", "model",
-		map[string]any{"value": "fake/fake-model", "name": "fake/Fake Model"}, map[string]any{"value": "opencode/big-pickle", "name": "opencode/Big Pickle"})}
+	models := []map[string]any{{"value": "fake/fake-model", "name": "fake/Fake Model"}, {"value": "opencode/big-pickle", "name": "opencode/Big Pickle"}}
+	if h.fetched {
+		models = append(models, map[string]any{"value": h.LateModel, "name": h.LateModel})
+	}
+	out := []map[string]any{option("model", "Model", "model", models...)}
 	if cur["model"] == "fake/fake-model" {
 		effort := option("effort", "Effort", "thought_level",
 			map[string]any{"value": "low", "name": "Low"}, map[string]any{"value": "high", "name": "High"}, map[string]any{"value": "default", "name": "Default"})

@@ -107,13 +107,15 @@ func (s *Service) openChats() []*chat {
 // register adds a chat just made to the service, then stores it: in that
 // order, as a chat found by id must be this one (its record's event can
 // bring the app to look it up). A chat whose session is still being put
-// back on its picks (reapply) is registered before that, and busy.
+// back on its picks (reapply) is registered before that, and busy, but
+// for one that may yet be refused (unlisted).
 func (s *Service) register(c *chat) {
 	s.mu.Lock()
 	s.chats[c.id] = c
 	s.mu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.unlisted = false
 	c.storeLocked()
 }
 

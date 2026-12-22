@@ -25,7 +25,7 @@ func TestInfo(t *testing.T) {
 		Name: "opencode", Title: "OpenCode", Resume: "opencode --session",
 		ClientMCP: true, MCPInCode: true,
 		InitMeta:    map[string]any{"opencode/child-session-updates": true},
-		OtherSuffix: "_custom", OtherNotes: model.ReplacesOnOne, OwnTurnQuiet: 10 * time.Second,
+		OtherSuffix: "_custom", OtherNotes: model.ReplacesOnOne, OwnTurnQuiet: 10 * time.Second, LateModels: true,
 	}
 	if got := harness.Info(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)

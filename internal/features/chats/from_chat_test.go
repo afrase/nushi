@@ -575,9 +575,9 @@ func TestChainsAndSideChats(t *testing.T) {
 // A chat another chat's agent started remembers it.
 func TestStartFromRemembersTheChat(t *testing.T) {
 	p := newChatPair(t, Options{})
-	id, err := p.svc.StartFrom(t.Context(), "b", t.TempDir(), p.ca.id)
+	made, err := p.svc.StartFrom(t.Context(), model.ChatStart{Agent: "b", Folder: t.TempDir(), StartedBy: p.ca.id})
 	testcheck.NoErr(t, err)
-	c := p.svc.opened(id)
+	c := p.svc.opened(made.ID)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.record.StartedBy != p.ca.id || c.record.Agent != "b" {

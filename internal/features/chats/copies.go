@@ -96,7 +96,7 @@ func (c *chat) writesCopyLocked() bool { return c.copiesOn() || c.record.Assista
 // copies are off, or the copy couldn't be read (unread), nothing is
 // written.
 func (c *chat) copyLocked(all bool) {
-	if c.copies == nil || len(c.unsaved) == 0 && (!all || len(c.tails) == 0) || c.halting { // being deleted: its items stay unsaved (unhaltLocked)
+	if c.copies == nil || len(c.unsaved) == 0 && (!all || len(c.tails) == 0) || c.halting || c.unlisted { // being deleted, or not there yet: its items stay unsaved (unhaltLocked)
 		return
 	}
 	if !c.writesCopyLocked() || c.unread {

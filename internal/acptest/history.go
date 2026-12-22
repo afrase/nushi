@@ -16,6 +16,10 @@ type History struct {
 	// Full is a folder whose history takes no more sessions: a fork into
 	// it fails with "no room", as on a full disk.
 	Full string
+	// LateModel is a model opencode's catalogue fetch brings: its first
+	// session's answer lacks it, and an update of the options a moment
+	// later has it (opencode.go).
+	LateModel string
 
 	mu       sync.Mutex
 	sessions map[key][]json.RawMessage
@@ -24,6 +28,7 @@ type History struct {
 	n        int
 	prompts  map[string][][]string
 	options  map[string]map[string]string // opencode's, by session (opencode.go)
+	fetched  bool                         // LateModel has come
 	// freehand are Freehand's options by session, and freehandAt each
 	// session's as its prompts came (freehand.go).
 	freehand   map[string]map[string]string

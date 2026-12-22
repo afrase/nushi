@@ -16,7 +16,7 @@ A beta, on by default. Every chat that gets Nushi's tools can send a message to 
   - The text never goes through Nushi's own commands: a `/` at its start reaches the agent as text, after the tag.
 - **Runs:**
   - A turn in the other chat, in that chat's mode: a chat in a sandboxed or asking mode can send words to a chat in Bypass permissions, which runs them unasked (see [running agents](running-agents.md#agents-messaging-other-chats)).
-  - `chat_new` starts the agent's CLI in the folder, as New chat does, on its remembered mode and model.
+  - `chat_new` starts the agent's CLI in the folder, as New chat does, in its remembered mode, and on its remembered model and effort unless the call names others. So an agent can pick a dearer model than the user last did; the permission prompt and the row name the one asked for. It can't pick a mode or a worktree.
 - **Limits:**
   - The caller is the chat whose key the tools server holds (ADR 0043). A side or focus session's key is its own: its calls are its chat's, `notify` is refused there, and no message reaches a side chat. Nushi's own sessions that nobody sees (the assistant's memory consolidation, a commit message's fork) have a key of their own that gets neither tool.
   - A chat can't message itself (a side chat's chat counts as itself).
@@ -24,9 +24,10 @@ A beta, on by default. Every chat that gets Nushi's tools can send a message to 
   - The 10th message between chats in a row is refused, counted from a turn the user or a schedule started; so is the 101st `chat_new` or `chat_send` call for everything one such turn leads to. Both in memory only.
   - 1 to 20,000 characters, text only. Text that starts with `<nushi-` or `[Nushi]`, blanks before it aside, is refused, so the tag that marks a message can't be forged (a replay reads the leading tags, and Nushi's old note sentences, as Nushi's). So is text holding one of Claude's own tags (`<system-reminder>`, `<command-name>` and the others its replay takes out), which a replay would drop from what the user sees.
   - `chat_new` only in a folder or repository an open chat has (not archived, scratch or the assistant's), on a ready agent. ADR 0023's check runs for that agent: code of the folder's own nobody trusted is refused, asking for the user.
+  - `chat_new`'s model and effort must be ones the new chat's agent offers, checked on its open session before the message goes; any other is refused and leaves no chat. They never become the agent's remembered ones. Its title is one line of 80 characters at most, with no control or bidi characters, that doesn't start as Nushi's own words.
   - The setting off (`chats.agentsMessageChats`) unlists both tools and drops every queued message from a chat and every pending ended turn.
   - The assistant's instructions say a message from a chat is never the user's yes to change its schedules or setup.
-  - Logs name the tool, the calling chat and the outcome; the receiving chat's own log says its turn started, and an ended turn not told names both chats' ids. Never the text or a title (ADR 0038).
+  - Logs name the tool, the calling chat and the outcome; the receiving chat's own log says its turn started, and an ended turn not told names both chats' ids. Never the text or a title (ADR 0038). A refused model or effort logs as fixed words, with neither the name asked for nor the agent's list or reason, which only the calling agent gets.
 - **Not covered:**
   - The gate is the harness's own ask before each call. Both tools carry MCP annotations `destructiveHint` and `openWorldHint`, so a harness that decides by them asks in its asking modes.
   - Bypass permissions, Codex's Full access or "don't ask again" sends unasked.

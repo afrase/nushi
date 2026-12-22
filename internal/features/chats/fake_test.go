@@ -132,6 +132,10 @@ type fakeAgent struct {
 	setIn    []acp.SessionID     // the session of each of set
 	setErr   error               // config changes fail with it
 	setHook  func(acp.SessionID) // when set, runs as each config change reaches it
+	// options, when set, are what a config change answers with, as agents
+	// answer: every option as it then is. Without it a change answers
+	// with none, and is taken as made.
+	options func(id, value string) []acp.SessionConfigOption
 	// midTurnRefused makes it refuse a config change while a turn runs,
 	// as Freehand's bridge does; refuseLater fails the next one made
 	// between turns with it. steps are the prompts and config changes it
@@ -702,6 +706,9 @@ func (f *fakeAgent) SetSessionConfigOption(_ context.Context, req *acp.SetSessio
 	f.steps = append(f.steps, "set "+string(req.ConfigID)+"="+value)
 	f.mu.Unlock()
 	f.set, f.setIn = append(f.set, string(req.ConfigID)+"="+value), append(f.setIn, req.SessionID)
+	if f.options != nil && req.ValueID != nil {
+		return &acp.SetSessionConfigOptionResponse{ConfigOptions: f.options(string(req.ConfigID), string(req.ValueID.Value))}, nil
+	}
 	return &acp.SetSessionConfigOptionResponse{}, nil
 }
 

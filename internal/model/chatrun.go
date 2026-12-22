@@ -37,6 +37,54 @@ var (
 	ErrNoSuchChat      = errors.New("no open chat has this id")
 )
 
+// ChatStart is a chat chat_new starts: the agent's name, the folder, the
+// chat whose agent asked, and what it asked for, "" for what it didn't: a
+// title, and a model and an effort by a value the agent offers or the name
+// it shows it under.
+type ChatStart struct {
+	Agent, Folder, StartedBy string
+	Title, Model, Effort     string
+}
+
+// ChatStarted is the chat a ChatStart made, and the model and effort it is
+// on, "" where the agent doesn't say.
+type ChatStarted struct{ ID, Model, Effort string }
+
+// PickWhy is why a new chat couldn't start on the model or effort asked
+// for (PickError).
+type PickWhy int
+
+// Why a new chat's model or effort was refused.
+const (
+	PickNotOffered PickWhy = iota // the agent offers others
+	PickAmbiguous                 // the agent shows several under that name
+	PickNoOption                  // the agent, or its model, offers no choice
+	PickRefused                   // the agent didn't go on it
+)
+
+// PickError is a model, or with Effort an effort, a new chat was asked to
+// start on and couldn't, so no chat was made. Offered are the values the
+// agent offers, or those an ambiguous name names, as people read them;
+// Model the model the session was on, whose efforts they are; Err why the
+// agent refused. All but Why are the agent's words, which no log gets.
+type PickError struct {
+	Effort  bool
+	Why     PickWhy
+	Model   string
+	Offered []ConfigValue
+	Err     error
+}
+
+func (e *PickError) Error() string {
+	if e.Effort {
+		return "the agent can't start on that effort"
+	}
+	return "the agent can't start on that model"
+}
+
+// Unwrap is why the agent refused, nil for a pick it was never asked for.
+func (e *PickError) Unwrap() error { return e.Err }
+
 // AgentState is an agent as chat_new and chat_send see it: its name, its
 // title as people read it, and whether a chat can start it now.
 type AgentState struct {

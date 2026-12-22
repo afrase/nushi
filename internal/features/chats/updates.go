@@ -105,6 +105,10 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 	case "config_option_update":
 		c.replaceConfigLocked(u.ConfigOptionUpdate.ConfigOptions)
 		c.configChangedLocked()
+		select {
+		case c.optionsTold <- struct{}{}:
+		default: // nobody waits, or it hasn't looked at the last one yet
+		}
 	case "current_mode_update":
 		if i := modeIndex(c.config); i >= 0 {
 			c.config[i].Current = string(u.CurrentModeUpdate.CurrentModeID)

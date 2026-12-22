@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
@@ -20,7 +21,11 @@ import (
 // Assistant makes it the assistant's one chat (ADR 0168), in folder, its
 // home: one never archived, moved, forked, rewound or deleted. StartedBy
 // is the chat whose agent started it (chat_new, ADR 0170), which it
-// remembers.
+// remembers. Title is the name it has from the start, as Rename sets one.
+// Model and Effort are what it starts on in place of the agent's
+// remembered ones, each a value the agent offers or the name it shows it
+// under: one the agent doesn't offer or take is a model.PickError, and no
+// chat (asked_picks.go).
 type StartOptions struct {
 	Worktree     bool
 	Branch, From string
@@ -29,6 +34,9 @@ type StartOptions struct {
 	Check        func(folder string) error
 	Assistant    bool
 	StartedBy    string
+	Title        string
+	Model        string
+	Effort       string
 }
 
 // ErrStart is a new chat whose agent didn't start: "couldn't start Codex:
@@ -44,6 +52,8 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	}
 	c := s.newChat(k)
 	c.id, c.issue = rand.Text(), opts.Issue
+	asked := opts.Model != "" || opts.Effort != ""
+	c.unlisted = asked
 	scratch := folder == ""
 	var wt *model.Worktree
 	switch {
@@ -67,18 +77,20 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	if err != nil {
 		return "", err
 	}
-	o, err := c.openSession(ctx, "", folder, byLoad, "")
-	if err != nil {
-		err = fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)
+	drop := func() {
 		if scratch {
 			_ = os.Remove(folder) // a scratch folder: empty, or left for the user
 		}
 		s.dropWorktree(wt)
-		return "", err
+	}
+	o, err := c.openSession(ctx, "", folder, byLoad, "")
+	if err != nil {
+		drop()
+		return "", fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)
 	}
 	c.mu.Lock()
 	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant,
-		StartedBy: opts.StartedBy}
+		StartedBy: opts.StartedBy, Name: strings.TrimSpace(opts.Title)}
 	if opts.Assistant {
 		// Named, never renamed: "Assistant" in chats_list and in its side
 		// chats' titles, not its first message's words, whichever agent.
@@ -87,8 +99,18 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	s.useLocked(c, o)
 	c.beginOpLocked(opStart) // until reapply: no prompt before its picks are on it
 	c.mu.Unlock()
-	s.register(c)
-	mode := c.reapply(ctx, o.agent, o.sid, s.remembered.Mode(k.Name), s.remembered.Picks(k.Name))
+	picks := s.remembered.Picks(k.Name)
+	if !asked {
+		s.register(c)
+	} else if picks, err = c.pickAsked(ctx, o, opts, picks); err != nil {
+		s.refuseStart(c, o.sid)
+		drop()
+		return "", fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)
+	}
+	mode := c.reapply(ctx, o.agent, o.sid, s.remembered.Mode(k.Name), picks)
+	if asked {
+		s.register(c)
+	}
 	if mode != nil {
 		c.log().Warn("starting mode", "err", mode) // the chat keeps the agent's default
 	}

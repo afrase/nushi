@@ -284,10 +284,25 @@ func (s *Service) AgentStates() []model.AgentState {
 	return out
 }
 
-// StartFrom starts a chat with agent in folder for another chat's agent
-// (chat_new): one that remembers it was started by that chat.
-func (s *Service) StartFrom(ctx context.Context, agent, folder, startedBy string) (string, error) {
-	return s.StartOn(ctx, agent, folder, StartOptions{StartedBy: startedBy})
+// StartFrom starts a chat for another chat's agent (chat_new): one that
+// remembers it was started by that chat, under the title and on the model
+// and effort it was given, a model.PickError for one the agent doesn't
+// offer or take. It says which model and effort the chat is on.
+func (s *Service) StartFrom(ctx context.Context, n model.ChatStart) (model.ChatStarted, error) {
+	id, err := s.StartOn(ctx, n.Agent, n.Folder, StartOptions{StartedBy: n.StartedBy, Title: n.Title, Model: n.Model, Effort: n.Effort})
+	if err != nil {
+		return model.ChatStarted{}, err
+	}
+	out := model.ChatStarted{ID: id}
+	s.mu.Lock()
+	c := s.chats[id]
+	s.mu.Unlock()
+	if c != nil {
+		c.mu.Lock()
+		out.Model, out.Effort = shownModel(c.modelLocked()), c.optionLocked(effortCategory).Current
+		c.mu.Unlock()
+	}
+	return out, nil
 }
 
 // Unstart deletes chat id, which StartFrom started, when its first

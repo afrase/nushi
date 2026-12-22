@@ -41,13 +41,14 @@ type Chats interface {
 
 // Sender is what chat_send and chat_new need of the chats (send.go,
 // newchat.go): PromptFrom sends another chat's message as a turn of its
-// own, StartFrom starts a chat and Unstart deletes one it started whose
+// own, StartFrom starts a chat (a model.PickError when its agent can't on
+// the model or effort asked for) and Unstart deletes one it started whose
 // first message was refused, Chain is a chat's turn's hop and budget,
 // Resting says the daemon rests for a restart, AgentStates which agents
 // can start.
 type Sender interface {
 	PromptFrom(ctx context.Context, chatID string, run model.ChatRun, text string) (bool, error)
-	StartFrom(ctx context.Context, agent, folder, startedBy string) (string, error)
+	StartFrom(ctx context.Context, n model.ChatStart) (model.ChatStarted, error)
 	Unstart(ctx context.Context, id string) error
 	Chain(chatID string, side bool) (int, *model.ChatBudget)
 	Resting() bool

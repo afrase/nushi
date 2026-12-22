@@ -1,0 +1,74 @@
+package otherchats
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/plaintext"
+)
+
+// The bounds of a refusal's list of models or efforts, and of each of the
+// agent's words in it, in bytes.
+const (
+	maxOffered = 40
+	maxOffer   = 120
+	maxRefusal = 200
+)
+
+// pickRefusedError is a chat not started because its agent (its title) can't
+// go on the model or effort asked for: the calling agent sees which it
+// offers, the log only that it was refused (tools.Logged), as those are
+// the agent's words.
+type pickRefusedError struct {
+	agent string
+	*model.PickError
+}
+
+func (pickRefusedError) Logged() string {
+	return "the new chat's agent can't start on the model or effort asked for"
+}
+
+func (e pickRefusedError) Error() string {
+	what, whose := "model", e.agent
+	if e.Effort {
+		what = "effort"
+		if on := plaintext.Line(e.Model, maxOffer); on != "" {
+			whose += " on " + on
+		}
+	}
+	var said string
+	switch e.Why {
+	case model.PickNoOption:
+		return fmt.Sprintf("No chat was started: %s offers no choice of %s. Leave %[2]s out.", whose, what)
+	case model.PickNotOffered:
+		said = fmt.Sprintf("%s doesn't offer that %s.", whose, what)
+	case model.PickAmbiguous:
+		return fmt.Sprintf("No chat was started: %s has more than one %s of that name. Use one of these ids: %s.", whose, what, offered(e.Offered))
+	case model.PickRefused:
+		said = fmt.Sprintf("%s didn't go on that %s", whose, what)
+		if e.Err != nil {
+			said += " (" + plaintext.Line(strings.Join(strings.Fields(e.Err.Error()), " "), maxRefusal) + ")"
+		}
+		said += "."
+	}
+	return fmt.Sprintf("No chat was started: %s It offers: %s.", said, offered(e.Offered))
+}
+
+// offered lists values by id, each with the name the agent shows it under
+// where that says more; the first maxOffered of them.
+func offered(values []model.ConfigValue) string {
+	var out []string
+	for i, v := range values {
+		if i == maxOffered {
+			out = append(out, fmt.Sprintf("and %d more", len(values)-i))
+			break
+		}
+		id, name := plaintext.Line(v.Value, maxOffer), plaintext.Line(v.Name, maxOffer)
+		if name != "" && !strings.EqualFold(name, id) {
+			id += " (" + name + ")"
+		}
+		out = append(out, id)
+	}
+	return strings.Join(out, "; ")
+}

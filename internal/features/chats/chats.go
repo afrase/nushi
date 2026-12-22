@@ -193,6 +193,7 @@ type chat struct {
 	following    map[string]*follow              // workflows followed, by their call (workflows.go)
 	op           chatOp                          // what it is busy with: a turn or a step on its session (ops.go)
 	halting      bool                            // being deleted: never reopens
+	unlisted     bool                            // a new chat whose start may yet be refused (asked_picks.go): nothing of it is stored, copied or told
 	switched     bool                            // and halted for good: its chat moved to another agent kind (switch_agent.go)
 	historyStays bool                            // the last PlanDelete said the agent's history stays (delete.go)
 	stopping     bool                            // its agent is being stopped: nothing more goes to it
@@ -277,6 +278,9 @@ type chat struct {
 	// cleared with it, for restoreLocked's date pass.
 	replaySent map[string]time.Time
 	muted      bool // a replayed update is being taken: its events aren't the app's
+	// optionsTold, when set, hears of each new list of the agent's options
+	// (awaitModel).
+	optionsTold chan struct{}
 
 	// mirrored says the items, but for those unsaved and those that only
 	// show, are the copy's as it stands; inCopy that they were let go, the
@@ -367,7 +371,9 @@ func (c *chat) emitLocked(e model.Event) {
 	if e.Item != nil && c.copies != nil {
 		c.unsaved[e.Item.ID] = true
 	}
-	c.publish(e)
+	if !c.unlisted {
+		c.publish(e)
+	}
 	// A subagent, background command or workflow started or ended: the
 	// status says how many run.
 	if e.Item != nil && (e.Item.BackgroundCommand != nil || e.Item.Subagent != nil || e.Item.Workflow != nil) {
@@ -495,9 +501,10 @@ func (c *chat) saveLocked(change func(*model.ChatRecord)) {
 // storeLocked stores the chat's record and tells the app, unless the chat
 // is being deleted (halting): once its file is gone a save would bring it
 // back at the next start, so nothing is written then, and a delete that
-// fails stores the record as it then is (unhaltLocked).
+// fails stores the record as it then is (unhaltLocked); or unless it isn't
+// listed yet, as register then stores it.
 func (c *chat) storeLocked() {
-	if c.halting {
+	if c.halting || c.unlisted {
 		return
 	}
 	if c.parent == nil { // side chats aren't stored

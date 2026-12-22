@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/afrase/nushi/internal/model"
@@ -28,13 +27,15 @@ const (
 )
 
 // The tools' bounds: a message's characters, a project's path, an
-// agent's name; the messages between chats in a row (a turn the user or
+// agent's name, a model's and an effort's; the messages between chats in a row (a turn the user or
 // a schedule started is hop 0, its message hop 1); the calls of both
 // tools one request may make, everything its messages lead to included.
 const (
 	maxMessage = 20_000
 	maxFolder  = 4096
 	maxAgent   = 64
+	maxModel   = 200
+	maxEffort  = 64
 	maxHops    = 10
 	maxCalls   = 100
 )
@@ -42,7 +43,7 @@ const (
 // The tools' refusals, each fixed text.
 var (
 	errSendArgs    = errors.New("chat_send takes id, a chat's id from chats_list; text, the message, 1 to 20,000 characters; and optionally notify, true to be told when its turn ends")
-	errNewArgs     = errors.New("chat_new takes text, the first message, 1 to 20,000 characters; and optionally project, a folder or project from chats_list; agent, an agent's name as chats_list shows it; and notify, true to be told when its turn ends")
+	errNewArgs     = errors.New("chat_new takes text, the first message, 1 to 20,000 characters; title, a few words that name the chat; and optionally project, a folder or project from chats_list; agent, an agent's name as chats_list shows it; model and effort, ones that agent offers; and notify, true to be told when its turn ends")
 	errSendSelf    = errors.New("That is this chat. chat_send sends to other chats.")                                                                            //nolint:revive // shown as it is
 	errSendNoChat  = errors.New("No open chat has this id. chats_list lists them.")                                                                              //nolint:revive // shown as it is
 	errArchived    = errors.New("That chat is archived. Use chat_new for a new one.")                                                                            //nolint:revive // shown as it is
@@ -122,7 +123,7 @@ func textRefused(text string, args error) error {
 	if n := utf8.RuneCountInString(text); n == 0 || n > maxMessage || !utf8.ValidString(text) {
 		return args
 	}
-	if lead := strings.TrimLeftFunc(text, unicode.IsSpace); strings.HasPrefix(lead, "<nushi-") || strings.HasPrefix(lead, "[Nushi]") {
+	if ownWords(text) {
 		return errTagText
 	}
 	if slices.ContainsFunc(claudeTags, func(tag string) bool { return strings.Contains(text, tag) }) {

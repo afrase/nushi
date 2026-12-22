@@ -1,6 +1,6 @@
 # 0170. Agents start chats and message other chats
 
-Status: accepted, 2026-12-17, as a beta. Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
+Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
 
 ## Context
 An agent can read the other chats (0158) but can't act on them: the user still copies a brief from the assistant into a project chat, or opens a chat by hand for work an agent split off. The request: let agents start chats and send messages to other chats, the assistant included, while keeping loops, fan-out and forged marks out.
@@ -29,3 +29,17 @@ An agent can read the other chats (0158) but can't act on them: the user still c
 - A file-backed day total instead of the per-request budget: it would refuse tomorrow's request for today's worm.
 - Ended turns counting as a hop: an orchestrating chat would stop after five rounds.
 - Parking a new chat at its trust card: needs a never-started chat state.
+
+## Amendment (2026-12-22): a new chat's title, model and effort
+`chat_new` takes `title`, `model` and `effort` too. They were left out to keep the surface small, and use showed what that costs. An agent that splits work into chats sends near-identical first messages, so the sidebar rows looked alike; and work that needs a certain model could only be had by the user picking it by hand in each new chat. Mode and worktree stay out: a mode is a right the user gives, and the other reasons above hold.
+
+- **`title`** is the chat's name from the start, as the user's Rename sets one: one line of 1 to 80 characters, no control or format characters, not starting as Nushi's own words. The schema asks for it; a call without one works, as a session keeps the tool list it read when it started.
+- **`model` and `effort`** name what the agent offers: a value exactly, else a value in any case, with a provider and model joined by a slash as `chats_list` shows them, else the name the agent shows. Part of a name, or a name two values share, is refused, not guessed at. An effort is looked up once the model is on, as its levels are the model's.
+- **A refusal, never a fallback.** One the agent doesn't offer or doesn't take is refused with the list of what it offers (40 at most). A remembered pick is dropped quietly when it's gone; a pick asked for is not.
+- **Checked on the open session**, as Nushi knows an agent's models no sooner. Such a chat is registered only once it is on its picks, so a refused one was never stored, listed or told of; its agent stops and its session is deleted, where the agent deletes sessions.
+- **The chat's own picks**: they come back with it after a sleep or a restart, and never become the agent's remembered ones. What isn't asked for is the remembered pick, as before.
+- **Freehand's and OpenCode's lists can come late** (`HarnessInfo.LateModels`): Freehand's bridge offers the current model alone when `freehand models` is slow, and a new OpenCode process offers the catalogue it has while it fetches a fresh one; the rest comes as an update. A model not offered yet, the remembered one too when only an effort is asked for, waits up to 6 seconds for that. A slower fetch than that still misses. The other agents' lists come with their sessions, so their refusals are at once.
+- **A start that broke isn't a refusal**: an agent that quits, or a start out of time, while it waits or sets the pick is answered as a chat that couldn't start, with why, not as a model that isn't offered.
+- **A Claude chat's model in `chats_list` isn't a name to ask for**: once it has run a turn it is listed by the full id its usage names (`claude-opus-5-5`), while Claude's option has short values (`opus`). The tool's description says so. Nushi can't match the two: ACP doesn't carry the ids, and handing Claude's library the id would take `opus` for an older Opus too.
+
+Turned down: guessing at the nearest model (it spends on a model nobody named), and a list of every agent's models in the tool's description (known only from an open session, and long).

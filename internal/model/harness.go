@@ -70,6 +70,12 @@ type HarnessInfo struct {
 	// "didn't finish", and an ended task's result is in its history
 	// (docs/facts/claude.md). The notice of such tasks says so only then.
 	TellsUnfinished bool
+	// LateModels says the models it offers may come after its session has
+	// opened, as an update of its options: Freehand's bridge lists them
+	// with a program that can take longer than the session may wait, and
+	// a new opencode process fetches its catalogue meanwhile. A chat
+	// started on a model it doesn't offer yet waits for the list.
+	LateModels bool
 	// InitMeta is its _meta beyond ACP in initialize's client capabilities.
 	InitMeta Meta
 	// SessionMeta is its _meta beyond ACP in session/new, session/load and

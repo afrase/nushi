@@ -45,6 +45,10 @@ type Harness struct{}
 // denies `execute` it calls them directly, and ToolCall reads those (ADR
 // 0068's amendment of 2026-12-08, docs/facts/opencode.md).
 //
+// A new process opens its session on the catalogue it has (built in, or
+// kept from its last fetch) and sends the list again once a fresh one has
+// come (LateModels).
+//
 // The rest is as opencode is: it takes no lock on a session and refuses
 // nobody (no OneWriter), and its session/delete deletes. It reopens a
 // session only from a folder of the session's own project, and its
@@ -59,6 +63,7 @@ func (Harness) Info() model.HarnessInfo {
 		OtherSuffix:  "_custom",           // "Type your own answer" after a question
 		OtherNotes:   model.ReplacesOnOne, // its text drops a one-choice question's pick (docs/facts/opencode.md)
 		OwnTurnQuiet: OwnTurnQuiet,
+		LateModels:   true,
 	}
 }
 

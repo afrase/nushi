@@ -3,7 +3,6 @@ package chats
 import (
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -41,10 +40,10 @@ func (s *Service) Model(rec model.ChatRecord) string {
 		m := c.modelLocked()
 		c.mu.Unlock()
 		if m != "" {
-			return m
+			return shownModel(m)
 		}
 	}
-	return strings.ReplaceAll(rec.Picks["model"], "\x1f", "/")
+	return shownModel(rec.Picks["model"])
 }
 
 // pickBatch is how many items Transcript reads back from a copy at a

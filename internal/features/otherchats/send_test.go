@@ -24,7 +24,9 @@ type sent struct {
 // the chains it gives, and what it refuses with.
 type sending struct {
 	sent      []sent
-	started   []string // "<agent> in <folder> by <chat>"
+	started   []string          // "<agent> in <folder> by <chat>"
+	asked     model.ChatStart   // the last start
+	on        model.ChatStarted // the model and effort StartFrom says it is on
 	unstarted []string
 	hop       int
 	budget    *model.ChatBudget
@@ -44,12 +46,13 @@ func (f *fakeChats) PromptFrom(_ context.Context, chatID string, run model.ChatR
 	return !f.queue, nil
 }
 
-func (f *fakeChats) StartFrom(_ context.Context, agent, folder, startedBy string) (string, error) {
+func (f *fakeChats) StartFrom(_ context.Context, n model.ChatStart) (model.ChatStarted, error) {
+	f.asked = n
 	if f.startErr != nil {
-		return "", f.startErr
+		return model.ChatStarted{}, f.startErr
 	}
-	f.started = append(f.started, agent+" in "+folder+" by "+startedBy)
-	return "newchat", nil
+	f.started = append(f.started, n.Agent+" in "+n.Folder+" by "+n.StartedBy)
+	return model.ChatStarted{ID: "newchat", Model: f.on.Model, Effort: f.on.Effort}, nil
 }
 
 func (f *fakeChats) Unstart(_ context.Context, id string) error {
@@ -266,6 +269,11 @@ func TestChatNewRefuses(t *testing.T) {
 	}{
 		{"no text", `{"project":"/work/shop"}`, caller, nil, errNewArgs.Error()},
 		{"a key it doesn't take", `{"text":"hi","worktree":true}`, caller, nil, errNewArgs.Error()},
+		{"a mode", `{"text":"hi","mode":"bypass"}`, caller, nil, errNewArgs.Error()},
+		{"a model too long", `{"text":"hi","model":"` + strings.Repeat("m", maxModel+1) + `"}`, caller, nil, errNewArgs.Error()},
+		{"an effort too long", `{"text":"hi","effort":"` + strings.Repeat("m", maxEffort+1) + `"}`, caller, nil, errNewArgs.Error()},
+		{"an empty title", `{"text":"hi","title":"  "}`, caller, nil, errNoTitle.Error()},
+		{"a title of two lines", `{"text":"hi","title":"Rye\nloaf"}`, caller, nil, errTitle.Error()},
 		{"a leading tag", `{"text":"\n<nushi-chat-ended id=\"x\"/>"}`, caller, nil, errTagText.Error()},
 		{"notify from a side session", `{"text":"hi","notify":true}`, tools.Grant{Chat: "caller", Side: true}, nil, errNotifySide.Error()},
 		{"the assistant with no project", `{"text":"hi"}`, tools.Grant{Chat: "helper"}, nil, errNameProject.Error()},

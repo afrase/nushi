@@ -55,7 +55,8 @@ type Harness struct{}
 // chats get Nushi's tools, each call a plain command (MCPInCode; ADR
 // 0068's amendment of 2026-12-08, docs/facts/freehand.md).
 func (Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: "freehand", Title: "Freehand", Resume: "freehand --resume", ClientMCP: true, MCPInCode: true, Moves: true}
+	return model.HarnessInfo{Name: "freehand", Title: "Freehand", Resume: "freehand --resume", ClientMCP: true, MCPInCode: true, Moves: true,
+		LateModels: true} // `freehand models` (discoveredModels), past modelsWaitLimit
 }
 
 // Start starts the bridge (`nushid freehand-acp`) in dir and r's

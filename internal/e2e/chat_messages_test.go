@@ -14,6 +14,7 @@ import (
 
 	"github.com/afrase/nushi/internal/acptest"
 	"github.com/afrase/nushi/internal/features/agents"
+	"github.com/afrase/nushi/internal/features/chats"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/knownagents"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -151,6 +152,61 @@ func TestAChatStartsANewChat(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("%d chats started by the chat", n)
+	}
+}
+
+// chat_new's title, model and effort are the new chat's: its agent is on
+// them for its first turn, and chats_list and the sidebar show them. One
+// that OpenCode doesn't offer is refused with the ones it does, and no
+// client ever hears of a chat.
+func TestAChatStartsANewChatOnAModel(t *testing.T) {
+	var trusted atomic.Bool
+	trusted.Store(true)
+	d := startDaemonKnowing(t, t.TempDir(), &acptest.History{}, []knownagents.Agent{{Agent: agents.Agent{Name: "opencode"}, Trust: trustOnFake{&trusted}}},
+		func(tm *chats.Timing) { tm.LateModels = 50 * time.Millisecond }) // no list comes late here
+	a := open(t, d)
+	folder, _ := filepath.EvalSymlinks(t.TempDir())
+	from := a.start(&nushiv1.StartChatRequest{Folder: folder, Agent: "opencode"})
+	key := keyOf(d, from)
+	for _, refused := range []struct{ model, effort, want string }{
+		{"small-pickle", "", "No chat was started: OpenCode doesn't offer that model. It offers: fake/fake-model (fake/Fake Model); opencode/big-pickle (opencode/Big Pickle)."},
+		{"fake/fake-model", "huge", "No chat was started: OpenCode on fake/fake-model doesn't offer that effort. It offers: low; high; default."},
+		{"opencode/big-pickle", "low", "No chat was started: OpenCode on opencode/big-pickle offers no choice of effort. Leave effort out."},
+	} {
+		text, failed := callTool(t, d, key, "chat_new", map[string]any{"text": "Bake.", "title": "Rye labels", "model": refused.model, "effort": refused.effort})
+		if !failed || text != refused.want {
+			t.Errorf("%s at %q: %q, failed %v", refused.model, refused.effort, text, failed)
+		}
+	}
+	if chats := must(a.c.ListChats(t.Context(), connect.NewRequest(&nushiv1.ListChatsRequest{}))).Chats; len(chats) != 1 {
+		t.Errorf("refused starts left %d chats", len(chats)-1)
+	}
+
+	text, failed := callTool(t, d, key, "chat_new", map[string]any{"text": "Split off the price labels.", "title": "Rye labels", "model": "FAKE/Fake Model", "effort": "Low"})
+	var made struct{ ID, Model, Effort string }
+	if failed || json.Unmarshal([]byte(text), &made) != nil || made.Model != "fake/fake-model" || made.Effort != "low" {
+		t.Fatalf("chat_new: %q, failed %v", text, failed)
+	}
+	until(t, "the new chat's turn", func() bool { return len(a.fromChats(made.ID)) == 1 && !a.get(made.ID).Status.Busy })
+	if got := a.get(made.ID).Chat.GetTitle(); got != "Rye labels" {
+		t.Errorf("its title: %q", got)
+	}
+	if listed, _ := callTool(t, d, key, "chats_list", map[string]any{}); !strings.Contains(listed, `"title": "Rye labels"`) || !strings.Contains(listed, `"model": "fake/fake-model"`) {
+		t.Errorf("chats_list: %s", listed)
+	}
+}
+
+// A new opencode process lists the models of a freshly fetched catalogue
+// only after its session has opened: chat_new waits for one of them.
+func TestAChatStartsANewChatOnAModelThatComesLate(t *testing.T) {
+	var trusted atomic.Bool
+	trusted.Store(true)
+	d := startDaemonKnowing(t, t.TempDir(), &acptest.History{LateModel: "bakery/rye-1"}, []knownagents.Agent{{Agent: agents.Agent{Name: "opencode"}, Trust: trustOnFake{&trusted}}})
+	a := open(t, d)
+	from := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
+	text, failed := callTool(t, d, keyOf(d, from), "chat_new", map[string]any{"text": "Bake.", "title": "Rye labels", "agent": "OpenCode", "model": "bakery/rye-1"})
+	if failed || !strings.Contains(text, `"model":"bakery/rye-1"`) {
+		t.Errorf("chat_new: %q, failed %v", text, failed)
 	}
 }
 
