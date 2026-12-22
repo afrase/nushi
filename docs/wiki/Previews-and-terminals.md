@@ -109,7 +109,7 @@ Opening a second file adds a tab at the top of the Files pane, after **Files**. 
 You can edit any file that shows as text. For Markdown, HTML, SVG, CSV and diagrams, first click the **`</>`** button after the path (**View source**). To go back, click **View preview**.
 
 1. Click in the text and type. There's no Edit button.
-2. Press ⌘S to save. Clicking into the message box or a terminal saves too.
+2. Press ⌘S to save. Clicking into the message box or a terminal saves too, and so does deleting the chat.
 
 A dot by the file's name means it has unsaved changes. With your next message, Nushi tells the agent that you edited the file.
 

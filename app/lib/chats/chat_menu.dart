@@ -11,6 +11,7 @@ import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/files/edit_bars.dart' show saveBeforeClosing;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/tasks/background_commands.dart';
@@ -113,17 +114,25 @@ IconData? _icon(Act act) => switch (act) {
   _ => null,
 };
 
-/// Asks before deleting a chat, listing what goes, then deletes it.
+/// Asks before deleting a chat, listing what goes, then deletes it. Its
+/// files' edits are saved first ([saveBeforeClosing]), before the dialog
+/// reads what its worktree would lose.
 Future<void> showDeleteChat(
   BuildContext context,
   ChatState chat,
   Daemon daemon,
-) => showDialog<void>(
-  context: context,
-  // Esc and a click outside cancel it, but not while it deletes: its
-  // PopScope holds it then (_DeleteDialog).
-  builder: (_) => _DeleteDialog(chat, daemon),
-);
+) async {
+  if (!await saveBeforeClosing(context, chat, chat.files.tabs.value) ||
+      !context.mounted) {
+    return;
+  }
+  await showDialog<void>(
+    context: context,
+    // Esc and a click outside cancel it, but not while it deletes: its
+    // PopScope holds it then (_DeleteDialog).
+    builder: (_) => _DeleteDialog(chat, daemon),
+  );
+}
 
 /// Stops a chat's agent to free its memory; a message wakes it. Subagents
 /// still running in the background stop with it: it asks first.

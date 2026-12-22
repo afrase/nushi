@@ -1,5 +1,6 @@
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/files/edit_bars.dart' show saveBeforeClosing;
 import 'package:nushi/flutter_ui.dart';
 
 /// What the confirm of Turn off says (spec 2.13): what stops, and that
@@ -21,6 +22,15 @@ Future<void> turnOffAssistant(BuildContext context, Daemon daemon) async {
     turnOffText,
     'Turn off',
   );
-  if (!ok) return;
+  if (!ok || !context.mounted) return;
+  // The app lets its chat go, and its files' edits with it.
+  if (daemon.assistantChat case final chat?) {
+    if (!await saveBeforeClosing(context, chat, chat.files.tabs.value)) return;
+    // Those left were answered Discard. The chat goes on in the daemon, so
+    // their view would still write them as it goes.
+    for (final path in [...chat.edits.keys]) {
+      if (chat.edits[path]!.unsaved) chat.dropEdit(path);
+    }
+  }
   await daemon.setAssistant(on: false);
 }

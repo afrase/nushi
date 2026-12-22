@@ -4,11 +4,17 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/assistant_area.dart';
+import 'package:nushi/assistant/assistant_turn_off.dart';
+import 'package:nushi/chats/chat_menu.dart';
+import 'package:nushi/chats/chat_view.dart';
 import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:sumi/sumi.dart' show IndentUnit;
 
+import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'file_edit_helpers.dart';
 import 'harness.dart';
@@ -383,6 +389,101 @@ void main() {
     expect(utf8.decode(fake.writes.single.data), '// main\n$goSource');
     expect(editOf(d).unsaved, isFalse);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await endEditor(tester, d);
+  }, variant: onMacEngines);
+
+  testWidgets('deleting a chat saves its files’ edits before it asks', (
+    tester,
+  ) async {
+    final (d, fake) = await openEditor(tester, {
+      'main.go': utf8.encode(goSource),
+    });
+    await typeIn(tester, editOf(d), '// mine\n');
+    unawaited(
+      showDeleteChat(tester.element(find.byType(ChatView)), chatC(d), d),
+    );
+    await tester.pumpAndSettle();
+    expect(utf8.decode(fake.files['main.go']!), _mine);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<DeleteChatRequest>(), hasLength(1));
+    expect(fake.writes, hasLength(1));
+    await endEditor(tester, d);
+  }, variant: onMacEngines);
+
+  testWidgets('deleting a chat asks about an edit that can’t be saved: '
+      'Cancel, there or in its dialog, keeps both', (tester) async {
+    final (d, fake) = await openEditor(tester, {
+      'main.go': utf8.encode(goSource),
+    });
+    final e = editOf(d);
+    await typeIn(tester, e, '// mine\n');
+    fake.putFile('main.go', utf8.encode('// theirs\n$goSource'));
+    await tester.pumpAndSettle();
+    expect(e.theirs, isNotNull);
+    Future<void> delete() async {
+      unawaited(
+        showDeleteChat(tester.element(find.byType(ChatView)), chatC(d), d),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your changes to main.go?'), findsOne);
+      expect(find.text('Delete'), findsNothing);
+    }
+
+    await delete();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsNothing);
+    expect(editOf(d), same(e));
+    expect(e.unsaved, isTrue);
+
+    // Discard, then Cancel in the Delete dialog: nothing went.
+    await delete();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(editOf(d), same(e));
+    expect(e.unsaved, isTrue);
+
+    await delete();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<DeleteChatRequest>(), hasLength(1));
+    expect(fake.writes, isEmpty);
+    await endEditor(tester, d);
+  }, variant: onMacEngines);
+
+  testWidgets('turning the assistant off asks about an edit of its files '
+      'that can’t be saved, and never writes one discarded', (tester) async {
+    final fake = withAssistant(FakeDaemon([editChat]))
+      ..files['main.go'] = utf8.encode(goSource);
+    final d = await openApp(tester, fake);
+    d.go(const AssistantPlace(AssistantPage.today));
+    final home = d.assistantChat!..openInFiles('main.go');
+    await tester.pumpAndSettle();
+    final e = home.edits['main.go']!;
+    await typeIn(tester, e, '// mine\n');
+    for (final answer in ['Cancel', 'Discard']) {
+      unawaited(
+        turnOffAssistant(tester.element(find.byType(AssistantArea)), d),
+      );
+      await tester.pumpAndSettle();
+      fake.down = true; // the save fails
+      await tester.tap(find.text('Turn off'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your changes to main.go?'), findsOne);
+      expect(fake.assistantSets, isEmpty);
+      fake.down = false;
+      await tester.tap(find.text(answer));
+      await tester.pumpAndSettle();
+      await d.ping(); // back
+      await tester.pumpAndSettle();
+    }
+    expect(fake.assistantSets.single.on, isFalse);
+    expect(fake.writes, isEmpty);
     await endEditor(tester, d);
   }, variant: onMacEngines);
 }
