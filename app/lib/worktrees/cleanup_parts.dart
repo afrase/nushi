@@ -27,6 +27,14 @@ extension WorktreeLoss on WorktreeState {
       : '$ignored ignored files or folders';
 }
 
+/// What deleting the local branch would lose.
+extension BranchLoss on GetCleanUpResponse {
+  /// The commits neither its base nor the merged pull request has. The
+  /// daemon says which that one has, so all of them with one before API
+  /// 184.
+  int get lostCommits => state.commits - mergedCommits;
+}
+
 /// A row to tick: what, its name in code, why it is as it is.
 class CleanUpChoice extends StatelessWidget {
   const new({

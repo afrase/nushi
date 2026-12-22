@@ -387,11 +387,12 @@ void main() {
       archive: true,
       worktree: false,
       force: false,
-      detached: 0,
       branch: false,
       forceBranch: false,
       remote: false,
       stopTurn: false,
+      seen: GetCleanUpResponse(),
+      mergedHead: '',
     ), null);
     expect(job.waiting, isTrue);
     fake.emit(
@@ -403,6 +404,83 @@ void main() {
     expect(job.finished, isTrue);
     d.dispose();
   }, variant: onMac);
+
+  // What a turn adds while the clean-up waits for it was never named:
+  // files over those agreed to, others in their place, or commits on a
+  // branch whose pull request had merged all it held.
+  for (final (what, ticks, before, after) in [
+    ('more files', true, _clean(changed: 1), _clean(changed: 2)),
+    (
+      'another file',
+      true,
+      _clean(changed: 1),
+      _clean(changed: 1)..changes[0] = '?? scratch/quito_rows.csv',
+    ),
+    ('a commit', false, _clean(), _clean(commits: 2)..mergedCommits = 1),
+    (
+      'what git fails on',
+      true,
+      _clean(changed: 1),
+      _clean()..state.error = 'bad index',
+    ),
+  ]) {
+    testWidgets('mid-turn, the turn adds $what: nothing is cleaned up, and '
+        'it says so', (tester) async {
+      var ended = false;
+      final (d, fake) = await _open(
+        tester,
+        busy: true,
+        more: (input) => input is! GetCleanUpRequest
+            ? null
+            : ended
+            ? after
+            : (before.deepCopy()..mergedCommits = 1),
+      );
+      await tester.tap(_inPull(find.text('Clean up…')));
+      await _pump(tester);
+      if (ticks) await tester.tap(find.byType(Checkbox).first);
+      await _pump(tester);
+      await tester.tap(find.textContaining('Clean up').last);
+      await _pump(tester);
+      final job = CleanUpJob.of(d.chats['c']!);
+      expect(job.waiting, isTrue);
+      ended = true;
+      fake.emit(
+        EventsResponse(chatId: 'c', seq: Int64(1001), status: ChatStatus()),
+      );
+      await _pump(tester);
+      expect(
+        _inPull(
+          find.textContaining(
+            what == 'what git fails on'
+                ? "couldn't check what would be lost, so nothing was cleaned "
+                      'up: bad index'
+                : 'What would be lost has changed',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        fake.calls.where(
+          (c) =>
+              c is DeleteGitHubBranchRequest ||
+              c is ArchiveChatRequest ||
+              c is RemoveChatWorktreeRequest ||
+              c is DeleteChatBranchRequest,
+        ),
+        isEmpty,
+      );
+      expect((job.running, job.finished), (false, true));
+      if (what == 'more files') {
+        for (final (width, name) in [(1700.0, 'wide'), (720.0, 'narrow')]) {
+          viewport(tester, Size(width, 760));
+          await _pump(tester);
+          await render(tester, find.byType(NushiApp), 'cleanup_more_$name');
+        }
+      }
+      d.dispose();
+    }, variant: onMac);
+  }
 
   testWidgets("mid-turn, a stop the daemon refuses: it says so and isn't "
       'left waiting', (tester) async {

@@ -109,6 +109,7 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
   /// offer alone.
   bool get _local => widget.openOnBranch.isEmpty || !_hasRemote;
   bool get _merged => _pull?.state == 'merged';
+  String get _mergedHead => _merged ? _pull!.oid : '';
   bool get _hasRemote => _pull != null && (_merged || _pull!.state == 'closed');
 
   @override
@@ -130,10 +131,7 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
   Future<void> _load() async {
     try {
       final u = await widget.daemon.client.getCleanUp(
-        GetCleanUpRequest(
-          chatId: widget.chat.id,
-          mergedHead: _merged ? _pull!.oid : '',
-        ),
+        GetCleanUpRequest(chatId: widget.chat.id, mergedHead: _mergedHead),
       );
       if (!mounted) return;
       final st = u.state;
@@ -148,17 +146,12 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
             st.error.isEmpty &&
             u.others.isEmpty &&
             !u.worktree.found;
-        _branch = _local && _canBranch && _lostCommits == 0;
+        _branch = _local && _canBranch && u.lostCommits == 0;
       });
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     }
   }
-
-  /// The commits deleting the local branch would lose: those neither its
-  /// base nor the merged pull request has. The daemon says which that one
-  /// has, so all of them with one before API 184.
-  int get _lostCommits => (_u?.state.commits ?? 0) - (_u?.mergedCommits ?? 0);
 
   /// The local branch can go: it's there, and no worktree keeps it.
   bool get _canBranch {
@@ -190,7 +183,7 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
     final st = u.state;
     final commits =
         (_worktree ? st.detached : 0) +
-        (_branch && _canBranch ? _lostCommits : 0);
+        (_branch && _canBranch ? u.lostCommits : 0);
     final parts = [
       if (_worktree && st.changed == 1)
         '1 file'
@@ -276,19 +269,19 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
             code: wt.branch,
             value: _branch && _canBranch,
             onChanged: _canBranch ? (v) => setState(() => _branch = v) : null,
-            lost: !u.branchElsewhere && _canBranch && _lostCommits > 0,
+            lost: !u.branchElsewhere && _canBranch && u.lostCommits > 0,
             what: u.branchElsewhere
                 ? 'Another worktree has it checked out.'
                 : !_canBranch
                 ? "The worktree you're keeping has it checked out."
                 : st.commits == 0
                 ? '${wt.base} has its commits.'
-                : _lostCommits == 0
+                : u.lostCommits == 0
                 ? "Squash-merged, so git can't tell. GitHub says "
                       '#${p!.ref.number} merged it.'
-                : _lostCommits == 1
+                : u.lostCommits == 1
                 ? "1 commit that ${wt.base} doesn't have would be lost."
-                : "$_lostCommits commits that ${wt.base} doesn't have would "
+                : "${u.lostCommits} commits that ${wt.base} doesn't have would "
                       'be lost.',
           ),
         if (_hasRemote)
@@ -367,11 +360,12 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
                 archive: _archive && !chat.archived,
                 worktree: _worktree,
                 force: _worktree && (st?.needsForce ?? false),
-                detached: _worktree ? st?.detached ?? 0 : 0,
                 branch: _branch && _canBranch,
                 forceBranch: _branch && _canBranch && (st?.commits ?? 0) > 0,
                 remote: _remote && _hasRemote,
                 stopTurn: busy && _stopTurn,
+                seen: u,
+                mergedHead: _mergedHead,
               )),
       ),
     ]);

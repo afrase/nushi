@@ -101,11 +101,12 @@ Future<Daemon> _open(
       archive: true,
       worktree: false,
       force: false,
-      detached: 0,
       branch: false,
       forceBranch: false,
       remote: false,
       stopTurn: false,
+      seen: GetCleanUpResponse(),
+      mergedHead: '',
     ), null);
     await tester.pumpAndSettle();
   }

@@ -7,21 +7,24 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/worktrees/cleanup_parts.dart';
 
 /// What the clean-up does, as its dialog picked: each only when ticked;
 /// `force` removes a worktree with uncommitted changes (the dialog named
-/// them), `detached` is how many commits on no branch may go with it (named
-/// too), `forceBranch` deletes a branch with commits its base lacks; mid-
-/// turn, `stopTurn` stops the turn, else it waits for its end.
+/// them), `forceBranch` deletes a branch with commits its base lacks; mid-
+/// turn, `stopTurn` stops the turn, else it waits for its end. `seen` is what
+/// the dialog showed would be lost, all that may go, asked with the merged
+/// pull request's `mergedHead`.
 typedef CleanUpPicks = ({
   bool archive,
   bool worktree,
   bool force,
-  int detached,
   bool branch,
   bool forceBranch,
   bool remote,
   bool stopTurn,
+  GetCleanUpResponse seen,
+  String mergedHead,
 });
 
 /// Where one of a clean-up's parts is.
@@ -139,6 +142,17 @@ class CleanUpJob extends ChangeNotifier {
     }
     if (chat.busy && !await _turnEnds(picks.stopTurn)) return;
     waiting = false;
+    if (picks.force || picks.forceBranch) {
+      steps.first.state = StepState.running;
+      notifyListeners();
+      if (await _losesMore(daemon, picks) case final why?) {
+        steps = [];
+        kept = '';
+        error = why;
+        notifyListeners();
+        return;
+      }
+    }
     notifyListeners();
     for (final s in steps) {
       if (cancelled) return;
@@ -154,6 +168,36 @@ class CleanUpJob extends ChangeNotifier {
       }
       notifyListeners();
     }
+  }
+
+  /// Why [picks], which force, can't run: what their dialog named isn't all
+  /// that would be lost by now (the turn waited for wrote files or
+  /// committed), or that can't be told. Null when they can.
+  Future<String?> _losesMore(Daemon daemon, CleanUpPicks picks) async {
+    String unknown(String why) =>
+        "Nushi couldn't check what would be lost, so nothing was cleaned up: "
+        '$why';
+    final GetCleanUpResponse now;
+    try {
+      now = await daemon.client.getCleanUp(
+        GetCleanUpRequest(chatId: chat.id, mergedHead: picks.mergedHead),
+      );
+    } on Object catch (e) {
+      return unknown(errorText(e));
+    }
+    if (now.state.error.isNotEmpty) return unknown(now.state.error);
+    final seen = picks.seen;
+    final files =
+        now.state.changed > seen.state.changed ||
+        now.state.ignored > seen.state.ignored ||
+        now.state.detached > seen.state.detached ||
+        now.changes.any((c) => !seen.changes.contains(c));
+    if (!(picks.worktree && files) &&
+        !(picks.branch && now.lostCommits > seen.lostCommits)) {
+      return null;
+    }
+    return 'What would be lost has changed, so nothing was cleaned up. '
+        'Clean up… in the chat menu shows what it is now.';
   }
 
   Future<void> _do(
@@ -174,7 +218,7 @@ class CleanUpJob extends ChangeNotifier {
           RemoveChatWorktreeRequest(
             chatId: chat.id,
             force: picks.force,
-            detached: picks.detached,
+            detached: picks.seen.state.detached,
           ),
         );
         s.label = 'Worktree deleted';
