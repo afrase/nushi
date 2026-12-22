@@ -2,6 +2,7 @@ package chats
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -190,10 +191,24 @@ func (c *chat) forkSessionWith(ctx context.Context, agent Agent, sid, folder str
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
 	resp, err := agent.ForkSession(ctx, &acp.ForkSessionRequest{SessionID: acp.SessionID(sid), Cwd: folder, Meta: c.sessionMeta(meta), MCPServers: servers})
+	if nothingToFork(err) {
+		return c.newSessionWith(ctx, agent, folder, servers)
+	}
 	if err != nil {
 		return "", nil, err
 	}
 	return string(resp.SessionID), c.configFrom(resp.ConfigOptions, resp.Modes), nil
+}
+
+// nothingToFork says an agent refused a fork because the conversation is
+// empty, its only prompt taken back (claude-acp-go's NothingToFork): a new
+// session is what the copy would be.
+func nothingToFork(err error) bool {
+	e, ok := errors.AsType[*acp.Error](err)
+	var d struct {
+		Kind string `json:"errorKind"`
+	}
+	return ok && json.Unmarshal(e.Data, &d) == nil && d.Kind == "nothing_to_fork"
 }
 
 // sessionMeta is a session request's _meta: the harness's (SessionMeta,

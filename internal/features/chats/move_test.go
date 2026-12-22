@@ -240,3 +240,23 @@ func TestAMoveSendsOneRecord(t *testing.T) {
 		t.Errorf("records sent: %+v", records)
 	}
 }
+
+// A chat whose only prompt was taken back has nothing to fork: it moves on
+// a new session, as an empty copy would be.
+func TestMoveWithNothingToForkStartsAnew(t *testing.T) {
+	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	c.kind.Moves = true
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "one"}, SendIdle))
+	idle(t, c)
+	to := t.TempDir()
+	agent.mu.Lock()
+	agent.numberSessions = true
+	agent.forkErr = &acp.Error{Code: acp.ErrorCodeInvalidParams, Message: "session s1 has no messages to fork", Data: json.RawMessage(`{"errorKind":"nothing_to_fork"}`)}
+	agent.mu.Unlock()
+	testcheck.NoErr(t, svc.Move(t.Context(), c.id, to, false))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.record.SessionID != "s2" || c.record.Folder != to {
+		t.Errorf("on %s in %s, want s2 in %s", c.record.SessionID, c.record.Folder, to)
+	}
+}
