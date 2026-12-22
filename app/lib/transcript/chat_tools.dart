@@ -84,8 +84,9 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
 /// A chat tool's row's words, in two parts: what it did (by its status)
 /// and the title of the chat it reached, '' when none is named yet.
 /// `chat_new` names its project in the first ("Started a chat in
-/// bakery-site:"), and none while it runs or once it failed. [ask], the
-/// words of a permission prompt for it ("Message Price labels").
+/// bakery-site:"); its title is the call's until there is a chat, as while
+/// it runs or once it failed. [ask], the words of a permission prompt for
+/// it ("Message Price labels").
 (String, String) chatToolWords(
   Item it, {
   ChatToolLinks? links,
@@ -102,14 +103,17 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
   // A prompt's words come from the call alone: nothing has answered yet,
   // so no text of its item is read as a result.
   final target = ask ? toolArgument(it, 'id') : chatToolTarget(it);
-  final fallback = ask ? '' : _result(it, 'title') ?? '';
+  final fallback =
+      (ask ? null : _result(it, 'title')) ??
+      (tool == 'chat_new' ? toolArgument(it, 'title') : null) ??
+      '';
   final known =
       links != null &&
       target != null &&
       (links.daemon.chatOf(target) != null ||
           links.daemon.isAssistantChat(target));
   final title = target == null
-      ? ''
+      ? fallback
       : known
       ? chatTitleOf(links.daemon, target, fallback: fallback)
       : (fallback.isEmpty ? 'a chat' : fallback);
@@ -121,11 +125,29 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
   return (title.isEmpty ? head : '$head:', title);
 }
 
-/// A chat tool's row's words as one line: for its run's line, a find
-/// and a permission prompt ([ask]).
+/// The model and effort a `chat_new` asks for, "on opus at high effort";
+/// null when it names neither, or for any other call.
+String? chatToolPicks(Item it) {
+  if (chatTool(it) != 'chat_new') return null;
+  final model = toolArgument(it, 'model');
+  final effort = toolArgument(it, 'effort');
+  if (model == null && effort == null) return null;
+  return [
+    if (model != null) 'on $model',
+    if (effort != null) 'at $effort effort',
+  ].join(' ');
+}
+
+/// A chat tool's row's words as one line, a new chat's model and effort
+/// before its title: for its run's line, a find and a permission prompt
+/// ([ask]).
 String chatToolLine(Item it, {ChatToolLinks? links, bool ask = false}) {
   final (head, title) = chatToolWords(it, links: links, ask: ask);
-  return title.isEmpty ? head : '$head $title';
+  final picks = chatToolPicks(it);
+  if (title.isEmpty) return picks == null ? head : '$head $picks';
+  return picks == null
+      ? '$head $title'
+      : '${head.substring(0, head.length - 1)} $picks: $title';
 }
 
 /// A chat tool's row's title: what it did, then the chat's title as a
@@ -209,10 +231,12 @@ class ChatToolTitle extends StatelessWidget {
   }
 }
 
-/// A failed chat tool's refusal, under its row: the daemon's fixed words
-/// ("That chat is archived. Use chat_new for a new one."), so why it
-/// failed shows without opening it.
-class ChatToolRefusal extends StatelessWidget {
+/// What stands under a chat tool's row, as the row's one line has no room
+/// for it and it should show without opening the call: the model and
+/// effort a new chat is asked for ("On opus at high effort"), then a failed
+/// call's refusal, the daemon's words ("That chat is archived. Use chat_new
+/// for a new one.").
+class ChatToolNotes extends StatelessWidget {
   const new(this.item, {required this.indent, super.key});
 
   final Item item;
@@ -223,14 +247,27 @@ class ChatToolRefusal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
+    Widget note(String words, int lines) => Text(
+      words,
+      maxLines: lines,
+      overflow: TextOverflow.ellipsis,
+      style: theme.ui(theme.t.textMuted, size: 12),
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(indent, 0, 12, 6),
-      child: Text(
-        serverOutput(item.text).trim(),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: theme.ui(theme.t.textMuted, size: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (chatToolPicks(item) case final picks?) note(_capital(picks), 2),
+          if (chatToolRefused(item)) note(serverOutput(item.text).trim(), 3),
+        ],
       ),
     );
   }
 }
+
+/// Whether [it] is a chat tool's call that failed and says why.
+bool chatToolRefused(Item it) =>
+    chatTool(it) != null && it.status == 'failed' && it.text.trim().isNotEmpty;
+
+String _capital(String s) => s[0].toUpperCase() + s.substring(1);

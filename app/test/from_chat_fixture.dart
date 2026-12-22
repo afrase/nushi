@@ -164,3 +164,67 @@ List<Item> sendingItems() => [
     'text': 'Try the labels again.',
   }, status: 'in_progress'),
 ];
+
+/// A permission prompt for a call of Nushi's chat tool [tool] with [args].
+Item chatAsk(String id, String tool, Map<String, Object> args) =>
+    chatCall(id, tool, args, status: 'pending')
+      ..kind = ItemKind.ITEM_KIND_PERMISSION
+      ..options.addAll([
+        Option(id: 'y', name: 'Allow once'),
+        Option(id: 'n', name: 'Reject'),
+      ]);
+
+/// The sender's transcript once it splits a job over chats it titles and
+/// picks a model for: one started, one on its way, one refused for a model
+/// Codex doesn't offer, and one that asks first.
+List<Item> splittingItems() => [
+  userSays('u1', 'Split the labels up: one chat for each shelf.'),
+  chatCall(
+    't1',
+    'chat_new',
+    {
+      'text': 'Make the price labels.',
+      'title': 'Price labels',
+      'model': 'opus',
+      'effort': 'high',
+    },
+    result: {
+      'id': 'p',
+      'project': bakery,
+      'agent': 'Codex',
+      'model': 'opus',
+      'effort': 'high',
+      'state': 'working',
+    },
+  ),
+  agentSays('m1', 'Started. Next the rye shelf.'),
+  chatCall('t2', 'chat_new', {
+    'text': 'Make the rye labels.',
+    'title': 'Rye shelf labels',
+    'model': 'opencode/big-pickle',
+  }, status: 'in_progress'),
+  agentSays('m2', 'And the buns, with Codex.'),
+  chatCall(
+    't3',
+    'chat_new',
+    {
+      'text': 'Make the bun labels.',
+      'title': 'Bun shelf labels',
+      'agent': 'Codex',
+      'model': 'opus',
+    },
+    status: 'failed',
+    result:
+        "No chat was started: Codex doesn't offer that model. It offers: "
+        'gpt-6-codex; gpt-6-codex-mini (GPT-6 Codex Mini).',
+  ),
+  agentSays('m3', 'Codex has no opus. I will start that one on its own model.'),
+  chatAsk('p1', 'chat_new', {
+    'text': 'Make the bun labels.',
+    'title': 'Bun shelf labels',
+    'project': bakery,
+    'agent': 'Codex',
+    'model': 'gpt-6-codex-mini',
+    'effort': 'low',
+  }),
+];

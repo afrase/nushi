@@ -415,8 +415,8 @@ class ToolCallView extends StatelessWidget {
     return _withImages(
       [if (images) ...it.images],
       refs,
-      _withRefusal(
-        chatCall && failed && it.text.trim().isNotEmpty ? it : null,
+      _withNotes(
+        chatToolRefused(it) || chatToolPicks(it) != null ? it : null,
         LayoutBuilder(
           builder: (context, box) {
             final counts = box.maxWidth >= RowRoom.counts;
@@ -566,16 +566,16 @@ class ToolCallView extends StatelessWidget {
   }
 }
 
-/// A row, with a failed chat tool's refusal ([refused]) under it, where
+/// A row, with the notes of a chat tool's call ([noted]) under it, where
 /// its title starts.
-Widget _withRefusal(Item? refused, Widget row) => refused == null
+Widget _withNotes(Item? noted, Widget row) => noted == null
     ? row
     : Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
         children: [
           row,
-          ChatToolRefusal(refused, indent: Collapsible.side + _iconRoom),
+          ChatToolNotes(noted, indent: Collapsible.side + _iconRoom),
         ],
       );
 

@@ -90,6 +90,58 @@ void main() {
     expect(chatToolLine(running), 'Starting a chat');
   });
 
+  test(
+    'a started chat is named with the title, model and effort asked for',
+    () {
+      final items = splittingItems();
+      // The app has no such chat here: its title is the call's.
+      expect(chatToolWords(items[1]), (
+        'Started a chat in bakery-site:',
+        'Price labels',
+      ));
+      expect(
+        chatToolLine(items[1]),
+        'Started a chat in bakery-site on opus at high effort: Price labels',
+      );
+      expect(
+        chatToolLine(items[3]),
+        'Starting a chat on opencode/big-pickle: Rye shelf labels',
+      );
+      expect(chatToolLine(items[5]), 'Start a chat on opus: Bun shelf labels');
+      expect(
+        chatToolLine(items.last, ask: true),
+        'Start a chat in $bakery on gpt-6-codex-mini at low effort: '
+        'Bun shelf labels',
+      );
+      final effort = chatAsk('p2', 'chat_new', {
+        'text': 'Go.',
+        'effort': 'low',
+      });
+      expect(chatToolLine(effort, ask: true), 'Start a chat at low effort');
+    },
+  );
+
+  testWidgets("a narrow row keeps a started chat's model and effort whole", (
+    tester,
+  ) async {
+    final fake = FakeDaemon(fromChatChats());
+    fake.chatItems['a'] = splittingItems();
+    final phone = await startPhone(tester, fake);
+    phone.opening.value = 'a';
+    await tester.pumpAndSettle();
+    for (final words in [
+      'On opus at high effort',
+      'On opencode/big-pickle',
+      'On opus',
+    ]) {
+      final note = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(words), matching: find.byType(RichText)),
+      );
+      expect(note.didExceedMaxLines, isFalse, reason: words);
+    }
+    await endPhone(tester, phone);
+  });
+
   group('renders', () {
     for (final brightness in renderThemes) {
       final name = brightness.name;
@@ -149,6 +201,44 @@ void main() {
           variant: onMac,
         );
       }
+      for (final width in [1700.0, 720.0]) {
+        renderTest('chats on a model at ${width.round()}, $name', (
+          tester,
+        ) async {
+          final (_, d) = await openFromChats(
+            tester,
+            open: 'a',
+            items: splittingItems(),
+            size: Size(width, 900),
+            brightness: brightness,
+          );
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'chat-new-model-${width.round()}-$name',
+          );
+          await closeView(tester, d);
+        }, variant: onMac);
+      }
+      renderTest('the phone, chats on a model, $name', (tester) async {
+        final fake = FakeDaemon(fromChatChats());
+        fake.chatItems['a'] = splittingItems();
+        final phone = await startPhone(
+          tester,
+          fake,
+          ratio: 3,
+          brightness: brightness,
+        );
+        phone.opening.value = 'a';
+        await tester.pumpAndSettle();
+        expectTextInside(tester, 390);
+        await render(
+          tester,
+          find.byType(PhoneApp),
+          'chat-new-model-phone-$name',
+        );
+        await endPhone(tester, phone);
+      });
       renderTest('the phone, a sender deleted, $name', (tester) async {
         final fake = FakeDaemon(fromChatChats());
         fake.chatItems['c'] = receivedWithDeleted();
