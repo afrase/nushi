@@ -26,7 +26,7 @@ const MaxItems = 50
 // comments are counted under an alias, as Issue asks its comments with
 // other arguments (docs/facts/github.md).
 const (
-	sizeFields  = `additions deletions changedFiles mergeStateStatus baseRefName headRefName`
+	sizeFields  = `additions deletions changedFiles mergeStateStatus baseRefName headRefName headRefOid`
 	countsField = `contexts(first: 0) { checkRunCountsByState { state count } statusContextCountsByState { state count } }`
 	itemPull    = `
 fragment ItemPull on PullRequest {
@@ -95,6 +95,7 @@ type itemNode struct {
 	MergeStateStatus   string    `json:"mergeStateStatus"`
 	BaseRefName        string    `json:"baseRefName"`
 	HeadRefName        string    `json:"headRefName"`
+	HeadRefOid         string    `json:"headRefOid"`
 	ReviewDecision     string    `json:"reviewDecision"`
 	TotalCommentsCount int       `json:"totalCommentsCount"`
 	CommentCount       struct {
@@ -142,7 +143,7 @@ func (n itemNode) item(host, repo string) model.GitHubItem {
 		Updated: n.UpdatedAt, Created: n.CreatedAt, Review: strings.ToLower(n.ReviewDecision),
 		Additions: n.Additions, Deletions: n.Deletions, ChangedFiles: n.ChangedFiles,
 		MergeState: strings.ToLower(n.MergeStateStatus), StateReason: strings.ToLower(n.StateReason),
-		Base: n.BaseRefName, Head: n.HeadRefName,
+		Base: n.BaseRefName, Head: n.HeadRefName, HeadOID: n.HeadRefOid,
 		Comments: n.TotalCommentsCount + n.CommentCount.TotalCount,
 	}
 	if c := n.Commits.Nodes; len(c) > 0 && c[0].Commit.StatusCheckRollup != nil {

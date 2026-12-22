@@ -31983,6 +31983,7 @@ class GitHubItem extends $pb.GeneratedMessage {
     $core.String? base,
     $core.String? head,
     $core.String? checksOid,
+    $core.String? headOid,
   }) {
     final result = GitHubItem._();
     if (ref != null) result.ref = ref;
@@ -32008,6 +32009,7 @@ class GitHubItem extends $pb.GeneratedMessage {
     if (base != null) result.base = base;
     if (head != null) result.head = head;
     if (checksOid != null) result.checksOid = checksOid;
+    if (headOid != null) result.headOid = headOid;
     return result;
   }
 
@@ -32049,6 +32051,7 @@ class GitHubItem extends $pb.GeneratedMessage {
     ..aOS(21, _omitFieldNames ? '' : 'base')
     ..aOS(22, _omitFieldNames ? '' : 'head')
     ..aOS(23, _omitFieldNames ? '' : 'checksOid')
+    ..aOS(24, _omitFieldNames ? '' : 'headOid')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -32298,6 +32301,17 @@ class GitHubItem extends $pb.GeneratedMessage {
   $core.bool hasChecksOid() => $_has(22);
   @$pb.TagNumber(23)
   void clearChecksOid() => $_clearField(23);
+
+  /// A pull request's head commit, checks or not (the inbox leaves it
+  /// unset). API 184.
+  @$pb.TagNumber(24)
+  $core.String get headOid => $_getSZ(23);
+  @$pb.TagNumber(24)
+  set headOid($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasHeadOid() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearHeadOid() => $_clearField(24);
 }
 
 /// A pull request's checks at its head, by state: a neutral one is passed;
@@ -37792,9 +37806,11 @@ class DequeueGitHubPullResponse extends $pb.GeneratedMessage {
 class GetCleanUpRequest extends $pb.GeneratedMessage {
   factory GetCleanUpRequest({
     $core.String? chatId,
+    $core.String? mergedHead,
   }) {
     final result = GetCleanUpRequest._();
     if (chatId != null) result.chatId = chatId;
+    if (mergedHead != null) result.mergedHead = mergedHead;
     return result;
   }
 
@@ -37812,6 +37828,7 @@ class GetCleanUpRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
       createEmptyInstance: GetCleanUpRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'chatId')
+    ..aOS(2, _omitFieldNames ? '' : 'mergedHead')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -37844,6 +37861,17 @@ class GetCleanUpRequest extends $pb.GeneratedMessage {
   $core.bool hasChatId() => $_has(0);
   @$pb.TagNumber(1)
   void clearChatId() => $_clearField(1);
+
+  /// The head commit of the chat's merged pull request, if it has one
+  /// (GitHubItem.head_oid): merged_commits counts what it has. API 184.
+  @$pb.TagNumber(2)
+  $core.String get mergedHead => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set mergedHead($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMergedHead() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMergedHead() => $_clearField(2);
 }
 
 class GetCleanUpResponse extends $pb.GeneratedMessage {
@@ -37853,6 +37881,7 @@ class GetCleanUpResponse extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? changes,
     $core.bool? branchElsewhere,
     $core.Iterable<$core.String>? others,
+    $core.int? mergedCommits,
   }) {
     final result = GetCleanUpResponse._();
     if (worktree != null) result.worktree = worktree;
@@ -37860,6 +37889,7 @@ class GetCleanUpResponse extends $pb.GeneratedMessage {
     if (changes != null) result.changes.addAll(changes);
     if (branchElsewhere != null) result.branchElsewhere = branchElsewhere;
     if (others != null) result.others.addAll(others);
+    if (mergedCommits != null) result.mergedCommits = mergedCommits;
     return result;
   }
 
@@ -37883,6 +37913,7 @@ class GetCleanUpResponse extends $pb.GeneratedMessage {
     ..pPS(3, _omitFieldNames ? '' : 'changes')
     ..aOB(4, _omitFieldNames ? '' : 'branchElsewhere')
     ..pPS(5, _omitFieldNames ? '' : 'others')
+    ..aI(6, _omitFieldNames ? '' : 'mergedCommits')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -37947,6 +37978,18 @@ class GetCleanUpResponse extends $pb.GeneratedMessage {
   /// The other chats (not archived) working in it, by title.
   @$pb.TagNumber(5)
   $pb.PbList<$core.String> get others => $_getList(4);
+
+  /// How many of state's commits merged_head has, so its merge kept them (a
+  /// squash merge's look unmerged to git); the rest would be lost. 0 when
+  /// git here doesn't have that commit. API 184.
+  @$pb.TagNumber(6)
+  $core.int get mergedCommits => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set mergedCommits($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMergedCommits() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMergedCommits() => $_clearField(6);
 }
 
 class RemoveChatWorktreeRequest extends $pb.GeneratedMessage {
@@ -38144,7 +38187,8 @@ class DeleteChatBranchRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearChatId() => $_clearField(1);
 
-  /// Delete it with commits its base doesn't have (a squash merge's).
+  /// Delete it with commits its base doesn't have (a squash merge's, or
+  /// ones the user agreed to lose).
   @$pb.TagNumber(2)
   $core.bool get force => $_getBF(1);
   @$pb.TagNumber(2)

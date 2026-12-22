@@ -96,6 +96,13 @@ func TestCleanUp(t *testing.T) {
 	// A commit on the branch, then the worktree forced away, changes and
 	// all; the branch then goes only with force (a squash merge's).
 	testcheck.Git(t, wt.Path, "commit", "-q", "--allow-empty", "-m", "work")
+	merged := func(head string) int32 {
+		return must(a.c.GetCleanUp(ctx, connect.NewRequest(&nushiv1.GetCleanUpRequest{ChatId: id, MergedHead: head}))).MergedCommits
+	}
+	head, other := testcheck.Git(t, wt.Path, "rev-parse", "HEAD"), testcheck.Git(t, repo, "rev-parse", "HEAD")
+	if n, no, none := merged(head), merged(other), merged(""); n != 1 || no != 0 || none != 0 {
+		t.Fatalf("the merged pull request's commits: %d at its head, %d at another's, %d without one", n, no, none)
+	}
 	if err := remove(id, true); err != nil {
 		t.Fatal(err)
 	}

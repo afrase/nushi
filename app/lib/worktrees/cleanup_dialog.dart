@@ -13,21 +13,23 @@ import 'package:nushi/worktrees/cleanup_job.dart';
 import 'package:nushi/worktrees/cleanup_parts.dart';
 
 /// The pull request Clean up… is after, as much as its dialog needs: its
-/// ref, its state ("merged", "closed") and its branch on GitHub, its head
-/// ("owner:branch" for a fork's, when a whole read said so). A
-/// row's item has them all, so the dialog opens in the press's frame,
-/// with no read of GitHub first.
-typedef CleanUpPull = ({GitHubRef ref, String state, String head});
+/// ref, its state ("merged", "closed"), its branch on GitHub, its head
+/// ("owner:branch" for a fork's, when a whole read said so), and that
+/// branch's commit (none in a row from a daemon before API 184). A row's
+/// item has them all, so the dialog opens in the press's frame, with no
+/// read of GitHub first.
+typedef CleanUpPull = ({GitHubRef ref, String state, String head, String oid});
 
 /// [it]'s pull request, for Clean up…, as its row has it.
 CleanUpPull cleanUpOfItem(GitHubItem it) =>
-    (ref: it.ref, state: it.state, head: it.head);
+    (ref: it.ref, state: it.state, head: it.head, oid: it.headOid);
 
 /// [p]'s, read whole: a fork's branch named with its repository.
 CleanUpPull cleanUpOfPull(GitHubPull p) => (
   ref: p.item.ref,
   state: p.item.state,
   head: p.crossRepo ? '${p.headRepo}:${p.head}' : p.head,
+  oid: p.headOid,
 );
 
 /// Clean up…: asks what goes once [chat]'s pull request ([pull], if it
@@ -126,7 +128,10 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
   Future<void> _load() async {
     try {
       final u = await widget.daemon.client.getCleanUp(
-        GetCleanUpRequest(chatId: widget.chat.id),
+        GetCleanUpRequest(
+          chatId: widget.chat.id,
+          mergedHead: _merged ? _pull!.oid : '',
+        ),
       );
       if (!mounted) return;
       final st = u.state;
@@ -141,12 +146,17 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
             st.error.isEmpty &&
             u.others.isEmpty &&
             !u.worktree.found;
-        _branch = _local && _canBranch && (st.commits == 0 || _merged);
+        _branch = _local && _canBranch && _lostCommits == 0;
       });
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     }
   }
+
+  /// The commits deleting the local branch would lose: those neither its
+  /// base nor the merged pull request has. The daemon says which that one
+  /// has, so all of them with one before API 184.
+  int get _lostCommits => (_u?.state.commits ?? 0) - (_u?.mergedCommits ?? 0);
 
   /// The local branch can go: it's there, and no worktree keeps it.
   bool get _canBranch {
@@ -178,7 +188,7 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
     final st = u.state;
     final commits =
         (_worktree ? st.detached : 0) +
-        (_branch && _canBranch && !_merged ? st.commits : 0);
+        (_branch && _canBranch ? _lostCommits : 0);
     final parts = [
       if (_worktree && st.changed == 1)
         '1 file'
@@ -264,20 +274,19 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
             code: wt.branch,
             value: _branch && _canBranch,
             onChanged: _canBranch ? (v) => setState(() => _branch = v) : null,
-            lost:
-                !u.branchElsewhere && _canBranch && st.commits > 0 && !_merged,
+            lost: !u.branchElsewhere && _canBranch && _lostCommits > 0,
             what: u.branchElsewhere
                 ? 'Another worktree has it checked out.'
                 : !_canBranch
                 ? "The worktree you're keeping has it checked out."
                 : st.commits == 0
                 ? '${wt.base} has its commits.'
-                : _merged
+                : _lostCommits == 0
                 ? "Squash-merged, so git can't tell. GitHub says "
                       '#${p!.ref.number} merged it.'
-                : st.commits == 1
+                : _lostCommits == 1
                 ? "1 commit that ${wt.base} doesn't have would be lost."
-                : "${st.commits} commits that ${wt.base} doesn't have would "
+                : "$_lostCommits commits that ${wt.base} doesn't have would "
                       'be lost.',
           ),
         if (_hasRemote)

@@ -315,6 +315,40 @@ func TestInspectCountsCommitsOnNoBranch(t *testing.T) {
 	want("another branch", 1)
 }
 
+// A squash merge's commits look unmerged to git; Unmerged counts those
+// the pull request's head hasn't: made since, on another branch, or all
+// when that head was never fetched.
+func TestUnmergedCountsWhatThePullRequestLacks(t *testing.T) {
+	ctx := context.Background()
+	repo := t.TempDir()
+	testcheck.Git(t, repo, "init", "-q", "-b", "main")
+	testcheck.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
+	wt, _, err := Worktrees{}.Add(ctx, repo, "calm-heron", "", "", nil)
+	testcheck.NoErr(t, err)
+	want := func(what, head string, n int) {
+		t.Helper()
+		if got, err := (Worktrees{}).Unmerged(ctx, wt, head); err != nil || got != n {
+			t.Errorf("%s: %d, %v, want %d", what, got, err, n)
+		}
+	}
+	commit := func(message string) string {
+		testcheck.Git(t, wt.Path, "commit", "-q", "--allow-empty", "-m", message)
+		head, err := verify(ctx, wt.Path, "HEAD")
+		testcheck.NoErr(t, err)
+		return head
+	}
+	commit("sow")
+	head := commit("water")
+	want("the head merged", head, 0)
+	want("another branch's merge", wt.BaseCommit, 2)
+	want("a head not here", strings.Repeat("a", 40), 2)
+	commit("weed")
+	want("a commit since", head, 1)
+	if _, err := (Worktrees{}).Unmerged(ctx, wt, "--all"); err == nil {
+		t.Error("took an option for a commit")
+	}
+}
+
 // A bare repository has no main worktree: List marks none of its linked
 // ones Main, and Add makes no worktree of it from one of them.
 func TestListOfABareRepository(t *testing.T) {

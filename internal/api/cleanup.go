@@ -9,11 +9,11 @@ import (
 )
 
 func (s *server) GetCleanUp(ctx context.Context, req *connect.Request[nushiv1.GetCleanUpRequest]) (*connect.Response[nushiv1.GetCleanUpResponse], error) {
-	u, err := s.Chats.CleanUpOf(ctx, req.Msg.ChatId)
+	u, err := s.Chats.CleanUpOf(ctx, req.Msg.ChatId, req.Msg.MergedHead)
 	if err != nil {
 		return nil, refused(err)
 	}
-	out := &nushiv1.GetCleanUpResponse{Changes: u.Changes, BranchElsewhere: u.Elsewhere, Others: u.Others}
+	out := &nushiv1.GetCleanUpResponse{Changes: u.Changes, BranchElsewhere: u.Elsewhere, Others: u.Others, MergedCommits: int32(u.Merged)}
 	if u.Worktree != nil {
 		out.Worktree, out.State = worktreeProto(u.Worktree), worktreeStateProto(u.State, u.StateErr)
 	}

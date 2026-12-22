@@ -59,9 +59,10 @@ Future<(Daemon, FakeDaemon)> _open(
     worktree: _wt,
     size: const Size(1160, 760),
     more: (input) => switch (input) {
-      GetCleanUpRequest() => GetCleanUpResponse(
+      GetCleanUpRequest(:final mergedHead) => GetCleanUpResponse(
         worktree: _wt,
         state: WorktreeState(commits: 1),
+        mergedCommits: mergedHead == 'b' * 40 ? 1 : 0,
       ),
       GetGitHubPullRequest() when held.on => held.read.future,
       _ => null,

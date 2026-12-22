@@ -27,11 +27,14 @@ type CleanUp struct {
 	Changes   []string // the first uncommitted changes, as git status says them
 	Elsewhere bool     // another worktree has its branch checked out
 	Others    []string // the other chats (not archived) working in it
+	Merged    int      // how many of State's Commits the merged pull request has
 }
 
 // CleanUpOf says what removing the chat's worktree and deleting its branch
-// would lose, and what stands in the way.
-func (s *Service) CleanUpOf(ctx context.Context, chatID string) (CleanUp, error) {
+// would lose, and what stands in the way. mergedHead is the head commit of
+// the chat's merged pull request, "" for none: the branch's commits it has
+// were merged (a squash merge's look unmerged to git), and only those.
+func (s *Service) CleanUpOf(ctx context.Context, chatID, mergedHead string) (CleanUp, error) {
 	var out CleanUp
 	c, err := s.listed(chatID)
 	if err != nil {
@@ -46,6 +49,13 @@ func (s *Service) CleanUpOf(ctx context.Context, chatID string) (CleanUp, error)
 	out.Worktree = wt
 	out.State, out.StateErr = s.worktrees.Inspect(ctx, *wt)
 	out.Changes = out.State.Changes
+	if mergedHead != "" && out.StateErr == nil && out.State.Commits > 0 {
+		left, err := s.worktrees.Unmerged(ctx, *wt, mergedHead)
+		if err != nil {
+			return out, err
+		}
+		out.Merged = out.State.Commits - left
+	}
 	if u, err := s.worktrees.BranchUse(ctx, *wt); err == nil {
 		out.Elsewhere = u.Elsewhere
 	}

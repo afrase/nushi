@@ -376,7 +376,7 @@ Clean-up after a pull request can delete uncommitted work. It forces only when a
 - **Limits:** commits on no branch (made on a detached HEAD) go only up to the number the request names, forced or not. Delete keeps to the same.
 - **Limits:** never mid-turn, and never under another chat that isn't archived.
 - **Runs:** `DeleteChatBranch` runs `branch -D` only with no worktree holding the branch.
-- **Limits:** a branch with commits its base lacks is deleted only when forced, after a merge GitHub reports.
+- **Limits:** a branch with commits its base lacks is deleted only when forced. The app forces it unasked only when the head commit of the merged pull request has them all. Else its dialog names them first.
 - **Limits:** logged by what, never the names.
 - **See:** [ADR 0063](../adr/0063-clean-up-after-a-pull-request.md), `internal/api/cleanup.go`, `internal/features/chats/cleanup.go`.
 

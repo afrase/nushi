@@ -79,6 +79,7 @@ void main() {
             GetCleanUpRequest() => GetCleanUpResponse(
               worktree: _wt,
               state: WorktreeState(commits: 1),
+              mergedCommits: 1,
             ),
             _ => null,
           },

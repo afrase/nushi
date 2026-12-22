@@ -182,6 +182,16 @@ func countCommits(ctx context.Context, repo string, args ...string) (int, error)
 	return strconv.Atoi(strings.TrimSpace(string(out)))
 }
 
+// Unmerged counts the commits of a worktree's branch that neither its base
+// nor head has, head being a merged pull request's head commit; without
+// that commit here, all its base lacks.
+func (Worktrees) Unmerged(ctx context.Context, wt model.Worktree, head string) (int, error) {
+	if !ObjectID(head) {
+		return 0, fmt.Errorf("%q is not a commit", head)
+	}
+	return countCommits(ctx, wt.Repo, "--ignore-missing", "refs/heads/"+wt.Branch, "--not", baseOf(ctx, wt), head)
+}
+
 // baseOf is what a worktree's work is counted from: its base branch, or
 // the commit it started from once that branch is gone (merged and
 // deleted, say).

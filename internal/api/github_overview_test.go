@@ -39,7 +39,7 @@ func (overviewPull) Pull(_ context.Context, repo string, number int) (model.GitH
 	}
 	return model.GitHubPull{
 		Repo: repo, Number: number, ID: "PR_57", Pull: true,
-		Title: "Expire idle sessions", State: "open", Author: "mira", Created: overviewOpened, Updated: overviewOpened,
+		Title: "Expire idle sessions", State: "open", Author: "mira", Created: overviewOpened, Updated: overviewOpened, HeadOID: "57c0de",
 		Labels:    []model.GitHubLabel{{Name: "security", Color: "d73a4a"}, {Name: "needs-docs", Color: "0e8a16"}},
 		Assignees: []string{"mira", "iris"},
 		Reviews: []model.GitHubComment{review("PRR_tomas_1", "commented", ""), review("PRR_tomas_2", "changes_requested", "Not yet."),
@@ -108,6 +108,9 @@ func TestGitHubPullOverview(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := pr.Msg.Pull
+	if p.HeadOid != "57c0de" || p.Item.HeadOid != p.HeadOid {
+		t.Errorf("its head commit: %q, its item's %q", p.HeadOid, p.Item.HeadOid)
+	}
 	if p.Item.CreatedMs != overviewOpened.UnixMilli() || len(p.Labels) != 2 || p.Labels[0].Color != "d73a4a" || strings.Join(p.Assignees, ",") != "mira,iris" {
 		t.Fatalf("created %d, labels %v, assignees %v", p.Item.CreatedMs, p.Labels, p.Assignees)
 	}

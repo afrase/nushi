@@ -36,9 +36,9 @@ type GitHubItem struct {
 	Unresolved int
 	Comments   int
 	// A pull request's size, its checks counted, its merge state ("clean",
-	// "blocked", "behind", "dirty", "unstable", "has_hooks", "unknown")
-	// and its base and head branches, by Items and Pull only: the inbox
-	// leaves all of these unset (ADR 0117). An issue's state reason
+	// "blocked", "behind", "dirty", "unstable", "has_hooks", "unknown"),
+	// its base and head branches and its head's commit, by Items and Pull
+	// only: the inbox leaves all of these unset (ADR 0117). An issue's state reason
 	// ("completed", "not_planned", "reopened" for an open issue that was
 	// once closed, or ""); when either was opened.
 	Additions, Deletions, ChangedFiles int
@@ -46,6 +46,7 @@ type GitHubItem struct {
 	CheckCounts                        CheckCounts
 	MergeState, StateReason            string
 	Base, Head                         string
+	HeadOID                            string
 }
 
 // GitHubReaction is one kind of emoji reaction on a comment, a review or
@@ -144,12 +145,12 @@ type GitHubPull struct {
 	Reactions []GitHubReaction
 	// HeadRepo is the head's repository (owner/name): another one than
 	// Repo for a fork's pull request (CrossRepo).
-	HeadRepo         string
-	CrossRepo        bool
-	BaseOID, HeadOID string
-	Mergeable        string // "mergeable", "conflicting" or "unknown"
-	Commits          int
-	Reviewers        []GitHubReviewer
+	HeadRepo  string
+	CrossRepo bool
+	BaseOID   string
+	Mergeable string // "mergeable", "conflicting" or "unknown"
+	Commits   int
+	Reviewers []GitHubReviewer
 	// Conversation is the comments and the reviews that said something,
 	// oldest first (the latest 100 comments).
 	Conversation []GitHubComment

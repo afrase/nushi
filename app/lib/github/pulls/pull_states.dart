@@ -167,6 +167,7 @@ class PullStates extends ChangeNotifier {
       ..comments = said.comments
       ..checks = said.checks
       ..checksOid = said.checksOid
+      ..headOid = said.headOid
       ..checkCounts = counts;
     if (it != kept) _items.put(it);
   }

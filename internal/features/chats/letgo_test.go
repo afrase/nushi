@@ -166,7 +166,7 @@ func TestAsleepLetsGoAndComesBackTheSame(t *testing.T) {
 	if !svc.Wrote(c.id, plan) || svc.Wrote(c.id, filepath.Join(filepath.Dir(plan), "other.md")) {
 		t.Error("Wrote doesn't answer from the copy's tool calls")
 	}
-	_, err := svc.CleanUpOf(t.Context(), c.id)
+	_, err := svc.CleanUpOf(t.Context(), c.id, "")
 	testcheck.NoErr(t, err)
 	c.mu.Lock()
 	still := c.inCopy && c.seq == seq

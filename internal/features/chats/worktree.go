@@ -29,6 +29,9 @@ type Worktrees interface {
 	Add(ctx context.Context, folder, name, branch, from string, taken func(path string) bool) (model.Worktree, string, error)
 	// Inspect says what removing a worktree and its branch would lose.
 	Inspect(ctx context.Context, wt model.Worktree) (model.WorktreeState, error)
+	// Unmerged counts the commits of a worktree's branch that neither its
+	// base nor head, a commit, has: all its base lacks when git has no head.
+	Unmerged(ctx context.Context, wt model.Worktree, head string) (int, error)
 	// Remove removes a worktree; without force, only one with no changes
 	// (git deletes ignored files either way: removalGuard's).
 	Remove(ctx context.Context, wt model.Worktree, force bool) error

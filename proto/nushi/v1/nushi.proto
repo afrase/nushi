@@ -4511,6 +4511,9 @@ message GitHubItem {
   // one (ADR 0138). API 129; GetGitHubItems' items say it too from API
   // 133.
   string checks_oid = 23;
+  // A pull request's head commit, checks or not (the inbox leaves it
+  // unset). API 184.
+  string head_oid = 24;
 }
 
 // A pull request's checks at its head, by state: a neutral one is passed;
@@ -5096,6 +5099,9 @@ message DequeueGitHubPullResponse {}
 
 message GetCleanUpRequest {
   string chat_id = 1;
+  // The head commit of the chat's merged pull request, if it has one
+  // (GitHubItem.head_oid): merged_commits counts what it has. API 184.
+  string merged_head = 2;
 }
 
 message GetCleanUpResponse {
@@ -5108,6 +5114,10 @@ message GetCleanUpResponse {
   bool branch_elsewhere = 4;
   // The other chats (not archived) working in it, by title.
   repeated string others = 5;
+  // How many of state's commits merged_head has, so its merge kept them (a
+  // squash merge's look unmerged to git); the rest would be lost. 0 when
+  // git here doesn't have that commit. API 184.
+  int32 merged_commits = 6;
 }
 
 message RemoveChatWorktreeRequest {
@@ -5123,7 +5133,8 @@ message RemoveChatWorktreeResponse {}
 
 message DeleteChatBranchRequest {
   string chat_id = 1;
-  // Delete it with commits its base doesn't have (a squash merge's).
+  // Delete it with commits its base doesn't have (a squash merge's, or
+  // ones the user agreed to lose).
   bool force = 2;
 }
 

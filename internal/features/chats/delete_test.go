@@ -27,6 +27,7 @@ func (stuckWorktrees) Add(context.Context, string, string, string, string, func(
 func (stuckWorktrees) Inspect(context.Context, model.Worktree) (model.WorktreeState, error) {
 	return model.WorktreeState{}, nil
 }
+func (stuckWorktrees) Unmerged(context.Context, model.Worktree, string) (int, error) { return 0, nil }
 func (stuckWorktrees) Remove(context.Context, model.Worktree, bool) error {
 	return errors.New("locked")
 }

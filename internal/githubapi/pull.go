@@ -26,7 +26,7 @@ var pullQuery = withItems(`query PullRequest($owner: String!, $name: String!, $n
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       __typename ...ItemPull
-      body viewerCanUpdate authorAssociation baseRefOid headRefOid isCrossRepository
+      body viewerCanUpdate authorAssociation baseRefOid isCrossRepository
       `+reactionFields+`
       headRepository { nameWithOwner }
       mergeable
@@ -250,7 +250,6 @@ func (c *Client) Pull(ctx context.Context, repo string, number int) (model.GitHu
 				ViewerCanUpdate   bool            `json:"viewerCanUpdate"`
 				AuthorAssociation string          `json:"authorAssociation"`
 				BaseRefOid        string          `json:"baseRefOid"`
-				HeadRefOid        string          `json:"headRefOid"`
 				IsCrossRepository bool            `json:"isCrossRepository"`
 				ReactionGroups    []reactionGroup `json:"reactionGroups"`
 				HeadRepository    *struct {
@@ -316,7 +315,7 @@ func (c *Client) Pull(ctx context.Context, repo string, number int) (model.GitHu
 	p := data.Repository.PullRequest
 	out := model.GitHubPull{GitHubItem: p.item(c.Host, p.Repository.NameWithOwner), Body: Markdown(p.Body), BodySource: Source(p.Body),
 		CanEdit: p.ViewerCanUpdate, Association: p.AuthorAssociation,
-		BaseOID: p.BaseRefOid, HeadOID: p.HeadRefOid, CrossRepo: p.IsCrossRepository,
+		BaseOID: p.BaseRefOid, CrossRepo: p.IsCrossRepository,
 		Mergeable: strings.ToLower(p.Mergeable), Commits: p.CommitCount.TotalCount, Merge: p.merge(),
 		Labels: p.Labels.labels(), Reactions: reactions(p.ReactionGroups)}
 	for _, a := range p.Assignees.Nodes {

@@ -189,6 +189,7 @@ GitHubPull fixturePull() => GitHubPull(
     checks: 'failure',
     review: 'changes_requested',
     unresolved: 2,
+    headOid: 'b' * 40,
   ),
   labels: [
     GitHubLabel(name: 'bug', color: 'd73a4a'),

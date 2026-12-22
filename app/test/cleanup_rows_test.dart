@@ -44,6 +44,7 @@ GitHubItem _item(int n, String state, String head) => GitHubItem(
   createdMs: Int64(fixtureNow.millisecondsSinceEpoch),
   base: 'main',
   head: head,
+  headOid: '$n'.padRight(40, 'a'),
 );
 
 /// The app on a chat in the worktree of cursor-ties, with #215 merged
@@ -137,6 +138,34 @@ void main() {
     expect(fake.calls.whereType<RemoveChatWorktreeRequest>(), isEmpty);
     expect(fake.calls.whereType<DeleteChatBranchRequest>(), isEmpty);
     expect(fake.calls.whereType<ArchiveChatRequest>(), isEmpty);
+    d.dispose();
+  }, variant: onMac);
+
+  // #215 merged from feed-cursor, and git finds none of cursor-ties'
+  // commit in it: GitHub merged another branch's work, not this one's.
+  // The same answer comes for commits made after the merge, or never
+  // pushed, and from a daemon before API 184, which says none merged.
+  testWidgets("commits the merged pull request doesn't have are a loss, "
+      'unticked', (tester) async {
+    final (d, fake) = await _app(tester, state221: 'closed');
+    await _cleanUp(tester, 215);
+    expect(
+      fake.calls.whereType<GetCleanUpRequest>().single.mergedHead,
+      '215'.padRight(40, 'a'),
+    );
+    const words = "1 commit that main doesn't have would be lost.";
+    expect(find.text(words), findsOneWidget);
+    expect(find.textContaining('merged it'), findsNothing);
+    final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
+    expect(boxes.map((b) => b.value), [true, false, true, true]);
+    for (final (width, name) in [(1700.0, 'wide'), (720.0, 'narrow')]) {
+      viewport(tester, Size(width, 760));
+      await tester.pumpAndSettle();
+      await render(tester, find.byType(NushiApp), 'cleanup_unmerged_$name');
+    }
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Clean up, losing 1 commit'), findsOneWidget);
     d.dispose();
   }, variant: onMac);
 

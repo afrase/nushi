@@ -163,7 +163,7 @@ Once the pull request merged, the widget offers **Clean up…** ([ADR 0063](adr/
 A dialog ticks what loses nothing, and says what each costs:
 
 - deleting the worktree: one with uncommitted files starts unticked and, ticked, turns the button red and names the files; so does one with commits that are on no branch (made on a detached HEAD);
-- deleting the local branch, which waits for its worktree;
+- deleting the local branch, which waits for its worktree; commits its base doesn't have and the merged pull request didn't have either (made since, never pushed, or of another branch) start it unticked and are named;
 - deleting the branch on GitHub;
 - archiving the chat.
 

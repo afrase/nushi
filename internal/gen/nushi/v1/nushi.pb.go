@@ -24808,7 +24808,10 @@ type GitHubItem struct {
 	// empty with no checks. Told apart, a failure on a new commit is a new
 	// one (ADR 0138). API 129; GetGitHubItems' items say it too from API
 	// 133.
-	ChecksOid     string `protobuf:"bytes,23,opt,name=checks_oid,json=checksOid,proto3" json:"checks_oid,omitempty"`
+	ChecksOid string `protobuf:"bytes,23,opt,name=checks_oid,json=checksOid,proto3" json:"checks_oid,omitempty"`
+	// A pull request's head commit, checks or not (the inbox leaves it
+	// unset). API 184.
+	HeadOid       string `protobuf:"bytes,24,opt,name=head_oid,json=headOid,proto3" json:"head_oid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -25000,6 +25003,13 @@ func (x *GitHubItem) GetHead() string {
 func (x *GitHubItem) GetChecksOid() string {
 	if x != nil {
 		return x.ChecksOid
+	}
+	return ""
+}
+
+func (x *GitHubItem) GetHeadOid() string {
+	if x != nil {
+		return x.HeadOid
 	}
 	return ""
 }
@@ -29094,8 +29104,11 @@ func (*DequeueGitHubPullResponse) Descriptor() ([]byte, []int) {
 }
 
 type GetCleanUpRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ChatId        string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	ChatId string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// The head commit of the chat's merged pull request, if it has one
+	// (GitHubItem.head_oid): merged_commits counts what it has. API 184.
+	MergedHead    string `protobuf:"bytes,2,opt,name=merged_head,json=mergedHead,proto3" json:"merged_head,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -29137,6 +29150,13 @@ func (x *GetCleanUpRequest) GetChatId() string {
 	return ""
 }
 
+func (x *GetCleanUpRequest) GetMergedHead() string {
+	if x != nil {
+		return x.MergedHead
+	}
+	return ""
+}
+
 type GetCleanUpResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The chat's worktree; unset when it has none.
@@ -29147,7 +29167,11 @@ type GetCleanUpResponse struct {
 	// Another worktree has its branch checked out.
 	BranchElsewhere bool `protobuf:"varint,4,opt,name=branch_elsewhere,json=branchElsewhere,proto3" json:"branch_elsewhere,omitempty"`
 	// The other chats (not archived) working in it, by title.
-	Others        []string `protobuf:"bytes,5,rep,name=others,proto3" json:"others,omitempty"`
+	Others []string `protobuf:"bytes,5,rep,name=others,proto3" json:"others,omitempty"`
+	// How many of state's commits merged_head has, so its merge kept them (a
+	// squash merge's look unmerged to git); the rest would be lost. 0 when
+	// git here doesn't have that commit. API 184.
+	MergedCommits int32 `protobuf:"varint,6,opt,name=merged_commits,json=mergedCommits,proto3" json:"merged_commits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -29215,6 +29239,13 @@ func (x *GetCleanUpResponse) GetOthers() []string {
 		return x.Others
 	}
 	return nil
+}
+
+func (x *GetCleanUpResponse) GetMergedCommits() int32 {
+	if x != nil {
+		return x.MergedCommits
+	}
+	return 0
 }
 
 type RemoveChatWorktreeRequest struct {
@@ -29319,7 +29350,8 @@ func (*RemoveChatWorktreeResponse) Descriptor() ([]byte, []int) {
 type DeleteChatBranchRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	ChatId string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
-	// Delete it with commits its base doesn't have (a squash merge's).
+	// Delete it with commits its base doesn't have (a squash merge's, or
+	// ones the user agreed to lose).
 	Force         bool `protobuf:"varint,2,opt,name=force,proto3" json:"force,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -35209,7 +35241,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\tGitHubRef\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04repo\x18\x02 \x01(\tR\x04repo\x12\x16\n" +
-	"\x06number\x18\x03 \x01(\x05R\x06number\"\x99\x05\n" +
+	"\x06number\x18\x03 \x01(\x05R\x06number\"\xb4\x05\n" +
 	"\n" +
 	"GitHubItem\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.nushi.v1.GitHubRefR\x03ref\x12\x0e\n" +
@@ -35241,7 +35273,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x04base\x18\x15 \x01(\tR\x04base\x12\x12\n" +
 	"\x04head\x18\x16 \x01(\tR\x04head\x12\x1d\n" +
 	"\n" +
-	"checks_oid\x18\x17 \x01(\tR\tchecksOid\"\x95\x01\n" +
+	"checks_oid\x18\x17 \x01(\tR\tchecksOid\x12\x19\n" +
+	"\bhead_oid\x18\x18 \x01(\tR\aheadOid\"\x95\x01\n" +
 	"\x11GitHubCheckCounts\x12\x16\n" +
 	"\x06passed\x18\x01 \x01(\x05R\x06passed\x12\x16\n" +
 	"\x06failed\x18\x02 \x01(\x05R\x06failed\x12\x18\n" +
@@ -35554,15 +35587,18 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x19EnqueueGitHubPullResponse\"A\n" +
 	"\x18DequeueGitHubPullRequest\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.nushi.v1.GitHubRefR\x03ref\"\x1b\n" +
-	"\x19DequeueGitHubPullResponse\",\n" +
+	"\x19DequeueGitHubPullResponse\"M\n" +
 	"\x11GetCleanUpRequest\x12\x17\n" +
-	"\achat_id\x18\x01 \x01(\tR\x06chatId\"\xd0\x01\n" +
+	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x1f\n" +
+	"\vmerged_head\x18\x02 \x01(\tR\n" +
+	"mergedHead\"\xf7\x01\n" +
 	"\x12GetCleanUpResponse\x12.\n" +
 	"\bworktree\x18\x01 \x01(\v2\x12.nushi.v1.WorktreeR\bworktree\x12-\n" +
 	"\x05state\x18\x02 \x01(\v2\x17.nushi.v1.WorktreeStateR\x05state\x12\x18\n" +
 	"\achanges\x18\x03 \x03(\tR\achanges\x12)\n" +
 	"\x10branch_elsewhere\x18\x04 \x01(\bR\x0fbranchElsewhere\x12\x16\n" +
-	"\x06others\x18\x05 \x03(\tR\x06others\"f\n" +
+	"\x06others\x18\x05 \x03(\tR\x06others\x12%\n" +
+	"\x0emerged_commits\x18\x06 \x01(\x05R\rmergedCommits\"f\n" +
 	"\x19RemoveChatWorktreeRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x14\n" +
 	"\x05force\x18\x02 \x01(\bR\x05force\x12\x1a\n" +

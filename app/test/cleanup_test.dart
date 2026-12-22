@@ -42,6 +42,11 @@ GetCleanUpResponse _clean({
   ],
 );
 
+/// [u] as the daemon answers it for a merged pull request's [head] that has
+/// all the branch's commits.
+GetCleanUpResponse _mergedBy(String head, GetCleanUpResponse u) =>
+    u.deepCopy()..mergedCommits = head == 'b' * 40 ? u.state.commits : 0;
+
 Finder get _pull => find.ancestor(
   of: find.text('Pull request').last,
   matching: find.byType(PanelWidget),
@@ -71,7 +76,10 @@ Future<(Daemon, FakeDaemon)> _open(
     more: (input) =>
         more?.call(input) ??
         switch (input) {
-          GetCleanUpRequest() => u ?? _clean(),
+          GetCleanUpRequest(:final mergedHead) => _mergedBy(
+            mergedHead,
+            u ?? _clean(),
+          ),
           DeleteGitHubBranchRequest() => DeleteGitHubBranchResponse(
             deleted: true,
           ),

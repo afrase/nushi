@@ -2,7 +2,7 @@ query PullRequest($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       __typename ...ItemPull
-      body viewerCanUpdate authorAssociation baseRefOid headRefOid isCrossRepository
+      body viewerCanUpdate authorAssociation baseRefOid isCrossRepository
       reactionGroups { content viewerHasReacted reactors { totalCount } }
       headRepository { nameWithOwner }
       mergeable
@@ -42,7 +42,7 @@ fragment ItemPull on PullRequest {
   id number title url state isDraft createdAt updatedAt
   author { login }
   repository { nameWithOwner }
-  additions deletions changedFiles mergeStateStatus baseRefName headRefName
+  additions deletions changedFiles mergeStateStatus baseRefName headRefName headRefOid
   reviewDecision totalCommentsCount
   commits(last: 1) { nodes { commit { oid statusCheckRollup { state  } } } }
   reviewThreads(first: 100) { nodes { isResolved } }
