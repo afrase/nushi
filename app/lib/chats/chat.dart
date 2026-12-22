@@ -487,6 +487,10 @@ class ChatState extends ChangeNotifier {
   /// A side chat is starting (its fork is on its way).
   final forking = ValueNotifier<bool>(false);
 
+  /// Done once the side chat that is starting is open, or failed
+  /// (`Daemon.openSide`).
+  Future<void>? sideOpening;
+
   /// The header's title is a field to rename it (Rename from the palette
   /// or the Chat menu).
   final renaming = ValueNotifier<bool>(false);

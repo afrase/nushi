@@ -3,9 +3,17 @@ part of 'daemon.dart';
 /// Side chats: forks of a chat, opened beside it, not in the chats' list.
 extension DaemonSides on Daemon {
   /// Opens [chat]'s side chat (a fork of it, ForkChat; one at a time),
-  /// unless it has one or one is on its way.
+  /// unless it has one; one on its way is waited for.
   Future<void> openSide(ChatState chat) async {
-    if (chat.side.value != null || chat.forking.value) return;
+    if (chat.side.value != null) return;
+    try {
+      await (chat.sideOpening ??= _fork(chat));
+    } finally {
+      chat.sideOpening = null;
+    }
+  }
+
+  Future<void> _fork(ChatState chat) async {
     chat.forking.value = true;
     try {
       final resp = await client.forkChat(ForkChatRequest(chatId: chat.id));

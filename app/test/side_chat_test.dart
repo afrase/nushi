@@ -215,6 +215,34 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a passage asked about while the side chat still opens is '
+      'quoted in its box, and so is one after it', (tester) async {
+    final (d, fake, _) = await _app(tester);
+    final c = d.chats['c']!;
+    c.side.value = null;
+    await tester.pumpAndSettle();
+    final held = Completer<ForkChatResponse>();
+    fake
+      ..sides['s2'] = 'c'
+      ..on((input) => input is ForkChatRequest ? held.future : null);
+    final context = tester.element(find.byType(NushiApp));
+    final asked = [
+      askAside(context, d, c),
+      askAside(context, d, c, 'the oven timer'),
+      askAside(context, d, c, 'the rye dough'),
+    ];
+    await tester.pump();
+    held.complete(ForkChatResponse(chatId: 's2'));
+    await tester.pumpAndSettle();
+    await Future.wait(asked);
+    expect(fake.calls.whereType<ForkChatRequest>(), hasLength(1));
+    expect(
+      c.side.value!.draft.text.text.trim(),
+      '> the oven timer\n\n> the rye dough',
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets("the chip's dot: working, then a turn ended unseen until "
       'shown; the daemon ending it takes the chip away', (tester) async {
     final (d, fake, side) = await _app(tester);
