@@ -147,7 +147,7 @@ void main() {
       'third-try',
     ]);
     expect(related.recordOf(onSecond)!.branch, 'second-try');
-    expect(label('2'), 'second-try, Uncommitted');
+    expect(label('2'), 'second-try (removed), Uncommitted');
     expect(label('docs'), 'subagent-docs, Uncommitted');
     expect(related.keyOf(related.list.last), relatedKey(_export, 2));
     await closeView(tester, d);

@@ -327,7 +327,7 @@ void main() {
     await pick(tester, 'b');
     expect(tester.widget<DiffBox>(find.byType(DiffBox)).review?.where, inMade);
     expect(_inDiff('On the old'), findsNothing);
-    expect(find.text('a, Uncommitted, same.go, Line 1'), findsOne);
+    expect(find.text('a (removed), Uncommitted, same.go, Line 1'), findsOne);
     setComments('c', [
       ...commentsOf('c'),
       _comment('2', inMade, 'tree', 'On the new'),
