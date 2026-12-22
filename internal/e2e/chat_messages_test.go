@@ -210,6 +210,35 @@ func TestAChatStartsANewChatOnAModelThatComesLate(t *testing.T) {
 	}
 }
 
+// chat_rename sets a chat's title as Rename does, this chat's when it
+// names none: a client following the chats hears of it at once. The
+// answer has the title to put back.
+func TestAChatRenamesAChat(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	menu := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
+	a.say(menu, "Fix the menu page")
+	labels := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
+	a.say(labels, "Price labels")
+	key := keyOf(d, menu)
+	if listed := listTools(t, d, key)["chat_rename"]; !strings.Contains(string(listed), `"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}`) {
+		t.Errorf("listed as %s", listed)
+	}
+	for _, tc := range []struct {
+		id, title, old string
+		args           map[string]any
+	}{
+		{labels, "Rye labels", "Price labels", map[string]any{"id": labels, "title": "Rye labels"}},
+		{menu, "Menu", "Fix the menu page", map[string]any{"title": "Menu"}},
+	} {
+		text, failed := callTool(t, d, key, "chat_rename", tc.args)
+		if want := fmt.Sprintf(`{"id":%q,"title":%q,"old":%q}`, tc.id, tc.title, tc.old); failed || text != want {
+			t.Fatalf("chat_rename: %q, failed %v", text, failed)
+		}
+		a.waitFor("the new title "+tc.title, func(e *nushiv1.EventsResponse) bool { return e.ChatId == tc.id && e.GetChat().GetTitle() == tc.title })
+	}
+}
+
 // Two chats that answer each other with chat_send stop at the hop limit:
 // the 10th message in a row is refused, in words that say why. The user
 // writing in either chat starts the count again.

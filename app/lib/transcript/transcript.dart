@@ -559,7 +559,11 @@ class _TranscriptState extends State<Transcript> {
       run,
       still: still,
       refs: (images: widget.daemon.images, chatId: widget.chat.id),
-      links: ChatToolLinks(widget.daemon, home: widget.chat.home),
+      links: ChatToolLinks(
+        widget.daemon,
+        chatId: widget.chat.id,
+        home: widget.chat.home,
+      ),
     ),
     final SubagentRun s => SubagentLine(
       s,

@@ -433,7 +433,9 @@ An agent can hand work to another chat, or start a new chat, when you ask it to:
 
 If the other chat is busy, the message waits in its queue with the same pill; **Send now** sends it as it is. A chat you stopped, or whose last turn failed, takes no such message until you write there. When the sending agent asked to hear back, it gets a small label once the other chat finishes ("Price labels finished, 14:02") and reads the answer itself.
 
-The 10th message in a row between chats is refused, and so is a request's 101st message or new chat; your next message starts the count again. To turn it all off, open **Settings › General › Chats** and turn off **Agents can message chats**. That also drops every message from a chat still waiting in a queue.
+An agent can rename chats too: "Name the label chats for their shelves." The row says "Renamed Price labels to Rye labels", so you can put the old title back. Your agent may not ask before it renames one.
+
+The 10th message in a row between chats is refused, and so is a request's 101st message or new chat; your next message starts the count again. To turn messages and new chats off, open **Settings › General › Chats** and turn off **Agents can message chats**. That also drops every message from a chat still waiting in a queue. Agents can still rename chats with it off.
 
 ## Good to know
 

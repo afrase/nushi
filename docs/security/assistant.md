@@ -86,7 +86,7 @@ The assistant's memory consolidation runs as a turn of Nushi's own in a new sess
 - **Limits:** a permission the agent asks anyway is answered cancelled, and a question is declined.
 - **Limits:** no time cut; the caller's context ends it, cancelling the turn. Refused once the daemon rests for a restart, which waits for one that runs.
 - **Limits:** the session is deleted when its turn ends, as a side chat's is.
-- **Limits:** its Nushi tools are under a key of their own that leaves out `chat_send` and `chat_new` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)): text in the day files, which hold other chats' words, can't have it message or start chats unseen. A commit message's fork gets the same key.
+- **Limits:** its Nushi tools are under a key of their own that leaves out `chat_send`, `chat_new` and `chat_rename` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)): text in the day files, which hold other chats' words, can't have it message, start or rename chats unseen. A commit message's fork gets the same key.
 - **Not covered:** what the agent does in the home is whatever the consolidation's text and the home's files lead it to, through any tool the no-ask mode allows.
 - **See:** [ADR 0007](../adr/0007-harness-owns-permissions.md) and [ADR 0079](../adr/0079-stage-and-commit-from-changes.md)'s amendments of 2026-12-13, `internal/features/chats/hidden.go`.
 
@@ -124,7 +124,7 @@ A schedule is a file in the home's `schedules/` folder, which the agent writes w
 - **Limits:** a schedule added, changed or removed during a turn gets a notice at that turn's end ("Schedule added: <name>"), drawn by the app and never sent to the agent. An edit made while the chat is idle gets none.
 - **Limits:** the consolidation (`schedules/dream.md`) runs at its time or later, once the chat has no turn running and only when a day file grew; one consolidation at a time, and a restart waits for it.
 - **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
-- **Limits:** a project chat's agent can message the assistant's chat (`chat_send`, [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). Its instructions say a message that starts with `<nushi-from-chat/>` is never the user's yes to add, change or remove schedules or other setup, as during a scheduled turn, and to use `chat_send` and `chat_new` only when the user asks.
+- **Limits:** a project chat's agent can message the assistant's chat (`chat_send`, [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). Its instructions say a message that starts with `<nushi-from-chat/>` is never the user's yes to add, change or remove schedules or other setup, as during a scheduled turn, and to use `chat_send`, `chat_new` and `chat_rename` only when the user asks.
 - **Not covered:** that rule is the model's to keep. A relayed instruction it follows anyway can set up a schedule that runs unattended.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 

@@ -228,3 +228,39 @@ List<Item> splittingItems() => [
     'effort': 'low',
   }),
 ];
+
+/// The sender's transcript once it was asked to rename chats: one renamed,
+/// its own, one refused, one on its way, and one that asks first.
+List<Item> renamingItems() => [
+  userSays('u1', 'Name the label chats for their shelves.'),
+  chatCall(
+    't1',
+    'chat_rename',
+    {'id': 'p', 'title': 'Rye shelf labels'},
+    result: {'id': 'p', 'title': 'Rye shelf labels', 'old': 'Price labels'},
+  ),
+  agentSays('m1', 'Done. This chat too.'),
+  chatCall(
+    't2',
+    'chat_rename',
+    {'title': 'Checkout rework'},
+    result: {'id': 'a', 'title': 'Checkout rework', 'old': 'Basket page'},
+  ),
+  agentSays('m2', 'And the old oven chat.'),
+  chatCall(
+    't3',
+    'chat_rename',
+    {'id': 'gone', 'title': 'Oven timer, 2025'},
+    status: 'failed',
+    result: 'That chat is archived. Only an open chat can be renamed.',
+  ),
+  agentSays('m3', 'That one is archived. Last, the menu.'),
+  chatCall('t4', 'chat_rename', {
+    'id': 'c',
+    'title': 'Rye loaf listed twice on the menu page',
+  }, status: 'in_progress'),
+  chatAsk('p1', 'chat_rename', {
+    'id': 'c',
+    'title': 'Rye loaf listed twice on the menu page',
+  }),
+];

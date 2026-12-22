@@ -1,10 +1,12 @@
-/// The rows of Nushi's chat tools (ADR 0170): `chat_send` and `chat_new`,
-/// named for what they did, the chat they reached a link to it.
+/// The rows of Nushi's chat tools (ADR 0170): `chat_send`, `chat_new` and
+/// `chat_rename`, named for what they did, the chat they reached a link to
+/// it.
 library;
 
 import 'dart:convert';
 import 'dart:math' show max;
 
+import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/go_to_chat.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/folder_button.dart' show folderParts;
@@ -21,6 +23,7 @@ import 'package:nushi/transcript/typed.dart';
 const chatVerbs = {
   'chat_send': ('Messaged', 'Messaging', 'Message'),
   'chat_new': ('Started a chat in', 'Starting a chat in', 'Start a chat in'),
+  'chat_rename': ('Renamed', 'Renaming', 'Rename'),
 };
 
 /// Which of Nushi's chat tools [it] calls ('chat_send'); null for any
@@ -31,14 +34,22 @@ String? chatTool(Item it) =>
     : null;
 
 /// What the app knows that a chat tool's row names: a chat's live title
-/// and how to open it ([daemon]), and the folder of the chat whose
-/// transcript it's in ([home]), where a `chat_new` with no `project`
-/// starts one.
+/// and how to open it ([daemon]), and of the chat whose transcript it's
+/// in, its id ([chatId]), a side chat's own for one, and its folder
+/// ([home]), where a `chat_new` with no `project` starts one.
 class ChatToolLinks {
-  const new(this.daemon, {this.home = ''});
+  const new(this.daemon, {this.chatId = '', this.home = ''});
 
   final Daemon daemon;
+  final String chatId;
   final String home;
+
+  /// The chat a `chat_rename` with no `id` renames: the one the transcript
+  /// is of, or for a side chat's the chat it's beside, as a side session's
+  /// calls are its chat's.
+  ChatState? get own =>
+      daemon.chatOf(chatId) ??
+      daemon.everyChat.where((c) => c.side.value?.id == chatId).firstOrNull;
 }
 
 /// A field of a chat tool's result, the JSON the daemon answers with
@@ -58,10 +69,11 @@ String? _result(Item it, String key) {
 }
 
 /// The chat a chat tool's call reached: `chat_send`'s `id`, the chat
-/// `chat_new` started once its result says it; null before that.
+/// `chat_new` started or `chat_rename` renamed once its result says it;
+/// null before that.
 String? chatToolTarget(Item it) => switch (chatTool(it)) {
   'chat_send' => toolArgument(it, 'id'),
-  'chat_new' => _result(it, 'id'),
+  'chat_new' || 'chat_rename' => _result(it, 'id'),
   _ => null,
 };
 
@@ -86,7 +98,9 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
 /// `chat_new` names its project in the first ("Started a chat in
 /// bakery-site:"); its title is the call's until there is a chat, as while
 /// it runs or once it failed. [ask], the words of a permission prompt for
-/// it ("Message Price labels").
+/// it ("Message Price labels"). `chat_rename` has the chat's old title in
+/// the first and its new one in the second ("Renamed Price labels to",
+/// "Rye labels").
 (String, String) chatToolWords(
   Item it, {
   ChatToolLinks? links,
@@ -100,6 +114,11 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
     'pending' || 'in_progress' => doing,
     _ => did,
   };
+  if (tool == 'chat_rename') {
+    final to = toolArgument(it, 'title') ?? '';
+    final old = (ask ? null : _result(it, 'old')) ?? _renaming(it, links, to);
+    return to.isEmpty ? ('$verb $old', '') : ('$verb $old to', to);
+  }
   // A prompt's words come from the call alone: nothing has answered yet,
   // so no text of its item is read as a result.
   final target = ask ? toolArgument(it, 'id') : chatToolTarget(it);
@@ -123,6 +142,16 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
       ? verb.replaceFirst(RegExp(r' in$'), '')
       : '$verb $project';
   return (title.isEmpty ? head : '$head:', title);
+}
+
+/// The chat a `chat_rename` that hasn't answered is for, by its title now;
+/// "a chat" or "this chat" when the app has none, or it's already [to].
+String _renaming(Item it, ChatToolLinks? links, String to) {
+  final id = toolArgument(it, 'id');
+  final chat = id == null ? links?.own : links?.daemon.chatOf(id);
+  final now = chat?.title ?? '';
+  if (now.isNotEmpty && now != to) return now;
+  return id == null ? 'this chat' : 'a chat';
 }
 
 /// The model and effort a `chat_new` asks for, "on opus at high effort";

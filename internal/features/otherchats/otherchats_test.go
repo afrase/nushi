@@ -172,8 +172,8 @@ func TestToolsListed(t *testing.T) {
 	}
 	s := &Set{}
 	s.Use(someChats())
-	s.UseDeps(Deps{MessageChats: func() bool { return false }}) // chat_send's and chat_new's: send_test.go
-	b, err := json.Marshal(s.Tools(tools.Grant{Chat: "caller"}))
+	s.UseDeps(Deps{MessageChats: func() bool { return false }})                // chat_send's and chat_new's: send_test.go
+	b, err := json.Marshal(s.Tools(tools.Grant{Chat: "caller", Hidden: true})) // without chat_rename: rename_test.go
 	testcheck.NoErr(t, err)
 	want := `[{"name":"chats_list","description":"` + s.Tools(tools.Grant{})[0].Description + `","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},` +
 		`{"name":"chat_read","description":"` + s.Tools(tools.Grant{})[1].Description + `","inputSchema":{"type":"object","properties":{` +

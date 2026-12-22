@@ -27,9 +27,10 @@ const (
 )
 
 // The tools' bounds: a message's characters, a project's path, an
-// agent's name, a model's and an effort's; the messages between chats in a row (a turn the user or
-// a schedule started is hop 0, its message hop 1); the calls of both
-// tools one request may make, everything its messages lead to included.
+// agent's name, a model's and an effort's; the messages between chats in a
+// row (a turn the user or a schedule started is hop 0, its message hop 1);
+// the calls of both tools one request may make, everything its messages
+// lead to included.
 const (
 	maxMessage = 20_000
 	maxFolder  = 4096

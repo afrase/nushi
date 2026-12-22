@@ -1,6 +1,6 @@
 # 0170. Agents start chats and message other chats
 
-Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
+Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
 
 ## Context
 An agent can read the other chats (0158) but can't act on them: the user still copies a brief from the assistant into a project chat, or opens a chat by hand for work an agent split off. The request: let agents start chats and send messages to other chats, the assistant included, while keeping loops, fan-out and forged marks out.
@@ -43,3 +43,11 @@ An agent can read the other chats (0158) but can't act on them: the user still c
 - **A Claude chat's model in `chats_list` isn't a name to ask for**: once it has run a turn it is listed by the full id its usage names (`claude-opus-5-5`), while Claude's option has short values (`opus`). The tool's description says so. Nushi can't match the two: ACP doesn't carry the ids, and handing Claude's library the id would take `opus` for an older Opus too.
 
 Turned down: guessing at the nearest model (it spends on a model nobody named), and a list of every agent's models in the tool's description (known only from an open session, and long).
+
+## Amendment (2026-12-22): chat_rename
+A third tool, `chat_rename {title, id?}`, sets a chat's title as the user's Rename does. The decision had no rename: a first message named the chat, and the user could rename it. With agents splitting work over chats, "name these for what they do" is a request the agent has the context for and the user had to do by hand, one chat at a time.
+
+- `id` is a chat from `chats_list`, or the caller's own when left out (a side session's is its chat). Archived chats, side chats and the assistant's chat, whose name is fixed, are refused. The title is held to the same rules as `chat_new`'s.
+- The answer gives the new title and the old one, so a rename can be put back. A chat's own title can be one the rules refuse (Codex titles a session with its whole first prompt): it is told on one line cut to 80 characters, and given back takes the name off, so the chat's own title shows again, whole. A name the user typed has no limit and is told whole; one past 80 characters only the user can put back.
+- Every session has it but a hidden one, whatever `chats.agentsMessageChats` says: it sends no agent anything, so neither the switch nor the hop limit and budget apply.
+- Its annotations say what it does: `destructiveHint` and `openWorldHint` false, `idempotentHint` true. `readOnlyHint` stays out, as it writes. A harness that asks only before a destructive or open-world call may run it unasked.

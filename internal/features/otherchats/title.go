@@ -35,6 +35,21 @@ func titleOf(title string) (string, error) {
 	return title, nil
 }
 
+// ownTitle is the title t a chat has when nobody named it, its agent's or
+// its first message's, as chat_rename's answer gives it, and whether t is
+// itself no title an agent may give (Codex titles a session with its whole
+// first prompt): own is then t on one line, cut to maxTitle characters.
+func ownTitle(t string) (own string, cut bool) {
+	if own, err := titleOf(t); err == nil {
+		return own, false
+	}
+	own = strings.Join(strings.Fields(plaintext.Text(t, 3*len(t))), " ") // 3: what an invalid byte becomes
+	if r := []rune(own); len(r) > maxTitle {
+		own = string(r[:maxTitle-1]) + "…"
+	}
+	return own, true
+}
+
 // ownWords says text starts as what Nushi itself writes to an agent: a
 // nushi- tag, or a "[Nushi]" note of an older release.
 func ownWords(text string) bool {

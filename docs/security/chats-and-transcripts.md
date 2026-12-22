@@ -36,6 +36,22 @@ A beta, on by default. Every chat that gets Nushi's tools can send a message to 
   - Text another chat read (a file, a web page) can carry instructions that ride a message into a third chat. The hop limit and budget bound how far, not what one message does.
 - **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md), `internal/features/otherchats/send.go`, `newchat.go`, `internal/features/chats/from_chat.go`.
 
+### Renaming a chat (`chat_rename`)
+
+Every chat that gets Nushi's tools can set the title of any open chat, its own included, as your Rename does. Text an agent read could have it give a chat a misleading name; the title is all that changes.
+
+- **Runs:** nothing. No agent is told or started, and no message is sent.
+- **Limits:**
+  - Open chats only: an archived chat, a side chat and the assistant's chat are refused. Nushi's own sessions that nobody sees don't get the tool.
+  - One line of 1 to 80 characters, with no control, format or bidi characters, that doesn't start with `<nushi-` or `[Nushi]`: a title is told to other agents in `<nushi-from-chat title="…"/>`, where it is escaped.
+  - The answer and the call's row have the old title, so it can be put back. A chat's own title that breaks the rule above (a whole first prompt) is told cut to it, and given back takes the name off.
+  - Logs name the tool, the calling chat and the outcome, never a title.
+- **Not covered:**
+  - A name you typed that breaks the rule above is told whole, but only you can put it back.
+  - The setting for messages (`chats.agentsMessageChats`) doesn't turn it off, and a request may make any number of renames.
+  - Its MCP annotations say it isn't destructive and reaches nothing outside Nushi, which is true, so a harness that asks by them may not ask, even in its asking modes. Freehand and OpenCode never ask.
+- **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)'s amendment of 2026-12-22, `internal/features/otherchats/rename.go`, `title.go`.
+
 ### Reading other chats (`chats_list`, `chat_read`)
 
 A beta. Every chat that gets Nushi's tools (Claude's, Codex's, Freehand's and OpenCode's) can list every chat open in Nushi, across projects, and read them. Another chat's text can carry planted instructions, and its secrets reach the reading agent's provider.

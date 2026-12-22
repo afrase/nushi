@@ -48,10 +48,13 @@ type Tool struct {
 // Annotations are a tool's MCP hints, which a harness may decide its ask
 // by: a tool that changes something beyond the chat (another chat's
 // work) says so, so the harnesses that ask in their asking modes ask
-// before it (ADR 0170). Nushi's other tools carry none (ADR 0068).
+// before it (ADR 0170). Nushi's other tools carry none (ADR 0068). The
+// first two are written out when false, as MCP takes them to be true when
+// left out.
 type Annotations struct {
-	DestructiveHint bool `json:"destructiveHint,omitempty"`
-	OpenWorldHint   bool `json:"openWorldHint,omitempty"`
+	DestructiveHint bool `json:"destructiveHint"`
+	IdempotentHint  bool `json:"idempotentHint,omitempty"`
+	OpenWorldHint   bool `json:"openWorldHint"`
 }
 
 // Schema is a tool's input: an object of props (JSON members, written

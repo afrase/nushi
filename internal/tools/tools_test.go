@@ -159,6 +159,11 @@ func TestAnnotationsAsMCPHasThem(t *testing.T) {
 	if !strings.Contains(string(hinted), `"annotations":{"destructiveHint":true,"openWorldHint":true}`) {
 		t.Errorf("hinted: %s", hinted)
 	}
+	// A false hint is written out: left out, MCP takes both to be true.
+	mild, _ := json.Marshal(Tool{Name: "rename", Annotations: &Annotations{IdempotentHint: true}})
+	if !strings.Contains(string(mild), `"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}`) {
+		t.Errorf("a mild tool's: %s", mild)
+	}
 	plain, _ := json.Marshal(Tool{Name: "show"})
 	if strings.Contains(string(plain), "annotations") {
 		t.Errorf("plain: %s", plain)

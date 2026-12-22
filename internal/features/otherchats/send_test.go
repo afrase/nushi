@@ -28,6 +28,8 @@ type sending struct {
 	asked     model.ChatStart   // the last start
 	on        model.ChatStarted // the model and effort StartFrom says it is on
 	unstarted []string
+	renamed   []string // "<id> to <name>"
+	renameErr error    // Rename fails with it
 	hop       int
 	budget    *model.ChatBudget
 	sideAsked []bool
@@ -53,6 +55,14 @@ func (f *fakeChats) StartFrom(_ context.Context, n model.ChatStart) (model.ChatS
 	}
 	f.started = append(f.started, n.Agent+" in "+n.Folder+" by "+n.StartedBy)
 	return model.ChatStarted{ID: "newchat", Model: f.on.Model, Effort: f.on.Effort}, nil
+}
+
+func (f *fakeChats) Rename(id, name string) error {
+	if f.renameErr != nil {
+		return f.renameErr
+	}
+	f.renamed = append(f.renamed, id+" to "+name)
+	return nil
 }
 
 func (f *fakeChats) Unstart(_ context.Context, id string) error {
@@ -200,16 +210,17 @@ func TestAHiddenSessionCantMessageChats(t *testing.T) {
 	for _, tl := range s.Tools(hidden) {
 		names = append(names, tl.Name)
 	}
-	if slices.Contains(names, sendTool) || slices.Contains(names, newTool) || !slices.Contains(names, readTool) {
+	if slices.Contains(names, sendTool) || slices.Contains(names, newTool) || slices.Contains(names, renameTool) || !slices.Contains(names, readTool) {
 		t.Errorf("listed %v", names)
 	}
-	for tool, args := range map[string]string{sendTool: `{"id":"old","text":"hi"}`, newTool: `{"text":"hi","project":"/work/shop"}`} {
+	for tool, args := range map[string]string{sendTool: `{"id":"old","text":"hi"}`, newTool: `{"text":"hi","project":"/work/shop"}`,
+		renameTool: `{"id":"old","title":"Rye labels"}`} {
 		if _, err := callAs(t, s, hidden, tool, args); err != errTool { //nolint:errorlint // the very value
 			t.Errorf("%s: %v", tool, err)
 		}
 	}
-	if len(f.sent) != 0 || len(f.started) != 0 {
-		t.Errorf("sent %+v, started %v", f.sent, f.started)
+	if len(f.sent) != 0 || len(f.started) != 0 || len(f.renamed) != 0 {
+		t.Errorf("sent %+v, started %v, renamed %v", f.sent, f.started, f.renamed)
 	}
 }
 
@@ -342,6 +353,9 @@ func TestChatToolsOff(t *testing.T) {
 			t.Errorf("%s's annotations: %+v", name, a)
 		}
 	}
+	if a := hints[renameTool]; a == nil || a.DestructiveHint || a.OpenWorldHint || !a.IdempotentHint {
+		t.Errorf("chat_rename's annotations: %+v", a)
+	}
 	if hints[listTool] != nil || hints[readTool] != nil {
 		t.Error("a read carries annotations")
 	}
@@ -350,6 +364,9 @@ func TestChatToolsOff(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if slices.ContainsFunc(listed, func(tl tools.Tool) bool { return tl.Name == sendTool || tl.Name == newTool }) {
 		t.Errorf("listed while off: %v", listed)
+	}
+	if !slices.ContainsFunc(listed, func(tl tools.Tool) bool { return tl.Name == renameTool }) {
+		t.Error("chat_rename went with the setting for messages")
 	}
 	_, err = svc.Call(t.Context(), key, sendTool, json.RawMessage(`{"id":"old","text":"hi"}`))
 	if err == nil || err.Error() != `no tool "chat_send" for this chat` || len(f.sent) != 0 {

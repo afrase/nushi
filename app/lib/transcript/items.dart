@@ -131,7 +131,7 @@ class ItemView extends StatelessWidget {
           still: still,
           refs: _refs,
           offer: moveHere ? MoveHereButton(item, chat, daemon) : null,
-          links: ChatToolLinks(daemon, home: chat.home),
+          links: ChatToolLinks(daemon, chatId: chat.id, home: chat.home),
         );
       case ItemKind.ITEM_KIND_QUESTION:
         return QuestionCard(
@@ -258,7 +258,7 @@ class ItemView extends StatelessWidget {
       case ItemKind.ITEM_KIND_PERMISSION:
         return PermissionCard(
           item,
-          links: ChatToolLinks(daemon, home: chat.home),
+          links: ChatToolLinks(daemon, chatId: chat.id, home: chat.home),
           onAnswer: (option) => daemon.client.answerPermission(
             AnswerPermissionRequest(
               chatId: chat.id,

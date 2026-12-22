@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/main.dart';
@@ -121,6 +122,70 @@ void main() {
     },
   );
 
+  test("a rename's words name both titles", () {
+    final items = renamingItems();
+    // Without the app's chats, only the answer knows the old title.
+    expect(chatToolWords(items[1]), (
+      'Renamed Price labels to',
+      'Rye shelf labels',
+    ));
+    expect(chatToolLine(items[5]), 'Rename a chat to Oven timer, 2025');
+    final own = chatAsk('p2', 'chat_rename', {'title': 'Menu'});
+    expect(chatToolLine(own, ask: true), 'Rename this chat to Menu');
+  });
+
+  testWidgets('a rename links the chat, and its prompt says its title now', (
+    tester,
+  ) async {
+    final (_, d) = await openFromChats(
+      tester,
+      open: 'a',
+      items: renamingItems(),
+    );
+    expect(find.text('Renamed Price labels to'), findsOne);
+    expect(
+      find.text(
+        'Rename Fix the menu page to Rye loaf listed twice on the menu page',
+      ),
+      findsOne,
+    );
+    final links = ChatToolLinks(d, chatId: 'a');
+    final own = chatAsk('p2', 'chat_rename', {'title': 'Menu'});
+    expect(
+      chatToolLine(own, links: links, ask: true),
+      'Rename Checkout rework to Menu',
+    );
+    // A chat the call already renamed doesn't read as renamed to itself.
+    final late = chatCall('t9', 'chat_rename', {
+      'id': 'c',
+      'title': 'Fix the menu page',
+    }, status: 'in_progress');
+    expect(
+      chatToolLine(late, links: links),
+      'Renaming a chat to Fix the menu page',
+    );
+    await tester.tap(find.widgetWithText(LinkText, 'Rye shelf labels'));
+    await tester.pumpAndSettle();
+    expect(d.selectedId, 'p');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  // A side session's calls are its chat's: the prompt names the chat whose
+  // title it would replace, not the side chat it shows in.
+  testWidgets("a side chat's rename names the chat it's beside", (
+    tester,
+  ) async {
+    final (_, d) = await openFromChats(tester);
+    d.chatOf('c')!.side.value = ChatState('s', bakery)
+      ..agent = 'claude'
+      ..loaded = true
+      ..items.add(chatAsk('p1', 'chat_rename', {'title': 'Rye labels'}));
+    await tester.pumpAndSettle();
+    expect(find.text('Rename Fix the menu page to Rye labels'), findsOne);
+    expect(find.text('Rename this chat to Rye labels'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets("a narrow row keeps a started chat's model and effort whole", (
     tester,
   ) async {
@@ -201,44 +266,43 @@ void main() {
           variant: onMac,
         );
       }
-      for (final width in [1700.0, 720.0]) {
-        renderTest('chats on a model at ${width.round()}, $name', (
-          tester,
-        ) async {
-          final (_, d) = await openFromChats(
+      for (final (what, items) in [
+        ('chat-new-model', splittingItems),
+        ('chat-rename', renamingItems),
+      ]) {
+        for (final width in [1700.0, 720.0]) {
+          renderTest('$what at ${width.round()}, $name', (tester) async {
+            final (_, d) = await openFromChats(
+              tester,
+              open: 'a',
+              items: items(),
+              size: Size(width, 900),
+              brightness: brightness,
+            );
+            await render(
+              tester,
+              find.byType(NushiApp),
+              '$what-${width.round()}-$name',
+            );
+            await closeView(tester, d);
+          }, variant: onMac);
+        }
+        renderTest('the phone, $what, $name', (tester) async {
+          final fake = FakeDaemon(fromChatChats());
+          fake.chatItems['a'] = items();
+          final phone = await startPhone(
             tester,
-            open: 'a',
-            items: splittingItems(),
-            size: Size(width, 900),
+            fake,
+            ratio: 3,
             brightness: brightness,
           );
-          await render(
-            tester,
-            find.byType(NushiApp),
-            'chat-new-model-${width.round()}-$name',
-          );
-          await closeView(tester, d);
-        }, variant: onMac);
+          phone.opening.value = 'a';
+          await tester.pumpAndSettle();
+          expectTextInside(tester, 390);
+          await render(tester, find.byType(PhoneApp), '$what-phone-$name');
+          await endPhone(tester, phone);
+        });
       }
-      renderTest('the phone, chats on a model, $name', (tester) async {
-        final fake = FakeDaemon(fromChatChats());
-        fake.chatItems['a'] = splittingItems();
-        final phone = await startPhone(
-          tester,
-          fake,
-          ratio: 3,
-          brightness: brightness,
-        );
-        phone.opening.value = 'a';
-        await tester.pumpAndSettle();
-        expectTextInside(tester, 390);
-        await render(
-          tester,
-          find.byType(PhoneApp),
-          'chat-new-model-phone-$name',
-        );
-        await endPhone(tester, phone);
-      });
       renderTest('the phone, a sender deleted, $name', (tester) async {
         final fake = FakeDaemon(fromChatChats());
         fake.chatItems['c'] = receivedWithDeleted();
