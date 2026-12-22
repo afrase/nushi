@@ -104,10 +104,18 @@ class _CommentsElsewhereState extends State<CommentsElsewhere> {
                       c,
                       key: ValueKey(c.id),
                       place: _place(c),
-                      onEdit: () => setState(() {
-                        _editing = c;
-                        _text.text = c.text;
-                      }),
+                      onEdit: () {
+                        // One gone from here has no box to finish.
+                        if (comments.contains(_editing) &&
+                            unsavedComment(_text, _editing)) {
+                          sayFinishComment(context);
+                          return;
+                        }
+                        setState(() {
+                          _editing = c;
+                          _text.text = c.text;
+                        });
+                      },
                       onRemove: () => setComments(widget.chat, [
                         for (final m in commentsOf(widget.chat))
                           if (m != c) m,

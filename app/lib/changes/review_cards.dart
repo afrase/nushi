@@ -123,6 +123,18 @@ class CommentCard extends StatelessWidget {
   }
 }
 
+/// Whether a comment box's [text] would be lost with it: something is
+/// written, and not only what [editing], the comment it changes, says.
+bool unsavedComment(ComposerText text, ReviewComment? editing) =>
+    text.text.trim().isNotEmpty && text.text != editing?.text;
+
+/// Says why Edit did nothing: the box holds an [unsavedComment].
+void sayFinishComment(BuildContext context) => showToast(
+  Toasts.maybeOf(context),
+  'Finish or cancel the comment you’re writing first',
+  replace: true,
+);
+
 /// The box to write a comment in, under the lines it's on: the send key
 /// saves it, a line key adds a line ([isSendKey]), Escape drops it. Its
 /// words are spell checked ([SpellField]), the chat's agent's known.

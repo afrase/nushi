@@ -463,8 +463,11 @@ class _DiffBoxState extends State<DiffBox> {
     }
     if (!_selecting || sel == null || widget.review == null) return;
     _draft = _commentOn(sel);
-    _editing = null;
-    _comment.clear();
+    // A box with something unsaved in it moves to these lines as it is.
+    if (!unsavedComment(_comment, _editing)) {
+      _editing = null;
+      _comment.clear();
+    }
     // The box takes the keys (Shift-arrows, ⌘C), not the diff's selection.
     _unselect();
     _showComments();
@@ -525,7 +528,9 @@ class _DiffBoxState extends State<DiffBox> {
     if (spec.id.isEmpty) {
       final d = _draft!;
       return ReviewCommentBox(
-        key: ValueKey(_editing?.id ?? 'new'),
+        // One moved to other lines is a new box: it takes the keys back
+        // from the click.
+        key: ValueKey(d.id),
         lines: d.outdated ? '${d.lines}, outdated' : d.lines,
         controller: _comment,
         // It goes to the agent (Send to agent), never to GitHub.
@@ -549,6 +554,10 @@ class _DiffBoxState extends State<DiffBox> {
     return CommentCard(
       c,
       onEdit: () {
+        if (unsavedComment(_comment, _editing)) {
+          sayFinishComment(context);
+          return;
+        }
         _draft = _editing = c;
         _comment.text = c.text;
         _showComments();

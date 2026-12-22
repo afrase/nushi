@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/changes/review.dart';
 import 'package:nushi/changes/review_cards.dart';
+import 'package:nushi/changes/review_elsewhere.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings.dart';
@@ -202,6 +203,100 @@ void main() {
     await _press(tester, 'Comment');
     final c = commentsOf('c').single;
     expect((c.text, c.quote, c.sent), ('Prune in March', 'bed 3', false));
+  });
+
+  testWidgets('a click on other lines moves a box with text in it, and only '
+      'an empty one starts anew', (tester) async {
+    viewport(tester, const Size(1000, 700));
+    final mouse = await addMouse(tester);
+    await _show(tester, _change(_beds));
+    await _pick(mouse, tester, 3);
+    await tester.enterText(_field, 'Shade in the afternoon');
+    await _pick(mouse, tester, 5, 7);
+    expect(find.text('Lines 5–7'), findsOne);
+    expect(_typed(tester), 'Shade in the afternoon');
+    // The box has the keys again, as after any click on line numbers.
+    expect(tester.widget<EditableText>(_field).focusNode.hasFocus, isTrue);
+    await _press(tester, 'Comment');
+    final c = commentsOf('c').single;
+    expect((c.start, c.end, c.quote), (5, 7, 'bed 5\nbed 6\nbed 7'));
+    await _pick(mouse, tester, 1);
+    expect(_typed(tester), isEmpty);
+  });
+
+  testWidgets('a comment being changed moves with its new text; Cancel '
+      'leaves it as it was', (tester) async {
+    viewport(tester, const Size(1000, 700));
+    final mouse = await addMouse(tester);
+    setComments('c', [_saved('1', 3, 'Prune')]);
+    await _show(tester, _change(_beds));
+    await _edit(mouse, tester);
+    await tester.enterText(_field, 'Prune in March');
+    await _pick(mouse, tester, 6);
+    expect(_typed(tester), 'Prune in March');
+    await _press(tester, 'Cancel');
+    var c = commentsOf('c').single;
+    expect((c.start, c.quote, c.text), (3, 'bed 3', 'Prune'));
+    await _edit(mouse, tester);
+    await tester.enterText(_field, 'Prune in March');
+    await _pick(mouse, tester, 6);
+    await _press(tester, 'Save');
+    c = commentsOf('c').single;
+    expect((c.start, c.quote, c.text), (6, 'bed 6', 'Prune in March'));
+  });
+
+  const finish = 'Finish or cancel the comment you’re writing first';
+
+  testWidgets("Edit on another comment leaves a box's unsaved text alone, "
+      'and says so', (tester) async {
+    viewport(tester, const Size(1000, 700));
+    final mouse = await addMouse(tester);
+    setComments('c', [_saved('1', 6, 'Prune'), _saved('2', 11, 'Weed')]);
+    await _show(tester, _change(_beds));
+    await _pick(mouse, tester, 9);
+    await tester.enterText(_field, 'Half a thought');
+    await _edit(mouse, tester);
+    expect(find.text('Line 9'), findsOne);
+    expect(_typed(tester), 'Half a thought');
+    expect(find.text(finish), findsOne);
+    await _press(tester, 'Cancel');
+    // With nothing changed in it, the box goes to the next one.
+    await _edit(mouse, tester);
+    expect(_typed(tester), 'Prune');
+    await _edit(mouse, tester);
+    expect(_typed(tester), 'Weed');
+  });
+
+  testWidgets("the comments above the files keep a box's unsaved text the "
+      'same way', (tester) async {
+    viewport(tester, const Size(1000, 700));
+    final mouse = await addMouse(tester);
+    setComments('c', [_saved('1', 3, 'Prune'), _saved('2', 8, 'Weed')]);
+    await tester.pumpWidget(
+      themed(
+        // Clear of the toast.
+        const Padding(
+          padding: EdgeInsets.only(top: 200),
+          child: CommentsElsewhere(
+            chat: 'c',
+            where: 'branch',
+            paths: {},
+            maxHeight: 400,
+          ),
+        ),
+      ),
+    );
+    await _edit(mouse, tester);
+    await tester.enterText(_field, 'Prune in March');
+    await _edit(mouse, tester);
+    expect(_typed(tester), 'Prune in March');
+    expect(find.text(finish), findsOne);
+    // The one being changed goes (sent, then dropped): no box to finish.
+    setComments('c', [commentsOf('c').last]);
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+    await _edit(mouse, tester);
+    expect(_typed(tester), 'Weed');
   });
 }
 

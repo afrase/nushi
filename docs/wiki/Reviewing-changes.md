@@ -57,6 +57,8 @@ Leave comments for the agent, as in a code review.
 
 The tab shows how many comments you haven't sent yet (**Changes 2**). To edit a comment, hover over it and click the pencil. To remove it, click ✕.
 
+Picked the wrong lines? Click the right ones: the box moves there with what you've typed.
+
 ## Send your comments to the agent
 
 1. Click **Send to agent** in the Changes bar. It shows how many comments you have, such as **Send to agent (2)**.
