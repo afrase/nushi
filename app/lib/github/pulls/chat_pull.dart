@@ -46,10 +46,17 @@ class ChatPull extends ChangeNotifier {
   /// What the daemon said of the chat's folder; null until it answered.
   FindChatPullResponse? found;
 
-  /// The linked pull request whole; null until asked, or with none. Until
-  /// the first ask answers, what was read last (`pull_cache.dart`), from
-  /// [fresh]'s keptAt.
-  GitHubPull? pull;
+  /// The [current] pull request whole; null until asked, or with none.
+  /// Until the first ask answers, what was read last (`pull_cache.dart`),
+  /// from [fresh]'s keptAt. Never another one's: the links change in many
+  /// places (a pick, an unlink, the daemon's word), and Merge… acts on this.
+  GitHubPull? get pull {
+    final l = current;
+    return l != null && pullKey(l) == _pullOf ? _pull : null;
+  }
+
+  GitHubPull? _pull;
+  String? _pullOf; // the key of the link [_pull] was read for
 
   /// How fresh the tab's pull request is (ADR 0046), as its line says it
   /// ("Updated 2m ago"): the copy kept from before (keptAt, which may be
@@ -72,7 +79,8 @@ class ChatPull extends ChangeNotifier {
     final l = current;
     if (pull != null || l == null) return;
     if (cachedPull(l.asRef) case (final at, final p)) {
-      pull = p;
+      _pull = p;
+      _pullOf = pullKey(l);
       fresh.keptAt = at;
     }
   }
@@ -138,14 +146,16 @@ class ChatPull extends ChangeNotifier {
     _forgetWhole();
     _seed();
     notifyListeners();
+    // One under way may read the one before: the tab then reads this one
+    // after it ([_showWhole]).
     unawaited(refresh());
   }
 
   /// Another pull request shows: nothing of the one before (its read,
   /// its time, its failure) is its.
   void _forgetWhole() {
-    pull = null;
-    // A Refresh's hold stays: the ask it waits on is the new one's.
+    _pull = null;
+    // A Refresh's hold stays: the new one is asked as its ask ends.
     fresh
       ..okAt = null
       ..keptAt = null
@@ -451,7 +461,7 @@ class ChatPull extends ChangeNotifier {
       await _rows(quiet, polled: polled);
       final l = current;
       if (l == null) {
-        pull = null;
+        _pull = null;
         fresh.keptAt = null;
       } else if (_readsWhole) {
         await _readWhole(quiet);
@@ -473,10 +483,15 @@ class ChatPull extends ChangeNotifier {
     final r = await daemon.client.getGitHubPull(
       GetGitHubPullRequest(ref: ref, quiet: quiet),
     );
-    pull = r.pull;
-    fresh.ok();
     keepPull(ref, r.pull);
     PullStates.of(daemon).put(r.pull);
+    // Another was picked or linked meanwhile: this one is only kept.
+    if (current case final now when now == null || pullKey(now) != pullKey(l)) {
+      return;
+    }
+    _pull = r.pull;
+    _pullOf = pullKey(l);
+    fresh.ok();
     _recheck(r.pull);
     // The comments there when the chat first saw it aren't new.
     seenComments(chat.id, r.pull.item);
@@ -545,6 +560,6 @@ class ChatPull extends ChangeNotifier {
     _forgetWhole();
     _seed();
     notifyListeners();
-    await refresh();
+    await again();
   }
 }

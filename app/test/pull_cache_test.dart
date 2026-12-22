@@ -135,6 +135,125 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
+  GitHubLink link(int n) => GitHubLink(
+    host: 'github.com',
+    repo: fixtureRepo,
+    number: n,
+    id: 'PR_$n',
+    pull: true,
+  );
+
+  /// Pull request [n], from nothing but its number.
+  GitHubPull numbered(int n) => fixturePull()
+    ..item.ref.number = n
+    ..item.title = 'Pull $n';
+
+  testWidgets('another picked while one is read: the first answer is never '
+      'shown as the second, which is asked at once', (tester) async {
+    final answers = <int, Completer<GetGitHubPullResponse>>{};
+    final asked = <int>[];
+    final (d, _) = await openPullTab(
+      tester,
+      numbered(537),
+      more: (input) => switch (input) {
+        FindChatPullRequest() => FindChatPullResponse(
+          host: 'github.com',
+          repo: fixtureRepo,
+          pull: link(537),
+          pulls: [link(537), link(538)],
+        ),
+        // Else the fake reads each whole for it, one after another.
+        GetGitHubItemsRequest() => GetGitHubItemsResponse(),
+        GetGitHubPullRequest(:final ref) => () {
+          asked.add(ref.number);
+          return (answers[ref.number] ??= Completer()).future;
+        }(),
+        _ => null,
+      },
+    );
+    final cp = ChatPull.of(d, d.chats['c']!)..pick(link(538));
+    await tester.pump();
+    answers[537]!.complete(GetGitHubPullResponse(pull: numbered(537)));
+    await tester.pump();
+    await tester.pump();
+    expect(cp.held(link(538)), isNull);
+    // Kept for its next look.
+    expect(cachedPull(_ref)!.$2.item.title, 'Pull 537');
+    answers[538]!.complete(GetGitHubPullResponse(pull: numbered(538)));
+    await tester.pumpAndSettle();
+    expect(cp.held(link(538))?.item.title, 'Pull 538');
+    expect(find.text('Pull 538'), findsWidgets);
+    expect(asked, [537, 538], reason: 'each read once');
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets('the one shown unlinked: it is never handed out as the next '
+      'one while that is read', (tester) async {
+    var linked = [link(537), link(538)];
+    final second = Completer<GetGitHubPullResponse>();
+    final (d, _) = await openPullTab(
+      tester,
+      numbered(537),
+      more: (input) {
+        if (input is LinkChatPullRequest) {
+          linked = [link(538)];
+          return LinkChatPullResponse();
+        }
+        return switch (input) {
+          FindChatPullRequest() => FindChatPullResponse(
+            host: 'github.com',
+            repo: fixtureRepo,
+            pull: linked.first,
+            pulls: linked,
+          ),
+          GetGitHubItemsRequest() => GetGitHubItemsResponse(),
+          GetGitHubPullRequest(ref: GitHubRef(number: 538)) => second.future,
+          _ => null,
+        };
+      },
+    );
+    final cp = ChatPull.of(d, d.chats['c']!);
+    expect(cp.held(link(537))?.item.title, 'Pull 537');
+    unawaited(cp.unlink(link(537)));
+    await tester.pump();
+    expect(cp.current, link(538));
+    expect(cp.pull, isNull);
+    expect(cp.held(link(538)), isNull);
+    second.complete(GetGitHubPullResponse(pull: numbered(538)));
+    await tester.pumpAndSettle();
+    expect(cp.held(link(538))?.item.title, 'Pull 538');
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets('one linked by hand while the links are looked for: they are '
+      'looked for again after it', (tester) async {
+    final first = Completer<FindChatPullResponse>();
+    var asked = 0;
+    final (d, _) = await openPullTab(
+      tester,
+      numbered(537),
+      more: (input) => switch (input) {
+        FindChatPullRequest() =>
+          asked++ == 0
+              ? first.future
+              : FindChatPullResponse(pull: link(538), pulls: [link(538)]),
+        LinkChatPullRequest() => LinkChatPullResponse(),
+        GetGitHubPullRequest(:final ref) => GetGitHubPullResponse(
+          pull: numbered(ref.number),
+        ),
+        _ => null,
+      },
+      open: false,
+    );
+    final cp = ChatPull.of(d, d.chats['c']!);
+    unawaited(cp.setLink(link(538)));
+    await tester.pump();
+    first.complete(FindChatPullResponse(pull: link(537), pulls: [link(537)]));
+    await tester.pumpAndSettle();
+    expect(cp.current, link(538));
+    d.dispose();
+  }, variant: onMac);
+
   test('kept files: one per pull request, private, the 50 newest', () {
     // Each read a minute after the one before: which are the newest is
     // the files' times, and the same time for all would leave it to the
