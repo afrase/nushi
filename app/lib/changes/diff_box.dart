@@ -133,8 +133,8 @@ class DiffBox extends StatefulWidget {
 
 /// Comments half written in a file's view that went (another file picked,
 /// the file left the list), by chat, view and file, until it shows again.
-final Map<String, ({LineSelection at, String text, String? editing})> _drafts =
-    runMap();
+final Map<String, ({ReviewComment at, String text, ReviewComment? editing})>
+_drafts = runMap();
 
 class _DiffBoxState extends State<DiffBox> {
   DiffViewController? _controller; // once the diff is in
@@ -147,7 +147,7 @@ class _DiffBoxState extends State<DiffBox> {
   bool _unified = false; // the view shown is the unified one
   bool _selecting = false; // the line selection changed during this click
   bool _went = false; // went to [DiffBox.line] already
-  LineSelection? _draft; // the lines a comment is being written for
+  ReviewComment? _draft; // the comment being written, on its lines
   ReviewComment? _editing; // the comment being changed, if one is
   final ComposerText _comment = ComposerText(); // its text; outlives a reload
   SyntaxLines? _source; // the lines of _controller
@@ -170,10 +170,30 @@ class _DiffBoxState extends State<DiffBox> {
 
   void _takeDraft() {
     if (_drafts.remove(_draftKey(widget.review)) case final d?) {
-      _draft = d.at;
       _comment.text = d.text;
-      _editing = _comments.where((c) => c.id == d.editing).firstOrNull;
+      _editing = _comments.contains(d.editing) ? d.editing : null;
+      // One being changed that went meanwhile (sent, then dropped) is
+      // written as a new one.
+      _draft = _editing != null
+          ? d.at
+          : ReviewComment.fromJson({
+              ...d.at.toJson(),
+              'id': _newId(),
+              'sent': false,
+            });
     }
+  }
+
+  static String _newId() => '${DateTime.now().microsecondsSinceEpoch}';
+
+  /// The side of the change [c] is on, as it is now.
+  String _sideOf(ReviewComment c) =>
+      c.old ? widget.change.oldText : widget.change.newText;
+
+  /// Moves the comment being written with its lines, as a saved one
+  /// ([ReviewComment.anchor]).
+  void _followLines() {
+    if (_draft case final d?) d.anchor(_sideOf(d));
   }
 
   String? _draftKey(({String chat, String where, String agent})? r) =>
@@ -183,7 +203,7 @@ class _DiffBoxState extends State<DiffBox> {
   void _keepDraft(({String chat, String where, String agent})? r) {
     if (_draft case final at? when _comment.text.trim().isNotEmpty) {
       if (_draftKey(r) case final key?) {
-        _drafts[key] = (at: at, text: _comment.text, editing: _editing?.id);
+        _drafts[key] = (at: at, text: _comment.text, editing: _editing);
       }
     }
   }
@@ -231,6 +251,7 @@ class _DiffBoxState extends State<DiffBox> {
     if (!_sameDiff(old.change, widget.change)) {
       _build();
     } else if (otherView || old.notes != widget.notes) {
+      _followLines();
       _showComments();
     }
   }
@@ -312,21 +333,7 @@ class _DiffBoxState extends State<DiffBox> {
     _controller!.horizontal.addListener(() {
       if (mounted) const SideScrolled().dispatch(context);
     });
-    // A comment being written stays, on the same lines while there are
-    // that many.
-    if (_draft case final d?) {
-      final count = d.side == PaneSide.old
-          ? doc.oldLineCount
-          : doc.newLineCount;
-      _draft = count == 0
-          ? null
-          : LineSelection(
-              side: d.side,
-              anchor: min(d.anchor, count - 1),
-              focus: min(d.focus, count - 1),
-            );
-      if (_draft == null) _editing = null;
-    }
+    _followLines();
     _showComments();
     diffShown(context, _controller!); // where it was read, kept
     if (widget.line > 0 && !_went && doc.newLineCount > 0) {
@@ -413,9 +420,13 @@ class _DiffBoxState extends State<DiffBox> {
       if (d != null)
         InlaySpec(
           id: '',
-          side: d.side,
-          // An outdated one is changed where it shows: above the file.
-          afterLine: _editing?.outdated ?? false ? -1 : d.span.end - 1,
+          side: d.old ? PaneSide.old : PaneSide.neu,
+          // A saved one that's outdated is changed where it shows: above
+          // the file. A new one's box stays where its lines were, in sight
+          // of who types in it.
+          afterLine: d == _editing && d.outdated
+              ? -1
+              : below(d.end, old: d.old),
         ),
       for (final n in widget.notes)
         InlaySpec(
@@ -451,7 +462,7 @@ class _DiffBoxState extends State<DiffBox> {
       return;
     }
     if (!_selecting || sel == null || widget.review == null) return;
-    _draft = sel;
+    _draft = _commentOn(sel);
     _editing = null;
     _comment.clear();
     // The box takes the keys (Shift-arrows, ⌘C), not the diff's selection.
@@ -466,39 +477,38 @@ class _DiffBoxState extends State<DiffBox> {
     _showComments();
   }
 
-  void _save(String comment) {
-    final r = widget.review!;
-    final d = _draft!;
-    final edited = _editing;
-    final span = d.span;
-    final side = d.side;
+  /// A comment to write on the lines [sel], quoting them as shown.
+  ReviewComment _commentOn(LineSelection sel) {
+    final span = sel.span;
     String text(int from, int to) => [
       for (var i = max(from, 0); i < to; i++)
-        if (_controller!.lines.lineAt(side, i) case final line?) line.text,
+        if (_controller!.lines.lineAt(sel.side, i) case final line?) line.text,
     ].join('\n');
-    edited?.text = comment;
-    final made =
-        edited ??
-              ReviewComment(
-                id: '${DateTime.now().microsecondsSinceEpoch}',
-                where: r.where,
-                path: widget.change.path,
-                old: side == PaneSide.old,
-                start: span.start + 1,
-                end: span.end,
-                quote: text(span.start, span.end),
-                before: text(span.start - 2, span.start),
-                after: text(span.end, span.end + 2),
-                text: comment,
-              )
-          ..see(
-            side == PaneSide.old
-                ? widget.change.oldText
-                : widget.change.newText,
-          );
+    return ReviewComment(
+      id: _newId(),
+      where: widget.review!.where,
+      path: widget.change.path,
+      old: sel.side == PaneSide.old,
+      start: span.start + 1,
+      end: span.end,
+      quote: text(span.start, span.end),
+      before: text(span.start - 2, span.start),
+      after: text(span.end, span.end + 2),
+      text: '',
+    );
+  }
+
+  void _save(String comment) {
+    final chat = widget.review!.chat;
+    final (made, edited) = (_draft!, _editing);
+    final side = _sideOf(made);
+    made
+      ..text = comment
+      ..anchor(side) // a long diff may still be on its way
+      ..see(side);
     _closeDraft();
-    setComments(r.chat, [
-      for (final c in commentsOf(r.chat))
+    setComments(chat, [
+      for (final c in commentsOf(chat))
         if (c != edited) c,
       made,
     ]);
@@ -514,12 +524,9 @@ class _DiffBoxState extends State<DiffBox> {
     final r = widget.review!;
     if (spec.id.isEmpty) {
       final d = _draft!;
-      final s = d.span;
       return ReviewCommentBox(
         key: ValueKey(_editing?.id ?? 'new'),
-        lines: s.length == 1
-            ? 'Line ${s.start + 1}'
-            : 'Lines ${s.start + 1}–${s.end}',
+        lines: d.outdated ? '${d.lines}, outdated' : d.lines,
         controller: _comment,
         // It goes to the agent (Send to agent), never to GitHub.
         hint: 'Comment for ${r.agent}',
@@ -542,13 +549,7 @@ class _DiffBoxState extends State<DiffBox> {
     return CommentCard(
       c,
       onEdit: () {
-        final side = c.old ? PaneSide.old : PaneSide.neu;
-        _draft = LineSelection(
-          side: side,
-          anchor: c.start - 1,
-          focus: c.end - 1,
-        );
-        _editing = c;
+        _draft = _editing = c;
         _comment.text = c.text;
         _showComments();
       },
