@@ -80,7 +80,7 @@ class _GitHubChecksState extends State<GitHubChecks> {
                         (failed.length, 'failing', t.crashed),
                         (cancelled.length, 'cancelled', t.textSecondary),
                         (running.length, 'running', t.needs),
-                        (passed.length, 'passed', t.done),
+                        (passed.length, 'passed', t.githubGood),
                         (other.length, 'skipped', t.textMuted),
                       ].where((x) => x.$1 > 0).indexed) ...[
                         if (i > 0)

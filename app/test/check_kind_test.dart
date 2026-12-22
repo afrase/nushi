@@ -73,7 +73,7 @@ void main() {
       t.crashed,
     ));
     expect(checkIcon(t, check('x', state: 'pending')).$2, t.needs);
-    expect(checkIcon(t, check('x')).$2, t.done);
+    expect(checkIcon(t, check('x')).$2, t.githubGood);
   });
 
   test("a row's checks: cancelled when every one that failed was "

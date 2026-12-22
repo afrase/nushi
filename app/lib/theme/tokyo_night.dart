@@ -28,7 +28,9 @@ import 'package:nushi/theme/tokens.dart';
 // sits on (`tokens_test`); the list is ADR 0086's. Where a darker ink of
 // the palette passes, it is used as it is: fg is the accent's fill (white
 // on blue is 4.0:1) and the blue chat color, green1 a tool call's mark,
-// purple and blue5 chat colors.
+// purple and blue5 chat colors. The palette's green is a yellow one (hue
+// 89), so GitHub's good states (`githubGood`) are a true green (hue 130)
+// of its saturation, near its lightness.
 
 /// Tokyo Night’s dark set: Night (tokyonight.nvim's `night`).
 const tokyoNightDark = Tokens(
@@ -56,6 +58,7 @@ const tokyoNightDark = Tokens(
   needsSoft: Color(0xFF423933),
   done: Color(0xFF9ECE6A),
   doneSoft: Color(0xFF323B32),
+  githubGood: Color(0xFF67C577),
   idle: Color(0xFF9AA5CE),
   crashed: Color(0xFFF7768E),
   crashedSoft: Color(0xFF4A272F),
@@ -182,6 +185,7 @@ const tokyoNightLight = Tokens(
   needsSoft: Color(0xFFD2CDC9),
   done: Color(0xFF41562A),
   doneSoft: Color(0xFFC8CEC8),
+  githubGood: Color(0xFF2C5933),
   idle: Color(0xFF494E6C),
   crashed: Color(0xFF912C2C),
   crashedSoft: Color(0xFFDABABE),

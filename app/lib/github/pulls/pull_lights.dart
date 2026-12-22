@@ -15,7 +15,7 @@ enum Mood { bad, warn, ok, quiet }
 Color moodColor(Tokens t, Mood m) => switch (m) {
   Mood.bad => t.crashed,
   Mood.warn => t.needs,
-  Mood.ok => t.done,
+  Mood.ok => t.githubGood,
   Mood.quiet => t.textMuted,
 };
 
@@ -24,7 +24,7 @@ Color moodColor(Tokens t, Mood m) => switch (m) {
 Color moodSoft(Tokens t, Mood m) => switch (m) {
   Mood.bad => t.crashedSoft,
   Mood.warn => t.needsSoft,
-  Mood.ok => t.doneSoft,
+  Mood.ok => t.githubGoodSoft,
   Mood.quiet => t.lifted,
 };
 

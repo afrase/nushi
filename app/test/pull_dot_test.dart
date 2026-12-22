@@ -79,7 +79,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(_mark(tester)!.color, t.done);
+    expect(_mark(tester)!.color, t.githubGood);
     expect(_mark(tester)!.ringing, isFalse);
     expect(_mark(tester)!.dot, greaterThan(1.3));
     expect(find.byTooltip('#412: checks passed'), findsOneWidget);
@@ -126,7 +126,10 @@ void main() {
     states.put(GitHubPull(item: item(412, 'Speed up CI', checks: 'success')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect((_mark(tester)!.color, _mark(tester)!.dot), (Tokens.dark.done, 1));
+    expect(
+      (_mark(tester)!.color, _mark(tester)!.dot),
+      (Tokens.dark.githubGood, 1),
+    );
     await tester.pump(const Duration(seconds: 5));
     expect(_mark(tester), isNull);
     await tester.pumpWidget(const SizedBox());

@@ -22,7 +22,7 @@ class PersonMark extends StatelessWidget {
 /// changes requested, awaited (a dot), commented, dismissed.
 (IconData, Color, String) reviewerLook(Tokens t, GitHubReviewer r) =>
     switch (r.state) {
-      'approved' => (Icons.check, t.done, 'Approved'),
+      'approved' => (Icons.check, t.githubGood, 'Approved'),
       'changes_requested' => (
         Icons.feedback_outlined,
         t.crashed,

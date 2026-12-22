@@ -225,6 +225,9 @@ enum NoteTone {
   needs,
   crashed,
 
+  /// GitHub's green: an open pull request or issue, a thread resolved.
+  githubGood,
+
   /// GitHub's violet: a merged pull request, an issue closed as done.
   subagent,
 
@@ -290,6 +293,7 @@ class NotePill extends StatelessWidget {
     NoteTone.quiet => (t.textSecondary, t.raised),
     NoteTone.accent => (t.accentInk, t.accentSoft),
     NoteTone.done => (t.done, t.doneSoft),
+    NoteTone.githubGood => (t.githubGood, t.githubGoodSoft),
     NoteTone.needs => (t.needs, t.needsSoft),
     NoteTone.crashed => (t.crashed, t.crashedSoft),
     NoteTone.subagent => (t.subagentAccent, t.subagentTint),

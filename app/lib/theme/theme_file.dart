@@ -69,6 +69,13 @@ Map<String, Color> tokenColors(Tokens t) {
 /// and `quote` follow `text`. So a file from before those tokens, which
 /// names every color it knew, gets a window and a hairline of its own
 /// palette rather than the built-in's it starts from.
+///
+/// GitHub's green follows the theme's own in the same way: `githubGood`
+/// and `githubGoodSoft`, each unless named, are the set's `done` and
+/// `doneSoft` when [colors] names either of those two. So a file from
+/// before those names, or one that only sets `done`, draws GitHub's states
+/// in its `done` as it always did, and never the green a built-in it
+/// starts from has of its own (Tokyo Night's).
 Tokens withColors(Tokens t, Map<String, Color> colors) {
   bool follows(String name, List<String> sources) =>
       !colors.containsKey(name) && sources.any(colors.containsKey);
@@ -81,6 +88,8 @@ Tokens withColors(Tokens t, Map<String, Color> colors) {
       if (follows('segment', ['raised', 'base', 'text'])) 'segment',
       if (follows('line', ['text'])) 'line',
       if (follows('quote', ['text'])) 'quote',
+      if (follows('githubGood', ['done', 'doneSoft'])) 'githubGood',
+      if (follows('githubGoodSoft', ['done', 'doneSoft'])) 'githubGoodSoft',
     },
   );
 }
@@ -214,8 +223,8 @@ String shownText(String s) => s.replaceAll(_hidden, '');
 
 /// [t] built again, each color what [pick] makes of its name and its value
 /// in [t]: one list of the tokens for [tokenColors] and [withColors]. A
-/// surface named in [derived] is left for the set to work out from the
-/// others ([Tokens.window] and the like).
+/// token named in [derived] is left for the set to work out from the
+/// others ([Tokens.window], [Tokens.githubGood] and the like).
 Tokens _rebuild(
   Tokens t,
   Color Function(String name, Color c) pick, {
@@ -223,16 +232,16 @@ Tokens _rebuild(
 }) {
   final a = t.terminal;
   final d = t.diff;
-  Color? surface(String name, Color c) =>
+  Color? own(String name, Color c) =>
       derived.contains(name) ? null : pick(name, c);
   return Tokens(
     brightness: t.brightness,
-    window: surface('window', t.window),
+    window: own('window', t.window),
     base: pick('base', t.base),
     raised: pick('raised', t.raised),
-    lifted: surface('lifted', t.lifted),
-    segment: surface('segment', t.segment),
-    line: surface('line', t.line),
+    lifted: own('lifted', t.lifted),
+    segment: own('segment', t.segment),
+    line: own('line', t.line),
     selected: pick('selected', t.selected),
     text: pick('text', t.text),
     textSecondary: pick('textSecondary', t.textSecondary),
@@ -251,6 +260,8 @@ Tokens _rebuild(
     needsSoft: pick('needsSoft', t.needsSoft),
     done: pick('done', t.done),
     doneSoft: pick('doneSoft', t.doneSoft),
+    githubGood: own('githubGood', t.githubGood),
+    githubGoodSoft: own('githubGoodSoft', t.githubGoodSoft),
     idle: pick('idle', t.idle),
     crashed: pick('crashed', t.crashed),
     crashedSoft: pick('crashedSoft', t.crashedSoft),
@@ -284,7 +295,7 @@ Tokens _rebuild(
     monogramText: pick('monogramText', t.monogramText),
     hover: pick('hover', t.hover),
     pressed: pick('pressed', t.pressed),
-    quote: surface('quote', t.quote),
+    quote: own('quote', t.quote),
     avatars: [
       for (final (i, c) in t.avatars.indexed)
         pick('avatars.${avatarNames[i]}', c),

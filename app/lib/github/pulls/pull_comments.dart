@@ -322,7 +322,7 @@ class _CommentCardState extends State<_CommentCard> {
       _ => 'reviewed',
     };
     final mark = switch (c.review) {
-      'approved' => (Icons.check_circle_outline, t.done, 'Approved'),
+      'approved' => (Icons.check_circle_outline, t.githubGood, 'Approved'),
       'changes_requested' => (
         Icons.cancel_outlined,
         t.crashed,

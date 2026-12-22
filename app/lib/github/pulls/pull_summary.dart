@@ -72,7 +72,9 @@ Widget pullSummary(
       case _ when it.draft:
         parts.add(Text('Draft', style: theme.ui(t.textMuted, size: size)));
       case _ when ready:
-        parts.add(count(Icons.merge_type, t.done, 'Ready', 'Ready to merge'));
+        parts.add(
+          count(Icons.merge_type, t.githubGood, 'Ready', 'Ready to merge'),
+        );
       default:
         if (uncounted && (it.checks == 'failure' || it.checks == 'error')) {
           parts.add(

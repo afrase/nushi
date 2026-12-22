@@ -58,7 +58,7 @@ Color badgeColor(Tokens t, BadgeCounts n) => n.failed > 0
     ? t.textSecondary
     : n.running > 0
     ? t.needs
-    : t.done;
+    : t.githubGood;
 
 /// The badge's face: its dot and passed/total in code type.
 Widget badgeFace(NushiTheme theme, BadgeCounts n) => Row(
@@ -169,7 +169,7 @@ bool offersCleanUp(ChatPull cp) => !CleanUpJob.of(cp.chat).started;
     );
   }
   if (itemReady(it)) {
-    return (words: 'ready to merge', color: t.done, cleanUp: null);
+    return (words: 'ready to merge', color: t.githubGood, cleanUp: null);
   }
   return null;
 }
@@ -405,7 +405,7 @@ class ChecksBadge extends StatelessWidget {
           '${skipped > 0 ? ', $skipped skipped' : ''})',
         ),
         MenuEntry.row((_) => count('In progress', n.running, t.needs)),
-        MenuEntry.row((_) => count('Passed', n.passed, t.done)),
+        MenuEntry.row((_) => count('Passed', n.passed, t.githubGood)),
         MenuEntry.row((_) => count('Failed', n.failed, t.crashed)),
         if (n.cancelled > 0)
           MenuEntry.row(
@@ -742,7 +742,7 @@ Widget pullsFolded(NushiTheme theme, List<GitHubItem?> items) {
       : running > 0
       ? ('$running running', t.needs)
       : passed
-      ? ('passing', t.done)
+      ? ('passing', t.githubGood)
       : null;
   return Row(
     mainAxisSize: MainAxisSize.min,

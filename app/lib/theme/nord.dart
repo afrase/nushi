@@ -15,7 +15,9 @@ import 'package:nushi/theme/tokens.dart';
 // comments the #616E88 Nord's editor themes use. The
 // surfaces (ADR 0111): dark, nord0 the panes, nord1 the cards, nord2 and
 // nord3 what's raised on them, and a tone under nord0 the window; light,
-// nord4 the window, nord6 the panes and nord5 the cards.
+// nord4 the window, nord6 the panes and nord5 the cards. nord14 is a
+// yellow green (hue 92), so GitHub's good states (`githubGood`) are a true
+// green (hue 130) of its saturation and lightness.
 
 /// Nord's dark set.
 const nordDark = Tokens(
@@ -43,6 +45,7 @@ const nordDark = Tokens(
   needsSoft: Color(0xFF4A4637),
   done: Color(0xFFAFCA98),
   doneSoft: Color(0xFF3C4A40),
+  githubGood: Color(0xFF9DCDA4),
   idle: Color(0xFFB4BCCB),
   crashed: Color(0xFFFEACB3),
   crashedSoft: Color(0xFF4D3A43),
@@ -144,6 +147,8 @@ const nordLight = Tokens(
   needsSoft: Color(0xFFF2E6C8),
   done: Color(0xFF476730),
   doneSoft: Color(0xFFDCE7D5),
+  githubGood: Color(0xFF2F6A39),
+  githubGoodSoft: Color(0xFFD5E7D8),
   idle: Color(0xFF4C566A),
   crashed: Color(0xFF9E3E48),
   crashedSoft: Color(0xFFF2DADC),

@@ -74,7 +74,7 @@ String shortSha(GitHubCommit c) =>
 /// is the stop sign in the secondary ink, as a cancelled check's row.
 (IconData, Color, String)? commitChecks(Tokens t, GitHubCommit c) =>
     switch (c.checks) {
-      'success' => (Icons.check, t.done, 'Checks passed'),
+      'success' => (Icons.check, t.githubGood, 'Checks passed'),
       'failure' when c.cancelled => (
         cancelledIcon,
         t.textSecondary,

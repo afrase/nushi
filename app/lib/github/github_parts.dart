@@ -27,7 +27,7 @@ export 'package:nushi/markdown/markdown.dart' show openWeb;
 
 /// A review decision in words, and its color.
 (String, Color)? reviewWords(Tokens t, String review) => switch (review) {
-  'approved' => ('Approved', t.done),
+  'approved' => ('Approved', t.githubGood),
   'changes_requested' => ('Changes requested', t.crashed),
   'review_required' => ('Review required', t.textMuted),
   _ => null,

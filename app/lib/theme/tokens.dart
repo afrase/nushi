@@ -103,6 +103,8 @@ class Tokens {
     this._hover,
     this._pressed,
     this._quote,
+    this._githubGood,
+    this._githubGoodSoft,
     this._terminal,
     this._diff,
   });
@@ -327,6 +329,19 @@ class Tokens {
   final Color idle;
   final Color crashed;
   final Color crashedSoft;
+
+  /// What GitHub draws green (ADR 0086): a passed check, an open pull
+  /// request or issue, an approval, a thread resolved. [done] unless a
+  /// theme gives its own: its green can be a yellow one (Tokyo Night's,
+  /// Nord's, Solarized's), which on a check reads as one still running.
+  /// Only `lib/github` draws it; a chat's status, a to do and a diff keep
+  /// [done].
+  Color get githubGood => _githubGood ?? done;
+  final Color? _githubGood;
+
+  /// Behind [githubGood]'s words: [doneSoft] unless a theme gives its own.
+  Color get githubGoodSoft => _githubGoodSoft ?? doneSoft;
+  final Color? _githubGoodSoft;
 
   // What's still going (a running call's title, "Thinking…"): its text,
   // and the band that sweeps across it (motion.dart's Shine). Dark, a light

@@ -15,11 +15,11 @@ void main() {
       final issue = item(2, 'Add a Mul function', pull: false);
       for (final (it, pull, tone) in <(GitHubItem?, bool, NoteTone)>[
         (null, true, NoteTone.muted),
-        (item(1, 'Open'), true, NoteTone.done),
+        (item(1, 'Open'), true, NoteTone.githubGood),
         (item(1, 'Draft', draft: true), true, NoteTone.muted),
         (item(1, 'Merged', state: 'merged'), true, NoteTone.subagent),
         (item(1, 'Closed', state: 'closed'), true, NoteTone.crashed),
-        (issue, false, NoteTone.done),
+        (issue, false, NoteTone.githubGood),
         (issue.deepCopy()..state = 'closed', false, NoteTone.subagent),
         (
           issue.deepCopy()

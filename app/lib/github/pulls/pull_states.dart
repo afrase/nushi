@@ -28,7 +28,7 @@ extension GitHubLinkRef on GitHubLink {
   Tokens t,
   GitHubItem it,
 ) => switch (openChecks(it)) {
-  'success' => (icon: Icons.check, color: t.done, words: 'Checks passed'),
+  'success' => (icon: Icons.check, color: t.githubGood, words: 'Checks passed'),
   'failure' ||
   'error' => (icon: Icons.close, color: t.crashed, words: 'Checks failing'),
   'cancelled' => (
@@ -354,7 +354,7 @@ class _PullDotState extends State<PullDot>
       'failure' || 'error' => (t.crashed, 'failing'),
       'cancelled' => (t.textSecondary, 'cancelled'),
       'pending' => (t.needs, 'running'),
-      'success' when passed => (t.done, 'passed'),
+      'success' when passed => (t.githubGood, 'passed'),
       _ => (null, ''),
     };
     if (checks == null || color == null) return const SizedBox.shrink();

@@ -328,7 +328,7 @@ class _GitHubFilesState extends State<GitHubFiles> {
             SizedBox(
               width: 16,
               child: viewed
-                  ? Icon(Icons.check_circle, size: 12, color: t.done)
+                  ? Icon(Icons.check_circle, size: 12, color: t.githubGood)
                   : null,
             ),
             Expanded(

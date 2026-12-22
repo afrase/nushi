@@ -47,7 +47,7 @@ void main() {
   test('every token has a name, and a set rebuilt from its names is the '
       'same', () {
     final names = tokenColors(Tokens.dark);
-    expect(names.length, 117);
+    expect(names.length, 119);
     expect(names['base'], Tokens.dark.base);
     expect(names['avatars.teal'], Tokens.dark.avatars[1]);
     expect(names['syntax.keyword'], Tokens.dark.ink(Capture.keyword).color);
@@ -172,6 +172,45 @@ void main() {
     expect(light.line, Tokens.light.line);
     final plain = readThemeFile('P.json', '{"dark": {"accent": "#5E81AC"}}');
     expect(plain.theme!.dark.window, Tokens.dark.window);
+  });
+
+  test('GitHub’s green in a file: its own, else the file’s done, else the '
+      'theme’s', () {
+    Tokens dark(String set) => readThemeFile(
+      'G.json',
+      '{"from": "tokyo-night", "dark": $set}',
+    ).theme!.dark;
+    const mine = Color(0xFF00C2A8);
+    const soft = Color(0xFF10403A);
+    // It names neither: the theme's own green.
+    final plain = dark('{"accent": "#FF9E64"}');
+    expect(plain.githubGood, tokyoNightDark.githubGood);
+    expect(plain.githubGood, isNot(tokyoNightDark.done));
+    // Only done, or done's wash, as a file from before the name has them:
+    // GitHub's states read in that pair, as they did then.
+    final done = dark('{"done": "#00C2A8"}');
+    expect((done.githubGood, done.githubGoodSoft), (mine, done.doneSoft));
+    final wash = dark('{"doneSoft": "#10403A"}');
+    expect((wash.githubGood, wash.githubGoodSoft), (wash.done, soft));
+    // Named, it is its own, and done's stays apart.
+    final both = dark('{"done": "#00C2A8", "githubGood": "#3FB950"}');
+    expect(both.done, mine);
+    expect(both.githubGood, const Color(0xFF3FB950));
+    expect(both.githubGoodSoft, both.doneSoft);
+    // A light set whose wash is its own as well (Nord's).
+    final nord = readThemeFile(
+      'N.json',
+      '{"from": "nord", "light": {"done": "#225533"}}',
+    ).theme!.light;
+    expect(nord.githubGood, const Color(0xFF225533));
+    expect(nord.githubGoodSoft, nord.doneSoft);
+    // Its lines are said once: by done where the two are one color, by its
+    // own name where they aren't.
+    const low = Color(0xFF2A2C31);
+    Iterable<String> good(Tokens t) =>
+        contrastWarnings(t).where((l) => l.startsWith('githubGood'));
+    expect(good(withColors(Tokens.dark, {'done': low})), isEmpty);
+    expect(good(withColors(Tokens.dark, {'githubGood': low})), isNotEmpty);
   });
 
   test('what a file has wrong is a note each, the rest still applies', () {

@@ -242,7 +242,7 @@ class SegmentBar extends StatelessWidget {
                   if (p.done > 0)
                     Expanded(
                       flex: p.done,
-                      child: ColoredBox(color: t.done),
+                      child: ColoredBox(color: t.githubGood),
                     ),
                   if (p.waiting > 0)
                     Expanded(

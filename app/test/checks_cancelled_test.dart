@@ -155,7 +155,7 @@ void main() {
       matching: find.byType(ColoredBox),
     );
     final inks = [for (final b in tester.widgetList<ColoredBox>(bar)) b.color];
-    expect(inks, [t.done, t.textSecondary]);
+    expect(inks, [t.githubGood, t.textSecondary]);
     await tester.tap(find.byKey(const ValueKey('segment checks')));
     await tester.pumpAndSettle();
     expect(_ink(tester, 'Cancelled after 30m'), t.textSecondary);

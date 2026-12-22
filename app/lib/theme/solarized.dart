@@ -18,7 +18,9 @@ import 'package:nushi/theme/tokens.dart';
 // preprocessor, base01 comments), and the light set's terminal is its
 // sixteen; the dark set's bright green, yellow, blue and cyan are
 // lighter accents where Solarized has greys, and its bright black is
-// base01, since the published base03 is the background.
+// base01, since the published base03 is the background. Its green is olive
+// (hue 68), so GitHub's good states (`githubGood`) are a true green (hue
+// 130) of its lightness, no brighter than the accents.
 
 /// Solarized's dark set.
 const solarizedDark = Tokens(
@@ -44,6 +46,7 @@ const solarizedDark = Tokens(
   needsSoft: Color(0xFF2F3A1C),
   done: Color(0xFFA0B43E),
   doneSoft: Color(0xFF16402A),
+  githubGood: Color(0xFF60BE6F),
   idle: Color(0xFF839496),
   crashed: Color(0xFFFD8A85),
   crashedSoft: Color(0xFF3A2A33),
@@ -148,6 +151,8 @@ const solarizedLight = Tokens(
   needsSoft: Color(0xFFF4E6BD),
   done: Color(0xFF556402),
   doneSoft: Color(0xFFE6EBC8),
+  githubGood: Color(0xFF176B25),
+  githubGoodSoft: Color(0xFFD4E8D7),
   idle: Color(0xFF56676D),
   crashed: Color(0xFFB52121),
   crashedSoft: Color(0xFFF9DFD5),

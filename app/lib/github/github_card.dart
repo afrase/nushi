@@ -23,7 +23,7 @@ import 'package:nushi/theme/theme.dart';
       'merged' => (LineIcon.pullMerged, NoteTone.subagent),
       'closed' => (LineIcon.pullClosed, NoteTone.crashed),
       _ when it.draft => (LineIcon.pullDraft, NoteTone.muted),
-      _ => (LineIcon.pullOpen, NoteTone.done),
+      _ => (LineIcon.pullOpen, NoteTone.githubGood),
     };
   }
   return switch (it.state) {
@@ -32,7 +32,7 @@ import 'package:nushi/theme/theme.dart';
       NoteTone.muted,
     ),
     'closed' => (LineIcon.issueDone, NoteTone.subagent),
-    _ => (LineIcon.issueOpen, NoteTone.done),
+    _ => (LineIcon.issueOpen, NoteTone.githubGood),
   };
 }
 

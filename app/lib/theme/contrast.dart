@@ -124,6 +124,9 @@ List<String> contrastWarnings(Tokens t) {
     'doneSoft': t.doneSoft,
     'crashedSoft': t.crashedSoft,
   };
+  // GitHub's green only where a theme gives its own: else it is done, whose
+  // lines say it already.
+  final ownGood = t.githubGood != t.done || t.githubGoodSoft != t.doneSoft;
   final pairs = <(String, Color, String, Color, double)>[
     for (final (ink, c) in [
       ('text', t.text),
@@ -139,6 +142,7 @@ List<String> contrastWarnings(Tokens t) {
     for (final (ink, c) in [
       ('needs', t.needs),
       ('done', t.done),
+      if (ownGood) ('githubGood', t.githubGood),
       ('running', t.running),
       ('crashed', t.crashed),
       ('link', t.link),
@@ -150,6 +154,7 @@ List<String> contrastWarnings(Tokens t) {
       ('idle', t.idle),
       ('needs', t.needs),
       ('done', t.done),
+      if (ownGood) ('githubGood', t.githubGood),
       ('running', t.running),
       ('crashed', t.crashed),
     ])
@@ -157,6 +162,8 @@ List<String> contrastWarnings(Tokens t) {
         (ink, c, f, b, 3),
     ('needs', t.needs, 'needsSoft', t.needsSoft, 4.5),
     ('done', t.done, 'doneSoft', t.doneSoft, 4.5),
+    if (ownGood)
+      ('githubGood', t.githubGood, 'githubGoodSoft', t.githubGoodSoft, 4.5),
     ('crashed', t.crashed, 'crashedSoft', t.crashedSoft, 4.5),
     ('userBandText', t.userBandText, 'userBand', t.userBand, 4.5),
     ('userBandMuted', t.userBandMuted, 'userBand', t.userBand, 4.5),
@@ -170,6 +177,7 @@ List<String> contrastWarnings(Tokens t) {
       ('textSecondary', t.textSecondary),
       ('textMuted', t.textMuted),
       ('done', t.done),
+      if (ownGood) ('githubGood', t.githubGood),
       ('crashed', t.crashed),
     ])
       (ink, c, 'codeBlock', t.codeBlock, 4.5),

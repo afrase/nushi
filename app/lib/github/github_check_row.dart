@@ -18,7 +18,7 @@ import 'package:nushi/theme/theme.dart';
 (IconData, Color) checkIcon(Tokens t, GitHubCheck c) =>
     switch (checkKind(c.state)) {
       _ when c.state == 'neutral' => (Icons.remove_circle_outline, t.textMuted),
-      CheckKind.passed => (Icons.check_circle_outline, t.done),
+      CheckKind.passed => (Icons.check_circle_outline, t.githubGood),
       CheckKind.failed => (Icons.cancel_outlined, t.crashed),
       CheckKind.cancelled => (cancelledIcon, t.textSecondary),
       CheckKind.running => (Icons.schedule, t.needs),

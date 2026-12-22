@@ -120,7 +120,7 @@ class PullThreadState extends State<PullThread> {
           const SizedBox(width: 8),
         ],
         if (x.resolved) ...[
-          const NotePill('Resolved', tone: NoteTone.done),
+          const NotePill('Resolved', tone: NoteTone.githubGood),
           const SizedBox(width: 8),
         ],
         if (folds)

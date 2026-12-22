@@ -219,6 +219,12 @@ void main() {
       }
     });
 
+    test('GitHub’s good states are a green, no yellow one ($name)', () {
+      // GitHub's own is #3FB950, hue 128. Nushi's, Vivid's and Catppuccin's
+      // greens run from 104 to 136; at 95 one reads as yellow on a check.
+      expect(HSLColor.fromColor(t.githubGood).hue, inInclusiveRange(100, 140));
+    });
+
     test('a wash stands off what it’s drawn on ($name)', () {
       _atLeast(
         {
@@ -234,6 +240,11 @@ void main() {
           for (final MapEntry(key: k, value: c) in tints.entries)
             '$k on base': (c, t.base),
         },
+        _washFloor,
+        _apart,
+      );
+      _atLeast(
+        {'githubGoodSoft on base': (t.githubGoodSoft, t.base)},
         _washFloor,
         _apart,
       );

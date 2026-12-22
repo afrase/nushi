@@ -109,7 +109,7 @@ class ViewedCount extends StatelessWidget {
                   if (viewed > 0)
                     Expanded(
                       flex: viewed,
-                      child: ColoredBox(color: t.done),
+                      child: ColoredBox(color: t.githubGood),
                     ),
                   if (total > viewed)
                     Expanded(
