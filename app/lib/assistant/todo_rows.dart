@@ -24,7 +24,7 @@ enum TodoMark { ticked, unticked, someday, removed }
 class TodoNotes {
   new({required this.draft, required this.version});
 
-  final String draft;
+  String draft;
   String version;
   String? theirs;
 }
@@ -172,7 +172,8 @@ class TodoRows {
 
   /// Which item each of [rows] is now: first the same line at the same
   /// index, then the same line, then the same note, then the same text,
-  /// the nearest to where it was.
+  /// the nearest to where it was; last, an edited row's line, as the
+  /// daemon tidies a title it writes.
   Map<TodoRow, TodoEntry> _match(List<TodoRow> rows, List<TodoEntry> now) {
     final found = <TodoRow, TodoEntry>{};
     final taken = <TodoEntry>{};
@@ -201,6 +202,7 @@ class TodoRows {
     pass((r, e) => r.edited == null && e.line == r.entry.line);
     pass((r, e) => r.entry.note.isNotEmpty && e.note == r.entry.note);
     pass((r, e) => e.text == r._text);
+    pass((r, e) => r.edited != null && e.index == r.entry.index);
     return found;
   }
 }

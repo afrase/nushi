@@ -37,7 +37,7 @@ FakeDaemon _fake() => todoFake()
 
 /// Opens the detail of the row of [text].
 Future<void> _open(WidgetTester tester, String text) async {
-  await tester.tap(find.text(text));
+  await tester.tap(onTodoPage(find.text(text)));
   await tester.pumpAndSettle();
 }
 
@@ -277,8 +277,86 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(_box(_rye), findsNothing);
-    expect(commentDraft('todo-body:- [ ] $_rye'), isEmpty);
+    expect(commentDraft('todo-body:$_rye'), isEmpty);
     expect(fake.todoChanges, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  /// Leaves the To do page for Today and comes back.
+  Future<void> leaveAndBack(WidgetTester tester, Daemon d) async {
+    d.go(const AssistantPlace(AssistantPage.today));
+    await tester.pumpAndSettle();
+    d.go(todoPlace);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the draft of an item with no notes outlives a due date in its '
+      'line, its title edited, and a note made for it', (tester) async {
+    const flour = 'Order 25 kg of rye flour';
+    const draft = 'Two sacks from the mill.';
+    final fake = _fake();
+    final d = await openTodo(tester, fake: fake);
+    await _open(tester, _rye);
+    await _edit(tester, _rye);
+    await tester.enterText(_box(_rye), draft);
+    // The daemon writes a due date into the line.
+    final e = fake.todoEntries.firstWhere((e) => e.text == _rye)
+      ..line = '- [ ] $_rye (due 2026-11-03)';
+    fake.sendTodoChanged();
+    await tester.pumpAndSettle();
+    await leaveAndBack(tester, d);
+    await _open(tester, _rye);
+    expect(find.widgetWithText(TextField, draft), findsOne);
+
+    // Its title edited while its box is open, the daemon tidying it.
+    await tester.tap(inTodoRow(_rye, find.byType(IconTap)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit title'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      inTodoRow(_rye, find.byType(EditableText)).first,
+      flour.replaceFirst('kg ', 'kg  '),
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, draft), findsOne);
+    await tester.enterText(_box(flour), '$draft Ask Theo.');
+    await leaveAndBack(tester, d);
+    await _open(tester, flour);
+    expect(find.widgetWithText(TextField, '$draft Ask Theo.'), findsOne);
+    expect(commentDraft('todo-body:$_rye'), isEmpty);
+
+    // Chat about this makes its note.
+    await tester.tap(
+      inTodoRow(flour, find.widgetWithText(Button, 'Chat about this')),
+    );
+    await tester.pumpAndSettle();
+    expect(e.note, isNotEmpty);
+    await leaveAndBack(tester, d);
+    await _open(tester, flour);
+    expect(find.widgetWithText(TextField, '$draft Ask Theo.'), findsOne);
+
+    // Saved over notes written since only once they're shown, by Edit too.
+    fake.setTodoBody(e, 'Theirs, from the agent.');
+    await leaveAndBack(tester, d);
+    await tester.tap(todoTick(flour));
+    await tester.pumpAndSettle();
+    await _open(tester, flour);
+    expect(_box(flour), findsNothing);
+    await tester.tap(inTodoRow(flour, find.widgetWithText(Button, 'Undo')));
+    await tester.pumpAndSettle();
+    await _edit(tester, flour);
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    expect(inTodoRow(flour, find.text('Changed meanwhile')), findsOne);
+    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.pumpAndSettle();
+    expect(_box(flour), findsNothing);
+    expect(
+      fake.todoEntries.firstWhere((e) => e.text == flour).body,
+      '$draft Ask Theo.',
+    );
+    expect(commentDraft('todo-body:$flour'), isEmpty);
     await closeView(tester, d);
   }, variant: onMac);
 

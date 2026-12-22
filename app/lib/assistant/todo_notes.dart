@@ -15,9 +15,34 @@ import 'package:nushi/transcript/file_links.dart';
 // save (ChangeTodo's body op), with what stops an edit here.
 
 /// The key an item's notes box keeps its draft under: its note, or its
-/// line while it has none.
-String notesDraftKey(TodoEntry e) =>
-    'todo-body:${e.note.isEmpty ? e.line : e.note}';
+/// text while it has none ([textDraftKey]), and still its text while a
+/// draft begun before it had a note is kept there.
+String notesDraftKey(TodoEntry e) {
+  final text = textDraftKey(e.text);
+  if (e.note.isEmpty) return text;
+  final note = 'todo-body:${e.note}';
+  return commentDraft(note).isEmpty && commentDraft(text).isNotEmpty
+      ? text
+      : note;
+}
+
+/// The key of the notes' draft of an item with no note, by its [text]:
+/// not its line, which a due date, who it waits on and a new note change.
+String textDraftKey(String text) => 'todo-body:$text';
+
+/// [r]'s title was edited from [was] to [now]: its notes' draft under
+/// the old title, its version and its open box go to the new one, unless
+/// a draft is kept there.
+void retitleNotes(TodoRow r, String was, String now) {
+  final from = textDraftKey(was);
+  final to = textDraftKey(now);
+  if (commentDraft(to).isNotEmpty) return;
+  keepCommentDraft(to, commentDraft(from));
+  keepNotesVersion(to, keptNotesVersion(from));
+  keepCommentDraft(from, '');
+  keepNotesVersion(from, '');
+  if (r.notes case final n? when n.draft == from) n.draft = to;
+}
 
 /// Keeps [version], the notes' version the box of [draft] was opened on
 /// or last shown, beside its draft, so a box opened again from the draft

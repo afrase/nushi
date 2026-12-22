@@ -203,7 +203,8 @@ mixin FakeTodo {
           ..group = 'next';
       case 'edit':
         if (value.trim().isEmpty) return 'Write what the item is.';
-        e.text = value.trim();
+        // On one line, as the daemon writes it.
+        e.text = value.trim().replaceAll(RegExp(r'\s+'), ' ');
       case 'due':
         e
           ..due = value

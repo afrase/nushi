@@ -13,6 +13,7 @@ import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/github/comment_box.dart' show commentDraft;
 import 'package:nushi/text/clock.dart';
 
 /// A save of an item's notes refused, in the words its box shows under
@@ -135,10 +136,19 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
   Future<void> saveEdit(TodoRow r, String? text) async {
     stopEdit();
     if (text == null || text.isEmpty || text == r.entry.text) return;
+    final was = r.entry.text;
     r.edited = text;
     try {
       final c = await watch.change(r.entry, 'edit', value: text);
-      if (_refused(c)) r.edited = null;
+      if (_refused(c)) {
+        r.edited = null;
+        return;
+      }
+      // As the daemon wrote it (one space for two, say), which the row has
+      // by now; as typed when the page was left meanwhile.
+      final now = r.entry.text;
+      retitleNotes(r, was, now == was ? text : now);
+      if (mounted) setState(() {});
     } on Object {
       r.edited = null;
       rethrow;
@@ -153,9 +163,13 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
 
   @override
   void editNotes(TodoRow r) {
+    final draft = notesDraftKey(r.entry);
     final n = TodoNotes(
-      draft: notesDraftKey(r.entry),
-      version: r.entry.bodyVersion,
+      draft: draft,
+      // A draft kept saves against the notes it was written on.
+      version: commentDraft(draft).isEmpty
+          ? r.entry.bodyVersion
+          : keptNotesVersion(draft),
     );
     keepNotesVersion(n.draft, n.version);
     setState(() => r.notes = n);
