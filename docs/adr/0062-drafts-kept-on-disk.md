@@ -20,6 +20,9 @@ GitHub's and Jira's comment boxes are kept too, in a file of their own: [ADR 007
 ## Amendment (2026-12-02)
 A chat's draft also keeps its Changes view's commit message (`commit`: its text and cursor) and its side chat's box (`side`: its text and reply cards), saved and cleared as the box's draft is (a commit or a send empties them). A side chat ends with the daemon and is orphaned by a relaunch, so the side chat's box is kept until a side chat of the chat opens with an empty box, which takes it back ([ADR 0027](0027-what-lives-only-in-memory.md)'s amendment of the same day).
 
+## Amendment (2026-12-22)
+The side chat's slot also holds focus chats now ([ADR 0168](0168-the-assistant-one-endless-chat.md)), each on a To do item, and the kept box didn't say whose it was: words half written about one item showed in the next item's focus chat, or in a plain side chat. A focus chat's kept box now names its item's note and its chat (`todo`, `id`), and only a focus chat on that item takes it back, or the same chat after a relaunch or a restart, which doesn't know its item until it loads. A plain side chat's goes to the chat's next plain one, as before. There is still one kept box: it waits while another item's chat is open with nothing written, and what is written there replaces it. Keep as chat, which moves the words to the kept chat, drops it.
+
 ## Alternatives considered
 - The daemon keeping drafts: one store for both, but a round trip per pause and a draft per device is what each wants.
 - `app.json`: rewritten whole on every setting; a 1 MB draft would ride along each time.

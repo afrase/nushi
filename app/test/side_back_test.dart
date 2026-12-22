@@ -1,6 +1,7 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat_looks.dart';
+import 'package:nushi/chats/fork_chat.dart';
 import 'package:nushi/chats/side_chat.dart';
 import 'package:nushi/composer/drafts.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -253,6 +254,86 @@ void main() {
     fake.sides.clear();
     await fake.restart(tester);
     expect(c.side.value, isNull);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('what a focus chat’s box held goes to no other item’s and no '
+      'plain side chat’s, and is back in its own', (tester) async {
+    final fake = _fake(named: false)
+      ..on(
+        (input) =>
+            input is ArchiveSideChatRequest ? ArchiveSideChatResponse() : null,
+      );
+    for (final id in ['rye1', 'oven1', 'rye2', 'oven2']) {
+      fake.sides[id] = 'c';
+    }
+    final store = _Store();
+    var d = await _launch(tester, fake, store);
+    var c = d.chats['c']!;
+    d.showFocus(c, 'rye1', todo: 'todo/rye.md', title: 'To do: Order rye');
+    await tester.pumpAndSettle();
+    c.side.value!.draft.text.text = 'Ask the mill about';
+    await tester.pump(Waits.save);
+    await d.archiveSide(c);
+
+    // Another item's, its box left empty long enough to be saved.
+    d.showFocus(c, 'oven1', todo: 'todo/oven.md', title: 'To do: Book oven');
+    await tester.pumpAndSettle();
+    expect(c.side.value!.draft.text.text, isEmpty);
+    await tester.pump(Waits.save);
+    await d.archiveSide(c);
+
+    // A plain one.
+    await d.openSide(c);
+    await tester.pumpAndSettle();
+    expect(c.side.value!.draft.text.text, isEmpty);
+    await tester.pump(Waits.save);
+    await d.archiveSide(c);
+
+    // Its own item's, a new chat.
+    d.showFocus(c, 'rye2', todo: 'todo/rye.md', title: 'To do: Order rye');
+    await tester.pumpAndSettle();
+    expect(c.side.value!.draft.text.text, 'Ask the mill about');
+    c.side.value!.draft.text.text = 'Ask the mill about the price';
+    await tester.pump(Waits.save);
+    await closeView(tester, d);
+
+    // A relaunch shows it again before it knows its item, and the box is
+    // still that item's once saved again and closed.
+    fake.chats.first.status = ChatStatus(canFork: true, sideChat: 'rye2');
+    d = await _launch(tester, fake, store);
+    c = d.chats['c']!;
+    expect(c.side.value!.id, 'rye2');
+    expect(c.side.value!.draft.text.text, 'Ask the mill about the price');
+    c.side.value!.draft.text.text = 'Ask the mill';
+    await tester.pump(Waits.save);
+    expect(store.kept['c']!['side'], containsPair('todo', 'todo/rye.md'));
+    await d.archiveSide(c);
+    d.showFocus(c, 'oven2', todo: 'todo/oven.md', title: 'To do: Book oven');
+    await tester.pumpAndSettle();
+    expect(c.side.value!.draft.text.text, isEmpty);
+    await tester.pump(Waits.save);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Keep as chat takes the box’s words along: the chat’s next '
+      'side chat starts empty', (tester) async {
+    final fake = _fake(named: false);
+    final store = _Store();
+    final d = await _launch(tester, fake, store);
+    final c = d.chats['c']!;
+    await d.openSide(c);
+    await tester.pumpAndSettle();
+    c.side.value!.draft.text.text = 'And the croissants?';
+    await tester.pump(Waits.save);
+    await keepSide(tester.element(find.byType(NushiApp)), d, c);
+    await tester.pumpAndSettle();
+    expect(d.chats['kept']!.draft.text.text, 'And the croissants?');
+    await d.openSide(c);
+    await tester.pumpAndSettle();
+    expect(c.side.value!.draft.text.text, isEmpty);
+    await tester.pump(Waits.save);
+    expect(store.kept, {'kept': containsPair('text', 'And the croissants?')});
     await closeView(tester, d);
   }, variant: onMac);
 

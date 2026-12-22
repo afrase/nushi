@@ -84,6 +84,7 @@ Future<void> keepSide(BuildContext context, Daemon d, ChatState chat) async {
     d.drafts?.attach(kept);
     if (kept.draft.isEmpty) {
       kept.draft.takeFrom(side.draft);
+      d.drafts?.forgetSide(chat);
       // The side box has no command mode, so a `!` at its start is a
       // message's.
       final text = kept.draft.text;

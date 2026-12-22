@@ -102,6 +102,7 @@ What you are writing in a chat is kept on disk until it is sent. It sits there i
   - attached files' paths
   - reply cards with their quotes
   - images
+  - for a focus chat's box, its To do item's note and its chat's id
 - **Limits:**
   - A draft stays until it is sent, or the chat is deleted or archived.
 - **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md).

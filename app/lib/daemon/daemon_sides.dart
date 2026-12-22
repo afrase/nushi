@@ -48,7 +48,13 @@ extension DaemonSides on Daemon {
     final r = await client.restoreSideChat(
       RestoreSideChatRequest(chatId: archived),
     );
-    _showSide(chat, r.chatId, was: was);
+    _showSide(
+      chat,
+      r.chatId,
+      was: was,
+      todo: was?.todo ?? '',
+      title: was?.title ?? '',
+    );
     _changed();
   }
 
@@ -65,11 +71,7 @@ extension DaemonSides on Daemon {
     bool picked = false,
   }) {
     if (chat.side.value?.id != id) {
-      _showSide(chat, id);
-      // Its header knows its item before its snapshot comes.
-      chat.side.value
-        ?..todo = todo
-        ..title = title;
+      _showSide(chat, id, todo: todo, title: title);
     }
     final side = chat.side.value;
     if (side == null) return;
@@ -80,9 +82,20 @@ extension DaemonSides on Daemon {
   }
 
   /// Shows the side chat [id] beside [chat], loading it, with what was
-  /// written in [was]'s box in its own.
-  void _showSide(ChatState chat, String id, {ChatState? was}) {
-    final side = ChatState(id, chat.folder)..agent = chat.agent;
+  /// written in [was]'s box in its own. [todo] and [title] are a focus
+  /// chat's, there before it shows: its header and what's kept of its box
+  /// (`Drafts`) go by its item before its snapshot comes.
+  void _showSide(
+    ChatState chat,
+    String id, {
+    ChatState? was,
+    String todo = '',
+    String title = '',
+  }) {
+    final side = ChatState(id, chat.folder)
+      ..agent = chat.agent
+      ..todo = todo
+      ..title = title;
     if (was != null) side.draft.takeFrom(was.draft);
     unawaited(_load(side));
     chat.sideHidden.value = false;

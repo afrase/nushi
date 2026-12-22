@@ -31,8 +31,9 @@ abstract interface class DraftStore {
 /// when the chat is [attach]ed, and dropped with the chat ([forget]). With
 /// the composer's draft go two boxes of the chat's (ADR 0027's amendment
 /// of 2026-12-02): its Changes view's commit message (`commit`), and its
-/// side chat's box (`side`: its text and reply cards), which a side chat
-/// of the chat takes back while its own box is empty.
+/// side chat's box (`side`: its text and reply cards), which the chat's
+/// next side chat takes back while its own box is empty; a focus chat's
+/// only one on the same To do item ([_isFor]).
 final class Drafts {
   new(this.store) {
     unawaited(_load());
@@ -129,9 +130,16 @@ final class Drafts {
     _sides.remove(chat.id)?.draft.removeListener(changed);
   }
 
+  /// Whether [kept], what was kept of a side chat's box, is for [side]: a
+  /// plain side chat's for any plain one, a focus chat's for one on the
+  /// same item. One that came back after a relaunch or a restart doesn't
+  /// know its item until it loads, but its id is the same.
+  bool _isFor(ChatState side, Map<String, Object?> kept) =>
+      (kept['todo'] ?? '') == side.todo || kept['id'] == side.id;
+
   /// Follows the box of [chat]'s side chat, if it has one: a new one
-  /// takes back what was kept of the last one's box, while its own is
-  /// empty.
+  /// takes back what was kept of the last one's box, if it's for it
+  /// ([_isFor]) and its own is empty.
   void _followSide(ChatState chat) {
     final side = chat.side.value;
     final was = _sides[chat.id];
@@ -145,7 +153,9 @@ final class Drafts {
     }
     _sides[chat.id] = side;
     if (_kept[chat.id]?['side'] case final Map<String, Object?> j
-        when _loaded && side.draft.isEmpty) {
+        when _loaded && side.draft.isEmpty && _isFor(side, j)) {
+      // Its item, should the box be saved again before it loads.
+      if (j['todo'] case final String todo) side.todo = todo;
       _restoring = true;
       try {
         side.draft.restore(j);
@@ -165,7 +175,7 @@ final class Drafts {
   /// What's kept of [chat]'s boxes; null when nothing is written.
   Map<String, Object?>? _json(ChatState chat) {
     final commit = chat.commitMessage.value;
-    final side = _sides[chat.id]?.draft;
+    final side = _sides[chat.id];
     final j = {
       if (!chat.draft.isEmpty)
         ...chat.draft.toJson(image: store.keepImage, textOnly: store.textOnly),
@@ -178,9 +188,15 @@ final class Drafts {
               commit.selection.extentOffset,
             ],
         },
-      if (side != null && !side.isEmpty) 'side': side.toJson(textOnly: true),
-      // A side chat's box kept from before, its side chat not back yet.
-      if (_kept[chat.id]?['side'] case final Object kept when side == null)
+      if (side != null && !side.draft.isEmpty)
+        'side': {
+          ...side.draft.toJson(textOnly: true),
+          if (side.todo.isNotEmpty) ...{'todo': side.todo, 'id': side.id},
+        }
+      // A side chat's box kept from before, its side chat not back yet, or
+      // another one open with nothing written in it.
+      else if (_kept[chat.id]?['side'] case final Map<String, Object?> kept
+          when side == null || !_isFor(side, kept))
         'side': kept,
     };
     return j.isEmpty ? null : j;
@@ -222,6 +238,12 @@ final class Drafts {
     } else {
       _timer = Timer(Waits.save, () => unawaited(flush()));
     }
+  }
+
+  /// Drops what's kept of [chat]'s last side chat's box: its words went on
+  /// elsewhere (the side chat kept as a chat).
+  void forgetSide(ChatState chat) {
+    if (_kept[chat.id]?.remove('side') != null) _changed(chat);
   }
 
   /// Stops following chat [id] and drops its draft (deleted or archived).
