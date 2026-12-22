@@ -303,6 +303,47 @@ void main() {
     await endEditor(tester, d);
   }, variant: onMacEngines);
 
+  testWidgets('deleted on disk after a conflict: Save writes the edits '
+      'again', (tester) async {
+    final (d, fake) = await openEditor(tester, {
+      'main.go': utf8.encode(goSource),
+    });
+    final e = editOf(d);
+    Future<void> conflict(String theirs) async {
+      placeCaret(e, 3, 1);
+      await typeIn(tester, e, 'x');
+      fake.putFile(
+        'main.go',
+        utf8.encode(goSource.replaceAll('println', theirs)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Changed on disk'), findsOneWidget);
+    }
+
+    Future<void> saveAgain() async {
+      expect(find.text('Changed on disk'), findsNothing);
+      expect(find.text('Deleted on disk'), findsOneWidget);
+      final mine = e.text;
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(utf8.decode(fake.files['main.go']!), mine);
+      expect(e.unsaved, isFalse);
+      expect(find.text('Deleted on disk'), findsNothing);
+    }
+
+    await conflict('fmt.Println');
+    fake.putFile('main.go', null); // the watch tells
+    await tester.pumpAndSettle();
+    await saveAgain();
+
+    await conflict('log.Print');
+    fake.files['main.go'] = null; // Overwrite finds it gone
+    await tester.tap(find.text('Overwrite with mine'));
+    await tester.pumpAndSettle();
+    await saveAgain();
+    await endEditor(tester, d);
+  }, variant: onMacEngines);
+
   testWidgets('closing edits that can’t be saved asks: Cancel keeps them', (
     tester,
   ) async {

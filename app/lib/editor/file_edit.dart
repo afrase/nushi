@@ -171,7 +171,7 @@ class FileEdit extends ChangeNotifier {
     }
     if (f.missing) {
       if (unsaved && !deleted) {
-        deleted = true;
+        _gone();
         notifyListeners();
       }
       return;
@@ -189,12 +189,18 @@ class FileEdit extends ChangeNotifier {
     _fromDisk(f.sha256, file!);
   }
 
+  /// The file went from disk: a conflict with what it held is over, so
+  /// Save ([restore]) writes the edits.
+  void _gone() {
+    deleted = true;
+    theirs = null;
+  }
+
   void _fromDisk(String sha, FileText file) {
     if (buffer.isComposing) {
       _held = (sha, file);
       return;
     }
-    final wasDeleted = deleted;
     deleted = false;
     if (sha == _baseSha) {
       codec = file.codec;
@@ -202,7 +208,7 @@ class FileEdit extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (theirs?.sha == sha && !wasDeleted) return;
+    if (theirs?.sha == sha) return;
     final mine = buffer.text;
     // The disk has the editor's text already (a save's own version, seen
     // before its reply): nothing changed here.
@@ -372,7 +378,7 @@ class FileEdit extends ChangeNotifier {
     final stale = r.stale;
     _ignore = null;
     if (stale.missing) {
-      deleted = true;
+      _gone();
       notifyListeners();
       return false;
     }
