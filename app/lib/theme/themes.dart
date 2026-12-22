@@ -1,7 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:nushi/theme/catppuccin.dart';
+import 'package:nushi/theme/dracula.dart';
+import 'package:nushi/theme/gruvbox.dart';
 import 'package:nushi/theme/nord.dart';
+import 'package:nushi/theme/one_dark.dart';
 import 'package:nushi/theme/solarized.dart';
 import 'package:nushi/theme/tokens.dart';
 import 'package:nushi/theme/tokyo_night.dart';
@@ -78,6 +81,28 @@ const List<ColorTheme> builtInThemes = [
     light: tokyoNightLight,
     darkName: 'Tokyo Night',
     lightName: 'Tokyo Night Day',
+  ),
+  ColorTheme(
+    id: 'gruvbox',
+    name: 'Gruvbox',
+    dark: gruvboxDark,
+    light: gruvboxLight,
+  ),
+  ColorTheme(
+    id: 'dracula',
+    name: 'Dracula',
+    dark: draculaDark,
+    light: draculaLight,
+    darkName: 'Dracula',
+    lightName: 'Alucard',
+  ),
+  ColorTheme(
+    id: 'one-dark',
+    name: 'One Dark',
+    dark: oneDark,
+    light: oneLight,
+    darkName: 'One Dark',
+    lightName: 'One Light',
   ),
 ];
 

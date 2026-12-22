@@ -88,7 +88,7 @@ If you've picked a sort in the Arrange menu's **Sort by**, Archived uses it too.
 
 ## Change the theme
 
-Nushi comes in a few color themes, each with a dark and a light look. Settings stays open over the window, so you see a theme on your chats as you pick it.
+Nushi comes in nine color themes, each with a dark and a light look: Nushi, Vivid, Solarized, Nord, Catppuccin, Tokyo Night, Gruvbox, Dracula and One Dark. Settings stays open over the window, so you see a theme on your chats as you pick it.
 
 1. Open **Settings**, then **Appearance**.
 2. Under **Theme**, pick **System**, **Light** or **Dark** beside **Mode**. **System** follows your computer.

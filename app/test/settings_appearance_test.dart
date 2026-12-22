@@ -249,7 +249,8 @@ void main() {
 
   testWidgets('every font in one group: App, Code, and the terminal’s family '
       'and size, which Terminal shows too', (tester) async {
-    final d = await _app(tester);
+    // Tall, so the group is on the page under every theme's card.
+    final d = await _app(tester, size: const Size(1700, 1400));
     final fonts = find.ancestor(
       of: find.text('Fonts'),
       matching: find.byType(SettingsGroup),

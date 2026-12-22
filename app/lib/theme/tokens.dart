@@ -333,7 +333,7 @@ class Tokens {
   /// What GitHub draws green (ADR 0086): a passed check, an open pull
   /// request or issue, an approval, a thread resolved. [done] unless a
   /// theme gives its own: its green can be a yellow one (Tokyo Night's,
-  /// Nord's, Solarized's), which on a check reads as one still running.
+  /// Nord's, Gruvbox's), which on a check reads as one still running.
   /// Only `lib/github` draws it; a chat's status, a to do and a diff keep
   /// [done].
   Color get githubGood => _githubGood ?? done;

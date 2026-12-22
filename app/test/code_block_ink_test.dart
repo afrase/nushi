@@ -19,7 +19,7 @@ import 'harness.dart';
 // 3:1, by lightness alone (ADR 0086's amendment), in every built-in set.
 // Read off the pixels, run by run.
 
-/// Made-up Go: "int" in comments, as a type and in a string, beside a
+/// Made-up Go: "int" in comments, as a type and twice in a string, beside a
 /// number, keywords, a call and the package's name.
 const _code =
     'package tally\n'
@@ -29,7 +29,7 @@ const _code =
     '\n'
     'func (t *tally) add(n int) string {\n'
     '    t.total += n // an int\n'
-    '    return strings.Repeat("int", 42)\n'
+    '    return strings.Repeat("an int, int", 42)\n'
     '}\n';
 
 const ValueKey<String> _box = ValueKey('box');
@@ -230,7 +230,8 @@ void main() {
         final bg = t.codeBlock;
         // The dimmest of the set's code colours, and the match of "int"
         // the current one, so it's on that colour: a comment's (the first),
-        // or a type's (the second) in Catppuccin Latte.
+        // a type's (the second) in Catppuccin Latte, or the string's (the
+        // fifth) in Dracula's Alucard.
         final dimmest = t.syntax.entries.reduce(
           (a, b) => contrast(a.value.color, bg) <= contrast(b.value.color, bg)
               ? a
@@ -239,6 +240,7 @@ void main() {
         final current = switch (dimmest.key) {
           Capture.comment => 0,
           Capture.type => 1,
+          Capture.string => 4,
           final c => throw StateError('no "int" in a $c in the sample'),
         };
         await _open(tester, t, current: current);

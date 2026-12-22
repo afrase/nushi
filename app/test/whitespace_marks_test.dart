@@ -254,7 +254,13 @@ void main() {
     tester,
   ) async {
     final d = await FakeDaemon([]).connect(tester);
-    await pumpSettings(tester, d, SettingsSection.appearance);
+    // Tall, so the row is on the page under every theme's card.
+    await pumpSettings(
+      tester,
+      d,
+      SettingsSection.appearance,
+      size: const Size(1000, 1600),
+    );
     final row = find.text('Show whitespace in files');
     expect(row, findsOneWidget);
     await tester.ensureVisible(row);

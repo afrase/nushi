@@ -21,7 +21,17 @@ void main() {
     expect(nushiTheme.light, same(Tokens.light));
     expect(
       [for (final c in builtInThemes) c.id],
-      ['nushi', 'vivid', 'solarized', 'nord', 'catppuccin', 'tokyo-night'],
+      [
+        'nushi',
+        'vivid',
+        'solarized',
+        'nord',
+        'catppuccin',
+        'tokyo-night',
+        'gruvbox',
+        'dracula',
+        'one-dark',
+      ],
     );
     for (final c in builtInThemes) {
       expect(c.dark.brightness, Brightness.dark, reason: c.name);
