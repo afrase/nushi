@@ -114,6 +114,26 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('an item starting with "!" is a message in its project’s '
+      'new chat, not a command', (tester) async {
+    final fake = todoFake();
+    fake.todoEntries.firstWhere((e) => e.text == _coupons).text =
+        '!Fix the coupon rounding';
+    final d = await openTodo(tester, fake: fake);
+    await tester.tap(
+      inTodoRow('!Fix the coupon rounding', find.byType(IconTap)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(menuItem('New chat in bakery-site'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final box = d.chats[fake.chats.first.id]!.draft.text;
+    expect(box.text, startsWith(' !Fix the coupon rounding'));
+    expect(box.commandMode, isFalse);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   test('a notice’s result comes apart from its first line; an old '
       'Step line is left out', () {
     final parts = todoNoticeParts(

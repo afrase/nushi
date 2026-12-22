@@ -23,10 +23,12 @@ bool commandsHere(BuildContext context) => !kIsWeb && !TouchTargets.of(context);
 /// character is `!` (a space before it makes it a message).
 bool isCommandText(String text) => text.startsWith('!');
 
-/// [text], a sent message's, as it goes back in a box with a command mode
-/// (Up, a message taken back): one starting with `!` went as a message (a
-/// space before it, trimmed as it was sent, or from the phone), so it gets
-/// a space first and stays one, never a command run by the send key.
+/// [text], a message's, as it goes in a box with a command mode (Up, a
+/// message taken back or one that didn't go, a kept side chat's box, a To
+/// do item's words): one starting with `!` is a message there (a space
+/// before it, trimmed as it was sent, or written where `!` means nothing),
+/// so it gets a space first and stays one, never a command run by the send
+/// key.
 String asMessage(String text) => isCommandText(text) ? ' $text' : text;
 
 /// The command in [text], a box's in command mode: what follows the `!`,

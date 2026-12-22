@@ -278,6 +278,25 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a "!" at the side box’s start stays a message in the kept '
+      'chat’s', (tester) async {
+    final (d, fake) = await _app(tester);
+    _side(d, fake);
+    await tester.pumpAndSettle();
+    fake.emit(_sideStatus(1));
+    await tester.pumpAndSettle();
+    d.chats['c']!.side.value!.draft.text.text = '!important: keep the port';
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep as chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Go to chat'));
+    await tester.pumpAndSettle();
+    final box = d.chats['kept']!.draft.text;
+    expect(box.text, ' !important: keep the port');
+    expect(box.commandMode, isFalse);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   for (final (name, brightness) in [
     if (rendering) ('light', Brightness.light),
     ('dark', Brightness.dark),

@@ -7,6 +7,7 @@ import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/open_session.dart';
 import 'package:nushi/chats/sign_in.dart';
+import 'package:nushi/composer/command_mode.dart' show asMessage;
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -53,7 +54,7 @@ Future<void> newChat(
         putIssueLink(chat, issue); // the start's, once (docs/jira.md)
       }
       // A project To do item's: in the box, never sent.
-      if (draft.isNotEmpty) daemon.chats[id]?.draft.append(draft);
+      if (draft.isNotEmpty) daemon.chats[id]?.draft.append(asMessage(draft));
     });
   } else if (await mayOpen(context, session) && context.mounted) {
     await startSigningIn(

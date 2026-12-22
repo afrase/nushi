@@ -1,5 +1,6 @@
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/fork_toast.dart';
+import 'package:nushi/composer/command_mode.dart' show asMessage, isCommandText;
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -81,7 +82,13 @@ Future<void> keepSide(BuildContext context, Daemon d, ChatState chat) async {
     // What was half written in the side box goes on in the kept chat's,
     // followed (and kept on disk) as its draft.
     d.drafts?.attach(kept);
-    if (kept.draft.isEmpty) kept.draft.takeFrom(side.draft);
+    if (kept.draft.isEmpty) {
+      kept.draft.takeFrom(side.draft);
+      // The side box has no command mode, so a `!` at its start is a
+      // message's.
+      final text = kept.draft.text;
+      if (isCommandText(text.text)) text.text = asMessage(text.text);
+    }
     d.listChanged();
     showToast(
       toast,

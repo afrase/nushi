@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:connectrpc/connect.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
@@ -244,6 +245,31 @@ void main() {
     expect(
       fake.calls.whereType<SendPromptRequest>().single.text,
       '!rm -rf build',
+    );
+    await _end(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a message starting with "!" that couldn’t be sent is still '
+      'a message, for the retry', (tester) async {
+    final (fake, shells, d, chat) = await _box(tester);
+    var down = true;
+    fake.on(
+      (input) => input is SendPromptRequest && down
+          ? throw ConnectException(Code.unavailable, 'the daemon is restarting')
+          : null,
+    );
+    await _type(tester, ' !important: water the ferns');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+    expect(chat.draft.text.text, ' !important: water the ferns');
+    expect(_inCommandMode(tester), isFalse);
+    down = false;
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+    expect(shells.opened, isEmpty);
+    expect(
+      fake.calls.whereType<SendPromptRequest>().last.text,
+      '!important: water the ferns',
     );
     await _end(tester, d);
   }, variant: onMac);

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/code_box_guard.dart';
+import 'package:nushi/composer/command_mode.dart' show asMessage;
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ImageData;
@@ -150,12 +151,14 @@ class Draft extends ChangeNotifier {
   }
 
   /// Puts back [m], taken to send, when it didn't go, before what was
-  /// written since: its text first, a blank line after it; its images and
+  /// written since: its text first (still a message in a box with a
+  /// command mode, [asMessage]), a blank line after it; its images and
   /// cards in front; its files first, each once; its outputs unless one of
   /// the same run came since; its subagent unless one was picked since.
   void putBack(Outgoing m) {
     final since = text.text.trim();
-    text.text = [m.text, if (since.isNotEmpty) since].join('\n\n');
+    final back = [m.text, if (since.isNotEmpty) since].join('\n\n');
+    text.text = text.commands ? asMessage(back) : back;
     images.value = [...m.images, ...images.value];
     files.value = [
       ...m.files,
