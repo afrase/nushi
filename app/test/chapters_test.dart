@@ -131,7 +131,7 @@ final _items = [
     id: 'n1',
     kind: ItemKind.ITEM_KIND_NOTICE,
     status: 'own_turn',
-    text: 'On its own, after a background task',
+    text: 'On its own',
   ),
   Item(
     id: 'a4',

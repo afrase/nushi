@@ -51,7 +51,7 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 		if !c.ownNoted && n.Update.SessionUpdate != "tool_call_update" &&
 			slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage }) {
 			c.ownNoted = true
-			c.noticeLocked(model.NoticeOwnTurn, "On its own, after a background task")
+			c.noticeLocked(model.NoticeOwnTurn, "On its own")
 		}
 		if !c.ownTurn {
 			c.ownTurn = true   // until the usage_update that ends the turn, or its quiet (own_turn.go)

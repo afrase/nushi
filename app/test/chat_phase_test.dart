@@ -112,7 +112,7 @@ void main() {
     );
     expect(groupPhase([workflow, of(ChatStatus())]), ChatPhase.working);
     expect(workingWords(workflow), 'Running a workflow');
-    expect(workingWords(own), 'Working on its own, after a background task');
+    expect(workingWords(own), 'Working on its own');
     expect(backgroundWords(2), 'Working in the background: 2 background tasks');
   });
 }

@@ -426,8 +426,9 @@ func TestAPermissionWhileTheSessionChanges(t *testing.T) {
 	<-done
 }
 
-// The agent working on its own (after a background task) starts with a
-// notice, once per such turn; a late update to a call it made before
+// The agent working on its own (after a background task, or on a goal
+// Codex was given: the notice doesn't say which) starts with a notice, once
+// per such turn; a late update to a call it made before
 // doesn't count. Its turn ends with the usage_update that has a cost (its
 // result's); the ones Claude sends after each model call in it don't, so
 // the chat stays working between its steps.
@@ -458,8 +459,8 @@ func TestTheAgentsOwnTurnIsMarked(t *testing.T) {
 	}
 	send(c, chunk("m3", "And the tests."))
 	want := []string{"user:build it", ":", "agent:Building in the background.",
-		"notice:On its own, after a background task", "agent:The build passed.", "agent: Now the tests.",
-		"notice:On its own, after a background task", "agent:And the tests."}
+		"notice:On its own", "agent:The build passed.", "agent: Now the tests.",
+		"notice:On its own", "agent:And the tests."}
 	if got := texts(c); !slices.Equal(got, want) {
 		t.Errorf("the transcript: %q", got)
 	}

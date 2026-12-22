@@ -307,7 +307,7 @@ String workingWords(ChatState chat) => chat.workflows > 0
     ? chat.workflows == 1
           ? 'Running a workflow'
           : 'Running ${chat.workflows} workflows'
-    : 'Working on its own, after a background task';
+    : 'Working on its own';
 
 /// [painter]'s mark in a chat's dot's room.
 Widget _mark(CustomPainter painter) =>

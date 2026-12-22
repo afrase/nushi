@@ -53,7 +53,7 @@ func TestAnOpencodeBackgroundTask(t *testing.T) {
 		})
 		snap := a.get(id)
 		want := "USER_MESSAGE:" + c.prompt + ":\nTOOL_CALL:" + c.call + ":completed\nAGENT_MESSAGE:" + c.said +
-			":\nNOTICE:On its own, after a background task:own_turn\nTHOUGHT:A result came.:\nAGENT_MESSAGE:" + c.reply + ":"
+			":\nNOTICE:On its own:own_turn\nTHOUGHT:A result came.:\nAGENT_MESSAGE:" + c.reply + ":"
 		if got := topLevel(snap.Items); got != want || snap.Status.Busy {
 			t.Errorf("%s (status %v):\n%s\nwant:\n%s", c.prompt, snap.Status, got, want)
 		}
