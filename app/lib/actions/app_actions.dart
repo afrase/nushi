@@ -487,7 +487,7 @@ List<AppAction> chatActions(
       chat: chat?.id,
       'Stop the turn',
       short: 'Stop',
-      enabled: chat != null && chat.started != null && !chat.stopping,
+      enabled: chat != null && chat.canStop && !chat.stopping,
       run: () => stopTurn(context, chat!, d),
       running: '', // the chat says it stops
     ),

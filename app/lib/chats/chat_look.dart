@@ -22,6 +22,7 @@ class ChatLook extends ChangeNotifier {
     c.phase,
     c.asleep,
     c.started != null,
+    c.ownTurn,
     c.title,
     c.pin,
     c.color,

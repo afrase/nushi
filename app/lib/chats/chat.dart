@@ -374,6 +374,10 @@ class ChatState extends ChangeNotifier {
   int background = 0;
   int workflows = 0;
   bool ownTurn = false;
+
+  /// Whether Stop has something to stop: a turn, or the agent's own work
+  /// after a background task or on a goal.
+  bool get canStop => started != null || ownTurn;
   DateTime? started; // when the running turn started
   // What the running turn worked before workingSince, when it began to
   // work again (null while it waits on you), as the daemon counts it
@@ -1116,7 +1120,7 @@ class ChatState extends ChangeNotifier {
     workflows = s.workflows;
     ownTurn = s.ownTurn;
     started = msTime(s.started.toInt());
-    if (started == null) _stopping = false; // the turn it stopped ended
+    if (!canStop) _stopping = false; // the turn it stopped ended
     worked = work;
     workingSince = msTime(s.workingSince.toInt());
   }

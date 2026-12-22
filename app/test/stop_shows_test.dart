@@ -108,4 +108,26 @@ void main() {
     expect(_stoppingNow, findsOne);
     await closeView(tester, d);
   }, variant: onMac);
+
+  testWidgets('the agent working on its own can be stopped too, and '
+      'written to', (tester) async {
+    final (d, fake) = await _app(tester, cancel: CancelTurnResponse.new);
+    void says(int seq, ChatStatus s) =>
+        fake.emit(EventsResponse(chatId: 'c', seq: Int64(seq), status: s));
+    says(10, ChatStatus(ownTurn: true));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Water the ferns');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(withKey('Send', '⏎')), findsOne);
+    await tester.tap(_stop);
+    await tester.pump();
+    expect(_stoppingNow, findsOne);
+    says(11, ChatStatus());
+    await tester.pumpAndSettle();
+    expect(_cancels(fake), 1);
+    expect(_stop, findsNothing);
+    expect(_stoppingNow, findsNothing);
+    expect(find.text('Water the ferns'), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
 }

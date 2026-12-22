@@ -17,8 +17,9 @@ import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// Stops the chat's running turn. If the agent hasn't answered the last
-/// message yet, the daemon takes it back too, for the composer, which is
+/// Stops the chat's running turn, or the agent's own work. If the agent
+/// hasn't answered a turn's message yet, the daemon takes it back too, for
+/// the composer, which is
 /// locked until it's there. The chat is [ChatState.stopping] from the
 /// press until its turn has ended, or the cancel failed (its error shown);
 /// a press while the cancel is asked does nothing, and one after it, the
@@ -28,9 +29,7 @@ Future<void> stopTurn(
   ChatState chat,
   Daemon daemon,
 ) async {
-  if (chat.started == null ||
-      (_cancelling[chat] ?? false) ||
-      chat.rewinding.value) {
+  if (!chat.canStop || (_cancelling[chat] ?? false) || chat.rewinding.value) {
     return;
   }
   _cancelling[chat] = true;
@@ -45,14 +44,16 @@ Future<void> stopTurn(
   var failed = false;
   await tryOrShow(context, () async {
     try {
-      await (unanswered(chat) ? whileRewinding(chat, stop) : stop());
+      await (chat.started != null && unanswered(chat)
+          ? whileRewinding(chat, stop)
+          : stop());
     } on Object {
       failed = true;
       rethrow;
     }
   });
   _cancelling[chat] = null;
-  if (failed || chat.started == null) chat.stopping = false;
+  if (failed || !chat.canStop) chat.stopping = false;
 }
 
 /// The chats whose turn's cancel is being asked now.
@@ -241,7 +242,8 @@ class EnterSends extends StatelessWidget {
 /// [sendKeyLabel], [sendNowKeyLabel]), pills on the card with their
 /// [words] where the row has room, else round buttons with the same icons;
 /// Stop, the square in a circle it always was ([stopIcon]), while a turn
-/// runs; else Send, round on the accent's fill, once something is written.
+/// runs or the agent works on its own; and Send, round on the accent's
+/// fill, once something is written and no turn runs.
 /// Those coming pop in once the box is there ([pop]). In command mode
 /// ([run], ADR 0148) Run takes Send's place, Queue's and Stop and send's
 /// while a turn runs, Stop staying at the end.
@@ -318,7 +320,7 @@ class SendButtons extends StatelessWidget {
               ),
             ),
         ],
-        if (chat.started != null)
+        if (chat.canStop)
           Enter.pop(
             key: const ValueKey('stop'),
             play: pop,
@@ -332,8 +334,8 @@ class SendButtons extends StatelessWidget {
                 stopping: chat.stopping,
               ),
             ),
-          )
-        else if (written && !chat.busy && run == null)
+          ),
+        if (written && !chat.busy && run == null)
           Enter.pop(
             key: const ValueKey('send'),
             play: pop,
