@@ -188,7 +188,7 @@ void main() {
 
     var told = 0;
     chat.side.addListener(() => told++);
-    d.closeSide(chat);
+    await d.closeSide(chat);
     expect((chat.side.value, told), (null, 1));
     expect(d.sides, isEmpty);
     await pumpEventQueue();

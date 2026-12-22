@@ -284,7 +284,7 @@ void main() {
     expect(fake.calls.whereType<ForkChatRequest>().single.chatId, 'a');
 
     // ⇧⌘B, wherever the focus is.
-    d.closeSide(d.chats['a']!);
+    await d.closeSide(d.chats['a']!);
     await tester.pumpAndSettle();
     await press(tester, LogicalKeyboardKey.keyB, cmd: true, shift: true);
     await tester.pumpAndSettle();

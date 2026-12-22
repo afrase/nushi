@@ -207,7 +207,7 @@ void main() {
 
   testWidgets('⇧⌘B opens one when the chat has none', (tester) async {
     final (d, fake, _) = await _app(tester);
-    d.closeSide(d.chats['c']!);
+    await d.closeSide(d.chats['c']!);
     await tester.pumpAndSettle();
     fake.calls.clear();
     await press(tester, LogicalKeyboardKey.keyB, cmd: true, shift: true);

@@ -85,9 +85,12 @@ Future<bool> closeSideFirst(
         onPressed: () async {
           try {
             await daemon.archiveSide(chat);
-          } on Object {
-            // One its agent can't keep ends as it would on its own ×.
-            if (chat.side.value == side) daemon.closeSide(chat);
+          } on Object catch (e) {
+            // As on its own ×; a no leaves it, and the sheet, as they are.
+            if (!context.mounted ||
+                !await endUnkept(context, daemon, chat, side, e)) {
+              return;
+            }
           }
           try {
             await open();
@@ -99,4 +102,30 @@ Future<bool> closeSideFirst(
     ]),
   );
   return went ?? false;
+}
+
+/// Asks before ending [side], [chat]'s side chat, which couldn't be
+/// archived ([why]), then deletes it ([DaemonSides.closeSide]). Whether it
+/// is gone: ended here, or meanwhile (the daemon's doing).
+Future<bool> endUnkept(
+  BuildContext context,
+  Daemon daemon,
+  ChatState chat,
+  ChatState side,
+  Object why,
+) async {
+  if (chat.side.value != side) return true;
+  if (!await confirm(
+    context,
+    'End the side chat?',
+    "It can't be archived: ${errorText(why)}. Its conversation is deleted; "
+        'nothing from it is added to the chat.',
+    'End',
+    destructive: true,
+  )) {
+    return false;
+  }
+  // Waited for: the daemon opens no other while this one is there.
+  if (chat.side.value == side) await daemon.closeSide(chat);
+  return true;
 }

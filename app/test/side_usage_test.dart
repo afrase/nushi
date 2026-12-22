@@ -127,7 +127,7 @@ void main() {
     final (d, fake, _) = await _app(tester);
     await _report(tester, fake, 1, 24000, 0.03);
     expect(_label, findsOne);
-    d.closeSide(d.chats['c']!);
+    await d.closeSide(d.chats['c']!);
     await tester.pumpAndSettle();
     expect(_label, findsNothing);
     expect(find.byType(ContextMeter), findsNothing);

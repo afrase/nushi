@@ -231,7 +231,7 @@ extension DaemonEvents on Daemon {
     }
     if (chat.folder != c.folder) {
       chat.moved(c.folder);
-      closeSide(chat); // it ran on the old agent
+      closeSide(chat).ignore(); // it ran on the old agent
     }
     if (!remote) {
       keepFileTabs(this, chat);

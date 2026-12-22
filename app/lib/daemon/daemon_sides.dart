@@ -23,12 +23,13 @@ extension DaemonSides on Daemon {
     }
   }
 
-  /// Ends [chat]'s side chat, if it has one.
-  void closeSide(ChatState chat) {
+  /// Ends [chat]'s side chat, if it has one: out of the app at once, done
+  /// once the daemon has closed it too.
+  Future<void> closeSide(ChatState chat) async {
     final side = chat.side.value;
     if (side == null) return;
     chat.side.value = null;
-    client.closeSideChat(CloseSideChatRequest(chatId: side.id)).ignore();
+    await client.closeSideChat(CloseSideChatRequest(chatId: side.id));
   }
 
   /// Ends [chat]'s side chat as its × does (ArchiveSideChat, ADR 0115):

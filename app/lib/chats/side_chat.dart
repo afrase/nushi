@@ -211,7 +211,6 @@ Future<void> endSide(
 ) async {
   final side = chat.side.value;
   if (side == null) return;
-  final String why; // why it couldn't be archived
   final toast = Toasts.maybeOf(context);
   final said = side.items.any(
     (it) => it.kind == ItemKind.ITEM_KIND_USER_MESSAGE,
@@ -224,23 +223,9 @@ Future<void> endSide(
       // Its agent can't keep it: the daemon closed it.
       showToast(toast, "Closed. Its result is in the item's notes.");
     }
-    return;
   } on Object catch (e) {
-    why = errorText(e);
+    if (context.mounted) await endUnkept(context, daemon, chat, side, e);
   }
-  if (!context.mounted || chat.side.value != side) return;
-  if (!await confirm(
-    context,
-    'End the side chat?',
-    "It can't be archived: $why. Its conversation is deleted; nothing "
-        'from it is added to the chat.',
-    'End',
-    destructive: true,
-  )) {
-    return;
-  }
-  // It may have ended meanwhile (the daemon's doing) or been replaced.
-  if (chat.side.value == side) daemon.closeSide(chat);
 }
 
 /// The header's chip while [chat]'s side chat is hidden: it shows it

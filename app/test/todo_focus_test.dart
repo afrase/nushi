@@ -1,3 +1,4 @@
+import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,6 +203,58 @@ void main() {
       d.assistantChat!.side.value!.title,
       'To do: Book the oven service for next week',
     );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('one that can’t be archived is asked about, saying why, never '
+      'deleted unasked', (tester) async {
+    final fake = todoFake();
+    fake.on(
+      (input) => switch (input) {
+        ArchiveSideChatRequest() => throw ConnectException(
+          Code.internal,
+          "couldn't keep the side chat: an image can't be read",
+        ),
+        // Until it answers, another side chat is refused.
+        CloseSideChatRequest(:final chatId) => Future(() {
+          fake.sides.remove(chatId);
+          return CloseSideChatResponse();
+        }),
+        _ => null,
+      },
+    );
+    final d = await openTodo(tester, fake: fake);
+    await todoChatAbout(tester, _rosa);
+    final main = d.assistantChat!;
+    final side = main.side.value!;
+    side.items.add(Item(id: 'u', kind: ItemKind.ITEM_KIND_USER_MESSAGE));
+    await todoChatAbout(tester, 'Book the oven service for next week');
+    expect(find.textContaining('It stays in Archived'), findsOne);
+    await tester.tap(buttonLabeled('Close and open'));
+    await tester.pumpAndSettle();
+    expect(find.text('End the side chat?'), findsOne);
+    expect(
+      find.textContaining("It can't be archived: couldn't keep the side chat"),
+      findsOne,
+    );
+    // Cancel goes back to the sheet, the focus chat as it was.
+    await tester.tap(buttonLabeled('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Close the focus chat on “$_rosa”?'), findsOne);
+    expect(main.side.value, side);
+    expect(fake.calls.whereType<CloseSideChatRequest>(), isEmpty);
+    expect(fake.todoFocusAsks, hasLength(1));
+
+    await tester.tap(buttonLabeled('Close and open'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled('End'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<CloseSideChatRequest>().single.chatId, side.id);
+    expect(
+      main.side.value!.title,
+      'To do: Book the oven service for next week',
+    );
+    expect(find.text('Close the focus chat on “$_rosa”?'), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
