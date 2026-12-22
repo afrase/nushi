@@ -122,7 +122,8 @@ func conversation(it model.Item, t Transcript) bool {
 // pick is the item to show of one both have: the copy's (it has what the
 // replay doesn't: a subagent's steps and report, findings), unless the copy
 // has it still running and the agent has it ended. A time only the replay
-// has joins the copy's.
+// has joins the copy's, as do the pictures of a message of the agent's own
+// (withoutImageText).
 func pick(copied, replayed model.Item) model.Item {
 	if copied.Kind == model.ToolCall && !callEnded(copied.Status) && callEnded(replayed.Status) {
 		if !copied.Ended.IsZero() { // its turn's end; without one, when it ended isn't known
@@ -132,6 +133,9 @@ func pick(copied, replayed model.Item) model.Item {
 	}
 	if copied.Sent.IsZero() {
 		copied.Sent = replayed.Sent
+	}
+	if copied.Kind == model.UserMessage && stableID(copied) && len(copied.Images) == 0 {
+		copied.Images = replayed.Images
 	}
 	return copied
 }
@@ -199,6 +203,59 @@ func userText(text string) string {
 	}
 	text = atPath.ReplaceAllString(strings.Join(paras, "\n\n"), "$1")
 	return strings.Join(strings.Fields(text), " ")
+}
+
+// imageText starts a picture as Codex's agent replayed it before it sent
+// pictures as pictures: a link in the message's text, its bytes in base64.
+const imageText = "[@image](data:image/"
+
+// hasImageText says an item is a user message with a picture as text. It is
+// the agent's own: Nushi's, whose text the user typed, go by its ids.
+func hasImageText(it model.Item) bool {
+	return it.Kind == model.UserMessage && stableID(it) && strings.Contains(it.Text, imageText)
+}
+
+// withoutImageText is a copy's items without the pictures it has as text.
+// Such a message was added beside the one that was sent with the picture:
+// that one stands alone, for one such message, as the same words may have
+// been sent again elsewhere. One with no other (a session begun elsewhere)
+// keeps its words; with none, it is left out, and the agent's replay
+// brings it back with its picture.
+func withoutImageText(items []model.Item) []model.Item {
+	if !slices.ContainsFunc(items, hasImageText) {
+		return items
+	}
+	out := make([]model.Item, 0, len(items))
+	paired := map[string]bool{} // the sent messages that stand for one
+	for _, it := range items {
+		if hasImageText(it) {
+			it.Text = cutImageText(it.Text)
+			i := slices.IndexFunc(out, func(sent model.Item) bool {
+				return sent.Kind == model.UserMessage && len(sent.Images) > 0 && !paired[sent.ID] && userText(sent.Text) == userText(it.Text)
+			})
+			if i >= 0 {
+				paired[out[i].ID] = true
+			}
+			if i >= 0 || it.Text == "" {
+				continue
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// cutImageText is text without its pictures. It may be megabytes, so it is
+// cut, not matched by an expression.
+func cutImageText(text string) string {
+	for {
+		before, rest, found := strings.Cut(text, imageText)
+		_, after, closed := strings.Cut(rest, ")")
+		if !found || !closed {
+			return strings.TrimSpace(text)
+		}
+		text = before + after
+	}
 }
 
 // pair is an item both have: its index in the copy and in the replay.

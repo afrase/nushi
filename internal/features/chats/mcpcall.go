@@ -56,11 +56,13 @@ func (c *chat) mcpLocked(it *model.Item, meta Meta, input json.RawMessage) {
 
 // savedLocked reads the MCP calls and asks of items read back from the
 // chat's copy that it saved without their server and tool (mcpLocked), so
-// an old show or dev server call keeps its card's Preview or Open.
-func (c *chat) savedLocked(items []model.Item) {
+// an old show or dev server call keeps its card's Preview or Open. It
+// returns them without the pictures a copy has as text (withoutImageText).
+func (c *chat) savedLocked(items []model.Item) []model.Item {
 	for i := range items {
 		if it := &items[i]; it.Kind == model.ToolCall || it.Kind == model.Permission {
 			c.mcpLocked(it, nil, nil)
 		}
 	}
+	return withoutImageText(items)
 }

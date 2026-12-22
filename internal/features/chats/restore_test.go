@@ -2,9 +2,11 @@ package chats
 
 import (
 	"context"
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -397,5 +399,101 @@ func TestAMessageQueuedWhileAChatOpensGoes(t *testing.T) {
 	eventually(t, c, func() bool { return !c.busyLocked() && len(c.queue) == 0 && c.started.IsZero() })
 	if got := texts(c); !slices.Contains(got, "agent:ok") {
 		t.Errorf("items %q", got)
+	}
+}
+
+// A copy written while Codex's agent replayed a message's picture as text
+// has the message twice, the second with megabytes of base64: read back it
+// shows once, in every view of a chat not awake, and the reopen writes the
+// copy without it. A message of a session begun elsewhere, which the copy
+// has only so, keeps its words and takes its picture from the replay; one
+// that was a picture alone comes back with the replay.
+func TestACopysPicturesAsTextAreLeftOut(t *testing.T) {
+	svc, agent, c, store, _ := newCopyingChat(t)
+	asText := func(id, text string) model.Item {
+		return model.Item{ID: id, Kind: model.UserMessage, Text: text + "[@image](data:image/png;base64," + strings.Repeat("iVBO", 1000) + ")"}
+	}
+	said := func(id string) model.Item { return model.Item{ID: id, Kind: model.AgentMessage, Text: "ok " + id} }
+	picture := []model.Image{pastedPNG}
+	typed := "why does it say [@image](data:image/png;base64,iVBO) here?"
+	doubled := []model.Item{
+		{ID: "item-1", Kind: model.UserMessage, Text: "is this oven hot?", Images: picture}, asText("u1", "is this oven hot?"), said("m1"),
+		{ID: "item-2", Kind: model.UserMessage, Images: picture}, asText("u2", ""), said("m2"),
+		asText("u3", "and this loaf?"), said("m3"),
+		asText("u4", ""), said("m4"),
+		asText("u6", "is this oven hot?"), said("m6"), // sent again in a terminal
+		{ID: "item-3", Kind: model.UserMessage, Text: typed}, said("m5"),
+	}
+	testcheck.NoErr(t, store.Replace(c.id, doubled))
+	c.mu.Lock()
+	c.record.HasMessages, c.record.Updated = true, time.Time{} // last used long ago: asleep
+	c.mu.Unlock()
+	want := "user:is this oven hot? agent:m1 user: agent:m2 user:and this loaf? agent:m3 agent:m4 user:is this oven hot? agent:m6 user:" + typed + " agent:m5"
+
+	svc.Close()
+	svc2 := restarted(t, agent, c, store)
+	t.Cleanup(svc2.Close)
+	s := look(t, svc2, c.id, 6)
+	if got := describe(s.items()); got != want {
+		t.Errorf("its pages show %s", got)
+	}
+	if got := describe(s.Whole.Items); got != want {
+		t.Errorf("its snapshot shows %s", got)
+	}
+
+	image := func(id string) acp.SessionUpdate {
+		return acp.SessionUpdate{SessionUpdate: "user_message_chunk", UserMessageChunk: &acp.ContentChunk{MessageID: acp.MessageID(id),
+			Content: acp.ContentBlock{Image: &acp.ImageContent{MimeType: pastedPNG.MimeType, Data: base64.StdEncoding.EncodeToString(pastedPNG.Data)}}}}
+	}
+	agent.history = []acp.SessionUpdate{
+		userChunk("u1", "is this oven hot?"), image("u1"), chunk("m1", "ok m1"), image("u2"), chunk("m2", "ok m2"),
+		userChunk("u3", "and this loaf?"), image("u3"), chunk("m3", "ok m3"), image("u4"), chunk("m4", "ok m4"),
+		userChunk("u6", "is this oven hot?"), image("u6"), chunk("m6", "ok m6"), userChunk("u5", typed), image("u5"), chunk("m5", "ok m5"),
+	}
+	c.mu.Lock()
+	c.record.Updated = time.Now() // reopened when shown
+	c.mu.Unlock()
+	svc2.Close()
+	svc3 := restarted(t, agent, c, store)
+	t.Cleanup(svc3.Close)
+	reopened(t, svc3, c.id)
+	kept, err := store.Read(c.id)
+	testcheck.NoErr(t, err)
+	if got, want := describe(kept), strings.Replace(want, "agent:m3 agent:m4", "agent:m3 user: agent:m4", 1); got != want {
+		t.Errorf("the copy after the replay: %s", got)
+	}
+	for _, it := range kept {
+		want := 1
+		if it.Text == typed {
+			want = 0 // as it was sent
+		}
+		if it.Kind == model.UserMessage && len(it.Images) != want {
+			t.Errorf("%s has %d pictures after the replay, want %d", it.ID, len(it.Images), want)
+		}
+	}
+}
+
+// A reopen whose replay has nothing the copy lacks still writes the copy
+// without the picture as text, whether that takes a message out or only
+// cuts one.
+func TestAReopenDropsAPictureAsTextFromTheCopy(t *testing.T) {
+	asked := model.Item{ID: "u1", Kind: model.UserMessage, Text: "is this oven hot?[@image](data:image/png;base64,iVBO)"}
+	said := model.Item{ID: "m1", Kind: model.AgentMessage, Text: "ok"}
+	for name, items := range map[string][]model.Item{
+		"beside the one sent": {{ID: "item-1", Kind: model.UserMessage, Text: "is this oven hot?", Images: []model.Image{pastedPNG}}, asked, said},
+		"alone":               {asked, said},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, agent, c, store, _ := newCopyingChat(t)
+			turn(t, c.svc, c, "one") // used just now, so shown it reopens
+			testcheck.NoErr(t, store.Replace(c.id, items))
+			agent.history = []acp.SessionUpdate{userChunk("u1", "is this oven hot?"), chunk("m1", "ok")}
+			svc := restarted(t, agent, c, store)
+			t.Cleanup(svc.Close)
+			reopened(t, svc, c.id)
+			if got := copied(t, store, c.id); got != "user:is this oven hot? agent:m1" {
+				t.Errorf("the copy after the replay: %s", got)
+			}
+		})
 	}
 }

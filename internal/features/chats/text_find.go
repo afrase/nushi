@@ -130,7 +130,7 @@ func findInCopy(ctx context.Context, q textfind.Query, c *chat, heads []model.It
 			return nil, false, err
 		}
 		c.mu.Lock()
-		c.savedLocked(read) // an old copy's MCP calls, read as its pages read them
+		read = c.savedLocked(read) // an old copy's MCP calls, read as its pages read them
 		c.mu.Unlock()
 		whole := make(map[string]*model.Item, len(read))
 		for i := range read {

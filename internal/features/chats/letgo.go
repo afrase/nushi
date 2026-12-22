@@ -77,8 +77,8 @@ func (c *chat) itemsBackLocked() {
 		c.logLocked().Warn("transcript copy not read", "err", err)
 	}
 	c.unread = err != nil
-	c.savedLocked(items)
-	changed := false
+	changed := slices.ContainsFunc(items, hasImageText)
+	items = c.savedLocked(items)
 	for i := range items {
 		changed = changed || underWay(items[i])
 		ended(&items[i])
@@ -88,7 +88,7 @@ func (c *chat) itemsBackLocked() {
 		c.noteID(it.ID)
 	}
 	c.inCopy, c.aside = false, nil
-	c.mirrored = err == nil && !changed // an item ended here differs from the copy's
+	c.mirrored = err == nil && !changed // an item ended or cut here differs from the copy's
 	c.followWorkflowsLocked()
 }
 
@@ -184,9 +184,8 @@ func (c *chat) wholeLocked(heads []model.Item) ([]model.Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.savedLocked(found)
 	byID := make(map[string]model.Item, len(found))
-	for _, it := range found {
+	for _, it := range c.savedLocked(found) {
 		ended(&it)
 		byID[it.ID] = it
 	}
@@ -208,7 +207,7 @@ func (c *chat) copyItemsLocked() ([]model.Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.savedLocked(items)
+	items = c.savedLocked(items)
 	for i := range items {
 		ended(&items[i])
 	}

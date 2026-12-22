@@ -83,17 +83,18 @@ func (c *chat) messageTimes(sid, folder string) map[string]time.Time {
 // it stands (mirrored), stand for it: a long copy isn't read a second time
 // while the transcript holds it (ADR 0103).
 func (c *chat) restoreLocked(replayed []model.Item, times map[string]time.Time) {
-	var copied []model.Item
+	var copied, saved []model.Item // the copy as it reads, and as it is written
 	switch {
 	case c.copies == nil:
 	case c.mirrored && len(c.unsaved) == 0:
 		copied = slices.DeleteFunc(slices.Clone(c.items), shownOnly)
+		saved = copied
 	default:
 		var err error
-		if copied, err = c.copies.Read(c.id); err != nil {
+		if saved, err = c.copies.Read(c.id); err != nil {
 			c.logLocked().Warn("transcript copy not read", "err", err)
 		}
-		c.savedLocked(copied)
+		copied = c.savedLocked(saved)
 		c.unread = err != nil // merged with the replay, the copy may be written again
 	}
 	date := func(it *model.Item) {
@@ -155,7 +156,7 @@ func (c *chat) restoreLocked(replayed []model.Item, times map[string]time.Time) 
 	c.showLocked(items)
 	clear(c.unsaved)
 	clear(c.tails)
-	c.saveCopyLocked(copied, items)
+	c.saveCopyLocked(saved, items)
 	c.followWorkflowsLocked()
 	c.logLocked().Info("transcript restored", "copy", len(copied), "replay", len(replayed), "shown", len(items), "compacted", compacted, "differs", differs)
 }
