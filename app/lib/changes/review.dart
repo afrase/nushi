@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:markdown_view/markdown_view.dart' show fenceFor;
+import 'package:nushi/changes/chat_changes.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -18,7 +19,7 @@ import 'package:nushi/worktrees/related_worktrees.dart';
 
 /// A review comment on lines [start]–[end] (from 1) of a file's [old] or
 /// new side, in the Changes view it was made in ([where]: the scope, the
-/// commits in Commits, and a related [worktree]'s record; [whereIn]).
+/// commits in Commits, and the [worktree]; [whereIn]).
 /// [quote] is those lines as they were, and [before] and [after] the lines
 /// around them: when the file changes, the comment moves to where they are
 /// now ([anchor]), or is [outdated] when they're gone. Once [sent], it
@@ -146,24 +147,26 @@ class ReviewComment {
 
   String get lines => linesWord(start, end);
 
-  /// The related worktree it was made in, by its record's key (its folder
-  /// for a path's first record: `relatedKey`); null for the chat's own
-  /// folder.
+  /// The worktree it was made in: a related one by its record's key (its
+  /// folder for a path's first record: `relatedKey`), another of the
+  /// repository's by its folder and branch (`otherKey`); null for the
+  /// chat's own folder.
   String? get worktree => worktreeOf(where);
 }
 
 /// A Changes view's [ReviewComment.where]: [scope] (a Scope's name, or the
 /// Commits picked as `commits:<newest>:<oldest>`) of the chat's own folder,
-/// or of the related worktree whose record's key is [worktree] (ADR 0081;
-/// the folder for a path's first record, so comments kept before a path
-/// could have several stay where they were). A worktree's comments are its
-/// own: a file of the same path in the chat's folder, or another record of
-/// its path, shares no comment, draft or sent state with it.
+/// or of the worktree whose key is [worktree] (ADR 0081): a related record's
+/// (the folder for a path's first record, so comments kept before a path
+/// could have several stay where they were) or another of the repository's
+/// ([otherKey]). A worktree's comments are its own: a file of the same path
+/// in the chat's folder, or another worktree of its path, shares no comment,
+/// draft or sent state with it.
 String whereIn(String scope, {String? worktree}) =>
     worktree == null ? scope : '$worktree\n$scope';
 
-/// The related worktree's record [where] names ([whereIn]), by its key,
-/// null for the chat's own. A scope has no line break; a folder might.
+/// The worktree [where] names ([whereIn]), by its key, null for the chat's
+/// own folder. A scope has no line break; a folder might.
 String? worktreeOf(String where) {
   final i = where.lastIndexOf('\n');
   return i < 0 ? null : where.substring(0, i);
@@ -292,7 +295,8 @@ List<ReviewComment> commentsOf(String chat) => reviews.value[chat] ?? const [];
 /// message still waits to take (in the box or the queue) went with a turn
 /// that has ended: it's dropped once its lines are outdated, its file left
 /// the view, or its side changed since it was sent (nobody should have to
-/// clean these up).
+/// clean these up). So is one made in a worktree no view can read any more
+/// ([_unreadable]).
 void filesRead(
   ChatState chat,
   String where,
@@ -303,7 +307,11 @@ void filesRead(
   final kept = <ReviewComment>[];
   for (final c in commentsOf(chat.id)) {
     if (c.where != where) {
-      kept.add(c);
+      if (idle && c.sent && _unreadable(chat, c) && !_cardWaits(chat, c)) {
+        changed = true;
+      } else {
+        kept.add(c);
+      }
       continue;
     }
     final f = files.where((f) => f.path == c.path).firstOrNull;
@@ -330,21 +338,50 @@ void filesRead(
   if (changed) setComments(chat.id, kept);
 }
 
+/// Whether [c] was made in one of the repository's worktrees not related to
+/// the chat, and git no longer lists it at its folder on the branch it was
+/// on (removed, or on another branch now): no view reads that one.
+bool _unreadable(ChatState chat, ReviewComment c) {
+  final listed = ChatChanges.worktreesOf(chat);
+  final w = otherOf(c.worktree ?? '', listed);
+  return w != null &&
+      (w.state != 'present' ||
+          listed.any((o) => o.path == w.path && o.branch != w.branch));
+}
+
 /// The lead line of the user's own review comments in a message.
 const myReviewComments = 'My review comments on your changes:';
 
-/// The lead line of the cards of a related worktree's comments (ADR 0081):
-/// they go to the chat's own agent, as the subagent has usually exited, so
-/// it names the worktree's folder and branch, which their paths are of.
-String worktreeComments(String folder, RelatedWorktree? w) {
+/// The lead line of the cards of a worktree's comments, a related one's or
+/// another of the repository's (ADR 0081): they go to the chat's own agent,
+/// so it names the worktree's folder and branch, which their paths are of,
+/// and says when it's gone since or its folder is on another branch, [now].
+String worktreeComments(String folder, RelatedWorktree? w, {GitWorktree? now}) {
   final head = w?.lastHead ?? '';
   final short = head.substring(0, min(7, head.length));
-  return [
-    _recordLead(folder, w),
-    if (w != null && w.state != 'present' && head.isNotEmpty)
-      ' (removed since: its last commit is `$short`)',
-    ', its paths relative to that folder:',
-  ].join();
+  final branch = plainName(now?.branch ?? '');
+  final since = switch (w) {
+    null => '',
+    _ when w.state != 'present' =>
+      head.isEmpty
+          ? ' (removed since)'
+          : ' (removed since: its last commit is `$short`)',
+    _ when now == null || now.branch == w.branch => '',
+    _ => branch.isEmpty ? ' (now on no branch)' : ' (now on branch `$branch`)',
+  };
+  return '${_recordLead(folder, w)}$since, its paths relative to that folder:';
+}
+
+/// The lead line of [chat]'s comments made in the worktree of [key].
+String _leadFor(ChatState chat, String key) {
+  final folder = relatedPath(key);
+  final listed = ChatChanges.worktreesOf(chat);
+  final other = otherOf(key, listed);
+  if (other == null) {
+    return worktreeComments(folder, chat.related.recordOf(key));
+  }
+  final now = listed.where((w) => w.path == folder).firstOrNull;
+  return worktreeComments(folder, other, now: now);
 }
 
 /// How [worktreeComments] starts for [folder], whatever became of it.
@@ -364,7 +401,7 @@ String _recordLead(String folder, RelatedWorktree? w) {
 /// A review comment as a reply card in the chat's box (the reply-card
 /// model the Pull request tab's Send to agent uses): the quote is the
 /// file, the lines and their text in a fence, the reply the comment. Its
-/// lead is [from]: a related worktree's names it ([worktreeComments]).
+/// lead is [from]: a worktree's names it ([worktreeComments]).
 Reply reviewReply(ReviewComment c, {String from = myReviewComments}) {
   final side = [
     if (c.old) ' (the old version, before the change)',
@@ -406,10 +443,7 @@ int reviewToBox(ChatState chat, {ChatState? into}) {
   if (unsent.isEmpty) return 0;
   final box = into ?? chat;
   String lead(ReviewComment c) => switch (c.worktree) {
-    final key? => worktreeComments(
-      relatedPath(key),
-      chat.related.recordOf(key),
-    ),
+    final key? => _leadFor(chat, key),
     null => myReviewComments,
   };
   // Each worktree's together, after the chat's own: one lead a group.
@@ -442,7 +476,7 @@ int reviewToBox(ChatState chat, {ChatState? into}) {
 bool _cardWaits(ChatState chat, ReviewComment c) {
   final lead = switch (c.worktree) {
     final key? => _oneLine(
-      _recordLead(relatedPath(key), chat.related.recordOf(key)),
+      _recordLead(relatedPath(key), chat.related.recordOf(key) ?? otherOf(key)),
     ),
     null => myReviewComments,
   };

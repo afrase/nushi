@@ -48,19 +48,17 @@ class RelatedWorktrees extends ChangeNotifier {
   String? _shown;
 
   /// The repository's worktree the Changes view shows that isn't related
-  /// (Other worktrees, ADR 0081's amendment of 2026-12-11), read only and
-  /// without comments. Not of the list, so a new list never resets it:
-  /// only a pick does. Never put back after a relaunch.
+  /// (Other worktrees, ADR 0081's amendment of 2026-12-11), read only as a
+  /// related one is, its review comments its own. Not of the list, so a new
+  /// list never resets it: only a pick does. Never put back after a
+  /// relaunch.
   GitWorktree? get other => _other;
   GitWorktree? _other;
+  String? _otherKey;
 
   /// What the Changes view shows, as one key: [shown], else [other]'s
   /// ([otherKey]); null for the chat's own folder.
-  String? get showing => switch ((_shown, _other)) {
-    (final key?, _) => key,
-    (null, final o?) => otherKey(o.path),
-    _ => null,
-  };
+  String? get showing => _shown ?? _otherKey;
 
   /// The Scope (by name) picked for a related worktree: the chat's own stays
   /// as it was left. In the app's memory only.
@@ -169,18 +167,28 @@ class RelatedWorktrees extends ChangeNotifier {
   /// Changes view shows, at once if it does.
   void pick(String? key) {
     _shown = key;
-    _other = null;
+    _other = _otherKey = null;
     _asked = key != null;
     notifyListeners();
   }
 
-  /// Shows the repository's worktree [w], a click on its row: read when
-  /// the Changes view shows, as a related one is.
-  void pickOther(GitWorktree w) {
+  /// Shows the repository's worktree [w], one of [listed], a click on its
+  /// row: read when the Changes view shows, as a related one is.
+  void pickOther(GitWorktree w, List<GitWorktree> listed) {
     _shown = null;
     _other = w;
+    _otherKey = otherKey(w, listed);
     _asked = true;
     notifyListeners();
+  }
+
+  /// git lists the [other] worktree shown as [now], one of [listed], as it
+  /// is read: its branch may have changed since the pick, and its key with
+  /// it. Tells no one, as the read that asked shows it.
+  void otherIs(GitWorktree now, List<GitWorktree> listed) {
+    if (_other?.path != now.path) return;
+    _other = now;
+    _otherKey = otherKey(now, listed);
   }
 
   /// A click asks for the worktree shown to be read, as it is now.
@@ -362,12 +370,45 @@ class RelatedWorktrees extends ChangeNotifier {
 /// a path, so none can be another's.
 String relatedKey(String path, int n) => n == 0 ? path : '$path\u0000$n';
 
-/// The key the Changes view shows the repository's worktree at [path] by
-/// ([RelatedWorktrees.showing]): no related record's, as git refuses a
-/// NUL in a path and a record's key starts with its path.
-String otherKey(String path) => '\u0000other\u0000$path';
+/// The key of the repository's worktree [w], one of git's listing
+/// [listed], not related to the chat: what the Changes view shows it by
+/// ([RelatedWorktrees.showing]) and its review comments are kept by. No
+/// related record's, whose key has a number after its path. The branch is
+/// in it as nothing else keeps it: a worktree made again at the path on
+/// another branch is another one, and the agent is told the branch the
+/// comments were made on, after a relaunch too. So is the repository's main
+/// folder: the chat may move to another repository, whose listing says
+/// nothing of this one. The path comes first, so an app from before this
+/// names the folder.
+String otherKey(GitWorktree w, List<GitWorktree> listed) =>
+    [w.path, 'other', w.branch, _mainOf(listed)].join('\u0000');
 
-/// The folder of the record of [key] ([relatedKey]).
+/// The main folder of the repository [listed] is of; '' for a bare one's.
+String _mainOf(List<GitWorktree> listed) =>
+    listed.where((w) => w.main).firstOrNull?.path ?? '';
+
+/// The worktree an [otherKey] names, as a record: its folder and branch,
+/// removed when git's last listing of its repository's worktrees, [listed],
+/// has none at its path (an empty one, or another repository's, says
+/// nothing). Null for a related record's key.
+RelatedWorktree? otherOf(String key, [List<GitWorktree> listed = const []]) =>
+    switch (key.split('\u0000')) {
+      [final path, 'other', final branch, final main] => RelatedWorktree(
+        path: path,
+        branch: branch,
+        state: main == _mainOf(listed) && unlisted(path, listed)
+            ? 'removed'
+            : 'present',
+      ),
+      _ => null,
+    };
+
+/// Whether git's last listing of the repository's worktrees, [listed], has
+/// none at [path]. An empty one (none read yet) says nothing.
+bool unlisted(String path, List<GitWorktree> listed) =>
+    listed.isNotEmpty && listed.every((w) => w.path != path);
+
+/// The folder of the worktree of [key] ([relatedKey], [otherKey]).
 String relatedPath(String key) => key.split('\u0000').first;
 
 /// The keys of [list]'s records, in its order ([relatedKey]).

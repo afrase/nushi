@@ -35,13 +35,14 @@ import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/window/panes.dart';
 import 'package:nushi/window/top_notices.dart';
+import 'package:nushi/worktrees/related_worktrees.dart';
 
 /// The chat folder's changes in a [Scope]: a toolbar, the changed files
 /// (under the branch's commits in Commits) and the picked one side by
-/// side. It reloads when the agent finishes a turn. With related worktrees
-/// (ADR 0081) the toolbar's menu shows one of them instead, read only on a
-/// click: its review comments are its own and go to the chat's agent, and
-/// nothing there stages or commits.
+/// side. It reloads when the agent finishes a turn. The toolbar's menu shows
+/// a related worktree (ADR 0081) or another of the repository's instead,
+/// read only on a click: its review comments are its own and go to the
+/// chat's agent, and nothing there stages or commits.
 class ChangesView extends StatefulWidget {
   const new({required this.chat, required this.daemon, super.key});
 
@@ -324,20 +325,26 @@ class _ChangesViewState extends State<ChangesView> {
     return await ChangeSpan.ofRelated(daemon, chat, w, key, chat.related.scope);
   }
 
-  /// The repository's worktree [w]'s span, shown by [key]: a click asked.
-  Future<ChangeSpan> _otherSpan(GitWorktree w, String key) {
+  /// The repository's worktree [w]'s span: a click asked. Listed again
+  /// first, so it's shown, and its review comments are kept, by the branch
+  /// it is on now.
+  Future<ChangeSpan> _otherSpan(GitWorktree w) async {
     _readStamp = null; // it has no stats: never behind
-    return ChangeSpan.ofOther(daemon, w, key, chat.related.scope);
+    await _changes.listBranches();
+    final now = _worktrees.where((o) => o.path == w.path).firstOrNull ?? w;
+    chat.related.otherIs(now, _worktrees);
+    final key = otherKey(now, _worktrees);
+    return await ChangeSpan.ofOther(daemon, now, key, chat.related.scope);
   }
+
+  /// The repository's worktrees, as git last listed them.
+  List<GitWorktree> get _worktrees => ChatChanges.worktreesOf(chat);
 
   /// Whether the repository's worktree [w], shown, is gone: its last read
   /// found no folder, or git's last list of the repository's worktrees no
   /// longer has it.
-  bool _otherGone(GitWorktree w) {
-    if (w.path == _otherGoneAt) return true;
-    final listed = _changes.branches?.worktrees ?? const <GitWorktree>[];
-    return listed.isNotEmpty && listed.every((o) => o.path != w.path);
-  }
+  bool _otherGone(GitWorktree w) =>
+      w.path == _otherGoneAt || unlisted(w.path, _worktrees);
 
   /// The commits picked, as indices: newest, oldest.
   (int, int)? get _picked => pickedCommits(_commits, _first, _last);
@@ -379,7 +386,7 @@ class _ChangesViewState extends State<ChangesView> {
     _slow.start(); // what's shown dims if it takes a while
     try {
       final span = other != null
-          ? await _otherSpan(other, key!)
+          ? await _otherSpan(other)
           : worktree == null
           ? await (fresh ? _changes.reload() : _changes.read())
           : await _relatedSpan(worktree, key!);
@@ -398,8 +405,6 @@ class _ChangesViewState extends State<ChangesView> {
           if (otherGone) _otherGoneAt = other.path;
           _error = status.gone ? 'The folder is gone.' : 'Not a git repository';
         });
-        // Listed again, so the menu leaves it out as it does any gone one.
-        if (otherGone) unawaited(_changes.listBranches());
         return;
       }
       final commits = span.commits;
@@ -442,8 +447,8 @@ class _ChangesViewState extends State<ChangesView> {
   }
 
   /// Which view the review comments are made in: the scope, in Commits
-  /// the commits picked, and the related worktree read ([whereIn]). Of the
-  /// span, as the files shown are.
+  /// the commits picked, and the worktree read ([whereIn]). Of the span, as
+  /// the files shown are.
   String get _where {
     final p = _picked;
     return whereIn(
@@ -647,6 +652,7 @@ class _ChangesViewState extends State<ChangesView> {
                 paths: const {},
                 maxHeight: MediaQuery.sizeOf(context).height * 0.3,
                 related: chat.related.list,
+                changes: _changes,
               ),
             ),
             Expanded(
@@ -730,6 +736,7 @@ class _ChangesViewState extends State<ChangesView> {
                                 paths: {for (final f in _files) f.path},
                                 maxHeight: box.maxHeight * 0.4,
                                 related: chat.related.list,
+                                changes: _changes,
                               ),
                             ),
                           if (empty.isNotEmpty)
@@ -916,10 +923,7 @@ class _ChangesViewState extends State<ChangesView> {
                   path: file.path,
                   child: DiffBox(
                     file,
-                    // A new box where comments come or go (another
-                    // of the repository's worktrees has none): its
-                    // comment layer isn't swapped under a live one.
-                    key: ValueKey((file.path, _jumps, _span?.other)),
+                    key: ValueKey((file.path, _jumps)),
                     fit: false,
                     sunk: true,
                     line: _line,
@@ -933,11 +937,10 @@ class _ChangesViewState extends State<ChangesView> {
                             !_readOnly
                         ? _blocks
                         : null,
-                    // Comments go with changes, not with a
-                    // file shown as it is. A related worktree's go
-                    // to the chat's agent too (ADR 0081); another
-                    // chat's may be the folder of one of the others.
-                    review: _plain == null && !(_span?.other ?? false)
+                    // Comments go with changes, not with a file
+                    // shown as it is. A worktree's go to the chat's
+                    // agent too, whoever works there (ADR 0081).
+                    review: _plain == null
                         ? (chat: chat.id, where: _where, agent: chat.agentName)
                         : null,
                   ),

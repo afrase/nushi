@@ -33,7 +33,6 @@ class ChangeSpan {
     this.related,
     this.head = '',
     this.branchAhead = 0,
-    this.other = false,
   });
 
   final String folder;
@@ -42,12 +41,13 @@ class ChangeSpan {
   final GetFolderStatusResponse status;
   final List<Commit> commits;
 
-  /// The related worktree this is of, by path: it only reads (ADR 0081).
-  /// Review comments are kept by it.
+  /// The worktree this is of, by path, a related one or another of the
+  /// repository's: it only reads (ADR 0081).
   final String? worktree;
 
-  /// That worktree's record's key (`RelatedWorktrees.keyOf`): a path can
-  /// have several records.
+  /// That worktree's key: its record's (`RelatedWorktrees.keyOf`, as a path
+  /// can have several), or another's (`otherKey`). Its review comments are
+  /// kept by it.
   final String? related;
 
   /// The commit a removed worktree last had: it has no folder, so its
@@ -60,13 +60,8 @@ class ChangeSpan {
   /// scope tab.
   final int branchAhead;
 
-  /// Whether [worktree] is one of the repository's not related to the
-  /// chat (Other worktrees): no review comments there, as it may be
-  /// another chat's folder.
-  final bool other;
-
   /// Whether it can only be read: no staging or commits. Review comments
-  /// are made there, its own (ADR 0081), but in an [other] worktree.
+  /// are made there, its own (ADR 0081).
   bool get readOnly => worktree != null;
 
   /// What's staged, as the last [files] read it; Uncommitted's only.
@@ -227,7 +222,6 @@ class ChangeSpan {
           commits: commits,
           worktree: folder,
           related: key,
-          other: true,
         );
     final scopes = span(Scope.branch).scopes;
     final asked = Scope.values.where((s) => s.name == picked).firstOrNull;

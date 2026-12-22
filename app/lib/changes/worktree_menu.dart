@@ -20,6 +20,8 @@ const double _nameLeast = 60;
 /// The switcher's name for what the chat itself runs in.
 const _ownFolder = "Chat's folder";
 
+const _moveHere = "Move chat here makes it the chat's folder";
+
 /// The repository's other worktrees the menu lists, from [changes]'
 /// listing (ListBranches, read with the chat's folder): all but the one
 /// the chat runs in and those a related row shows
@@ -76,17 +78,13 @@ class WorktreeMenu extends StatelessWidget {
       child: MenuField(
         compact: true,
         filter: false,
-        tooltip: other != null
-            ? [
-                "Nushi doesn't stage, commit or take comments here",
-                // Only where the bar offers it: not in an archived or a
-                // side chat.
-                if (moveHere) "Move chat here makes it the chat's folder",
-              ].join(': ')
-            : picked == null
+        tooltip: picked == null && other == null
             ? 'Show another worktree'
+            // Move chat here only where the bar offers it: not in an
+            // archived or a side chat.
             : "Nushi doesn't stage or commit here; comments go to the "
-                  "chat's agent",
+                  "chat's agent"
+                  "${other != null && moveHere ? '. $_moveHere' : ''}",
         label: switch (picked) {
           // Kept while shown, though the listing no longer has it.
           null when other != null => Text(otherName(other)),
@@ -163,7 +161,10 @@ class WorktreeMenu extends StatelessWidget {
               ].join(', '),
               tooltip: tildePath(w.path),
               checked: w.path == other?.path,
-              onPick: () => related.pickOther(w),
+              onPick: () => related.pickOther(
+                w,
+                changes?.branches?.worktrees ?? const [],
+              ),
             ),
         ],
       ),

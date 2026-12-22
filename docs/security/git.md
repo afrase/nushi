@@ -193,9 +193,11 @@ The Changes bar's menu lists the repository's other worktrees too, under Other w
 - **Runs:** picking one runs `GetFolderStatus` and `GetDiff` in that folder, against the repository's default branch.
 - **Runs:** that `GetDiff` runs the filter drivers the worktree's config has, as a related worktree's does.
 - **Limits:** only on the click. Never for a turn's end, an event, or after a relaunch: the pick isn't kept.
-- **Limits:** read only. Nushi never stages, commits or discards there, and takes no review comments there: it may be another chat's folder, and a comment would ask this chat's agent to edit it.
+- **Limits:** read only. Nushi never stages, commits or discards there.
+- **Sends:** the user's review comments there go into this chat's box, never another chat's, and reach the agent only when the user sends the message. The worktree's path and branch go on their lead line, in backticks, as plain text.
+- **Not covered:** it may be another chat's folder. This chat's agent may edit there if the comments ask for it, as with any message that names a folder.
 - **Not covered:** a forged `.git/worktrees/*/gitdir` could list a folder outside the repository. Whatever can write that can write the shared `config` too, as the stats and diffs entry above accepts.
-- **See:** [ADR 0081](../adr/0081-related-worktrees.md), its amendment of 2026-12-11; `app/lib/changes/worktree_menu.dart`, `ChangeSpan.ofOther`.
+- **See:** [ADR 0081](../adr/0081-related-worktrees.md), its amendments of 2026-12-11 and 2026-12-22; `app/lib/changes/worktree_menu.dart`, `ChangeSpan.ofOther`, `reviewToBox`.
 
 ### Related worktrees: how the app shows them
 

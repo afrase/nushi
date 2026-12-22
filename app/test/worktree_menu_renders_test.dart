@@ -1,7 +1,8 @@
 // The Changes bar's worktree menu, looked at full size (ADR 0081's
 // amendments of 2026-12-11): open, in a chat with four related worktrees
 // there, the repository's three others, and removed records that must not
-// show; one of the others picked, read only, the menu open on it, gone
+// show; one of the others picked, read only, a review comment on it, listed
+// from the chat's folder and sent to the chat, the menu open on it, gone
 // while shown, and its Move off while the agent works. Invented: the repository
 // atlas and its worktrees.
 
@@ -10,11 +11,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_bar.dart';
 import 'package:nushi/changes/move_chat_here.dart';
+import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/worktrees/related_worktrees.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -166,6 +169,59 @@ void main() {
         await open(tester);
         await pickCache(tester);
         await shot(tester, 'other_picked');
+      }, variant: onMac);
+
+      renderTest('a comment on another worktree, sent and listed, $w wide, '
+          '${b.name}', (tester) async {
+        final (_, c) = await open(tester);
+        await pickCache(tester);
+        ReviewComment on(
+          String id,
+          GitWorktree w, {
+          required String path,
+          required int line,
+          required String quote,
+          required String text,
+        }) => ReviewComment(
+          id: id,
+          where: whereIn('branch', worktree: otherKey(w, _worktrees)),
+          path: path,
+          old: false,
+          start: line,
+          end: line,
+          quote: quote,
+          text: text,
+        );
+        setComments('c', [
+          on(
+            '1',
+            _worktrees[2],
+            path: 'internal/search/cache.go',
+            line: 5,
+            quote: '\tif hits, ok := cache.Get(q); ok {',
+            text: 'Lower-case the query first, or Rye and rye miss.',
+          ),
+          on(
+            '2',
+            _worktrees.first,
+            path: 'web/feed.ts',
+            line: 1,
+            quote: 'loadMore(cursor)',
+            text: 'Stop when there is no cursor.',
+          ),
+        ]);
+        await tester.pumpAndSettle();
+        await shot(tester, 'other_comment');
+        await tester.tap(label('search-cache'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining("Chat's folder").last);
+        await tester.pumpAndSettle();
+        await shot(tester, 'other_comments_elsewhere');
+        reviewToBox(c);
+        await tester.pumpAndSettle();
+        await shot(tester, 'other_comments_sent');
+        c.draft.replies.value = const [];
+        await tester.pump(const Duration(seconds: 3));
       }, variant: onMac);
 
       renderTest('the menu open on another worktree, $w wide, ${b.name}', (

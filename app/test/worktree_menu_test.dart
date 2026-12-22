@@ -8,12 +8,14 @@ import 'package:nushi/changes/commit_box.dart';
 import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/changes/move_chat_here.dart';
 import 'package:nushi/changes/push_button.dart';
+import 'package:nushi/changes/review.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/worktrees/related_worktrees.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -239,8 +241,8 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
 
-    testWidgets('only a click reads one; it shows read only, no comment '
-        'boxes, Move chat here in the bar; a new related list keeps it', (
+    testWidgets('only a click reads one; it shows read only, but for '
+        'comments, Move chat here in the bar; a new related list keeps it', (
       tester,
     ) async {
       final (fake, d) = await _open(
@@ -270,7 +272,14 @@ void main() {
       );
       expect(find.byType(CommitBox), findsNothing);
       expect(find.byType(PushButton), findsNothing);
-      expect(tester.widget<DiffBox>(find.byType(DiffBox)).review, isNull);
+      // Its review comments go to the chat's agent.
+      expect(
+        tester.widget<DiffBox>(find.byType(DiffBox)).review?.where,
+        whereIn(
+          'branch',
+          worktree: otherKey(_repoWorktrees[1], _repoWorktrees),
+        ),
+      );
       final move = find.descendant(
         of: find.byType(ChangesBar),
         matching: find.byType(MoveChatHere),
@@ -300,13 +309,13 @@ void main() {
         followFeed,
       ], worktrees: _repoWorktrees);
       final c = d.chats['c']!;
-      c.related.pickOther(_repoWorktrees[1]);
+      c.related.pickOther(_repoWorktrees[1], _repoWorktrees);
       await tester.pumpAndSettle();
       await _openMenu(tester, 'search-cache');
       await tester.tap(_row(_own));
       await tester.pumpAndSettle();
       expect((c.related.other, c.related.showing), (null, null));
-      c.related.pickOther(_repoWorktrees[1]);
+      c.related.pickOther(_repoWorktrees[1], _repoWorktrees);
       await tester.pumpAndSettle();
       await _openMenu(tester, 'search-cache');
       await tester.tap(_row('feed-pagination'));
@@ -324,7 +333,7 @@ void main() {
         worktrees: _repoWorktrees,
       );
       final c = d.chats['c']!;
-      c.related.pickOther(_repoWorktrees[1]);
+      c.related.pickOther(_repoWorktrees[1], _repoWorktrees);
       await tester.pumpAndSettle();
       expect(find.textContaining('page.go'), findsOne);
       fake.on(
@@ -367,19 +376,21 @@ void main() {
         'has it', (tester) async {
       final (_, d) = await _open(tester, const [], worktrees: _repoWorktrees);
       final c = d.chats['c']!;
-      c.related.pickOther(_repoWorktrees[1]);
+      c.related.pickOther(_repoWorktrees[1], _repoWorktrees);
       await tester.pumpAndSettle();
       String tip() => tester.widget<MenuField>(find.byType(MenuField)).tooltip;
       expect(find.byType(MoveChatHere), findsOne);
-      expect(tip(), contains('Move chat here'));
+      const tells =
+          "Nushi doesn't stage or commit here; comments go to the chat's agent";
+      expect(tip(), "$tells. Move chat here makes it the chat's folder");
       // Archived, picked again: the bar has no move.
       c.related.pick(null);
       await tester.pumpAndSettle();
       c.archived = true;
-      c.related.pickOther(_repoWorktrees[1]);
+      c.related.pickOther(_repoWorktrees[1], _repoWorktrees);
       await tester.pumpAndSettle();
       expect(find.byType(MoveChatHere), findsNothing);
-      expect(tip(), "Nushi doesn't stage, commit or take comments here");
+      expect(tip(), tells);
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -391,7 +402,7 @@ void main() {
         worktrees: _repoWorktrees,
       );
       final c = d.chats['c']!;
-      c.related.pickOther(_repoWorktrees[1]);
+      c.related.pickOther(_repoWorktrees[1], _repoWorktrees);
       await tester.pumpAndSettle();
       Button move() => tester.widget<Button>(
         find.descendant(

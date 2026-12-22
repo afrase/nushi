@@ -34,6 +34,11 @@ final class ChatChanges extends ChangeNotifier {
 
   static final _all = Expando<ChatChanges>('chat changes');
 
+  /// [chat]'s repository's worktrees as last listed ([branches]); none
+  /// until something listed them.
+  static List<GitWorktree> worktreesOf(ChatState chat) =>
+      _all[chat]?.branches?.worktrees ?? const [];
+
   final Daemon daemon;
   final ChatState chat;
 
