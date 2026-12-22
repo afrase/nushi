@@ -20,6 +20,7 @@ import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/worktrees/related_worktrees.dart';
 
 /// Above this many lines on a side a diff isn't computed: Myers' diff
 /// keeps memory for every step, lines times edits, and a regenerated
@@ -94,6 +95,7 @@ class DiffBox extends StatefulWidget {
     this.fit = true,
     this.sunk,
     this.review,
+    this.folder,
     this.notes = const [],
     this.note,
     this.onLines,
@@ -110,6 +112,12 @@ class DiffBox extends StatefulWidget {
   /// given. Changes' diff fills a block of that surface.
   final bool? sunk;
   final ({String chat, String where, String agent})? review;
+
+  /// The folder [change] is of, null when it's gone. A comment half written
+  /// there while it was one of the repository's other worktrees goes on
+  /// here, as nothing else shows it: the folder is on another branch since,
+  /// or related to the chat, or its own.
+  final String? folder;
   final List<DiffNote> notes;
   final Widget Function(String id)? note;
   final ValueChanged<LineSelection>? onLines;
@@ -133,8 +141,10 @@ class DiffBox extends StatefulWidget {
 
 /// Comments half written in a file's view that went (another file picked,
 /// the file left the list), by chat, view and file, until it shows again.
-final Map<String, ({ReviewComment at, String text, ReviewComment? editing})>
+final Map<_DraftKey, ({ReviewComment at, String text, ReviewComment? editing})>
 _drafts = runMap();
+
+typedef _DraftKey = ({String chat, String where, String path});
 
 class _DiffBoxState extends State<DiffBox> {
   DiffViewController? _controller; // once the diff is in
@@ -169,16 +179,21 @@ class _DiffBoxState extends State<DiffBox> {
   }
 
   void _takeDraft() {
-    if (_drafts.remove(_draftKey(widget.review)) case final d?) {
+    final r = widget.review;
+    if (r == null) return;
+    final key = _draftKey(r);
+    if (_drafts.remove(key) ?? _drafts.remove(_leftInFolder(key))
+        case final d?) {
       _comment.text = d.text;
       _editing = _comments.contains(d.editing) ? d.editing : null;
-      // One being changed that went meanwhile (sent, then dropped) is
-      // written as a new one.
+      // One being changed that went meanwhile (sent, then dropped), or
+      // that stays with the branch it was made on, is written as a new one.
       _draft = _editing != null
-          ? d.at
+          ? (d.at..where = r.where)
           : ReviewComment.fromJson({
               ...d.at.toJson(),
               'id': _newId(),
+              'where': r.where,
               'sent': false,
             });
     }
@@ -196,15 +211,30 @@ class _DiffBoxState extends State<DiffBox> {
     if (_draft case final d?) d.anchor(_sideOf(d));
   }
 
-  String? _draftKey(({String chat, String where, String agent})? r) =>
-      r == null ? null : '${r.chat}\n${r.where}\n${widget.change.path}';
+  _DraftKey _draftKey(({String chat, String where, String agent}) r) =>
+      (chat: r.chat, where: r.where, path: widget.change.path);
+
+  /// The key of the last comment half written in [key]'s scope of its file
+  /// while [DiffBox.folder] was one of the repository's other worktrees,
+  /// whatever branch it was on. Not a saved one's text left as it was.
+  _DraftKey? _leftInFolder(_DraftKey key) => _drafts.entries
+      .where(
+        (e) =>
+            e.key.chat == key.chat &&
+            e.key.path == key.path &&
+            scopeOf(e.key.where) == scopeOf(key.where) &&
+            widget.folder != null &&
+            otherOf(worktreeOf(e.key.where) ?? '')?.path == widget.folder &&
+            e.value.text != e.value.editing?.text,
+      )
+      .lastOrNull
+      ?.key;
 
   /// Keeps the comment being written for when the view shows again.
   void _keepDraft(({String chat, String where, String agent})? r) {
-    if (_draft case final at? when _comment.text.trim().isNotEmpty) {
-      if (_draftKey(r) case final key?) {
-        _drafts[key] = (at: at, text: _comment.text, editing: _editing);
-      }
+    if (_draft case final at?
+        when r != null && _comment.text.trim().isNotEmpty) {
+      _drafts[_draftKey(r)] = (at: at, text: _comment.text, editing: _editing);
     }
   }
 

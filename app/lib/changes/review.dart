@@ -61,7 +61,7 @@ class ReviewComment {
       );
 
   final String id;
-  final String where;
+  String where; // moved by [takeOthers] alone
   final String path;
   final String quote;
   final String before;
@@ -347,6 +347,24 @@ bool _unreadable(ChatState chat, ReviewComment c) {
   return w != null &&
       (w.state != 'present' ||
           listed.any((o) => o.path == w.path && o.branch != w.branch));
+}
+
+/// [chat]'s comments made at [folder] on [branch] while it was one of the
+/// repository's worktrees not related to the chat ([otherOf]) are in [to]'s
+/// from now on: the related record it became, the agent having claimed it,
+/// or (null) the chat's own folder, the chat having moved there. The same
+/// comments, so one being changed or waiting in a box is still followed.
+void takeOthers(String chat, String folder, String branch, {String? to}) {
+  final all = commentsOf(chat);
+  final moved = all.where((c) {
+    final w = otherOf(c.worktree ?? '');
+    return w != null && w.path == folder && w.branch == branch;
+  }).toList();
+  if (moved.isEmpty) return;
+  for (final c in moved) {
+    c.where = whereIn(scopeOf(c.where), worktree: to);
+  }
+  setComments(chat, [...all]);
 }
 
 /// The lead line of the user's own review comments in a message.

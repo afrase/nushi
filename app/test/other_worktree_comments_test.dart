@@ -109,7 +109,11 @@ void main() {
       ),
     GetFolderStatusRequest(:final folder) => GetFolderStatusResponse(
       git: true,
-      branch: listed.where((w) => w.path == folder).firstOrNull?.branch,
+      // On no branch it names the commit, as the daemon does.
+      branch: switch (listed.where((w) => w.path == folder).firstOrNull) {
+        GitWorktree(branch: '') => 'abc1234',
+        final w => w?.branch,
+      },
       defaultBase: 'main',
     ),
     GetDiffRequest(:final folder) => GetDiffResponse(
@@ -409,6 +413,132 @@ void main() {
     await tester.tap(find.byTooltip('Reload'));
     await tester.pumpAndSettle();
     expect(commentsOf('c'), isEmpty);
+    await closeView(tester, daemon);
+  });
+
+  testWidgets('claimed by the agent since, its comments and the one half '
+      "written are the related worktree's", (tester) async {
+    await open(tester);
+    await pick(tester, 'rye');
+    setComments('c', [_comment('1', _inRye())]);
+    await tester.pumpAndSettle();
+    await clickLine(tester);
+    await tester.enterText(_field, 'Half');
+    // A record removed before at its path: the new one's is its second.
+    RelatedWorktree record(String branch, String state) => RelatedWorktree(
+      path: _rye,
+      branch: branch,
+      baseCommit: 'b' * 40,
+      lastHead: 'c' * 40,
+      callId: branch,
+      state: state,
+    );
+    chatState.related.take([
+      record('stollen', 'removed'),
+      record('rye', 'present'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(where(tester), _inRye(), reason: 'as it was, until picked');
+    await pick(tester, 'rye');
+    final claimed = whereIn('uncommitted', worktree: relatedKey(_rye, 1));
+    expect(where(tester), claimed);
+    expect(commentsOf('c').single.where, claimed);
+    expect(_inDiff('Rye needs longer.'), findsOne);
+    expect(tester.widget<EditableText>(_field).controller.text, 'Half');
+    await tester.tap(find.text('Comment'));
+    await tester.pumpAndSettle();
+    expect(commentsOf('c').map((c) => c.where), [claimed, claimed]);
+    await closeView(tester, daemon);
+  });
+
+  for (final branch in ['rye', '']) {
+    testWidgets(
+      'the chat moved there since, its comments and the one half '
+      "written are the chat's own, on ${branch.isEmpty ? 'no' : 'a'} branch",
+      (tester) async {
+        listed.last.branch = branch;
+        await open(tester, [_comment('1', _inRye(branch))]);
+        await pick(tester, 'rye');
+        expect(_inDiff('Rye needs longer.'), findsOne);
+        await clickLine(tester);
+        await tester.enterText(_field, 'Half');
+        chatState.moved(_rye);
+        await tester.pumpAndSettle();
+        chatState.scope = 'uncommitted'; // a move forgets the scope picked
+        await tester.pumpAndSettle();
+        expect(commentsOf('c').single.where, 'uncommitted');
+        expect(_inDiff('Rye needs longer.'), findsOne);
+        expect(tester.widget<EditableText>(_field).controller.text, 'Half');
+        await closeView(tester, daemon);
+      },
+    );
+  }
+
+  testWidgets('one half written stays in sight as the folder goes to another '
+      'branch', (tester) async {
+    await open(tester);
+    await pick(tester, 'rye');
+    await clickLine(tester);
+    await tester.enterText(_field, 'Half');
+    listed.last.branch = 'spelt';
+    ovens[_rye] = 'yeast\nrye flour\n';
+    await tester.tap(find.byTooltip('Reload'));
+    await tester.pumpAndSettle();
+    expect(where(tester), _inRye('spelt'));
+    expect(tester.widget<EditableText>(_field).controller.text, 'Half');
+    // Another folder's file of the path has no part in it.
+    await pick(tester, 'main');
+    expect(_field, findsNothing);
+    listed.last.branch = '';
+    await pick(tester, 'spelt');
+    expect(tester.widget<EditableText>(_field).controller.text, 'Half');
+    await tester.tap(find.text('Comment'));
+    await tester.pumpAndSettle();
+    final made = commentsOf('c').single;
+    expect((made.where, made.start), (_inRye(''), 2));
+    await closeView(tester, daemon);
+  });
+
+  testWidgets('a saved one being changed as the folder goes to another branch '
+      'stays with its own, what was typed a new one', (tester) async {
+    await open(tester, [_comment('1', _inRye())]);
+    await pick(tester, 'rye');
+    final mouse = await addMouse(tester);
+    Future<void> edit() async {
+      await mouse.moveTo(tester.getCenter(_inDiff('Rye needs longer.')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DiffBox),
+          matching: find.byTooltip('Edit'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> to(String branch) async {
+      listed.last.branch = branch;
+      await tester.tap(find.byTooltip('Reload'));
+      await tester.pumpAndSettle();
+    }
+
+    await edit();
+    await to('spelt');
+    expect(_field, findsNothing, reason: 'nothing typed, nothing to keep');
+    await to('rye');
+    await tester.enterText(_field, 'Rye needs an hour.');
+    await to('spelt');
+    expect(
+      tester.widget<EditableText>(_field).controller.text,
+      'Rye needs an hour.',
+    );
+    expect(commentsOf('c').single.where, _inRye());
+    await tester.tap(find.text('Comment'));
+    await tester.pumpAndSettle();
+    expect(commentsOf('c').map((c) => (c.where, c.text)), [
+      (_inRye(), 'Rye needs longer.'),
+      (_inRye('spelt'), 'Rye needs an hour.'),
+    ]);
     await closeView(tester, daemon);
   });
 

@@ -459,6 +459,23 @@ class _ChangesViewState extends State<ChangesView> {
     );
   }
 
+  /// The branch of the folder read, '' for none, unless it's one of the
+  /// repository's worktrees not related to the chat, or a removed one:
+  /// comments made while it was one of those, before the agent claimed it
+  /// or the chat moved there, are its own still ([takeOthers]). A folder's
+  /// status names the commit when it's on no branch; git's list doesn't.
+  String? get _claimedBranch {
+    final span = _span;
+    if (span == null || span.head.isNotEmpty) return null;
+    if (span.related case final key?) {
+      return chat.related.recordOf(key)?.branch;
+    }
+    final detached = _worktrees.any(
+      (w) => w.path == span.folder && w.branch.isEmpty,
+    );
+    return detached ? '' : span.status.branch;
+  }
+
   /// How many review comments each file has in this view.
   Map<String, int> _marks() {
     final marks = <String, int>{};
@@ -471,6 +488,9 @@ class _ChangesViewState extends State<ChangesView> {
   /// Shows [files], keeping the file shown if it's among them; call in
   /// setState.
   void _show(List<FileChange> files) {
+    if (_claimedBranch case final branch?) {
+      takeOthers(chat.id, _span!.folder, branch, to: _span!.related);
+    }
     filesRead(chat, _where, files, idle: !chat.busy);
     _files = files;
     if (_plain case final p? when files.any((f) => f.path == p.path)) {
@@ -943,6 +963,10 @@ class _ChangesViewState extends State<ChangesView> {
                     review: _plain == null
                         ? (chat: chat.id, where: _where, agent: chat.agentName)
                         : null,
+                    folder: switch (_span) {
+                      final s? when s.head.isEmpty => s.folder,
+                      _ => null,
+                    },
                   ),
                 ),
               ),
