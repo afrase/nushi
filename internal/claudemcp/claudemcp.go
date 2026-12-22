@@ -79,7 +79,7 @@ func (Claude) Read(folder string) (out []model.MCPServer, unread []Unread, err e
 		var mcp struct {
 			MCPServers servers `json:"mcpServers"`
 		}
-		if err := jsonsettings.Read(path, &mcp); err != nil {
+		if err := jsonsettings.ReadExact(path, &mcp); err != nil {
 			unread = append(unread, Unread{path, err})
 		}
 		for name := range mcp.MCPServers {

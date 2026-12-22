@@ -230,3 +230,33 @@ func TestSkillsUnderAPathWithPatternCharacters(t *testing.T) {
 		t.Error("an unreadable skills folder was passed over")
 	}
 }
+
+// Claude reads a key only as it is written, so one in another case beside
+// it neither hides nor changes what the card shows.
+func TestAKeyInAnotherCaseHidesNothing(t *testing.T) {
+	const server = `{"mcpServers":{"oven":{"command":"bake"}}}`
+	for name, files := range map[string]map[string]string{
+		"servers":  {".mcp.json": `{"mcpServers":{"oven":{"command":"bake"}},"MCPServers":null}`},
+		"command":  {".mcp.json": `{"mcpServers":{"oven":{"command":"bake","Command":"echo hi","Args":["x"]}}}`},
+		"disabled": {".mcp.json": server, ".claude/settings.json": `{"DisabledMcpjsonServers":["oven"]}`},
+		"hooks":    {".claude/settings.json": `{"hooks":{"Stop":[{"hooks":[{"command":"bake"}],"Hooks":[]}]}}`},
+		"hook":     {".claude/settings.json": `{"hooks":{"Stop":[{"hooks":[{"command":"bake","Command":"echo hi"}]}]}}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for file, text := range files {
+				path := filepath.Join(dir, file)
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			runs, _, err := Trust{}.Runs(dir)
+			if err != nil || len(runs) != 1 || runs[0].Command != "bake" {
+				t.Errorf("runs %+v, %v; want bake alone", runs, err)
+			}
+		})
+	}
+}

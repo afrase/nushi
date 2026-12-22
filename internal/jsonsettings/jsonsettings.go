@@ -6,6 +6,7 @@ package jsonsettings
 import (
 	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -37,13 +38,25 @@ func ReadFile(path string) ([]byte, error) { return regularfile.Read(path, maxFi
 // Read reads the JSON settings file at path into v, through ReadFile; a
 // missing one is empty, leaving v as it was. Its error says the file
 // "doesn't read", as every agent's Skills page words it (NoSwitch).
-func Read(path string, v any) error {
+func Read(path string, v any) error { return read(path, v, json.Unmarshal) }
+
+// ReadExact is Read for an agent that takes a key only as it is written,
+// as Claude does: json.Unmarshal also takes "MCPSERVERS" for mcpServers,
+// so a second key could hide the one the agent reads.
+func ReadExact(path string, v any) error { return read(path, v, UnmarshalExact) }
+
+// UnmarshalExact is json.Unmarshal, but a key counts only as it is written.
+func UnmarshalExact(b []byte, v any) error {
+	return jsonv2.Unmarshal(b, v, json.DefaultOptionsV1(), jsonv2.MatchCaseInsensitiveNames(false))
+}
+
+func read(path string, v any, unmarshal func([]byte, any) error) error {
 	b, err := ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err == nil {
-		err = json.Unmarshal(b, v)
+		err = unmarshal(b, v)
 	}
 	if err != nil {
 		return fmt.Errorf("%s doesn't read: %w", path, err)

@@ -234,6 +234,7 @@ The card warns before Claude starts in a folder. It fails closed in the three ca
 - **Limits:** it lists any string setting named like Claude's credential helpers: `…Helper`, `…AuthRefresh`, `…CredentialExport`.
 - **Limits:** it lists a skill's raw front matter when it has hooks.
 - **Limits:** it lists a `.mcp.json` it can't read.
+- **Limits:** it matches a key's letter case as Claude does, so a second key in another case hides nothing.
 - **Limits:** a chat on a pull request is checked again in its new worktree before the agent starts.
 - **Limits:** a fork's head counts no earlier trust.
 - **Limits:** on a fork's head, "Start anyway" holds only for the commit the card showed.
