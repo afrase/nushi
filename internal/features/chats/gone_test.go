@@ -191,6 +191,7 @@ func TestAChatWithWorkStaysWhenItsSessionIsGone(t *testing.T) {
 	}{
 		"changes":   {stateWorktrees{state: model.WorktreeState{Changed: 2}}, model.ChatRecord{Worktree: wt}, "has uncommitted changes"},
 		"commits":   {stateWorktrees{state: model.WorktreeState{Commits: 1}}, model.ChatRecord{EarlierWorktrees: []model.Worktree{*wt}}, "has commits its base branch doesn't have"},
+		"no branch": {stateWorktrees{state: model.WorktreeState{Changed: 1, Detached: 1}}, model.ChatRecord{Worktree: wt}, "has uncommitted changes and commits that are on no branch"},
 		"unchecked": {stateWorktrees{err: errors.New("git")}, model.ChatRecord{Worktree: wt}, "can't be checked"},
 		"scratch":   {stateWorktrees{}, model.ChatRecord{Folder: "scratch"}, "Its scratch folder has files"},
 	} {

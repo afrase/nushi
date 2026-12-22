@@ -4,13 +4,19 @@ import 'package:nushi/worktrees/worktree.dart';
 
 void main() {
   test('deleting asks for force only where work would be lost', () {
-    WorktreePlan plan({int changed = 0, int commits = 0}) => WorktreePlan(
-      worktree: Worktree(path: '/w'),
-      state: WorktreeState(changed: changed, commits: commits),
-    );
+    WorktreePlan plan({int changed = 0, int commits = 0, int detached = 0}) =>
+        WorktreePlan(
+          worktree: Worktree(path: '/w'),
+          state: WorktreeState(
+            changed: changed,
+            commits: commits,
+            detached: detached,
+          ),
+        );
     expect(WorktreeChoices.defaults(plan()), (true, true));
     expect(WorktreeChoices.defaults(plan(commits: 1)), (true, false));
     expect(WorktreeChoices.defaults(plan(changed: 1)), (false, false));
+    expect(WorktreeChoices.defaults(plan(detached: 1)), (false, false));
     // Another chat works in it: the daemon would refuse.
     final shared = plan()..others.add('Fix the build');
     expect(WorktreeChoices.defaults(shared), (false, false));
@@ -30,6 +36,13 @@ void main() {
       ],
       ['/w', true, true, true, true],
     );
+    // Commits on no branch are said by number, not forced.
+    final loose = WorktreeChoices.choice(
+      plan(detached: 2),
+      remove: true,
+      branch: true,
+    );
+    expect((loose.forceWorktree, loose.detached), (false, 2));
     // The branch goes only with the worktree, and clean work needs no force.
     final kept = WorktreeChoices.choice(plan(), remove: false, branch: true);
     expect(

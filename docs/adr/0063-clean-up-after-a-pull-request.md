@@ -20,3 +20,6 @@ A chat's pull request merges (or closes) and leaves its worktree, its local bran
 
 ## Amendment (2026-11-23): one guard, checked before anything goes
 Delete removed a worktree and only then found its branch checked out in another worktree (`git branch -D` refused), leaving the chat with its folder gone; with two worktrees, the second's work could stop it after the first was removed. Delete, `RemoveChatWorktree`, `DeleteChatBranch` and the removal of a worktree a chat leaves now share one guard (`removalGuard`), and Delete checks every worktree it was asked to remove, and every branch's use, before removing any: a branch another worktree has is refused there as `DeleteChatBranch` refuses it.
+
+## Amendment (2026-12-22): what a dialog didn't name stays
+- **Commits on no branch:** an agent that commits on a detached HEAD leaves commits only the worktree holds. Neither dialog counted them, and Delete said the base had everything. `WorktreeState.detached` counts those that no branch, remote or tag has, nor the worktree's base (a pull request's head is a ref none of those cover). Both dialogs name them and leave the worktree unticked. The request says how many may go (`detached`), and the daemon refuses more even when forced: an older app forces for files alone and never named them.

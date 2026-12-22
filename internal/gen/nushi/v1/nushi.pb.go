@@ -7785,7 +7785,10 @@ type WorktreeState struct {
 	// Why the rest can't be told, if it can't.
 	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
 	// Files and folders git ignores, which removing it deletes too.
-	Ignored       int32 `protobuf:"varint,6,opt,name=ignored,proto3" json:"ignored,omitempty"`
+	Ignored int32 `protobuf:"varint,6,opt,name=ignored,proto3" json:"ignored,omitempty"`
+	// Commits on no branch, remote or tag, which only the worktree's detached
+	// HEAD holds: removing it loses them. API 184.
+	Detached      int32 `protobuf:"varint,7,opt,name=detached,proto3" json:"detached,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7858,6 +7861,13 @@ func (x *WorktreeState) GetError() string {
 func (x *WorktreeState) GetIgnored() int32 {
 	if x != nil {
 		return x.Ignored
+	}
+	return 0
+}
+
+func (x *WorktreeState) GetDetached() int32 {
+	if x != nil {
+		return x.Detached
 	}
 	return 0
 }
@@ -7980,8 +7990,10 @@ type WorktreeChoice struct {
 	ForceWorktree  bool                   `protobuf:"varint,3,opt,name=force_worktree,json=forceWorktree,proto3" json:"force_worktree,omitempty"`
 	DeleteBranch   bool                   `protobuf:"varint,4,opt,name=delete_branch,json=deleteBranch,proto3" json:"delete_branch,omitempty"`
 	ForceBranch    bool                   `protobuf:"varint,5,opt,name=force_branch,json=forceBranch,proto3" json:"force_branch,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// As RemoveChatWorktreeRequest's. API 184.
+	Detached      int32 `protobuf:"varint,6,opt,name=detached,proto3" json:"detached,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WorktreeChoice) Reset() {
@@ -8047,6 +8059,13 @@ func (x *WorktreeChoice) GetForceBranch() bool {
 		return x.ForceBranch
 	}
 	return false
+}
+
+func (x *WorktreeChoice) GetDetached() int32 {
+	if x != nil {
+		return x.Detached
+	}
+	return 0
 }
 
 type DeleteChatResponse struct {
@@ -29202,7 +29221,10 @@ type RemoveChatWorktreeRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	ChatId string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	// Remove it with its uncommitted changes.
-	Force         bool `protobuf:"varint,2,opt,name=force,proto3" json:"force,omitempty"`
+	Force bool `protobuf:"varint,2,opt,name=force,proto3" json:"force,omitempty"`
+	// The commits on no branch that may go with it, as WorktreeState's
+	// detached said: refused with more, force or not. API 184.
+	Detached      int32 `protobuf:"varint,3,opt,name=detached,proto3" json:"detached,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -29249,6 +29271,13 @@ func (x *RemoveChatWorktreeRequest) GetForce() bool {
 		return x.Force
 	}
 	return false
+}
+
+func (x *RemoveChatWorktreeRequest) GetDetached() int32 {
+	if x != nil {
+		return x.Detached
+	}
+	return 0
 }
 
 type RemoveChatWorktreeResponse struct {
@@ -33975,7 +34004,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\fWorktreePlan\x12.\n" +
 	"\bworktree\x18\x01 \x01(\v2\x12.nushi.v1.WorktreeR\bworktree\x12-\n" +
 	"\x05state\x18\x02 \x01(\v2\x17.nushi.v1.WorktreeStateR\x05state\x12\x16\n" +
-	"\x06others\x18\x03 \x03(\tR\x06others\"\xa8\x01\n" +
+	"\x06others\x18\x03 \x03(\tR\x06others\"\xc4\x01\n" +
 	"\rWorktreeState\x12\x12\n" +
 	"\x04gone\x18\x01 \x01(\bR\x04gone\x12\x18\n" +
 	"\achanged\x18\x02 \x01(\x05R\achanged\x12\x18\n" +
@@ -33983,20 +34012,22 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vbranch_gone\x18\x04 \x01(\bR\n" +
 	"branchGone\x12\x14\n" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x18\n" +
-	"\aignored\x18\x06 \x01(\x05R\aignored\"E\n" +
+	"\aignored\x18\x06 \x01(\x05R\aignored\x12\x1a\n" +
+	"\bdetached\x18\a \x01(\x05R\bdetached\"E\n" +
 	"\fAgentSession\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\tR\x06folder\"\xa8\x01\n" +
 	"\x11DeleteChatRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x126\n" +
-	"\tworktrees\x18\x06 \x03(\v2\x18.nushi.v1.WorktreeChoiceR\tworktreesJ\x04\b\x02\x10\x06R\x0fremove_worktreeR\x0eforce_worktreeR\rdelete_branchR\fforce_branch\"\xbc\x01\n" +
+	"\tworktrees\x18\x06 \x03(\v2\x18.nushi.v1.WorktreeChoiceR\tworktreesJ\x04\b\x02\x10\x06R\x0fremove_worktreeR\x0eforce_worktreeR\rdelete_branchR\fforce_branch\"\xd8\x01\n" +
 	"\x0eWorktreeChoice\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12'\n" +
 	"\x0fremove_worktree\x18\x02 \x01(\bR\x0eremoveWorktree\x12%\n" +
 	"\x0eforce_worktree\x18\x03 \x01(\bR\rforceWorktree\x12#\n" +
 	"\rdelete_branch\x18\x04 \x01(\bR\fdeleteBranch\x12!\n" +
-	"\fforce_branch\x18\x05 \x01(\bR\vforceBranch\"\x14\n" +
+	"\fforce_branch\x18\x05 \x01(\bR\vforceBranch\x12\x1a\n" +
+	"\bdetached\x18\x06 \x01(\x05R\bdetached\"\x14\n" +
 	"\x12DeleteChatResponse\"h\n" +
 	"\x17AnswerPermissionRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x17\n" +
@@ -35531,10 +35562,11 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x05state\x18\x02 \x01(\v2\x17.nushi.v1.WorktreeStateR\x05state\x12\x18\n" +
 	"\achanges\x18\x03 \x03(\tR\achanges\x12)\n" +
 	"\x10branch_elsewhere\x18\x04 \x01(\bR\x0fbranchElsewhere\x12\x16\n" +
-	"\x06others\x18\x05 \x03(\tR\x06others\"J\n" +
+	"\x06others\x18\x05 \x03(\tR\x06others\"f\n" +
 	"\x19RemoveChatWorktreeRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x14\n" +
-	"\x05force\x18\x02 \x01(\bR\x05force\"\x1c\n" +
+	"\x05force\x18\x02 \x01(\bR\x05force\x12\x1a\n" +
+	"\bdetached\x18\x03 \x01(\x05R\bdetached\"\x1c\n" +
 	"\x1aRemoveChatWorktreeResponse\"H\n" +
 	"\x17DeleteChatBranchRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x14\n" +

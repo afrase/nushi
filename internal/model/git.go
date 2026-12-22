@@ -153,6 +153,7 @@ type WorktreeState struct {
 	Changed    int  // files with uncommitted changes, untracked ones included
 	Ignored    int  // files and folders git ignores, which removing it deletes too
 	Commits    int  // commits on its branch that its base doesn't have
+	Detached   int  // commits on no branch, which only its detached HEAD holds
 	BranchGone bool // its branch was deleted outside Nushi
 	// Changes are the first of the uncommitted changes Changed counts, as
 	// git status says each ("M a.go", "?? b.txt"), for the clean-up

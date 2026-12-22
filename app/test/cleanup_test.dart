@@ -27,9 +27,15 @@ GetCleanUpResponse _clean({
   int changed = 0,
   int commits = 1,
   int ignored = 0,
+  int detached = 0,
 }) => GetCleanUpResponse(
   worktree: _wt,
-  state: WorktreeState(changed: changed, commits: commits, ignored: ignored),
+  state: WorktreeState(
+    changed: changed,
+    commits: commits,
+    ignored: ignored,
+    detached: detached,
+  ),
   changes: [
     if (changed > 0) 'M tests/export/test_dst.py',
     if (changed > 1) '?? scratch/lima_rows.csv',
@@ -257,6 +263,38 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
+  testWidgets('commits on no branch start it unticked; ticking it names '
+      'them and says how many may go', (tester) async {
+    final (d, fake) = await _open(tester, u: _clean(detached: 2));
+    await tester.tap(_inPull(find.text('Clean up…')));
+    await tester.pumpAndSettle();
+    const words = '2 commits that are on no branch would be lost.';
+    _inWarning(tester, words);
+    final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
+    expect(boxes.first.value, isFalse);
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clean up, losing 2 commits'));
+    await tester.pumpAndSettle();
+    final sent = fake.calls.whereType<RemoveChatWorktreeRequest>().single;
+    expect((sent.force, sent.detached), (false, 2));
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets("a folder that's gone already isn't said as a loss, though "
+      'commits on no branch were made in it', (tester) async {
+    final u = _clean(detached: 1)..state.gone = true;
+    final (d, _) = await _open(tester, u: u);
+    await tester.tap(_inPull(find.text('Clean up…')));
+    await tester.pumpAndSettle();
+    final words = find.text('Its folder is gone already.');
+    expect(
+      tester.widget<Text>(words).style?.color,
+      NushiTheme.of(tester.element(words)).t.textSecondary,
+    );
+    d.dispose();
+  }, variant: onMac);
+
   testWidgets("commits the base doesn't have say they would be lost, as "
       "Delete's do", (tester) async {
     final (d, _) = await _open(
@@ -305,7 +343,7 @@ void main() {
         final (d, _) = await _open(
           tester,
           pull: fixturePull()..item.state = 'closed',
-          u: _clean(ignored: 3, commits: 2),
+          u: _clean(ignored: 3, commits: 2, detached: 2),
           brightness: b,
         );
         await _openFromMenu(tester);
@@ -341,6 +379,7 @@ void main() {
       archive: true,
       worktree: false,
       force: false,
+      detached: 0,
       branch: false,
       forceBranch: false,
       remote: false,

@@ -182,3 +182,49 @@ func TestIgnoredFilesNeedForce(t *testing.T) {
 	kept("Clean up", remove(false), env)
 	gone("Clean up", remove(true), wt)
 }
+
+// Commits made on a worktree's detached HEAD go with it, on no branch:
+// Delete and Clean up refuse them, forced or not (an older app forces for
+// files alone and never names them), until told how many may go.
+func TestCommitsOnNoBranchNeedNaming(t *testing.T) {
+	ctx := context.Background()
+	repo := gitRepo(t)
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	for what, remove := range map[string]func(id, path string, detached int32) error{
+		"Delete": func(id, path string, detached int32) error {
+			p := must(a.c.PlanDeleteChat(ctx, connect.NewRequest(&nushiv1.PlanDeleteChatRequest{ChatId: id})))
+			if st := p.Worktrees[0].State; st.Detached != 1 || st.Changed != 0 || st.Commits != 0 {
+				t.Errorf("plan: %v", st)
+			}
+			_, err := a.c.DeleteChat(ctx, connect.NewRequest(&nushiv1.DeleteChatRequest{ChatId: id, Worktrees: []*nushiv1.WorktreeChoice{
+				{Path: path, RemoveWorktree: true, ForceWorktree: true, DeleteBranch: true, Detached: detached}}}))
+			return err
+		},
+		"Clean up": func(id, _ string, detached int32) error {
+			if u := must(a.c.GetCleanUp(ctx, connect.NewRequest(&nushiv1.GetCleanUpRequest{ChatId: id}))); u.State.Detached != 1 {
+				t.Errorf("clean-up: %v", u.State)
+			}
+			_, err := a.c.RemoveChatWorktree(ctx, connect.NewRequest(&nushiv1.RemoveChatWorktreeRequest{ChatId: id, Force: true, Detached: detached}))
+			return err
+		},
+	} {
+		id := a.start(&nushiv1.StartChatRequest{Folder: repo, Worktree: true})
+		a.send(id, "pwd")
+		wt := a.settled(id).Chat.Worktree
+		testcheck.Git(t, wt.Path, "switch", "-q", "--detach")
+		testcheck.Git(t, wt.Path, "commit", "-q", "--allow-empty", "-m", "rye starter")
+		if err := remove(id, wt.Path, 0); err == nil || !strings.Contains(err.Error(), "1 commits that are on no branch") {
+			t.Errorf("%s: %v, want a refusal naming the commit", what, err)
+		}
+		if _, err := os.Stat(wt.Path); err != nil {
+			t.Fatalf("%s took the worktree: %v", what, err)
+		}
+		if err := remove(id, wt.Path, 1); err != nil {
+			t.Errorf("%s, the commit named: %v", what, err)
+		}
+		if _, err := os.Stat(wt.Path); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s left the worktree: %v", what, err)
+		}
+	}
+}

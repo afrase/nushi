@@ -264,7 +264,7 @@ class WorktreeChoices extends StatelessWidget {
   /// The choices that start on for [plan]: (remove, branch).
   static (bool, bool) defaults(WorktreePlan plan) {
     final st = plan.state;
-    final remove = plan.others.isEmpty && st.error.isEmpty && !st.needsForce;
+    final remove = plan.others.isEmpty && st.error.isEmpty && !st.losesWork;
     return (remove, remove && st.commits == 0 && !st.branchGone);
   }
 
@@ -277,6 +277,7 @@ class WorktreeChoices extends StatelessWidget {
     path: plan.worktree.path,
     removeWorktree: remove,
     forceWorktree: remove && plan.state.needsForce,
+    detached: remove ? plan.state.detached : 0,
     deleteBranch: remove && branch,
     forceBranch: remove && branch && plan.state.commits > 0,
   );
@@ -358,6 +359,8 @@ class WorktreeChoices extends StatelessWidget {
               warn: true,
             ),
         ],
+        if (others.isEmpty && st.detached > 0)
+          note('${st.detachedCommits} would be lost.', warn: true),
         if (st.branchGone)
           note('Its branch ${wt.branch} was already deleted.')
         else ...[

@@ -127,16 +127,24 @@ func (s *Service) keeps(ctx context.Context, sess model.ChatRecord) string {
 			return "its worktree " + wt.Path + " can't be checked"
 		}
 		st, err := s.worktrees.Inspect(ctx, wt)
-		switch {
-		case err != nil:
+		if err != nil {
 			return "its worktree " + wt.Path + " can't be checked"
-		case st.Gone:
-		case st.Changed > 0 && st.Commits > 0:
-			return "its worktree " + wt.Path + " has uncommitted changes and commits its base branch doesn't have"
-		case st.Changed > 0:
-			return "its worktree " + wt.Path + " has uncommitted changes"
-		case st.Commits > 0:
-			return "its worktree " + wt.Path + " has commits its base branch doesn't have"
+		}
+		if st.Gone {
+			continue
+		}
+		var has []string
+		if st.Changed > 0 {
+			has = append(has, "uncommitted changes")
+		}
+		if st.Commits > 0 {
+			has = append(has, "commits its base branch doesn't have")
+		}
+		if st.Detached > 0 {
+			has = append(has, "commits that are on no branch")
+		}
+		if len(has) > 0 {
+			return "its worktree " + wt.Path + " has " + strings.Join(has, " and ")
 		}
 	}
 	if sess.Scratch {

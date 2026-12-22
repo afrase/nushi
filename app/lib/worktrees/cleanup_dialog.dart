@@ -137,7 +137,7 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
             _local &&
             u.hasWorktree() &&
             !st.gone &&
-            !st.needsForce &&
+            !st.losesWork &&
             st.error.isEmpty &&
             u.others.isEmpty &&
             !u.worktree.found;
@@ -176,7 +176,9 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
     final u = _u;
     if (u == null) return '';
     final st = u.state;
-    final commits = st.commits;
+    final commits =
+        (_worktree ? st.detached : 0) +
+        (_branch && _canBranch && !_merged ? st.commits : 0);
     final parts = [
       if (_worktree && st.changed == 1)
         '1 file'
@@ -186,10 +188,7 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
         '1 ignored file'
       else if (_worktree && st.ignored > 1)
         '${st.ignored} ignored files',
-      if (_branch && _canBranch && !_merged && commits == 1)
-        '1 commit'
-      else if (_branch && _canBranch && !_merged && commits > 1)
-        '$commits commits',
+      if (commits == 1) '1 commit' else if (commits > 1) '$commits commits',
     ];
     return parts.join(' and ');
   }
@@ -228,7 +227,14 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
                 ? "Nushi can't tell what's in it: ${st.error}"
                 : u.others.isNotEmpty
                 ? '“${u.others.join('”, “')}” works in it too.'
+                : st.detached > 0
+                ? '${st.detachedCommits} would be lost.'
                 : null,
+            lost:
+                st.detached > 0 &&
+                !st.gone &&
+                st.error.isEmpty &&
+                u.others.isEmpty,
             code: [
               if (wt.path.contains('/.worktrees/'))
                 '.worktrees/$name'
@@ -350,6 +356,7 @@ class _CleanUpDialogState extends State<_CleanUpDialog> {
                 archive: _archive && !chat.archived,
                 worktree: _worktree,
                 force: _worktree && (st?.needsForce ?? false),
+                detached: _worktree ? st?.detached ?? 0 : 0,
                 branch: _branch && _canBranch,
                 forceBranch: _branch && _canBranch && (st?.commits ?? 0) > 0,
                 remote: _remote && _hasRemote,

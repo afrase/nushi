@@ -12,6 +12,15 @@ extension WorktreeLoss on WorktreeState {
   /// ignored ones (.env, build output), so the request forces it.
   bool get needsForce => changed > 0 || ignored > 0;
 
+  /// Deleting the worktree loses something: files, or commits on no
+  /// branch. The daemon is told how many of those may go, never forced.
+  bool get losesWork => needsForce || detached > 0;
+
+  /// "1 commit that is on no branch", "2 commits that are on no branch".
+  String get detachedCommits => detached == 1
+      ? '1 commit that is on no branch'
+      : '$detached commits that are on no branch';
+
   /// "1 ignored file or folder", "3 ignored files or folders".
   String get ignoredFiles => ignored == 1
       ? '1 ignored file or folder'

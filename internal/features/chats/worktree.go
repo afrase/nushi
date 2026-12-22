@@ -198,7 +198,8 @@ func detached(ctx context.Context) (dctx context.Context, ended func(what string
 // removalGuard refuses removing a worktree and deleting its branch, as
 // opts ask, where that would lose what opts don't force: uncommitted
 // changes or ignored files (which git's remove deletes without asking),
-// or commits the branch's base doesn't have. A branch another worktree has
+// more commits on no branch than opts name (its detached HEAD's), or
+// commits the branch's base doesn't have. A branch another worktree has
 // checked out can't go, nor one its own worktree has while it stays. st
 // and use are what git said of wt (use only matters for its branch). The
 // one rule for Delete, RemoveWorktree, DeleteBranch and dropWorktree,
@@ -210,6 +211,8 @@ func removalGuard(st model.WorktreeState, use model.BranchUse, wt model.Worktree
 		return fmt.Errorf("the worktree has %d uncommitted changes", st.Changed)
 	case opts.RemoveWorktree && st.Ignored > 0 && !opts.ForceWorktree:
 		return fmt.Errorf("the worktree has %d ignored files or folders", st.Ignored)
+	case opts.RemoveWorktree && st.Detached > opts.Detached:
+		return fmt.Errorf("the worktree has %d commits that are on no branch", st.Detached)
 	case branch && use.Elsewhere:
 		return fmt.Errorf("another worktree has %s checked out", wt.Branch)
 	case branch && use.OnIt && !opts.RemoveWorktree:

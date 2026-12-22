@@ -223,7 +223,7 @@ func TestRemoveWorktreeHoldsTheChat(t *testing.T) {
 	c.record.Worktree = &model.Worktree{Path: c.record.Folder}
 	c.mu.Unlock()
 	removed := make(chan error, 1)
-	go func() { removed <- svc.RemoveWorktree(context.Background(), c.id, false) }()
+	go func() { removed <- svc.RemoveWorktree(context.Background(), c.id, false, 0) }()
 	<-wts.inspecting
 	err := svc.Prompt(t.Context(), c.id, model.Message{Text: "hi"}, SendIdle)
 	if err == nil || !strings.Contains(err.Error(), "worktree is being removed") {
@@ -252,7 +252,7 @@ func TestRemoveWorktreeKeepsAStoppedChatFromReopening(t *testing.T) {
 	eventually(t, c, func() bool { return c.agent == nil })
 	launches, _, _ := agent.count()
 	removed := make(chan error, 1)
-	go func() { removed <- svc.RemoveWorktree(context.Background(), c.id, false) }()
+	go func() { removed <- svc.RemoveWorktree(context.Background(), c.id, false, 0) }()
 	<-wts.inspecting
 	_, err := svc.Get(c.id)
 	testcheck.NoErr(t, err)
@@ -345,7 +345,7 @@ func TestAWorktreesRemovalOutlivesItsRequest(t *testing.T) {
 		if viaDelete {
 			testcheck.NoErr(t, svc.Delete(ctx, c.id, DeleteOptions{w: {RemoveWorktree: true}}))
 		} else {
-			testcheck.NoErr(t, svc.RemoveWorktree(ctx, c.id, false))
+			testcheck.NoErr(t, svc.RemoveWorktree(ctx, c.id, false, 0))
 		}
 		if !slices.Equal(wts.removed, []string{w}) || !slices.Equal(wts.liveAtRm, []bool{true}) {
 			t.Errorf("delete %v: removed %q, its context live %v", viaDelete, wts.removed, wts.liveAtRm)

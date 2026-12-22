@@ -46,9 +46,12 @@ type DeleteOptions map[string]WorktreeOptions
 
 // WorktreeOptions say what to do with a worktree and its branch. Removing a
 // worktree with changes, or deleting a branch with commits its base doesn't
-// have, needs the matching Force.
+// have, needs the matching Force. Detached is how many commits on no branch
+// the user agreed to lose with the worktree: a client that doesn't know of
+// them says none, and is refused, forced or not.
 type WorktreeOptions struct {
 	RemoveWorktree, ForceWorktree bool
+	Detached                      int
 	DeleteBranch, ForceBranch     bool
 }
 

@@ -140,16 +140,46 @@ func (Worktrees) Inspect(ctx context.Context, wt model.Worktree) (model.Worktree
 		st.Changed, st.Ignored = len(changes), len(split(ignored))
 		st.Changes = changes[:min(shownChanges, len(changes))]
 	}
+	var err error
+	if st.Detached, err = detachedCommits(ctx, wt); err != nil && !st.Gone { // gone with its repository, say
+		return st, err
+	}
 	if !hasBranch(ctx, wt.Repo, wt.Branch) {
 		st.BranchGone = true
 		return st, nil
 	}
-	out, err := run(ctx, wt.Repo, "rev-list", "--count", "refs/heads/"+wt.Branch, "--not", baseOf(ctx, wt))
-	if err != nil {
-		return st, err
-	}
-	st.Commits, err = strconv.Atoi(strings.TrimSpace(string(out)))
+	st.Commits, err = countCommits(ctx, wt.Repo, "refs/heads/"+wt.Branch, "--not", baseOf(ctx, wt))
 	return st, err
+}
+
+// detachedCommits counts the commits only a worktree's detached HEAD
+// holds, on no branch, remote or tag nor its base (a pull request's is a
+// ref none of those cover): git's record of the worktree, HEAD's reflog
+// included, goes with it. The record says them for a folder that's gone too.
+func detachedCommits(ctx context.Context, wt model.Worktree) (int, error) {
+	list, err := worktreeEntries(ctx, wt.Repo)
+	if err != nil {
+		return 0, err
+	}
+	// The folder it's in, resolved: its own may be gone.
+	at := func(path string) string {
+		return filepath.Join(realpath.Of(filepath.Dir(path)), filepath.Base(path))
+	}
+	for _, e := range list {
+		if e.Branch == "" && !e.bare && at(e.Path) == at(wt.Path) {
+			return countCommits(ctx, wt.Repo, e.Head, "--not", "--branches", "--remotes", "--tags", baseOf(ctx, wt))
+		}
+	}
+	return 0, nil
+}
+
+// countCommits is how many commits git rev-list finds for args.
+func countCommits(ctx context.Context, repo string, args ...string) (int, error) {
+	out, err := run(ctx, repo, append([]string{"rev-list", "--count"}, args...)...)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(string(out)))
 }
 
 // baseOf is what a worktree's work is counted from: its base branch, or

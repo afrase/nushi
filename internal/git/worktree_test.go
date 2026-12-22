@@ -280,6 +280,41 @@ func TestInspectCountsACheckedOutSubmodule(t *testing.T) {
 	}
 }
 
+// Commits made on a detached HEAD are on no branch, so only the worktree
+// holds them, its folder there or not: Inspect counts those no branch,
+// remote, tag or the worktree's base has.
+func TestInspectCountsCommitsOnNoBranch(t *testing.T) {
+	ctx := context.Background()
+	repo := t.TempDir() // by its own spelling, a link on a Mac
+	testcheck.Git(t, repo, "init", "-q", "-b", "main")
+	testcheck.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
+	// As a pull request's head: a ref that is no branch, remote or tag.
+	testcheck.Git(t, repo, "switch", "-q", "--detach")
+	testcheck.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "pull")
+	testcheck.Git(t, repo, "update-ref", "refs/nushi/pull/7", "HEAD")
+	testcheck.Git(t, repo, "switch", "-q", "main")
+	wt, _, err := Worktrees{}.Add(ctx, repo, "calm-heron", "", "refs/nushi/pull/7", nil)
+	testcheck.NoErr(t, err)
+	want := func(what string, n int) {
+		t.Helper()
+		if st, err := (Worktrees{}).Inspect(ctx, wt); err != nil || st.Detached != n {
+			t.Errorf("%s: %+v, %v, want %d on no branch", what, st, err, n)
+		}
+	}
+	want("on its branch", 0)
+	testcheck.Git(t, wt.Path, "switch", "-q", "--detach")
+	want("detached at its base", 0)
+	testcheck.Git(t, wt.Path, "commit", "-q", "--allow-empty", "-m", "sourdough")
+	testcheck.Git(t, wt.Path, "commit", "-q", "--allow-empty", "-m", "rye")
+	want("two commits", 2)
+	testcheck.Git(t, wt.Path, "tag", "loaf", "HEAD~1")
+	want("one of them tagged", 1)
+	testcheck.NoErr(t, os.RemoveAll(wt.Path))
+	want("its folder gone", 1)
+	testcheck.Git(t, repo, "branch", "bread", "HEAD") // elsewhere: no help
+	want("another branch", 1)
+}
+
 // A bare repository has no main worktree: List marks none of its linked
 // ones Main, and Add makes no worktree of it from one of them.
 func TestListOfABareRepository(t *testing.T) {

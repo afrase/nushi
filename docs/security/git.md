@@ -373,6 +373,7 @@ Clean-up after a pull request can delete uncommitted work. It forces only when a
 - **Runs:** `RemoveChatWorktree` forces (`git worktree remove --force`) only when the request says so.
 - **Limits:** the app sends that only after its dialog named the uncommitted files.
 - **Limits:** it removes ignored files too. The dialog says so.
+- **Limits:** commits on no branch (made on a detached HEAD) go only up to the number the request names, forced or not. Delete keeps to the same.
 - **Limits:** never mid-turn, and never under another chat that isn't archived.
 - **Runs:** `DeleteChatBranch` runs `branch -D` only with no worktree holding the branch.
 - **Limits:** a branch with commits its base lacks is deleted only when forced, after a merge GitHub reports.

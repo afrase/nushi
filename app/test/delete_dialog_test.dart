@@ -9,6 +9,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -151,6 +152,21 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('commits on no branch are named and leave it unticked', (
+    tester,
+  ) async {
+    final plan = _plan([])..worktrees.first.state = WorktreeState(detached: 1);
+    final (_, d) = await _open(tester, [], plan: plan);
+    final words = find.text('1 commit that is on no branch would be lost.');
+    expect(
+      tester.widget<Text>(words).style?.color,
+      NushiTheme.of(tester.element(words)).t.crashed,
+    );
+    final remove = tester.widget<Checkbox>(find.byType(Checkbox).first);
+    expect(remove.value, isFalse);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('an agent that starts but can’t delete its history says its '
       'resume command still opens it', (tester) async {
     final (_, d) = await _open(tester, [], plan: _plan([], deletes: false));
@@ -207,6 +223,7 @@ void main() {
             changed: 2,
             ignored: 3,
             commits: 1,
+            detached: 2,
           );
         final (_, d) = await _open(
           tester,

@@ -10,12 +10,14 @@ import 'package:nushi/theme/theme.dart';
 
 /// What the clean-up does, as its dialog picked: each only when ticked;
 /// `force` removes a worktree with uncommitted changes (the dialog named
-/// them), `forceBranch` deletes a branch with commits its base lacks; mid-
+/// them), `detached` is how many commits on no branch may go with it (named
+/// too), `forceBranch` deletes a branch with commits its base lacks; mid-
 /// turn, `stopTurn` stops the turn, else it waits for its end.
 typedef CleanUpPicks = ({
   bool archive,
   bool worktree,
   bool force,
+  int detached,
   bool branch,
   bool forceBranch,
   bool remote,
@@ -169,7 +171,11 @@ class CleanUpJob extends ChangeNotifier {
         s.label = 'Chat archived';
       case CleanUpPart.worktree:
         await c.removeChatWorktree(
-          RemoveChatWorktreeRequest(chatId: chat.id, force: picks.force),
+          RemoveChatWorktreeRequest(
+            chatId: chat.id,
+            force: picks.force,
+            detached: picks.detached,
+          ),
         );
         s.label = 'Worktree deleted';
       case CleanUpPart.branch:

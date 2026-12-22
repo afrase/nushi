@@ -73,14 +73,15 @@ func (s *Service) othersIn(c *chat, folder string) ([]string, error) {
 // RemoveWorktree removes the chat's worktree (git worktree remove): refused
 // while the chat's turn runs or another chat works in it, and with
 // uncommitted changes or ignored files (which git's remove deletes
-// without asking) unless force, as Delete refuses them. The chat's agent stops first (it
+// without asking) unless force, or with more commits on no branch
+// than noBranch, as Delete refuses them. The chat's agent stops first (it
 // sleeps, when it can reopen), and its terminals end. From the check that
 // the chat is quiet to the end, the chat takes no prompts and doesn't
 // reopen (holdFolder), so no turn starts in a folder about to go. Once
 // checked, the removal goes on when the request is gone (detached).
 //
 //nolint:contextcheck // a removal shouldn't stop halfway because the app went away
-func (s *Service) RemoveWorktree(ctx context.Context, chatID string, force bool) error {
+func (s *Service) RemoveWorktree(ctx context.Context, chatID string, force bool, noBranch int) error {
 	c, err := s.stored(chatID)
 	if err != nil {
 		return err
@@ -113,7 +114,7 @@ func (s *Service) RemoveWorktree(ctx context.Context, chatID string, force bool)
 	if err != nil {
 		return err
 	}
-	if err := removalGuard(st, model.BranchUse{}, *wt, WorktreeOptions{RemoveWorktree: true, ForceWorktree: force}); err != nil {
+	if err := removalGuard(st, model.BranchUse{}, *wt, WorktreeOptions{RemoveWorktree: true, ForceWorktree: force, Detached: noBranch}); err != nil {
 		return err
 	}
 	ctx, ended := detached(ctx)
@@ -140,7 +141,7 @@ func (s *Service) RemoveWorktree(ctx context.Context, chatID string, force bool)
 	if err := s.worktrees.Remove(ctx, *wt, st.Changed > 0); err != nil {
 		return err
 	}
-	c.log().Info("worktree removed", "worktree", wt.Path, "changes lost", st.Changed, "ignored", st.Ignored)
+	c.log().Info("worktree removed", "worktree", wt.Path, "changes lost", st.Changed, "ignored", st.Ignored, "detached commits", st.Detached)
 	return nil
 }
 

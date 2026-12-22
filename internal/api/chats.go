@@ -328,7 +328,7 @@ func (s *server) DeleteChat(ctx context.Context, req *connect.Request[nushiv1.De
 	m := req.Msg
 	opts := chats.DeleteOptions{}
 	for _, c := range m.Worktrees {
-		opts[c.Path] = chats.WorktreeOptions{RemoveWorktree: c.RemoveWorktree, ForceWorktree: c.ForceWorktree,
+		opts[c.Path] = chats.WorktreeOptions{RemoveWorktree: c.RemoveWorktree, ForceWorktree: c.ForceWorktree, Detached: int(c.Detached),
 			DeleteBranch: c.DeleteBranch, ForceBranch: c.ForceBranch}
 	}
 	return done[nushiv1.DeleteChatResponse](s.Chats.Delete(ctx, m.ChatId, opts), refused)

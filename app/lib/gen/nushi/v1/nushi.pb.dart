@@ -9620,6 +9620,7 @@ class WorktreeState extends $pb.GeneratedMessage {
     $core.bool? branchGone,
     $core.String? error,
     $core.int? ignored,
+    $core.int? detached,
   }) {
     final result = WorktreeState._();
     if (gone != null) result.gone = gone;
@@ -9628,6 +9629,7 @@ class WorktreeState extends $pb.GeneratedMessage {
     if (branchGone != null) result.branchGone = branchGone;
     if (error != null) result.error = error;
     if (ignored != null) result.ignored = ignored;
+    if (detached != null) result.detached = detached;
     return result;
   }
 
@@ -9650,6 +9652,7 @@ class WorktreeState extends $pb.GeneratedMessage {
     ..aOB(4, _omitFieldNames ? '' : 'branchGone')
     ..aOS(5, _omitFieldNames ? '' : 'error')
     ..aI(6, _omitFieldNames ? '' : 'ignored')
+    ..aI(7, _omitFieldNames ? '' : 'detached')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9733,6 +9736,17 @@ class WorktreeState extends $pb.GeneratedMessage {
   $core.bool hasIgnored() => $_has(5);
   @$pb.TagNumber(6)
   void clearIgnored() => $_clearField(6);
+
+  /// Commits on no branch, remote or tag, which only the worktree's detached
+  /// HEAD holds: removing it loses them. API 184.
+  @$pb.TagNumber(7)
+  $core.int get detached => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set detached($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDetached() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDetached() => $_clearField(7);
 }
 
 /// One of the agent's sessions: its id and folder.
@@ -9882,6 +9896,7 @@ class WorktreeChoice extends $pb.GeneratedMessage {
     $core.bool? forceWorktree,
     $core.bool? deleteBranch,
     $core.bool? forceBranch,
+    $core.int? detached,
   }) {
     final result = WorktreeChoice._();
     if (path != null) result.path = path;
@@ -9889,6 +9904,7 @@ class WorktreeChoice extends $pb.GeneratedMessage {
     if (forceWorktree != null) result.forceWorktree = forceWorktree;
     if (deleteBranch != null) result.deleteBranch = deleteBranch;
     if (forceBranch != null) result.forceBranch = forceBranch;
+    if (detached != null) result.detached = detached;
     return result;
   }
 
@@ -9910,6 +9926,7 @@ class WorktreeChoice extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'forceWorktree')
     ..aOB(4, _omitFieldNames ? '' : 'deleteBranch')
     ..aOB(5, _omitFieldNames ? '' : 'forceBranch')
+    ..aI(6, _omitFieldNames ? '' : 'detached')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9978,6 +9995,16 @@ class WorktreeChoice extends $pb.GeneratedMessage {
   $core.bool hasForceBranch() => $_has(4);
   @$pb.TagNumber(5)
   void clearForceBranch() => $_clearField(5);
+
+  /// As RemoveChatWorktreeRequest's. API 184.
+  @$pb.TagNumber(6)
+  $core.int get detached => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set detached($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDetached() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDetached() => $_clearField(6);
 }
 
 class DeleteChatResponse extends $pb.GeneratedMessage {
@@ -37926,10 +37953,12 @@ class RemoveChatWorktreeRequest extends $pb.GeneratedMessage {
   factory RemoveChatWorktreeRequest({
     $core.String? chatId,
     $core.bool? force,
+    $core.int? detached,
   }) {
     final result = RemoveChatWorktreeRequest._();
     if (chatId != null) result.chatId = chatId;
     if (force != null) result.force = force;
+    if (detached != null) result.detached = detached;
     return result;
   }
 
@@ -37948,6 +37977,7 @@ class RemoveChatWorktreeRequest extends $pb.GeneratedMessage {
       createEmptyInstance: RemoveChatWorktreeRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'chatId')
     ..aOB(2, _omitFieldNames ? '' : 'force')
+    ..aI(3, _omitFieldNames ? '' : 'detached')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -37994,6 +38024,17 @@ class RemoveChatWorktreeRequest extends $pb.GeneratedMessage {
   $core.bool hasForce() => $_has(1);
   @$pb.TagNumber(2)
   void clearForce() => $_clearField(2);
+
+  /// The commits on no branch that may go with it, as WorktreeState's
+  /// detached said: refused with more, force or not. API 184.
+  @$pb.TagNumber(3)
+  $core.int get detached => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set detached($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDetached() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDetached() => $_clearField(3);
 }
 
 class RemoveChatWorktreeResponse extends $pb.GeneratedMessage {

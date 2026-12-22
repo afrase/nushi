@@ -21,7 +21,7 @@ func (s *server) GetCleanUp(ctx context.Context, req *connect.Request[nushiv1.Ge
 }
 
 func (s *server) RemoveChatWorktree(ctx context.Context, req *connect.Request[nushiv1.RemoveChatWorktreeRequest]) (*connect.Response[nushiv1.RemoveChatWorktreeResponse], error) {
-	return done[nushiv1.RemoveChatWorktreeResponse](s.Chats.RemoveWorktree(ctx, req.Msg.ChatId, req.Msg.Force), refused)
+	return done[nushiv1.RemoveChatWorktreeResponse](s.Chats.RemoveWorktree(ctx, req.Msg.ChatId, req.Msg.Force, int(req.Msg.Detached)), refused)
 }
 
 func (s *server) DeleteChatBranch(ctx context.Context, req *connect.Request[nushiv1.DeleteChatBranchRequest]) (*connect.Response[nushiv1.DeleteChatBranchResponse], error) {

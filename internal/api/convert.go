@@ -264,7 +264,7 @@ func worktreeProto(wt *model.Worktree) *nushiv1.Worktree {
 // worktreeStateProto is what removing a worktree would lose, or why that
 // can't be told (err).
 func worktreeStateProto(st model.WorktreeState, err error) *nushiv1.WorktreeState {
-	out := &nushiv1.WorktreeState{Gone: st.Gone, Changed: int32(st.Changed), Ignored: int32(st.Ignored), Commits: int32(st.Commits), BranchGone: st.BranchGone}
+	out := &nushiv1.WorktreeState{Gone: st.Gone, Changed: int32(st.Changed), Ignored: int32(st.Ignored), Commits: int32(st.Commits), Detached: int32(st.Detached), BranchGone: st.BranchGone}
 	if err != nil {
 		out.Error = err.Error()
 	}
