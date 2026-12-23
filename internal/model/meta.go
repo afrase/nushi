@@ -23,6 +23,23 @@ type Meta = map[string]any
 // (SentAtMeta, SentAt).
 const SentMeta = "nushi.sent"
 
+// spentBeforeKey is the _meta key of a usage_update at a turn's end that
+// says what its session had cost before that turn, in USD, from a bridge of
+// Nushi's that can tell (SpentBeforeMeta, SpentBefore).
+const spentBeforeKey = "nushi.spentBefore"
+
+// SpentBeforeMeta is that _meta.
+func SpentBeforeMeta(cost float64) Meta {
+	return Meta{spentBeforeKey: cost}
+}
+
+// SpentBefore is the cost a usage_update says its session had before the
+// turn; ok is false when it says none, or not as a number of 0 or more.
+func SpentBefore(m Meta) (cost float64, ok bool) {
+	cost, ok = m[spentBeforeKey].(float64)
+	return cost, ok && cost >= 0
+}
+
 // messageCountKey is the _meta key of a listed session that says how many
 // messages it has (ListedMeta, MessageCount).
 const messageCountKey = "messageCount"

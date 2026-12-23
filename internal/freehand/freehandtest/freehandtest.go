@@ -159,10 +159,13 @@ type (
 		Time int64  `json:"time"`
 	}
 	meta struct {
-		Turn          int    `json:"turn"`
-		Status        string `json:"status"`
-		FinishSummary string `json:"finish_summary"`
-		ContextTokens int    `json:"last_context_tokens"` // 100 a turn
+		Turn          int     `json:"turn"`
+		Status        string  `json:"status"`
+		FinishSummary string  `json:"finish_summary"`
+		ContextTokens int     `json:"last_context_tokens"` // 100 a turn
+		InputTokens   int     `json:"input_tokens"`
+		CostUSD       float64 `json:"cost_usd"` // 0.25 a turn
+		CostKnown     bool    `json:"cost_known"`
 	}
 )
 
@@ -341,10 +344,15 @@ func (a *agent) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Prompt
 
 // turn is the number of the session's next turn, from .state/meta.json.
 func (a *agent) turn(dir string) int {
+	return noted(dir).Turn + 1
+}
+
+// noted is the session's .state/meta.json.
+func noted(dir string) meta {
 	var m meta
 	raw, _ := os.ReadFile(filepath.Join(dir, ".state", "meta.json")) //nolint:gosec // the fake's own file, in a test's folder
 	_ = json.Unmarshal(raw, &m)
-	return m.Turn + 1
+	return m
 }
 
 // saveTurn adds the turn to the transcript and the message records, and
@@ -358,10 +366,12 @@ func (a *agent) saveTurn(dir string, turn int, said, answer string) error {
 	raw, _ = os.ReadFile(filepath.Join(dir, "messages.json")) //nolint:gosec // the fake's own file, in a test's folder
 	_ = json.Unmarshal(raw, &messages)
 	messages = append(messages, message{Text: said, Time: time.Now().Unix()})
+	was := noted(dir)
 	return errors.Join(
 		write(filepath.Join(dir, "transcript.json"), t),
 		write(filepath.Join(dir, "messages.json"), messages),
-		write(filepath.Join(dir, ".state", "meta.json"), meta{Turn: turn, Status: "idle", FinishSummary: "Answered.", ContextTokens: 100 * turn}),
+		write(filepath.Join(dir, ".state", "meta.json"), meta{Turn: turn, Status: "idle", FinishSummary: "Answered.", ContextTokens: 100 * turn,
+			InputTokens: was.InputTokens + 100*turn, CostUSD: was.CostUSD + 0.25, CostKnown: true}),
 	)
 }
 

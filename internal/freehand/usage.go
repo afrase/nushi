@@ -6,68 +6,99 @@ import (
 	"path/filepath"
 
 	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/model"
 )
 
-// Freehand's ACP says nothing of how full a session's context is
-// (docs/facts/freehand.md's Context use), so the bridge reads the two
-// numbers Freehand's own status line is made of from the session's files
-// and says them as ACP's usage_update.
+// Freehand's ACP says nothing of how full a session's context is or what
+// the session has cost (docs/facts/freehand.md's Context and cost), so the
+// bridge reads what Freehand's own status line is made of from the
+// session's files and says it as ACP's usage_update.
 
-// fill is how full a session's context is: the input tokens of its last
-// model call, of the model's window.
-type fill struct{ used, size uint64 }
+// sessionUsage is what the bridge says of a session: the input tokens of its
+// last model call of the model's window, both 0 when either isn't known,
+// and its cost so far in USD, when Freehand shows one (costed).
+type sessionUsage struct {
+	used, size uint64
+	cost       float64
+	costed     bool
+}
 
-// tellUsage sends session sid's fill when both numbers are known and they
-// differ from the last sent. One at a time, so an older reading is never
-// sent after a newer one.
-func (b *bridge) tellUsage(sid string) {
+// tellUsage sends session sid's usage when its files read and say something
+// else than what was sent last. With spent, at a turn's end, it sends it
+// whatever they say, spent in its _meta (model.SpentBeforeMeta). One at a
+// time, so an older reading is never sent after a newer one.
+func (b *bridge) tellUsage(sid string, spent *float64) {
 	s := b.getSession(sid)
 	if s == nil || b.client == nil {
 		return
 	}
 	s.tell.Lock()
 	defer s.tell.Unlock()
-	now, ok := b.readFill(sid)
-	if !ok || now == s.told {
+	now, _, ok := b.readUsage(sid)
+	if !ok {
+		now = s.told // files that don't read say nothing new
+	}
+	if now == s.told && spent == nil {
 		return
 	}
 	s.told = now
+	u := &acp.UsageUpdate{Used: now.used, Size: now.size}
+	if now.costed {
+		u.Cost = &acp.Cost{Amount: now.cost, Currency: "USD"}
+	}
+	if spent != nil {
+		u.Meta = model.SpentBeforeMeta(*spent)
+	}
 	_ = b.client.SessionUpdate(b.ctx, &acp.SessionNotification{
 		SessionID: acp.SessionID(sid),
-		Update:    acp.SessionUpdate{SessionUpdate: "usage_update", UsageUpdate: &acp.UsageUpdate{Used: now.used, Size: now.size}},
+		Update:    acp.SessionUpdate{SessionUpdate: "usage_update", UsageUpdate: u},
 	})
 }
 
-// readFill is session sid's fill: .state/meta.json's last_context_tokens,
-// which Freehand writes after each model call's tools and at a turn's end,
-// of config.json's context_window. ok is false before the first model
-// call, for a model whose window Freehand doesn't know, and for files that
-// don't read. No link is followed, as for a pick's config.json.
-func (b *bridge) readFill(sid string) (f fill, ok bool) {
+// readUsage reads session sid's .state/meta.json, which Freehand writes
+// after each model call's tools and at a turn's end, and the window in its
+// config.json (null for a model Freehand doesn't know). spent is the cost so
+// far, nil when Freehand doesn't know it; Freehand shows one only once a
+// model call was made. ok is false for files that don't read. No link is
+// followed, as for a pick's config.json.
+func (b *bridge) readUsage(sid string) (u sessionUsage, spent *float64, ok bool) {
 	if validateSessionID(sid) != nil {
-		return fill{}, false
+		return u, nil, false
 	}
 	root, err := os.OpenRoot(filepath.Join(b.cfg.Home, "sessions"))
 	if err != nil {
-		return fill{}, false
+		return u, nil, false
 	}
 	defer root.Close() //nolint:errcheck // read only
 	state := filepath.Join(sid, ".state")
 	for _, dir := range []string{sid, state} {
 		if fi, err := root.Lstat(dir); err != nil || !fi.IsDir() {
-			return fill{}, false
+			return u, nil, false
 		}
 	}
 	var meta struct {
-		Used uint64 `json:"last_context_tokens"`
+		Context   uint64  `json:"last_context_tokens"`
+		Input     uint64  `json:"input_tokens"`
+		Cost      float64 `json:"cost_usd"`
+		CostKnown *bool   `json:"cost_known"`
 	}
 	var cfg struct {
 		Window uint64 `json:"context_window"`
 	}
 	if !readInto(root, filepath.Join(state, "meta.json"), &meta) || !readInto(root, filepath.Join(sid, "config.json"), &cfg) {
-		return fill{}, false
+		return u, nil, false
 	}
-	return fill{used: meta.Used, size: cfg.Window}, meta.Used > 0 && cfg.Window > 0
+	if meta.Context > 0 && cfg.Window > 0 {
+		u.used, u.size = meta.Context, cfg.Window
+	}
+	if meta.CostKnown == nil || *meta.CostKnown { // known unless it says not, as Freehand has it
+		spent = &meta.Cost
+		if meta.Input > 0 {
+			u.cost, u.costed = meta.Cost, true
+		}
+	}
+	return u, spent, true
 }
 
 // readInto decodes the JSON of name inside root into v (readNoLink).

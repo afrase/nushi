@@ -43,6 +43,10 @@ type TurnUsage struct {
 	Total    float64
 	Currency string
 	Costed   bool
+	// Before is what the session had cost before the turn, when the agent
+	// says (SpentBefore): where a meter with no total of its own starts, so
+	// what was spent before it was measured isn't counted again.
+	Before *float64
 }
 
 // UsageRow is a turn as kept: as TurnUsage, with the turn's own cost.

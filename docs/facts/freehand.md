@@ -143,14 +143,16 @@ Read at `main` 67dfee3 (2026-12-07, `__version__` 0.1.3), whose MCP parts (`mcp.
 - Project and shared skills in an untrusted folder are shown as `"untrusted"`.
 - Freehand has no setting to switch an individual skill off (`NoSwitch`), so Nushi refuses `SetSkillOn`.
 
-## Context use
+## Context and cost
 
 Read in 0.1.6 and on `main` e8dfbed (2026-12-21), and run 2026-12-23 with 0.1.6 through `nushid freehand-acp` on `tools/fakemodel`.
 
-- ACP sends nothing of it: no `usage_update`, and a prompt's answer has its stop reason alone. So the bridge reads Freehand's files (`usage.go`).
+- ACP sends nothing of either: no `usage_update`, and a prompt's answer has its stop reason alone. So the bridge reads Freehand's files (`usage.go`).
 - `.state/meta.json`'s `last_context_tokens` is the last model call's input tokens, 0 before the first. Freehand writes the file after each model call's tools and at a turn's end, before ACP answers the prompt, so a read at a tool's end is up to one call old.
 - The session's `config.json` has the model's `context_window`, null for a model Freehand has no metadata for. Freehand's own status line is the one over the other.
-- `meta.json` also has the session's `cost_usd`; Nushi doesn't read it.
+- `meta.json`'s `cost_usd` is the session's cost so far, at API prices also on a ChatGPT sign-in, and kept across processes. Freehand shows none before a model call (`input_tokens` 0) or once `cost_known` is false, which stays for the session's life: Nushi then keeps the last figure it was told and counts nothing more.
+- A fork's copy (the bridge's) keeps the original's `cost_usd`, so its total includes it. The bridge says at each turn's end, in the report's `_meta`, what had been spent before it (`nushi.spentBefore`), so Usage doesn't count that again (ADR 0136).
+- A new session has no `meta.json` before its first turn.
 
 ## Moving a session
 

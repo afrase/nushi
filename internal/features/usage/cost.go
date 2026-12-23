@@ -13,6 +13,9 @@ import (
 //
 //   - a total lower than the last (a new process, as Claude's restarts
 //     near zero; a fork that started again) is all spent since;
+//   - a meter with no total of its own yet starts from what the agent says
+//     the session had cost before the turn (Before: a session reopened, or
+//     a fork's copy), else
 //   - a fork's first figure is measured against the total of the chat it
 //     forked from (From), so one that carries it isn't counted twice, and
 //     one that started again (Claude's, docs/facts/claude.md) is lower,
@@ -31,7 +34,14 @@ func (s *Service) row(ctx context.Context, batch map[string]float64, t model.Tur
 	r := model.UsageRow{At: t.At, Chat: t.Chat, Side: t.Side, Agent: t.Agent, Model: t.Model, Folder: t.Folder, End: t.End,
 		Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Currency: t.Currency, Costed: t.Costed}
 	if t.Costed {
-		last, known := s.total(ctx, batch, t.Meter, t.Chat, t.From)
+		last, known := s.total(ctx, batch, t.Meter, t.Chat)
+		switch {
+		case known:
+		case t.Before != nil:
+			last, known = *t.Before, true
+		case t.From != "":
+			last, known = s.total(ctx, batch, t.From, t.From)
+		}
 		switch {
 		case !known && t.Began.Before(s.store.Began()):
 		case t.Total >= last:
@@ -46,21 +56,15 @@ func (s *Service) row(ctx context.Context, batch map[string]float64, t model.Tur
 	return r, used || t.End == model.UsageTurn
 }
 
-// total is the last total measured for meter: its own, in batch (an
-// earlier turn of the same batch) or kept, else (a fork's first figure)
-// from's, else, for a stored chat's own meter, its last row's, which is
-// kept as read; known is false when there's none.
-func (s *Service) total(ctx context.Context, batch map[string]float64, meter, chat, from string) (total float64, known bool) {
+// total is the last total measured for meter: in batch (an earlier turn of
+// the same batch) or kept, else, for a stored chat's own meter, its last
+// row's, which is kept as read; known is false when there's none.
+func (s *Service) total(ctx context.Context, batch map[string]float64, meter, chat string) (total float64, known bool) {
 	if v, ok := batch[meter]; ok {
 		return v, true
 	}
 	if v, ok := s.totals[meter]; ok {
 		return v, true
-	}
-	if from != "" {
-		if v, ok := s.total(ctx, batch, from, from, ""); ok {
-			return v, true
-		}
 	}
 	if meter != chat { // a side chat's: never kept past the daemon
 		return 0, false

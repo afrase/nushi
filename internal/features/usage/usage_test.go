@@ -155,6 +155,26 @@ func TestAFailedWriteKeepsTheTotal(t *testing.T) {
 	}
 }
 
+// What a session had cost before a meter's first turn, as the agent says,
+// isn't counted again: a session opened from a terminal, and a fork's copy,
+// whatever its chat has spent since. A meter's own total goes first.
+func TestWhatWasSpentBeforeIsNotCounted(t *testing.T) {
+	s := memUsage(t, &memStore{})
+	after := func(turn model.TurnUsage, before float64) model.TurnUsage {
+		turn.Before = &before
+		return turn
+	}
+	s.Turn(after(costOf("c1", 5.25, 10), 5))
+	s.Turn(after(costOf("c1", 6, 10), 5.5))
+	s.Turn(costOf("c1", 7, 10))
+	side := after(costOf("c1", 6.1, 10), 6)
+	side.Meter, side.From, side.Side = "side1", "c1", true
+	s.Turn(side)
+	if got, want := costs(t, s), []float64{0.25, 0.75, 1, 0.1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("costs %v, want %v", got, want)
+	}
+}
+
 // A fork's first figure is measured against its chat's total: one that
 // carries it (a fork of a session that keeps its cost) counts what's
 // past it, one that started again (Claude's) counts whole.

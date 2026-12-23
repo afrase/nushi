@@ -3,6 +3,7 @@ package freehand
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/acptest"
+	"github.com/afrase/nushi/internal/model"
 )
 
 // writeFill leaves session sid's two numbers where Freehand keeps them: the
@@ -32,7 +34,7 @@ func writeFill(t *testing.T, home string, sid acp.SessionID, used int, window an
 	}
 	cfg["context_window"] = window
 	writeFillFile(t, filepath.Join(dir, "config.json"), cfg)
-	writeFillFile(t, filepath.Join(dir, ".state", "meta.json"), map[string]any{"last_context_tokens": used})
+	writeFillFile(t, filepath.Join(dir, ".state", "meta.json"), map[string]any{"last_context_tokens": used, "cost_known": false})
 }
 
 func writeFillFile(t *testing.T, path string, v any) {
@@ -46,13 +48,19 @@ func writeFillFile(t *testing.T, path string, v any) {
 	}
 }
 
-// fills are the usage_updates the client has, each as used of size.
-func fills(rec *acptest.Client) []fill {
-	var out []fill
+// fills are the usage_updates the client has.
+func fills(rec *acptest.Client) []sessionUsage {
+	var out []sessionUsage
 	for _, n := range rec.Updates() {
-		if u := n.Update.UsageUpdate; n.Update.SessionUpdate == "usage_update" && u != nil {
-			out = append(out, fill{u.Used, u.Size})
+		u := n.Update.UsageUpdate
+		if n.Update.SessionUpdate != "usage_update" || u == nil {
+			continue
 		}
+		s := sessionUsage{used: u.Used, size: u.Size}
+		if u.Cost != nil && u.Cost.Currency == "USD" {
+			s.cost, s.costed = u.Cost.Amount, true
+		}
+		out = append(out, s)
 	}
 	return out
 }
@@ -97,13 +105,13 @@ func TestBridgeSaysHowFullTheContextIs(t *testing.T) {
 		what   string
 		used   int
 		window any
-		want   []fill
+		want   []sessionUsage
 	}{
 		{"no model call yet", 0, nil, nil},
 		{"a model Freehand knows no window of", 900, nil, nil},
-		{"both known", 1200, 200000, []fill{{1200, 200000}}},
-		{"nothing new", 1200, 200000, []fill{{1200, 200000}}},
-		{"grown", 1500, 200000, []fill{{1200, 200000}, {1500, 200000}}},
+		{"both known", 1200, 200000, []sessionUsage{{used: 1200, size: 200000}}},
+		{"nothing new", 1200, 200000, []sessionUsage{{used: 1200, size: 200000}}},
+		{"grown", 1500, 200000, []sessionUsage{{used: 1200, size: 200000}, {used: 1500, size: 200000}}},
 	} {
 		used, window = turn.used, turn.window
 		say(t, conn, sid)
@@ -142,7 +150,7 @@ func TestBridgeSaysTheFillAsToolsFinish(t *testing.T) {
 	if want := []string{"tool_call_update", "tool_call_update", "usage_update", "usage_update"}; !slices.Equal(got, want) {
 		t.Errorf("updates = %v, want %v", got, want)
 	}
-	if got, want := fills(rec), []fill{{500, 1000}, {800, 1000}}; !slices.Equal(got, want) {
+	if got, want := fills(rec), []sessionUsage{{used: 500, size: 1000}, {used: 800, size: 1000}}; !slices.Equal(got, want) {
 		t.Errorf("fills = %v, want %v", got, want)
 	}
 }
@@ -161,7 +169,7 @@ func TestBridgeSaysTheFillOfALoadedSession(t *testing.T) {
 	if len(updates) == 0 || updates[len(updates)-1].Update.SessionUpdate != "usage_update" {
 		t.Fatalf("updates = %+v, want the replay and then a usage_update", updates)
 	}
-	if got, want := fills(rec), []fill{{4000, 8000}}; !slices.Equal(got, want) {
+	if got, want := fills(rec), []sessionUsage{{used: 4000, size: 8000}}; !slices.Equal(got, want) {
 		t.Errorf("fills = %v, want %v", got, want)
 	}
 }
@@ -180,7 +188,60 @@ func TestBridgeSaysTheFillAgainAfterAModelPick(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := fills(rec), []fill{{1000, 128000}, {1000, 256000}}; !slices.Equal(got, want) {
+	if got, want := fills(rec), []sessionUsage{{used: 1000, size: 128000}, {used: 1000, size: 256000}}; !slices.Equal(got, want) {
 		t.Errorf("fills = %v, want %v", got, want)
+	}
+}
+
+// befores are what the usage_updates say the session had cost before a turn.
+func befores(rec *acptest.Client) []float64 {
+	var out []float64
+	for _, n := range rec.Updates() {
+		if u := n.Update.UsageUpdate; n.Update.SessionUpdate == "usage_update" && u != nil {
+			if cost, ok := model.SpentBefore(u.Meta); ok {
+				out = append(out, cost)
+			}
+		}
+	}
+	return out
+}
+
+// A session's cost is said with the context, once a model call was made, and
+// each turn's end says what had been spent before it, though the turn failed
+// or changed nothing. Neither when Freehand doesn't know the cost.
+func TestBridgeSaysTheCost(t *testing.T) {
+	home := t.TempDir()
+	fake := newFakeFreehand(home)
+	conn, rec, sid := usageBridge(t, fake, home)
+	path := filepath.Join(home, "sessions", string(sid), ".state", "meta.json")
+	writeFillFile(t, path, map[string]any{"input_tokens": 0, "cost_usd": 0.0, "cost_known": true})
+	half, more := sessionUsage{cost: 0.5, costed: true}, sessionUsage{cost: 0.75, costed: true}
+	for _, turn := range []struct {
+		what   string
+		meta   map[string]any
+		fail   error
+		want   []sessionUsage
+		before []float64
+	}{
+		{"the first call", map[string]any{"input_tokens": 100, "cost_usd": 0.5, "cost_known": true}, nil,
+			[]sessionUsage{half}, []float64{0}},
+		{"the next", map[string]any{"input_tokens": 200, "cost_usd": 0.75}, nil,
+			[]sessionUsage{half, more}, []float64{0, 0.5}},
+		{"a turn that failed before any call", map[string]any{"input_tokens": 200, "cost_usd": 0.75}, errors.New("no quota"),
+			[]sessionUsage{half, more, more}, []float64{0, 0.5, 0.75}},
+		{"the cost lost in the turn", map[string]any{"input_tokens": 300, "cost_usd": 0.75, "cost_known": false}, nil,
+			[]sessionUsage{half, more, more, {}}, []float64{0, 0.5, 0.75, 0.75}},
+		{"unknown from the start", map[string]any{"input_tokens": 400, "cost_usd": 0.75, "cost_known": false}, nil,
+			[]sessionUsage{half, more, more, {}}, []float64{0, 0.5, 0.75, 0.75}},
+	} {
+		fake.prompted = func(context.Context, acp.SessionID) { writeFillFile(t, path, turn.meta) }
+		fake.failPrompt = turn.fail
+		_, err := conn.Prompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: []acp.ContentBlock{}})
+		if (err != nil) != (turn.fail != nil) {
+			t.Fatalf("%s: %v", turn.what, err)
+		}
+		if got, before := fills(rec), befores(rec); !slices.Equal(got, turn.want) || !slices.Equal(before, turn.before) {
+			t.Errorf("%s: told %+v before %v, want %+v before %v", turn.what, got, before, turn.want, turn.before)
+		}
 	}
 }

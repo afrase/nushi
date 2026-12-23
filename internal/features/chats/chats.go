@@ -326,11 +326,14 @@ type chat struct {
 	titled, waitedTitle bool
 
 	// What its turns' usage needs (usage.go): costed says the agent has
-	// reported the session's cost (usage.Cost); usageModel is the model
-	// its usage reports last named (UsageReader); costFrom is the chat a
-	// fork's session forked from, whose cost its first figure may carry;
-	// project is the project folder of a side chat's chat, its turns'.
+	// reported the session's cost (usage.Cost); spentBefore is what it last
+	// said the session had cost before a turn (model.SpentBefore);
+	// usageModel is the model its usage reports last named (UsageReader);
+	// costFrom is the chat a fork's session forked from, whose cost its
+	// first figure may carry; project is the project folder of a side
+	// chat's chat, its turns'.
 	costed                        bool
+	spentBefore                   *float64
 	usageModel, costFrom, project string
 
 	// runs are the queue's messages that aren't the user's (a schedule's,

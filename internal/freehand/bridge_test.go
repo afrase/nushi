@@ -42,6 +42,8 @@ type fakeFreehand struct {
 	cancelled chan acp.SessionID
 	// prompted, when set, runs in each prompt before it is answered.
 	prompted func(context.Context, acp.SessionID)
+	// failPrompt, when set, is what a prompt fails with.
+	failPrompt error
 	// loadServers is the MCP servers each session/load gave, in order.
 	loadServers [][]acp.MCPServer
 	// loading, when set, gets each session/load as it starts, and the
@@ -252,6 +254,9 @@ func (f *fakeFreehand) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp
 	}
 	if f.prompted != nil {
 		f.prompted(ctx, req.SessionID)
+	}
+	if f.failPrompt != nil {
+		return nil, f.failPrompt
 	}
 	return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
 }

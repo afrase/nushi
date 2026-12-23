@@ -175,10 +175,10 @@ func (c *childClient) SessionUpdate(ctx context.Context, n *acp.SessionNotificat
 		return nil
 	}
 	err := c.b.client.SessionUpdate(ctx, n)
-	// A long turn's fill is kept up as its tools finish; a replay's calls
+	// A long turn's usage is kept up as its tools finish; a replay's calls
 	// (no turn) read nothing.
 	if working && toolFinished(n.Update) {
-		c.b.tellUsage(string(n.SessionID))
+		c.b.tellUsage(string(n.SessionID), nil)
 	}
 	return err
 }

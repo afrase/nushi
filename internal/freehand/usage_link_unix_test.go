@@ -12,7 +12,7 @@ import (
 
 // No link is followed to the numbers: not the session's folder, its .state
 // folder or either file.
-func TestReadFillFollowsNoLink(t *testing.T) {
+func TestReadUsageFollowsNoLink(t *testing.T) {
 	const sid = "20261208-000001-a1b2c3"
 	for _, link := range []string{"", sid, sid + "/.state", sid + "/.state/meta.json", sid + "/config.json"} {
 		t.Run(link, func(t *testing.T) {
@@ -35,8 +35,8 @@ func TestReadFillFollowsNoLink(t *testing.T) {
 				}
 			}
 			b := &bridge{cfg: Config{Home: home}}
-			if f, ok := b.readFill(sid); ok != (link == "") {
-				t.Errorf("readFill = %v, %v", f, ok)
+			if u, _, ok := b.readUsage(sid); ok != (link == "") {
+				t.Errorf("readUsage = %+v, %v", u, ok)
 			}
 		})
 	}

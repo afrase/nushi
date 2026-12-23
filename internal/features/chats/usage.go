@@ -16,9 +16,13 @@ type Meter interface {
 	Limits(agent string, limits []model.Limit)
 }
 
-// usageMetaLocked takes what a usage report's _meta says: the model, and
-// the account's limits, which go to the meter at once.
+// usageMetaLocked takes what a usage report's _meta says: what the session
+// had cost before the turn (a bridge of Nushi's), the model, and the
+// account's limits, which go to the meter at once.
 func (c *chat) usageMetaLocked(meta Meta) {
+	if cost, ok := model.SpentBefore(meta); ok {
+		c.spentBefore = &cost
+	}
 	r := c.kind.usageReader
 	if r == nil || len(meta) == 0 {
 		return
@@ -45,7 +49,7 @@ func (c *chat) meterLocked(end model.UsageEnd, u *acp.Usage) {
 		return
 	}
 	t := model.TurnUsage{At: time.Now(), Chat: c.id, Meter: c.id, From: c.costFrom, Began: c.record.Created, Agent: c.kind.Name,
-		Model: c.modelLocked(), Folder: c.record.ProjectFolder(), End: end, Total: c.usage.Cost, Currency: c.usage.Currency, Costed: c.costed}
+		Model: c.modelLocked(), Folder: c.record.ProjectFolder(), End: end, Total: c.usage.Cost, Currency: c.usage.Currency, Costed: c.costed, Before: c.spentBefore}
 	if c.parent != nil {
 		t.Chat, t.Side, t.Folder = c.parent.id, true, c.project
 	}
