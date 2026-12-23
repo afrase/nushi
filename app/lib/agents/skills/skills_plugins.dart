@@ -31,7 +31,7 @@ class PluginsGroup extends StatelessWidget {
           : command == null
           ? 'Installed plugins.'
           : 'Installed plugins. Add them with $command in $title.',
-      empty: 'None',
+      empty: list.pluginsPending ? 'Shown once $title lists them' : 'None',
       children: [for (final p in plugins) skillRow(_PluginRow(list, p))],
     );
   }

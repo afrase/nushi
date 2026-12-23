@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/afrase/nushi/internal/shellenv"
@@ -74,6 +75,51 @@ func TestList(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", got.Name, got, w)
 		}
 	}
+}
+
+// Remembered asks a CLI again only once its program is another file, gone
+// or never asked; List always does. A look its caller left isn't kept.
+func TestRemembered(t *testing.T) {
+	bin := t.TempDir()
+	claude := fakeCLI(t, bin, "claude", "2.1.310")
+	t.Setenv("PATH", bin)
+	var mu sync.Mutex
+	asked := map[string]int{}
+	probe := func(ctx context.Context, path string, env []string, dir string, args ...string) ([]byte, error) {
+		mu.Lock()
+		asked[filepath.Base(path)]++
+		mu.Unlock()
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return Run(nil)(ctx, path, env, dir, args...)
+	}
+	svc := New([]Agent{{Name: "claude", CLI: "claude"}, {Name: "ante", CLI: "ante"}}, probe, shellenv.Off(os.Environ()))
+	svc.UseChats(&fakeChats{})
+	ctx := context.Background()
+	check := func(step string, wantAsked int, want ...string) {
+		t.Helper()
+		var got []string
+		for _, st := range svc.Remembered(ctx) {
+			got = append(got, st.Version)
+		}
+		if !slices.Equal(got, want) || asked["claude"] != wantAsked {
+			t.Errorf("%s: versions %q, claude asked %d times, want %q, %d", step, got, asked["claude"], want, wantAsked)
+		}
+	}
+	left, leave := context.WithCancel(ctx)
+	leave()
+	svc.List(left)
+	check("after a look its caller left", 2, "2.1.310", "")
+	check("again", 2, "2.1.310", "")
+	svc.List(ctx)
+	check("after List", 3, "2.1.310", "")
+	fakeCLI(t, bin, "ante", "ante 0.4.0")
+	check("ante installed", 3, "2.1.310", "0.4.0")
+	fakeCLI(t, bin, "claude", "2.1.3340")
+	check("claude updated", 4, "2.1.3340", "0.4.0")
+	testcheck.NoErr(t, os.Remove(claude))
+	check("claude removed", 4, "", "0.4.0")
 }
 
 // newService finds agents with Run, on the test's own PATH (made after

@@ -50,6 +50,9 @@ func (fileSkill) List(context.Context, string) (model.Skills, error) {
 // builtInPlugins is an agent's skills with both.
 type builtInPlugins struct{ noExtras }
 
+func (b builtInPlugins) ListFiles(ctx context.Context, folder string) (model.Skills, error) {
+	return b.List(ctx, folder)
+}
 func (builtInPlugins) SetBuiltInOn(context.Context, string, bool) error        { return nil }
 func (builtInPlugins) SetPluginOn(context.Context, string, string, bool) error { return nil }
 func (builtInPlugins) Uninstall(context.Context, string, string) error         { return nil }
@@ -151,6 +154,11 @@ func TestTheAppHearsWhatEachAgentHas(t *testing.T) {
 		r := must(c.ListSkills(ctx, connect.NewRequest(&nushiv1.ListSkillsRequest{Agent: agent, Folder: t.TempDir()})))
 		if r.HasBuiltIn != want || r.HasPlugins != want {
 			t.Errorf("%s: built in %v, plugins %v, want %v", agent, r.HasBuiltIn, r.HasPlugins, want)
+		}
+		// From files alone, only an agent with plugins has more to come.
+		files := must(c.ListSkills(ctx, connect.NewRequest(&nushiv1.ListSkillsRequest{Agent: agent, Folder: t.TempDir(), FilesOnly: true})))
+		if files.PluginsPending != want || r.PluginsPending {
+			t.Errorf("%s: plugins pending %v from files, %v whole, want %v, false", agent, files.PluginsPending, r.PluginsPending, want)
 		}
 		// The line under each group is the reader's, your home folder as ~.
 		about := map[string]map[string]string{"codex": {"user": "In every folder: skills in ~/.fake/skills."}}[agent]

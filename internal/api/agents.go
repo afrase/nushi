@@ -27,7 +27,11 @@ func (s *server) ListAgents(ctx context.Context, req *connect.Request[nushiv1.Li
 		}
 	}
 	found := map[string]agents.Status{}
-	for _, st := range s.Agents.List(ctx) {
+	list := s.Agents.List
+	if req.Msg.Remembered {
+		list = s.Agents.Remembered
+	}
+	for _, st := range list(ctx) {
 		found[st.Name] = st
 	}
 	resp := &nushiv1.ListAgentsResponse{Environment: env}

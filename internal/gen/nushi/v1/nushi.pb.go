@@ -2514,8 +2514,13 @@ type ListAgentsRequest struct {
 	RefreshEnvironment bool `protobuf:"varint,1,opt,name=refresh_environment,json=refreshEnvironment,proto3" json:"refresh_environment,omitempty"`
 	// Read it again now, whatever its age (Settings › Agents › Reload).
 	ReloadEnvironment bool `protobuf:"varint,2,opt,name=reload_environment,json=reloadEnvironment,proto3" json:"reload_environment,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Which agents are here, with no wait on their CLIs (API 185): one whose
+	// program is the file it was when last asked comes as it was found then,
+	// its version and sign-in not asked again. Any other is asked. For a
+	// page that only needs to know who is installed.
+	Remembered    bool `protobuf:"varint,3,opt,name=remembered,proto3" json:"remembered,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListAgentsRequest) Reset() {
@@ -2558,6 +2563,13 @@ func (x *ListAgentsRequest) GetRefreshEnvironment() bool {
 func (x *ListAgentsRequest) GetReloadEnvironment() bool {
 	if x != nil {
 		return x.ReloadEnvironment
+	}
+	return false
+}
+
+func (x *ListAgentsRequest) GetRemembered() bool {
+	if x != nil {
+		return x.Remembered
 	}
 	return false
 }
@@ -9842,7 +9854,11 @@ type ListSkillsRequest struct {
 	Folder string                 `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"`
 	// The agent whose skills these are (the first agent ListAgents lists
 	// when empty).
-	Agent         string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	// Leave out what only the agent's CLI knows (Claude's plugins and their
+	// skills), so the answer comes from files alone: plugins_pending then
+	// says there may be more, asked for without this (API 185).
+	FilesOnly     bool `protobuf:"varint,3,opt,name=files_only,json=filesOnly,proto3" json:"files_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9891,6 +9907,13 @@ func (x *ListSkillsRequest) GetAgent() string {
 	return ""
 }
 
+func (x *ListSkillsRequest) GetFilesOnly() bool {
+	if x != nil {
+		return x.FilesOnly
+	}
+	return false
+}
+
 type ListSkillsResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Skills  []*Skill               `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
@@ -9917,9 +9940,12 @@ type ListSkillsResponse struct {
 	// where the agent reads those skills in the folder, from its reader's
 	// own roots, with your home folder as ~. Empty from a daemon before it
 	// (API 166).
-	About         map[string]string `protobuf:"bytes,11,rep,name=about,proto3" json:"about,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	About map[string]string `protobuf:"bytes,11,rep,name=about,proto3" json:"about,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The plugins weren't asked for (files_only): they and their skills are
+	// missing from this answer, not absent.
+	PluginsPending bool `protobuf:"varint,12,opt,name=plugins_pending,json=pluginsPending,proto3" json:"plugins_pending,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListSkillsResponse) Reset() {
@@ -10027,6 +10053,13 @@ func (x *ListSkillsResponse) GetAbout() map[string]string {
 		return x.About
 	}
 	return nil
+}
+
+func (x *ListSkillsResponse) GetPluginsPending() bool {
+	if x != nil {
+		return x.PluginsPending
+	}
+	return false
 }
 
 type Skill struct {
@@ -33706,10 +33739,13 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04hint\x18\x03 \x01(\tR\x04hint\"=\n" +
 	"\fChatCommands\x12-\n" +
-	"\bcommands\x18\x01 \x03(\v2\x11.nushi.v1.CommandR\bcommands\"s\n" +
+	"\bcommands\x18\x01 \x03(\v2\x11.nushi.v1.CommandR\bcommands\"\x93\x01\n" +
 	"\x11ListAgentsRequest\x12/\n" +
 	"\x13refresh_environment\x18\x01 \x01(\bR\x12refreshEnvironment\x12-\n" +
-	"\x12reload_environment\x18\x02 \x01(\bR\x11reloadEnvironment\"{\n" +
+	"\x12reload_environment\x18\x02 \x01(\bR\x11reloadEnvironment\x12\x1e\n" +
+	"\n" +
+	"remembered\x18\x03 \x01(\bR\n" +
+	"remembered\"{\n" +
 	"\x12ListAgentsResponse\x12'\n" +
 	"\x06agents\x18\x01 \x03(\v2\x0f.nushi.v1.AgentR\x06agents\x12<\n" +
 	"\venvironment\x18\x02 \x01(\v2\x1a.nushi.v1.ShellEnvironmentR\venvironment\"d\n" +
@@ -34179,10 +34215,12 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05agent\x18\x03 \x01(\tR\x05agent\"\x19\n" +
-	"\x17LogoutMcpServerResponse\"A\n" +
+	"\x17LogoutMcpServerResponse\"`\n" +
 	"\x11ListSkillsRequest\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12\x14\n" +
-	"\x05agent\x18\x02 \x01(\tR\x05agent\"\xf0\x03\n" +
+	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x1d\n" +
+	"\n" +
+	"files_only\x18\x03 \x01(\bR\tfilesOnly\"\x99\x04\n" +
 	"\x12ListSkillsResponse\x12'\n" +
 	"\x06skills\x18\x01 \x03(\v2\x0f.nushi.v1.SkillR\x06skills\x12*\n" +
 	"\aplugins\x18\x02 \x03(\v2\x10.nushi.v1.PluginR\aplugins\x12#\n" +
@@ -34198,7 +34236,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vhas_plugins\x18\n" +
 	" \x01(\bR\n" +
 	"hasPlugins\x12=\n" +
-	"\x05about\x18\v \x03(\v2'.nushi.v1.ListSkillsResponse.AboutEntryR\x05about\x1a8\n" +
+	"\x05about\x18\v \x03(\v2'.nushi.v1.ListSkillsResponse.AboutEntryR\x05about\x12'\n" +
+	"\x0fplugins_pending\x18\f \x01(\bR\x0epluginsPending\x1a8\n" +
 	"\n" +
 	"AboutEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +

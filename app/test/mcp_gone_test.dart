@@ -105,16 +105,21 @@ void main() {
     await closeView(tester, d);
   });
 
-  // The daemon finds the agents slowly (each CLI's version and sign-in),
-  // and a check of one whose CLI is gone fails at once: the page waits
-  // for its own ListAgents, so PiG's part never shows, red, and goes.
+  // A check of one whose CLI is gone fails at once: the page waits for its
+  // own ListAgents, so PiG's part never shows, red, and goes. It asks who
+  // is installed as the daemon remembers it, which waits on no CLI.
   testWidgets('PiG removed while the app runs: nothing of it while the '
       'agents are listed again, the page still', (tester) async {
     final fake = goneDaemon();
     final d = await fake.connect(tester); // it was installed
     uninstall(fake, 'pig');
     final held = Completer<ListAgentsResponse>();
-    fake.on((input) => input is ListAgentsRequest ? held.future : null);
+    ListAgentsRequest? asked;
+    fake.on((input) {
+      if (input is! ListAgentsRequest) return null;
+      asked = input;
+      return held.future;
+    });
     viewport(tester, const Size(1000, 1400), ratio: 3);
     await tester.pumpWidget(
       themed(McpView(daemon: d, folder: '/Users/me/garden'), banner: false),
@@ -124,6 +129,7 @@ void main() {
     expectNothingOf('PiG');
     expect(find.text('Reading…'), findsOneWidget);
     expect(askedFor(fake), isEmpty); // no check runs on the old list
+    expect(asked!.remembered, isTrue);
     held.complete(ListAgentsResponse(agents: fake.agents));
     await tester.pumpAndSettle();
     expectNothingOf('PiG');
@@ -156,12 +162,18 @@ void main() {
     expect(find.text('PiG'), findsOneWidget);
     uninstall(fake, 'pig');
     final held = Completer<ListAgentsResponse>();
-    fake.on((input) => input is ListAgentsRequest ? held.future : null);
+    ListAgentsRequest? asked;
+    fake.on((input) {
+      if (input is! ListAgentsRequest) return null;
+      asked = input;
+      return held.future;
+    });
     final checks = fake.calls.whereType<ListMcpServersRequest>().length;
     await tester.tap(find.text('Check again'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Checking…'), findsOneWidget); // the press shows
+    expect(asked!.remembered, isFalse);
     expect(fake.calls.whereType<ListMcpServersRequest>().length, checks);
     expect(find.text('Couldn’t check'), findsNothing);
     held.complete(ListAgentsResponse(agents: fake.agents));

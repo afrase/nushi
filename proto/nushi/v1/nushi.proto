@@ -1109,6 +1109,11 @@ message ListAgentsRequest {
   bool refresh_environment = 1;
   // Read it again now, whatever its age (Settings › Agents › Reload).
   bool reload_environment = 2;
+  // Which agents are here, with no wait on their CLIs (API 185): one whose
+  // program is the file it was when last asked comes as it was found then,
+  // its version and sign-in not asked again. Any other is asked. For a
+  // page that only needs to know who is installed.
+  bool remembered = 3;
 }
 
 message ListAgentsResponse {
@@ -2172,6 +2177,10 @@ message ListSkillsRequest {
   // The agent whose skills these are (the first agent ListAgents lists
   // when empty).
   string agent = 2;
+  // Leave out what only the agent's CLI knows (Claude's plugins and their
+  // skills), so the answer comes from files alone: plugins_pending then
+  // says there may be more, asked for without this (API 185).
+  bool files_only = 3;
 }
 
 message ListSkillsResponse {
@@ -2200,6 +2209,9 @@ message ListSkillsResponse {
   // own roots, with your home folder as ~. Empty from a daemon before it
   // (API 166).
   map<string, string> about = 11;
+  // The plugins weren't asked for (files_only): they and their skills are
+  // missing from this answer, not absent.
+  bool plugins_pending = 12;
 }
 
 message Skill {

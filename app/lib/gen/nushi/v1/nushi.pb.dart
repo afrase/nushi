@@ -2767,11 +2767,13 @@ class ListAgentsRequest extends $pb.GeneratedMessage {
   factory ListAgentsRequest({
     $core.bool? refreshEnvironment,
     $core.bool? reloadEnvironment,
+    $core.bool? remembered,
   }) {
     final result = ListAgentsRequest._();
     if (refreshEnvironment != null)
       result.refreshEnvironment = refreshEnvironment;
     if (reloadEnvironment != null) result.reloadEnvironment = reloadEnvironment;
+    if (remembered != null) result.remembered = remembered;
     return result;
   }
 
@@ -2790,6 +2792,7 @@ class ListAgentsRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ListAgentsRequest.$_createMessage)
     ..aOB(1, _omitFieldNames ? '' : 'refreshEnvironment')
     ..aOB(2, _omitFieldNames ? '' : 'reloadEnvironment')
+    ..aOB(3, _omitFieldNames ? '' : 'remembered')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2835,6 +2838,19 @@ class ListAgentsRequest extends $pb.GeneratedMessage {
   $core.bool hasReloadEnvironment() => $_has(1);
   @$pb.TagNumber(2)
   void clearReloadEnvironment() => $_clearField(2);
+
+  /// Which agents are here, with no wait on their CLIs (API 185): one whose
+  /// program is the file it was when last asked comes as it was found then,
+  /// its version and sign-in not asked again. Any other is asked. For a
+  /// page that only needs to know who is installed.
+  @$pb.TagNumber(3)
+  $core.bool get remembered => $_getBF(2);
+  @$pb.TagNumber(3)
+  set remembered($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRemembered() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRemembered() => $_clearField(3);
 }
 
 class ListAgentsResponse extends $pb.GeneratedMessage {
@@ -12311,10 +12327,12 @@ class ListSkillsRequest extends $pb.GeneratedMessage {
   factory ListSkillsRequest({
     $core.String? folder,
     $core.String? agent,
+    $core.bool? filesOnly,
   }) {
     final result = ListSkillsRequest._();
     if (folder != null) result.folder = folder;
     if (agent != null) result.agent = agent;
+    if (filesOnly != null) result.filesOnly = filesOnly;
     return result;
   }
 
@@ -12333,6 +12351,7 @@ class ListSkillsRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ListSkillsRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'folder')
     ..aOS(2, _omitFieldNames ? '' : 'agent')
+    ..aOB(3, _omitFieldNames ? '' : 'filesOnly')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12376,6 +12395,18 @@ class ListSkillsRequest extends $pb.GeneratedMessage {
   $core.bool hasAgent() => $_has(1);
   @$pb.TagNumber(2)
   void clearAgent() => $_clearField(2);
+
+  /// Leave out what only the agent's CLI knows (Claude's plugins and their
+  /// skills), so the answer comes from files alone: plugins_pending then
+  /// says there may be more, asked for without this (API 185).
+  @$pb.TagNumber(3)
+  $core.bool get filesOnly => $_getBF(2);
+  @$pb.TagNumber(3)
+  set filesOnly($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFilesOnly() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFilesOnly() => $_clearField(3);
 }
 
 class ListSkillsResponse extends $pb.GeneratedMessage {
@@ -12391,6 +12422,7 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
     $core.bool? hasBuiltIn,
     $core.bool? hasPlugins,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? about,
+    $core.bool? pluginsPending,
   }) {
     final result = ListSkillsResponse._();
     if (skills != null) result.skills.addAll(skills);
@@ -12404,6 +12436,7 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
     if (hasBuiltIn != null) result.hasBuiltIn = hasBuiltIn;
     if (hasPlugins != null) result.hasPlugins = hasPlugins;
     if (about != null) result.about.addEntries(about);
+    if (pluginsPending != null) result.pluginsPending = pluginsPending;
     return result;
   }
 
@@ -12437,6 +12470,7 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
         keyFieldType: $pb.PbFieldType.OS,
         valueFieldType: $pb.PbFieldType.OS,
         packageName: const $pb.PackageName('nushi.v1'))
+    ..aOB(12, _omitFieldNames ? '' : 'pluginsPending')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12555,6 +12589,17 @@ class ListSkillsResponse extends $pb.GeneratedMessage {
   /// (API 166).
   @$pb.TagNumber(11)
   $pb.PbMap<$core.String, $core.String> get about => $_getMap(10);
+
+  /// The plugins weren't asked for (files_only): they and their skills are
+  /// missing from this answer, not absent.
+  @$pb.TagNumber(12)
+  $core.bool get pluginsPending => $_getBF(11);
+  @$pb.TagNumber(12)
+  set pluginsPending($core.bool value) => $_setBool(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasPluginsPending() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearPluginsPending() => $_clearField(12);
 }
 
 class Skill extends $pb.GeneratedMessage {

@@ -471,6 +471,83 @@ void main() {
     }
   }
 
+  // The skills are files', so they don't wait for Claude to list its
+  // plugins, which takes seconds on some Macs.
+  for (final width in [1700.0, 720.0]) {
+    testWidgets('the skills show while Claude lists its plugins, '
+        '${width.toInt()} wide', (tester) async {
+      final whole = _skills();
+      final files = whole.deepCopy()
+        ..plugins.clear()
+        ..skills.removeWhere((s) => s.source == 'plugin')
+        ..pluginsPending = true;
+      final held = Completer<ListSkillsResponse>();
+      final fake = FakeDaemon([])
+        ..answer = (input) => switch (input) {
+          ListSkillsRequest(filesOnly: true) => files,
+          ListSkillsRequest() => held.future,
+          _ => null,
+        };
+      final d = await fake.connect(tester);
+      viewport(tester, Size(width, 1100));
+      await tester.pumpWidget(
+        themed(SkillsView(daemon: d, folder: '$_home/files$width')),
+      );
+      await tester.pump();
+      await tester.pump(Waits.slow + Waits.loading);
+      expect(find.text('release-notes'), findsOneWidget);
+      expect(find.text('Reading plugins…'), findsOneWidget);
+      expect(find.text('Shown once Claude lists them'), findsOneWidget);
+      expect(find.text('demo@market'), findsNothing);
+      expectOneSpinner(tester, find.byType(SkillsView), reason: 'plugins');
+      await render(
+        tester,
+        find.byType(MaterialApp),
+        'skills_plugins_pending_${width.toInt()}',
+      );
+      held.complete(whole);
+      await tester.pumpAndSettle();
+      expect(find.text('demo@market'), findsOneWidget);
+      expect(find.text('Reading plugins…'), findsNothing);
+      expect(find.text('Shown once Claude lists them'), findsNothing);
+      // Asked again, the plugins stay until the new list is whole.
+      await tester.tap(find.text('Refresh'));
+      await tester.pumpAndSettle();
+      expect(
+        fake.calls.whereType<ListSkillsRequest>().map((r) => r.filesOnly),
+        [true, false, false],
+      );
+      await closeView(tester, d);
+    });
+  }
+
+  testWidgets('plugins Claude couldn’t be asked for: the skills stay, '
+      'with why', (tester) async {
+    final fake = FakeDaemon([])
+      ..answer = (input) => switch (input) {
+        ListSkillsRequest(filesOnly: true) => ListSkillsResponse(
+          hasPlugins: true,
+          pluginsPending: true,
+          skills: _skills().skills.take(1),
+        ),
+        ListSkillsRequest() => throw ConnectException(
+          Code.unknown,
+          'the oven is out',
+        ),
+        _ => null,
+      };
+    final d = await fake.connect(tester);
+    viewport(tester, const Size(1000, 860));
+    await tester.pumpWidget(
+      themed(SkillsView(daemon: d, folder: '$_home/out')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('release-notes'), findsOneWidget);
+    expect(find.textContaining('the oven is out'), findsOneWidget);
+    expect(find.text('Shown once Claude lists them'), findsNothing);
+    await closeView(tester, d);
+  });
+
   // Refresh asks again, and Reading… beside it says so: the button stays
   // still, so one thing moves for the wait.
   for (final width in [1700.0, 720.0]) {

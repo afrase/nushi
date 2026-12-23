@@ -19,9 +19,12 @@ final ValueNotifier<ShellEnvironment?> shellEnvironment = runValue(null);
 
 /// Has the daemon find the agents again; with [refreshEnvironment], read
 /// the shell's environment first if it was read over a minute ago, with
-/// [reloadEnvironment] whatever its age.
+/// [reloadEnvironment] whatever its age. [remembered]: who is installed
+/// now, with no wait on the CLIs that answered before (API 185): for a page
+/// opening on it. An older daemon asks them all.
 Future<void> listAgents(
   NushiServiceClient client, {
+  bool remembered = false,
   bool refreshEnvironment = false,
   bool reloadEnvironment = false,
 }) async {
@@ -29,6 +32,7 @@ Future<void> listAgents(
     ListAgentsRequest(
       refreshEnvironment: refreshEnvironment,
       reloadEnvironment: reloadEnvironment,
+      remembered: remembered,
     ),
   );
   agentList.value = {for (final a in resp.agents) a.name: a};

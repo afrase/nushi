@@ -112,8 +112,36 @@ type Service struct {
 	env    Env
 	chats  Chats
 
-	mu    sync.Mutex
-	found map[string]string // each agent as last logged
+	mu     sync.Mutex
+	found  map[string]string // each agent as last logged
+	probed map[string]probed // each agent as last asked
+}
+
+// probed is an agent as its CLI last answered, and the file that was.
+type probed struct {
+	file   program
+	status Status
+}
+
+// program is a CLI's file as it was found: another path, or the same with
+// a new time or size (an update), is another program.
+type program struct {
+	path, target string // as found, and with its links followed
+	mod          time.Time
+	size         int64
+}
+
+// programAt is the program at path; false when it can't be read.
+func programAt(path string) (program, bool) {
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return program{}, false
+	}
+	st, err := os.Stat(target)
+	if err != nil {
+		return program{}, false
+	}
+	return program{path: path, target: target, mod: st.ModTime(), size: st.Size()}, true
 }
 
 // New is the agents service: agents found with probe on env's PATH.
@@ -144,11 +172,31 @@ func (s *Service) agent(name string) (Agent, bool) {
 }
 
 // List finds every agent, all at once, and tells the chats which are ready.
-func (s *Service) List(ctx context.Context) []Status {
+func (s *Service) List(ctx context.Context) []Status { return s.list(ctx, s.find) }
+
+// Remembered is List without waiting for a CLI that has answered before:
+// an agent whose program is the file it was then comes as it was found
+// then. A sign-in since, or an update behind a version manager's shim
+// (whose file stays), shows only with List.
+func (s *Service) Remembered(ctx context.Context) []Status {
+	return s.list(ctx, func(ctx context.Context, a Agent) Status {
+		if now, ok := programAt(s.lookPath(a.CLI, a.Also)); ok {
+			s.mu.Lock()
+			last, asked := s.probed[a.Name]
+			s.mu.Unlock()
+			if asked && last.file == now {
+				return last.status
+			}
+		}
+		return s.find(ctx, a)
+	})
+}
+
+func (s *Service) list(ctx context.Context, find func(context.Context, Agent) Status) []Status {
 	out := make([]Status, len(s.agents))
 	var wg sync.WaitGroup
 	for i, a := range s.agents {
-		wg.Go(func() { out[i] = s.find(ctx, a) })
+		wg.Go(func() { out[i] = find(ctx, a) })
 	}
 	wg.Wait()
 	s.logFound(out)
@@ -176,13 +224,29 @@ func (s *Service) logFound(found []Status) {
 	}
 }
 
-func (s *Service) find(ctx context.Context, a Agent) (st Status) {
-	st = Status{Agent: a, Path: s.lookPath(a.CLI, a.Also)}
-	defer func() { st.Ready = st.Problem == "" }()
-	if st.Path == "" {
-		st.Problem = "Not installed"
-		return st
+// find looks for a and asks its CLI what it is, which Remembered gives
+// again; not what a caller that went away cut short.
+func (s *Service) find(ctx context.Context, a Agent) Status {
+	path := s.lookPath(a.CLI, a.Also)
+	if path == "" {
+		return Status{Agent: a, Problem: "Not installed"}
 	}
+	file, ok := programAt(path) // before it's asked: an update meanwhile is another
+	st := s.ask(ctx, a, path)
+	if ok && ctx.Err() == nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.probed == nil {
+			s.probed = map[string]probed{}
+		}
+		s.probed[a.Name] = probed{file: file, status: st}
+	}
+	return st
+}
+
+// ask asks a's CLI at path what it is.
+func (s *Service) ask(ctx context.Context, a Agent, path string) Status {
+	st := Status{Agent: a, Path: path}
 	st.Version = s.version(ctx, a, st.Path)
 	old, _ := agentproc.Older(st.Version, a.Min) // false when either is none
 	if a.Min != "" && st.Version != "" && old {
@@ -195,6 +259,7 @@ func (s *Service) find(ctx context.Context, a Agent) (st Status) {
 	if a.SignedIn != nil && st.Problem == "" {
 		st.SignedIn = a.SignedIn(run)
 	}
+	st.Ready = st.Problem == ""
 	return st
 }
 

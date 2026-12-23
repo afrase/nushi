@@ -26,7 +26,7 @@ var _ Refuser = (*fakeReader)(nil)
 
 func (f *fakeReader) List(context.Context, string) (model.Skills, error) {
 	f.listed++
-	return model.Skills{Skills: slices.Clone(f.list.Skills), About: maps.Clone(f.list.About)}, nil
+	return model.Skills{Skills: slices.Clone(f.list.Skills), Plugins: slices.Clone(f.list.Plugins), About: maps.Clone(f.list.About)}, nil
 }
 func (f *fakeReader) SetSkillOn(_ context.Context, _, source, name string, on bool) error {
 	*f.calls = append(*f.calls, fmt.Sprintf("%s skill %s %s %v", f.name, source, name, on))
@@ -141,6 +141,11 @@ func TestListMergesShared(t *testing.T) {
 
 type fakePlugins struct{ fakeReader }
 
+func (f *fakePlugins) ListFiles(ctx context.Context, folder string) (model.Skills, error) {
+	l, err := f.List(ctx, folder)
+	l.Plugins = nil
+	return l, err
+}
 func (*fakePlugins) SetPluginOn(context.Context, string, string, bool) error { return nil }
 func (*fakePlugins) Uninstall(context.Context, string, string) error         { return nil }
 func (*fakePlugins) PluginScope(string, model.Plugin) string                 { return "user" }
@@ -157,6 +162,26 @@ func TestListSaysWhatTheAgentHas(t *testing.T) {
 		if [2]bool{got.HasBuiltIn, got.HasPlugins} != want {
 			t.Errorf("%s: built in %v, plugins %v, want %v", agent, got.HasBuiltIn, got.HasPlugins, want)
 		}
+	}
+}
+
+// From files alone, an agent with plugins says they're still to come; one
+// with none is whole.
+func TestListFiles(t *testing.T) {
+	svc, calls := fakes()
+	svc.readers["omp"] = &fakePlugins{fakeReader{name: "omp", calls: calls, list: model.Skills{
+		Skills: []model.Skill{{Name: "knead", Source: "user"}}, Plugins: []model.Plugin{{ID: "oven"}}}}}
+	ctx := context.Background()
+	got, err := svc.ListFiles(ctx, "omp", "/r")
+	testcheck.NoErr(t, err)
+	if len(got.Skills) == 0 || got.Skills[0].Name != "knead" || len(got.Plugins) != 0 || !got.HasPlugins || !got.PluginsPending {
+		t.Errorf("omp's from files: %+v", got)
+	}
+	if got, err := svc.List(ctx, "omp", "/r"); err != nil || len(got.Plugins) != 1 || got.PluginsPending {
+		t.Errorf("omp's whole: %+v, %v", got, err)
+	}
+	if got, err := svc.ListFiles(ctx, "codex", "/r"); err != nil || got.HasPlugins || got.PluginsPending {
+		t.Errorf("codex's from files: %+v, %v", got, err)
 	}
 }
 

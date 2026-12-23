@@ -54,6 +54,9 @@ type SharedReader interface {
 
 // Plugins is an agent's plugins (Claude's).
 type Plugins interface {
+	// ListFiles is List but for the plugins and their skills, which only
+	// the agent's CLI lists: read from files alone, so it's quick.
+	ListFiles(ctx context.Context, folder string) (model.Skills, error)
 	SetPluginOn(ctx context.Context, folder, id string, on bool) error
 	Uninstall(ctx context.Context, folder, id string) error
 	// PluginScope is where SetPluginOn changes a plugin for folder:
@@ -117,6 +120,16 @@ func (s *Service) reader(agent string) (Reader, error) {
 // one shows as that one. Each skill says whether Trash, and for a shared
 // one Link, would refuse it, by the checks they refuse by.
 func (s *Service) List(ctx context.Context, agent, folder string) (model.Skills, error) {
+	return s.list(ctx, agent, folder, false)
+}
+
+// ListFiles is List without waiting for an agent's CLI: an agent with
+// plugins comes without them, PluginsPending saying so.
+func (s *Service) ListFiles(ctx context.Context, agent, folder string) (model.Skills, error) {
+	return s.list(ctx, agent, folder, true)
+}
+
+func (s *Service) list(ctx context.Context, agent, folder string, filesOnly bool) (model.Skills, error) {
 	if err := absolute(folder); err != nil {
 		return model.Skills{}, err
 	}
@@ -124,16 +137,21 @@ func (s *Service) List(ctx context.Context, agent, folder string) (model.Skills,
 	if err != nil {
 		return model.Skills{NoSkills: "Nushi doesn't know where this agent keeps skills."}, nil //nolint:nilerr // said in the list
 	}
-	out, err := r.List(ctx, folder)
+	read := r.List
+	p, hasPlugins := r.(Plugins)
+	if filesOnly && hasPlugins {
+		read = p.ListFiles
+	}
+	out, err := read(ctx, folder)
 	if err != nil {
 		return out, err
 	}
+	out.HasPlugins, out.PluginsPending = hasPlugins, filesOnly && hasPlugins
 	home, _ := os.UserHomeDir()
 	for source, line := range out.About {
 		out.About[source] = logs.Tilde(line, home) // as the app shows a path
 	}
 	_, out.HasBuiltIn = r.(BuiltIn)
-	_, out.HasPlugins = r.(Plugins)
 	shared := s.shared(ctx, folder, map[string]model.Skills{agent: out})
 	vias := map[string]bool{}
 	for _, sk := range shared {

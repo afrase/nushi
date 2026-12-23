@@ -13,6 +13,8 @@ type Skills struct {
 	// PluginsError says why the plugins couldn't be listed (their skills
 	// are then missing too).
 	PluginsError string
+	// PluginsPending says the plugins weren't asked for (skills.ListFiles).
+	PluginsPending bool
 	// BuiltInOff says the agent's built-in skills are turned off;
 	// BuiltInSetIn names a settings file that decides it other than the
 	// one Nushi changes.

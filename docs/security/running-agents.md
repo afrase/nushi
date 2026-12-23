@@ -17,7 +17,7 @@ Nushi runs your own agent CLIs as you, with your login shell's environment, secr
 - **Runs:**
   - Your shell, once, as `-l -i -c`, so its config runs.
   - Until a reading has worked, also `-l -c` the same way alongside it. That one stands in when the first fails.
-  - Finding agents runs `--version`, `claude auth status` and `freehand acp --help`, as you, as a chat would.
+  - Finding agents runs `--version`, `claude auth status` and `freehand acp --help`, as you, as a chat would. The MCP servers and Skills pages open on what those said last, while the program is the same file (path, links followed, time and size); it decides only which agents the pages show, never what a chat starts.
 - **Writes:**
   - Nothing to your shell's config or variables.
   - The daemon applies the environment to its own, as a terminal would. Variables are set, and one your profile or rc unsets is unset.

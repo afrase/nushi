@@ -108,7 +108,8 @@ class _SkillsViewState extends State<SkillsView> {
   void initState() {
     super.initState();
     agentList.addListener(_agentsCame);
-    listAgents(widget.daemon.client).ignore(); // as they are now
+    // Who is installed now.
+    listAgents(widget.daemon.client, remembered: true).ignore();
     if (_agent case final a?) {
       _shown = a;
       unawaited(list.refresh());
@@ -148,7 +149,8 @@ class _SkillsViewState extends State<SkillsView> {
       builder: (context, _) => SettingsPage(
         title: 'Skills',
         actions: [
-          if (list.loading) const BusyWords('Reading…'),
+          if (list.loading)
+            BusyWords(list.pluginsPending ? 'Reading plugins…' : 'Reading…'),
           // Reading… beside it says the list is asked, so it stays still
           // rather than spin as well (docs/design.md's Waiting words
           // move: one moving cue a wait).
@@ -229,7 +231,7 @@ class _SkillsViewState extends State<SkillsView> {
       else ...[
         // Only for a search (an empty list shows its groups' None); a
         // group's own space under it, so it doesn't run into the next.
-        if (list.loaded && query.isNotEmpty && !any)
+        if (list.loaded && query.isNotEmpty && !any && !list.pluginsPending)
           Padding(
             padding: const EdgeInsets.only(bottom: 24),
             child: Text('No skills or plugins match', style: muted),

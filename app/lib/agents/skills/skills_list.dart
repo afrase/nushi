@@ -36,11 +36,19 @@ class SkillsList extends ChangeNotifier {
   /// The agent has plugins, even with none installed.
   bool get hasPlugins => list.hasPlugins;
 
+  /// The list is what the files say, the agent's CLI still asked for its
+  /// plugins.
+  bool get pluginsPending => loading && list.pluginsPending;
+
   bool _again = false; // refresh once the running one is done
   late final _back = LoadAgain(daemon, () => unawaited(refresh()));
 
   /// Lists them again; asked while a list is on its way (a switch changed
   /// as the view opened), once more after it, which may predate the change.
+  /// The first list shows what the files say at once, the plugins, which
+  /// only the agent's CLI knows, following (API 185; an older daemon gives
+  /// all of it to the first ask); a later one replaces it whole, so no
+  /// plugin goes and comes back.
   Future<void> refresh() async {
     if (loading) {
       _again = true;
@@ -52,11 +60,14 @@ class SkillsList extends ChangeNotifier {
     do {
       _again = false;
       try {
-        list = await daemon.client.listSkills(
-          ListSkillsRequest(folder: folder, agent: agent),
-        );
+        final first = !loaded;
+        list = await _list(filesOnly: first);
         error = '';
         loaded = true;
+        if (first && list.pluginsPending) {
+          notifyListeners();
+          list = await _list();
+        }
       } on Object catch (e) {
         error = errorText(e);
         if (!_again) _back.failed(e); // asked again once the daemon is back
@@ -65,6 +76,11 @@ class SkillsList extends ChangeNotifier {
     loading = false;
     notifyListeners();
   }
+
+  Future<ListSkillsResponse> _list({bool filesOnly = false}) =>
+      daemon.client.listSkills(
+        ListSkillsRequest(folder: folder, agent: agent, filesOnly: filesOnly),
+      );
 
   /// After a change here: other folders' and agents' lists may be out of
   /// date too.

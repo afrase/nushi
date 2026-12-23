@@ -106,6 +106,12 @@ func (c Claude) List(ctx context.Context, folder string) (model.Skills, error) {
 	return c.list(ctx, folder, claude.Project(folder), true)
 }
 
+// ListFiles returns folder's skills as List does, without its plugins and
+// theirs, which only claude lists.
+func (c Claude) ListFiles(ctx context.Context, folder string) (model.Skills, error) {
+	return c.list(ctx, folder, claude.Project(folder), false)
+}
+
 // list returns folder's skills, whose project is key, and with plugins
 // its plugins (`claude plugin list`) and theirs.
 func (Claude) list(ctx context.Context, folder, key string, plugins bool) (model.Skills, error) {
@@ -124,6 +130,7 @@ func (Claude) list(ctx context.Context, folder, key string, plugins bool) (model
 	for i, s := range out.Skills {
 		out.Skills[i].State, out.Skills[i].SetIn = state(files, s)
 	}
+	out.BuiltInOff, out.BuiltInSetIn = builtInOff(files)
 	if !plugins {
 		return out, nil
 	}
@@ -139,7 +146,6 @@ func (Claude) list(ctx context.Context, folder, key string, plugins bool) (model
 			out.Skills = append(out.Skills, s)
 		}
 	}
-	out.BuiltInOff, out.BuiltInSetIn = builtInOff(files)
 	return out, nil
 }
 

@@ -25,8 +25,9 @@ import 'package:nushi/theme/theme.dart';
 /// yours only; PiG's yours and the folder's own; Codex's yours and a
 /// project's, read-only from an older daemon), each with its state,
 /// transport and command or URL (secrets masked). "Reading…" until the
-/// daemon has listed its agents again as the page opens, which Check
-/// again also does before it checks: one installed or removed while the
+/// daemon has said who is installed as the page opens (from what it
+/// remembers of each CLI, so at once: API 185); Check again has it ask
+/// every CLI again before it checks. One installed or removed while the
 /// app ran shows as it is now, as the New chat dialog's agents do, and
 /// one removed never shows a check that failed for want of its CLI.
 class McpView extends StatefulWidget {
@@ -49,9 +50,8 @@ class McpView extends StatefulWidget {
 class _McpViewState extends State<McpView> {
   /// Whether the page's own ListAgents has answered (or failed, leaving
   /// the agents as the app last heard): until then no list is made nor
-  /// checked, since the daemon finds the agents slowly and the check of
-  /// one removed meanwhile fails at once, drawing its part in red before
-  /// it goes.
+  /// checked, since the check of one removed meanwhile fails at once,
+  /// drawing its part in red before it goes.
   bool _listed = false;
 
   /// Whether Check again is listing the agents, before it checks those
@@ -62,15 +62,17 @@ class _McpViewState extends State<McpView> {
   void initState() {
     super.initState();
     unawaited(
-      _listAgents().then((_) {
+      _listAgents(remembered: true).then((_) {
         if (mounted) setState(() => _listed = true);
       }),
     );
   }
 
   /// The agents as they are now; failing, as they were.
-  Future<void> _listAgents() =>
-      listAgents(widget.daemon.client).onError((_, _) {});
+  Future<void> _listAgents({bool remembered = false}) => listAgents(
+    widget.daemon.client,
+    remembered: remembered,
+  ).onError((_, _) {});
 
   /// Check again: the agents listed first (one removed goes, one installed
   /// comes, its list read as it's made), then the lists of the others
