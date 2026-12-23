@@ -478,7 +478,8 @@ Nushi runs your `freehand acp`, 0.1.6 or newer (an older one started its MCP wor
 - **Runs:** `freehand acp --help` when Nushi finds the agents, bounded as `--version` is, to tell a Freehand with `freehand acp` from the PyPI release of 0.1.3, which has none; it prints its usage and writes nothing.
 
 - **Runs:** `freehand models`, 10 s at most, in a process group of its own that is killed whole at the time limit, its output capped at 4 MiB.
-- **Limits:** at most once every 30 s in one bridge. Each chat runs a bridge of its own, so every chat that starts or reopens runs `freehand models` once.
+- **Runs:** `freehand --model=<model> … acp`, 10 s at most, once a model in one bridge, to learn a model's context window from Freehand's own tables when `models.json` has none. It opens a session in an empty temp folder given as `FREEHAND_HOME` and as its folder, removed after, with a loopback address nothing listens on as its service: it reads and writes nothing of yours, uses no sign-in, and sends no prompt.
+- **Limits:** `freehand models` at most once every 30 s in one bridge. Each chat runs a bridge of its own, so every chat that starts or reopens runs `freehand models` once.
 - **Reads:** `$FREEHAND_HOME/config.json` and `$FREEHAND_HOME/models.json`, regular files only, 64 MiB at most.
 - **Reads:** never `auth.json`.
 - **Reads:** a session's `sessions/<id>/config.json`, and on a model pick its `transcript.json`, regular files only, 64 MiB at most.

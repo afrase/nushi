@@ -31,8 +31,8 @@ const sessionConfigIn = `{
 // The bytes a model pick and an effort pick write to a session's
 // config.json, exactly: every key Nushi doesn't know kept, keys sorted,
 // one-space indents and a final newline, as Freehand's reload reads them.
-// The model pick routes through the gateway, takes the defaults, the
-// model's own options and the cache's context window, and fits the
+// The model pick routes through the gateway, takes the defaults and the
+// model's own options, the user's window before the cache's, and fits the
 // effort to what the model offers.
 func TestSessionConfigBytes(t *testing.T) {
 	home := t.TempDir()
@@ -50,7 +50,7 @@ func TestSessionConfigBytes(t *testing.T) {
 	}
 	want := `{
  "api_base": "https://gateway.example.invalid",
- "context_window": 300000,
+ "context_window": 200000,
  "gateway": {
   "api_base": "https://gateway.example.invalid/v1",
   "headers": {

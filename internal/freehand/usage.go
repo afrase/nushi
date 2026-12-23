@@ -58,7 +58,8 @@ func (b *bridge) tellUsage(sid string, spent *float64) {
 
 // readUsage reads session sid's .state/meta.json, which Freehand writes
 // after each model call's tools and at a turn's end, and the window in its
-// config.json (null for a model Freehand doesn't know). spent is the cost so
+// config.json, or, null there, what Freehand knows of the model (window): a
+// session keeps the null of a model unknown when it was picked. spent is the cost so
 // far, nil when Freehand doesn't know it; Freehand shows one only once a
 // model call was made. ok is false for files that don't read. No link is
 // followed, as for a pick's config.json.
@@ -83,14 +84,19 @@ func (b *bridge) readUsage(sid string) (u sessionUsage, spent *float64, ok bool)
 		Cost      float64 `json:"cost_usd"`
 		CostKnown *bool   `json:"cost_known"`
 	}
-	var cfg struct {
-		Window uint64 `json:"context_window"`
-	}
-	if !readInto(root, filepath.Join(state, "meta.json"), &meta) || !readInto(root, filepath.Join(sid, "config.json"), &cfg) {
+	var cfg sessionConfig
+	if !readInto(root, filepath.Join(sid, "config.json"), &cfg) {
 		return u, nil, false
 	}
-	if meta.Context > 0 && cfg.Window > 0 {
-		u.used, u.size = meta.Context, cfg.Window
+	window := cfg.tokens("context_window")
+	if window == 0 { // also with no meta.json yet: Freehand is asked before the first turn, not in it
+		window = b.window(cfg, readModelsCache(b.cfg.Home))
+	}
+	if !readInto(root, filepath.Join(state, "meta.json"), &meta) {
+		return u, nil, false
+	}
+	if meta.Context > 0 && window > 0 {
+		u.used, u.size = meta.Context, uint64(window)
 	}
 	if meta.CostKnown == nil || *meta.CostKnown { // known unless it says not, as Freehand has it
 		spent = &meta.Cost

@@ -26,7 +26,10 @@ type Config struct {
 	Home       string
 	StartChild func(acp.Client) (Child, error)
 	ListModels func(context.Context) ([]modelEntry, error)
-	Problem    error
+	// AskWindow says a model's context window from Freehand's own tables,
+	// 0 when it knows none (askWindow); nil: it isn't asked.
+	AskWindow func(ctx context.Context, model string) (int, error)
+	Problem   error
 	// ErrOut takes the bridge's own lines (its process's stderr); nil:
 	// they go nowhere.
 	ErrOut io.Writer
@@ -71,6 +74,9 @@ type bridge struct {
 	modelsFetched bool
 	modelsStopped bool           // serving has ended: no fetch starts
 	modelsFetches sync.WaitGroup // the fetch goroutine, to its end (notifyOptions included)
+
+	windowsMu sync.Mutex
+	windows   map[string]int // what Config.AskWindow said, by model (window)
 
 	// orderMu is held while a prompt or a Stop goes on to Freehand, so
 	// they reach it in the order the client sent them: acp-go runs a

@@ -131,6 +131,9 @@ func ServeBridge(in io.Reader, out, errOut io.Writer) {
 		cfg.ListModels = func(ctx context.Context) ([]modelEntry, error) {
 			return listModels(ctx, bin, modelsTimeout)
 		}
+		cfg.AskWindow = func(ctx context.Context, name string) (int, error) {
+			return askWindow(ctx, bin, name)
+		}
 	}
 	Serve(in, out, cfg)
 	kill()

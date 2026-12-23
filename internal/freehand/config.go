@@ -30,6 +30,13 @@ func (c sessionConfig) text(key string) string {
 	return s
 }
 
+// tokens is the number of tokens under key, 0 when key holds none.
+func (c sessionConfig) tokens(key string) int {
+	v, _ := c.value(key)
+	n, _ := v.(float64) // as encoding/json decodes a number
+	return max(int(n), 0)
+}
+
 // object is the object under key: the same map, so a change to it is a
 // change to c; nil when key holds none.
 func (c sessionConfig) object(key string) sessionConfig {
@@ -114,7 +121,7 @@ func (b *bridge) prepareSessionConfig(sid, key, value string) (file sessionFile,
 		return fail(&acp.Error{Code: acp.ErrorCodeInternalError, Message: "Session config is invalid JSON."})
 	}
 	cache := readModelsCache(b.cfg.Home)
-	if err := applyConfigChange(root, sid, cfg, cache, key, value); err != nil {
+	if err := b.applyConfigChange(root, sid, cfg, cache, key, value); err != nil {
 		return fail(err)
 	}
 	next, err = json.MarshalIndent(cfg, "", " ")
@@ -125,7 +132,7 @@ func (b *bridge) prepareSessionConfig(sid, key, value string) (file sessionFile,
 	return file, prev, next, nil
 }
 
-func applyConfigChange(root *os.Root, sid string, cfg sessionConfig, cache modelsCache, key, value string) error {
+func (b *bridge) applyConfigChange(root *os.Root, sid string, cfg sessionConfig, cache modelsCache, key, value string) error {
 	switch key {
 	case "model":
 		if gw := cfg.object("gateway"); gw != nil {
@@ -142,7 +149,14 @@ func applyConfigChange(root *os.Root, sid string, cfg sessionConfig, cache model
 			}
 		}
 		cfg.set("model", value)
-		applyModelOptions(cfg, cache, value)
+		applyModelOptions(cfg, value)
+		// Left null, Freehand neither shows how full the context is nor
+		// compacts it before it's full.
+		if cfg.tokens("context_window") == 0 {
+			if w := b.window(cfg, cache); w > 0 {
+				cfg.set("context_window", w)
+			}
+		}
 		offered := effortsFor(cache, cfg.text("api_base"), value)
 		if cur := cfg.text("reasoning_effort"); cur != "" {
 			if fitted := fitEffort(cur, offered); fitted != "" {
@@ -166,7 +180,12 @@ func applyConfigChange(root *os.Root, sid string, cfg sessionConfig, cache model
 	}
 }
 
-func applyModelOptions(cfg sessionConfig, cache modelsCache, modelName string) {
+// applyModelOptions gives cfg the settings of modelName as Freehand's own
+// pick does (session.py's model_changes): the connection's defaults, then
+// what the user set for the model. The window is null when neither has one:
+// never the last model's.
+func applyModelOptions(cfg sessionConfig, modelName string) {
+	cfg.set("context_window", nil)
 	defaults := cfg.object("model_defaults")
 	for _, k := range []string{"context_window", "max_output_tokens", "image_max_bytes", "request_extra", "service_tier", "reasoning_effort"} {
 		if v, exists := defaults.value(k); exists {
@@ -178,9 +197,6 @@ func applyModelOptions(cfg sessionConfig, cache modelsCache, modelName string) {
 		if v, _ := perModel.value(k); v != nil {
 			cfg.set(k, v)
 		}
-	}
-	if m, ok := cache.Models[modelName]; ok && m.ContextWindow > 0 {
-		cfg.set("context_window", m.ContextWindow)
 	}
 }
 
