@@ -4,12 +4,14 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:nushi/controls/folder_button.dart' show tildePath;
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/images/chat_images.dart';
 import 'package:nushi/images/image_ref.dart';
 import 'package:nushi/images/svg_image.dart';
+import 'package:nushi/markdown/link_target.dart' show middleCut;
 import 'package:nushi/theme/theme.dart';
 
 /// The longest side an attached image keeps; larger ones are scaled down
@@ -272,26 +274,39 @@ class ClickableImage extends StatelessWidget {
 /// The largest local file a markdown image reads.
 const int maxImageFile = 20 << 20;
 
-/// Whether a markdown image may read the file at a path: a regular file of
-/// [maxImageFile] at most, never a device or a pipe. Asked off the UI
-/// thread: a path from an agent's text can be on a network volume that
-/// takes long to answer.
-Future<bool> Function(String path) readableImage = (path) async {
+/// Why a markdown image may not read the file at a path, in a few words,
+/// or null when it may: a regular file of [maxImageFile] at most, never a
+/// device or a pipe. Asked off the UI thread: a path from an agent's text
+/// can be on a network volume that takes long to answer.
+Future<String?> Function(String path) imageFileRefusal = (path) async {
   try {
     // Async on purpose: statSync on the UI thread froze the window on a
     // network volume that didn't answer.
     // ignore: avoid_slow_async_io
     final stat = await File(path).stat();
-    return stat.type == FileSystemEntityType.file && stat.size <= maxImageFile;
+    return switch (stat.type) {
+      FileSystemEntityType.notFound => 'no such file',
+      FileSystemEntityType.file when stat.size <= maxImageFile => null,
+      FileSystemEntityType.file => 'over ${maxImageFile >> 20} MB',
+      _ => 'not a file',
+    };
   } on Object {
-    return false;
+    return 'can’t be read';
   }
 };
 
+/// Why an image whose path isn't a plain one of this computer's shows as
+/// its words.
+const notHere = 'not a file on this computer';
+
+/// An image that doesn't show, as its words: its [alt] and [why].
+String imageWords(String alt, String why) => '[image: $alt ($why)]';
+
 /// A markdown image: a local file (an absolute path or a file: URL;
-/// [readableImage] says which) shows once checked, a data: URL at once; a
-/// remote one only after "Load image", since loading it tells its server
-/// that, and when, the reply was read.
+/// [imageFileRefusal] says which) shows once checked, a data: URL at once;
+/// a remote one only after "Load image", since loading it tells its server
+/// that, and when, the reply was read. Any other shows as its words and
+/// why. A path from a chat's folder is [localImage]'s, once it's whole.
 Widget markdownImage(Uri uri, String? alt) {
   if (uri.scheme == 'data') {
     final data = uri.data;
@@ -307,82 +322,99 @@ Widget markdownImage(Uri uri, String? alt) {
       (uri.scheme.isEmpty && uri.path.startsWith('/'))) {
     // Only a plain path: a host, a query or an encoded slash (/a%2Fb.png)
     // isn't a local file (and toFilePath throws on them, which would break
-    // the whole message).
+    // the whole message). Nor is one from two slashes: on Windows that's
+    // another machine's share, and looking at it signs in to the machine.
     final local =
         uri.host.isEmpty &&
         !uri.hasQuery &&
         !uri.hasFragment &&
-        !uri.pathSegments.any((s) => s.contains('/'));
-    if (local && !kIsWeb) {
-      return _LocalImage(uri.toFilePath(), alt ?? uri.toString());
-    }
-    return Text('[image: ${alt ?? uri} (not an image file Nushi reads)]');
+        !uri.path.startsWith('//') &&
+        !uri.pathSegments.any((s) => s.contains(RegExp(r'[/\\]')));
+    if (local) return localImage(uri.toFilePath(), alt);
+    return Text(imageWords(alt ?? '$uri', notHere));
   }
   if (uri.scheme == 'http' || uri.scheme == 'https') {
     // The phone's web app loads nothing from other origins (its CSP).
     if (kIsWeb) return Text('[image: ${alt ?? uri}]');
     return _RemoteImage(uri, alt);
   }
-  return Text('[image: ${alt ?? uri}]');
+  final why = uri.scheme.isEmpty
+      ? 'a file shows only in its chat'
+      : 'not a web or file address: ${middleCut('$uri')}';
+  return Text(imageWords(alt ?? '$uri', why));
 }
 
-/// What a local image's look found: whether it may be read, and an SVG's
+/// The file at [path] (absolute) as a markdown image, its words naming it
+/// as the text did ([written]) when it can't show. The phone's web app
+/// has no files of the computer's.
+Widget localImage(String path, String? alt, {String? written}) {
+  final name = middleCut(written ?? tildePath(path));
+  return kIsWeb
+      ? Text(imageWords(alt ?? name, 'shows in the desktop app'))
+      : _LocalImage(path, alt ?? name, name);
+}
+
+/// What a local image's look found: why it can't be read, or an SVG's
 /// bytes.
 class _Local {
-  const new({required this.readable, this.svg});
+  const new({this.refusal, this.svg});
 
-  final bool readable;
+  final String? refusal;
   final Uint8List? svg;
 }
 
-/// A local file as a markdown image, once [readableImage] said it may be
-/// read; until then, room for it.
+/// A local file as a markdown image, once [imageFileRefusal] had nothing
+/// against it; until then, room for it.
 class _LocalImage extends StatefulWidget {
-  const new(this.path, this.alt);
+  const new(this.path, this.alt, this.name);
 
   final String path;
   final String alt;
+  final String name; // the path as its words show it
 
   @override
   State<_LocalImage> createState() => _LocalImageState();
 }
 
 class _LocalImageState extends State<_LocalImage> {
-  late Future<_Local> _readable = _read(widget.path);
+  late Future<_Local> _local = _read(widget.path);
 
   @override
   void didUpdateWidget(_LocalImage old) {
     super.didUpdateWidget(old);
-    if (old.path != widget.path) _readable = _read(widget.path);
+    if (old.path != widget.path) _local = _read(widget.path);
   }
 
-  /// Whether [path] may be read, and an SVG's bytes ([maxSvgBytes] at
-  /// most), read here: Flutter's decoders take no SVG.
+  /// Why [path] can't be read, or an SVG's bytes ([maxSvgBytes] at most),
+  /// read here: Flutter's decoders take no SVG.
   static Future<_Local> _read(String path) async {
-    if (!await readableImage(path)) return const _Local(readable: false);
-    if (!path.toLowerCase().endsWith('.svg')) {
-      return const _Local(readable: true);
-    }
+    final why = await imageFileRefusal(path);
+    if (why != null) return _Local(refusal: why);
+    if (!path.toLowerCase().endsWith('.svg')) return const _Local();
     try {
       final f = File(path);
-      if (await f.length() > maxSvgBytes) return const _Local(readable: false);
-      return _Local(readable: true, svg: await f.readAsBytes());
+      if (await f.length() > maxSvgBytes) {
+        return const _Local(refusal: 'an SVG over ${maxSvgBytes >> 20} MB');
+      }
+      return _Local(svg: await f.readAsBytes());
     } on Object {
-      return const _Local(readable: false);
+      return const _Local(refusal: 'can’t be read');
     }
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
-    future: _readable,
+    future: _local,
     builder: (context, snap) => switch (snap.data) {
       null => const SizedBox(width: 320, height: 24),
       _Local(svg: final svg?) => SvgImage(svg, alt: widget.alt, size: 320),
-      _Local(readable: true) => ClickableImage(
-        image: FileImage(File(widget.path)),
-        size: 320,
+      _Local(refusal: final why?) => Text(
+        imageWords(
+          widget.alt,
+          widget.alt == widget.name ? why : '$why: ${widget.name}',
+        ),
       ),
-      _ => Text('[image: ${widget.alt} (not an image file Nushi reads)]'),
+      _ => ClickableImage(image: FileImage(File(widget.path)), size: 320),
     },
   );
 }

@@ -86,7 +86,7 @@ An agent's ACP messages are input Nushi doesn't control. A bad one must not cras
 An agent's Markdown could point at any local file or any web address. Nushi limits what it loads and opens.
 
 - **Reads:**
-  - Local images only from regular files of 20 MB at most.
+  - Local images only from regular files of 20 MB at most, wherever they are. A relative path is taken from the chat's folder, and `..` may lead out of it: an absolute path already names any file. A path that starts with two slashes, or whose escapes decode to a slash at its start, is refused before any look: on Windows it names another machine's share, and a look signs in to that machine.
   - In a preview's Markdown, only the chat's files, through `WatchChatFile`.
 - **Sends:**
   - Remote images are fetched only after a click.

@@ -7,6 +7,7 @@ import 'package:nushi/composer/replies.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/images/images.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/transcript/copy_selection.dart';
@@ -198,6 +199,9 @@ void main() {
   testWidgets('an image shown as its words is copied as shown within its '
       'line, and as Markdown as an image', (tester) async {
     final copied = clipboardCopies(tester);
+    final was = imageFileRefusal;
+    imageFileRefusal = (_) async => 'no such file';
+    addTearDown(() => imageFileRefusal = was);
     final d = await _app(tester, [
       agentSays('a', 'See ![diagram](docs/plan.png) for details.'),
     ]);
@@ -211,7 +215,10 @@ void main() {
       shift: true,
       settle: false,
     );
-    expect(copied.last, 'See [image: diagram] for details.');
+    expect(
+      copied.last,
+      'See [image: diagram (no such file: docs/plan.png)] for details.',
+    );
     await closeView(tester, d);
   }, variant: onMac);
 

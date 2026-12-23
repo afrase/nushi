@@ -419,6 +419,7 @@ class _ChatAreaState extends State<ChatArea> {
                 browseFits: _browserFits,
                 current: _inFiles,
                 name: (path) => relativeIn(chat.folder, path),
+                folder: chat.folder,
                 // Rebuilt as the side chat changes, and as its own task
                 // pane opens or closes.
                 child: ValueListenableBuilder(

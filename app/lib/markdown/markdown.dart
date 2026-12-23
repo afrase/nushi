@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:markdown_view/markdown_view.dart';
 import 'package:nushi/browser/browser_address.dart' show isWebPage;
 import 'package:nushi/browser/browser_local.dart' show isLocalNetwork;
+import 'package:nushi/chats/chat_paths.dart' show absoluteIn;
 import 'package:nushi/controls/folder_button.dart' show homePath, tildePath;
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/editor/syntax.dart';
@@ -172,7 +173,7 @@ const _extensions = {
 /// Agent markdown in the theme's fonts and colors. A link opens what it
 /// points at ([_open]): a web page in a browser tab or the browser, a file
 /// in the chat's preview, or a toast says why not; images as
-/// [markdownImage] shows them;
+/// [_chatImage] shows them;
 /// ```` ```mermaid ```` blocks as diagrams ([MermaidBlock]).
 class AgentMarkdown extends StatelessWidget {
   const new(
@@ -180,7 +181,7 @@ class AgentMarkdown extends StatelessWidget {
     super.key,
     this.typed = false,
     this.live = false,
-    this.images = markdownImage,
+    this.images,
     this.files,
     this.onTapFile,
     this.shown,
@@ -231,8 +232,9 @@ class AgentMarkdown extends StatelessWidget {
   /// `markdown_outline.dart`).
   final HeadingMarkBuilder? headingMark;
 
-  /// What an image shows as (Jira's text: only its attachments).
-  final Widget Function(Uri uri, String? alt) images;
+  /// What an image shows as, in place of [_chatImage] (Jira's text: only
+  /// its attachments).
+  final Widget Function(Uri uri, String? alt)? images;
 
   /// The user typed it: its line breaks stay as typed, and it shows as a
   /// user message's band does, a size up, semibold, in the band's colors.
@@ -317,6 +319,7 @@ class AgentMarkdown extends StatelessWidget {
       underlineFiles: underlineFiles,
     );
     final shown = this.shown;
+    final folder = Previews.of(context)?.folder ?? '';
     // Inside whatever it's on: a message's bubble.
     return Marks(
       child: StreamingMarkdown(
@@ -328,7 +331,9 @@ class AgentMarkdown extends StatelessWidget {
             : SoftCaret(opacity: shown.caret),
         lineBreaks: typed || quoted,
         onTapLink: (href, text) => unawaited(_open(context, href, text)),
-        imageBuilder: quoted ? _imageWords : images,
+        imageBuilder: quoted
+            ? _imageWords
+            : images ?? (uri, alt) => _chatImage(folder, uri, alt),
         style: style,
         files: files,
         onTapFile: onTapFile,
@@ -358,5 +363,27 @@ class AgentMarkdown extends StatelessWidget {
   }
 }
 
-/// An image as its words, as [markdownImage] shows one it can't draw.
+/// An image in a chat whose folder is [folder]: a path from it, or from
+/// ~, is the file a link to it opens ([linkTarget], [openFileLink]); any
+/// other is [markdownImage]'s.
+Widget _chatImage(String folder, Uri uri, String? alt) {
+  final relative =
+      uri.scheme.isEmpty && uri.host.isEmpty && !uri.path.startsWith('/');
+  final home = uri.scheme == 'file' && uri.host == '~';
+  if (!relative && !home) return markdownImage(uri, alt);
+  if (linkTarget('$uri') case FileTarget(path: final written)) {
+    // Escaped slashes (%2F%2Fhost%2Fshare) make a relative path another
+    // machine's share on Windows once decoded: judged as it's read.
+    if (written.startsWith(RegExp(r'[/\\]'))) {
+      return Text(imageWords(alt ?? '$uri', notHere));
+    }
+    final path = homePath(written);
+    if (path.startsWith('/') || folder.isNotEmpty) {
+      return localImage(absoluteIn(folder, path), alt, written: written);
+    }
+  }
+  return markdownImage(uri, alt);
+}
+
+/// An image as its words: a quote draws none.
 Widget _imageWords(Uri uri, String? alt) => Text('[image: ${alt ?? uri}]');

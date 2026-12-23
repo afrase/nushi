@@ -157,9 +157,14 @@ class Previews extends InheritedWidget {
     this.browse,
     this.browseFits,
     this.refusal,
+    this.folder = '',
   });
 
   final void Function(String path)? open;
+
+  /// The chat's folder, which a message's images are named from
+  /// (`AgentMarkdown.images`); '' when not known.
+  final String folder;
 
   /// Why a file a message's link names (relative to the chat's folder, or
   /// absolute) won't open in [open], in a few words ("no such file"), or
@@ -186,6 +191,7 @@ class Previews extends InheritedWidget {
   bool updateShouldNotify(Previews oldWidget) =>
       (oldWidget.open == null) != (open == null) ||
       (oldWidget.browse == null) != (browse == null) ||
+      oldWidget.folder != folder ||
       oldWidget.current != current;
 }
 
@@ -565,12 +571,14 @@ class PreviewBody extends StatelessWidget {
         (uri.scheme.isEmpty || uri.scheme == 'file') &&
         uri.host.isEmpty &&
         uri.path.isNotEmpty;
-    if (!local) return Text('[image: ${alt ?? uri}]');
+    if (!local) {
+      return Text(imageWords(alt ?? '$uri', 'a preview shows only files'));
+    }
     final String p;
     try {
       p = Uri.decodeComponent(uri.path);
     } on FormatException {
-      return Text('[image: ${alt ?? uri}]');
+      return Text(imageWords(alt ?? '$uri', 'not a path'));
     }
     final dir = file.substring(0, file.lastIndexOf('/') + 1);
     return _ChatImage(
@@ -610,9 +618,15 @@ class _ChatImageState extends State<_ChatImage> {
     builder: (context, _) {
       final f = _watch.file;
       final muted = TextStyle(color: NushiTheme.of(context).t.textMuted);
-      if (_watch.error.isNotEmpty ||
-          f != null && (f.missing || f.tooLarge || f.data.isEmpty)) {
-        return Text('[image: ${widget.alt}]', style: muted);
+      final why = switch (f) {
+        _ when _watch.error.isNotEmpty => 'can’t be read',
+        WatchChatFileResponse(missing: true) => 'no such file',
+        WatchChatFileResponse(tooLarge: true) => 'too large',
+        WatchChatFileResponse(:final data) when data.isEmpty => 'empty',
+        _ => null,
+      };
+      if (why != null) {
+        return Text(imageWords(widget.alt, why), style: muted);
       }
       if (f == null) return const SizedBox(height: 24);
       final bytes = bytesOf(f.data);

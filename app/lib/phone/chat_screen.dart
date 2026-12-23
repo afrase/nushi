@@ -81,6 +81,7 @@ class ChatScreen extends StatelessWidget {
                   open: (path) =>
                       PreviewScreen.open(context, daemon, chat, path),
                   refusal: (path) => fileLinkRefusal(daemon, chat, path),
+                  folder: chat.folder,
                   // Link chips, a tap opens the address as any link
                   // does; no linking on the phone (ADR 0117).
                   child: GitHubLinks(

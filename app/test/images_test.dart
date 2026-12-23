@@ -20,7 +20,8 @@ void main() {
     final big = File('${dir.path}/b.png')
       ..writeAsBytesSync(List.filled(maxImageFile + 1, 0));
     Process.runSync('mkfifo', ['${dir.path}/fifo']);
-    Future<bool> refused(String path) async => !await readableImage(path);
+    Future<bool> refused(String path) async =>
+        await imageFileRefusal(path) != null;
     expect(await refused(small.path), isFalse);
     expect(await refused(big.path), isTrue);
     expect(await refused('/dev/zero'), isTrue);
@@ -47,13 +48,13 @@ void main() {
     tester,
   ) async {
     final asked = <String>[];
-    final answer = Completer<bool>();
-    final readable = readableImage;
-    readableImage = (path) {
+    final answer = Completer<String?>();
+    final was = imageFileRefusal;
+    imageFileRefusal = (path) {
       asked.add(path);
       return answer.future;
     };
-    addTearDown(() => readableImage = readable);
+    addTearDown(() => imageFileRefusal = was);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -63,9 +64,12 @@ void main() {
     );
     expect(asked, ['/Volumes/share/a.png']);
     expect(find.byType(Image), findsNothing);
-    answer.complete(false);
+    answer.complete('no such file');
     await tester.pump();
-    expect(find.text('[image: x (not an image file Nushi reads)]'), findsOne);
+    expect(
+      find.text('[image: x (no such file: /Volumes/share/a.png)]'),
+      findsOne,
+    );
   });
 
   test(

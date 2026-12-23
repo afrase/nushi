@@ -299,14 +299,22 @@ void main() {
       findsNothing,
     );
     // The relative image through the daemon, beside the file (missing
-    // here: its alt text); the remote one as text.
+    // here: its words and why); the remote one as text.
     expect(asked, [
       'docs/history/release-report.md',
       '/Users/me/nushi/docs/history/img/timings.png',
     ]);
-    expect(inPane(find.text('[image: the timings]')), findsOneWidget);
     expect(
-      inPane(find.textContaining('[image: a remote one]', findRichText: true)),
+      inPane(find.text('[image: the timings (no such file)]')),
+      findsOneWidget,
+    );
+    expect(
+      inPane(
+        find.textContaining(
+          '[image: a remote one (a preview shows only files)]',
+          findRichText: true,
+        ),
+      ),
       findsOneWidget,
     );
 
