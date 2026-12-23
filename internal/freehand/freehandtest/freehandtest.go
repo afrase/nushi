@@ -117,7 +117,7 @@ func (a *agent) NewSession(_ context.Context, req *acp.NewSessionRequest) (*acp.
 		v    any
 	}{
 		{"prompt.md", "You are Freehand.\n"},
-		{"config.json", config{Provider: "openai-chat", Model: "meadow-1", Effort: "medium", Workdir: cwd}},
+		{"config.json", config{Provider: "openai-chat", Model: "meadow-1", Effort: "medium", Workdir: cwd, ContextWindow: 8000}},
 		{"session.json", info{ID: sid, Cwd: cwd, Project: cwd, Created: time.Now().Format("2006-01-02T15:04:05-0700"), Interactive: true}},
 		{"transcript.json", transcript{Items: []item{}}},
 		{"messages.json", []message{}},
@@ -138,6 +138,7 @@ type (
 		Effort              string `json:"reasoning_effort"`
 		Workdir             string `json:"workdir"`
 		ProjectInstructions bool   `json:"project_instructions"`
+		ContextWindow       int    `json:"context_window"`
 	}
 	info struct {
 		ID          string `json:"id"`
@@ -161,6 +162,7 @@ type (
 		Turn          int    `json:"turn"`
 		Status        string `json:"status"`
 		FinishSummary string `json:"finish_summary"`
+		ContextTokens int    `json:"last_context_tokens"` // 100 a turn
 	}
 )
 
@@ -359,7 +361,7 @@ func (a *agent) saveTurn(dir string, turn int, said, answer string) error {
 	return errors.Join(
 		write(filepath.Join(dir, "transcript.json"), t),
 		write(filepath.Join(dir, "messages.json"), messages),
-		write(filepath.Join(dir, ".state", "meta.json"), meta{Turn: turn, Status: "idle", FinishSummary: "Answered."}),
+		write(filepath.Join(dir, ".state", "meta.json"), meta{Turn: turn, Status: "idle", FinishSummary: "Answered.", ContextTokens: 100 * turn}),
 	)
 }
 

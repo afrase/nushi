@@ -143,6 +143,15 @@ Read at `main` 67dfee3 (2026-12-07, `__version__` 0.1.3), whose MCP parts (`mcp.
 - Project and shared skills in an untrusted folder are shown as `"untrusted"`.
 - Freehand has no setting to switch an individual skill off (`NoSwitch`), so Nushi refuses `SetSkillOn`.
 
+## Context use
+
+Read in 0.1.6 and on `main` e8dfbed (2026-12-21), and run 2026-12-23 with 0.1.6 through `nushid freehand-acp` on `tools/fakemodel`.
+
+- ACP sends nothing of it: no `usage_update`, and a prompt's answer has its stop reason alone. So the bridge reads Freehand's files (`usage.go`).
+- `.state/meta.json`'s `last_context_tokens` is the last model call's input tokens, 0 before the first. Freehand writes the file after each model call's tools and at a turn's end, before ACP answers the prompt, so a read at a tool's end is up to one call old.
+- The session's `config.json` has the model's `context_window`, null for a model Freehand has no metadata for. Freehand's own status line is the one over the other.
+- `meta.json` also has the session's `cost_usd`; Nushi doesn't read it.
+
 ## Moving a session
 
 Seen with Freehand 0.1.5 from PyPI on 2026-12-11, in a throwaway venv, `HOME` and `FREEHAND_HOME`, `env -i`, under `sandbox-exec` with only loopback out, its provider `openai-chat` on `tools/fakemodel` with a dummy key, through a dev daemon of Nushi's; and read in 0.1.5's `acp.py`, `session.py`, `control.py`, `export.py` and `runtime/agent.py`. A chat's move (ADR 0014) and Fork chat run it.

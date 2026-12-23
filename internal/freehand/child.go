@@ -161,9 +161,11 @@ type childClient struct {
 }
 
 func (c *childClient) SessionUpdate(ctx context.Context, n *acp.SessionNotification) error {
+	var working bool
 	if s := c.b.getSession(string(n.SessionID)); s != nil {
 		s.mu.Lock()
 		suppress := s.suppressReplay
+		working = s.busy
 		s.mu.Unlock()
 		if suppress {
 			return nil
@@ -172,7 +174,20 @@ func (c *childClient) SessionUpdate(ctx context.Context, n *acp.SessionNotificat
 	if c.b.client == nil {
 		return nil
 	}
-	return c.b.client.SessionUpdate(ctx, n)
+	err := c.b.client.SessionUpdate(ctx, n)
+	// A long turn's fill is kept up as its tools finish; a replay's calls
+	// (no turn) read nothing.
+	if working && toolFinished(n.Update) {
+		c.b.tellUsage(string(n.SessionID))
+	}
+	return err
+}
+
+// toolFinished says u is a tool call's end.
+func toolFinished(u acp.SessionUpdate) bool {
+	t := u.ToolCallUpdate
+	return u.SessionUpdate == "tool_call_update" && t != nil &&
+		(t.Status == acp.ToolCallStatusCompleted || t.Status == acp.ToolCallStatusFailed)
 }
 
 func (c *childClient) RequestPermission(ctx context.Context, req *acp.RequestPermissionRequest) (*acp.RequestPermissionResponse, error) {

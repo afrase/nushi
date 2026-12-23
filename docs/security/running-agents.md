@@ -482,6 +482,7 @@ Nushi runs your `freehand acp`, 0.1.6 or newer (an older one started its MCP wor
 - **Reads:** `$FREEHAND_HOME/config.json` and `$FREEHAND_HOME/models.json`, regular files only, 64 MiB at most.
 - **Reads:** never `auth.json`.
 - **Reads:** a session's `sessions/<id>/config.json`, and on a model pick its `transcript.json`, regular files only, 64 MiB at most.
+- **Reads:** to say how full a chat's context is, after a turn, a finished tool call, a load or a model pick, that `config.json` and `sessions/<id>/.state/meta.json`, for two numbers (the model's window and the last call's input tokens), which go to Nushi as ACP's `usage_update`; neither the session's folder nor its `.state` may be a link, and no file that is one is read.
 - **Writes:** on a model or effort pick, only `$FREEHAND_HOME/sessions/<id>/config.json`, written whole and atomically, keeping its mode.
 - **Limits:** the session id is checked first and the session's folder must not be a link; both files are opened, and the change and its rollback written, inside one `os.Root` of `sessions/`, and no link is followed: a `config.json` that is a link counts as no session, a `transcript.json` that is one as a session with turns (a provider switch is refused).
 - **Limits:** the old file is put back if reloading the session in `freehand acp` fails, also when Freehand quits during the reload, before the bridge ends.

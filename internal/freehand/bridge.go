@@ -43,11 +43,16 @@ type openSession struct {
 	busy           bool
 	configuring    bool
 	suppressReplay bool
+	// tell is held while the session's fill is read and sent (tellUsage),
+	// and guards told, the last one sent.
+	tell sync.Mutex
+	told fill
 }
 
 // bridge is Nushi's ACP wrapper for Freehand (`nushid freehand-acp`):
-// it proxies ACP v1 to `freehand acp` and adds `model` and
-// `reasoning_effort` config options while `freehand acp` lacks them.
+// it proxies ACP v1 to `freehand acp` and adds what that lacks: `model`
+// and `reasoning_effort` config options, and how full the context is
+// (usage.go).
 type bridge struct {
 	acp.UnimplementedAgent
 	cfg    Config
@@ -184,6 +189,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 	b.mu.Lock()
 	b.sessions[sid] = &openSession{cwd: req.Cwd, mcp: req.MCPServers, nativeConfig: native}
 	b.mu.Unlock()
+	b.tellUsage(sid) // as the session stands: a terminal may have added turns
 	return resp, nil
 }
 
@@ -218,7 +224,9 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	if err != nil {
 		return nil, err
 	}
-	return wait(ctx)
+	resp, err := wait(ctx)
+	b.tellUsage(string(req.SessionID)) // before the answer, however the turn ended
+	return resp, err
 }
 
 func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {
@@ -308,6 +316,7 @@ func (b *bridge) SetSessionConfigOption(ctx context.Context, req *acp.SetSession
 		}
 		return nil, loadErr
 	}
+	b.tellUsage(sid) // another model, another window
 	return &acp.SetSessionConfigOptionResponse{ConfigOptions: b.buildOptions(ctx, sid)}, nil
 }
 

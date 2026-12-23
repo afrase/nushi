@@ -40,6 +40,8 @@ type fakeFreehand struct {
 	answer *acp.CreateElicitationResponse
 	// cancelled gets each session a session/cancel names, when set.
 	cancelled chan acp.SessionID
+	// prompted, when set, runs in each prompt before it is answered.
+	prompted func(context.Context, acp.SessionID)
 	// loadServers is the MCP servers each session/load gave, in order.
 	loadServers [][]acp.MCPServer
 	// loading, when set, gets each session/load as it starts, and the
@@ -247,6 +249,9 @@ func (f *fakeFreehand) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp
 	}
 	if f.blockCh != nil {
 		<-f.blockCh
+	}
+	if f.prompted != nil {
+		f.prompted(ctx, req.SessionID)
 	}
 	return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
 }
