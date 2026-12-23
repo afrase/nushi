@@ -1,29 +1,29 @@
+import 'dart:async';
+
 import 'package:nushi/changes/chat_changes.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
-import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/worktrees/branch_dialogs.dart';
 import 'package:nushi/worktrees/branch_menu.dart';
 import 'package:nushi/worktrees/cleanup_parts.dart';
+import 'package:nushi/worktrees/worktree_menu.dart';
 
 /// The icon that marks a worktree.
 const IconData worktreeIcon = Icons.account_tree_outlined;
 
-/// The Environment widget's worktree rows for a chat in a git repository:
-/// its branch, a menu ([BranchMenu]: switch the folder's branch, or in a
-/// worktree move to another), with the worktree icon and Rename branch…
-/// (between turns) for a worktree chat, and its base; for a chat without
-/// messages a "New worktree" switch, which moves it into a new worktree or
-/// back (this chat only: the next new chat starts without one); outside a
-/// worktree, the Worktree row ([WorktreeMenu]): New worktree… (but for a
-/// chat without messages, which has the switch) and the repository's
-/// other worktrees. [branch] is the branch checked out in
+/// The Environment widget's rows for a chat in a git repository, each in
+/// its place whatever they say: the worktree it runs in, or None, a menu
+/// of all it can run in ([WorktreeMenu]); its branch, in the repository's
+/// own folder a menu that switches it ([BranchMenu]), in a worktree its
+/// name with Rename branch… (between turns); and in a worktree its base,
+/// last, as only a worktree has one. [branch] is the branch checked out in
 /// the chat's folder, [list] what ListBranches said of it, asked again
 /// by [onOpen], [error] why its last ask failed; [onChanged] once Rename
 /// branch… renamed it or a switch switched it, [onChanges] shows the
@@ -40,26 +40,28 @@ List<(String?, Widget)> worktreeRows(
   VoidCallback? onChanges,
 }) {
   final wt = chat.worktree;
-  final offer = !chat.archived;
-  final can = offer && !chat.busy && !chat.waiting;
-  final menu = offer && wt == null
-      ? WorktreeMenu(
+  final theme = NushiTheme.of(context);
+  Widget name(String text) => Text(
+    text,
+    style: theme.code(theme.t.text, size: 12),
+    overflow: TextOverflow.ellipsis,
+  );
+  return [
+    if (wt != null || !chat.archived)
+      (
+        'Worktree',
+        WorktreeMenu(
           chat: chat,
           daemon: daemon,
           list: list,
           error: error,
           onOpen: onOpen,
-          onNew: chat.fresh ? null : () => _confirmMove(context, chat, daemon),
-        )
-      : null;
-  return [
+        ),
+      ),
     (
       'Branch',
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: BranchMenu(
+      wt == null
+          ? BranchMenu(
               chat: chat,
               daemon: daemon,
               branch: branch,
@@ -68,72 +70,46 @@ List<(String?, Widget)> worktreeRows(
               onOpen: onOpen,
               onSwitched: onChanged,
               onChanges: onChanges,
-            ),
-          ),
-          if (wt != null) ...[
-            const SizedBox(width: 2),
-            // Within the row's height: the icon's tint overhangs it.
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: OverflowBox(
-                maxWidth: 24,
-                maxHeight: 24,
-                child: IconTap(
-                  Icons.edit_outlined,
-                  size: 13,
-                  tooltip: 'Rename branch…',
-                  onTap: chat.busy
-                      ? null
-                      : () async {
-                          if (await renameBranch(context, chat, daemon)) {
-                            onChanged?.call();
-                          }
-                        },
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  // The whole name, which a narrow panel cuts.
+                  child: tooltip(context, branch, name(branch)),
                 ),
-              ),
+                const SizedBox(width: 6),
+                // Within the row's height: the icon's tint overhangs it.
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: OverflowBox(
+                    maxWidth: 24,
+                    maxHeight: 24,
+                    child: IconTap(
+                      Icons.edit_outlined,
+                      size: 13,
+                      tooltip: 'Rename branch…',
+                      onTap: chat.busy
+                          ? null
+                          : () async {
+                              if (await renameBranch(context, chat, daemon)) {
+                                onChanged?.call();
+                              }
+                            },
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ],
-      ),
     ),
-    if (wt != null)
-      (
-        'Base',
-        Text(
-          wt.base,
-          style: NushiTheme.of(context)
-              .code(NushiTheme.of(context).t.text, size: 12),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    if (offer && chat.fresh) ...[
-      (
-        'New worktree',
-        SettingsSwitch(
-          value: wt != null,
-          run: can
-              ? ({required on}) =>
-                    daemon.moveChat(chat, chat.home, worktree: on)
-              : null,
-        ),
-      ),
-      // The switch makes a new one: the row only for those there.
-      if (menu != null && menu.others.isNotEmpty) ('Worktree', menu),
-    ] else if (menu != null)
-      ('Worktree', menu),
+    if (wt != null) ('Base', name(wt.base)),
   ];
 }
 
-/// Moves a chat without messages into a new worktree ([on]) or back to its
-/// repository, as the switch above does. Not remembered: every new chat
-/// starts in the folder itself
-/// (2026-10-27; ADR 0016's third amendment).
-void _switch(BuildContext context, ChatState chat, Daemon daemon, bool on) =>
-    tryOrShow(context, () => daemon.moveChat(chat, chat.home, worktree: on));
-
 /// Under the composer of a chat without messages, as in Claude Code: its
-/// folder and, in a git repository, the "New worktree" switch as a chip.
+/// folder and, in a git repository, its worktree as a chip with the
+/// Environment widget's menu ([worktreeEntries]).
 class NewChatBar extends StatefulWidget {
   const new({required this.chat, required this.daemon, super.key});
 
@@ -149,8 +125,8 @@ class _NewChatBarState extends State<NewChatBar> {
   Daemon get daemon => widget.daemon;
 
   /// The chat's folder as it stands: whether it's in git, and its
-  /// worktrees, offered in the folder's menu. Until read, or outside git,
-  /// no chip.
+  /// worktrees, offered in the chip's menu. Until read, or outside git, no
+  /// chip.
   late ChatChanges _changes = ChatChanges.of(daemon, chat)..follow();
 
   @override
@@ -173,71 +149,61 @@ class _NewChatBarState extends State<NewChatBar> {
 
   Widget _bar() {
     final git = _changes.span?.status.git ?? false;
-    final worktrees = git
-        ? _changes.branches?.worktrees ?? const <GitWorktree>[]
-        : const <GitWorktree>[];
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final on = chat.worktree != null;
-    final color = on ? t.accentInk : t.textSecondary;
     return Row(
       children: [
         Flexible(
-          child: FolderButton(
-            chat: chat,
-            daemon: daemon,
-            path: false,
-            worktrees: worktrees,
-          ),
+          child: FolderButton(chat: chat, daemon: daemon, path: false),
         ),
         // Known a moment after the folder: it comes in, not pops.
-        if (git)
-          Enter.pop(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: on ? t.accentSoft : t.raised,
-                borderRadius: BorderRadius.circular(NushiTheme.pill),
-              ),
-              child: Tap(
-                onTap: chat.busy || chat.waiting
-                    ? null
-                    : () => _switch(context, chat, daemon, !on),
-                radius: NushiTheme.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                child: Row(
-                  spacing: 4,
-                  children: [
-                    Icon(worktreeIcon, size: 12, color: color),
-                    Text('New worktree', style: theme.ui(color, size: 12)),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        if (git) Flexible(child: Enter.pop(child: _chip(context))),
       ],
     );
   }
-}
 
-/// Asks before moving a chat with messages to a new worktree, then moves it.
-Future<void> _confirmMove(
-  BuildContext context,
-  ChatState chat,
-  Daemon daemon,
-) async {
-  final name = chat.home.split('/').last;
-  final move = await confirm(
-    context,
-    'Move to a new worktree?',
-    'It goes on in a new worktree of $name, on a new branch from the last '
-        'commit. Uncommitted changes stay in $name: the worktree starts '
-        'without them.',
-    'Move',
-  );
-  if (move && context.mounted) {
-    await tryOrShow(
-      context,
-      () => daemon.moveChat(chat, chat.home, worktree: true),
+  Widget _chip(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final wt = chat.worktree;
+    final color = wt != null ? t.accentInk : t.textSecondary;
+    return Menu(
+      onOpen: () => unawaited(_changes.listBranches()),
+      entries: worktreeEntries(
+        context,
+        chat,
+        daemon,
+        list: _changes.branches,
+        error: _changes.branchesError,
+      ),
+      builder: (context, open) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: wt != null ? t.accentSoft : t.raised,
+          borderRadius: BorderRadius.circular(NushiTheme.pill),
+        ),
+        child: Tap(
+          onTap: chat.busy || chat.waiting ? null : open,
+          tooltip: wt == null ? '' : tildePath(wt.path),
+          radius: NushiTheme.pill,
+          padding: const EdgeInsets.fromLTRB(9, 3, 6, 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Icon(worktreeIcon, size: 12, color: color),
+              Flexible(
+                child: Text(
+                  wt == null
+                      ? 'No worktree'
+                      : worktreeName(wt.path, _changes.branches),
+                  style: theme.ui(color, size: 12),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Icon(Icons.keyboard_arrow_down, size: 14, color: color),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -54,7 +54,7 @@ extension DaemonStart on Daemon {
 
   /// Starts a chat with [agent] in [folder], or in a scratch folder of its
   /// own (''); never in a worktree unless asked, as nothing is remembered
-  /// (the "New worktree" chip moves it). A chat on a Jira [issue] remembers
+  /// (the worktree chip's menu moves it). A chat on a Jira [issue] remembers
   /// it and takes its worktree choice; its box gets only the issue's
   /// link, from New chat (putIssueLink; the agent's tools say the rest).
   /// A pull request's head that brings code

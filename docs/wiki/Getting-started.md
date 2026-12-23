@@ -92,7 +92,7 @@ The agent works in a folder, usually your project. A chat from **New chat** star
 1. Under the message box, click the folder name (**No folder**).
 2. Pick a recent folder, or **Choose folder…**.
 
-In a git repository you also see a **New worktree** chip. A worktree is a separate copy of the repository on its own branch. Turn the chip on and the chat works there, so your own checkout stays untouched.
+In a git repository you also see a **No worktree** chip. A worktree is a separate copy of the repository on its own branch. Click the chip and pick **New worktree…**, and the chat works there, so your own checkout stays untouched.
 
 You can also start a chat right in a folder:
 

@@ -3,7 +3,7 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/worktrees/branch_menu.dart';
+import 'package:nushi/worktrees/worktree_menu.dart';
 
 /// The related worktree [w] as a move takes it.
 GitWorktree movable(RelatedWorktree w) =>

@@ -106,12 +106,16 @@ Future<Daemon> _panel(
   return d;
 }
 
-/// Opens the Branch row's menu.
-Future<void> _open(WidgetTester tester, String branch) async {
+/// Opens the Environment widget's menu showing [value]; with not [last],
+/// the first of two that show it (a worktree named as its branch).
+Future<void> _open(
+  WidgetTester tester,
+  String value, {
+  bool last = true,
+}) async {
   final environment = find.widgetWithText(PanelWidget, 'Environment');
-  await tester.tap(
-    find.descendant(of: environment, matching: find.text(branch)),
-  );
+  final shown = find.descendant(of: environment, matching: find.text(value));
+  await tester.tap(last ? shown : shown.first);
   await tester.pumpAndSettle();
 }
 
@@ -418,23 +422,13 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('in a worktree: the worktrees, the current one checked, no '
-      'New branch…; another one moves the chat', (tester) async {
+  testWidgets('a chat with messages in a worktree: None asks, then moves it '
+      'to the repository', (tester) async {
     final fake = _fake(inTry: true);
     final d = await _panel(tester, fake, _chat(inTry: true));
-    await _open(tester, 'try-rusty');
-    expect(_row('New branch…'), findsNothing);
-    expect(_row('fix/login-redirect'), findsNothing);
-    expect(find.textContaining('the repository'), findsOneWidget);
+    await _open(tester, 'try-rusty', last: false);
     expect(find.textContaining('locked'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: _row('try-rusty'),
-        matching: find.byIcon(Icons.check),
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(_row('main'));
+    await tester.tap(_row('None'));
     await tester.pumpAndSettle();
     expect(find.text('Move to the repository?'), findsOneWidget);
     await tester.tap(find.text('Move'));
@@ -443,7 +437,7 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('the Worktree row: New worktree…, a divider, then the other '
+  testWidgets('the Worktree row: None, New worktree…, a divider, then the '
       'worktrees; each moves the chat', (tester) async {
     final fake = _fake();
     final d = await _panel(tester, fake, _chat());
@@ -451,8 +445,8 @@ void main() {
     await _open(tester, 'None');
     final add = tester.getRect(_row('New worktree…'));
     expect(tester.getRect(_row('try-rusty')).top, greaterThan(add.bottom));
-    expect(_row('kept'), findsOneWidget);
-    expect(_row('main'), findsNothing); // the chat's own folder
+    expect(_row('cubby-locked'), findsOneWidget);
+    expect(_row('cubby'), findsNothing); // the repository is None
     await tester.tap(_row('New worktree…'));
     await tester.pumpAndSettle();
     expect(find.text('Move to a new worktree?'), findsOneWidget);
@@ -565,21 +559,6 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('a new chat’s folder menu offers the worktrees', (tester) async {
-    final fake = _fake();
-    final d = await fake.connect(tester);
-    final chat = ChatState('c', _repo)..load(GetChatResponse());
-    await tester.pumpWidget(themed(NewChatBar(chat: chat, daemon: d)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('cubby'));
-    await tester.pumpAndSettle();
-    expect(find.text('Worktrees of cubby'), findsOneWidget);
-    await tester.tap(_row('try-rusty'));
-    await tester.pumpAndSettle();
-    expect(fake.calls.whereType<MoveChatRequest>().single.folder, _try);
-    d.dispose();
-  });
-
   testWidgets('what a lost daemon left unloaded loads once it is back: the '
       'panel’s changes and branch, a new chat’s worktrees', (tester) async {
     final fake = _fake();
@@ -608,12 +587,12 @@ void main() {
     final chat = ChatState('c', _repo)..load(GetChatResponse());
     await tester.pumpWidget(themed(NewChatBar(chat: chat, daemon: d2)));
     await tester.pumpAndSettle();
-    expect(find.text('New worktree'), findsNothing);
+    expect(find.text('No worktree'), findsNothing);
     gone = false;
     await fake.restart(tester);
-    await tester.tap(find.text('cubby'));
+    await tester.tap(find.text('No worktree'));
     await tester.pumpAndSettle();
-    expect(find.text('Worktrees of cubby'), findsOneWidget);
+    expect(_row('try-rusty'), findsOneWidget);
     await closeView(tester, d2);
   });
 }

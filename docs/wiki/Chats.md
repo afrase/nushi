@@ -385,7 +385,7 @@ An open side chat outlives an update: it comes back beside its chat, as you left
 
 ## Work in a worktree
 
-A worktree is a separate copy of your repository on its own branch. To keep a chat's work apart from your checkout, click **New worktree** under the box before the first message. It shows only when the chat's folder is a git repository. The chat gets its own worktree, on a new branch named after the chat. Review its work in the **Changes** tab: see [Reviewing changes](Reviewing-changes).
+A worktree is a separate copy of your repository on its own branch. To keep a chat's work apart from your checkout, click **No worktree** under the box before the first message and pick **New worktree…**, or a worktree that's already there. It shows only when the chat's folder is a git repository. Picked the wrong one? Open the same menu and pick another, or **None** to go back to the repository. A new worktree gets a new branch, named after the chat. Review its work in the **Changes** tab: see [Reviewing changes](Reviewing-changes).
 
 Claude can also enter a worktree on its own. The chat doesn't follow it by itself, so its folder, **Changes** and terminals stay where they were. To move the chat into that worktree:
 

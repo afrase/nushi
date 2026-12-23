@@ -111,11 +111,11 @@ A worktree is a separate copy of your repository on its own branch. The agent's 
 To start a chat in one:
 
 1. Start a new chat in a git repository ([Your first chat](Getting-started)).
-2. Before you send the first message, turn on **New worktree** under the message box.
+2. Before you send the first message, click **No worktree** under the message box and pick **New worktree…**.
 
 Nushi makes a new branch for the chat. After the first turn, it names the branch after the chat's title. For a worktree chat, **Branch** shows all of the chat's work, committed or not.
 
-To move a chat that already has messages into a new worktree, open the **Worktree** row in the details panel's **Environment** widget and pick **New worktree…**. Uncommitted changes stay where they were. A move waits until the agent is done, including a prompt still waiting for your answer: answer or stop it first.
+To move a chat that already has messages into a new worktree, open the **Worktree** row in the details panel's **Environment** widget and pick **New worktree…**. The same menu has the worktrees already there, and **None** to go back to the repository. Uncommitted changes stay where they were. A move waits until the agent is done, including a prompt still waiting for your answer: answer or stop it first.
 
 ## Clean up a worktree
 

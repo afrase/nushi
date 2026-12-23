@@ -49,3 +49,8 @@ Several agents working in one repository step on each other's files. Git worktre
 
 ## Amendment (2026-11-26): told after a comma
 - The rename's line now ends ", told the agent", not "· told the agent": no dot between a line's parts (issue 119). A line kept with the old ending is still read as told, so none gets a second.
+
+## Amendment (2026-12-23): one Worktree menu, no switch
+- Raised 2026-12-23: picking an existing worktree for a new chat turned on the switch named New worktree, took the Worktree row away and put Base in, so changing a wrong pick meant turning the switch off and starting over. The switch and the chip said "in a worktree", not "new". The other way out, the Branch row listing worktrees once in one, was not to be found.
+- The Worktree row is now always there, in the same place, with the same rows: None (the chat's folder in the repository itself), New worktree…, then the repository's worktrees by folder name, the chat's checked. The chip under a new chat's box is the same menu. The Branch row is only about the branch: the menu that switches it in the repository's own folder, the name and Rename branch… in a worktree. The folder button no longer lists worktrees.
+- The cost is a second click to start a new worktree. Alternatives: keeping the switch beside the row (two controls for one choice, which can disagree); keeping the row and naming the switch "Worktree" (turning it on still has to mean a new one or a pick).

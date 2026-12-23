@@ -32,7 +32,7 @@ void main() {
     );
   });
 
-  testWidgets('the New worktree chip moves this chat only: the next new chat '
+  testWidgets('a new worktree moves this chat only: the next new chat '
       'in the repository starts in the folder itself', (tester) async {
     final fake = FakeDaemon([Chat(id: 'c', agent: 'claude', folder: _repo)])
       ..answer = (input) => switch (input) {
@@ -48,7 +48,9 @@ void main() {
     final chat = _fresh('c');
     await tester.pumpWidget(themed(NewChatBar(chat: chat, daemon: d)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New worktree'));
+    await tester.tap(find.text('No worktree'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New worktree…'));
     await tester.pumpAndSettle();
     final moved = fake.calls.whereType<MoveChatRequest>().single;
     expect([moved.chatId, moved.folder, moved.worktree], ['c', _repo, true]);
