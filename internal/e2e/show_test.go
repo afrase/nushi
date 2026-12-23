@@ -55,14 +55,10 @@ func TestAgentShowsAFile(t *testing.T) {
 	testcheck.Write(t, filepath.Join(folder, "main.go"), "package main")
 	key := d.tools.Key(tools.Grant{Chat: id, Agent: "fake"})
 
-	text, failed := show(t, d, key, filepath.Join(dataDir, "token"))
-	if !failed || !strings.Contains(text, "outside") {
-		t.Errorf("outside the folder: %q, failed %v", text, failed)
-	}
-	if text, failed = show(t, d, key, "main.go"); !failed || !strings.Contains(text, "type of file") {
+	if text, failed := show(t, d, key, "main.go"); !failed || !strings.Contains(text, "type of file") {
 		t.Errorf("code: %q, failed %v", text, failed)
 	}
-	text, failed = show(t, d, key, "report.html")
+	text, failed := show(t, d, key, "report.html")
 	if failed || strings.Contains(text, "the report") {
 		t.Errorf("the report: %q, failed %v", text, failed)
 	}

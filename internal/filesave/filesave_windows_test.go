@@ -19,7 +19,7 @@ func TestSaveRefusesOnWindows(t *testing.T) {
 	testcheck.NoErr(t, os.Chmod(filepath.Join(dir, "locked.txt"), 0o444))
 	var s Saver
 	for rel, want := range map[string]error{"two.txt": ErrLinked, "locked.txt": ErrReadOnly} {
-		if _, err := s.Save(dir, rel, []byte("x"), "", true); !errors.Is(err, want) {
+		if _, err := s.Save(filepath.Join(dir, rel), []byte("x"), "", true); !errors.Is(err, want) {
 			t.Errorf("%s: %v, want %v", rel, err, want)
 		}
 	}
@@ -27,7 +27,7 @@ func TestSaveRefusesOnWindows(t *testing.T) {
 		t.Error("a refused save wrote")
 	}
 	testcheck.Write(t, filepath.Join(dir, "mine.txt"), "mine")
-	if r, err := s.Save(dir, "mine.txt", []byte("new"), Sum([]byte("mine")), false); err != nil || !r.Saved || read(t, filepath.Join(dir, "mine.txt")) != "new" {
+	if r, err := s.Save(filepath.Join(dir, "mine.txt"), []byte("new"), Sum([]byte("mine")), false); err != nil || !r.Saved || read(t, filepath.Join(dir, "mine.txt")) != "new" {
 		t.Errorf("the user's own file: %+v, %v", r, err)
 	}
 }

@@ -151,7 +151,8 @@ String? _realFolder(String folder) => _real.putIfAbsent(folder, () {
 
 /// A finding's [file] relative to the chat's [folder], to open there: a
 /// relative path, or an absolute one inside the folder (or its real path).
-/// Null for anything outside it, a `..` climbing out included. On the
+/// Null for anything outside it, a `..` climbing out included, which
+/// Changes can't show: it opens as a link's file does. On the
 /// phone the folder is the Mac's, matched only as written: the phone has
 /// no such path to resolve, and dart:io throws on the web.
 String? findingPath(String folder, String file) {

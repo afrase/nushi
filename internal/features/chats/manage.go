@@ -1,12 +1,10 @@
 package chats
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -286,8 +284,8 @@ func (s *Service) Folder(chatID string) (string, error) {
 	return sess.Folder, s.scratchBack(sess.Folder)
 }
 
-// Roots returns the folders a chat's files may be read from: its folder
-// and, for a worktree chat, the worktree (the folder may be inside it).
+// Roots returns the folders a chat's files are named in: its folder and,
+// for a worktree chat, the worktree (the folder may be inside it).
 func (s *Service) Roots(chatID string) ([]string, error) {
 	c, err := s.find(chatID)
 	if err != nil {
@@ -305,76 +303,4 @@ func (c *chat) rootsLocked() []string {
 		roots = append(roots, wt.Path)
 	}
 	return roots
-}
-
-// Wrote reports whether one of a chat's tool calls (a subagent's too)
-// worked on the file at path (absolute), wherever it is: an agent's notes
-// outside the chat's folder can be previewed too. A show call doesn't
-// count, whatever its agent says it touched: asking to show a file can't
-// be what allows it (ADR 0068). Of a chat whose items were let go, only
-// its tool calls are read from the copy (ADR 0103): a file link asks on
-// every message that names a path outside the chat's folder. A file a
-// workflow's agent wrote (a call's Workflow.Written: its finished,
-// non-error writes) counts by exact name too (writtenIn).
-func (s *Service) Wrote(chatID, path string) bool {
-	c, err := s.find(chatID)
-	if err != nil {
-		return false
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	calls := c.items
-	if c.inCopy {
-		if calls, err = c.copiedLocked(func(it model.Item) bool { return it.Kind == model.ToolCall }); err != nil {
-			c.logLocked().Warn("transcript copy not read", "err", err)
-			return false
-		}
-	}
-	path = filepath.Clean(path)
-	abs := func(p string) string {
-		if !filepath.IsAbs(p) {
-			p = filepath.Join(c.record.Folder, p)
-		}
-		return filepath.Clean(p)
-	}
-	for _, it := range calls {
-		if it.Kind != model.ToolCall || isShow(it) {
-			continue
-		}
-		for _, p := range it.Paths {
-			if abs(p) == path {
-				return true
-			}
-		}
-		for _, d := range it.Diffs {
-			if abs(d.Path) == path {
-				return true
-			}
-		}
-		if w := it.Workflow; w != nil && writtenIn(*w, cmp.Or(w.Folder, c.record.Folder), path) {
-			return true
-		}
-	}
-	return false
-}
-
-// writtenIn says the run w wrote the file at path (absolute, cleaned):
-// a Written path equal to it, an absolute one once cleaned, a relative
-// one resolved against folder (the run's) and only when local, so one
-// like "../../x" never counts; no prefix of a path counts.
-func writtenIn(w model.Workflow, folder, path string) bool {
-	for _, f := range w.Written {
-		p := f.Path
-		switch {
-		case filepath.IsAbs(p):
-		case filepath.IsLocal(p) && filepath.IsAbs(folder):
-			p = filepath.Join(folder, p)
-		default:
-			continue
-		}
-		if filepath.Clean(p) == path {
-			return true
-		}
-	}
-	return false
 }

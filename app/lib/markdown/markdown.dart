@@ -69,10 +69,9 @@ bool linkInTab(Uri url, {required bool setting, required bool fits}) =>
 /// Opens [path], a file a link in a chat's text names (relative to the
 /// chat's folder, or absolute), as a tool row's file opens: in the chat's
 /// preview ([Previews.open]: the Files pane on the Mac, a full-screen
-/// preview on the phone), once the daemon said it may ([Previews.refusal]:
-/// in the chat's folder or worktree, or a file its tool calls worked on);
-/// else a toast says why. Outside a chat (Jira, GitHub, Settings) it
-/// says that it opens only there.
+/// preview on the phone), wherever it is, once the daemon said it's
+/// there ([Previews.refusal]); else a toast says why. Outside a chat
+/// (Jira, GitHub, Settings) it says that it opens only there.
 Future<void> openFileLink(BuildContext context, String path) async {
   final toasts = Toasts.maybeOf(context);
   final previews = context.getInheritedWidgetOfExactType<Previews>();

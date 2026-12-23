@@ -183,7 +183,7 @@ void main() {
       'preview $bakery/src/oven.dart',
     ),
     (
-      'a file outside the folder its agent wrote',
+      'a file outside the folder',
       '/tmp/garden/plan.html',
       ['/tmp/garden/plan.html'],
       'preview /tmp/garden/plan.html',
@@ -201,11 +201,16 @@ void main() {
       'toast Can’t open “$bakery/out/gone.html”: no such file.',
     ),
     (
-      'a file outside the folder',
+      'a file beside the folder',
+      '../garden/plan.html',
+      ['../garden/plan.html'],
+      'preview ../garden/plan.html',
+    ),
+    (
+      'a missing file outside the folder',
       '/tmp/garden/plan.html',
       <String>[],
-      'toast Can’t open “/tmp/garden/plan.html”: it’s outside the chat’s '
-          'folder.',
+      'toast Can’t open “/tmp/garden/plan.html”: no such file.',
     ),
     (
       'a scheme Nushi doesn’t open',
@@ -282,8 +287,7 @@ void main() {
     );
     expect(
       await click(tester, '~/garden/gone.html'),
-      'toast Can’t open “$home/garden/gone.html”: it’s outside the chat’s '
-      'folder.',
+      'toast Can’t open “$home/garden/gone.html”: no such file.',
     );
   });
 

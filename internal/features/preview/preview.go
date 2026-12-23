@@ -1,8 +1,8 @@
 // Package preview is the agent's way into the preview pane: the `show`
-// tool every chat with Nushi's tools gets (ADR 0068). It takes only what a
-// tool row's Preview could open, or a page on this Mac's loopback for a
-// browser tab (ADR 0100), and says so to the clients; the file's text
-// never goes back to the agent.
+// tool every chat with Nushi's tools gets (ADR 0068). It takes any
+// file of a type the preview shows as an artifact, or a page on this Mac's
+// loopback for a browser tab (ADR 0100), and says so to the clients; the
+// file's text never goes back to the agent.
 package preview
 
 import (
@@ -30,7 +30,6 @@ const maxPath = 4096
 // Chats is what it needs of a chat: chats.Service.
 type Chats interface {
 	Roots(chatID string) ([]string, error)
-	Wrote(chatID, path string) bool
 }
 
 // Set is the tool set, for every grant: only agents that take client MCP
@@ -64,7 +63,7 @@ func (*Set) Tools(tools.Grant) []tools.Tool {
 		Description: "Opens a file in the preview pane beside this chat, live as you rewrite it: HTML, Markdown, an image, SVG, PDF, CSV or a Mermaid diagram. " +
 			"Or, given url instead of path, opens a page this Mac serves (http or https to localhost, a *.localhost name, 127.0.0.1 or [::1], any port) in a browser tab there. " +
 			"Use it to show the user a finished page, document or image, not for routine edits. " +
-			"The file must be inside this chat's folder or worktree, or one you wrote. An HTML page runs when it opens.",
+			"An HTML page runs when it opens.",
 		InputSchema: tools.Schema(`"path":{"type":"string","maxLength":4096,` +
 			`"description":"The file: absolute, or relative to the chat's folder."},` +
 			`"url":{"type":"string","maxLength":4096,"description":"Instead of path: a page on this Mac, such as http://localhost:3000/."}`)}}
@@ -73,15 +72,14 @@ func (*Set) Tools(tools.Grant) []tools.Tool {
 // The tool's refusals, each fixed text: tools.Service logs a tool's error,
 // and what an agent names never reaches the log.
 var (
-	errArgs     = errors.New("show takes one argument, a string: path (a file) or url (a page on this Mac)")
-	errURL      = errors.New("url must be http or https to this Mac (localhost, a *.localhost name, 127.0.0.0/8 or [::1]) with no user name, written plainly, of at most 4096 bytes")
-	errPath     = errors.New("path must be a file's path of at most 4096 bytes")
-	errChat     = errors.New("this chat is gone")
-	errOutside  = errors.New("the file is outside this chat's folder and worktree, and none of its tool calls wrote it")
-	errType     = errors.New("the preview doesn't open this type of file: it opens HTML, Markdown, images (PNG, JPEG, GIF, WebP), SVG, PDF, CSV and Mermaid")
-	errMissing  = errors.New("there is no file at this path")
-	errRegular  = errors.New("this isn't a regular file")
-	errLinksOut = errors.New("this path leads through a link outside the folder holding it")
+	errArgs    = errors.New("show takes one argument, a string: path (a file) or url (a page on this Mac)")
+	errURL     = errors.New("url must be http or https to this Mac (localhost, a *.localhost name, 127.0.0.0/8 or [::1]) with no user name, written plainly, of at most 4096 bytes")
+	errPath    = errors.New("path must be a file's path of at most 4096 bytes")
+	errChat    = errors.New("this chat is gone")
+	errType    = errors.New("the preview doesn't open this type of file: it opens HTML, Markdown, images (PNG, JPEG, GIF, WebP), SVG, PDF, CSV and Mermaid")
+	errMissing = errors.New("there is no file at this path")
+	errRegular = errors.New("this isn't a regular file")
+	errRead    = errors.New("this file can't be read")
 )
 
 // Call checks the file as WatchChatFile would, or the url as a page on
@@ -122,14 +120,14 @@ func (s *Set) check(chat, path string) error {
 	if err != nil {
 		return errChat
 	}
-	root, rel, err := filewatch.Allowed(roots, path, func(p string) bool { return s.chats.Wrote(chat, p) })
+	file, err := filewatch.Place(roots, path)
 	if err != nil {
-		return errOutside
+		return errRead
 	}
 	if !filewatch.Artifact(path) { // as named: the app judges the same string
 		return errType
 	}
-	switch err := filewatch.Check(root, rel); {
+	switch err := filewatch.Check(file); {
 	case err == nil:
 		return nil
 	case errors.Is(err, fs.ErrNotExist):
@@ -137,5 +135,5 @@ func (s *Set) check(chat, path string) error {
 	case errors.Is(err, regularfile.ErrNotRegular):
 		return errRegular
 	}
-	return errLinksOut
+	return errRead
 }

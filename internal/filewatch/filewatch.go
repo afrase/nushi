@@ -1,16 +1,15 @@
-// Package filewatch reads a file inside one of a few folders (a chat's
-// folder and its worktree) and reads it again whenever it changes: the
-// preview of what an agent wrote. Reads go through os.Root, so neither a
-// ".." nor a link can lead outside the folder.
+// Package filewatch reads a file, any its user can read, and reads it
+// again whenever it changes: the preview beside a chat. Place says which
+// file a path means.
 package filewatch
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,50 +31,30 @@ type File struct {
 	Mine     bool // the daemon's user owns it
 }
 
-// Locate finds which of roots (absolute folders) holds path (absolute, or
-// relative to the first root), and path relative to it. A path outside
-// every root is refused; links are checked when the file is read.
-func Locate(roots []string, path string) (root, rel string, err error) {
-	if len(roots) == 0 {
-		return "", "", errors.New("no folder to read from")
-	}
-	if !filepath.IsAbs(path) {
+// Place is the file, absolute, that path means in a chat with these roots
+// (its folder, then its worktree). Any file may be read, as the agent
+// beside it may read any (ADR 0068's amendment of 2026-12-23): path is
+// absolute, relative to the first root, a ".." followed out of it, or from
+// a leading ~, the daemon's home folder, as a model writes one in a link.
+// Links are followed when it's read.
+func Place(roots []string, path string) (string, error) {
+	path = expandHome(path)
+	if !filepath.IsAbs(path) && len(roots) > 0 {
 		path = filepath.Join(roots[0], path)
 	}
+	if !filepath.IsAbs(path) {
+		return "", errors.New("no folder to read from")
+	}
 	path = filepath.Clean(path)
-	for _, r := range roots {
-		// The agent may name the folder by its real path (/private/tmp
-		// for /tmp).
-		resolved, err := filepath.EvalSymlinks(r)
-		if err != nil {
-			resolved = r
-		}
-		for _, r := range []string{r, resolved} {
-			if rel, err := filepath.Rel(r, path); err == nil && rel != "." && filepath.IsLocal(rel) {
-				return r, rel, nil
-			}
-		}
+	// Looking for a Windows share signs in to the machine it names, and the
+	// app looks for every path a message has, with no click: only a drive's
+	// letter or the chat's own share is looked at, not the other spellings
+	// (`\\?\UNC\…`, `\??\UNC\…`, a device).
+	if v := filepath.VolumeName(path); len(v) > len("C:") &&
+		!slices.ContainsFunc(roots, func(r string) bool { return strings.EqualFold(filepath.VolumeName(r), v) }) {
+		return "", errors.New("the file isn't on a drive of this machine")
 	}
-	return "", "", fmt.Errorf("%s is outside the chat's folder", path)
-}
-
-// Allowed is where a chat's preview may read path from (a leading ~ the
-// daemon's home folder, as a model writes one in a link): inside one of
-// roots, as Locate finds it, or, outside them, a file wrote says one of
-// the chat's tool calls worked on (an agent's notes in its own folder),
-// which it is asked with the path absolute. Links are checked when the
-// file is read.
-func Allowed(roots []string, path string, wrote func(path string) bool) (root, rel string, err error) {
-	path = expandHome(path)
-	root, rel, err = Locate(roots, path)
-	if err != nil {
-		p := filepath.Clean(path)
-		if !filepath.IsAbs(p) || !wrote(p) {
-			return "", "", err
-		}
-		root, rel = filepath.Dir(p), filepath.Base(p)
-	}
-	return root, rel, nil
+	return path, nil
 }
 
 // expandHome is path with a leading ~ (alone, or ~/) as the home folder,
@@ -107,17 +86,14 @@ func Artifact(path string) bool {
 	return artifacts[strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))]
 }
 
-// Check says rel inside root can show: nil for a regular file reached,
-// links followed, without leaving root; fs.ErrNotExist when it isn't
-// there, regularfile.ErrNotRegular for a folder, a fifo or a device, and
-// another error for a link leading out.
-func Check(root, rel string) error {
-	r, err := os.OpenRoot(root)
-	if err != nil {
-		return err
-	}
-	defer r.Close() //nolint:errcheck // read-only
-	fi, err := r.Stat(rel)
+// Check says the file at path can show: nil for a regular file, links
+// followed; fs.ErrNotExist when it isn't there, regularfile.ErrNotRegular
+// for a folder, a fifo or a device, and another error when it can't be
+// looked at. It opens nothing: it's asked of every path a message names,
+// and on a Mac opening a file in Documents, say, has the system ask the
+// user.
+func Check(path string) error {
+	fi, err := os.Stat(path)
 	if err != nil {
 		return err
 	}
@@ -127,25 +103,14 @@ func Check(root, rel string) error {
 	return nil
 }
 
-// Exists says rel inside root is a regular file, reached without leaving
-// root.
-func Exists(root, rel string) bool { return Check(root, rel) == nil }
+// Exists says path is a regular file.
+func Exists(path string) bool { return Check(path) == nil }
 
-// Read reads rel inside root. A missing file, one whose root is gone (a
-// worktree removed since an agent wrote in it) or one that isn't a
-// regular file is Missing; a path that leads outside root is an error.
-func Read(root, rel string) (File, error) {
-	f := File{Path: filepath.Join(root, rel)}
-	r, err := os.OpenRoot(root)
-	if errors.Is(err, fs.ErrNotExist) {
-		f.Missing = true
-		return f, nil
-	}
-	if err != nil {
-		return f, err
-	}
-	defer r.Close() //nolint:errcheck // read-only
-	file, fi, err := regularfile.OpenIn(r, rel, true)
+// Read reads the file at path, links followed. One that isn't there, or
+// isn't a regular file, is Missing.
+func Read(path string) (File, error) {
+	f := File{Path: path}
+	file, fi, err := regularfile.Open(path, true)
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, regularfile.ErrNotRegular) {
 		f.Missing = true
 		return f, nil
@@ -176,30 +141,20 @@ type stamp struct {
 	there bool
 }
 
-func stampOf(root, rel string) stamp {
-	r, err := os.OpenRoot(root)
+func stampOf(path string) stamp {
+	fi, err := os.Stat(path)
 	if err != nil {
 		return stamp{}
-	}
-	defer r.Close() //nolint:errcheck // read-only
-	fi, err := r.Stat(rel)
-	if err != nil {
-		// A link out of root (or to nothing) can't be stat'd through, but
-		// it's there: its own stamp, so a missing file turned into one is a
-		// change, and Watch reads it and refuses a link out.
-		if fi, err = r.Lstat(rel); err != nil {
-			return stamp{}
-		}
 	}
 	return stamp{size: fi.Size(), mod: fi.ModTime(), there: true}
 }
 
-// Watch sends rel inside root, then again each time it changes (looked at
+// Watch sends the file at path, then again each time it changes (looked at
 // every every), until ctx ends (nil) or send fails or the file can't be
 // read (that error).
-func Watch(ctx context.Context, root, rel string, every time.Duration, send func(File) error) error {
-	last := stampOf(root, rel)
-	f, err := Read(root, rel)
+func Watch(ctx context.Context, path string, every time.Duration, send func(File) error) error {
+	last := stampOf(path)
+	f, err := Read(path)
 	if err != nil {
 		return err
 	}
@@ -214,12 +169,12 @@ func Watch(ctx context.Context, root, rel string, every time.Duration, send func
 			return nil
 		case <-tick.C:
 		}
-		now := stampOf(root, rel)
+		now := stampOf(path)
 		if now == last {
 			continue
 		}
 		last = now
-		f, err := Read(root, rel)
+		f, err := Read(path)
 		if err != nil {
 			return err
 		}

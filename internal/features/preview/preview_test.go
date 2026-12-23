@@ -16,11 +16,8 @@ import (
 	"github.com/afrase/nushi/internal/tools"
 )
 
-// fakeChats is one chat, "c", with these folders and written files.
-type fakeChats struct {
-	roots []string
-	wrote map[string]bool
-}
+// fakeChats is one chat, "c", with these folders.
+type fakeChats struct{ roots []string }
 
 func (f fakeChats) Roots(chat string) ([]string, error) {
 	if chat != "c" {
@@ -28,8 +25,6 @@ func (f fakeChats) Roots(chat string) ([]string, error) {
 	}
 	return f.roots, nil
 }
-
-func (f fakeChats) Wrote(_, path string) bool { return f.wrote[path] }
 
 // shown is the set for f and the events it publishes.
 func shown(f fakeChats) (*Set, *[]model.Event) {
@@ -55,8 +50,11 @@ func TestShowsWhatThePreviewCouldOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan := filepath.Join(notes, "plan.md")
-	s, got := shown(fakeChats{roots: []string{folder, wt}, wrote: map[string]bool{plan: true}})
-	for _, path := range []string{"docs/report.html", filepath.Join(wt, "chart.PNG"), plan, "inside.svg"} {
+	if err := os.Symlink(plan, filepath.Join(folder, "out.md")); err != nil {
+		t.Fatal(err)
+	}
+	s, got := shown(fakeChats{roots: []string{folder, wt}})
+	for _, path := range []string{"docs/report.html", filepath.Join(wt, "chart.PNG"), plan, "../notes/plan.md", "inside.svg", "out.md"} {
 		*got = nil
 		text, err := s.Call(t.Context(), tools.Grant{Chat: "c"}, "show", args(path))
 		if err != nil {
@@ -74,28 +72,17 @@ func TestShowsWhatThePreviewCouldOpen(t *testing.T) {
 
 func TestRefusesAndSaysWhy(t *testing.T) {
 	dir := t.TempDir()
-	folder, secret := filepath.Join(dir, "app"), filepath.Join(dir, "secret.html")
+	folder := filepath.Join(dir, "app")
 	testcheck.Write(t, filepath.Join(folder, "main.go"), "package main")
 	testcheck.Write(t, filepath.Join(folder, "program"), "binary")
-	testcheck.Write(t, secret, "<h1>outside</h1>")
-	if err := os.Symlink(secret, filepath.Join(folder, "out.html")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(dir, filepath.Join(folder, "up")); err != nil {
+	if err := os.Symlink("../gone.html", filepath.Join(folder, "nowhere.html")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(filepath.Join(folder, "folder.md"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	testcheck.Fifo(t, filepath.Join(folder, "pipe.md"))
-	// A link in the agent's own folder, leaving it, however it was written.
-	notes := filepath.Join(dir, "notes")
-	testcheck.Write(t, filepath.Join(notes, "x.txt"), "")
-	wroteLink := filepath.Join(notes, "plan.html")
-	if err := os.Symlink(secret, wroteLink); err != nil {
-		t.Fatal(err)
-	}
-	s, got := shown(fakeChats{roots: []string{folder}, wrote: map[string]bool{wroteLink: true}})
+	s, got := shown(fakeChats{roots: []string{folder}})
 	for _, c := range []struct {
 		name, path string
 		want       error
@@ -103,18 +90,15 @@ func TestRefusesAndSaysWhy(t *testing.T) {
 		{"nothing", "", errPath},
 		{"too long", strings.Repeat("a/", maxPath) + "x.md", errPath},
 		{"a NUL", "a\x00.md", errPath},
-		{"outside", secret, errOutside},
-		{"up and out", "../secret.html", errOutside},
-		{"the folder itself", folder, errOutside},
+		{"the folder itself", folder, errType},
+		{"missing outside", "../gone.html", errMissing},
 		{"code", "main.go", errType},
 		{"no extension", "program", errType},
 		{"a trailing slash", "plan.md/", errType},
 		{"missing", "gone.md", errMissing},
 		{"a folder", "folder.md", errRegular},
 		{"a fifo", "pipe.md", errRegular},
-		{"a link out", "out.html", errLinksOut},
-		{"through a link out", "up/secret.html", errLinksOut},
-		{"a written link out", wroteLink, errLinksOut},
+		{"a link to nothing", "nowhere.html", errMissing},
 	} {
 		if _, err := s.Call(t.Context(), tools.Grant{Chat: "c"}, "show", args(c.path)); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, err, c.want)

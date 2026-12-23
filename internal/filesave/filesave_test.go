@@ -25,12 +25,12 @@ func TestSaveWritesOnlyOverTheBase(t *testing.T) {
 	path := filepath.Join(dir, "a.go")
 	testcheck.Write(t, path, "one\n")
 	var s Saver
-	r, err := s.Save(dir, "a.go", []byte("two\n"), Sum([]byte("one\n")), false)
+	r, err := s.Save(filepath.Join(dir, "a.go"), []byte("two\n"), Sum([]byte("one\n")), false)
 	if err != nil || !r.Saved || r.Sum != Sum([]byte("two\n")) || read(t, path) != "two\n" {
 		t.Fatalf("over the base: %+v, %v; disk %q", r, err, read(t, path))
 	}
 	// The base is the old file: stale, with the file as it is now.
-	r, err = s.Save(dir, "a.go", []byte("three\n"), Sum([]byte("one\n")), false)
+	r, err = s.Save(filepath.Join(dir, "a.go"), []byte("three\n"), Sum([]byte("one\n")), false)
 	if err != nil || r.Saved || string(r.Data) != "two\n" || r.Sum != Sum([]byte("two\n")) || r.Missing {
 		t.Fatalf("stale: %+v, %v", r, err)
 	}
@@ -38,7 +38,7 @@ func TestSaveWritesOnlyOverTheBase(t *testing.T) {
 		t.Fatalf("a stale save wrote %q", read(t, path))
 	}
 	// What the disk holds already: saved, whatever the base.
-	r, err = s.Save(dir, "a.go", []byte("two\n"), "not a sum", false)
+	r, err = s.Save(filepath.Join(dir, "a.go"), []byte("two\n"), "not a sum", false)
 	if err != nil || !r.Saved {
 		t.Fatalf("the same bytes: %+v, %v", r, err)
 	}
@@ -49,40 +49,36 @@ func TestSaveMustNotExist(t *testing.T) {
 	path := filepath.Join(dir, "gone.md")
 	var s Saver
 	// Gone, saved over its old base: missing, nothing written.
-	r, err := s.Save(dir, "gone.md", []byte("mine"), Sum([]byte("old")), false)
+	r, err := s.Save(filepath.Join(dir, "gone.md"), []byte("mine"), Sum([]byte("old")), false)
 	if err != nil || r.Saved || !r.Missing {
 		t.Fatalf("gone: %+v, %v", r, err)
 	}
 	if _, err := os.Stat(path); err == nil {
 		t.Fatal("a save over a gone file wrote it")
 	}
-	r, err = s.Save(dir, "gone.md", []byte("mine"), "", true)
+	r, err = s.Save(filepath.Join(dir, "gone.md"), []byte("mine"), "", true)
 	if err != nil || !r.Saved || read(t, path) != "mine" {
 		t.Fatalf("must not exist: %+v, %v", r, err)
 	}
 	// Back meanwhile: stale, with what came back.
-	r, err = s.Save(dir, "gone.md", []byte("again"), "", true)
+	r, err = s.Save(filepath.Join(dir, "gone.md"), []byte("again"), "", true)
 	if err != nil || r.Saved || string(r.Data) != "mine" {
 		t.Fatalf("there again: %+v, %v", r, err)
 	}
 	// Its folder must be there: no folders are made.
-	if _, err := s.Save(dir, "new/x.md", []byte("x"), "", true); err == nil {
+	if _, err := s.Save(filepath.Join(dir, "new", "x.md"), []byte("x"), "", true); err == nil {
 		t.Error("a file in a missing folder was written")
 	}
 }
 
 func TestSaveRefuses(t *testing.T) {
 	dir := t.TempDir()
-	folder, outside := filepath.Join(dir, "folder"), filepath.Join(dir, "secret.md")
-	testcheck.Write(t, outside, "secret")
+	folder := filepath.Join(dir, "folder")
 	testcheck.Write(t, filepath.Join(folder, "real.md"), "real")
 	testcheck.Write(t, filepath.Join(folder, "big.txt"), string(bytes.Repeat([]byte{'x'}, MaxSize+1)))
 	testcheck.Write(t, filepath.Join(folder, "one.txt"), "one")
 	testcheck.NoErr(t, os.Link(filepath.Join(folder, "one.txt"), filepath.Join(folder, "two.txt")))
-	testcheck.NoErr(t, os.Symlink(outside, filepath.Join(folder, "out.md")))
-	testcheck.NoErr(t, os.Symlink("../secret.md", filepath.Join(folder, "rel.md")))
 	testcheck.NoErr(t, os.Symlink("nowhere.md", filepath.Join(folder, "dangling.md")))
-	testcheck.NoErr(t, os.Symlink(dir, filepath.Join(folder, "up")))
 	testcheck.NoErr(t, os.MkdirAll(filepath.Join(folder, "sub"), 0o700))
 	testcheck.Fifo(t, filepath.Join(folder, "fifo"))
 	testcheck.Write(t, filepath.Join(folder, "locked.txt"), "locked")
@@ -93,9 +89,6 @@ func TestSaveRefuses(t *testing.T) {
 		data []byte
 		want error
 	}{
-		{"out.md", []byte("x"), ErrOutside},
-		{"rel.md", []byte("x"), ErrOutside},
-		{"up/secret.md", []byte("x"), ErrOutside},
 		{"dangling.md", []byte("x"), regularfile.ErrNotRegular},
 		{"sub", []byte("x"), regularfile.ErrNotRegular},
 		{"fifo", []byte("x"), regularfile.ErrNotRegular},
@@ -104,31 +97,31 @@ func TestSaveRefuses(t *testing.T) {
 		{"locked.txt", []byte("x"), ErrReadOnly},
 		{"real.md", bytes.Repeat([]byte{'x'}, MaxSize+1), ErrTooLarge},
 	} {
-		if _, err := s.Save(folder, c.rel, c.data, "", true); !errors.Is(err, c.want) {
+		if _, err := s.Save(filepath.Join(folder, c.rel), c.data, "", true); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", c.rel, err, c.want)
 		}
-		if _, err := s.Save(folder, c.rel, c.data, Sum([]byte("real")), false); !errors.Is(err, c.want) {
+		if _, err := s.Save(filepath.Join(folder, c.rel), c.data, Sum([]byte("real")), false); !errors.Is(err, c.want) {
 			t.Errorf("%s over a base: %v, want %v", c.rel, err, c.want)
 		}
 	}
-	if read(t, outside) != "secret" || read(t, filepath.Join(folder, "one.txt")) != "one" ||
+	if read(t, filepath.Join(folder, "one.txt")) != "one" ||
 		read(t, filepath.Join(folder, "locked.txt")) != "locked" {
 		t.Error("a refused save wrote")
 	}
 }
 
-// A link that stays inside the folder is followed: its target is written,
-// the link kept.
-func TestSaveFollowsALinkInside(t *testing.T) {
-	dir := t.TempDir()
-	testcheck.Write(t, filepath.Join(dir, "AGENTS.md"), "rules")
-	testcheck.NoErr(t, os.Symlink("AGENTS.md", filepath.Join(dir, "CLAUDE.md")))
+// A link is followed, out of its folder too: its target is written, the
+// link kept.
+func TestSaveFollowsALink(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	testcheck.Write(t, filepath.Join(home, "AGENTS.md"), "rules")
+	testcheck.NoErr(t, os.Symlink(filepath.Join(home, "AGENTS.md"), filepath.Join(dir, "CLAUDE.md")))
 	var s Saver
-	r, err := s.Save(dir, "CLAUDE.md", []byte("new rules"), Sum([]byte("rules")), false)
-	if err != nil || !r.Saved || r.Path != filepath.Join(mustReal(t, dir), "AGENTS.md") {
+	r, err := s.Save(filepath.Join(dir, "CLAUDE.md"), []byte("new rules"), Sum([]byte("rules")), false)
+	if err != nil || !r.Saved || r.Path != filepath.Join(mustReal(t, home), "AGENTS.md") {
 		t.Fatalf("%+v, %v", r, err)
 	}
-	if read(t, filepath.Join(dir, "AGENTS.md")) != "new rules" {
+	if read(t, filepath.Join(home, "AGENTS.md")) != "new rules" {
 		t.Error("the target wasn't written")
 	}
 	fi, err := os.Lstat(filepath.Join(dir, "CLAUDE.md"))
@@ -156,7 +149,7 @@ func TestSavesOfAFileTakeTurns(t *testing.T) {
 	for i := range results {
 		wg.Go(func() {
 			name := []string{"a.txt", "A.txt"}[i%2] // only a.txt on a case-sensitive disk
-			r, err := s.Save(dir, name, []byte(strconv.Itoa(i)), Sum([]byte("base")), false)
+			r, err := s.Save(filepath.Join(dir, name), []byte(strconv.Itoa(i)), Sum([]byte("base")), false)
 			if err != nil {
 				t.Error(err)
 			}

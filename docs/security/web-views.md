@@ -195,7 +195,7 @@ A link in an agent's message or tool output can open a page, a mail address or a
   - The same check of a link whose text names another address comes first.
   - A link with a user name goes to the default browser.
   - Only http and https reach a browser, either way; `mailto:` goes to the mail app (the platform's, or the phone page's own).
-  - A file's link (`file:` on no host, `localhost` or `~`, an absolute or relative path, one from `~/` read as the daemon's home folder) never reaches the system or a browser. It opens in the chat's preview, under the preview's own rule: in the chat's folder or worktree, links not followed out, or a file the chat's tool calls worked on. Anything else is refused with a toast and nothing is read.
+  - A file's link (`file:` on no host, `localhost` or `~`, an absolute or relative path, one from `~/` read as the daemon's home folder) never reaches the system or a browser. It opens in the chat's preview, wherever the file is (`WatchChatFile`). So a click on a link to an HTML file runs that page, which can read no file beside it unless the chat wrote it. One that isn't there says so in a toast.
   - Hovering a link shows its target in a tooltip. A web address shows its scheme, its whole host and its port, never cut; only the path is. A host past ASCII shows percent-escaped, as Dart's `Uri` has it, so a look-alike can't pass as another name. A user name before the host is left out, and the tooltip says so, so `https://bank.example@evil.example` shows as evil.example.
   - A `file:` address on another host, and every other scheme (`sandbox:`, `attachment:`, `javascript:`, an app's own), opens nothing: a toast names it.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md), `app/lib/markdown/link_target.dart`.
@@ -205,14 +205,15 @@ A link in an agent's message or tool output can open a page, a mail address or a
 An agent's HTML, SVG or PDF runs in a WKWebView with its scripts and the network on, as a page opened in a browser would.
 
 - **Runs:** the page's scripts, with the network on.
-- **Reads:** files only inside the chat's folder or the worktree holding it, else the file's own folder.
+- **Reads:** files only inside the chat's folder or the worktree holding it. For a page outside them, its own folder when the chat's tool calls wrote it (`chatWrote`), else no file but itself (`pageRoot`).
+  - Why: any file opens, a downloaded page too, and its folder may be your home folder. Such a page's own pictures and styles beside it don't load; the default browser shows them.
 - **Limits:**
   - Only WebKit's free defaults hold, and the ones below.
   - No script message handlers. Nothing from the page reaches Nushi.
   - No cookies sent or kept. See the next entry.
-  - The daemon's watch still decides which files may show: the folders through `os.Root`, or `Wrote`.
+  - The daemon's watch says the file is there: any regular file.
   - The web view then reads from disk itself.
-  - A link inside the folder pointing out is WebKit's to refuse. Its sandbox follows the resolved path.
+  - A link inside the folder pointing out is loaded as its target, alone (`pagePlace`). One the page itself asks for is WebKit's to refuse: its sandbox follows the resolved path.
   - Its storage (`localStorage`, IndexedDB) is the `file:` origin's, apart from any site's.
   - Closed, a preview loads `about:blank`, so its page stops.
 - **Not covered:**
@@ -254,13 +255,12 @@ A page could send itself, or open tabs, somewhere else. The main frame stays on 
 
 An agent can open a file in the preview with no click. So on the Mac a page runs on the harness's ask alone, or with none for Freehand and OpenCode.
 
-- **Reads:** only what a tool row's Preview could open (`filewatch.Allowed`, `filewatch.Artifact`, `filewatch.Check`).
+- **Reads:** nothing: it looks whether the file is there and of a type the preview shows as an artifact, wherever it is (`filewatch.Place`, `filewatch.Artifact`, `filewatch.Check`).
 - **Limits:**
-  - That is a regular file, links followed but not out of the folder.
+  - Only a regular file, links followed.
   - Its path is bounded: 4096 bytes, no NUL.
   - A refusal uses fixed text, because `tools.Service` logs a tool's error.
   - Its answer carries nothing of the file.
-  - A show call never counts in `Wrote`.
   - The path reaches the app in the `show` event and the row's input.
   - Both only ask `WatchChatFile`, which checks again.
   - The card and row mark control and bidi characters in the path.
@@ -269,27 +269,6 @@ An agent can open a file in the preview with no click. So on the Mac a page runs
   - With Bypass permissions or "don't ask again", pages open unasked.
   - Freehand and OpenCode never ask, so in their chats pages open unasked.
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
-
-### Files a chat wrote outside its folder (`Wrote`)
-
-`Wrote` lets a chat open files it worked on outside its folder, such as a worktree beside it. A paired phone can read those paths too.
-
-- **Reads:** these paths, from the preview, the show tool, file links and Mac editing.
-  - A paired phone can read them too. It may call `WatchChatFile`.
-- **Limits:**
-  - `Wrote` counts any tool call's locations, reads and refused calls too.
-  - It counts a file a workflow's agent wrote (`Workflow.written`): only its finished writes that weren't errors.
-  - A path matches by exact name, never as a prefix of a path.
-  - An absolute path matches once cleaned.
-  - A relative path matches only inside the run's folder, else the chat's.
-  - A path with `..` leading out never matches.
-  - A phone's read is 5 MB at most.
-  - The file's folder is opened by its path, links in that path followed.
-  - The file itself, if a link, is followed only inside that folder.
-  - A chat's own files outside its folder are read the same way.
-  - A file whose folder is gone, such as a worktree removed after its merge, reads as not there, not as a failure.
-- **Not covered:** a folder swapped for a link since the write is read through.
-- **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md).
 
 ### The show tool: opening a local address (`url`)
 
@@ -305,11 +284,11 @@ The show tool takes a `url` in place of the path. An agent could aim it at anoth
 
 ### Which call is a show call
 
-A file a tool call worked on may be shown. So a show call not known for one would allow the file it names.
+The ask for a show call or a server's start names the file or the command. One not known for Nushi's own would ask without it.
 
 - **Limits:**
   - Which call is a show call is read by the agent's harness, by its `ToolReader`.
-  - A harness that reads no tool calls gets none of Nushi's tools, unless it calls them from code of its own (`MCPInCode`: Freehand's `bash` tool, opencode's Code Mode script), a call that names no file and so never counts in `Wrote`.
+  - A harness that reads no tool calls gets none of Nushi's tools, unless it calls them from code of its own (`MCPInCode`: Freehand's `bash` tool, opencode's Code Mode script), a call that is a plain command.
   - A test holds every agent given them to reading its show calls (`knownagents`).
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 
@@ -317,7 +296,7 @@ A file a tool call worked on may be shown. So a show call not known for one woul
 
 A preview's folder is served as an ordinary https origin. The page's own script can read any file under it and, with the network, send it out.
 
-- **Reads:** any file inside the preview's folder, the chat's or the file's own. None outside.
+- **Reads:** any file inside the preview's folder: the chat's, or the file's own when the chat wrote it. None outside. A page from elsewhere isn't served: it opens in the default browser.
 - **Sends:** whatever the page's script sends. The page may use the network, as on the Mac.
 - **Limits:**
   - The folder is a host of its own, `https://p<hash>.nushi.example/`.

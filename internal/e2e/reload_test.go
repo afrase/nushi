@@ -85,8 +85,7 @@ func TestAResponseStoppedBySafeguards(t *testing.T) {
 }
 
 // FindChatFiles says which paths a message names are files the preview
-// opens: regular files in the chat's folder, not a folder, a missing
-// file, a way out of the folder or a link out of it.
+// opens: regular files wherever they are, not a folder or a missing file.
 func TestFindChatFiles(t *testing.T) {
 	ctx := context.Background()
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
@@ -108,9 +107,9 @@ func TestFindChatFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	chatID := a.start(&nushiv1.StartChatRequest{Folder: folder})
-	asked := []string{"docs/plan.md", filepath.Join(folder, "main.go"), "missing.md", "docs", "../" + filepath.Base(outside) + "/secret.md", secret, "link.md"}
+	asked := []string{"docs/plan.md", filepath.Join(folder, "main.go"), "missing.md", "docs", "../gone.md", "../" + filepath.Base(outside) + "/secret.md", secret, "link.md"}
 	got := must(a.c.FindChatFiles(ctx, connect.NewRequest(&nushiv1.FindChatFilesRequest{ChatId: chatID, Paths: asked}))).Found
-	if want := []string{"docs/plan.md", filepath.Join(folder, "main.go")}; !slices.Equal(got, want) {
+	if want := slices.Concat(asked[:2], asked[5:]); !slices.Equal(got, want) {
 		t.Errorf("found %q, want %q", got, want)
 	}
 	if _, err := a.c.FindChatFiles(ctx, connect.NewRequest(&nushiv1.FindChatFilesRequest{ChatId: chatID, Paths: make([]string, 201)})); err == nil {

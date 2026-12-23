@@ -248,10 +248,10 @@ const (
 
 // mcpServers are the MCP servers of Nushi's own tools for the chat, if
 // any; the agent's own come from its config. A harness that doesn't read
-// its tool calls (ToolReader) gets none: which call is Nushi's show is its
-// to say, and a show call nobody knew for one would count in Wrote, and so
-// allow the file it names (ADR 0068). One that calls them from code of
-// its own (MCPInCode) needs none: that call names no file.
+// its tool calls (ToolReader) gets none: which call is Nushi's is its to
+// say, and an ask for one nobody knew wouldn't name the file it opens or
+// the command it starts (ADR 0068). One that calls them from code of its
+// own (MCPInCode) needs none: that call is a plain command.
 func (c *chat) mcpServers() []acp.MCPServer { return c.mcpServersFor(OwnSession) }
 
 // sideMCPServers are mcpServers for a side or focus session of the chat:

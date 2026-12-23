@@ -18,7 +18,7 @@ import (
 // and says it's editable, a save over that sum writes it (the next watch
 // message has the new sum) and the agent hears of it with its next
 // prompt; a save over an old sum is stale, with the file as it is. A
-// phone's channel can't write, nor can the Mac outside the chat's folder.
+// phone's channel can't write. A file outside the chat's folder saves too.
 func TestTheMacEditsAFile(t *testing.T) {
 	ctx := t.Context()
 	history := &acptest.History{}
@@ -68,8 +68,11 @@ func TestTheMacEditsAFile(t *testing.T) {
 	}
 	outside := filepath.Join(t.TempDir(), "x.go")
 	testcheck.Write(t, outside, "x")
-	if _, err := mac.c.WriteChatFile(ctx, connect.NewRequest(&nushiv1.WriteChatFileRequest{ChatId: id, Path: outside, Data: []byte("y"), BaseSha256: filesave.Sum([]byte("x"))})); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := mac.c.WriteChatFile(ctx, connect.NewRequest(&nushiv1.WriteChatFileRequest{ChatId: id, Path: outside, Data: []byte("y"), BaseSha256: filesave.Sum([]byte("x"))})); err != nil {
 		t.Errorf("outside the folder: %v", err)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != "y" {
+		t.Errorf("the file outside is %q", b)
 	}
 	// A read-only file shows so, and isn't written.
 	testcheck.NoErr(t, os.Chmod(path, 0o444))

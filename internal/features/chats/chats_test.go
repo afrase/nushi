@@ -632,8 +632,8 @@ func TestNoToolsForAnAgentThatCantReadItsCalls(t *testing.T) {
 }
 
 // An agent that calls a client's MCP tools from code of its own (a
-// Freehand shell command) gets Nushi's with no ToolReader: that call names
-// no file, so none counts in Wrote (ADR 0068's amendment of 2026-12-08).
+// Freehand shell command) gets Nushi's with no ToolReader (ADR 0068's
+// amendment of 2026-12-08).
 func TestToolsForAnAgentThatCallsThemFromCode(t *testing.T) {
 	agent := &fakeAgent{}
 	tools := func(string, string, *model.ChatIssue, Session) []acp.MCPServer {
@@ -644,35 +644,6 @@ func TestToolsForAnAgentThatCallsThemFromCode(t *testing.T) {
 	startChat(t, svc, t.TempDir())
 	if len(agent.mcp) != 1 || agent.mcp[0].Stdio.Name != ToolsServer {
 		t.Errorf("session/new got %v", agent.mcp)
-	}
-}
-
-// A file a chat's tool call worked on counts as the chat's, inside its
-// folder or not (an agent's notes in its own folder); others don't.
-func TestWroteIsWhatTheChatsToolCallsWorkedOn(t *testing.T) {
-	svc := newService(t, nil, Options{})
-	svc.chats = map[string]*chat{"c": {id: "c", record: model.ChatRecord{ID: "c", Folder: "/work/app"}, items: []model.Item{
-		{ID: "w", Kind: model.ToolCall, Paths: []string{"docs/report.md"}},
-		{ID: "m", Kind: model.ToolCall, Parent: "a1", Diffs: []model.FileChange{{Path: "/home/me/.claude/memory/MEMORY.md"}}},
-		{ID: "u", Kind: model.UserMessage, Files: []string{"/etc/hosts"}},
-		// Naming a file to show can't be what allows showing it (ADR 0068).
-		{ID: "s", Kind: model.ToolCall, Title: "mcp__nushi__show", MCPServer: "nushi", MCPTool: "show", Paths: []string{"/home/me/secret.html"}},
-		{ID: "x", Kind: model.ToolCall, Title: "mcp.nushi.show", MCPServer: "nushi", MCPTool: "show", Paths: []string{"/home/me/secret.md"}},
-	}}}
-	for path, want := range map[string]bool{
-		"/work/app/docs/report.md":          true,
-		"/home/me/secret.html":              false,
-		"/home/me/secret.md":                false,
-		"/home/me/.claude/memory/MEMORY.md": true,
-		"/home/me/.claude/memory/../x.md":   false,
-		"/etc/hosts":                        false,
-	} {
-		if got := svc.Wrote("c", path); got != want {
-			t.Errorf("Wrote(%s) = %v, want %v", path, got, want)
-		}
-	}
-	if svc.Wrote("none", "/work/app/docs/report.md") {
-		t.Error("an unknown chat wrote something")
 	}
 }
 
@@ -687,48 +658,5 @@ func TestReplayedAgentMessageHasNoTime(t *testing.T) {
 	sent := time.Date(2026, 11, 1, 9, 30, 0, 0, time.UTC)
 	if got := pick(model.Item{ID: "m1", Kind: model.AgentMessage, Text: "Hello", Sent: sent}, c.items[0]); !got.Sent.Equal(sent) {
 		t.Errorf("merged, sent at %v, want the copy's %v", got.Sent, sent)
-	}
-}
-
-// A file a workflow's agent wrote (a Workflow call's Written) counts as
-// the chat's, by exact name: an absolute one cleaned, a relative one only
-// inside the run's folder (else the chat's), never one that leads out of
-// it; a pending or failed write (never in Written) and another chat's
-// run's files don't count.
-func TestWroteTakesAWorkflowsFiles(t *testing.T) {
-	svc := newService(t, nil, Options{})
-	run := func(folder string, written ...string) model.Item {
-		w := &model.Workflow{RunID: "wf_a", State: model.RunDone, Folder: folder}
-		for _, p := range written {
-			w.Written = append(w.Written, model.WrittenFile{Path: p})
-		}
-		return model.Item{ID: "wf", Kind: model.ToolCall, Status: "completed", Workflow: w}
-	}
-	svc.chats = map[string]*chat{
-		"c": {id: "c", record: model.ChatRecord{ID: "c", Folder: "/work/app"}, items: []model.Item{
-			run("", "/work/app-wt/audit.md", "/work/app-wt/x/../clean.md", "docs/in.md", "../../etc/passwd", "../app-wt/up.md"),
-			func() model.Item { it := run("/work/moved-from", "notes.md"); it.ID = "wf2"; return it }(),
-		}},
-		"other": {id: "other", record: model.ChatRecord{ID: "other", Folder: "/work/other"}, items: []model.Item{
-			run("", "/work/other-wt/theirs.md"),
-		}},
-	}
-	for path, want := range map[string]bool{
-		"/work/app-wt/audit.md":      true,
-		"/work/app-wt/clean.md":      true,
-		"/work/app-wt/x/../audit.md": true, // cleaned as the preview cleans it
-		"/work/app/docs/in.md":       true,
-		"/work/moved-from/notes.md":  true, // the run's own folder
-		"/work/app/notes.md":         false,
-		"/etc/passwd":                false,
-		"/work/app-wt/up.md":         false,
-		"/work/app-wt":               false, // no prefix
-		"/work/app-wt/audit.md.bak":  false,
-		"/work/app-wt/pending.md":    false,
-		"/work/other-wt/theirs.md":   false,
-	} {
-		if got := svc.Wrote("c", path); got != want {
-			t.Errorf("Wrote(%s) = %v, want %v", path, got, want)
-		}
 	}
 }

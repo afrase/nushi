@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/findings.dart';
 import 'package:nushi/transcript/findings_card.dart';
@@ -107,7 +108,7 @@ void main() {
     expect(findingIds([_f('a.go', 1, 'x', category: 'other')]).single, ids[0]);
   });
 
-  test('only a file inside the chat’s folder opens', () {
+  test('only a file inside the chat’s folder is one for Changes', () {
     // The folder and a link to it, both in a temp folder of the test's
     // own: nothing with a name another run could have made.
     final temp = tempDir('nf').resolveSymbolicLinksSync();
@@ -138,18 +139,24 @@ void main() {
   });
 
   testWidgets('arrows move between rows, ⏎ opens one; a file opens the '
-      'chat’s Changes', (tester) async {
+      'chat’s Changes, one outside its folder as a link’s does', (
+    tester,
+  ) async {
     final chat = ChatState('c', '/nowhere/calc');
+    final opened = <String>[];
     await _pump(
       tester,
-      FindingsCard(
-        Findings(
-          items: [
-            _f('calc/calc.go', 6, 'Average skips the first element'),
-            _f('/elsewhere/x.go', 3, 'Outside'),
-          ],
+      Previews(
+        open: opened.add,
+        child: FindingsCard(
+          Findings(
+            items: [
+              _f('calc/calc.go', 6, 'Average skips the first element'),
+              _f('/elsewhere/x.go', 3, 'Outside'),
+            ],
+          ),
+          chat,
         ),
-        chat,
       ),
       Tokens.dark,
     );
@@ -184,7 +191,9 @@ void main() {
     );
 
     await tester.tap(find.text('/elsewhere/x.go'));
+    await tester.pump();
     expect(chat.openPath, isNull);
+    expect(opened, ['/elsewhere/x.go']);
     await tester.tap(find.text('calc/calc.go'));
     expect(chat.openPath, 'calc/calc.go');
   });
@@ -284,7 +293,7 @@ void main() {
     _f(
       '/elsewhere/vendor/lib.go',
       88,
-      'Outside the folder: shown, never opened',
+      'Outside the folder: opens as a link does',
     ),
     _f(
       'app/lib/items.dart',

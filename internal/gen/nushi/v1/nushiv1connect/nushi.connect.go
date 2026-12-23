@@ -845,19 +845,16 @@ type NushiServiceClient interface {
 	// no history for, a link, a binary one, one over 1 MiB or over 10,000
 	// lines has no blame and says why. The Mac's only. (API 155)
 	GetBlame(context.Context, *connect.Request[v1.GetBlameRequest]) (*connect.Response[v1.GetBlameResponse], error)
-	// Reads a file of a chat's (in its folder or its worktree) and sends it
-	// again each time it changes, until the call ends: the preview of what
-	// the agent wrote. A path that leads outside them, through a link too,
-	// is refused.
+	// Reads a file and sends it again each time it changes, until the call
+	// ends: the preview beside a chat. Any file the daemon's user can read:
+	// the path is absolute, relative to the chat's folder or from ~.
 	WatchChatFile(context.Context, *connect.Request[v1.WatchChatFileRequest]) (*connect.ServerStreamForClient[v1.WatchChatFileResponse], error)
 	// Says which of the paths an agent's message names are regular files
-	// the chat's preview opens (WatchChatFile's rules: in its folder or
-	// worktree, no link out, or one its tool calls worked on), so the app
-	// links only those.
+	// the chat's preview opens (WatchChatFile's, so wherever they are), so
+	// the app links only those.
 	FindChatFiles(context.Context, *connect.Request[v1.FindChatFilesRequest]) (*connect.Response[v1.FindChatFilesResponse], error)
-	// Writes a file of the chat's from the Mac's preview, where
-	// WatchChatFile reads it (a link followed only where it would read the
-	// target): a regular file with one link, 1 MiB at most, and only while
+	// Writes a file from the Mac's preview, where WatchChatFile reads it (a
+	// link followed to its target): a regular file with one link, 1 MiB at most, and only while
 	// it is as the app last read it (base_sha256), or isn't there, with
 	// must_not_exist. Otherwise Stale, with the file as it is now. Refused
 	// to a paired device. (API 108)
@@ -3884,19 +3881,16 @@ type NushiServiceHandler interface {
 	// no history for, a link, a binary one, one over 1 MiB or over 10,000
 	// lines has no blame and says why. The Mac's only. (API 155)
 	GetBlame(context.Context, *connect.Request[v1.GetBlameRequest]) (*connect.Response[v1.GetBlameResponse], error)
-	// Reads a file of a chat's (in its folder or its worktree) and sends it
-	// again each time it changes, until the call ends: the preview of what
-	// the agent wrote. A path that leads outside them, through a link too,
-	// is refused.
+	// Reads a file and sends it again each time it changes, until the call
+	// ends: the preview beside a chat. Any file the daemon's user can read:
+	// the path is absolute, relative to the chat's folder or from ~.
 	WatchChatFile(context.Context, *connect.Request[v1.WatchChatFileRequest], *connect.ServerStream[v1.WatchChatFileResponse]) error
 	// Says which of the paths an agent's message names are regular files
-	// the chat's preview opens (WatchChatFile's rules: in its folder or
-	// worktree, no link out, or one its tool calls worked on), so the app
-	// links only those.
+	// the chat's preview opens (WatchChatFile's, so wherever they are), so
+	// the app links only those.
 	FindChatFiles(context.Context, *connect.Request[v1.FindChatFilesRequest]) (*connect.Response[v1.FindChatFilesResponse], error)
-	// Writes a file of the chat's from the Mac's preview, where
-	// WatchChatFile reads it (a link followed only where it would read the
-	// target): a regular file with one link, 1 MiB at most, and only while
+	// Writes a file from the Mac's preview, where WatchChatFile reads it (a
+	// link followed to its target): a regular file with one link, 1 MiB at most, and only while
 	// it is as the app last read it (base_sha256), or isn't there, with
 	// must_not_exist. Otherwise Stale, with the file as it is now. Refused
 	// to a paired device. (API 108)

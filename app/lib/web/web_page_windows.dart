@@ -18,8 +18,9 @@ import 'package:nushi/web/web_view_windows.dart';
 /// none outside; in-private, so it keeps nothing and carries no browser's
 /// sign-ins. Its main frame shows the file alone (a reload, an anchor, a
 /// query); a link the user clicks elsewhere opens in the default browser,
-/// a file under the root as itself. Without the WebView2 runtime it's the
-/// placeholder that opens the page in the browser ([OutsidePage]).
+/// a file under the root as itself. Without the WebView2 runtime, and for a
+/// page that may read no folder, it's the placeholder that opens the page
+/// in the browser ([OutsidePage]).
 class WindowsPage implements PageHost {
   new() {
     _web.onLeave = _leave;
@@ -52,6 +53,10 @@ class WindowsPage implements PageHost {
   Future<void> load(String path, String root) async {
     unawaited(_outside.load(path, root));
     if (!await _web.ready) return;
+    // A page that may read nothing beside it: only a folder can be served,
+    // so the browser opens it.
+    _made.value = root != path;
+    if (root == path) return;
     final served = servedRoot(path, root);
     final host = pageHost(served);
     if (served != _root) await _web.map(host, served);

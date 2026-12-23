@@ -131,7 +131,7 @@ func TestAsleepLetsGoAndComesBackTheSame(t *testing.T) {
 	agent.updates = append(shotUpdates("m1", "t1", shot), toolDone("t1"))
 	turn(t, svc, c, "one")
 	first := look(t, svc, c.id, 2) // a client opens the chat now
-	// A file written outside the chat's folder, which a file link asks of.
+	// A file written outside the chat's folder.
 	plan := filepath.Join(t.TempDir(), "plan.md")
 	wrote := toolCall("t2", "in_progress")
 	wrote.ToolCall.Locations = []acp.ToolCallLocation{{Path: plan}}
@@ -162,9 +162,6 @@ func TestAsleepLetsGoAndComesBackTheSame(t *testing.T) {
 	}
 	if img, err := svc.Image(c.id, ImageHash(shot)); err != nil || !bytes.Equal(img.Data, shot) {
 		t.Errorf("Image = %q, %v", img.Data, err)
-	}
-	if !svc.Wrote(c.id, plan) || svc.Wrote(c.id, filepath.Join(filepath.Dir(plan), "other.md")) {
-		t.Error("Wrote doesn't answer from the copy's tool calls")
 	}
 	_, err := svc.CleanUpOf(t.Context(), c.id, "")
 	testcheck.NoErr(t, err)
@@ -526,31 +523,5 @@ func TestClearingAShownLetGoChatsCopyKeepsItsItems(t *testing.T) {
 	defer c.mu.Unlock()
 	if c.inCopy || describe(c.items) != "user:one agent:m1" {
 		t.Errorf("cleared while shown: let go %v, it shows %s", c.inCopy, describe(c.items))
-	}
-}
-
-// A chat let go still answers Wrote for a file its workflow's agents
-// wrote, from the copy's Workflow call.
-func TestWroteOfAWorkflowFromTheCopy(t *testing.T) {
-	svc, agent, c, _, _ := lettingGo(t, nil)
-	agent.updates = []acp.SessionUpdate{chunk("m1", "one")}
-	turn(t, svc, c, "one")
-	outside := filepath.Join(t.TempDir(), "audit.md")
-	c.mu.Lock()
-	c.addLocked(model.Item{ID: "wf", Kind: model.ToolCall, Status: "completed", Title: "Workflow",
-		Workflow: &model.Workflow{RunID: "wf_a", State: model.RunDone, Written: []model.WrittenFile{{Path: outside}}}})
-	c.mu.Unlock()
-	if !svc.Wrote(c.id, outside) {
-		t.Fatal("Wrote doesn't take the workflow's files")
-	}
-	testcheck.NoErr(t, svc.Sleep(c.id))
-	c.mu.Lock()
-	let := c.inCopy && c.items == nil
-	c.mu.Unlock()
-	if !let {
-		t.Fatal("not let go")
-	}
-	if !svc.Wrote(c.id, outside) || svc.Wrote(c.id, filepath.Join(filepath.Dir(outside), "other.md")) {
-		t.Error("Wrote doesn't answer from the copy's workflow")
 	}
 }

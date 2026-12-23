@@ -2,11 +2,11 @@ package api
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
 	"github.com/afrase/nushi/internal/filesave"
+	"github.com/afrase/nushi/internal/filewatch"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 )
 
@@ -19,14 +19,12 @@ func (s *server) WriteChatFile(_ context.Context, req *connect.Request[nushiv1.W
 	if err != nil {
 		return nil, notFound(err)
 	}
-	root, rel, err := s.chatFile(m.ChatId, roots, m.Path)
+	path, err := filewatch.Place(roots, m.Path)
 	if err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
+		return nil, refused(err)
 	}
-	r, err := saves.Save(root, rel, m.Data, m.BaseSha256, m.MustNotExist)
+	r, err := saves.Save(path, m.Data, m.BaseSha256, m.MustNotExist)
 	switch {
-	case errors.Is(err, filesave.ErrOutside):
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
 	case err != nil:
 		return nil, refused(err)
 	case !r.Saved:

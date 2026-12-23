@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:nushi/actions/app_actions.dart' show findKey;
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/chat_files.dart' show chatWrote;
 import 'package:nushi/controls/menu.dart' show MenuEntry;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/editor/blame.dart';
@@ -395,6 +396,9 @@ class _FileViewState extends State<FileView> {
                               host: page,
                               watch: watch,
                               roots: [chat.folder, ?chat.worktree?.path],
+                              wrote: (path) =>
+                                  chatWrote(chat)
+                                      .contains(relativeIn(chat.folder, path)),
                             );
                             final find = _pageFind;
                             return find == null

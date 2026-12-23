@@ -16,7 +16,7 @@ func TestSaveKeepsTheMode(t *testing.T) {
 	testcheck.Write(t, path, "echo\n")
 	testcheck.NoErr(t, os.Chmod(path, 0o751))
 	var s Saver
-	if _, err := s.Save(dir, "run.sh", []byte("echo hi\n"), Sum([]byte("echo\n")), false); err != nil {
+	if _, err := s.Save(filepath.Join(dir, "run.sh"), []byte("echo hi\n"), Sum([]byte("echo\n")), false); err != nil {
 		t.Fatal(err)
 	}
 	fi, err := os.Stat(path)

@@ -82,14 +82,17 @@ A device can send files whole with a message. Nushi saves them in the data folde
 
 ### Watching a chat's file (`WatchChatFile`)
 
-Any client can read and watch a file in a chat's folder or worktree. A paired phone can too.
+Any client can read and watch any file the daemon's user can, links followed. A paired phone can too: it already runs anything as that user, through a terminal or an agent, so a folder limit here closed nothing.
 
-- **Reads:** one file in a chat's folder or worktree, through `os.Root`.
+- **Reads:** one file, by an absolute path, one relative to the chat's folder (`..` included) or one from `~/`: `filewatch.Place`.
 - **Limits:**
   - 5 MB at most.
-  - No `..` and no link out of the folder.
+  - Only a regular file: a fifo or a device is never opened.
+  - `FindChatFiles` looks, with no click, for the paths a message names. It only stats them: it opens no file or folder.
+  - On Windows, only a path on a drive's letter or on the share the chat's folder is on is looked for, however the share is spelled, since looking for one signs in to its machine.
   - Polled each second while open.
   - On the desktop (Mac, Linux), polled only while its window shows.
+- **Not covered:** on Windows, a link on a drive that leads to another machine's share is followed. A repository holding one, checked out with links on (Git for Windows leaves them off), and a message naming it would have Windows sign in there.
 
 ### The Files pane (`WatchChatFolder`)
 

@@ -104,12 +104,9 @@ void main() {
     }
     expect(tester.takeException(), isNull);
     expect(find.byType(FindingsCard), findsOneWidget);
-    // The one in the folder opens there; the other is outside it.
+    // Both open: the one in the folder in Changes, the other as a link's.
     expect(find.byTooltip('/Users/me/nushi/calc/calc.go:6'), findsOneWidget);
-    expect(
-      find.byTooltip('/etc/hosts:1: outside the chat’s folder'),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('/etc/hosts:1'), findsOneWidget);
     expect(fake.calls.whereType<WatchChatFileRequest>(), isEmpty);
 
     await tester.runAsync(phone.close);

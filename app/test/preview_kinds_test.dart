@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,7 +123,10 @@ class _Diagram implements DiagramHost {
 
 /// The daemon: each file answered once, its stream kept in [streams] to
 /// send it again.
-FakeDaemon _fake(Map<String, StreamController<WatchChatFileResponse>> streams) {
+FakeDaemon _fake(
+  Map<String, StreamController<WatchChatFileResponse>> streams, [
+  List<Item> more = const [],
+]) {
   addTearDown(() {
     for (final s in streams.values) {
       unawaited(s.close());
@@ -130,7 +134,10 @@ FakeDaemon _fake(Map<String, StreamController<WatchChatFileResponse>> streams) {
   });
   return FakeDaemon([_chat])
     ..answer = ((input) => switch (input) {
-      GetChatRequest() => GetChatResponse(chat: _chat, items: _items),
+      GetChatRequest() => GetChatResponse(
+        chat: _chat,
+        items: [..._items, ...more],
+      ),
       _ => null,
     })
     ..streams = (input) {
@@ -149,7 +156,7 @@ WatchChatFileResponse _answer(String path, [String? text]) {
     text ?? _files[path] ?? (path.endsWith('.mmd') ? _flow : _csv),
   );
   return WatchChatFileResponse(
-    path: '/Users/me/nushi/$path',
+    path: path.startsWith('/') ? path : '/Users/me/nushi/$path',
     data: data,
     size: Int64(data.length),
   );
@@ -159,12 +166,13 @@ Future<(Daemon, _Host)> _app(
   WidgetTester tester,
   Map<String, StreamController<WatchChatFileResponse>> streams, {
   List<Uri>? opened,
+  List<Item> more = const [],
 }) async {
   final host = _Host();
   fakeWebViews()
     ..newPage = (() => host)
     ..open = ((url) async => opened?.add(url));
-  return (await previewApp(tester, _fake(streams)), host);
+  return (await previewApp(tester, _fake(streams, more)), host);
 }
 
 Finder get _pane => find.byType(FilesPane);
@@ -248,19 +256,69 @@ void main() {
       expect(staysInPage(out, page, mainFrame: true), isFalse, reason: out);
     }
     expect(
-      pageRoot('/Users/me/nushi/site/index.html', ['/Users/me/nushi']),
+      pageRoot('/Users/me/nushi/site/index.html', [
+        '/Users/me/nushi',
+      ], wrote: false),
       '/Users/me/nushi',
     );
     expect(
       pageRoot('/Users/me/nushi-wt/a.html', [
         '/Users/me/nushi',
         '/Users/me/nushi-wt',
-      ]),
+      ], wrote: false),
       '/Users/me/nushi-wt',
     );
-    // Outside them (a file a tool call wrote): its own folder.
-    expect(pageRoot('/tmp/notes/a.html', ['/Users/me/nushi']), '/tmp/notes/');
+    expect(
+      pageRoot(r'C:\work\site\a.html', [r'C:\work'], wrote: false),
+      r'C:\work',
+    );
+    // Outside them: its own folder when the chat wrote it, else nothing but
+    // the page.
+    String outside({required bool wrote}) =>
+        pageRoot('/tmp/notes/a.html', ['/Users/me/nushi'], wrote: wrote);
+    expect(outside(wrote: true), '/tmp/notes/');
+    expect(outside(wrote: false), '/tmp/notes/a.html');
   });
+
+  test('a link out of its folder loads as its target, alone', () {
+    final temp = tempDir('pg').resolveSymbolicLinksSync();
+    File('$temp/garden/plan.html')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('<p>plan');
+    Directory('$temp/bakery').createSync();
+    File('$temp/bakery/menu.html').writeAsStringSync('<p>menu');
+    Link('$temp/bakery/out.html').createSync('$temp/garden/plan.html');
+    Link('$temp/bakery/in.html').createSync('menu.html');
+    final root = '$temp/bakery';
+    expect(pagePlace('$root/out.html', root), (
+      '$temp/garden/plan.html',
+      '$temp/garden/plan.html',
+    ));
+    for (final name in ['in.html', 'menu.html', 'gone.html']) {
+      expect(pagePlace('$root/$name', root), ('$root/$name', root));
+    }
+    expect(pagePlace('$root/menu.html', '$root/menu.html'), (
+      '$root/menu.html',
+      '$root/menu.html',
+    ));
+  });
+
+  for (final (name, more, root) in [
+    ('a page elsewhere loads alone', <Item>[], '/garden/plan.html'),
+    (
+      'one the chat wrote there loads with its folder',
+      [wrote('p', '/garden/plan.html')],
+      '/garden/',
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      final (d, host) = await _app(tester, {}, more: more);
+      d.chats['c']!.openInFiles('/garden/plan.html');
+      await tester.pumpAndSettle();
+      expect(host.loads, [('/garden/plan.html', root)]);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 
   testWidgets('HTML on the Mac: the web view, live, Reload, Open in browser, '
       'its source', (tester) async {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:nushi/controls/toast.dart';
@@ -17,7 +18,8 @@ abstract interface class PageHost {
   Widget view(BuildContext context);
 
   /// Shows the file at [path] (absolute), which may read files inside
-  /// [root] (the chat's folder, or the file's own).
+  /// [root] (the chat's folder, or the file's own), or none but itself
+  /// when [root] is [path].
   Future<void> load(String path, String root);
 
   /// Reads it again, keeping where it was scrolled to.
@@ -219,19 +221,41 @@ String _asciiPart(String name) {
   return String.fromCharCodes(kept);
 }
 
-/// The folder a page may read files from: the chat's folder (or worktree)
-/// holding [path], else the file's own folder (a file outside them that a
-/// tool call wrote: the daemon's `Wrote`).
-String pageRoot(String path, List<String> roots) {
+/// What a page at [path] may read files from: the chat's folder (or
+/// worktree) holding it; outside them its own folder when the chat [wrote]
+/// it, its pictures and styles beside it; else [path] itself, the page
+/// alone. Any file opens (ADR 0068), and a page runs: one from elsewhere,
+/// a download say, mustn't come with the folder it lies in, which may be
+/// the home folder.
+String pageRoot(String path, List<String> roots, {required bool wrote}) {
+  bool sep(int at) => at < path.length && (path[at] == '/' || path[at] == r'\');
   for (final r in roots) {
-    if (r.isNotEmpty && path.startsWith(r.endsWith('/') ? r : '$r/')) return r;
+    if (r.isEmpty || !path.startsWith(r)) continue;
+    if (sep(r.length) || sep(r.length - 1)) return r;
   }
-  return path.substring(0, path.lastIndexOf('/') + 1);
+  return wrote
+      ? path.substring(0, path.lastIndexOf(RegExp(r'[/\\]')) + 1)
+      : path;
 }
 
-/// A page the agent wrote, in [host] (made once), following [watch]: the
-/// daemon's answer says the file may be shown (it's in the chat's folder,
-/// or a tool call wrote it) and where it is; the view reads it from disk,
+/// [path] and its [root] as a web view takes them: a link that leads out
+/// of [root] as its target, alone. A web view follows the link before it
+/// looks whether it may read the file, and would show nothing.
+(String, String) pagePlace(String path, String root) {
+  try {
+    final real = File(path).resolveSymbolicLinksSync();
+    final folder = Directory(root).resolveSymbolicLinksSync();
+    if (real == folder || pageRoot(real, [folder], wrote: false) == folder) {
+      return (path, root);
+    }
+    return (real, real);
+  } on Object {
+    return (path, root); // gone meanwhile: the view says so
+  }
+}
+
+/// A page in [host] (made once), following [watch]: the daemon's answer
+/// says the file is there and where; the view reads it from disk,
 /// past the daemon's cap too, and reads it again each time it changes.
 /// Until the first answer, a note in its place; after, the page stays
 /// (an agent rewriting it may leave it missing a moment).
@@ -240,6 +264,7 @@ class WebPage extends StatefulWidget {
     required this.host,
     required this.watch,
     required this.roots,
+    required this.wrote,
     super.key,
   });
 
@@ -248,6 +273,9 @@ class WebPage extends StatefulWidget {
 
   /// The chat's folder and worktree.
   final List<String> roots;
+
+  /// Whether the chat wrote the file at an absolute path ([pageRoot]).
+  final bool Function(String path) wrote;
 
   @override
   State<WebPage> createState() => _WebPageState();
@@ -275,7 +303,11 @@ class _WebPageState extends State<WebPage> {
     final first = _shown == null;
     _shown = f;
     if (first) {
-      unawaited(widget.host.load(f.path, pageRoot(f.path, widget.roots)));
+      final (path, root) = pagePlace(
+        f.path,
+        pageRoot(f.path, widget.roots, wrote: widget.wrote(f.path)),
+      );
+      unawaited(widget.host.load(path, root));
       if (mounted) setState(() {});
     } else {
       unawaited(widget.host.reload());

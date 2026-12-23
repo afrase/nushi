@@ -31,8 +31,6 @@ var (
 	ErrLinked = errors.New("the file has other hard links")
 	// ErrTooLarge is a file, or new bytes, over MaxSize.
 	ErrTooLarge = fmt.Errorf("larger than %d MiB", MaxSize>>20)
-	// ErrOutside is a path, or a link's target, outside the folder.
-	ErrOutside = errors.New("outside the folder")
 	// ErrReadOnly is a file the daemon's user doesn't own or has no write
 	// bit on: a new file renamed over it would get past its permissions.
 	ErrReadOnly = errors.New("the file is read-only")
@@ -75,21 +73,21 @@ type Saver struct {
 	mu sync.Mutex
 }
 
-// Save writes data to rel inside root (as filewatch reads it: a link
-// followed only to a target inside root) if the file is still base, its
+// Save writes data to the file at path (absolute, a link followed to its
+// target, as filewatch reads it) if the file is still base, its
 // sha256 in hex, or isn't there, with mustNotExist. A file that already
 // holds data is Saved without a write; one that changed otherwise is
 // returned as it is now. The file keeps its permission bits; a new one is
 // 0644. A file not Writable is ErrReadOnly.
-func (s *Saver) Save(root, rel string, data []byte, base string, mustNotExist bool) (Result, error) {
+func (s *Saver) Save(path string, data []byte, base string, mustNotExist bool) (Result, error) {
 	if len(data) > MaxSize {
 		return Result{}, ErrTooLarge
 	}
-	folder, name, err := resolve(root, rel)
+	folder, name, err := resolve(path)
 	if err != nil {
 		return Result{}, err
 	}
-	path := filepath.Join(folder, name)
+	path = filepath.Join(folder, name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, err := os.OpenRoot(folder)
@@ -148,33 +146,21 @@ func current(r *os.Root, name string) ([]byte, os.FileMode, error) {
 	return b, fi.Mode().Perm(), nil
 }
 
-// resolve finds the file rel inside root names, every link followed: its
-// folder's real path and its name there, which must be inside root's real
-// path. A file that isn't there is named in its folder, which must be. A
-// link that leads nowhere is regularfile.ErrNotRegular.
-func resolve(root, rel string) (folder, name string, err error) {
-	folder, err = filepath.EvalSymlinks(root)
-	if err != nil {
-		return "", "", err
-	}
-	path := filepath.Join(root, rel)
+// resolve finds the file at path (absolute), every link followed: its
+// folder's real path and its name there. A file that isn't there is named
+// in its folder, which must be. A link that leads nowhere is
+// regularfile.ErrNotRegular.
+func resolve(path string) (folder, name string, err error) {
 	target, err := filepath.EvalSymlinks(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		if fi, lerr := os.Lstat(path); lerr == nil && fi.Mode()&fs.ModeSymlink != 0 {
 			return "", "", regularfile.ErrNotRegular
 		}
-		dir, derr := filepath.EvalSymlinks(filepath.Dir(path))
-		if derr != nil {
-			return "", "", derr
-		}
-		target, err = filepath.Join(dir, filepath.Base(path)), nil
+		folder, err = filepath.EvalSymlinks(filepath.Dir(path))
+		return folder, filepath.Base(path), err
 	}
 	if err != nil {
 		return "", "", err
 	}
-	name, err = filepath.Rel(folder, target)
-	if err != nil || !filepath.IsLocal(name) {
-		return "", "", ErrOutside
-	}
-	return folder, name, nil
+	return filepath.Dir(target), filepath.Base(target), nil
 }

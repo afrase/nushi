@@ -154,7 +154,7 @@ var pathKeys = []string{"file_path", "notebook_path", "path"}
 // field only: file_path for Write, Edit and MultiEdit, notebook_path for
 // NotebookEdit. An input that sets any other of pathKeys too, or that
 // names its file by another's, is no file's: a recorded path is one the
-// chat, and a paired phone, may then read (Service.Wrote). Only a file's:
+// chat shows as a file its agents wrote. Only a file's:
 // valid text (a bad byte replaced), maxPath bytes at most, with no NUL
 // and no line break (LF, CR, NEL, U+2028, U+2029); cleaned, so one file
 // by two spellings is one, and a relative one only when local (none

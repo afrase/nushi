@@ -163,9 +163,10 @@ func TestAWorkflowsFilesThroughTheAPI(t *testing.T) {
 		t.Errorf("older %d, written before them %q", part.Older, part.OlderWritten)
 	}
 
-	// The preview opens the file the run wrote beside the chat's folder;
-	// refuses the name that leads to another folder; and says a file
-	// whose worktree was removed isn't there, not that it failed.
+	// The preview opens the file the run wrote beside the chat's folder,
+	// and one a link leads to in another folder (ADR 0068); and says a
+	// file whose worktree was removed, or that was never there, isn't
+	// there, not that it failed.
 	testcheck.NoErr(t, os.RemoveAll(removed))
 	watch := func(path string) (*nushiv1.WatchChatFileResponse, error) {
 		t.Helper()
@@ -180,14 +181,14 @@ func TestAWorkflowsFilesThroughTheAPI(t *testing.T) {
 	if got, err := watch(filepath.Join(beside, "audit.md")); err != nil || string(got.Data) != "the audit" {
 		t.Errorf("the run's file beside the folder: %v, %v", got, err)
 	}
-	if got, err := watch(filepath.Join(beside, "linked.md")); err == nil || got != nil {
+	if got, err := watch(filepath.Join(beside, "linked.md")); err != nil || string(got.Data) != "not the run's" {
 		t.Errorf("a link to another folder's file: %v, %v", got, err)
 	}
 	if got, err := watch(filepath.Join(removed, "old.md")); err != nil || !got.Missing || got.Data != nil {
 		t.Errorf("a removed worktree's file: %v, %v", got, err)
 	}
-	if got, err := watch(filepath.Join(beside, "never.md")); err == nil || got != nil {
-		t.Errorf("a file the run didn't write: %v, %v", got, err)
+	if got, err := watch(filepath.Join(beside, "never.md")); err != nil || !got.Missing || got.Data != nil {
+		t.Errorf("a file that was never there: %v, %v", got, err)
 	}
 
 	// No limit is the most there is: the last 400 steps, and how many came

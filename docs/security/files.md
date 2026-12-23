@@ -103,16 +103,15 @@ For a project's tile in the Mac's sidebar, the daemon reads one small image out 
 
 ### Editing in the preview
 
-The Mac's app can write a file through the daemon. A bad path or a swapped link could make a save overwrite a file outside the chat, a read-only file or another user's file.
+The Mac's app can write a file through the daemon. A save could overwrite a file that changed since it was read, a read-only file or another user's file.
 
 - **Writes:** a file, only through the daemon's `WriteChatFile`.
 - **Sends:**
   - The watch sends each file's sha256, whether it may be edited, and whether it's read-only.
   - After a save, the chats holding the file tell their agent its path with their next prompt. This is kept in memory only.
 - **Limits:**
-  - Only a file `WatchChatFile` would read for that chat: `filewatch.Allowed`, looked up at each save.
-  - That means the chat's folder or worktree, or a file its tool calls worked on.
-  - A link is followed only to a target inside the same folder. This is `filesave.resolve`; then everything goes through `os.Root`.
+  - Any file `WatchChatFile` reads, wherever it is (`filewatch.Place`, looked up at each save): the one you have open and typed in.
+  - A link is followed to its target, which is what's written. This is `filesave.resolve`; then everything goes through `os.Root` in the target's folder.
   - Only a regular file with one hard link.
   - The daemon's user must own the file and have the write bit on it.
   - On Windows the links are `GetFileInformationByHandle`'s, the owner is the open file's security descriptor's (you, or an elevated administrator's Administrators), and the write bit is the read-only attribute.

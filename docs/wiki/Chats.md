@@ -202,7 +202,7 @@ To copy it as it shows instead, press **⇧⌘C** (Ctrl+Shift+C on Linux) or cli
 
 ## Open a link from a reply
 
-Click a link in an agent's reply to open it. A web page opens in a browser tab (a dev server on your Mac) or in your browser. A link to a file the agent made, such as `file:///Users/me/bakery/out/desktop.html` or `out/desktop.html`, opens that file in the Files pane, or full screen on the phone. A file that isn't there, or is outside the chat's folder and wasn't written by the chat, says so in a toast; so does a link Nushi can't open, such as `sandbox:`.
+Click a link in an agent's reply to open it. A web page opens in a browser tab (a dev server on your Mac) or in your browser. A link to a file on your Mac, such as `file:///Users/me/bakery/out/desktop.html` or `out/desktop.html`, opens that file in the Files pane, or full screen on the phone. The file can be anywhere, not only in the chat's folder; an HTML page from elsewhere that the chat didn't write shows without the pictures and styles kept in files beside it (click **Open in browser** to see them). One that isn't there says so in a toast; so does a link Nushi can't open, such as `sandbox:`.
 
 To see where a link goes before you click it, rest the pointer on it: a tooltip shows its address, or the file's path.
 

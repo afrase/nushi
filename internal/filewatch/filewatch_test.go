@@ -13,65 +13,32 @@ import (
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
-func TestLocate(t *testing.T) {
-	dir := t.TempDir()
-	folder, wt := filepath.Join(dir, "repo", "app"), filepath.Join(dir, "wt")
-	roots := []string{folder, wt}
-	for _, c := range []struct {
-		path, root, rel string
-	}{
-		{"docs/a.md", folder, "docs/a.md"},
-		{filepath.Join(folder, "b.md"), folder, "b.md"},
-		{filepath.Join(wt, "c.png"), wt, "c.png"},
-		{"docs/../d.md", folder, "d.md"},
-	} {
-		root, rel, err := Locate(roots, c.path)
-		if err != nil || root != c.root || rel != c.rel {
-			t.Errorf("Locate(%q) = %q, %q, %v; want %q, %q", c.path, root, rel, err, c.root, c.rel)
-		}
-	}
-	for _, path := range []string{"../x.md", "../../etc/passwd", "/etc/passwd", filepath.Join(dir, "repo", "x.md"), folder} {
-		if root, rel, err := Locate(roots, path); err == nil {
-			t.Errorf("Locate(%q) = %q, %q; want refused", path, root, rel)
-		}
-	}
-}
-
-func TestAllowedAsksWroteOnlyOutsideTheRoots(t *testing.T) {
-	dir := t.TempDir()
-	folder, notes := filepath.Join(dir, "app"), filepath.Join(dir, "notes", "plan.md")
-	wrote := func(p string) bool { return p == notes }
-	if root, rel, err := Allowed([]string{folder}, "a.md", wrote); err != nil || root != folder || rel != "a.md" {
-		t.Errorf("inside: %q, %q, %v", root, rel, err)
-	}
-	if root, rel, err := Allowed([]string{folder}, notes, wrote); err != nil || root != filepath.Dir(notes) || rel != "plan.md" {
-		t.Errorf("written: %q, %q, %v", root, rel, err)
-	}
-	for _, path := range []string{filepath.Join(dir, "other.md"), "../notes/plan.md"} {
-		if root, rel, err := Allowed([]string{folder}, path, wrote); err == nil {
-			t.Errorf("Allowed(%q) = %q, %q; want refused", path, root, rel)
-		}
-	}
-}
-
-func TestAllowedReadsATildeAsTheHomeFolder(t *testing.T) {
+func TestPlaceTakesAnyFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	folder := filepath.Join(home, "bakery")
-	outside := filepath.Join(home, "garden", "plan.html")
-	wrote := func(p string) bool { return p == outside }
-	if root, rel, err := Allowed([]string{folder}, "~/bakery/out/menu.html", wrote); err != nil || root != folder || rel != filepath.Join("out", "menu.html") {
-		t.Errorf("inside: %q, %q, %v", root, rel, err)
+	folder, wt := filepath.Join(home, "repo", "bakery"), filepath.Join(home, "wt")
+	roots := []string{folder, wt}
+	for path, want := range map[string]string{
+		"docs/a.md":                      filepath.Join(folder, "docs", "a.md"),
+		filepath.Join(folder, "b.md"):    filepath.Join(folder, "b.md"),
+		filepath.Join(wt, "c.png"):       filepath.Join(wt, "c.png"),
+		"docs/../d.md":                   filepath.Join(folder, "d.md"),
+		"../x.md":                        filepath.Join(home, "repo", "x.md"),
+		"docs/../../../notes/y.md":       filepath.Join(home, "notes", "y.md"),
+		filepath.Join(home, "n", "z.md"): filepath.Join(home, "n", "z.md"),
+		"~/repo/bakery/out/menu.html":    filepath.Join(folder, "out", "menu.html"),
+		"~/garden/plan.html":             filepath.Join(home, "garden", "plan.html"),
+		"~bread/a.md":                    filepath.Join(folder, "~bread", "a.md"), // no other user's home
+	} {
+		if got, err := Place(roots, path); err != nil || got != want {
+			t.Errorf("Place(%q) = %q, %v; want %q", path, got, err, want)
+		}
 	}
-	if root, rel, err := Allowed([]string{folder}, "~/garden/plan.html", wrote); err != nil || root != filepath.Dir(outside) || rel != "plan.html" {
-		t.Errorf("written: %q, %q, %v", root, rel, err)
-	}
-	if root, rel, err := Allowed([]string{folder}, "~/garden/other.html", wrote); err == nil {
-		t.Errorf("not written: %q, %q; want refused", root, rel)
-	}
-	// ~name is a folder's name in the chat's, not another user's home.
-	if root, rel, err := Allowed([]string{folder}, "~bread/a.md", wrote); err != nil || root != folder || rel != filepath.Join("~bread", "a.md") {
-		t.Errorf("~bread: %q, %q, %v", root, rel, err)
+	// Never the daemon's own working folder.
+	for _, roots := range [][]string{nil, {""}} {
+		if got, err := Place(roots, "x.md"); err == nil {
+			t.Errorf("Place(%q) = %q; want refused", roots, got)
+		}
 	}
 }
 
@@ -100,42 +67,28 @@ func TestArtifactsAreTheAppsList(t *testing.T) {
 	}
 }
 
-func TestReadRefusesLinksOut(t *testing.T) {
+// A link is followed wherever it leads; what isn't a file there is
+// missing.
+func TestReadFollowsLinks(t *testing.T) {
 	dir := t.TempDir()
-	folder, outside := filepath.Join(dir, "folder"), filepath.Join(dir, "secret.md")
-	testcheck.Write(t, outside, "secret")
-	testcheck.Write(t, filepath.Join(folder, "real.md"), "# real")
+	folder, outside := filepath.Join(dir, "folder"), filepath.Join(dir, "plan.md")
+	testcheck.Write(t, outside, "# plan")
+	testcheck.Write(t, filepath.Join(folder, "real.md"), "# plan")
 	for name, target := range map[string]string{
-		"out.md":    outside,
-		"rel.md":    "../secret.md",
-		"inside.md": "real.md",
+		"out.md": outside, "rel.md": "../plan.md", "up": dir, "inside.md": filepath.Join(folder, "real.md"), "nowhere.md": "../gone.md",
 	} {
-		if err := os.Symlink(target, filepath.Join(folder, name)); err != nil {
-			t.Fatal(err)
+		testcheck.NoErr(t, os.Symlink(target, filepath.Join(folder, name)))
+	}
+	for _, name := range []string{"out.md", "rel.md", "up/plan.md", "inside.md", "real.md"} {
+		path := filepath.Join(folder, name)
+		if f, err := Read(path); err != nil || string(f.Data) != "# plan" || f.Path != path || !Exists(path) {
+			t.Errorf("Read(%q) = %+v, %v", name, f, err)
 		}
 	}
-	if err := os.Symlink(dir, filepath.Join(folder, "up")); err != nil {
-		t.Fatal(err)
-	}
-	for _, rel := range []string{"out.md", "rel.md", "up/secret.md"} {
-		if f, err := Read(folder, rel); err == nil {
-			t.Errorf("Read(%q) = %q; want refused", rel, f.Data)
+	for _, path := range []string{"folder/gone.md", "folder/nowhere.md", "folder", "removed/old.md"} {
+		if f, err := Read(filepath.Join(dir, path)); err != nil || !f.Missing || Exists(filepath.Join(dir, path)) {
+			t.Errorf("Read(%q) = %+v, %v; want missing", path, f, err)
 		}
-	}
-	// A link that stays inside reads its target.
-	if f, err := Read(folder, "inside.md"); err != nil || string(f.Data) != "# real" {
-		t.Errorf("Read(inside.md) = %q, %v", f.Data, err)
-	}
-	if f, err := Read(folder, "gone.md"); err != nil || !f.Missing {
-		t.Errorf("Read(gone.md) = %+v, %v; want missing", f, err)
-	}
-	if f, err := Read(dir, "folder"); err != nil || !f.Missing {
-		t.Errorf("Read(a folder) = %+v, %v; want missing", f, err)
-	}
-	// A file whose folder is gone (a worktree removed) isn't there: not a
-	// read that failed.
-	if f, err := Read(filepath.Join(dir, "removed"), "old.md"); err != nil || !f.Missing {
-		t.Errorf("Read(a removed folder's file) = %+v, %v; want missing", f, err)
 	}
 }
 
@@ -143,11 +96,11 @@ func TestReadCapsSize(t *testing.T) {
 	dir := t.TempDir()
 	testcheck.Write(t, filepath.Join(dir, "big.png"), string(bytes.Repeat([]byte{'x'}, MaxSize+1)))
 	testcheck.Write(t, filepath.Join(dir, "ok.png"), string(bytes.Repeat([]byte{'x'}, MaxSize)))
-	f, err := Read(dir, "big.png")
+	f, err := Read(filepath.Join(dir, "big.png"))
 	if err != nil || !f.TooLarge || f.Data != nil || f.Size != MaxSize+1 {
 		t.Errorf("big: TooLarge %v, %d bytes, size %d, %v", f.TooLarge, len(f.Data), f.Size, err)
 	}
-	f, err = Read(dir, "ok.png")
+	f, err = Read(filepath.Join(dir, "ok.png"))
 	if err != nil || f.TooLarge || len(f.Data) != MaxSize {
 		t.Errorf("at the cap: TooLarge %v, %d bytes, %v", f.TooLarge, len(f.Data), err)
 	}
@@ -160,7 +113,7 @@ func TestWatchSendsChanges(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- Watch(ctx, dir, "report.md", 10*time.Millisecond, func(f File) error {
+		done <- Watch(ctx, path, 10*time.Millisecond, func(f File) error {
 			got <- f
 			return nil
 		})
@@ -196,29 +149,26 @@ func TestWatchSendsChanges(t *testing.T) {
 	if f := next(); string(f.Data) != "# two, longer" {
 		t.Fatalf("after the rewrite: %q", f.Data)
 	}
-	// Removed, then turned into a link out of the folder: refused, and the
-	// watch ends (the link is a change from missing, though it can't be
-	// stat'd through).
+	// Removed, then turned into a link: its target is what's sent, and the
+	// watch goes on.
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
 	if f := next(); !f.Missing {
 		t.Fatalf("after the removal: %+v", f)
 	}
-	if err := os.Symlink("/etc/hosts", path); err != nil {
+	target := filepath.Join(t.TempDir(), "plan.md")
+	testcheck.Write(t, target, "# plan")
+	if err := os.Symlink(target, path); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case err := <-done:
-		if err == nil {
-			t.Fatal("a link out ended the watch without an error")
-		}
-	case f := <-got:
-		t.Fatalf("sent %+v through a link out", f)
-	case <-time.After(5 * time.Second):
-		t.Fatal("a link out wasn't seen")
+	if f := next(); string(f.Data) != "# plan" || f.Path != path {
+		t.Fatalf("through the link: %+v", f)
 	}
 	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A file read says how many hard links it has: one with others isn't
@@ -229,7 +179,7 @@ func TestReadCountsLinks(t *testing.T) {
 	testcheck.Write(t, filepath.Join(dir, "a.txt"), "y")
 	testcheck.NoErr(t, os.Link(filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")))
 	for rel, want := range map[string]uint64{"one.txt": 1, "a.txt": 2} {
-		if f, err := Read(dir, rel); err != nil || f.Links != want {
+		if f, err := Read(filepath.Join(dir, rel)); err != nil || f.Links != want {
 			t.Errorf("%s: %d links, %v; want %d", rel, f.Links, err, want)
 		}
 	}

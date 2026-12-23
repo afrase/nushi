@@ -153,15 +153,12 @@ class _FindingsCardState extends State<FindingsCard> {
     final open = _open.contains(id);
     final path = findingPath(widget.chat.folder, f.file);
     final line = f.line > 0 ? ':${f.line}' : '';
-    final style = theme.code(
-      path == null ? t.textMuted : t.findingsAccent,
-      size: 12,
-    );
+    final style = theme.code(t.findingsAccent, size: 12);
     final where = Tap(
-      onTap: path == null ? null : () => _show(path, f.line),
-      tooltip: path == null
-          ? '${f.file}$line: outside the chat’s folder'
-          : '${f.file}$line',
+      onTap: path == null
+          ? () => openFileLink(context, f.file)
+          : () => _show(path, f.line),
+      tooltip: '${f.file}$line',
       // The line stays when a long path is cut.
       child: Row(
         mainAxisSize: MainAxisSize.min,

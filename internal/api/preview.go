@@ -14,19 +14,20 @@ import (
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 )
 
-// WatchChatFile sends a file of a chat's, and again each time it changes:
-// the preview pane, while it's open.
+// WatchChatFile sends a file, any the user can read (filewatch.Place, as
+// the agent's show tool has it), and again each time it changes: the
+// preview pane, while it's open.
 func (s *server) WatchChatFile(ctx context.Context, req *connect.Request[nushiv1.WatchChatFileRequest], stream *connect.ServerStream[nushiv1.WatchChatFileResponse]) error {
 	roots, err := s.Chats.Roots(req.Msg.ChatId)
 	if err != nil {
 		return notFound(err)
 	}
-	root, rel, err := s.chatFile(req.Msg.ChatId, roots, req.Msg.Path)
+	path, err := filewatch.Place(roots, req.Msg.Path)
 	if err != nil {
-		return connect.NewError(connect.CodePermissionDenied, err)
+		return refused(err)
 	}
 	var sendErr error
-	err = filewatch.Watch(ctx, root, rel, time.Second, func(f filewatch.File) error {
+	err = filewatch.Watch(ctx, path, time.Second, func(f filewatch.File) error {
 		msg := &nushiv1.WatchChatFileResponse{Path: f.Path, Data: f.Data, Size: f.Size,
 			TooLarge: f.TooLarge, Missing: f.Missing}
 		if f.Data != nil {
@@ -39,14 +40,8 @@ func (s *server) WatchChatFile(ctx context.Context, req *connect.Request[nushiv1
 	if err == nil || sendErr != nil {
 		return err
 	}
-	// A link out of the folder, or a read that failed.
+	// A read that failed.
 	return refused(err)
-}
-
-// chatFile is where the preview may read path from (filewatch.Allowed):
-// the answer the agent's show tool gets too.
-func (s *server) chatFile(chatID string, roots []string, path string) (root, rel string, err error) {
-	return filewatch.Allowed(roots, path, func(p string) bool { return s.Chats.Wrote(chatID, p) })
 }
 
 // maxFindFiles is how many paths FindChatFiles takes at once.
@@ -64,7 +59,7 @@ func (s *server) FindChatFiles(_ context.Context, req *connect.Request[nushiv1.F
 	}
 	found := []string{}
 	for _, p := range req.Msg.Paths {
-		if root, rel, err := s.chatFile(req.Msg.ChatId, roots, p); err == nil && filewatch.Exists(root, rel) {
+		if path, err := filewatch.Place(roots, p); err == nil && filewatch.Exists(path) {
 			found = append(found, p)
 		}
 	}
