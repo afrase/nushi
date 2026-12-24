@@ -61,10 +61,12 @@ help:
 # Starts the daemon in the background (unless one is running), then the app.
 run: daemon app
 
+# deshi gets a home for development on the usual data folder too, never
+# ~/.deshi; with NUSHI_DATA the daemon gives it one (ownDeshi).
 daemon:
 	go build -o bin/nushid ./cmd/nushid
 	mkdir -p "$(DATA)"
-	bin/nushid >>"$(DATA)/nushid.log" 2>&1 &
+	$(if $(NUSHI_DATA),,DESHI_HOME="$${DESHI_HOME:-$(DATA)/deshi}" )bin/nushid >>"$(DATA)/nushid.log" 2>&1 &
 
 # Stops the daemon listening in $(DATA), not any other: on Linux through
 # psmisc's fuser, which finds a Unix socket's holder by its path.

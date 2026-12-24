@@ -27,7 +27,7 @@ Every agent so far is a program of its own that speaks the Agent Client Protocol
 - Its commands are children of the daemon, not of an agent's process. Each leads a process group of its own and is ended by the library. After a crash the library ends what was left when that chat is next opened, not when the daemon starts, so a command can run on until then.
 - Nushi's updates bring the library's. Nothing of it can be updated alone.
 - The library doesn't build for Windows. There the package builds without it and the agent says so.
-- Two daemons on one home (a dev daemon beside the installed one, without `DESHI_HOME`) both call themselves Nushi to the library. Development runs set `DESHI_HOME`.
+- Two daemons on one home (a dev daemon beside the installed one, without `DESHI_HOME`) both call themselves Nushi to the library. A development daemon (`NUSHI_DATA`, or `make run`) therefore sets `DESHI_HOME` to `deshi` in its data folder, unless it is set.
 
 ## Alternatives considered
 - `nushid deshi-acp`, a bridge like Ante's: isolation of faults, for two translations and private `_meta` for most of what matters.

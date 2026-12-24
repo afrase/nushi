@@ -63,6 +63,15 @@ func dataFolder(home string) string {
 // the assistant's home stays inside it, never in the real ~/.nushi.
 func ownData() bool { return os.Getenv("NUSHI_DATA") != "" }
 
+// ownDeshi gives a daemon on a data folder of its own, dir, a home for deshi
+// in it, unless DESHI_HOME names one: its chats and connections are never the
+// real ~/.deshi's (ADR 0173).
+func ownDeshi(dir string) {
+	if abs, err := filepath.Abs(filepath.Join(dir, "deshi")); err == nil && os.Getenv("DESHI_HOME") == "" {
+		_ = os.Setenv("DESHI_HOME", abs) // fails only on a malformed name
+	}
+}
+
 // launcherVars are what the app's launcher sets for the daemon.
 var launcherVars = []string{"NUSHID_DATA"}
 

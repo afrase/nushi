@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/features/assistant"
 )
 
@@ -96,5 +97,19 @@ func TestTheAssistantsHomeStaysInADevDataFolder(t *testing.T) {
 	a = (&leaves{home: home, dev: ownData()}).Assistant()
 	if a.OwnData || assistant.HomeFolder(data, a.UserHome, a.OwnData) != filepath.Join(home, ".nushi", "assistant") {
 		t.Errorf("without it: %+v", a)
+	}
+}
+
+// A daemon on a data folder of its own never opens the real ~/.deshi.
+func TestDeshisHomeInADevelopmentRun(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DESHI_HOME", "")
+	ownDeshi(dir)
+	if got, want := deshi.Home(), filepath.Join(dir, "deshi"); got != want {
+		t.Errorf("deshi's home is %q, want %q", got, want)
+	}
+	t.Setenv("DESHI_HOME", "/bakery")
+	if ownDeshi(dir); deshi.Home() != "/bakery" {
+		t.Errorf("the one that was named became %q", deshi.Home())
 	}
 }
