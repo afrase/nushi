@@ -1,7 +1,6 @@
 package chats
 
 import (
-	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"path/filepath"
@@ -15,16 +14,21 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// update turns the agent's updates into transcript items. from is the
-// subagent's session they came on, if they did (children.go): only its
-// steps are taken, as the steps of the subagent call it works for.
+// This file translates the agent's ACP updates to the events a chat takes
+// (model.AgentEvent; applyLocked in apply.go): it reads what the harness
+// says of an update beyond ACP, and knows a replay's updates and a
+// subagent's session's from the chat's own.
+
+// update takes one of the agent's updates. from is the subagent's session it
+// came on, if it did (children.go): only its steps are taken, as the steps
+// of the subagent call it works for.
 func (c *chat) update(n *acp.SessionNotification, from *child) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.updateLocked(n, from)
 }
 
-func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:gocognit,gocyclo,maintidx // one case per ACP update kind
+func (c *chat) updateLocked(n *acp.SessionNotification, from *child) {
 	replayed := slices.Contains(replayKinds, n.Update.SessionUpdate)
 	if c.outlived && replayed {
 		return // session/load's replay of a transcript the chat still has
@@ -40,20 +44,17 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 	if c.taskLocked(n.Update) {
 		return // a task's word, told on its call: no step of the agent's work
 	}
-	if !c.busyLocked() && c.started.IsZero() && slices.Contains([]string{"agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update"}, n.Update.SessionUpdate) &&
-		parent == "" && c.parentLocked(n.Update) == "" { // a subagent's steps aren't the agent's own work
-		// Its work after a turn of the user's starts a chapter of its own in
-		// the transcript; an update to a call it made before (a late
-		// result) doesn't.
-		c.beginOwnTurnLocked()
-		if !c.ownNoted && n.Update.SessionUpdate != "tool_call_update" &&
-			slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage }) {
-			c.ownNoted = true
-			c.noticeLocked(model.NoticeOwnTurn, "On its own")
-		}
-	}
+	c.guessOwnTurnLocked(n.Update, parent)
 	c.stirOwnTurnLocked()
-	switch u := n.Update; u.SessionUpdate {
+	c.translateLocked(n.Update, parent)
+}
+
+// translateLocked applies what an update says as the chat's events. An
+// update can depend on the ones before it (a call's says only what
+// changed), so it is read as it comes, against the chat as it stands.
+// parent is the subagent call it is a step of, when its session says.
+func (c *chat) translateLocked(u acp.SessionUpdate, parent string) {
+	switch u.SessionUpdate {
 	case "user_message_chunk": // replayed by session/load
 		c.chunkLocked(model.UserMessage, u.UserMessageChunk, "")
 	case "agent_message_chunk":
@@ -61,29 +62,16 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 	case "agent_thought_chunk":
 		c.chunkLocked(model.Thought, u.AgentThoughtChunk, parent)
 	case "plan":
-		c.planLocked(u.Plan.Entries)
+		plan := make([]model.PlanEntry, 0, len(u.Plan.Entries))
+		for _, e := range u.Plan.Entries {
+			plan = append(plan, model.PlanEntry{Content: e.Content, Status: string(e.Status)})
+		}
+		c.applyLocked(model.PlanSet{Entries: plan})
 	case "tool_call":
-		t := u.ToolCall
-		item := model.Item{ID: string(t.ToolCallID), Kind: model.ToolCall, Title: t.Title,
-			ToolKind: string(t.Kind), Status: string(t.Status), Paths: c.paths(t.Locations), Parent: parent}
-		c.setOutput(&item, t.Content)
-		c.toolCallLocked(&item, t.Meta, t.RawInput)
-		keepRaw(&item, t.RawInput, t.RawOutput)
-		if it := c.itemLocked(item.ID); it != nil { // a repeated tool_call replaces the call
-			item.Subagent, item.BackgroundCommand = it.Subagent, it.BackgroundCommand
-			if item.WorksIn == nil && item.Status != string(acp.ToolCallStatusFailed) { // its result came on an update before
-				item.WorksIn = it.WorksIn
-			}
-			item.Started, item.Ended, item.Totals = it.Started, it.Ended, cmp.Or(item.Totals, it.Totals)
-			item.Compaction = item.Compaction || it.Compaction
-			if it.Workflow != nil {
-				item.Workflow, item.TaskID = it.Workflow, it.TaskID
-			}
-			was := it.Status
-			*it = item
-			c.callChangedLocked(it, was, false)
-		} else {
-			c.callChangedLocked(&item, "", true)
+		c.applyLocked(model.CallChanged{Item: c.calledLocked(u.ToolCall, parent)})
+	case "tool_call_update":
+		if it := c.itemLocked(string(u.ToolCallUpdate.ToolCallID)); it != nil {
+			c.applyLocked(model.CallChanged{Item: c.updatedLocked(*it, u.ToolCallUpdate)})
 		}
 	case "available_commands_update":
 		listed := []model.Command{}
@@ -94,128 +82,79 @@ func (c *chat) updateLocked(n *acp.SessionNotification, from *child) { //nolint:
 			}
 			listed = append(listed, cmd)
 		}
-		listed = c.kind.offered(listed) // one it can't run here is neither shown nor remembered
-		c.commands = c.kind.withTerminalCommands(listed)
-		c.emitLocked(model.Event{ChatID: c.id, Commands: slices.Clone(c.commands)})
-		if len(listed) > 0 && !slices.Equal(listed, c.svc.remembered.Commands(c.kind.Name)) {
-			if err := c.svc.remembered.SetCommands(c.kind.Name, listed); err != nil {
-				c.logLocked().Warn("commands not remembered", "err", err)
-			}
-		}
+		// One it can't run here is neither shown nor remembered.
+		c.applyLocked(model.CommandsListed{Commands: c.kind.offered(listed)})
 	case "config_option_update":
-		c.replaceConfigLocked(u.ConfigOptionUpdate.ConfigOptions)
-		c.configChangedLocked()
-		select {
-		case c.optionsTold <- struct{}{}:
-		default: // nobody waits, or it hasn't looked at the last one yet
-		}
+		c.applyLocked(model.OptionsListed{Options: c.optionsLocked(u.ConfigOptionUpdate.ConfigOptions)})
 	case "current_mode_update":
-		if i := modeIndex(c.config); i >= 0 {
-			c.config[i].Current = string(u.CurrentModeUpdate.CurrentModeID)
-			c.configChangedLocked()
-		}
+		c.applyLocked(model.ModeChanged{Mode: string(u.CurrentModeUpdate.CurrentModeID)})
 	case "usage_update":
-		u := u.UsageUpdate
 		// The agent's own turn ends with the usage_update its harness says
 		// ends it (Transcript.OwnTurnEnded); without a Transcript, any,
 		// unless the agent tells its turns (TurnTeller).
-		var ownEnded bool // the turn that ends here, for the meter once the cost is in
-		if ends := c.kind.transcript == nil && !c.ownTold || c.kind.transcript != nil && c.kind.transcript.OwnTurnEnded(u); ends {
-			ownEnded, c.ownNoted = c.ownTurn, false // ended below, once its usage is in
-		}
-		// The end of the agent's own turn: its items have settled. During one of
-		// Nushi's, which ends with the prompt's answer, a model call's.
-		c.copyLocked(c.started.IsZero())
-		c.usage.Used, c.usage.Size = int64(u.Used), int64(u.Size) //nolint:gosec // token counts, far below the limits
-		if u.Cost != nil {                                        // else the cost reported last still stands
-			c.usage.Cost, c.usage.Currency, c.costed = u.Cost.Amount, u.Cost.Currency, true
-		}
-		c.usageMetaLocked(u.Meta)
-		c.usageChangedLocked()
-		if ownEnded {
-			c.meterLocked(model.UsageOwn, nil)
-			c.endOwnTurnLocked(model.TurnDone, "")
+		t := c.kind.transcript
+		ends := t == nil && !c.ownTold || t != nil && t.OwnTurnEnded(u.UsageUpdate)
+		c.applyLocked(c.kind.usageTold(u.UsageUpdate))
+		if ends {
+			c.applyLocked(model.TurnEnded{})
 		}
 	case "session_info_update":
 		c.toldTurnLocked(u.SessionInfoUpdate.Meta)
-		var t string // a title cleared (null) is left as it was
-		if v := u.SessionInfoUpdate.Title.Value; v != nil {
-			// Without Nushi's notes: an agent that titles a session by its
-			// first message (Codex) takes a note before it, such as another
-			// chat's <nushi-from-chat/> (from_chat.go). One of notes alone
-			// (an ended turn's label) gives none.
-			t = strings.TrimSpace(unnotedText(strings.TrimLeftFunc(*v, unicode.IsSpace)))
+		if t := c.toldTitleLocked(u.SessionInfoUpdate); t != "" {
+			c.applyLocked(model.Titled{Title: t})
 		}
-		forkTitle := c.kind.transcript != nil && c.kind.transcript.ForkTitle(t, c.record.Title)
-		if t != "" && !forkTitle {
-			c.saveLocked(func(s *model.ChatRecord) { s.Title = t })
-			c.titled = true
-			c.nameBranchLocked() // when it came between turns; else at the turn's end
-		}
-	case "tool_call_update":
-		t := u.ToolCallUpdate
-		it := c.itemLocked(string(t.ToolCallID))
-		if it == nil {
-			return
-		}
-		if t.Title != "" {
-			it.Title = t.Title
-		}
-		if t.Kind != "" {
-			it.ToolKind = string(t.Kind)
-		}
-		was := it.Status
-		if t.Status != "" {
-			it.Status = string(t.Status)
-		}
-		if t.Locations != nil {
-			it.Paths = c.paths(t.Locations)
-		}
-		if own := c.toolCallLocked(it, t.Meta, t.RawInput); !own && t.Content != nil {
-			c.setOutput(it, t.Content)
-		}
-		keepRaw(it, t.RawInput, t.RawOutput)
-		c.callChangedLocked(it, was, false)
 	}
 }
 
-// callChangedLocked runs what follows a tool call's change, from a
-// tool_call (a new call, add, or one repeated) or a tool_call_update: was
-// is its status before ("" for a new call). Its times, subagent,
-// background command and workflow are read from it, it is shown, and when
-// it has just ended (not on each update that says it has) what its end
-// tells is taken: a pull request opened, a push, a stop, its related
-// worktrees, and, between the agent's own tool calls, the queue's chance.
-func (c *chat) callChangedLocked(it *model.Item, was string, add bool) {
-	from := ""
-	if !add {
-		from = cmp.Or(was, "pending")
+// toldTitleLocked is the title an update gives the session, "" for none. One
+// cleared (null) is left as it was, and so is a fork's own for the session
+// it was forked from.
+func (c *chat) toldTitleLocked(u *acp.SessionInfoUpdate) string {
+	v := u.Title.Value
+	if v == nil {
+		return ""
 	}
-	c.timeCallLocked(it, from)
-	c.subagentLocked(it)
-	c.backgroundCommandLocked(it)
-	c.workflowLocked(it)
-	if add {
-		c.addLocked(*it)
-		it = &c.items[len(c.items)-1]
-	} else {
-		c.publishLocked(*it)
+	// Without Nushi's notes: an agent that titles a session by its
+	// first message (Codex) takes a note before it, such as another
+	// chat's <nushi-from-chat/> (from_chat.go). One of notes alone
+	// (an ended turn's label) gives none.
+	t := strings.TrimSpace(unnotedText(strings.TrimLeftFunc(*v, unicode.IsSpace)))
+	if c.kind.transcript != nil && c.kind.transcript.ForkTitle(t, c.record.Title) {
+		return ""
 	}
-	c.reportedLocked(*it)
-	c.passedOnLocked(*it)
-	if !callEnded(it.Status) || callEnded(was) {
-		return
+	return t
+}
+
+// calledLocked is the call a tool_call says, whole.
+func (c *chat) calledLocked(t *acp.ToolCall, parent string) model.Item {
+	it := model.Item{ID: string(t.ToolCallID), Kind: model.ToolCall, Title: t.Title,
+		ToolKind: string(t.Kind), Status: string(t.Status), Paths: c.paths(t.Locations), Parent: parent}
+	c.setOutput(&it, t.Content)
+	c.toolCallLocked(&it, t.Meta, t.RawInput)
+	keepRaw(&it, t.RawInput, t.RawOutput)
+	return it
+}
+
+// updatedLocked is it, a call of the chat's, with what a tool_call_update
+// says changed.
+func (c *chat) updatedLocked(it model.Item, t *acp.ToolCallUpdate) model.Item {
+	if t.Title != "" {
+		it.Title = t.Title
 	}
-	c.openedPullLocked(*it)
-	c.pushedLocked(*it)
-	c.stoppedLocked(*it)
-	c.copyLocked(false)
-	if it.Parent != "" || ownWorktreeCommand(it) {
-		c.relatedStepLocked()
+	if t.Kind != "" {
+		it.ToolKind = string(t.Kind)
 	}
-	if it.Parent == "" && !c.started.IsZero() {
-		c.deliverLocked() // between tool calls: the agent's chance to take queued messages
+	if t.Status != "" {
+		it.Status = string(t.Status)
 	}
+	if t.Locations != nil {
+		it.Paths = c.paths(t.Locations)
+	}
+	if own := c.toolCallLocked(&it, t.Meta, t.RawInput); !own && t.Content != nil {
+		c.setOutput(&it, t.Content)
+	}
+	keepRaw(&it, t.RawInput, t.RawOutput)
+	return it
 }
 
 // stepOfLocked says whether to take an update, and which subagent call it
@@ -255,70 +194,44 @@ func (c *chat) parentLocked(u acp.SessionUpdate) string {
 	return ""
 }
 
-// chunkLocked adds a chunk of a message (text or an image): to the message
-// with its id, or, when it has none, to the last item if that is a message
-// of the same kind. parent is the subagent call it is a step of, when its
-// session says (else its _meta may).
+// chunkLocked applies a chunk of a message, its text or an image: a piece
+// of it, or a notice of the agent's own (NoticeReader). parent is the
+// subagent call it is a step of, when its session says (else its _meta
+// may).
 func (c *chat) chunkLocked(kind model.ItemKind, m *acp.ContentChunk, parent string) {
 	c.sentLocked(m)
-	var text string
-	var images []model.Image
+	p := model.MessagePiece{Kind: kind, ID: string(m.MessageID), Parent: parent}
 	switch {
 	case m.Content.Text != nil:
-		text = m.Content.Text.Text
+		p.Text = m.Content.Text.Text
 	case m.Content.Image != nil:
 		img, ok := image(m.Content.Image)
 		if !ok {
 			return
 		}
-		images = []model.Image{img}
+		p.Images = []model.Image{img}
 	default:
 		return
 	}
-	id := string(m.MessageID)
-	if kind == model.Thought && id != "" {
-		id = "thought-" + id // a thought may share its message's id
+	if kind == model.Thought && p.ID != "" {
+		p.ID = "thought-" + p.ID // a thought may share its message's id
 	}
 	if c.kind.subagents != nil && parent == "" {
-		parent = c.kind.subagents.Parent(m.Meta)
+		p.Parent = c.kind.subagents.Parent(m.Meta)
 	}
-	if t := c.kind.transcript; t != nil && kind == model.UserMessage && t.Interrupted(text) {
+	if t := c.kind.transcript; t != nil && kind == model.UserMessage && t.Interrupted(p.Text) {
 		return
 	}
-	if r := c.kind.notices; r != nil && kind == model.AgentMessage && parent == "" && text != "" {
-		if n, ok := r.Notice(m.Meta, text); ok {
-			c.agentNoticeLocked(n)
+	if r := c.kind.notices; r != nil && kind == model.AgentMessage && p.Parent == "" && p.Text != "" {
+		if n, ok := r.Notice(m.Meta, p.Text); ok {
+			c.applyLocked(n)
 			return
 		}
 	}
-	it := c.itemLocked(id)
-	if m.MessageID == "" && len(c.items) > 0 && !c.cutLocked(kind, parent) {
-		it = &c.items[len(c.items)-1]
-	}
-	if it != nil && it.Parent != parent {
-		it = nil // another agent's message
-	}
-	if it != nil && it.Kind == kind && images != nil {
-		it.Images = append(it.Images, images...)
-		c.publishLocked(*it)
-		return
-	}
-	if it != nil && it.Kind == kind {
-		it.Text += text
-		if noted := c.unnotedLocked(it); c.readToSubagentLocked(it) || noted { // whole now
-			c.publishLocked(*it)
-			return
-		}
-		c.emitLocked(model.Event{ChatID: c.id, Item: &model.Item{ID: it.ID, Kind: kind, Text: text}, Append: true})
-		return
-	}
-	item := model.Item{ID: id, Kind: kind, Text: text, Images: images, Parent: parent}
 	if c.muted && kind != model.Thought {
-		item.Sent = model.SentAt(m.Meta) // a zero time when not told: not known
+		p.Sent = model.SentAt(m.Meta) // a zero time when not told: not known
 	}
-	c.unnotedLocked(&item)
-	c.readToSubagentLocked(&item)
-	c.addLocked(item)
+	c.applyLocked(p)
 }
 
 // sentLocked keeps when a replayed message was sent, as the first of its
@@ -341,29 +254,6 @@ func (c *chat) sentLocked(m *acp.ContentChunk) {
 	}
 }
 
-// agentNoticeLocked adds a notice of the agent's own (NoticeReader). One
-// that says the model's safeguards stopped the response before it marks
-// what streamed of that response, the message just before, if any; one
-// that says the model request was sent again is a retried mark
-// (retriedLocked).
-func (c *chat) agentNoticeLocked(n model.AgentNotice) {
-	if n.Retried {
-		c.retriedLocked()
-		return
-	}
-	if last := len(c.items) - 1; n.Stopped && last >= 0 {
-		if it := &c.items[last]; it.Kind == model.AgentMessage && it.Parent == "" {
-			it.Status = model.StoppedBySafeguards
-			c.publishLocked(*it)
-		}
-	}
-	reason := model.NoticeAgent
-	if n.Warning {
-		reason = model.NoticeAgentWarning
-	}
-	c.noticeLocked(reason, n.Text)
-}
-
 // toolCallLocked adds what the agent tells of a tool call beyond ACP (see
 // ToolReader), and where the main agent works once it completes (see
 // worksInLocked).
@@ -374,50 +264,6 @@ func (c *chat) toolCallLocked(it *model.Item, meta Meta, input json.RawMessage) 
 		it.Compaction = true // for good: a later update's _meta needn't say it again
 	}
 	return own
-}
-
-// planLocked shows the agent's plan: it replaces the plan of the current
-// turn (since the last user message), or starts one, unless the plan is
-// the chat's latest unchanged. Claude sends its plan again as each prompt
-// starts (docs/facts/claude.md), which session/load doesn't replay: a
-// card for it would repeat the plan in every turn, and live and a reload
-// would differ.
-func (c *chat) planLocked(entries []acp.PlanEntry) {
-	plan := make([]model.PlanEntry, 0, len(entries))
-	for _, e := range entries {
-		plan = append(plan, model.PlanEntry{Content: e.Content, Status: string(e.Status)})
-	}
-	turn := true // still in the current turn, going back
-	for i := len(c.items) - 1; i >= 0; i-- {
-		switch it := &c.items[i]; {
-		case it.Kind == model.UserMessage:
-			turn = false
-		case it.Kind == model.Plan && turn:
-			it.Plan = plan
-			c.publishLocked(*it)
-			return
-		case it.Kind == model.Plan:
-			if slices.Equal(it.Plan, plan) {
-				return
-			}
-			c.addLocked(model.Item{Kind: model.Plan, Plan: plan})
-			return
-		}
-	}
-	c.addLocked(model.Item{Kind: model.Plan, Plan: plan})
-}
-
-func (c *chat) publishLocked(it model.Item) {
-	c.emitLocked(model.Event{ChatID: c.id, Item: &it})
-	c.taskChangedLocked(it)
-}
-
-// taskChangedLocked keeps the record's unfinished tasks (unfinished.go)
-// as an item that may start one changes.
-func (c *chat) taskChangedLocked(it model.Item) {
-	if it.BackgroundCommand != nil || it.Subagent != nil || it.Workflow != nil {
-		c.keepUnfinishedLocked()
-	}
 }
 
 // setOutput sets a tool call's output from its content: the text as
@@ -477,36 +323,4 @@ func (c *chat) rel(path string) string {
 		return r
 	}
 	return path
-}
-
-// endOwnTurnLocked ends the agent's own turn, if one runs: with a verdict
-// (end, and failure with TurnFailed) as a turn of Nushi's ends, which
-// notifies and marks the chat done (turnEndedLocked; ADR 0141), or, with
-// NotEnded, only its flags, for a turn something else supersedes.
-//
-// Only a harness that tells the end (a Transcript) has a verdict to give.
-// Without one, an own turn is only guessed from updates after Nushi's turn,
-// a late result among them, and any usage ends it: a verdict would notify
-// "finished" a second time, or "failed" when an idle agent quits. Its
-// calls' clocks stop, as at a turn's end, with no verdict.
-func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
-	if !c.ownTurn {
-		return
-	}
-	c.ownTurn, c.ownNoted = false, false
-	c.stopOwnQuietLocked()
-	c.lookRelatedLocked()
-	switch {
-	case end == model.NotEnded:
-		c.statusChangedLocked()
-	case c.kind.transcript == nil:
-		if c.endCallsLocked() {
-			c.copyLocked(true)
-		}
-		c.statusChangedLocked()
-	default:
-		c.turnEndedLocked(end, failure, false)
-		c.pendingChanceLocked() // a waiting change, as statusChangedLocked gives the others (pending.go)
-	}
-	c.tellEndedLocked() // a turn another chat asked to hear of, once its own turn ended too
 }

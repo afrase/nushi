@@ -1,0 +1,90 @@
+package model
+
+import "time"
+
+// AgentEvent is one thing an agent said or did in a chat, in Nushi's
+// words, whatever the agent speaks. It is all a chat takes of an agent's
+// work (chats' applyLocked): ACP's updates are translated to it (chats'
+// updates.go), and an agent that speaks no ACP can be fed in directly. The
+// types are here since what feeds a chat may not import chats. Each is one
+// of the small types below, or an AgentNotice; the linter holds a switch
+// over them to have them all.
+//
+//sumtype:decl
+type AgentEvent interface{ agentEvent() }
+
+func (MessagePiece) agentEvent()   {}
+func (AgentNotice) agentEvent()    {}
+func (PlanSet) agentEvent()        {}
+func (CallChanged) agentEvent()    {}
+func (TaskTold) agentEvent()       {}
+func (CommandsListed) agentEvent() {}
+func (OptionsListed) agentEvent()  {}
+func (ModeChanged) agentEvent()    {}
+func (UsageTold) agentEvent()      {}
+func (Titled) agentEvent()         {}
+func (TurnStarted) agentEvent()    {}
+func (TurnEnded) agentEvent()      {}
+
+// MessagePiece is a piece of a message as it streams: Text, or Images. It
+// joins the message named ID, the first piece of one starting it; without
+// an ID it joins the chat's last item when that is a message of its Kind.
+type MessagePiece struct {
+	Kind   ItemKind // UserMessage, AgentMessage or Thought
+	ID     string   // a thought's isn't its message's
+	Text   string
+	Images []Image
+	Parent string    // the subagent call whose subagent says it, if one does
+	Sent   time.Time // when a message of the past was sent; zero for one that comes now, or when not known
+}
+
+// PlanSet is the agent's whole plan, in place of its plan before.
+type PlanSet struct{ Entries []PlanEntry }
+
+// CallChanged is a tool call, new or changed (a piece of its output, its
+// end), whole as the agent has it now. The chat keeps what only it knows
+// of a call it has (its times, how its subagent, background command or
+// workflow goes), so Item needn't say that.
+type CallChanged struct{ Item Item }
+
+// TaskTold is the agent's word on a task it runs in the background, which
+// tool call Call started. It is no step of the agent's work.
+type TaskTold struct {
+	Call string
+	Task TaskUpdate
+}
+
+// CommandsListed are the slash commands the agent offers, all of them.
+type CommandsListed struct{ Commands []Command }
+
+// OptionsListed are the chat's options as the agent has them, all of them.
+type OptionsListed struct{ Options []ConfigOption }
+
+// ModeChanged says the agent went to another of its modes.
+type ModeChanged struct{ Mode string }
+
+// UsageTold is what the agent reports of the context and the account.
+type UsageTold struct {
+	Used, Size int64 // the context's tokens in use, and its window
+	// Cost is the session's so far, in Currency, when Costed; else the
+	// last one told stands.
+	Costed   bool
+	Cost     float64
+	Currency string
+	Before   *float64 // what the session had cost before the turn, when told (SpentBefore)
+	Model    string   // the model the figures are of; "" when not told
+	Limits   []Limit  // the account's, their Agent and Seen left to the chat
+}
+
+// Titled says the agent titled its session.
+type Titled struct{ Title string }
+
+// TurnStarted says a turn the user didn't ask for runs: the agent works on
+// its own, after a background task ended. One said again as it runs is the
+// same turn. Shown says the transcript now gets something of it, which
+// starts a chapter there ("On its own").
+type TurnStarted struct{ Shown bool }
+
+// TurnEnded says the agent's own turn is done, or, with none running, that
+// what comes next of the agent's own work is a new chapter.
+type TurnEnded struct{}

@@ -18,27 +18,47 @@ type Meter interface {
 	Limits(agent string, limits []model.Limit)
 }
 
-// usageMetaLocked takes what a usage report's _meta says: what the session
+// usageTold is what a usage report says, and its _meta: what the session
 // had cost before the turn (a bridge of Nushi's), the model, and the
-// account's limits, which go to the meter at once.
-func (c *chat) usageMetaLocked(meta Meta) {
-	if cost, ok := model.SpentBefore(meta); ok {
-		c.spentBefore = &cost
+// account's limits.
+func (k *kind) usageTold(u *acp.UsageUpdate) model.UsageTold {
+	e := model.UsageTold{Used: int64(u.Used), Size: int64(u.Size)} //nolint:gosec // token counts, far below the limits
+	if u.Cost != nil {
+		e.Costed, e.Cost, e.Currency = true, u.Cost.Amount, u.Cost.Currency
 	}
-	r := c.kind.usageReader
-	if r == nil || len(meta) == 0 {
-		return
+	if cost, ok := model.SpentBefore(u.Meta); ok {
+		e.Before = &cost
 	}
-	if m := r.UsageModel(meta); m != "" {
-		c.usageModel = m
+	if k.usageReader != nil && len(u.Meta) > 0 {
+		e.Model, e.Limits = k.usageReader.UsageModel(u.Meta), k.usageReader.Limits(u.Meta)
 	}
-	if l := r.Limits(meta); len(l) > 0 && c.svc.meter != nil {
+	return e
+}
+
+// usageToldLocked takes a usage report; the account's limits go to the
+// meter at once.
+func (c *chat) usageToldLocked(e model.UsageTold) {
+	// Between turns the agent's items have settled. During one of
+	// Nushi's, which ends with the prompt's answer, a model call's.
+	c.copyLocked(c.started.IsZero())
+	c.usage.Used, c.usage.Size = e.Used, e.Size
+	if e.Costed {
+		c.usage.Cost, c.usage.Currency, c.costed = e.Cost, e.Currency, true
+	}
+	if e.Before != nil {
+		c.spentBefore = e.Before
+	}
+	if e.Model != "" {
+		c.usageModel = e.Model
+	}
+	if len(e.Limits) > 0 && c.svc.meter != nil {
 		now := time.Now()
-		for i := range l {
-			l[i].Seen = now
+		for i := range e.Limits {
+			e.Limits[i].Seen = now
 		}
-		c.svc.meter.Limits(c.kind.Name, l)
+		c.svc.meter.Limits(c.kind.Name, e.Limits)
 	}
+	c.usageChangedLocked()
 }
 
 // meterLocked tells the meter a turn ended: its tokens, from the prompt's

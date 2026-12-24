@@ -6,8 +6,8 @@
 // turn of its own on it: it says it runs a few milliseconds after the end,
 // and the turn's first text or tool call follows seconds later, once the
 // model starts answering. The chat sees that turn only from its first step
-// (updateLocked), so without this hold it reads as quiet in between, and an
-// update restart or a sleep that comes then stops the agent with the
+// (guessOwnTurnLocked), so without this hold it reads as quiet in between,
+// and an update restart or a sleep that comes then stops the agent with the
 // result delivered but unanswered: a resumed claude doesn't run that turn,
 // and the result waits for the user's next message
 // (docs/facts/claude.md). A stopped task gets no such turn and holds

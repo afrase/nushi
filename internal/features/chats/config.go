@@ -197,7 +197,7 @@ func (c *chat) setConfig(ctx context.Context, agent Agent, sid, id, value string
 		return nil
 	}
 	if updated != nil {
-		c.replaceConfigLocked(updated)
+		c.config = c.optionsLocked(updated)
 	} else if i := configIndex(c.config, id); i >= 0 {
 		c.config[i].Current = value
 	}
@@ -264,14 +264,14 @@ func (c *chat) modeLocked(s *model.ChatRecord) {
 	}
 }
 
-// replaceConfigLocked takes a new set of config options from the agent,
-// keeping the legacy mode unless a mode option came with them.
-func (c *chat) replaceConfigLocked(opts []acp.SessionConfigOption) {
+// optionsLocked is a new set of config options from the agent, with
+// the legacy mode kept unless a mode option came with them.
+func (c *chat) optionsLocked(opts []acp.SessionConfigOption) []model.ConfigOption {
 	out := c.configFrom(opts, nil)
 	if i := modeIndex(c.config); i >= 0 && c.config[i].ID == legacyMode && modeIndex(out) < 0 {
 		out = append(out, c.config[i])
 	}
-	c.config = out
+	return out
 }
 
 // reapply puts session sid, just opened on agent, back on picks (the

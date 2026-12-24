@@ -29,14 +29,13 @@ type taskWord struct {
 	agent   Agent
 }
 
-// taskLocked takes an update that is the agent's word on one of its
-// tasks: a background command's ends its row (commandTaskLocked), a
-// workflow's ends its run (workflowTaskLocked). It says whether the
-// update said nothing else, so it is no step of the agent's work (no
-// turn of its own, no change to the call): that goes for the agent's word
-// on any task, a word Nushi doesn't read too. Claude's workflow's, taken
-// for a step, started a turn of the agent's own when it came with the
-// chat idle, and kept it when no turn followed.
+// taskLocked applies the agent's word on one of its tasks, when an update
+// has one (taskToldLocked). It says whether the update said nothing else,
+// so it is no step of the agent's work (no turn of its own, no change to
+// the call): that goes for the agent's word on any task, a word Nushi
+// doesn't read too. Claude's workflow's, taken for a step, started a turn
+// of the agent's own when it came with the chat idle, and kept it when no
+// turn followed.
 func (c *chat) taskLocked(u acp.SessionUpdate) (only bool) {
 	t := u.ToolCallUpdate
 	if c.kind.background == nil || u.SessionUpdate != "tool_call_update" || t == nil {
@@ -46,15 +45,22 @@ func (c *chat) taskLocked(u acp.SessionUpdate) (only bool) {
 	if !ok {
 		return false
 	}
-	switch {
-	case task.State == "":
-	case task.Of == model.TaskCommand:
-		c.commandTaskLocked(task, string(t.ToolCallID))
-		c.keepUnfinishedLocked() // a task with no row counts too (background_work.go)
-	case task.Of == model.TaskWorkflow:
-		c.workflowTaskLocked(task, string(t.ToolCallID))
-	}
+	c.applyLocked(model.TaskTold{Call: string(t.ToolCallID), Task: task})
 	return t.Status == "" && t.Title == "" && t.Kind == "" && t.Content == nil && t.Locations == nil && t.RawInput == nil && t.RawOutput == nil
+}
+
+// taskToldLocked takes the agent's word on one of its tasks: a background
+// command's ends its row (commandTaskLocked), a workflow's ends its run
+// (workflowTaskLocked). A state Nushi doesn't know says nothing.
+func (c *chat) taskToldLocked(e model.TaskTold) {
+	switch {
+	case e.Task.State == "":
+	case e.Task.Of == model.TaskCommand:
+		c.commandTaskLocked(e.Task, e.Call)
+		c.keepUnfinishedLocked() // a task with no row counts too (background_work.go)
+	case e.Task.Of == model.TaskWorkflow:
+		c.workflowTaskLocked(e.Task, e.Call)
+	}
 }
 
 // heardTaskLocked keeps the agent's word on a task and returns it as kept:

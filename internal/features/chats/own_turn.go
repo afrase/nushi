@@ -3,8 +3,8 @@
 //
 // An own turn is the agent's work after a background task of its ended,
 // outside a turn of Nushi's: it starts with the agent's first step after
-// Nushi's turn (updateLocked) and ends with the usage report its harness
-// says ends it. opencode 2.4 sends none after one: it reports usage only as
+// Nushi's turn (guessOwnTurnLocked) and ends with the usage report its
+// harness says ends it. opencode 2.4 sends none after one: it reports usage only as
 // a prompt ends, and a turn its background subagent or shell wakes ends
 // with no word to the client (docs/facts/opencode.md). The stream only goes
 // quiet, so for such an agent the turn is over once nothing has come for
@@ -20,10 +20,79 @@
 package chats
 
 import (
+	"slices"
 	"time"
+
+	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
 )
+
+// guessOwnTurnLocked takes an update for the agent's own work when it is a
+// step and comes with no turn of Nushi's running: ACP has no word for such
+// a turn. A subagent's steps (parent, or its _meta, names its call) aren't
+// the agent's own work, and an update to a call it made before (a late
+// result) starts no chapter in the transcript.
+func (c *chat) guessOwnTurnLocked(u acp.SessionUpdate, parent string) {
+	if !c.busyLocked() && c.started.IsZero() && slices.Contains(stepKinds, u.SessionUpdate) && parent == "" && c.parentLocked(u) == "" {
+		c.applyLocked(model.TurnStarted{Shown: u.SessionUpdate != "tool_call_update"})
+	}
+}
+
+// ownTurnStartedLocked takes the word that a turn of the agent's own runs:
+// its work after a turn of the user's is a chapter of its own in the
+// transcript, from the first thing of it that shows.
+func (c *chat) ownTurnStartedLocked(e model.TurnStarted) {
+	c.beginOwnTurnLocked()
+	if e.Shown && !c.ownNoted && slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage }) {
+		c.ownNoted = true
+		c.noticeLocked(model.NoticeOwnTurn, "On its own")
+	}
+}
+
+// ownTurnEndedLocked takes the word that the agent's own turn, if one runs,
+// is done, once its usage is in.
+func (c *chat) ownTurnEndedLocked() {
+	c.ownNoted = false
+	if !c.ownTurn {
+		return
+	}
+	c.copyLocked(true) // its items have settled
+	c.meterLocked(model.UsageOwn, nil)
+	c.endOwnTurnLocked(model.TurnDone, "")
+}
+
+// endOwnTurnLocked ends the agent's own turn, if one runs: with a verdict
+// (end, and failure with TurnFailed) as a turn of Nushi's ends, which
+// notifies and marks the chat done (turnEndedLocked; ADR 0141), or, with
+// NotEnded, only its flags, for a turn something else supersedes.
+//
+// Only a harness that tells the end (a Transcript) has a verdict to give.
+// Without one, an own turn is only guessed from updates after Nushi's turn,
+// a late result among them, and any usage ends it: a verdict would notify
+// "finished" a second time, or "failed" when an idle agent quits. Its
+// calls' clocks stop, as at a turn's end, with no verdict.
+func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
+	if !c.ownTurn {
+		return
+	}
+	c.ownTurn, c.ownNoted = false, false
+	c.stopOwnQuietLocked()
+	c.lookRelatedLocked()
+	switch {
+	case end == model.NotEnded:
+		c.statusChangedLocked()
+	case c.kind.transcript == nil:
+		if c.endCallsLocked() {
+			c.copyLocked(true)
+		}
+		c.statusChangedLocked()
+	default:
+		c.turnEndedLocked(end, failure, false)
+		c.pendingChanceLocked() // a waiting change, as statusChangedLocked gives the others (pending.go)
+	}
+	c.tellEndedLocked() // a turn another chat asked to hear of, once its own turn ended too
+}
 
 // beginOwnTurnLocked starts the agent's own turn, unless one runs. It ends
 // with the usage_update that ends the turn, the agent's word (toldTurnLocked)
@@ -54,9 +123,7 @@ func (c *chat) toldTurnLocked(meta Meta) {
 	case runs:
 		c.goesOnLocked()
 	case c.ownTurn && !c.busyLocked() && c.started.IsZero():
-		c.copyLocked(true) // its items have settled
-		c.meterLocked(model.UsageOwn, nil)
-		c.endOwnTurnLocked(model.TurnDone, "")
+		c.applyLocked(model.TurnEnded{})
 	}
 }
 
@@ -66,7 +133,7 @@ func (c *chat) toldTurnLocked(meta Meta) {
 // loads). The word on a prompt's own turn starts none.
 func (c *chat) goesOnLocked() {
 	if c.ownTold && !c.promptTold && c.agent != nil && !c.busyLocked() && c.started.IsZero() {
-		c.beginOwnTurnLocked()
+		c.applyLocked(model.TurnStarted{})
 	}
 }
 
