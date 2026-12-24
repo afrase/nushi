@@ -157,8 +157,8 @@ func (p *baker) follow() {
 // quiet waits until no chat works and the model isn't asked any more.
 func (p *baker) quiet() {
 	p.t.Helper()
-	for asked := -1; asked != len(p.server.Requests()); {
-		asked = len(p.server.Requests())
+	for asked := -1; asked != len(modelRequests(p.server)); {
+		asked = len(modelRequests(p.server))
 		for _, id := range p.chats {
 			until(p.t, "the chat to be quiet", func() bool { return !p.get(id).Status.Busy })
 		}
@@ -226,9 +226,9 @@ func (p *baker) message() {
 func (p *baker) asks(m string) {
 	p.t.Helper()
 	want := append(p.words(p.get(p.id).Items), m)
-	was := len(p.server.Requests())
+	was := len(modelRequests(p.server))
 	p.say(p.id, "Bake "+m)
-	all := p.server.Requests()
+	all := modelRequests(p.server)
 	if len(all) == was {
 		p.t.Errorf("the model wasn't asked")
 		return
@@ -260,10 +260,10 @@ func (p *baker) goesOn() bool {
 	}
 	delete(p.untaken, wordForm.FindString(items[i].Text))
 	want := p.words(items)
-	was := len(p.server.Requests())
+	was := len(modelRequests(p.server))
 	must(p.c.ContinueTurn(p.t.Context(), connect.NewRequest(&nushiv1.ContinueTurnRequest{ChatId: p.id})))
-	until(p.t, "the request", func() bool { return len(p.server.Requests()) > was })
-	if got := sentWords(p.t, p.server.Requests()[was].Body); !slices.Equal(got, want) {
+	until(p.t, "the request", func() bool { return len(modelRequests(p.server)) > was })
+	if got := sentWords(p.t, modelRequests(p.server)[was].Body); !slices.Equal(got, want) {
 		p.t.Errorf("going on, the model got\n%v\nwant\n%v\nit shows\n%s", got, want, transcript(items))
 	}
 	return true
@@ -305,9 +305,9 @@ func (p *baker) stopEarly() {
 	hold := make(chan struct{})
 	defer close(hold)
 	p.model.next(fake.Reply{fake.Silence(hold), fake.Text("never")})
-	was := len(p.server.Requests())
+	was := len(modelRequests(p.server))
 	p.send(p.id, "Burn "+m)
-	until(p.t, "the request", func() bool { return len(p.server.Requests()) > was })
+	until(p.t, "the request", func() bool { return len(modelRequests(p.server)) > was })
 	p.stops(back)
 }
 
@@ -510,7 +510,7 @@ func (p *baker) aside() bool {
 	p.model.next(fake.Reply{fake.Text("Aside " + r + ".")})
 	want := append(p.words(items), m)
 	p.say(side, "By the way "+m)
-	all := p.server.Requests()
+	all := modelRequests(p.server)
 	if got := sentWords(p.t, all[len(all)-1].Body); !slices.Equal(got, want) {
 		p.t.Errorf("in the side chat the model got\n%v\nwant\n%v", got, want)
 	}

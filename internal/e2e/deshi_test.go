@@ -45,6 +45,12 @@ func deshiHome(t *testing.T, script ...fake.Step) *fake.Server {
 	return server
 }
 
+// modelRequests is what the model was sent so far, without the requests for
+// the list of models, of which deshiHome makes one.
+func modelRequests(s *fake.Server) []fake.Request {
+	return slices.DeleteFunc(s.Requests(), func(r fake.Request) bool { return !strings.HasSuffix(r.Path, "/messages") })
+}
+
 // deshiChat is a chat of deshi's on its model.
 func deshiChat(a *app, folder string) string {
 	id := a.start(&nushiv1.StartChatRequest{Agent: "deshi", Folder: folder})
@@ -93,7 +99,7 @@ func TestDeshi(t *testing.T) {
 	if got := transcript(a.get(id).Items); got != want+"\nUSER_MESSAGE:Sure?:\nAGENT_MESSAGE:Yes, rye.:" {
 		t.Errorf("then\n%s", got)
 	}
-	last := server.Requests()
+	last := modelRequests(server)
 	if body := string(last[len(last)-1].Body); !strings.Contains(body, "Which flour is here?") || !strings.Contains(body, "Sure?") {
 		t.Errorf("the model got %s", body)
 	}
@@ -200,7 +206,7 @@ func TestDeshiStopsBeforeItHasTheMessage(t *testing.T) {
 	}
 	a.send(id, "Shape it")
 	shows("With seeds.")
-	if last := server.Requests(); !strings.Contains(string(last[len(last)-1].Body), "Add seeds") || len(a.get(id).Queue.GetMessages()) != 0 {
+	if last := modelRequests(server); !strings.Contains(string(last[len(last)-1].Body), "Add seeds") || len(a.get(id).Queue.GetMessages()) != 0 {
 		t.Errorf("the model got %s", last[len(last)-1].Body)
 	}
 }

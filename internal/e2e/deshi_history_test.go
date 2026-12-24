@@ -105,7 +105,7 @@ func (b *bakery) rewind(text string) *nushiv1.QueuedMessage {
 
 // model is what the model was last sent.
 func (b *bakery) model() string {
-	all := b.server.Requests()
+	all := modelRequests(b.server)
 	return string(all[len(all)-1].Body)
 }
 
@@ -146,7 +146,7 @@ func TestDeshiTakesAMessageBack(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, fake.Reply{fake.Silence(hold), fake.Text("never")})
 	b.say(b.id, "Knead it")
 	b.send(b.id, "Burn it")
-	until(t, "the request", func() bool { return len(b.server.Requests()) == 2 })
+	until(t, "the request", func() bool { return len(modelRequests(b.server)) == 2 })
 	r := must(b.c.CancelTurn(t.Context(), connect.NewRequest(&nushiv1.CancelTurnRequest{ChatId: b.id, TakeBack: true})))
 	close(hold)
 	if r.Message.GetText() != "Burn it" {
