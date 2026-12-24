@@ -196,10 +196,7 @@ void main() {
   testWidgets('Undo leaves words typed after the message was sent', (
     tester,
   ) async {
-    final (fake, d) = await _window(tester, [
-      ..._talk.sublist(0, 5),
-      _rewound,
-    ]);
+    final (fake, d) = await _window(tester, [..._talk.sublist(0, 5), _rewound]);
     final chat = d.chats['c']!..takeBack.value = QueuedMessage(text: 'Go on');
     await tester.pump();
     await tester.tap(find.byType(EditableText).last);
