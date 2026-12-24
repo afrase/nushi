@@ -87,9 +87,9 @@ const (
 // or, given its id, an existing one as how says: replayed through
 // session/load, resumed without a replay through session/resume, or forked,
 // a new one that starts with a copy of it (session/fork): all of it, or up
-// to and with the agent's message at (Forker). The agent stops if that
+// to and with the agent's message at names (Forker). The agent stops if that
 // fails.
-func (c *chat) openSession(ctx context.Context, sid, folder string, how openHow, at string) (opened, error) {
+func (c *chat) openSession(ctx context.Context, sid, folder string, how openHow, at forkCut) (opened, error) {
 	c.mu.Lock()
 	clear(c.children) // the last agent's: a replay announces them again
 	clear(c.tasks)    // and its word on background commands, which a replay tells again (ADR 0130)
@@ -120,12 +120,12 @@ func (c *chat) openSession(ctx context.Context, sid, folder string, how openHow,
 		o.sid, o.config, err = c.newSession(ctx, agent, folder)
 	case how == byFork && !agent.CanFork():
 		err = errors.New("the agent can't fork sessions")
-	case how == byFork && at != "" && o.forkAt == nil:
+	case how == byFork && at.id != "" && o.forkAt == nil:
 		err = errors.New("the agent can't fork at a message")
 	case how == byFork:
 		var meta Meta
-		if at != "" {
-			meta = o.forkAt(at)
+		if at.id != "" {
+			meta = at.meta(o.forkAt)
 		}
 		o.sid, o.config, err = c.forkSession(ctx, agent, sid, folder, meta)
 	case how == byResume && !resumes(init):

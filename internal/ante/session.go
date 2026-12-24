@@ -24,8 +24,9 @@ type session struct {
 
 	mu      sync.Mutex
 	info    info
-	turns   []string // the inputs' ids, in order: where a fork can cut
-	turn    *turn    // the running turn, if any
+	turns   []string  // the inputs' ids, in order: where a fork can cut
+	steers  []steered // the messages steered into turns (steered.go)
+	turn    *turn     // the running turn, if any
 	idle    chan struct{}
 	waiters map[string]chan event // by op id: the events that answer it
 	tools   map[string]string     // calls the client knows of: their tool's name
@@ -201,6 +202,8 @@ func (s *session) handle(ev event) {
 		}
 		s.turn.started, s.turn.id = true, p.TurnID
 		s.turns, s.msg = append(s.turns, p.TurnID), 0
+	case "UserInput":
+		s.steeredLocked(ev)
 	case "MessageDelta", "AgentMessage", "ThinkingDelta", "Thinking":
 		out = s.textLocked(ev)
 	case "ToolStart", "ToolUpdate", "ToolEnd":
@@ -275,13 +278,18 @@ func (s *session) messageID() acp.MessageID {
 	return acp.MessageID(s.turn.id + "." + strconv.Itoa(s.msg))
 }
 
-// turnOf reads the turn's input id back from a messageID.
-func turnOf(messageID string) string {
-	before, _, ok := strings.CutLast(messageID, ".")
+// turnOf reads the turn's input id and the message's number in the turn
+// back from a messageID; "" for an id of another shape.
+func turnOf(messageID string) (turn string, n int) {
+	turn, number, ok := strings.CutLast(messageID, ".")
 	if !ok {
-		return ""
+		return "", 0
 	}
-	return before
+	n, err := strconv.Atoi(number)
+	if err != nil {
+		return "", 0
+	}
+	return turn, n
 }
 
 // textLocked streams the agent's text and thoughts. Ante streams deltas,
@@ -396,7 +404,9 @@ func (s *session) turnEndLocked(ev event) {
 
 // prompt runs a turn (after the running one, if any) and returns how it
 // ended: the user's input, a skill, or one of the bridge's own commands.
-func (s *session) prompt(ctx context.Context, text string) (*acp.PromptResponse, error) {
+// over of its images are too big (tooBig), said once the turn has its id:
+// the note's then comes after it, so a fork at the note keeps the turn.
+func (s *session) prompt(ctx context.Context, text string, over int) (*acp.PromptResponse, error) {
 	if name, arg, ok := slash(text); ok && (name == "model" || name == "effort") {
 		return s.setting(ctx, name, arg)
 	}
@@ -409,6 +419,7 @@ func (s *session) prompt(ctx context.Context, text string) (*acp.PromptResponse,
 	if err != nil {
 		return nil, err
 	}
+	s.b.tooBig(s, over)
 	err = s.h.write(t.id, o)
 	t.wrote()
 	if err != nil { // the host went between the turn's start and its op: Prompt may run it again

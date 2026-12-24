@@ -11,7 +11,7 @@ import (
 // may put any key in it, and objects in it decode as this same type. A
 // key is written and read through one typed pair of functions: Nushi's
 // own keys here (ListedMeta and MessageCount, SentAtMeta and SentAt,
-// ForkAfterMeta), a harness's own key through Keyed and ReadKeyed, an
+// ForkAfterMeta, ForkNextMeta and NextOfFork), a harness's own key through Keyed and ReadKeyed, an
 // agent's keys through its harness's readers (claude's readClaudeCode,
 // codex's readTerminal), two joined by Merged, never by indexing at the
 // call site (tools/go-rules holds it). An alias, so
@@ -96,6 +96,45 @@ func ForkAfterMeta(messageID string) Meta {
 	var v forkAfter
 	v.JetBrains.AIR.Fork.MessageID, v.JetBrains.AIR.Fork.Version = messageID, 1
 	return Decoded(v)
+}
+
+// ForkNext is what the client shows next, of the user's, after the message
+// a fork is cut at: what the fork must not hold. Only the client can say
+// it: an agent may keep the messages of a turn in another order than the
+// one they were shown in.
+type ForkNext string
+
+const (
+	// NextUnknown is a message the client knows from the agent's replay
+	// alone, in the agent's own order.
+	NextUnknown ForkNext = ""
+	// NextPrompt is a message that started a turn of its own, or none.
+	NextPrompt ForkNext = "prompt"
+	// NextSteered is one handed into the turn the fork is cut in.
+	NextSteered ForkNext = "steered"
+)
+
+// forkNextKey is the _meta key of a session/fork at a message that holds
+// a ForkNext, for a bridge of Nushi's whose agent cuts only between turns
+// (ForkNextMeta, NextOfFork).
+const forkNextKey = "nushi.forkNext"
+
+// ForkNextMeta is that _meta; none for NextUnknown.
+func ForkNextMeta(next ForkNext) Meta {
+	if next == NextUnknown {
+		return nil
+	}
+	return Meta{forkNextKey: string(next)}
+}
+
+// NextOfFork is what a session/fork's _meta says comes next; NextUnknown
+// when it says nothing, or a word it doesn't know.
+func NextOfFork(m Meta) ForkNext {
+	s, _ := m[forkNextKey].(string)
+	if next := ForkNext(s); next == NextPrompt || next == NextSteered {
+		return next
+	}
+	return NextUnknown
 }
 
 // Decoded is v as a _meta of nested maps, as JSON decodes it: what an

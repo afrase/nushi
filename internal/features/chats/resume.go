@@ -349,9 +349,9 @@ func (s *Service) load(ctx context.Context, c *chat) (mode, err error) {
 	var o opened
 	err = c.retire(ctx, old)
 	if err == nil {
-		o, err = c.openSession(ctx, sid, folder, byLoad, "")
+		o, err = c.openSession(ctx, sid, folder, byLoad, forkCut{})
 		if err != nil && fresh {
-			o, err = c.openSession(ctx, "", folder, byLoad, "")
+			o, err = c.openSession(ctx, "", folder, byLoad, forkCut{})
 		}
 	}
 	c.mu.Lock()

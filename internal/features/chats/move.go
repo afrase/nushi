@@ -70,7 +70,7 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 	switch {
 	case err != nil:
 	case fresh:
-		o, err = c.openSession(ctx, "", folder, byLoad, "")
+		o, err = c.openSession(ctx, "", folder, byLoad, forkCut{})
 	default:
 		o, err = s.fork(ctx, c, sid, from, folder)
 	}
@@ -304,7 +304,7 @@ func (s *Service) fork(ctx context.Context, c *chat, sid, from, to string) (open
 	case !c.kind.Moves:
 		return opened{}, errors.New("moving this agent's sessions isn't supported")
 	}
-	return c.openSession(ctx, sid, to, byFork, "")
+	return c.openSession(ctx, sid, to, byFork, forkCut{})
 }
 
 // moveSession has the harness move session sid from folder from to folder
@@ -336,7 +336,7 @@ func (s *Service) moveSession(ctx context.Context, c *chat, sid, from, to string
 		how = byLoad
 	}
 	open, cancel := context.WithTimeout(ctx, reopenTimeout)
-	o, err := c.openSession(open, moved.ID, to, how, "")
+	o, err := c.openSession(open, moved.ID, to, how, forkCut{})
 	cancel()
 	if err != nil {
 		if moved.Drop != nil {

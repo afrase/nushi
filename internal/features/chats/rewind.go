@@ -65,10 +65,11 @@ func (s *Service) Rewind(ctx context.Context, chatID, itemID string) (model.Mess
 // rewindStart is a rewind begun: the message going back, and what the fork
 // needs, taken under the lock.
 type rewindStart struct {
-	msg             model.Message
-	agent           Agent
-	sid, folder, at string
-	forkAt          func(string) Meta
+	msg         model.Message
+	agent       Agent
+	sid, folder string
+	at          forkCut
+	forkAt      func(string) Meta
 }
 
 // beginRewindLocked checks that the chat can be rewound to just before
@@ -85,7 +86,7 @@ func (c *chat) beginRewindLocked(itemID string) (rewindStart, error) {
 	case !c.rewindableLocked(i):
 		return rewindStart{}, errors.New("the agent can't rewind to this message")
 	}
-	r := rewindStart{msg: messageOf(c.items[i]), agent: c.agent, sid: c.sid, folder: c.record.Folder, at: c.items[i].ForkAt, forkAt: c.forkAt}
+	r := rewindStart{msg: messageOf(c.items[i]), agent: c.agent, sid: c.sid, folder: c.record.Folder, at: forkCut{c.items[i].ForkAt, nextOf(c.items[i:])}, forkAt: c.forkAt}
 	var err error
 	if r.msg.Images, err = c.imagesWithBytes(r.msg.Images); err != nil { // before the cut, which may take their files
 		return rewindStart{}, fmt.Errorf("couldn't read the message's images back: %w", err)
@@ -97,7 +98,7 @@ func (c *chat) beginRewindLocked(itemID string) (rewindStart, error) {
 
 // rewind does the rewind beginRewindLocked began, to just before itemID.
 func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.Message, error) {
-	msg, agent, sid, folder, at := r.msg, r.agent, r.sid, r.folder, r.at
+	msg, agent, sid, folder, at := r.msg, r.agent, r.sid, r.folder, r.at.id
 	// What changes the agent's sessions goes on when the app goes: its
 	// result is a session the chat must keep or throw away.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
@@ -108,7 +109,7 @@ func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.
 	if at == "" {
 		next, config, err = c.newSession(ctx, agent, folder)
 	} else {
-		next, config, err = c.forkSession(ctx, agent, sid, folder, r.forkAt(at))
+		next, config, err = c.forkSession(ctx, agent, sid, folder, r.at.meta(r.forkAt))
 	}
 	mode, picks, err := func() (string, map[string]string, error) {
 		c.mu.Lock()

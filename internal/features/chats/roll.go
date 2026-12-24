@@ -147,7 +147,7 @@ func (c *chat) roll(ctx context.Context, r rollStart) error {
 	var err error
 	if r.agent == nil {
 		if err = c.retire(ctx, r.retiring); err == nil {
-			o, err = c.openSession(ctx, "", r.folder, byLoad, "")
+			o, err = c.openSession(ctx, "", r.folder, byLoad, forkCut{})
 		}
 	} else {
 		o.agent = r.agent

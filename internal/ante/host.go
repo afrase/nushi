@@ -141,7 +141,12 @@ func (h *host) stopped(what string) error {
 	return errors.New(msg)
 }
 
+// opID is a new op's id, which sorts after the earlier ones, also a saved
+// session's (ulid): a note's place is found by that (placeLocked).
 func opID() string { return "op_" + ulid() }
+
+// isOpID says id is an op's: "op_" and a ULID.
+func isOpID(id string) bool { return isID("op_", id) }
 
 // said is the words of an Error's payload: the text itself until Ante
 // 0.4, from then its headline and, each on a line under it, its details
@@ -189,12 +194,22 @@ func (h *host) abandon() {
 	h.stop(time.Second)
 }
 
+// ulidTime is the time in the last ULID made, in milliseconds.
+var ulidTime atomic.Int64
+
 // ulid is a new ULID, as Ante's ids need: 48 bits of milliseconds, then 80
-// random bits, in Crockford's base32.
+// random bits, in Crockford's base32. Each has a later time than the one
+// before it, by a millisecond when the clock says none has passed or was
+// set back, so a process's ULIDs sort in the order they were made.
 func ulid() string {
 	const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	var ms int64
+	for made := false; !made; {
+		last := ulidTime.Load()
+		ms = max(time.Now().UnixMilli(), last+1)
+		made = ulidTime.CompareAndSwap(last, ms)
+	}
 	var b [16]byte
-	ms := uint64(time.Now().UnixMilli())
 	for i := 5; i >= 0; i-- {
 		b[i], ms = byte(ms), ms>>8
 	}

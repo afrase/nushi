@@ -8,10 +8,15 @@
 // on their text:
 //
 //   - containing "write": a Write of x.txt that, in mode "strict", waits
-//     for approval first (TurnPause before ToolStart), then a message;
+//     for approval first (TurnPause before ToolStart), then a message, or
+//     with "wait" in the text too, what that does;
 //   - containing "ask": an AskUser call and its Question pause, then the
 //     answer as a message;
-//   - containing "wait": nothing, until Interrupt or a Steer;
+//   - containing "look": first the message "Looking.", before what the
+//     rest of the text asks for;
+//   - containing "wait": nothing, until Interrupt or a Steer; with
+//     "slowly" too, its first message "Slowly." has begun by then and ends
+//     only after it; with "steps", step by step (steps);
 //   - containing "mcp": first an ExtensionRefreshed that adds the skill
 //     "late", as an MCP server coming online would;
 //   - containing "subagent": an Agent call whose subagent's work comes as
@@ -51,6 +56,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -121,6 +127,9 @@ type Host struct {
 	turn    string
 	paused  chan json.RawMessage // the answer to the running turn's pause
 	steered chan string
+	// reads, when a turn goes step by step, holds the next ops back until
+	// its text streams.
+	reads chan struct{}
 	// compacting, closed by an Interrupt, holds a Compact that waits.
 	compacting chan struct{}
 	// gone is closed once Serve has returned: a turn that waits ends
@@ -227,7 +236,10 @@ func (h *Host) input(id, text string, echo bool) {
 	h.s.inputs, h.s.cuts = append(h.s.inputs, id), append(h.s.cuts, len(h.s.log))
 	h.store.mu.Unlock()
 	h.mu.Lock()
-	h.turn, h.paused, h.steered = id, make(chan json.RawMessage, 1), make(chan string, 1)
+	h.turn, h.paused, h.steered = id, make(chan json.RawMessage, 1), make(chan string, 8)
+	if h.reads = nil; strings.Contains(text, "steps") && !strings.Contains(text, "quietly") {
+		h.reads = make(chan struct{})
+	}
 	h.mu.Unlock()
 	if echo {
 		h.emit(id, map[string]any{"UserInput": text}, true)
@@ -292,7 +304,14 @@ func (h *Host) op(id string, raw json.RawMessage) (done bool) { //nolint:gocogni
 		if h.paused != nil {
 			h.paused <- p
 		}
+		reads := h.reads
 		h.mu.Unlock()
+		if reads != nil {
+			select {
+			case <-reads:
+			case <-h.gone:
+			}
+		}
 	case "Interrupt":
 		h.store.mu.Lock()
 		h.store.interrupts++
@@ -344,10 +363,14 @@ func (h *Host) op(id string, raw json.RawMessage) (done bool) { //nolint:gocogni
 		_ = json.Unmarshal(p, &req)
 		h.store.mu.Lock()
 		cut := len(h.s.log)
-		for i, in := range h.s.inputs {
-			if in == req.At {
-				cut = h.s.cuts[i]
+		if req.At != "" {
+			i := slices.Index(h.s.inputs, req.At)
+			if i < 0 { // a steered input's id too
+				h.store.mu.Unlock()
+				h.emit(id, map[string]any{"Error": "Cannot fork session: input " + req.At + " is not a turn of this session"}, false)
+				return false
 			}
+			cut = h.s.cuts[i]
 		}
 		h.store.n++
 		fork := fmt.Sprintf("ses_01M5PGWXGYZDBX24FTNTWH%04d", h.store.n)
@@ -466,6 +489,9 @@ func (s *saved) logOrNil() []string {
 func (h *Host) run(turn, text string) {
 	h.emit(turn, map[string]any{"TurnStart": map[string]any{"turn_id": turn}}, true)
 	status := any("Completed")
+	if strings.Contains(text, "look") {
+		h.emit(turn, map[string]any{"AgentMessage": "Looking."}, true)
+	}
 	switch {
 	case strings.Contains(text, "subagent"):
 		status = h.subagent(turn, text)
@@ -495,7 +521,11 @@ func (h *Host) run(turn, text string) {
 			h.emit(turn, map[string]any{"ToolEnd": map[string]any{"tool_use_id": "call_w", "tool_name": "Write", "status": "Completed",
 				"result_json": map[string]any{"lines_written": 1}}}, true)
 		}
-		h.emit(turn, map[string]any{"AgentMessage": "Decision: " + decision}, true)
+		if !strings.Contains(text, "wait") {
+			h.emit(turn, map[string]any{"AgentMessage": "Decision: " + decision}, true)
+		} else if status = h.wait(turn, text); status == nil {
+			return
+		}
 	case strings.Contains(text, "ask"):
 		qs := []any{map[string]any{"header": "Color", "question": "Which color?", "multi_select": false,
 			"options": []any{map[string]any{"label": "Red", "description": "warm"}, map[string]any{"label": "Blue", "description": "cool"}}}}
@@ -507,21 +537,8 @@ func (h *Host) run(turn, text string) {
 			"result_json": map[string]any{"message": "answered"}}}, true)
 		h.emit(turn, map[string]any{"AgentMessage": "Reply: " + string(reply)}, true)
 	case strings.Contains(text, "wait"):
-		if h.store.Waiting != nil {
-			select {
-			case h.store.Waiting <- text:
-			case <-h.gone:
-				return
-			}
-		}
-		select {
-		case <-h.gone:
+		if status = h.wait(turn, text); status == nil {
 			return
-		case <-h.paused:
-			status = map[string]any{"Interrupted": map[string]any{"reason": "turn cancelled"}}
-		case s := <-h.steered:
-			h.emit(turn, map[string]any{"AgentMessage": "Steered: " + s}, true)
-		case <-time.After(10 * time.Second):
 		}
 	case strings.Contains(text, "pwd"):
 		h.emit(turn, map[string]any{"AgentMessage": "cwd: " + h.s.cwd}, true)
@@ -534,6 +551,95 @@ func (h *Host) run(turn, text string) {
 		"context": map[string]any{"used_tokens": 12, "limit_tokens": h.limit()}}}, true)
 	h.store.save(h.id, h.s)
 	h.emit(turn, map[string]any{"TurnEnd": map[string]any{"turn_id": turn, "status": status, "steps": 1}}, true)
+}
+
+// steps is wait for a turn a test takes step by step, each read from
+// Waiting: "text" before its message "Slowly." begins, "reads" before the
+// host reads the ops that came after the answer to its call, and "steered"
+// for each message then steered in. Its message ends with the turn: at an
+// Interrupt, or, answering them, at the second steered one. With
+// "quietly" in its input it has no message, says "quiet" in place of the
+// steps to one, and ends at an Interrupt alone.
+func (h *Host) steps(turn, text string) any {
+	quietly := strings.Contains(text, "quietly")
+	step := func(what string) bool {
+		select {
+		case h.store.Waiting <- what:
+			return true
+		case <-h.gone:
+			return false
+		}
+	}
+	if quietly {
+		if !step("quiet") {
+			return nil
+		}
+	} else {
+		if !step("text") {
+			return nil
+		}
+		h.emit(turn, map[string]any{"MessageDelta": "Slow"}, false)
+		if !step("reads") {
+			return nil
+		}
+		h.mu.Lock()
+		close(h.reads)
+		h.mu.Unlock()
+	}
+	var taken []string
+	for quietly || len(taken) < 2 {
+		select {
+		case <-h.gone:
+			return nil
+		case <-h.paused:
+			if !quietly {
+				h.emit(turn, map[string]any{"AgentMessage": "Slow"}, true)
+			}
+			return map[string]any{"Interrupted": map[string]any{"reason": "turn cancelled"}}
+		case s := <-h.steered:
+			taken = append(taken, s)
+			if !step("steered") {
+				return nil
+			}
+		}
+	}
+	h.emit(turn, map[string]any{"MessageDelta": "ly."}, false)
+	h.emit(turn, map[string]any{"AgentMessage": "Slowly."}, true)
+	h.emit(turn, map[string]any{"AgentMessage": "Steered: " + strings.Join(taken, ", ")}, true)
+	return "Completed"
+}
+
+// wait has turn wait for an Interrupt or a Steer, and gives the status it
+// then ends with; nil when the host has gone.
+func (h *Host) wait(turn, text string) any {
+	if strings.Contains(text, "steps") {
+		return h.steps(turn, text)
+	}
+	slowly := strings.Contains(text, "slowly")
+	if slowly {
+		h.emit(turn, map[string]any{"MessageDelta": "Slow"}, false)
+	}
+	if h.store.Waiting != nil {
+		select {
+		case h.store.Waiting <- text:
+		case <-h.gone:
+			return nil
+		}
+	}
+	select {
+	case <-h.gone:
+		return nil
+	case <-h.paused:
+		return map[string]any{"Interrupted": map[string]any{"reason": "turn cancelled"}}
+	case s := <-h.steered:
+		if slowly {
+			h.emit(turn, map[string]any{"MessageDelta": "ly."}, false)
+			h.emit(turn, map[string]any{"AgentMessage": "Slowly."}, true)
+		}
+		h.emit(turn, map[string]any{"AgentMessage": "Steered: " + s}, true)
+	case <-time.After(10 * time.Second):
+	}
+	return "Completed"
 }
 
 // save writes a session's files whole, as Ante does (a new file renamed

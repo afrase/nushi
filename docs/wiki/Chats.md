@@ -363,7 +363,7 @@ Or press **Esc** twice in the box and pick a message. That rewinds at once.
 
 The agent forgets everything from that message on, and the message goes back in the box for you to edit. Files are not rewound: the agent's changes on disk stay.
 
-Codex can go back only to a message that started a turn, not to one you sent while it was working. Nushi says so when you pick one of those, and changes nothing.
+Codex and Ante can go back only to a message that started a turn, not to one you sent while they were working. Nushi says so when you pick one of those, and changes nothing.
 
 ## Fork a chat
 

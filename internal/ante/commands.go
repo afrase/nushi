@@ -122,7 +122,7 @@ func (s *session) setting(ctx context.Context, name, arg string) (*acp.PromptRes
 	t.wrote() // no op: a Stop's Interrupt need not wait
 	reply, err := s.change(ctx, name, arg)
 	if err == nil {
-		s.b.update(s.id, chunk(false, reply, acp.MessageID("cmd-"+t.id)))
+		s.b.update(s.id, chunk(false, reply, noteID(commandNote, t.id)))
 	}
 	s.mu.Lock()
 	if err != nil {
@@ -197,7 +197,7 @@ func (s *session) compactionLocked(ev event) (out []acp.SessionUpdate, over bool
 		if s.compact.id == id || s.compactBlock == id {
 			return nil, false
 		}
-		return []acp.SessionUpdate{chunk(false, said(ev.Payload), acp.MessageID("cmd-"+ev.Parent))}, true
+		return []acp.SessionUpdate{chunk(false, said(ev.Payload), noteID(commandNote, ev.Parent))}, true
 	case "Error": // 0.4: why it failed
 		if s.compact.id != id || s.compact.done || s.compactBlock == id {
 			return nil, false
@@ -229,7 +229,7 @@ func (s *session) compactionLocked(ev event) (out []acp.SessionUpdate, over bool
 	}
 	switch {
 	case s.compact.id != id: // nothing to compact
-		out = []acp.SessionUpdate{chunk(false, p.Detail, acp.MessageID("cmd-"+ev.Parent))}
+		out = []acp.SessionUpdate{chunk(false, p.Detail, noteID(commandNote, ev.Parent))}
 	case !s.compact.done: // failed: why
 		out = []acp.SessionUpdate{toolcall.Update(acp.ToolCallUpdate{ToolCallID: id, Status: "failed", Content: toolcall.Text(p.Detail)})}
 	}

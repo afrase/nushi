@@ -150,6 +150,7 @@ func (s *session) replayLocked(ev event, log []event) []acp.SessionUpdate {
 	case "TurnEnd":
 		s.turn = nil
 	case "UserInput":
+		s.steeredLocked(ev)
 		var text string
 		_ = json.Unmarshal(ev.Payload, &text)
 		text = withoutFolder(text)
@@ -179,13 +180,15 @@ func (s *session) replayLocked(ev event, log []event) []acp.SessionUpdate {
 }
 
 // fork copies a session into a new one, whole or up to the end of the
-// turn that has message after, and opens it: on a host of its own, which
-// first opens the source when this bridge doesn't have it open. A cwd
-// other than the source's moves the fork there (setDir), and the fork
-// must then open in cwd, or it is removed and the fork fails; the source
-// is never written by the bridge. A whole session whose folder is gone,
-// which Ante won't open, moves as the bridge's copy (moveGone).
-func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string) (*acp.ForkSessionResponse, error) {
+// turn that has message after (refused when that keeps what the client
+// shows as cut, next the first of it: forkAtLocked), and opens it: on a
+// host of its own, which first opens the source when this bridge doesn't
+// have it open. A cwd other than the source's moves the fork there
+// (setDir), and the fork must then open in cwd, or it is removed and the
+// fork fails; the source is never written by the bridge. A whole session
+// whose folder is gone, which Ante won't open, moves as the bridge's copy
+// (moveGone).
+func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string, next model.ForkNext) (*acp.ForkSessionResponse, error) {
 	if !isSessionID(string(from)) {
 		return nil, fmt.Errorf("%q isn't one of Ante's sessions", from)
 	}
@@ -205,18 +208,11 @@ func (b *bridge) fork(ctx context.Context, from acp.SessionID, cwd, after string
 		defer func() { src.h.stop(stopGrace); <-src.ended }()
 	}
 	src.mu.Lock()
-	var at forkAt
-	if t := turnOf(after); t != "" {
-		i := slices.Index(src.turns, t)
-		if i < 0 {
-			src.mu.Unlock()
-			return nil, fmt.Errorf("no message %q in the session", after)
-		}
-		if i+1 < len(src.turns) {
-			at.At = src.turns[i+1]
-		}
-	}
+	at, err := src.forkAtLocked(after, next)
 	src.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	ev, err := src.await(ctx, forkSession{at}, "SessionForked")
 	if err != nil {
 		return nil, fmt.Errorf("Ante couldn't fork the session: %w", err)

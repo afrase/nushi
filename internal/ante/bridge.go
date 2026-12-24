@@ -15,6 +15,7 @@ import (
 	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/agentproc"
+	"github.com/afrase/nushi/internal/model"
 )
 
 // bridge is Nushi's ACP agent for Ante: it speaks ACP to the client and
@@ -189,7 +190,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 }
 
 func (b *bridge) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
-	return b.fork(ctx, req.SessionID, req.Cwd, readMeta[forkMeta](req.Meta).AfterMessage)
+	return b.fork(ctx, req.SessionID, req.Cwd, readMeta[forkMeta](req.Meta).AfterMessage, model.NextOfFork(req.Meta))
 }
 
 func (b *bridge) ListSessions(_ context.Context, req *acp.ListSessionsRequest) (*acp.ListSessionsResponse, error) {
@@ -225,9 +226,8 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	if err != nil {
 		return nil, err
 	}
-	b.tooBig(s, over)
 	b.lookSoon() // a provider added in a terminal since shows in the menu
-	resp, err := s.prompt(ctx, text)
+	resp, err := s.prompt(ctx, text, over)
 	if !errors.Is(err, errNoTurn) {
 		return resp, err
 	}
@@ -237,7 +237,7 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 		return nil, ctx.Err()
 	}
 	if s, again := b.live(ctx, req.SessionID); again == nil { // else the bridge ends with its host
-		return s.prompt(ctx, text)
+		return s.prompt(ctx, text, over)
 	}
 	return nil, err
 }
@@ -262,7 +262,7 @@ func (b *bridge) tooBig(s *session, over int) {
 	if over > 1 {
 		note = fmt.Sprintf("%d images are too big for what's left of this chat's context, even scaled down, so Ante may leave this prompt's images out. /compact or a new chat makes room.", over)
 	}
-	b.update(s.id, chunk(false, note, acp.MessageID("images-"+opID())))
+	b.update(s.id, chunk(false, note, noteID(imagesNote, opID())))
 }
 
 func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {

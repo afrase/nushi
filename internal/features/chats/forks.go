@@ -31,6 +31,34 @@ func Forkable(it model.Item) bool {
 	return it.Kind == model.AgentMessage && it.Parent == "" && it.Status != model.StoppedBySafeguards && !strings.HasPrefix(it.ID, "item-")
 }
 
+// forkCut is where a fork of a session ends: with the agent's message id, ""
+// for all of the session, and what of the user's the chat shows after it.
+type forkCut struct {
+	id   string
+	next model.ForkNext
+}
+
+// meta is session/fork's _meta for the cut, by the harness's forkAt.
+func (at forkCut) meta(forkAt func(string) Meta) Meta {
+	return model.Merged(forkAt(at.id), model.ForkNextMeta(at.next))
+}
+
+// nextOf is what of the user's comes first in items, those a fork leaves
+// out. One the agent's replay named may be a steered message or not: only
+// Nushi's own say (model.Item.Steered).
+func nextOf(items []model.Item) model.ForkNext {
+	i := slices.IndexFunc(items, func(it model.Item) bool { return it.Kind == model.UserMessage })
+	switch {
+	case i < 0:
+		return model.NextPrompt
+	case items[i].Steered:
+		return model.NextSteered
+	case stableID(items[i]):
+		return model.NextUnknown
+	}
+	return model.NextPrompt
+}
+
 // ForkAsChat makes a new chat of a chat's conversation and returns its id:
 // the same agent and folder (and worktree), the chat's picks, its title
 // marked as a fork. With at, one of the agent's messages (Forkable), the
@@ -45,7 +73,7 @@ func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, er
 	}
 	p.mu.Lock()
 	of, sid := p.record, p.sid
-	items, at, err := p.forkLocked(at)
+	items, from, err := p.forkLocked(at)
 	p.mu.Unlock()
 	if err == nil { // the fork's copy is in its own folder: the chat's references don't reach it
 		err = p.itemsWithBytes(items)
@@ -59,7 +87,7 @@ func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, er
 	// The fork's session is the new chat's to keep, even if the app went.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
-	o, err := c.openSession(ctx, sid, of.Folder, byFork, at)
+	o, err := c.openSession(ctx, sid, of.Folder, byFork, from)
 	if err != nil {
 		return "", fmt.Errorf("couldn't fork the chat: %w", err)
 	}
@@ -76,7 +104,7 @@ func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, er
 		c.log().Warn("mode after forking", "err", mode)
 	}
 	c.settled(mode)
-	c.log().Info("chat forked", "from", p.id, "at_message", at != "")
+	c.log().Info("chat forked", "from", p.id, "at_message", from.id != "")
 	return c.id, nil
 }
 
@@ -87,51 +115,51 @@ func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, er
 // the turn's when the agent can fork at messages, so the fork and its
 // transcript agree; else the whole session forks, and the transcript stops
 // before the turn's message.
-func (c *chat) forkLocked(at string) ([]model.Item, string, error) {
+func (c *chat) forkLocked(at string) ([]model.Item, forkCut, error) {
 	switch {
 	case c.agent == nil || !c.canFork || c.parent != nil:
-		return nil, "", errors.New("the agent can't fork this chat")
+		return nil, forkCut{}, errors.New("the agent can't fork this chat")
 	case c.sessionOpLocked():
-		return nil, "", fmt.Errorf("%s; fork it once that's done", c.stillLocked())
+		return nil, forkCut{}, fmt.Errorf("%s; fork it once that's done", c.stillLocked())
 	case !c.record.HasMessages:
-		return nil, "", errors.New("the chat has no messages to fork")
+		return nil, forkCut{}, errors.New("the chat has no messages to fork")
 	}
 	if at == "" {
-		items, at := c.finishedLocked()
-		return items, at, nil
+		items, from := c.finishedLocked()
+		return items, from, nil
 	}
 	i := c.indexLocked(at)
 	switch {
 	case c.forkAt == nil:
-		return nil, "", errors.New("the agent can't fork at a message")
+		return nil, forkCut{}, errors.New("the agent can't fork at a message")
 	case i < 0 || !Forkable(c.items[i]):
-		return nil, "", errors.New("no such message of the agent's")
+		return nil, forkCut{}, errors.New("no such message of the agent's")
 	case i == len(c.items)-1 && !c.started.IsZero():
-		return nil, "", errors.New("the message isn't finished yet")
+		return nil, forkCut{}, errors.New("the message isn't finished yet")
 	}
-	return kept(c.items[:i+1]), at, nil
+	return kept(c.items[:i+1]), forkCut{at, nextOf(c.items[i+1:])}, nil
 }
 
 // finishedLocked is the chat's transcript without the running turn, if
-// one runs, and the agent's message a fork of it should be cut at ("" for
-// the whole session): see forkLocked.
-func (c *chat) finishedLocked() ([]model.Item, string) {
+// one runs, and where a fork of it should be cut (nowhere for the whole
+// session): see forkLocked.
+func (c *chat) finishedLocked() ([]model.Item, forkCut) {
 	if c.started.IsZero() {
-		return kept(c.items), ""
+		return kept(c.items), forkCut{}
 	}
 	u := min(c.turnFrom, len(c.items)-1) // about: items may have gone since
 	for u >= 0 && c.items[u].Kind != model.UserMessage {
 		u--
 	}
 	if u < 0 {
-		return kept(c.items), ""
+		return kept(c.items), forkCut{}
 	}
 	if p := c.items[u].ForkAt; p != "" && c.forkAt != nil {
 		if j := c.indexLocked(p); j >= 0 && j < u {
-			return kept(c.items[:j+1]), p
+			return kept(c.items[:j+1]), forkCut{p, nextOf(c.items[u:])}
 		}
 	}
-	return kept(c.items[:u]), ""
+	return kept(c.items[:u]), forkCut{}
 }
 
 // kept is a copy of items without those that are a chat's state rather

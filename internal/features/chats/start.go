@@ -83,7 +83,7 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 		}
 		s.dropWorktree(wt)
 	}
-	o, err := c.openSession(ctx, "", folder, byLoad, "")
+	o, err := c.openSession(ctx, "", folder, byLoad, forkCut{})
 	if err != nil {
 		drop()
 		return "", fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)

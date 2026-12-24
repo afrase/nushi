@@ -93,6 +93,33 @@ func TestForkAsChat(t *testing.T) {
 	}
 }
 
+// What a fork tells the agent the chat shows next of the user's: the first
+// message after the cut, as Nushi sent it; nothing of one it has from the
+// agent's replay alone.
+func TestNextOfAFork(t *testing.T) {
+	text := model.Item{ID: "m1", Kind: model.AgentMessage}
+	prompt, steered := model.Item{ID: "item-2", Kind: model.UserMessage}, model.Item{ID: "item-3", Kind: model.UserMessage, Steered: true}
+	replayed := model.Item{ID: "op_1", Kind: model.UserMessage}
+	for _, c := range []struct {
+		name  string
+		items []model.Item
+		want  model.ForkNext
+	}{
+		{"nothing", nil, model.NextPrompt},
+		{"no message of the user's", []model.Item{text}, model.NextPrompt},
+		{"a prompt", []model.Item{text, prompt, steered}, model.NextPrompt},
+		{"a steered message", []model.Item{text, steered, prompt}, model.NextSteered},
+		{"a replayed one", []model.Item{replayed, steered}, model.NextUnknown},
+	} {
+		if got := nextOf(c.items); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if got := model.NextOfFork(forkCut{"m1", c.want}.meta(model.ForkAfterMeta)); got != c.want {
+			t.Errorf("%s: the agent reads %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestForkRefusedWhenTheAgentCant(t *testing.T) {
 	svc, agent, c := newChat(t, claudeSession, &memModes{})
 	ctx := t.Context()
