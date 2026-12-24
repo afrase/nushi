@@ -1,0 +1,54 @@
+> {"sessionUpdate":"available_commands_update","availableCommands":[{"name":"compact","description":"Make room"},{"name":"theme","description":"Pick a theme"}]}
+event {"Commands":[{"Description":"Make room","Name":"compact"}]}
+remembered opencode [{"Description":"Make room","Name":"compact"}]
+> user u1 Look around
+event {"Item":{"ID":"u1","Kind":1,"Rewindable":true,"Text":"Look around"}}
+copy ["<u1"]
+> turn
+> {"sessionUpdate":"tool_call","toolCallId":"a1","title":"subagent","kind":"think","status":"in_progress","rawInput":{"agent":"scout","description":"Look at the beds","prompt":"Look"}}
+event {"Index":1,"Item":{"Agent":"scout","ID":"a1","Input":"{\n  \"agent\": \"scout\",\n  \"description\": \"Look at the beds\",\n  \"prompt\": \"Look\"\n}","Kind":3,"Prompt":"Look","Started":"2000-01-01 00:00:00","Status":"in_progress","Subagent":{"Started":"2000-01-01 00:00:00","State":"running","Working":"2000-01-01 00:00:00"},"Title":"Look at the beds","ToolKind":"think"}}
+event {"Status":{"Background":1,"Busy":true,"Started":"2000-01-01 00:00:00"}}
+saved null
+event {"Record":{"Folder":"/bakery","ID":"c1","Unfinished":[{"Kind":"subagent","Title":"Look at the beds"}]}}
+copy []
+> {"sessionUpdate":"tool_call_update","toolCallId":"a1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"The subagent is working in the background"}}]}
+event {"Index":1,"Item":{"Agent":"scout","Ended":"2000-01-01 00:00:00","ID":"a1","Input":"{\n  \"agent\": \"scout\",\n  \"description\": \"Look at the beds\",\n  \"prompt\": \"Look\"\n}","Kind":3,"Prompt":"Look","Started":"2000-01-01 00:00:00","Status":"completed","Subagent":{"Started":"2000-01-01 00:00:00","State":"running","Working":"2000-01-01 00:00:00"},"Text":"The subagent is working in the background","Title":"Look at the beds","ToolKind":"think"}}
+copy ["u1<a1"]
+> {"sessionUpdate":"usage_update","used":10,"size":100}
+event {"Usage":{"Size":100,"Used":10}}
+> rest
+> {"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"The beds are dry."}}
+event {"Status":{"Background":1,"OwnTurn":true}}
+event {"Index":2,"Item":{"ID":"item-1","Kind":8,"Status":"own_turn","Text":"On its own"}}
+copy ["a1<item-1"]
+event {"Index":3,"Item":{"ID":"m1","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The beds are dry."}}
+copy []
+> pass 6s
+> {"sessionUpdate":"session_info_update","title":"Beds"}
+saved {"title":"Beds"}
+event {"Record":{"Folder":"/bakery","ID":"c1","Title":"Beds","Unfinished":[{"Kind":"subagent","Title":"Look at the beds"}]}}
+> pass 6s
+> {"sessionUpdate":"tool_call","toolCallId":"t1","title":"water","kind":"execute","status":"in_progress"}
+event {"Index":4,"Item":{"ID":"t1","Kind":3,"Started":"2000-01-01 00:00:12","Status":"in_progress","Title":"water","ToolKind":"execute"}}
+copy ["item-1<m1"]
+> pass 30s
+> {"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed"}
+event {"Index":4,"Item":{"Ended":"2000-01-01 00:00:42","ID":"t1","Kind":3,"Started":"2000-01-01 00:00:12","Status":"completed","Title":"water","ToolKind":"execute"}}
+copy ["m1<t1"]
+> pass 9s
+> {"sessionUpdate":"available_commands_update","availableCommands":[{"name":"theme","description":"Pick a theme"}]}
+event {"Commands":[]}
+> pass 11s
+event {"Status":{"Background":1}}
+> {"sessionUpdate":"agent_message_chunk","messageId":"m2","content":{"type":"text","text":"More."}}
+event {"Status":{"Background":1,"OwnTurn":true}}
+event {"Index":5,"Item":{"ID":"m2","Kind":2,"Sent":"2000-01-01 00:01:02","Text":"More."}}
+copy []
+> end
+item {"ID":"u1","Kind":1,"Rewindable":true,"Text":"Look around"}
+item {"Agent":"scout","Ended":"2000-01-01 00:00:00","ID":"a1","Input":"{\n  \"agent\": \"scout\",\n  \"description\": \"Look at the beds\",\n  \"prompt\": \"Look\"\n}","Kind":3,"Prompt":"Look","Started":"2000-01-01 00:00:00","Status":"completed","Subagent":{"Started":"2000-01-01 00:00:00","State":"running","Working":"2000-01-01 00:00:00"},"Text":"The subagent is working in the background","Title":"Look at the beds","ToolKind":"think"}
+item {"ID":"item-1","Kind":8,"Status":"own_turn","Text":"On its own"}
+item {"ID":"m1","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The beds are dry."}
+item {"Ended":"2000-01-01 00:00:42","ID":"t1","Kind":3,"Started":"2000-01-01 00:00:12","Status":"completed","Title":"water","ToolKind":"execute"}
+item {"ID":"m2","Kind":2,"Sent":"2000-01-01 00:01:02","Text":"More."}
+chat {"commands":[],"noted":true,"own":true,"status":{"Background":1,"OwnTurn":true},"titled":true,"unsaved":["m2"],"usage":{"Size":100,"Used":10}}

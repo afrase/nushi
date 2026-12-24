@@ -1,0 +1,50 @@
+> user u1 Write it down
+event {"Item":{"ID":"u1","Kind":1,"Rewindable":true,"Text":"Write it down"}}
+copy ["<u1"]
+> turn
+> {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"The dough re"}}
+event {"Index":1,"Item":{"ID":"item-1","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The dough re"}}
+copy []
+> {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"\n\n[Retrying the model request; partial output may repeat.]\n\n"}}
+event {"Index":2,"Item":{"ID":"item-2","Kind":8,"Status":"retried","Text":"Retried"}}
+copy ["u1<item-1","item-1<item-2"]
+> {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"The dough rests."}}
+event {"Index":3,"Item":{"ID":"item-3","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The dough rests."}}
+copy []
+> {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"\n\n[Retrying the model request; partial output may repeat.]\n\n"}}
+event {"Index":2,"Item":{"ID":"item-2","Kind":8,"Status":"retried","Text":"Retried 2 times"}}
+> {"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Again."}}
+event {"Index":4,"Item":{"ID":"item-4","Kind":6,"Text":"Again."}}
+copy ["item-1<item-2","item-2<item-3"]
+> {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"The dough rests overnight."}}
+event {"Index":5,"Item":{"ID":"item-5","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The dough rests overnight."}}
+copy ["item-3<item-4"]
+> {"sessionUpdate":"usage_update","used":10,"size":100,"cost":{"amount":0.2,"currency":"USD"},"_meta":{"nushi.spentBefore":0.1}}
+copy []
+event {"Usage":{"Cost":0.2,"Currency":"USD","Size":100,"Used":10}}
+> rest
+> {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"\n\n[Retrying the model request; partial output may repeat.]\n\n"}}
+event {"Status":{"OwnTurn":true}}
+event {"Index":6,"Item":{"ID":"item-6","Kind":8,"Status":"own_turn","Text":"On its own"}}
+copy ["item-4<item-5","item-5<item-6"]
+event {"Index":7,"Item":{"ID":"item-7","Kind":8,"Status":"retried","Text":"Retried"}}
+copy ["item-6<item-7"]
+> {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"On its own."}}
+event {"Index":8,"Item":{"ID":"item-8","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"On its own."}}
+copy []
+> {"sessionUpdate":"usage_update","used":20,"size":100}
+copy ["item-7<item-8"]
+event {"Usage":{"Cost":0.2,"Currency":"USD","Size":100,"Used":20}}
+meter turn {"Agent":"freehand","At":"2000-01-01 00:00:00","Before":0.1,"Chat":"c1","Costed":true,"Currency":"USD","End":"own","Folder":"/bakery","Meter":"c1","Total":0.2}
+event null
+> end
+item {"ID":"u1","Kind":1,"Rewindable":true,"Text":"Write it down"}
+item {"ID":"item-1","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The dough re"}
+item {"ID":"item-2","Kind":8,"Status":"retried","Text":"Retried 2 times"}
+item {"ID":"item-3","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The dough rests."}
+item {"ID":"item-4","Kind":6,"Text":"Again."}
+item {"ID":"item-5","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"The dough rests overnight."}
+item {"ID":"item-6","Kind":8,"Status":"own_turn","Text":"On its own"}
+item {"ID":"item-7","Kind":8,"Status":"retried","Text":"Retried"}
+item {"ID":"item-8","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"On its own."}
+chat {"before":0.1,"costed":true,"unsaved":[],"usage":{"Cost":0.2,"Currency":"USD","Size":100,"Used":20}}

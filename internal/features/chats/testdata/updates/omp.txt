@@ -1,0 +1,15 @@
+> turn
+> {"sessionUpdate":"tool_call","toolCallId":"t1","title":"$ ls","kind":"execute","status":"in_progress","rawInput":{"command":"ls"}}
+event {"Item":{"ID":"t1","Input":"{\n  \"command\": \"ls\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"ls","ToolKind":"execute"}}
+copy []
+> {"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"$ ls -l","status":"completed","rawOutput":"rye.md"}
+event {"Item":{"Ended":"2000-01-01 00:00:00","ID":"t1","Input":"{\n  \"command\": \"ls\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","Title":"ls -l","ToolKind":"execute"}}
+copy ["<t1"]
+> {"sessionUpdate":"tool_call","toolCallId":"","title":"No id","kind":"other","status":"completed"}
+event {"Index":1,"Item":{"Ended":"2000-01-01 00:00:00","ID":"item-1","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","Title":"No id","ToolKind":"other"}}
+copy ["t1<item-1"]
+> rest
+> end
+item {"Ended":"2000-01-01 00:00:00","ID":"t1","Input":"{\n  \"command\": \"ls\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","Title":"ls -l","ToolKind":"execute"}
+item {"Ended":"2000-01-01 00:00:00","ID":"item-1","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","Title":"No id","ToolKind":"other"}
+chat {"unsaved":[]}

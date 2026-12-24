@@ -1,0 +1,49 @@
+> user u1 Ask a helper
+event {"Item":{"ID":"u1","Kind":1,"Rewindable":true,"Text":"Ask a helper"}}
+copy ["<u1"]
+> turn
+> {"sessionUpdate":"tool_call","toolCallId":"a1","title":"Agent","kind":"think","status":"in_progress","rawInput":{"subagent_type":"baker","prompt":"Weigh it","model":"small"},"_meta":{"ante":{"toolName":"Agent"}}}
+event {"Index":1,"Item":{"Agent":"baker","ID":"a1","Input":"{\n  \"subagent_type\": \"baker\",\n  \"prompt\": \"Weigh it\",\n  \"model\": \"small\"\n}","Kind":3,"Model":"small","Prompt":"Weigh it","Started":"2000-01-01 00:00:00","Status":"in_progress","Subagent":{"Started":"2000-01-01 00:00:00","State":"running","Working":"2000-01-01 00:00:00"},"Title":"Agent","Tool":"Agent","ToolKind":"think"}}
+event {"Status":{"Background":1,"Busy":true,"CanAskContext":true,"Started":"2000-01-01 00:00:00"}}
+saved null
+event {"Record":{"Folder":"/bakery","ID":"c1","Unfinished":[{"Kind":"subagent","Title":"Agent"}]}}
+copy []
+> {"sessionUpdate":"tool_call","toolCallId":"s1","title":"Weigh","status":"in_progress","_meta":{"ante":{"toolName":"Scale","parentToolUseId":"a1"}}}
+event {"Index":2,"Item":{"ID":"s1","Kind":3,"Parent":"a1","Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"Weigh","Tool":"Scale"}}
+copy []
+> {"sessionUpdate":"tool_call_update","toolCallId":"s1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"500 g"}}],"_meta":{"ante":{"toolName":"Scale","parentToolUseId":"a1"}}}
+event {"Index":2,"Item":{"Ended":"2000-01-01 00:00:00","ID":"s1","Kind":3,"Parent":"a1","Started":"2000-01-01 00:00:00","Status":"completed","Text":"500 g","Title":"Weigh","Tool":"Scale"}}
+copy ["a1<s1"]
+> {"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"Weighed"},"_meta":{"ante":{"parentToolUseId":"a1"}}}
+event {"Index":3,"Item":{"ID":"m1","Kind":2,"Parent":"a1","Sent":"2000-01-01 00:00:00","Text":"Weighed"}}
+copy []
+> {"sessionUpdate":"agent_message_chunk","messageId":"m2","content":{"type":"text","text":"It says"}}
+event {"Index":4,"Item":{"ID":"m2","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"It says"}}
+copy ["s1<m1"]
+> rest
+> {"sessionUpdate":"tool_call_update","toolCallId":"nobody","status":"completed","_meta":{"ante":{"parentToolUseId":"a1"}}}
+> {"sessionUpdate":"tool_call","toolCallId":"s2","title":"Weigh again","status":"in_progress","_meta":{"ante":{"toolName":"Scale","parentToolUseId":"a1"}}}
+event {"Index":5,"Item":{"ID":"s2","Kind":3,"Parent":"a1","Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"Weigh again","Tool":"Scale"}}
+copy ["m1<m2"]
+> {"sessionUpdate":"tool_call_update","toolCallId":"a1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"500 g it is"}}]}
+event {"Status":{"Background":1,"CanAskContext":true,"OwnTurn":true}}
+event {"Index":1,"Item":{"Agent":"baker","Ended":"2000-01-01 00:00:00","ID":"a1","Input":"{\n  \"subagent_type\": \"baker\",\n  \"prompt\": \"Weigh it\",\n  \"model\": \"small\"\n}","Kind":3,"Model":"small","Prompt":"Weigh it","Started":"2000-01-01 00:00:00","Status":"completed","Subagent":{"Ended":"2000-01-01 00:00:00","Result":"500 g it is","Started":"2000-01-01 00:00:00","State":"done"},"Text":"500 g it is","Title":"Agent","Tool":"Agent","ToolKind":"think"}}
+event {"Status":{"CanAskContext":true,"OwnTurn":true}}
+saved null
+event {"Record":{"Folder":"/bakery","ID":"c1"}}
+copy ["u1<a1"]
+> {"sessionUpdate":"usage_update","used":10,"size":100,"_meta":{"ante":{"model":"small"}}}
+copy ["m2<s2"]
+event {"Usage":{"Size":100,"Used":10}}
+meter turn {"Agent":"ante","At":"2000-01-01 00:00:00","Chat":"c1","End":"own","Folder":"/bakery","Meter":"c1","Model":"small"}
+event {"Index":5,"Item":{"Ended":"2000-01-01 00:00:00","ID":"s2","Kind":3,"Parent":"a1","Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"Weigh again","Tool":"Scale"}}
+copy ["m2<s2"]
+event {"Status":{"CanAskContext":true}}
+> end
+item {"ID":"u1","Kind":1,"Rewindable":true,"Text":"Ask a helper"}
+item {"Agent":"baker","Ended":"2000-01-01 00:00:00","ID":"a1","Input":"{\n  \"subagent_type\": \"baker\",\n  \"prompt\": \"Weigh it\",\n  \"model\": \"small\"\n}","Kind":3,"Model":"small","Prompt":"Weigh it","Started":"2000-01-01 00:00:00","Status":"completed","Subagent":{"Ended":"2000-01-01 00:00:00","Result":"500 g it is","Started":"2000-01-01 00:00:00","State":"done"},"Text":"500 g it is","Title":"Agent","Tool":"Agent","ToolKind":"think"}
+item {"Ended":"2000-01-01 00:00:00","ID":"s1","Kind":3,"Parent":"a1","Started":"2000-01-01 00:00:00","Status":"completed","Text":"500 g","Title":"Weigh","Tool":"Scale"}
+item {"ID":"m1","Kind":2,"Parent":"a1","Sent":"2000-01-01 00:00:00","Text":"Weighed"}
+item {"ID":"m2","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"It says"}
+item {"Ended":"2000-01-01 00:00:00","ID":"s2","Kind":3,"Parent":"a1","Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"Weigh again","Tool":"Scale"}
+chat {"model":"small","status":{"CanAskContext":true},"unsaved":[],"usage":{"Size":100,"Used":10}}

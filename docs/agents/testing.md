@@ -6,6 +6,8 @@ Read this before you write or change a test, a golden or a render, and before yo
 
 Go features are tested against fakes of their interfaces (`internal/features/chats/fake_test.go`; chats' real-git tests are `TestRelatedRefusesAForgedList`, what git lists from a gitdir an agent rewrote, and `related_gone_test.go`'s, what it lists once a worktree is gone), the API end to end against the fake agent (`internal/acptest`, `internal/e2e`), HTTP clients against recorded `testdata/`.
 
+What a chat makes of an agent's updates is pinned in `internal/features/chats/testdata/updates`: a script of updates for each agent, and under each line every event, copy, save and meter call that came of it (`TestUpdateScripts`; `go test ./internal/features/chats -run TestUpdateScripts -update` rewrites them, and the diff is what changed). A new kind of update gets a line there.
+
 The app's tests use `FakeDaemon` (`app/test/fake_daemon.dart`: chats, agents, recorded requests, `chatItems`, what GetChat answers for each chat, `answer` for the rest, and `on` to put an answer in front of the one before; `agentSays`, `userSays`, `wrote` and `mcpCall` build a transcript's items; `fake_shells.dart` adds a chat's terminals); call `loadFonts` in `setUpAll` for goldens.
 
 ## Temp data only

@@ -1,0 +1,65 @@
+> user u1 Run the tests
+event {"Item":{"ID":"u1","Kind":1,"Rewindable":true,"Text":"Run the tests"}}
+copy ["<u1"]
+> turn
+> {"sessionUpdate":"session_info_update","_meta":{"codex":{"threadStatus":{"type":"active"}}}}
+> {"sessionUpdate":"tool_call","toolCallId":"t1","title":"make test","kind":"execute","status":"in_progress","content":[{"type":"terminal","terminalId":"t1"}],"rawInput":{"command":"make test"}}
+event {"Index":1,"Item":{"ID":"t1","Input":"{\n  \"command\": \"make test\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"make test","ToolKind":"execute"}}
+copy []
+> {"sessionUpdate":"tool_call_update","toolCallId":"t1","_meta":{"terminal_output_delta":{"data":"one\n"}}}
+event {"Index":1,"Item":{"ID":"t1","Input":"{\n  \"command\": \"make test\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Text":"```\none\n```","Title":"make test","ToolKind":"execute"}}
+> {"sessionUpdate":"tool_call_update","toolCallId":"t1","_meta":{"terminal_output_delta":{"data":"two\n"}}}
+event {"Index":1,"Item":{"ID":"t1","Input":"{\n  \"command\": \"make test\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Text":"```\none\ntwo\n```","Title":"make test","ToolKind":"execute"}}
+> {"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"failed","content":[{"type":"content","content":{"type":"text","text":"not this"}}],"_meta":{"terminal_exit":{"exit_code":2}}}
+event {"Index":1,"Item":{"Ended":"2000-01-01 00:00:00","ID":"t1","Input":"{\n  \"command\": \"make test\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"failed","Text":"Exit code 2\n\n```\none\ntwo\n```","Title":"make test","ToolKind":"execute"}}
+copy ["u1<t1"]
+> {"sessionUpdate":"tool_call","toolCallId":"t2","title":"sleep","kind":"execute","status":"in_progress"}
+event {"Index":2,"Item":{"ID":"t2","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"sleep","ToolKind":"execute"}}
+copy []
+> {"sessionUpdate":"tool_call_update","toolCallId":"t2","status":"failed","_meta":{"terminal_exit":{"signal":"TERM"}}}
+event {"Index":2,"Item":{"Ended":"2000-01-01 00:00:00","ID":"t2","Kind":3,"Started":"2000-01-01 00:00:00","Status":"failed","Text":"Ended by signal TERM\n\n","Title":"sleep","ToolKind":"execute"}}
+copy ["t1<t2"]
+> {"sessionUpdate":"session_info_update","_meta":{"codex":{"threadStatus":{"type":"idle"}}}}
+> rest
+> {"sessionUpdate":"session_info_update","title":"Tests","_meta":{"codex":{"threadStatus":{"type":"active"}}}}
+event {"Status":{"OwnTurn":true}}
+saved {"title":"Tests"}
+event {"Record":{"Folder":"/bakery","ID":"c1","Title":"Tests"}}
+> {"sessionUpdate":"usage_update","used":10,"size":100}
+event {"Usage":{"Size":100,"Used":10}}
+> {"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"On with the goal"}}
+event {"Index":3,"Item":{"ID":"item-1","Kind":8,"Status":"own_turn","Text":"On its own"}}
+copy ["t2<item-1"]
+event {"Index":4,"Item":{"ID":"m1","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"On with the goal"}}
+copy []
+> {"sessionUpdate":"tool_call","toolCallId":"t3","title":"look","status":"in_progress"}
+event {"Index":5,"Item":{"ID":"t3","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"look"}}
+copy ["item-1<m1"]
+> {"sessionUpdate":"usage_update","used":20,"size":100}
+copy ["m1<t3"]
+event {"Usage":{"Size":100,"Used":20}}
+> {"sessionUpdate":"session_info_update","_meta":{"codex":{"threadStatus":{"type":"idle"}}}}
+meter turn {"Agent":"codex","At":"2000-01-01 00:00:00","Chat":"c1","End":"own","Folder":"/bakery","Meter":"c1"}
+event {"Index":5,"Item":{"Ended":"2000-01-01 00:00:00","ID":"t3","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"look"}}
+copy ["m1<t3"]
+event null
+> {"sessionUpdate":"session_info_update","_meta":{"codex":{"threadStatus":{"type":"idle"}}}}
+> {"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":" A late word"}}
+event {"Status":{"OwnTurn":true}}
+event {"Index":6,"Item":{"ID":"item-2","Kind":8,"Status":"own_turn","Text":"On its own"}}
+copy ["t3<item-2"]
+event {"Append":true,"Item":{"ID":"m1","Kind":2,"Text":" A late word"}}
+> {"sessionUpdate":"usage_update","used":30,"size":100}
+copy ["item-1<m1"]
+event {"Usage":{"Size":100,"Used":30}}
+meter turn {"Agent":"codex","At":"2000-01-01 00:00:00","Chat":"c1","End":"own","Folder":"/bakery","Meter":"c1"}
+event null
+> end
+item {"ID":"u1","Kind":1,"Rewindable":true,"Text":"Run the tests"}
+item {"Ended":"2000-01-01 00:00:00","ID":"t1","Input":"{\n  \"command\": \"make test\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"failed","Text":"Exit code 2\n\n```\none\ntwo\n```","Title":"make test","ToolKind":"execute"}
+item {"Ended":"2000-01-01 00:00:00","ID":"t2","Kind":3,"Started":"2000-01-01 00:00:00","Status":"failed","Text":"Ended by signal TERM\n\n","Title":"sleep","ToolKind":"execute"}
+item {"ID":"item-1","Kind":8,"Status":"own_turn","Text":"On its own"}
+item {"ID":"m1","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"On with the goal A late word"}
+item {"Ended":"2000-01-01 00:00:00","ID":"t3","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"look"}
+item {"ID":"item-2","Kind":8,"Status":"own_turn","Text":"On its own"}
+chat {"titled":true,"unsaved":[],"usage":{"Size":100,"Used":30}}

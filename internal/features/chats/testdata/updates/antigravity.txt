@@ -1,0 +1,22 @@
+> user u1 Read and run
+event {"Item":{"ID":"u1","Kind":1,"Rewindable":true,"Text":"Read and run"}}
+copy ["<u1"]
+> turn
+> {"sessionUpdate":"tool_call","toolCallId":"t1","title":"File ../../bakery/rye.md","kind":"read","status":"in_progress","locations":[{"path":"/bakery/rye.md"}]}
+event {"Index":1,"Item":{"ID":"t1","Kind":3,"Paths":["rye.md"],"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"Read rye.md","ToolKind":"read"}}
+copy []
+> {"sessionUpdate":"tool_call","toolCallId":"t2","title":"ls","kind":"execute","status":"in_progress"}
+event {"Index":2,"Item":{"ID":"t2","Kind":3,"Started":"2000-01-01 00:00:00","Status":"in_progress","Title":"ls","ToolKind":"execute"}}
+copy []
+> {"sessionUpdate":"tool_call_update","toolCallId":"t2","status":"completed","content":[{"type":"content","content":{"type":"text","text":"Command exited with code 0.\n\nCommand output:\nrye.md\r\nspelt.md\r\n"}}]}
+event {"Index":2,"Item":{"Ended":"2000-01-01 00:00:00","ID":"t2","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","Text":"Command exited with code 0.\n\n```\nrye.md\nspelt.md\n```","Title":"ls","ToolKind":"execute"}}
+copy ["t1<t2"]
+> {"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"File ../../bakery/spelt.md","kind":"edit","locations":[{"path":"/bakery/spelt.md"}],"status":"completed"}
+event {"Index":1,"Item":{"Ended":"2000-01-01 00:00:00","ID":"t1","Kind":3,"Paths":["spelt.md"],"Started":"2000-01-01 00:00:00","Status":"completed","Title":"Edit spelt.md","ToolKind":"edit"}}
+copy ["u1<t1"]
+> rest
+> end
+item {"ID":"u1","Kind":1,"Rewindable":true,"Text":"Read and run"}
+item {"Ended":"2000-01-01 00:00:00","ID":"t1","Kind":3,"Paths":["spelt.md"],"Started":"2000-01-01 00:00:00","Status":"completed","Title":"Edit spelt.md","ToolKind":"edit"}
+item {"Ended":"2000-01-01 00:00:00","ID":"t2","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","Text":"Command exited with code 0.\n\n```\nrye.md\nspelt.md\n```","Title":"ls","ToolKind":"execute"}
+chat {"unsaved":[]}
