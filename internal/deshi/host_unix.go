@@ -28,6 +28,12 @@ type Host struct {
 	open map[*session]string // the chats that are open, with their ids: a fork is made from one of another Agent
 	// agents are the open ones, which hear of a change to the connections.
 	agents map[*Agent]struct{}
+	tests  map[*test]struct{} // of connections, that run
+
+	// changing is held while a connection is saved or deleted, and while a
+	// test starts, so that no test begins in the middle of a change. It is
+	// taken before mu.
+	changing sync.Mutex
 }
 
 func (h *Host) add(id string, s *session) {

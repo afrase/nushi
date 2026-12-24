@@ -59,6 +59,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - A key is stored for a scheme, host and port. A save with another one deletes it. Headers stay, so Nushi drops them then.
 - `SetKey` needs a saved connection, so it comes after the save, and it refuses a key with a space, a line break or a character beyond ASCII. Nushi checks for those before it saves. A key store that is locked shows only after it.
 - `Refresh` asks `{base}/v1/models?limit=1000`. A base that ends in `/v1` would ask `/v1/v1/models`, so Nushi takes that end off (seen).
+- `Refresh` saves the list for the address it asked, over one another address gave meanwhile, and a list from another address isn't used. So Nushi ends a connection's tests before it changes or deletes it (seen).
 - The vendor's own address with no key and no header fails before anything is sent. Any other address is asked without a key.
 - An error of `Connections` names the broken entries, and the good ones are there beside it. Saving a broken one anew mends it.
 - Errors quote the connection's name and a typed model's id, never the address, the variable or the key. Nushi checks those two itself first, since a key may be pasted there.

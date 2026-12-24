@@ -62,6 +62,8 @@ func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.C
 	if err != nil {
 		return model.Connection{}, err
 	}
+	end := h.change(c.Name)
+	defer end()
 	all, listErr := lib.Connections()
 	to := harness.Connection{Name: c.Name, API: harness.API(c.API)}
 	i := slices.IndexFunc(all, func(o harness.Connection) bool { return o.Name == c.Name })
@@ -127,8 +129,60 @@ func (h *Host) DeleteConnection(name string) error {
 	if err != nil {
 		return err
 	}
+	end := h.change(name)
+	defer end()
 	defer h.relist()
 	return lib.DeleteConnection(name)
+}
+
+// test is one of a connection that runs.
+type test struct {
+	connection string
+	stop       context.CancelCauseFunc
+	over       chan struct{}
+}
+
+// errChanged ends a test whose connection is no longer what it asked.
+var errChanged = errors.New("The connection was changed while it was tested")
+
+// change begins a change of a connection and gives what ends it. The tests
+// of the connection as it was are over by then: one that ended later would
+// save the old server's list in place of the new one's.
+func (h *Host) change(name string) (end func()) {
+	h.changing.Lock()
+	h.mu.Lock()
+	running := slices.Collect(maps.Keys(h.tests))
+	h.mu.Unlock()
+	for _, t := range running {
+		if t.connection == name {
+			t.stop(errChanged)
+			<-t.over
+		}
+	}
+	return h.changing.Unlock
+}
+
+// begin gives a test its context, and what to call when it is over.
+func (h *Host) begin(ctx context.Context, name string) (within context.Context, over func()) {
+	h.changing.Lock()
+	defer h.changing.Unlock()
+	ctx, stop := context.WithCancelCause(ctx)
+	t := &test{name, stop, make(chan struct{})}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.tests == nil {
+		h.tests = map[*test]struct{}{}
+	}
+	h.tests[t] = struct{}{}
+	within, cancel := context.WithTimeout(ctx, testLimit)
+	return within, func() {
+		cancel()
+		stop(nil)
+		h.mu.Lock()
+		delete(h.tests, t)
+		h.mu.Unlock()
+		close(t.over)
+	}
 }
 
 // testLimit is how long a server may take to list its models.
@@ -141,12 +195,15 @@ func (h *Host) TestConnection(ctx context.Context, name string) (model.Connectio
 	if err != nil {
 		return model.ConnectionTest{}, err
 	}
-	within, cancel := context.WithTimeout(ctx, testLimit)
-	defer cancel()
+	within, over := h.begin(ctx, name)
+	defer over()
 	models, err := lib.Refresh(within, name)
 	if err == nil {
 		h.relist()
 		return model.ConnectionTest{Models: len(models)}, nil
+	}
+	if errors.Is(context.Cause(within), errChanged) {
+		return model.ConnectionTest{}, errChanged
 	}
 	if ctx.Err() == nil && within.Err() != nil {
 		err = &harness.Error{Kind: harness.KindUnreachable, Message: "no answer in " + testLimit.String()}

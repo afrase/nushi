@@ -12,7 +12,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
 	harness "github.com/afrase/deshi"
@@ -230,6 +232,55 @@ func TestAKeyStoreThatRefuses(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if got := names(); !slices.Equal(got, []string{"pond", "shed", "bed"}) || !bytes.Contains(b, []byte(`"proxy"`)) {
 		t.Errorf("after an Add over a broken one there are %v in %s", got, b)
+	}
+}
+
+// A test that still waits for the old server ends when the connection is
+// changed or deleted, so its list never takes the place of the new one's.
+func TestAChangeEndsTheTest(t *testing.T) {
+	g := newGarden(t)
+	asked, answer := make(chan struct{}, 2), make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked <- struct{}{}
+		<-answer
+		_, _ = w.Write([]byte(`{"data": [{"id": "ivy-1"}, {"id": "ivy-2"}]}`))
+	}))
+	t.Cleanup(slow.Close)
+	t.Cleanup(sync.OnceFunc(func() { close(answer) })) // first: Close waits for the answers
+	c := model.Connection{Name: "gate", API: "messages", BaseURL: slow.URL, KeyEnv: "GARDEN_KEY"}
+	test := func() chan error {
+		said := make(chan error, 1)
+		go func() {
+			_, err := g.host.TestConnection(t.Context(), "gate")
+			said <- err
+		}()
+		select {
+		case <-asked:
+		case <-time.After(30 * time.Second):
+			t.Fatal("the server was not asked")
+		}
+		return said
+	}
+	_, err := g.host.SaveConnection(c, nil, true)
+	testcheck.NoErr(t, err)
+	old := test()
+	c.BaseURL = greenhouse(t).URL
+	_, err = g.host.SaveConnection(c, nil, false)
+	testcheck.NoErr(t, err)
+	if err := <-old; !errors.Is(err, errChanged) {
+		t.Errorf("the old test says %v", err)
+	}
+	if r, err := g.host.TestConnection(t.Context(), "gate"); err != nil || r.Models != 1 {
+		t.Errorf("the new test says %+v, %v", r, err)
+	}
+
+	c.BaseURL = slow.URL
+	_, err = g.host.SaveConnection(c, nil, false)
+	testcheck.NoErr(t, err)
+	old = test()
+	testcheck.NoErr(t, g.host.DeleteConnection("gate"))
+	if err := <-old; !errors.Is(err, errChanged) {
+		t.Errorf("a deleted one's test says %v", err)
 	}
 }
 
