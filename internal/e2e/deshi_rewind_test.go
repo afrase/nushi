@@ -112,3 +112,27 @@ func TestDeshiRewindsBeforeACommandThatRunsOn(t *testing.T) {
 		b.reopen(b.id)
 	}
 }
+
+// How a turn ended is shown after every restart, not after every second one:
+// of one that was cut off, and of one that a rewind took back and an undo
+// brought back.
+func TestDeshiSaysAnEndAfterEachRestart(t *testing.T) {
+	b := newBakery(t, fake.Reply{fake.Text("I bake."), fake.Command{Command: "echo hot; sleep 50", Wait: 60}})
+	b.send(b.id, "Bake it")
+	b.sees("hot")
+	for range 3 {
+		b.reopen(b.id)
+		if got := transcript(b.get(b.id).Items); !strings.HasSuffix(got, "NOTICE:The turn was interrupted:turn_failed") {
+			t.Errorf("it shows\n%s", got)
+		}
+	}
+	b.rewind("Bake it")
+	b.rewind("Rewound")
+	want := transcript(b.get(b.id).Items)
+	if !strings.HasSuffix(want, "NOTICE:The turn was interrupted:turn_failed\nNOTICE:Rewind undone:rewound") {
+		t.Errorf("undone it shows\n%s", want)
+	}
+	for range 2 {
+		b.shows(b.id, want)
+	}
+}

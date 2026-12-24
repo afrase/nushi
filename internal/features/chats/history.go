@@ -153,8 +153,9 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 	out := slices.Clone(after[""])
 	prev := ""
 	for _, it := range e.Items {
-		if i, ok := place[prev]; ok && i < end && endsTurn(it) {
-			continue // the chat saw that turn end, and says so
+		_, shown := place[it.ID]
+		if i, ok := place[prev]; ok && i < end && !shown && endsTurn(it) {
+			continue // the chat saw that turn end, and says so with a notice of its own
 		}
 		prev = it.ID
 		if it.Kind == model.Notice && it.Text == "" {
