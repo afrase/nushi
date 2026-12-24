@@ -14,6 +14,8 @@ import (
 type Kind struct {
 	Harness
 	Launch Launch
+	// Open starts it in the daemon's own process, in place of Launch.
+	Open Open
 	// MCP says its MCP servers are the ones the mcp feature shows and
 	// changes.
 	MCP bool
@@ -170,7 +172,11 @@ func New(ctx context.Context, agents []Kind, o Options) *Service {
 	}
 	for _, k := range agents {
 		kn := newKind(k)
-		kn.launch, kn.tools = s.started(k.Launch), o.Tools
+		launch := k.Launch
+		if k.Open != nil {
+			launch = k.Open.launch
+		}
+		kn.launch, kn.tools = s.started(launch), o.Tools
 		s.kinds = append(s.kinds, kn)
 	}
 	s.clearOrphans() // before any chat can start in <scratch>

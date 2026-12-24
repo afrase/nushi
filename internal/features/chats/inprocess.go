@@ -1,0 +1,101 @@
+package chats
+
+import (
+	"encoding/json"
+	"log/slog"
+
+	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// This file is for an agent that runs in the daemon's own process (ADR
+// 0173): a Kind with Open in place of Launch. It tells the chat what happens
+// as Nushi's own events, whole and in order, so nothing of it is guessed:
+// its turns' ends are its word, its history has every message under the id
+// it was sent with, and it has no process to sleep, to quit or to sweep.
+
+// Open starts such an agent. tell takes what happens in one of its
+// sessions; it may be called from any goroutine, and not from within a call
+// of the Agent's that the chat makes with its lock held (Cancel, CanSteer,
+// CanFork, Pid). An event of a session is told before the end of the turn
+// it is in answers the turn's prompt.
+type Open func(tell func(session string, e model.AgentEvent), log *slog.Logger) (Agent, error)
+
+// launch is Open as a Launch: the client that is a chat is told.
+func (open Open) launch(client acp.Client, log *slog.Logger) (Agent, error) {
+	tell := func(string, model.AgentEvent) {} // a listing's, a sign-in's: it has no session
+	if c, ok := client.(*chat); ok {
+		tell = c.tell
+	}
+	return open(tell, log)
+}
+
+// inProcess says the agent runs in the daemon's own process.
+func (k *kind) inProcess() bool { return k.Open != nil }
+
+// tell takes an event of session's: the chat's, a side chat's, or a
+// throwaway one's. What still comes once the chat let go of the agent is
+// dropped: its history has it.
+func (c *chat) tell(session string, e model.AgentEvent) {
+	if c.probeTold(session, e) {
+		return
+	}
+	to := c.route(acp.SessionID(session))
+	if to == nil {
+		return
+	}
+	to.mu.Lock()
+	defer to.mu.Unlock()
+	if to.agent == nil && !to.opening {
+		return
+	}
+	if call, ok := e.(model.CallChanged); ok {
+		maskCall(&call.Item)
+		e = call
+	}
+	to.applyLocked(e)
+}
+
+// maskCall is keepRaw for a call that comes as an item, its Input the raw
+// JSON.
+func maskCall(it *model.Item) {
+	input := json.RawMessage(it.Input)
+	it.Input = ""
+	keepRaw(it, input, nil)
+}
+
+// probeTold is probe for a throwaway session's event.
+func (c *chat) probeTold(session string, e model.AgentEvent) bool {
+	c.mu.Lock()
+	run := c.probes[session]
+	if run == nil {
+		c.mu.Unlock()
+		return false
+	}
+	switch e := e.(type) { //nolint:gochecksumtype // as probe: the text and the tool calls
+	case model.MessagePiece:
+		if e.Kind == model.AgentMessage {
+			run.piece(e.ID, e.Text)
+		}
+	case model.CallChanged:
+		run.step()
+	}
+	updated := run.updated
+	c.mu.Unlock()
+	if updated != nil {
+		updated()
+	}
+	return true
+}
+
+// optionsTakenLocked sets each of picks to what the agent's session is on,
+// where that is on one: its log has the options, which another program may
+// have changed.
+func (c *chat) optionsTakenLocked(picks map[string]string) {
+	for id := range picks {
+		if i := configIndex(c.config, id); i >= 0 && c.config[i].Current != "" {
+			picks[id] = c.config[i].Current
+		}
+	}
+}

@@ -19,3 +19,5 @@
 **Note (ADR [0077](0077-each-harness-is-a-type.md)):** `Dialect` and `Kind`'s function fields are now the interfaces of `features/chats/harness.go`, met by each agent's `Harness` type.
 
 **Note (2026-11-25):** the `agentInfo.name` check is gone; what of this still holds with Claude's Go agent is in [0066](0066-claude-through-nushis-go-agent.md)'s amendment of that day.
+
+**Note (2026-12-24, [0173](0173-an-agent-in-the-daemons-own-process.md)):** Deshi's chats can't be rewound yet. When they can, the library goes back in place: no fork and no new session id.

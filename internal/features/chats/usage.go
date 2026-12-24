@@ -61,6 +61,12 @@ func (c *chat) usageToldLocked(e model.UsageTold) {
 	c.usageChangedLocked()
 }
 
+// turnUsageLocked keeps the last turn's tokens.
+func (c *chat) turnUsageLocked(input, output, cacheRead, cacheWrite int64) {
+	c.usage.Input, c.usage.Output, c.usage.CachedRead, c.usage.CachedWrite = input, output, cacheRead, cacheWrite
+	c.usageChangedLocked()
+}
+
 // meterLocked tells the meter a turn ended: its tokens, from the prompt's
 // answer (nil when there's none: a turn of the agent's own, or the end of
 // a held turn's work), and the session's cost as the agent last reported

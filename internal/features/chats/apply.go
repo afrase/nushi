@@ -45,7 +45,13 @@ func (c *chat) applyLocked(e model.AgentEvent) {
 	case model.TurnStarted:
 		c.ownTurnStartedLocked(e)
 	case model.TurnEnded:
-		c.ownTurnEndedLocked()
+		c.ownTurnEndedLocked(e)
+	case model.HistoryTold:
+		c.historyLocked(e)
+	case model.RequestLost:
+		c.requestLostLocked(e)
+	case model.RequestAgain:
+		c.requestAgainLocked(e.Sent)
 	}
 }
 
@@ -69,7 +75,7 @@ func (c *chat) callLocked(call model.Item) {
 		c.callChangedLocked(&call, "", true)
 		return
 	}
-	call.Subagent, call.BackgroundCommand = it.Subagent, it.BackgroundCommand
+	call.Subagent, call.BackgroundCommand = it.Subagent, cmp.Or(call.BackgroundCommand, it.BackgroundCommand)
 	if call.WorksIn == nil && call.Status != "failed" { // its result came on an update before
 		call.WorksIn = it.WorksIn
 	}

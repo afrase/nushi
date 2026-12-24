@@ -42,7 +42,13 @@ func (c *chat) guessOwnTurnLocked(u acp.SessionUpdate, parent string) {
 // ownTurnStartedLocked takes the word that a turn of the agent's own runs:
 // its work after a turn of the user's is a chapter of its own in the
 // transcript, from the first thing of it that shows.
+// Told before Nushi's own turn has ended here, it starts as that does
+// (goesOnLocked).
 func (c *chat) ownTurnStartedLocked(e model.TurnStarted) {
+	if !c.started.IsZero() {
+		c.ownTold, c.promptTold = true, false
+		return
+	}
 	c.beginOwnTurnLocked()
 	if e.Shown && !c.ownNoted && slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage }) {
 		c.ownNoted = true
@@ -51,10 +57,26 @@ func (c *chat) ownTurnStartedLocked(e model.TurnStarted) {
 }
 
 // ownTurnEndedLocked takes the word that the agent's own turn, if one runs,
-// is done, once its usage is in.
-func (c *chat) ownTurnEndedLocked() {
+// is done, once its usage is in, and how it went when the agent says so: it
+// then ends as a turn of Nushi's does, with its notice and its tokens.
+func (c *chat) ownTurnEndedLocked(e model.TurnEnded) {
 	c.ownNoted = false
+	if e.Went != nil {
+		c.ownTold = false
+	}
 	if !c.ownTurn {
+		return
+	}
+	if w := e.Went; w != nil {
+		c.turnUsageLocked(w.Input, w.Output, w.CacheRead, w.CacheWrite)
+		if w.Notice == model.NoticeTurnFailed {
+			c.noticeLocked(w.Notice, "The turn failed: "+w.Failure)
+		} else {
+			c.stopNoticeLocked(w.Notice)
+		}
+		c.copyLocked(true)
+		c.meterLocked(model.UsageOwn, wentUsage(w))
+		c.endOwnTurnLocked(w.End, w.Failure)
 		return
 	}
 	c.copyLocked(true) // its items have settled
@@ -62,14 +84,22 @@ func (c *chat) ownTurnEndedLocked() {
 	c.endOwnTurnLocked(model.TurnDone, "")
 }
 
+// wentUsage is the tokens of a turn of the agent's own as a prompt's answer
+// has them.
+func wentUsage(w *model.TurnWent) *acp.Usage {
+	count := func(n int64) uint64 { return uint64(max(n, 0)) }
+	return &acp.Usage{InputTokens: count(w.Input), OutputTokens: count(w.Output),
+		CachedReadTokens: new(count(w.CacheRead)), CachedWriteTokens: new(count(w.CacheWrite))}
+}
+
 // endOwnTurnLocked ends the agent's own turn, if one runs: with a verdict
 // (end, and failure with TurnFailed) as a turn of Nushi's ends, which
 // notifies and marks the chat done (turnEndedLocked; ADR 0141), or, with
 // NotEnded, only its flags, for a turn something else supersedes.
 //
-// Only a harness that tells the end (a Transcript) has a verdict to give.
-// Without one, an own turn is only guessed from updates after Nushi's turn,
-// a late result among them, and any usage ends it: a verdict would notify
+// Only a harness that tells the end (a Transcript, or an agent in the
+// daemon's own process) has a verdict to give. Without one, an own turn is
+// only guessed from updates after Nushi's turn, a late result among them, and any usage ends it: a verdict would notify
 // "finished" a second time, or "failed" when an idle agent quits. Its
 // calls' clocks stop, as at a turn's end, with no verdict.
 func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
@@ -82,7 +112,7 @@ func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
 	switch {
 	case end == model.NotEnded:
 		c.statusChangedLocked()
-	case c.kind.transcript == nil:
+	case c.kind.transcript == nil && !c.kind.inProcess():
 		if c.endCallsLocked() {
 			c.copyLocked(true)
 		}
@@ -133,7 +163,7 @@ func (c *chat) toldTurnLocked(meta Meta) {
 // loads). The word on a prompt's own turn starts none.
 func (c *chat) goesOnLocked() {
 	if c.ownTold && !c.promptTold && c.agent != nil && !c.busyLocked() && c.started.IsZero() {
-		c.applyLocked(model.TurnStarted{})
+		c.applyLocked(model.TurnStarted{Shown: c.kind.inProcess()}) // such an agent says it once
 	}
 }
 

@@ -244,6 +244,9 @@ type Item struct {
 	// command the named launch file entry runs, as resolved when the ask
 	// came, for the card (ADR 0100).
 	ServerCommand string `json:",omitempty"`
+	// Again is, for a retried mark (NoticeRetried), when the agent tries its
+	// model request again, while it waits to; the text then says why.
+	Again time.Time `json:",omitzero"`
 	// Output is a command's output as the agent streams it in its _meta,
 	// from which the harness makes Text; only the daemon has it.
 	Output string `json:"-"`

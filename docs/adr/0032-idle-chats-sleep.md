@@ -28,3 +28,5 @@ A schedule's run in the assistant's chat that answers only `<nushi-quiet/>` ([AD
 
 ## Amendment (2026-12-13, beta 2): the assistant's chat goes on after a failure
 While the assistant is on, a reopen of its chat that fails for any reason rolls it at once, not only a gone session or folder; the messages that waited on the reopen go to the new session unchanged. An agent not ready or signed out keeps its notice, which says what helps: a fresh session can't mend those. So does a user's prompt whose turn failed before any tool call, which then goes once more, unchanged, to the new session; a turn that made a tool call may have acted and keeps its notice, as does a schedule's run, which the scheduler retries. One roll per failure, one resend per message, and a roll that fails leaves the notice.
+
+**Note (2026-12-24, [0173](0173-an-agent-in-the-daemons-own-process.md)):** a chat of an agent in the daemon's own process (Deshi) never sleeps: idle, it holds no process and no history in memory.

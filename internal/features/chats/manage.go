@@ -175,12 +175,20 @@ func (s *Service) stop(c *chat) {
 
 // end stops a chat's agent and its side chats, and returns the side chats'
 // sessions. A running turn is cancelled first, and the agent gets a few
-// seconds to end it; nothing from the queue goes to the agent meanwhile.
+// seconds to end it; nothing from the queue goes to the agent meanwhile. A
+// turn in the daemon's own process isn't cancelled as the daemon stops: its
+// history then says it was cut off, not that the user stopped it, and it
+// can go on.
 func (s *Service) end(c *chat) []string {
 	c.mu.Lock()
 	c.stopping = true
 	done, running := c.done, !c.started.IsZero()
-	err := c.cancelLocked()
+	var err error
+	if c.kind.inProcess() && s.ending() {
+		running = false
+	} else {
+		err = c.cancelLocked()
+	}
 	c.mu.Unlock()
 	if err == nil && running {
 		select {

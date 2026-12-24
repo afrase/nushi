@@ -10,7 +10,7 @@ import (
 // A chat sleeps when its agent was stopped to free its memory: it stays
 // where it is, its transcript too, and whatever needs the agent wakes it,
 // through session/load as after a daemon restart. Only an agent that can
-// reopen sessions sleeps.
+// reopen sessions sleeps, and only one with a process of its own.
 
 // Sleep stops a chat's agent as Archive does (a running turn is stopped,
 // side chats end), keeping the chat as it is.
@@ -49,6 +49,8 @@ func (c *chat) canSleepLocked() error {
 	switch {
 	case c.agent == nil:
 		return errors.New("the chat's agent isn't running")
+	case c.kind.inProcess():
+		return errors.New("the agent runs in Nushi itself, so there is no process to stop")
 	case !c.canLoad:
 		return errors.New("the agent can't reopen its sessions, so it can't sleep")
 	case c.sessionOpLocked():

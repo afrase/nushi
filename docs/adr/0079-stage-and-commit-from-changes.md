@@ -44,3 +44,5 @@ A chat whose agent committed in another worktree showed an enabled Publish on it
 
 ## Amendment (2026-12-13): a hidden turn in the chat's folder
 The commit message's fork is no longer the only session Nushi prompts unseen. The assistant's dream ([ADR 0168](0168-the-assistant-one-endless-chat.md)) runs in a new session of the chat's agent in the chat's own folder (`RunHidden`), beside the chat's session, and unlike the fork it is meant to act: tools run, in the agent's no-ask mode ([ADR 0007](0007-harness-owns-permissions.md)'s amendment of 2026-12-13), with no time cut and no stop at the first tool call. What it reads is the user's and the agent's own notes in the home, so the guards above (read-only mode, random marks around anyone's text) don't apply; the session is deleted when the turn ends, and a daemon that dies first leaves it in the chat's record for the next open to delete.
+
+**Note (2026-12-24, [0173](0173-an-agent-in-the-daemons-own-process.md)):** Draft with the agent is not offered in Deshi's chats yet. The library will answer a single question about a chat without a fork, a mode or a session to delete.

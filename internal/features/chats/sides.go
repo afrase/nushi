@@ -58,14 +58,10 @@ func (c *chat) probe(n *acp.SessionNotification) bool {
 		return false
 	}
 	if m := n.Update.AgentMessageChunk; m != nil && m.Content.Text != nil {
-		run.add(m)
+		run.piece(string(m.MessageID), m.Content.Text.Text)
 	}
 	if n.Update.ToolCall != nil {
-		run.stepped = true
-		if run.tool != nil {
-			run.toolCalled = true
-			run.tool()
-		}
+		run.step()
 	}
 	updated := run.updated
 	c.mu.Unlock()

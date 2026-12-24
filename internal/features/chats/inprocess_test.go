@@ -1,0 +1,275 @@
+package chats
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+// inside is a fake agent in the daemon's own process: each prompt's turn
+// ends with what a test puts in ends.
+type inside struct {
+	*proc
+
+	tell func(model.AgentEvent)
+	// ends answers the turns, in order.
+	ends    chan error
+	went    chan []acp.ContentBlock
+	history model.HistoryTold
+}
+
+func (a *inside) StartPrompt(_ context.Context, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+	a.went <- req.Prompt
+	return a.turn, nil
+}
+
+func (a *inside) turn(ctx context.Context) (*acp.PromptResponse, error) {
+	select {
+	case err := <-a.ends:
+		return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-a.done:
+		return nil, acp.ErrClosed
+	}
+}
+
+func (a *inside) LoadSession(context.Context, *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
+	a.tell(a.history)
+	return &acp.LoadSessionResponse{}, nil
+}
+
+// insideChat is a chat of such an agent.
+func insideChat(t *testing.T) (*Service, *inside, *chat, *follower) {
+	t.Helper()
+	f := &follower{}
+	a := &inside{ends: make(chan error, 4), went: make(chan []acp.ContentBlock, 4)}
+	open := func(tell func(string, model.AgentEvent), _ *slog.Logger) (Agent, error) {
+		a.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
+		a.tell = func(e model.AgentEvent) { tell("s1", e) }
+		return a, nil
+	}
+	svc := newService(t, []Kind{{Harness: model.HarnessInfo{Name: "inside", SteerAtOnce: true}, Open: open}},
+		Options{Publish: f.event})
+	t.Cleanup(svc.Close)
+	return svc, a, startChat(t, svc, t.TempDir()), f
+}
+
+// bake sends "Bake", which starts a turn, and gives the message's id.
+func (a *inside) bake(t *testing.T, svc *Service, c *chat) string {
+	t.Helper()
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Bake"}, SendIdle))
+	id, ok := model.MessageID((<-a.went)[0].Text.Meta)
+	if !ok {
+		t.Fatal("the message went without its id")
+	}
+	return id
+}
+
+// shownLines is the transcript as kind letters and texts.
+func shownLines(c *chat) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return lines(c.items)
+}
+
+func lines(items []model.Item) string {
+	letters := map[model.ItemKind]string{model.UserMessage: "U", model.AgentMessage: "A", model.Thought: "T", model.ToolCall: "C", model.Notice: "N"}
+	var out []string
+	for _, it := range items {
+		out = append(out, letters[it.Kind]+" "+it.Text)
+	}
+	return strings.Join(out, "|")
+}
+
+func wantShown(t *testing.T, c *chat, want string) {
+	t.Helper()
+	testcheck.Eventually(func() bool { return shownLines(c) == want })
+	if got := shownLines(c); got != want {
+		t.Errorf("shown %q, want %q", got, want)
+	}
+}
+
+// A message goes with the id its item has, a retry's wait shows in one mark
+// that then counts, and what streamed of the failed try goes.
+func TestAnAgentInTheDaemonRetries(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	id := a.bake(t, svc, c)
+	if c.items[0].ID != id {
+		t.Errorf("the item is %q, the message went as %q", c.items[0].ID, id)
+	}
+	a.tell(model.MessagePiece{Kind: model.AgentMessage, ID: "r3", Text: "Half a lo"})
+	again := time.Now().Add(8 * time.Second)
+	a.tell(model.RequestLost{Drop: []string{"r3"}, Why: "Overloaded", Again: again})
+	wantShown(t, c, "U Bake|N Overloaded, trying again")
+	if !c.items[1].Again.Equal(again) {
+		t.Errorf("the mark waits until %v", c.items[1].Again)
+	}
+	a.tell(model.RequestAgain{Sent: true})
+	wantShown(t, c, "U Bake|N Retried")
+	a.tell(model.RequestLost{Why: "Overloaded", Again: again})
+	a.tell(model.RequestAgain{Sent: true})
+	wantShown(t, c, "U Bake|N Retried 2 times")
+	a.tell(model.RequestLost{Why: "Overloaded", Again: again})
+	a.tell(model.RequestAgain{}) // stopped before it went
+	wantShown(t, c, "U Bake|N Retried 2 times")
+	if !c.items[1].Again.IsZero() {
+		t.Error("the mark still waits")
+	}
+	a.ends <- nil
+	idle(t, c)
+}
+
+// A turn the agent runs by itself ends as one of Nushi's does: with a
+// verdict, its words and its tokens.
+func TestAnAgentInTheDaemonsOwnTurn(t *testing.T) {
+	svc, a, c, f := insideChat(t)
+	a.bake(t, svc, c)
+	a.ends <- nil
+	idle(t, c)
+	n := f.count()
+	a.tell(model.TurnStarted{Shown: true})
+	if !ownTurnOf(c) {
+		t.Fatal("no turn runs")
+	}
+	a.tell(model.TurnEnded{Went: &model.TurnWent{End: model.TurnFailed, Failure: "the oven is off", Notice: model.NoticeTurnFailed, Input: 7, Output: 3}})
+	wantShown(t, c, "U Bake|N On its own|N The turn failed: the oven is off")
+	if got := f.ends(c.id, n); ownTurnOf(c) || !slices.Equal(got, []model.TurnEnd{model.TurnFailed}) {
+		t.Errorf("it ended %v", got)
+	}
+	if c.usage.Input != 7 || c.usage.Output != 3 {
+		t.Errorf("used %+v", c.usage)
+	}
+}
+
+// Its own turn can begin before Nushi has seen the end of the last one.
+func TestItsOwnTurnBeforeTheLastIsOver(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	a.tell(model.TurnStarted{Shown: true})
+	if ownTurnOf(c) {
+		t.Fatal("two turns run")
+	}
+	a.ends <- nil
+	eventually(t, c, func() bool { return c.ownTurn && c.op == opNone })
+	a.tell(model.TurnEnded{Went: &model.TurnWent{End: model.TurnDone}})
+	if ownTurnOf(c) {
+		t.Error("its own turn runs on")
+	}
+}
+
+// A message sent while a turn runs goes into it at once.
+func TestAMessageSteersAtOnce(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "With seeds"}, SendQueue))
+	wantShown(t, c, "U Bake|U With seeds")
+	id, _ := model.MessageID(a.steerBlocks[0].Text.Meta)
+	if !c.items[1].Steered || c.items[1].ID != id {
+		t.Errorf("steered %+v as %q", c.items[1], id)
+	}
+	a.ends <- nil
+	idle(t, c)
+}
+
+// It has no process to stop, so it never sleeps.
+func TestAnAgentInTheDaemonDoesNotSleep(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	a.ends <- nil
+	idle(t, c)
+	if err := svc.Sleep(c.id); err == nil {
+		t.Error("it sleeps")
+	}
+}
+
+// The history decides what was said and in which order; what only the chat
+// knows stays where it was.
+func TestTheHistoryDecides(t *testing.T) {
+	user := func(id, text string) model.Item { return model.Item{ID: id, Kind: model.UserMessage, Text: text} }
+	agent := func(id, text string) model.Item { return model.Item{ID: id, Kind: model.AgentMessage, Text: text} }
+	notice := func(id, status, text string) model.Item {
+		return model.Item{ID: id, Kind: model.Notice, Status: status, Text: text}
+	}
+	failed := func(id string) model.Item { return notice(id, model.NoticeTurnFailed, "The turn failed: no flour") }
+	for _, c := range []struct {
+		name       string
+		have, told []model.Item
+		sending    string
+		earlier    bool
+		want       string
+	}{
+		{name: "what the chat missed comes in",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "I ba")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "I bake."), user("m2", "More"), agent("r5", "More.")},
+			want: "U Bake|A I bake.|U More|A More."},
+		{name: "the same words twice are two messages",
+			have: []model.Item{user("m1", "Go on"), user("m2", "Go on")},
+			told: []model.Item{user("m1", "Go on"), agent("r2", "Yes."), user("m2", "Go on"), agent("r5", "Yes.")},
+			want: "U Go on|A Yes.|U Go on|A Yes."},
+		{name: "a notice stays after what it followed, and says the end",
+			have: []model.Item{user("m1", "Bake"), failed("n1")},
+			told: []model.Item{user("m1", "Bake"), notice("e4", model.NoticeTurnFailed, "The turn was interrupted")},
+			want: "U Bake|N The turn failed: no flour"},
+		{name: "an end the chat didn't see is told",
+			have: []model.Item{user("m1", "Bake")},
+			told: []model.Item{user("m1", "Bake"), notice("e4", model.NoticeCancelled, "")},
+			want: "U Bake|N Stopped"},
+		{name: "a message that never went stays",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m2", "More"), failed("n1")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")},
+			want: "U Bake|A Yes.|U More|N The turn failed: no flour"},
+		{name: "the message that is being sent goes last",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m2", "More")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("i5", "From the CLI"), agent("r7", "Hello.")}, sending: "m2",
+			want: "U Bake|A Yes.|U From the CLI|A Hello.|U More"},
+		{name: "what the history no longer has goes",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m2", "Burn it"), agent("r5", "No.")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")},
+			want: "U Bake|A Yes."},
+		{name: "an earlier session's items stay",
+			have: []model.Item{user("a1", "Old"), agent("b2", "Old answer"), user("m1", "Bake")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")}, earlier: true,
+			want: "U Old|A Old answer|U Bake|A Yes."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := lines(joined(c.have, model.HistoryTold{Items: c.told}, c.earlier, c.sending)); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// A message in both is the chat's own, with its files; one the chat lacks
+// gets its images from the history.
+func TestAMessageOfTheHistory(t *testing.T) {
+	have := []model.Item{{ID: "m1", Kind: model.UserMessage, Text: "Look @plan.txt", Files: []string{"plan.txt"}}}
+	told := []model.Item{{ID: "m1", Kind: model.UserMessage, Text: "Look"}, {ID: "m2", Kind: model.UserMessage, Text: "And this"}}
+	asked := ""
+	got := joined(have, model.HistoryTold{Items: told, Images: func(id string) []model.Image {
+		asked += id
+		return []model.Image{{MimeType: "image/png", Data: []byte("x")}}
+	}}, false, "")
+	if len(got) != 2 || len(got[0].Files) != 1 || len(got[1].Images) != 1 || got[1].Images[0].Hash == "" || asked != "m2" {
+		t.Errorf("got %+v, images of %q", got, asked)
+	}
+}
+
+// Reopened, the chat shows the agent's history.
+func TestAnAgentInTheDaemonReopens(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	id := a.bake(t, svc, c)
+	a.ends <- nil
+	idle(t, c)
+	a.history = model.HistoryTold{Items: []model.Item{{ID: id, Kind: model.UserMessage, Text: "Bake"}, {ID: "r2", Kind: model.AgentMessage, Text: "Baked."}}}
+	testcheck.NoErr(t, svc.Reload(c.id))
+	wantShown(t, c, "U Bake|A Baked.")
+}

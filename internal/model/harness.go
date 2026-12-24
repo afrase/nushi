@@ -76,6 +76,10 @@ type HarnessInfo struct {
 	// a new opencode process fetches its catalogue meanwhile. A chat
 	// started on a model it doesn't offer yet waits for the list.
 	LateModels bool
+	// SteerAtOnce says a message sent while a turn runs goes to the agent at
+	// once rather than at its next tool call's end: it takes one at any time
+	// and gives it to the model as soon as it can.
+	SteerAtOnce bool
 	// InitMeta is its _meta beyond ACP in initialize's client capabilities.
 	InitMeta Meta
 	// SessionMeta is its _meta beyond ACP in session/new, session/load and

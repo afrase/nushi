@@ -212,6 +212,7 @@ type chat struct {
 	answering    answering                       // tasks that ended, which the agent hasn't answered yet (answering.go)
 	turnFrom     int                             // the running turn's first item (its prompt, for a turn of Nushi's): unsendLocked keeps it so
 	retryCut     bool                            // a retry cut the agent's last message: its next chunk starts one of its own (retried.go)
+	retries      int                             // the tries again its retried mark counts, while it says why it waits (retried.go)
 	stopped      bool                            // the running turn was told to stop: it ends with the agent's answer
 	outlived     bool                            // the transcript outlived its agent: reopening doesn't replay into it
 	reopenFailed bool                            // the last reopen failed: see failedLocked

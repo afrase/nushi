@@ -26,6 +26,9 @@ func (c *chat) deliverLocked() {
 	case len(c.queue) == 0 || c.steering:
 	case c.mayStartLocked():
 		c.sendQueuedLocked(0)
+		if c.kind.SteerAtOnce {
+			c.deliverLocked() // the rest goes into that turn
+		}
 	case c.held && !c.busyLocked() && c.firstScheduledLocked() >= 0 && c.mayDeliverHeldLocked():
 		c.sendQueuedLocked(c.firstScheduledLocked()) // a schedule's goes past a held queue
 	case c.mayDeliverLocked() && c.steer && !c.pendingAtTurnEndLocked() && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.isRunLocked(c.queue[0].ID):
@@ -90,12 +93,15 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		m := c.imagesTakenLocked(c.queue[0])
 		c.queue = c.queue[1:]
 		c.queueChangedLocked()
-		it := userItem(m)
+		it := c.userItem(&m)
 		it.Steered = true
 		id := c.addLocked(it)
-		blocks := c.blocks(m)
+		blocks, sent := c.blocks(m), c.sent
 		// The agent's updates may come before its answer: not under the lock.
 		c.mu.Unlock()
+		if c.kind.SteerAtOnce {
+			<-sent // the turn's own prompt goes first
+		}
 		taken, err := agent.Steer(context.Background(), sid, blocks)
 		c.mu.Lock()
 		switch {

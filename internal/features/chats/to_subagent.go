@@ -2,6 +2,7 @@ package chats
 
 import (
 	"cmp"
+	"crypto/rand"
 	"errors"
 	"slices"
 	"time"
@@ -30,6 +31,17 @@ func userItem(m model.Message) model.Item {
 	it := model.Item{Kind: model.UserMessage, Text: m.Text, Images: m.Images, Files: m.Files, Sent: time.Now()}
 	if m.ToSubagent != nil {
 		it.ToSubagentName, it.ToSubagent, it.ToSubagentState, it.ToSubagentStop = m.ToSubagent.Agent, m.To, "sending", m.ToSubagent.Stop
+	}
+	return it
+}
+
+// userItem is userItem for the chat's agent: one in the daemon's own process
+// keeps the message under its id, which m gets here if it has none.
+func (c *chat) userItem(m *model.Message) model.Item {
+	it := userItem(*m)
+	if c.kind.inProcess() {
+		m.ID = cmp.Or(m.ID, rand.Text())
+		it.ID = m.ID
 	}
 	return it
 }

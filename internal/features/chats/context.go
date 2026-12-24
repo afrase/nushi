@@ -64,14 +64,23 @@ func (c *chat) canAskContextLocked() error {
 	return nil
 }
 
-func (run *silentRun) add(m *acp.ContentChunk) {
-	id := string(m.MessageID)
+// piece takes a piece of the text of message id.
+func (run *silentRun) piece(id, text string) {
 	if _, ok := run.text[id]; !ok || id == "" && run.stepped {
 		run.ids = append(run.ids, id)
 		run.text[id] = ""
 	}
 	run.stepped = false
-	run.text[id] += m.Content.Text.Text
+	run.text[id] += text
+}
+
+// step takes a tool call, new or changed.
+func (run *silentRun) step() {
+	run.stepped = true
+	if run.tool != nil {
+		run.toolCalled = true
+		run.tool()
+	}
 }
 
 // prompt sends text to session sid and waits for the turn to end.

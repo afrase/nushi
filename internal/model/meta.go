@@ -10,7 +10,7 @@ import (
 // the library's own type, and _meta is open by the protocol: any agent
 // may put any key in it, and objects in it decode as this same type. A
 // key is written and read through one typed pair of functions: Nushi's
-// own keys here (ListedMeta and MessageCount, SentAtMeta and SentAt,
+// own keys here (ListedMeta and MessageCount, SentAtMeta and SentAt, MessageIDMeta and MessageID,
 // ForkAfterMeta, ForkNextMeta and NextOfFork), a harness's own key through Keyed and ReadKeyed, an
 // agent's keys through its harness's readers (claude's readClaudeCode,
 // codex's readTerminal), two joined by Merged, never by indexing at the
@@ -38,6 +38,21 @@ func SpentBeforeMeta(cost float64) Meta {
 func SpentBefore(m Meta) (cost float64, ok bool) {
 	cost, ok = m[spentBeforeKey].(float64)
 	return cost, ok && cost >= 0
+}
+
+// messageIDKey is the _meta key of a prompt's text block that is the user's
+// own message, not a note of Nushi's: the message's id in the chat, which
+// an agent in the daemon's own process keeps with it (MessageIDMeta,
+// MessageID).
+const messageIDKey = "nushi.messageId"
+
+// MessageIDMeta is that _meta.
+func MessageIDMeta(id string) Meta { return Meta{messageIDKey: id} }
+
+// MessageID is the id a text block says; ok is false for a note.
+func MessageID(m Meta) (id string, ok bool) {
+	id, ok = m[messageIDKey].(string)
+	return id, ok
 }
 
 // messageCountKey is the _meta key of a listed session that says how many

@@ -25,6 +25,9 @@ func (UsageTold) agentEvent()      {}
 func (Titled) agentEvent()         {}
 func (TurnStarted) agentEvent()    {}
 func (TurnEnded) agentEvent()      {}
+func (HistoryTold) agentEvent()    {}
+func (RequestLost) agentEvent()    {}
+func (RequestAgain) agentEvent()   {}
 
 // MessagePiece is a piece of a message as it streams: Text, or Images. It
 // joins the message named ID, the first piece of one starting it; without
@@ -87,4 +90,37 @@ type TurnStarted struct{ Shown bool }
 
 // TurnEnded says the agent's own turn is done, or, with none running, that
 // what comes next of the agent's own work is a new chapter.
-type TurnEnded struct{}
+// An agent that knows how the turn went says so (Went); nil: it doesn't.
+type TurnEnded struct{ Went *TurnWent }
+
+// TurnWent is how a turn of the agent's own went.
+type TurnWent struct {
+	End     TurnEnd // TurnDone, TurnStopped or TurnFailed
+	Failure string  // with TurnFailed, why, in a few plain words
+	Notice  string  // the status of the notice that says so (Notice*); "" for none
+	// The tokens of all its requests, the failed tries counted too.
+	Input, Output, CacheRead, CacheWrite int64
+}
+
+// HistoryTold is the agent's whole history of the session, in place of what
+// the chat shows of it. Items go by the ids the agent's events use. Only an
+// agent whose history has every message and call sends it: the chat keeps
+// its own notices and what only it knows, and drops the rest.
+type HistoryTold struct {
+	Items []Item
+	// Images reads the images of user message id, for one the chat hasn't.
+	Images func(id string) []Image
+}
+
+// RequestLost says a request to the model gave no reply: what streamed of
+// it (the items Drop) is void. With Again, the agent tries again then, and
+// Why says in a few words what went wrong ("Overloaded").
+type RequestLost struct {
+	Drop  []string
+	Why   string
+	Again time.Time
+}
+
+// RequestAgain says the wait a RequestLost told of is over: Sent, the
+// request went again; else the turn ended before it did.
+type RequestAgain struct{ Sent bool }

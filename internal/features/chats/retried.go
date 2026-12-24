@@ -3,6 +3,7 @@ package chats
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -25,6 +26,46 @@ func (c *chat) retriedLocked() {
 	}
 	c.retryCut = false
 	c.noticeLocked(model.NoticeRetried, retriedWords(1))
+}
+
+// requestLostLocked takes back what streamed of a request that gave no
+// reply. While the agent waits to send it again, the retried mark says why
+// and when, for the app to count down ("Overloaded, trying again").
+func (c *chat) requestLostLocked(e model.RequestLost) {
+	for _, id := range e.Drop {
+		c.unsendLocked(id)
+	}
+	if e.Again.IsZero() {
+		return
+	}
+	mark := c.retriedMarkLocked()
+	if mark == nil {
+		c.retries = 0
+		mark = c.itemLocked(c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeRetried}))
+	} else if mark.Again.IsZero() {
+		c.retries = retriedCount(mark.Text)
+	}
+	c.retries++
+	mark.Text, mark.Again = e.Why+", trying again", e.Again
+	c.publishLocked(*mark)
+}
+
+// requestAgainLocked ends that wait: the request went again (sent), which
+// the mark counts, or the turn ended first.
+func (c *chat) requestAgainLocked(sent bool) {
+	mark := c.retriedMarkLocked()
+	if mark == nil || mark.Again.IsZero() {
+		return
+	}
+	if !sent {
+		c.retries--
+	}
+	if c.retries == 0 {
+		c.unsendLocked(mark.ID)
+		return
+	}
+	mark.Text, mark.Again = retriedWords(c.retries), time.Time{}
+	c.publishLocked(*mark)
 }
 
 // retriedMarkLocked is the retried mark of the message streaming now: the

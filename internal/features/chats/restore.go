@@ -38,6 +38,7 @@ func underWay(it model.Item) bool {
 // prompt or question is cancelled, a subagent fails, a background
 // command's end can't be known.
 func ended(it *model.Item) {
+	settleRetried(it)
 	if underWay(*it) {
 		untimed(it)
 	}

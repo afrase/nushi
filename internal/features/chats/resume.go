@@ -94,7 +94,7 @@ func (s *Service) dormant(sess model.ChatRecord, k *kind, copied bool) bool {
 	if after := s.SleepAfter(); after > 0 {
 		window = min(window, after)
 	}
-	return !sess.Archived && !k.noLoad.Load() && sess.Updated.Before(s.begun.Add(-window)) && copied
+	return !sess.Archived && !k.inProcess() && !k.noLoad.Load() && sess.Updated.Before(s.begun.Add(-window)) && copied
 }
 
 // openChats is the chats open now, side chats among them.
@@ -337,7 +337,9 @@ func (s *Service) load(ctx context.Context, c *chat) (mode, err error) {
 	old := c.retiring
 	// A transcript that outlived its agent stays; else the replay is merged
 	// with the copy, which has everything shown till now.
-	replay := !c.outlived
+	// An agent in the daemon's own process tells its history instead, which
+	// decides (historyLocked).
+	replay := !c.outlived && !c.kind.inProcess()
 	if replay {
 		c.copyLocked(true)
 		c.replaying, c.replay, c.replaySent = gone == nil, nil, nil // no agent will replay into a gone folder
@@ -377,6 +379,9 @@ func (s *Service) load(ctx context.Context, c *chat) (mode, err error) {
 	c.orphanLocked(false) // replayed calls whose agent died before their results
 	if o.sid != sid {
 		c.saveLocked(func(s *model.ChatRecord) { s.SessionID = o.sid })
+	}
+	if c.kind.inProcess() { // its history has the options too, which its CLI may have changed
+		c.saveLocked(func(s *model.ChatRecord) { c.optionsTakenLocked(s.Picks) })
 	}
 	remembered, picks, throwaway := c.record.Mode, c.record.Picks, slices.Clone(c.record.Throwaway)
 	c.mu.Unlock()

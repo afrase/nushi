@@ -1,0 +1,31 @@
+# 0173. An agent runs in the daemon's own process
+
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy).
+
+## Context
+Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
+
+## Decision
+- **`chats.Kind` has `Open` beside `Launch`.** `Launch` starts a program and gets an `acp.Client`. `Open` makes an `Agent` in the daemon's process and gets a function that takes neutral events (`model.AgentEvent`), the same ones that every other agent's ACP updates are translated to. Everything after that is one path for both: queue, notices, usage, copies, notifications.
+- **The adapter (`internal/deshi`) meets `chats.Agent` with ACP's plain structs** as argument types only. Nothing is encoded, and no pipe exists. What ACP has no method for is an optional interface in the chats feature (`Continuer`, `Freer`).
+- **One library harness serves the whole daemon**, since the library allows a chat to be open once in one harness. An `Agent` holds one chat's sessions, as for other agents.
+- **The history decides.** What a reopened chat shows is the library's history. Nushi's copy adds only what the history never had (Nushi's own notices, a message that was never taken), each at its place, found by id. Texts are never compared.
+- **A message carries its id** to the agent in its text block's `_meta` (`nushi.messageId`), and the library gives it back in its history.
+- **Turns the agent starts itself are told, not guessed**, with how they ended and their tokens.
+- **A message sent while a turn runs is steered at once** (`HarnessInfo.SteerAtOnce`), as the library decides when the model gets it. Other agents keep the hand-over at a tool call's end.
+- **Try again and Continue go on without a new message** (`ContinueTurn`), so the prompt isn't in the chat twice.
+- **No sleep.** An idle chat holds no process and no history in memory, so there is nothing to save.
+- **When the daemon stops, a running turn isn't cancelled**, it is closed. The history then says it was interrupted, not that the user stopped it, and Continue is offered.
+- **It is built in**: always installed, ready once a connection to a model server exists. There is no path, version or update.
+
+## Consequences
+- A fault of the library is a fault of the daemon. The library recovers panics of its own goroutines at its edges, but a runaway one would take every chat along.
+- Its commands are children of the daemon, not of an agent's process. Each leads a process group of its own and is ended by the library. After a crash the library ends what was left when that chat is next opened, not when the daemon starts, so a command can run on until then.
+- Nushi's updates bring the library's. Nothing of it can be updated alone.
+- The library doesn't build for Windows. There the package builds without it and the agent says so.
+- Two daemons on one home (a dev daemon beside the installed one, without `DESHI_HOME`) both call themselves Nushi to the library. Development runs set `DESHI_HOME`.
+
+## Alternatives considered
+- `nushid deshi-acp`, a bridge like Ante's: isolation of faults, for two translations and private `_meta` for most of what matters.
+- A neutral protocol of its own over a pipe: the isolation without ACP's limits, and a protocol to keep for one agent.
+- A second chats feature for such agents: every later change to chats would be made twice.

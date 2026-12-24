@@ -276,6 +276,9 @@ func initialize(ctx context.Context, k *kind, h acp.Client, log *slog.Logger) (A
 	agent, err := k.launch(h, log)
 	if err != nil {
 		log.Warn("agent not started", "err", err)
+		if k.inProcess() {
+			return nil, nil, err // whole as it is: nothing was started
+		}
 		return nil, nil, fmt.Errorf("start agent: %w", err)
 	}
 	init, err := agent.Initialize(ctx, InitializeRequest(k.HarnessInfo))

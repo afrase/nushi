@@ -183,6 +183,9 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 		m.ID = rand.Text()
 		c.queue = append(c.queue, m)
 		c.queueChangedLocked()
+		if c.kind.SteerAtOnce {
+			c.deliverLocked()
+		}
 	default:
 		c.sendLocked(m)
 		return true, nil
@@ -245,7 +248,7 @@ func (c *chat) closedLocked() error {
 
 // sendLocked shows the message in the transcript and starts a turn with it.
 func (c *chat) sendLocked(m model.Message) {
-	c.addLocked(userItem(m))
+	c.addLocked(c.userItem(&m))
 	t := c.promptTitleLocked(m.Text)
 	c.saveLocked(func(s *model.ChatRecord) {
 		s.HasMessages = true
@@ -314,7 +317,9 @@ func (c *chat) blocks(m model.Message) []acp.ContentBlock {
 	// "text" ("Invalid request: missing field `text`"). A message of
 	// nothing else keeps it, so the prompt isn't empty.
 	var prompt []acp.ContentBlock
-	if text != "" || len(files) == 0 && len(m.Images) == 0 {
+	if c.kind.inProcess() { // with the message's id, whatever it holds
+		prompt = append(prompt, acp.ContentBlock{Type: "text", Text: &acp.TextContent{Text: text, Meta: model.MessageIDMeta(m.ID)}})
+	} else if text != "" || len(files) == 0 && len(m.Images) == 0 {
 		prompt = append(prompt, acp.ContentBlock{Type: "text", Text: &acp.TextContent{Text: text}})
 	}
 	for _, f := range files {
@@ -399,6 +404,22 @@ func title(prompt string) string {
 	return line
 }
 
+// stopNotices are how a turn that didn't fail ended when it didn't end
+// normally, by ACP's stop reason, which is the notice's status.
+var stopNotices = map[string]string{
+	model.NoticeCancelled:       "Stopped",
+	model.NoticeRefusal:         "The agent refused to go on",
+	model.NoticeMaxTokens:       "The agent stopped: it reached its token limit",
+	model.NoticeMaxTurnRequests: "The agent stopped: it reached its limit of requests in one turn",
+}
+
+// stopNoticeLocked says how a turn stopped, for a reason that needs it.
+func (c *chat) stopNoticeLocked(reason string) {
+	if text := stopNotices[reason]; text != "" {
+		c.noticeLocked(reason, text)
+	}
+}
+
 //nolint:contextcheck // a turn outlives the request that started it
 func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done chan struct{}) {
 	blocks, t := n.blocks()
@@ -428,9 +449,7 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	c.notPassedOnLocked()
 	used := c.kind.promptUsage(resp, err)
 	if used != nil && !noTokens(used) { // a local command's answer (/compact, /context) keeps the last turn's counts
-		c.usage.Input, c.usage.Output = int64(used.InputTokens), int64(used.OutputTokens) //nolint:gosec // token counts, far below the limits
-		c.usage.CachedRead, c.usage.CachedWrite = tokens(used.CachedReadTokens), tokens(used.CachedWriteTokens)
-		c.usageChangedLocked()
+		c.turnUsageLocked(tokens(&used.InputTokens), tokens(&used.OutputTokens), tokens(used.CachedReadTokens), tokens(used.CachedWriteTokens))
 	}
 	c.meterLocked(model.UsageTurn, used)
 	quit := errors.Is(err, acp.ErrClosed) // the agent's connection ended: watch says so
@@ -446,15 +465,8 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	switch {
 	case err != nil && !quit:
 		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + ErrorWords(err)})
-	case err != nil:
-	case resp.StopReason == "cancelled":
-		c.noticeLocked(model.NoticeCancelled, "Stopped")
-	case resp.StopReason == "refusal":
-		c.noticeLocked(model.NoticeRefusal, "The agent refused to go on")
-	case resp.StopReason == "max_tokens":
-		c.noticeLocked(model.NoticeMaxTokens, "The agent stopped: it reached its token limit")
-	case resp.StopReason == "max_turn_requests":
-		c.noticeLocked(model.NoticeMaxTurnRequests, "The agent stopped: it reached its limit of requests in one turn")
+	case err == nil:
+		c.stopNoticeLocked(string(resp.StopReason))
 	}
 	c.lookRelatedLocked()
 	end, failure := c.verdictLocked(resp, err, quit)

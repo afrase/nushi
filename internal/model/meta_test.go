@@ -46,6 +46,14 @@ func TestMetaKeys(t *testing.T) {
 		}
 	}
 
+	b, wire = overWire(t, MessageIDMeta(""))
+	if _, ok := MessageID(wire); b != `{"nushi.messageId":""}` || !ok {
+		t.Errorf("message id: %s, %v", b, ok)
+	}
+	if _, ok := MessageID(SentAtMeta(at)); ok {
+		t.Error("another key's _meta names a message")
+	}
+
 	b, _ = overWire(t, ForkAfterMeta("m1"))
 	if b != `{"jetbrains":{"air":{"fork":{"messageId":"m1","version":1}}}}` {
 		t.Errorf("fork: %s", b)

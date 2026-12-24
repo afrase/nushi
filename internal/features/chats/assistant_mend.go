@@ -132,6 +132,9 @@ func (c *chat) againLocked(id, failed string) {
 		return
 	}
 	m.Images = images
+	if c.kind.inProcess() {
+		m.ID = id // as the item has it
+	}
 	c.again = id
 	c.startLocked(c.blocks(m))
 	c.turnFrom = c.indexLocked(id)

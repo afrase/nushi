@@ -124,7 +124,7 @@ func (c *chat) sendRunLocked(m model.Message, r *promptRun) {
 		c.finishLocked(r, model.ScheduledEnd{Failure: "The agent isn't running."}, false)
 		return
 	}
-	it := userItem(m)
+	it := c.userItem(&m)
 	tag := scheduledNote(r)
 	if r.scheduled() {
 		it.Scheduled = r.name
@@ -144,7 +144,7 @@ func (c *chat) sendRunLocked(m model.Message, r *promptRun) {
 	}
 	c.turnRun = r
 	blocks := []acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: tag}}}
-	if m.Text != "" { // an ended turn's label is its tag alone
+	if m.Text != "" || c.kind.inProcess() { // an ended turn's label is its tag alone
 		blocks = append(blocks, c.blocks(m)...)
 	}
 	c.startLocked(blocks)
