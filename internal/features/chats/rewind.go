@@ -136,7 +136,7 @@ func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.
 			if r.stop {
 				c.noticeLocked(model.NoticeTakenBack, takenBackText)
 			} else {
-				c.noticeLocked(model.NoticeError, "Couldn't rewind the chat: "+err.Error())
+				c.noticeLocked(model.NoticeError, "Couldn't rewind the chat: "+ErrorWords(err))
 			}
 			return "", nil, err
 		}

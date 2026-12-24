@@ -311,10 +311,10 @@ func TestOtherFailuresStayErrors(t *testing.T) {
 			agent.updates = []acp.SessionUpdate{chunk(id, "ok")}
 			turn(t, svc, c, "message "+id)
 		}
-		agent.forkErr = errors.New("no fork")
+		agent.forkErr = fmt.Errorf("session/fork: %w", &acp.Error{Code: acp.ErrorCodeInvalidParams, Message: "Go back to the first message."})
 		if _, err := svc.Rewind(t.Context(), c.id, c.items[2].ID); err == nil {
 			t.Fatal("rewound")
 		}
-		lastNoticeIs(t, c, "error", "Couldn't rewind the chat")
+		lastNoticeIs(t, c, "error", "Couldn't rewind the chat: Go back to the first message.")
 	})
 }
