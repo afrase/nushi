@@ -143,10 +143,7 @@ func TestBridgeSaysTheFillAsToolsFinish(t *testing.T) {
 		writeFill(t, home, sid, 800, 1000)
 	}
 	say(t, conn, sid)
-	var got []string
-	for _, n := range rec.Updates() {
-		got = append(got, n.Update.SessionUpdate)
-	}
+	got := updates(rec)
 	if want := []string{"tool_call_update", "tool_call_update", "usage_update", "usage_update"}; !slices.Equal(got, want) {
 		t.Errorf("updates = %v, want %v", got, want)
 	}

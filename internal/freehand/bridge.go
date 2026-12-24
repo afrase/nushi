@@ -205,6 +205,7 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	sid := string(req.SessionID)
 	_, spent, _ := b.readUsage(sid)
 	defer b.tellUsage(sid, spent)
+	before := b.readMeta(sid)
 	child, err := b.childConn()
 	if err != nil {
 		return nil, err
@@ -235,7 +236,8 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	if err != nil {
 		return nil, err
 	}
-	return wait(ctx)
+	resp, err := wait(ctx)
+	return resp, b.whyFailed(sid, before, err)
 }
 
 func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {

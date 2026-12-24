@@ -156,6 +156,13 @@ Read in 0.1.6 and on `main` e8dfbed (2026-12-21), and run 2026-12-23 with 0.1.6 
 - A fork's copy (the bridge's) keeps the original's `cost_usd`, so its total includes it. The bridge says at each turn's end, in the report's `_meta`, what had been spent before it (`nushi.spentBefore`), so Usage doesn't count that again (ADR 0136).
 - A new session has no `meta.json` before its first turn.
 
+## A failed turn
+
+Read in 0.1.6 and run 2026-12-24 through `nushid freehand-acp`, on a made-up service that refuses a request over 3 MB with HTTP 400.
+
+- ACP answers a failed turn with -32603 "The Freehand turn failed or reached a usage limit." and nothing more. What Freehand's own screens show ("127.0.0.1 answered HTTP 400: Request exceeds the maximum allowed size.") is `.state/meta.json`'s `finish_summary`, with `status` `error`, `stopped_usage_limit` or `stopped_max_cost`, written before the answer. Both stay there until the next turn ends, so the bridge reads it only when the turn changed the file (`failed.go`).
+- Every request holds the whole transcript, images included, so once one is refused for its size every later message of the chat is too.
+
 ## Moving a session
 
 Seen with Freehand 0.1.5 from PyPI on 2026-12-11, in a throwaway venv, `HOME` and `FREEHAND_HOME`, `env -i`, under `sandbox-exec` with only loopback out, its provider `openai-chat` on `tools/fakemodel` with a dummy key, through a dev daemon of Nushi's; and read in 0.1.5's `acp.py`, `session.py`, `control.py`, `export.py` and `runtime/agent.py`. A chat's move (ADR 0014) and Fork chat run it.

@@ -275,6 +275,17 @@ func startBridgeTest(t *testing.T, home string, fake *fakeFreehand, list func(co
 	return conn, rec
 }
 
+// updates are the kinds of the updates the client has, but the commands
+// each session begins with.
+func updates(rec *acptest.Client) (kinds []string) {
+	for _, n := range rec.Updates() {
+		if k := n.Update.SessionUpdate; k != "available_commands_update" {
+			kinds = append(kinds, k)
+		}
+	}
+	return kinds
+}
+
 // startBridge is startBridgeTest with the bridge's own lines to errOut,
 // that also gives what is closed once Serve has returned.
 func startBridge(t *testing.T, home string, fake *fakeFreehand, list func(context.Context) ([]modelEntry, error), errOut io.Writer) (*acp.AgentConn, *acptest.Client, <-chan struct{}) {
@@ -367,8 +378,8 @@ func TestBridgeOffersAndSwitchesModelAndEffort(t *testing.T) {
 	if setResp.ConfigOptions[1].Select.CurrentValue != "medium" {
 		t.Errorf("fitted effort = %q, want medium", setResp.ConfigOptions[1].Select.CurrentValue)
 	}
-	if n := len(rec.Updates()); n != 0 {
-		t.Errorf("reload replay leaked %d update(s) to client", n)
+	if got := updates(rec); len(got) != 0 {
+		t.Errorf("reload replay leaked %v to client", got)
 	}
 	fake.mu.Lock()
 	loaded := fake.loaded[string(ns.SessionID)]

@@ -64,19 +64,13 @@ func (b *bridge) tellUsage(sid string, spent *float64) {
 // model call was made. ok is false for files that don't read. No link is
 // followed, as for a pick's config.json.
 func (b *bridge) readUsage(sid string) (u sessionUsage, spent *float64, ok bool) {
-	if validateSessionID(sid) != nil {
+	cfg := b.readSessionConfig(sid)
+	if cfg == nil {
 		return u, nil, false
 	}
-	root, err := os.OpenRoot(filepath.Join(b.cfg.Home, "sessions"))
-	if err != nil {
-		return u, nil, false
-	}
-	defer root.Close() //nolint:errcheck // read only
-	state := filepath.Join(sid, ".state")
-	for _, dir := range []string{sid, state} {
-		if fi, err := root.Lstat(dir); err != nil || !fi.IsDir() {
-			return u, nil, false
-		}
+	window := cfg.tokens("context_window")
+	if window == 0 { // also with no meta.json yet: Freehand is asked before the first turn, not in it
+		window = b.window(cfg, readModelsCache(b.cfg.Home))
 	}
 	var meta struct {
 		Context   uint64  `json:"last_context_tokens"`
@@ -84,15 +78,7 @@ func (b *bridge) readUsage(sid string) (u sessionUsage, spent *float64, ok bool)
 		Cost      float64 `json:"cost_usd"`
 		CostKnown *bool   `json:"cost_known"`
 	}
-	var cfg sessionConfig
-	if !readInto(root, filepath.Join(sid, "config.json"), &cfg) {
-		return u, nil, false
-	}
-	window := cfg.tokens("context_window")
-	if window == 0 { // also with no meta.json yet: Freehand is asked before the first turn, not in it
-		window = b.window(cfg, readModelsCache(b.cfg.Home))
-	}
-	if !readInto(root, filepath.Join(state, "meta.json"), &meta) {
+	if json.Unmarshal(b.readMeta(sid), &meta) != nil {
 		return u, nil, false
 	}
 	if meta.Context > 0 && window > 0 {
@@ -111,4 +97,28 @@ func (b *bridge) readUsage(sid string) (u sessionUsage, spent *float64, ok bool)
 func readInto(root *os.Root, name string, v any) bool {
 	raw, _, err := readNoLink(root, name)
 	return err == nil && json.Unmarshal(raw, v) == nil
+}
+
+// readMeta is what session sid's .state/meta.json holds, nil when it
+// doesn't read; neither its folder nor .state may be a link.
+func (b *bridge) readMeta(sid string) []byte {
+	if validateSessionID(sid) != nil {
+		return nil
+	}
+	root, err := os.OpenRoot(filepath.Join(b.cfg.Home, "sessions"))
+	if err != nil {
+		return nil
+	}
+	defer root.Close() //nolint:errcheck // read only
+	state := filepath.Join(sid, ".state")
+	for _, dir := range []string{sid, state} {
+		if fi, err := root.Lstat(dir); err != nil || !fi.IsDir() {
+			return nil
+		}
+	}
+	raw, _, err := readNoLink(root, filepath.Join(state, "meta.json"))
+	if err != nil {
+		return nil
+	}
+	return raw
 }
