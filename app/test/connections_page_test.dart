@@ -316,6 +316,26 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a daemon from before connections has to restart first, and is '
+      'asked nothing until it has', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final fake = FakeDaemon([])
+      ..answer = c.answer
+      ..api = connectionsApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    const why = "Restart Nushi's daemon to set up connections.";
+    expect(find.text(why), findsOne);
+    expect(buttonLabeled('Add a connection'), findsNothing);
+    expect(c.asked, isEmpty);
+    fake.api = connectionsApi;
+    await d.ping();
+    await tester.pumpAndSettle();
+    expect(find.text(why), findsNothing);
+    expect(find.text('garden'), findsOne);
+    d.dispose();
+  });
+
   test('a name nothing else has', () {
     expect(nameFor('', {}), 'anthropic');
     expect(nameFor(' ', {'anthropic'}), 'anthropic-2');
@@ -365,6 +385,39 @@ void main() {
         await tester.pumpAndSettle();
         await look('change');
         expect(tester.takeException(), isNull);
+        await closeView(tester, d);
+      }, variant: onMac);
+
+      renderTest('looks, an older daemon: $sizeName, ${b.name}', (
+        tester,
+      ) async {
+        final fake = settingsFake();
+        final rest = fake.answer;
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.connections,
+          size: size,
+          brightness: b,
+        );
+        // The app bundles a newer one, whose turn comes when all is idle.
+        d.bundled = '7-2000';
+        fake.answer = (input) => switch (input) {
+          PingRequest() => PingResponse(
+            apiVersion: connectionsApi - 1,
+            build: '7-1000',
+          ),
+          RestartWhenIdleRequest() => RestartWhenIdleResponse(),
+          _ => rest?.call(input),
+        };
+        await d.ping();
+        await tester.pumpAndSettle();
+        expect(find.byType(ConnectionForm), findsNothing);
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'connections_older_${sizeName}_${b.name}',
+        );
         await closeView(tester, d);
       }, variant: onMac);
 

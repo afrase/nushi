@@ -111,6 +111,11 @@ const apiFloor = 169;
 // daemon would drop unsaid most of all), and goes with the floor once the
 // floor reaches it (`api_floor_test.dart`).
 
+/// The daemon's API with Deshi's connections (ListConnections,
+/// SaveConnection, DeleteConnection, TestConnection): below it Settings ›
+/// Connections says to restart the daemon, and asks nothing.
+const connectionsApi = 187;
+
 /// The app's link to nushid. [connected] follows a ping every few seconds;
 /// while connected, daemon events keep [chats] current. When no daemon
 /// answers, the bundled one is started; a running daemon is only ever

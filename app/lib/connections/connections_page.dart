@@ -5,29 +5,66 @@ import 'package:nushi/connections/connection_form.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/app_install.dart';
 import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart';
+import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/account_rows.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 
+const _title = 'Model servers';
+const _about = 'Where Deshi, the agent built into Nushi, gets its models.';
+
 /// Settings › Connections: the model servers that Deshi, the agent built
 /// into Nushi, works with. With none the form to add one shows at once, and
 /// one just saved is tested, so a pasted key and Add are all it takes. The
-/// daemon keeps them (docs/facts/deshi.md); no key ever comes back here.
-class ConnectionsPage extends StatefulWidget {
+/// daemon keeps them (docs/facts/deshi.md); no key ever comes back here. A
+/// daemon from before them ([connectionsApi]) has to restart first.
+class ConnectionsPage extends StatelessWidget {
   const new(this.daemon, {super.key});
 
   final Daemon daemon;
 
   @override
-  State<ConnectionsPage> createState() => _ConnectionsPageState();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: daemon,
+    builder: (context, _) =>
+        daemon.daemonApi > 0 && daemon.daemonApi < connectionsApi
+        ? SettingsGroup(
+            title: _title,
+            about: _about,
+            children: [
+              SettingsRow(
+                "Restart Nushi's daemon to set up connections.",
+                description: daemon.updatesWhenIdle
+                    ? 'Nushi will update its daemon when the chats are idle.'
+                    : 'The one running is older than the app.',
+                descriptionColor: NushiTheme.of(context).t.textMuted,
+                control: native.install.restartsDaemon
+                    ? RestartDaemonButton(daemon, label: 'Restart now')
+                    : null,
+              ),
+            ],
+          )
+        : _Connections(daemon),
+  );
 }
 
-class _ConnectionsPageState extends State<ConnectionsPage> {
+class _Connections extends StatefulWidget {
+  const new(this.daemon);
+
+  final Daemon daemon;
+
+  @override
+  State<_Connections> createState() => _ConnectionsState();
+}
+
+class _ConnectionsState extends State<_Connections> {
   /// As last listed; null until then.
   List<Connection>? _all;
 
@@ -151,8 +188,8 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
       children: [
         if (_error != null || _broken.isNotEmpty || (all?.isNotEmpty ?? false))
           SettingsGroup(
-            title: 'Model servers',
-            about: 'Where Deshi, the agent built into Nushi, gets its models.',
+            title: _title,
+            about: _about,
             actions: [
               if (form != '' && all != null)
                 Button(
@@ -269,8 +306,8 @@ class _Loading extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'Loading the connections',
     child: SettingsGroup(
-      title: 'Model servers',
-      about: 'Where Deshi, the agent built into Nushi, gets its models.',
+      title: _title,
+      about: _about,
       children: [
         for (final width in [0.3, 0.22])
           Padding(
