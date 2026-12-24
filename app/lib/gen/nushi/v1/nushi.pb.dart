@@ -19593,6 +19593,7 @@ class Item extends $pb.GeneratedMessage {
     FromChat? fromChat,
     $fixnum.Int64? again,
     $core.bool? tooLong,
+    $core.bool? unfinished,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19644,6 +19645,7 @@ class Item extends $pb.GeneratedMessage {
     if (fromChat != null) result.fromChat = fromChat;
     if (again != null) result.again = again;
     if (tooLong != null) result.tooLong = tooLong;
+    if (unfinished != null) result.unfinished = unfinished;
     return result;
   }
 
@@ -19721,6 +19723,7 @@ class Item extends $pb.GeneratedMessage {
         subBuilder: FromChat.$_createMessage)
     ..aInt64(51, _omitFieldNames ? '' : 'again')
     ..aOB(52, _omitFieldNames ? '' : 'tooLong')
+    ..aOB(53, _omitFieldNames ? '' : 'unfinished')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -20249,6 +20252,18 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasTooLong() => $_has(48);
   @$pb.TagNumber(52)
   void clearTooLong() => $_clearField(52);
+
+  /// For a "rewound" notice: the agent's turn isn't done where the chat now
+  /// ends, as after a rewind to a step, so ContinueTurn goes on with it. API
+  /// 187.
+  @$pb.TagNumber(53)
+  $core.bool get unfinished => $_getBF(49);
+  @$pb.TagNumber(53)
+  set unfinished($core.bool value) => $_setBool(49, value);
+  @$pb.TagNumber(53)
+  $core.bool hasUnfinished() => $_has(49);
+  @$pb.TagNumber(53)
+  void clearUnfinished() => $_clearField(53);
 }
 
 /// The chat a message came from (ADR 0170). API 180.
@@ -44091,7 +44106,8 @@ class NushiServiceApi {
           ctx, 'NushiService', 'CancelTurn', request, CancelTurnResponse());
 
   /// Has the agent go on after its last turn, which failed or was cut off,
-  /// with no new message; a message that never reached it goes again. For an
+  /// with no new message; a message that never reached it goes again. So it
+  /// does after a rewind into a turn (Item.unfinished). For an
   /// agent with Agent.continues. API 186.
   $async.Future<ContinueTurnResponse> continueTurn(
           $pb.ClientContext? ctx, ContinueTurnRequest request) =>

@@ -365,7 +365,7 @@ The agent forgets everything from that message on, and the message goes back in 
 
 Codex and Ante can go back only to a message that started a turn, not to one you sent while they were working. Nushi says so when you pick one of those, and changes nothing.
 
-In a Deshi chat you can also go back to just after one of the agent's steps: **Rewind to here** is under its messages and in the right-click menu of its commands. Nothing asks first there. A line in the chat says **Rewound. Files are not changed back**, and its **Undo** brings everything back until you send something new.
+In a Deshi chat you can also go back to just after one of the agent's steps: **Rewind to here** is under its messages and in the right-click menu of its commands. Nothing asks first there. A line in the chat says **Rewound. Files are not changed back**, and its **Undo** brings everything back until you send something new. After going back to a step, **Continue** beside it has the agent go on from there without a new message.
 
 ## Fork a chat
 

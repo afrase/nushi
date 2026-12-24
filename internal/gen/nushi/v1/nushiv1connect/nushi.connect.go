@@ -661,7 +661,8 @@ type NushiServiceClient interface {
 	// take the last message back too (take_back).
 	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
 	// Has the agent go on after its last turn, which failed or was cut off,
-	// with no new message; a message that never reached it goes again. For an
+	// with no new message; a message that never reached it goes again. So it
+	// does after a rewind into a turn (Item.unfinished). For an
 	// agent with Agent.continues. API 186.
 	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
 	// Makes the chat shorter without asking the agent's model for a summary,
@@ -3733,7 +3734,8 @@ type NushiServiceHandler interface {
 	// take the last message back too (take_back).
 	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
 	// Has the agent go on after its last turn, which failed or was cut off,
-	// with no new message; a message that never reached it goes again. For an
+	// with no new message; a message that never reached it goes again. So it
+	// does after a rewind into a turn (Item.unfinished). For an
 	// agent with Agent.continues. API 186.
 	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
 	// Makes the chat shorter without asking the agent's model for a summary,

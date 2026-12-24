@@ -29,7 +29,18 @@ func (v *view) rewound(n int64, b harness.Rewound) {
 	}
 	id := v.id("w", n)
 	v.at[id] = n
-	v.tell(model.NoticeTold{Item: model.Item{ID: id, Kind: model.Notice, Status: model.NoticeRewound, Text: text, Rewindable: true}})
+	v.tell(model.NoticeTold{Item: model.Item{ID: id, Kind: model.Notice, Status: model.NoticeRewound, Text: text, Rewindable: true, Unfinished: v.unfinished()}})
+}
+
+// unfinished says that the last turn isn't done: it failed, or a rewind went
+// back into it.
+func (v *view) unfinished() bool {
+	switch v.how {
+	case "", "failed", "interrupted":
+		return v.turn != 0 // else none began
+	default:
+		return false
+	}
 }
 
 // Rewind goes back in session id to just before the message that item shows,

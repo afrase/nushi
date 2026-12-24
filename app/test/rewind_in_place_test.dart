@@ -60,6 +60,9 @@ final Item _rewound = _notice(
   'Rewound. Files are not changed back',
 );
 
+/// The line after a rewind to a step.
+final Item _rewoundToStep = _rewound.deepCopy()..unfinished = true;
+
 final _tooLong = Item(
   id: 'n1',
   kind: ItemKind.ITEM_KIND_NOTICE,
@@ -99,6 +102,7 @@ Future<(FakeDaemon, Daemon)> _window(
         usage: Usage(contextUsed: Int64(150000), contextSize: Int64(200000)),
       ),
       RewindChatRequest() => RewindChatResponse(message: back),
+      ContinueTurnRequest() => ContinueTurnResponse(),
       CompactWithoutModelRequest() => CompactWithoutModelResponse(),
       _ => null,
     };
@@ -174,6 +178,27 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Continue stands beside Undo after a rewind to a step', (
+    tester,
+  ) async {
+    final (fake, d) = await _window(tester, [
+      ..._talk.sublist(0, 4),
+      _rewoundToStep,
+    ]);
+    expect(find.widgetWithText(Button, 'Undo'), findsOne);
+    await tester.tap(find.widgetWithText(Button, 'Continue'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<ContinueTurnRequest>().single.chatId, 'c');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('after a rewind to a message there is only Undo', (tester) async {
+    final (_, d) = await _window(tester, [..._talk.sublist(0, 5), _rewound]);
+    expect(find.widgetWithText(Button, 'Undo'), findsOne);
+    expect(find.widgetWithText(Button, 'Continue'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a tool call has Rewind to here and Fork from here in its '
       'context menu', (tester) async {
     final (fake, d) = await _window(tester, _talk);
@@ -214,6 +239,7 @@ void main() {
 
   final looks = <String, (List<Item>, Future<void> Function(WidgetTester))>{
     'rewound': ([..._talk.sublist(0, 5), _rewound], (_) async {}),
+    'rewound_step': ([..._talk.sublist(0, 4), _rewoundToStep], (_) async {}),
     'step_menu': (
       _talk,
       (tester) async {

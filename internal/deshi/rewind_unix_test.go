@@ -70,16 +70,25 @@ func TestRewind(t *testing.T) {
 		}
 	}
 	const line = "N Rewound. Files are not changed back"
+	unfinished := func(want bool) {
+		t.Helper()
+		if items := g.items(); items[len(items)-1].Unfinished != want {
+			t.Errorf("it is unfinished: %v", !want)
+		}
+	}
 	g.back(sid, "m-2") // a message sent now, which only the chat shows so far
 	g.want("U Dig|A I dig.|C echo soil|A Dug.|" + line)
+	unfinished(false)
 	g.back(sid, g.find("echo soil"))
 	g.want("U Dig|A I dig.|C echo soil|" + line)
+	unfinished(true)
 	told, _ := g.all()[slices.IndexFunc(g.all(), func(e model.AgentEvent) bool { _, ok := e.(model.HistoryTold); return ok })].(model.HistoryTold)
 	if !slices.Contains(told.Gone, "m-2") || slices.Contains(told.Gone, "m-1") {
 		t.Errorf("gone are %v", told.Gone)
 	}
 	g.back(sid, g.find("Rewound"))
 	g.want("U Dig|A I dig.|C echo soil|A Dug.|" + line + "|N Rewind undone")
+	unfinished(false)
 	if err := g.Rewind(t.Context(), sid, "r99-gone"); !errors.Is(err, errPoint) {
 		t.Errorf("to an item that isn't there: %v", err)
 	}
@@ -92,8 +101,11 @@ func TestRewind(t *testing.T) {
 	if got := testcheck.JSON(t, g.items()); got != testcheck.JSON(t, was) {
 		t.Errorf("opened again it shows %s, showed %s", got, testcheck.JSON(t, was))
 	}
+	g.back(sid, g.find("Dug.")) // a step too
+	unfinished(true)
 	g.back(sid, "m-1")
 	g.want(line)
+	unfinished(false)
 	if last, ok := g.all()[len(g.all())-1].(model.UsageTold); !ok || last.Used != 0 {
 		t.Errorf("the meter was told %+v, %v", last, ok)
 	}

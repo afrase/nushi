@@ -236,7 +236,7 @@ A chat whose agent can rewind goes back to just before one of your messages. Rew
 
 A Deshi chat goes back in place, and forward again:
 
-- **Rewind to here** is also under the agent's own messages, and in the right-click menu of its commands. The chat then goes back to just after that step, all its commands with it.
+- **Rewind to here** is also under the agent's own messages, and in the right-click menu of its commands. The chat then goes back to just after that step, all its commands with it. Write something new, or press **Continue** beside the line below to have the agent go on from there.
 - Nothing asks first. A line says **Rewound. Files are not changed back**, with **Undo** until the chat goes on. Undo brings back what was forgotten, and takes the message out of the box again unless you've changed it.
 - What runs in the background runs on.
 

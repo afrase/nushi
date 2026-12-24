@@ -172,3 +172,22 @@ func TestDeshiGivesFilesBackAfterAnUndo(t *testing.T) {
 		}
 	}
 }
+
+// Back at a step, deshi goes on from there when told to, with no new message.
+func TestDeshiGoesOnFromAStep(t *testing.T) {
+	b := newBakery(t,
+		fake.Reply{fake.Text("I knead."), fake.Command{Command: "echo dough"}},
+		fake.Reply{fake.Text("Kneaded.")},
+		fake.Reply{fake.Text("Kneaded well.")})
+	b.say(b.id, "Knead it")
+	b.rewind("dough")
+	b.reopen(b.id)
+	if it := b.find(b.id, "Rewound"); !it.Unfinished {
+		t.Errorf("the line is %v", it)
+	}
+	must(b.c.ContinueTurn(t.Context(), connect.NewRequest(&nushiv1.ContinueTurnRequest{ChatId: b.id})))
+	b.sees("Kneaded well.")
+	if sent := b.model(); !strings.Contains(sent, "dough") || strings.Contains(sent, "Kneaded.") {
+		t.Errorf("the model got %s", sent)
+	}
+}

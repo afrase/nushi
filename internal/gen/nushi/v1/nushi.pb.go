@@ -15424,7 +15424,11 @@ type Item struct {
 	Again int64 `protobuf:"varint,51,opt,name=again,proto3" json:"again,omitempty"`
 	// For a "turn_failed" notice: the chat may be too long for the agent's
 	// model, so CompactWithoutModel may help. API 187.
-	TooLong       bool `protobuf:"varint,52,opt,name=too_long,json=tooLong,proto3" json:"too_long,omitempty"`
+	TooLong bool `protobuf:"varint,52,opt,name=too_long,json=tooLong,proto3" json:"too_long,omitempty"`
+	// For a "rewound" notice: the agent's turn isn't done where the chat now
+	// ends, as after a rewind to a step, so ContinueTurn goes on with it. API
+	// 187.
+	Unfinished    bool `protobuf:"varint,53,opt,name=unfinished,proto3" json:"unfinished,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15798,6 +15802,13 @@ func (x *Item) GetAgain() int64 {
 func (x *Item) GetTooLong() bool {
 	if x != nil {
 		return x.TooLong
+	}
+	return false
+}
+
+func (x *Item) GetUnfinished() bool {
+	if x != nil {
+		return x.Unfinished
 	}
 	return false
 }
@@ -34818,7 +34829,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
 	"\x05group\x18\x04 \x01(\tR\x05group\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\xd0\f\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\"\xf0\f\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x12.nushi.v1.ItemKindR\x04kind\x12\x12\n" +
@@ -34876,7 +34887,10 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"compaction\x12/\n" +
 	"\tfrom_chat\x182 \x01(\v2\x12.nushi.v1.FromChatR\bfromChat\x12\x14\n" +
 	"\x05again\x183 \x01(\x03R\x05again\x12\x19\n" +
-	"\btoo_long\x184 \x01(\bR\atooLongJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
+	"\btoo_long\x184 \x01(\bR\atooLong\x12\x1e\n" +
+	"\n" +
+	"unfinished\x185 \x01(\bR\n" +
+	"unfinishedJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
 	"\bFromChat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +

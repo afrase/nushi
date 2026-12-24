@@ -99,7 +99,8 @@ service NushiService {
   // take the last message back too (take_back).
   rpc CancelTurn(CancelTurnRequest) returns (CancelTurnResponse);
   // Has the agent go on after its last turn, which failed or was cut off,
-  // with no new message; a message that never reached it goes again. For an
+  // with no new message; a message that never reached it goes again. So it
+  // does after a rewind into a turn (Item.unfinished). For an
   // agent with Agent.continues. API 186.
   rpc ContinueTurn(ContinueTurnRequest) returns (ContinueTurnResponse);
   // Makes the chat shorter without asking the agent's model for a summary,
@@ -3243,6 +3244,10 @@ message Item {
   // For a "turn_failed" notice: the chat may be too long for the agent's
   // model, so CompactWithoutModel may help. API 187.
   bool too_long = 52;
+  // For a "rewound" notice: the agent's turn isn't done where the chat now
+  // ends, as after a rewind to a step, so ContinueTurn goes on with it. API
+  // 187.
+  bool unfinished = 53;
 }
 
 // The chat a message came from (ADR 0170). API 180.

@@ -423,7 +423,8 @@ extension type NushiServiceClient(connect.Transport _transport) {
   }
 
   /// Has the agent go on after its last turn, which failed or was cut off,
-  /// with no new message; a message that never reached it goes again. For an
+  /// with no new message; a message that never reached it goes again. So it
+  /// does after a rewind into a turn (Item.unfinished). For an
   /// agent with Agent.continues. API 186.
   Future<nushiv1nushi.ContinueTurnResponse> continueTurn(
     nushiv1nushi.ContinueTurnRequest input, {

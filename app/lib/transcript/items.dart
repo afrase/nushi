@@ -262,6 +262,12 @@ class ItemView extends StatelessWidget {
           _ => null,
         };
         return NoticeRow(icon, color, item.text, [
+          // Back in the middle of a turn: on from there, with no message.
+          if (onRewind != null && item.unfinished && goesOn(chat))
+            Button(
+              label: 'Continue',
+              onPressed: () => daemon.continueTurn(chat.id),
+            ),
           // The chat may be too long for the model: a way that asks none.
           if (again != null && item.tooLong)
             Button(

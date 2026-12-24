@@ -207,6 +207,9 @@ type Item struct {
 	// TooLong is for a NoticeTurnFailed: the chat may be too long for the
 	// model, so that making it shorter without the model may help.
 	TooLong bool `json:",omitempty"`
+	// Unfinished is for a NoticeRewound: the agent's turn isn't done where the
+	// chat now ends, so the agent can go on with it (chats' Continuer).
+	Unfinished bool `json:",omitempty"`
 	// Steered says a user message was handed into a turn already running
 	// (the agent was steered), not the prompt a turn began with. Only
 	// Nushi's copy knows it: a replay doesn't say.
