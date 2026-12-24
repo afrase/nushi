@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/assistant/assistant.dart';
 import 'package:nushi/assistant/assistant_agent_sheet.dart';
-import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/daemon/login_item.dart';
@@ -13,13 +11,14 @@ import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/setting_info.dart' show jsonOrNull;
 import 'package:nushi/theme/theme.dart';
 
-/// The plain note of what the assistant can do (spec 2.1), in the app's
-/// own word for this machine ("this Mac", "this computer").
-String get assistantReachNote =>
-    "The assistant can use everything its agent's tools reach, mail and "
-    'calendar included, and runs at set times with nobody pressing '
-    'anything. It runs only while this ${conventions.machine} is awake '
-    'and Nushi is running.';
+/// The plain note of what the assistant can do on [agent] (spec 2.1), in the
+/// app's own word for this machine ("this Mac", "this computer").
+String assistantReachNote(String agent) {
+  final mail = agentHasModesAndMcp(agent) ? ', mail and calendar included' : '';
+  return "The assistant can use everything its agent's tools reach$mail, "
+      'and runs at set times with nobody pressing anything. It runs only '
+      'while this ${conventions.machine} is awake and Nushi is running.';
+}
 
 /// What Settings › Assistant and the sheet say while Start at login is
 /// off (ADR 0036): no run happens while Nushi isn't running.
@@ -189,15 +188,15 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
                   label: AssistantAgentName(agent),
                   entries: [
                     for (final a in _installed)
-                      MenuEntry(
-                        agentTitle(a),
-                        mark: AgentMark(a, size: 16),
+                      assistantAgentRow(
+                        a,
                         checked: a == agent,
                         onPick: () => setState(() => _picked = a),
                       ),
                   ],
                 ),
               ),
+            if (!none) AssistantAgentProblem(agent),
             if (again)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -211,7 +210,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
                 padding: const EdgeInsets.only(top: 6),
                 child: AssistantAgentNote(agent, home: home),
               ),
-            if (!none)
+            if (!none && agentHasModesAndMcp(agent))
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
@@ -240,7 +239,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            Text(assistantReachNote, style: body),
+            Text(assistantReachNote(agent), style: body),
             if (_loginOff)
               Padding(
                 padding: const EdgeInsets.only(top: 10),

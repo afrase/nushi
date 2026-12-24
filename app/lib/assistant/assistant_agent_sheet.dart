@@ -79,9 +79,41 @@ String? switchRefusal(Daemon d) {
   return null;
 }
 
+/// Why [agent] can't start a chat now, as Settings › Agents says it; ''
+/// when it can.
+String _cantStart(String agent) {
+  final a = knownAgents[agent];
+  return a == null || a.ready ? '' : a.problem;
+}
+
+/// The row of a sheet's agent menu for [agent]: [detail] after its name, or
+/// that it isn't ready, with why on hover.
+MenuEntry assistantAgentRow(
+  String agent, {
+  required bool checked,
+  required VoidCallback onPick,
+  String detail = '',
+}) {
+  final why = _cantStart(agent);
+  return MenuEntry(
+    agentTitle(agent),
+    mark: AgentMark(agent, size: 16),
+    detail: detail.isEmpty && why.isNotEmpty ? 'Not ready' : detail,
+    tooltip: why,
+    checked: checked,
+    onPick: onPick,
+  );
+}
+
+/// Whether [agent] has modes and MCP servers. The one built into Nushi has
+/// neither.
+bool agentHasModesAndMcp(String agent) =>
+    !(knownAgents[agent]?.builtIn ?? false);
+
 /// The note shown with an agent that has a real gap for the assistant (spec
-/// 11.2): Freehand forgets in a home it doesn't trust, and an agent that
-/// can't delete a session keeps each consolidation's; null for the others.
+/// 11.2): Freehand forgets in a home it doesn't trust, an agent that can't
+/// delete a session keeps each consolidation's, and Deshi takes no tools but
+/// its own; null for the others.
 String? assistantAgentNote(String agent) => switch (agent) {
   'freehand' =>
     "Run freehand once in a terminal in the assistant's home, or it "
@@ -90,6 +122,9 @@ String? assistantAgentNote(String agent) => switch (agent) {
   'omp' =>
     "Each consolidation leaves one session in ${agentTitle(agent)}'s "
         'session list.',
+  'deshi' =>
+    "Deshi has no MCP servers, so no mail or calendar, and it can't see "
+        'your other chats.',
   _ => null,
 };
 
@@ -126,6 +161,24 @@ class AssistantAgentNote extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Why [agent], picked in a sheet, can't start now; nothing when it can.
+class AssistantAgentProblem extends StatelessWidget {
+  const new(this.agent, {super.key});
+
+  final String agent;
+
+  @override
+  Widget build(BuildContext context) {
+    final why = _cantStart(agent);
+    if (why.isEmpty) return const SizedBox.shrink();
+    final theme = NushiTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(why, style: theme.ui(theme.t.needs, size: 12)),
     );
   }
 }
@@ -285,9 +338,8 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                 label: AssistantAgentName(picked),
                 entries: [
                   for (final a in offered)
-                    MenuEntry(
-                      agentTitle(a),
-                      mark: AgentMark(a, size: 16),
+                    assistantAgentRow(
+                      a,
                       detail: a == _now
                           ? 'Now'
                           : a == _next
@@ -302,6 +354,7 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                 ],
               ),
             ),
+            AssistantAgentProblem(picked),
             if (waits != null)
               line(
                 Text(
@@ -319,20 +372,22 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                 ),
               )
             else ...[
-              line(
-                Text(
-                  "$title's last mode applies. Change it in the assistant's "
-                  'chat.',
-                  style: body,
+              if (agentHasModesAndMcp(picked)) ...[
+                line(
+                  Text(
+                    "$title's last mode applies. Change it in the assistant's "
+                    'chat.',
+                    style: body,
+                  ),
                 ),
-              ),
-              line(
-                Text(
-                  "$title's MCP servers apply. Mail and calendar work only "
-                  'if $title has them.',
-                  style: body,
+                line(
+                  Text(
+                    "$title's MCP servers apply. Mail and calendar work only "
+                    'if $title has them.',
+                    style: body,
+                  ),
                 ),
-              ),
+              ],
               if (mcp && home.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

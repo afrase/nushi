@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/assistant/assistant_agent_sheet.dart';
 import 'package:nushi/assistant/assistant_turn_on.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -194,6 +195,22 @@ void main() {
     expect(d.place, const AssistantPlace(AssistantPage.today));
     expect(d.assistantChat?.id, assistantChatId);
     expect(d.selectedId, assistantChatId);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the sheet on Deshi: no mode, no mail and what it lacks', (
+    tester,
+  ) async {
+    final d = await _settings(tester, _fake());
+    await _openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('assistant-agent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deshi').last);
+    await tester.pumpAndSettle();
+    expect(find.text(assistantAgentNote('deshi')!), findsOneWidget);
+    expect(find.textContaining('Runs in the mode'), findsNothing);
+    expect(find.textContaining('mail and calendar included'), findsNothing);
+    expect(find.textContaining('while this Mac is awake'), findsOneWidget);
     await closeView(tester, d);
   }, variant: onMac);
 

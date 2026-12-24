@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/agents/agents.dart';
 import 'package:nushi/assistant/assistant_agent_sheet.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -23,6 +24,14 @@ const ValueKey<String> _change = ValueKey('assistant-agent-change');
 const ValueKey<String> _switch = ValueKey('assistant-switch');
 const ValueKey<String> _menu = ValueKey('assistant-switch-agent');
 const _title = "Switch the assistant's agent";
+const _noConnection =
+    'No connection to a model server. Add one in Settings › Connections';
+
+/// Deshi among [fake]'s agents, without a connection.
+Agent _notReady(FakeDaemon fake) =>
+    fake.agents.firstWhere((a) => a.name == 'deshi')
+      ..ready = false
+      ..problem = _noConnection;
 
 /// The assistant on Claude, with no schedule's run going.
 FakeDaemon _fake() =>
@@ -357,6 +366,34 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Deshi: what it lacks in place of its mode and servers, and why '
+      "it can't start", (tester) async {
+    final fake = _fake();
+    final deshi = _notReady(fake);
+    final d = await _settings(tester, fake);
+    await _open(tester);
+    await tester.tap(find.byKey(_menu));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Deshi   Not ready', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(find.textContaining('Deshi', findRichText: true).last);
+    await tester.pumpAndSettle();
+    expect(find.text(_noConnection), findsOneWidget);
+    expect(find.text(assistantAgentNote('deshi')!), findsOneWidget);
+    expect(find.textContaining('last mode applies'), findsNothing);
+    expect(find.textContaining('MCP servers apply'), findsNothing);
+    expect(find.text(switchCarriesOn), findsOneWidget);
+    deshi
+      ..ready = true
+      ..problem = '';
+    await listAgents(d.client);
+    await tester.pumpAndSettle();
+    expect(find.text(_noConnection), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a daemon of beta 1: Change… off, saying why', (tester) async {
     final d = await _settings(tester, _fake()..beforeBeta2(), bundled: true);
     final change = tester.widget<Button>(find.byKey(_change));
@@ -473,6 +510,7 @@ void main() {
         final fake = withAssistant(settingsFake())
           ..noRuns()
           ..readsMcpOf({'claude', 'freehand'});
+        _notReady(fake);
         final d = await pumpSettingsApp(
           tester,
           fake,
@@ -491,6 +529,9 @@ void main() {
         await _pick(tester, 'Codex');
         expectTextInside(tester, size.width);
         await render(tester, app, 'assistant_switch_${sizeName}_$theme');
+        await _pick(tester, 'Deshi');
+        expectTextInside(tester, size.width);
+        await render(tester, app, 'assistant_switch_deshi_${sizeName}_$theme');
         await _pick(tester, 'Freehand');
         // A side chat open: the switch waits for it to close.
         fake.on((input) {
