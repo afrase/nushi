@@ -62,6 +62,9 @@ func (c *chat) historyLocked(e model.HistoryTold) {
 		return untaken || shownOnly(it)
 	})
 	items := joined(have, e, len(c.record.Earlier) > 0, sending)
+	if c.parent == nil && newRewind(e.Items, have) >= 0 {
+		c.historyRewoundLocked(have, e, items)
+	}
 	markQuiet(items)
 	for i := range items {
 		c.noteID(items[i].ID)
@@ -71,9 +74,6 @@ func (c *chat) historyLocked(e model.HistoryTold) {
 		c.unsent = items[i].ID
 	}
 	c.repinLocked(items)
-	if c.parent == nil && newRewind(e.Items, have) >= 0 {
-		c.historyRewoundLocked(items)
-	}
 	c.showLocked(items)
 	if c.turnFrom = len(items); turn != "" {
 		if i := c.indexLocked(turn); i >= 0 {
@@ -179,10 +179,12 @@ func newRewind(told, have []model.Item) int {
 }
 
 // historyRewoundLocked is what follows of a rewind that the agent's history
-// tells, besides the transcript, items: the points of the related worktrees
-// that it cut go back, and a chat whose first message went is titled by the
+// tells, besides the transcript, items, in place of have: what only Nushi knows
+// of the messages is kept or put back (takenOut), the points of the related
+// worktrees that it cut go back, and a chat whose first message went is titled by the
 // next one, or, once that rewind is undone, by the first again.
-func (c *chat) historyRewoundLocked(items []model.Item) {
+func (c *chat) historyRewoundLocked(have []model.Item, e model.HistoryTold, items []model.Item) {
+	taken := takenOut(c.record.TakenOut, have, e, items)
 	related := c.rewoundLocked(items)
 	title := c.record.Title
 	switch i := slices.IndexFunc(items, func(it model.Item) bool { return it.Kind == model.UserMessage }); {
@@ -191,7 +193,7 @@ func (c *chat) historyRewoundLocked(items []model.Item) {
 	case title == "":
 		title = c.promptTitleLocked(items[i].Text)
 	}
-	c.saveLocked(func(r *model.ChatRecord) { r.RelatedWorktrees, r.Title = related, title })
+	c.saveLocked(func(r *model.ChatRecord) { r.RelatedWorktrees, r.Title, r.TakenOut = related, title, taken })
 }
 
 // endsTurn says it is a notice of how a turn ended.

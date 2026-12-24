@@ -8,7 +8,8 @@ import (
 // Clone is s sharing nothing with it: a record kept, changed or handed
 // out can't be changed through another copy's slice, map or pointer. The
 // elements of its slices and maps, and what its pointers point to, hold
-// no references of their own, so one level of copying is all of it
+// no references of their own but for TakenOut's files, so one level of
+// copying is all of it
 // (TestCloneSharesNothing walks the type to keep it so).
 func (s ChatRecord) Clone() ChatRecord {
 	s.Earlier = slices.Clone(s.Earlier)
@@ -24,6 +25,10 @@ func (s ChatRecord) Clone() ChatRecord {
 	s.Pushed = slices.Clone(s.Pushed)
 	s.Picks = maps.Clone(s.Picks)
 	s.Pins = slices.Clone(s.Pins)
+	s.TakenOut = slices.Clone(s.TakenOut)
+	for i := range s.TakenOut {
+		s.TakenOut[i].Files = slices.Clone(s.TakenOut[i].Files)
+	}
 	s.SideOf = copyOf(s.SideOf)
 	s.Side = copyOf(s.Side)
 	s.SidePicks = maps.Clone(s.SidePicks)

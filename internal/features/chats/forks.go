@@ -94,8 +94,10 @@ func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, er
 		return "", fmt.Errorf("couldn't fork the chat: %w", err)
 	}
 	s.adoptUploads(c.id, items)
+	taken := s.adoptTakenOut(c.id, of.TakenOut)
 	c.mu.Lock()
 	c.record = forkRecord(c.id, o.sid, of) // with the chat's mode, which reapply puts on it
+	c.record.TakenOut = taken
 	s.useLocked(c, o)
 	c.forkedLocked(items)
 	c.beginOpLocked(opFork) // until reapply: no prompt before the chat's picks are on it
@@ -343,8 +345,10 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 	c.id, c.sid, c.issue, c.costFrom = rand.Text(), sid, of.Issue, id // its session's cost was the side chat's (usage.go)
 	c.ultracode.Store(of.Ultracode)
 	s.adoptUploads(c.id, items)
+	taken := s.adoptTakenOut(c.id, of.TakenOut)
 	c.mu.Lock()
 	c.record = forkRecord(c.id, sid, of)
+	c.record.TakenOut = taken
 	c.record.Mode, c.record.Picks = mode, picks
 	if archive {
 		c.record.Archived, c.record.ArchivedAt, c.record.Name, c.record.Title = true, time.Now(), "", sideTitle(of)

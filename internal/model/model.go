@@ -116,6 +116,10 @@ type ChatRecord struct {
 	// Pins are the chat's pinned messages, in the order they were pinned
 	// (chats.PinMessage, ADR 0085): the agent's alone.
 	Pins []MessagePin `json:",omitempty"`
+	// TakenOut are the messages that a rewind took out of the chat, of an
+	// agent whose rewind can be undone, that have something its history
+	// doesn't say, the latest taken last (chats' takenOut).
+	TakenOut []TakenMessage `json:",omitempty"`
 	// CopyCleared is when the user last cleared the chat's transcript copy
 	// (Settings › Chat history, by hand or by its age; ADR 0047): Nushi
 	// doesn't make one again on its own (the copy-ahead pass) unless the
@@ -156,6 +160,16 @@ type ChatRecord struct {
 	// Scratch says Folder is a scratch folder of the chat's own (the chat
 	// has no folder yet); worked out from the folder, not stored.
 	Scratch bool `json:"-"`
+}
+
+// TakenMessage is what Nushi knows of a message that a rewind took out of its
+// chat and that the agent's history doesn't say, as Item has it.
+type TakenMessage struct {
+	ID        string
+	Files     []string `json:",omitempty"`
+	Steered   bool     `json:",omitempty"`
+	Scheduled string   `json:",omitempty"`
+	FromChat  FromChat `json:",omitzero"` // zero: no other chat's
 }
 
 // AgentTook is what a chat's agent said it can do when its session

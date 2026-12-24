@@ -152,3 +152,23 @@ func TestDeshiDoesNotRewindToAMessageItNeverTook(t *testing.T) {
 		b.reopen(b.id)
 	}
 }
+
+// A message that an undo brings back has its files again, also when the daemon
+// was started again in between.
+func TestDeshiGivesFilesBackAfterAnUndo(t *testing.T) {
+	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")})
+	testcheck.Write(t, filepath.Join(b.folder, "recipe.md"), "Rye")
+	must(b.c.SendPrompt(t.Context(), connect.NewRequest(&nushiv1.SendPromptRequest{ChatId: b.id, Text: "Knead this", Files: []string{"recipe.md"}})))
+	b.sees("Kneaded.")
+	until(t, "the end of the turn", func() bool { return !b.get(b.id).Status.Busy })
+	for range 2 {
+		if m := b.rewind("Knead this"); len(m.GetFiles()) != 1 {
+			t.Errorf("it gave back %v", m)
+		}
+		b.reopen(b.id)
+		b.rewind("Rewound")
+		if it := b.find(b.id, "Knead this"); len(it.Files) != 1 || it.Files[0] != "recipe.md" {
+			t.Errorf("it is back as %v", it)
+		}
+	}
+}

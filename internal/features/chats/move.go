@@ -191,6 +191,12 @@ func (c *chat) movedLocked(from string) {
 			c.publishLocked(it)
 		}
 	}
+	if taken := slices.Clone(c.record.TakenOut); len(taken) > 0 {
+		for i := range taken {
+			taken[i].Files, _ = movedPaths(taken[i].Files, moved.file)
+		}
+		c.saveLocked(func(r *model.ChatRecord) { r.TakenOut = taken })
+	}
 	queued := false
 	for i, m := range c.queue {
 		if files, ok := movedPaths(m.Files, moved.file); ok {

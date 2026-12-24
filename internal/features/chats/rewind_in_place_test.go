@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -180,5 +181,47 @@ func TestRewindInPlaceNeedsTheMessage(t *testing.T) {
 	idle(t, c)
 	if !c.items[0].Rewindable {
 		t.Error("it can't go back to a message it has")
+	}
+}
+
+// An undo brings a message back with its files and with who sent it, which the
+// agent's history doesn't say, also after a move and in a fork.
+func TestAnUndoGivesTheFilesBack(t *testing.T) {
+	svc, a, c := goesBackChat(t)
+	id := a.bake(t, svc, c)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "With this", Files: []string{"recipe.md"}}, SendQueue))
+	a.ends <- nil
+	idle(t, c)
+	c.items[0].FromChat = &model.FromChat{ID: "shop", Title: "The shop"}
+	steered, from := c.items[1].ID, filepath.Join(c.record.Folder, "recipe.md")
+
+	a.history = model.HistoryTold{Items: []model.Item{rewoundLine}, Gone: []string{id, steered}}
+	m, err := svc.Rewind(t.Context(), c.id, steered)
+	if err != nil || !slices.Equal(m.Files, []string{"recipe.md"}) || len(c.record.TakenOut) != 2 {
+		t.Fatalf("it gave back %+v, %v, and keeps %+v", m, err, c.record.TakenOut)
+	}
+	fork, err := svc.ForkAsChat(t.Context(), c.id, "")
+	testcheck.NoErr(t, err)
+	if got := svc.opened(fork).record.TakenOut; len(got) != 2 {
+		t.Errorf("its fork keeps %+v", got)
+	}
+
+	c.mu.Lock()
+	was := c.record.Folder
+	c.record.Folder = t.TempDir()
+	c.movedLocked(was)
+	c.mu.Unlock()
+	a.history = model.HistoryTold{Items: []model.Item{{ID: id, Kind: model.UserMessage, Text: "Bake"}, {ID: steered, Kind: model.UserMessage, Text: "With this"},
+		{ID: "w10", Kind: model.Notice, Status: model.NoticeRewound, Text: "Undone", Rewindable: true}}, Gone: []string{"w9"}}
+	_, err = svc.Rewind(t.Context(), c.id, "w9")
+	testcheck.NoErr(t, err)
+	if it := c.items[0]; it.FromChat == nil || it.FromChat.ID != "shop" || it.Steered {
+		t.Errorf("the first is %+v", it)
+	}
+	if it := c.items[1]; !it.Steered || it.FromChat != nil || !slices.Equal(it.Files, []string{from}) {
+		t.Errorf("the second is %+v", it)
+	}
+	if len(c.record.TakenOut) != 0 {
+		t.Errorf("it still keeps %+v", c.record.TakenOut)
 	}
 }

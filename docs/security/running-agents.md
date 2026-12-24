@@ -560,7 +560,7 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 - **Limits:**
   - The library reads the key for a request itself. Nushi never holds it, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
   - A running command's output shows its last 64 KiB. The library keeps 1 GiB of it at most.
-  - Rewind, compact, fork and move take only a point or a chat that the library knows. Rewind changes no file. What was rewound or summed up stays in the chat's log until Delete.
+  - Rewind, compact, fork and move take only a point or a chat that the library knows. Rewind changes no file. What was rewound or summed up stays in the chat's log until Delete. Nushi's record of the chat keeps the file paths and the sender of the last 100 messages that were rewound, for Undo, also until Delete.
   - A development daemon (`NUSHI_DATA`, `make run`) keeps to `deshi` in its data folder unless `DESHI_HOME` is set.
   - Delete removes the chat's folder, after its commands were stopped.
   - Stop ends the turn and its command. A command in the background has a Stop of its own.
