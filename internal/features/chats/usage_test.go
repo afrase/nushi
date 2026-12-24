@@ -100,6 +100,30 @@ func TestAnAgentWithoutCostIsMetered(t *testing.T) {
 	}
 }
 
+// A turn that failed is metered with the tokens its error says it used,
+// and the chat shows them; an error that says none counts none.
+func TestAFailedTurnIsMetered(t *testing.T) {
+	svc, agent, c, m := meteredChat(t, model.HarnessInfo{Name: "codex"}, `{"sessionId":"s1"}`)
+	for _, data := range []string{
+		`{"details":"The oven went out","usage":{"totalTokens":65,"inputTokens":5,"outputTokens":20,"cachedReadTokens":40,"cachedWriteTokens":0}}`,
+		`{"details":"The oven went out"}`,
+		`{"details":"The oven went out","usage":"many"}`,
+	} {
+		agent.failTurns(&acp.Error{Code: acp.ErrorCodeInternalError, Message: "Internal error", Data: json.RawMessage(data)})
+		turn(t, svc, c, "bake")
+		lastNoticeIs(t, c, model.NoticeTurnFailed, "The turn failed: The oven went out")
+	}
+	got := m.told()
+	if len(got) != 3 || got[0].Input != 5 || got[0].Output != 20 || got[0].CacheRead != 40 || got[1].Input != 0 || got[1].Output != 0 || got[2].Input != 0 {
+		t.Errorf("turns %s", testcheck.JSON(t, got))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if u := c.usage; u.Input != 5 || u.Output != 20 || u.CachedRead != 40 {
+		t.Errorf("the chat's last counted turn %+v", u)
+	}
+}
+
 // An agent whose input takes in the cache's tokens (Ante) is metered,
 // and shown in its chat, with them taken out; an input that couldn't hold
 // its cache is left; and an agent that doesn't say so is kept as it

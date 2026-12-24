@@ -1,6 +1,8 @@
 package chats
 
 import (
+	"encoding/json"
+	"errors"
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -74,21 +76,22 @@ func (c *chat) modelLocked() string {
 	return ""
 }
 
-// promptUsage is a turn's tokens from the prompt's answer; nil when it
-// failed or said none. Its input is without the cache's tokens, whoever
+// promptUsage is a turn's tokens from the prompt's answer, or, of a turn
+// that failed, from its error (failedUsage); nil when neither says. Its input is without the cache's tokens, whoever
 // the agent: one whose input takes them in (HarnessInfo.CacheInInput,
 // Ante) has them taken out, so the chat and the Usage page count input
 // and output with the cache apart, and never the cache twice (ADR 0136).
 // An input that couldn't hold its cache is left as it is: the same rule
 // as the database's repair of the rows kept before.
 func (k *kind) promptUsage(resp *acp.PromptResponse, err error) *acp.Usage {
-	if err != nil || resp == nil || resp.Usage == nil {
-		return nil
+	said := failedUsage(err)
+	if err == nil && resp != nil {
+		said = resp.Usage
 	}
-	if !k.CacheInInput {
-		return resp.Usage
+	if said == nil || !k.CacheInInput {
+		return said
 	}
-	u := *resp.Usage
+	u := *said
 	var cache uint64
 	for _, n := range []*uint64{u.CachedReadTokens, u.CachedWriteTokens} {
 		if n != nil {
@@ -99,4 +102,21 @@ func (k *kind) promptUsage(resp *acp.PromptResponse, err error) *acp.Usage {
 		u.InputTokens -= cache
 	}
 	return &u
+}
+
+// failedUsage is the tokens a failed turn used, from its error's
+// data.usage, where codex-acp-go puts them: ACP has no place for them, as
+// a prompt that fails has no answer. nil when the error says none.
+func failedUsage(err error) *acp.Usage {
+	e, ok := errors.AsType[*acp.Error](err)
+	if !ok {
+		return nil
+	}
+	var d struct {
+		Usage *acp.Usage `json:"usage"`
+	}
+	if json.Unmarshal(e.Data, &d) != nil {
+		return nil
+	}
+	return d.Usage
 }
