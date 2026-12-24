@@ -159,3 +159,21 @@ func TestAStopGoesBackInPlace(t *testing.T) {
 		t.Errorf("it went back to %v and shows %q", a.back, shownLines(c))
 	}
 }
+
+// It can't go back to a message it never had, until that one is sent again.
+func TestRewindInPlaceNeedsTheMessage(t *testing.T) {
+	svc, a, c := goesBackChat(t)
+	a.refuse <- errors.New("the image is too large")
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Bake"}, SendIdle))
+	eventually(t, c, func() bool { return c.unsent != "" && !c.busyLocked() })
+	if c.items[0].Rewindable {
+		t.Error("it can go back to a message it never had")
+	}
+	testcheck.NoErr(t, svc.Continue(t.Context(), c.id))
+	<-a.went
+	a.ends <- nil
+	idle(t, c)
+	if !c.items[0].Rewindable {
+		t.Error("it can't go back to a message it has")
+	}
+}

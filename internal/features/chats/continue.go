@@ -59,6 +59,10 @@ func (c *chat) unsentLocked(err error, began bool) {
 	if _, unsent := errors.AsType[Unsent](err); !began || unsent {
 		if it := c.turnMessageLocked(); it != nil {
 			c.unsent = it.ID
+			if c.rewindsInPlace() {
+				it.Rewindable = false // its history has no such message
+				c.publishLocked(*it)
+			}
 		}
 	}
 }

@@ -136,3 +136,19 @@ func TestDeshiSaysAnEndAfterEachRestart(t *testing.T) {
 		b.shows(b.id, want)
 	}
 }
+
+// A message that deshi never took is no place to go back to, before and after
+// a restart, until it is sent again.
+func TestDeshiDoesNotRewindToAMessageItNeverTook(t *testing.T) {
+	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, fake.Reply{fake.Text("Baked.")})
+	b.say(b.id, "Knead it")
+	must(b.c.SendPrompt(t.Context(), connect.NewRequest(&nushiv1.SendPromptRequest{ChatId: b.id, Text: "Bake it",
+		Images: []*nushiv1.ImageData{{MimeType: "image/png", Data: make([]byte, 4<<20)}}})))
+	b.sees("The turn failed")
+	for range 2 { // the image is too large
+		if b.find(b.id, "Bake it").Rewindable || !b.find(b.id, "Knead it").Rewindable {
+			t.Errorf("it can go back to %v", b.get(b.id).Items)
+		}
+		b.reopen(b.id)
+	}
+}

@@ -137,6 +137,9 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 		case cut:
 		case it.Kind == model.Notice || it.Kind == model.UserMessage || earlier && before < 0:
 			ended(&it)
+			if sending == "" { // else a message may be on its way into the turn
+				it.Rewindable = false
+			}
 			follows := ""
 			if before >= 0 {
 				follows = e.Items[before].ID
