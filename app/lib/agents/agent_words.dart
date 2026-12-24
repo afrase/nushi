@@ -115,6 +115,19 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTokenFromEnv: null,
     command: 'freehand',
   ),
+  // It has no MCP servers yet (docs/facts/deshi.md), so only its program.
+  'deshi' => (
+    mcpCommand: null,
+    pluginCommand: null,
+    builtInSetting: null,
+    mcpProjectFile: null,
+    mcpProjectAbout: null,
+    mcpCalls: null,
+    mcpMerged: null,
+    mcpTerminalTrust: null,
+    mcpTokenFromEnv: null,
+    command: 'deshi',
+  ),
   _ => (
     mcpCommand: null,
     pluginCommand: null,

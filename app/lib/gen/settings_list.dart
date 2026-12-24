@@ -562,6 +562,7 @@ const settingsList = <SettingInfo>[
       'pig',
       'freehand',
       'antigravity',
+      'deshi',
     ],
     description: 'The agent the assistant\'s chat and its scheduled runs use. A change while it works switches once it is free.',
     row: 'Assistant › Agent',

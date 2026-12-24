@@ -6,7 +6,8 @@
 // each agent does is in its own packages: internal/claude*, internal/codex*,
 // internal/ante* (Ante's bridge too, ADR 0030), internal/omp*,
 // internal/opencode*, internal/pi (Pi's and PiG's bridge, ADR 0039, 0078),
-// internal/freehand* and internal/antigravity*.
+// internal/freehand*, internal/antigravity* and internal/deshi (a library in
+// the daemon's own process, ADR 0173).
 package knownagents
 
 import (
@@ -31,6 +32,7 @@ import (
 	"github.com/afrase/nushi/internal/codexmcp"
 	"github.com/afrase/nushi/internal/codexskills"
 	"github.com/afrase/nushi/internal/codextrust"
+	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/features/agents"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/mcp"
@@ -52,6 +54,8 @@ import (
 )
 
 // Harness is what chats run of an agent, and how it starts.
+//
+// One in the daemon's own process has no Start (Agent.Open).
 type Harness interface {
 	chats.Harness
 	// Start starts it for a chat, as r says, from dir (the daemon's folder).
@@ -63,14 +67,18 @@ type Agent struct {
 	// Agent is how it is found (features/agents); its Name and Title are
 	// its harness's.
 	Agent agents.Agent
+	// Open starts it in the daemon's own process, in place of its harness's
+	// Start: env is the environment its commands run in (deshi, ADR 0173);
+	// nil for every agent with a CLI.
+	Open func(env func() []string) chats.Open
 	// Harness is what its chats do, as far as that is the agent's own:
 	// nothing that reads the agent's files or processes on this Mac. It's
 	// what the e2e tests run, so they never read the user's.
-	Harness Harness
+	Harness chats.Harness
 	// Local is Harness with what reads the agent's own files and processes
 	// on this Mac (its history, its sessions open elsewhere, its forks),
 	// which main runs: Harness itself when there's nothing to read.
-	Local  Harness
+	Local  chats.Harness
 	Skills skills.Reader
 	Trust  trust.Agent
 	// MCP is its MCP servers' config, which Settings shows and changes;
@@ -91,7 +99,7 @@ type Agent struct {
 // environment has it then. Claude and Codex run through Nushi's Go agents
 // (ADR 0066, 0142): no adapter, Node or set-up.
 func All(projects string) []Agent {
-	gate := &antigravity.Gate{}
+	gate, host := &antigravity.Gate{}, &deshi.Host{}
 	all := []Agent{
 		{
 			Harness: claude.Harness{}, Local: claudehistory.Local{Projects: projects, Workflows: claudehistory.NewRuns()},
@@ -153,6 +161,13 @@ func All(projects string) []Agent {
 			Agent: agents.Agent{CLI: antigravity.CLI, Also: antigravity.Also(), Min: antigravity.Min, Tested: antigravity.Tested,
 				Version: antigravity.Version, SignIn: antigravity.CLI, NoSignIn: antigravity.NoSignIn},
 			Skills: antigravityskills.Antigravity{}, Trust: antigravitytrust.Trust{},
+		},
+		{
+			// deshi is a library: its chats run in the daemon, all on one
+			// harness of the library's (ADR 0173).
+			Harness: deshi.Harness{}, Local: deshi.Harness{}, Open: openDeshi(host),
+			Agent:  agents.Agent{BuiltIn: host.Ready},
+			Skills: deshi.Skills{}, Trust: deshi.Trust{},
 		},
 	}
 	for i := range all {

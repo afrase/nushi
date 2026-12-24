@@ -133,6 +133,9 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if info.Name != n || info.Title != a.Agent.Title || a.Agent.Title == "" || !reflect.DeepEqual(a.Local.Info(), info) {
 			t.Errorf("%s: harness %q %q, agent %q", n, info.Name, info.Title, a.Agent.Title)
 		}
+		if _, starts := a.Harness.(Harness); starts == (a.Open != nil) || (a.Open != nil) != (a.Agent.BuiltIn != nil) {
+			t.Errorf("%s has a CLI to start and isn't in the daemon's process, or the other way round (ADR 0173)", n)
+		}
 		if a.Skills == nil || a.Trust == nil || info.Resume == "" {
 			t.Errorf("%s isn't whole: %+v", n, a)
 		}
@@ -161,7 +164,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 			t.Errorf("%s: _meta %v, %v, %v, only Claude's sessions and opencode's initialize have any", n, info.InitMeta, info.SessionMeta, info.UltracodeMeta)
 		}
 	}
-	if !slices.Equal(names, []string{"claude", "codex", "ante", "omp", "opencode", "pi", "pig", "freehand", "antigravity"}) {
+	if !slices.Equal(names, []string{"claude", "codex", "ante", "omp", "opencode", "pi", "pig", "freehand", "antigravity", "deshi"}) {
 		t.Errorf("agents %v", names)
 	}
 }
@@ -224,6 +227,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"freehand":    {[]string{"GoneReader", "NoticeReader"}, nil},
 		"antigravity": {[]string{"AskTitler", "GoneReader", "OutputReader", "ToolReader"}, nil},
+		"deshi":       {[]string{"GoneReader", "TaskStopper"}, nil},
 	}
 	for _, a := range All("") {
 		w := want[a.Agent.Name]

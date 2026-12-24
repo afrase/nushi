@@ -6,7 +6,7 @@ Nushi's words, defined once. The UI, the code and the docs use them; a new user-
 
 | Term | Meaning | Code | ADR |
 |---|---|---|---|
-| **Agent** | A coding agent Nushi runs: Claude, Codex, Ante, Pi, PiG, oh-my-pi, OpenCode, Freehand or Antigravity, each your own CLI with its own login, settings and history. | `features/agents`, proto `Agent` | 0037 |
+| **Agent** | A coding agent Nushi runs: Claude, Codex, Ante, Pi, PiG, oh-my-pi, OpenCode, Freehand or Antigravity, each your own CLI with its own login, settings and history, or Deshi, which is built into Nushi (ADR 0173). | `features/agents`, proto `Agent` | 0037 |
 | **Harness** | The agent's own program and rules (Claude Code, Codex…). Not in the UI, which says agent. It owns permissions and history. | `chats.Harness`, `claude.Harness`… | 0007, 0008, 0077 |
 | **Adapter** | An npm ACP program Nushi once set up for an agent (Claude's until 2026-11-04, Codex's codex-acp until 2026-12-07); none is left, the Go agents took their place. Settings › Agents had Set up, Update and Remove for them. | proto `Agent.adapter` (reserved) | 0037, 0066, 0142 |
 | **Bridge** | Nushi's own ACP translator for an agent without ACP: `nushid ante-acp`, `nushid pi-acp`, `nushid pig-acp`. | `internal/ante`, `internal/pi` | 0030, 0039, 0078 |
@@ -278,6 +278,7 @@ One line each; the word after the arrow wins.
 - omp → **oh-my-pi** in the UI; `omp` is its command.
 - opencode → **OpenCode** in the UI; `opencode` is its command.
 - FreeHand (its repository's spelling) → **Freehand** in the UI; `freehand` is its command.
+- deshi → **Deshi** in the UI (the coding agent built into Nushi); `deshi` is its library and its command. A server and its key are a **connection**.
 - agy → **Antigravity** in the UI (Google's Antigravity CLI); `agy` is its command.
 - Nushi Next → **Nushi** (ADR 0018).
 - group, for tool rows → **run**.

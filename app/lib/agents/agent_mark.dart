@@ -14,7 +14,7 @@ import 'package:path_parsing/path_parsing.dart';
 /// An agent's mark, [size] square: the agent's own icon where Nushi
 /// bundles one, in the agent's own color ([agentColor]; oh-my-pi's plug in
 /// its orange), and what has no color of its own (Codex's Blossom,
-/// oh-my-pi's π, OpenCode's O, Antigravity's arch) in [ink], the
+/// oh-my-pi's π, OpenCode's O, Antigravity's arch, deshi's belt) in [ink], the
 /// secondary text's if not given; else its initial on a rounded square of
 /// [ink]. [color], when given, draws it all in that one color instead (an
 /// archived chat's, muted). One mark per agent wherever a chat's agent
@@ -65,7 +65,7 @@ class AgentMark extends StatelessWidget {
 /// The color an agent's mark is drawn in, from its own logo, if it has
 /// one: Claude's is Anthropic's; Codex's Blossom is black or white in
 /// OpenAI's use, OpenCode's O in its own and Antigravity's arch in
-/// Google's one-color icon, so the text's color;
+/// Google's one-color icon, so the text's color, as deshi's belt is;
 /// oh-my-pi's is its plug's alone.
 Color? agentColor(String agent, Tokens t) => switch (agent) {
   'claude' => t.claude,
@@ -145,7 +145,8 @@ class _PathWriter implements PathProxy {
 /// in anomalyco/opencode), Freehand's script f from its repository
 /// (`src/freehand/web/logo-on-dark.svg` in microsoft/FreeHand),
 /// Antigravity's from the ACP registry (`antigravity-acp/icon.svg` in
-/// agentclientprotocol/registry), all in one color.
+/// agentclientprotocol/registry), all in one color; deshi's is Nushi's own
+/// drawing.
 /// docs/user/agent-marks.md has their terms.
 final Map<String, (Path, Rect)> _marks = {
   'claude': (_svgPath(_claude), const Rect.fromLTWH(0, 0, 1200, 1200)),
@@ -163,7 +164,20 @@ final Map<String, (Path, Rect)> _marks = {
     _svgPath(_freehand),
     const Rect.fromLTRB(-3.4, -9.5, 183.3, 251.3),
   ),
+  'deshi': (_svgPath(_deshi), const Rect.fromLTRB(1, 2, 23, 22)),
 };
+
+/// deshi's: an apprentice's belt, its band to both sides of the knot and
+/// its two ends below. Drawn for Nushi, from nobody's logo.
+const _deshi =
+    'M2 5H7.6V10H2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z'
+    'M16.4 5H22a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1H16.4Z'
+    'M10.2 2.6h3.6a1.4 1.4 0 0 1 1.4 1.4V11a1.4 1.4 0 0 1-1.4 1.4H10.2'
+    'a1.4 1.4 0 0 1-1.4-1.4V4a1.4 1.4 0 0 1 1.4-1.4Z'
+    'M7.7 12.2L11.4 13.8L8.6 21.3a1 1 0 0 1-1.3.6L4.6 20.8'
+    'a1 1 0 0 1-.6-1.3Z'
+    'M16.3 12.2L12.6 13.8L15.4 21.3a1 1 0 0 0 1.3.6L19.4 20.8'
+    'a1 1 0 0 0 .6-1.3Z';
 
 /// Ante's pixel ghost, its pixels as runs of the 262×266 PNG.
 Path _ante() {

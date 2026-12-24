@@ -149,6 +149,11 @@ void main() {
   testWidgets("the phone's New chat with no agent installed says so, and "
       'Start does nothing', (tester) async {
     final fake = FakeDaemon([]);
+    // A daemon below API 186 has none built in.
+    fake.agents = [
+      for (final a in fake.agents)
+        if (!a.builtIn) a,
+    ];
     for (final a in [...fake.agents]) {
       uninstall(fake, a.name);
     }

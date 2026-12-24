@@ -1,0 +1,166 @@
+//go:build unix
+
+package e2e
+
+import (
+	"io/fs"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	"github.com/afrase/deshi"
+	"github.com/afrase/deshi/fake"
+
+	"github.com/afrase/nushi/internal/acptest"
+	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+// deshiHome gives deshi a home of the test's, with a connection to a fake
+// model server that plays script.
+func deshiHome(t *testing.T, script ...fake.Step) *fake.Server {
+	t.Helper()
+	home := filepath.Join(t.TempDir(), "deshi")
+	t.Setenv("DESHI_HOME", home)
+	server := fake.New(script...)
+	server.SetModels(fake.Model{ID: "rye-1", Name: "Rye", Window: 200_000, Output: 8000, Adaptive: true, Efforts: []string{"low", "high"}})
+	web := httptest.NewServer(server)
+	t.Cleanup(web.Close)
+	t.Cleanup(func() {
+		for _, v := range server.Violations() {
+			t.Errorf("the model server found: %s", v)
+		}
+	})
+	lib, err := deshi.New(deshi.Config{Home: home, Env: func(string) []string { return deshiEnv() }, Program: "tests"})
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, lib.SaveConnection(deshi.Connection{Name: "oven", API: deshi.APIMessages, BaseURL: web.URL, KeyEnv: "BAKERY_KEY"}))
+	_, err = lib.Refresh(t.Context(), "oven")
+	testcheck.NoErr(t, err)
+	return server
+}
+
+// deshiChat is a chat of deshi's on its model.
+func deshiChat(a *app, folder string) string {
+	id := a.start(&nushiv1.StartChatRequest{Agent: "deshi", Folder: folder})
+	a.pick(id, "model", "oven/rye-1")
+	return id
+}
+
+func (a *app) pick(id, option, value string) {
+	a.t.Helper()
+	must(a.c.SetConfigOption(a.t.Context(), connect.NewRequest(&nushiv1.SetConfigOptionRequest{ChatId: id, ConfigId: option, Value: value})))
+	until(a.t, "the option "+option, func() bool {
+		return slices.ContainsFunc(a.get(id).Config, func(o *nushiv1.ConfigOption) bool { return o.Id == option && o.Current == value })
+	})
+}
+
+// A chat of deshi's: a turn with a command, its tokens, the context's
+// size, the message the model gets; and the same after the daemon starts
+// again, where it goes on.
+func TestDeshi(t *testing.T) {
+	server := deshiHome(t,
+		fake.Reply{fake.Text("I look."), fake.Command{Command: "echo rye"}},
+		fake.Reply{fake.Text("There is rye.")},
+		fake.Reply{fake.Text("Yes, rye.")})
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := deshiChat(a, t.TempDir())
+	a.pick(id, "effort", "high")
+	a.say(id, "Which flour is here?")
+	want := "USER_MESSAGE:Which flour is here?:\nAGENT_MESSAGE:I look.:\nTOOL_CALL:```\nrye\n```:completed\nAGENT_MESSAGE:There is rye.:"
+	if got := transcript(a.get(id).Items); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	if u := a.get(id).Usage; u.GetOutputTokens() == 0 || u.GetContextSize() != 200_000 || u.GetContextUsed() == 0 {
+		t.Errorf("the usage is %v", u)
+	}
+
+	a = d.reopen(t)
+	until(t, "the chat to be back", func() bool { return len(a.get(id).Config) == 2 && !a.get(id).Status.Busy })
+	if got := transcript(a.get(id).Items); got != want {
+		t.Errorf("after a restart\n%s\nwant\n%s", got, want)
+	}
+	if o := a.get(id).Config; o[0].Current != "oven/rye-1" || o[1].Current != "high" {
+		t.Errorf("after a restart its options are %v", o)
+	}
+	a.say(id, "Sure?")
+	if got := transcript(a.get(id).Items); got != want+"\nUSER_MESSAGE:Sure?:\nAGENT_MESSAGE:Yes, rye.:" {
+		t.Errorf("then\n%s", got)
+	}
+	last := server.Requests()
+	if body := string(last[len(last)-1].Body); !strings.Contains(body, "Which flour is here?") || !strings.Contains(body, "Sure?") {
+		t.Errorf("the model got %s", body)
+	}
+	// The key is nowhere in what Nushi keeps.
+	kept := os.DirFS(d.dataDir)
+	testcheck.NoErr(t, fs.WalkDir(kept, ".", func(path string, e fs.DirEntry, err error) error {
+		if err != nil || !e.Type().IsRegular() {
+			return err
+		}
+		if b, err := fs.ReadFile(kept, path); err == nil && strings.Contains(string(b), deshiKey) {
+			t.Errorf("the key is in %s", path)
+		}
+		return nil
+	}))
+}
+
+// A turn that the daemon's end cut off says so after the restart, and goes
+// on when told to, with no new message.
+func TestDeshiGoesOnAfterARestart(t *testing.T) {
+	deshiHome(t,
+		fake.Reply{fake.Text("I bake."), fake.Command{Command: "echo hot; sleep 50", Wait: 60}},
+		fake.Reply{fake.Text("Baked after all.")})
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := deshiChat(a, t.TempDir())
+	a.send(id, "Bake")
+	until(t, "the command's output", func() bool { return strings.Contains(transcript(a.get(id).Items), "hot") })
+	a = d.reopen(t)
+	until(t, "the end of the turn", func() bool {
+		items := a.get(id).Items
+		return !a.get(id).Status.Busy && len(items) > 0 && items[len(items)-1].Status == "turn_failed"
+	})
+	if got := transcript(a.get(id).Items); !strings.HasSuffix(got, "NOTICE:The turn was interrupted:turn_failed") || strings.Count(got, "Bake:") != 1 || strings.Count(got, "I bake.") != 1 || strings.Contains(got, "in_progress") {
+		t.Errorf("after a restart\n%s", got)
+	}
+	must(a.c.ContinueTurn(t.Context(), connect.NewRequest(&nushiv1.ContinueTurnRequest{ChatId: id})))
+	until(t, "the rest", func() bool { return strings.HasSuffix(transcript(a.get(id).Items), "AGENT_MESSAGE:Baked after all.:") })
+}
+
+// A command in the background is a row with a Stop; deshi hears of its end
+// with its next request.
+func TestDeshiStopsABackgroundCommand(t *testing.T) {
+	deshiHome(t, fake.Reply{fake.Command{Command: "sleep 50", Wait: 1}}, fake.Reply{fake.Text("It proves.")})
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := deshiChat(a, t.TempDir())
+	a.say(id, "Prove the dough")
+	row := func() *nushiv1.Item {
+		for _, it := range a.get(id).Items {
+			if it.BackgroundCommand != nil {
+				return it
+			}
+		}
+		return nil
+	}
+	if row() == nil || a.get(id).Status.Background != 1 {
+		t.Fatalf("it runs as %v", a.get(id).Items)
+	}
+	must(a.c.StopTask(t.Context(), connect.NewRequest(&nushiv1.StopTaskRequest{ChatId: id, CallId: row().Id})))
+	until(t, "its end", func() bool { return row().BackgroundCommand.State == "stopped" && a.get(id).Status.Background == 0 })
+}
+
+// Without a connection no chat starts, and the app hears what to do.
+func TestDeshiWithoutAConnection(t *testing.T) {
+	t.Setenv("DESHI_HOME", t.TempDir())
+	a := open(t, startDaemon(t, t.TempDir(), &acptest.History{}))
+	_, err := a.c.StartChat(t.Context(), connect.NewRequest(&nushiv1.StartChatRequest{Agent: "deshi", Folder: t.TempDir()}))
+	if err == nil || !strings.Contains(err.Error(), "deshi connect add") {
+		t.Errorf("got %v", err)
+	}
+}

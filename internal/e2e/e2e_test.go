@@ -231,8 +231,9 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	// Claude's (the fake isn't Claude's agent, so the rest of Claude's
 	// harness stays out). The others are main's (knownagents), each on a
 	// fake: omp, opencode and agy as the fake agent shaped like them, Ante, Pi
-	// and PiG as their bridges on a fake Ante and Pi, Claude and Codex as
-	// Nushi's Go agents on fake claudes and fake Codex app-servers. "claude-fake" is Claude's harness
+	// and PiG as their bridges on a fake Ante and Pi, deshi as it is, on a
+	// fake model server, Claude and Codex as Nushi's Go agents on fake
+	// claudes and fake Codex app-servers. "claude-fake" is Claude's harness
 	// on the fake agent, for what the fake agent plays in Claude's terms
 	// (a subagent and its worktree, a workflow). What reads an agent's own
 	// files on this Mac (Agent.Local) is left out, but for Claude's
@@ -269,6 +270,10 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	}
 	kinds := []chats.Kind{{Harness: fakeHarness{}, Launch: fake("")}}
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used
+		if a.Open != nil { // deshi, on a fake model server (deshi_test.go)
+			kinds = append(kinds, chats.Kind{Harness: a.Harness, Open: a.Open(deshiEnv), Ready: a.Agent.BuiltIn})
+			continue
+		}
 		l := launches[a.Agent.Name]
 		if l == nil {
 			continue

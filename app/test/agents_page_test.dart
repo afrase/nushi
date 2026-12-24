@@ -13,8 +13,9 @@ import 'harness.dart';
 import 'settings_harness.dart';
 
 /// Claude ready but not signed in, Codex and Ante ready, oh-my-pi
-/// missing, PiG ready. Claude and Codex run through Nushi's Go agents, so
-/// neither has anything to set up (ADR 0066, 0142).
+/// missing, PiG ready, deshi with no connection. Claude and Codex run
+/// through Nushi's Go agents, so neither has anything to set up (ADR 0066,
+/// 0142).
 final _found = [
   Agent(
     name: 'claude',
@@ -46,7 +47,13 @@ final _found = [
     version: '0.5.3',
     ready: true,
   ),
+  // Always there, but a chat needs a connection.
+  Agent(name: 'deshi', title: 'Deshi', builtIn: true, problem: _noConnection),
 ];
+
+const _noConnection =
+    'No connection yet. Add one in a terminal: deshi connect add NAME '
+    '--api messages';
 
 Future<(FakeDaemon, Daemon)> _settings(
   WidgetTester tester, {
@@ -89,6 +96,8 @@ void main() {
     expect(find.textContaining('Adapter'), findsNothing);
     expect(find.text('0.5.3, /Users/me/.local/bin/pig'), findsOneWidget);
     expect(find.text('Not installed'), findsOneWidget);
+    expect(find.text('Built into Nushi'), findsOneWidget);
+    expect(find.text(_noConnection), findsOneWidget);
     d.dispose();
   });
 

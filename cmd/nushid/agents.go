@@ -83,36 +83,51 @@ func newAgents(known []knownagents.Agent, shellEnv *shellenv.Env) *agents.Servic
 // chatKinds are the agents as chats run them, from dir (the daemon's
 // folder): each started through the agents feature (ADR 0037), which says
 // whether it could start (Ready) and adds to why it failed what may help
-// (Explain), its harness the one that reads its own files on this Mac.
+// (Explain), its harness the one that reads its own files on this Mac. One
+// in the daemon's own process is opened, not started.
 func chatKinds(dir string, known []knownagents.Agent, agentSvc *agents.Service) []chats.Kind {
 	var kinds []chats.Kind
 	for _, a := range known {
-		name, harness, guard := a.Agent.Name, a.Local, a.Guard
-		kinds = append(kinds, chats.Kind{
-			Harness:  harness,
+		name := a.Agent.Name
+		k := chats.Kind{
+			Harness:  a.Local,
 			MCP:      a.MCP != nil,
 			Deleted:  a.Deleted,
 			Explain:  signedOut(a.Agent.SignIn, agentSvc.Explain(name)),
 			NoSignIn: a.Agent.NoSignIn,
 			Ready:    func() error { _, err := agentSvc.Run(name); return err },
 			Run:      func() (model.AgentRun, error) { return agentSvc.Run(name) },
-			Launch: func(h acp.Client, log *slog.Logger) (chats.Agent, error) {
-				run, err := agentSvc.Run(name)
-				if err != nil {
-					return nil, err
-				}
-				agent, err := harness.Start(dir, run, h, log)
-				if err != nil {
-					return nil, err // not a nil *agentproc.Agent in a chats.Agent
-				}
-				if guard != nil {
-					return guard(agent), nil
-				}
-				return agent, nil
-			},
-		})
+		}
+		if a.Open != nil {
+			k.Open = a.Open(agentSvc.Environ)
+		} else {
+			k.Launch = launch(dir, a, agentSvc)
+		}
+		kinds = append(kinds, k)
 	}
 	return kinds
+}
+
+// launch starts a's CLI from dir, as the agents feature found it.
+func launch(dir string, a knownagents.Agent, agentSvc *agents.Service) chats.Launch {
+	return func(h acp.Client, log *slog.Logger) (chats.Agent, error) {
+		run, err := agentSvc.Run(a.Agent.Name)
+		if err != nil {
+			return nil, err
+		}
+		harness, ok := a.Local.(knownagents.Harness)
+		if !ok {
+			return nil, errors.New("Nushi doesn't know how to start " + a.Agent.Title) // knownagents' test holds that it does
+		}
+		agent, err := harness.Start(dir, run, h, log)
+		if err != nil {
+			return nil, err // not a nil *agentproc.Agent in a chats.Agent
+		}
+		if a.Guard != nil {
+			return a.Guard(agent), nil
+		}
+		return agent, nil
+	}
 }
 
 // signedOutError is a start the agent refused for want of a sign-in, in

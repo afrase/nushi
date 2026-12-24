@@ -130,5 +130,14 @@
     "mcpShape": null,
     "signIn": "agy",
     "expires": ""
+  },
+  {
+    "name": "deshi",
+    "title": "Deshi",
+    "mcpShape": null,
+    "signIn": "",
+    "expires": "",
+    "builtIn": true,
+    "continues": true
   }
 ]

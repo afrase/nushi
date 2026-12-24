@@ -10,11 +10,11 @@ import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// Settings › Agents: each agent as found on this Mac (its version and
-/// path, or "Not installed"), and whether a chat can start it. Nothing is
-/// set up: Claude and Codex run through Nushi's Go agents (ADR 0066,
-/// 0142), the others speak ACP themselves or through Nushi's bridges. The
-/// [marked] agent's row stands out: a chat that couldn't start it sent you
-/// here.
+/// path, "Built into Nushi" or "Not installed"), and whether a chat
+/// can start it. Nothing is set up: Claude and Codex run through Nushi's
+/// Go agents (ADR 0066, 0142), deshi in the daemon (ADR 0173), the others
+/// speak ACP themselves or through Nushi's bridges. The [marked] agent's
+/// row stands out: a chat that couldn't start it sent you here.
 class AgentsPage extends StatefulWidget {
   const new(this.client, {super.key, this.marked});
 
@@ -69,15 +69,14 @@ class AgentRow extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final a = agent;
-    final installed = a.path.isNotEmpty;
+    final here = installed(a);
     final muted = theme.ui(t.textMuted, size: 12);
-    final found = [
-      if (a.version.isNotEmpty) a.version,
-      tildePath(a.path),
-    ].join(', ');
+    final found = a.builtIn
+        ? 'Built into Nushi'
+        : [if (a.version.isNotEmpty) a.version, tildePath(a.path)].join(', ');
     // An agent that isn't installed says so on its own line, not again as
     // its problem.
-    final problem = installed ? a.problem : '';
+    final problem = here ? a.problem : '';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
       color: marked ? t.accentSoft : null,
@@ -95,7 +94,7 @@ class AgentRow extends StatelessWidget {
               children: [
                 Text(a.title, style: theme.ui(t.text, weight: FontWeight.w600)),
                 Text(
-                  installed ? found : 'Not installed',
+                  here ? found : 'Not installed',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: muted,
@@ -108,7 +107,7 @@ class AgentRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          if (installed && a.ready)
+          if (here && a.ready)
             const Padding(
               padding: EdgeInsets.only(top: 2),
               child: NotePill('Ready', tone: NoteTone.done),

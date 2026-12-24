@@ -46,12 +46,13 @@ String agentTitle(String agent) => switch (agent) {
   _ => capital(agent),
 };
 
-/// Whether [agent]'s CLI was found on this machine (`Agent.path`): one
+/// Whether [agent] is on this machine: its CLI was found (`Agent.path`), or
+/// it runs in the daemon and has none (`Agent.builtIn`, deshi). One
 /// that isn't installed, never or no more (its config folder may stay),
 /// gets no part of a page of one agent's things (Settings › MCP servers,
 /// Skills' tabs), as the new chat dialog doesn't offer it (ADR 0037);
 /// Settings › Agents lists it with "Not installed".
-bool installed(Agent agent) => agent.path.isNotEmpty;
+bool installed(Agent agent) => agent.path.isNotEmpty || agent.builtIn;
 
 /// The installed agents whose MCP servers Nushi shows and changes
 /// (Claude, Ante, PiG, Freehand).

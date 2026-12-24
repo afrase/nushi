@@ -1,6 +1,6 @@
 # Agents
 
-Nushi runs nine coding agents over the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)).
+Nushi runs ten coding agents. Nine speak the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)). The tenth, Deshi, is built into Nushi ([ADR 0173](adr/0173-an-agent-in-the-daemons-own-process.md)).
 
 ## Finding them
 
@@ -130,6 +130,19 @@ Nushi runs your `agy acp`, Google's Antigravity CLI. Nothing to set up once `agy
 - An Antigravity chat resumes in a terminal with `agy --resume <session id>`.
 
 What each agent can do (fork, rewind, steering, questions, the context breakdown, MCP) follows what it reports. A control it lacks isn't shown.
+
+### Deshi
+
+[Deshi](https://github.com/afrase/deshi) is a small coding agent built into Nushi, on macOS and Linux: nothing to install. It has one tool, a shell command, and works with your own key for a model server.
+
+- **It needs a connection first**: a server, and a key for it. Settings has no page for that yet. In a terminal, install its command (`go install github.com/afrase/deshi/cmd/deshi@latest`), then `deshi connect add NAME --api messages`. It asks for the key and keeps it in the system's key store. `--url` names another address than the vendor's own, `--key-env` a variable to take the key from. Without a connection, a new Deshi chat says so.
+- **Pick a model** in the chat before the first message. The effort shows when the server lists efforts for the model.
+- **Deshi has no permission prompts and no sandbox**: every command runs with your permissions, without asking.
+- A message you send while it works goes in with its next request. A command that runs long goes on in the background, with a Stop.
+- When the server is busy or the connection breaks, it tries again by itself, and a chip counts down to it. A turn that failed or was cut off, by a restart of Nushi too, goes on with **Continue** or **Try again**.
+- Its chats and connections are in `~/.deshi` (or `$DESHI_HOME`), shared with its command: a chat goes on in a terminal with `deshi --resume <id> -p "…"`. Only one program works in a chat at a time. Nushi says which one does, and sends your message once it is done.
+- It reads a repository's `AGENTS.md`, or else `CLAUDE.md`. It has no skills and no MCP servers, and gets none of Nushi's own tools yet.
+- Not there yet: compacting, rewind, forks, side chats, moving a chat with messages, and drafted commit messages.
 
 ## Sessions started elsewhere
 

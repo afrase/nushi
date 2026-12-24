@@ -606,7 +606,7 @@
     "id": "assistant.agent",
     "type": "enum",
     "default": "claude",
-    "values": ["claude", "codex", "ante", "omp", "opencode", "pi", "pig", "freehand", "antigravity"],
+    "values": ["claude", "codex", "ante", "omp", "opencode", "pi", "pig", "freehand", "antigravity", "deshi"],
     "description": "The agent the assistant's chat and its scheduled runs use. A change while it works switches once it is free.",
     "row": "Assistant › Agent",
     "program": "daemon",

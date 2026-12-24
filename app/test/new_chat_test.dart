@@ -172,9 +172,9 @@ void main() {
 
     await _open(tester);
     await _key(tester, LogicalKeyboardKey.arrowUp); // codex → claude
-    await _key(tester, LogicalKeyboardKey.arrowUp); // wraps → antigravity
+    await _key(tester, LogicalKeyboardKey.arrowUp); // wraps → deshi
     await _key(tester, LogicalKeyboardKey.enter);
-    expect(fake.started.last.agent, 'antigravity');
+    expect(fake.started.last.agent, 'deshi');
 
     await _open(tester);
     await _key(tester, LogicalKeyboardKey.digit1);
@@ -489,7 +489,7 @@ void main() {
     viewport(tester, const Size(700, 280));
     final (fake, d) = await _sidebar(tester);
     await _open(tester);
-    expect(find.text('Antigravity').hitTestable(), findsNothing); // cut off
+    expect(find.text('Deshi').hitTestable(), findsNothing); // cut off
     // Down from Codex past the window's foot, row by row.
     for (final title in [
       'Ante',
@@ -498,18 +498,19 @@ void main() {
       'Pi',
       'PiG',
       'Freehand',
+      'Antigravity',
     ]) {
       await _key(tester, LogicalKeyboardKey.arrowDown);
       expect(find.text(title).hitTestable(), findsOneWidget, reason: title);
     }
     await _key(tester, LogicalKeyboardKey.arrowDown);
-    expect(find.text('Antigravity').hitTestable(), findsOneWidget);
+    expect(find.text('Deshi').hitTestable(), findsOneWidget);
     await _key(tester, LogicalKeyboardKey.arrowDown); // wraps to the first
     expect(find.text('Claude').hitTestable(), findsOneWidget);
     await _key(tester, LogicalKeyboardKey.arrowUp); // wraps to the last
-    expect(find.text('Antigravity').hitTestable(), findsOneWidget);
+    expect(find.text('Deshi').hitTestable(), findsOneWidget);
     await _key(tester, LogicalKeyboardKey.enter);
-    expect(fake.started.last.agent, 'antigravity');
+    expect(fake.started.last.agent, 'deshi');
     d.dispose();
   });
 
