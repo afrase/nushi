@@ -47,6 +47,7 @@ const answersEmpty = <Type>{
   AnswerQuestionRequest,
   ArchiveChatRequest,
   CloseSideChatRequest,
+  ContinueTurnRequest,
   DeleteChatBranchRequest,
   DeleteChatRequest,
   MoveChatRequest,

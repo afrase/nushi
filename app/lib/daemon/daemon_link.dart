@@ -270,6 +270,12 @@ extension SendPrompt on Daemon {
   Future<SendPromptResponse> sendPrompt(SendPromptRequest r) =>
       _againWhenRestarted(() => client.sendPrompt(r));
 
+  /// Has [chat]'s agent go on after its failed turn, with no new message,
+  /// as [sendPrompt] waits for a restarting daemon.
+  Future<void> continueTurn(String chat) => _againWhenRestarted(
+    () => client.continueTurn(ContinueTurnRequest(chatId: chat)),
+  );
+
   /// Wakes a sleeping chat, asking the new daemon as [sendPrompt] does
   /// when this one is restarting into a newer build.
   Future<WakeChatResponse> wakeChat(WakeChatRequest r) =>

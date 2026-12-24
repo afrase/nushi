@@ -171,12 +171,32 @@ void main() {
     final s = _state([_user('u1', 'one'), _tool('t1'), steered, _notice()]);
     final retry = failedTurnRetry(s, s.items.last)!;
     expect(retry.label, 'Continue');
-    expect(retry.request.text, continuePrompt);
+    expect(retry.request!.text, continuePrompt);
     // Steered before anything came back: Try again, with the last message.
     final none = _state([_user('u1', 'one'), steered, _notice()]);
     final again = failedTurnRetry(none, none.items.last)!;
     expect(again.label, 'Try again');
-    expect(again.request.text, 'two');
+    expect(again.request!.text, 'two');
+  });
+
+  testWidgets('an agent that goes on by itself (deshi) is told to, and no '
+      'message goes', (tester) async {
+    final fake = FakeDaemon([]);
+    final state = _state(_worked)..agent = 'deshi';
+    final d = await _show(tester, fake, state);
+    await tester.tap(_continue);
+    await tester.pump();
+    final none = _state([_user('u', 'go'), _notice()])..agent = 'deshi';
+    expect(failedTurnRetry(none, none.items.last), (
+      label: 'Try again',
+      request: null,
+    ));
+    // Its own turn, with no message at all, goes on too.
+    final own = _state([_notice()])..agent = 'deshi';
+    expect(failedTurnRetry(own, own.items.last)?.label, 'Try again');
+    expect(fake.calls.whereType<ContinueTurnRequest>().single.chatId, state.id);
+    expect(_sent(fake), isEmpty);
+    await closeView(tester, d);
   });
 
   test('archived, rewinding or not last: neither', () {
@@ -197,7 +217,7 @@ void main() {
       toSubagentStop: stop,
     );
     final again = _state([msg(), _notice()]);
-    expect(failedTurnRetry(again, again.items.last)!.request.toSubagent, 't1');
+    expect(failedTurnRetry(again, again.items.last)!.request!.toSubagent, 't1');
     // A stop, or a replay that lost the call: nothing to send again.
     expect(_label([msg(stop: true), _notice()]), isNull);
     expect(_label([msg(call: ''), _notice()]), isNull);
@@ -205,7 +225,7 @@ void main() {
     for (final m in [msg(), msg(stop: true), msg(call: '')]) {
       final s = _state([m, _tool('send'), _notice()]);
       final r = failedTurnRetry(s, s.items.last)!;
-      expect((r.label, r.request.toSubagent), ('Continue', ''));
+      expect((r.label, r.request!.toSubagent), ('Continue', ''));
     }
   });
 

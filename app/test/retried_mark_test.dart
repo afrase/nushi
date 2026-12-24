@@ -1,3 +1,4 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -158,6 +159,63 @@ void main() {
       expect(copied, isNot(contains('Retried')), reason: form.name);
     }
   }, variant: onMac);
+
+  /// A mark whose agent sends its request again [left] from now.
+  Future<void> waiting(
+    WidgetTester tester,
+    Duration left, {
+    Tokens tokens = Tokens.dark,
+  }) => tester.pumpWidget(
+    themed(
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: RetriedMark(
+          'Overloaded, trying again',
+          again: DateTime.now().add(left),
+        ),
+      ),
+      tokens: tokens,
+      banner: false,
+    ),
+  );
+
+  testWidgets('while the agent waits, the mark counts down', (tester) async {
+    await waiting(tester, const Duration(milliseconds: 7900));
+    expect(find.text('Overloaded, trying again in 8 s'), findsOneWidget);
+    expect(find.byTooltip(RetriedMark.waitTip), findsOneWidget);
+    // Over: the words alone, and nothing ticks on.
+    await waiting(tester, const Duration(seconds: -1));
+    expect(find.text('Overloaded, trying again'), findsOneWidget);
+    // Sent: the count, as ever.
+    await tester.pumpWidget(themed(const RetriedMark('Retried')));
+    expect(find.text('Retried'), findsOneWidget);
+    expect(find.byTooltip(RetriedMark.tip), findsOneWidget);
+  });
+
+  test('a notice says when its wait ends', () {
+    expect(RetriedMark.againOf(Item()), isNull);
+    expect(
+      RetriedMark.againOf(Item(again: Int64(8000))),
+      DateTime.fromMillisecondsSinceEpoch(8000),
+    );
+  });
+
+  for (final (name, tokens) in [
+    ('dark', Tokens.dark),
+    ('light', Tokens.light),
+  ]) {
+    testWidgets('golden: the mark while the agent waits, $name', (
+      tester,
+    ) async {
+      viewport(tester, const Size(360, 56));
+      await waiting(tester, const Duration(milliseconds: 7900), tokens: tokens);
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile('goldens/retried_mark_waiting_$name.png'),
+      );
+      await tester.pumpWidget(const SizedBox()); // its timer ends
+    });
+  }
 
   for (final (name, tokens) in [
     ('dark', Tokens.dark),

@@ -169,7 +169,7 @@ class ItemView extends StatelessWidget {
       // The agent sent its model request again: a small grey chip, not
       // its words.
       case ItemKind.ITEM_KIND_NOTICE when item.status == 'retried':
-        return RetriedMark(item.text);
+        return RetriedMark(item.text, again: RetriedMark.againOf(item));
       // A schedule's run that was missed, offered (ADR 0168): its chip
       // and Run now.
       case ItemKind.ITEM_KIND_NOTICE when item.status == 'missed_run':
@@ -230,8 +230,9 @@ class ItemView extends StatelessWidget {
           'turn_failed' when again != null => (
             again.label,
             () async {
-              // Its images, if they came as references, go whole.
               final r = again.request;
+              if (r == null) return await daemon.continueTurn(chat.id);
+              // Its images, if they came as references, go whole.
               final images = await daemon.images.whole(chat.id, r.images);
               await daemon.sendPrompt(
                 r.deepCopy()

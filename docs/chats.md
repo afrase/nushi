@@ -188,9 +188,13 @@ A turn that fails, say on the agent's API answering "overloaded" until it gives 
 
 Nothing is rewound, and the box keeps what you've typed. The button shows while the notice is the chat's last line (in an archived chat, or while a rewind is on its way, there's none) and goes grey while the chat is busy; a chat reopened after Nushi restarted shows the same one, as long as Keep transcripts is on (the notice is Nushi's, not the agent's). Nushi never tries again on its own.
 
+In a Deshi chat both buttons have the agent go on where it stopped, with no new message: your message is in its history either way, so it isn't there twice.
+
 A message from the queue steered into the turn is part of it: when the turn got somewhere before it, the button is Continue, as the agent already has that message; when nothing came back at all, Try again sends it. A message the agent refuses to take into a running turn goes back to the queue with no notice and goes as the next prompt once the turn ends, as any queued message does; the rest of that turn steers nothing more.
 
 Messages waiting in the queue stay held after a failed turn, or one you stopped: once you press Stop, none is steered into the turn as it ends. Continue, Try again, or any message you send, goes first, and the queue follows once that turn ends well, each message once; in a chat that went to sleep meanwhile too, as it wakes, and in one you moved to another folder. A command the agent runs itself, with no model call (Compact or an auto-compact pick on the Context card, Claude's `/context`), doesn't let the queue go: it waits for a turn of the model's.
+
+When Deshi's request fails and it will try again, the chip says why and counts down (**Overloaded, trying again in 8 s**), and what streamed of the failed try goes, as the next one starts over.
 
 A model request the agent sends again shows as a small grey **Retried** chip where it happened, one chip for several in one reply (**Retried 3 times**), where the first was: Freehand writes a line into its answer each time, and Nushi shows the chip in its place. What streamed before the chip stays, and may show again after it as the request starts over; a copied selection leaves the chip out. Freehand's history keeps no trace of a retry, so after a restart the chip comes back from Nushi's copy of the transcript (Keep transcripts), and without a copy the chat shows the answer alone.
 

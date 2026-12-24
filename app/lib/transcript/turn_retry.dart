@@ -1,3 +1,4 @@
+import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
@@ -6,8 +7,12 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 const continuePrompt = 'Continue.';
 
 /// What a failed turn's notice offers: its button's label and what it
-/// sends.
-typedef TurnRetry = ({String label, SendPromptRequest request});
+/// sends; null for an agent that goes on with no message ([goesOn]).
+typedef TurnRetry = ({String label, SendPromptRequest? request});
+
+/// Whether [chat]'s agent goes on after a failed turn with no new message
+/// (`Agent.continues`, deshi): both labels are then the one ContinueTurn.
+bool goesOn(ChatState chat) => knownAgents[chat.agent]?.continues ?? false;
 
 /// What [notice], a failed turn's, offers to send. When the turn got
 /// somewhere ([madeProgress]), Continue: [continuePrompt] as a plain
@@ -29,7 +34,11 @@ TurnRetry? failedTurnRetry(ChatState chat, Item notice) {
       items.lastOrNull?.id != notice.id) {
     return null;
   }
-  if (madeProgress(items, notice)) {
+  final progress = madeProgress(items, notice);
+  if (goesOn(chat)) {
+    return (label: progress ? 'Continue' : 'Try again', request: null);
+  }
+  if (progress) {
     return (
       label: 'Continue',
       request: SendPromptRequest(chatId: chat.id, text: continuePrompt),
