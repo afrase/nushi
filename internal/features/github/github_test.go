@@ -376,7 +376,7 @@ func TestHostsAndTokens(t *testing.T) {
 	if hosts, _ = w.s.Hosts(ctx); hosts[1].Source != "gh" || w.tokens.Items["github.com"] != "" {
 		t.Fatalf("back to gh's: %+v", hosts)
 	}
-	// A new build of Nushi: the keychain wants the user's OK.
+	// An earlier build's item: the keychain wants the user's OK.
 	w2 := newWorld(t)
 	w2.tokens.Items["git.example.com"], w2.store.hosts, w2.tokens.Locked = "ghp_ent", []string{"git.example.com"}, true
 	hosts, _ = w2.s.Hosts(ctx)

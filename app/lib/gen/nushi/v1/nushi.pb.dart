@@ -31271,7 +31271,7 @@ class GitHubHost extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   void clearProblem() => $_clearField(8);
 
-  /// Its pasted token needs the user's OK for this build (AllowGitHubToken).
+  /// Its pasted token needs the user's OK (AllowGitHubToken).
   @$pb.TagNumber(9)
   $core.bool get needsOk => $_getBF(8);
   @$pb.TagNumber(9)
@@ -44642,8 +44642,8 @@ class NushiServiceApi {
       _client.invoke<CheckJiraSiteResponse>(ctx, 'NushiService',
           'CheckJiraSite', request, CheckJiraSiteResponse());
 
-  /// Reads a site's token with macOS's prompt, which asks to let this
-  /// build of Nushi read it (JiraSite.needs_ok).
+  /// Reads a site's token with macOS's prompt, which asks to unlock the
+  /// keychain or to read an earlier build's item (JiraSite.needs_ok).
   $async.Future<AllowJiraTokenResponse> allowJiraToken(
           $pb.ClientContext? ctx, AllowJiraTokenRequest request) =>
       _client.invoke<AllowJiraTokenResponse>(ctx, 'NushiService',

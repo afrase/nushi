@@ -8,8 +8,8 @@ import 'harness.dart';
 
 void main() {
   // A token that needs the user's OK says so in the platform's words: the
-  // Mac's keychain for a new build, Linux's locked keyring, as the
-  // daemon's errors do (ADR 0104). "This build" is only the Mac's case.
+  // Mac's keychain, Linux's locked keyring, as the daemon's errors do
+  // (ADR 0104).
   for (final (system, words) in [
     ('macOS', macConventions),
     ('Linux', linuxConventions),

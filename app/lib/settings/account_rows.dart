@@ -12,9 +12,9 @@ import 'package:nushi/web/web_page.dart' show openLinkOrSay;
 // and the form that adds a token.
 
 /// What a site's or host's row says while Nushi needs the user's OK to
-/// read its token: from the keychain for a new build on the Mac, from a
-/// locked keyring on Linux, each in its own word (ADR 0104), as the
-/// daemon's errors say it.
+/// read its token: from the keychain on the Mac, locked or holding an
+/// earlier build's item (once: ADR 0172), from a locked keyring on Linux,
+/// each in its own word (ADR 0104), as the daemon's errors say it.
 String get needsOkStatus =>
     'Nushi needs your OK to read the token from the ${conventions.keyring}: '
     '${conventions.system} asks for your password.';

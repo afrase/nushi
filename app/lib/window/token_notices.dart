@@ -6,8 +6,8 @@ import 'package:nushi/settings/account_rows.dart' show needsOkStatus;
 
 /// The notice over Jira's or GitHub's list while the daemon can't read a
 /// site's or host's token from the keychain: it needs the user's OK (a
-/// new build on the Mac, a locked keyring on Linux; [needsOk]; Allow…
-/// runs [onAllow]), or the daemon must start again
+/// locked keychain or keyring, or on the Mac an earlier build's item;
+/// [needsOk]; Allow… runs [onAllow]), or the daemon must start again
 /// first ([needsRestart], [problem] says why; Restart daemon runs
 /// [onRestart], with a daemon the app bundles). Nothing else.
 class TokenNotices extends StatelessWidget {

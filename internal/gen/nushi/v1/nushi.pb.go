@@ -24132,7 +24132,7 @@ type GitHubHost struct {
 	Budget []*GitHubBucket `protobuf:"bytes,7,rep,name=budget,proto3" json:"budget,omitempty"`
 	// Why Nushi can't use it now, if it can't.
 	Problem string `protobuf:"bytes,8,opt,name=problem,proto3" json:"problem,omitempty"`
-	// Its pasted token needs the user's OK for this build (AllowGitHubToken).
+	// Its pasted token needs the user's OK (AllowGitHubToken).
 	NeedsOk bool `protobuf:"varint,9,opt,name=needs_ok,json=needsOk,proto3" json:"needs_ok,omitempty"`
 	// A pasted token is kept for it (RemoveGitHubToken).
 	Pasted bool `protobuf:"varint,10,opt,name=pasted,proto3" json:"pasted,omitempty"`

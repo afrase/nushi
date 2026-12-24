@@ -66,8 +66,8 @@ type Keys struct {
 func (k Keys) word() string { return cmp.Or(k.Word, "keychain") }
 
 // ErrNeedsOK is a token the keychain gives only once the user allows it
-// (a new build of Nushi on the Mac, a locked keyring on Linux): AllowToken
-// asks.
+// (an item an earlier build made or a locked keychain on the Mac, a
+// locked keyring on Linux): AllowToken asks.
 var ErrNeedsOK = errors.New("Nushi needs your OK to read the Jira token: Settings › Jira › Allow")
 
 // Store keeps the sites, the writes agents made, and what each list and
@@ -222,7 +222,8 @@ func (s *Service) RemoveSite(id string) (kept string, err error) {
 func tokenLabel(site string) string { return "Nushi: Jira API token for " + site }
 
 // AllowToken reads a site's token with macOS's prompt, which asks the
-// user to let this build of Nushi read it.
+// user to unlock the keychain, or to let Nushi read an earlier build's
+// item.
 func (s *Service) AllowToken(id string) error {
 	site, err := s.site(id)
 	if err != nil {

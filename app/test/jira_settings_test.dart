@@ -37,8 +37,8 @@ List<JiraSite> _sites() => [
     scoped: true,
     needsOk: true,
     problem:
-        'the keychain needs your OK for this build of Nushi to read the '
-        'token: Settings › Jira',
+        'Nushi needs your OK to read the Jira token: '
+        'Settings › Jira › Allow',
   ),
 ];
 

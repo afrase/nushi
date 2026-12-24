@@ -1273,8 +1273,8 @@ abstract final class NushiService {
     nushiv1nushi.CheckJiraSiteResponse.new,
   );
 
-  /// Reads a site's token with macOS's prompt, which asks to let this
-  /// build of Nushi read it (JiraSite.needs_ok).
+  /// Reads a site's token with macOS's prompt, which asks to unlock the
+  /// keychain or to read an earlier build's item (JiraSite.needs_ok).
   static const allowJiraToken = connect.Spec(
     '/$name/AllowJiraToken',
     connect.StreamType.unary,

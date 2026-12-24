@@ -530,8 +530,8 @@ service NushiService {
   rpc RemoveJiraSite(RemoveJiraSiteRequest) returns (RemoveJiraSiteResponse);
   // Asks Jira who a site's token is, to see it still works.
   rpc CheckJiraSite(CheckJiraSiteRequest) returns (CheckJiraSiteResponse);
-  // Reads a site's token with macOS's prompt, which asks to let this
-  // build of Nushi read it (JiraSite.needs_ok).
+  // Reads a site's token with macOS's prompt, which asks to unlock the
+  // keychain or to read an earlier build's item (JiraSite.needs_ok).
   rpc AllowJiraToken(AllowJiraTokenRequest) returns (AllowJiraTokenResponse);
   // The board whose active sprint is the sprint list, and saved searches.
   rpc ListJiraBoards(ListJiraBoardsRequest) returns (ListJiraBoardsResponse);
@@ -4412,7 +4412,7 @@ message GitHubHost {
   repeated GitHubBucket budget = 7;
   // Why Nushi can't use it now, if it can't.
   string problem = 8;
-  // Its pasted token needs the user's OK for this build (AllowGitHubToken).
+  // Its pasted token needs the user's OK (AllowGitHubToken).
   bool needs_ok = 9;
   // A pasted token is kept for it (RemoveGitHubToken).
   bool pasted = 10;

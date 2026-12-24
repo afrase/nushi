@@ -1085,8 +1085,8 @@ type NushiServiceClient interface {
 	RemoveJiraSite(context.Context, *connect.Request[v1.RemoveJiraSiteRequest]) (*connect.Response[v1.RemoveJiraSiteResponse], error)
 	// Asks Jira who a site's token is, to see it still works.
 	CheckJiraSite(context.Context, *connect.Request[v1.CheckJiraSiteRequest]) (*connect.Response[v1.CheckJiraSiteResponse], error)
-	// Reads a site's token with macOS's prompt, which asks to let this
-	// build of Nushi read it (JiraSite.needs_ok).
+	// Reads a site's token with macOS's prompt, which asks to unlock the
+	// keychain or to read an earlier build's item (JiraSite.needs_ok).
 	AllowJiraToken(context.Context, *connect.Request[v1.AllowJiraTokenRequest]) (*connect.Response[v1.AllowJiraTokenResponse], error)
 	// The board whose active sprint is the sprint list, and saved searches.
 	ListJiraBoards(context.Context, *connect.Request[v1.ListJiraBoardsRequest]) (*connect.Response[v1.ListJiraBoardsResponse], error)
@@ -4121,8 +4121,8 @@ type NushiServiceHandler interface {
 	RemoveJiraSite(context.Context, *connect.Request[v1.RemoveJiraSiteRequest]) (*connect.Response[v1.RemoveJiraSiteResponse], error)
 	// Asks Jira who a site's token is, to see it still works.
 	CheckJiraSite(context.Context, *connect.Request[v1.CheckJiraSiteRequest]) (*connect.Response[v1.CheckJiraSiteResponse], error)
-	// Reads a site's token with macOS's prompt, which asks to let this
-	// build of Nushi read it (JiraSite.needs_ok).
+	// Reads a site's token with macOS's prompt, which asks to unlock the
+	// keychain or to read an earlier build's item (JiraSite.needs_ok).
 	AllowJiraToken(context.Context, *connect.Request[v1.AllowJiraTokenRequest]) (*connect.Response[v1.AllowJiraTokenResponse], error)
 	// The board whose active sprint is the sprint list, and saved searches.
 	ListJiraBoards(context.Context, *connect.Request[v1.ListJiraBoardsRequest]) (*connect.Response[v1.ListJiraBoardsResponse], error)

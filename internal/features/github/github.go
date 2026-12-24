@@ -86,8 +86,8 @@ type Store interface {
 }
 
 // ErrNeedsOK is a pasted token the keychain gives only once the user
-// allows it (a new build of Nushi on the Mac, a locked keyring on Linux):
-// AllowToken asks.
+// allows it (an item an earlier build made or a locked keychain on the
+// Mac, a locked keyring on Linux): AllowToken asks.
 var ErrNeedsOK = errors.New("Nushi needs your OK to read the GitHub token: Settings › GitHub › Allow")
 
 // Keys says what a keychain error means (internal/keychain's kinds): the
@@ -405,7 +405,8 @@ func (s *Service) changeTokenHosts(change func([]string) []string) error {
 func tokenLabel(host string) string { return "Nushi: GitHub token for " + host }
 
 // AllowToken reads a host's pasted token with macOS's prompt, which asks
-// the user to let this build of Nushi read it.
+// the user to unlock the keychain, or to let Nushi read an earlier
+// build's item.
 func (s *Service) AllowToken(ctx context.Context, name string) error {
 	_, err := s.host(ctx, name, true)
 	return err

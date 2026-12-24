@@ -168,7 +168,7 @@ func TestSites(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A new build of Nushi: the keychain wants the user's OK.
+	// An earlier build's item: the keychain wants the user's OK.
 	s2 := New(s.sites, tokens, s.store, s.keys)
 	tokens.Locked = true
 	states, err := s2.Sites()

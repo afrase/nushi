@@ -2501,8 +2501,8 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
-  /// Reads a site's token with macOS's prompt, which asks to let this
-  /// build of Nushi read it (JiraSite.needs_ok).
+  /// Reads a site's token with macOS's prompt, which asks to unlock the
+  /// keychain or to read an earlier build's item (JiraSite.needs_ok).
   Future<nushiv1nushi.AllowJiraTokenResponse> allowJiraToken(
     nushiv1nushi.AllowJiraTokenRequest input, {
     connect.Headers? headers,
