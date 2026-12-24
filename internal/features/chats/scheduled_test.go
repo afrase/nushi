@@ -109,8 +109,7 @@ func TestAScheduledPromptIsNeverSteered(t *testing.T) {
 	}
 	runPending(t, end)
 	agent.release()
-	eventually(t, c, func() bool { return c.turnRun != nil })
-	if blocks := agent.lastPrompt(); blocks[0].Text.Text != morningNote {
+	if blocks := promptOf(t, agent, 2); blocks[0].Text.Text != morningNote {
 		t.Errorf("the next turn's prompt = %+v", blocks)
 	}
 	agent.release()
