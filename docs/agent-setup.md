@@ -142,7 +142,8 @@ What each agent can do (fork, rewind, steering, questions, the context breakdown
 - When the server is busy or the connection breaks, it tries again by itself, and a chip counts down to it. A turn that failed or was cut off, by a restart of Nushi too, goes on with **Continue** or **Try again**.
 - Its chats and connections are in `~/.deshi` (or `$DESHI_HOME`), shared with its command: a chat goes on in a terminal with `deshi --resume <id> -p "…"`. Only one program works in a chat at a time. Nushi says which one does, and sends your message once it is done.
 - It reads a repository's `AGENTS.md`, or else `CLAUDE.md`. It has no skills and no MCP servers, and gets none of Nushi's own tools yet.
-- Not there yet: compacting, rewind, forks, side chats, moving a chat with messages, and drafted commit messages.
+- `/compact`, with what to keep after it if you like, or **Compact** on the Context card sums the chat up to make room. It also does so by itself when the chat gets too full.
+- Rewind goes to any of your messages and to after any step of the agent's, and can be undone. Files are not changed back.
 
 ## Sessions started elsewhere
 

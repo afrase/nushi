@@ -8,7 +8,9 @@ import 'package:nushi/transcript/fold_marks.dart';
 /// Where a reopened chat's history comes from changes (ADR 0047): above
 /// it, Nushi's copy alone. A compaction's ("compacted": the agent kept
 /// only a summary of what came before, which a click shows), or a divider
-/// where the agent's history differs from the copy ("history_differs").
+/// where the agent's history differs from the copy ("history_differs"). And
+/// where an agent that keeps all of its history (deshi) made the chat
+/// shorter ("summary"): nothing above is a copy.
 class HistoryMark extends StatefulWidget {
   const new(this.item, {required this.agent, super.key});
 
@@ -27,7 +29,8 @@ class _HistoryMarkState extends State<HistoryMark> with OpenFold<HistoryMark> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final item = widget.item;
-    final compacted = item.status == 'compacted';
+    final own = item.status == 'summary';
+    final compacted = own || item.status == 'compacted';
     final summary = compacted && item.text.isNotEmpty;
     final label = compacted ? item.title : item.text;
     final rule = Expanded(child: Container(height: 1, color: t.line));
@@ -41,7 +44,9 @@ class _HistoryMarkState extends State<HistoryMark> with OpenFold<HistoryMark> {
             rule,
             Tap(
               onTap: summary ? () => open = !open : null,
-              tooltip: compacted
+              tooltip: own
+                  ? '${widget.agent} goes on from a summary of what is above'
+                  : compacted
                   ? 'Above: Nushi’s copy. ${widget.agent} kept only a '
                         'summary of it.'
                   : 'Above: Nushi’s copy. From here: ${widget.agent}’s '

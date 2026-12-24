@@ -276,6 +276,12 @@ extension SendPrompt on Daemon {
     () => client.continueTurn(ContinueTurnRequest(chatId: chat)),
   );
 
+  /// Makes [chat] shorter without asking its model, for one that is too long
+  /// for it, as [sendPrompt] waits for a restarting daemon.
+  Future<void> compactWithoutModel(String chat) => _againWhenRestarted(
+    () => client.compactWithoutModel(CompactWithoutModelRequest(chatId: chat)),
+  );
+
   /// Wakes a sleeping chat, asking the new daemon as [sendPrompt] does
   /// when this one is restarting into a newer build.
   Future<WakeChatResponse> wakeChat(WakeChatRequest r) =>

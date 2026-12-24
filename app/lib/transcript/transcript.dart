@@ -33,6 +33,7 @@ import 'package:nushi/transcript/jump_chip.dart';
 import 'package:nushi/transcript/message_pins.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/rail.dart';
+import 'package:nushi/transcript/step_menu.dart';
 import 'package:nushi/transcript/tool_calls.dart';
 import 'package:nushi/transcript/transcript_anchor.dart';
 import 'package:nushi/transcript/transcript_entries.dart';
@@ -416,6 +417,17 @@ class _TranscriptState extends State<Transcript> {
         e is Item &&
         e.kind == ItemKind.ITEM_KIND_AGENT_MESSAGE &&
         canForkAt(widget.daemon, widget.chat, e, live: live);
+    // A chat that goes back to a step offers it on its calls too.
+    final calls = switch (e) {
+      final List<Item> run => run,
+      Item(kind: ItemKind.ITEM_KIND_TOOL_CALL) => [e],
+      _ => const <Item>[],
+    };
+    final steps = own && widget.items == null && calls.any((c) => c.rewindable);
+    final back = steps
+        ? calls.where((c) => canRewindTo(widget.chat, c)).length
+        : 0;
+    final split = steps && canForkChat(widget.daemon, widget.chat);
     // A failed turn's button goes by the items before its notice, not by
     // the notice: Continue, Try again, or none ('').
     final again = e is Item ? failedTurnRetry(widget.chat, e)?.label ?? '' : '';
@@ -441,6 +453,8 @@ class _TranscriptState extends State<Transcript> {
       busy,
       rewindable,
       forkable,
+      back,
+      split,
       again,
       pinned,
       pinnable,
@@ -460,6 +474,7 @@ class _TranscriptState extends State<Transcript> {
       still: still,
       rewindable: rewindable,
       forkable: forkable,
+      steps: back > 0 || split,
       pinned: pinned,
       pinnable: pinnable,
       moveHere: moveHere,
@@ -551,6 +566,7 @@ class _TranscriptState extends State<Transcript> {
     required bool still,
     bool rewindable = false,
     bool forkable = false,
+    bool steps = false,
     bool pinned = false,
     bool pinnable = false,
     bool moveHere = false,
@@ -564,6 +580,7 @@ class _TranscriptState extends State<Transcript> {
         chatId: widget.chat.id,
         home: widget.chat.home,
       ),
+      steps: steps ? _steps : null,
     ),
     final SubagentRun s => SubagentLine(
       s,
@@ -580,6 +597,7 @@ class _TranscriptState extends State<Transcript> {
       onRewind: rewindable
           ? () => rewind(context, widget.daemon, widget.chat, e)
           : null,
+      steps: steps ? _steps : null,
       onFork: forkable
           ? () => forkChat(context, widget.daemon, widget.chat, at: e)
           : null,
@@ -590,6 +608,16 @@ class _TranscriptState extends State<Transcript> {
           : null,
     ),
   };
+
+  /// What a call's context menu offers on its step.
+  StepActions get _steps => (
+    rewind: (call) => canRewindTo(widget.chat, call)
+        ? () => rewind(context, widget.daemon, widget.chat, call)
+        : null,
+    fork: (call) => canForkAt(widget.daemon, widget.chat, call, live: false)
+        ? () => forkChat(context, widget.daemon, widget.chat, at: call)
+        : null,
+  );
 
   /// How far from the bottom the list is to be put back, while it fills in
   /// to there (the place the chat was left at, [ChatState.kept]).

@@ -138,7 +138,13 @@ bool _opens(Object e) =>
     isBand(e) ||
     e is Item &&
         e.kind == ItemKind.ITEM_KIND_NOTICE &&
-        const {'own_turn', 'compacted', 'history_differs'}.contains(e.status);
+        const {
+          'own_turn',
+          'compacted',
+          'compacting',
+          'summary',
+          'history_differs',
+        }.contains(e.status);
 
 /// The room above entry [i]: more around what opens a chapter than between
 /// the agent's steps, so each exchange reads as one.

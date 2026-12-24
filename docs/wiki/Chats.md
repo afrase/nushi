@@ -365,12 +365,14 @@ The agent forgets everything from that message on, and the message goes back in 
 
 Codex and Ante can go back only to a message that started a turn, not to one you sent while they were working. Nushi says so when you pick one of those, and changes nothing.
 
+In a Deshi chat you can also go back to just after one of the agent's steps: **Rewind to here** is under its messages and in the right-click menu of its commands. Nothing asks first there. A line in the chat says **Rewound. Files are not changed back**, and its **Undo** brings everything back until you send something new.
+
 ## Fork a chat
 
 A fork is a new chat that starts with this chat's conversation so far and then goes on separately. The original chat stays as it was.
 
 - **Fork** in the chat's **⋯** menu (or **Fork chat** in ⌘K, or **Fork** in the phone's **⋯**) forks all of it.
-- **Fork from here**, under one of the agent's messages on hover, forks up to that message.
+- **Fork from here**, under one of the agent's messages on hover, forks up to that message. In a Deshi chat it is also in the right-click menu of a command.
 
 The fork opens, and a toast says **Forked into a new chat**. If you forked by mistake, click **Undo** in the toast within ten seconds. Nushi deletes the fork and the agent's session for it, and takes you back to the chat you forked from. The original chat and its history are never touched. Once you send a message in the fork, or it starts working, Undo goes away. Delete the fork from its menu instead. If the delete fails, the toast says why and the fork stays in the sidebar.
 

@@ -6,6 +6,7 @@ import 'package:nushi/composer/draft.dart';
 import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -27,11 +28,13 @@ import 'package:nushi/transcript/history_mark.dart';
 import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/message_pins.dart';
 import 'package:nushi/transcript/missed_run.dart';
+import 'package:nushi/transcript/notice_row.dart';
 import 'package:nushi/transcript/offers.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/questions/question_card.dart';
 import 'package:nushi/transcript/retried_mark.dart';
 import 'package:nushi/transcript/scheduled_label.dart';
+import 'package:nushi/transcript/step_menu.dart';
 import 'package:nushi/transcript/stop_label.dart';
 import 'package:nushi/transcript/thinking.dart';
 import 'package:nushi/transcript/todo_items.dart';
@@ -53,6 +56,7 @@ class ItemView extends StatelessWidget {
     super.key,
     this.onRewind,
     this.onFork,
+    this.steps,
     this.pinned = false,
     this.onPin,
     this.moveHere = false,
@@ -68,11 +72,15 @@ class ItemView extends StatelessWidget {
   /// The agent waits on the user (a tool call isn't running then).
   final bool still;
 
-  /// Rewinds the chat to just before this user message, if it can be.
+  /// Rewinds the chat to just before this user message, to just after this
+  /// step of the agent's, or undoes this rewind, if it can be.
   final VoidCallback? onRewind;
 
   /// Forks a new chat up to this agent message, if it can be.
   final VoidCallback? onFork;
+
+  /// What a tool call's context menu offers on its step.
+  final StepActions? steps;
 
   /// The message is pinned (ADR 0085): its pin action shows held down.
   final bool pinned;
@@ -132,6 +140,7 @@ class ItemView extends StatelessWidget {
           refs: _refs,
           offer: moveHere ? MoveHereButton(item, chat, daemon) : null,
           links: ChatToolLinks(daemon, chatId: chat.id, home: chat.home),
+          steps: steps,
         );
       case ItemKind.ITEM_KIND_QUESTION:
         return QuestionCard(
@@ -178,8 +187,15 @@ class ItemView extends StatelessWidget {
       case ItemKind.ITEM_KIND_NOTICE when isTodoNotice(item):
         return TodoNotice(item, chat, daemon);
       case ItemKind.ITEM_KIND_NOTICE
-          when item.status == 'compacted' || item.status == 'history_differs':
+          when const {
+            'compacted',
+            'summary',
+            'history_differs',
+          }.contains(item.status):
         return HistoryMark(item, agent: chat.agentName);
+      // The agent's model writes the summary that this line then becomes.
+      case ItemKind.ITEM_KIND_NOTICE when item.status == 'compacting':
+        return Center(child: BusyWords('${item.text}…'));
       // Its agent isn't signed in: the ways it signs itself in, a failed
       // reopen's options (ADR 0145). The phone keeps the plain notice, with
       // Try again: the login opens the Mac's browser.
@@ -191,7 +207,7 @@ class ItemView extends StatelessWidget {
       case ItemKind.ITEM_KIND_NOTICE:
         final (icon, color) = switch (item.status) {
           'cancelled' => (Icons.stop_circle_outlined, t.textMuted),
-          'taken_back' => (Icons.undo, t.textMuted),
+          'taken_back' || 'rewound' => (Icons.undo, t.textMuted),
           // The agent working on its own: a chapter without a message.
           'own_turn' => (Icons.update, t.textMuted),
           // Nushi named the worktree's branch after the chat, or the
@@ -241,18 +257,25 @@ class ItemView extends StatelessWidget {
               );
             },
           ),
+          'rewound' when onRewind != null => ('Undo', onRewind),
           // A session gone: the bar in the composer's place has Delete….
           _ => null,
         };
-        return Row(
-          spacing: 6,
-          children: [
-            Icon(icon, size: 14, color: color),
-            Expanded(child: Text(item.text, style: theme.ui(color, size: 12))),
-            if (fix case (final label, final onPressed))
-              Button(label: label, onPressed: chat.busy ? null : onPressed),
-          ],
-        );
+        return NoticeRow(icon, color, item.text, [
+          // The chat may be too long for the model: a way that asks none.
+          if (again != null && item.tooLong)
+            Button(
+              label: 'Compact without the model',
+              tooltip:
+                  'Cuts the chat down to a list of your messages. '
+                  'Nothing is sent.',
+              onPressed: chat.busy
+                  ? null
+                  : () => daemon.compactWithoutModel(chat.id),
+            ),
+          if (fix case (final label, final onPressed))
+            Button(label: label, onPressed: chat.busy ? null : onPressed),
+        ]);
       case ItemKind.ITEM_KIND_AGENT_MESSAGE
           when item.status == 'stopped_by_safeguards':
         return StoppedView(item);
@@ -337,6 +360,14 @@ class ItemView extends StatelessWidget {
                 color: t.textMuted,
                 tooltip: 'Fork from here: a new chat up to this message',
                 onTap: fork,
+              ),
+            if (onRewind case final rewind?)
+              IconTap(
+                Icons.history,
+                size: 15,
+                color: t.textMuted,
+                tooltip: 'Rewind to here: $rewindStepTip',
+                onTap: rewind,
               ),
             if (onPin case final pin?) PinAction(pinned: pinned, onTap: pin),
             if (item.sent != 0) MessageTime(item.sent.toInt()),

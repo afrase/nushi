@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -7,15 +8,51 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
-/// Whether the chat can be rewound to just before [item], a user message,
-/// as the daemon says; never one another chat's agent sent (ADR 0170),
-/// which isn't the user's to edit.
+/// Whether the chat can be rewound to [item] as the daemon says: to just
+/// before a user message, never one another chat's agent sent (ADR 0170),
+/// which isn't the user's to edit. To just after a step of the agent's
+/// ([rewindsInPlace]), once something came after it; and, for the line of a
+/// rewind, to before that rewind, until the chat goes on.
 bool canRewindTo(ChatState chat, Item item) =>
     chat.canRewind &&
     !chat.busy &&
     !chat.archived &&
     item.rewindable &&
-    !item.hasFromChat();
+    !item.hasFromChat() &&
+    switch (item.kind) {
+      ItemKind.ITEM_KIND_USER_MESSAGE => true,
+      ItemKind.ITEM_KIND_NOTICE => !_followed(chat, item, _isTalk),
+      ItemKind.ITEM_KIND_TOOL_CALL => _followed(
+        chat,
+        item,
+        (it) => _isTalk(it) || it.kind == ItemKind.ITEM_KIND_TOOL_CALL,
+      ),
+      _ => _followed(chat, item, _isTalk),
+    };
+
+/// Whether [it] is something that was said, or the summary that stands for
+/// it. The calls after a message of the agent's are of the same step.
+bool _isTalk(Item it) => switch (it.kind) {
+  ItemKind.ITEM_KIND_USER_MESSAGE ||
+  ItemKind.ITEM_KIND_AGENT_MESSAGE ||
+  ItemKind.ITEM_KIND_THOUGHT => true,
+  ItemKind.ITEM_KIND_NOTICE => it.status == 'summary',
+  _ => false,
+};
+
+/// Whether anything that [counts] comes after [item].
+bool _followed(ChatState chat, Item item, bool Function(Item) counts) {
+  for (final it in chat.items.reversed) {
+    if (it.id == item.id) return false;
+    if (counts(it)) return true;
+  }
+  return false;
+}
+
+/// Whether [chat]'s agent goes back within its session, with a way back
+/// (`Agent.rewinds_in_place`, deshi).
+bool rewindsInPlace(ChatState chat) =>
+    knownAgents[chat.agent]?.rewindsInPlace ?? false;
 
 /// The longest the composer stays locked: past the minute the daemon gives
 /// a rewind. A Stop that takes a message back has no limit of its own (an
@@ -68,13 +105,15 @@ bool unanswered(ChatState chat) {
 }
 
 /// Asks, then cuts the chat back to just before [item] and puts the message
-/// in the composer to edit.
+/// in the composer to edit. A chat that can go forward again
+/// ([rewindsInPlace]) isn't asked about.
 Future<void> rewind(
   BuildContext context,
   Daemon daemon,
   ChatState chat,
   Item item,
 ) async {
+  if (rewindsInPlace(chat)) return await rewindTo(context, daemon, chat, item);
   if (!await confirm(
         context,
         'Rewind to here?',
@@ -89,9 +128,10 @@ Future<void> rewind(
   await rewindTo(context, daemon, chat, item);
 }
 
-/// Cuts the chat back to just before [item], without asking, and puts the
+/// Cuts the chat back to [item] ([canRewindTo]), without asking, and puts a
 /// message in the composer to edit. One at a time: the box stays locked
-/// for the first.
+/// for the first. Undoing a rewind takes the message out of the box again,
+/// if it is as it came.
 Future<void> rewindTo(
   BuildContext context,
   Daemon daemon,
@@ -105,7 +145,12 @@ Future<void> rewindTo(
       final r = await daemon.client.rewindChat(
         RewindChatRequest(chatId: chat.id, itemId: item.id),
       );
-      chat.takeBack.value = r.message;
+      if (r.hasMessage()) {
+        chat.takeBack.value = r.message;
+      } else if (item.status == 'rewound' &&
+          chat.draft.text.text == chat.broughtBack) {
+        chat.draft.take();
+      }
     }),
   );
 }

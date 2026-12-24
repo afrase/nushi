@@ -357,7 +357,9 @@ class _ComposerState extends State<Composer> {
     final m = widget.chat.takeBack.value;
     if (m == null) return;
     widget.chat.takeBack.value = null;
+    final empty = _draft.isEmpty;
     _restoreMessage(m);
+    widget.chat.broughtBack = empty && !_draft.isEmpty ? _text.text : null;
   }
 
   /// Puts a message taken back in the box: one for a subagent stays for it,
