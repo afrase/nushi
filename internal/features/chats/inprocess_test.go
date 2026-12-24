@@ -150,6 +150,26 @@ func TestAnAgentInTheDaemonRetries(t *testing.T) {
 	idle(t, c)
 }
 
+// A message sent while the agent waits to try again comes after the mark,
+// which still ends its wait and counts on from there.
+func TestAMessageDuringARetrysWait(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	a.tell(model.RequestLost{Why: "Overloaded", Again: time.Now().Add(time.Minute)})
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "With seeds"}, SendQueue))
+	wantShown(t, c, "U Bake|N Overloaded, trying again|U With seeds")
+	a.tell(model.RequestLost{Why: "Overloaded", Again: time.Now().Add(time.Minute)})
+	wantShown(t, c, "U Bake|N Overloaded, trying again|U With seeds")
+	a.tell(model.RequestAgain{Sent: true})
+	a.tell(model.MessagePiece{Kind: model.AgentMessage, ID: "r9", Text: "Baked"})
+	a.ends <- nil
+	idle(t, c)
+	wantShown(t, c, "U Bake|N Retried 2 times|U With seeds|A Baked")
+	if !c.items[1].Again.IsZero() {
+		t.Error("the mark still waits")
+	}
+}
+
 // A turn the agent runs by itself ends as one of Nushi's does: with a
 // verdict, its words and its tokens.
 func TestAnAgentInTheDaemonsOwnTurn(t *testing.T) {

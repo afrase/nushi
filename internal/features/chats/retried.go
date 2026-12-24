@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 	"time"
@@ -38,7 +39,7 @@ func (c *chat) requestLostLocked(e model.RequestLost) {
 	if e.Again.IsZero() {
 		return
 	}
-	mark := c.retriedMarkLocked()
+	mark := cmp.Or(c.waitingMarkLocked(), c.retriedMarkLocked())
 	if mark == nil {
 		c.retries = 0
 		mark = c.itemLocked(c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeRetried}))
@@ -53,8 +54,8 @@ func (c *chat) requestLostLocked(e model.RequestLost) {
 // requestAgainLocked ends that wait: the request went again (sent), which
 // the mark counts, or the turn ended first.
 func (c *chat) requestAgainLocked(sent bool) {
-	mark := c.retriedMarkLocked()
-	if mark == nil || mark.Again.IsZero() {
+	mark := c.waitingMarkLocked()
+	if mark == nil {
 		return
 	}
 	if !sent {
@@ -66,6 +67,17 @@ func (c *chat) requestAgainLocked(sent bool) {
 	}
 	mark.Text, mark.Again = retriedWords(c.retries), time.Time{}
 	c.publishLocked(*mark)
+}
+
+// waitingMarkLocked is the retried mark that still waits, if any, wherever
+// it stands: a message sent during the wait comes after it.
+func (c *chat) waitingMarkLocked() *model.Item {
+	for i := len(c.items) - 1; i >= 0; i-- {
+		if it := &c.items[i]; it.Kind == model.Notice && it.Status == model.NoticeRetried && !it.Again.IsZero() {
+			return it
+		}
+	}
+	return nil
 }
 
 // retriedMarkLocked is the retried mark of the message streaming now: the
