@@ -203,6 +203,33 @@ func TestStopTakesBackAnUnansweredMessage(t *testing.T) {
 	}
 }
 
+// A Stop whose fork the agent refuses, as Codex and Ante do inside a turn,
+// gives the message back all the same: it stays in the transcript, with
+// the notice that the agent still has it, and no error.
+func TestStopGivesBackAMessageTheAgentCantCut(t *testing.T) {
+	svc, agent, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	agent.updates = []acp.SessionUpdate{chunk("m1", "ok")}
+	turn(t, svc, c, "one")
+	agent.updates, agent.gate = nil, make(chan struct{})
+	agent.forkErr = &acp.Error{Code: acp.ErrorCodeInvalidParams, Message: "only to the start of a turn"}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "two"}, SendIdle))
+	stopTakingBack(t, svc, c)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sid != "s1" || lastYou(c.items) != "two" || c.busyLocked() {
+		t.Errorf("session %s, busy %v, items %+v", c.sid, c.busyLocked(), c.items)
+	}
+	var said []string
+	for _, it := range c.items {
+		if it.Kind == model.Notice && it.Status != model.NoticeCancelled {
+			said = append(said, it.Status+": "+it.Text)
+		}
+	}
+	if want := []string{model.NoticeTakenBack + ": " + takenBackText}; !slices.Equal(said, want) {
+		t.Errorf("notices %q, want %q", said, want)
+	}
+}
+
 // stopTurn starts a turn the agent holds until it's cancelled (or, with
 // ignore, until the test lets it go), and returns the chat once it runs.
 func stopTurn(t *testing.T, grace time.Duration, ignore bool) (*Service, *fakeAgent, *chat) {

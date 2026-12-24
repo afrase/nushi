@@ -70,7 +70,14 @@ type rewindStart struct {
 	sid, folder string
 	at          forkCut
 	forkAt      func(string) Meta
+	// stop says a Stop does it: a failure's notice is then takenBackText, as
+	// the message goes back to the box all the same.
+	stop bool
 }
+
+// takenBackText is the notice of a message a Stop gave back but couldn't
+// take out of the agent's history.
+const takenBackText = "Your message is back in the box to edit; the agent still has it in its history."
 
 // beginRewindLocked checks that the chat can be rewound to just before
 // its message itemID now, reads the message back and holds the chat for
@@ -126,7 +133,11 @@ func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.
 			if next != "" { // made, then not used: Delete deletes it, or the next reopen
 				c.throwawayLocked([]string{next}, false)
 			}
-			c.noticeLocked(model.NoticeError, "Couldn't rewind the chat: "+err.Error())
+			if r.stop {
+				c.noticeLocked(model.NoticeTakenBack, takenBackText)
+			} else {
+				c.noticeLocked(model.NoticeError, "Couldn't rewind the chat: "+err.Error())
+			}
 			return "", nil, err
 		}
 		first := !slices.ContainsFunc(c.items[:i], func(it model.Item) bool { return it.Kind == model.UserMessage })
@@ -204,13 +215,14 @@ func (c *chat) indexLocked(id string) int {
 // takes it out of its history in place first: the same session, its
 // background work running on, the transcript cut before the message
 // (takeBack). Failing that, the chat is rewound to just before it by a
-// fork, or, when it can't be (the assistant's chat never is), it stays in
-// the transcript and the agent's history, with a notice saying so. A fork can't be while a subagent, a
-// background command or a workflow still runs: it ends the session they
-// run in (workingLocked), and a Stop leaves them running. Nor when a
-// subagent's steps came after the message: the fork would cut them, and
-// the report of one that ended went to the session it closes. Otherwise
-// it returns nothing.
+// fork, or, when it can't be (the assistant's chat never is, and Codex and
+// Ante refuse a message steered into a turn), it stays in the transcript
+// and the agent's history, with a notice saying so. A fork can't be while
+// a subagent, a background command or a workflow still runs: it ends the
+// session they run in (workingLocked), and a Stop leaves them running. Nor
+// when a subagent's steps came after the message: the fork would cut them,
+// and the report of one that ended went to the session it closes.
+// Otherwise it returns nothing.
 func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*model.Message, error) {
 	c, err := s.reopened(chatID)
 	if err != nil {
@@ -269,7 +281,7 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 		case i < 0:
 			return true, nil // rewound or reloaded meanwhile
 		case !c.rewindableLocked(i) || c.record.Assistant: // the assistant's chat has no rewind: no seam in its one chat (ADR 0168)
-			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history.")
+			c.noticeLocked(model.NoticeTakenBack, takenBackText)
 		case c.backgroundLocked(0) || c.commandRunsLocked() || c.workflowLiveLocked():
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would stop its background work.")
 		case slices.ContainsFunc(c.items[i+1:], func(it model.Item) bool { return it.Parent != "" }):
@@ -278,12 +290,13 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 			// went (Claude's task notification), so the fork never sees it.
 			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history, since a rewind would cut a subagent's work that came after it.")
 		case c.workingLocked("rewind") != nil: // busy with nothing in the background, such as answering a task that just ended
-			c.noticeLocked(model.NoticeTakenBack, "Your message is back in the box to edit; the agent still has it in its history.")
+			c.noticeLocked(model.NoticeTakenBack, takenBackText)
 		default: // begun under this lock: nothing can start in between
 			b, err := c.beginRewindLocked(id)
 			if err != nil {
 				return false, err
 			}
+			b.stop = true
 			r = &b
 		}
 		return false, nil
@@ -294,8 +307,8 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 	case gone:
 		return nil, nil //nolint:nilnil // nothing taken back, as when the turn had an answer
 	case r != nil:
-		if _, err := c.rewind(ctx, id, *r); err != nil {
-			return nil, err
+		if _, err := c.rewind(ctx, id, *r); err != nil { // the message goes back all the same (rewindStart.stop)
+			c.log().Warn("stopped message not rewound", "err", err)
 		}
 	}
 	return &msg, nil

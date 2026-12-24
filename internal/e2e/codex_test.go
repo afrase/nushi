@@ -31,6 +31,7 @@ type codexes struct {
 	listed  []map[string]any            // thread/list's threads, oldest first: those made in a terminal (inTerminal)
 	threads atomic.Int64                // thread ids, unique across agents
 	turns   atomic.Int64                // turn (and its items') numbers, unique across agents
+	ponders chan struct{}               // lets the command of a "ponder" turn end
 }
 
 // codexFakes are the fake Codexes' threads by data folder, under fakesMu.
@@ -41,7 +42,7 @@ func codexStores(dataDir string) *codexes {
 	fakesMu.Lock()
 	defer fakesMu.Unlock()
 	if codexFakes[dataDir] == nil {
-		codexFakes[dataDir] = &codexes{items: map[string][]map[string]any{}, running: map[string]string{}}
+		codexFakes[dataDir] = &codexes{items: map[string][]map[string]any{}, running: map[string]string{}, ponders: make(chan struct{})}
 	}
 	return codexFakes[dataDir]
 }
@@ -162,7 +163,9 @@ func opened(thread map[string]any) map[string]any {
 // serve runs the Go agent on r and w with a fake app-server scripted as
 // a signed-in Codex whose every turn runs `echo hi` and says "Ran it.",
 // but for a prompt with "burn" in it, whose turn fails after the command
-// (codexFailure).
+// (codexFailure), and one with "ponder", which first says "Looking.", runs
+// the command until the test lets it end (ponders), and then waits for an
+// interrupt, taking messages steered in.
 func (c *codexes) serve(r io.Reader, w io.Writer) {
 	f := appservertest.New()
 	f.Codex()
@@ -205,8 +208,16 @@ func (c *codexes) serve(r io.Reader, w io.Writer) {
 		c.keep(p.ThreadID, turn, map[string]any{"type": "userMessage", "id": "u_" + n, "clientId": nil, "content": p.Input},
 			command("completed", "hi\n", 0))
 		f.Notify("turn/started", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(turn, "inProgress")})
+		if strings.Contains(string(p.Input), "ponder") {
+			look := "look_" + n
+			c.keep(p.ThreadID, turn, map[string]any{"type": "agentMessage", "id": look, "text": "Looking."})
+			f.Notify("item/agentMessage/delta", map[string]any{"threadId": p.ThreadID, "turnId": turn, "itemId": look, "delta": "Looking."})
+		}
 		f.Notify("item/started", item("inProgress", nil, nil))
 		f.Notify("item/commandExecution/outputDelta", map[string]any{"threadId": p.ThreadID, "turnId": turn, "itemId": call, "delta": "hi\n"})
+		if strings.Contains(string(p.Input), "ponder") {
+			<-c.ponders
+		}
 		f.Notify("item/completed", item("completed", "hi\n", 0))
 		if strings.Contains(string(p.Input), "burn") {
 			spent := map[string]any{"totalTokens": 105, "inputTokens": 100, "cachedInputTokens": 40, "cacheWriteInputTokens": 0, "outputTokens": 5, "reasoningOutputTokens": 0}
@@ -218,10 +229,14 @@ func (c *codexes) serve(r io.Reader, w io.Writer) {
 			f.Notify("turn/completed", map[string]any{"threadId": p.ThreadID, "turn": failed})
 			return
 		}
+		if strings.Contains(string(p.Input), "ponder") {
+			return
+		}
 		c.keep(p.ThreadID, turn, map[string]any{"type": "agentMessage", "id": msg, "text": "Ran it."})
 		f.Notify("item/agentMessage/delta", map[string]any{"threadId": p.ThreadID, "turnId": turn, "itemId": msg, "delta": "Ran it."})
 		f.Notify("turn/completed", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(turn, "completed")})
 	})
+	c.steer(f)
 	c.compact(f)
 	c.history(f)
 	f.On("thread/archive", appservertest.Reply(map[string]any{}))
@@ -229,6 +244,56 @@ func (c *codexes) serve(r io.Reader, w io.Writer) {
 	c.fakes = append(c.fakes, f)
 	c.mu.Unlock()
 	_ = codexacp.Serve(context.Background(), r, w, codexacp.Config{CodexPath: "/fake/codex", Spawn: f.Spawn})
+}
+
+// steer scripts turn/steer, which keeps the message in its turn, and
+// turn/interrupt.
+func (c *codexes) steer(f *appservertest.Fake) {
+	f.On("turn/steer", func(params json.RawMessage) (any, error) {
+		var p struct {
+			ThreadID string          `json:"threadId"`
+			TurnID   string          `json:"expectedTurnId"`
+			Input    json.RawMessage `json:"input"`
+		}
+		_ = json.Unmarshal(params, &p)
+		c.keep(p.ThreadID, p.TurnID, map[string]any{"type": "userMessage", "id": "u_s" + strconv.FormatInt(c.turns.Add(1), 10), "clientId": nil, "content": p.Input})
+		return map[string]any{"turnId": p.TurnID}, nil
+	})
+	f.On("turn/interrupt", appservertest.Reply(map[string]any{}))
+	f.Then("turn/interrupt", func(params json.RawMessage) {
+		var p struct {
+			ThreadID string `json:"threadId"`
+			TurnID   string `json:"turnId"`
+		}
+		_ = json.Unmarshal(params, &p)
+		f.Notify("turn/completed", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(p.TurnID, "interrupted")})
+	})
+}
+
+// A Stop right after a message steered into a Codex turn gives it back for
+// the box with the notice that Codex still has it, as Codex can't cut
+// inside a turn either, and no error.
+func TestAStopAfterAMessageSteeredIntoCodex(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
+	must(a.c.SendPrompt(t.Context(), connect.NewRequest(&nushiv1.SendPromptRequest{ChatId: id, Text: "run it, then ponder"})))
+	must(a.c.SendPrompt(t.Context(), connect.NewRequest(&nushiv1.SendPromptRequest{ChatId: id, Text: "turn left", Queue: true})))
+	d.codexes.ponders <- struct{}{}
+	d.codexes.mu.Lock()
+	f := d.codexes.fakes[0]
+	d.codexes.mu.Unlock()
+	if _, err := f.Await(t.Context(), "turn/steer", 0); err != nil {
+		t.Fatal(err)
+	}
+	stopped := must(a.c.CancelTurn(t.Context(), connect.NewRequest(&nushiv1.CancelTurnRequest{ChatId: id, TakeBack: true})))
+	if got := stopped.GetMessage().GetText(); got != "turn left" {
+		t.Errorf("the message back: %q", got)
+	}
+	a.givenBack(id, "turn left")
+	if n := len(f.Calls("thread/fork")); n != 0 {
+		t.Errorf("Codex forked %d times", n)
+	}
 }
 
 // compact scripts thread/compact/start as Codex runs it: a turn of its own

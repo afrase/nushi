@@ -17,7 +17,10 @@ import (
 // ends, and Ante can't go back into a turn: what Nushi shows of a chat and
 // what Ante keeps of it must stay the same whatever a rewind is asked to.
 
-const cantGoBack = "Ante can only go back to the start of a turn"
+const (
+	cantGoBack = "Ante can only go back to the start of a turn"
+	takenBack  = "Your message is back in the box to edit; the agent still has it in its history."
+)
 
 // anteTurn is a chat on the fake Ante with a turn that says "Looking.",
 // writes a file, and then goes step by step (antetest's steps), queued the
@@ -167,6 +170,29 @@ func TestAnAnteRewindToAPromptAfterASteeredTurn(t *testing.T) {
 				t.Errorf("Ante keeps:\n%s", kept)
 			}
 		})
+	}
+}
+
+// A Stop right after a steered message gives it back for the box with the
+// notice that Ante still has it, as it can't be taken out, and no error.
+func TestAStopAfterAMessageSteeredIntoAnte(t *testing.T) {
+	x := startAnteTurn(t, "look, then write and wait quietly, in steps", "turn left")
+	<-x.steps
+	<-x.steps // taken in
+	stopped := must(x.c.CancelTurn(t.Context(), connect.NewRequest(&nushiv1.CancelTurnRequest{ChatId: x.id, TakeBack: true})))
+	if got := stopped.GetMessage().GetText(); got != "turn left" {
+		t.Errorf("the message back: %q", got)
+	}
+	x.givenBack(x.id, "turn left")
+}
+
+// givenBack checks chat id after a Stop gave text back but its agent kept
+// it: the message stays, with the one notice that says so.
+func (a *app) givenBack(id, text string) {
+	a.t.Helper()
+	got := transcript(a.get(id).Items)
+	if !strings.Contains(got, "\nUSER_MESSAGE:"+text+":") || strings.Count(got, takenBack) != 1 || strings.Contains(got, "Couldn't rewind") {
+		a.t.Errorf("after the stop:\n%s", got)
 	}
 }
 
