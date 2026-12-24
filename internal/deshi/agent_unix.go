@@ -197,7 +197,10 @@ func answered(wait func(context.Context) (ending, error)) func(context.Context) 
 			return nil, acp.ErrClosed
 		case "failed":
 			err := failed(failure(e.why), e.used)
-			if e.long {
+			if atConnection(e.why) {
+				err = connectionError{err}
+			}
+			if e.long { // both, when a summary failed over the key
 				err = tooLongError{err}
 			}
 			return nil, err

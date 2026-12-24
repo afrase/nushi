@@ -502,7 +502,8 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, start turnStart, n *note
 		c.noticeLocked(model.NoticeError, "Couldn't compact the chat: "+ErrorWords(err))
 	case err != nil && !quit:
 		_, long := errors.AsType[TooLong](err)
-		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + ErrorWords(err), TooLong: long})
+		_, atConnection := errors.AsType[AtConnection](err)
+		failed = c.addLocked(failedTurn(ErrorWords(err), long, atConnection))
 	case err == nil:
 		c.stopNoticeLocked(string(resp.StopReason))
 	}

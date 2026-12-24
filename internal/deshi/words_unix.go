@@ -56,6 +56,29 @@ var failures = map[harness.ErrorKind]string{
 	harness.KindInternal:    "deshi had a fault of its own",
 }
 
+// atConnection says that a failure is mended where the connection is set up:
+// it is over the key or the address.
+func atConnection(e *harness.Error) bool {
+	if e == nil {
+		return false
+	}
+	switch e.Kind {
+	case harness.KindNoKey, harness.KindKeyStore, harness.KindKeyRefused, harness.KindNotAllowed, harness.KindNotFound,
+		harness.KindUnreachable, harness.KindCertificate:
+		return true
+	default:
+		return false
+	}
+}
+
+// connectionError is such a failure as a chat reads one
+// (chats.AtConnection).
+type connectionError struct{ error }
+
+func (connectionError) AtConnection() {}
+
+func (e connectionError) Unwrap() error { return e.error }
+
 // maxWords is how much of a server's words is shown.
 const maxWords = 500
 
@@ -144,7 +167,9 @@ func said(err error) error {
 		return &InUseError{b}
 	}
 	if e, ok := errors.AsType[*harness.Error](err); ok {
-		return errors.New(failure(e))
+		if err = errors.New(failure(e)); atConnection(e) {
+			err = connectionError{err}
+		}
 	}
 	return err
 }

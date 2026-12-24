@@ -51,6 +51,23 @@ type Unsent interface {
 	Unsent()
 }
 
+// AtConnection is the error of a turn that failed over the agent's
+// connection to its model server, a key or an address, by shape: its notice
+// leads to where that is mended (model.ToConnections).
+type AtConnection interface {
+	error
+	AtConnection()
+}
+
+// failedTurn is the notice of a turn that failed.
+func failedTurn(why string, tooLong, atConnection bool) model.Item {
+	it := model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + why, TooLong: tooLong}
+	if atConnection {
+		it.Options = model.ToConnections()
+	}
+	return it
+}
+
 // launch is Open as a Launch: the client that is a chat is told.
 func (open Open) launch(client acp.Client, log *slog.Logger) (Agent, error) {
 	tell := func(string, model.AgentEvent) {} // a listing's, a sign-in's: it has no session

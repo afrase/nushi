@@ -102,6 +102,9 @@ type TurnWent struct {
 	Failure string  // with TurnFailed, why, in a few plain words
 	Notice  string  // the status of the notice that says so (Notice*); "" for none
 	TooLong bool    // as Item.TooLong
+	// AtConnection says it failed over the connection to the model server
+	// (ToConnections).
+	AtConnection bool
 	// The tokens of all its requests, the failed tries counted too.
 	Input, Output, CacheRead, CacheWrite int64
 }

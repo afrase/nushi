@@ -4,11 +4,14 @@ package deshi
 
 import (
 	"cmp"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	acp "github.com/afrase/acp-go/unstable"
+	harness "github.com/afrase/deshi"
 	"github.com/afrase/deshi/fake"
 
 	"github.com/afrase/nushi/internal/model"
@@ -174,5 +177,35 @@ func TestAConnectionThatDoesNotWork(t *testing.T) {
 	}
 	if _, err := g.host.TestConnection(t.Context(), "attic"); err == nil {
 		t.Error("a connection that isn't there was tested")
+	}
+}
+
+// A turn that failed over the key, or that didn't start since its
+// connection is gone, says that it is over the connection.
+func TestAFailureOverTheConnection(t *testing.T) {
+	over := func(err error) bool {
+		_, ok := errors.AsType[interface {
+			error
+			AtConnection()
+		}](err)
+		return ok
+	}
+	g := newGarden(t,
+		fake.HTTPError{Status: http.StatusUnauthorized, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`},
+		fake.HTTPError{Status: http.StatusBadRequest, Body: `{"type":"error","error":{"type":"invalid_request_error","message":"no soil"}}`})
+	sid := g.chat()
+	if _, err := g.ask(sid, "m1", "Water"); err == nil || !over(err) {
+		t.Errorf("a refused key: %v", err)
+	}
+	if n, ok := endNotice(&view{over: true, how: "failed", why: &harness.Error{Kind: harness.KindKeyRefused}}); !ok || len(n.Options) != 1 {
+		t.Errorf("the history says %+v", n)
+	}
+	if _, err := g.ask(sid, "m2", "Water"); err == nil || over(err) {
+		t.Errorf("a wrong request: %v", err)
+	}
+	testcheck.NoErr(t, g.host.DeleteConnection("shed"))
+	_, err := g.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: words("m3", "Water")})
+	if err == nil || !over(err) || !strings.Contains(err.Error(), `"shed" is gone`) {
+		t.Errorf("without its connection: %v", err)
 	}
 }

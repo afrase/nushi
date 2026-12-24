@@ -205,9 +205,11 @@ func TestDeshiStopsBeforeItHasTheMessage(t *testing.T) {
 }
 
 // Deshi is set up in the app alone: a connection by its address and where
-// its key is, its models, and a chat.
+// its key is, its models, a chat, and what leads back when the key is
+// refused. No answer, event or file of Nushi's has the key.
 func TestDeshiIsSetUpInTheApp(t *testing.T) {
-	server := fake.New(fake.Reply{fake.Text("Two loaves.")})
+	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`}
+	server := fake.New(fake.Reply{fake.Text("Two loaves.")}, refusal)
 	server.SetModels(fake.Model{ID: "rye-1", Name: "Rye", Window: 200_000, Output: 8000})
 	web := httptest.NewServer(server)
 	t.Cleanup(web.Close)
@@ -236,6 +238,12 @@ func TestDeshiIsSetUpInTheApp(t *testing.T) {
 	}
 	a.pick(id, "model", "oven/rye-1")
 	a.say(id, "How many?")
+	a.send(id, "And now?")
+	last := func() *nushiv1.Item { items := a.get(id).Items; return items[len(items)-1] }
+	until(t, "the refusal", func() bool { return last().Status == "turn_failed" })
+	if o := last().Options; len(o) != 1 || o[0].Id != "connections" || !strings.Contains(last().Text, "refused the key") {
+		t.Errorf("the refusal is %v", last())
+	}
 	must(a.c.DeleteConnection(ctx, connect.NewRequest(&nushiv1.DeleteConnectionRequest{Name: "oven"})))
 	if o := a.get(id).Config[0]; o.Current != "oven/rye-1" || len(o.Values) != 1 {
 		t.Errorf("the chat lost its pick: %v", o)

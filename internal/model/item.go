@@ -375,6 +375,10 @@ type Option struct {
 	ID, Name, Kind, Description string
 }
 
+// ToConnections is the one option of a NoticeTurnFailed that is over a key
+// or an address: Settings › Connections, where that is mended.
+func ToConnections() []Option { return []Option{{ID: "connections", Name: "Connections"}} }
+
 // FieldType is how a question's field is answered.
 type FieldType int
 

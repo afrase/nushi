@@ -5,6 +5,7 @@ package deshi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -350,9 +351,24 @@ func (s *session) begin(id string, was *answer, start func() error) (*answer, er
 		if s.forget(a) && errors.Is(err, harness.ErrRunning) { // that one isn't what was to stop
 			return nil, errStopped
 		}
-		return nil, err
+		return nil, s.unconnected(err)
 	}
 	return a, nil
+}
+
+// unconnected is why a turn didn't start: that the connection of the chat's
+// model is gone, when it is, else err. A chat that is at work is waited for
+// first.
+func (s *session) unconnected(err error) error {
+	if _, busy := errors.AsType[*harness.BusyError](err); busy || errors.Is(err, harness.ErrRunning) {
+		return err
+	}
+	all, listErr := s.lib.Connections()
+	name := s.chat.Options().Connection
+	if listErr != nil || slices.ContainsFunc(all, func(c harness.Connection) bool { return c.Name == name }) {
+		return err
+	}
+	return connectionError{fmt.Errorf("the connection %q is gone. Pick another model, or add it again", name)}
 }
 
 // errStopped is why a message didn't get into a turn.
