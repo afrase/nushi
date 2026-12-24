@@ -71,7 +71,7 @@ func TestAgentReadsAnotherChat(t *testing.T) {
 	}
 
 	text, failed := callTool(t, d, key, "chats_list", map[string]any{})
-	if failed || !strings.Contains(text, `"id": "`+other+`"`) || !strings.Contains(text, `"state": "done"`) ||
+	if failed || !strings.Contains(text, `"id":"`+other+`"`) || !strings.Contains(text, `"state":"done"`) ||
 		strings.Contains(text, caller) || strings.Contains(text, archived) {
 		t.Errorf("chats_list: %q, failed %v", text, failed)
 	}

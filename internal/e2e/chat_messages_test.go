@@ -191,7 +191,7 @@ func TestAChatStartsANewChatOnAModel(t *testing.T) {
 	if got := a.get(made.ID).Chat.GetTitle(); got != "Rye labels" {
 		t.Errorf("its title: %q", got)
 	}
-	if listed, _ := callTool(t, d, key, "chats_list", map[string]any{}); !strings.Contains(listed, `"title": "Rye labels"`) || !strings.Contains(listed, `"model": "fake/fake-model"`) {
+	if listed, _ := callTool(t, d, key, "chats_list", map[string]any{}); !strings.Contains(listed, `"title":"Rye labels"`) || !strings.Contains(listed, `"model":"fake/fake-model"`) {
 		t.Errorf("chats_list: %s", listed)
 	}
 }

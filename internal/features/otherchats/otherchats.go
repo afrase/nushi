@@ -195,7 +195,7 @@ func (s *Set) list(self string) (string, error) {
 		}
 		out.Chats = append(out.Chats, l)
 	}
-	b, _ := json.MarshalIndent(out, "", "  ") // strings alone
+	b, _ := json.Marshal(out) // strings alone; not indented, as the agent pays for the spaces
 	return string(b), nil
 }
 
