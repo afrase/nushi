@@ -90,7 +90,7 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 			mine[it.ID], before = it, it.ID
 		case it.ID == sending && sending != "":
 			last = append(last, it)
-		case it.Kind == model.Notice || neverTaken(have, i) || earlier && before == "":
+		case it.Kind == model.Notice || neverTaken(have, i, told) || earlier && before == "":
 			ended(&it)
 			after[before] = append(after[before], it)
 		}
@@ -116,21 +116,26 @@ func endsTurn(it model.Item) bool {
 
 // neverTaken says item i of the transcript is a message the agent never
 // had: nothing of the agent's follows it before the next one, only
-// notices, if any. (One it has is in its history; what a rewind elsewhere
-// took out had an answer, mostly.)
-func neverTaken(items []model.Item, i int) bool {
+// notices, if any, or something that is in the agent's history (told), such
+// as the work of a turn the message was to go into. (One it has is in its
+// history; what a rewind elsewhere took out had an answer, mostly, that
+// went with it.)
+func neverTaken(items []model.Item, i int, told map[string]bool) bool {
 	if items[i].Kind != model.UserMessage {
 		return false
 	}
+	answered := false
 	for _, it := range items[i+1:] {
-		if it.Kind == model.UserMessage {
+		switch {
+		case it.Kind == model.UserMessage:
+			return !answered
+		case told[it.ID]:
 			return true
-		}
-		if it.Kind != model.Notice {
-			return false
+		case it.Kind != model.Notice:
+			answered = true
 		}
 	}
-	return true
+	return !answered
 }
 
 // asMine is it, of the agent's history, with what only the chat's own (of
