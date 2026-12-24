@@ -447,6 +447,10 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
         tableBody: body,
         tableBorder: TableBorder(horizontalInside: BorderSide(color: s.border)),
         tableColumnWidth: const ContentFlexColumnWidth(),
+        // Level with the row's first line, not its middle: a drag beside a
+        // long cell's first line was above a short cell's text before it,
+        // and took that cell too.
+        tableVerticalAlignment: TableCellVerticalAlignment.top,
         tableCellsPadding: const EdgeInsets.symmetric(
           horizontal: 8,
           vertical: 4,
