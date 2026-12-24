@@ -23,7 +23,11 @@ const longFolder =
 FakeDaemon scopeFake({int count = 7, String folder = tallyFolder}) {
   final fake = settingsFake();
   fake.chats.first.folder = folder;
-  final known = fake.agents;
+  // Without the one built into Nushi (deshi), which is always there.
+  final known = [
+    for (final a in fake.agents)
+      if (!a.builtIn) a,
+  ];
   fake.agents = [
     for (final (i, a) in known.indexed)
       if (i < count)
