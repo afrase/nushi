@@ -231,7 +231,8 @@ class ItemView extends StatelessWidget {
         // A reopen or a turn that failed: what helps.
         final again = failedTurnRetry(chat, item);
         final fix = switch (item.status) {
-          'not_ready' => (
+          // The phone has neither page.
+          'not_ready' when !daemon.remote => (
             '${setUpIn(chat.agent).title}…',
             () => daemon.openSettings(
               section: setUpIn(chat.agent),

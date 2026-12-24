@@ -173,6 +173,34 @@ void main() {
     await endPhone(tester, phone);
   });
 
+  testWidgets('a chat that could not start leads to Settings on the Mac, and '
+      'on the phone says why alone', (tester) async {
+    const why = 'No connection yet. Add one in Settings › Connections';
+    FakeDaemon fake() => _fake(
+      _model('bakery/rye-large'),
+      items: [
+        Item(
+          id: 'n',
+          kind: ItemKind.ITEM_KIND_NOTICE,
+          status: 'not_ready',
+          text: why,
+        ),
+      ],
+    );
+    final d = await openApp(tester, fake());
+    await tester.tap(buttonLabeled('Connections…'));
+    await tester.pumpAndSettle();
+    expect(d.settingsOpen?.section, SettingsSection.connections);
+    await closeView(tester, d);
+
+    final phone = await startPhone(tester, fake(), still: true);
+    await tester.tap(find.text('Loaf timers'));
+    await tester.pumpAndSettle();
+    expect(find.text(why), findsOne);
+    expect(find.text('Connections…'), findsNothing);
+    await endPhone(tester, phone);
+  }, variant: onMac);
+
   // To look at (make renders).
   for (final (sizeName, size) in const [
     ('wide', Size(1700, 900)),
