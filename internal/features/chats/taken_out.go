@@ -48,10 +48,13 @@ func takenOut(was []model.TakenMessage, have []model.Item, e model.HistoryTold, 
 // uploads of its own (adoptUploads).
 func (s *Service) adoptTakenOut(chatID string, taken []model.TakenMessage) []model.TakenMessage {
 	taken = slices.Clone(taken)
+	items := make([]model.Item, len(taken))
 	for i, m := range taken {
-		it := []model.Item{{Files: m.Files}}
-		s.adoptUploads(chatID, it)
-		taken[i].Files = it[0].Files
+		items[i].Files = m.Files
+	}
+	s.adoptUploads(chatID, items)
+	for i, it := range items {
+		taken[i].Files = it.Files
 	}
 	return taken
 }

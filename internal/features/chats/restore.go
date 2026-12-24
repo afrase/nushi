@@ -180,10 +180,7 @@ func (c *chat) mergedLocked(copied, replayed []model.Item) []model.Item {
 // take down what it shows and put it back one item at a time.
 func (c *chat) showLocked(items []model.Item) {
 	old := c.items
-	place := make(map[string]int, len(items))
-	for i, it := range items {
-		place[it.ID] = i
-	}
+	place := places(items)
 	kept, last := 0, -1
 	for kept < len(old) {
 		i, ok := place[old[kept].ID]
@@ -205,6 +202,15 @@ func (c *chat) showLocked(items []model.Item) {
 			c.emitLocked(model.Event{ChatID: c.id, Item: &it})
 		}
 	}
+}
+
+// places is where each of items is, by its id.
+func places(items []model.Item) map[string]int {
+	at := make(map[string]int, len(items))
+	for i, it := range items {
+		at[it.ID] = i
+	}
+	return at
 }
 
 // sameItem says a and b are the same item, one perhaps as the copy has it.

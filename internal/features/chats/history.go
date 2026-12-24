@@ -100,15 +100,12 @@ func (c *chat) sidePartLocked(e model.HistoryTold) int {
 // place: after the item of the history it came after, the latest one if the
 // history has them in another order. That is the chat's notices and what the
 // agent never got, without what is in the part that a rewind the chat hasn't
-// shown yet cut. earlier says the chat had other sessions before this one, whose items the history
-// hasn't: they stay, first. sending is the message of the turn that runs,
-// which goes last if the history hasn't it yet: what another program did came
-// before it.
+// shown yet cut. earlier says the chat had other sessions before this one,
+// whose items the history hasn't: they stay, first. sending is the message of
+// the turn that runs, which goes last if the history hasn't it yet: what
+// another program did came before it.
 func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string) []model.Item {
-	told := make(map[string]int, len(e.Items))
-	for i, it := range e.Items {
-		told[it.ID] = i
-	}
+	told := places(e.Items)
 	mine := map[string]model.Item{}
 	after := map[string][]model.Item{} // by the id of the item of the history before them; "" for none
 	before := -1                       // that item's place there
@@ -181,8 +178,8 @@ func newRewind(told, have []model.Item) int {
 // historyRewoundLocked is what follows of a rewind that the agent's history
 // tells, besides the transcript, items, in place of have: what only Nushi knows
 // of the messages is kept or put back (takenOut), the points of the related
-// worktrees that it cut go back, and a chat whose first message went is titled by the
-// next one, or, once that rewind is undone, by the first again.
+// worktrees that it cut go back, and a chat whose first message went is titled
+// by the next one, or, once that rewind is undone, by the first again.
 func (c *chat) historyRewoundLocked(have []model.Item, e model.HistoryTold, items []model.Item) {
 	taken := takenOut(c.record.TakenOut, have, e, items)
 	related := c.rewoundLocked(items)
