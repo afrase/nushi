@@ -73,6 +73,17 @@ func TestItemProtoWorksIn(t *testing.T) {
 	}
 }
 
+// A retry that waits says when its next try starts (API 186).
+func TestItemProtoAgain(t *testing.T) {
+	at := time.UnixMilli(1_790_000_000_123)
+	if got := itemProto(&model.Item{Again: at}, false).Again; got != 1_790_000_000_123 {
+		t.Errorf("the next try is at %d", got)
+	}
+	if got := itemProto(&model.Item{}, false).Again; got != 0 {
+		t.Errorf("no try is at %d", got)
+	}
+}
+
 // A related worktree carries its workflow's run id; a subagent's has none.
 // One the chat's own agent's command made says so (API 169); the others
 // don't.

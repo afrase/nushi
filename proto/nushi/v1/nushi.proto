@@ -95,6 +95,10 @@ service NushiService {
   // "cancelled" notice, and prompts it was waiting on are cancelled. It can
   // take the last message back too (take_back).
   rpc CancelTurn(CancelTurnRequest) returns (CancelTurnResponse);
+  // Has the agent go on after its last turn, which failed or was cut off,
+  // with no new message; a message that never reached it goes again. For an
+  // agent with Agent.continues. API 186.
+  rpc ContinueTurn(ContinueTurnRequest) returns (ContinueTurnResponse);
   // Stops a subagent or a background command (the tool call that started
   // it), alone: through its own session when the agent shows the subagent
   // as one (Subagent.session), else by asking the agent, as a message of
@@ -1196,6 +1200,12 @@ message Agent {
   // What its MCP config has, which Settings › MCP servers offers by (API
   // 157).
   McpShape mcp_shape = 19;
+  // It runs in the daemon itself, with no CLI of its own (ADR 0173): always
+  // installed, with no path or version. API 186.
+  bool built_in = 20;
+  // A turn of its that failed or was cut off goes on with ContinueTurn,
+  // with no message sent. API 186.
+  bool continues = 21;
 }
 
 message SignInAgentRequest {
@@ -1490,6 +1500,12 @@ message CancelTurnRequest {
   // returns once the turn has ended.
   bool take_back = 2;
 }
+
+message ContinueTurnRequest {
+  string chat_id = 1;
+}
+
+message ContinueTurnResponse {}
 
 message StopTaskRequest {
   string chat_id = 1;
@@ -3196,6 +3212,10 @@ message Item {
   // With from_chat.ended set, the item is the label of a turn the other
   // chat was told ended, with no text. Unset for any other. API 180.
   FromChat from_chat = 50;
+  // For a "retried" notice: when the agent sends its model request again,
+  // in Unix milliseconds, while it waits to; the text then says why it
+  // waits ("Overloaded, trying again"). 0 otherwise. API 186.
+  int64 again = 51;
 }
 
 // The chat a message came from (ADR 0170). API 180.

@@ -3024,6 +3024,8 @@ class Agent extends $pb.GeneratedMessage {
     $core.String? signIn,
     $core.String? expires,
     McpShape? mcpShape,
+    $core.bool? builtIn,
+    $core.bool? continues,
   }) {
     final result = Agent._();
     if (name != null) result.name = name;
@@ -3039,6 +3041,8 @@ class Agent extends $pb.GeneratedMessage {
     if (signIn != null) result.signIn = signIn;
     if (expires != null) result.expires = expires;
     if (mcpShape != null) result.mcpShape = mcpShape;
+    if (builtIn != null) result.builtIn = builtIn;
+    if (continues != null) result.continues = continues;
     return result;
   }
 
@@ -3069,6 +3073,8 @@ class Agent extends $pb.GeneratedMessage {
     ..aOS(18, _omitFieldNames ? '' : 'expires')
     ..aOM<McpShape>(19, _omitFieldNames ? '' : 'mcpShape',
         subBuilder: McpShape.$_createMessage)
+    ..aOB(20, _omitFieldNames ? '' : 'builtIn')
+    ..aOB(21, _omitFieldNames ? '' : 'continues')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3233,6 +3239,28 @@ class Agent extends $pb.GeneratedMessage {
   void clearMcpShape() => $_clearField(19);
   @$pb.TagNumber(19)
   McpShape ensureMcpShape() => $_ensure(12);
+
+  /// It runs in the daemon itself, with no CLI of its own (ADR 0173): always
+  /// installed, with no path or version. API 186.
+  @$pb.TagNumber(20)
+  $core.bool get builtIn => $_getBF(13);
+  @$pb.TagNumber(20)
+  set builtIn($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(20)
+  $core.bool hasBuiltIn() => $_has(13);
+  @$pb.TagNumber(20)
+  void clearBuiltIn() => $_clearField(20);
+
+  /// A turn of its that failed or was cut off goes on with ContinueTurn,
+  /// with no message sent. API 186.
+  @$pb.TagNumber(21)
+  $core.bool get continues => $_getBF(14);
+  @$pb.TagNumber(21)
+  set continues($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(21)
+  $core.bool hasContinues() => $_has(14);
+  @$pb.TagNumber(21)
+  void clearContinues() => $_clearField(21);
 }
 
 class SignInAgentRequest extends $pb.GeneratedMessage {
@@ -5699,6 +5727,106 @@ class CancelTurnRequest extends $pb.GeneratedMessage {
   $core.bool hasTakeBack() => $_has(1);
   @$pb.TagNumber(2)
   void clearTakeBack() => $_clearField(2);
+}
+
+class ContinueTurnRequest extends $pb.GeneratedMessage {
+  factory ContinueTurnRequest({
+    $core.String? chatId,
+  }) {
+    final result = ContinueTurnRequest._();
+    if (chatId != null) result.chatId = chatId;
+    return result;
+  }
+
+  ContinueTurnRequest._();
+
+  factory ContinueTurnRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContinueTurnRequest()..mergeFromBuffer(data, registry);
+  factory ContinueTurnRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContinueTurnRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContinueTurnRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ContinueTurnRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'chatId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContinueTurnRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContinueTurnRequest copyWith(void Function(ContinueTurnRequest) updates) =>
+      super.copyWith((message) => updates(message as ContinueTurnRequest))
+          as ContinueTurnRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ContinueTurnRequest() / ContinueTurnRequest.new instead')
+  static ContinueTurnRequest create() => ContinueTurnRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ContinueTurnRequest._();
+  @$core.override
+  ContinueTurnRequest createEmptyInstance() => ContinueTurnRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ContinueTurnRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ContinueTurnRequest>(
+          ContinueTurnRequest.$_createMessage);
+  static ContinueTurnRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get chatId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set chatId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChatId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChatId() => $_clearField(1);
+}
+
+class ContinueTurnResponse extends $pb.GeneratedMessage {
+  factory ContinueTurnResponse() => ContinueTurnResponse._();
+
+  ContinueTurnResponse._();
+
+  factory ContinueTurnResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContinueTurnResponse()..mergeFromBuffer(data, registry);
+  factory ContinueTurnResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContinueTurnResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContinueTurnResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ContinueTurnResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContinueTurnResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContinueTurnResponse copyWith(void Function(ContinueTurnResponse) updates) =>
+      super.copyWith((message) => updates(message as ContinueTurnResponse))
+          as ContinueTurnResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ContinueTurnResponse() / ContinueTurnResponse.new instead')
+  static ContinueTurnResponse create() => ContinueTurnResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ContinueTurnResponse._();
+  @$core.override
+  ContinueTurnResponse createEmptyInstance() => ContinueTurnResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ContinueTurnResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ContinueTurnResponse>(
+          ContinueTurnResponse.$_createMessage);
+  static ContinueTurnResponse? _defaultInstance;
 }
 
 class StopTaskRequest extends $pb.GeneratedMessage {
@@ -19339,6 +19467,7 @@ class Item extends $pb.GeneratedMessage {
     $core.bool? quiet,
     $core.bool? compaction,
     FromChat? fromChat,
+    $fixnum.Int64? again,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19388,6 +19517,7 @@ class Item extends $pb.GeneratedMessage {
     if (quiet != null) result.quiet = quiet;
     if (compaction != null) result.compaction = compaction;
     if (fromChat != null) result.fromChat = fromChat;
+    if (again != null) result.again = again;
     return result;
   }
 
@@ -19463,6 +19593,7 @@ class Item extends $pb.GeneratedMessage {
     ..aOB(48, _omitFieldNames ? '' : 'compaction')
     ..aOM<FromChat>(50, _omitFieldNames ? '' : 'fromChat',
         subBuilder: FromChat.$_createMessage)
+    ..aInt64(51, _omitFieldNames ? '' : 'again')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19967,6 +20098,18 @@ class Item extends $pb.GeneratedMessage {
   void clearFromChat() => $_clearField(50);
   @$pb.TagNumber(50)
   FromChat ensureFromChat() => $_ensure(46);
+
+  /// For a "retried" notice: when the agent sends its model request again,
+  /// in Unix milliseconds, while it waits to; the text then says why it
+  /// waits ("Overloaded, trying again"). 0 otherwise. API 186.
+  @$pb.TagNumber(51)
+  $fixnum.Int64 get again => $_getI64(47);
+  @$pb.TagNumber(51)
+  set again($fixnum.Int64 value) => $_setInt64(47, value);
+  @$pb.TagNumber(51)
+  $core.bool hasAgain() => $_has(47);
+  @$pb.TagNumber(51)
+  void clearAgain() => $_clearField(51);
 }
 
 /// The chat a message came from (ADR 0170). API 180.
@@ -43804,6 +43947,14 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, CancelTurnRequest request) =>
       _client.invoke<CancelTurnResponse>(
           ctx, 'NushiService', 'CancelTurn', request, CancelTurnResponse());
+
+  /// Has the agent go on after its last turn, which failed or was cut off,
+  /// with no new message; a message that never reached it goes again. For an
+  /// agent with Agent.continues. API 186.
+  $async.Future<ContinueTurnResponse> continueTurn(
+          $pb.ClientContext? ctx, ContinueTurnRequest request) =>
+      _client.invoke<ContinueTurnResponse>(
+          ctx, 'NushiService', 'ContinueTurn', request, ContinueTurnResponse());
 
   /// Stops a subagent or a background command (the tool call that started
   /// it), alone: through its own session when the agent shows the subagent

@@ -101,7 +101,7 @@ func TestADevicesCallsAreItsOwn(t *testing.T) {
 var deviceMay = []string{
 	"Ping", "ListChats", "GetChat", "GetChatItems", "GetChatImage", "StartChat", "ListAgents",
 	"ListAgentSessions", "OpenAgentSession", "SearchAgentSessions", "MoveChat", "SendPrompt", "RewindChat", "Unqueue",
-	"CancelTurn", "StopTask", "ForkChat", "CloseSideChat", "ForkAsChat", "KeepSideChat", "ArchiveSideChat",
+	"CancelTurn", "ContinueTurn", "StopTask", "ForkChat", "CloseSideChat", "ForkAsChat", "KeepSideChat", "ArchiveSideChat",
 	"RestoreSideChat", "RenameChat", "PinChats", "SetChatColor", "PinMessage", "RenameBranch", "SwitchBranch",
 	"ArchiveChat", "SleepChat", "WakeChat", "ReopenChat", "GetMemory",
 	"GetSettings", "SetSettings", "ListTranscripts", "ClearTranscripts", "PlanDeleteChat", "DeleteChat",

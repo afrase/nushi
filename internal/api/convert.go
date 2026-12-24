@@ -124,6 +124,9 @@ func itemProto(it *model.Item, refs bool) *nushiv1.Item {
 	if sh := it.BackgroundCommand; sh != nil {
 		out.BackgroundCommand = &nushiv1.BackgroundCommand{Id: sh.ID, State: string(sh.State), Started: unixMs(sh.Started), Ended: unixMs(sh.Ended), Output: sh.Output, End: sh.End}
 	}
+	if !it.Again.IsZero() {
+		out.Again = it.Again.UnixMilli()
+	}
 	if w := it.WorksIn; w != nil {
 		out.WorksIn = &nushiv1.WorksIn{Path: w.Path}
 	}

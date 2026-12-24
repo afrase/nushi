@@ -419,6 +419,26 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Has the agent go on after its last turn, which failed or was cut off,
+  /// with no new message; a message that never reached it goes again. For an
+  /// agent with Agent.continues. API 186.
+  Future<nushiv1nushi.ContinueTurnResponse> continueTurn(
+    nushiv1nushi.ContinueTurnRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.continueTurn,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Stops a subagent or a background command (the tool call that started
   /// it), alone: through its own session when the agent shows the subagent
   /// as one (Subagent.session), else by asking the agent, as a message of

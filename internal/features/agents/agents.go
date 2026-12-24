@@ -44,6 +44,10 @@ type Agent struct {
 	// args (Probe). Freehand's PyPI 0.1.3 has no `freehand acp`, which
 	// builds of its main branch, also 0.1.3, have.
 	Lacks func(run func(args ...string) ([]byte, error)) string
+	// BuiltIn, for an agent in the daemon's own process (ADR 0173), says why
+	// no chat can start, in a few words; nil when one can. Such an agent has
+	// no CLI: it is always installed, and nothing is looked for or run.
+	BuiltIn func() error
 	// SignIn is what the user runs in a terminal to sign the CLI in:
 	// "codex login". "": Nushi doesn't know it.
 	SignIn string
@@ -180,6 +184,9 @@ func (s *Service) List(ctx context.Context) []Status { return s.list(ctx, s.find
 // (whose file stays), shows only with List.
 func (s *Service) Remembered(ctx context.Context) []Status {
 	return s.list(ctx, func(ctx context.Context, a Agent) Status {
+		if a.BuiltIn != nil {
+			return builtIn(a)
+		}
 		if now, ok := programAt(s.lookPath(a.CLI, a.Also)); ok {
 			s.mu.Lock()
 			last, asked := s.probed[a.Name]
@@ -227,6 +234,9 @@ func (s *Service) logFound(found []Status) {
 // find looks for a and asks its CLI what it is, which Remembered gives
 // again; not what a caller that went away cut short.
 func (s *Service) find(ctx context.Context, a Agent) Status {
+	if a.BuiltIn != nil {
+		return builtIn(a)
+	}
 	path := s.lookPath(a.CLI, a.Also)
 	if path == "" {
 		return Status{Agent: a, Problem: "Not installed"}
@@ -240,6 +250,15 @@ func (s *Service) find(ctx context.Context, a Agent) Status {
 			s.probed = map[string]probed{}
 		}
 		s.probed[a.Name] = probed{file: file, status: st}
+	}
+	return st
+}
+
+// builtIn is how an agent in the daemon's own process is.
+func builtIn(a Agent) Status {
+	st := Status{Agent: a, Ready: true}
+	if err := a.BuiltIn(); err != nil {
+		st.Problem, st.Ready = err.Error(), false
 	}
 	return st
 }
@@ -312,6 +331,9 @@ func (s *Service) Run(name string) (model.AgentRun, error) {
 	a, ok := s.agent(name)
 	if !ok {
 		return model.AgentRun{}, fmt.Errorf("Nushi doesn't know the agent %q", name)
+	}
+	if a.BuiltIn != nil {
+		return model.AgentRun{Env: s.Environ()}, a.BuiltIn()
 	}
 	r := model.AgentRun{CLI: s.lookPath(a.CLI, a.Also), Env: s.Environ()}
 	if r.CLI == "" {

@@ -82,6 +82,9 @@ const (
 	NushiServiceUnqueueProcedure = "/nushi.v1.NushiService/Unqueue"
 	// NushiServiceCancelTurnProcedure is the fully-qualified name of the NushiService's CancelTurn RPC.
 	NushiServiceCancelTurnProcedure = "/nushi.v1.NushiService/CancelTurn"
+	// NushiServiceContinueTurnProcedure is the fully-qualified name of the NushiService's ContinueTurn
+	// RPC.
+	NushiServiceContinueTurnProcedure = "/nushi.v1.NushiService/ContinueTurn"
 	// NushiServiceStopTaskProcedure is the fully-qualified name of the NushiService's StopTask RPC.
 	NushiServiceStopTaskProcedure = "/nushi.v1.NushiService/StopTask"
 	// NushiServiceGetWorkflowProcedure is the fully-qualified name of the NushiService's GetWorkflow
@@ -651,6 +654,10 @@ type NushiServiceClient interface {
 	// "cancelled" notice, and prompts it was waiting on are cancelled. It can
 	// take the last message back too (take_back).
 	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
+	// Has the agent go on after its last turn, which failed or was cut off,
+	// with no new message; a message that never reached it goes again. For an
+	// agent with Agent.continues. API 186.
+	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
 	// Stops a subagent or a background command (the tool call that started
 	// it), alone: through its own session when the agent shows the subagent
 	// as one (Subagent.session), else by asking the agent, as a message of
@@ -1414,6 +1421,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+NushiServiceCancelTurnProcedure,
 			connect.WithSchema(nushiServiceMethods.ByName("CancelTurn")),
+			connect.WithClientOptions(opts...),
+		),
+		continueTurn: connect.NewClient[v1.ContinueTurnRequest, v1.ContinueTurnResponse](
+			httpClient,
+			baseURL+NushiServiceContinueTurnProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ContinueTurn")),
 			connect.WithClientOptions(opts...),
 		),
 		stopTask: connect.NewClient[v1.StopTaskRequest, v1.StopTaskResponse](
@@ -2467,6 +2480,7 @@ type nushiServiceClient struct {
 	rewindChat              *connect.Client[v1.RewindChatRequest, v1.RewindChatResponse]
 	unqueue                 *connect.Client[v1.UnqueueRequest, v1.UnqueueResponse]
 	cancelTurn              *connect.Client[v1.CancelTurnRequest, v1.CancelTurnResponse]
+	continueTurn            *connect.Client[v1.ContinueTurnRequest, v1.ContinueTurnResponse]
 	stopTask                *connect.Client[v1.StopTaskRequest, v1.StopTaskResponse]
 	getWorkflow             *connect.Client[v1.GetWorkflowRequest, v1.GetWorkflowResponse]
 	getWorkflowAgent        *connect.Client[v1.GetWorkflowAgentRequest, v1.GetWorkflowAgentResponse]
@@ -2738,6 +2752,11 @@ func (c *nushiServiceClient) Unqueue(ctx context.Context, req *connect.Request[v
 // CancelTurn calls nushi.v1.NushiService.CancelTurn.
 func (c *nushiServiceClient) CancelTurn(ctx context.Context, req *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error) {
 	return c.cancelTurn.CallUnary(ctx, req)
+}
+
+// ContinueTurn calls nushi.v1.NushiService.ContinueTurn.
+func (c *nushiServiceClient) ContinueTurn(ctx context.Context, req *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
+	return c.continueTurn.CallUnary(ctx, req)
 }
 
 // StopTask calls nushi.v1.NushiService.StopTask.
@@ -3687,6 +3706,10 @@ type NushiServiceHandler interface {
 	// "cancelled" notice, and prompts it was waiting on are cancelled. It can
 	// take the last message back too (take_back).
 	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
+	// Has the agent go on after its last turn, which failed or was cut off,
+	// with no new message; a message that never reached it goes again. For an
+	// agent with Agent.continues. API 186.
+	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
 	// Stops a subagent or a background command (the tool call that started
 	// it), alone: through its own session when the agent shows the subagent
 	// as one (Subagent.session), else by asking the agent, as a message of
@@ -4446,6 +4469,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		NushiServiceCancelTurnProcedure,
 		svc.CancelTurn,
 		connect.WithSchema(nushiServiceMethods.ByName("CancelTurn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceContinueTurnHandler := connect.NewUnaryHandler(
+		NushiServiceContinueTurnProcedure,
+		svc.ContinueTurn,
+		connect.WithSchema(nushiServiceMethods.ByName("ContinueTurn")),
 		connect.WithHandlerOptions(opts...),
 	)
 	nushiServiceStopTaskHandler := connect.NewUnaryHandler(
@@ -5516,6 +5545,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceUnqueueHandler.ServeHTTP(w, r)
 		case NushiServiceCancelTurnProcedure:
 			nushiServiceCancelTurnHandler.ServeHTTP(w, r)
+		case NushiServiceContinueTurnProcedure:
+			nushiServiceContinueTurnHandler.ServeHTTP(w, r)
 		case NushiServiceStopTaskProcedure:
 			nushiServiceStopTaskHandler.ServeHTTP(w, r)
 		case NushiServiceGetWorkflowProcedure:
@@ -5945,6 +5976,10 @@ func (UnimplementedNushiServiceHandler) Unqueue(context.Context, *connect.Reques
 
 func (UnimplementedNushiServiceHandler) CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.CancelTurn is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ContinueTurn is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) StopTask(context.Context, *connect.Request[v1.StopTaskRequest]) (*connect.Response[v1.StopTaskResponse], error) {

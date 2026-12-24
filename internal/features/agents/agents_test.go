@@ -122,6 +122,32 @@ func TestRemembered(t *testing.T) {
 	check("claude removed", 4, "", "0.4.0")
 }
 
+// An agent in the daemon's own process has no CLI to look for or ask: it is
+// ready once it says so itself, else its own words are the problem.
+func TestBuiltIn(t *testing.T) {
+	var missing error
+	probe := func(context.Context, string, []string, string, ...string) ([]byte, error) {
+		t.Error("a program was run")
+		return nil, errors.New("no")
+	}
+	svc := New([]Agent{{Name: "deshi", Title: "Deshi", BuiltIn: func() error { return missing }}}, probe, shellenv.Off([]string{"OVEN=hot"}))
+	svc.UseChats(&fakeChats{})
+	for _, missing = range []error{errors.New("No oven yet"), nil} {
+		problem := ""
+		if missing != nil {
+			problem = missing.Error()
+		}
+		for _, st := range slices.Concat(svc.List(t.Context()), svc.Remembered(t.Context())) {
+			if st.Ready != (missing == nil) || st.Problem != problem || st.Path != "" {
+				t.Errorf("with %v it is %+v", missing, st)
+			}
+		}
+		if run, err := svc.Run("deshi"); !errors.Is(err, missing) || run.CLI != "" || !slices.Contains(run.Env, "OVEN=hot") {
+			t.Errorf("with %v it runs as %+v, %v", missing, run, err)
+		}
+	}
+}
+
 // newService finds agents with Run, on the test's own PATH (made after
 // its t.Setenv).
 func newService(agents []Agent, chats Chats) *Service {

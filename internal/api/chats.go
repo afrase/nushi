@@ -191,6 +191,14 @@ func (s *server) CancelTurn(ctx context.Context, req *connect.Request[nushiv1.Ca
 	return connect.NewResponse(out), nil
 }
 
+func (s *server) ContinueTurn(ctx context.Context, req *connect.Request[nushiv1.ContinueTurnRequest]) (*connect.Response[nushiv1.ContinueTurnResponse], error) {
+	err := s.Chats.Continue(ctx, req.Msg.ChatId)
+	if errors.Is(err, chats.ErrRestarting) {
+		return nil, because(connect.NewError(connect.CodeUnavailable, err), ReasonRestarting) // the app sends it again
+	}
+	return done[nushiv1.ContinueTurnResponse](err, func(err error) error { return waitErr(ctx, err) })
+}
+
 func (s *server) StopTask(ctx context.Context, req *connect.Request[nushiv1.StopTaskRequest]) (*connect.Response[nushiv1.StopTaskResponse], error) {
 	return done[nushiv1.StopTaskResponse](s.Chats.StopTask(ctx, req.Msg.ChatId, req.Msg.CallId), refused)
 }
