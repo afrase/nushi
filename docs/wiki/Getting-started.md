@@ -59,6 +59,8 @@ You need a coding agent that you already use in the terminal, installed and sign
 
 Nushi runs your own copy of the agent, with your login, settings and history.
 
+No agent installed? Use Deshi, the small one built into Nushi. It needs only a key: see [Set up Deshi](#set-up-deshi).
+
 ## Check that Nushi sees your agent
 
 1. Open **Settings** (⌘, or **Settings** at the bottom of the sidebar).
@@ -76,6 +78,24 @@ Codex can also sign in from Nushi. If it isn't signed in when a chat starts, you
 Antigravity works the same way: **Antigravity isn't signed in** has **Sign in with Google** and **Sign in with Gemini Enterprise**. Or run `agy` in a terminal and sign in there. To use a Gemini API key instead, put `GEMINI_API_KEY` in your shell's environment and `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json`; agy then signs itself in. Antigravity's sign-in hasn't been tried with a real Google account yet.
 
 Nothing else needs setting up: Nushi runs Claude and Codex through agents built into it, with no Node.
+
+## Set up Deshi
+
+Deshi gets its models from a server you have a key for: Anthropic's own, or a gateway that speaks its Messages API, such as one at work.
+
+1. Open **Settings › Connections**.
+2. Paste your key. For a gateway, also put the base URL it gave you in **Address**.
+3. Click **Add**. **Works, 12 models** means you're set. If not, it shows the address it asked and what the server said.
+4. Click **New chat**, then **Deshi**.
+5. Click **Pick a model** under the message box, and write.
+
+Good to know:
+
+- Deshi runs commands without asking first.
+- Your key is kept in your Mac's keychain, or your keyring on Linux. Other programs you run can read it there.
+- Is your key in an environment variable? Click **Environment variable** and type its name.
+- Does the server list no models? Open **⋯ › Change…** and click **Add an id**.
+- Deleting a connection (**⋯ › Delete…**) deletes its key too. Chats that used its models need another model to go on.
 
 ## Your first chat
 

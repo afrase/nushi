@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart' show askSoonAfter;
 import 'package:nushi/chats/rewind_picker.dart';
@@ -109,10 +110,21 @@ class _ComposerState extends State<Composer> {
   /// What the box says while the chat is idle: the assistant's chat its
   /// own words (ADR 0168), never sent, shorter on a phone ([touch]); else
   /// [Composer.hint].
-  String _idleHint({required bool touch}) =>
-      widget.daemon.isAssistantChat(widget.chat.id)
+  String _idleHint({required bool touch}) => _needsModel
+      ? pickAModel
+      : widget.daemon.isAssistantChat(widget.chat.id)
       ? (touch ? assistantPhoneHint : assistantHint)
       : widget.hint;
+
+  /// Whether nothing can be sent before a model is picked: the agent built
+  /// into Nushi (deshi) has none of its own. As the daemon has it, not as
+  /// just picked, so that no message overtakes its model.
+  bool get _needsModel =>
+      (knownAgents[widget.chat.agent]?.builtIn ?? false) &&
+      widget.chat.config.any((o) => o.category == 'model' && o.unpicked);
+
+  /// The model's menu, which a send without a model opens.
+  final _modelMenu = MenuController();
 
   final _focus = FocusNode();
   final GlobalKey _box = GlobalKey(
@@ -422,6 +434,7 @@ class _ComposerState extends State<Composer> {
       await copyMessage(context, widget.chat, n);
       return;
     }
+    if (_needsModel) return _modelMenu.open();
     // What was pasted or dropped a moment ago goes with it.
     await _images.ready();
     final busy = widget.chat.busy;
@@ -532,6 +545,12 @@ class _ComposerState extends State<Composer> {
                 ),
               ),
               onClose: _focus.requestFocus,
+              modelMenu: _modelMenu,
+              onConnections:
+                  !widget.daemon.remote &&
+                      (knownAgents[chat.agent]?.builtIn ?? false)
+                  ? () => widget.daemon.openSettings(section: .connections)
+                  : null,
             );
             final plus = PlusMenu(
               box: _box,
@@ -556,6 +575,7 @@ class _ComposerState extends State<Composer> {
               // The words of Queue and Stop and send show where the row has
               // room for them.
               words: room.maxWidth >= SendButtons.wordsFrom,
+              needsModel: _needsModel,
               onSend: _send,
               run: command ? runButton(_text.text, _send) : null,
             );

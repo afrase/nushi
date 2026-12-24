@@ -34,7 +34,11 @@ class MenuField extends StatelessWidget {
     this.onOpen,
     this.onClose,
     this.waiting = false,
+    this.controller,
   });
+
+  /// What else opens and closes its menu ([Menu.controller]).
+  final MenuController? controller;
 
   /// Whether its value waits ([MenuField]).
   final bool waiting;
@@ -85,6 +89,7 @@ class MenuField extends StatelessWidget {
       entries: entries,
       digits: digits,
       filter: filter,
+      controller: controller,
       onOpen: onOpen,
       onClose: onClose,
       builder: (context, open) => Pressable(

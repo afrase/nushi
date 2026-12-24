@@ -1,3 +1,4 @@
+import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/move_here.dart';
 import 'package:nushi/chats/rewind.dart';
@@ -231,9 +232,9 @@ class ItemView extends StatelessWidget {
         final again = failedTurnRetry(chat, item);
         final fix = switch (item.status) {
           'not_ready' => (
-            'Agents…',
+            '${setUpIn(chat.agent).title}…',
             () => daemon.openSettings(
-              section: SettingsSection.agents,
+              section: setUpIn(chat.agent),
               agent: chat.agent,
             ),
           ),
@@ -278,6 +279,13 @@ class ItemView extends StatelessWidget {
               onPressed: chat.busy
                   ? null
                   : () => daemon.compactWithoutModel(chat.id),
+            ),
+          // The turn failed over a key or an address (API 187), which the
+          // phone can't change.
+          if (item.options.any((o) => o.id == 'connections') && !daemon.remote)
+            Button(
+              label: 'Connections…',
+              onPressed: () => daemon.openSettings(section: .connections),
             ),
           if (fix case (final label, final onPressed))
             Button(label: label, onPressed: chat.busy ? null : onPressed),

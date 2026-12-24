@@ -255,9 +255,14 @@ class SendButtons extends StatelessWidget {
     required this.pop,
     required this.onSend,
     this.words = true,
+    this.needsModel = false,
     this.run,
     super.key,
   });
+
+  /// Whether a model has to be picked first: Send says so, and opens the
+  /// models.
+  final bool needsModel;
 
   /// The box's Run, in command mode; null otherwise.
   final Widget? run;
@@ -341,7 +346,9 @@ class SendButtons extends StatelessWidget {
             play: pop,
             child: RoundButton(
               kind: RoundKind.primary,
-              tooltip: withKey('Send', sendKeyLabel),
+              tooltip: needsModel
+                  ? 'Pick a model first'
+                  : withKey('Send', sendKeyLabel),
               onPressed: onSend,
               glyph: (color) =>
                   Icon(Icons.arrow_upward, size: 17, color: color),

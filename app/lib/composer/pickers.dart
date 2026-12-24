@@ -23,6 +23,10 @@ import 'package:nushi/theme/theme.dart';
 /// saying when; in the menu its row has a Queued pill, the check staying
 /// on the value in force, which cancels the wait. One of ⋯'s waits as a
 /// note after it, as Ultracode shows while on.
+/// With no model picked yet the model's pill says so in the accent's ink
+/// ([pickAModel]); [modelMenu] opens its menu from elsewhere. An agent whose
+/// models come from connections has the way there at the menu's end
+/// ([onConnections]).
 class Pickers extends StatelessWidget {
   const new({
     required this.options,
@@ -30,7 +34,12 @@ class Pickers extends StatelessWidget {
     required this.picks,
     super.key,
     this.onClose,
+    this.modelMenu,
+    this.onConnections,
   });
+
+  final MenuController? modelMenu;
+  final VoidCallback? onConnections;
 
   /// The options as the daemon says them; [picks] puts what's being
   /// picked in their place.
@@ -121,10 +130,15 @@ class Pickers extends StatelessWidget {
       for (final r in recentModels.value)
         ?models.where((v) => v.value == r && !v.isDefault).firstOrNull,
     ];
-    final top = [
+    var top = [
       ...picked,
       ...models.where((v) => !v.isDefault && !picked.contains(v)),
     ].take(4).toList();
+    // Each group's together (a connection's), so it has one heading.
+    top = [
+      for (final group in {for (final v in models) v.group})
+        ...top.where((v) => v.group == group),
+    ];
     final more = [
       for (final v in models)
         if (!top.contains(v)) v,
@@ -160,20 +174,27 @@ class Pickers extends StatelessWidget {
               ].join('\n').ifEmpty([?model?.name, ?effort?.name].join(', ')),
               onClose: onClose,
               digits: true,
+              controller: modelMenu,
               entries: [
                 if (model != null) ...rows(model, values: top, tips: true),
+                if (model != null && models.isEmpty && model.unpicked)
+                  const MenuEntry.note('No models yet'),
                 if (model != null && effort != null) MenuEntry.divider,
                 if (effort != null) submenu('Effort', effort),
                 if (model != null && more.isNotEmpty)
                   submenu('More models', model, more),
+                if (onConnections case final open?) ...[
+                  MenuEntry.divider,
+                  MenuEntry('Connections…', onPick: open),
+                ],
               ],
               label: Text.rich(
                 TextSpan(
                   children: [
                     if (model != null)
                       TextSpan(
-                        text: model.shownName,
-                        style: model.waits
+                        text: model.unpicked ? pickAModel : model.shownName,
+                        style: model.waits || model.unpicked
                             ? theme.ui(t.accentInk, size: 13)
                             : null,
                       ),
@@ -218,6 +239,9 @@ class Pickers extends StatelessWidget {
     );
   }
 }
+
+/// What the box and the model's pill say while the chat has no model.
+const pickAModel = 'Pick a model';
 
 /// The pill a menu's row of a waiting value has: the change is queued
 /// (the glossary's Queued change), not the chat waiting on you.
@@ -297,6 +321,10 @@ extension ConfigNames on ConfigOption {
 
   /// The current value's name.
   String get currentName => nameOf(current);
+
+  /// Whether it has no value yet: a new chat's model, for an agent with no
+  /// default of its own (deshi).
+  bool get unpicked => current.isEmpty && pending.isEmpty;
 
   /// Whether a change of it waits for the agent (ADR 0060).
   bool get waits => pending.isNotEmpty;
