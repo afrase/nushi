@@ -139,8 +139,45 @@ void main() {
     await _tap(tester, buttonLabeled('Add'));
     expect(find.text('keychain locked'), findsOne);
     await _tap(tester, buttonLabeled('Add'));
-    expect(utf8.decode((c.asked[2] as SaveConnectionRequest).key), _key);
+    final again = c.asked.whereType<SaveConnectionRequest>().last;
+    expect(utf8.decode(again.key), _key);
     expect(find.text('Works, 12 models'), findsOne);
+    d.dispose();
+  });
+
+  testWidgets('a change whose key the key store refuses shows what was saved '
+      'all the same', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (fake, d) = await _page(tester, c);
+    await _tap(tester, buttonLabeled('Test').first);
+    expect(find.text('Works, 12 models'), findsOne);
+    await _tap(tester, find.byTooltip('More').first);
+    await _tap(tester, find.text('Change…'));
+    // As the daemon does: another server, so the old key is gone.
+    fake.answer = (input) {
+      if (input is! SaveConnectionRequest) return c.answer(input);
+      c.all.first
+        ..baseUrl = input.connection.baseUrl
+        ..modelsUrl = '${input.connection.baseUrl}/v1/models'
+        ..hasKey = false
+        ..models = 0;
+      throw ConnectException(Code.failedPrecondition, 'keychain locked');
+    };
+    await tester.enterText(
+      _field('https://api.anthropic.com'),
+      'https://ovens.example',
+    );
+    await tester.enterText(_field('Stored, paste another to replace it'), _key);
+    await _tap(tester, buttonLabeled('Save'));
+    expect(find.text('keychain locked'), findsOne);
+    expect(find.text('0 models, no key'), findsOne);
+    expect(find.textContaining('Works'), findsNothing);
+    expect(_field('Paste your key'), findsOne);
+    fake.answer = c.answer;
+    await _tap(tester, buttonLabeled('Save'));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(utf8.decode(saved.key), _key);
+    expect(find.text('12 models, key in your keychain'), findsOne);
     d.dispose();
   });
 

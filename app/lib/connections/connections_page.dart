@@ -186,6 +186,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
             from: all.where((c) => c.name == form).firstOrNull,
             taken: {for (final c in all) c.name},
             onSaved: _saved,
+            onRefused: _load,
             onCancel: all.isEmpty ? null : () => setState(() => _form = null),
           ),
       ],

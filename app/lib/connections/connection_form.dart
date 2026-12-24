@@ -75,6 +75,7 @@ class ConnectionForm extends StatefulWidget {
     required this.client,
     required this.taken,
     required this.onSaved,
+    required this.onRefused,
     super.key,
     this.from,
     this.onCancel,
@@ -86,6 +87,10 @@ class ConnectionForm extends StatefulWidget {
   /// The names there are.
   final Set<String> taken;
   final Future<void> Function(Connection) onSaved;
+
+  /// After a save that was refused: some of it may be saved all the same,
+  /// as the key store is asked last.
+  final Future<void> Function() onRefused;
   final VoidCallback? onCancel;
 
   @override
@@ -93,7 +98,8 @@ class ConnectionForm extends StatefulWidget {
 }
 
 class _ConnectionFormState extends State<ConnectionForm> {
-  late final Connection? _from = widget.from;
+  /// As last listed, which a refused save may have changed.
+  Connection? get _from => widget.from;
   final _key = TextEditingController();
   late final _variable = TextEditingController(text: _from?.keyEnv);
   late final _address = TextEditingController(text: _from?.baseUrl)
@@ -191,6 +197,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
       await widget.onSaved(r.connection);
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(e));
+      await widget.onRefused();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
