@@ -5,6 +5,7 @@ package deshi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -202,5 +203,24 @@ func TestGrouped(t *testing.T) {
 		if got := grouped(n); got != want {
 			t.Errorf("%d is %q", n, got)
 		}
+	}
+}
+
+// A request that the server refuses is made smaller, and the line that says
+// so names what was left out, also when that is thinking alone.
+func TestARefusedRequestIsMadeSmaller(t *testing.T) {
+	g := newGarden(t,
+		fake.Reply{fake.Thinking("Look at the beds."), fake.Text("Roses.")},
+		fake.HTTPError{Status: 400, Body: `{"type":"error","error":{"type":"invalid_request_error","message":"no"}}`},
+		fake.Reply{fake.Text("Two.")})
+	sid := g.chat()
+	for i, text := range []string{"What grows?", "How many?"} {
+		if _, err := g.ask(sid, fmt.Sprint("m-", i), text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const want = "The server refused the request (400). Took the model's earlier thinking out of what the agent sees, "
+	if !slices.ContainsFunc(g.items(), func(it model.Item) bool { return strings.HasPrefix(it.Text, want) }) {
+		t.Errorf("it shows\n%s", g.shown())
 	}
 }
