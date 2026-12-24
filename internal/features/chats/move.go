@@ -102,8 +102,9 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 			s.Folder, s.SessionID, s.Worktree, s.Scratch = folder, o.sid, wt, false
 			// Back in one it ran in before: it's the chat's own again.
 			s.EarlierWorktrees = slices.DeleteFunc(s.EarlierWorktrees, func(e model.Worktree) bool { return wt != nil && e.Path == wt.Path })
-			// Told where it is with the next prompt; a fresh chat's session starts there.
-			s.Moved, s.BranchFrom = !fresh, ""
+			// Told where it is with the next prompt, unless its agent tells the
+			// model by itself; a fresh chat's session starts there.
+			s.Moved, s.BranchFrom = !fresh && !c.kind.inProcess(), ""
 			if published != "" && c.parent == nil {
 				notePush(s, published, time.Now())
 			}

@@ -29,5 +29,6 @@ var (
 	_ chats.Freer     = (*deshi.Agent)(nil)
 	_ chats.Compacter = (*deshi.Agent)(nil)
 	_ chats.Rewinder  = (*deshi.Agent)(nil)
+	_ chats.Asker     = (*deshi.Agent)(nil)
 	_ chats.InUse     = (*deshi.InUseError)(nil)
 )

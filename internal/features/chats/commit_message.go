@@ -20,11 +20,18 @@ const (
 	maxCommitText = 64 << 10
 )
 
+// Asker is an Agent that answers a question about its session with nothing
+// of it left there, and runs nothing for it.
+type Asker interface {
+	Ask(ctx context.Context, id acp.SessionID, question string) (string, error)
+}
+
 // CommitMessage asks the chat's agent for a commit message for what
 // diff gives of the chat's folder, in a throwaway fork of its session, so it
 // knows why the work was done, and leaves no trace in the chat. The fork is
 // put in the harness's read-only mode first, and nothing runs in it: it
-// can't be asked anything, and a tool call ends it (ADR 0079). What comes
+// can't be asked anything, and a tool call ends it (ADR 0079). An Asker
+// needs neither: it is asked. What comes
 // back is only text for the user to read before they commit.
 func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(context.Context, string) (string, error)) (string, error) {
 	c, err := s.awakeChat(ctx, chatID)
@@ -55,6 +62,13 @@ func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(co
 	}
 	ctx, cancel := context.WithTimeout(ctx, commitWait)
 	defer cancel()
+	if by, ok := agent.(Asker); ok {
+		answer, err := by.Ask(ctx, acp.SessionID(sid), ask)
+		if err != nil {
+			return "", err
+		}
+		return commitAnswer(answer)
+	}
 	fork, config, err := c.forkSessionWith(ctx, agent, sid, folder, nil, c.hiddenMCPServers()) // nobody sees what it calls
 	if err != nil {
 		return "", err
@@ -88,7 +102,12 @@ func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(co
 	case len(run.ids) == 0:
 		return "", errors.New("the agent answered nothing")
 	}
-	message := commitText(run.text[run.ids[len(run.ids)-1]])
+	return commitAnswer(run.text[run.ids[len(run.ids)-1]])
+}
+
+// commitAnswer is commitText of a reply that has to say something.
+func commitAnswer(reply string) (string, error) {
+	message := commitText(reply)
 	if message == "" {
 		return "", errors.New("the agent answered nothing")
 	}
@@ -96,11 +115,14 @@ func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(co
 }
 
 // canWriteCommitLocked says why the chat's agent can't write a commit
-// message, or nil: it needs a fork to know the chat in, a read-only mode to
-// run it in, and a chat with messages to fork.
+// message, or nil: it needs a chat with messages, and, unless it is an
+// Asker, a fork to know the chat in and a read-only mode to run it in.
 func (c *chat) canWriteCommitLocked() error {
+	_, asks := c.agent.(Asker)
 	switch {
-	case c.kind.readOnly == nil:
+	case asks && c.parent == nil && c.record.HasMessages:
+		return nil
+	case c.kind.readOnly == nil && !asks:
 		return errors.New("the agent has no read-only mode to write this in")
 	case !c.canFork || c.parent != nil:
 		return errors.New("the agent can't fork this chat")

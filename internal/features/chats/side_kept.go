@@ -59,6 +59,9 @@ func (c *chat) noteSideLocked(side *chat, clean bool) {
 	if n := len(side.base); n > 0 {
 		k.ForkedAt = side.base[n-1].ID
 	}
+	if i := slices.IndexFunc(side.items, func(it model.Item) bool { return it.Kind == model.UserMessage }); i >= 0 && side.kind.inProcess() {
+		k.From = side.items[i].ID
+	}
 	picks := maps.Clone(side.record.Picks)
 	side.mu.Unlock()
 	c.saveLocked(func(r *model.ChatRecord) {
@@ -208,7 +211,7 @@ func (s *Service) sideBackLocked(p *chat) {
 	side.canImage, side.copies, side.reapplying, side.replaying, side.restoring = p.canImage, nil, true, true, true
 	side.record = model.ChatRecord{ID: side.id, SessionID: side.sid, Agent: p.kind.Name, Folder: p.record.Folder, Title: cmp.Or(k.Title, "Side chat"),
 		Created: time.Now(), HasMessages: !k.Empty, Todo: k.Todo}
-	side.costFrom, side.project = p.id, p.record.ProjectFolder()
+	side.costFrom, side.project, side.ownFrom = p.id, p.record.ProjectFolder(), k.From
 	side.commands = slices.Clone(p.commands)
 	side.publish = func(model.Event) {} // until it's set up, as openSide's
 	side.loaded = make(chan struct{})
@@ -318,7 +321,9 @@ func (s *Service) loadSide(p, side *chat, k model.KeptSide, picks map[string]str
 	side.replaying, side.replay, side.replaySent = false, nil, nil
 	if err == nil {
 		side.config = slices.DeleteFunc(side.configFrom(resp.ConfigOptions, resp.Modes), func(o model.ConfigOption) bool { return o.ID == ultracodeID })
-		side.restoreLocked(ownPart(side.base, replayed), times)
+		if !side.kind.inProcess() { // else its history is in (historyLocked)
+			side.restoreLocked(ownPart(side.base, replayed), times)
+		}
 		side.record.HasMessages = side.record.HasMessages || slices.ContainsFunc(side.items, func(it model.Item) bool { return it.Kind == model.UserMessage })
 	}
 	side.mu.Unlock()

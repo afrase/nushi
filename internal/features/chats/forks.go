@@ -26,9 +26,11 @@ import (
 // message before one of the user's): one of the agent's own messages, not
 // a subagent's, that the agent named (an ACP messageId; Nushi's own ids
 // are item-N), and not one its safeguards stopped, of which it keeps
-// nothing. Only while the agent can fork at messages (Status.CanRewind).
+// nothing. For a Rewinder also a call that it can go back to (Rewindable).
+// Only while the agent can fork at messages (Status.CanRewind).
 func Forkable(it model.Item) bool {
-	return it.Kind == model.AgentMessage && it.Parent == "" && it.Status != model.StoppedBySafeguards && !strings.HasPrefix(it.ID, "item-")
+	return it.Kind == model.ToolCall && it.Rewindable ||
+		it.Kind == model.AgentMessage && it.Parent == "" && it.Status != model.StoppedBySafeguards && !strings.HasPrefix(it.ID, "item-")
 }
 
 // forkCut is where a fork of a session ends: with the agent's message id, ""
@@ -98,6 +100,11 @@ func (s *Service) ForkAsChat(ctx context.Context, chatID, at string) (string, er
 	c.forkedLocked(items)
 	c.beginOpLocked(opFork) // until reapply: no prompt before the chat's picks are on it
 	c.mu.Unlock()
+	if c.kind.inProcess() { // its history says what of the items it has
+		if _, err := o.agent.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: acp.SessionID(o.sid), Cwd: of.Folder}); err != nil {
+			c.log().Warn("history after forking", "err", err)
+		}
+	}
 	s.register(c)
 	mode := c.reapply(ctx, o.agent, o.sid, of.Mode, of.Picks)
 	if mode != nil {
@@ -144,6 +151,9 @@ func (c *chat) forkLocked(at string) ([]model.Item, forkCut, error) {
 // one runs, and where a fork of it should be cut (nowhere for the whole
 // session): see forkLocked.
 func (c *chat) finishedLocked() ([]model.Item, forkCut) {
+	if c.kind.inProcess() && (c.ownTurn || !c.started.IsZero()) { // its fork has nothing of a turn that runs
+		return kept(c.items[:min(c.turnFrom, len(c.items))]), forkCut{}
+	}
 	if c.started.IsZero() {
 		return kept(c.items), forkCut{}
 	}

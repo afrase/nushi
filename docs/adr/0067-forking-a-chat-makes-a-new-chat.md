@@ -27,4 +27,4 @@ A side chat is a fork that ends when closed; rewind ([0020](0020-rewind-through-
 
 **Amendment (2026-12-13): the assistant's home is not scratch.** The assistant's chat works in its home, `~/.nushi/assistant` since 2026-12-14 ([0168](0168-the-assistant-one-endless-chat.md)), outside `<data>/scratch/`, so neither the scratch clean-up at archive nor the one as the daemon starts ever looks at it.
 
-**Note (2026-12-24, [0173](0173-an-agent-in-the-daemons-own-process.md)):** Deshi's chats offer no fork and no side chat yet. The library's own fork will answer both.
+**Note (2026-12-25, [0173](0173-an-agent-in-the-daemons-own-process.md)):** Deshi's chats are forked by the library, which copies the chat's log. A side chat is such a fork too. Fork from here is also on its commands.
