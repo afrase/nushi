@@ -77,5 +77,8 @@ func (a *Agent) Ask(ctx context.Context, id acp.SessionID, question string) (str
 		return "", errNoModel
 	}
 	answer, err := s.chat.Ask(ctx, question)
-	return answer.Text, said(err)
+	if err != nil {
+		return "", said(s.unconnected(err))
+	}
+	return answer.Text, nil
 }

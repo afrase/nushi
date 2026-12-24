@@ -356,9 +356,9 @@ func (s *session) begin(id string, was *answer, start func() error) (*answer, er
 	return a, nil
 }
 
-// unconnected is why a turn didn't start: that the connection of the chat's
-// model is gone, when it is, else err. A chat that is at work is waited for
-// first.
+// unconnected is why a turn or a question didn't start: that the connection
+// of the chat's model is gone, when it is, else err. A chat that is at work
+// is waited for first.
 func (s *session) unconnected(err error) error {
 	if _, busy := errors.AsType[*harness.BusyError](err); busy || errors.Is(err, harness.ErrRunning) {
 		return err

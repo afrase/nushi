@@ -353,6 +353,9 @@ func TestAFailureOverTheConnection(t *testing.T) {
 		t.Errorf("a wrong request: %v", err)
 	}
 	testcheck.NoErr(t, g.host.DeleteConnection("shed"))
+	if _, err := g.Ask(t.Context(), sid, "What did I water?"); err == nil || !over(err) {
+		t.Errorf("a question without its connection: %v", err)
+	}
 	_, err := g.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: words("m3", "Water")})
 	if err == nil || !over(err) || !strings.Contains(err.Error(), `"shed" is gone`) {
 		t.Errorf("without its connection: %v", err)
