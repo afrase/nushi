@@ -187,6 +187,7 @@ void main() {
       ),
     );
     expect(buttonLabeled('Try again'), findsNothing);
+    expect(find.text('Deshi has none'), findsOne); // the panel's MCP servers
     await tester.tap(buttonLabeled('Connections…'));
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.section, SettingsSection.connections);

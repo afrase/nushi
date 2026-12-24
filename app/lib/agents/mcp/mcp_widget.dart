@@ -28,7 +28,10 @@ PanelWidget mcpWidget(ChatState chat, Daemon daemon, {String title = 'MCP'}) {
     return PanelWidget(
       title: title,
       rows: const [],
-      note: "In ${chat.agentName}'s own config",
+      // One built into Nushi (deshi) has no config of its own for them.
+      note: known!.builtIn
+          ? '${chat.agentName} has none'
+          : "In ${chat.agentName}'s own config",
     );
   }
   if (known != null && !installed(known)) {

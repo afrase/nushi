@@ -62,6 +62,8 @@ List<MenuEntry> assistantMenu(
           ? assistantBeta2Why
           : mcp
           ? ''
+          : knownAgents[agent]!.builtIn
+          ? '${agentTitle(agent)} has none'
           : 'In ${agentTitle(agent)}’s own config',
       onPick: daemon.hasAssistantBeta2 && mcp
           ? () => daemon.showMcp(home, agent: agent)
