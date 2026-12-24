@@ -49,6 +49,9 @@ var failures = map[harness.ErrorKind]string{
 	harness.KindBroken:      "the connection broke in the middle of a reply",
 	harness.KindUnreachable: "the server can't be reached",
 	harness.KindCertificate: "the server's certificate is bad",
+	harness.KindNoSummary:   "the model wrote no summary",
+	harness.KindNoAnswer:    "the model wrote no answer",
+	harness.KindInterrupted: "the turn ended before the reply did",
 	harness.KindNotWritten:  "the chat couldn't be written to the disk",
 	harness.KindInternal:    "deshi had a fault of its own",
 }
