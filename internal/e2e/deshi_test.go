@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"io/fs"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -251,4 +252,14 @@ func TestDeshiIsSetUpInTheApp(t *testing.T) {
 	if _, err := openAt(t, d.devices).c.ListConnections(ctx, connect.NewRequest(&nushiv1.ListConnectionsRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("a phone got %v", err)
 	}
+}
+
+// The mark that counts down to the next try goes with a Stop, also from
+// what Nushi keeps of the chat.
+func TestDeshiStopsAWaitForTheNextTry(t *testing.T) {
+	b := newBakery(t, fake.HTTPError{Status: 529, Header: http.Header{"Retry-After": {"40"}}, Body: `{"type":"error","error":{"type":"overloaded_error","message":"busy"}}`})
+	b.send(b.id, "Bake")
+	b.sees("Overloaded, trying again")
+	must(b.c.CancelTurn(t.Context(), connect.NewRequest(&nushiv1.CancelTurnRequest{ChatId: b.id})))
+	b.shows(b.id, "USER_MESSAGE:Bake:", "NOTICE:Stopped:cancelled")
 }

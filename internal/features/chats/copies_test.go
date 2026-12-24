@@ -451,3 +451,18 @@ func TestShownOnlyNotices(t *testing.T) {
 		}
 	}
 }
+
+// An item that changed after the copy had it, and then goes, goes from the
+// copy too: the mark of a wait for the next try, which a Stop ends.
+func TestAChangedItemLeavesTheCopy(t *testing.T) {
+	_, _, c, store, _ := newCopyingChat(t)
+	c.mu.Lock()
+	c.noticeLocked(model.NoticeAgent, "Look here")
+	c.requestLostLocked(model.RequestLost{Why: "Overloaded", Again: time.Now().Add(time.Minute)}) // adds it, then changes it
+	c.requestAgainLocked(false)
+	shows := describe(c.items)
+	c.mu.Unlock()
+	if got := copied(t, store, c.id); got != shows || shows != "notice:agent_notice" {
+		t.Errorf("the copy has %q, the chat %q", got, shows)
+	}
+}

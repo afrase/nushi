@@ -170,11 +170,12 @@ func (c *chat) cutCopyLocked(item string) {
 }
 
 // dropCopyLocked takes an item that's gone from the transcript out of the
-// copy, if it may be in it.
+// copy, if it may be in it. One that is unsaved may be too, as it was before
+// it changed.
 func (c *chat) dropCopyLocked(it model.Item) {
 	delete(c.tails, it.ID)
-	if c.unsaved[it.ID] || shownOnly(it) || c.copies == nil {
-		delete(c.unsaved, it.ID)
+	delete(c.unsaved, it.ID)
+	if shownOnly(it) || c.copies == nil {
 		return
 	}
 	if c.halting { // being deleted: a write would make the copy again
