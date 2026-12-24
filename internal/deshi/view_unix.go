@@ -33,6 +33,11 @@ type view struct {
 	summing  string // the notice that it is for a summary; "": it isn't
 	summed   bool   // the last one was for a summary, which hasn't come
 
+	// smaller is the line of a request that was made smaller. The log has it
+	// before the reply, whose text is live there by then, so it is told after
+	// that. nil: none waits.
+	smaller *model.Item
+
 	// at is the event to go back to for each item that Rewind takes.
 	at map[string]int64
 
@@ -112,13 +117,14 @@ func (v *view) take(e harness.Event) {
 	case harness.Compacted:
 		v.compacted(e.N, b)
 	case harness.Shrunk:
-		v.notice(v.id("s", e.N), model.NoticeAgent, "", shrunk(b))
+		v.smaller = &model.Item{ID: v.id("s", e.N), Kind: model.Notice, Status: model.NoticeAgent, Text: shrunk(b)}
 	case harness.Rewound:
 		v.rewound(e.N, b)
 	case harness.TurnEnded:
 		if b.Turn == v.turn && !v.over {
 			v.over, v.how, v.why, v.end = true, b.How, b.Error, e.N
 			v.waited(false)
+			v.madeSmaller()
 		}
 	default:
 	}
@@ -190,6 +196,7 @@ func (v *view) reply(b harness.Reply, at time.Time) {
 	}
 	v.think(b.Thinking[len(v.thinking):], at)
 	v.say(b.Text[len(v.text):], at)
+	v.madeSmaller()
 	for _, c := range b.Calls {
 		v.called(c, at)
 	}
@@ -197,6 +204,14 @@ func (v *view) reply(b harness.Reply, at time.Time) {
 	if b.Usage != nil {
 		u := *b.Usage
 		v.meter(u.Input + u.CacheRead + u.CacheWrite + u.Output)
+	}
+}
+
+// madeSmaller tells the line of a request that was made smaller, if one waits.
+func (v *view) madeSmaller() {
+	if v.smaller != nil {
+		v.tell(model.NoticeTold{Item: *v.smaller})
+		v.smaller = nil
 	}
 }
 

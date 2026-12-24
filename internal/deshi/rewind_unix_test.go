@@ -207,7 +207,8 @@ func TestGrouped(t *testing.T) {
 }
 
 // A request that the server refuses is made smaller, and the line that says
-// so names what was left out, also when that is thinking alone.
+// so names what was left out, also when that is thinking alone. It stands
+// below the reply, live and read.
 func TestARefusedRequestIsMadeSmaller(t *testing.T) {
 	g := newGarden(t,
 		fake.Reply{fake.Thinking("Look at the beds."), fake.Text("Roses.")},
@@ -222,5 +223,13 @@ func TestARefusedRequestIsMadeSmaller(t *testing.T) {
 	const want = "The server refused the request (400). Took the model's earlier thinking out of what the agent sees, "
 	if !slices.ContainsFunc(g.items(), func(it model.Item) bool { return strings.HasPrefix(it.Text, want) }) {
 		t.Errorf("it shows\n%s", g.shown())
+	}
+	live := kinds(g.items())
+	g.clear()
+	if _, err := g.LoadSession(t.Context(), &acp.LoadSessionRequest{SessionID: sid}); err != nil {
+		t.Fatal(err)
+	}
+	if got := kinds(g.items()); live != "thought agent agent notice" || got != "user thought agent user agent notice" {
+		t.Errorf("live it was %s, read it is %s", live, got)
 	}
 }
