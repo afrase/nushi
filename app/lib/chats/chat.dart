@@ -503,8 +503,9 @@ class ChatState extends ChangeNotifier {
   /// put back in the box.
   final takeBack = ValueNotifier<QueuedMessage?>(null);
 
-  /// The box's text as [takeBack] filled it, while it was empty before.
-  String? broughtBack;
+  /// The box's message as [takeBack] filled the empty box with it, until it
+  /// is sent: an undone rewind takes it out again.
+  Outgoing? broughtBack;
 
   /// This app waits on a rewind of the chat, or on a Stop that may take its
   /// message back (`whileRewinding`): the composer is locked until the

@@ -359,7 +359,7 @@ class _ComposerState extends State<Composer> {
     widget.chat.takeBack.value = null;
     final empty = _draft.isEmpty;
     _restoreMessage(m);
-    widget.chat.broughtBack = empty && !_draft.isEmpty ? _text.text : null;
+    widget.chat.broughtBack = empty && !_draft.isEmpty ? _draft.message : null;
   }
 
   /// Puts a message taken back in the box: one for a subagent stays for it,
@@ -427,6 +427,7 @@ class _ComposerState extends State<Composer> {
     final busy = widget.chat.busy;
     if (!_draft.hasMessage) return;
     final m = _draft.take();
+    widget.chat.broughtBack = null;
     final text = m.text;
     final (paths, uploads) = sendable(m.files, widget.chat.folder);
     // The mentions still in the text, then the cards: one both is listed once.

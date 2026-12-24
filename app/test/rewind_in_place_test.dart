@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/rewind.dart';
+import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -175,6 +176,58 @@ void main() {
     await tester.tap(find.widgetWithText(Button, 'Undo'));
     await tester.pumpAndSettle();
     expect(chat.draft.text.text, 'Now sort it by name.');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Undo leaves a file attached since', (tester) async {
+    final (_, d) = await _window(tester, [..._talk.sublist(0, 5), _rewound]);
+    final chat = d.chats['c']!
+      ..takeBack.value = QueuedMessage(text: 'Now sort it by price.');
+    await tester.pump();
+    chat.draft.files.value = [AttachedFile.at('/Users/me/bakery/notes.md')];
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Button, 'Undo'));
+    await tester.pumpAndSettle();
+    expect(chat.draft.text.text, 'Now sort it by price.');
+    expect(chat.draft.files.value, hasLength(1));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Undo leaves words typed after the message was sent', (
+    tester,
+  ) async {
+    final (fake, d) = await _window(tester, [
+      ..._talk.sublist(0, 5),
+      _rewound,
+    ]);
+    final chat = d.chats['c']!..takeBack.value = QueuedMessage(text: 'Go on');
+    await tester.pump();
+    await tester.tap(find.byType(EditableText).last);
+    await pressEnter(tester);
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<SendPromptRequest>().single.text, 'Go on');
+    expect(chat.draft.isEmpty, isTrue);
+    chat.draft.text.text = 'Go on';
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Button, 'Undo'));
+    await tester.pumpAndSettle();
+    expect(chat.draft.text.text, 'Go on');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('undoing a rewind to a step leaves the message of the one '
+      'before', (tester) async {
+    final (_, d) = await _window(tester, [
+      ..._talk.sublist(0, 4),
+      _rewoundToStep,
+    ]);
+    final chat = d.chats['c']!..takeBack.value = QueuedMessage(text: 'Go on');
+    await tester.pump();
+    final context = tester.element(find.text(_rewound.text));
+    await rewind(context, d, chat, _talk[2]);
+    await tester.tap(find.widgetWithText(Button, 'Undo'));
+    await tester.pumpAndSettle();
+    expect(chat.draft.text.text, 'Go on');
     await closeView(tester, d);
   }, variant: onMac);
 

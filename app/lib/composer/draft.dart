@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/code_box.dart';
@@ -128,18 +129,33 @@ class Draft extends ChangeNotifier {
       replies.value.isNotEmpty ||
       outputs.value.any(outputDone);
 
+  /// The box's message as it is now.
+  Outgoing get message => (
+    text: text.text.trim(),
+    images: images.value,
+    files: files.value,
+    replies: replies.value,
+    outputs: [...outputs.value.where(outputDone)],
+    mentions: {...mentions},
+    toSubagent: toSubagent.value,
+  );
+
+  /// Whether the box's message is still [m]: the same words, and nothing
+  /// attached or taken away since.
+  bool holds(Outgoing m) {
+    final now = message;
+    return now.text == m.text &&
+        listEquals(now.images, m.images) &&
+        listEquals(now.files, m.files) &&
+        listEquals(now.replies, m.replies) &&
+        listEquals(now.outputs, m.outputs) &&
+        now.toSubagent == m.toSubagent;
+  }
+
   /// Takes the box's message out to send, leaving the box empty but for
   /// the commands still running, whose cards wait for the message after.
   Outgoing take() {
-    final m = (
-      text: text.text.trim(),
-      images: images.value,
-      files: files.value,
-      replies: replies.value,
-      outputs: [...outputs.value.where(outputDone)],
-      mentions: {...mentions},
-      toSubagent: toSubagent.value,
-    );
+    final m = message;
     text.clear();
     images.clear();
     files.value = const [];

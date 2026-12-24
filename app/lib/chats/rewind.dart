@@ -131,7 +131,7 @@ Future<void> rewind(
 /// Cuts the chat back to [item] ([canRewindTo]), without asking, and puts a
 /// message in the composer to edit. One at a time: the box stays locked
 /// for the first. Undoing a rewind takes the message out of the box again,
-/// if it is as it came.
+/// if the box holds just that, as it came.
 Future<void> rewindTo(
   BuildContext context,
   Daemon daemon,
@@ -147,8 +147,11 @@ Future<void> rewindTo(
       );
       if (r.hasMessage()) {
         chat.takeBack.value = r.message;
-      } else if (item.status == 'rewound' &&
-          chat.draft.text.text == chat.broughtBack) {
+        return;
+      }
+      final back = chat.broughtBack;
+      chat.broughtBack = null; // no later rewind's to undo
+      if (item.status == 'rewound' && back != null && chat.draft.holds(back)) {
         chat.draft.take();
       }
     }),
