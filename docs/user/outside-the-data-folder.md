@@ -26,9 +26,9 @@ Everything else Nushi writes is in its data folder (`~/Library/Application Suppo
 | Codex's PATH aliases | `$CODEX_HOME/tmp/arg0-macos/…` | Finding agents asks each CLI its version as a chat would run it, and `codex --version` writes them. |
 | A shell | your shell's own files (history) | A terminal you open; the daemon's start (`nushid -login`, ADR 0036); reading its environment for agents, at start and from Settings › Agents (`-l -i -c`, ADR 0048): your config runs as in a terminal. |
 | A login item | launchd's per-user list, Login Items; on Linux an autostart entry, `$XDG_CONFIG_HOME/autostart/com.nushihq.Nushi.daemon.desktop` (else `~/.config`), removed when turned off | Start at login (Settings), or `startup.startAtLogin` in the settings file. |
-| A Jira site's API token | the login keychain, service "Nushi Jira", account "<email> on <host>" | Settings › Jira (you added it); Remove deletes it. |
+| A Jira site's API token | the login keychain, service "Nushi Jira token" ("Nushi Jira" until an earlier version's item has moved), account "<email> on <host>" | Settings › Jira (you added it); Remove deletes it. |
 | Jira itself | the site | A move, a comment you make, or an agent's through its tools (its harness asks first). Nothing else: lists and issues are only read. |
-| A GitHub token you paste | the login keychain, service "Nushi GitHub", account the host | Settings › GitHub (you added it); Remove deletes it. gh's own login is gh's: Nushi only reads it. |
+| A GitHub token you paste | the login keychain, service "Nushi GitHub token" ("Nushi GitHub" until an earlier version's item has moved), account the host | Settings › GitHub (you added it); Remove deletes it. gh's own login is gh's: Nushi only reads it. |
 | GitHub itself | the host | A reply, a resolve or unresolve, a comment, a review you send. Nothing else: the inbox, pull requests, issues, checks and files are only read. |
 | A pull request's head in a repository | `refs/remotes/<remote>/<branch>` or `refs/nushi/pull/<n>`, and a worktree's branch on it | Start work on a pull request: `git fetch` from the folder's remote that is its repository. |
 | A worktree named after an issue | `<repo>/.worktrees/<KEY>-<slug>`, branch `<KEY>-<slug>` | A chat started from an issue, when you pick a worktree. |

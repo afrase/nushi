@@ -42,8 +42,8 @@ linux() {
 # every part signed. With NUSHI_SIGN_SHA256 (a release signed with Nushi's
 # certificate, ADR 0055), every part signed with the certificate of that
 # SHA-256, not ad hoc, and the app's and the helper's designated requirement
-# their identifier and that certificate, which macOS's privacy settings and
-# the keychain hold on to across updates.
+# their identifier and that certificate, which macOS's privacy settings
+# hold on to across updates.
 mac() {
   helper="$app/Contents/Helpers/Nushi Daemon.app"
   key() { plutil -extract "$2" raw -o - "$1/Contents/Info.plist" 2>/dev/null || true; }

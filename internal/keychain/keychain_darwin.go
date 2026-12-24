@@ -30,9 +30,10 @@ static CFMutableDictionaryRef query(const char *service, const char *account) {
 static void prompts(int on) { SecKeychainSetUserInteractionAllowed(on ? true : false); }
 
 // kc_delete goes through the older keychain calls, as `security
-// delete-generic-password` does: SecItemDelete refuses an item an earlier
-// build of Nushi made (errSecInvalidOwnerEdit); finding the item without
-// its data and deleting it doesn't.
+// delete-generic-password` does: SecItemDelete refuses an item another
+// program made, the security tool or an earlier build of Nushi
+// (errSecInvalidOwnerEdit); finding the item without its data and
+// deleting it doesn't.
 static OSStatus kc_delete(const char *service, const char *account, int *call) {
 	SecKeychainItemRef item = NULL;
 	prompts(0);
@@ -47,31 +48,47 @@ static OSStatus kc_delete(const char *service, const char *account, int *call) {
 	return st;
 }
 
-// kc_set deletes, then adds: an update needs the old item's access, which
-// an earlier build of Nushi may hold; the new item is this build's.
-static OSStatus kc_set(const char *service, const char *account, const char *label, const void *secret, int n, int *call) {
-	OSStatus st = kc_delete(service, account, call);
-	if (st != errSecSuccess && st != errSecItemNotFound) return st;
-	*call = 3;
-	CFMutableDictionaryRef q = query(service, account);
-	CFDataRef data = CFDataCreate(NULL, secret, n);
-	CFStringRef l = str(label);
-	CFDictionarySetValue(q, kSecAttrLabel, l);
-	CFDictionarySetValue(q, kSecValueData, data);
+// kc_find finds an item without its secret, which asks nothing: the path
+// (n bytes of it) of the keychain it is in and whether that is locked;
+// for a missing item, those of the default keychain, where it would go.
+static OSStatus kc_find(const char *service, const char *account, char *path, UInt32 *n, int *locked, int *call) {
+	SecKeychainItemRef item = NULL;
+	SecKeychainRef k = NULL;
+	SecKeychainStatus bits = 0;
 	prompts(0);
-	st = SecItemAdd(q, NULL);
+	*call = 1;
+	OSStatus found = SecKeychainFindGenericPassword(NULL, (UInt32)strlen(service), service, (UInt32)strlen(account), account, NULL, NULL, &item);
+	OSStatus st = found;
+	if (found == errSecSuccess) {
+		*call = 4;
+		st = SecKeychainItemCopyKeychain(item, &k);
+		CFRelease(item);
+	} else if (found == errSecItemNotFound) {
+		*call = 3;
+		st = SecKeychainCopyDefault(&k);
+	}
+	if (st == errSecSuccess) {
+		*call = 5;
+		st = SecKeychainGetStatus(k, &bits);
+		*locked = (bits & kSecUnlockStateStatus) == 0;
+	}
+	if (st == errSecSuccess) {
+		*call = 6;
+		st = SecKeychainGetPath(k, n, path);
+	}
+	if (k) CFRelease(k);
 	prompts(1);
-	CFRelease(l);
-	CFRelease(data);
-	CFRelease(q);
-	return st;
+	if (st != errSecSuccess) return st;
+	*call = 1;
+	return found;
 }
 
-// kc_get copies the secret into a buffer the caller frees.
-static OSStatus kc_get(const char *service, const char *account, int ui, void **out, int *n, int *call) {
-	*call = 4;
+// kc_get copies the secret into a buffer the caller frees, and the item's
+// label into label (size bytes; "" when it has none that fits).
+static OSStatus kc_get(const char *service, const char *account, int ui, void **out, int *n, char *label, int size) {
 	CFMutableDictionaryRef q = query(service, account);
 	CFDictionarySetValue(q, kSecReturnData, kCFBooleanTrue);
+	CFDictionarySetValue(q, kSecReturnAttributes, kCFBooleanTrue);
 	CFDictionarySetValue(q, kSecMatchLimit, kSecMatchLimitOne);
 	CFTypeRef res = NULL;
 	prompts(ui);
@@ -79,10 +96,12 @@ static OSStatus kc_get(const char *service, const char *account, int ui, void **
 	prompts(1);
 	CFRelease(q);
 	if (st != errSecSuccess) return st;
-	CFDataRef data = (CFDataRef)res;
-	*n = (int)CFDataGetLength(data);
+	CFDataRef data = CFDictionaryGetValue((CFDictionaryRef)res, kSecValueData);
+	CFStringRef l = CFDictionaryGetValue((CFDictionaryRef)res, kSecAttrLabel);
+	if (!l || !CFStringGetCString(l, label, size, kCFStringEncodingUTF8)) label[0] = 0;
+	*n = data ? (int)CFDataGetLength(data) : 0;
 	*out = malloc(*n > 0 ? *n : 1);
-	memcpy(*out, CFDataGetBytePtr(data), *n);
+	if (*n > 0) memcpy(*out, CFDataGetBytePtr(data), *n);
 	CFRelease(res);
 	return st;
 }
@@ -95,23 +114,16 @@ static int kc_gui(void) {
 	if (SessionGetInfo(callerSecuritySession, &id, &attrs) != errSecSuccess) return 1; // can't tell: assume it can
 	return (attrs & sessionHasGraphicAccess) != 0;
 }
-
-// kc_default is SecKeychainCopyDefault's status: whether there is a login
-// keychain this process can find.
-static OSStatus kc_default(void) {
-	SecKeychainRef k = NULL;
-	OSStatus st = SecKeychainCopyDefault(&k);
-	if (k) CFRelease(k);
-	return st;
-}
 */
 import "C"
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"sync"
@@ -127,45 +139,130 @@ const Word = "keychain"
 const noKeychain = "macOS can't find your login keychain: check it in Keychain Access (File › Keychain List), then restart the daemon"
 
 // calls are the Security calls the C side reports by number.
-var calls = map[C.int]string{1: "SecKeychainFindGenericPassword", 2: "SecKeychainItemDelete", 3: "SecItemAdd", 4: "SecItemCopyMatching"}
+var calls = map[C.int]string{
+	1: "SecKeychainFindGenericPassword", 2: "SecKeychainItemDelete", 3: "SecKeychainCopyDefault",
+	4: "SecKeychainItemCopyKeychain", 5: "SecKeychainGetStatus", 6: "SecKeychainGetPath",
+}
 
-// mu serializes calls: the prompt switch is the process's.
+// mu makes each Set, Get and Delete whole, the security tool's runs and
+// macOS's prompt included: the prompt switch is the process's, and an old
+// item moving while another call saves or deletes its account would bring
+// back a token that was replaced or removed.
 var mu sync.Mutex
 
+// current is the service of the items the security tool made. An item
+// under k.Service itself is an old one, made by a build of Nushi before
+// ADR 0172: the names tell them apart with no secret read, and let an old
+// item stay until its token is safe in the new one.
+func (k Keychain) current() string { return k.Service + " token" }
+
 // Set stores secret for account, replacing what was there; label is what
-// Keychain Access shows. It never prompts. It checks first that there is
-// a keychain to add to, since it deletes the old item before adding.
+// Keychain Access shows. It never prompts: a locked keychain is
+// ErrLocked. An old item goes once the new one is there.
 func (k Keychain) Set(account, label string, secret []byte) error {
-	if st := C.kc_default(); st != C.errSecSuccess {
-		return k.failed("SecKeychainCopyDefault", st)
-	}
-	s, a, l := C.CString(k.Service), C.CString(account), C.CString(label)
-	defer free(s, a, l)
-	p := C.CBytes(secret)
-	defer func() {
-		clear(unsafe.Slice((*byte)(p), len(secret)))
-		C.free(p)
-	}()
-	var call C.int
 	mu.Lock()
 	defer mu.Unlock()
-	if st := C.kc_set(s, a, l, p, C.int(len(secret)), &call); st != C.errSecSuccess {
-		return k.failed(calls[call], st)
+	if err := k.save(account, label, secret); err != nil {
+		return err
 	}
+	k.dropOld(account)
 	return nil
 }
 
 // Get reads account's secret. With prompt, macOS may ask the user first
 // (and Get waits for the answer); without, that fails with ErrNeedsOK.
-// A process macOS can't ask for the user's OK (ErrRestart) doesn't try:
-// what the user allowed would be another program's.
+// The user is asked to unlock a locked keychain, and once for an old
+// item, which then moves to one no later build needs an OK for.
 func (k Keychain) Get(account string, prompt bool) ([]byte, error) {
-	if prompt {
-		if why := cantAsk(); why != "" {
-			slog.Warn("keychain prompt not tried", "service", k.Service, "why", why)
-			return nil, &Error{Call: "SecItemCopyMatching", Kind: ErrRestart, Why: why}
+	mu.Lock()
+	defer mu.Unlock()
+	at, err := k.find(k.current(), account)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return k.move(account, prompt)
+	case err != nil:
+		return nil, err
+	case at.locked && (!prompt || noScreen() != ""):
+		return nil, k.failed(findCommand, int(C.errSecInteractionNotAllowed), noScreen())
+	}
+	return k.read(account, at.path, prompt)
+}
+
+// Delete removes account's item, and an old one; a missing one is no
+// error. It never prompts.
+func (k Keychain) Delete(account string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	return errors.Join(k.remove(k.current(), account), k.remove(k.Service, account))
+}
+
+// move reads account's old item and saves it as a new one, the old one
+// deleted only then. A move that fails leaves it to the next read. A
+// process macOS can't ask for the user's OK (ErrRestart) doesn't try:
+// what the user allowed would be another program's.
+func (k Keychain) move(account string, prompt bool) ([]byte, error) {
+	if _, err := k.find(k.Service, account); err != nil {
+		return nil, err
+	}
+	if why := cantAsk(); prompt && why != "" {
+		slog.Warn("keychain prompt not tried", "service", k.Service, "why", why)
+		return nil, &Error{Call: "SecItemCopyMatching", Kind: ErrRestart, Why: why}
+	}
+	secret, label, err := k.readOld(account, prompt)
+	if err != nil {
+		return nil, err
+	}
+	if err := k.save(account, cmp.Or(label, k.Service), secret); err != nil {
+		slog.Warn("keychain item not moved", "service", k.Service, "err", err)
+		return secret, nil
+	}
+	k.dropOld(account)
+	slog.Info("keychain item moved", "service", k.Service)
+	return secret, nil
+}
+
+// dropOld deletes account's old item, if there is one. One that stays is
+// logged and never read again: the new item is read first.
+func (k Keychain) dropOld(account string) {
+	if err := k.remove(k.Service, account); err != nil {
+		slog.Warn("old keychain item left", "service", k.Service, "err", err)
+	}
+}
+
+// place is a keychain: its file, and whether it is locked.
+type place struct {
+	path   string
+	locked bool
+}
+
+// find says which keychain account's item of service is in, reading no
+// secret and never prompting. With ErrNotFound it is the one a new item
+// goes to. It looks for the keychain's file itself: to a process that has
+// used it, macOS still says it is there and unlocked once it is gone.
+func (k Keychain) find(service, account string) (place, error) {
+	s, a := C.CString(service), C.CString(account)
+	defer free(s, a)
+	var path [C.PATH_MAX]C.char
+	n := C.UInt32(len(path))
+	var locked, call C.int
+	st := C.kc_find(s, a, &path[0], &n, &locked, &call)
+	at := place{path: C.GoStringN(&path[0], C.int(n)), locked: locked != 0}
+	if st == C.errSecSuccess || st == C.errSecItemNotFound {
+		if _, err := os.Stat(at.path); errors.Is(err, fs.ErrNotExist) {
+			return place{}, k.failed(calls[call], int(C.errSecNoSuchKeychain), "")
 		}
 	}
+	switch st {
+	case C.errSecSuccess:
+		return at, nil
+	case C.errSecItemNotFound:
+		return at, &Error{Call: calls[call], Status: int(st), Kind: ErrNotFound}
+	}
+	return place{}, k.failed(calls[call], int(st), "")
+}
+
+// readOld reads account's old item and its label.
+func (k Keychain) readOld(account string, prompt bool) (secret []byte, label string, err error) {
 	s, a := C.CString(k.Service), C.CString(account)
 	defer free(s, a)
 	ui := C.int(0)
@@ -173,29 +270,25 @@ func (k Keychain) Get(account string, prompt bool) ([]byte, error) {
 		ui = 1
 	}
 	var out unsafe.Pointer
-	var n, call C.int
-	mu.Lock()
-	st := C.kc_get(s, a, ui, &out, &n, &call)
-	mu.Unlock()
-	if st != C.errSecSuccess {
-		return nil, k.failed(calls[call], st)
+	var n C.int
+	var l [1024]C.char
+	if st := C.kc_get(s, a, ui, &out, &n, &l[0], C.int(len(l))); st != C.errSecSuccess {
+		return nil, "", k.failed("SecItemCopyMatching", int(st), cantAsk())
 	}
-	b := C.GoBytes(out, n)
+	secret = bytes.Clone(unsafe.Slice((*byte)(out), int(n)))
 	clear(unsafe.Slice((*byte)(out), int(n)))
 	C.free(out)
-	return b, nil
+	return secret, C.GoString(&l[0]), nil
 }
 
-// Delete removes account's item; a missing one is no error. It never
-// prompts.
-func (k Keychain) Delete(account string) error {
-	s, a := C.CString(k.Service), C.CString(account)
+// remove deletes account's item of service, by the security tool's or an
+// earlier build's hand; a missing one is no error.
+func (k Keychain) remove(service, account string) error {
+	s, a := C.CString(service), C.CString(account)
 	defer free(s, a)
 	var call C.int
-	mu.Lock()
-	defer mu.Unlock()
 	if st := C.kc_delete(s, a, &call); st != C.errSecSuccess && st != C.errSecItemNotFound {
-		return k.failed(calls[call], st)
+		return k.failed(calls[call], int(st), "")
 	}
 	return nil
 }
@@ -207,18 +300,16 @@ func free(ps ...*C.char) {
 }
 
 // failed is a call's failure, logged with its status (never an account
-// or a secret).
-func (k Keychain) failed(call string, st C.OSStatus) error {
-	e := &Error{Call: call, Status: int(st), Msg: message(st), Kind: kind(int(st))}
+// or a secret). cantAsk says why the user can't be asked for the OK that
+// would cure it, "" when they can.
+func (k Keychain) failed(call string, status int, cantAsk string) error {
+	e := &Error{Call: call, Status: status, Msg: message(C.OSStatus(status)), Kind: kind(status, cantAsk)}
 	if errors.Is(e.Kind, ErrRestart) {
-		e.Why = cmp.Or(cantAsk(), "macOS can't find the daemon's program")
+		e.Why = cmp.Or(cantAsk, "macOS can't find the daemon's program")
 	}
 	level := slog.LevelWarn
-	switch {
-	case errors.Is(e.Kind, ErrNotFound):
-		level = slog.LevelDebug
-	case errors.Is(e.Kind, ErrNeedsOK):
-		level = slog.LevelInfo // after every new build
+	if errors.Is(e.Kind, ErrNeedsOK) {
+		level = slog.LevelInfo // a locked keychain, or an old item not moved yet
 	}
 	slog.Log(context.Background(), level, "keychain call failed", "service", k.Service, "call", call, "status", e.Status, "msg", e.Msg,
 		"kind", kindName(e.Kind), "why", e.Why)
@@ -226,40 +317,25 @@ func (k Keychain) failed(call string, st C.OSStatus) error {
 }
 
 // kind says what a status means here. One the user's OK would cure is
-// ErrRestart instead when this process can't ask for it; errno ENOENT
-// (100002, UNIX[No such file or directory]) is what an OK asked for by a
-// process whose program was removed meets.
-func kind(status int) error {
-	switch st := C.OSStatus(status); st {
+// ErrRestart instead when this process can't ask for it (cantAsk says
+// why); errno ENOENT (100002, UNIX[No such file or directory]) is what an
+// OK asked for by a process whose program was removed meets.
+func kind(status int, cantAsk string) error {
+	switch C.OSStatus(status) {
 	case C.errSecItemNotFound:
-		if !hasKeychain() {
-			return ErrNoKeychain // nothing is found without a keychain
-		}
 		return ErrNotFound
 	case C.errSecInteractionNotAllowed, C.errSecAuthFailed, C.errSecUserCanceled:
-		if asking() != "" {
+		if cantAsk != "" {
 			return ErrRestart
 		}
 		return ErrNeedsOK
 	case errnoBase + C.OSStatus(syscall.ENOENT):
-		if !hasKeychain() {
-			return ErrNoKeychain
-		}
 		return ErrRestart
 	case C.errSecNoDefaultKeychain, C.errSecNoSuchKeychain, C.errSecNotAvailable:
 		return ErrNoKeychain
 	}
 	return nil
 }
-
-// hasKeychain says there is a login keychain this process can find, and
-// asking says why it can't ask for the user's OK (cantAsk): kind's two
-// looks at the machine, which a test replaces so that it never asks the
-// real keychain.
-var (
-	hasKeychain = func() bool { return C.kc_default() == C.errSecSuccess }
-	asking      = cantAsk
-)
 
 // errnoBase is where the Security framework's statuses for a Unix errno
 // start (errSecErrnoBase): 100000 + errno.
@@ -289,13 +365,19 @@ func program() os.FileInfo {
 }
 
 // cantAsk says why macOS can't ask the user about this process's access
-// to the keychain, "" when it can: its program was removed or replaced
+// to an old item, "" when it can: its program was removed or replaced
 // since it started (macOS then fails the prompt, or names another
-// program in it), or its session has no screen to ask on.
+// program in it), or there is no screen to ask on.
 func cantAsk() string {
 	if now := program(); started != nil && (now == nil || !os.SameFile(started, now)) {
 		return "it was started from a build of Nushi that has been replaced or removed since (an install while it ran)"
 	}
+	return noScreen()
+}
+
+// noScreen says why macOS can't show this process's session a prompt, ""
+// when it can.
+func noScreen() string {
 	if C.kc_gui() == 0 {
 		return "it runs outside your login session (started over SSH, or by launchd before you logged in)"
 	}

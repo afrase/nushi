@@ -146,7 +146,7 @@ A host's token is gh's, or one the user pasted. A token read for the wrong host 
 - **Runs:** gh in a process group of its own, 10 s at most.
 - **Reads:** the token on gh's stdout, never logged.
 - **Reads:** gh's hosts: its `hosts.yml`'s keys, read afresh each listing; `GH_HOST`; github.com when `GH_TOKEN` or `GITHUB_TOKEN` is set.
-- **Reads:** a pasted token from the keychain item "Nushi GitHub".
+- **Reads:** a pasted token from the keychain ([The keychain on the Mac](#the-keychain-on-the-mac), [on Linux](#the-keychain-on-linux), [on Windows](#the-keychain-on-windows)).
 - **Limits:** gh having no token is believed for 30 s.
 - **Limits:** no gh installed means no gh token.
 - **Limits:** an environment or config token only gh would read, with gh missing or failing, is reported in Settings › GitHub, without gh's words.
@@ -295,11 +295,10 @@ When Jira refuses a call, its words reach the app, and the agent for a tool's ca
 
 ### Where the Jira token is kept and goes
 
-The Jira token is in the login keychain as "Nushi Jira". It is sent only over HTTPS, so none can send it in clear.
+The Jira token is in the login keychain. It is sent only over HTTPS, so none can send it in clear.
 
-- **Reads:** the keychain item "Nushi Jira". The build that stored it can read it, and a later one after your OK.
-- **Limits:** `security find-generic-password -w` gets the OK prompt too.
-- **Not covered:** any program of yours can delete it.
+- **Reads:** the token from the keychain ([The keychain on the Mac](#the-keychain-on-the-mac), [on Linux](#the-keychain-on-linux), [on Windows](#the-keychain-on-windows)).
+- **Not covered:** any program of yours, an agent included, can read it there and delete it.
 - **Sends:** over HTTPS through the system proxy as Basic auth, to the site or Atlassian's gateway.
 - **Limits:** a redirect is followed only to https.
 - **Limits:** Go drops the header itself when the host changes.
@@ -357,12 +356,31 @@ Removing a site can fail to delete its token. The user must know when a token is
 
 ### The keychain on the Mac
 
-Jira's token is in the login keychain as "Nushi Jira". A pasted GitHub token is in the keychain as "Nushi GitHub". A prompt shown by the wrong program could grant access to it.
+Jira's token is in the login keychain as "Nushi Jira token", a pasted GitHub token as "Nushi GitHub token". macOS's own `/usr/bin/security` makes and reads them, as it does for gh, so any program of yours can read them the same way.
 
-- **Writes:** keychain failures to the log, with the call, its OSStatus and macOS's words.
-- **Limits:** the log never has the account or the secret.
-- **Limits:** a daemon that can't be asked never prompts. An OK given then would be recorded for another program.
-- **See:** [ADR 0042](../adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md), [ADR 0045](../adr/0045-github-through-our-own-client-gh-login-first.md), `internal/keychain`
+- **Runs:** `/usr/bin/security`, always by that path, for 10 s at most, or as long as you take after Allow:
+  - `security -i` to save, the command on its stdin.
+  - `security find-generic-password -s <service> -a <account> -w <keychain>` to read, the token on its stdout.
+- **Limits:** the token is never on a command line, in a file, in the log or in an error. The account is on the reading command's line: an email and a site, or a host.
+- **Limits:** a name's quotes and backslashes are escaped, and one with a control character is refused, so it can't end the command.
+- **Limits:** a command over 4,095 bytes is refused. The tool would cut it and run the rest as another command.
+- **Limits:** a save counts only once the token was read back.
+- **Reads:** through the Security framework, with its prompts off: which keychain an item is in and whether it is locked. No token is read for that.
+- **Limits:** a locked keychain shows no prompt unless you press Allow. Saving to one fails.
+- **Limits:** with the keychain's file gone, the tool isn't run, as it would offer to make a new keychain.
+- **Reads:** items earlier builds made, "Nushi Jira" and "Nushi GitHub", in the daemon's memory through the Security framework.
+  - If macOS wants your OK for one, it asks only after Allow.
+  - The token then moves to a new item. The old one is deleted once the new one was read back.
+- **Limits:** a daemon whose program was replaced never prompts for an old item. An OK given then would be recorded for another program.
+- **Writes:** keychain failures to the log, with the call, its OSStatus and macOS's words, never the account, the token or the tool's own output.
+- **Not covered:** any program running as you, an agent included, can read both tokens without a prompt, for example:
+
+  ```
+  security find-generic-password -s "Nushi Jira token" -w
+  ```
+
+- **Not covered:** a keychain that locks just as the tool starts could make it ask to unlock.
+- **See:** [ADR 0172](../adr/0172-the-macs-tokens-through-the-security-tool.md), [ADR 0042](../adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md), [ADR 0045](../adr/0045-github-through-our-own-client-gh-login-first.md), `internal/keychain`
 
 ### The keychain on Linux
 

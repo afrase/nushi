@@ -1,5 +1,7 @@
 # 0045. GitHub through a client of Nushi's own in the daemon; gh's login first, a pasted token in the keychain as the fallback
 
+Amended 2026-12-24 by [0172](0172-the-macs-tokens-through-the-security-tool.md): on the Mac a pasted token is kept through `/usr/bin/security` as "Nushi GitHub token", which any program of the user's can read.
+
 ## Context
 GitHub is the second integration with a UI of its own (after Jira, ADR 0042): an inbox, a pull request's details with checks and review threads in the diff view, chats started from a pull request or an issue, and the writes a reviewer makes. Most developers are signed in to `gh`; Orca and most competitors reuse that login, but shell out to `gh` for every call, which forced Orca into a process cap, stderr scraping and a rate-limit breaker around spawns. GitHub's data for a pull request is GraphQL-shaped (review threads, their resolution and node ids exist only in GraphQL); job logs, the rate limit and conditional reads are REST. Every tool on a token shares its limits (5,000 REST requests and 5,000 GraphQL points an hour), agents running `gh` included. Pull requests' text, comments and reviews come from anyone who can comment, strangers included.
 

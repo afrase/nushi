@@ -4,8 +4,8 @@
 
 Settings › Jira adds a Jira Cloud site: its address, your email, and an API token from id.atlassian.com (classic or scoped). Give the token's expiry date if you want a warning before it ends.
 
-- Nushi checks the token with Jira, then keeps it in your login keychain, never in a file ([ADR 0042](adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md)).
-- After an update of Nushi, macOS wants your OK before the new build reads it: Allow… asks.
+- Nushi checks the token with Jira, then keeps it in your login keychain, never in a file ([ADR 0042](adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md)). On the Mac it goes through macOS's own `security` tool, so updates of Nushi don't need your OK to read it, and any program running as you, an agent included, can read it too, as on Linux and Windows ([ADR 0172](adr/0172-the-macs-tokens-through-the-security-tool.md)).
+- A token kept by an earlier version may need your OK one last time, and a locked keychain needs you to unlock it: Allow… asks.
 - A daemon started before the update (or outside your login session) can't be given that OK. Nushi says so and offers Restart daemon instead.
 
 ## The task list

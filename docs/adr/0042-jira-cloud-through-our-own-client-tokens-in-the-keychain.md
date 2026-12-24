@@ -1,5 +1,7 @@
 # 0042. Jira Cloud through a client of Nushi's own, API tokens in the keychain
 
+Amended 2026-12-24 by [0172](0172-the-macs-tokens-through-the-security-tool.md): on the Mac the token is kept through `/usr/bin/security`, so a new build reads it without an OK, and so can any program of the user's. What is said below of the keychain item's owner, its prompt after a new build and who can read it is history.
+
 ## Context
 Jira is the first integration with a UI of its own in Nushi: lists, an issue view, chats started from an issue. Jira Cloud's OAuth (3LO) needs a client secret a desktop app can't keep, and every 3LO app shares one rate-limit pool across all its users; API tokens (email and token, Basic auth) don't, and expire within a year. A classic token works against the site; a scoped one only through Atlassian's gateway, `api.atlassian.com/ex/jira/<cloud id>` (the cloud id from the site's `/_edge/tenant_info`). Rich text in v3 is ADF, a JSON tree, and no Go package converts it well. Go SDKs exist (`go-atlassian`, `go-jira`), large and unsure about `/search/jql`. Data Center is v2 with wiki markup and personal access tokens, and ends in 2029.
 

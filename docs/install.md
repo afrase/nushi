@@ -17,7 +17,7 @@ Neither removes the assistant's home, `~/.nushi/assistant`: it is the assistant'
 
 Releases are signed with Nushi's own certificate, not one from Apple, and aren't notarized by Apple. The cask clears macOS's quarantine flag, so Gatekeeper doesn't block the first launch. Installing from the tap takes the place of that check.
 
-The certificate is how macOS knows an update is the same Nushi, so the permissions you gave it stay through updates: access to your Downloads, Documents or Desktop folder, App Management, and the keychain's "Nushi Jira" and "Nushi GitHub" items. The first version signed this way asks for them once more, since the versions before it were each a new program to macOS ([ADR 0055](adr/0055-releases-and-the-homebrew-cask.md)). It asks again only if the certificate is ever replaced.
+The certificate is how macOS knows an update is the same Nushi, so the permissions you gave it stay through updates: access to your Downloads, Documents or Desktop folder, and App Management. The first version signed this way asks for them once more, since the versions before it were each a new program to macOS ([ADR 0055](adr/0055-releases-and-the-homebrew-cask.md)). It asks again only if the certificate is ever replaced.
 
 ## Without Homebrew
 
@@ -89,7 +89,7 @@ Until then, a bar under the header says "Nushi will update its daemon when the c
 
 A daemon more than about a week of releases behind the app (below its API floor, [ADR 0004](adr/0004-connect-over-unix-socket.md)) gets no bar: the window shows only "The daemon is older than this app", what the restart waits for (the chats by name) and **Restart daemon**, which asks first when it would stop something, until it has restarted, which it still does by itself once nothing runs. Meanwhile the menus, keys and command palette leave the hidden chats alone; only the screen's **Restart daemon** and Quit work.
 
-After the upgrade to the first version signed with Nushi's certificate (above), a Jira token (and a GitHub token you pasted) needs your OK once more. Click **Allow…**, then **Always Allow** in macOS's prompt ([Jira](jira.md)). Later upgrades keep that OK. gh's own login isn't affected.
+A Jira token (or a GitHub token you pasted) that an earlier version kept may need your OK one last time. Click **Allow…** and give macOS your login password ([Jira](jira.md)). Later upgrades don't ask. gh's own login isn't affected.
 
 ## Uninstalling
 
@@ -104,7 +104,7 @@ Chats' data stays in `~/Library/Application Support/Nushi`. **`--zap` deletes it
 - the logs;
 - the app's preferences.
 
-It doesn't touch the agents' own history (`~/.claude`, `~/.codex`, `~/.ante`, `~/.omp`, `~/.local/share/opencode`, `~/.pi`, `~/.pig`, `~/.gemini`), so those chats still resume in a terminal. The keychain's "Nushi Jira" and "Nushi GitHub" items stay too. To remove them, remove the sites in Settings first, or delete the items in Keychain Access.
+It doesn't touch the agents' own history (`~/.claude`, `~/.codex`, `~/.ante`, `~/.omp`, `~/.local/share/opencode`, `~/.pi`, `~/.pig`, `~/.gemini`), so those chats still resume in a terminal. The keychain's "Nushi Jira token" and "Nushi GitHub token" items stay too. To remove them, remove the sites in Settings first, or delete the items in Keychain Access.
 
 ## The daemon
 

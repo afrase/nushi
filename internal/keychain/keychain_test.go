@@ -6,9 +6,10 @@ import (
 	"testing"
 )
 
-// The test writes to the login keychain (on Linux, the Secret Service's
-// default collection; on Windows, Credential Manager), so it runs only when
-// asked (NUSHI_KEYCHAIN_TEST=1): never on the Mac's or Linux's CI, whose
+// The test writes to a real keychain (on the Mac, one of the tests' own,
+// TestMain's; on Linux, the Secret Service's default collection; on
+// Windows, Credential Manager), so it runs only when asked
+// (NUSHI_KEYCHAIN_TEST=1): never on the Mac's or Linux's CI, whose
 // keychain may be locked; on Windows's, whose Credential Manager is its
 // runner's own. Its items are under a test service, deleted at the end.
 func TestKeychain(t *testing.T) {

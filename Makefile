@@ -30,7 +30,8 @@ HELPER := $(RELEASE)/Contents/Helpers/Nushi Daemon.app
 # The identity package signs with: NUSHI_SIGN, else the first Apple Development
 # certificate in the keychain (Xcode › Settings › Accounts › Manage
 # Certificates), else ad hoc ("-"). A real identity keeps the app the same app
-# to macOS across builds, so the keychain asks once, not after every install.
+# to macOS across builds, so it asks for permissions once, not after every
+# install.
 SIGN := $(or $(NUSHI_SIGN),$(shell security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Apple Development: [^"]*"' | tr -d '"'),-)
 # NUSHI_SIGN_KEYCHAIN names the keychain file to find that identity in, when
 # it isn't in the keychain list (tools/sign-keychain.sh makes one).

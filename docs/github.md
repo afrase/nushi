@@ -11,7 +11,7 @@ For a host without gh, or instead of gh's login, add a token there:
 - A classic token with `repo` and `read:org` covers what Nushi does.
 - A fine-grained token sees one owner's repositories, and no checks.
 
-Nushi checks it with GitHub and keeps it in your login keychain ([ADR 0045](adr/0045-github-through-our-own-client-gh-login-first.md)). A token is only ever sent to its own host.
+Nushi checks it with GitHub and keeps it in your login keychain ([ADR 0045](adr/0045-github-through-our-own-client-gh-login-first.md)), where any program running as you, an agent included, can read it, as it can gh's own login ([ADR 0172](adr/0172-the-macs-tokens-through-the-security-tool.md)). A token is only ever sent to its own host.
 
 ## The inbox
 

@@ -91,11 +91,10 @@ The Mac app, its frameworks and the daemon's helper app are signed with one self
     ```
 
   - macOS's privacy settings hold that requirement: Downloads, Documents, Desktop, App Management.
-  - The access lists of the keychain items the daemon makes hold it too.
   - So what the user allowed stays through updates.
   - Whoever made the certificate keeps the `.p12` and its password outside GitHub, in a password manager.
   - The repository has them as the secrets `NUSHI_SIGN_P12` (base64) and `NUSHI_SIGN_P12_PASSWORD`.
-- **Not covered:** the key is as sensitive as the "Nushi Jira" and "Nushi GitHub" tokens. See [A lost or leaked signing key](#a-lost-or-leaked-signing-key).
+- **Not covered:** the key is as sensitive as those permissions. See [A lost or leaked signing key](#a-lost-or-leaked-signing-key).
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment, `tools/make-signing-cert.sh`.
 
 ### The `sign` job
@@ -161,19 +160,17 @@ Signing proves a release came from the holder of the same key. A release fails r
 
 ### A lost or leaked signing key
 
-A leaked key lets its holder sign a program macOS takes for Nushi. That program would have Nushi's privacy permissions and its "Nushi Jira" and "Nushi GitHub" keychain items.
+A leaked key lets its holder sign a program macOS takes for Nushi. That program would have Nushi's privacy permissions.
 
 - **Limits:**
   - A lost or leaked key is replaced with a new certificate and new secrets.
   - Its fingerprint is committed in `packaging/signing-cert.sha256`.
   - So a changed certificate shows as a change to that file in a commit.
-  - The next release asks every user once more for each permission and keychain item.
+  - The next release asks every user once more for each permission.
   - After a leak, users drop the old grants: `tccutil reset All com.nushihq.Nushi.daemon`, and the same for `com.nushihq.Nushi`.
-  - Users then remove and add their sites again in Settings. That writes the items anew for the new build only.
 - **Not covered:**
   - A program signed with a leaked key would have Nushi's privacy permissions.
-  - It would read the "Nushi Jira" and "Nushi GitHub" keychain items without a prompt.
-  - So the key is as sensitive as those tokens.
+  - The key guards no token: any program of the user's can read those already ([The keychain on the Mac](github-and-jira.md#the-keychain-on-the-mac)).
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment.
 
 ### The relay's self-update (`nushi-relay -update`)
