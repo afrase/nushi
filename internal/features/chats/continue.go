@@ -70,24 +70,16 @@ func (c *chat) unsentLocked(err error, began bool) {
 // message, fails instead: who sent it waits for its end.
 func (c *chat) takenByOtherLocked(err error) bool {
 	in, ok := errors.AsType[InUse](err)
-	if !ok || c.turnRun != nil || c.turnFrom >= len(c.items) || c.items[c.turnFrom].Kind != model.UserMessage {
+	if !ok {
 		return false
 	}
 	free, ok := c.agent.(Freer)
 	if !ok {
 		return false
 	}
-	it := c.items[c.turnFrom]
-	m := messageOf(it)
-	m.ID = it.ID
-	images, ierr := c.imagesWithBytes(m.Images)
-	if ierr != nil {
+	if !c.requeueLocked() {
 		return false
 	}
-	m.Images = images
-	c.unsendLocked(it.ID)
-	c.queue = slices.Insert(c.queue, 0, m)
-	c.queueChangedLocked()
 	program, command := in.InUse()
 	text := program + " is working in this chat. Your message goes once it is done."
 	if command != "" {
@@ -101,6 +93,38 @@ func (c *chat) takenByOtherLocked(err error) bool {
 	if !c.svc.later(func() { c.waitFree(c.svc.ctx, agent, free, sid) }) {
 		c.elsewhere = false
 	}
+	return true
+}
+
+// requeueLocked takes the message of the turn that ended, which the agent
+// never had, back to the front of the queue. A run's stays, as who sent it
+// waits for its end, and so does one whose images can't be read back.
+func (c *chat) requeueLocked() bool {
+	if c.turnRun != nil || c.turnFrom >= len(c.items) || c.items[c.turnFrom].Kind != model.UserMessage {
+		return false
+	}
+	it := c.items[c.turnFrom]
+	m := messageOf(it)
+	m.ID = it.ID
+	var err error
+	if m.Images, err = c.imagesWithBytes(m.Images); err != nil {
+		c.logLocked().Warn("a message the agent never had not queued again", "err", err)
+		return false
+	}
+	c.unsendLocked(it.ID)
+	c.queue = slices.Insert(c.queue, 0, m)
+	c.queueChangedLocked()
+	return true
+}
+
+// stoppedUnsentLocked says a Stop ended the turn before the agent had its
+// message (err): it is no failure, and the message waits in the held queue,
+// as one steered into a stopped turn does (steerQueue).
+func (c *chat) stoppedUnsentLocked(err error) bool {
+	if _, unsent := errors.AsType[Unsent](err); !unsent || !c.stopped {
+		return false
+	}
+	c.requeueLocked()
 	return true
 }
 

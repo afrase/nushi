@@ -164,3 +164,42 @@ func TestDeshiWithoutAConnection(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// A message that waits to go into a turn of deshi's own when that one is
+// stopped goes back to the queue, and to deshi with the next message.
+func TestDeshiStopsBeforeItHasTheMessage(t *testing.T) {
+	hold := make(chan struct{})
+	server := deshiHome(t,
+		fake.Reply{fake.Command{Command: "for i in $(seq 200); do test -e risen && exit 0; sleep 0.1; done", Wait: 1}},
+		fake.Reply{fake.Text("It rises.")},
+		fake.Reply{fake.Text("It has risen."), fake.Silence(hold), fake.Command{Command: "echo hot; sleep 50", Wait: 60}},
+		fake.Reply{fake.Text("Shaped.")},
+		fake.Reply{fake.Text("With seeds.")})
+	a := open(t, startDaemon(t, t.TempDir(), &acptest.History{}))
+	folder := t.TempDir()
+	id := deshiChat(a, folder)
+	a.say(id, "Prove the dough")
+	testcheck.Write(t, filepath.Join(folder, "risen"), "")
+	shows := func(text string) {
+		t.Helper()
+		until(t, text, func() bool { return strings.Contains(transcript(a.get(id).Items), text) })
+	}
+	shows("It has risen.")
+	a.send(id, "Add seeds")
+	shows("Add seeds")
+	close(hold)
+	shows("hot")
+	r := must(a.c.CancelTurn(t.Context(), connect.NewRequest(&nushiv1.CancelTurnRequest{ChatId: id, TakeBack: true})))
+	until(t, "the end of the turn", func() bool { return !a.get(id).Status.Busy })
+	if got := transcript(a.get(id).Items); strings.Contains(got, "Add seeds") || !strings.HasSuffix(got, "NOTICE:Stopped:cancelled") {
+		t.Errorf("after the Stop\n%s", got)
+	}
+	if q := a.get(id).Queue.GetMessages(); r.Message != nil || len(q) != 1 || q[0].Text != "Add seeds" {
+		t.Errorf("it gave back %v, the queue is %v", r.Message, q)
+	}
+	a.send(id, "Shape it")
+	shows("With seeds.")
+	if last := server.Requests(); !strings.Contains(string(last[len(last)-1].Body), "Add seeds") || len(a.get(id).Queue.GetMessages()) != 0 {
+		t.Errorf("the model got %s", last[len(last)-1].Body)
+	}
+}

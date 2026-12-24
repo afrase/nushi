@@ -211,10 +211,11 @@ func (c *chat) indexLocked(id string) int {
 // agent that ignores the cancel still runs its turn when Stop returns.
 // With takeBack, if the agent hasn't answered the last user message yet
 // (lastUnanswered), that message is taken back too and returned (waiting
-// for the turn's end until ctx alone). An agent that can (TakeBacker)
-// takes it out of its history in place first: the same session, its
-// background work running on, the transcript cut before the message
-// (takeBack). Failing that, the chat is rewound to just before it by a
+// for the turn's end until ctx alone). One that never got to an agent in
+// the daemon's process waits in the queue by then, and is taken from there.
+// An agent that can (TakeBacker) takes it out of its history in place
+// first: the same session, its background work running on, the transcript
+// cut before the message (takeBack). Failing that, the chat is rewound to just before it by a
 // fork, or, when it can't be (the assistant's chat never is, and Codex and
 // Ante refuse a message steered into a turn), it stays in the transcript
 // and the agent's history, with a notice saying so. A fork can't be while

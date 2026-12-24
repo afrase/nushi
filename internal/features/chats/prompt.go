@@ -480,9 +480,12 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// ended: Try again sits on a failed turn's notice while it is last.
 	c.nameBranchLocked()
 	var failed string // the failed turn's notice
+	c.unsentLocked(err, went)
 	back := c.takenByOtherLocked(err)
 	switch {
 	case back:
+	case c.stoppedUnsentLocked(err):
+		c.stopNoticeLocked(model.NoticeCancelled)
 	case err != nil && !quit:
 		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + ErrorWords(err)})
 	case err == nil:
@@ -493,7 +496,6 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	if back { // the message waits in the queue: no turn ran
 		end, failure = model.TurnStopped, ""
 	}
-	c.unsentLocked(err, went)
 	quiet := c.quietEndLocked(end)
 	acted := c.actedLocked() // read before the turn is said to have ended, as quiet is
 	if failed != "" {        // the assistant's chat may go on in a fresh session (assistant_mend.go)

@@ -95,6 +95,10 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		c.queueChangedLocked()
 		it := c.userItem(&m)
 		it.Steered = true
+		first := "" // the turn's own message
+		if c.turnFrom < len(c.items) {
+			first = c.items[c.turnFrom].ID
+		}
 		id := c.addLocked(it)
 		blocks, sent := c.blocks(m), c.sent
 		// The agent's updates may come before its answer: not under the lock.
@@ -126,7 +130,11 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 			c.steerFailed = true
 			c.logLocked().Warn("steer failed: the message waits for the turn's end", "err", err)
 		}
-		c.queue = append([]model.Message{m}, c.queue...)
+		at := 0
+		if len(c.queue) > 0 && c.queue[0].ID == first { // it is back too (requeueLocked), and was sent before m
+			at = 1
+		}
+		c.queue = slices.Insert(c.queue, at, m)
 		c.queueChangedLocked()
 		if err != nil && !c.busyLocked() { // the turn ended meanwhile: the queue, a message sent since among it, goes as the next prompt
 			c.steering = false

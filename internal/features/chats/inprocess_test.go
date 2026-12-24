@@ -24,6 +24,7 @@ type inside struct {
 	// ends answers the turns, in order.
 	ends    chan error
 	refuse  chan error // when it has one, the next StartPrompt fails with it
+	cancels chan error // when it has one, a Cancel ends the turn with it
 	went    chan []acp.ContentBlock
 	goes    chan struct{} // a Continue came
 	free    chan error    // each Free's answer
@@ -44,6 +45,20 @@ func (a *inside) StartPrompt(_ context.Context, req *acp.PromptRequest) (func(co
 	}
 	a.went <- req.Prompt
 	return a.turn, nil
+}
+
+// unsentError says a message never got to the agent.
+type unsentError struct{ error }
+
+func (unsentError) Unsent() {}
+
+func (a *inside) Cancel(ctx context.Context, n *acp.CancelNotification) error {
+	select {
+	case err := <-a.cancels:
+		a.ends <- err
+	default:
+	}
+	return a.proc.Cancel(ctx, n)
 }
 
 func (a *inside) turn(ctx context.Context) (*acp.PromptResponse, error) {
@@ -73,7 +88,7 @@ func (a *inside) LoadSession(context.Context, *acp.LoadSessionRequest) (*acp.Loa
 func insideChat(t *testing.T) (*Service, *inside, *chat, *follower) {
 	t.Helper()
 	f := &follower{}
-	a := &inside{ends: make(chan error, 4), refuse: make(chan error, 4), went: make(chan []acp.ContentBlock, 4), goes: make(chan struct{}, 4), free: make(chan error)}
+	a := &inside{ends: make(chan error, 4), refuse: make(chan error, 4), cancels: make(chan error, 1), went: make(chan []acp.ContentBlock, 4), goes: make(chan struct{}, 4), free: make(chan error)}
 	open := func(tell func(string, model.AgentEvent), _ *slog.Logger) (Agent, error) {
 		a.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
 		a.tell = func(e model.AgentEvent) { tell("s1", e) }
@@ -167,6 +182,49 @@ func TestAMessageDuringARetrysWait(t *testing.T) {
 	wantShown(t, c, "U Bake|N Retried 2 times|U With seeds|A Baked")
 	if !c.items[1].Again.IsZero() {
 		t.Error("the mark still waits")
+	}
+}
+
+// A message that waits to go into a turn of the agent's own, and a second
+// one behind it, go back to the held queue in their order when a Stop comes
+// first. They go with the next message.
+func TestAStopBeforeTheAgentHasTheMessage(t *testing.T) {
+	svc, a, c, f := insideChat(t)
+	a.tell(model.TurnStarted{Shown: true})
+	id := a.bake(t, svc, c)
+	a.tell(model.CallChanged{Item: model.Item{ID: "c4", Kind: model.ToolCall, Text: "Kneading", Status: "completed"}})
+	a.refuseSteer, a.steerGate = true, make(chan struct{})
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "With seeds"}, SendQueue))
+	wantShown(t, c, "U Bake|C Kneading|U With seeds")
+	n := f.count()
+	a.cancels <- unsentError{errors.New("stopped first")}
+	if m, err := svc.Stop(t.Context(), c.id, false); err != nil || m != nil {
+		t.Errorf("it gave back %+v, %v", m, err)
+	}
+	close(a.steerGate)
+	wantShown(t, c, "C Kneading|N Stopped")
+	eventually(t, c, func() bool { return len(c.queue) == 2 })
+	if c.queue[0].ID != id || c.queue[1].Text != "With seeds" || !c.held {
+		t.Errorf("the queue is %+v, held %v", c.queue, c.held)
+	}
+	if got := f.ends(c.id, n); !slices.Equal(got, []model.TurnEnd{model.TurnStopped}) {
+		t.Errorf("it ended %v", got)
+	}
+}
+
+// With nothing shown after it, a Stop gives that message back to edit, and
+// doesn't say the agent has it.
+func TestAStopGivesTheMessageBack(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	a.cancels <- unsentError{errors.New("stopped first")}
+	if m, err := svc.Stop(t.Context(), c.id, true); err != nil || m == nil || m.Text != "Bake" {
+		t.Errorf("it gave back %+v, %v", m, err)
+	}
+	idle(t, c)
+	wantShown(t, c, "N Stopped")
+	if len(c.queue) != 0 {
+		t.Errorf("the queue is %+v", c.queue)
 	}
 }
 

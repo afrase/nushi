@@ -286,6 +286,9 @@ func (s *session) begin(id string, start func() error) (*answer, error) {
 	return a, nil
 }
 
+// errStopped is why a message didn't get into a turn of deshi's own.
+var errStopped = errors.New("the turn was stopped before the message was in it")
+
 // send sends p. If a turn runs that deshi began by itself, p goes into that
 // one, and its end is p's answer; the wait for it is wait's, so that a Stop
 // isn't held up.
@@ -312,7 +315,7 @@ func (s *session) send(ctx context.Context, p harness.Prompt) (wait func(context
 		stopped := a.stopped
 		s.mu.Unlock()
 		if stopped {
-			return ending{how: "stopped"}, nil
+			return ending{}, unsentError{errStopped}
 		}
 		next, err := s.send(ctx, p)
 		if err != nil {
