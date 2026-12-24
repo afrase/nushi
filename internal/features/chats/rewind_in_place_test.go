@@ -57,9 +57,15 @@ func (a *goesBack) Ask(_ context.Context, _ acp.SessionID, question string) (str
 
 func goesBackChat(t *testing.T) (*Service, *goesBack, *chat) {
 	t.Helper()
-	b := &goesBack{}
-	svc, _, c, _ := insideChatOf(t, func(a *inside) Agent { b.inside = a; return b })
-	return svc, b, c
+	var first *goesBack
+	svc, _, c, _ := insideChatOf(t, func(a *inside) Agent {
+		b := &goesBack{inside: a}
+		if first == nil {
+			first = b
+		}
+		return b
+	})
+	return svc, first, c
 }
 
 var rewoundLine = model.Item{ID: "w9", Kind: model.Notice, Status: model.NoticeRewound, Text: "Rewound", Rewindable: true}

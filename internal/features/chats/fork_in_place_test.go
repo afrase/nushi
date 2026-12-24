@@ -21,7 +21,6 @@ func TestForkInPlace(t *testing.T) {
 	a.refuse <- errors.New("not now")
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "More"}, SendIdle))
 	idle(t, c)
-	first := a.fakeAgent
 	a.history = model.HistoryTold{Before: 3, Items: []model.Item{{ID: id, Kind: model.UserMessage, Text: "Bake"}, {ID: "r2", Kind: model.AgentMessage, Text: "Baked."},
 		{ID: "c3", Kind: model.ToolCall, Text: "Cooling", Status: "completed"}}}
 	side, err := svc.Fork(t.Context(), c.id)
@@ -31,7 +30,7 @@ func TestForkInPlace(t *testing.T) {
 	}
 	fork, err := svc.ForkAsChat(t.Context(), c.id, "c3")
 	testcheck.NoErr(t, err)
-	if got := model.ForkAfter(a.forkMeta); got != "c3" || first == a.fakeAgent {
+	if got := model.ForkAfter(a.last.forkMeta); got != "c3" || a.last == a.inside {
 		t.Errorf("it was forked at %q", got)
 	}
 	wantShown(t, svc.opened(fork), "U Bake|A Baked.|C Cooling")

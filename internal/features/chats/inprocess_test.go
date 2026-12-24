@@ -30,6 +30,7 @@ type inside struct {
 	goes    chan struct{} // a Continue came
 	free    chan error    // each Free's answer
 	history model.HistoryTold
+	last    *inside // the one opened last, for a fork or a move
 }
 
 // busyError says another program works in the session.
@@ -97,10 +98,15 @@ func insideChatOf(t *testing.T, as func(*inside) Agent) (*Service, *inside, *cha
 	f := &follower{}
 	a := &inside{ends: make(chan error, 4), refuse: make(chan error, 4), cancels: make(chan error, 1), went: make(chan []acp.ContentBlock, 4), goes: make(chan struct{}, 4), free: make(chan error)}
 	open := func(tell func(string, model.AgentEvent), _ *slog.Logger) (Agent, error) {
-		a.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
-		a.in = tell
-		a.tell = func(e model.AgentEvent) { tell("s1", e) }
-		return as(a), nil
+		b := a
+		if a.last != nil { // the first may still be read from
+			b = &inside{ends: a.ends, refuse: a.refuse, cancels: a.cancels, went: a.went, goes: a.goes, free: a.free, history: a.history}
+		}
+		a.last = b
+		b.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
+		b.in = tell
+		b.tell = func(e model.AgentEvent) { tell("s1", e) }
+		return as(b), nil
 	}
 	svc := newService(t, []Kind{{Harness: insideHarness{}, Open: open}},
 		Options{Publish: f.event, Timing: Timing{FreePoll: time.Millisecond}})
