@@ -209,7 +209,7 @@ func TestDeshiStopsBeforeItHasTheMessage(t *testing.T) {
 // refused. No answer, event or file of Nushi's has the key.
 func TestDeshiIsSetUpInTheApp(t *testing.T) {
 	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`}
-	server := fake.New(fake.Reply{fake.Text("Two loaves.")}, refusal)
+	server := fake.New(fake.Reply{fake.Text("Two loaves.")}, refusal, refusal) // twice: the key goes as a bearer token too
 	server.SetModels(fake.Model{ID: "rye-1", Name: "Rye", Window: 200_000, Output: 8000})
 	web := httptest.NewServer(server)
 	t.Cleanup(web.Close)

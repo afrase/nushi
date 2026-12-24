@@ -150,9 +150,10 @@ func (g *garden) compact(sid acp.SessionID, hint string, plain bool) error {
 // summary. One that fails says that it may help to do without the model, and
 // Continue tries it again.
 func TestCompact(t *testing.T) {
+	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`}
 	g := newGarden(t,
 		fake.Reply{fake.Text("Roses.")},
-		fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`},
+		refusal, refusal, // the key goes as a bearer token too (bearer)
 		fake.Reply{fake.Text("The user grows roses.")})
 	sid := g.chat()
 	if _, err := g.Compact(t.Context(), sid, "", false); err == nil || !strings.Contains(err.Error(), "nothing has been said") {
@@ -181,7 +182,7 @@ func TestCompact(t *testing.T) {
 	}) {
 		t.Error("it wasn't said to be under way")
 	}
-	if last := g.server.Requests()[3].Body; !strings.Contains(string(last), "keep the beds") {
+	if last := g.server.Requests()[4].Body; !strings.Contains(string(last), "keep the beds") {
 		t.Errorf("the hint isn't in %s", last)
 	}
 	testcheck.NoErr(t, g.compact(sid, "", true))

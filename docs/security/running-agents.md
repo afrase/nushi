@@ -558,7 +558,7 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 - **Sends:** to the address a connection names, plain `http` too, for a server on your own machine or network. The key and the chat then go unencrypted.
 - **Sends:** a compaction and a drafted commit message send the whole chat there once more, the second with the diff that Draft with the agent shows it.
 - **Limits:**
-  - The library reads the key for a request itself. Nushi never holds it, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
+  - The library reads the key for a request itself. Nushi's own code meets it only in that request's headers, on the way out, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
   - A running command's output shows its last 64 KiB. The library keeps 1 GiB of it at most.
   - Rewind, compact, fork and move take only a point or a chat that the library knows. Rewind changes no file. What was rewound or summed up stays in the chat's log until Delete. Nushi's record of the chat keeps the file paths and the sender of the last 100 messages that were rewound, for Undo, also until Delete.
   - A development daemon (`NUSHI_DATA`, `make run`) keeps to `deshi` in its data folder unless `DESHI_HOME` is set.
@@ -578,6 +578,7 @@ Settings › Connections sets up the model servers Deshi works with: an address 
 - **Writes:** the same two files. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.
 - **Runs:** `/usr/bin/security` on the Mac, to keep and to delete a key.
 - **Sends:** a test, and each Add and Save, asks `<address>/v1/models` with the key and the connection's headers. Nothing else is asked on its own.
+- **Sends:** the key as `X-Api-Key`. A server that answers that with 401 or 403 gets the same request once more with the key as `Authorization: Bearer` too: some gateways take only that. It is the same scheme, host and port. Never to the vendor's own address, or over an `Authorization` header the connection has.
 - **Limits:**
   - No answer has a key. The page only learns that one is stored.
   - A stored key belongs to its scheme, host and port. With another one the library deletes it, and Nushi removes the connection's headers, which may hold a secret too.
@@ -588,7 +589,7 @@ Settings › Connections sets up the model servers Deshi works with: an address 
   - Plain `http` sends the key unencrypted. The page says so.
   - Any program that runs as you can change `connections.json`, and read a stored key ([Deshi in the daemon](#deshi-in-the-daemon)). The page says that of the key.
   - Deleting a connection doesn't revoke its key at the vendor.
-- **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `app/lib/connections/`.
+- **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `internal/deshi/bearer_unix.go`, `app/lib/connections/`.
 
 ## Sign-in and stopping
 

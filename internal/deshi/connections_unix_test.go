@@ -339,8 +339,8 @@ func TestAFailureOverTheConnection(t *testing.T) {
 		}](err)
 		return ok
 	}
-	g := newGarden(t,
-		fake.HTTPError{Status: http.StatusUnauthorized, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`},
+	refusal := fake.HTTPError{Status: http.StatusUnauthorized, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`}
+	g := newGarden(t, refusal, refusal, // the key goes as a bearer token too (bearer)
 		fake.HTTPError{Status: http.StatusBadRequest, Body: `{"type":"error","error":{"type":"invalid_request_error","message":"no soil"}}`})
 	sid := g.chat()
 	if _, err := g.ask(sid, "m1", "Water"); err == nil || !over(err) {

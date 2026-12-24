@@ -137,7 +137,7 @@ func (h *Host) harness() (*harness.Harness, error) {
 	if h.lib != nil && h.home == home {
 		return h.lib, nil
 	}
-	lib, err := harness.New(harness.Config{Home: home, Env: h.environ, Log: slog.With("agent", "deshi"), Program: program})
+	lib, err := harness.New(harness.Config{Home: home, Env: h.environ, Log: slog.With("agent", "deshi"), HTTP: client(), Program: program})
 	if err != nil {
 		return nil, err
 	}

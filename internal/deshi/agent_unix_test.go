@@ -298,8 +298,8 @@ func TestARetryTellsItsWait(t *testing.T) {
 // A turn that fails for good says why, without the key, and Continue goes
 // on after it with no new message.
 func TestAFailedTurnGoesOn(t *testing.T) {
-	g := newGarden(t,
-		fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key: ` + madeUp + `"}}`},
+	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key: ` + madeUp + `"}}`}
+	g := newGarden(t, refusal, refusal, // the key goes as a bearer token too (bearer)
 		fake.Reply{fake.Text("Good morning.")})
 	sid := g.chat()
 	_, err := g.ask(sid, "m-1", "Hello")

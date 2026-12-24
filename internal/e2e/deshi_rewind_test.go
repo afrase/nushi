@@ -98,10 +98,11 @@ func TestDeshiForksAfterACommandRanOn(t *testing.T) {
 // Back to a step whose next one only started a command that runs on, how the
 // turn failed goes with the rest of it.
 func TestDeshiRewindsBeforeACommandThatRunsOn(t *testing.T) {
+	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`}
 	b := newBakery(t,
 		fake.Reply{fake.Text("I knead."), fake.Command{Command: "echo dough"}},
 		fake.Reply{fake.Command{Command: "sleep 50", Wait: 1}},
-		fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`})
+		refusal, refusal) // twice: the key goes as a bearer token too
 	b.say(b.id, "Knead it")
 	b.sees("The turn failed")
 	b.rewind("dough")
