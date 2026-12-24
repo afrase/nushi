@@ -3,6 +3,8 @@
 package e2e
 
 import (
+	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 
 	"github.com/afrase/nushi/internal/acptest"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
+	"github.com/afrase/nushi/internal/testcheck"
 	"github.com/afrase/nushi/internal/tools"
 )
 
@@ -63,6 +66,40 @@ func TestNobodyStartsDeshiWithoutAModel(t *testing.T) {
 	}
 	deshiChat(a, t.TempDir()) // someone picks one, which is remembered
 	as := turnOnIn(t, d, "deshi")
+	as.a.say(as.chat, "How many?")
+	as.answered("loaves")
+}
+
+// The assistant goes over to deshi only once that can answer: with a
+// connection, and a model picked in some chat with it. Else it stays where it
+// is and says what is missing.
+func TestTheAssistantSwitchesToADeshiThatCanAnswer(t *testing.T) {
+	server := fake.New(fake.Reply{fake.Text("Two loaves.")})
+	server.SetModels(fake.Model{ID: "rye-1", Name: "Rye", Window: 200_000, Output: 8000})
+	web := httptest.NewServer(server)
+	t.Cleanup(web.Close)
+	t.Setenv("DESHI_HOME", filepath.Join(t.TempDir(), "deshi"))
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	as := turnOnIn(t, d, "fake")
+	b := &bakery{app: as.a, d: d, server: server}
+	to := func(agent string) error {
+		_, err := as.a.c.SetAssistantAgent(t.Context(), connect.NewRequest(&nushiv1.SetAssistantAgentRequest{Agent: agent}))
+		return err
+	}
+	stays := func(why string) {
+		t.Helper()
+		session := as.session()
+		if err := to("deshi"); err == nil || !strings.Contains(err.Error(), why) || as.record().Agent != "fake" || as.session() != session {
+			t.Errorf("it is on %s, after %v", as.record().Agent, err)
+		}
+	}
+	as.a.say(as.chat, "hello")
+	stays("Settings › Connections")
+	b.connect(web.URL)
+	stays("no model is picked for Deshi")
+
+	deshiChat(as.a, t.TempDir())
+	testcheck.NoErr(t, to("deshi"))
 	as.a.say(as.chat, "How many?")
 	as.answered("loaves")
 }

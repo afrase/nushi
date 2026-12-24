@@ -18,7 +18,7 @@ To move it to another agent:
 
 1. In **Settings › Assistant**, click **Change…** beside its agent.
 2. Pick the **Agent**. The sheet says what changes: that agent's last mode and its MCP servers apply (mail and calendar work only if that agent has them), and the chat carries on, the new agent starting a fresh session with the assistant's memory and the latest talk.
-3. Click **Switch**.
+3. Click **Switch**. An agent that can't start now is refused, and the sheet says why. Deshi also needs a model that you picked in a chat with it.
 
 While a turn runs, a question waits, a side chat is open, messages or a scheduled run wait, or the consolidation runs, the switch waits: the **Agent** row says "Switches to Codex once it is free" (or "once its side chat is closed", since only closing it frees the chat), and it switches as soon as the chat is free. To take it back, open **Change…**, pick the agent it runs on and press **Switch**. With a daemon older than the app, the sheet says what to finish first instead, and **Switch** changes nothing. The old agent's sessions stay in its own history.
 

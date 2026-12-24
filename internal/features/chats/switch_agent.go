@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -49,7 +50,8 @@ var (
 // (nil: the agent's last). Refused unless the record is the assistant's,
 // and while a turn, a question, a side chat, a queued message, a
 // scheduled run or another step is in the chat (ErrSwitchBusy,
-// ErrSwitchSideChat, ErrSwitchQueued). It stops the chat's agent and
+// ErrSwitchSideChat, ErrSwitchQueued), and when agent couldn't answer: it
+// can't start now, or needs a model and none is picked. It stops the chat's agent and
 // writes the copy whole, discards the record's Throwaway sessions on
 // the old agent (load would send them to the new kind), and saves the
 // record: Agent is agent, the old session joins Earlier with its agent,
@@ -69,6 +71,11 @@ func (s *Service) SwitchAgent(ctx context.Context, chatID, agent string, picks m
 	if err != nil {
 		return err
 	}
+	if c.kind != k {
+		if picks, err = s.switchPicks(k, picks); err != nil {
+			return err
+		}
+	}
 	c.mu.Lock()
 	if err := c.switchableLocked(); err != nil || c.kind == k {
 		c.mu.Unlock()
@@ -87,9 +94,6 @@ func (s *Service) SwitchAgent(ctx context.Context, chatID, agent string, picks m
 		cancel()
 	}
 	s.stop(c)
-	if picks == nil {
-		picks = s.remembered.Picks(k.Name)
-	}
 	mode := s.remembered.Mode(k.Name)
 	c.mu.Lock()
 	c.copyLocked(true) // the next object reads the transcript from it
@@ -125,6 +129,28 @@ func (s *Service) SwitchAgent(ctx context.Context, chatID, agent string, picks m
 	defer next.mu.Unlock()
 	next.statusChangedLocked() // asleep, on the new kind
 	return nil
+}
+
+// modelPick is the id of the model's option of an agent in the daemon's
+// process, whose options are Nushi's own.
+const modelPick = "model"
+
+// switchPicks is what the assistant's chat runs on once it moved to k: picks,
+// or k's last without any, or why k couldn't answer there. A schedule would
+// be the first to find out, with nobody there. One that needs a model takes
+// the last picked in any chat when picks has none.
+func (s *Service) switchPicks(k *kind, picks map[string]string) (map[string]string, error) {
+	if err := k.ready(); err != nil {
+		return nil, err
+	}
+	needs := k.inProcess()
+	if picks == nil || needs && picks[modelPick] == "" {
+		picks = s.remembered.Picks(k.Name)
+	}
+	if needs && picks[modelPick] == "" {
+		return nil, fmt.Errorf("no model is picked for %s. Pick one in a chat with it first", k.Title)
+	}
+	return picks, nil
 }
 
 // switchableLocked says why the chat can't switch its agent now; nil
