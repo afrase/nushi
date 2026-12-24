@@ -160,7 +160,7 @@ func TestForkCopiesTheSessionIntoAnotherFolder(t *testing.T) {
 	if id == sid || validateSessionID(id) != nil || len(id) != len(sid) || len(resp.ConfigOptions) == 0 {
 		t.Fatalf("fork %q, options %v", id, resp.ConfigOptions)
 	}
-	if kinds := p.Kinds(resp.SessionID); kinds != "" {
+	if kinds := p.Kinds(resp.SessionID); kinds != "" && kinds != "available_commands_update" {
 		t.Errorf("the copy's load was replayed to the client: %s", kinds)
 	}
 	got := files(t, filepath.Join(home, "sessions", id))

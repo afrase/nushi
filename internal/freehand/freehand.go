@@ -134,6 +134,9 @@ func ServeBridge(in io.Reader, out, errOut io.Writer) {
 		cfg.AskWindow = func(ctx context.Context, name string) (int, error) {
 			return askWindow(ctx, bin, name)
 		}
+		cfg.Compact = func(ctx context.Context, folder, keep string) (compacted, error) {
+			return runCompactScript(ctx, bin, folder, keep, errOut)
+		}
 	}
 	Serve(in, out, cfg)
 	kill()

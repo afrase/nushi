@@ -29,7 +29,10 @@ type Config struct {
 	// AskWindow says a model's context window from Freehand's own tables,
 	// 0 when it knows none (askWindow); nil: it isn't asked.
 	AskWindow func(ctx context.Context, model string) (int, error)
-	Problem   error
+	// Compact has Freehand compact the idle session in folder, its summary
+	// told what to keep ("": nothing more): runCompactScript.
+	Compact func(ctx context.Context, folder, keep string) (compacted, error)
+	Problem error
 	// ErrOut takes the bridge's own lines (its process's stderr); nil:
 	// they go nowhere.
 	ErrOut io.Writer
@@ -46,10 +49,16 @@ type openSession struct {
 	busy           bool
 	configuring    bool
 	suppressReplay bool
+	// stopCompact ends the /compact under way, nil without one; under the
+	// bridge's orderMu.
+	stopCompact context.CancelFunc
 	// tell is held while the session's usage is read and sent (tellUsage),
-	// and guards told, the last one sent.
-	tell sync.Mutex
-	told sessionUsage
+	// and guards told, the last one sent, and estimate, the context's tokens
+	// after a /compact, which stand while Freehand's file still says
+	// wasUsed: until the model's next call.
+	tell              sync.Mutex
+	told              sessionUsage
+	wasUsed, estimate uint64
 }
 
 // bridge is Nushi's ACP wrapper for Freehand (`nushid freehand-acp`):
@@ -161,6 +170,7 @@ func (b *bridge) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*a
 	b.mu.Lock()
 	b.sessions[sid] = &openSession{cwd: req.Cwd, mcp: req.MCPServers, nativeConfig: native}
 	b.mu.Unlock()
+	acp.AfterResponse(ctx, func() { b.tellCommands(sid) }) // the client learns the id from the answer
 	return resp, nil
 }
 
@@ -195,6 +205,7 @@ func (b *bridge) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (
 	b.mu.Lock()
 	b.sessions[sid] = &openSession{cwd: req.Cwd, mcp: req.MCPServers, nativeConfig: native}
 	b.mu.Unlock()
+	b.tellCommands(sid)
 	b.tellUsage(sid, nil) // as the session stands: a terminal may have added turns
 	return resp, nil
 }
@@ -210,7 +221,7 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	if err != nil {
 		return nil, err
 	}
-	s := b.getSession(string(req.SessionID))
+	s := b.getSession(sid)
 	if s != nil {
 		s.mu.Lock()
 		if s.configuring {
@@ -227,9 +238,21 @@ func (b *bridge) Prompt(ctx context.Context, req *acp.PromptRequest) (*acp.Promp
 	}
 	seq, _ := acp.SequenceFromContext(ctx)
 	b.orderMu.Lock()
-	if seq < b.stopSeq[string(req.SessionID)] { // a Stop came after it, and went first
+	if seq < b.stopSeq[sid] { // a Stop came after it, and went first
 		b.orderMu.Unlock()
 		return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
+	}
+	if keep, ok := asksCompact(req.Prompt); ok && s != nil {
+		ctx, stop := context.WithCancel(ctx)
+		defer stop()
+		s.stopCompact = stop
+		b.orderMu.Unlock()
+		defer func() {
+			b.orderMu.Lock()
+			s.stopCompact = nil
+			b.orderMu.Unlock()
+		}()
+		return b.compact(ctx, s, sid, keep), nil
 	}
 	wait, err := child.StartPrompt(ctx, req) // returns once written: a Stop after it goes after it
 	b.orderMu.Unlock()
@@ -249,6 +272,10 @@ func (b *bridge) Cancel(ctx context.Context, n *acp.CancelNotification) error {
 	b.orderMu.Lock()
 	defer b.orderMu.Unlock()
 	b.stopSeq[string(n.SessionID)] = max(b.stopSeq[string(n.SessionID)], seq)
+	if s := b.getSession(string(n.SessionID)); s != nil && s.stopCompact != nil { // Freehand itself runs nothing
+		s.stopCompact()
+		return nil
+	}
 	return child.Cancel(ctx, n)
 }
 

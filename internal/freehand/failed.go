@@ -1,6 +1,7 @@
 package freehand
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -29,7 +30,7 @@ func (b *bridge) whyFailed(sid string, before []byte, err error) error {
 		Status string `json:"status"`
 		Why    string `json:"finish_summary"`
 	}
-	if string(now) == string(before) || json.Unmarshal(now, &meta) != nil {
+	if bytes.Equal(now, before) || json.Unmarshal(now, &meta) != nil {
 		return err
 	}
 	switch meta.Status {
@@ -37,12 +38,20 @@ func (b *bridge) whyFailed(sid string, before []byte, err error) error {
 	default:
 		return err
 	}
-	why := strings.TrimSpace(secrets.MaskText(meta.Why))
+	why := reason(meta.Why)
 	if why == "" {
 		return err
 	}
-	if r := []rune(why); len(r) > failedMax {
-		why = string(r[:failedMax]) + "…"
-	}
 	return &acp.Error{Code: e.Code, Message: why}
+}
+
+// reason is why Freehand failed as the chat shows it: a service's words
+// are in it, so what looks like a key is masked, and it is cut to
+// failedMax.
+func reason(why string) string {
+	why = strings.TrimSpace(secrets.MaskText(why))
+	if r := []rune(why); len(r) > failedMax {
+		return string(r[:failedMax]) + "…"
+	}
+	return why
 }

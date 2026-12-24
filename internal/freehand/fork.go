@@ -138,6 +138,7 @@ func (b *bridge) loadCopy(ctx context.Context, child *acp.AgentConn, id string, 
 	if !native {
 		opts = b.buildOptions(ctx, id)
 	}
+	acp.AfterResponse(ctx, func() { b.tellCommands(id) }) // the client learns the id from the answer
 	return &acp.ForkSessionResponse{SessionID: acp.SessionID(id), ConfigOptions: opts}, nil
 }
 

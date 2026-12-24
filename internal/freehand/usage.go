@@ -39,6 +39,13 @@ func (b *bridge) tellUsage(sid string, spent *float64) {
 	if !ok {
 		now = s.told // files that don't read say nothing new
 	}
+	switch {
+	case s.estimate == 0:
+	case ok && now.used != s.wasUsed: // the model was called since
+		s.estimate = 0
+	case now.size > 0:
+		now.used = s.estimate
+	}
 	if now == s.told && spent == nil {
 		return
 	}

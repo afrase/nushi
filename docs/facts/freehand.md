@@ -163,6 +163,18 @@ Read in 0.1.6 and run 2026-12-24 through `nushid freehand-acp`, on a made-up ser
 - ACP answers a failed turn with -32603 "The Freehand turn failed or reached a usage limit." and nothing more. What Freehand's own screens show ("127.0.0.1 answered HTTP 400: Request exceeds the maximum allowed size.") is `.state/meta.json`'s `finish_summary`, with `status` `error`, `stopped_usage_limit` or `stopped_max_cost`, written before the answer. Both stay there until the next turn ends, so the bridge reads it only when the turn changed the file (`failed.go`).
 - Every request holds the whole transcript, images included, so once one is refused for its size every later message of the chat is too.
 
+## Compaction
+
+Read in 0.1.6's `runtime/agent.py` and `runtime/compaction.py`, and run 2026-12-24 as above.
+
+- Off by default (`compaction.enabled`). Off, Freehand still compacts at the window's edge, and once more when the service says the context is too long (`compaction.overflow` reads its words). "Request exceeds the maximum allowed size." isn't among those words, so that chat stays stuck.
+- `model_overrides` keys are `<provider>/<model>` with Freehand's provider (`openai-responses/…`, `openai-chat/…`, `anthropic/…`); a bare model id matches nothing, and nothing says so.
+- An image counts as 1,200 tokens whatever its size, so a chat too big for its service in bytes can be far below any token limit, and the messages kept word for word (`keep_recent_tokens`, 20,000) can hold the images that made it so.
+- No command compacts, in the terminal, the browser or over ACP, and ACP says nothing of a compaction Freehand makes itself. So the bridge's `/compact` (`compact.go`) runs `compact.py` with the Python Freehand runs on (named in the first lines of the `freehand` script): it takes Freehand's own lock on the session, loads it as `Agent.run` does and calls `compact_context(force=True)`. It keeps the recent messages Freehand's settings say, but only the last after a failed turn or in a chat shorter than that.
+- `freehand acp` needs no reload after it: a turn starts with `Agent.sync`, which takes up what another Freehand process saved. The old transcript is kept in `log/outputs/compaction-<turn>-<id>.json`.
+- `last_context_tokens` stays at the last model call's after a compaction, so the bridge shows Freehand's estimate until the next call.
+- The summary is one model call, or two when the cut falls inside a turn.
+
 ## Moving a session
 
 Seen with Freehand 0.1.5 from PyPI on 2026-12-11, in a throwaway venv, `HOME` and `FREEHAND_HOME`, `env -i`, under `sandbox-exec` with only loopback out, its provider `openai-chat` on `tools/fakemodel` with a dummy key, through a dev daemon of Nushi's; and read in 0.1.5's `acp.py`, `session.py`, `control.py`, `export.py` and `runtime/agent.py`. A chat's move (ADR 0014) and Fork chat run it.
