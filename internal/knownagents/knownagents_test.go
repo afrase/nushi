@@ -136,7 +136,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if _, starts := a.Harness.(Harness); starts == (a.Open != nil) || (a.Open != nil) != (a.Agent.BuiltIn != nil) {
 			t.Errorf("%s has a CLI to start and isn't in the daemon's process, or the other way round (ADR 0173)", n)
 		}
-		if a.Skills == nil || a.Trust == nil || info.Resume == "" {
+		if a.Skills == nil || a.Trust == nil || (info.Resume == "") != (n == "deshi") { // its CLI shows no chat yet
 			t.Errorf("%s isn't whole: %+v", n, a)
 		}
 		if takes := n == "claude" || n == "codex" || n == "freehand" || n == "opencode"; info.ClientMCP != takes {

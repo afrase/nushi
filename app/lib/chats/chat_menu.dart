@@ -312,9 +312,13 @@ class _DeleteDialogState extends State<_DeleteDialog> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final name = widget.chat.agentName;
+    final agent = knownAgents[widget.chat.agent];
     final resume = widget.chat.resume.isEmpty
         ? '$name’s resume'
         : widget.chat.resume;
+    // One built into Nushi (deshi) has no chat in a terminal to resume yet.
+    final none = widget.chat.resume.isEmpty && (agent?.builtIn ?? false);
+    String lost(String what) => none ? '' : ' ($resume won’t find $what)';
     final title = widget.chat.title.isEmpty
         ? 'this chat'
         : '“${widget.chat.title}”';
@@ -364,9 +368,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               line('This deletes, for good:'),
-              if (p.deletesHistory &&
-                  (knownAgents[widget.chat.agent]?.deleteArchives ??
-                      false)) ...[
+              if (p.deletesHistory && (agent?.deleteArchives ?? false)) ...[
                 line(
                   '• $name archives its history of the '
                   '$archived '
@@ -376,10 +378,9 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               ] else if (p.deletesHistory) ...[
                 line(
                   p.sessions.length == 1
-                      ? '• $name’s history of the chat ($resume '
-                            'won’t find it):'
+                      ? '• $name’s history of the chat${lost('it')}:'
                       : '• $name’s history of its ${p.sessions.length} '
-                            'sessions ($resume won’t find them):',
+                            'sessions${lost('them')}:',
                 ),
                 ...sessions(p),
               ],

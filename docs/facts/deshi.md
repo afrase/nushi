@@ -56,7 +56,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 
 ## Its CLI (read)
 - `deshi connect add NAME --api messages [--url ADDRESS] [--key-env VARIABLE]` asks for the key and stores it. Nushi has no page for it yet, and says this command when there is no connection.
-- `deshi -p "…" --model NAME/MODEL`, and `--resume ID` to go on in a chat. `deshi resume`, which `HarnessInfo.Resume` names, and a chat in the terminal are not there yet.
+- `deshi -p "…" --model NAME/MODEL`, and `--resume ID` to go on in a chat. A chat in the terminal isn't there yet, so `HarnessInfo.Resume` is empty and Nushi offers no command to resume one.
 
 ## Open
 - Not seen on a real server: which of its refusals come as which kind, and whether each lists windows and efforts. Nushi holds either way: an unknown window shows no meter, a model without efforts no effort choice.

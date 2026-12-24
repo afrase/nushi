@@ -23,11 +23,11 @@ import (
 // Harness is deshi as Nushi runs it, for the chats feature's interfaces.
 type Harness struct{}
 
-// Info is what Harness is. Resume names the command deshi will open a chat
-// with in a terminal; so far its CLI only goes on in one with --resume. A chat that moves is a fork whose commands run in the new
+// Info is what Harness is. It has no Resume: deshi's CLI can't show a chat in
+// a terminal yet. A chat that moves is a fork whose commands run in the new
 // folder, which the library tells the model.
 func (Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Resume: "deshi resume", Moves: true, SteerAtOnce: true, Continues: true, RewindsInPlace: true}
+	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Moves: true, SteerAtOnce: true, Continues: true, RewindsInPlace: true}
 }
 
 // stopCommand is the one extension of an Agent's Call: it ends a command
