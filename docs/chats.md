@@ -411,11 +411,11 @@ A chat's history is its agent's: a chat reopens from the agent's session, and re
 - After `/compact` (or Claude compacting on its own), Claude replays only what follows. A reopened chat shows the earlier part from the copy, with "Compacted here" where Claude's history starts again; a click shows the summary Claude kept.
 - If the session changed elsewhere (rewound or edited in a terminal), Claude's version shows from where they differ, after a divider.
 
-**Settings › Chat history** lists every chat's copy in a table: title, folder, agent, size, last used.
+**Settings › Chat history** lists every chat's copy in a table: title, folder, agent, size, last used; 25 to a page, the pages under it.
 
 - Sort by size, last used or title; search by title and folder.
 - Filter to archived chats, those whose agent no longer has them, or deleted chats' leftovers.
-- Clear one (a row's Clear), those picked (click, ⇧-click a range, ⌘-click), or all; or have them cleared on their own after 30, 90 or 365 days.
+- Clear one (a row's Clear), those picked (click, ⇧-click a range, ⌘-click; picked rows stay picked on other pages), or all; or have them cleared on their own after 30, 90 or 365 days.
 - A row's title opens its chat.
 - Turning the copies off asks whether to keep or delete the ones there are.
 

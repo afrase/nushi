@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
@@ -77,6 +79,12 @@ List<HistoryRow> historyView(
   };
   return out..sort((a, b) => up ? by(a, b) : by(b, a));
 }
+
+/// How many rows a page of the table has: about a screenful.
+const historyPageRows = 25;
+
+/// How many pages [rows] rows take; none still take one.
+int historyPages(int rows) => max(1, (rows / historyPageRows).ceil());
 
 /// The table's columns after the title: their widths, and whether the
 /// value sits at the right; Folder and Agent only in a wide table.
@@ -252,7 +260,8 @@ class HistoryRowView extends StatelessWidget {
       child: Button(label: 'Clear', onPressed: onClear),
     );
     final cells = historyCells(
-      Padding(padding: const EdgeInsets.only(left: 4), child: title),
+      // Clear of the folder: a long title's note ran up against it.
+      Padding(padding: const EdgeInsets.only(left: 4, right: 12), child: title),
       [
         Padding(
           padding: const EdgeInsets.only(left: 4, right: 8),

@@ -9,6 +9,7 @@ import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/settings/history_parts.dart';
 import 'package:nushi/settings/history_table.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_view.dart';
@@ -325,24 +326,126 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
-  testWidgets('500 copies: only the rows that show are built', (tester) async {
-    final d = await open(tester, _fake(500));
-    final built = find.byType(HistoryRowView).evaluate().length;
-    expect(built, lessThan(40));
-    expect(find.text('All  500'), findsOneWidget);
-    // To the end: still a screenful built.
-    final list = tester.state<ScrollableState>(
-      find
-          .descendant(
-            of: _inSettings(find.byType(CustomScrollView)),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(list.position.maxScrollExtent, greaterThan(10000)); // 20 screens
-    list.position.jumpTo(list.position.maxScrollExtent);
+  ScrollPosition scroll(WidgetTester tester) => tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: _inSettings(find.byType(CustomScrollView)),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position;
+
+  Future<void> press(WidgetTester tester, String label) async {
+    await tester.tap(find.widgetWithText(Button, label));
     await tester.pumpAndSettle();
-    expect(find.byType(HistoryRowView).evaluate().length, lessThan(40));
+  }
+
+  bool dead(WidgetTester tester, String label) =>
+      tester.widget<Button>(find.widgetWithText(Button, label)).onPressed ==
+      null;
+
+  testWidgets('a long list comes a page at a time: Next and Previous stay '
+      'put, and turn to the top of the table', (tester) async {
+    final d = await open(tester, _fake(210));
+    await tester.tap(find.byKey(const ValueKey('history-sort-last')));
+    await tester.pumpAndSettle(); // c0, c1, c2… from the top
+    expect(find.text('1 to 25 of 210'), findsOneWidget);
+    expect(find.text('Page 1 of 9'), findsOneWidget);
+    expect(dead(tester, 'Previous'), isTrue);
+    final next = tester.getRect(find.widgetWithText(Button, 'Next'));
+
+    // Further down the page than a screen: the next one from its top.
+    scroll(tester).jumpTo(scroll(tester).maxScrollExtent);
+    await tester.pumpAndSettle();
+    await press(tester, 'Next');
+    expect(find.text('26 to 50 of 210'), findsOneWidget);
+    final header = tester.getRect(find.byType(HistoryHeader));
+    final first = tester.getRect(find.byKey(const ValueKey('history-c25')));
+    expect(first.top, moreOrLessEquals(header.bottom, epsilon: 1));
+    expect(find.byKey(const ValueKey('history-c24')), findsNothing);
+
+    for (var i = 0; i < 7; i++) {
+      expect(tester.getRect(find.widgetWithText(Button, 'Next')), next);
+      await press(tester, 'Next');
+    }
+    // The last one, short: its buttons where they were.
+    expect(find.text('201 to 210 of 210'), findsOneWidget);
+    expect(find.text('Page 9 of 9'), findsOneWidget);
+    expect(_rows(tester).last.row.id, 'c209');
+    expect(tester.getRect(find.widgetWithText(Button, 'Next')), next);
+    expect(dead(tester, 'Next'), isTrue);
+    await press(tester, 'Previous');
+    expect(find.text('Page 8 of 9'), findsOneWidget);
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets('another sort, filter or search starts at the first page; one '
+      'page needs no pager', (tester) async {
+    final d = await open(tester, _fake(200));
+    await press(tester, 'Next');
+    await tester.tap(find.byKey(const ValueKey('history-sort-last')));
+    await tester.pumpAndSettle();
+    expect(find.text('Page 1 of 8'), findsOneWidget);
+    expect(_rows(tester).first.row.id, 'c0');
+    await press(tester, 'Next');
+    await tester.enterText(_inSettings(find.byType(TextField)), 'acp-go');
+    await tester.pumpAndSettle();
+    expect(find.text('1 to 25 of 32'), findsOneWidget);
+    await press(tester, 'Next');
+    expect(find.text('26 to 32 of 32'), findsOneWidget);
+    await tester.enterText(_inSettings(find.byType(TextField)), '');
+    await tester.tap(find.text('Archived  11').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(HistoryPager), findsNothing);
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets('rows picked on one page stay picked on another; ⇧ picks '
+      'across them', (tester) async {
+    final fake = _fake(200);
+    final d = await open(tester, fake);
+    await tester.tap(find.byKey(const ValueKey('history-sort-last')));
+    await tester.pumpAndSettle();
+    await _clickRow(tester, 'c12');
+    await press(tester, 'Next');
+    expect(find.textContaining('1 selected'), findsOneWidget);
+    await _clickRow(tester, 'c26', holding: LogicalKeyboardKey.shiftLeft);
+    expect(find.textContaining('15 selected'), findsOneWidget); // c12–c26
+    await tester.tap(find.text('Clear 15 copies…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Clear').last);
+    await tester.pumpAndSettle();
+    expect(_calls<ClearTranscriptsRequest>(fake).single.chatIds, hasLength(15));
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets("the last page's rows cleared: the page before it", (
+    tester,
+  ) async {
+    var kept = 26;
+    final fake = _fake(
+      26,
+      answer: (list) => ListTranscriptsResponse(
+        totalBytes: list.totalBytes,
+        copies: list.copies.take(kept),
+      ),
+    );
+    final d = await open(tester, fake);
+    await tester.tap(find.byKey(const ValueKey('history-sort-last')));
+    await tester.pumpAndSettle();
+    await press(tester, 'Next');
+    expect(find.text('26 of 26'), findsOneWidget);
+    kept = 25;
+    final mouse = await addMouse(tester);
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('history-c25'))),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, 'Clear');
+    expect(_rows(tester).first.row.id, 'c0');
+    expect(find.byType(HistoryPager), findsNothing);
     d.dispose();
   }, variant: onMac);
 
