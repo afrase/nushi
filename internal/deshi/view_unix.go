@@ -32,12 +32,13 @@ type view struct {
 
 	commands map[string]*command
 
-	turn   int    // the last that started
-	over   bool   // and it has ended
-	how    string // how, and why it failed
-	why    *harness.Error
-	window int64 // of the model that is asked; 0: unknown
-	cost   float64
+	turn    int    // the last that started
+	program string // the one that runs it
+	over    bool   // and it has ended
+	how     string // how, and why it failed
+	why     *harness.Error
+	window  int64 // of the model that is asked; 0: unknown
+	cost    float64
 }
 
 func newView(session string, tell func(model.AgentEvent)) *view {
@@ -64,7 +65,7 @@ func (v *view) take(e harness.Event) {
 	case harness.OptionsChanged:
 		v.window = b.Limits.Window
 	case harness.TurnStarted:
-		v.turn, v.over = b.Turn, false
+		v.turn, v.program, v.over = b.Turn, b.Program, false
 	case harness.Input:
 		if b.ID != "" || strings.TrimSpace(b.Text) != "" || len(b.Images) > 0 { // else notes alone: nobody's message
 			v.tell(model.MessagePiece{Kind: model.UserMessage, ID: v.messageID(e.N, b), Text: b.Text, Sent: e.Time})

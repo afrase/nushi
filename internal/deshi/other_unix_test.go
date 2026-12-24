@@ -3,7 +3,9 @@
 package deshi
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
 	harness "github.com/afrase/deshi"
@@ -30,6 +32,45 @@ func (g *garden) reload(sid acp.SessionID) {
 	g.open()
 	_, err := g.LoadSession(g.t.Context(), &acp.LoadSessionRequest{SessionID: sid})
 	testcheck.NoErr(g.t, err)
+}
+
+func (g *garden) texts() []string {
+	var out []string
+	for _, it := range g.items() {
+		out = append(out, it.Text)
+	}
+	return out
+}
+
+// A turn of another program's that was running when the chat was opened is
+// shown whole once it is over, with what was sent into it, before what Nushi
+// sends next.
+func TestOpenedDuringAnotherProgramsTurn(t *testing.T) {
+	hold := make(chan struct{})
+	g := newGarden(t, fake.Reply{fake.Text("One")}, fake.Reply{fake.Text("Two"), fake.Silence(hold)}, fake.Reply{fake.Text("Two and a half")},
+		fake.Reply{fake.Text("Three")})
+	sid := g.chat()
+	_, err := g.ask(sid, "m-1", "Count")
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, g.Stop(stopLimit))
+	other, chat := g.theirs(sid)
+	testcheck.NoErr(t, chat.Send(t.Context(), harness.Prompt{Text: "Go on"}))
+	g.reload(sid)
+	time.AfterFunc(100*time.Millisecond, func() { close(hold) }) // the message waits for the reply's end
+	if taken, err := chat.Steer(t.Context(), harness.Prompt{Text: "By halves"}); err != nil {
+		t.Fatal(err)
+	} else if !taken { // a slow computer: it is shown the same
+		testcheck.NoErr(t, chat.Send(t.Context(), harness.Prompt{Text: "By halves"}))
+	}
+	testcheck.Wait(t, "the chat to be free", func() bool { return g.Free(t.Context(), sid) == nil })
+	testcheck.NoErr(t, other.Close(t.Context()))
+	_, err = g.ask(sid, "m-2", "And then?")
+	testcheck.NoErr(t, err)
+	// Nushi's own message is left to the chat, unless the history had it.
+	got := slices.DeleteFunc(g.texts(), func(s string) bool { return s == "And then?" })
+	if want := []string{"Count", "One", "Go on", "Two", "By halves", "Two and a half", "Three"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
 }
 
 // A command that another program left running isn't shown as running, since

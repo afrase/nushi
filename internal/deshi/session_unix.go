@@ -97,6 +97,7 @@ func (s *session) history(ctx context.Context) error {
 	}
 	v.tell, v.later = s.tell, s.later
 	s.view = v
+	s.other = v.turn != 0 && !v.over && v.program != program
 	s.tell(model.HistoryTold{Items: h.items, Images: func(id string) []model.Image { return images(s.dir, h.files[id]) }})
 	if h.usage != nil {
 		s.tell(*h.usage)
@@ -195,7 +196,7 @@ func (s *session) shown(e harness.Event, began, foreign bool) {
 	_, ended := e.Body.(harness.TurnEnded)
 	_, rewound := e.Body.(harness.Rewound)
 	was := s.other
-	if began {
+	if began && e.N > s.last { // else history has said it, of a later event
 		s.other = foreign
 	}
 	switch {
