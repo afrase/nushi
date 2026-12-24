@@ -3,10 +3,14 @@
 package deshi
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,9 +21,6 @@ import (
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 )
-
-// No test here stores a key: that would be in the keychain of whoever runs
-// it. A variable has the key, or the key is one that is refused before.
 
 // greenhouse is a second server beside garden's, with one model.
 func greenhouse(t *testing.T) *httptest.Server {
@@ -132,6 +133,90 @@ func TestAConnectionIsRefused(t *testing.T) {
 	}
 	if all, err := g.host.Connections(); err != nil || len(all) != 1 {
 		t.Errorf("left are %+v, %v", all, err)
+	}
+}
+
+// stored is a connection to garden's server with madeUp in the key store.
+func (g *garden) stored() model.Connection {
+	g.t.Helper()
+	c := model.Connection{Name: "bed", API: "messages", BaseURL: g.address()}
+	saved, err := g.host.SaveConnection(c, []byte(madeUp), true)
+	testcheck.NoErr(g.t, err)
+	if r, err := g.host.TestConnection(g.t.Context(), "bed"); err != nil || r.Models != 2 || !saved.HasKey {
+		g.t.Fatalf("it is %+v, and its test says %+v, %v", saved, r, err)
+	}
+	return c
+}
+
+// address is where garden's server is.
+func (g *garden) address() string {
+	g.t.Helper()
+	all, err := g.host.Connections()
+	testcheck.NoErr(g.t, err)
+	return all[0].BaseURL
+}
+
+// A change with a key that can't be one changes nothing: neither the
+// address nor the stored key.
+func TestAChangeWithABadKey(t *testing.T) {
+	g := newGarden(t)
+	c := g.stored()
+	before := c.BaseURL
+	for name, key := range map[string]string{"with its header": "Bearer " + madeUp, "in two lines": madeUp + "\n" + madeUp, "with a letter no key has": madeUp + "ü"} {
+		c.BaseURL = "https://greenhouse.example"
+		if _, err := g.host.SaveConnection(c, []byte(key), false); err == nil || strings.Contains(err.Error(), madeUp) {
+			t.Errorf("%s: %v", name, err)
+		}
+		all, err := g.host.Connections()
+		testcheck.NoErr(t, err)
+		if bed := all[1]; bed.BaseURL != before || !bed.HasKey || bed.Models != 2 {
+			t.Errorf("%s: it is now %+v", name, bed)
+		}
+	}
+	if _, err := g.host.SaveConnection(c, []byte(" "+madeUp+"\n"), false); err != nil {
+		t.Errorf("a key with space around it: %v", err)
+	}
+}
+
+// A key store that refuses is found out only after the rest was saved: the
+// error says that. An Add leaves nothing behind, unless there was a broken
+// entry it may have mended.
+func TestAKeyStoreThatRefuses(t *testing.T) {
+	g := newGarden(t)
+	c := g.stored()
+	lockKeys(t)
+	c.BaseURL = "https://greenhouse.example"
+	_, err := g.host.SaveConnection(c, []byte(madeUp), false)
+	if err == nil || !strings.HasPrefix(err.Error(), "The connection is saved, but not this key: ") || !strings.Contains(err.Error(), "locked") {
+		t.Errorf("a change: %v", err)
+	}
+	names := func() (names []string) {
+		all, _ := g.host.Connections()
+		for _, c := range all {
+			names = append(names, c.Name)
+		}
+		return names
+	}
+	c.Name = "pond"
+	if _, err = g.host.SaveConnection(c, []byte(madeUp), true); err == nil || strings.Contains(err.Error(), "is saved") {
+		t.Errorf("an Add: %v", err)
+	}
+	if got := names(); !slices.Equal(got, []string{"shed", "bed"}) {
+		t.Errorf("after an Add there are %v", got)
+	}
+
+	file := filepath.Join(Home(), "connections.json")
+	b, err := os.ReadFile(file)
+	testcheck.NoErr(t, err)
+	b = bytes.Replace(b, []byte(`"connections": [`), []byte(`"connections": [{"name": "pond", "api": "messages", "silence": "long", "proxy": "p1"},`), 1)
+	testcheck.NoErr(t, os.WriteFile(file, b, 0o600))
+	if _, err = g.host.SaveConnection(c, []byte(madeUp), true); err == nil || !strings.Contains(err.Error(), "is saved") {
+		t.Errorf("an Add over a broken one: %v", err)
+	}
+	b, err = os.ReadFile(file)
+	testcheck.NoErr(t, err)
+	if got := names(); !slices.Equal(got, []string{"pond", "shed", "bed"}) || !bytes.Contains(b, []byte(`"proxy"`)) {
+		t.Errorf("after an Add over a broken one there are %v in %s", got, b)
 	}
 }
 

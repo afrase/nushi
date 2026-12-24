@@ -94,10 +94,12 @@ func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.C
 	defer h.relist()
 	if !blank(key) {
 		if err := lib.SetKey(c.Name, key); err != nil {
-			if add { // so that Add can be pressed again
-				err = errors.Join(err, lib.DeleteConnection(c.Name))
+			// So that Add can be pressed again. With broken ones in the file it
+			// may be one of them that was mended, and that stays.
+			if add && listErr == nil {
+				return model.Connection{}, errors.Join(err, lib.DeleteConnection(c.Name))
 			}
-			return model.Connection{}, err
+			return model.Connection{}, fmt.Errorf("The connection is saved, but not this key: %w", err)
 		}
 	}
 	all, err = lib.Connections()
@@ -186,7 +188,8 @@ const (
 var nameForm = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // usable says what is wrong with a connection from the app, without quoting
-// any of it. The library checks the address and the variable.
+// any of it. The library checks the address and the variable before it
+// saves.
 func usable(c model.Connection, key []byte) error {
 	switch {
 	case !nameForm.MatchString(c.Name):
@@ -197,6 +200,10 @@ func usable(c model.Connection, key []byte) error {
 		return errors.New("The address or the variable is too long")
 	case len(key) > maxKey:
 		return errors.New("That is too long for a key")
+	case slices.ContainsFunc(bytes.TrimSpace(key), func(b byte) bool { return b <= ' ' || b > '~' }):
+		// The library says so too, but only once the connection is saved and
+		// the key before this one may be gone.
+		return errors.New("A key has no spaces, line breaks or special characters. Paste the key alone, without a word such as Bearer")
 	case len(c.Typed) > maxTyped:
 		return fmt.Errorf("A connection can have %d typed models", maxTyped)
 	}

@@ -27,7 +27,10 @@ import (
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
-func TestMain(m *testing.M) { testcheck.RunInTempHome(m) }
+func TestMain(m *testing.M) {
+	keysInMemory()
+	testcheck.RunInTempHome(m)
+}
 
 // madeUp is a key as a vendor might write one, joined here.
 const madeUp = "sk-" + "rye-0123456789abcdef"
