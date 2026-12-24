@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/url"
 	"regexp"
 	"slices"
@@ -109,13 +110,15 @@ func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.C
 	return model.Connection{}, cmp.Or(err, errors.New("This connection is gone"))
 }
 
-// server is the scheme, host and port of a connection.
+// server is the scheme, host and port of a connection, which the library
+// keeps its key for.
 func server(c harness.Connection) string {
 	u, err := url.Parse(c.Address())
 	if err != nil {
 		return ""
 	}
-	return u.Scheme + "://" + strings.ToLower(u.Host)
+	port := cmp.Or(u.Port(), map[string]string{"http": "80", "https": "443"}[u.Scheme])
+	return u.Scheme + "://" + net.JoinHostPort(strings.ToLower(u.Hostname()), port)
 }
 
 // DeleteConnection removes a connection, its key and its list of models.

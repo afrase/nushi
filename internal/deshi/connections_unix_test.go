@@ -94,6 +94,19 @@ func TestAConnectionIsChanged(t *testing.T) {
 	if saved.Headers || saved.Models != 0 {
 		t.Errorf("on another server: %+v", saved)
 	}
+	if all, err = lib.Connections(); err != nil {
+		t.Fatal(err)
+	}
+	all[0].Headers = map[string]string{"X-Bed": "3"}
+	testcheck.NoErr(t, lib.SaveConnection(all[0]))
+	c.BaseURL = "https://Greenhouse.example:443/api"
+	if saved, err = g.host.SaveConnection(c, nil, false); err != nil || !saved.Headers {
+		t.Errorf("with the port written out: %+v, %v", saved, err)
+	}
+	c.BaseURL = "https://greenhouse.example:8443"
+	if saved, err = g.host.SaveConnection(c, nil, false); err != nil || saved.Headers {
+		t.Errorf("on another port: %+v, %v", saved, err)
+	}
 	if all, err = lib.Connections(); err != nil || all[0].Reasoning != "thoughts" {
 		t.Errorf("the file lost what Nushi doesn't show: %+v, %v", all, err)
 	}
