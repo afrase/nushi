@@ -25,10 +25,10 @@ type Host struct {
 	home string
 	lib  *harness.Harness
 	env  func() []string
-	open map[*session]string // the chats that are open, with their ids: a fork is made from one of another Agent
-	// agents are the open ones, which hear of a change to the connections.
-	agents map[*Agent]struct{}
-	tests  map[*test]struct{} // of connections, that run
+	// open are the open chats with their ids: a fork is made from one of
+	// another Agent, and each hears of a change to the connections.
+	open  map[*session]string
+	tests map[*test]struct{} // of connections, that run
 
 	// changing is held while a connection is saved or deleted, and while a
 	// test starts, so that no test begins in the middle of a change. It is
@@ -94,20 +94,7 @@ func (h *Host) Open(env func() []string, tell func(session string, e model.Agent
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{host: h, lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.agents == nil {
-		h.agents = map[*Agent]struct{}{}
-	}
-	h.agents[a] = struct{}{}
-	go func() {
-		<-a.done
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		delete(h.agents, a)
-	}()
-	return a, nil
+	return &Agent{host: h, lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
 }
 
 // UseEnv gives the host the agents' environment (environ). A connection can

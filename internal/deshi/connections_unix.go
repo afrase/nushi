@@ -222,15 +222,10 @@ func (h *Host) TestConnection(ctx context.Context, name string) (model.Connectio
 // models have changed.
 func (h *Host) relist() {
 	h.mu.Lock()
-	agents := slices.Collect(maps.Keys(h.agents))
+	open := slices.Collect(maps.Keys(h.open))
 	h.mu.Unlock()
-	for _, a := range agents {
-		a.mu.Lock()
-		sessions := slices.Collect(maps.Values(a.sessions))
-		a.mu.Unlock()
-		for _, s := range sessions {
-			s.listOptions()
-		}
+	for _, s := range open {
+		s.listOptions()
 	}
 }
 
