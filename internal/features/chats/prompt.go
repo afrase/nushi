@@ -147,7 +147,7 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 	// (steerQueue): one sent meanwhile goes after it, however it's sent.
 	// Not when that turn was stopped or failed: the message out goes back to
 	// the held queue, and a new one goes ahead of it, as in any held chat.
-	queue := c.sessionOpLocked() || c.steering && !c.busyLocked() && !c.held || c.busyLocked() && how == SendQueue ||
+	queue := c.sessionOpLocked() || c.elsewhere || c.steering && !c.busyLocked() && !c.held || c.busyLocked() && how == SendQueue ||
 		sched != nil && c.steering
 	switch {
 	case sched != nil && !queue && c.agent == nil:
@@ -262,7 +262,8 @@ func (c *chat) sendLocked(m model.Message) {
 
 // startLocked starts a turn with prompt, after notes of where the chat
 // works (moved, its folder's branch switched) and its worktree's branch
-// renamed since the last one, if they were. The notes are made and the
+// renamed since the last one, if they were. Without a prompt the agent goes
+// on after its last turn (Continue). The notes are made and the
 // prompt is written to the agent in the background; a cancel waits for
 // it (see cancelLocked).
 func (c *chat) startLocked(prompt []acp.ContentBlock) {
@@ -270,7 +271,10 @@ func (c *chat) startLocked(prompt []acp.ContentBlock) {
 		c.noticeLocked(model.NoticeError, "The agent isn't running; send the message again to reopen the chat.")
 		return
 	}
-	notes := c.notesLocked()
+	var notes *notes
+	if len(prompt) > 0 { // else it goes on with none, and they wait for the next message
+		notes = c.notesLocked()
+	}
 	sent, done := make(chan struct{}), make(chan struct{})
 	c.beginOpLocked(opTurn)
 	c.started, c.done, c.sent, c.heldBefore, c.held = time.Now(), done, sent, c.held, false
@@ -404,6 +408,19 @@ func title(prompt string) string {
 	return line
 }
 
+// startTurn sends the prompt, or, without one, has the agent go on
+// (Continue).
+func startTurn(agent Agent, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+	if len(req.Prompt) > 0 {
+		return agent.StartPrompt(context.Background(), req)
+	}
+	on, ok := agent.(Continuer)
+	if !ok {
+		return nil, errNoContinue
+	}
+	return on.Continue(context.Background(), req.SessionID)
+}
+
 // stopNotices are how a turn that didn't fail ended when it didn't end
 // normally, by ACP's stop reason, which is the notice's status.
 var stopNotices = map[string]string{
@@ -424,8 +441,9 @@ func (c *chat) stopNoticeLocked(reason string) {
 func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done chan struct{}) {
 	blocks, t := n.blocks()
 	req.Prompt = append(blocks, req.Prompt...)
-	wait, err := agent.StartPrompt(context.Background(), req)
+	wait, err := startTurn(agent, req)
 	close(sent)
+	went := err == nil
 	var resp *acp.PromptResponse
 	if err == nil {
 		if t != nil { // it went: the agent has the branch's name
@@ -462,7 +480,9 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// ended: Try again sits on a failed turn's notice while it is last.
 	c.nameBranchLocked()
 	var failed string // the failed turn's notice
+	back := c.takenByOtherLocked(err)
 	switch {
+	case back:
 	case err != nil && !quit:
 		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + ErrorWords(err)})
 	case err == nil:
@@ -470,6 +490,10 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	}
 	c.lookRelatedLocked()
 	end, failure := c.verdictLocked(resp, err, quit)
+	if back { // the message waits in the queue: no turn ran
+		end, failure = model.TurnStopped, ""
+	}
+	c.unsentLocked(err, went)
 	quiet := c.quietEndLocked(end)
 	acted := c.actedLocked() // read before the turn is said to have ended, as quiet is
 	if failed != "" {        // the assistant's chat may go on in a fresh session (assistant_mend.go)
@@ -488,7 +512,7 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// (Pi's or Ante's, which answer a zero count) counts none for a
 	// message either.
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
-	c.held = end != model.TurnDone || held || c.heldBefore && c.commandTurn && used != nil && noTokens(used)
+	c.held = end != model.TurnDone && !back || held || c.heldBefore && c.commandTurn && used != nil && noTokens(used)
 	c.deliverLocked()
 	c.goesOnLocked()
 	c.idleAfterTurnLocked()

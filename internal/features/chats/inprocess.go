@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 
@@ -21,6 +22,34 @@ import (
 // CanFork, Pid). An event of a session is told before the end of the turn
 // it is in answers the turn's prompt.
 type Open func(tell func(session string, e model.AgentEvent), log *slog.Logger) (Agent, error)
+
+// Continuer is an Agent that goes on after a turn that failed or was cut
+// off, with no new message: Continue starts a turn as StartPrompt does.
+type Continuer interface {
+	Continue(context.Context, acp.SessionID) (wait func(context.Context) (*acp.PromptResponse, error), err error)
+}
+
+// Freer is an Agent whose session other programs may work in too: Free says
+// whether Nushi can now, an InUse error when not.
+type Freer interface {
+	Free(context.Context, acp.SessionID) error
+}
+
+// InUse is the error of a message an agent didn't take since another
+// program works in its session, by shape: that program, and the start of a
+// command it only left running there, if so.
+type InUse interface {
+	error
+	InUse() (program, command string)
+}
+
+// Unsent is the error of a message that never got into the agent's
+// history, by shape, from a prompt's wait. (Every error of StartPrompt's is
+// one.)
+type Unsent interface {
+	error
+	Unsent()
+}
 
 // launch is Open as a Launch: the client that is a chat is told.
 func (open Open) launch(client acp.Client, log *slog.Logger) (Agent, error) {

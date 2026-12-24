@@ -51,7 +51,7 @@ func (c *chat) mayDeliverLocked() bool {
 // mayDeliverHeldLocked is mayDeliverLocked but for a held queue: what a
 // schedule's message, never held, goes by.
 func (c *chat) mayDeliverHeldLocked() bool {
-	return c.agent != nil && !c.stopping && !c.halting && c.sendingNow == 0
+	return c.agent != nil && !c.stopping && !c.halting && c.sendingNow == 0 && !c.elsewhere
 }
 
 // imagesTakenLocked is a queued message as it goes to the agent: without

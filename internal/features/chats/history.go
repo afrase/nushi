@@ -53,6 +53,10 @@ func (c *chat) historyLocked(e model.HistoryTold) {
 	for i := range items {
 		c.noteID(items[i].ID)
 	}
+	c.unsent = ""
+	if i := lastMessage(items); i >= 0 && items[i].ID != sending && !slices.ContainsFunc(e.Items, func(it model.Item) bool { return it.ID == items[i].ID }) {
+		c.unsent = items[i].ID
+	}
 	c.repinLocked(items)
 	c.showLocked(items)
 	if c.turnFrom = len(items); turn != "" {
@@ -148,6 +152,16 @@ func asMine(it model.Item, mine map[string]model.Item, images func(string) []mod
 		}
 	}
 	return it
+}
+
+// lastMessage is the index of the last message of the user's, or -1.
+func lastMessage(items []model.Item) int {
+	for i, it := range slices.Backward(items) {
+		if it.Kind == model.UserMessage {
+			return i
+		}
+	}
+	return -1
 }
 
 // settleRetried ends the wait a retried mark tells of, in a transcript read

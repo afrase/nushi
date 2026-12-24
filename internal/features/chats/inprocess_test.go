@@ -2,6 +2,7 @@ package chats
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -22,11 +23,25 @@ type inside struct {
 	tell func(model.AgentEvent)
 	// ends answers the turns, in order.
 	ends    chan error
+	refuse  chan error // when it has one, the next StartPrompt fails with it
 	went    chan []acp.ContentBlock
+	goes    chan struct{} // a Continue came
+	free    chan error    // each Free's answer
 	history model.HistoryTold
 }
 
+// busyError says another program works in the session.
+type busyError struct{}
+
+func (busyError) Error() string                { return "busy" }
+func (busyError) InUse() (program, cmd string) { return "The bakery's CLI", "" }
+
 func (a *inside) StartPrompt(_ context.Context, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+	select {
+	case err := <-a.refuse:
+		return nil, err
+	default:
+	}
 	a.went <- req.Prompt
 	return a.turn, nil
 }
@@ -42,6 +57,13 @@ func (a *inside) turn(ctx context.Context) (*acp.PromptResponse, error) {
 	}
 }
 
+func (a *inside) Continue(context.Context, acp.SessionID) (func(context.Context) (*acp.PromptResponse, error), error) {
+	a.goes <- struct{}{}
+	return a.turn, nil
+}
+
+func (a *inside) Free(context.Context, acp.SessionID) error { return <-a.free }
+
 func (a *inside) LoadSession(context.Context, *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
 	a.tell(a.history)
 	return &acp.LoadSessionResponse{}, nil
@@ -51,14 +73,14 @@ func (a *inside) LoadSession(context.Context, *acp.LoadSessionRequest) (*acp.Loa
 func insideChat(t *testing.T) (*Service, *inside, *chat, *follower) {
 	t.Helper()
 	f := &follower{}
-	a := &inside{ends: make(chan error, 4), went: make(chan []acp.ContentBlock, 4)}
+	a := &inside{ends: make(chan error, 4), refuse: make(chan error, 4), went: make(chan []acp.ContentBlock, 4), goes: make(chan struct{}, 4), free: make(chan error)}
 	open := func(tell func(string, model.AgentEvent), _ *slog.Logger) (Agent, error) {
 		a.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
 		a.tell = func(e model.AgentEvent) { tell("s1", e) }
 		return a, nil
 	}
-	svc := newService(t, []Kind{{Harness: model.HarnessInfo{Name: "inside", SteerAtOnce: true}, Open: open}},
-		Options{Publish: f.event})
+	svc := newService(t, []Kind{{Harness: model.HarnessInfo{Name: "inside", SteerAtOnce: true, Continues: true}, Open: open}},
+		Options{Publish: f.event, Timing: Timing{FreePoll: time.Millisecond}})
 	t.Cleanup(svc.Close)
 	return svc, a, startChat(t, svc, t.TempDir()), f
 }
@@ -175,6 +197,57 @@ func TestAMessageSteersAtOnce(t *testing.T) {
 	id, _ := model.MessageID(a.steerBlocks[0].Text.Meta)
 	if !c.items[1].Steered || c.items[1].ID != id {
 		t.Errorf("steered %+v as %q", c.items[1], id)
+	}
+	a.ends <- nil
+	idle(t, c)
+}
+
+// While another program works in the session the message waits in the queue,
+// with one notice, and goes once that one is done.
+func TestAMessageWaitsForAnotherProgram(t *testing.T) {
+	svc, a, c, f := insideChat(t)
+	a.refuse <- busyError{}
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Bake"}, SendIdle))
+	a.free <- busyError{}
+	waits := "N The bakery's CLI is working in this chat. Your message goes once it is done."
+	wantShown(t, c, waits)
+	eventually(t, c, func() bool { return len(c.queue) == 1 && c.queue[0].Text == "Bake" })
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "And clean up"}, SendQueue))
+	eventually(t, c, func() bool { return len(c.queue) == 2 })
+	if slices.Contains(f.ends(c.id, 0), model.TurnFailed) {
+		t.Error("a turn failed")
+	}
+	a.free <- nil
+	<-a.went
+	wantShown(t, c, waits+"|U Bake|U And clean up")
+	a.ends <- nil
+	idle(t, c)
+}
+
+// Continue goes on after a failed turn with no new message; a message the
+// agent never took goes again instead.
+func TestContinue(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	id := a.bake(t, svc, c)
+	a.ends <- errors.New("the oven is off")
+	idle(t, c)
+	wantShown(t, c, "U Bake|N The turn failed: the oven is off")
+	testcheck.NoErr(t, svc.Continue(t.Context(), c.id))
+	<-a.goes
+	a.tell(model.MessagePiece{Kind: model.AgentMessage, ID: "r9", Text: "Baked."})
+	a.ends <- nil
+	idle(t, c)
+	wantShown(t, c, "U Bake|N The turn failed: the oven is off|A Baked.")
+
+	a.refuse <- errors.New("the disk is full")
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "More"}, SendIdle))
+	idle(t, c)
+	eventually(t, c, func() bool { return c.unsent != "" })
+	more := c.unsent
+	testcheck.NoErr(t, svc.Continue(t.Context(), c.id))
+	blocks := <-a.went
+	if got, _ := model.MessageID(blocks[0].Text.Meta); got != more || got == id || blocks[0].Text.Text != "More" {
+		t.Errorf("%q went as %q, want %q", blocks[0].Text.Text, got, more)
 	}
 	a.ends <- nil
 	idle(t, c)

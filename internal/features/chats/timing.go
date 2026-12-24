@@ -36,6 +36,9 @@ type Timing struct {
 	// LateModels is how long a start waits for a model of an agent whose
 	// list may come late (lateModels).
 	LateModels time.Duration
+	// FreePoll is how often a session another program works in is looked at
+	// while a message waits for it (two seconds).
+	FreePoll time.Duration
 }
 
 // answerAfter starts the wait for an answer to an ended task of d, f once
@@ -69,4 +72,5 @@ func (t Timing) sidesAfter(f func()) *time.Timer {
 
 func (t Timing) stopGrace() time.Duration    { return cmp.Or(t.StopGrace, agentproc.DaemonStopGrace) }
 func (t Timing) lateModels() time.Duration   { return cmp.Or(t.LateModels, lateModels) }
+func (t Timing) freePoll() time.Duration     { return cmp.Or(t.FreePoll, 2*time.Second) }
 func (t Timing) workflowPoll() time.Duration { return cmp.Or(t.WorkflowPoll, time.Second) }

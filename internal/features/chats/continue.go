@@ -1,0 +1,130 @@
+package chats
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// errNoContinue refuses a Continue without a message to an agent that needs
+// one: the app sends it "Continue." instead.
+var errNoContinue = errors.New("the agent goes on only with a message")
+
+// Continue goes on after the chat's last turn, which failed or was cut off,
+// with no new message (Continuer). A last message that never got into the
+// agent's history is sent again instead, where it is.
+func (s *Service) Continue(ctx context.Context, chatID string) error {
+	c, err := s.awakeChat(ctx, chatID)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := s.refusesLocked(c); err != nil {
+		return err
+	}
+	switch {
+	case !c.kind.Continues:
+		return errNoContinue
+	case c.busyLocked() || c.ownTurn:
+		return errors.New(c.stillLocked())
+	case c.agent == nil:
+		return errors.New("the agent isn't running")
+	case c.elsewhere:
+		return errors.New("another program is working in the chat")
+	}
+	if c.unsent != "" && c.indexLocked(c.unsent) >= 0 {
+		failed := ""
+		if last := c.items[len(c.items)-1]; last.Status == model.NoticeTurnFailed {
+			failed = last.ID
+		}
+		c.againLocked(c.unsent, failed)
+		return nil
+	}
+	c.startLocked(nil)
+	c.turnFrom = len(c.items) // what the agent does next
+	return nil
+}
+
+// unsentLocked keeps the turn's message as unsent when it failed before the
+// agent had it: err is the turn's, and began says the prompt went.
+func (c *chat) unsentLocked(err error, began bool) {
+	c.unsent = ""
+	if _, unsent := errors.AsType[Unsent](err); !began || unsent {
+		if c.turnFrom < len(c.items) && c.items[c.turnFrom].Kind == model.UserMessage {
+			c.unsent = c.items[c.turnFrom].ID
+		}
+	}
+}
+
+// takenByOtherLocked takes the message of a turn that didn't begin back to
+// the front of the queue when err says another program works in the
+// session. It goes once that one is done, which is looked at while it
+// waits; a notice says so, once. A schedule's run, or another chat's
+// message, fails instead: who sent it waits for its end.
+func (c *chat) takenByOtherLocked(err error) bool {
+	in, ok := errors.AsType[InUse](err)
+	if !ok || c.turnRun != nil || c.turnFrom >= len(c.items) || c.items[c.turnFrom].Kind != model.UserMessage {
+		return false
+	}
+	free, ok := c.agent.(Freer)
+	if !ok {
+		return false
+	}
+	it := c.items[c.turnFrom]
+	m := messageOf(it)
+	m.ID = it.ID
+	images, ierr := c.imagesWithBytes(m.Images)
+	if ierr != nil {
+		return false
+	}
+	m.Images = images
+	c.unsendLocked(it.ID)
+	c.queue = slices.Insert(c.queue, 0, m)
+	c.queueChangedLocked()
+	program, command := in.InUse()
+	text := program + " is working in this chat. Your message goes once it is done."
+	if command != "" {
+		text = fmt.Sprintf("%s left a command running in this chat (%s). Your message goes once it has ended.", program, command)
+	}
+	if n := len(c.items); n == 0 || c.items[n-1].Text != text {
+		c.noticeLocked(model.NoticeAgent, text)
+	}
+	c.elsewhere = true
+	agent, sid := c.agent, acp.SessionID(c.sid)
+	if !c.svc.later(func() { c.waitFree(c.svc.ctx, agent, free, sid) }) {
+		c.elsewhere = false
+	}
+	return true
+}
+
+// waitFree delivers the queue once no other program works in the session.
+// It gives up when the chat lets go of agent, or nothing waits.
+func (c *chat) waitFree(ctx context.Context, agent Agent, free Freer, sid acp.SessionID) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(c.svc.timing.freePoll()):
+		}
+		c.mu.Lock()
+		waits := c.agent == agent && len(c.queue) > 0
+		c.mu.Unlock()
+		if waits {
+			if _, busy := errors.AsType[InUse](free.Free(ctx, sid)); busy {
+				continue
+			}
+		}
+		c.mu.Lock()
+		c.elsewhere = false
+		c.deliverLocked()
+		c.mu.Unlock()
+		return
+	}
+}

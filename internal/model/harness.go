@@ -80,6 +80,9 @@ type HarnessInfo struct {
 	// once rather than at its next tool call's end: it takes one at any time
 	// and gives it to the model as soon as it can.
 	SteerAtOnce bool
+	// Continues says a turn that failed or was cut off goes on with no new
+	// message (chats.Continuer).
+	Continues bool
 	// InitMeta is its _meta beyond ACP in initialize's client capabilities.
 	InitMeta Meta
 	// SessionMeta is its _meta beyond ACP in session/new, session/load and
