@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:nushi/agents/agents_page.dart';
 import 'package:nushi/agents/mcp/mcp.dart';
 import 'package:nushi/agents/skills/skills.dart';
+import 'package:nushi/connections/connections_page.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -140,7 +141,11 @@ class _SettingsViewState extends State<SettingsView> {
     ),
     SettingsSection.agents => SettingsPage(
       title: s.title,
-      children: [AgentsPage(daemon.client, marked: daemon.settingsOpen?.agent)],
+      children: [AgentsPage(daemon, marked: daemon.settingsOpen?.agent)],
+    ),
+    SettingsSection.connections => SettingsPage(
+      title: s.title,
+      children: [ConnectionsPage(daemon)],
     ),
     SettingsSection.mcp => McpView(
       daemon: daemon,

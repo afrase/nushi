@@ -133,6 +133,26 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('the built-in agent without a connection goes to Settings › '
+      'Connections', (tester) async {
+    final (fake, d) = await _sidebar(tester);
+    fake.agents = [
+      for (final a in readyAgents())
+        if (a.builtIn)
+          a
+            ..ready = false
+            ..problem = 'No connection yet. Add one in Settings › Connections'
+        else
+          a,
+    ];
+    await _open(tester);
+    await tester.tap(find.text('Deshi'));
+    await tester.pumpAndSettle();
+    expect(fake.started, isEmpty);
+    expect(d.settingsOpen?.section, SettingsSection.connections);
+    d.dispose();
+  });
+
   testWidgets('with no agent ready, the empty pane says where to set one up', (
     tester,
   ) async {

@@ -3,8 +3,8 @@ import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/shell_env_line.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
@@ -16,9 +16,9 @@ import 'package:nushi/theme/theme.dart';
 /// speak ACP themselves or through Nushi's bridges. The [marked] agent's
 /// row stands out: a chat that couldn't start it sent you here.
 class AgentsPage extends StatefulWidget {
-  const new(this.client, {super.key, this.marked});
+  const new(this.daemon, {super.key, this.marked});
 
-  final NushiServiceClient client;
+  final Daemon daemon;
   final String? marked;
 
   @override
@@ -30,7 +30,7 @@ class _AgentsPageState extends State<AgentsPage> {
   void initState() {
     super.initState();
     // As they are now, the shell's environment read again if it's old.
-    listAgents(widget.client, refreshEnvironment: true).ignore();
+    listAgents(widget.daemon.client, refreshEnvironment: true).ignore();
   }
 
   @override
@@ -44,10 +44,16 @@ class _AgentsPageState extends State<AgentsPage> {
           SettingsGroup(
             children: [
               for (final a in agents.values)
-                AgentRow(a, marked: a.name == widget.marked),
+                AgentRow(
+                  a,
+                  marked: a.name == widget.marked,
+                  onConnections: () => widget.daemon.openSettings(
+                    section: SettingsSection.connections,
+                  ),
+                ),
             ],
           ),
-        ShellEnvLine(widget.client),
+        ShellEnvLine(widget.daemon.client),
       ],
     ),
   );
@@ -57,11 +63,19 @@ class _AgentsPageState extends State<AgentsPage> {
 /// and the gap after it.
 const agentTextIndent = 32.0;
 
-/// One agent: its mark and name, what was found, and whether it's ready.
+/// One agent: its mark and name, what was found, and whether it's ready;
+/// for one built into Nushi (deshi), whose models come from its
+/// connections, the way there ([onConnections]).
 class AgentRow extends StatelessWidget {
-  const new(this.agent, {super.key, this.marked = false});
+  const new(
+    this.agent, {
+    required this.onConnections,
+    super.key,
+    this.marked = false,
+  });
 
   final Agent agent;
+  final VoidCallback onConnections;
   final bool marked; // a chat that couldn't start it sent you here
 
   @override
@@ -111,6 +125,11 @@ class AgentRow extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.only(top: 2),
               child: NotePill('Ready', tone: NoteTone.done),
+            ),
+          if (a.builtIn)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Button(label: 'Connections', onPressed: onConnections),
             ),
         ],
       ),

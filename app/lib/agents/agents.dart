@@ -54,6 +54,11 @@ String agentTitle(String agent) => switch (agent) {
 /// Settings › Agents lists it with "Not installed".
 bool installed(Agent agent) => agent.path.isNotEmpty || agent.builtIn;
 
+/// Where [agent] is made ready: Settings › Connections for one built into
+/// Nushi (deshi), which needs a model server, else Settings › Agents.
+SettingsSection setUpIn(String agent) =>
+    (knownAgents[agent]?.builtIn ?? false) ? .connections : .agents;
+
 /// The installed agents whose MCP servers Nushi shows and changes
 /// (Claude, Ante, PiG, Freehand).
 List<Agent> get mcpAgents =>

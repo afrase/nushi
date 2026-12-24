@@ -75,6 +75,7 @@ Read this to find your way in the code, and before you add a package or a file, 
 | `agents/skills` | the Skills page |
 | `settings` | `settings.dart` (`app.json`), the modal and nav, General, Appearance, Terminal, Updates, fonts, themes, history, logs, remote, kept-file notices |
 | `settings/shortcuts` | the Keyboard shortcuts page |
+| `connections` | Settings › Connections: Deshi's model servers and their form |
 | `alerts` | notifications for each platform and their settings |
 | `usage` | the usage page |
 | `assistant` | the assistant (ADR 0168): its state and schedules (`assistant.dart`), its place (`assistant_area.dart`) and pages |

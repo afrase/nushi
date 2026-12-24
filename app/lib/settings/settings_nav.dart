@@ -15,6 +15,7 @@ extension SectionIcon on SettingsSection {
     .assistant => Icons.assistant_outlined,
     .remote => Icons.phone_iphone,
     .agents => Icons.smart_toy_outlined,
+    .connections => Icons.dns_outlined,
     .mcp => Icons.hub_outlined,
     .skills => Icons.auto_awesome_outlined,
     .jira => Icons.task_alt,
@@ -27,8 +28,11 @@ extension SectionIcon on SettingsSection {
 /// last has none (Logs & advanced, set apart). Every section is in one.
 const List<(String?, List<SettingsSection>)> settingsGroups = [
   ('App', [.general, .appearance, .terminal, .shortcuts]),
-  ('Agents', [.agents, .mcp, .skills, .history, .usage, .assistant]),
-  ('Connections', [.github, .jira, .remote]),
+  (
+    'Agents',
+    [.agents, .connections, .mcp, .skills, .history, .usage, .assistant],
+  ),
+  ('Services', [.github, .jira, .remote]),
   (null, [.logs]),
 ];
 

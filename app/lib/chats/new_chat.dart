@@ -45,7 +45,7 @@ Future<void> newChat(
   if (pick == null || !context.mounted) return;
   final (agent, session, picked) = pick;
   if (agent.isEmpty || knownAgents[agent]?.ready == false) {
-    daemon.openSettings(section: SettingsSection.agents);
+    daemon.openSettings(section: setUpIn(agent));
   } else if (session == null) {
     // An agent that isn't signed in offers to sign in, and starts again.
     await startSigningIn(context, daemon, () async {
@@ -83,7 +83,7 @@ Future<void> startWorkOn(
 /// The agents installed, the last one used selected (one that isn't
 /// ready, or whose last start failed, shows dimmed and isn't, unless none
 /// is): Enter starts it, a click, or a digit, starts another; the arrows
-/// move. One that isn't ready goes to Settings › Agents instead. → (or
+/// move. One that isn't ready goes to where it's set up ([setUpIn]). → (or
 /// the selected row's "Sessions →", shown unless the agent was found not
 /// to list them) lists the selected agent's sessions instead
 /// (SessionList), ← comes back. Under them, the issue (IssueLines): I, or

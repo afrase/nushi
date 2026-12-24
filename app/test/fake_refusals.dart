@@ -114,10 +114,11 @@ const answersEmpty = <Type>{
   GetGitHubItemsRequest,
   GetGitHubViewedRequest,
   SuggestJiraJqlRequest,
-  // No terminal, MCP server, commit or file; no path found.
+  // No terminal, MCP server, commit, file or connection; no path found.
   ListTerminalsRequest,
   ListMcpServersRequest,
   ListCommitsRequest,
+  ListConnectionsRequest,
   ListFilesRequest,
   FindChatFilesRequest,
   // A diff of a span with no change, a folder that runs nothing to

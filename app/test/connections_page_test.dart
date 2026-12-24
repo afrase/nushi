@@ -1,0 +1,309 @@
+// Settings › Connections: a pasted key and Add are enough, the test that
+// follows, a variable, typed models, a change that keeps or loses the key,
+// the delete that says what is lost, and the page's looks.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:connectrpc/connect.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/connections/connection_form.dart';
+import 'package:nushi/connections/connections_page.dart';
+import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
+import 'package:nushi/theme/theme.dart';
+
+import 'connections_fixture.dart';
+import 'fake_daemon.dart';
+import 'harness.dart';
+import 'settings_harness.dart';
+
+Future<(FakeDaemon, Daemon)> _page(
+  WidgetTester tester,
+  FakeConnections connections, {
+  Tokens tokens = Tokens.dark,
+}) async {
+  final fake = FakeDaemon([])..answer = connections.answer;
+  final d = await fake.connect(tester);
+  await pumpSettings(tester, d, SettingsSection.connections, tokens: tokens);
+  return (fake, d);
+}
+
+Finder _field(String hint) => find.byWidgetPredicate(
+  (w) => w is TextField && w.decoration?.hintText == hint,
+);
+
+Future<void> _tap(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+/// A key as one looks, joined here so that no scan takes it for one.
+final String _key = ['sk', 'bakery-0123'].join('-');
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('with none, a pasted key and Add are enough: it is saved, '
+      'then tested', (tester) async {
+    final c = FakeConnections();
+    final (fake, d) = await _page(tester, c);
+    // The form is open, with nothing to press first, and nothing to cancel.
+    expect(find.text('Add a connection'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
+    expect(_field('anthropic'), findsOneWidget);
+    await tester.enterText(_field('Paste your key'), ' $_key\n');
+    await _tap(tester, buttonLabeled('Add'));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(saved.add, isTrue);
+    expect(utf8.decode(saved.key), _key);
+    expect(
+      saved.connection,
+      Connection(name: 'anthropic', api: 'messages', baseUrl: '', keyEnv: ''),
+    );
+    expect(find.text('Asked https://api.anthropic.com/v1/models'), findsOne);
+    expect(find.text('Works, 12 models'), findsOne);
+    expect(find.text('12 models, key in your keychain'), findsOne);
+    expect(find.byType(ConnectionForm), findsNothing);
+    // The agents are asked again: Deshi can start now.
+    expect(fake.calls.last, isA<ListConnectionsRequest>());
+    expect(fake.calls.whereType<ListAgentsRequest>().last.remembered, isTrue);
+    d.dispose();
+  });
+
+  testWidgets('a gateway: its host is the name, and plain http is said', (
+    tester,
+  ) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await _page(tester, c);
+    await _tap(tester, buttonLabeled('Add a connection'));
+    await tester.enterText(_field('Paste your key'), _key);
+    await tester.enterText(
+      _field('https://api.anthropic.com'),
+      'http://gate.example:8080/v1',
+    );
+    await tester.pump();
+    expect(_field('gate.example'), findsOne);
+    expect(find.textContaining('unencrypted'), findsOne);
+    await _tap(tester, buttonLabeled('Add'));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(saved.connection.name, 'gate.example');
+    expect(saved.connection.baseUrl, 'http://gate.example:8080/v1');
+    d.dispose();
+  });
+
+  testWidgets('no key, no variable and a window that is no number are said '
+      'before anything is asked', (tester) async {
+    final c = FakeConnections();
+    final (_, d) = await _page(tester, c);
+    await _tap(tester, buttonLabeled('Add'));
+    expect(find.text('Paste a key first'), findsOne);
+    await _tap(tester, find.text('Environment variable'));
+    await _tap(tester, buttonLabeled('Add'));
+    expect(find.text('Name the variable that has the key'), findsOne);
+    await tester.enterText(_field('ANTHROPIC_API_KEY'), 'BAKERY_KEY');
+    await _tap(tester, buttonLabeled('Add an id'));
+    await tester.enterText(_field('Model id'), 'rye-large');
+    await tester.enterText(_field('Window'), 'big');
+    await _tap(tester, buttonLabeled('Add'));
+    expect(find.textContaining('are numbers of tokens'), findsOne);
+    expect(c.asked.whereType<SaveConnectionRequest>(), isEmpty);
+    await tester.enterText(_field('Window'), '200,000');
+    c.says['anthropic'] = TestConnectionResponse(
+      problem: 'The server has no such model or address',
+      noList: true,
+    );
+    await _tap(tester, buttonLabeled('Add'));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(saved.key, isEmpty);
+    expect(saved.connection.keyEnv, 'BAKERY_KEY');
+    expect(saved.connection.typed, [
+      TypedModel(id: 'rye-large', window: Int64(200000), output: Int64.ZERO),
+    ]);
+    expect(find.text('1 model, key from BAKERY_KEY'), findsOne);
+    expect(find.text('You can still pick the ids you added'), findsOne);
+    d.dispose();
+  });
+
+  testWidgets('a refused save says why and keeps what was typed', (
+    tester,
+  ) async {
+    final c = FakeConnections()
+      ..refuses = ConnectException(Code.failedPrecondition, 'keychain locked');
+    final (_, d) = await _page(tester, c);
+    await tester.enterText(_field('Paste your key'), _key);
+    await _tap(tester, buttonLabeled('Add'));
+    expect(find.text('keychain locked'), findsOne);
+    await _tap(tester, buttonLabeled('Add'));
+    expect(utf8.decode((c.asked[2] as SaveConnectionRequest).key), _key);
+    expect(find.text('Works, 12 models'), findsOne);
+    d.dispose();
+  });
+
+  testWidgets('Test shows its press, then the server’s own words', (
+    tester,
+  ) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (fake, d) = await _page(tester, c);
+    final held = Completer<TestConnectionResponse>();
+    fake.answer = (input) =>
+        input is TestConnectionRequest ? held.future : c.answer(input);
+    await tester.tap(buttonLabeled('Test').first);
+    await tester.pump();
+    expect(find.text('Testing…'), findsOne);
+    expect(
+      find.text('Asking https://models.bakery.example/v1/models'),
+      findsOne,
+    );
+    held.complete(
+      TestConnectionResponse(
+        problem:
+            'The server refused the key: '
+            'https://models.bakery.example/v1/models: no such key',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no such key'), findsOne);
+    expect(find.textContaining('Asked'), findsNothing); // it names it itself
+    d.dispose();
+  });
+
+  testWidgets('a change keeps the name and the key, unless the server is '
+      'another', (tester) async {
+    final c = FakeConnections(bakeryAndGarden()..first.headers = true);
+    final (_, d) = await _page(tester, c);
+    await _tap(tester, find.byTooltip('More').first);
+    await _tap(tester, find.text('Change…'));
+    expect(find.text('Change bakery'), findsOne);
+    expect(_field('Stored, paste another to replace it'), findsOne);
+    final address = _field('https://api.anthropic.com');
+    // The same server's other path: the key stays.
+    await tester.enterText(address, 'https://models.bakery.example/api');
+    await tester.pump();
+    expect(find.textContaining('Paste the one for'), findsNothing);
+    await tester.enterText(address, 'https://ovens.example');
+    await tester.pump();
+    expect(find.textContaining('Paste the one for'), findsOne);
+    expect(find.textContaining('extra headers'), findsOne);
+    await tester.enterText(address, 'https://models.bakery.example/api');
+    await _tap(tester, buttonLabeled('Save'));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(saved.add, isFalse);
+    expect(saved.key, isEmpty);
+    expect(saved.connection.name, 'bakery');
+    d.dispose();
+  });
+
+  testWidgets('Delete says what is lost, and asks first', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await _page(tester, c);
+    await _tap(tester, find.byTooltip('More').first);
+    await _tap(tester, find.text('Delete…'));
+    expect(find.text('Delete bakery?'), findsOne);
+    expect(find.textContaining("can't go on"), findsOne);
+    expect(find.textContaining('keychain too'), findsOne);
+    await _tap(tester, buttonLabeled('Delete'));
+    expect(c.all.single.name, 'garden');
+    expect(find.text('bakery'), findsNothing);
+    d.dispose();
+  });
+
+  testWidgets('skeletons while it loads; a failure says so, with Try again', (
+    tester,
+  ) async {
+    final c = FakeConnections(bakeryAndGarden())..problem = 'oven: no address';
+    final fake = FakeDaemon([]);
+    var held = Completer<Object?>();
+    fake.answer = (input) =>
+        input is ListConnectionsRequest ? held.future : null;
+    final d = await fake.connect(tester);
+    d.openSettings(section: SettingsSection.connections);
+    await tester.pumpWidget(themed(ConnectionsPage(d)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(Skeleton), findsWidgets);
+    held.completeError(ConnectException(Code.internal, 'no disk'));
+    await tester.pumpAndSettle();
+    expect(find.text('no disk'), findsOne);
+    held = Completer()..complete(c.answer(ListConnectionsRequest()));
+    await _tap(tester, buttonLabeled('Try again'));
+    expect(find.text('garden'), findsOne);
+    expect(find.textContaining('oven: no address'), findsOne);
+    d.dispose();
+  });
+
+  test('a name nothing else has', () {
+    expect(nameFor('', {}), 'anthropic');
+    expect(nameFor(' ', {'anthropic'}), 'anthropic-2');
+    expect(nameFor('https://ovens.example/v1', {}), 'ovens.example');
+    expect(nameFor('http://[::1]:80', {}), '1');
+    expect(nameFor('not an address', {}), 'server');
+  });
+
+  for (final (sizeName, size) in const [
+    ('wide', Size(1700, 1000)),
+    ('narrow', Size(720, 1000)),
+  ]) {
+    for (final b in Brightness.values) {
+      testWidgets('looks: $sizeName, ${b.name}', (tester) async {
+        final c = FakeConnections(bakeryAndGarden())
+          ..says['garden'] = TestConnectionResponse(
+            problem:
+                "Couldn't reach the server: http://10.0.0.4:4000/v1/models: "
+                'connection refused',
+          );
+        Future<void> look(String state) => render(
+          tester,
+          find.byType(NushiApp),
+          'connections_${state}_${sizeName}_${b.name}',
+        );
+        final fake = settingsFake();
+        fake.answer = c.over(fake.answer);
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.connections,
+          size: size,
+          brightness: b,
+        );
+        await look('list');
+        await _tap(tester, buttonLabeled('Test').first);
+        await _tap(tester, buttonLabeled('Test').last);
+        expectTextInside(tester, size.width);
+        await expectLater(
+          find.byType(ConnectionsPage),
+          matchesGoldenFile('goldens/connections_${sizeName}_${b.name}.png'),
+        );
+        await look('tested');
+        await _tap(tester, find.byTooltip('More').last);
+        await _tap(tester, find.text('Change…'));
+        await tester.ensureVisible(buttonLabeled('Save'));
+        await tester.pumpAndSettle();
+        await look('change');
+        expect(tester.takeException(), isNull);
+        await closeView(tester, d);
+      }, variant: onMac);
+
+      testWidgets('looks, none yet: $sizeName, ${b.name}', (tester) async {
+        final fake = settingsFake();
+        fake.answer = FakeConnections().over(fake.answer);
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.connections,
+          size: size,
+          brightness: b,
+        );
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'connections_none_${sizeName}_${b.name}',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+  }
+}

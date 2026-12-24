@@ -51,9 +51,7 @@ final _found = [
   Agent(name: 'deshi', title: 'Deshi', builtIn: true, problem: _noConnection),
 ];
 
-const _noConnection =
-    'No connection yet. Add one in a terminal: deshi connect add NAME '
-    '--api messages';
+const _noConnection = 'No connection yet. Add one in Settings › Connections';
 
 Future<(FakeDaemon, Daemon)> _settings(
   WidgetTester tester, {
@@ -98,6 +96,9 @@ void main() {
     expect(find.text('Not installed'), findsOneWidget);
     expect(find.text('Built into Nushi'), findsOneWidget);
     expect(find.text(_noConnection), findsOneWidget);
+    // The one agent whose models come from connections leads there.
+    await tester.tap(find.widgetWithText(Button, 'Connections'));
+    expect(d.settingsOpen?.section, SettingsSection.connections);
     d.dispose();
   });
 
