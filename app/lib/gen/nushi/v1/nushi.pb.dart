@@ -3026,6 +3026,7 @@ class Agent extends $pb.GeneratedMessage {
     McpShape? mcpShape,
     $core.bool? builtIn,
     $core.bool? continues,
+    $core.bool? rewindsInPlace,
   }) {
     final result = Agent._();
     if (name != null) result.name = name;
@@ -3043,6 +3044,7 @@ class Agent extends $pb.GeneratedMessage {
     if (mcpShape != null) result.mcpShape = mcpShape;
     if (builtIn != null) result.builtIn = builtIn;
     if (continues != null) result.continues = continues;
+    if (rewindsInPlace != null) result.rewindsInPlace = rewindsInPlace;
     return result;
   }
 
@@ -3075,6 +3077,7 @@ class Agent extends $pb.GeneratedMessage {
         subBuilder: McpShape.$_createMessage)
     ..aOB(20, _omitFieldNames ? '' : 'builtIn')
     ..aOB(21, _omitFieldNames ? '' : 'continues')
+    ..aOB(22, _omitFieldNames ? '' : 'rewindsInPlace')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3261,6 +3264,17 @@ class Agent extends $pb.GeneratedMessage {
   $core.bool hasContinues() => $_has(14);
   @$pb.TagNumber(21)
   void clearContinues() => $_clearField(21);
+
+  /// A rewind of its chats goes back within the session, to a message of the
+  /// user's or a step of its own, and can be undone (RewindChat). API 187.
+  @$pb.TagNumber(22)
+  $core.bool get rewindsInPlace => $_getBF(15);
+  @$pb.TagNumber(22)
+  set rewindsInPlace($core.bool value) => $_setBool(15, value);
+  @$pb.TagNumber(22)
+  $core.bool hasRewindsInPlace() => $_has(15);
+  @$pb.TagNumber(22)
+  void clearRewindsInPlace() => $_clearField(22);
 }
 
 class SignInAgentRequest extends $pb.GeneratedMessage {
@@ -5149,7 +5163,7 @@ class RewindChatRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearChatId() => $_clearField(1);
 
-  /// The user message to rewind to.
+  /// The user message to rewind to, or another rewindable item.
   @$pb.TagNumber(2)
   $core.String get itemId => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -5208,7 +5222,8 @@ class RewindChatResponse extends $pb.GeneratedMessage {
           RewindChatResponse.$_createMessage);
   static RewindChatResponse? _defaultInstance;
 
-  /// The message, to edit and send again (its files aren't kept).
+  /// The message, to edit and send again (its files aren't kept); unset when
+  /// the item wasn't one.
   @$pb.TagNumber(1)
   QueuedMessage get message => $_getN(0);
   @$pb.TagNumber(1)
@@ -5827,6 +5842,115 @@ class ContinueTurnResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<ContinueTurnResponse>(
           ContinueTurnResponse.$_createMessage);
   static ContinueTurnResponse? _defaultInstance;
+}
+
+class CompactWithoutModelRequest extends $pb.GeneratedMessage {
+  factory CompactWithoutModelRequest({
+    $core.String? chatId,
+  }) {
+    final result = CompactWithoutModelRequest._();
+    if (chatId != null) result.chatId = chatId;
+    return result;
+  }
+
+  CompactWithoutModelRequest._();
+
+  factory CompactWithoutModelRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompactWithoutModelRequest()..mergeFromBuffer(data, registry);
+  factory CompactWithoutModelRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompactWithoutModelRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CompactWithoutModelRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: CompactWithoutModelRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'chatId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompactWithoutModelRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompactWithoutModelRequest copyWith(
+          void Function(CompactWithoutModelRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CompactWithoutModelRequest))
+          as CompactWithoutModelRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CompactWithoutModelRequest() / CompactWithoutModelRequest.new instead')
+  static CompactWithoutModelRequest create() => CompactWithoutModelRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CompactWithoutModelRequest._();
+  @$core.override
+  CompactWithoutModelRequest createEmptyInstance() =>
+      CompactWithoutModelRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CompactWithoutModelRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CompactWithoutModelRequest>(
+          CompactWithoutModelRequest.$_createMessage);
+  static CompactWithoutModelRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get chatId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set chatId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChatId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChatId() => $_clearField(1);
+}
+
+class CompactWithoutModelResponse extends $pb.GeneratedMessage {
+  factory CompactWithoutModelResponse() => CompactWithoutModelResponse._();
+
+  CompactWithoutModelResponse._();
+
+  factory CompactWithoutModelResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompactWithoutModelResponse()..mergeFromBuffer(data, registry);
+  factory CompactWithoutModelResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompactWithoutModelResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CompactWithoutModelResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: CompactWithoutModelResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompactWithoutModelResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompactWithoutModelResponse copyWith(
+          void Function(CompactWithoutModelResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as CompactWithoutModelResponse))
+          as CompactWithoutModelResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CompactWithoutModelResponse() / CompactWithoutModelResponse.new instead')
+  static CompactWithoutModelResponse create() =>
+      CompactWithoutModelResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CompactWithoutModelResponse._();
+  @$core.override
+  CompactWithoutModelResponse createEmptyInstance() =>
+      CompactWithoutModelResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CompactWithoutModelResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CompactWithoutModelResponse>(
+          CompactWithoutModelResponse.$_createMessage);
+  static CompactWithoutModelResponse? _defaultInstance;
 }
 
 class StopTaskRequest extends $pb.GeneratedMessage {
@@ -19468,6 +19592,7 @@ class Item extends $pb.GeneratedMessage {
     $core.bool? compaction,
     FromChat? fromChat,
     $fixnum.Int64? again,
+    $core.bool? tooLong,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19518,6 +19643,7 @@ class Item extends $pb.GeneratedMessage {
     if (compaction != null) result.compaction = compaction;
     if (fromChat != null) result.fromChat = fromChat;
     if (again != null) result.again = again;
+    if (tooLong != null) result.tooLong = tooLong;
     return result;
   }
 
@@ -19594,6 +19720,7 @@ class Item extends $pb.GeneratedMessage {
     ..aOM<FromChat>(50, _omitFieldNames ? '' : 'fromChat',
         subBuilder: FromChat.$_createMessage)
     ..aInt64(51, _omitFieldNames ? '' : 'again')
+    ..aOB(52, _omitFieldNames ? '' : 'tooLong')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19740,7 +19867,8 @@ class Item extends $pb.GeneratedMessage {
   void clearTool() => $_clearField(16);
 
   /// For a user message: the chat can be rewound to just before it while
-  /// status.can_rewind and the chat is idle.
+  /// status.can_rewind and the chat is idle. For any other item (an agent
+  /// with Agent.rewinds_in_place): to just after its step.
   @$pb.TagNumber(18)
   $core.bool get rewindable => $_getBF(16);
   @$pb.TagNumber(18)
@@ -19930,7 +20058,7 @@ class Item extends $pb.GeneratedMessage {
   @$pb.TagNumber(35)
   void clearRawOutput() => $_clearField(35);
 
-  /// For an agent message: a fork can be cut there (Fork from here,
+  /// For an agent message or a tool call: a fork can be cut there (Fork from here,
   /// ForkAsChatRequest.item_id) while status.can_rewind. API 94.
   @$pb.TagNumber(36)
   $core.bool get forkable => $_getBF(33);
@@ -20110,6 +20238,17 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasAgain() => $_has(47);
   @$pb.TagNumber(51)
   void clearAgain() => $_clearField(51);
+
+  /// For a "turn_failed" notice: the chat may be too long for the agent's
+  /// model, so CompactWithoutModel may help. API 187.
+  @$pb.TagNumber(52)
+  $core.bool get tooLong => $_getBF(48);
+  @$pb.TagNumber(52)
+  set tooLong($core.bool value) => $_setBool(48, value);
+  @$pb.TagNumber(52)
+  $core.bool hasTooLong() => $_has(48);
+  @$pb.TagNumber(52)
+  void clearTooLong() => $_clearField(52);
 }
 
 /// The chat a message came from (ADR 0170). API 180.
@@ -43926,7 +44065,10 @@ class NushiServiceApi {
   /// status.can_rewind and the message is rewindable) and returns that
   /// message. The agent's session is forked there: a new
   /// session id, the same chat. Files aren't rewound. Refused while the chat
-  /// is busy.
+  /// is busy. An agent with Agent.rewinds_in_place goes back in the same
+  /// session, also to just after the step that a rewindable agent message or
+  /// tool call is of, and undoes a rewind with the item id of its "rewound"
+  /// notice; neither returns a message. API 187.
   $async.Future<RewindChatResponse> rewindChat(
           $pb.ClientContext? ctx, RewindChatRequest request) =>
       _client.invoke<RewindChatResponse>(
@@ -43955,6 +44097,14 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, ContinueTurnRequest request) =>
       _client.invoke<ContinueTurnResponse>(
           ctx, 'NushiService', 'ContinueTurn', request, ContinueTurnResponse());
+
+  /// Makes the chat shorter without asking the agent's model for a summary,
+  /// for one that is too long for it (Item.too_long). With the model it is
+  /// the prompt /compact. API 187.
+  $async.Future<CompactWithoutModelResponse> compactWithoutModel(
+          $pb.ClientContext? ctx, CompactWithoutModelRequest request) =>
+      _client.invoke<CompactWithoutModelResponse>(ctx, 'NushiService',
+          'CompactWithoutModel', request, CompactWithoutModelResponse());
 
   /// Stops a subagent or a background command (the tool call that started
   /// it), alone: through its own session when the agent shows the subagent
@@ -43996,7 +44146,8 @@ class NushiServiceApi {
   /// Forks a chat into a new one (Fork, ADR 0067): the same agent and folder
   /// (and worktree), the chat's picks, its title marked " (fork)", and its
   /// conversation: all that has finished, or with item_id (an agent message
-  /// with Item.forkable, while status.can_rewind) up to it, it included. The
+  /// or a tool call with Item.forkable, while status.can_rewind) up to it, it
+  /// included, and all of its step for an agent that rewinds in place. The
   /// chat stays as it was. Refused unless status.can_fork. (API 94)
   $async.Future<ForkAsChatResponse> forkAsChat(
           $pb.ClientContext? ctx, ForkAsChatRequest request) =>

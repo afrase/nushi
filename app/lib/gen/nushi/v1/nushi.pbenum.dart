@@ -95,6 +95,11 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   history differs from the copy from here).
   /// - "taken_back": the user's message is back in the box to edit, though
   ///   the agent still has it in its history (RewindChat).
+  /// - Where an agent that keeps its whole history itself made the chat
+  ///   shorter: "summary" (title says so and by how much; text is what its
+  ///   model goes on from), and "compacting" in its place while it does. Where
+  ///   it went back: "rewound" (RewindChat with it undoes that while it is
+  ///   rewindable). API 187.
   /// - "own_turn" marks where the agent starts working on its own, outside
   ///   a turn of the user's (after a background task ended).
   /// - "agent_notice" and "agent_warning": a notice of the agent's own,

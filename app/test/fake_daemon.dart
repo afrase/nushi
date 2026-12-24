@@ -34,6 +34,7 @@ List<Agent> readyAgents() => [
       path: a['builtIn'] == true ? '' : '/bin/${a['name']}',
       builtIn: a['builtIn'] == true,
       continues: a['continues'] == true,
+      rewindsInPlace: a['rewindsInPlace'] == true,
       ready: true,
       mcpShape: switch (a['mcpShape']) {
         final Map<String, Object?> s => McpShape(

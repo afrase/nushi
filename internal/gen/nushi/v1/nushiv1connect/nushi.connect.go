@@ -85,6 +85,9 @@ const (
 	// NushiServiceContinueTurnProcedure is the fully-qualified name of the NushiService's ContinueTurn
 	// RPC.
 	NushiServiceContinueTurnProcedure = "/nushi.v1.NushiService/ContinueTurn"
+	// NushiServiceCompactWithoutModelProcedure is the fully-qualified name of the NushiService's
+	// CompactWithoutModel RPC.
+	NushiServiceCompactWithoutModelProcedure = "/nushi.v1.NushiService/CompactWithoutModel"
 	// NushiServiceStopTaskProcedure is the fully-qualified name of the NushiService's StopTask RPC.
 	NushiServiceStopTaskProcedure = "/nushi.v1.NushiService/StopTask"
 	// NushiServiceGetWorkflowProcedure is the fully-qualified name of the NushiService's GetWorkflow
@@ -644,7 +647,10 @@ type NushiServiceClient interface {
 	// status.can_rewind and the message is rewindable) and returns that
 	// message. The agent's session is forked there: a new
 	// session id, the same chat. Files aren't rewound. Refused while the chat
-	// is busy.
+	// is busy. An agent with Agent.rewinds_in_place goes back in the same
+	// session, also to just after the step that a rewindable agent message or
+	// tool call is of, and undoes a rewind with the item id of its "rewound"
+	// notice; neither returns a message. API 187.
 	RewindChat(context.Context, *connect.Request[v1.RewindChatRequest]) (*connect.Response[v1.RewindChatResponse], error)
 	// Takes a message out of the chat's queue before the agent gets it, and
 	// returns it. Refused once the agent has it. With send_now it sends the
@@ -658,6 +664,10 @@ type NushiServiceClient interface {
 	// with no new message; a message that never reached it goes again. For an
 	// agent with Agent.continues. API 186.
 	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
+	// Makes the chat shorter without asking the agent's model for a summary,
+	// for one that is too long for it (Item.too_long). With the model it is
+	// the prompt /compact. API 187.
+	CompactWithoutModel(context.Context, *connect.Request[v1.CompactWithoutModelRequest]) (*connect.Response[v1.CompactWithoutModelResponse], error)
 	// Stops a subagent or a background command (the tool call that started
 	// it), alone: through its own session when the agent shows the subagent
 	// as one (Subagent.session), else by asking the agent, as a message of
@@ -679,7 +689,8 @@ type NushiServiceClient interface {
 	// Forks a chat into a new one (Fork, ADR 0067): the same agent and folder
 	// (and worktree), the chat's picks, its title marked " (fork)", and its
 	// conversation: all that has finished, or with item_id (an agent message
-	// with Item.forkable, while status.can_rewind) up to it, it included. The
+	// or a tool call with Item.forkable, while status.can_rewind) up to it, it
+	// included, and all of its step for an agent that rewinds in place. The
 	// chat stays as it was. Refused unless status.can_fork. (API 94)
 	ForkAsChat(context.Context, *connect.Request[v1.ForkAsChatRequest]) (*connect.Response[v1.ForkAsChatResponse], error)
 	// Makes a side chat a chat of its own, a fork of its chat, listed and
@@ -1427,6 +1438,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+NushiServiceContinueTurnProcedure,
 			connect.WithSchema(nushiServiceMethods.ByName("ContinueTurn")),
+			connect.WithClientOptions(opts...),
+		),
+		compactWithoutModel: connect.NewClient[v1.CompactWithoutModelRequest, v1.CompactWithoutModelResponse](
+			httpClient,
+			baseURL+NushiServiceCompactWithoutModelProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("CompactWithoutModel")),
 			connect.WithClientOptions(opts...),
 		),
 		stopTask: connect.NewClient[v1.StopTaskRequest, v1.StopTaskResponse](
@@ -2481,6 +2498,7 @@ type nushiServiceClient struct {
 	unqueue                 *connect.Client[v1.UnqueueRequest, v1.UnqueueResponse]
 	cancelTurn              *connect.Client[v1.CancelTurnRequest, v1.CancelTurnResponse]
 	continueTurn            *connect.Client[v1.ContinueTurnRequest, v1.ContinueTurnResponse]
+	compactWithoutModel     *connect.Client[v1.CompactWithoutModelRequest, v1.CompactWithoutModelResponse]
 	stopTask                *connect.Client[v1.StopTaskRequest, v1.StopTaskResponse]
 	getWorkflow             *connect.Client[v1.GetWorkflowRequest, v1.GetWorkflowResponse]
 	getWorkflowAgent        *connect.Client[v1.GetWorkflowAgentRequest, v1.GetWorkflowAgentResponse]
@@ -2757,6 +2775,11 @@ func (c *nushiServiceClient) CancelTurn(ctx context.Context, req *connect.Reques
 // ContinueTurn calls nushi.v1.NushiService.ContinueTurn.
 func (c *nushiServiceClient) ContinueTurn(ctx context.Context, req *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
 	return c.continueTurn.CallUnary(ctx, req)
+}
+
+// CompactWithoutModel calls nushi.v1.NushiService.CompactWithoutModel.
+func (c *nushiServiceClient) CompactWithoutModel(ctx context.Context, req *connect.Request[v1.CompactWithoutModelRequest]) (*connect.Response[v1.CompactWithoutModelResponse], error) {
+	return c.compactWithoutModel.CallUnary(ctx, req)
 }
 
 // StopTask calls nushi.v1.NushiService.StopTask.
@@ -3696,7 +3719,10 @@ type NushiServiceHandler interface {
 	// status.can_rewind and the message is rewindable) and returns that
 	// message. The agent's session is forked there: a new
 	// session id, the same chat. Files aren't rewound. Refused while the chat
-	// is busy.
+	// is busy. An agent with Agent.rewinds_in_place goes back in the same
+	// session, also to just after the step that a rewindable agent message or
+	// tool call is of, and undoes a rewind with the item id of its "rewound"
+	// notice; neither returns a message. API 187.
 	RewindChat(context.Context, *connect.Request[v1.RewindChatRequest]) (*connect.Response[v1.RewindChatResponse], error)
 	// Takes a message out of the chat's queue before the agent gets it, and
 	// returns it. Refused once the agent has it. With send_now it sends the
@@ -3710,6 +3736,10 @@ type NushiServiceHandler interface {
 	// with no new message; a message that never reached it goes again. For an
 	// agent with Agent.continues. API 186.
 	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
+	// Makes the chat shorter without asking the agent's model for a summary,
+	// for one that is too long for it (Item.too_long). With the model it is
+	// the prompt /compact. API 187.
+	CompactWithoutModel(context.Context, *connect.Request[v1.CompactWithoutModelRequest]) (*connect.Response[v1.CompactWithoutModelResponse], error)
 	// Stops a subagent or a background command (the tool call that started
 	// it), alone: through its own session when the agent shows the subagent
 	// as one (Subagent.session), else by asking the agent, as a message of
@@ -3731,7 +3761,8 @@ type NushiServiceHandler interface {
 	// Forks a chat into a new one (Fork, ADR 0067): the same agent and folder
 	// (and worktree), the chat's picks, its title marked " (fork)", and its
 	// conversation: all that has finished, or with item_id (an agent message
-	// with Item.forkable, while status.can_rewind) up to it, it included. The
+	// or a tool call with Item.forkable, while status.can_rewind) up to it, it
+	// included, and all of its step for an agent that rewinds in place. The
 	// chat stays as it was. Refused unless status.can_fork. (API 94)
 	ForkAsChat(context.Context, *connect.Request[v1.ForkAsChatRequest]) (*connect.Response[v1.ForkAsChatResponse], error)
 	// Makes a side chat a chat of its own, a fork of its chat, listed and
@@ -4475,6 +4506,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		NushiServiceContinueTurnProcedure,
 		svc.ContinueTurn,
 		connect.WithSchema(nushiServiceMethods.ByName("ContinueTurn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceCompactWithoutModelHandler := connect.NewUnaryHandler(
+		NushiServiceCompactWithoutModelProcedure,
+		svc.CompactWithoutModel,
+		connect.WithSchema(nushiServiceMethods.ByName("CompactWithoutModel")),
 		connect.WithHandlerOptions(opts...),
 	)
 	nushiServiceStopTaskHandler := connect.NewUnaryHandler(
@@ -5547,6 +5584,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceCancelTurnHandler.ServeHTTP(w, r)
 		case NushiServiceContinueTurnProcedure:
 			nushiServiceContinueTurnHandler.ServeHTTP(w, r)
+		case NushiServiceCompactWithoutModelProcedure:
+			nushiServiceCompactWithoutModelHandler.ServeHTTP(w, r)
 		case NushiServiceStopTaskProcedure:
 			nushiServiceStopTaskHandler.ServeHTTP(w, r)
 		case NushiServiceGetWorkflowProcedure:
@@ -5980,6 +6019,10 @@ func (UnimplementedNushiServiceHandler) CancelTurn(context.Context, *connect.Req
 
 func (UnimplementedNushiServiceHandler) ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ContinueTurn is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) CompactWithoutModel(context.Context, *connect.Request[v1.CompactWithoutModelRequest]) (*connect.Response[v1.CompactWithoutModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.CompactWithoutModel is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) StopTask(context.Context, *connect.Request[v1.StopTaskRequest]) (*connect.Response[v1.StopTaskResponse], error) {

@@ -193,7 +193,10 @@ abstract final class NushiService {
   /// status.can_rewind and the message is rewindable) and returns that
   /// message. The agent's session is forked there: a new
   /// session id, the same chat. Files aren't rewound. Refused while the chat
-  /// is busy.
+  /// is busy. An agent with Agent.rewinds_in_place goes back in the same
+  /// session, also to just after the step that a rewindable agent message or
+  /// tool call is of, and undoes a rewind with the item id of its "rewound"
+  /// notice; neither returns a message. API 187.
   static const rewindChat = connect.Spec(
     '/$name/RewindChat',
     connect.StreamType.unary,
@@ -229,6 +232,16 @@ abstract final class NushiService {
     connect.StreamType.unary,
     nushiv1nushi.ContinueTurnRequest.new,
     nushiv1nushi.ContinueTurnResponse.new,
+  );
+
+  /// Makes the chat shorter without asking the agent's model for a summary,
+  /// for one that is too long for it (Item.too_long). With the model it is
+  /// the prompt /compact. API 187.
+  static const compactWithoutModel = connect.Spec(
+    '/$name/CompactWithoutModel',
+    connect.StreamType.unary,
+    nushiv1nushi.CompactWithoutModelRequest.new,
+    nushiv1nushi.CompactWithoutModelResponse.new,
   );
 
   /// Stops a subagent or a background command (the tool call that started
@@ -282,7 +295,8 @@ abstract final class NushiService {
   /// Forks a chat into a new one (Fork, ADR 0067): the same agent and folder
   /// (and worktree), the chat's picks, its title marked " (fork)", and its
   /// conversation: all that has finished, or with item_id (an agent message
-  /// with Item.forkable, while status.can_rewind) up to it, it included. The
+  /// or a tool call with Item.forkable, while status.can_rewind) up to it, it
+  /// included, and all of its step for an agent that rewinds in place. The
   /// chat stays as it was. Refused unless status.can_fork. (API 94)
   static const forkAsChat = connect.Spec(
     '/$name/ForkAsChat',

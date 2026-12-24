@@ -160,7 +160,11 @@ func (s *server) RewindChat(ctx context.Context, req *connect.Request[nushiv1.Re
 	if err != nil {
 		return nil, refused(err)
 	}
-	return connect.NewResponse(&nushiv1.RewindChatResponse{Message: messageProto(m)}), nil
+	out := &nushiv1.RewindChatResponse{}
+	if m.Text != "" || len(m.Images) > 0 || len(m.Files) > 0 {
+		out.Message = messageProto(m)
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (s *server) Unqueue(ctx context.Context, req *connect.Request[nushiv1.UnqueueRequest]) (*connect.Response[nushiv1.UnqueueResponse], error) {
@@ -197,6 +201,10 @@ func (s *server) ContinueTurn(ctx context.Context, req *connect.Request[nushiv1.
 		return nil, because(connect.NewError(connect.CodeUnavailable, err), ReasonRestarting) // the app sends it again
 	}
 	return done[nushiv1.ContinueTurnResponse](err, func(err error) error { return waitErr(ctx, err) })
+}
+
+func (s *server) CompactWithoutModel(ctx context.Context, req *connect.Request[nushiv1.CompactWithoutModelRequest]) (*connect.Response[nushiv1.CompactWithoutModelResponse], error) {
+	return done[nushiv1.CompactWithoutModelResponse](s.Chats.CompactPlain(ctx, req.Msg.ChatId), func(err error) error { return waitErr(ctx, err) })
 }
 
 func (s *server) StopTask(ctx context.Context, req *connect.Request[nushiv1.StopTaskRequest]) (*connect.Response[nushiv1.StopTaskResponse], error) {

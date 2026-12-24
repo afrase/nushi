@@ -89,8 +89,9 @@ type agentFacts struct {
 	SignIn   string `json:"signIn"`
 	Expires  string `json:"expires"`
 	// Left out of the file where false: only deshi's are set.
-	BuiltIn   bool `json:"builtIn,omitempty"`
-	Continues bool `json:"continues,omitempty"`
+	BuiltIn        bool `json:"builtIn,omitempty"`
+	Continues      bool `json:"continues,omitempty"`
+	RewindsInPlace bool `json:"rewindsInPlace,omitempty"`
 }
 
 // What the app asks of an agent instead of going by its name: what
@@ -148,7 +149,7 @@ func TestTheAppHearsWhatEachAgentHas(t *testing.T) {
 	var got []agentFacts
 	for _, a := range listed {
 		got = append(got, agentFacts{Name: a.Name, Title: a.Title, McpShape: shapeOf(a.McpShape),
-			SignIn: a.SignIn, Expires: a.Expires, BuiltIn: a.BuiltIn, Continues: a.Continues})
+			SignIn: a.SignIn, Expires: a.Expires, BuiltIn: a.BuiltIn, Continues: a.Continues, RewindsInPlace: a.RewindsInPlace})
 	}
 	if !reflect.DeepEqual(got, facts) {
 		t.Errorf("listed agents' facts\n%v\nwant testdata/agents.json's\n%v", got, facts)

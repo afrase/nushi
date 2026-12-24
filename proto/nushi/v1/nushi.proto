@@ -85,7 +85,10 @@ service NushiService {
   // status.can_rewind and the message is rewindable) and returns that
   // message. The agent's session is forked there: a new
   // session id, the same chat. Files aren't rewound. Refused while the chat
-  // is busy.
+  // is busy. An agent with Agent.rewinds_in_place goes back in the same
+  // session, also to just after the step that a rewindable agent message or
+  // tool call is of, and undoes a rewind with the item id of its "rewound"
+  // notice; neither returns a message. API 187.
   rpc RewindChat(RewindChatRequest) returns (RewindChatResponse);
   // Takes a message out of the chat's queue before the agent gets it, and
   // returns it. Refused once the agent has it. With send_now it sends the
@@ -99,6 +102,10 @@ service NushiService {
   // with no new message; a message that never reached it goes again. For an
   // agent with Agent.continues. API 186.
   rpc ContinueTurn(ContinueTurnRequest) returns (ContinueTurnResponse);
+  // Makes the chat shorter without asking the agent's model for a summary,
+  // for one that is too long for it (Item.too_long). With the model it is
+  // the prompt /compact. API 187.
+  rpc CompactWithoutModel(CompactWithoutModelRequest) returns (CompactWithoutModelResponse);
   // Stops a subagent or a background command (the tool call that started
   // it), alone: through its own session when the agent shows the subagent
   // as one (Subagent.session), else by asking the agent, as a message of
@@ -120,7 +127,8 @@ service NushiService {
   // Forks a chat into a new one (Fork, ADR 0067): the same agent and folder
   // (and worktree), the chat's picks, its title marked " (fork)", and its
   // conversation: all that has finished, or with item_id (an agent message
-  // with Item.forkable, while status.can_rewind) up to it, it included. The
+  // or a tool call with Item.forkable, while status.can_rewind) up to it, it
+  // included, and all of its step for an agent that rewinds in place. The
   // chat stays as it was. Refused unless status.can_fork. (API 94)
   rpc ForkAsChat(ForkAsChatRequest) returns (ForkAsChatResponse);
   // Makes a side chat a chat of its own, a fork of its chat, listed and
@@ -1206,6 +1214,9 @@ message Agent {
   // A turn of its that failed or was cut off goes on with ContinueTurn,
   // with no message sent. API 186.
   bool continues = 21;
+  // A rewind of its chats goes back within the session, to a message of the
+  // user's or a step of its own, and can be undone (RewindChat). API 187.
+  bool rewinds_in_place = 22;
 }
 
 message SignInAgentRequest {
@@ -1439,12 +1450,13 @@ message ChatQueue {
 
 message RewindChatRequest {
   string chat_id = 1;
-  // The user message to rewind to.
+  // The user message to rewind to, or another rewindable item.
   string item_id = 2;
 }
 
 message RewindChatResponse {
-  // The message, to edit and send again (its files aren't kept).
+  // The message, to edit and send again (its files aren't kept); unset when
+  // the item wasn't one.
   QueuedMessage message = 1;
 }
 
@@ -1506,6 +1518,12 @@ message ContinueTurnRequest {
 }
 
 message ContinueTurnResponse {}
+
+message CompactWithoutModelRequest {
+  string chat_id = 1;
+}
+
+message CompactWithoutModelResponse {}
 
 message StopTaskRequest {
   string chat_id = 1;
@@ -3025,6 +3043,11 @@ enum ItemKind {
   //   history differs from the copy from here).
   // - "taken_back": the user's message is back in the box to edit, though
   //   the agent still has it in its history (RewindChat).
+  // - Where an agent that keeps its whole history itself made the chat
+  //   shorter: "summary" (title says so and by how much; text is what its
+  //   model goes on from), and "compacting" in its place while it does. Where
+  //   it went back: "rewound" (RewindChat with it undoes that while it is
+  //   rewindable). API 187.
   // - "own_turn" marks where the agent starts working on its own, outside
   //   a turn of the user's (after a background task ended).
   // - "agent_notice" and "agent_warning": a notice of the agent's own,
@@ -3100,7 +3123,8 @@ message Item {
   reserved 17;
   reserved "fork_at";
   // For a user message: the chat can be rewound to just before it while
-  // status.can_rewind and the chat is idle.
+  // status.can_rewind and the chat is idle. For any other item (an agent
+  // with Agent.rewinds_in_place): to just after its step.
   bool rewindable = 18;
   // For a tool call that starts a subagent: how the subagent goes.
   Subagent subagent = 19;
@@ -3151,7 +3175,7 @@ message Item {
   // text, diffs and images show nothing; each cut to about 8 KB. API 79.
   string input = 34;
   string raw_output = 35;
-  // For an agent message: a fork can be cut there (Fork from here,
+  // For an agent message or a tool call: a fork can be cut there (Fork from here,
   // ForkAsChatRequest.item_id) while status.can_rewind. API 94.
   bool forkable = 36;
   // For a user message: it was handed into a turn already running (the
@@ -3216,6 +3240,9 @@ message Item {
   // in Unix milliseconds, while it waits to; the text then says why it
   // waits ("Overloaded, trying again"). 0 otherwise. API 186.
   int64 again = 51;
+  // For a "turn_failed" notice: the chat may be too long for the agent's
+  // model, so CompactWithoutModel may help. API 187.
+  bool too_long = 52;
 }
 
 // The chat a message came from (ADR 0170). API 180.
