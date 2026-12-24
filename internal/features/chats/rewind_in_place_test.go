@@ -190,6 +190,7 @@ func TestAnUndoGivesTheFilesBack(t *testing.T) {
 	svc, a, c := goesBackChat(t)
 	id := a.bake(t, svc, c)
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "With this", Files: []string{"recipe.md"}}, SendQueue))
+	eventually(t, c, func() bool { return len(c.items) == 2 && !c.steering })
 	a.ends <- nil
 	idle(t, c)
 	c.items[0].FromChat = &model.FromChat{ID: "shop", Title: "The shop"}

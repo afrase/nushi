@@ -289,6 +289,7 @@ func TestAMessageSteersAtOnce(t *testing.T) {
 	a.bake(t, svc, c)
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "With seeds"}, SendQueue))
 	wantShown(t, c, "U Bake|U With seeds")
+	eventually(t, c, func() bool { return !c.steering })
 	id, _ := model.MessageID(a.steerBlocks[0].Text.Meta)
 	if !c.items[1].Steered || c.items[1].ID != id {
 		t.Errorf("steered %+v as %q", c.items[1], id)
