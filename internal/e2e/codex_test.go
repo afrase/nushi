@@ -160,7 +160,9 @@ func opened(thread map[string]any) map[string]any {
 }
 
 // serve runs the Go agent on r and w with a fake app-server scripted as
-// a signed-in Codex whose every turn runs `echo hi` and says "Ran it.".
+// a signed-in Codex whose every turn runs `echo hi` and says "Ran it.",
+// but for a prompt with "burn" in it, whose turn fails after the command
+// (codexFailure).
 func (c *codexes) serve(r io.Reader, w io.Writer) {
 	f := appservertest.New()
 	f.Codex()
@@ -201,11 +203,22 @@ func (c *codexes) serve(r io.Reader, w io.Writer) {
 			return map[string]any{"threadId": p.ThreadID, "turnId": turn, "item": command(status, output, exit)}
 		}
 		c.keep(p.ThreadID, turn, map[string]any{"type": "userMessage", "id": "u_" + n, "clientId": nil, "content": p.Input},
-			command("completed", "hi\n", 0), map[string]any{"type": "agentMessage", "id": msg, "text": "Ran it."})
+			command("completed", "hi\n", 0))
 		f.Notify("turn/started", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(turn, "inProgress")})
 		f.Notify("item/started", item("inProgress", nil, nil))
 		f.Notify("item/commandExecution/outputDelta", map[string]any{"threadId": p.ThreadID, "turnId": turn, "itemId": call, "delta": "hi\n"})
 		f.Notify("item/completed", item("completed", "hi\n", 0))
+		if strings.Contains(string(p.Input), "burn") {
+			spent := map[string]any{"totalTokens": 105, "inputTokens": 100, "cachedInputTokens": 40, "cacheWriteInputTokens": 0, "outputTokens": 5, "reasoningOutputTokens": 0}
+			f.Notify("thread/tokenUsage/updated", map[string]any{"threadId": p.ThreadID, "turnId": turn,
+				"tokenUsage": map[string]any{"total": spent, "last": spent, "modelContextWindow": 1000}})
+			failed := appservertest.TurnOf(turn, "failed")
+			failed["error"] = map[string]any{"message": codexFailure, "codexErrorInfo": "other", "additionalDetails": nil}
+			f.Notify("error", map[string]any{"threadId": p.ThreadID, "turnId": turn, "willRetry": false, "error": failed["error"]})
+			f.Notify("turn/completed", map[string]any{"threadId": p.ThreadID, "turn": failed})
+			return
+		}
+		c.keep(p.ThreadID, turn, map[string]any{"type": "agentMessage", "id": msg, "text": "Ran it."})
 		f.Notify("item/agentMessage/delta", map[string]any{"threadId": p.ThreadID, "turnId": turn, "itemId": msg, "delta": "Ran it."})
 		f.Notify("turn/completed", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(turn, "completed")})
 	})
@@ -215,6 +228,37 @@ func (c *codexes) serve(r io.Reader, w io.Writer) {
 	c.fakes = append(c.fakes, f)
 	c.mu.Unlock()
 	_ = codexacp.Serve(context.Background(), r, w, codexacp.Config{CodexPath: "/fake/codex", Spawn: f.Spawn})
+}
+
+// codexFailure is what Codex ends a turn with when the model service
+// leaves total_tokens out of its last message (docs/facts/codex.md).
+const codexFailure = "stream disconnected before completion: failed to parse ResponseCompleted: missing field `total_tokens`"
+
+// A turn Codex ended with an error is a failed turn, with Codex's words
+// once, on its notice, and not a message of the agent's; the tokens it
+// used are counted; a restart keeps it, and the chat goes on.
+func TestACodexTurnThatFails(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
+	a.say(id, "burn the bread")
+	want := "USER_MESSAGE:burn the bread:\nTOOL_CALL:```\nhi\n```:completed\nNOTICE:The turn failed: " + codexFailure + ":turn_failed"
+	snap := a.get(id)
+	if got := transcript(snap.Items); got != want {
+		t.Fatalf("transcript:\n%s\nwant:\n%s", got, want)
+	}
+	if u := snap.GetUsage(); u.GetInputTokens() != 60 || u.GetCachedReadTokens() != 40 || u.GetOutputTokens() != 5 {
+		t.Errorf("usage %v", u)
+	}
+	a = d.reopen(t)
+	if got := transcript(a.follow(id, a.get(id))); got != want {
+		t.Errorf("after a restart:\n%s\nwant:\n%s", got, want)
+	}
+	a.say(id, "Continue.")
+	want += "\nUSER_MESSAGE:Continue.:\nTOOL_CALL:```\nhi\n```:completed\nAGENT_MESSAGE:Ran it.:"
+	if got := transcript(a.get(id).Items); got != want {
+		t.Errorf("continued:\n%s\nwant:\n%s", got, want)
+	}
 }
 
 // A Codex chat, through Nushi's Go agent on a fake app-server, with no
