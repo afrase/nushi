@@ -84,6 +84,7 @@ A running chat keeps its servers until it restarts. After a change, the chat's *
 | Codex | Yes | Yes |
 | OpenCode, Pi, oh-my-pi | Yes | Not listed: change them with the agent itself |
 | Antigravity | Yes, with no switches | Not listed: change them with `agy mcp` |
+| Deshi | No | No |
 
 ## Good to know
 

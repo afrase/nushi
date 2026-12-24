@@ -20,7 +20,7 @@ Then open Nushi: **Settings › Agents** shows the agents it found. To install f
 
 <table>
 <tr>
-<td width="44%"><b>Any ACP agent.</b> Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity run as chats. Nushi talks to them over the <a href="https://agentclientprotocol.com">Agent Client Protocol</a> (ACP). Each agent is your own CLI, with its own login and history, so you can resume a chat in a terminal.</td>
+<td width="44%"><b>Any ACP agent.</b> Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity run as chats. Nushi talks to them over the <a href="https://agentclientprotocol.com">Agent Client Protocol</a> (ACP). Each agent is your own CLI, with its own login and history, so you can resume a chat in a terminal. A tenth agent, Deshi, is built in: give it a key for a model server and it works.</td>
 <td><a href="docs/images/agents.png"><img src="docs/images/agents.png" width="440" alt="The New chat dialog listing the agents"></a></td>
 </tr>
 <tr>
@@ -52,7 +52,7 @@ Then open Nushi: **Settings › Agents** shows the agents it found. To install f
 ## Requirements
 
 - A Mac with Apple silicon and macOS 13 or later, or Linux on x86_64 or arm64 with glibc 2.34 or later ([On Linux](docs/install.md#on-linux)).
-- An agent's CLI: `claude`, `codex`, `ante`, `omp`, `opencode`, `pi`, `pig`, `freehand` or `agy` (Antigravity). Pi needs Node. Claude and Codex need neither, because Nushi runs them through its own built-in agents.
+- An agent's CLI, or a key for Anthropic's API or a gateway that speaks it, for the built-in agent Deshi. The CLIs are `claude`, `codex`, `ante`, `omp`, `opencode`, `pi`, `pig`, `freehand` or `agy` (Antigravity). Pi needs Node. Claude and Codex need neither, because Nushi runs them through its own built-in agents.
 
 ## Docs
 
