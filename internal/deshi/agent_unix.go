@@ -315,13 +315,7 @@ func (a *Agent) Call(ctx context.Context, method string, params, _ any) error {
 	return said(s.chat.StopCommand(ctx, p.Call))
 }
 
-// What deshi has no way to do yet.
-
-func (a *Agent) CanFork() bool { return false }
-
-func (a *Agent) ForkSession(context.Context, *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
-	return nil, errors.New("deshi can't fork a chat yet")
-}
+// What deshi has no way to do.
 
 func (a *Agent) ResumeSession(context.Context, *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error) {
 	return nil, errors.New("deshi opens a chat only with its history")

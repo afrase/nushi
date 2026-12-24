@@ -95,6 +95,7 @@ var (
 	_ chats.GoneReader   = freehand.Harness{}
 	_ chats.NoticeReader = freehand.Harness{}
 
+	_ chats.Forker      = deshi.Harness{}
 	_ chats.TaskStopper = deshi.Harness{}
 	_ chats.GoneReader  = deshi.Harness{}
 

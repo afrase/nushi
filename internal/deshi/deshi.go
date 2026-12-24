@@ -15,6 +15,8 @@ import (
 	"os"
 	"path/filepath"
 
+	acp "github.com/afrase/acp-go/unstable"
+
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -22,9 +24,10 @@ import (
 type Harness struct{}
 
 // Info is what Harness is. Resume names the command deshi will open a chat
-// with in a terminal; so far its CLI only goes on in one with --resume.
+// with in a terminal; so far its CLI only goes on in one with --resume. A chat that moves is a fork whose commands run in the new
+// folder, which the library tells the model.
 func (Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Resume: "deshi resume", SteerAtOnce: true, Continues: true, RewindsInPlace: true}
+	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Resume: "deshi resume", Moves: true, SteerAtOnce: true, Continues: true, RewindsInPlace: true}
 }
 
 // stopCommand is the one extension of an Agent's Call: it ends a command
@@ -42,6 +45,12 @@ func (Harness) EndTask(ctx context.Context, call func(ctx context.Context, metho
 
 // errGone is a chat deshi no longer has.
 var errGone = errors.New("deshi no longer has this chat")
+
+// ForkAt says how to fork a chat at one of the agent's messages or calls:
+// with its id (chats.Forker).
+func (Harness) ForkAt(*acp.InitializeResponse) func(itemID string) model.Meta {
+	return model.ForkAfterMeta
+}
 
 // Gone says err is deshi's word that it no longer has a session
 // (chats.GoneReader).
