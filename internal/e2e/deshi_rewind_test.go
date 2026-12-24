@@ -35,6 +35,13 @@ func (b *bakery) stop() {
 	until(b.t, "the end of the turn", func() bool { return !b.get(b.id).Status.Busy })
 }
 
+// reopen starts the daemon again and waits until chat id is back.
+func (b *bakery) reopen(id string) {
+	b.t.Helper()
+	b.app = b.d.reopen(b.t)
+	until(b.t, "the chat to be back", func() bool { return len(b.get(id).Config) > 0 && !b.get(id).Status.Busy })
+}
+
 // untilFile is a command that ends once name is in the chat's folder.
 func untilFile(name string) string {
 	return "for i in $(seq 200); do test -e " + name + " && exit 0; sleep 0.1; done"
@@ -64,5 +71,44 @@ func TestDeshiStopsACompactionThatWaits(t *testing.T) {
 	b.say(b.id, "Shape it")
 	if n := strings.Count(b.model(), "Add seeds"); n != 1 {
 		t.Errorf("the model has it %d times", n)
+	}
+}
+
+// A fork of a chat in which a command ran on after a rewind keeps how a later
+// turn ended.
+func TestDeshiForksAfterACommandRanOn(t *testing.T) {
+	b := newBakery(t,
+		fake.Reply{fake.Command{Command: "sleep 50", Wait: 1}},
+		fake.Reply{fake.Text("It proves.")},
+		fake.Reply{fake.Text("I shape."), fake.Command{Command: "echo shaped; sleep 50", Wait: 60}},
+		fake.Reply{fake.Text("Baked.")})
+	b.say(b.id, "Prove it")
+	b.rewind("Prove it")
+	b.send(b.id, "Shape it")
+	b.sees("I shape.")
+	b.stop()
+	b.say(b.id, "Bake it")
+	fork := must(b.c.ForkAsChat(t.Context(), connect.NewRequest(&nushiv1.ForkAsChatRequest{ChatId: b.id}))).ChatId
+	got := transcript(b.get(fork).Items)
+	if !strings.Contains(got, "NOTICE:Stopped:cancelled\nUSER_MESSAGE:Bake it:") || strings.Contains(got, "still running") {
+		t.Errorf("the fork shows\n%s", got)
+	}
+}
+
+// Back to a step whose next one only started a command that runs on, how the
+// turn failed goes with the rest of it.
+func TestDeshiRewindsBeforeACommandThatRunsOn(t *testing.T) {
+	b := newBakery(t,
+		fake.Reply{fake.Text("I knead."), fake.Command{Command: "echo dough"}},
+		fake.Reply{fake.Command{Command: "sleep 50", Wait: 1}},
+		fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`})
+	b.say(b.id, "Knead it")
+	b.sees("The turn failed")
+	b.rewind("dough")
+	for range 2 {
+		if got := transcript(b.get(b.id).Items); strings.Contains(got, "The turn failed") || !strings.Contains(got, "completed\n"+rewoundLine+"\nTOOL_CALL:") {
+			t.Errorf("it shows\n%s", got)
+		}
+		b.reopen(b.id)
 	}
 }

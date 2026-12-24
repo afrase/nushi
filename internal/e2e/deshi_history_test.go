@@ -48,8 +48,7 @@ func (b *bakery) shows(id string, want ...string) {
 		b.t.Errorf("it shows\n%s\nwant\n%s", got, text)
 	}
 	was := b.items(id)
-	b.app = b.d.reopen(b.t)
-	until(b.t, "the chat to be back", func() bool { return len(b.get(id).Config) > 0 && settled() })
+	b.reopen(id)
 	if got := b.items(id); got != was {
 		b.t.Errorf("after a restart it shows\n%s\nwas\n%s", got, was)
 	}

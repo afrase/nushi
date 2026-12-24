@@ -99,8 +99,8 @@ func (c *chat) sidePartLocked(e model.HistoryTold) int {
 // joined is the agent's history with what only the chat has (have) in its
 // place: after the item of the history it came after, the latest one if the
 // history has them in another order. That is the chat's notices and what the
-// agent never got, each up to the first item that was taken back. earlier
-// says the chat had other sessions before this one, whose items the history
+// agent never got, without what is in the part that a rewind the chat hasn't
+// shown yet cut. earlier says the chat had other sessions before this one, whose items the history
 // hasn't: they stay, first. sending is the message of the turn that runs,
 // which goes last if the history hasn't it yet: what another program did came
 // before it.
@@ -115,7 +115,9 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 	place := map[string]int{}          // where in have each item of the history is
 	end := -1                          // and the last end of a turn that the chat saw
 	var last []model.Item
-	var gone *model.Item // the first that was taken back
+	rewind := newRewind(e.Items, have)
+	cut := false          // in the part that it cut
+	var first *model.Item // of that part
 	for i, it := range have {
 		if endsTurn(it) {
 			end = i
@@ -125,11 +127,14 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 		case stands:
 			mine[it.ID], place[it.ID] = it, i
 			before = max(before, at)
-		case it.ID == sending && sending != "":
+			// A command that ran on stands after the rewind that cut it, and
+			// so does a message sent since.
+			cut = rewind >= 0 && at > rewind && it.Kind != model.UserMessage
+		case it.ID == sending && sending != "" || len(last) > 0: // it and what came since
 			last = append(last, it)
-		case gone != nil:
-		case slices.Contains(e.Gone, it.ID):
-			gone = &it
+		case slices.Contains(e.Gone, it.ID): // maybe not cut now, but a command that ran on in the chat this one was forked from
+			cut = cut || rewind >= 0
+		case cut:
 		case it.Kind == model.Notice || it.Kind == model.UserMessage || earlier && before < 0:
 			ended(&it)
 			follows := ""
@@ -138,9 +143,12 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 			}
 			after[follows] = append(after[follows], it)
 		}
+		if cut && first == nil {
+			first = &it
+		}
 	}
-	if x := newRewind(e.Items, have); x > 0 && (gone == nil || gone.Kind != model.UserMessage) {
-		delete(after, e.Items[x-1].ID) // back to after that step: how its turn went on is gone too
+	if rewind > 0 && (first == nil || first.Kind != model.UserMessage) {
+		delete(after, e.Items[rewind-1].ID) // back to after that step: how its turn went on is gone too
 	}
 	out := slices.Clone(after[""])
 	prev := ""
@@ -158,15 +166,12 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 	return append(out, last...)
 }
 
-// newRewind is where in told, an agent's history, the line of a rewind is that
-// the chat hasn't shown (have); -1 for none.
+// newRewind is where in told, an agent's history, the first line of a rewind is
+// that the chat hasn't shown (have); -1 for none.
 func newRewind(told, have []model.Item) int {
-	for i, it := range slices.Backward(told) {
-		if it.Status == model.NoticeRewound && !slices.ContainsFunc(have, func(h model.Item) bool { return h.ID == it.ID }) {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(told, func(it model.Item) bool {
+		return it.Status == model.NoticeRewound && !slices.ContainsFunc(have, func(h model.Item) bool { return h.ID == it.ID })
+	})
 }
 
 // historyRewoundLocked is what follows of a rewind that the agent's history

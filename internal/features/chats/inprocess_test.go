@@ -387,6 +387,7 @@ func TestTheHistoryDecides(t *testing.T) {
 	}
 	failed := func(id string) model.Item { return notice(id, model.NoticeTurnFailed, "The turn failed: no flour") }
 	rewound := func(id string) model.Item { return notice(id, model.NoticeRewound, "Rewound") }
+	call := func(id, text string) model.Item { return model.Item{ID: id, Kind: model.ToolCall, Text: text} }
 	for _, c := range []struct {
 		name       string
 		have, told []model.Item
@@ -451,6 +452,34 @@ func TestTheHistoryDecides(t *testing.T) {
 			have: []model.Item{user("m1", "Bake"), rewound("w3"), notice("n1", model.NoticeCommand, "Named")},
 			told: []model.Item{user("m1", "Bake"), rewound("w3")}, gone: []string{"r2"},
 			want: "U Bake|N Rewound|N Named"},
+		{name: "a command that ran on in the chat this one is forked from cuts nothing",
+			have: []model.Item{user("m1", "Bake"), rewound("w3"), call("c2", "Prove"), user("m4", "Shape"), notice("n1", model.NoticeCancelled, "Stopped"), user("m5", "Never sent")},
+			told: []model.Item{user("m1", "Bake"), rewound("w3"), user("m4", "Shape")}, gone: []string{"c2"},
+			want: "U Bake|N Rewound|U Shape|N Stopped|U Never sent"},
+		{name: "a command that runs on is where the cut part begins",
+			have: []model.Item{user("m1", "Bake"), call("c2", "Knead"), call("c3", "Prove"), failed("n1")},
+			told: []model.Item{user("m1", "Bake"), call("c2", "Knead"), rewound("w9"), call("c3", "Prove")},
+			want: "U Bake|C Knead|N Rewound|C Prove"},
+		{name: "so it is after a rewind before a message",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), notice("n1", model.NoticeCancelled, "Stopped"), user("m3", "Prove"), call("c4", "Prove"), failed("n2")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), rewound("w9"), call("c4", "Prove")}, gone: []string{"m3"},
+			want: "U Bake|A Yes.|N Stopped|N Rewound|C Prove"},
+		{name: "one that ran on after an earlier rewind stays with what follows it",
+			have: []model.Item{user("m1", "Bake"), rewound("w3"), call("c2", "Prove"), notice("n1", model.NoticeCommand, "Named"), user("m4", "Shape"), agent("r5", "Shaped.")},
+			told: []model.Item{user("m1", "Bake"), rewound("w3"), call("c2", "Prove"), rewound("w9")}, gone: []string{"m4", "r5"},
+			want: "U Bake|N Rewound|C Prove|N Named|N Rewound"},
+		{name: "what is sent after another program's rewind stays, in its order",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m3", "Shape"), user("m4", "With seeds")},
+			told: []model.Item{user("m1", "Bake"), rewound("w9")}, gone: []string{"r2"}, sending: "m3",
+			want: "U Bake|N Rewound|U Shape|U With seeds"},
+		{name: "also once the history has it",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m3", "Shape"), user("m4", "With seeds")},
+			told: []model.Item{user("m1", "Bake"), rewound("w9"), user("m3", "Shape")}, gone: []string{"r2"}, sending: "m3",
+			want: "U Bake|N Rewound|U Shape|U With seeds"},
+		{name: "a step gone back to twice at once has no end of its turn left",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), failed("n1")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), rewound("w5"), user("i6", "From the CLI"), rewound("w9")},
+			want: "U Bake|A Yes.|N Rewound|U From the CLI|N Rewound"},
 		{name: "an earlier session's items stay",
 			have: []model.Item{user("a1", "Old"), agent("b2", "Old answer"), user("m1", "Bake")},
 			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")}, earlier: true,
