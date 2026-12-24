@@ -396,6 +396,8 @@ The daemon runs `codexacp`, of the module `github.com/afrase/codex-acp-go`, for 
   - On Unix, in the agent's own process group. So the daemon's kill of the agent's group takes the app-server and what Codex started in it.
   - On Windows, below the agent in its process tree.
   - On Windows an npm shim runs as node and its script (`batchfile`, Nushi's Spawn).
+  - `codex debug models`, when a compaction was refused as too large (codex-acp-go v0.6.0).
+- **Writes:** then a temp file only the user can read, with that list of models set to take text alone. It holds no secret and is removed; Codex opens the chat's thread with it for one compaction, then as before.
 - **Reads:** no file of Codex's.
 - **Sends:** the app-server's stderr is dropped but for its last line. It logs no prompt or text.
 - **Limits:** the app-server exits once its stdin closes. It alone is killed 2 s after.

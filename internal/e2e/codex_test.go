@@ -222,12 +222,37 @@ func (c *codexes) serve(r io.Reader, w io.Writer) {
 		f.Notify("item/agentMessage/delta", map[string]any{"threadId": p.ThreadID, "turnId": turn, "itemId": msg, "delta": "Ran it."})
 		f.Notify("turn/completed", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(turn, "completed")})
 	})
+	c.compact(f)
 	c.history(f)
 	f.On("thread/archive", appservertest.Reply(map[string]any{}))
 	c.mu.Lock()
 	c.fakes = append(c.fakes, f)
 	c.mu.Unlock()
 	_ = codexacp.Serve(context.Background(), r, w, codexacp.Config{CodexPath: "/fake/codex", Spawn: f.Spawn})
+}
+
+// compact scripts thread/compact/start as Codex runs it: a turn of its own
+// that keeps one item and leaves a smaller context.
+func (c *codexes) compact(f *appservertest.Fake) {
+	f.On("thread/compact/start", appservertest.Reply(map[string]any{}))
+	f.Then("thread/compact/start", func(params json.RawMessage) {
+		var p struct {
+			ThreadID string `json:"threadId"`
+		}
+		_ = json.Unmarshal(params, &p)
+		n := strconv.FormatInt(c.turns.Add(1), 10)
+		turn := "turn_" + n
+		item := map[string]any{"type": "contextCompaction", "id": "compact_" + n}
+		c.keep(p.ThreadID, turn, item)
+		on := map[string]any{"threadId": p.ThreadID, "turnId": turn, "item": item}
+		f.Notify("turn/started", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(turn, "inProgress")})
+		f.Notify("item/started", on)
+		spent := map[string]any{"totalTokens": 20, "inputTokens": 20, "cachedInputTokens": 0, "cacheWriteInputTokens": 0, "outputTokens": 0, "reasoningOutputTokens": 0}
+		f.Notify("thread/tokenUsage/updated", map[string]any{"threadId": p.ThreadID, "turnId": turn,
+			"tokenUsage": map[string]any{"total": spent, "last": spent, "modelContextWindow": 1000}})
+		f.Notify("item/completed", on)
+		f.Notify("turn/completed", map[string]any{"threadId": p.ThreadID, "turn": appservertest.TurnOf(turn, "completed")})
+	})
 }
 
 // codexFailure is what Codex ends a turn with when the model service
@@ -258,6 +283,40 @@ func TestACodexTurnThatFails(t *testing.T) {
 	want += "\nUSER_MESSAGE:Continue.:\nTOOL_CALL:```\nhi\n```:completed\nAGENT_MESSAGE:Ran it.:"
 	if got := transcript(a.get(id).Items); got != want {
 		t.Errorf("continued:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A Codex chat offers `compact`, so the Context card has Compact; sent, it
+// is Codex's own compaction, not a message to the model, the context is
+// the smaller one, and the chat goes on.
+func TestACodexChatCompacts(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
+	a.say(id, "run it")
+	snap := a.get(id)
+	if !slices.ContainsFunc(snap.Commands, func(c *nushiv1.Command) bool { return c.Name == "compact" }) {
+		t.Fatalf("commands %v, want compact", snap.Commands)
+	}
+	a.say(id, "/compact")
+	want := "USER_MESSAGE:run it:\nTOOL_CALL:```\nhi\n```:completed\nAGENT_MESSAGE:Ran it.:\nUSER_MESSAGE:/compact:\nTOOL_CALL::completed"
+	snap = a.get(id)
+	if got := transcript(snap.Items); got != want {
+		t.Errorf("transcript:\n%s\nwant:\n%s", got, want)
+	}
+	if used := snap.GetUsage().GetContextUsed(); used != 20 {
+		t.Errorf("context used %d, want 20", used)
+	}
+	d.codexes.mu.Lock()
+	f := d.codexes.fakes[0]
+	d.codexes.mu.Unlock()
+	if turns, compactions := len(f.Calls("turn/start")), len(f.Calls("thread/compact/start")); turns != 1 || compactions != 1 {
+		t.Errorf("%d turns and %d compactions, want 1 and 1", turns, compactions)
+	}
+	a.say(id, "run it again")
+	want += "\nUSER_MESSAGE:run it again:\nTOOL_CALL:```\nhi\n```:completed\nAGENT_MESSAGE:Ran it.:"
+	if got := transcript(a.get(id).Items); got != want {
+		t.Errorf("went on:\n%s\nwant:\n%s", got, want)
 	}
 }
 
