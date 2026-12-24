@@ -39,8 +39,8 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   /// for none.
   String? _form;
 
-  /// What each connection's last test said, null while it runs.
-  final _tests = <String, TestConnectionResponse?>{};
+  /// Each connection's last test.
+  final _tests = <String, _Test>{};
 
   late final _again = LoadAgain(widget.daemon, () {
     if (mounted) unawaited(_load());
@@ -88,23 +88,29 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   }
 
   Future<void> _saved(Connection c) async {
-    setState(() => _form = null);
+    setState(() {
+      _form = null;
+      _tests.remove(c.name);
+    });
     await _changed();
-    if (mounted) unawaited(_test(c.name));
+    if (mounted) unawaited(_test(c));
   }
 
-  Future<void> _test(String name) async {
-    setState(() => _tests[name] = null);
+  /// Tests [c]. A test of it that still runs is of no more interest: its
+  /// answer may be of the server [c] had before a change.
+  Future<void> _test(Connection c) async {
+    final test = _Test(c.modelsUrl);
+    setState(() => _tests[c.name] = test);
     TestConnectionResponse said;
     try {
       said = await widget.daemon.client.testConnection(
-        TestConnectionRequest(name: name),
+        TestConnectionRequest(name: c.name),
       );
     } on Object catch (e) {
       said = TestConnectionResponse(problem: errorText(e));
     }
-    if (!mounted) return;
-    setState(() => _tests[name] = said);
+    if (!mounted || _tests[c.name] != test) return;
+    setState(() => test.said = said);
     await _load();
   }
 
@@ -187,8 +193,11 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   }
 
   Widget _row(Tokens t, Connection c) {
-    final running = _tests.containsKey(c.name) && _tests[c.name] == null;
-    final said = _tests[c.name];
+    final last = _tests[c.name];
+    // One of another address says nothing of this one.
+    final test = last?.asked == c.modelsUrl ? last : null;
+    final said = test?.said;
+    final running = test != null && said == null;
     final key = c.keyEnv.isNotEmpty
         ? 'key from ${c.keyEnv}'
         : c.hasKey
@@ -222,7 +231,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
         label: 'Test',
         runningLabel: 'Testing…',
         running: running,
-        onPressed: running ? null : () => _test(c.name),
+        onPressed: running ? null : () => _test(c),
       ),
       more: [
         MenuEntry(
@@ -240,6 +249,15 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
       ],
     );
   }
+}
+
+/// A test of a connection: the address it asks, and what came of it, null
+/// while it runs.
+class _Test {
+  new(this.asked);
+
+  final String asked;
+  TestConnectionResponse? said;
 }
 
 /// The list on its way: two rows as skeletons.

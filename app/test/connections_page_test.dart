@@ -172,6 +172,50 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a test of the address before a change says nothing of the new '
+      'one', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (fake, d) = await _page(tester, c);
+    final tests = <Completer<TestConnectionResponse>>[];
+    fake.answer = (input) {
+      if (input is! TestConnectionRequest) return c.answer(input);
+      return (tests..add(Completer())).last.future;
+    };
+    Future<void> move(String address) async {
+      await _tap(tester, find.byTooltip('More').first);
+      await _tap(tester, find.text('Change…'));
+      await tester.enterText(_field('https://api.anthropic.com'), address);
+      await _tap(tester, buttonLabeled('Save'));
+    }
+
+    Future<void> answer(int test, TestConnectionResponse said) async {
+      tests[test].complete(said);
+      await tester.pumpAndSettle();
+    }
+
+    final works = TestConnectionResponse(models: 12);
+    final fails = TestConnectionResponse(problem: 'No answer in 30s');
+    // The new server fails, then the old one answers.
+    await tester.tap(buttonLabeled('Test').first);
+    await tester.pump();
+    await move('https://ovens.example');
+    expect(find.text('Asking https://ovens.example/v1/models'), findsOne);
+    await answer(1, fails);
+    await answer(0, works);
+    expect(find.text('Asked https://ovens.example/v1/models'), findsOne);
+    expect(find.text('No answer in 30s'), findsOne);
+    expect(find.textContaining('Works'), findsNothing);
+    // The other way round, and the old one answers while the new one is asked.
+    await move('https://typo.example');
+    await move('https://models.bakery.example');
+    await answer(2, fails);
+    expect(find.text('Testing…'), findsOne);
+    await answer(3, works);
+    expect(find.text('Works, 12 models'), findsOne);
+    expect(find.text('No answer in 30s'), findsNothing);
+    d.dispose();
+  });
+
   testWidgets('a change keeps the name and the key, unless the server is '
       'another', (tester) async {
     final c = FakeConnections(bakeryAndGarden()..first.headers = true);
