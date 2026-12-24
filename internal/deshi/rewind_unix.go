@@ -14,7 +14,7 @@ import (
 
 // errPoint is why a chat doesn't go back to an item: another program has
 // just taken it back, or its step isn't done.
-var errPoint = errors.New("the chat can't go back to there any more. It is shown as it is now")
+var errPoint = errors.New("the chat can't go back there any more. It is shown as it is now")
 
 // rewound shows the line of a rewind, which a rewind to it undoes. A turn
 // that was open there is over, and nothing says how.

@@ -69,7 +69,7 @@ func went(e ending) *model.TurnWent {
 }
 
 // interrupted is why a turn failed whose program ended first.
-const interrupted = "deshi was closed before it was done"
+const interrupted = "Deshi was closed before it was done"
 
 // endNotice is the notice of how the last turn of a history ended, for a
 // chat that didn't see it end; ok is false for one that was done, or that

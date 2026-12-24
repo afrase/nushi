@@ -225,7 +225,7 @@ void main() {
   testWidgets('a chat that could not start leads to Settings on the Mac, and '
       'on the phone says why alone', (tester) async {
     const why =
-        'No connection yet. Add one in Settings › Connections';
+        'No connection to a model server. Add one in Settings › Connections';
     FakeDaemon fake() => _fake(
       _model('bakery/rye-large'),
       items: [

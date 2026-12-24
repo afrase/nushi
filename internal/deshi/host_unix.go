@@ -64,7 +64,7 @@ func (h *Host) opened(id string) *session {
 }
 
 // errNoConnection is why no chat can start before there is a connection.
-var errNoConnection = errors.New("No connection yet. Add one in Settings › Connections")
+var errNoConnection = errors.New("No connection to a model server. Add one in Settings › Connections")
 
 // Ready says why no chat can start, in a few words; nil when one can. It
 // reads the list of connections, never a key, and asks no server.
@@ -78,7 +78,7 @@ func (h *Host) Ready() error {
 	case len(connections) > 0:
 		return nil // a broken one beside them only lacks its models
 	case err != nil:
-		return fmt.Errorf("Its connections can't be read: %w", err)
+		return fmt.Errorf("Deshi's connections can't be read: %w", err)
 	}
 	return errNoConnection
 }

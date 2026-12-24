@@ -44,7 +44,7 @@ func (Harness) EndTask(ctx context.Context, call func(ctx context.Context, metho
 }
 
 // errGone is a chat deshi no longer has.
-var errGone = errors.New("deshi no longer has this chat")
+var errGone = errors.New("Deshi no longer has this chat")
 
 // ForkAt says how to fork a chat at one of the agent's messages or calls:
 // with its id (chats.Forker).

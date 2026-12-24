@@ -51,7 +51,8 @@ final _found = [
   Agent(name: 'deshi', title: 'Deshi', builtIn: true, problem: _noConnection),
 ];
 
-const _noConnection = 'No connection yet. Add one in Settings › Connections';
+const _noConnection =
+    'No connection to a model server. Add one in Settings › Connections';
 
 Future<(FakeDaemon, Daemon)> _settings(
   WidgetTester tester, {

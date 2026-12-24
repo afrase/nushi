@@ -141,7 +141,9 @@ void main() {
         if (a.builtIn)
           a
             ..ready = false
-            ..problem = 'No connection yet. Add one in Settings › Connections'
+            ..problem =
+                'No connection to a model server. '
+                'Add one in Settings › Connections'
         else
           a,
     ];

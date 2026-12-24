@@ -53,7 +53,7 @@ var failures = map[harness.ErrorKind]string{
 	harness.KindNoAnswer:    "the model wrote no answer",
 	harness.KindInterrupted: "the turn ended before the reply did",
 	harness.KindNotWritten:  "the chat couldn't be written to the disk",
-	harness.KindInternal:    "deshi had a fault of its own",
+	harness.KindInternal:    "Deshi had a fault of its own",
 }
 
 // atConnection says that a failure is mended where the connection is set up:
@@ -86,7 +86,7 @@ const maxWords = 500
 // server's.
 func failure(e *harness.Error) string {
 	if e == nil {
-		return "deshi gave no reason"
+		return "Deshi gave no reason"
 	}
 	words := cmp.Or(failures[e.Kind], string(e.Kind))
 	if e.Kind == harness.KindNoKey { // the library's own words, which name the connection or the variable

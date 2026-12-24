@@ -67,7 +67,7 @@ func startCompact(by Compacter, id acp.SessionID, hint string, plain bool) (func
 	return by.Compact(context.Background(), id, hint, plain)
 }
 
-var errNoCompact = errors.New("the agent can't do without its model")
+var errNoCompact = errors.New("the agent can't compact without its model")
 
 // CompactPlain makes a chat shorter without its model, for one that the
 // server refuses for whatever reason (Item.TooLong).
