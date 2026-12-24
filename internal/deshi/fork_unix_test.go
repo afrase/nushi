@@ -18,7 +18,7 @@ func (g *garden) fork(a *Agent, sid acp.SessionID, at string) (acp.SessionID, mo
 	g.t.Helper()
 	made, err := a.ForkSession(g.t.Context(), &acp.ForkSessionRequest{SessionID: sid, Cwd: g.t.TempDir(), Meta: model.ForkAfterMeta(at)})
 	testcheck.NoErr(g.t, err)
-	g.clear()
+	g.follow(made.SessionID) // the other may be at work
 	_, err = a.LoadSession(g.t.Context(), &acp.LoadSessionRequest{SessionID: made.SessionID})
 	testcheck.NoErr(g.t, err)
 	told, _ := g.all()[0].(model.HistoryTold)
@@ -60,6 +60,7 @@ func TestFork(t *testing.T) {
 		t.Errorf("%d are of the chat's", told.Before)
 	}
 
+	g.clear()
 	wait, err := first.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: words("m-3", "Wait")})
 	testcheck.NoErr(t, err)
 	g.until("the command", func(e model.AgentEvent) bool { return call(e).Title == "sleep 60" })

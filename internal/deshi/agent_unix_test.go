@@ -47,6 +47,7 @@ type garden struct {
 
 	mu   sync.Mutex
 	told []model.AgentEvent
+	only acp.SessionID // the chat whose events are kept, "" for all
 }
 
 func newGarden(t *testing.T, script ...fake.Step) *garden {
@@ -80,10 +81,12 @@ func environ() []string { return append(os.Environ(), "GARDEN_KEY="+madeUp) }
 // open starts another Agent, as a chat that is reopened does.
 func (g *garden) open() {
 	g.t.Helper()
-	a, err := g.host.Open(environ, func(_ string, e model.AgentEvent) {
+	a, err := g.host.Open(environ, func(id string, e model.AgentEvent) {
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		g.told = append(g.told, e)
+		if g.only == "" || g.only == acp.SessionID(id) {
+			g.told = append(g.told, e)
+		}
 	}, slog.New(slog.NewTextHandler(&lockedBuffer{b: g.log}, nil)))
 	testcheck.NoErr(g.t, err)
 	g.Agent = a
@@ -142,10 +145,14 @@ func (g *garden) all() []model.AgentEvent {
 	return slices.Clone(g.told)
 }
 
-func (g *garden) clear() {
+func (g *garden) clear() { g.follow("") }
+
+// follow forgets what was told, and leaves out what other chats than sid
+// tell from now on. "" is every chat.
+func (g *garden) follow(sid acp.SessionID) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.told = nil
+	g.told, g.only = nil, sid
 }
 
 // until waits for an event that is so.
