@@ -102,12 +102,24 @@ func (v *view) compacted(n int64, b harness.Compacted) {
 	v.meter(b.After)
 }
 
-// summary is the summary in the message that the model goes on from, which
-// also has the notes that are due and the files it was given.
+// What the library tells the model beside a summary, and in place of one.
+const (
+	tellsWhere = ` The full chat so far is in "$DESHI_CHAT/log.jsonl".`
+	tellsPlain = "This chat was cut down without a summary. Look up what was done in the file named below before you go on."
+)
+
+// summary is the summary in the message that the model goes on from, or the
+// user's last messages when it wrote none. The notes that are due, the files it
+// was given and what the library tells it are left out: they are no news to
+// the user.
 func summary(text string) string {
 	if rest, ok := strings.CutPrefix(text, `<note kind="summary">`); ok {
 		text, _, _ = strings.Cut(rest, "</note>")
 	}
+	if i := strings.LastIndex(text, tellsWhere); i >= 0 {
+		text = text[:i]
+	}
+	text = strings.TrimPrefix(text, tellsPlain)
 	return strings.TrimSpace(text)
 }
 

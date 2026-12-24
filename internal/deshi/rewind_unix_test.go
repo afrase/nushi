@@ -174,7 +174,7 @@ func TestCompact(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := g.items()[1]
-	if line.Status != model.NoticeSummary || !strings.HasPrefix(line.Title, "Compacted here, ") || !strings.HasPrefix(line.Text, "The user grows roses.") || strings.Contains(line.Text, "<note") {
+	if line.Status != model.NoticeSummary || !strings.HasPrefix(line.Title, "Compacted here, ") || line.Text != "The user grows roses." {
 		t.Errorf("the line is %+v", line)
 	}
 	if !slices.ContainsFunc(g.all(), func(e model.AgentEvent) bool {
@@ -187,7 +187,7 @@ func TestCompact(t *testing.T) {
 		t.Errorf("the hint isn't in %s", last)
 	}
 	testcheck.NoErr(t, g.compact(sid, "", true))
-	if it := g.items(); len(it) != 3 || !strings.HasPrefix(it[2].Title, "Compacted here without the model, ") {
+	if it := g.items(); len(it) != 3 || !strings.HasPrefix(it[2].Title, "Compacted here without the model, ") || it[2].Text != "What the user wrote last, the oldest first:\n- What grows?" {
 		t.Errorf("got %+v", it)
 	}
 	was := g.items()
