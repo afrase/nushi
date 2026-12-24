@@ -41,6 +41,11 @@ func (a *goesBack) Rewind(_ context.Context, id acp.SessionID, item string) erro
 }
 
 func (a *goesBack) Compact(_ context.Context, _ acp.SessionID, hint string, plain bool) (func(context.Context) (*acp.PromptResponse, error), error) {
+	select {
+	case err := <-a.refuse:
+		return nil, err
+	default:
+	}
 	if plain {
 		hint = "plain"
 	}

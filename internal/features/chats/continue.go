@@ -52,11 +52,17 @@ func (s *Service) Continue(ctx context.Context, chatID string) error {
 	return nil
 }
 
-// unsentLocked keeps the turn's message as unsent when it failed before the
-// agent had it: err is the turn's, and began says the prompt went.
-func (c *chat) unsentLocked(err error, began bool) {
+// neverBegan says the agent never had what a turn was to start with: err is
+// the turn's, and went says that it was handed over.
+func neverBegan(err error, went bool) bool {
+	_, unsent := errors.AsType[Unsent](err)
+	return !went || unsent
+}
+
+// unsentLocked keeps the turn's message as unsent when the turn never began.
+func (c *chat) unsentLocked(never bool) {
 	c.unsent = ""
-	if _, unsent := errors.AsType[Unsent](err); !began || unsent {
+	if never {
 		if it := c.turnMessageLocked(); it != nil {
 			c.unsent = it.ID
 			if c.rewindsInPlace() {

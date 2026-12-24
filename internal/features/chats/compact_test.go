@@ -49,6 +49,27 @@ func TestCompactInPlace(t *testing.T) {
 	}
 }
 
+// One that never began, at once or after a wait, is no failed turn: Continue
+// would have the agent work on instead.
+func TestACompactionThatNeverBegan(t *testing.T) {
+	svc, a, c := goesBackChat(t)
+	a.bake(t, svc, c)
+	a.ends <- nil
+	idle(t, c)
+	a.refuse <- errors.New("the chat is in use")
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "/compact"}, SendIdle))
+	idle(t, c)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "/compact"}, SendIdle))
+	a.ends <- unsentError{errors.New("the chat is in use")}
+	idle(t, c)
+	wantShown(t, c, "U Bake|N Couldn't compact the chat: the chat is in use|N Couldn't compact the chat: the chat is in use")
+	for _, it := range c.items[1:] {
+		if it.Status != model.NoticeError {
+			t.Errorf("the notice is %+v", it)
+		}
+	}
+}
+
 type tooLongError struct{ error }
 
 func (tooLongError) TooLong() {}
