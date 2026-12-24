@@ -65,13 +65,16 @@ type Services struct {
 	Agents *agents.Service
 	MCP    map[string]*mcp.Service // by agent: "claude", "ante", "pig", "freehand"
 	Skills *skills.Service
-	Terms  *terminals.Service
-	Trust  *trust.Service
-	Hub    *events.Hub
-	Memory *memory.Service
-	Remote *remote.Service
-	Jira   *jira.Service
-	GitHub *github.Service
+	// Connections are Deshi's model servers; nil: it isn't one of the
+	// agents, and their calls answer Unimplemented.
+	Connections Connections
+	Terms       *terminals.Service
+	Trust       *trust.Service
+	Hub         *events.Hub
+	Memory      *memory.Service
+	Remote      *remote.Service
+	Jira        *jira.Service
+	GitHub      *github.Service
 	// Servers runs the folders' dev servers.
 	Servers *servers.Service
 	// Settings keeps the daemon's own settings.
@@ -215,6 +218,12 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceSetMcpServerOnProcedure:  true,
 	nushiv1connect.NushiServiceLoginMcpServerProcedure:  true,
 	nushiv1connect.NushiServiceLogoutMcpServerProcedure: true,
+	// A connection says where a key goes: a changed address would send it
+	// to another server.
+	nushiv1connect.NushiServiceListConnectionsProcedure:  true,
+	nushiv1connect.NushiServiceSaveConnectionProcedure:   true,
+	nushiv1connect.NushiServiceDeleteConnectionProcedure: true,
+	nushiv1connect.NushiServiceTestConnectionProcedure:   true,
 	// The settings file is this computer's: the phone has no rows of
 	// them, and settings never cross the relay (ADR 0166).
 	nushiv1connect.NushiServiceWatchSettingsProcedure:    true,

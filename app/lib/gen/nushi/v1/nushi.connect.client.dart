@@ -3813,6 +3813,83 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The connections of the agent Deshi: the model servers it works with, in
+  /// its own file. No answer has a key. This computer's only, as an address
+  /// says where a key goes. API 187.
+  Future<nushiv1nushi.ListConnectionsResponse> listConnections(
+    nushiv1nushi.ListConnectionsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.listConnections,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Adds a connection, or changes the one of its name, and keeps its key in
+  /// the system's key store. On another server than before, the stored key
+  /// and the headers are dropped first. API 187.
+  Future<nushiv1nushi.SaveConnectionResponse> saveConnection(
+    nushiv1nushi.SaveConnectionRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.saveConnection,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Removes a connection, its key and its models. API 187.
+  Future<nushiv1nushi.DeleteConnectionResponse> deleteConnection(
+    nushiv1nushi.DeleteConnectionRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.deleteConnection,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Asks a connection's server for its models, which chats then offer. API
+  /// 187.
+  Future<nushiv1nushi.TestConnectionResponse> testConnection(
+    nushiv1nushi.TestConnectionRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.testConnection,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   Stream<nushiv1nushi.EventsResponse> events(

@@ -1,0 +1,228 @@
+//go:build unix
+
+package deshi
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	harness "github.com/afrase/deshi"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// Connections are the user's, in the order they were made. The good ones are
+// there beside an error, which says what is wrong with the others.
+func (h *Host) Connections() ([]model.Connection, error) {
+	lib, err := h.harness()
+	if err != nil {
+		return nil, err
+	}
+	all, err := lib.Connections()
+	out := make([]model.Connection, len(all))
+	for i, c := range all {
+		out[i] = shown(lib, c)
+	}
+	return out, err
+}
+
+// shown is a connection as Nushi shows it.
+func shown(lib *harness.Harness, c harness.Connection) model.Connection {
+	models, _ := lib.Models(c.Name) // a list that can't be read is none, until the next test
+	out := model.Connection{Name: c.Name, API: string(c.API), BaseURL: c.BaseURL, KeyEnv: c.KeyEnv, HasKey: c.HasKey,
+		Headers: len(c.Headers) > 0, Models: len(models), ModelsURL: c.Address() + "/v1/models"}
+	for _, id := range slices.Sorted(maps.Keys(c.Limits)) {
+		out.Typed = append(out.Typed, model.TypedModel{ID: id, Window: c.Limits[id].Window, Output: c.Limits[id].Output})
+	}
+	return out
+}
+
+// SaveConnection adds a connection (add), or changes the one of its name,
+// and keeps key for it unless that is blank. What the file has beyond a
+// model.Connection stays, but headers go when the server is another one:
+// they may hold a secret, as the key does, which the library then drops.
+func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.Connection, error) {
+	c.BaseURL, c.KeyEnv = base(c.BaseURL), strings.TrimSpace(c.KeyEnv)
+	if err := usable(c, key); err != nil {
+		return model.Connection{}, err
+	}
+	lib, err := h.harness()
+	if err != nil {
+		return model.Connection{}, err
+	}
+	all, listErr := lib.Connections()
+	to := harness.Connection{Name: c.Name, API: harness.API(c.API)}
+	i := slices.IndexFunc(all, func(o harness.Connection) bool { return o.Name == c.Name })
+	switch {
+	case add && i >= 0:
+		return model.Connection{}, errors.New("There is a connection of this name already")
+	case !add && i < 0:
+		return model.Connection{}, cmp.Or(listErr, errors.New("This connection is gone"))
+	case i >= 0:
+		to = all[i]
+	}
+	before := server(to)
+	if c.BaseURL != (harness.Connection{API: to.API}).Address() { // the vendor's own is told apart: it wants a key
+		to.BaseURL = c.BaseURL
+	} else {
+		to.BaseURL = ""
+	}
+	if server(to) != before {
+		to.Headers = nil
+	}
+	to.KeyEnv, to.Limits = c.KeyEnv, nil
+	for _, m := range c.Typed {
+		if to.Limits == nil {
+			to.Limits = map[string]harness.Limits{}
+		}
+		to.Limits[strings.TrimSpace(m.ID)] = harness.Limits{Window: m.Window, Output: m.Output}
+	}
+	if err := lib.SaveConnection(to); err != nil {
+		return model.Connection{}, err
+	}
+	defer h.relist()
+	if !blank(key) {
+		if err := lib.SetKey(c.Name, key); err != nil {
+			if add { // so that Add can be pressed again
+				err = errors.Join(err, lib.DeleteConnection(c.Name))
+			}
+			return model.Connection{}, err
+		}
+	}
+	all, err = lib.Connections()
+	if i := slices.IndexFunc(all, func(o harness.Connection) bool { return o.Name == c.Name }); i >= 0 {
+		return shown(lib, all[i]), nil // err is another one's
+	}
+	return model.Connection{}, cmp.Or(err, errors.New("This connection is gone"))
+}
+
+// server is the scheme, host and port of a connection.
+func server(c harness.Connection) string {
+	u, err := url.Parse(c.Address())
+	if err != nil {
+		return ""
+	}
+	return u.Scheme + "://" + strings.ToLower(u.Host)
+}
+
+// DeleteConnection removes a connection, its key and its list of models.
+func (h *Host) DeleteConnection(name string) error {
+	lib, err := h.harness()
+	if err != nil {
+		return err
+	}
+	defer h.relist()
+	return lib.DeleteConnection(name)
+}
+
+// testLimit is how long a server may take to list its models.
+const testLimit = 30 * time.Second
+
+// TestConnection asks a connection's server for its models, which chats then
+// offer. When it gives none, the ones it gave before stay.
+func (h *Host) TestConnection(ctx context.Context, name string) (model.ConnectionTest, error) {
+	lib, err := h.harness()
+	if err != nil {
+		return model.ConnectionTest{}, err
+	}
+	within, cancel := context.WithTimeout(ctx, testLimit)
+	defer cancel()
+	models, err := lib.Refresh(within, name)
+	if err == nil {
+		h.relist()
+		return model.ConnectionTest{Models: len(models)}, nil
+	}
+	if ctx.Err() == nil && within.Err() != nil {
+		err = &harness.Error{Kind: harness.KindUnreachable, Message: "no answer in " + testLimit.String()}
+	}
+	e, ok := errors.AsType[*harness.Error](err)
+	if !ok {
+		return model.ConnectionTest{}, err
+	}
+	kept, _ := lib.Models(name)
+	words := failure(e)
+	first, n := utf8.DecodeRuneInString(words)
+	return model.ConnectionTest{Models: len(kept), Problem: string(unicode.ToUpper(first)) + words[n:], NoList: e.Kind == harness.KindNotFound}, nil
+}
+
+// relist tells every open chat its options anew: the connections or their
+// models have changed.
+func (h *Host) relist() {
+	h.mu.Lock()
+	agents := slices.Collect(maps.Keys(h.agents))
+	h.mu.Unlock()
+	for _, a := range agents {
+		a.mu.Lock()
+		sessions := slices.Collect(maps.Values(a.sessions))
+		a.mu.Unlock()
+		for _, s := range sessions {
+			s.listOptions()
+		}
+	}
+}
+
+// The most a connection may have of each: far more than any needs.
+const (
+	maxAddress = 2 << 10
+	maxKey     = 16 << 10
+	maxTyped   = 200
+	maxModelID = 256
+)
+
+// nameForm is the library's form of a connection's name. Nushi checks it
+// first, as the library quotes a name it refuses, and a key may have been
+// pasted there.
+var nameForm = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// usable says what is wrong with a connection from the app, without quoting
+// any of it. The library checks the address and the variable.
+func usable(c model.Connection, key []byte) error {
+	switch {
+	case !nameForm.MatchString(c.Name):
+		return errors.New("A name has up to 64 letters, digits, dots, dashes and underscores, and begins with a letter or a digit")
+	case c.API != "messages":
+		return errors.New("This version of Nushi can't speak that API")
+	case len(c.BaseURL) > maxAddress, len(c.KeyEnv) > maxAddress:
+		return errors.New("The address or the variable is too long")
+	case len(key) > maxKey:
+		return errors.New("That is too long for a key")
+	case len(c.Typed) > maxTyped:
+		return fmt.Errorf("A connection can have %d typed models", maxTyped)
+	}
+	for _, m := range c.Typed {
+		switch {
+		case strings.TrimSpace(m.ID) == "", len(m.ID) > maxModelID:
+			return fmt.Errorf("A model's id has 1 to %d characters", maxModelID)
+		case m.Window < 0, m.Output < 0:
+			return errors.New("A model's sizes can't be below zero")
+		}
+	}
+	return nil
+}
+
+// base is an address as the library wants it, where the API's paths begin.
+// People paste what a server's page shows, which often has /v1, or a path
+// after it, at its end.
+func base(address string) string {
+	address = strings.TrimRight(strings.TrimSpace(address), "/")
+	for _, end := range []string{"/v1/messages", "/v1/models", "/v1"} {
+		if cut, ok := strings.CutSuffix(address, end); ok {
+			return strings.TrimRight(cut, "/")
+		}
+	}
+	return address
+}
+
+// blank says that key is none.
+func blank(key []byte) bool { return len(bytes.TrimSpace(key)) == 0 }

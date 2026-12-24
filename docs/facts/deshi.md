@@ -54,8 +54,16 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - `StopCommand` does nothing for a command another program left running, and `Running` hasn't it. Nushi shows such a command as started, not as running, until it hears of the end (seen).
 - Two programs with the same name can't be told apart. Every daemon is `Nushi`.
 
+## Connections (read, seen)
+- `connections.json` has them, `models.json` each server's last list, by address. `SaveConnection` goes by the name, so there is no way to rename one.
+- A key is stored for a scheme, host and port. A save with another one deletes it. Headers stay, so Nushi drops them then.
+- `Refresh` asks `{base}/v1/models?limit=1000`. A base that ends in `/v1` would ask `/v1/v1/models`, so Nushi takes that end off (seen).
+- The vendor's own address with no key and no header fails before anything is sent. Any other address is asked without a key.
+- An error of `Connections` names the broken entries, and the good ones are there beside it. Saving a broken one anew mends it.
+- Errors quote the connection's name and a typed model's id, never the address, the variable or the key. Nushi checks those two itself first, since a key may be pasted there.
+
 ## Its CLI (read)
-- `deshi connect add NAME --api messages [--url ADDRESS] [--key-env VARIABLE]` asks for the key and stores it. Nushi has no page for it yet, and says this command when there is no connection.
+- `deshi connect add NAME --api messages [--url ADDRESS] [--key-env VARIABLE]` asks for the key and stores it. Settings › Connections does the same on the same file.
 - `deshi -p "…" --model NAME/MODEL`, and `--resume ID` to go on in a chat. A chat in the terminal isn't there yet, so `HarnessInfo.Resume` is empty and Nushi offers no command to resume one.
 
 ## Open

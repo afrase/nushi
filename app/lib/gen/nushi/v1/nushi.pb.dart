@@ -43927,6 +43927,772 @@ class OpenTodoFocusResponse extends $pb.GeneratedMessage {
   ListTodoResponse ensureList() => $_ensure(3);
 }
 
+/// A model server that the agent Deshi works with.
+class Connection extends $pb.GeneratedMessage {
+  factory Connection({
+    $core.String? name,
+    $core.String? api,
+    $core.String? baseUrl,
+    $core.String? keyEnv,
+    $core.Iterable<TypedModel>? typed,
+    $core.bool? hasKey,
+    $core.bool? headers,
+    $core.String? modelsUrl,
+    $core.int? models,
+  }) {
+    final result = Connection._();
+    if (name != null) result.name = name;
+    if (api != null) result.api = api;
+    if (baseUrl != null) result.baseUrl = baseUrl;
+    if (keyEnv != null) result.keyEnv = keyEnv;
+    if (typed != null) result.typed.addAll(typed);
+    if (hasKey != null) result.hasKey = hasKey;
+    if (headers != null) result.headers = headers;
+    if (modelsUrl != null) result.modelsUrl = modelsUrl;
+    if (models != null) result.models = models;
+    return result;
+  }
+
+  Connection._();
+
+  factory Connection.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Connection()..mergeFromBuffer(data, registry);
+  factory Connection.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Connection()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Connection',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: Connection.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOS(2, _omitFieldNames ? '' : 'api')
+    ..aOS(3, _omitFieldNames ? '' : 'baseUrl')
+    ..aOS(4, _omitFieldNames ? '' : 'keyEnv')
+    ..pPM<TypedModel>(5, _omitFieldNames ? '' : 'typed',
+        subBuilder: TypedModel.$_createMessage)
+    ..aOB(6, _omitFieldNames ? '' : 'hasKey')
+    ..aOB(7, _omitFieldNames ? '' : 'headers')
+    ..aOS(8, _omitFieldNames ? '' : 'modelsUrl')
+    ..aI(9, _omitFieldNames ? '' : 'models')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Connection clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Connection copyWith(void Function(Connection) updates) =>
+      super.copyWith((message) => updates(message as Connection)) as Connection;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Connection() / Connection.new instead')
+  static Connection create() => Connection._();
+  static $pb.GeneratedMessage $_createMessage() => Connection._();
+  @$core.override
+  Connection createEmptyInstance() => Connection._();
+  @$core.pragma('dart2js:noInline')
+  static Connection getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Connection>(Connection.$_createMessage);
+  static Connection? _defaultInstance;
+
+  /// Letters, digits, dots, dashes and underscores. It can't change.
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  /// The API it speaks: "messages" (Anthropic's), the only one so far.
+  @$pb.TagNumber(2)
+  $core.String get api => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set api($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApi() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApi() => $_clearField(2);
+
+  /// Where the API's paths begin; empty for the vendor's own. A /v1 at its
+  /// end is taken off as it is saved.
+  @$pb.TagNumber(3)
+  $core.String get baseUrl => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set baseUrl($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBaseUrl() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBaseUrl() => $_clearField(3);
+
+  /// The environment variable that has the key, in place of the key store.
+  @$pb.TagNumber(4)
+  $core.String get keyEnv => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set keyEnv($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasKeyEnv() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearKeyEnv() => $_clearField(4);
+
+  /// Models the user typed, for a server that doesn't list them.
+  @$pb.TagNumber(5)
+  $pb.PbList<TypedModel> get typed => $_getList(4);
+
+  /// The rest is only read. The key store has a key for its address.
+  @$pb.TagNumber(6)
+  $core.bool get hasKey => $_getBF(5);
+  @$pb.TagNumber(6)
+  set hasKey($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasHasKey() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearHasKey() => $_clearField(6);
+
+  /// It sends headers of its own, which only its file has.
+  @$pb.TagNumber(7)
+  $core.bool get headers => $_getBF(6);
+  @$pb.TagNumber(7)
+  set headers($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasHeaders() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearHeaders() => $_clearField(7);
+
+  /// Where TestConnection asks.
+  @$pb.TagNumber(8)
+  $core.String get modelsUrl => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set modelsUrl($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasModelsUrl() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearModelsUrl() => $_clearField(8);
+
+  /// How many models a chat can pick from, the typed ones too.
+  @$pb.TagNumber(9)
+  $core.int get models => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set models($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasModels() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearModels() => $_clearField(9);
+}
+
+class TypedModel extends $pb.GeneratedMessage {
+  factory TypedModel({
+    $core.String? id,
+    $fixnum.Int64? window,
+    $fixnum.Int64? output,
+  }) {
+    final result = TypedModel._();
+    if (id != null) result.id = id;
+    if (window != null) result.window = window;
+    if (output != null) result.output = output;
+    return result;
+  }
+
+  TypedModel._();
+
+  factory TypedModel.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TypedModel()..mergeFromBuffer(data, registry);
+  factory TypedModel.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TypedModel()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TypedModel',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: TypedModel.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aInt64(2, _omitFieldNames ? '' : 'window')
+    ..aInt64(3, _omitFieldNames ? '' : 'output')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TypedModel clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TypedModel copyWith(void Function(TypedModel) updates) =>
+      super.copyWith((message) => updates(message as TypedModel)) as TypedModel;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TypedModel() / TypedModel.new instead')
+  static TypedModel create() => TypedModel._();
+  static $pb.GeneratedMessage $_createMessage() => TypedModel._();
+  @$core.override
+  TypedModel createEmptyInstance() => TypedModel._();
+  @$core.pragma('dart2js:noInline')
+  static TypedModel getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TypedModel>(TypedModel.$_createMessage);
+  static TypedModel? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  /// Its window and its longest reply, in tokens; 0 when not known.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get window => $_getI64(1);
+  @$pb.TagNumber(2)
+  set window($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWindow() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWindow() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get output => $_getI64(2);
+  @$pb.TagNumber(3)
+  set output($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasOutput() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearOutput() => $_clearField(3);
+}
+
+class ListConnectionsRequest extends $pb.GeneratedMessage {
+  factory ListConnectionsRequest({
+    $core.bool? refreshEnvironment,
+  }) {
+    final result = ListConnectionsRequest._();
+    if (refreshEnvironment != null)
+      result.refreshEnvironment = refreshEnvironment;
+    return result;
+  }
+
+  ListConnectionsRequest._();
+
+  factory ListConnectionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListConnectionsRequest()..mergeFromBuffer(data, registry);
+  factory ListConnectionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListConnectionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListConnectionsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListConnectionsRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'refreshEnvironment')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListConnectionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListConnectionsRequest copyWith(
+          void Function(ListConnectionsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListConnectionsRequest))
+          as ListConnectionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListConnectionsRequest() / ListConnectionsRequest.new instead')
+  static ListConnectionsRequest create() => ListConnectionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListConnectionsRequest._();
+  @$core.override
+  ListConnectionsRequest createEmptyInstance() => ListConnectionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListConnectionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListConnectionsRequest>(
+          ListConnectionsRequest.$_createMessage);
+  static ListConnectionsRequest? _defaultInstance;
+
+  /// Reads the login shell again first when its last reading is older than a
+  /// minute, for the variables that have keys.
+  @$pb.TagNumber(1)
+  $core.bool get refreshEnvironment => $_getBF(0);
+  @$pb.TagNumber(1)
+  set refreshEnvironment($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRefreshEnvironment() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRefreshEnvironment() => $_clearField(1);
+}
+
+class ListConnectionsResponse extends $pb.GeneratedMessage {
+  factory ListConnectionsResponse({
+    $core.Iterable<Connection>? connections,
+    $core.String? problem,
+  }) {
+    final result = ListConnectionsResponse._();
+    if (connections != null) result.connections.addAll(connections);
+    if (problem != null) result.problem = problem;
+    return result;
+  }
+
+  ListConnectionsResponse._();
+
+  factory ListConnectionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListConnectionsResponse()..mergeFromBuffer(data, registry);
+  factory ListConnectionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListConnectionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListConnectionsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListConnectionsResponse.$_createMessage)
+    ..pPM<Connection>(1, _omitFieldNames ? '' : 'connections',
+        subBuilder: Connection.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'problem')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListConnectionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListConnectionsResponse copyWith(
+          void Function(ListConnectionsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListConnectionsResponse))
+          as ListConnectionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListConnectionsResponse() / ListConnectionsResponse.new instead')
+  static ListConnectionsResponse create() => ListConnectionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListConnectionsResponse._();
+  @$core.override
+  ListConnectionsResponse createEmptyInstance() => ListConnectionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListConnectionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListConnectionsResponse>(
+          ListConnectionsResponse.$_createMessage);
+  static ListConnectionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Connection> get connections => $_getList(0);
+
+  /// What is wrong with those that can't be used, in words; empty for none.
+  @$pb.TagNumber(2)
+  $core.String get problem => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set problem($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProblem() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProblem() => $_clearField(2);
+}
+
+class SaveConnectionRequest extends $pb.GeneratedMessage {
+  factory SaveConnectionRequest({
+    Connection? connection,
+    $core.List<$core.int>? key,
+    $core.bool? add,
+  }) {
+    final result = SaveConnectionRequest._();
+    if (connection != null) result.connection = connection;
+    if (key != null) result.key = key;
+    if (add != null) result.add = add;
+    return result;
+  }
+
+  SaveConnectionRequest._();
+
+  factory SaveConnectionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveConnectionRequest()..mergeFromBuffer(data, registry);
+  factory SaveConnectionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveConnectionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveConnectionRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SaveConnectionRequest.$_createMessage)
+    ..aOM<Connection>(1, _omitFieldNames ? '' : 'connection',
+        subBuilder: Connection.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'key', $pb.PbFieldType.OY)
+    ..aOB(3, _omitFieldNames ? '' : 'add')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveConnectionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveConnectionRequest copyWith(
+          void Function(SaveConnectionRequest) updates) =>
+      super.copyWith((message) => updates(message as SaveConnectionRequest))
+          as SaveConnectionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveConnectionRequest() / SaveConnectionRequest.new instead')
+  static SaveConnectionRequest create() => SaveConnectionRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SaveConnectionRequest._();
+  @$core.override
+  SaveConnectionRequest createEmptyInstance() => SaveConnectionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SaveConnectionRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveConnectionRequest>(
+          SaveConnectionRequest.$_createMessage);
+  static SaveConnectionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Connection get connection => $_getN(0);
+  @$pb.TagNumber(1)
+  set connection(Connection value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConnection() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConnection() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Connection ensureConnection() => $_ensure(0);
+
+  /// Kept in the system's key store; empty leaves the stored one.
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get key => $_getN(1);
+  @$pb.TagNumber(2)
+  set key($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKey() => $_clearField(2);
+
+  /// It is a new one: refused when there is one of its name.
+  @$pb.TagNumber(3)
+  $core.bool get add => $_getBF(2);
+  @$pb.TagNumber(3)
+  set add($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAdd() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAdd() => $_clearField(3);
+}
+
+class SaveConnectionResponse extends $pb.GeneratedMessage {
+  factory SaveConnectionResponse({
+    Connection? connection,
+  }) {
+    final result = SaveConnectionResponse._();
+    if (connection != null) result.connection = connection;
+    return result;
+  }
+
+  SaveConnectionResponse._();
+
+  factory SaveConnectionResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveConnectionResponse()..mergeFromBuffer(data, registry);
+  factory SaveConnectionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveConnectionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveConnectionResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SaveConnectionResponse.$_createMessage)
+    ..aOM<Connection>(1, _omitFieldNames ? '' : 'connection',
+        subBuilder: Connection.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveConnectionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveConnectionResponse copyWith(
+          void Function(SaveConnectionResponse) updates) =>
+      super.copyWith((message) => updates(message as SaveConnectionResponse))
+          as SaveConnectionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveConnectionResponse() / SaveConnectionResponse.new instead')
+  static SaveConnectionResponse create() => SaveConnectionResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SaveConnectionResponse._();
+  @$core.override
+  SaveConnectionResponse createEmptyInstance() => SaveConnectionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SaveConnectionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveConnectionResponse>(
+          SaveConnectionResponse.$_createMessage);
+  static SaveConnectionResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Connection get connection => $_getN(0);
+  @$pb.TagNumber(1)
+  set connection(Connection value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConnection() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConnection() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Connection ensureConnection() => $_ensure(0);
+}
+
+class DeleteConnectionRequest extends $pb.GeneratedMessage {
+  factory DeleteConnectionRequest({
+    $core.String? name,
+  }) {
+    final result = DeleteConnectionRequest._();
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  DeleteConnectionRequest._();
+
+  factory DeleteConnectionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteConnectionRequest()..mergeFromBuffer(data, registry);
+  factory DeleteConnectionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteConnectionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteConnectionRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: DeleteConnectionRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteConnectionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteConnectionRequest copyWith(
+          void Function(DeleteConnectionRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteConnectionRequest))
+          as DeleteConnectionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteConnectionRequest() / DeleteConnectionRequest.new instead')
+  static DeleteConnectionRequest create() => DeleteConnectionRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteConnectionRequest._();
+  @$core.override
+  DeleteConnectionRequest createEmptyInstance() => DeleteConnectionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteConnectionRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteConnectionRequest>(
+          DeleteConnectionRequest.$_createMessage);
+  static DeleteConnectionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+}
+
+class DeleteConnectionResponse extends $pb.GeneratedMessage {
+  factory DeleteConnectionResponse() => DeleteConnectionResponse._();
+
+  DeleteConnectionResponse._();
+
+  factory DeleteConnectionResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteConnectionResponse()..mergeFromBuffer(data, registry);
+  factory DeleteConnectionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteConnectionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteConnectionResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: DeleteConnectionResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteConnectionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteConnectionResponse copyWith(
+          void Function(DeleteConnectionResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteConnectionResponse))
+          as DeleteConnectionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteConnectionResponse() / DeleteConnectionResponse.new instead')
+  static DeleteConnectionResponse create() => DeleteConnectionResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteConnectionResponse._();
+  @$core.override
+  DeleteConnectionResponse createEmptyInstance() =>
+      DeleteConnectionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteConnectionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteConnectionResponse>(
+          DeleteConnectionResponse.$_createMessage);
+  static DeleteConnectionResponse? _defaultInstance;
+}
+
+class TestConnectionRequest extends $pb.GeneratedMessage {
+  factory TestConnectionRequest({
+    $core.String? name,
+  }) {
+    final result = TestConnectionRequest._();
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  TestConnectionRequest._();
+
+  factory TestConnectionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TestConnectionRequest()..mergeFromBuffer(data, registry);
+  factory TestConnectionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TestConnectionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TestConnectionRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: TestConnectionRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TestConnectionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TestConnectionRequest copyWith(
+          void Function(TestConnectionRequest) updates) =>
+      super.copyWith((message) => updates(message as TestConnectionRequest))
+          as TestConnectionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use TestConnectionRequest() / TestConnectionRequest.new instead')
+  static TestConnectionRequest create() => TestConnectionRequest._();
+  static $pb.GeneratedMessage $_createMessage() => TestConnectionRequest._();
+  @$core.override
+  TestConnectionRequest createEmptyInstance() => TestConnectionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static TestConnectionRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TestConnectionRequest>(
+          TestConnectionRequest.$_createMessage);
+  static TestConnectionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+}
+
+class TestConnectionResponse extends $pb.GeneratedMessage {
+  factory TestConnectionResponse({
+    $core.int? models,
+    $core.String? problem,
+    $core.bool? noList,
+  }) {
+    final result = TestConnectionResponse._();
+    if (models != null) result.models = models;
+    if (problem != null) result.problem = problem;
+    if (noList != null) result.noList = noList;
+    return result;
+  }
+
+  TestConnectionResponse._();
+
+  factory TestConnectionResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TestConnectionResponse()..mergeFromBuffer(data, registry);
+  factory TestConnectionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TestConnectionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TestConnectionResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: TestConnectionResponse.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'models')
+    ..aOS(2, _omitFieldNames ? '' : 'problem')
+    ..aOB(3, _omitFieldNames ? '' : 'noList')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TestConnectionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TestConnectionResponse copyWith(
+          void Function(TestConnectionResponse) updates) =>
+      super.copyWith((message) => updates(message as TestConnectionResponse))
+          as TestConnectionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use TestConnectionResponse() / TestConnectionResponse.new instead')
+  static TestConnectionResponse create() => TestConnectionResponse._();
+  static $pb.GeneratedMessage $_createMessage() => TestConnectionResponse._();
+  @$core.override
+  TestConnectionResponse createEmptyInstance() => TestConnectionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static TestConnectionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TestConnectionResponse>(
+          TestConnectionResponse.$_createMessage);
+  static TestConnectionResponse? _defaultInstance;
+
+  /// How many models a chat can pick from now, the typed ones too.
+  @$pb.TagNumber(1)
+  $core.int get models => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set models($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasModels() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearModels() => $_clearField(1);
+
+  /// Why the server gave no list, in words, its own among them; empty when
+  /// it gave one.
+  @$pb.TagNumber(2)
+  $core.String get problem => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set problem($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProblem() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProblem() => $_clearField(2);
+
+  /// The server answered, but has nothing at the list's address.
+  @$pb.TagNumber(3)
+  $core.bool get noList => $_getBF(2);
+  @$pb.TagNumber(3)
+  set noList($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNoList() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNoList() => $_clearField(3);
+}
+
 class NushiServiceApi {
   final $pb.RpcClient _client;
 
@@ -45408,6 +46174,35 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, OpenTodoFocusRequest request) =>
       _client.invoke<OpenTodoFocusResponse>(ctx, 'NushiService',
           'OpenTodoFocus', request, OpenTodoFocusResponse());
+
+  /// The connections of the agent Deshi: the model servers it works with, in
+  /// its own file. No answer has a key. This computer's only, as an address
+  /// says where a key goes. API 187.
+  $async.Future<ListConnectionsResponse> listConnections(
+          $pb.ClientContext? ctx, ListConnectionsRequest request) =>
+      _client.invoke<ListConnectionsResponse>(ctx, 'NushiService',
+          'ListConnections', request, ListConnectionsResponse());
+
+  /// Adds a connection, or changes the one of its name, and keeps its key in
+  /// the system's key store. On another server than before, the stored key
+  /// and the headers are dropped first. API 187.
+  $async.Future<SaveConnectionResponse> saveConnection(
+          $pb.ClientContext? ctx, SaveConnectionRequest request) =>
+      _client.invoke<SaveConnectionResponse>(ctx, 'NushiService',
+          'SaveConnection', request, SaveConnectionResponse());
+
+  /// Removes a connection, its key and its models. API 187.
+  $async.Future<DeleteConnectionResponse> deleteConnection(
+          $pb.ClientContext? ctx, DeleteConnectionRequest request) =>
+      _client.invoke<DeleteConnectionResponse>(ctx, 'NushiService',
+          'DeleteConnection', request, DeleteConnectionResponse());
+
+  /// Asks a connection's server for its models, which chats then offer. API
+  /// 187.
+  $async.Future<TestConnectionResponse> testConnection(
+          $pb.ClientContext? ctx, TestConnectionRequest request) =>
+      _client.invoke<TestConnectionResponse>(ctx, 'NushiService',
+          'TestConnection', request, TestConnectionResponse());
 
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.

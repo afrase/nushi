@@ -26,6 +26,8 @@ type Host struct {
 	lib  *harness.Harness
 	env  func() []string
 	open map[*session]string // the chats that are open, with their ids: a fork is made from one of another Agent
+	// agents are the open ones, which hear of a change to the connections.
+	agents map[*Agent]struct{}
 }
 
 func (h *Host) add(id string, s *session) {
@@ -56,8 +58,7 @@ func (h *Host) opened(id string) *session {
 }
 
 // errNoConnection is why no chat can start before there is a connection.
-// Settings has no page for them yet.
-var errNoConnection = errors.New("No connection yet. Add one in a terminal: deshi connect add NAME --api messages")
+var errNoConnection = errors.New("No connection yet. Add one in Settings › Connections")
 
 // Ready says why no chat can start, in a few words; nil when one can. It
 // reads the list of connections, never a key, and asks no server.
@@ -79,9 +80,7 @@ func (h *Host) Ready() error {
 // Open is an Agent for one chat: env is the environment its commands run
 // in, tell gets what happens in each of its sessions, in order.
 func (h *Host) Open(env func() []string, tell func(session string, e model.AgentEvent), log *slog.Logger) (*Agent, error) {
-	h.mu.Lock()
-	h.env = env
-	h.mu.Unlock()
+	h.UseEnv(env)
 	if err := h.Ready(); err != nil {
 		return nil, err
 	}
@@ -89,7 +88,28 @@ func (h *Host) Open(env func() []string, tell func(session string, e model.Agent
 	if err != nil {
 		return nil, err
 	}
-	return &Agent{host: h, lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
+	a := &Agent{host: h, lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.agents == nil {
+		h.agents = map[*Agent]struct{}{}
+	}
+	h.agents[a] = struct{}{}
+	go func() {
+		<-a.done
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		delete(h.agents, a)
+	}()
+	return a, nil
+}
+
+// UseEnv gives the host the agents' environment (environ). A connection can
+// be tested before any chat is open.
+func (h *Host) UseEnv(env func() []string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.env = env
 }
 
 func (h *Host) folder() string {

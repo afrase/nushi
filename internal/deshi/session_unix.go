@@ -193,8 +193,18 @@ func (s *session) took(e harness.Event) {
 		s.show.Unlock()
 		s.endTurn(b, long)
 	case harness.OptionsChanged:
-		s.tell(model.OptionsListed{Options: s.options()})
+		s.listOptions()
 	default:
+	}
+}
+
+// listOptions tells the chat its options as they are now. Under show, so
+// that the last ones told are the newest.
+func (s *session) listOptions() {
+	s.show.Lock()
+	defer s.show.Unlock()
+	if !s.closed {
+		s.tell(model.OptionsListed{Options: s.options()})
 	}
 }
 

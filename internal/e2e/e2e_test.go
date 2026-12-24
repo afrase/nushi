@@ -269,9 +269,11 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		"antigravity": fake("antigravity"),
 	}
 	kinds := []chats.Kind{{Harness: fakeHarness{}, Launch: fake("")}}
+	served := slices.Clone(known)           // and deshi's connections
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used
 		if a.Open != nil { // deshi, on a fake model server (deshi_test.go)
 			kinds = append(kinds, chats.Kind{Harness: a.Harness, Open: a.Open(deshiEnv), Ready: a.Agent.BuiltIn})
+			served = append(served, knownagents.Agent{Agent: a.Agent, Connections: a.Connections})
 			continue
 		}
 		l := launches[a.Agent.Name]
@@ -330,7 +332,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	var devices string
 	clock, awake := assistantClock(dataDir)
 	d, err := nushid.Start(t.Context(), dataDir, "tok", &daemontest.Leaves{Dir: dataDir, ChatKinds: kinds, Terminal: startSh, ShellName: "sh",
-		ChatTiming: chatTiming, OnDevices: func(url string) { devices = url }, Known: known, Clock: clock, KeepAwake: awake.keep,
+		ChatTiming: chatTiming, OnDevices: func(url string) { devices = url }, Known: served, Clock: clock, KeepAwake: awake.keep,
 		UserHome: userHome(dataDir)})
 	if err != nil {
 		t.Fatal(err)

@@ -738,6 +738,19 @@ service NushiService {
   // one, its archived one brought back, or a fresh one, nothing sent.
   // The Mac's only. API 173.
   rpc OpenTodoFocus(OpenTodoFocusRequest) returns (OpenTodoFocusResponse);
+  // The connections of the agent Deshi: the model servers it works with, in
+  // its own file. No answer has a key. This computer's only, as an address
+  // says where a key goes. API 187.
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  // Adds a connection, or changes the one of its name, and keeps its key in
+  // the system's key store. On another server than before, the stored key
+  // and the headers are dropped first. API 187.
+  rpc SaveConnection(SaveConnectionRequest) returns (SaveConnectionResponse);
+  // Removes a connection, its key and its models. API 187.
+  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+  // Asks a connection's server for its models, which chats then offer. API
+  // 187.
+  rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
   rpc Events(EventsRequest) returns (stream EventsResponse);
@@ -3029,7 +3042,9 @@ enum ItemKind {
   //   "max_turn_requests", "turn_failed" (the agent answered the prompt
   //   with an error; while last in the transcript the app offers
   //   Continue, which sends "Continue.", when the turn got somewhere,
-  //   else Try again, which sends the last user message again) or "error"
+  //   else Try again, which sends the last user message again; its one
+  //   option, "connections" from API 187, leads to Settings ›
+  //   Connections, where a key or an address is mended) or "error"
   //   (anything else that went wrong).
   // - A reopen that failed has one notice, which goes once the chat runs
   //   again: "not_ready" (its agent isn't installed, or is too old:
@@ -5799,4 +5814,78 @@ message OpenTodoFocusResponse {
   // as it is now, and nothing opened.
   bool changed = 3;
   ListTodoResponse list = 4;
+}
+
+// A model server that the agent Deshi works with.
+message Connection {
+  // Letters, digits, dots, dashes and underscores. It can't change.
+  string name = 1;
+  // The API it speaks: "messages" (Anthropic's), the only one so far.
+  string api = 2;
+  // Where the API's paths begin; empty for the vendor's own. A /v1 at its
+  // end is taken off as it is saved.
+  string base_url = 3;
+  // The environment variable that has the key, in place of the key store.
+  string key_env = 4;
+  // Models the user typed, for a server that doesn't list them.
+  repeated TypedModel typed = 5;
+  // The rest is only read. The key store has a key for its address.
+  bool has_key = 6;
+  // It sends headers of its own, which only its file has.
+  bool headers = 7;
+  // Where TestConnection asks.
+  string models_url = 8;
+  // How many models a chat can pick from, the typed ones too.
+  int32 models = 9;
+}
+
+message TypedModel {
+  string id = 1;
+  // Its window and its longest reply, in tokens; 0 when not known.
+  int64 window = 2;
+  int64 output = 3;
+}
+
+message ListConnectionsRequest {
+  // Reads the login shell again first when its last reading is older than a
+  // minute, for the variables that have keys.
+  bool refresh_environment = 1;
+}
+
+message ListConnectionsResponse {
+  repeated Connection connections = 1;
+  // What is wrong with those that can't be used, in words; empty for none.
+  string problem = 2;
+}
+
+message SaveConnectionRequest {
+  Connection connection = 1;
+  // Kept in the system's key store; empty leaves the stored one.
+  bytes key = 2;
+  // It is a new one: refused when there is one of its name.
+  bool add = 3;
+}
+
+message SaveConnectionResponse {
+  Connection connection = 1;
+}
+
+message DeleteConnectionRequest {
+  string name = 1;
+}
+
+message DeleteConnectionResponse {}
+
+message TestConnectionRequest {
+  string name = 1;
+}
+
+message TestConnectionResponse {
+  // How many models a chat can pick from now, the typed ones too.
+  int32 models = 1;
+  // Why the server gave no list, in words, its own among them; empty when
+  // it gave one.
+  string problem = 2;
+  // The server answered, but has nothing at the list's address.
+  bool no_list = 3;
 }

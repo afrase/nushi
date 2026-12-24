@@ -80,7 +80,9 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   "max_turn_requests", "turn_failed" (the agent answered the prompt
   ///   with an error; while last in the transcript the app offers
   ///   Continue, which sends "Continue.", when the turn got somewhere,
-  ///   else Try again, which sends the last user message again) or "error"
+  ///   else Try again, which sends the last user message again; its one
+  ///   option, "connections" from API 187, leads to Settings ›
+  ///   Connections, where a key or an address is mended) or "error"
   ///   (anything else that went wrong).
   /// - A reopen that failed has one notice, which goes once the chat runs
   ///   again: "not_ready" (its agent isn't installed, or is too old:

@@ -561,6 +561,18 @@ const (
 	// NushiServiceOpenTodoFocusProcedure is the fully-qualified name of the NushiService's
 	// OpenTodoFocus RPC.
 	NushiServiceOpenTodoFocusProcedure = "/nushi.v1.NushiService/OpenTodoFocus"
+	// NushiServiceListConnectionsProcedure is the fully-qualified name of the NushiService's
+	// ListConnections RPC.
+	NushiServiceListConnectionsProcedure = "/nushi.v1.NushiService/ListConnections"
+	// NushiServiceSaveConnectionProcedure is the fully-qualified name of the NushiService's
+	// SaveConnection RPC.
+	NushiServiceSaveConnectionProcedure = "/nushi.v1.NushiService/SaveConnection"
+	// NushiServiceDeleteConnectionProcedure is the fully-qualified name of the NushiService's
+	// DeleteConnection RPC.
+	NushiServiceDeleteConnectionProcedure = "/nushi.v1.NushiService/DeleteConnection"
+	// NushiServiceTestConnectionProcedure is the fully-qualified name of the NushiService's
+	// TestConnection RPC.
+	NushiServiceTestConnectionProcedure = "/nushi.v1.NushiService/TestConnection"
 	// NushiServiceEventsProcedure is the fully-qualified name of the NushiService's Events RPC.
 	NushiServiceEventsProcedure = "/nushi.v1.NushiService/Events"
 )
@@ -1299,6 +1311,19 @@ type NushiServiceClient interface {
 	// one, its archived one brought back, or a fresh one, nothing sent.
 	// The Mac's only. API 173.
 	OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error)
+	// The connections of the agent Deshi: the model servers it works with, in
+	// its own file. No answer has a key. This computer's only, as an address
+	// says where a key goes. API 187.
+	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// Adds a connection, or changes the one of its name, and keeps its key in
+	// the system's key store. On another server than before, the stored key
+	// and the headers are dropped first. API 187.
+	SaveConnection(context.Context, *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error)
+	// Removes a connection, its key and its models. API 187.
+	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
+	// Asks a connection's server for its models, which chats then offer. API
+	// 187.
+	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error)
@@ -2467,6 +2492,30 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("OpenTodoFocus")),
 			connect.WithClientOptions(opts...),
 		),
+		listConnections: connect.NewClient[v1.ListConnectionsRequest, v1.ListConnectionsResponse](
+			httpClient,
+			baseURL+NushiServiceListConnectionsProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("ListConnections")),
+			connect.WithClientOptions(opts...),
+		),
+		saveConnection: connect.NewClient[v1.SaveConnectionRequest, v1.SaveConnectionResponse](
+			httpClient,
+			baseURL+NushiServiceSaveConnectionProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SaveConnection")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteConnection: connect.NewClient[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse](
+			httpClient,
+			baseURL+NushiServiceDeleteConnectionProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("DeleteConnection")),
+			connect.WithClientOptions(opts...),
+		),
+		testConnection: connect.NewClient[v1.TestConnectionRequest, v1.TestConnectionResponse](
+			httpClient,
+			baseURL+NushiServiceTestConnectionProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("TestConnection")),
+			connect.WithClientOptions(opts...),
+		),
 		events: connect.NewClient[v1.EventsRequest, v1.EventsResponse](
 			httpClient,
 			baseURL+NushiServiceEventsProcedure,
@@ -2670,6 +2719,10 @@ type nushiServiceClient struct {
 	addTodo                 *connect.Client[v1.AddTodoRequest, v1.AddTodoResponse]
 	changeTodo              *connect.Client[v1.ChangeTodoRequest, v1.ChangeTodoResponse]
 	openTodoFocus           *connect.Client[v1.OpenTodoFocusRequest, v1.OpenTodoFocusResponse]
+	listConnections         *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
+	saveConnection          *connect.Client[v1.SaveConnectionRequest, v1.SaveConnectionResponse]
+	deleteConnection        *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
+	testConnection          *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
 	events                  *connect.Client[v1.EventsRequest, v1.EventsResponse]
 }
 
@@ -3633,6 +3686,26 @@ func (c *nushiServiceClient) OpenTodoFocus(ctx context.Context, req *connect.Req
 	return c.openTodoFocus.CallUnary(ctx, req)
 }
 
+// ListConnections calls nushi.v1.NushiService.ListConnections.
+func (c *nushiServiceClient) ListConnections(ctx context.Context, req *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error) {
+	return c.listConnections.CallUnary(ctx, req)
+}
+
+// SaveConnection calls nushi.v1.NushiService.SaveConnection.
+func (c *nushiServiceClient) SaveConnection(ctx context.Context, req *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error) {
+	return c.saveConnection.CallUnary(ctx, req)
+}
+
+// DeleteConnection calls nushi.v1.NushiService.DeleteConnection.
+func (c *nushiServiceClient) DeleteConnection(ctx context.Context, req *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error) {
+	return c.deleteConnection.CallUnary(ctx, req)
+}
+
+// TestConnection calls nushi.v1.NushiService.TestConnection.
+func (c *nushiServiceClient) TestConnection(ctx context.Context, req *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error) {
+	return c.testConnection.CallUnary(ctx, req)
+}
+
 // Events calls nushi.v1.NushiService.Events.
 func (c *nushiServiceClient) Events(ctx context.Context, req *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error) {
 	return c.events.CallServerStream(ctx, req)
@@ -4372,6 +4445,19 @@ type NushiServiceHandler interface {
 	// one, its archived one brought back, or a fresh one, nothing sent.
 	// The Mac's only. API 173.
 	OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error)
+	// The connections of the agent Deshi: the model servers it works with, in
+	// its own file. No answer has a key. This computer's only, as an address
+	// says where a key goes. API 187.
+	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// Adds a connection, or changes the one of its name, and keeps its key in
+	// the system's key store. On another server than before, the stored key
+	// and the headers are dropped first. API 187.
+	SaveConnection(context.Context, *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error)
+	// Removes a connection, its key and its models. API 187.
+	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
+	// Asks a connection's server for its models, which chats then offer. API
+	// 187.
+	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error
@@ -5536,6 +5622,30 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("OpenTodoFocus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceListConnectionsHandler := connect.NewUnaryHandler(
+		NushiServiceListConnectionsProcedure,
+		svc.ListConnections,
+		connect.WithSchema(nushiServiceMethods.ByName("ListConnections")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceSaveConnectionHandler := connect.NewUnaryHandler(
+		NushiServiceSaveConnectionProcedure,
+		svc.SaveConnection,
+		connect.WithSchema(nushiServiceMethods.ByName("SaveConnection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceDeleteConnectionHandler := connect.NewUnaryHandler(
+		NushiServiceDeleteConnectionProcedure,
+		svc.DeleteConnection,
+		connect.WithSchema(nushiServiceMethods.ByName("DeleteConnection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceTestConnectionHandler := connect.NewUnaryHandler(
+		NushiServiceTestConnectionProcedure,
+		svc.TestConnection,
+		connect.WithSchema(nushiServiceMethods.ByName("TestConnection")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceEventsHandler := connect.NewServerStreamHandler(
 		NushiServiceEventsProcedure,
 		svc.Events,
@@ -5928,6 +6038,14 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceChangeTodoHandler.ServeHTTP(w, r)
 		case NushiServiceOpenTodoFocusProcedure:
 			nushiServiceOpenTodoFocusHandler.ServeHTTP(w, r)
+		case NushiServiceListConnectionsProcedure:
+			nushiServiceListConnectionsHandler.ServeHTTP(w, r)
+		case NushiServiceSaveConnectionProcedure:
+			nushiServiceSaveConnectionHandler.ServeHTTP(w, r)
+		case NushiServiceDeleteConnectionProcedure:
+			nushiServiceDeleteConnectionHandler.ServeHTTP(w, r)
+		case NushiServiceTestConnectionProcedure:
+			nushiServiceTestConnectionHandler.ServeHTTP(w, r)
 		case NushiServiceEventsProcedure:
 			nushiServiceEventsHandler.ServeHTTP(w, r)
 		default:
@@ -6705,6 +6823,22 @@ func (UnimplementedNushiServiceHandler) ChangeTodo(context.Context, *connect.Req
 
 func (UnimplementedNushiServiceHandler) OpenTodoFocus(context.Context, *connect.Request[v1.OpenTodoFocusRequest]) (*connect.Response[v1.OpenTodoFocusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.OpenTodoFocus is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ListConnections is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SaveConnection(context.Context, *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SaveConnection is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.DeleteConnection is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.TestConnection is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error {

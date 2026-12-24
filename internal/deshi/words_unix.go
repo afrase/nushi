@@ -66,6 +66,9 @@ func failure(e *harness.Error) string {
 		return "deshi gave no reason"
 	}
 	words := cmp.Or(failures[e.Kind], string(e.Kind))
+	if e.Kind == harness.KindNoKey { // the library's own words, which name the connection or the variable
+		return cmp.Or(plaintext.Line(e.Message, maxWords), words)
+	}
 	if said := plaintext.Line(e.Message, maxWords); said != "" {
 		words += ": " + said
 	}

@@ -1,0 +1,91 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"connectrpc.com/connect"
+
+	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
+	"github.com/afrase/nushi/internal/model"
+)
+
+// Connections are the model servers of the agent Deshi (internal/deshi's
+// Host), kept in its own file, their keys in the system's key store. Its
+// errors go to the app and the log: none quotes a key.
+type Connections interface {
+	Connections() ([]model.Connection, error)
+	SaveConnection(c model.Connection, key []byte, add bool) (model.Connection, error)
+	DeleteConnection(name string) error
+	TestConnection(ctx context.Context, name string) (model.ConnectionTest, error)
+}
+
+var errNoConnections = connect.NewError(connect.CodeUnimplemented, errors.New("this Nushi has no connections"))
+
+func (s *server) ListConnections(ctx context.Context, req *connect.Request[nushiv1.ListConnectionsRequest]) (*connect.Response[nushiv1.ListConnectionsResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	if req.Msg.RefreshEnvironment { // DESHI_HOME, and the variables that have keys
+		s.Agents.Environment(ctx, time.Minute)
+	}
+	all, err := s.Connections.Connections()
+	out := &nushiv1.ListConnectionsResponse{}
+	for _, c := range all {
+		out.Connections = append(out.Connections, connectionProto(c))
+	}
+	if err != nil {
+		out.Problem = err.Error()
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (s *server) SaveConnection(_ context.Context, req *connect.Request[nushiv1.SaveConnectionRequest]) (*connect.Response[nushiv1.SaveConnectionResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	in := req.Msg.GetConnection()
+	c := model.Connection{Name: in.GetName(), API: in.GetApi(), BaseURL: in.GetBaseUrl(), KeyEnv: in.GetKeyEnv()}
+	for _, m := range in.GetTyped() {
+		c.Typed = append(c.Typed, model.TypedModel{ID: m.Id, Window: m.Window, Output: m.Output})
+	}
+	saved, err := s.Connections.SaveConnection(c, req.Msg.Key, req.Msg.Add)
+	if err != nil {
+		return nil, refused(err)
+	}
+	return connect.NewResponse(&nushiv1.SaveConnectionResponse{Connection: connectionProto(saved)}), nil
+}
+
+func (s *server) DeleteConnection(_ context.Context, req *connect.Request[nushiv1.DeleteConnectionRequest]) (*connect.Response[nushiv1.DeleteConnectionResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	return done[nushiv1.DeleteConnectionResponse](s.Connections.DeleteConnection(req.Msg.Name), refused)
+}
+
+func (s *server) TestConnection(ctx context.Context, req *connect.Request[nushiv1.TestConnectionRequest]) (*connect.Response[nushiv1.TestConnectionResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	all, _ := s.Connections.Connections() // the test says what is wrong with it
+	for _, c := range all {
+		if c.Name == req.Msg.Name && (c.KeyEnv != "" || c.Headers) {
+			s.Agents.Environment(ctx, 0) // the variable may have been set a moment ago
+		}
+	}
+	t, err := s.Connections.TestConnection(ctx, req.Msg.Name)
+	if err != nil {
+		return nil, waitErr(ctx, err)
+	}
+	return connect.NewResponse(&nushiv1.TestConnectionResponse{Models: int32(t.Models), Problem: t.Problem, NoList: t.NoList}), nil
+}
+
+func connectionProto(c model.Connection) *nushiv1.Connection {
+	out := &nushiv1.Connection{Name: c.Name, Api: c.API, BaseUrl: c.BaseURL, KeyEnv: c.KeyEnv, HasKey: c.HasKey, Headers: c.Headers,
+		ModelsUrl: c.ModelsURL, Models: int32(c.Models)}
+	for _, m := range c.Typed {
+		out.Typed = append(out.Typed, &nushiv1.TypedModel{Id: m.ID, Window: m.Window, Output: m.Output})
+	}
+	return out
+}

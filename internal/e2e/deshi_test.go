@@ -160,7 +160,7 @@ func TestDeshiWithoutAConnection(t *testing.T) {
 	t.Setenv("DESHI_HOME", t.TempDir())
 	a := open(t, startDaemon(t, t.TempDir(), &acptest.History{}))
 	_, err := a.c.StartChat(t.Context(), connect.NewRequest(&nushiv1.StartChatRequest{Agent: "deshi", Folder: t.TempDir()}))
-	if err == nil || !strings.Contains(err.Error(), "deshi connect add") {
+	if err == nil || !strings.Contains(err.Error(), "Settings › Connections") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -201,5 +201,46 @@ func TestDeshiStopsBeforeItHasTheMessage(t *testing.T) {
 	shows("With seeds.")
 	if last := server.Requests(); !strings.Contains(string(last[len(last)-1].Body), "Add seeds") || len(a.get(id).Queue.GetMessages()) != 0 {
 		t.Errorf("the model got %s", last[len(last)-1].Body)
+	}
+}
+
+// Deshi is set up in the app alone: a connection by its address and where
+// its key is, its models, and a chat.
+func TestDeshiIsSetUpInTheApp(t *testing.T) {
+	server := fake.New(fake.Reply{fake.Text("Two loaves.")})
+	server.SetModels(fake.Model{ID: "rye-1", Name: "Rye", Window: 200_000, Output: 8000})
+	web := httptest.NewServer(server)
+	t.Cleanup(web.Close)
+	t.Setenv("DESHI_HOME", t.TempDir())
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	ctx := t.Context()
+	if l := must(a.c.ListConnections(ctx, connect.NewRequest(&nushiv1.ListConnectionsRequest{}))); len(l.Connections) != 0 || l.Problem != "" {
+		t.Errorf("at first: %v", l)
+	}
+	saved := must(a.c.SaveConnection(ctx, connect.NewRequest(&nushiv1.SaveConnectionRequest{Add: true,
+		Connection: &nushiv1.Connection{Name: "oven", Api: "messages", BaseUrl: web.URL + "/v1", KeyEnv: "BAKERY_KEY"}}))).Connection
+	if saved.BaseUrl != web.URL || saved.ModelsUrl != web.URL+"/v1/models" {
+		t.Errorf("saved as %v", saved)
+	}
+	id := a.start(&nushiv1.StartChatRequest{Agent: "deshi", Folder: t.TempDir()})
+	if o := a.get(id).Config; len(o) != 1 || o[0].Current != "" || len(o[0].Values) != 0 {
+		t.Errorf("before the test its options are %v", o)
+	}
+	if r := must(a.c.TestConnection(ctx, connect.NewRequest(&nushiv1.TestConnectionRequest{Name: "oven"}))); r.Models != 1 || r.Problem != "" {
+		t.Errorf("the test says %v", r)
+	}
+	until(t, "the chat to offer the model", func() bool { return len(a.get(id).Config[0].Values) == 1 })
+	if v := a.get(id).Config[0].Values[0]; v.Group != "oven" || v.Name != "Rye" {
+		t.Errorf("the model is %v", v)
+	}
+	a.pick(id, "model", "oven/rye-1")
+	a.say(id, "How many?")
+	must(a.c.DeleteConnection(ctx, connect.NewRequest(&nushiv1.DeleteConnectionRequest{Name: "oven"})))
+	if o := a.get(id).Config[0]; o.Current != "oven/rye-1" || len(o.Values) != 1 {
+		t.Errorf("the chat lost its pick: %v", o)
+	}
+	if _, err := openAt(t, d.devices).c.ListConnections(ctx, connect.NewRequest(&nushiv1.ListConnectionsRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("a phone got %v", err)
 	}
 }

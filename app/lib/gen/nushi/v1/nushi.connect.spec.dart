@@ -1895,6 +1895,43 @@ abstract final class NushiService {
     nushiv1nushi.OpenTodoFocusResponse.new,
   );
 
+  /// The connections of the agent Deshi: the model servers it works with, in
+  /// its own file. No answer has a key. This computer's only, as an address
+  /// says where a key goes. API 187.
+  static const listConnections = connect.Spec(
+    '/$name/ListConnections',
+    connect.StreamType.unary,
+    nushiv1nushi.ListConnectionsRequest.new,
+    nushiv1nushi.ListConnectionsResponse.new,
+  );
+
+  /// Adds a connection, or changes the one of its name, and keeps its key in
+  /// the system's key store. On another server than before, the stored key
+  /// and the headers are dropped first. API 187.
+  static const saveConnection = connect.Spec(
+    '/$name/SaveConnection',
+    connect.StreamType.unary,
+    nushiv1nushi.SaveConnectionRequest.new,
+    nushiv1nushi.SaveConnectionResponse.new,
+  );
+
+  /// Removes a connection, its key and its models. API 187.
+  static const deleteConnection = connect.Spec(
+    '/$name/DeleteConnection',
+    connect.StreamType.unary,
+    nushiv1nushi.DeleteConnectionRequest.new,
+    nushiv1nushi.DeleteConnectionResponse.new,
+  );
+
+  /// Asks a connection's server for its models, which chats then offer. API
+  /// 187.
+  static const testConnection = connect.Spec(
+    '/$name/TestConnection',
+    connect.StreamType.unary,
+    nushiv1nushi.TestConnectionRequest.new,
+    nushiv1nushi.TestConnectionResponse.new,
+  );
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   static const events = connect.Spec(

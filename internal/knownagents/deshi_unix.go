@@ -13,6 +13,7 @@ import (
 // openDeshi starts deshi for a chat on host.
 func openDeshi(host *deshi.Host) func(env func() []string) chats.Open {
 	return func(env func() []string) chats.Open {
+		host.UseEnv(env)
 		return func(tell func(session string, e model.AgentEvent), log *slog.Logger) (chats.Agent, error) {
 			agent, err := host.Open(env, tell, log)
 			if err != nil {
