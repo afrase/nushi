@@ -188,6 +188,15 @@ PIG_CODING_AGENT_DIR
 - **Reads:** `projects` in `$FREEHAND_HOME/config.json`, to know whether a folder is trusted.
 - **See:** [`internal/freehand`](../../internal/freehand), [`internal/freehandskills`](../../internal/freehandskills), [Freehand facts](../facts/freehand.md).
 
+### Deshi
+
+**Deshi has no sandbox and no permission prompts.** A folder brings it nothing that runs, so its trust card is empty.
+
+- **Runs:** every command of the model's, without asking.
+- **Reads:** each `AGENTS.md`, or else `CLAUDE.md`, from the repository's top down to the chat's folder, which goes to the model, with no trust asked. Its words can carry planted instructions, and the commands that follow run unasked.
+- **Limits:** 32 KB a file and 64 KB in all, through no link that leads out of the repository.
+- **See:** [`internal/deshi`](../../internal/deshi), [Deshi facts](../facts/deshi.md), [Deshi in the daemon](running-agents.md#deshi-in-the-daemon).
+
 ### Ante
 
 Ante reads a project's settings file over yours and drops from it what would let it do more. Its trust card shows that file.

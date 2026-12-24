@@ -1,0 +1,205 @@
+//go:build unix
+
+package deshi
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	harness "github.com/afrase/deshi"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/toolcall"
+)
+
+// keptOutput is how much of the end of a running command's output is shown:
+// each piece sends the whole of it to every client.
+const keptOutput = 64 << 10
+
+// How often a running command's output is shown: one the turn waits for, and
+// one in the background.
+const (
+	frontPause      = 250 * time.Millisecond
+	backgroundPause = 2 * time.Second
+)
+
+// command is a command of the model's as the chat shows it.
+type command struct {
+	item model.Item
+	tail []byte
+	cut  bool        // tail lacks the start
+	next *time.Timer // shows what came since; nil: nothing did
+}
+
+// called shows a command the model asked for, which waits for its turn.
+func (v *view) called(c harness.Call, at time.Time) {
+	input, _ := json.Marshal(struct { // a string always marshals
+		Command string `json:"command"`
+	}{c.Command})
+	cmd := &command{item: model.Item{ID: c.Call + v.suffix, Kind: model.ToolCall, Title: firstLine(c.Command), ToolKind: "execute",
+		Tool: "bash", Status: "pending", Input: string(input), Started: at}}
+	v.commands[c.Call] = cmd
+	v.show(cmd)
+}
+
+// firstLine is a command's title: its first line, cut to 200 bytes.
+func firstLine(s string) string {
+	line, rest, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	if len(line) > 200 {
+		line, rest = strings.ToValidUTF8(line[:200], ""), "more"
+	}
+	if rest != "" {
+		line += " …"
+	}
+	return line
+}
+
+func (v *view) show(c *command) { v.tell(model.CallChanged{Item: c.item}) }
+
+func (v *view) started(b harness.CommandStarted) {
+	c := v.commands[b.Call]
+	if c == nil {
+		return
+	}
+	c.item.Status, c.item.Started = "in_progress", b.Started
+	v.show(c)
+}
+
+// output keeps a piece of what a command wrote and shows it soon (later).
+func (v *view) output(b harness.Output) {
+	c := v.commands[b.Call]
+	if c == nil {
+		return
+	}
+	c.tail = append(c.tail, b.Data...)
+	if over := len(c.tail) - keptOutput; over > 0 {
+		for over < len(c.tail) && !utf8.RuneStart(c.tail[over]) {
+			over++
+		}
+		c.tail, c.cut = append([]byte(nil), c.tail[over:]...), true
+	}
+	if c.next == nil && v.later != nil {
+		pause := frontPause
+		if c.item.BackgroundCommand != nil {
+			pause = backgroundPause
+		}
+		c.next = v.later(pause, func() {
+			c.next = nil
+			c.fill()
+			v.show(c)
+		})
+	}
+}
+
+// fill puts what the command wrote so far in its item: under the call while
+// the turn waits for it, else in the background command's row.
+func (c *command) fill() {
+	out := strings.ToValidUTF8(string(c.tail), "�")
+	if c.cut {
+		out = "… (earlier output not shown)\n" + out
+	}
+	if bg := c.item.BackgroundCommand; bg != nil {
+		changed := *bg // the chat has the old one
+		changed.Output = out
+		c.item.BackgroundCommand = &changed
+		return
+	}
+	c.item.Text = toolcall.Fence(out)
+}
+
+// still stops the timer that would show the command.
+func (c *command) still() {
+	if c.next != nil {
+		c.next.Stop()
+		c.next = nil
+	}
+}
+
+// result takes what the model is told of a command: its end, or that it
+// goes on in the background.
+func (v *view) result(b harness.CommandResult, at time.Time) {
+	c := v.commands[b.Call]
+	if c == nil {
+		return
+	}
+	c.still()
+	c.item.Status, c.item.Text = "completed", toolcall.Fence(b.Text)
+	switch {
+	case b.How == "running":
+	case b.How == "ended" && b.Exit != nil:
+		out, last := cutLast(b.Text)
+		if !strings.HasPrefix(last, "[") { // not the line that says the exit code
+			out = b.Text
+		}
+		c.item.Text = ""
+		if strings.TrimSpace(out) != "" {
+			c.item.Text = toolcall.Fence(out)
+		}
+		if *b.Exit != 0 {
+			c.item.Status, c.item.Text = "failed", strings.TrimSpace(fmt.Sprintf("Exit code %d\n\n%s", *b.Exit, c.item.Text))
+		}
+	case b.How != "ended":
+		c.item.Status = "failed"
+	}
+	c.item.Ended = at
+	if b.How == "running" || b.Left {
+		c.item.BackgroundCommand = &model.BackgroundCommand{ID: b.Call, State: model.RunRunning, Started: c.item.Started}
+		c.fill()
+	} else {
+		delete(v.commands, b.Call)
+	}
+	v.show(c)
+}
+
+// cutLast is s without its last line, and that line.
+func cutLast(s string) (rest, last string) {
+	if rest, last, ok := strings.CutLast(s, "\n"); ok {
+		return rest, last
+	}
+	return "", s
+}
+
+// ended takes the end of a command in the background, or of what one left
+// behind.
+func (v *view) ended(b harness.CommandEnded, at time.Time) {
+	c := v.commands[b.Call]
+	if c == nil || b.Left { // what it started runs on
+		return
+	}
+	c.still()
+	c.fill()
+	delete(v.commands, b.Call)
+	bg := model.BackgroundCommand{}
+	if c.item.BackgroundCommand != nil {
+		bg = *c.item.BackgroundCommand
+	}
+	bg.Ended = at
+	switch {
+	case b.How == "stopped":
+		bg.State, bg.End = model.RunStopped, "stopped"
+	case b.How == "ended" && (b.Exit == nil || *b.Exit == 0):
+		bg.State, bg.End = model.RunDone, ""
+	case b.How == "ended":
+		bg.State = model.RunFailed
+	default: // the program that ran it is gone
+		bg.State, bg.End, bg.Ended = model.RunStarted, "", time.Time{}
+	}
+	if b.How == "ended" && b.Exit != nil {
+		bg.End = fmt.Sprintf("exited with code %d", *b.Exit)
+	}
+	if b.Reason != "" {
+		bg.End = strings.TrimPrefix(bg.End+", "+b.Reason, ", ")
+	}
+	c.item.BackgroundCommand = &bg
+	v.show(c)
+}
+
+// quiet stops every timer.
+func (v *view) quiet() {
+	for _, c := range v.commands {
+		c.still()
+	}
+}

@@ -546,6 +546,27 @@ Nushi runs your `agy acp`, 1.5.25 or newer, found as every agent is or in `~/.lo
 - **Reads:** with `GEMINI_API_KEY` in your login shell's environment and `"modelProvider": "gemini"` in agy's settings, agy signs itself in from the variable, which reaches it as every variable of that environment does.
 - **See:** [ADR 0145](../adr/0145-agents-sign-in-through-their-own-login.md), `internal/antigravity`, [Antigravity facts](../facts/antigravity.md).
 
+### Deshi in the daemon
+
+Deshi is a Go library that runs in the daemon's own process, on macOS and Linux ([ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md)). It asks nothing before a command, so what its model says runs with your rights. What goes wrong in it goes wrong in the daemon.
+
+- **Runs:** every shell command the model asks for, with no prompt, no mode and no sandbox, in the chat's folder and the agents' environment (your login shell's, secrets included). Each leads a process group of its own. Nushi's trust card has nothing to show for it ([Deshi](trust.md#deshi)).
+- **Runs:** `/usr/bin/security` on the Mac, to read a connection's key. Never when the connection names a variable for its key.
+- **Reads:** `$DESHI_HOME`, else `~/.deshi`: connections, model lists and chats. The images of its history through an `os.Root` of that chat's folder, regular files only, 8 MiB each and 32 a message at most.
+- **Writes:** the same folder (0700, files 0600). A chat's log holds all that was said and printed, secrets included.
+- **Sends:** the chat to the server of the connection you picked: your messages, attached images, the commands and their output, the repository's `AGENTS.md`. Attached files go as their paths.
+- **Sends:** to the address a connection names, plain `http` too, for a server on your own machine or network. The key and the chat then go unencrypted.
+- **Limits:**
+  - The library reads the key for a request itself. Nushi never holds it, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
+  - A running command's output shows its last 64 KiB. The library keeps 1 GiB of it at most.
+  - Delete removes the chat's folder, after its commands were stopped.
+  - Stop ends the turn and its command. A command in the background has a Stop of its own.
+- **Not covered:**
+  - Any program that runs as you can read the stored keys without a prompt, a command of the agent's too. A key taken from a variable is in the environment of every command.
+  - A command left behind by a crash of the daemon runs on until its chat is next opened.
+  - A command can reach the daemon's own socket and token file, as any agent's can ([ADR 0024](../adr/0024-the-agent-can-read-the-token.md)).
+- **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), `internal/deshi`, [Deshi facts](../facts/deshi.md).
+
 ## Sign-in and stopping
 
 ### Agents' sign-in

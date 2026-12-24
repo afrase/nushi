@@ -1,0 +1,88 @@
+// Package deshi runs deshi (github.com/afrase/deshi) as one of Nushi's
+// agents. It is a Go library, so its chats run in the daemon's own process:
+// no CLI, no process of the agent's and no ACP (ADR 0173). The package maps
+// the library's numbered events, and its history of a chat, to the events a
+// chat takes (model.AgentEvent), and meets the chats feature's Agent by
+// shape. What deshi does is in docs/facts/deshi.md.
+//
+// The library runs on macOS and Linux. On Windows the package builds
+// without it, and the agent says that it doesn't run there.
+package deshi
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// Harness is deshi as Nushi runs it, for the chats feature's interfaces.
+type Harness struct{}
+
+// Info is what Harness is. Resume names the command deshi will open a chat
+// with in a terminal; so far its CLI only goes on in one with --resume.
+func (Harness) Info() model.HarnessInfo {
+	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Resume: "deshi resume", SteerAtOnce: true, Continues: true}
+}
+
+// stopCommand is the one extension of an Agent's Call: it ends a command
+// that runs in the background, with all that it started.
+const stopCommand = "deshi/stopCommand"
+
+// stopParams are stopCommand's.
+type stopParams struct{ Session, Call string }
+
+// EndTask stops the command taskID, which runs in the background, with no
+// turn of the agent's (chats.TaskStopper).
+func (Harness) EndTask(ctx context.Context, call func(ctx context.Context, method string, params, result any) error, sessionID, taskID string) error {
+	return call(ctx, stopCommand, stopParams{Session: sessionID, Call: taskID}, nil)
+}
+
+// errGone is a chat deshi no longer has.
+var errGone = errors.New("deshi no longer has this chat")
+
+// Gone says err is deshi's word that it no longer has a session
+// (chats.GoneReader).
+func (Harness) Gone(err error) bool { return errors.Is(err, errGone) }
+
+// Home is deshi's folder of chats and connections, which its CLI uses too:
+// DESHI_HOME, else ~/.deshi. "" when there is no home folder to look in.
+func Home() string {
+	if dir := os.Getenv("DESHI_HOME"); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".deshi")
+}
+
+// Trust is deshi's side of the trust card (ADR 0023): it shows nothing. A
+// folder can't have deshi run anything by being opened. Its AGENTS.md goes
+// to the model, as every agent's does.
+type Trust struct{}
+
+func (Trust) Runs(string) ([]model.FolderRun, string, error) { return nil, "", nil }
+
+func (Trust) Key(string) string { return "" }
+
+func (Trust) Trusted(string, []string) (bool, error) { return true, nil }
+
+// Skills says deshi has none: it loads no skills, Nushi's shared ones
+// neither.
+type Skills struct{}
+
+func (Skills) List(context.Context, string) (model.Skills, error) {
+	return model.Skills{NoSkills: noSkills, NoSwitch: noSkills}, nil
+}
+
+const noSkills = "Deshi loads no skills."
+
+func (Skills) SetSkillOn(context.Context, string, string, string, bool) error {
+	return errors.New(noSkills)
+}
+
+func (Skills) Own(string) (project, yours []string) { return nil, nil }

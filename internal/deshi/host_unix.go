@@ -1,0 +1,104 @@
+//go:build unix
+
+package deshi
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"sync"
+
+	harness "github.com/afrase/deshi"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// program is what other programs that use deshi's chats see Nushi as.
+const program = "Nushi"
+
+// Host has the one harness of the library's that every chat of the daemon
+// shares: a chat can be open only once in one. It is made when it is first
+// needed.
+type Host struct {
+	mu   sync.Mutex
+	home string
+	lib  *harness.Harness
+	env  func() []string
+}
+
+// errNoConnection is why no chat can start before there is a connection.
+// Settings has no page for them yet.
+var errNoConnection = errors.New("No connection yet. Add one in a terminal: deshi connect add NAME --api messages")
+
+// Ready says why no chat can start, in a few words; nil when one can. It
+// reads the list of connections, never a key, and asks no server.
+func (h *Host) Ready() error {
+	lib, err := h.harness()
+	if err != nil {
+		return err
+	}
+	connections, err := lib.Connections()
+	switch {
+	case len(connections) > 0:
+		return nil // a broken one beside them only lacks its models
+	case err != nil:
+		return fmt.Errorf("Its connections can't be read: %w", err)
+	}
+	return errNoConnection
+}
+
+// Open is an Agent for one chat: env is the environment its commands run
+// in, tell gets what happens in each of its sessions, in order.
+func (h *Host) Open(env func() []string, tell func(session string, e model.AgentEvent), log *slog.Logger) (*Agent, error) {
+	h.mu.Lock()
+	h.env = env
+	h.mu.Unlock()
+	if err := h.Ready(); err != nil {
+		return nil, err
+	}
+	lib, err := h.harness()
+	if err != nil {
+		return nil, err
+	}
+	return &Agent{lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
+}
+
+func (h *Host) folder() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.home
+}
+
+// harness is the library's for deshi's folder as it is now: the login
+// shell may name another when it is read again, which chats opened from
+// then on use.
+func (h *Host) harness() (*harness.Harness, error) {
+	home := Home()
+	if !filepath.IsAbs(home) {
+		return nil, errors.New("DESHI_HOME has to be an absolute path")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.lib != nil && h.home == home {
+		return h.lib, nil
+	}
+	lib, err := harness.New(harness.Config{Home: home, Env: h.environ, Log: slog.With("agent", "deshi"), Program: program})
+	if err != nil {
+		return nil, err
+	}
+	h.home, h.lib = home, lib
+	return lib, nil
+}
+
+// environ is what a chat's commands run in, and where a connection's
+// variables are looked up: the agents' environment, as every agent gets it.
+func (h *Host) environ(string) []string {
+	h.mu.Lock()
+	env := h.env
+	h.mu.Unlock()
+	if env == nil {
+		return nil
+	}
+	return env()
+}

@@ -1,0 +1,364 @@
+//go:build unix
+
+package deshi
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+
+	acp "github.com/afrase/acp-go/unstable"
+	harness "github.com/afrase/deshi"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// stopLimit bounds a Stop. The library gives a command two seconds to end
+// and then kills it.
+const stopLimit = 30 * time.Second
+
+// session is one open chat of the library's. One goroutine (follow) reads
+// its events, in order, and tells the chat of them.
+type session struct {
+	lib  *harness.Harness
+	chat *harness.Session
+	dir  string // its folder of the library's
+	log  *slog.Logger
+	tell func(model.AgentEvent)
+
+	// view is what is shown, under show: its timers show output too. It is
+	// never taken while mu is held, nor by what the chat calls with its own
+	// lock held (stop).
+	show   sync.Mutex
+	view   *view
+	last   int64 // the highest event the view has
+	other  bool  // another program's turn runs: what it did is read once it is over
+	closed bool  // no timer shows anything now
+
+	// turns holds back a Stop and a new turn of Nushi's from each other, so
+	// a Stop never ends a turn that began after it was asked for.
+	turns sync.Mutex
+
+	mu      sync.Mutex
+	running int           // the turn that runs; 0: none
+	own     bool          // it is one that deshi began by itself
+	used    harness.Usage // of its requests
+	answers []*answer     // that wait for the end of a turn
+	over    bool          // no event comes any more
+}
+
+// answer is a message of Nushi's, or a Continue, that waits for the end of
+// the turn that takes it.
+type answer struct {
+	id      string // the message's
+	steered bool   // it went into a turn that ran: its Input says which
+	turn    int    // the one; 0: not known yet
+	stopped bool   // a Stop came before its turn was known
+	end     chan ending
+}
+
+// ending is how a turn ended.
+type ending struct {
+	how  string
+	why  *harness.Error
+	used harness.Usage
+	gone bool // the chat was closed first
+}
+
+// history reads the whole chat as it stands and tells Nushi's chat of it, in
+// place of what that one shows. The view goes on from there. Called with
+// show held.
+func (s *session) history(ctx context.Context) error {
+	h := &collector{at: map[string]int{}, files: map[string][]harness.InputImage{}}
+	v := newView(s.chat.Info().ID, h.take)
+	for e, err := range s.chat.History(ctx) {
+		if err != nil {
+			return err
+		}
+		s.last = max(s.last, e.N)
+		if in, ok := e.Body.(harness.Input); ok && len(in.Images) > 0 {
+			h.files[v.messageID(e.N, in)] = in.Images
+		}
+		v.take(e)
+		if _, ok := e.Body.(harness.TurnEnded); ok {
+			h.end = e.N
+		}
+	}
+	if n, ok := endNotice(v); ok {
+		n.ID = v.id("e", h.end)
+		h.items = append(h.items, n)
+	}
+	if s.view != nil {
+		s.view.quiet()
+	}
+	v.tell, v.later = s.tell, s.later
+	s.view = v
+	s.tell(model.HistoryTold{Items: h.items, Images: func(id string) []model.Image { return images(s.dir, h.files[id]) }})
+	if h.usage != nil {
+		s.tell(*h.usage)
+	}
+	return nil
+}
+
+// later runs a step of the view's after d, unless the chat was closed.
+func (s *session) later(d time.Duration, step func()) *time.Timer {
+	return time.AfterFunc(d, func() {
+		s.show.Lock()
+		defer s.show.Unlock()
+		if !s.closed {
+			step()
+		}
+	})
+}
+
+// follow tells the chat of everything that comes after event from, until
+// the library's chat is closed. Every message that waited for a turn's end
+// has its answer then.
+func (s *session) follow(from int64) {
+	for e, err := range s.chat.Events(context.Background(), from+1) {
+		if err != nil {
+			s.log.Error("deshi's events can't be read", "err", err)
+			break
+		}
+		s.took(e)
+	}
+	s.show.Lock()
+	s.closed = true
+	s.view.quiet()
+	s.show.Unlock()
+	s.mu.Lock()
+	s.over = true
+	waiting := s.answers
+	s.answers = nil
+	s.mu.Unlock()
+	for _, a := range waiting {
+		a.end <- ending{gone: true}
+	}
+}
+
+// took takes one live event: what it shows goes to the chat before a turn's
+// end does.
+func (s *session) took(e harness.Event) {
+	began, foreign := s.began(e)
+	s.shown(e, began, foreign)
+	switch b := e.Body.(type) {
+	case harness.TurnEnded:
+		s.endTurn(b)
+	case harness.OptionsChanged:
+		s.tell(model.OptionsListed{Options: s.options()})
+	default:
+	}
+}
+
+// began keeps count of the turn that runs. began says that e starts one,
+// foreign that it is another program's: the library gives what that one did
+// all at once, as Nushi next takes the chat.
+func (s *session) began(e harness.Event) (began, foreign bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch b := e.Body.(type) {
+	case harness.TurnStarted:
+		i := slices.IndexFunc(s.answers, func(a *answer) bool { return a.turn == 0 && !a.steered })
+		if b.Program != program || b.Cause == "" && i < 0 {
+			return true, true
+		}
+		s.running, s.own, s.used = b.Turn, b.Cause != "", harness.Usage{}
+		if b.Cause == "" {
+			s.answers[i].turn = b.Turn
+		}
+		return true, false
+	case harness.Input:
+		for _, a := range s.answers {
+			if a.steered && a.id == b.ID && b.ID != "" {
+				a.turn = s.running
+			}
+		}
+	case harness.Reply:
+		s.used = add(s.used, b.Usage)
+	case harness.RequestVoid:
+		s.used = add(s.used, b.Usage)
+	default:
+	}
+	return false, false
+}
+
+// shown shows e. What another program did isn't shown piece by piece, as it
+// comes after the message Nushi's chat shows already: the whole history is
+// read again once that turn is over, or one of Nushi's begins.
+func (s *session) shown(e harness.Event, began, foreign bool) {
+	s.show.Lock()
+	defer s.show.Unlock()
+	_, ended := e.Body.(harness.TurnEnded)
+	_, rewound := e.Body.(harness.Rewound)
+	was := s.other
+	if began {
+		s.other = foreign
+	}
+	switch {
+	case e.N > 0 && e.N <= s.last: // the history had it
+	case s.other && !ended:
+		return
+	case s.other || was && began || rewound:
+		if s.other && ended {
+			s.other = false
+		}
+		if err := s.history(context.Background()); err != nil {
+			s.log.Error("deshi's history can't be read", "err", err)
+		}
+	default:
+		s.last = max(s.last, e.N)
+		if _, sent := e.Body.(harness.Input); !sent { // the chat shows what it sent
+			s.view.take(e)
+		}
+	}
+	if began && !foreign && s.ownTurn() {
+		s.tell(model.TurnStarted{Shown: true})
+	}
+}
+
+func (s *session) ownTurn() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.own
+}
+
+// endTurn gives a turn's end to the messages that wait for it, and to the
+// chat if it was one of deshi's own. An end that couldn't be written comes
+// a second time, with a number: the first one counts.
+func (s *session) endTurn(b harness.TurnEnded) {
+	s.mu.Lock()
+	if b.Turn != s.running {
+		s.mu.Unlock()
+		return
+	}
+	end := ending{how: b.How, why: b.Error, used: s.used}
+	own := s.own
+	s.running, s.own = 0, false
+	var done []*answer
+	s.answers = slices.DeleteFunc(s.answers, func(a *answer) bool {
+		if a.turn == b.Turn {
+			done = append(done, a)
+		}
+		return a.turn == b.Turn
+	})
+	s.mu.Unlock()
+	if own {
+		s.tell(model.TurnEnded{Went: went(end)})
+	}
+	for _, a := range done {
+		a.end <- end
+	}
+}
+
+// expect waits for the turn that message id starts, or steers.
+func (s *session) expect(id string, steered bool) *answer {
+	a := &answer{id: id, steered: steered, end: make(chan ending, 1)}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.over {
+		a.end <- ending{gone: true}
+		return a
+	}
+	s.answers = append(s.answers, a)
+	return a
+}
+
+// forget gives up on a: the chat didn't take its message.
+func (s *session) forget(a *answer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.answers = slices.DeleteFunc(s.answers, func(o *answer) bool { return o == a })
+}
+
+// begin starts a turn with start, and returns the answer that waits for its
+// end.
+func (s *session) begin(id string, start func() error) (*answer, error) {
+	s.turns.Lock()
+	defer s.turns.Unlock()
+	a := s.expect(id, false)
+	if err := start(); err != nil {
+		s.forget(a)
+		return nil, err
+	}
+	return a, nil
+}
+
+// send sends p. If a turn runs that deshi began by itself, p goes into that
+// one, and its end is p's answer; the wait for it is wait's, so that a Stop
+// isn't held up.
+func (s *session) send(ctx context.Context, p harness.Prompt) (wait func(context.Context) (ending, error), err error) {
+	a, err := s.begin(p.ID, func() error { return s.chat.Send(ctx, p) })
+	switch {
+	case err == nil:
+		return a.wait, nil
+	case !errors.Is(err, harness.ErrRunning):
+		return nil, err
+	}
+	a = s.expect(p.ID, true)
+	return func(ctx context.Context) (ending, error) {
+		taken, err := s.chat.Steer(ctx, p)
+		if err != nil {
+			s.forget(a)
+			return ending{}, unsentError{said(err)}
+		}
+		if taken {
+			return a.wait(ctx)
+		}
+		s.forget(a) // that turn is over
+		s.mu.Lock()
+		stopped := a.stopped
+		s.mu.Unlock()
+		if stopped {
+			return ending{how: "stopped"}, nil
+		}
+		next, err := s.send(ctx, p)
+		if err != nil {
+			return ending{}, unsentError{said(err)}
+		}
+		return next(ctx)
+	}, nil
+}
+
+func (a *answer) wait(ctx context.Context) (ending, error) {
+	select {
+	case e := <-a.end:
+		if e.gone {
+			return e, acp.ErrClosed
+		}
+		return e, nil
+	case <-ctx.Done():
+		return ending{}, ctx.Err()
+	}
+}
+
+// stop stops the turn that runs now, if one does or is about to. It doesn't
+// wait for that: the turn's end says when. The chat calls it under its lock.
+func (s *session) stop() {
+	s.mu.Lock()
+	turn, waiting := s.running, slices.Clone(s.answers)
+	for _, a := range waiting {
+		a.stopped = true
+	}
+	s.mu.Unlock()
+	if turn == 0 && len(waiting) == 0 {
+		return
+	}
+	go func() {
+		s.turns.Lock()
+		defer s.turns.Unlock()
+		s.mu.Lock()
+		still := turn != 0 && s.running == turn || slices.ContainsFunc(waiting, func(a *answer) bool { return slices.Contains(s.answers, a) })
+		s.mu.Unlock()
+		if !still {
+			return // it has ended, and another may run by now
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), stopLimit)
+		defer cancel()
+		if err := s.chat.Stop(ctx); err != nil {
+			s.log.Warn("deshi's turn stopped, but not all of it", "err", err)
+		}
+	}()
+}

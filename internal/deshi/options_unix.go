@@ -1,0 +1,124 @@
+//go:build unix
+
+package deshi
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	acp "github.com/afrase/acp-go/unstable"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+// The ids of the options of a chat, and the effort that leaves it to the
+// server.
+const (
+	modelOption  = "model"
+	effortOption = "effort"
+	noEffort     = "default"
+)
+
+// options are the chat's: the models of every connection as its server last
+// listed them, those the user typed and the chat's own, and the efforts of
+// the picked one, when its server lists them. No server is asked.
+func (s *session) options() []model.ConfigOption {
+	now := s.chat.Options()
+	models := model.ConfigOption{ID: modelOption, Name: "Model", Category: "model", Type: "select"}
+	if now.Model != "" {
+		models.Current = now.Connection + "/" + now.Model
+	}
+	connections, err := s.lib.Connections()
+	if err != nil {
+		s.log.Warn("deshi's connections can't all be read", "err", err)
+	}
+	var efforts []string
+	for _, c := range connections {
+		listed, err := s.lib.Models(c.Name)
+		if err != nil {
+			s.log.Warn("deshi's models can't be read", "connection", c.Name, "err", err)
+		}
+		for _, m := range listed {
+			v := model.ConfigValue{Value: c.Name + "/" + m.ID, Name: cmp.Or(m.Name, m.ID), Group: c.Name}
+			if v.Value == models.Current {
+				efforts = m.Efforts
+			}
+			models.Values = append(models.Values, v)
+		}
+	}
+	if now.Model != "" && !slices.ContainsFunc(models.Values, func(v model.ConfigValue) bool { return v.Value == models.Current }) {
+		models.Values = append(models.Values, model.ConfigValue{Value: models.Current, Name: now.Model, Group: now.Connection})
+	}
+	out := []model.ConfigOption{models}
+	if now.Effort != "" && !slices.Contains(efforts, now.Effort) {
+		efforts = append(slices.Clone(efforts), now.Effort)
+	}
+	if len(efforts) > 0 {
+		effort := model.ConfigOption{ID: effortOption, Name: "Effort", Category: "thought_level", Type: "select", Current: cmp.Or(now.Effort, noEffort),
+			Values: []model.ConfigValue{{Value: noEffort, Name: "Server’s default"}}}
+		for _, e := range efforts {
+			if first, n := utf8.DecodeRuneInString(e); n > 0 { // a server's list may hold anything
+				effort.Values = append(effort.Values, model.ConfigValue{Value: e, Name: string(unicode.ToUpper(first)) + e[n:]})
+			}
+		}
+		out = append(out, effort)
+	}
+	return out
+}
+
+// set puts one option on value. An effort the newly picked model doesn't
+// list goes back to the server's default.
+func (s *session) set(ctx context.Context, id, value string) error {
+	o := s.chat.Options()
+	switch id {
+	case modelOption:
+		connection, name, ok := strings.Cut(value, "/")
+		if !ok {
+			return fmt.Errorf("%q names no connection and model", value)
+		}
+		o.Connection, o.Model = connection, name
+		listed, _ := s.lib.Models(connection) // SetOptions says what is wrong with it
+		for _, m := range listed {
+			if m.ID == name && !slices.Contains(m.Efforts, o.Effort) {
+				o.Effort = ""
+			}
+		}
+	case effortOption:
+		if o.Effort = value; value == noEffort {
+			o.Effort = ""
+		}
+	default:
+		return fmt.Errorf("deshi has no option %q", id)
+	}
+	return s.chat.SetOptions(ctx, o)
+}
+
+// asACP is options as an answer over ACP has them, which the chats feature
+// reads.
+func asACP(options []model.ConfigOption) []acp.SessionConfigOption {
+	out := make([]acp.SessionConfigOption, len(options))
+	for i, o := range options {
+		sel := &acp.SessionConfigSelect{CurrentValue: acp.SessionConfigValueID(o.Current)}
+		for _, v := range o.Values {
+			value := acp.SessionConfigSelectOption{Value: acp.SessionConfigValueID(v.Value), Name: v.Name}
+			if v.Group == "" {
+				sel.Options.Ungrouped = append(sel.Options.Ungrouped, value)
+				continue
+			}
+			groups := sel.Options.Grouped
+			if n := len(groups); n == 0 || groups[n-1].Name != v.Group {
+				groups = append(groups, acp.SessionConfigSelectGroup{Group: acp.SessionConfigGroupID(v.Group), Name: v.Group})
+			}
+			last := &groups[len(groups)-1]
+			last.Options = append(last.Options, value)
+			sel.Options.Grouped = groups
+		}
+		out[i] = acp.SessionConfigOption{ID: acp.SessionConfigID(o.ID), Name: o.Name, Category: acp.SessionConfigOptionCategory(o.Category), Type: o.Type, Select: sel}
+	}
+	return out
+}

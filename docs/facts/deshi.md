@@ -1,0 +1,52 @@
+# deshi facts
+
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `b1809db83b1e` (2026-12-24, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+
+## What it is (read)
+- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. One tool, a shell command. No edit, search, todo or plan tools, no modes, no permission prompts, no skills, no MCP.
+- Only the Messages API can be used so far. Responses and Chat Completions can be named in a connection but not asked.
+- `New` touches nothing. A chat can be open once in one harness, so the daemon has one (`deshi.Host`).
+- It never changes the program's folder, environment, signals or default logger.
+
+## Its folder (read)
+- `DESHI_HOME`, else `~/.deshi`, shared with the CLI. Folders are 0700, files 0600.
+- `connections.json` and `models.json` (each server's last list), behind `connections.lock`. No key is in them: a connection names a variable (`KeyEnv`), or its key is in the system's key store under the service `deshi`, on the Mac through `/usr/bin/security`.
+- `sessions/<id>/`: `log.jsonl` (the chat, which only grows), `lock` (who works in it now), the commands' output files and `img/`.
+
+## A chat's events (read, seen)
+- Events have numbers. `Text`, `Thinking` and `Output` have none and may be missed. `Reply`, `CommandResult` and the rest have one and never are.
+- `History` is the chat as it stands. `Events(n)` is all from n on, then live.
+- `TurnStarted` has a cause: empty for a message or a `Continue`, a word for a turn it starts itself, when a command in the background ended after a turn that was done. It names the program that runs the turn.
+- `TurnEnded` says done, stopped, refused, length, interrupted or failed, with an error's kind.
+- `Input` gives back the id a message was sent with. The CLI sends none.
+- A turn that Nushi's `Close` cuts off is logged as interrupted, as one that a crash cut off is when the chat is next opened (seen).
+
+## Requests (read)
+- A failed try is `RequestVoid`, with the time of the next try, or none for the last. Tries: 8 a request, 3 when the connection breaks in the middle or is silent for 5 minutes, after 1, 2, 4, 8, 16 and then 30 s, less up to a quarter, or as long as the server's `Retry-After` says.
+- Every reply and every void try may carry its tokens. Nushi adds them up for the turn, and takes the last reply's for the context meter.
+- A model's window, output limit and efforts come from the server's list, or from the connection's `Limits`. Unknown is 0, and then Nushi shows no meter.
+
+## Messages
+- `Send` is `ErrRunning` while a turn runs. `Steer` puts a message into that turn with the next request, and returns false when the turn ended first. A command that then runs 10 s more goes on in the background (read).
+- Notes beside a message reach the model as `<note kind="...">`. Nushi's own notes and attached files' paths go that way, apart from the user's words (seen).
+- An image has to be PNG, JPEG, GIF or WebP, at most 2,000 pixels on its long edge and 5 MB in base64. The library sends what it gets, so Nushi scales it first (`imagefit`).
+- The library reads each `AGENTS.md`, or else `CLAUDE.md`, from the repository's top down to the chat's folder, 32 KB a file and 64 KB in all, through no link that leads out of the repository.
+
+## Commands (read, seen)
+- Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.
+- `Stop` ends the turn and the command it waits for, not those in the background. `StopCommand` ends one of those.
+- `Close` ends the turn and every command of the chat: a kill 2 s after the first signal.
+- One left behind by a crash is ended when its chat is next opened, if its process id and start time still match. Its result then says it may or may not have finished. No command is run twice.
+
+## Several programs (read)
+- Only one program works in a chat at a time. The others get a `BusyError` with its name. One that left a command running still counts.
+- Nothing tells a program that waits when the chat is free. Nushi asks every 2 s while a message waits (`Free`: the same options set again, which changes nothing).
+- What another program did reaches Nushi all at once when Nushi next takes the chat or asks.
+- Two programs with the same name can't be told apart. Every daemon is `Nushi`.
+
+## Its CLI (read)
+- `deshi connect add NAME --api messages [--url ADDRESS] [--key-env VARIABLE]` asks for the key and stores it. Nushi has no page for it yet, and says this command when there is no connection.
+- `deshi -p "…" --model NAME/MODEL`, and `--resume ID` to go on in a chat. `deshi resume`, which `HarnessInfo.Resume` names, and a chat in the terminal are not there yet.
+
+## Open
+- Not seen on a real server: which of its refusals come as which kind, and whether each lists windows and efforts. Nushi holds either way: an unknown window shows no meter, a model without efforts no effort choice.
