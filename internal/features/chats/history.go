@@ -83,11 +83,16 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 	mine := map[string]model.Item{}
 	after := map[string][]model.Item{} // by the id of the item of the history before them; "" for none
 	before := ""
+	place := map[string]int{} // where in have each item of the history is
+	end := -1                 // and the last end of a turn that the chat saw
 	var last []model.Item
 	for i, it := range have {
+		if endsTurn(it) {
+			end = i
+		}
 		switch {
 		case told[it.ID]:
-			mine[it.ID], before = it, it.ID
+			mine[it.ID], before, place[it.ID] = it, it.ID, i
 		case it.ID == sending && sending != "":
 			last = append(last, it)
 		case it.Kind == model.Notice || neverTaken(have, i, told) || earlier && before == "":
@@ -96,10 +101,12 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 		}
 	}
 	out := slices.Clone(after[""])
+	prev := ""
 	for _, it := range e.Items {
-		if it.Kind == model.Notice && slices.ContainsFunc(after[before], endsTurn) {
+		if i, ok := place[prev]; ok && i < end && it.Kind == model.Notice {
 			continue // the chat saw that turn end, and says so
 		}
+		prev = it.ID
 		if it.Kind == model.Notice && it.Text == "" {
 			it.Text = stopNotices[it.Status]
 		}
