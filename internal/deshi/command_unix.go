@@ -5,6 +5,7 @@ package deshi
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -195,6 +196,22 @@ func (v *view) ended(b harness.CommandEnded, at time.Time) {
 	}
 	c.item.BackgroundCommand = &bg
 	v.show(c)
+}
+
+// elsewhere takes the background commands that aren't among running, the
+// session's own, for another program's. Nushi can't stop those, and hears of
+// an end only when it next has the chat, so they aren't shown as running.
+func (v *view) elsewhere(running []harness.Command) {
+	for call, c := range v.commands {
+		bg := c.item.BackgroundCommand
+		if bg == nil || bg.State != model.RunRunning || slices.ContainsFunc(running, func(r harness.Command) bool { return r.Call == call }) {
+			continue
+		}
+		started := *bg // the chat may have the old one
+		started.State = model.RunStarted
+		c.item.BackgroundCommand = &started
+		v.show(c)
+	}
 }
 
 // quiet stops every timer.

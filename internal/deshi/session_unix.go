@@ -87,6 +87,7 @@ func (s *session) history(ctx context.Context) error {
 			h.end = e.N
 		}
 	}
+	v.elsewhere(s.chat.Running())
 	if n, ok := endNotice(v); ok {
 		n.ID = v.id("e", h.end)
 		h.items = append(h.items, n)

@@ -42,6 +42,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - Only one program works in a chat at a time. The others get a `BusyError` with its name. One that left a command running still counts.
 - Nothing tells a program that waits when the chat is free. Nushi asks every 2 s while a message waits (`Free`: the same options set again, which changes nothing).
 - What another program did reaches Nushi all at once when Nushi next takes the chat or asks.
+- `StopCommand` does nothing for a command another program left running, and `Running` hasn't it. Nushi shows such a command as started, not as running, until it hears of the end (seen).
 - Two programs with the same name can't be told apart. Every daemon is `Nushi`.
 
 ## Its CLI (read)
