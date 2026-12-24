@@ -190,10 +190,17 @@ func TestCompact(t *testing.T) {
 	if it := g.items(); len(it) != 3 || !strings.HasPrefix(it[2].Title, "Compacted here without the model, ") || it[2].Text != "What the user wrote last, the oldest first:\n- What grows?" {
 		t.Errorf("got %+v", it)
 	}
-	was := g.items()
+	// Live a reply has the time of its first piece, read that of its record.
+	timeless := func(items []model.Item) []model.Item {
+		for i := range items {
+			items[i].Sent = time.Time{}
+		}
+		return items
+	}
+	was := timeless(g.items())
 	_, err = g.LoadSession(t.Context(), &acp.LoadSessionRequest{SessionID: sid})
 	testcheck.NoErr(t, err)
-	if got, want := testcheck.JSON(t, g.items()[1:]), testcheck.JSON(t, was); got != want {
+	if got, want := testcheck.JSON(t, timeless(g.items()[1:])), testcheck.JSON(t, was); got != want {
 		t.Errorf("told again it is %s, was %s", got, want)
 	}
 }
