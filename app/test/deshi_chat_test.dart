@@ -80,6 +80,20 @@ final List<Item> _refused = [
   ),
 ];
 
+/// What a /compact ends with whose summary failed over the key.
+final List<Item> _notSummedUp = [
+  userSays('u', 'Wrap the events'),
+  agentSays('a', 'Wrapped.'),
+  Item(
+    id: 'n',
+    kind: ItemKind.ITEM_KIND_NOTICE,
+    status: 'turn_failed',
+    text: 'The turn failed: the server refused the key: no such key',
+    tooLong: true,
+    options: [Option(id: 'connections', name: 'Connections')],
+  ),
+];
+
 void main() {
   setUpAll(loadFonts);
 
@@ -156,6 +170,41 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a /compact that did not begin leads there too', (tester) async {
+    final d = await openApp(
+      tester,
+      _fake(
+        _model('bakery/rye-large'),
+        items: [
+          Item(
+            id: 'n',
+            kind: ItemKind.ITEM_KIND_NOTICE,
+            status: 'error',
+            text: 'Couldn’t compact the chat: the connection "bakery" is gone',
+            options: [Option(id: 'connections', name: 'Connections')],
+          ),
+        ],
+      ),
+    );
+    expect(buttonLabeled('Try again'), findsNothing);
+    await tester.tap(buttonLabeled('Connections…'));
+    await tester.pumpAndSettle();
+    expect(d.settingsOpen?.section, SettingsSection.connections);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a summary that failed over the key can also go without the '
+      'model', (tester) async {
+    final fake = _fake(_model('bakery/rye-large'), items: _notSummedUp);
+    final d = await openApp(tester, fake);
+    expect(buttonLabeled('Connections…'), findsOne);
+    expect(buttonLabeled('Continue'), findsOne);
+    await tester.tap(buttonLabeled('Compact without the model'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<CompactWithoutModelRequest>(), hasLength(1));
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('the phone, which cannot change them, has no way there, and '
       'sends nothing without a model either', (tester) async {
     final fake = _fake(_model(''), items: _refused);
@@ -175,7 +224,8 @@ void main() {
 
   testWidgets('a chat that could not start leads to Settings on the Mac, and '
       'on the phone says why alone', (tester) async {
-    const why = 'No connection yet. Add one in Settings › Connections';
+    const why =
+        'No connection yet. Add one in Settings › Connections';
     FakeDaemon fake() => _fake(
       _model('bakery/rye-large'),
       items: [
@@ -218,6 +268,17 @@ void main() {
           tester,
           find.byType(NushiApp),
           'deshi_chat_${sizeName}_${b.name}',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+      renderTest('looks, not summed up, $sizeName, ${b.name}', (tester) async {
+        final fake = _fake(_model('bakery/rye-large'), items: _notSummedUp);
+        final d = await openApp(tester, fake, size: size, brightness: b);
+        expectTextInside(tester, size.width);
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'deshi_not_summed_up_${sizeName}_${b.name}',
         );
         await closeView(tester, d);
       }, variant: onMac);

@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -63,6 +64,16 @@ type AtConnection interface {
 func failedTurn(why string, tooLong, atConnection bool) model.Item {
 	it := model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + why, TooLong: tooLong}
 	if atConnection {
+		it.Options = model.ToConnections()
+	}
+	return it
+}
+
+// notCompacted is the notice of a /compact that never began: there is no
+// turn to go on after, as it is just sent again.
+func notCompacted(err error) model.Item {
+	it := model.Item{Kind: model.Notice, Status: model.NoticeError, Text: "Couldn't compact the chat: " + ErrorWords(err)}
+	if _, ok := errors.AsType[AtConnection](err); ok {
 		it.Options = model.ToConnections()
 	}
 	return it

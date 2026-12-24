@@ -281,8 +281,8 @@ class ItemView extends StatelessWidget {
                   ? null
                   : () => daemon.compactWithoutModel(chat.id),
             ),
-          // The turn failed over a key or an address (API 187), which the
-          // phone can't change.
+          // It failed over a key or an address (API 187), which the phone
+          // can't change.
           if (item.options.any((o) => o.id == 'connections') && !daemon.remote)
             Button(
               label: 'Connections…',

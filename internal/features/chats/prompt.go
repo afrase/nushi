@@ -498,8 +498,8 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, start turnStart, n *note
 	case back:
 	case c.stoppedUnsentLocked(err):
 		c.stopNoticeLocked(model.NoticeCancelled)
-	case err != nil && !quit && c.compacting && neverBegan(err, went): // no turn to go on after: /compact is just sent again
-		c.noticeLocked(model.NoticeError, "Couldn't compact the chat: "+ErrorWords(err))
+	case err != nil && !quit && c.compacting && neverBegan(err, went):
+		c.addLocked(notCompacted(err))
 	case err != nil && !quit:
 		_, long := errors.AsType[TooLong](err)
 		_, atConnection := errors.AsType[AtConnection](err)
