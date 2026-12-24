@@ -65,6 +65,7 @@ type ending struct {
 	how  string
 	why  *harness.Error
 	used harness.Usage
+	long bool // it failed, and the chat may be too long for the model
 	gone bool // the chat was closed first
 }
 
@@ -72,37 +73,76 @@ type ending struct {
 // place of what that one shows. The view goes on from there. Called with
 // show held.
 func (s *session) history(ctx context.Context) error {
-	h := &collector{at: map[string]int{}, files: map[string][]harness.InputImage{}}
-	v := newView(s.chat.Info().ID, h.take)
-	for e, err := range s.chat.History(ctx) {
-		if err != nil {
+	h, err := s.read(ctx)
+	if err != nil {
+		return err
+	}
+	told := model.HistoryTold{Items: h.items, Before: h.before, Images: func(id string) []model.Image { return images(s.dir, h.files[id]) }}
+	if h.rewound {
+		if told.Gone, err = s.gone(ctx, h.items, h.last); err != nil {
 			return err
 		}
-		s.last = max(s.last, e.N)
-		if in, ok := e.Body.(harness.Input); ok && len(in.Images) > 0 {
-			h.files[v.messageID(e.N, in)] = in.Images
+	}
+	s.goOn(h)
+	s.tell(told)
+	switch {
+	case h.usage != nil:
+		s.tell(*h.usage)
+	case h.rewound: // to before the first reply: nothing is known again
+		s.tell(model.UsageTold{})
+	}
+	return nil
+}
+
+// read reads the whole chat as it stands.
+func (s *session) read(ctx context.Context) (*collector, error) {
+	h := &collector{at: map[string]int{}, files: map[string][]harness.InputImage{}}
+	v := newView(h.take)
+	h.view = v
+	var from int64 // the last event of the chat that this one was forked from
+	for e, err := range s.chat.History(ctx) {
+		if err != nil {
+			return nil, err
+		}
+		h.last = max(h.last, e.N) // a command that outlived a rewind comes after it
+		switch b := e.Body.(type) {
+		case harness.Started:
+			from = b.At
+		case harness.Input:
+			if len(b.Images) > 0 {
+				h.files[v.messageID(e.N, b)] = b.Images
+			}
+		case harness.Rewound:
+			h.rewound = true
+		default:
 		}
 		v.take(e)
-		if _, ok := e.Body.(harness.TurnEnded); ok {
-			h.end = e.N
+		if e.N <= from {
+			h.before = len(h.items)
+		}
+		if v.end == e.N { // the last turn's, so far
+			h.end = len(h.items)
 		}
 	}
 	v.elsewhere(s.chat.Running())
 	if n, ok := endNotice(v); ok {
-		n.ID = v.id("e", h.end)
-		h.items = append(h.items, n)
+		h.items = slices.Insert(h.items, h.end, n)
+		if h.end < h.before {
+			h.before++
+		}
 	}
+	return h, nil
+}
+
+// goOn has the view go on from what was read. Called with show held.
+func (s *session) goOn(h *collector) {
 	if s.view != nil {
 		s.view.quiet()
 	}
+	v := h.view
 	v.tell, v.later = s.tell, s.later
-	s.view = v
+	s.view, s.last = v, h.last
 	s.other = v.turn != 0 && !v.over && v.program != program
-	s.tell(model.HistoryTold{Items: h.items, Images: func(id string) []model.Image { return images(s.dir, h.files[id]) }})
-	if h.usage != nil {
-		s.tell(*h.usage)
-	}
-	return nil
 }
 
 // later runs a step of the view's after d, unless the chat was closed.
@@ -148,7 +188,10 @@ func (s *session) took(e harness.Event) {
 	s.shown(e, began, foreign)
 	switch b := e.Body.(type) {
 	case harness.TurnEnded:
-		s.endTurn(b)
+		s.show.Lock()
+		long := s.view.tooLong()
+		s.show.Unlock()
+		s.endTurn(b, long)
 	case harness.OptionsChanged:
 		s.tell(model.OptionsListed{Options: s.options()})
 	default:
@@ -164,11 +207,12 @@ func (s *session) began(e harness.Event) (began, foreign bool) {
 	switch b := e.Body.(type) {
 	case harness.TurnStarted:
 		i := slices.IndexFunc(s.answers, func(a *answer) bool { return a.turn == 0 && !a.steered })
-		if b.Program != program || b.Cause == "" && i < 0 {
+		asked := b.Cause == "" || b.Cause == causeCompact // else deshi began it
+		if b.Program != program || asked && i < 0 {
 			return true, true
 		}
-		s.running, s.own, s.used = b.Turn, b.Cause != "", harness.Usage{}
-		if b.Cause == "" {
+		s.running, s.own, s.used = b.Turn, !asked, harness.Usage{}
+		if asked {
 			s.answers[i].turn = b.Turn
 		}
 		return true, false
@@ -181,6 +225,8 @@ func (s *session) began(e harness.Event) (began, foreign bool) {
 	case harness.Reply:
 		s.used = add(s.used, b.Usage)
 	case harness.RequestVoid:
+		s.used = add(s.used, b.Usage)
+	case harness.Compacted:
 		s.used = add(s.used, b.Usage)
 	default:
 	}
@@ -212,7 +258,9 @@ func (s *session) shown(e harness.Event, began, foreign bool) {
 		}
 	default:
 		s.last = max(s.last, e.N)
-		if _, sent := e.Body.(harness.Input); !sent { // the chat shows what it sent
+		if in, sent := e.Body.(harness.Input); sent { // the chat shows what it sent
+			s.view.sent(e.N, in)
+		} else {
 			s.view.take(e)
 		}
 	}
@@ -230,13 +278,13 @@ func (s *session) ownTurn() bool {
 // endTurn gives a turn's end to the messages that wait for it, and to the
 // chat if it was one of deshi's own. An end that couldn't be written comes
 // a second time, with a number: the first one counts.
-func (s *session) endTurn(b harness.TurnEnded) {
+func (s *session) endTurn(b harness.TurnEnded, long bool) {
 	s.mu.Lock()
 	if b.Turn != s.running {
 		s.mu.Unlock()
 		return
 	}
-	end := ending{how: b.How, why: b.Error, used: s.used}
+	end := ending{how: b.How, why: b.Error, used: s.used, long: long}
 	own := s.own
 	s.running, s.own = 0, false
 	var done []*answer

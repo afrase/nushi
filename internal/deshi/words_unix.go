@@ -127,6 +127,14 @@ func (unsentError) Unsent() {}
 
 func (e unsentError) Unwrap() error { return e.error }
 
+// tooLongError is the failure of a turn whose chat may be too long for the
+// model (chats' TooLong).
+type tooLongError struct{ error }
+
+func (tooLongError) TooLong() {}
+
+func (e tooLongError) Unwrap() error { return e.error }
+
 // said is an error of the library as Nushi's chats read one.
 func said(err error) error {
 	if b, ok := errors.AsType[*harness.BusyError](err); ok {

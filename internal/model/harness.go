@@ -83,6 +83,9 @@ type HarnessInfo struct {
 	// Continues says a turn that failed or was cut off goes on with no new
 	// message (chats.Continuer).
 	Continues bool
+	// RewindsInPlace says a rewind goes back within the session, to a message
+	// or to a step of the agent's, and can be undone (chats.Rewinder).
+	RewindsInPlace bool
 	// InitMeta is its _meta beyond ACP in initialize's client capabilities.
 	InitMeta Meta
 	// SessionMeta is its _meta beyond ACP in session/new, session/load and

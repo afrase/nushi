@@ -28,6 +28,7 @@ func (TurnEnded) agentEvent()      {}
 func (HistoryTold) agentEvent()    {}
 func (RequestLost) agentEvent()    {}
 func (RequestAgain) agentEvent()   {}
+func (NoticeTold) agentEvent()     {}
 
 // MessagePiece is a piece of a message as it streams: Text, or Images. It
 // joins the message named ID, the first piece of one starting it; without
@@ -39,6 +40,8 @@ type MessagePiece struct {
 	Images []Image
 	Parent string    // the subagent call whose subagent says it, if one does
 	Sent   time.Time // when a message of the past was sent; zero for one that comes now, or when not known
+	// Rewindable says that the agent can go back to after it (Item.Rewindable).
+	Rewindable bool
 }
 
 // PlanSet is the agent's whole plan, in place of its plan before.
@@ -98,6 +101,7 @@ type TurnWent struct {
 	End     TurnEnd // TurnDone, TurnStopped or TurnFailed
 	Failure string  // with TurnFailed, why, in a few plain words
 	Notice  string  // the status of the notice that says so (Notice*); "" for none
+	TooLong bool    // as Item.TooLong
 	// The tokens of all its requests, the failed tries counted too.
 	Input, Output, CacheRead, CacheWrite int64
 }
@@ -108,9 +112,20 @@ type TurnWent struct {
 // its own notices and what only it knows, and drops the rest.
 type HistoryTold struct {
 	Items []Item
+	// Before is how many of Items, the first ones, are from the session
+	// that this one was forked from.
+	Before int
+	// Gone are the items that the session had and that were taken back (a
+	// rewind, here or in another program). An item that the chat has and
+	// that is in neither never got to the agent.
+	Gone []string
 	// Images reads the images of user message id, for one the chat hasn't.
 	Images func(id string) []Image
 }
+
+// NoticeTold is a notice that the agent's own history has (a compaction, a
+// rewind), new or changed. It goes by its id, as a call does.
+type NoticeTold struct{ Item Item }
 
 // RequestLost says a request to the model gave no reply: what streamed of
 // it (the items Drop) is void. With Again, the agent tries again then, and

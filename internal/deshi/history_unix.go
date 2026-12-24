@@ -4,6 +4,7 @@ package deshi
 
 import (
 	"os"
+	"slices"
 
 	harness "github.com/afrase/deshi"
 
@@ -17,28 +18,41 @@ type collector struct {
 	at    map[string]int // where each is, by its id
 	usage *model.UsageTold
 	files map[string][]harness.InputImage // of each message with images
-	end   int64                           // the event of the last turn's end
+
+	view    *view
+	last    int64 // the last event
+	before  int   // the items of the chat that this one was forked from
+	end     int   // where among the items the last turn ended
+	rewound bool  // something was taken back
 }
 
 func (h *collector) take(e model.AgentEvent) {
 	switch e := e.(type) { //nolint:gochecksumtype // a view tells no more of a history
 	case model.MessagePiece:
-		h.items = append(h.items, model.Item{ID: e.ID, Kind: e.Kind, Text: e.Text, Sent: e.Sent})
+		h.set(model.Item{ID: e.ID, Kind: e.Kind, Text: e.Text, Sent: e.Sent, Rewindable: e.Rewindable})
 	case model.CallChanged:
-		if i, ok := h.at[e.Item.ID]; ok {
-			h.items[i] = e.Item
-			return
-		}
-		h.at[e.Item.ID] = len(h.items)
-		h.items = append(h.items, e.Item)
+		h.set(e.Item)
+	case model.NoticeTold:
+		h.set(e.Item)
+	case model.RequestLost: // no summary came
+		h.items = slices.DeleteFunc(h.items, func(it model.Item) bool { return slices.Contains(e.Drop, it.ID) })
 	case model.UsageTold:
 		h.usage = &e
 	}
 }
 
+func (h *collector) set(it model.Item) {
+	if i, ok := h.at[it.ID]; ok {
+		h.items[i] = it
+		return
+	}
+	h.at[it.ID] = len(h.items)
+	h.items = append(h.items, it)
+}
+
 // went is how a turn of deshi's own ended, as the chat takes it.
 func went(e ending) *model.TurnWent {
-	w := &model.TurnWent{End: model.TurnDone, Input: e.used.Input, Output: e.used.Output, CacheRead: e.used.CacheRead, CacheWrite: e.used.CacheWrite}
+	w := &model.TurnWent{End: model.TurnDone, TooLong: e.long, Input: e.used.Input, Output: e.used.Output, CacheRead: e.used.CacheRead, CacheWrite: e.used.CacheWrite}
 	switch e.how {
 	case "stopped":
 		w.End, w.Notice = model.TurnStopped, model.NoticeCancelled
@@ -64,7 +78,7 @@ func endNotice(v *view) (it model.Item, ok bool) {
 	if !v.over {
 		return it, false
 	}
-	w := went(ending{how: v.how, why: v.why})
+	w := went(ending{how: v.how, why: v.why, long: v.tooLong()})
 	text := "The turn failed: " + w.Failure
 	switch {
 	case v.how == "interrupted":
@@ -72,7 +86,7 @@ func endNotice(v *view) (it model.Item, ok bool) {
 	case w.Notice != model.NoticeTurnFailed:
 		text = "" // the chat has its own words for it
 	}
-	return model.Item{Kind: model.Notice, Status: w.Notice, Text: text}, w.Notice != ""
+	return model.Item{ID: v.id("e", v.end), Kind: model.Notice, Status: w.Notice, Text: text, TooLong: w.TooLong}, w.Notice != ""
 }
 
 // What is read of the images of a message: the library keeps none larger

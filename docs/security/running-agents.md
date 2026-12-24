@@ -556,9 +556,11 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 - **Writes:** the same folder (0700, files 0600). A chat's log holds all that was said and printed, secrets included.
 - **Sends:** the chat to the server of the connection you picked: your messages, attached images, the commands and their output, the repository's `AGENTS.md`. Attached files go as their paths.
 - **Sends:** to the address a connection names, plain `http` too, for a server on your own machine or network. The key and the chat then go unencrypted.
+- **Sends:** a compaction and a drafted commit message send the whole chat there once more, the second with the diff that Draft with the agent shows it.
 - **Limits:**
   - The library reads the key for a request itself. Nushi never holds it, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
   - A running command's output shows its last 64 KiB. The library keeps 1 GiB of it at most.
+  - Rewind, compact, fork and move take only a point or a chat that the library knows. Rewind changes no file. What was rewound or summed up stays in the chat's log until Delete.
   - Delete removes the chat's folder, after its commands were stopped.
   - Stop ends the turn and its command. A command in the background has a Stop of its own.
 - **Not covered:**

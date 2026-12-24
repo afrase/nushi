@@ -18,35 +18,47 @@ import (
 //
 // Items go by the numbers in the log: r<n> is the reply of request n, t<n>
 // its thinking, c<n> a command and i<n> a message that came with no id of
-// its own; each with the end of the session's id, since the assistant's
-// chat has several sessions in one transcript.
+// its own; each with the chat's mark, since the assistant's chat has several
+// sessions in one transcript. A fork has the mark of the chat it came from,
+// so what both have goes by the same ids.
 type view struct {
-	tell   func(model.AgentEvent)
-	later  func(time.Duration, func()) *time.Timer // runs one of its own steps then; nil: never
-	suffix string
+	tell  func(model.AgentEvent)
+	later func(time.Duration, func()) *time.Timer // runs one of its own steps then; nil: never
+	mark  string
 
 	request  int64 // the one whose reply comes in
 	text     string
 	thinking string
-	waiting  bool // for the next try
+	waiting  bool   // for the next try
+	summing  string // the notice that it is for a summary; "": it isn't
+	summed   bool   // the last one was for a summary, which hasn't come
+
+	// at is the event to go back to for each item that Rewind takes.
+	at map[string]int64
 
 	commands map[string]*command
 
 	turn    int    // the last that started
 	program string // the one that runs it
+	compact bool   // it is to make the chat shorter
 	over    bool   // and it has ended
 	how     string // how, and why it failed
 	why     *harness.Error
+	end     int64 // the event that says so
 	window  int64 // of the model that is asked; 0: unknown
 	cost    float64
 }
 
-func newView(session string, tell func(model.AgentEvent)) *view {
-	return &view{tell: tell, suffix: "-" + session[max(0, len(session)-4):], commands: map[string]*command{}}
+func newView(tell func(model.AgentEvent)) *view {
+	return &view{tell: tell, commands: map[string]*command{}, at: map[string]int64{}}
 }
 
+// markedBy is the event whose time is the chat's mark. It is the first that a
+// fork has from the chat it came from: the one before says which chat it is.
+const markedBy = 2
+
 func (v *view) id(kind string, n int64) string {
-	return kind + strconv.FormatInt(n, 10) + v.suffix
+	return kind + strconv.FormatInt(n, 10) + v.mark
 }
 
 // messageID is the id of a message: the one it was sent with, else its
@@ -58,21 +70,25 @@ func (v *view) messageID(n int64, in harness.Input) string {
 	return v.id("i", n)
 }
 
-// take reads one event. What has no place in a transcript is left out: a
-// chat's start, and what was taken out of what the model is sent.
+// take reads one event.
 func (v *view) take(e harness.Event) {
+	if e.N == markedBy {
+		v.mark = "-" + strconv.FormatInt(e.Time.UnixMilli()%(36*36*36*36), 36)
+	}
 	switch b := e.Body.(type) {
 	case harness.OptionsChanged:
 		v.window = b.Limits.Window
 	case harness.TurnStarted:
-		v.turn, v.program, v.over = b.Turn, b.Program, false
+		v.turn, v.program, v.compact, v.over = b.Turn, b.Program, b.Cause == causeCompact, false
 	case harness.Input:
+		v.sent(e.N, b)
 		if b.ID != "" || strings.TrimSpace(b.Text) != "" || len(b.Images) > 0 { // else notes alone: nobody's message
-			v.tell(model.MessagePiece{Kind: model.UserMessage, ID: v.messageID(e.N, b), Text: b.Text, Sent: e.Time})
+			v.tell(model.MessagePiece{Kind: model.UserMessage, ID: v.messageID(e.N, b), Text: b.Text, Sent: e.Time, Rewindable: true})
 		}
 	case harness.RequestStarted:
 		v.waited(true)
 		v.request, v.text, v.thinking = e.N, "", ""
+		v.sums(b.For == "compact")
 	case harness.Thinking:
 		if b.Request == v.request {
 			v.think(b.Text, e.Time)
@@ -86,31 +102,42 @@ func (v *view) take(e harness.Event) {
 	case harness.Reply:
 		v.reply(b, e.Time)
 	case harness.CommandStarted:
-		v.started(b)
+		v.started(b, e.Time)
 	case harness.Output:
 		v.output(b)
 	case harness.CommandResult:
 		v.result(b, e.Time)
 	case harness.CommandEnded:
 		v.ended(b, e.Time)
+	case harness.Compacted:
+		v.compacted(e.N, b)
+	case harness.Shrunk:
+		v.notice(v.id("s", e.N), model.NoticeAgent, "", shrunk(b))
+	case harness.Rewound:
+		v.rewound(e.N, b)
 	case harness.TurnEnded:
 		if b.Turn == v.turn && !v.over {
-			v.over, v.how, v.why = true, b.How, b.Error
+			v.over, v.how, v.why, v.end = true, b.How, b.Error, e.N
 			v.waited(false)
 		}
 	default:
 	}
 }
 
+// sent keeps where message n is, for a rewind to before it.
+func (v *view) sent(n int64, b harness.Input) { v.at[v.messageID(n, b)] = n }
+
 func (v *view) say(text string, at time.Time) {
-	if text != "" {
+	if text != "" && v.summing == "" {
 		v.text += text
-		v.tell(model.MessagePiece{Kind: model.AgentMessage, ID: v.id("r", v.request), Text: text, Sent: at})
+		id := v.id("r", v.request)
+		v.at[id] = v.request
+		v.tell(model.MessagePiece{Kind: model.AgentMessage, ID: id, Text: text, Sent: at, Rewindable: true})
 	}
 }
 
 func (v *view) think(text string, at time.Time) {
-	if text != "" {
+	if text != "" && v.summing == "" {
 		v.thinking += text
 		v.tell(model.MessagePiece{Kind: model.Thought, ID: v.id("t", v.request), Text: text, Sent: at})
 	}
@@ -133,12 +160,15 @@ func (v *view) void(b harness.RequestVoid) {
 	v.waiting = !b.Again.IsZero()
 	v.count(b.Usage)
 	v.tell(lost)
-	v.text, v.thinking = "", ""
+	v.text, v.thinking, v.summing = "", "", ""
 }
 
 // shown is the items of the reply that comes in.
 func (v *view) shown() []string {
 	var ids []string
+	if v.summing != "" {
+		ids = append(ids, v.summing)
+	}
 	if v.thinking != "" {
 		ids = append(ids, v.id("t", v.request))
 	}
@@ -166,9 +196,13 @@ func (v *view) reply(b harness.Reply, at time.Time) {
 	v.count(b.Usage)
 	if b.Usage != nil {
 		u := *b.Usage
-		v.tell(model.UsageTold{Used: u.Input + u.CacheRead + u.CacheWrite + u.Output, Size: v.window,
-			Costed: v.cost > 0, Cost: v.cost, Currency: "USD"})
+		v.meter(u.Input + u.CacheRead + u.CacheWrite + u.Output)
 	}
+}
+
+// meter tells how many tokens the chat has now.
+func (v *view) meter(used int64) {
+	v.tell(model.UsageTold{Used: used, Size: v.window, Costed: v.cost > 0, Cost: v.cost, Currency: "USD"})
 }
 
 // count adds to what the chat has cost, for a server that says it.

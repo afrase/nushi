@@ -37,13 +37,20 @@ type command struct {
 
 // called shows a command the model asked for, which waits for its turn.
 func (v *view) called(c harness.Call, at time.Time) {
+	cmd := v.command(c.Call, c.Command, at)
+	cmd.item.Rewindable = true
+	v.at[cmd.item.ID] = v.request
+	v.show(cmd)
+}
+
+func (v *view) command(call, text string, at time.Time) *command {
 	input, _ := json.Marshal(struct { // a string always marshals
 		Command string `json:"command"`
-	}{c.Command})
-	cmd := &command{item: model.Item{ID: c.Call + v.suffix, Kind: model.ToolCall, Title: firstLine(c.Command), ToolKind: "execute",
+	}{text})
+	c := &command{item: model.Item{ID: call + v.mark, Kind: model.ToolCall, Title: firstLine(text), ToolKind: "execute",
 		Tool: "bash", Status: "pending", Input: string(input), Started: at}}
-	v.commands[c.Call] = cmd
-	v.show(cmd)
+	v.commands[call] = c
+	return c
 }
 
 // firstLine is a command's title: its first line, cut to 200 bytes.
@@ -60,10 +67,12 @@ func firstLine(s string) string {
 
 func (v *view) show(c *command) { v.tell(model.CallChanged{Item: c.item}) }
 
-func (v *view) started(b harness.CommandStarted) {
+// started takes the start of a command. One whose reply a rewind took back is
+// in the history all the same, just after the rewind, while it ran on.
+func (v *view) started(b harness.CommandStarted, at time.Time) {
 	c := v.commands[b.Call]
 	if c == nil {
-		return
+		c = v.command(b.Call, b.Command, at)
 	}
 	c.item.Status, c.item.Started = "in_progress", b.Started
 	v.show(c)

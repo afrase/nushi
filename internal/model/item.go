@@ -55,7 +55,11 @@ const StoppedBySafeguards = "stopped_by_safeguards"
 // told in the assistant's main chat (NoticeTodoDone, NoticeTodoWaiting,
 // NoticeTodoResult: its one option {ID: the item's note, Name: "Open"}),
 // and where the agent sent its model request again (NoticeRetried: text
-// "Retried", or "Retried 3 times" for several in one message).
+// "Retried", or "Retried 3 times" for several in one message). Last, what the
+// history of an agent in the daemon's process has (HistoryTold): it makes the
+// chat shorter now (NoticeCompacting), it did (NoticeSummary: Title says how
+// much, Text is what it goes on from), and it went back (NoticeRewound, with
+// Rewindable: a rewind to it undoes it).
 const (
 	NoticeCancelled       = "cancelled"
 	NoticeRefusal         = "refusal"
@@ -84,6 +88,9 @@ const (
 	NoticeTodoWaiting     = "todo_waiting"
 	NoticeTodoResult      = "todo_result"
 	NoticeRetried         = "retried"
+	NoticeCompacting      = "compacting"
+	NoticeSummary         = "summary"
+	NoticeRewound         = "rewound"
 )
 
 // AgentNotice is a notice of the agent's own that it sends as message
@@ -192,8 +199,14 @@ type Item struct {
 	// ForkAt is, for a user message, the agent's message the conversation
 	// before it ends with: where a rewind to it forks the session.
 	// Rewindable says a rewind to it can fork there (or it is the first).
+	// An agent that goes back in place has no ForkAt, and Rewindable is also
+	// for its own messages and calls, to go back to after that step, and for
+	// a NoticeRewound, to undo it.
 	ForkAt     string
 	Rewindable bool
+	// TooLong is for a NoticeTurnFailed: the chat may be too long for the
+	// model, so that making it shorter without the model may help.
+	TooLong bool `json:",omitempty"`
 	// Steered says a user message was handed into a turn already running
 	// (the agent was steered), not the prompt a turn began with. Only
 	// Nushi's copy knows it: a replay doesn't say.

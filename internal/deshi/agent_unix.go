@@ -23,6 +23,7 @@ import (
 // of the library's, which run in this process. The types are ACP's since
 // the chats feature asks every agent in them; nothing is sent anywhere.
 type Agent struct {
+	host *Host
 	lib  *harness.Harness
 	home string
 	tell func(session string, e model.AgentEvent)
@@ -35,7 +36,10 @@ type Agent struct {
 	done     chan struct{}
 }
 
-var errClosed = errors.New("the chat was closed")
+var (
+	errClosed  = errors.New("the chat was closed")
+	errNoModel = errors.New("no model is picked. Pick a model, then try again")
+)
 
 // Initialize says what it can do. There is nothing to connect.
 func (a *Agent) Initialize(context.Context, *acp.InitializeRequest) (*acp.InitializeResponse, error) {
@@ -56,7 +60,7 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 		return nil, said(err)
 	}
 	s, err := a.adopt(chat, func(s *session) error {
-		s.view = newView(chat.Info().ID, s.tell)
+		s.view = newView(s.tell)
 		s.view.later = s.later
 		return nil
 	})
@@ -66,11 +70,20 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 	return &acp.NewSessionResponse{SessionID: acp.SessionID(chat.Info().ID), ConfigOptions: asACP(s.options())}, nil
 }
 
-// LoadSession opens a chat again and tells its history before it returns.
+// LoadSession opens a chat again and tells its history before it returns; one
+// that is open here only tells it.
 //
 //nolint:contextcheck // its events are read until it is closed, past this request
 func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
 	id := string(req.SessionID)
+	if s, err := a.session(req.SessionID); err == nil {
+		s.show.Lock()
+		defer s.show.Unlock()
+		if err := s.history(ctx); err != nil {
+			return nil, said(err)
+		}
+		return &acp.LoadSessionResponse{ConfigOptions: asACP(s.options())}, nil
+	}
 	chat, err := a.lib.Open(ctx, id)
 	if err != nil {
 		return nil, a.notOpened(id, err)
@@ -115,6 +128,7 @@ func (a *Agent) adopt(chat *harness.Session, ready func(*session) error) (*sessi
 		return nil, said(err)
 	}
 	a.sessions[id] = s
+	a.host.add(id, s)
 	a.work.Go(func() { s.follow(from) })
 	return s, nil
 }
@@ -137,7 +151,7 @@ func (a *Agent) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(c
 		return nil, err
 	}
 	if s.chat.Options().Model == "" {
-		return nil, errors.New("no model is picked. Pick a model, then try again")
+		return nil, errNoModel
 	}
 	p, err := prompt(req.Prompt)
 	if err != nil {
@@ -182,7 +196,11 @@ func answered(wait func(context.Context) (ending, error)) func(context.Context) 
 		case "interrupted": // the chat was closed; its history says so when it is next open
 			return nil, acp.ErrClosed
 		case "failed":
-			return nil, failed(failure(e.why), e.used)
+			err := failed(failure(e.why), e.used)
+			if e.long {
+				err = tooLongError{err}
+			}
+			return nil, err
 		}
 		return &acp.PromptResponse{StopReason: stop, Usage: usage(e.used)}, nil
 	}
@@ -260,6 +278,7 @@ func (a *Agent) CloseSession(ctx context.Context, req *acp.CloseSessionRequest) 
 	delete(a.sessions, string(req.SessionID))
 	a.mu.Unlock()
 	if s != nil {
+		a.host.remove(s)
 		if err := s.chat.Close(ctx); err != nil {
 			return nil, said(err)
 		}
@@ -274,8 +293,12 @@ func (a *Agent) DeleteSession(ctx context.Context, req *acp.DeleteSessionRequest
 		return nil, said(err)
 	}
 	a.mu.Lock()
+	s := a.sessions[id]
 	delete(a.sessions, id)
 	a.mu.Unlock()
+	if s != nil {
+		a.host.remove(s)
+	}
 	return &acp.DeleteSessionResponse{}, nil
 }
 
@@ -330,6 +353,7 @@ func (a *Agent) Close() error {
 		var all sync.WaitGroup
 		for _, s := range open {
 			all.Go(func() {
+				defer a.host.remove(s)
 				if err := s.chat.Close(ctx); err != nil {
 					s.log.Warn("deshi's chat didn't close cleanly", "err", err)
 				}

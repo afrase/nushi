@@ -167,7 +167,13 @@ func (g *garden) items() []model.Item {
 			if i := at(e.ID); i >= 0 {
 				items[i].Text += e.Text
 			} else {
-				items = append(items, model.Item{ID: e.ID, Kind: e.Kind, Text: e.Text, Sent: e.Sent})
+				items = append(items, model.Item{ID: e.ID, Kind: e.Kind, Text: e.Text, Sent: e.Sent, Rewindable: e.Rewindable})
+			}
+		case model.NoticeTold:
+			if i := at(e.Item.ID); i >= 0 {
+				items[i] = e.Item
+			} else {
+				items = append(items, e.Item)
 			}
 		case model.CallChanged:
 			if i := at(e.Item.ID); i >= 0 {

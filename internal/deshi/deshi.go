@@ -24,7 +24,7 @@ type Harness struct{}
 // Info is what Harness is. Resume names the command deshi will open a chat
 // with in a terminal; so far its CLI only goes on in one with --resume.
 func (Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Resume: "deshi resume", SteerAtOnce: true, Continues: true}
+	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Resume: "deshi resume", SteerAtOnce: true, Continues: true, RewindsInPlace: true}
 }
 
 // stopCommand is the one extension of an Agent's Call: it ends a command

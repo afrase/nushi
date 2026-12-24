@@ -14,6 +14,9 @@ type KeptSide struct {
 	// ForkedAt is the id of the chat's last item the side chat forked
 	// with; "" when the chat had none.
 	ForkedAt string `json:",omitempty"`
+	// From is the id of its first own message, for an agent whose history
+	// has it by that id: what stands before is the chat's.
+	From string `json:",omitempty"`
 	// Mode is the side chat's own, put back on its session as it opens
 	// again.
 	Mode string `json:",omitempty"`

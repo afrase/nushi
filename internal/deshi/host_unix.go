@@ -25,6 +25,34 @@ type Host struct {
 	home string
 	lib  *harness.Harness
 	env  func() []string
+	open map[*session]string // the chats that are open, with their ids: a fork is made from one of another Agent
+}
+
+func (h *Host) add(id string, s *session) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.open == nil {
+		h.open = map[*session]string{}
+	}
+	h.open[s] = id
+}
+
+func (h *Host) remove(s *session) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.open, s)
+}
+
+// opened is chat id if it is open; nil if not.
+func (h *Host) opened(id string) *session {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for s, of := range h.open {
+		if of == id {
+			return s
+		}
+	}
+	return nil
 }
 
 // errNoConnection is why no chat can start before there is a connection.
@@ -61,7 +89,7 @@ func (h *Host) Open(env func() []string, tell func(session string, e model.Agent
 	if err != nil {
 		return nil, err
 	}
-	return &Agent{lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
+	return &Agent{host: h, lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
 }
 
 func (h *Host) folder() string {

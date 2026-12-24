@@ -58,6 +58,9 @@ func TestMetaKeys(t *testing.T) {
 	if b != `{"jetbrains":{"air":{"fork":{"messageId":"m1","version":1}}}}` {
 		t.Errorf("fork: %s", b)
 	}
+	if got := ForkAfter(ForkAfterMeta("m1")) + ForkAfter(nil) + ForkAfter(SentAtMeta(at)); got != "m1" {
+		t.Errorf("the fork's message is read as %q", got)
+	}
 	if _, ok := ForkAfterMeta("m1")["jetbrains"].(Meta); !ok {
 		t.Error("the fork _meta is not nested maps, as an agent across the pipe reads it")
 	}

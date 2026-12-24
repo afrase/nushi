@@ -113,6 +113,16 @@ func ForkAfterMeta(messageID string) Meta {
 	return Decoded(v)
 }
 
+// ForkAfter is the message that a fork's _meta names (ForkAfterMeta); "" for
+// none.
+func ForkAfter(m Meta) string {
+	var v forkAfter
+	if b, err := json.Marshal(m); err != nil || json.Unmarshal(b, &v) != nil {
+		return ""
+	}
+	return v.JetBrains.AIR.Fork.MessageID
+}
+
 // ForkNext is what the client shows next, of the user's, after the message
 // a fork is cut at: what the fork must not hold. Only the client can say
 // it: an agent may keep the messages of a turn in another order than the
