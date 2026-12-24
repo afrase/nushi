@@ -31,10 +31,18 @@ func (c *chat) deliverLocked() {
 		}
 	case c.held && !c.busyLocked() && c.firstScheduledLocked() >= 0 && c.mayDeliverHeldLocked():
 		c.sendQueuedLocked(c.firstScheduledLocked()) // a schedule's goes past a held queue
-	case c.mayDeliverLocked() && c.steer && !c.pendingAtTurnEndLocked() && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.isRunLocked(c.queue[0].ID):
+	case c.mayDeliverLocked() && c.steer && !c.pendingAtTurnEndLocked() && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.ownPromptLocked(c.queue[0]):
 		c.steering = true
 		go c.steerQueue(c.agent, acp.SessionID(c.sid))
 	}
+}
+
+// ownPromptLocked says m, of the queue, is never steered but starts a turn of
+// its own: a run's (a schedule's, another chat's), or one that makes the chat
+// shorter.
+func (c *chat) ownPromptLocked(m model.Message) bool {
+	_, compacts := c.compactsLocked(m)
+	return compacts || c.isRunLocked(m.ID)
 }
 
 // mayStartLocked says the queue's next message may start a turn now: the
@@ -87,9 +95,8 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	defer func() { c.steering = false }()
-	// A run's message (a schedule's, another chat's) is never steered:
-	// the hand-off stops before it, and it starts the next turn.
-	for len(c.queue) > 0 && !c.isRunLocked(c.queue[0].ID) && c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
+	// The hand-off stops before what is never steered (ownPromptLocked).
+	for len(c.queue) > 0 && !c.ownPromptLocked(c.queue[0]) && c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
 		m := c.imagesTakenLocked(c.queue[0])
 		c.queue = c.queue[1:]
 		c.queueChangedLocked()

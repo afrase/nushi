@@ -248,6 +248,10 @@ func (c *chat) closedLocked() error {
 
 // sendLocked shows the message in the transcript and starts a turn with it.
 func (c *chat) sendLocked(m model.Message) {
+	if hint, ok := c.compactsLocked(m); ok {
+		c.compactLocked(hint, false)
+		return
+	}
 	c.addLocked(c.userItem(&m))
 	t := c.promptTitleLocked(m.Text)
 	c.saveLocked(func(s *model.ChatRecord) {
@@ -266,7 +270,13 @@ func (c *chat) sendLocked(m model.Message) {
 // on after its last turn (Continue). The notes are made and the
 // prompt is written to the agent in the background; a cancel waits for
 // it (see cancelLocked).
-func (c *chat) startLocked(prompt []acp.ContentBlock) {
+func (c *chat) startLocked(prompt []acp.ContentBlock) { c.startTurnLocked(prompt, startTurn) }
+
+// turnStart hands a turn to the agent, as StartPrompt does.
+type turnStart func(Agent, *acp.PromptRequest) (wait func(context.Context) (*acp.PromptResponse, error), err error)
+
+// startTurnLocked is startLocked with what hands the turn to the agent.
+func (c *chat) startTurnLocked(prompt []acp.ContentBlock, start turnStart) {
 	if c.agent == nil {
 		c.noticeLocked(model.NoticeError, "The agent isn't running; send the message again to reopen the chat.")
 		return
@@ -281,14 +291,14 @@ func (c *chat) startLocked(prompt []acp.ContentBlock) {
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
 	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
-	c.promptTold = true
+	c.promptTold, c.compacting = true, false
 	c.commandTurn = c.commandPromptLocked()
 	c.chain = chain{budget: &model.ChatBudget{}} // a turn of its own (from_chat.go); a run's sets its sender's after
 	c.endOwnTurnLocked(model.NotEnded, "")       // the prompt supersedes the agent's own turn
 	c.answeredLocked()                           // and brings an ended task's result to the model with it
 	c.statusChangedLocked()
 	c.logLocked().Info("turn started", "queued", len(c.queue))
-	go c.run(c.agent, &acp.PromptRequest{SessionID: acp.SessionID(c.sid), Prompt: prompt}, notes, sent, done)
+	go c.run(c.agent, &acp.PromptRequest{SessionID: acp.SessionID(c.sid), Prompt: prompt}, start, notes, sent, done)
 }
 
 // backgroundLocked says a subagent the agent started (since item from)
@@ -438,10 +448,10 @@ func (c *chat) stopNoticeLocked(reason string) {
 }
 
 //nolint:contextcheck // a turn outlives the request that started it
-func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done chan struct{}) {
+func (c *chat) run(agent Agent, req *acp.PromptRequest, start turnStart, n *notes, sent, done chan struct{}) {
 	blocks, t := n.blocks()
 	req.Prompt = append(blocks, req.Prompt...)
-	wait, err := startTurn(agent, req)
+	wait, err := start(agent, req)
 	close(sent)
 	went := err == nil
 	var resp *acp.PromptResponse
@@ -479,15 +489,18 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// Between turns, before the next one starts, and before how this one
 	// ended: Try again sits on a failed turn's notice while it is last.
 	c.nameBranchLocked()
-	var failed string // the failed turn's notice
-	c.unsentLocked(err, went)
+	var failed string  // the failed turn's notice
+	if !c.compacting { // else it has no message, and one of before waits on
+		c.unsentLocked(err, went)
+	}
 	back := c.takenByOtherLocked(err)
 	switch {
 	case back:
 	case c.stoppedUnsentLocked(err):
 		c.stopNoticeLocked(model.NoticeCancelled)
 	case err != nil && !quit:
-		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + ErrorWords(err)})
+		_, long := errors.AsType[TooLong](err)
+		failed = c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + ErrorWords(err), TooLong: long})
 	case err == nil:
 		c.stopNoticeLocked(string(resp.StopReason))
 	}
@@ -512,9 +525,11 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, n *notes, sent, done cha
 	// card), which counts no tokens: it isn't the user going on. Its
 	// prompt says it is one: an agent on a server that reports no tokens
 	// (Pi's or Ante's, which answer a zero count) counts none for a
-	// message either.
+	// message either. One that the daemon asks for (compact.go) counts
+	// them, and is no message all the same.
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
-	c.held = end != model.TurnDone && !back || held || c.heldBefore && c.commandTurn && used != nil && noTokens(used)
+	c.held = end != model.TurnDone && !back || held || c.heldBefore && (c.compacting || c.commandTurn && used != nil && noTokens(used))
+	c.compacting = false
 	c.deliverLocked()
 	c.goesOnLocked()
 	c.idleAfterTurnLocked()

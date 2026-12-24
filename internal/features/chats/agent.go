@@ -343,6 +343,9 @@ func (s *Service) useLocked(c *chat, o opened) (tookChanged bool) {
 	if took := c.tookLocked(); c.record.Took == nil || *c.record.Took != *took {
 		c.record.Took, tookChanged = took, true
 	}
+	if _, ok := o.agent.(Compacter); ok {
+		c.commandsListedLocked([]model.Command{compactCommand})
+	}
 	c.endOwnTurnLocked(model.NotEnded, "")                  // the old agent's, which orphanLocked ended
 	c.canLoad, c.asleep, c.reapplying = o.load, false, true // until reapply
 	c.mcpChanged = false                                    // the new agent has the MCP servers as they are now

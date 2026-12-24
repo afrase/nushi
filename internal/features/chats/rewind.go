@@ -244,8 +244,9 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 		defer c.mu.Unlock()
 		i := lastUnanswered(c.items)
 		running = !c.started.IsZero()
+		prompted := c.promptRunsLocked()
 		done = c.done
-		if err := c.cancelLocked(); err != nil || !takeBack || i < 0 || !running {
+		if err := c.cancelLocked(); err != nil || !takeBack || i < 0 || !prompted {
 			return err
 		}
 		id, msg = c.items[i].ID, messageOf(c.items[i])
