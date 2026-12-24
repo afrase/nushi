@@ -143,7 +143,7 @@ func (a *Agent) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(c
 	if err != nil {
 		return nil, err
 	}
-	wait, err := s.send(ctx, p)
+	wait, err := s.send(ctx, p, nil)
 	if err != nil {
 		return nil, said(err)
 	}
@@ -157,7 +157,7 @@ func (a *Agent) Continue(ctx context.Context, id acp.SessionID) (func(context.Co
 	if err != nil {
 		return nil, err
 	}
-	w, err := s.begin("", func() error { return s.chat.Continue(ctx) })
+	w, err := s.begin("", nil, func() error { return s.chat.Continue(ctx) })
 	if err != nil {
 		return nil, said(err)
 	}

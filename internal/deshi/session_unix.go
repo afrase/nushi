@@ -268,34 +268,43 @@ func (s *session) expect(id string, steered bool) *answer {
 	return a
 }
 
-// forget gives up on a: the chat didn't take its message.
-func (s *session) forget(a *answer) {
+// forget gives up on a: the chat didn't take its message. stopped says that
+// a Stop came for it.
+func (s *session) forget(a *answer) (stopped bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.answers = slices.DeleteFunc(s.answers, func(o *answer) bool { return o == a })
+	return a.stopped
 }
 
 // begin starts a turn with start, and returns the answer that waits for its
-// end.
-func (s *session) begin(id string, start func() error) (*answer, error) {
+// end. A Stop that came for was, the wait for a turn that is over, counts for
+// this one: it then doesn't start.
+func (s *session) begin(id string, was *answer, start func() error) (*answer, error) {
 	s.turns.Lock()
 	defer s.turns.Unlock()
 	a := s.expect(id, false)
-	if err := start(); err != nil {
+	if was != nil && s.forget(was) {
 		s.forget(a)
+		return nil, errStopped
+	}
+	if err := start(); err != nil {
+		if s.forget(a) && errors.Is(err, harness.ErrRunning) { // that one isn't what was to stop
+			return nil, errStopped
+		}
 		return nil, err
 	}
 	return a, nil
 }
 
-// errStopped is why a message didn't get into a turn of deshi's own.
-var errStopped = errors.New("the turn was stopped before the message was in it")
+// errStopped is why a message didn't get into a turn.
+var errStopped = unsentError{errors.New("the turn was stopped before the message was in it")}
 
 // send sends p. If a turn runs that deshi began by itself, p goes into that
 // one, and its end is p's answer; the wait for it is wait's, so that a Stop
-// isn't held up.
-func (s *session) send(ctx context.Context, p harness.Prompt) (wait func(context.Context) (ending, error), err error) {
-	a, err := s.begin(p.ID, func() error { return s.chat.Send(ctx, p) })
+// isn't held up. was is p's wait for a turn that was over first, or nil.
+func (s *session) send(ctx context.Context, p harness.Prompt, was *answer) (wait func(context.Context) (ending, error), err error) {
+	a, err := s.begin(p.ID, was, func() error { return s.chat.Send(ctx, p) })
 	switch {
 	case err == nil:
 		return a.wait, nil
@@ -312,14 +321,7 @@ func (s *session) send(ctx context.Context, p harness.Prompt) (wait func(context
 		if taken {
 			return a.wait(ctx)
 		}
-		s.forget(a) // that turn is over
-		s.mu.Lock()
-		stopped := a.stopped
-		s.mu.Unlock()
-		if stopped {
-			return ending{}, unsentError{errStopped}
-		}
-		next, err := s.send(ctx, p)
+		next, err := s.send(ctx, p, a) // that turn is over
 		if err != nil {
 			return ending{}, unsentError{said(err)}
 		}

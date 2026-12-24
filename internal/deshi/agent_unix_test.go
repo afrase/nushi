@@ -413,6 +413,29 @@ func TestSteer(t *testing.T) {
 	}
 }
 
+// A Stop that comes while a message waits for a turn that is over counts for
+// the turn the message was to start: it doesn't.
+func TestAStopBetweenTwoTurns(t *testing.T) {
+	g := newGarden(t)
+	s, err := g.session(g.chat())
+	testcheck.NoErr(t, err)
+	asked := len(g.server.Requests())
+	waits := s.expect("m-1", true)
+	s.stop()
+	_, err = s.send(t.Context(), harness.Prompt{ID: "m-1", Text: "Roses"}, waits)
+	if _, unsent := errors.AsType[unsentError](err); !unsent {
+		t.Errorf("got %v", err)
+	}
+	if n := len(g.server.Requests()); n != asked {
+		t.Errorf("%d requests", n-asked)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.answers) != 0 {
+		t.Errorf("%d answers wait", len(s.answers))
+	}
+}
+
 // What Nushi adds goes as notes, a file by its path, an image made smaller.
 func TestPrompt(t *testing.T) {
 	var big bytes.Buffer
