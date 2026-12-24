@@ -21,6 +21,7 @@ type inside struct {
 	*proc
 
 	tell func(model.AgentEvent)
+	in   func(session string, e model.AgentEvent)
 	// ends answers the turns, in order.
 	ends    chan error
 	refuse  chan error // when it has one, the next StartPrompt fails with it
@@ -79,22 +80,29 @@ func (a *inside) Continue(context.Context, acp.SessionID) (func(context.Context)
 
 func (a *inside) Free(context.Context, acp.SessionID) error { return <-a.free }
 
-func (a *inside) LoadSession(context.Context, *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
-	a.tell(a.history)
+func (a *inside) LoadSession(_ context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
+	a.in(string(req.SessionID), a.history)
 	return &acp.LoadSessionResponse{}, nil
 }
 
 // insideChat is a chat of such an agent.
 func insideChat(t *testing.T) (*Service, *inside, *chat, *follower) {
 	t.Helper()
+	return insideChatOf(t, func(a *inside) Agent { return a })
+}
+
+// insideChatOf is insideChat with the agent as makes it.
+func insideChatOf(t *testing.T, as func(*inside) Agent) (*Service, *inside, *chat, *follower) {
+	t.Helper()
 	f := &follower{}
 	a := &inside{ends: make(chan error, 4), refuse: make(chan error, 4), cancels: make(chan error, 1), went: make(chan []acp.ContentBlock, 4), goes: make(chan struct{}, 4), free: make(chan error)}
 	open := func(tell func(string, model.AgentEvent), _ *slog.Logger) (Agent, error) {
 		a.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
+		a.in = tell
 		a.tell = func(e model.AgentEvent) { tell("s1", e) }
-		return a, nil
+		return as(a), nil
 	}
-	svc := newService(t, []Kind{{Harness: model.HarnessInfo{Name: "inside", SteerAtOnce: true, Continues: true}, Open: open}},
+	svc := newService(t, []Kind{{Harness: insideHarness{}, Open: open}},
 		Options{Publish: f.event, Timing: Timing{FreePoll: time.Millisecond}})
 	t.Cleanup(svc.Close)
 	return svc, a, startChat(t, svc, t.TempDir()), f
@@ -351,9 +359,11 @@ func TestTheHistoryDecides(t *testing.T) {
 		return model.Item{ID: id, Kind: model.Notice, Status: status, Text: text}
 	}
 	failed := func(id string) model.Item { return notice(id, model.NoticeTurnFailed, "The turn failed: no flour") }
+	rewound := func(id string) model.Item { return notice(id, model.NoticeRewound, "Rewound") }
 	for _, c := range []struct {
 		name       string
 		have, told []model.Item
+		gone       []string
 		sending    string
 		earlier    bool
 		want       string
@@ -389,22 +399,38 @@ func TestTheHistoryDecides(t *testing.T) {
 		{name: "an end is told once when the history has a message later than the chat",
 			have: []model.Item{user("m1", "Bake"), user("m2", "With seeds"), agent("r2", "Yes."), notice("n1", model.NoticeCancelled, "Stopped")},
 			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m2", "With seeds"), notice("e9", model.NoticeCancelled, "")},
-			want: "U Bake|A Yes.|N Stopped|U With seeds"},
+			want: "U Bake|A Yes.|U With seeds|N Stopped"},
 		{name: "the message that is being sent goes last",
 			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m2", "More")},
 			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("i5", "From the CLI"), agent("r7", "Hello.")}, sending: "m2",
 			want: "U Bake|A Yes.|U From the CLI|A Hello.|U More"},
 		{name: "what the history no longer has goes",
 			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m2", "Burn it"), agent("r5", "No.")},
-			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")}, gone: []string{"m2", "r5"},
 			want: "U Bake|A Yes."},
+		{name: "a message whose turn died with the agent's own stays",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m2", "More"), agent("r5", "It ri")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")},
+			want: "U Bake|A Yes.|U More"},
+		{name: "back to before a message, how the turn before it ended stays",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), failed("n1"), user("m2", "More"), agent("r5", "No."), notice("n2", model.NoticeCancelled, "Stopped"), user("m3", "Never sent")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), rewound("w9")}, gone: []string{"m2", "r5"},
+			want: "U Bake|A Yes.|N The turn failed: no flour|N Rewound"},
+		{name: "back to after a step, how its turn ended goes",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), failed("n1")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), rewound("w9")},
+			want: "U Bake|A Yes.|N Rewound"},
+		{name: "what came after a rewind stays after it",
+			have: []model.Item{user("m1", "Bake"), rewound("w3"), notice("n1", model.NoticeCommand, "Named")},
+			told: []model.Item{user("m1", "Bake"), rewound("w3")}, gone: []string{"r2"},
+			want: "U Bake|N Rewound|N Named"},
 		{name: "an earlier session's items stay",
 			have: []model.Item{user("a1", "Old"), agent("b2", "Old answer"), user("m1", "Bake")},
 			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")}, earlier: true,
 			want: "U Old|A Old answer|U Bake|A Yes."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := lines(joined(c.have, model.HistoryTold{Items: c.told}, c.earlier, c.sending)); got != c.want {
+			if got := lines(joined(c.have, model.HistoryTold{Items: c.told, Gone: c.gone}, c.earlier, c.sending)); got != c.want {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 		})

@@ -35,9 +35,9 @@ func forkPoint(items []model.Item) string {
 }
 
 // rewindableLocked says whether the chat can be rewound to just before its
-// item i, a user message (see model.Item.Rewindable).
+// item i, a user message (see model.Item.Rewindable), by a fork.
 func (c *chat) rewindableLocked(i int) bool {
-	return c.forkAt != nil && c.agent != nil && c.parent == nil && c.items[i].Rewindable
+	return c.forkAt != nil && c.agent != nil && c.parent == nil && c.items[i].Rewindable && !c.rewindsInPlace()
 }
 
 // Rewind cuts a chat back to just before one of its user messages and
@@ -45,6 +45,8 @@ func (c *chat) rewindableLocked(i int) bool {
 // message before it (or, before the first message, a new session starts):
 // a new session id, the same chat. The old session stays as one the chat
 // had before (Earlier), so Delete still deletes it. Files aren't rewound.
+// An agent that goes back in place does that instead (Rewinder), also to
+// after a step of its own, with no message returned.
 func (s *Service) Rewind(ctx context.Context, chatID, itemID string) (model.Message, error) {
 	if err := s.notAssistant(chatID); err != nil {
 		return model.Message{}, err
@@ -54,6 +56,10 @@ func (s *Service) Rewind(ctx context.Context, chatID, itemID string) (model.Mess
 		return model.Message{}, err
 	}
 	c.mu.Lock()
+	if c.rewindsInPlace() {
+		c.mu.Unlock()
+		return c.rewindInPlace(ctx, itemID)
+	}
 	r, err := c.beginRewindLocked(itemID)
 	c.mu.Unlock()
 	if err != nil {

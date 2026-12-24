@@ -15,7 +15,10 @@ import (
 // it, but for the steps of subagents, which run on in sessions of their
 // own (claude's subagents keep their own transcripts) and stay. No
 // Earlier session, no notice. A message that never got to an agent in the
-// daemon's process is taken out of the queue instead. taken false: the message is still in the
+// daemon's process is taken out of the queue instead. A Rewinder goes back to
+// before the message as for a Rewind, also for one steered into a turn, and
+// the transcript follows from its history, with the line that undoes it.
+// taken false: the message is still in the
 // agent's history, and Stop goes on as for an agent without it; gone: the
 // message left the chat meanwhile. The chat is busy rewinding meanwhile,
 // so no message goes to the agent before its history is cut.
@@ -28,6 +31,10 @@ func (c *chat) takeBack(ctx context.Context, itemID string) (taken, gone bool) {
 		c.tellEndedLocked()
 		c.mu.Unlock()
 		return err == nil, err != nil
+	case c.rewindsInPlace():
+		c.mu.Unlock()
+		_, err := c.rewindInPlace(ctx, itemID)
+		return err == nil, false // logged
 	case c.kind.takeBacker == nil || c.agent == nil || c.parent != nil || c.items[i].Steered || c.busyLocked():
 		c.mu.Unlock()
 		return false, false

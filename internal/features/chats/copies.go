@@ -55,7 +55,7 @@ var reopenNotices = []string{model.NoticeReopenFailed, model.NoticeNotReady, mod
 // stateNotices are the statuses of the other notices that are the chat's
 // state: its session gone, and the marks the merge of a copy and the
 // agent's replay draws.
-var stateNotices = []string{model.NoticeSessionGone, model.NoticeCompacted, model.NoticeHistoryDiffers}
+var stateNotices = []string{model.NoticeSessionGone, model.NoticeCompacted, model.NoticeHistoryDiffers, model.NoticeCompacting}
 
 // shownOnly says an item is the chat's state rather than its history:
 // notices of how its reopen went, and those the merge of a copy and the

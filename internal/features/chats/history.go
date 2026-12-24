@@ -13,10 +13,15 @@ import (
 // far doesn't stand any more. The history decides what was said and done,
 // and in which order. Nothing is matched by its text: a message, a call and
 // a reply go by their ids. What only Nushi knows stays: its notices, a
-// message's files and marks, and a message the agent never took.
+// message's files and marks, and a message the agent never took. A side chat
+// shows only what came after its fork. A fork's own chat, which starts with
+// its chat's items, has only the messages that the agent has.
 func (c *chat) historyLocked(e model.HistoryTold) {
 	c.itemsBackLocked()
 	c.copyLocked(true)
+	if c.parent != nil {
+		e.Items = e.Items[c.sidePartLocked(e):]
+	}
 	// saved is the copy as it is written: the items stand for it when they
 	// are it.
 	var saved []model.Item
@@ -48,16 +53,27 @@ func (c *chat) historyLocked(e model.HistoryTold) {
 	if c.op == opTurn {
 		sending = turn
 	}
-	items := joined(slices.DeleteFunc(slices.Clone(have), shownOnly), e, len(c.record.Earlier) > 0, sending)
+	told := func(it model.Item) bool {
+		return slices.ContainsFunc(e.Items, func(of model.Item) bool { return of.ID == it.ID })
+	}
+	untaken := false // in a fork: a message that never got to the agent, and what came of it
+	have = slices.DeleteFunc(slices.Clone(have), func(it model.Item) bool {
+		untaken = c.op == opFork && !told(it) && (untaken || it.Kind == model.UserMessage)
+		return untaken || shownOnly(it)
+	})
+	items := joined(have, e, len(c.record.Earlier) > 0, sending)
 	markQuiet(items)
 	for i := range items {
 		c.noteID(items[i].ID)
 	}
 	c.unsent = ""
-	if i := lastMessage(items); i >= 0 && items[i].ID != sending && !slices.ContainsFunc(e.Items, func(it model.Item) bool { return it.ID == items[i].ID }) {
+	if i := lastMessage(items); i >= 0 && items[i].ID != sending && !told(items[i]) {
 		c.unsent = items[i].ID
 	}
 	c.repinLocked(items)
+	if c.parent == nil && newRewind(e.Items, have) >= 0 {
+		c.historyRewoundLocked(items)
+	}
 	c.showLocked(items)
 	if c.turnFrom = len(items); turn != "" {
 		if i := c.indexLocked(turn); i >= 0 {
@@ -70,40 +86,66 @@ func (c *chat) historyLocked(e model.HistoryTold) {
 	c.logLocked().Info("transcript from the agent's history", "had", len(have), "history", len(e.Items), "shown", len(items))
 }
 
+// sidePartLocked is where the side chat's own items begin in its history.
+// The session's own begin later when the side chat was archived and brought
+// back since: its session is a fork of the one before.
+func (c *chat) sidePartLocked(e model.HistoryTold) int {
+	if i := slices.IndexFunc(e.Items, func(it model.Item) bool { return it.ID == c.ownFrom }); i >= 0 {
+		return i
+	}
+	return min(e.Before, len(e.Items))
+}
+
 // joined is the agent's history with what only the chat has (have) in its
-// place: after the item of the history it came after. earlier says the chat
-// had other sessions before this one, whose items the history hasn't: they
-// stay, first. sending is the message of the turn that runs, which goes last
-// if the history hasn't it yet: what another program did came before it.
+// place: after the item of the history it came after, the latest one if the
+// history has them in another order. That is the chat's notices and what the
+// agent never got, each up to the first item that was taken back. earlier
+// says the chat had other sessions before this one, whose items the history
+// hasn't: they stay, first. sending is the message of the turn that runs,
+// which goes last if the history hasn't it yet: what another program did came
+// before it.
 func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string) []model.Item {
-	told := make(map[string]bool, len(e.Items))
-	for _, it := range e.Items {
-		told[it.ID] = true
+	told := make(map[string]int, len(e.Items))
+	for i, it := range e.Items {
+		told[it.ID] = i
 	}
 	mine := map[string]model.Item{}
 	after := map[string][]model.Item{} // by the id of the item of the history before them; "" for none
-	before := ""
-	place := map[string]int{} // where in have each item of the history is
-	end := -1                 // and the last end of a turn that the chat saw
+	before := -1                       // that item's place there
+	place := map[string]int{}          // where in have each item of the history is
+	end := -1                          // and the last end of a turn that the chat saw
 	var last []model.Item
+	var gone *model.Item // the first that was taken back
 	for i, it := range have {
 		if endsTurn(it) {
 			end = i
 		}
+		at, stands := told[it.ID]
 		switch {
-		case told[it.ID]:
-			mine[it.ID], before, place[it.ID] = it, it.ID, i
+		case stands:
+			mine[it.ID], place[it.ID] = it, i
+			before = max(before, at)
 		case it.ID == sending && sending != "":
 			last = append(last, it)
-		case it.Kind == model.Notice || neverTaken(have, i, told) || earlier && before == "":
+		case gone != nil:
+		case slices.Contains(e.Gone, it.ID):
+			gone = &it
+		case it.Kind == model.Notice || it.Kind == model.UserMessage || earlier && before < 0:
 			ended(&it)
-			after[before] = append(after[before], it)
+			follows := ""
+			if before >= 0 {
+				follows = e.Items[before].ID
+			}
+			after[follows] = append(after[follows], it)
 		}
+	}
+	if x := newRewind(e.Items, have); x > 0 && (gone == nil || gone.Kind != model.UserMessage) {
+		delete(after, e.Items[x-1].ID) // back to after that step: how its turn went on is gone too
 	}
 	out := slices.Clone(after[""])
 	prev := ""
 	for _, it := range e.Items {
-		if i, ok := place[prev]; ok && i < end && it.Kind == model.Notice {
+		if i, ok := place[prev]; ok && i < end && endsTurn(it) {
 			continue // the chat saw that turn end, and says so
 		}
 		prev = it.ID
@@ -116,33 +158,36 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 	return append(out, last...)
 }
 
+// newRewind is where in told, an agent's history, the line of a rewind is that
+// the chat hasn't shown (have); -1 for none.
+func newRewind(told, have []model.Item) int {
+	for i, it := range slices.Backward(told) {
+		if it.Status == model.NoticeRewound && !slices.ContainsFunc(have, func(h model.Item) bool { return h.ID == it.ID }) {
+			return i
+		}
+	}
+	return -1
+}
+
+// historyRewoundLocked is what follows of a rewind that the agent's history
+// tells, besides the transcript, items: the points of the related worktrees
+// that it cut go back, and a chat whose first message went is titled by the
+// next one, or, once that rewind is undone, by the first again.
+func (c *chat) historyRewoundLocked(items []model.Item) {
+	related := c.rewoundLocked(items)
+	title := c.record.Title
+	switch i := slices.IndexFunc(items, func(it model.Item) bool { return it.Kind == model.UserMessage }); {
+	case i < 0:
+		title = ""
+	case title == "":
+		title = c.promptTitleLocked(items[i].Text)
+	}
+	c.saveLocked(func(r *model.ChatRecord) { r.RelatedWorktrees, r.Title = related, title })
+}
+
 // endsTurn says it is a notice of how a turn ended.
 func endsTurn(it model.Item) bool {
 	return it.Kind == model.Notice && (it.Status == model.NoticeTurnFailed || stopNotices[it.Status] != "")
-}
-
-// neverTaken says item i of the transcript is a message the agent never
-// had: nothing of the agent's follows it before the next one, only
-// notices, if any, or something that is in the agent's history (told), such
-// as the work of a turn the message was to go into. (One it has is in its
-// history; what a rewind elsewhere took out had an answer, mostly, that
-// went with it.)
-func neverTaken(items []model.Item, i int, told map[string]bool) bool {
-	if items[i].Kind != model.UserMessage {
-		return false
-	}
-	answered := false
-	for _, it := range items[i+1:] {
-		switch {
-		case it.Kind == model.UserMessage:
-			return !answered
-		case told[it.ID]:
-			return true
-		case it.Kind != model.Notice:
-			answered = true
-		}
-	}
-	return !answered
 }
 
 // asMine is it, of the agent's history, with what only the chat's own (of
@@ -152,6 +197,7 @@ func asMine(it model.Item, mine map[string]model.Item, images func(string) []mod
 	was, ok := mine[it.ID]
 	switch {
 	case it.Kind == model.UserMessage && ok:
+		was.Rewindable = it.Rewindable
 		return was
 	case it.Kind == model.UserMessage && images != nil:
 		it.Images = hashed(images(it.ID))

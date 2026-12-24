@@ -27,5 +27,6 @@ func openDeshi(host *deshi.Host) func(env func() []string) chats.Open {
 var (
 	_ chats.Continuer = (*deshi.Agent)(nil)
 	_ chats.Freer     = (*deshi.Agent)(nil)
+	_ chats.Rewinder  = (*deshi.Agent)(nil)
 	_ chats.InUse     = (*deshi.InUseError)(nil)
 )

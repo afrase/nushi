@@ -52,6 +52,14 @@ func (c *chat) applyLocked(e model.AgentEvent) {
 		c.requestLostLocked(e)
 	case model.RequestAgain:
 		c.requestAgainLocked(e.Sent)
+	case model.NoticeTold:
+		if it := c.itemLocked(e.Item.ID); it != nil {
+			*it = e.Item
+			c.publishLocked(e.Item)
+			c.copyLocked(false)
+		} else {
+			c.addLocked(e.Item)
+		}
 	}
 }
 
@@ -153,7 +161,7 @@ func (c *chat) pieceLocked(p model.MessagePiece) {
 		c.emitLocked(model.Event{ChatID: c.id, Item: &model.Item{ID: it.ID, Kind: p.Kind, Text: p.Text}, Append: true})
 		return
 	}
-	item := model.Item{ID: p.ID, Kind: p.Kind, Text: p.Text, Images: p.Images, Parent: p.Parent, Sent: p.Sent}
+	item := model.Item{ID: p.ID, Kind: p.Kind, Text: p.Text, Images: p.Images, Parent: p.Parent, Sent: p.Sent, Rewindable: p.Rewindable}
 	c.unnotedLocked(&item)
 	c.readToSubagentLocked(&item)
 	c.addLocked(item)

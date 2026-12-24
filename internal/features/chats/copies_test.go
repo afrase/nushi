@@ -436,6 +436,9 @@ func TestShownOnlyNotices(t *testing.T) {
 		{model.NoticeAgent, "agent_notice", false},
 		{model.NoticeAgentWarning, "agent_warning", false},
 		{model.NoticeRetried, "retried", false},
+		{model.NoticeCompacting, "compacting", true},
+		{model.NoticeSummary, "summary", false},
+		{model.NoticeRewound, "rewound", false},
 	} {
 		if tc.name != tc.status {
 			t.Errorf("notice status %q is written %q", tc.status, tc.name)

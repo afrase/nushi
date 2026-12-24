@@ -201,6 +201,7 @@ type chat struct {
 	held         bool                            // the last turn was stopped or failed: the queue waits for the next
 	heldBefore   bool                            // the queue was held as the running turn began: a command (commandTurn) that counts no tokens keeps it held
 	commandTurn  bool                            // the running turn's prompt is one of the agent's commands (commandPrompt)
+	ownFrom      string                          // a side chat's first own message, for an agent whose history has its chat's too (model.KeptSide.From)
 	steering     bool                            // a steering worker hands the queue to the running turn
 	steerFailed  bool                            // a steer failed in the running turn: the rest waits for the next (queue.go)
 	sendingNow   int                             // SendNow prompts waiting on the turn they stop: the queue waits too
@@ -674,8 +675,10 @@ func (c *chat) addLocked(it model.Item) string {
 	}
 	if it.Kind == model.UserMessage {
 		c.ownNoted = false
-		it.ForkAt = c.forkPointLocked()
-		it.Rewindable = it.ForkAt != "" || !slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage })
+		if it.Rewindable = c.rewindsInPlace(); !it.Rewindable {
+			it.ForkAt = c.forkPointLocked()
+			it.Rewindable = it.ForkAt != "" || !slices.ContainsFunc(c.items, func(it model.Item) bool { return it.Kind == model.UserMessage })
+		}
 	}
 	if it.Kind == model.AgentMessage && !c.muted {
 		it.Sent = time.Now() // a replay's say nothing of when; the copy's keep theirs
