@@ -144,6 +144,12 @@ class TokenField {
   final bool autofocus;
 }
 
+/// Where an added token goes and who else can read it there, on every
+/// platform (ADR 0172).
+String get tokenKept =>
+    'Kept in your ${conventions.keyring}. Your other programs, agents '
+    'included, can read it there.';
+
 /// The form that adds a token: [title] and [note], its [fields], a link
 /// to where tokens are made ([tokensPage]), Cancel when it can be
 /// ([onCancel]) and Add. Add (or Return in a field) asks [check] what's
@@ -253,6 +259,10 @@ class _TokenFormState extends State<TokenForm> {
                 ],
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(tokenKept, style: theme.ui(t.textMuted, size: 12)),
+          ),
           if (_error case final e?)
             Padding(
               padding: const EdgeInsets.only(top: 8),

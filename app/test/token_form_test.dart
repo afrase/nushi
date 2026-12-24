@@ -5,9 +5,12 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/account_rows.dart';
 
+import 'fake_daemon.dart' show loadFonts;
 import 'harness.dart';
 
 void main() {
+  setUpAll(loadFonts);
+
   testWidgets('a token adds once: Add pressed twice, or Add after Return, '
       'which shows Add off and Adding…; a refusal shows under the fields, '
       'no toast, Add and Cancel where they were', (tester) async {
@@ -33,7 +36,15 @@ void main() {
         ),
       ),
     );
+    expect(
+      find.text(
+        'Kept in your keychain. Your other programs, agents included, can '
+        'read it there.',
+      ),
+      findsOne,
+    );
     await tester.enterText(find.byType(TextField), 'tok_made_up_1');
+    await render(tester, find.byType(TokenForm), 'token_form');
     final add = tester.getRect(buttonLabeled('Add'));
     final cancel = tester.getRect(buttonLabeled('Cancel'));
 
