@@ -26,14 +26,15 @@ type bakery struct {
 	d      *daemon
 	server *fake.Server
 	id     string
+	folder string
 }
 
 func newBakery(t *testing.T, script ...fake.Step) *bakery {
 	t.Helper()
 	server := deshiHome(t, script...)
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
-	b := &bakery{app: open(t, d), d: d, server: server}
-	b.id = deshiChat(b.app, t.TempDir())
+	b := &bakery{app: open(t, d), d: d, server: server, folder: t.TempDir()}
+	b.id = deshiChat(b.app, b.folder)
 	return b
 }
 

@@ -133,7 +133,8 @@ func (c *chat) againLocked(id, failed string) {
 	}
 	m.Images = images
 	if c.kind.inProcess() {
-		m.ID = id // as the item has it
+		m.ID, c.items[i].Steered = id, false // as the item has it, which begins a turn now
+		c.publishLocked(c.items[i])
 	}
 	c.again = id
 	c.startLocked(c.blocks(m))

@@ -57,10 +57,20 @@ func (s *Service) Continue(ctx context.Context, chatID string) error {
 func (c *chat) unsentLocked(err error, began bool) {
 	c.unsent = ""
 	if _, unsent := errors.AsType[Unsent](err); !began || unsent {
-		if c.turnFrom < len(c.items) && c.items[c.turnFrom].Kind == model.UserMessage {
-			c.unsent = c.items[c.turnFrom].ID
+		if it := c.turnMessageLocked(); it != nil {
+			c.unsent = it.ID
 		}
 	}
+}
+
+// turnMessageLocked is the message that the turn began with. A turn without
+// one (a compaction, a Continue) has nil, also when a message steered into it
+// is the first of its items: that one is steerQueue's.
+func (c *chat) turnMessageLocked() *model.Item {
+	if c.turnFrom < len(c.items) && c.items[c.turnFrom].Kind == model.UserMessage && !c.items[c.turnFrom].Steered {
+		return &c.items[c.turnFrom]
+	}
+	return nil
 }
 
 // takenByOtherLocked takes the message of a turn that didn't begin back to
@@ -100,10 +110,11 @@ func (c *chat) takenByOtherLocked(err error) bool {
 // never had, back to the front of the queue. A run's stays, as who sent it
 // waits for its end, and so does one whose images can't be read back.
 func (c *chat) requeueLocked() bool {
-	if c.turnRun != nil || c.turnFrom >= len(c.items) || c.items[c.turnFrom].Kind != model.UserMessage {
+	own := c.turnMessageLocked()
+	if c.turnRun != nil || own == nil {
 		return false
 	}
-	it := c.items[c.turnFrom]
+	it := *own
 	m := messageOf(it)
 	m.ID = it.ID
 	var err error

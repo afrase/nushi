@@ -345,6 +345,27 @@ func TestContinue(t *testing.T) {
 	idle(t, c)
 }
 
+// A Continue has no message of its own: one steered into it stays when a Stop
+// ends it before the agent began.
+func TestAStoppedContinueKeepsASteeredMessage(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	a.ends <- errors.New("the oven is off")
+	idle(t, c)
+	testcheck.NoErr(t, svc.Continue(t.Context(), c.id))
+	<-a.goes
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "With seeds"}, SendQueue))
+	eventually(t, c, func() bool { return len(c.items) == 3 && !c.steering })
+	a.cancels <- unsentError{errors.New("stopped first")}
+	_, err := svc.Stop(t.Context(), c.id, false)
+	testcheck.NoErr(t, err)
+	idle(t, c)
+	wantShown(t, c, "U Bake|N The turn failed: the oven is off|U With seeds|N Stopped")
+	if len(c.queue) != 0 || c.unsent != "" {
+		t.Errorf("the queue is %+v, unsent %q", c.queue, c.unsent)
+	}
+}
+
 // It has no process to stop, so it never sleeps.
 func TestAnAgentInTheDaemonDoesNotSleep(t *testing.T) {
 	svc, a, c, _ := insideChat(t)
