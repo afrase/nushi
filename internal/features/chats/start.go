@@ -25,7 +25,9 @@ import (
 // Model and Effort are what it starts on in place of the agent's
 // remembered ones, each a value the agent offers or the name it shows it
 // under: one the agent doesn't offer or take is a model.PickError, and no
-// chat (asked_picks.go).
+// chat (asked_picks.go). The assistant's chat and one with StartedBy are
+// refused the same way when their agent needs a model picked and has none:
+// nobody is there to pick it before the first message.
 type StartOptions struct {
 	Worktree     bool
 	Branch, From string
@@ -52,7 +54,7 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	}
 	c := s.newChat(k)
 	c.id, c.issue = rand.Text(), opts.Issue
-	asked := opts.Model != "" || opts.Effort != ""
+	asked := opts.Model != "" || opts.Effort != "" || k.inProcess() && (opts.Assistant || opts.StartedBy != "")
 	c.unlisted = asked
 	scratch := folder == ""
 	var wt *model.Worktree

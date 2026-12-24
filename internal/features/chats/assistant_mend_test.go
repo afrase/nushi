@@ -241,9 +241,9 @@ func TestAFailedPromptStaysWhenItMayHaveActed(t *testing.T) {
 		err       error
 	}{
 		"a refused key": {err: keyRefusedError{errors.New("no such key")}},
-		"a tool call": {updates: []acp.SessionUpdate{toolCall("t1", "completed")}},
-		"a schedule":  {scheduled: true},
-		"hidden":      {hidden: true},
+		"a tool call":   {updates: []acp.SessionUpdate{toolCall("t1", "completed")}},
+		"a schedule":    {scheduled: true},
+		"hidden":        {hidden: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc, agent, c, rolls := newMending(t)

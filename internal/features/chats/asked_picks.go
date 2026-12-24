@@ -85,7 +85,8 @@ func named(values []model.ConfigValue, name string) []model.ConfigValue {
 // pickAsked puts session o, just opened, on the model and then the effort
 // opts asks for, and returns picks, the remembered ones, with those in
 // their place, for reapply. With an effort alone the remembered model goes
-// first, as the levels are the model's.
+// first, as the levels are the model's. An agent left with no model, which needs
+// one picked, is a model.PickError too.
 func (c *chat) pickAsked(ctx context.Context, o opened, opts StartOptions, picks map[string]string) (map[string]string, error) {
 	picks = maps.Clone(picks)
 	if opts.Model != "" {
@@ -104,6 +105,12 @@ func (c *chat) pickAsked(ctx context.Context, o opened, opts StartOptions, picks
 			}
 			c.applyPicks(ctx, o.agent, o.sid, map[string]string{id: value})
 		}
+	}
+	c.mu.Lock()
+	none, offered := c.noModelLocked(), c.optionLocked(modelCategory).Values
+	c.mu.Unlock()
+	if none {
+		return nil, &model.PickError{Why: model.PickNeeded, Offered: offered}
 	}
 	if opts.Effort != "" {
 		id, value, err := c.pickNamed(ctx, o, effortCategory, opts.Effort)

@@ -73,6 +73,8 @@ func TestChatNewRefusesAModelItsAgentDoesntOffer(t *testing.T) {
 		{"no option", model.PickError{Why: model.PickNoOption}, "No chat was started: Claude offers no choice of model. Leave model out."},
 		{"refused", model.PickError{Why: model.PickRefused, Offered: models, Err: errors.New("no\nseats")},
 			"No chat was started: Claude didn't go on that model (no seats). It offers: opus (Opus 5.5); haiku."},
+		{"needed", model.PickError{Why: model.PickNeeded, Offered: models}, "No chat was started: no model is picked for Claude. Name one as model. It offers: opus (Opus 5.5); haiku."},
+		{"needed, none known", model.PickError{Why: model.PickNeeded}, "No chat was started: no model is picked for Claude, and it knows of none. Ask the user to pick one in a chat with it."},
 		{"effort not offered", model.PickError{Effort: true, Model: "opus", Offered: levels},
 			"No chat was started: Claude on opus doesn't offer that effort. It offers: low; xhigh (Extra high)."},
 		{"no levels", model.PickError{Effort: true, Why: model.PickNoOption, Model: "haiku"}, "No chat was started: Claude on haiku offers no choice of effort. Leave effort out."},

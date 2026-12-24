@@ -273,7 +273,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used
 		if a.Open != nil { // deshi, on a fake model server (deshi_test.go)
 			kinds = append(kinds, chats.Kind{Harness: a.Harness, Open: a.Open(deshiEnv), Ready: a.Agent.BuiltIn})
-			served = append(served, knownagents.Agent{Agent: a.Agent, Connections: a.Connections})
+			served = append(served, knownagents.Agent{Agent: a.Agent, Skills: a.Skills, Trust: a.Trust, Connections: a.Connections})
 			continue
 		}
 		l := launches[a.Agent.Name]

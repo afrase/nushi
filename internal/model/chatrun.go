@@ -60,6 +60,7 @@ const (
 	PickAmbiguous                 // the agent shows several under that name
 	PickNoOption                  // the agent, or its model, offers no choice
 	PickRefused                   // the agent didn't go on it
+	PickNeeded                    // no model was asked for, none is remembered, and the agent has no default
 )
 
 // PickError is a model, or with Effort an effort, a new chat was asked to
@@ -76,7 +77,10 @@ type PickError struct {
 }
 
 func (e *PickError) Error() string {
-	if e.Effort {
+	switch {
+	case e.Why == PickNeeded:
+		return "no model is picked. Pick one in a chat with it first"
+	case e.Effort:
 		return "the agent can't start on that effort"
 	}
 	return "the agent can't start on that model"

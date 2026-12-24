@@ -41,6 +41,11 @@ func (e pickRefusedError) Error() string {
 	switch e.Why {
 	case model.PickNoOption:
 		return fmt.Sprintf("No chat was started: %s offers no choice of %s. Leave %[2]s out.", whose, what)
+	case model.PickNeeded:
+		said = fmt.Sprintf("no model is picked for %s. Name one as model.", e.agent)
+		if len(e.Offered) == 0 { // its servers were never asked
+			return fmt.Sprintf("No chat was started: no model is picked for %s, and it knows of none. Ask the user to pick one in a chat with it.", e.agent)
+		}
 	case model.PickNotOffered:
 		said = fmt.Sprintf("%s doesn't offer that %s.", whose, what)
 	case model.PickAmbiguous:
