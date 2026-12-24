@@ -1,6 +1,8 @@
 package chats
 
 import (
+	"errors"
+
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -56,11 +58,14 @@ func (s *Service) mendReopenLocked(c *chat, err error) {
 
 // mendTurnLocked rolls the assistant's chat whose turn just failed with
 // err, its notice failed, and sends its prompt again, when the turn was a
-// user's prompt that made no tool call and wasn't itself sent again. One
-// that failed while a roll after a failure runs waits for its end
-// (mend).
+// user's prompt that made no tool call and wasn't itself sent again, and a
+// fresh session may do better: it has the same key, address and picked model.
+// One that failed while a roll after a failure runs waits for its end (mend).
 func (s *Service) mendTurnLocked(c *chat, err error, failed string) {
 	if !s.mendableLocked(c) || authRequired(err) || c.kind.ready() != nil || c.actedLocked() || c.turnFrom >= len(c.items) {
+		return
+	}
+	if _, ok := errors.AsType[AtConnection](err); ok || c.noModelLocked() {
 		return
 	}
 	it := c.items[c.turnFrom]

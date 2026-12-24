@@ -91,6 +91,13 @@ func (open Open) launch(client acp.Client, log *slog.Logger) (Agent, error) {
 // inProcess says the agent runs in the daemon's own process.
 func (k *kind) inProcess() bool { return k.Open != nil }
 
+// noModelLocked says no model is picked for an agent in the daemon's process,
+// which then takes no message. Others have a default of their own.
+func (c *chat) noModelLocked() bool {
+	o := c.optionLocked(modelCategory)
+	return c.kind.inProcess() && o.ID != "" && o.Current == ""
+}
+
 // tell takes an event of session's: the chat's, a side chat's, or a
 // throwaway one's. What still comes once the chat let go of the agent is
 // dropped: its history has it.

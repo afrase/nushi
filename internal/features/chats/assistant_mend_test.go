@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -229,14 +230,17 @@ func TestAFailedPromptGoesAgainOnce(t *testing.T) {
 }
 
 // What may have acted, or has its own retry, or isn't the shown
-// assistant's, keeps its failed turn's notice and goes nowhere again: a
-// turn that made a tool call, a schedule's run, the assistant off.
+// assistant's, or fails for what a fresh session has too, keeps its failed
+// turn's notice and goes nowhere again: a turn that made a tool call, a
+// schedule's run, the assistant off, a refused key.
 func TestAFailedPromptStaysWhenItMayHaveActed(t *testing.T) {
 	for name, tc := range map[string]struct {
 		updates   []acp.SessionUpdate
 		scheduled bool
 		hidden    bool
+		err       error
 	}{
+		"a refused key": {err: keyRefusedError{errors.New("no such key")}},
 		"a tool call": {updates: []acp.SessionUpdate{toolCall("t1", "completed")}},
 		"a schedule":  {scheduled: true},
 		"hidden":      {hidden: true},
@@ -245,7 +249,7 @@ func TestAFailedPromptStaysWhenItMayHaveActed(t *testing.T) {
 			svc, agent, c, rolls := newMending(t)
 			svc.ShowAssistant(!tc.hidden)
 			agent.mu.Lock()
-			agent.updates, agent.turnErr = tc.updates, errors.New("overloaded")
+			agent.updates, agent.turnErr = tc.updates, cmp.Or(tc.err, errors.New("overloaded"))
 			agent.mu.Unlock()
 			if tc.scheduled {
 				end, err := svc.PromptScheduled(t.Context(), c.id, "Morning prep", "Look at the calendar.", due)
@@ -267,6 +271,32 @@ func TestAFailedPromptStaysWhenItMayHaveActed(t *testing.T) {
 				t.Errorf("prompts %v", prompts)
 			}
 		})
+	}
+}
+
+// keyRefusedError says a turn failed over the agent's connection.
+type keyRefusedError struct{ error }
+
+func (keyRefusedError) AtConnection() {}
+
+// An agent in the daemon's process that has no model picked takes no message
+// in a fresh session either.
+func TestAPromptWithoutAModelStays(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	rolls := &fakeRolls{svc: svc}
+	svc.UseRolls(rolls)
+	svc.ShowAssistant(true)
+	c.mu.Lock()
+	c.record.Assistant = true
+	c.config = []model.ConfigOption{{ID: "model", Category: modelCategory, Values: []model.ConfigValue{{Value: "oven/rye-1"}}}}
+	c.mu.Unlock()
+	a.refuse <- errors.New("no model is picked")
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Bake"}, SendIdle))
+	eventually(t, c, func() bool { return !c.busyLocked() && len(failedIn(c.items)) == 1 })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.mending {
+		t.Error("it goes to a fresh session")
 	}
 }
 
