@@ -232,16 +232,16 @@ void main() {
     expect(find.textContaining('on disk and yours'), findsOneWidget);
     await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
-    // Overwrite with mine: over the version shown.
+    // Overwrite file: over the version shown.
     final shown = fake.files['main.go']!;
-    await tester.tap(find.text('Overwrite with mine'));
+    await tester.tap(find.text('Overwrite file'));
     await tester.pumpAndSettle();
     expect(fake.writes.single.baseSha256, sumOf(shown));
     expect(utf8.decode(fake.files['main.go']!), contains('xprintln'));
     expect(find.text('Changed on disk'), findsNothing);
-    // Use theirs: the disk's text, nothing written, no undo back.
+    // Discard my edits: the disk's text, nothing written, no undo back.
     await conflict('log.Print');
-    await tester.tap(find.text('Use theirs'));
+    await tester.tap(find.text('Discard my edits'));
     await tester.pumpAndSettle();
     expect(e.text, utf8.decode(fake.files['main.go']!));
     expect(e.unsaved, isFalse);
@@ -338,7 +338,7 @@ void main() {
 
     await conflict('log.Print');
     fake.files['main.go'] = null; // Overwrite finds it gone
-    await tester.tap(find.text('Overwrite with mine'));
+    await tester.tap(find.text('Overwrite file'));
     await tester.pumpAndSettle();
     await saveAgain();
     await endEditor(tester, d);

@@ -91,8 +91,8 @@ void main() {
     expect(find.text(_question), findsOneWidget);
     expect(
       find.text(
-        'settings.json changed on disk: Compare, Use theirs or Overwrite '
-        'with mine',
+        'settings.json changed on disk. Choose Compare, Overwrite file or '
+        'Discard my edits.',
       ),
       findsOneWidget,
     );

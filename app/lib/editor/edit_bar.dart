@@ -18,12 +18,14 @@ class EditBar extends StatelessWidget {
     required this.text,
     required this.actions,
     super.key,
+    this.tooltips = const {},
     this.dot,
     this.onDismiss,
   });
 
   final String text;
   final List<(String, FutureOr<void> Function())> actions;
+  final Map<String, String> tooltips;
   final Color? dot;
   final VoidCallback? onDismiss;
 
@@ -54,7 +56,12 @@ class EditBar extends StatelessWidget {
               children: [
                 Text(text, style: theme.ui(t.text, size: 12)),
                 for (final (label, onTap) in actions)
-                  LinkText(label, size: 12, onTap: onTap),
+                  LinkText(
+                    label,
+                    size: 12,
+                    tooltip: tooltips[label] ?? '',
+                    onTap: onTap,
+                  ),
               ],
             ),
           ),

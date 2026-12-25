@@ -219,10 +219,10 @@ void main() {
       await endEditor(tester, d);
     }, variant: onMac);
 
-    // C7 and C8: with a composition open, Use theirs commits it first,
+    // C7 and C8: with a composition open, Discard my edits commits it first,
     // then shows the disk's text; nothing is written and there is no undo
     // back.
-    testWidgets('Use theirs while composing', (tester) async {
+    testWidgets('Discard my edits while composing', (tester) async {
       final (d, fake) = await openSumiEditor(tester, {
         'main.go': utf8.encode(goSource),
       });
@@ -231,9 +231,13 @@ void main() {
       final theirs = goSource.replaceAll('println', 'print');
       fake.putFile('main.go', utf8.encode(theirs));
       await tester.pumpAndSettle();
-      expect(find.text('Use theirs'), findsOneWidget);
+      expect(find.text('Discard my edits'), findsOneWidget);
+      expect(
+        find.byTooltip('Load the disk version. You can’t undo this.'),
+        findsOneWidget,
+      );
       await compose(tester, 'に');
-      await tester.tap(find.text('Use theirs'));
+      await tester.tap(find.text('Discard my edits'));
       await tester.pumpAndSettle();
       expect(c.isComposing, isFalse);
       expect(sumiText(tester), theirs);
@@ -361,9 +365,9 @@ void main() {
       expect(e.merged, isFalse);
     });
 
-    // C6, C7: a change on the same line is a conflict; Use theirs takes
+    // C6, C7: a change on the same line is a conflict; Discard my edits takes
     // the disk's text with no undo back, and writes nothing.
-    testWidgets('a conflict, then Use theirs', (tester) async {
+    testWidgets('a conflict, then Discard my edits', (tester) async {
       final (e, fake) = await session(tester, mixed.join());
       final c = e.code!
         ..applyExternal([

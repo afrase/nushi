@@ -37,7 +37,7 @@ enum _Tab { file, defaults }
 /// with what it does, read-only, from which a line can be copied. A
 /// change of the file from elsewhere is taken in while nothing is
 /// unsaved, else a bar says it changed on disk, with Compare, Overwrite
-/// with mine and Use theirs, as the Files pane's editor does. Leaving it
+/// file and Discard my edits, as the Files pane's editor does. Leaving it
 /// with unsaved edits asks first ([Daemon.settingsLeave]). A file not
 /// made yet is made as the view opens, as VS Code makes it; one that
 /// can't be read says why.
