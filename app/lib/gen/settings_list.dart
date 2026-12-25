@@ -584,7 +584,6 @@ const settingsList = <SettingInfo>[
     maxLength: 8000,
     description: 'Your own text for every chat with Deshi, added to the system prompt of new ones. A chat keeps what it began with.',
     row: 'Model providers › Instructions',
-    noRow: true,
     program: 'daemon',
   ),
 ];

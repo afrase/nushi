@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/connections/connection_form.dart';
+import 'package:nushi/connections/deshi_instructions.dart';
 import 'package:nushi/connections/provider_checks.dart';
 import 'package:nushi/connections/provider_choices.dart';
 import 'package:nushi/connections/provider_row.dart';
@@ -14,6 +15,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
+import 'package:nushi/settings/settings_file.dart' show deshiPromptApi;
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -33,8 +35,9 @@ const providersAbout =
 /// models once as the page opens, side by side, so how they are is true
 /// without a press. Add asks what to add ([ProviderKind]), and with none yet
 /// the choices show at once. The daemon keeps them, as connections
-/// (docs/facts/deshi.md); no key ever comes back here. A daemon from before
-/// them ([connectionsApi]) has to restart first.
+/// (docs/facts/deshi.md); no key ever comes back here. Under them are the
+/// instructions every new chat with Deshi begins with. A daemon from before
+/// either ([connectionsApi], [deshiPromptApi]) has to restart first.
 class ConnectionsPage extends StatelessWidget {
   const new(this.daemon, {super.key});
 
@@ -45,22 +48,35 @@ class ConnectionsPage extends StatelessWidget {
     listenable: daemon,
     builder: (context, _) =>
         daemon.daemonApi > 0 && daemon.daemonApi < connectionsApi
-        ? SettingsGroup(
-            title: _title,
-            children: [
-              SettingsRow(
-                "Restart Nushi's daemon to set up model providers.",
-                description: daemon.updatesWhenIdle
-                    ? 'Nushi will update its daemon when the chats are idle.'
-                    : 'The one running is older than the app.',
-                descriptionColor: NushiTheme.of(context).t.textMuted,
-                control: native.install.restartsDaemon
-                    ? RestartDaemonButton(daemon, label: 'Restart now')
-                    : null,
-              ),
-            ],
-          )
+        ? _Older(daemon, title: _title, to: 'set up model providers')
         : _Providers(daemon),
+  );
+}
+
+/// The group [title] with a daemon from before it: what it takes [to] use
+/// it.
+class _Older extends StatelessWidget {
+  const new(this.daemon, {required this.title, required this.to});
+
+  final Daemon daemon;
+  final String title;
+  final String to;
+
+  @override
+  Widget build(BuildContext context) => SettingsGroup(
+    title: title,
+    children: [
+      SettingsRow(
+        "Restart Nushi's daemon to $to.",
+        description: daemon.updatesWhenIdle
+            ? 'Nushi will update its daemon when the chats are idle.'
+            : 'The one running is older than the app.',
+        descriptionColor: NushiTheme.of(context).t.textMuted,
+        control: native.install.restartsDaemon
+            ? RestartDaemonButton(daemon, label: 'Restart now')
+            : null,
+      ),
+    ],
   );
 }
 
@@ -140,7 +156,9 @@ class _ProvidersState extends State<_Providers> {
       );
       if (!mounted) return;
       setState(() {
-        _checks.listed = r.connections;
+        _checks
+          ..listed = r.connections
+          ..prompt = r.prompt;
         _listed = true;
         _broken = r.problem;
         _error = null;
@@ -246,7 +264,6 @@ class _ProvidersState extends State<_Providers> {
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
     final all = _all;
-    if (all == null && _error == null) return const _Loading();
     final rows = [
       if (_error case final e?)
         SettingsRow(
@@ -287,6 +304,7 @@ class _ProvidersState extends State<_Providers> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (all == null && _error == null) const _Loading(),
         if (adding != null || choosing)
           SettingsGroup(
             title: _title,
@@ -306,6 +324,14 @@ class _ProvidersState extends State<_Providers> {
             actions: actions,
             children: rows,
           ),
+        if (widget.daemon.daemonApi case > 0 && < deshiPromptApi)
+          _Older(
+            widget.daemon,
+            title: 'Instructions',
+            to: 'give Deshi instructions of your own',
+          )
+        else
+          DeshiInstructions(widget.daemon, prompt: _checks.prompt),
       ],
     );
   }

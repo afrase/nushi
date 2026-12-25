@@ -146,7 +146,7 @@ class _SettingsViewState extends State<SettingsView> {
     SettingsSection.connections => SettingsPage(
       title: s.title,
       about: providersAbout,
-      children: [ConnectionsPage(daemon)],
+      children: [SettingsBrokenNotice(daemon), ConnectionsPage(daemon)],
     ),
     SettingsSection.mcp => McpView(
       daemon: daemon,

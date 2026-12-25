@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/connections/connection_form.dart';
 import 'package:nushi/connections/provider_checks.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -20,6 +21,13 @@ class FakeConnections {
 
   List<Connection> all;
   String problem = '';
+
+  /// What Nushi says to new Deshi chats, two lines of it.
+  String prompt =
+      'This chat runs in Nushi, an app that shows the user your replies and '
+      'your tool calls.\n'
+      "To show an image in a reply, write it as Markdown with the file's "
+      'path: ![the new login page](shots/login.png)';
   final asked = <Object>[];
 
   /// What a test of each connection finds; 12 models if it isn't here.
@@ -52,6 +60,7 @@ class FakeConnections {
       ListConnectionsRequest() => ListConnectionsResponse(
         connections: [for (final c in all) c.deepCopy()],
         problem: problem,
+        prompt: prompt,
       ),
       final SaveConnectionRequest r => SaveConnectionResponse(
         connection: _save(r),
@@ -201,6 +210,11 @@ Future<(FakeDaemon, Daemon)> providersPage(
 Finder fieldHinted(String hint) => find.byWidgetPredicate(
   (w) => w is TextField && w.decoration?.hintText == hint,
 );
+
+/// [f] in the form that adds or changes a provider: the page's
+/// Instructions have a box and a Save of their own.
+Finder inForm(Finder f) =>
+    find.descendant(of: find.byType(ConnectionForm), matching: f);
 
 /// Taps [f], scrolled into sight, and settles.
 Future<void> tapInSight(WidgetTester tester, Finder f) async {
