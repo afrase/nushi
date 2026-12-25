@@ -1,6 +1,6 @@
 # The assistant
 
-The assistant is one chat that doesn't end: a conversation with an agent that runs for months, keeps its memory in plain files in a folder of its own, sends prompts on a schedule, and tidies its memory each night ([ADR 0168](adr/0168-the-assistant-one-endless-chat.md)). It's a beta, and off until turned on: nothing of it shows before that. The guide's [Assistant](https://github.com/afrase/nushi/wiki/Assistant) page has the steps; [security/assistant.md](security/assistant.md) has what it reads, writes and runs.
+The assistant is one chat that doesn't end: a conversation with an agent that runs for months, keeps its memory in plain files in a folder of its own, sends prompts on a schedule, and tidies its memory each night ([ADR 0168](adr/0168-the-assistant-one-endless-chat.md)). It's a beta, and off until turned on: nothing of it shows before that. See [Turning it on and off](#turning-it-on-and-off) for setup. [Security details](security/assistant.md) cover what the assistant reads, writes and runs.
 
 It leans toward people and priorities: mail, calendar and what goes on across projects. It can write code, but usually leaves coding to project chats, drafting a prompt for one, or putting the work on your list when you ask. That is a leaning in Nushi's instructions to it, not a rule, and your own instructions in `SOUL.md` can change it.
 

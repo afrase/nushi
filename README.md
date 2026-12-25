@@ -64,7 +64,7 @@ Choose how to run an agent.
 
 ## Docs
 
-[The guide](https://github.com/afrase/nushi/wiki) walks you through common tasks. For details, see the reference pages below.
+The [wiki](https://github.com/afrase/nushi/wiki) covers features you might miss, like sending review comments to a side chat for a second opinion.
 
 - [Installing Nushi](docs/install.md) covers the Mac zip, Linux tarball, updates, removal, daemon and logs.
 - [Chats](docs/chats.md) covers the window, keys, Changes, previews, terminals, worktrees, history and notifications.

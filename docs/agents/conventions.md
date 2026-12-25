@@ -50,7 +50,7 @@ ADR 0040: a report wrong for one line takes `//nolint:<linter> // <why>` on it (
 
 Where each kind of writing goes:
 
-- **A change people see** updates its page of the guide (`docs/wiki/`) in the same commit, in its plain style (one or two sentences of what and why, then tasks as short steps with the app's exact labels, details last); the reference pages (`docs/chats.md` and the rest) as before.
+- **A change people see** belongs in the relevant reference page, such as `docs/chats.md`. Update that page in the same commit. Reserve `docs/wiki/Home.md` for features people might miss. Use the app's exact labels and keep each tip short. If a change affects an existing tip, update it in the same commit.
 - **A decision someone might undo** gets an ADR (`docs/adr/`, a page at most, one line in its README), never restated elsewhere.
 - **A vendor's behaviour** goes in `docs/facts/`.
 - **A security-sensitive change** adds or updates its entry in the right page under [`docs/security/`](../security/), in the entry format, in the same commit ([How to add an entry](../security.md#how-to-add-an-entry); the rule is in `AGENTS.md`).
