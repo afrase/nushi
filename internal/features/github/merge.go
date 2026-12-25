@@ -12,11 +12,11 @@ import (
 
 // ErrHeadMoved is a merge refused because the pull request's head or base
 // branch isn't the one the user was shown: nothing was merged.
-var ErrHeadMoved = errors.New("the pull request changed since this view, so nothing was merged: look at it again, then try again")
+var ErrHeadMoved = errors.New("the pull request changed. Nothing was merged. Review the changes and try again")
 
 // ErrMergeRefused is a merge Nushi won't send: what GitHub says now doesn't
 // allow it, whatever the view showed (ADR 0069).
-var ErrMergeRefused = errors.New("it can't merge that way now")
+var ErrMergeRefused = errors.New("this action is unavailable for the pull request right now")
 
 // clearToMerge says GitHub's merge state lets anyone merge: "unstable" is
 // checks not passing that nothing requires.

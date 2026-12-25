@@ -42,7 +42,7 @@ const Top = 20
 const queued = 1024
 
 // ErrOff says usage isn't kept: the database couldn't be opened.
-var ErrOff = errors.New("usage isn't kept: the daemon couldn't open its database (see its log)")
+var ErrOff = errors.New("the daemon couldn't open the usage database. Check nushid.log for details")
 
 // Service records usage and reads it back.
 type Service struct {

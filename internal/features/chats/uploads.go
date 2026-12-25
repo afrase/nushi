@@ -66,7 +66,7 @@ type UploadError struct {
 
 func (e *UploadError) Error() string {
 	if e.Large {
-		return fmt.Sprintf("%s is too large to send: at most %d MB a file", e.Name, MaxUpload>>20)
+		return fmt.Sprintf("%s is too large to send. The limit is %d MB per file", e.Name, MaxUpload>>20)
 	}
 	return fmt.Sprintf("saving %s: %v", e.Name, e.Err)
 }

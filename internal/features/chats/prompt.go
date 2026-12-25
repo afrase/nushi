@@ -80,7 +80,7 @@ func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, ho
 // whether the message went to the agent at once.
 func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, how Send, sched *promptRun) (bool, error) {
 	if n := size(m); n > model.MaxAgentMessage-64<<10 {
-		return false, fmt.Errorf("the message is too large to send: %d MB with its images, and the agent takes about %d MB", n>>20, model.MaxAgentMessage>>20)
+		return false, fmt.Errorf("the message is too large (%d MB including images). Keep it under %d MB", n>>20, model.MaxAgentMessage>>20)
 	}
 	// The assistant's chat may roll first, before its lock is taken (roll.go).
 	s.rollFirst(ctx, chatID)

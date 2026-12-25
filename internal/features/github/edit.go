@@ -15,7 +15,7 @@ var (
 	ErrChangedSince = errors.New("it changed on GitHub since you opened it, so nothing was saved")
 	// ErrCantEdit is GitHub not letting the user edit a pull request
 	// (viewerCanUpdate): only its author and people with write access can.
-	ErrCantEdit = errors.New("GitHub doesn't let you edit this pull request: only its author and people with write access can")
+	ErrCantEdit = errors.New("only the author or someone with write access can edit this pull request")
 )
 
 // PullEdit is an edit of a pull request, of its Title or its Body (one,

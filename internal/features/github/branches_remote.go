@@ -57,7 +57,7 @@ func (s *Service) DeleteHeadBranch(ctx context.Context, ref model.GitHubRef) (bo
 		return false, err
 	}
 	if at != head {
-		return false, fmt.Errorf("%s has moved on since the pull request (it has commits the pull request doesn't): Nushi leaves it", branch)
+		return false, fmt.Errorf("%s was kept because its latest commit differs from the pull request's head commit", branch)
 	}
 	err = c.DeleteBranch(ctx, repo, branch)
 	s.wrote(ref.Host, "delete branch", err)

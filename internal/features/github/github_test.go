@@ -744,7 +744,7 @@ func TestHeadBranch(t *testing.T) {
 	}
 	p.State = "merged"
 	c.branches["feat"] = "def" // moved on since
-	if _, err := w.s.DeleteHeadBranch(ctx, ref); err == nil || !strings.Contains(err.Error(), "moved on") {
+	if _, err := w.s.DeleteHeadBranch(ctx, ref); err == nil || !strings.Contains(err.Error(), "latest commit differs") {
 		t.Fatalf("a branch with new commits: %v", err)
 	}
 	c.branches["feat"] = "abc"

@@ -214,7 +214,7 @@ func (s *Service) send(ctx context.Context, device string, p payload) error {
 		}
 		s.mu.Unlock()
 		slog.Info("push subscription gone", "device", device)
-		return errors.New("the device's push subscription has expired: turn notifications on again there")
+		return errors.New("the push subscription expired. Turn notifications back on for this device")
 	}
 	if err != nil {
 		slog.Warn("push failed", "device", device, "kind", p.Kind, "err", err)
