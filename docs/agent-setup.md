@@ -140,7 +140,7 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 
 ### Deshi
 
-[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md) and ask you questions. It has no skills and can't use your MCP servers. Chats started before Nushi added these tools don't get them.
+[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **Its only tool runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It has no skills, MCP servers or Nushi tools.
 
 #### Connect a model provider
 
@@ -160,17 +160,12 @@ If the gateway rejects `X-Api-Key`, Nushi tries `Authorization: Bearer`. For the
 
 Gateways can group requests by the chat ID in `X-Session-Id`. To use another header, edit the entry's `headers` in `~/.deshi/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
 
-#### Your instructions
-
-Add up to 8,000 characters under **Settings › Model providers › Instructions**. New chats read them after Nushi's own instructions, which **Show** displays. Existing chats keep the text they started with. The [settings file](chats.md) stores them as `deshi.instructions`.
-
 #### During a chat
 
 - If the server goes offline, your model stays selected and its models remain available in the menu. If effort levels are unknown, Nushi offers all API levels and reports any rejection.
 - For key or address errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
 - Messages sent during a turn join the next request. Long commands continue in the background with a **Stop** button.
 - Use `/compact` with optional instructions or **Compact** on the Context card to summarize the chat. Deshi also does this automatically when context runs low.
-- When Deshi asks a question, answer on its card. A message takes the question back.
 - Rewind to any of your messages or just after an agent step. You can undo a rewind. **Files stay as they are.**
 
 ## Sessions started elsewhere

@@ -6,7 +6,7 @@ Back to the [security notes](../security.md): the trust model, the other pages a
 
 ### Agents' dev server tools
 
-Claude, Codex, Freehand, OpenCode and Deshi can list, start, stop and read dev servers through Nushi's own tools. The Mac only. An agent could try to run a command the user never saw, or one that changed after the user said yes.
+Claude, Codex, Freehand and OpenCode can list, start, stop and read dev servers through Nushi's MCP server. The Mac only. An agent could try to run a command the user never saw, or one that changed after the user said yes.
 
 - **Runs:** only an entry of a launch file, named by its name. Never a command.
 - **Sends:**
@@ -36,7 +36,7 @@ Claude, Codex, Freehand, OpenCode and Deshi can list, start, stop and read dev s
 - **Not covered:**
   - With the tool allowed for good, or in Bypass mode, an agent runs any entry of the launch files unasked.
   - It can write those files itself. This is the same reach its Bash has under the same allow.
-  - Freehand, OpenCode and Deshi never ask, so they start any entry of the launch files unasked, with no card and no hash check ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08; Deshi has no permission prompts).
+  - Freehand and OpenCode never ask, so they start any entry of the launch files unasked, with no card and no hash check ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
   - In opencode, a rule that asks for `bash` doesn't ask for `execute`, so a script can still start an entry, a command the repository names.
 - **See:** [ADR 0100](../adr/0100-agents-run-dev-servers-and-their-logs-show.md), [ADR 0095](../adr/0095-dev-servers-come-from-launch-files.md), `internal/features/servers`.
 

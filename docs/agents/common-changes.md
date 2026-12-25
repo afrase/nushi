@@ -37,8 +37,6 @@ Use this path for settings that apply after the app quits.
 4. Register the setting in `daemonFileSettings`. Read `DaemonSettings` in the matching `app/lib/settings/settings_*.dart` row.
 5. Apply changes in `settingsChanged` in `internal/daemon/wiring.go`.
 
-A setting that no earlier release kept, such as `deshi.instructions`, skips steps 2 to 4. Use `value: null`, add an API gate and let its row read and write through `SettingsFileLink`.
-
 ### Service or operating system
 
 For `remote.json`, `assistant.json` or `options.json`, keep the service’s own API call.

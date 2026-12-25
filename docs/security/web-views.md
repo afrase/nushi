@@ -253,7 +253,7 @@ A page could send itself, or open tabs, somewhere else. The main frame stays on 
 
 ### The show tool: opening a file
 
-An agent can open a file in the preview with no click. So on the Mac a page runs on the harness's ask alone, or with none for Freehand, OpenCode and Deshi.
+An agent can open a file in the preview with no click. So on the Mac a page runs on the harness's ask alone, or with none for Freehand and OpenCode.
 
 - **Reads:** nothing: it looks whether the file is there and of a type the preview shows as an artifact, wherever it is (`filewatch.Place`, `filewatch.Artifact`, `filewatch.Check`).
 - **Limits:**
@@ -267,7 +267,7 @@ An agent can open a file in the preview with no click. So on the Mac a page runs
 - **Not covered:**
   - Nushi adds no allow rule and lists no annotations.
   - With Bypass permissions or "don't ask again", pages open unasked.
-  - Freehand, OpenCode and Deshi never ask, so in their chats pages open unasked.
+  - Freehand and OpenCode never ask, so in their chats pages open unasked.
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 
 ### The show tool: opening a local address (`url`)
@@ -289,8 +289,7 @@ The ask for a show call or a server's start names the file or the command. One n
 - **Limits:**
   - Which call is a show call is read by the agent's harness, by its `ToolReader`.
   - A harness that reads no tool calls gets none of Nushi's tools, unless it calls them from code of its own (`MCPInCode`: Freehand's `bash` tool, opencode's Code Mode script), a call that is a plain command.
-  - Deshi runs in the daemon and tells each call with its server and tool, so it needs no reader.
-  - A test holds every other agent given them to reading its show calls (`knownagents`).
+  - A test holds every agent given them to reading its show calls (`knownagents`).
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 
 ### Pages on Windows: the folder served as a site

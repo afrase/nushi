@@ -27,7 +27,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Plan** | The agent’s checklist. Nushi pins the latest unfinished plan above the composer. | `Plan`, `PlanEntry`, `plan_view.dart`, `PinnedPlan`, pref `planCollapsed` | 0135 |
 | **Notice** | A transcript entry about a turn or session event, such as "Stopped by safeguards" or "Compacted here". | `Notice`, `AgentNotice` | |
 | **Permission prompt** | A request from the agent to use a tool. Only you can answer it. | `Permission` item, `PermissionCard`, `AnswerPermission` | 0007 |
-| **Question** | A form from the agent. The **pick bar** shows your selection. An option can include a **preview** (`Option.preview`). | `QuestionCard`, `Field`, `PickBar`, `AnswerQuestion` | 0009 |
+| **Question** | A form from the agent. The **pick bar** shows your selection. | `QuestionCard`, `Field`, `PickBar`, `AnswerQuestion` | 0009 |
 | **Needs you** | A pending permission prompt, question or failed pull request check that triggers Ask to fix. "Needs you ↓" applies only to prompts and questions. | `waiting` (`ChatStatus`, `ChatPhase`), `needsYou`, `WaitingCard` | 0138 |
 | **Chat states** | Labels for chat activity and availability. Workflows and autonomous turns count as working. | `ChatPhase`, `phaseWord` | |
 | **Done** | A turn finished or failed while the chat was out of view. Opening the chat clears the mark. | `ChatRecord.Done`, proto `Chat.done`, `ChatState.done`, `ChatPhase.done` | |
@@ -38,7 +38,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Workflow pane** | A view of a workflow’s phases, agents and steps. | `WorkflowPane`, `GetWorkflow`, `GetWorkflowAgent` | 0127 |
 | **Phase** | A workflow stage. "Review 5/7" means five agents finished. Skipped phases show "not reached". | `WorkflowPhase`, `Workflow.planned` | 0127, 0141 |
 | **Background command** | A command the agent leaves running, including Claude’s Monitor watch. | `BackgroundCommand`, `Item.TaskID`, `BackgroundCommandPane` | |
-| **Queue** | Messages awaiting delivery. Steering delivers a queued message during the current turn. While Deshi waits for an answer, **Send instead** takes its question back. | `QueuedMessage`, `ChatQueue`, `SendPrompt.queue`, `Unqueue`, `QueuePills` | |
+| **Queue** | Messages awaiting delivery. Steering delivers a queued message during the current turn. | `QueuedMessage`, `ChatQueue`, `SendPrompt.queue`, `Unqueue`, `QueuePills` | |
 | **Message from a chat** | A separate turn from `chat_send` or `chat_new`. **From** names the sender. **Started by** names the creator. | `Item.FromChat`, `Chat.StartedBy`, `chats.PromptFrom`, `features/otherchats` | 0170 |
 | **Stop and send** | Stop the current turn and start another with your message. Queue can steer a running turn instead. | `SendPrompt.now` | |
 | **Side chat** | A fork beside the original chat. Hiding it keeps it active. Closing it archives any conversation. | `ForkChat`, `CloseSideChat`, `KeepSideChat`, `RestoreSideChat` | 0067, 0115 |

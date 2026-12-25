@@ -21,5 +21,3 @@ A chat started from a Jira issue should let its agent read the issue, comment on
 - Rovo MCP passed to agents: the token or an OAuth session in the agent, the whole site, an admin's opt-in, and writes Nushi can't see.
 - An HTTP MCP server on a local socket: not every agent takes HTTP servers (`mcpCapabilities.http`); stdio is the one all must.
 - The client token for the tools server: it opens the whole API, terminals included.
-
-**Amendment (2026-12-25): Deshi gets the tools without the server.** Deshi runs in the daemon's own process ([0173](0173-an-agent-in-the-daemons-own-process.md)). Its adapter takes the key from the entry that names `nushid tools-mcp` and calls the tools with it as Go functions. That program isn't started, and the key is in no process's environment. What a key grants is unchanged. Deshi has no permission prompts, so its chats use the tools unasked, as Freehand's and OpenCode's do.
