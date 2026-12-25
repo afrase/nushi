@@ -22,7 +22,8 @@ internal/codex/meta.go Harness.TurnRuns: reads the thread's status from the _met
 internal/features/mcp/change.go serverConfig: an MCP server's config, of any key the agent takes, which must reach the agent's file as it came
 internal/features/mcp/change.go serverConfig.object: an object nested in that config, as encoding/json decodes one
 internal/features/mcp/change.go serverConfig.text: a string in that config, as encoding/json decodes one
-internal/features/mcp/mask.go *: masking a server's config and putting its hidden values back, a walk over its keys by name
+internal/features/mcp/mask.go *: masking a server's config, a walk over its keys by name
+internal/features/mcp/unmask.go *: putting a masked config's hidden values back, a walk over its keys by name
 internal/antemcp/antemcp.go serverConfig: a server's config in Ante's file, of any key Ante takes, written back as a decoded object always was
 internal/antemcp/antemcp.go serverConfig.text: a string in that config
 internal/antemcp/antemcp.go normalize: drops null keys and Nushi's type word from that config, every other key kept
