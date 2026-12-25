@@ -53,6 +53,7 @@ type Tools interface {
 type Wishes struct {
 	Prompt       func() string // in place of Deshi's own text; blank is Deshi's
 	Instructions func() string // after it and Nushi's part
+	ModelsDev    func() bool   // whether models are looked up on models.dev
 }
 
 // Ask puts a form to the user and waits for the answer (chats.Ask).

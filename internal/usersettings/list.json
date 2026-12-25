@@ -641,5 +641,13 @@
     "description": "Your own text for every chat with Deshi, added to the system prompt of new ones. A chat keeps what it began with.",
     "row": "Model providers › Instructions",
     "program": "daemon"
+  },
+  {
+    "id": "deshi.modelsDev",
+    "type": "boolean",
+    "default": true,
+    "description": "Fills in effort levels and sizes that a provider doesn’t list. It downloads a public list and sends nothing about you or your models.",
+    "row": "Model providers › Look up models on models.dev",
+    "program": "daemon"
   }
 ]

@@ -41,6 +41,7 @@ const (
 const (
 	DeshisPrompt       = "deshi.prompt"
 	DeshisInstructions = "deshi.instructions"
+	DeshisModelsDev    = "deshi.modelsDev"
 )
 
 // Old is the daemon's old settings file (internal/store's settings.json),
@@ -185,6 +186,9 @@ func (f *File) DeshiPrompt() string { return Str(f.values(), DeshisPrompt) }
 // DeshiInstructions is the user's own text for the system prompt of new Deshi
 // chats; "" for none.
 func (f *File) DeshiInstructions() string { return Str(f.values(), DeshisInstructions) }
+
+// DeshiModelsDev says Deshi may look models up on models.dev.
+func (f *File) DeshiModelsDev() bool { return boolOf(f.values(), DeshisModelsDev) }
 
 // ChangeSettings makes an older app's SetSettings in the file: each
 // field given, in one edit.

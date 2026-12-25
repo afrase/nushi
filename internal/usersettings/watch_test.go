@@ -141,6 +141,20 @@ func TestLookSeesAHandEdit(t *testing.T) {
 	}
 }
 
+// What the file sets for Deshi is read as it is now, its defaults otherwise.
+func TestDeshisSettings(t *testing.T) {
+	path := userFile(t)
+	f := Open(path, newOld())
+	if f.DeshiPrompt() != "" || f.DeshiInstructions() != "" || !f.DeshiModelsDev() {
+		t.Errorf("at first: %q, %q, %v", f.DeshiPrompt(), f.DeshiInstructions(), f.DeshiModelsDev())
+	}
+	testcheck.Write(t, path, `{"deshi.prompt": "You bake.", "deshi.instructions": "Use rye.", "deshi.modelsDev": false}`)
+	f.Look()
+	if f.DeshiPrompt() != "You bake." || f.DeshiInstructions() != "Use rye." || f.DeshiModelsDev() {
+		t.Errorf("then: %q, %q, %v", f.DeshiPrompt(), f.DeshiInstructions(), f.DeshiModelsDev())
+	}
+}
+
 // A syntax error keeps every last good value; a value of the wrong type
 // falls back to the default for that key alone.
 func TestBrokenKeepsTheLastGood(t *testing.T) {

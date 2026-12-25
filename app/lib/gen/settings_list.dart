@@ -596,4 +596,12 @@ const settingsList = <SettingInfo>[
     row: 'Model providers › Instructions',
     program: 'daemon',
   ),
+  SettingInfo(
+    id: 'deshi.modelsDev',
+    type: 'boolean',
+    defaultJson: 'true',
+    description: 'Fills in effort levels and sizes that a provider doesn’t list. It downloads a public list and sends nothing about you or your models.',
+    row: 'Model providers › Look up models on models.dev',
+    program: 'daemon',
+  ),
 ];

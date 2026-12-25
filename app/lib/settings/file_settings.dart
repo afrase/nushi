@@ -283,7 +283,7 @@ const Set<String> settingsOfAgentChatsApi = {'chats.agentsMessageChats'};
 const Set<String> settingsOfDeshiPromptApi = {'deshi.instructions'};
 
 /// The settings of the file a daemon knows only from `deshiApisApi` on.
-const Set<String> settingsOfDeshiApisApi = {'deshi.prompt'};
+const Set<String> settingsOfDeshiApisApi = {'deshi.prompt', 'deshi.modelsDev'};
 
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
@@ -323,4 +323,5 @@ final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'assistant.offers', value: null),
   (id: 'deshi.prompt', value: null),
   (id: 'deshi.instructions', value: null),
+  (id: 'deshi.modelsDev', value: null),
 ];

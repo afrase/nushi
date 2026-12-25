@@ -315,6 +315,22 @@ func TestAReplacedPrompt(t *testing.T) {
 	}
 }
 
+// Whether models.dev is asked is the setting's word each time.
+func TestModelsDev(t *testing.T) {
+	var h Host
+	if h.modelsDev() {
+		t.Error("it is asked with nobody's word")
+	}
+	on := true
+	h.UseNushi(nil, Wishes{ModelsDev: func() bool { return on }})
+	if !h.modelsDev() {
+		t.Error("it isn't asked")
+	}
+	if on = false; h.modelsDev() {
+		t.Error("it is asked with the setting off")
+	}
+}
+
 // A message ends the question at once, and so does a Stop.
 func TestAQuestionIsTakenBack(t *testing.T) {
 	g, sid := tooled(t, asks(`{"server":"nushi","tool":"ask","arguments":{"questions":"Rye?"}}`), fake.Reply{fake.Text("Rye it is.")},
