@@ -1,13 +1,14 @@
 // Package mcp shows and changes the MCP servers an agent uses in a
 // folder, one Service per agent whose config Nushi knows (Claude's,
-// Codex's, Ante's, PiG's, Freehand's). The agent's own config is the source of
-// truth: Nushi keeps no copy of it (ADR 0021). The scopes (user, project,
+// Codex's, Ante's, PiG's, Freehand's, Deshi's). The agent's own config is the
+// source of truth: Nushi keeps no copy of it (ADR 0021). The scopes (user, project,
 // local, plugin, claudeai) and project approvals are Claude Code's model;
 // which server of a name wins is the agent's Config's to say, and an
 // agent with less (Ante and Freehand: user scope only; PiG: user and
 // project, a project's loaded with the folder's trust; Codex: user and
 // project, a project's loaded by Nushi's chats whatever a terminal's
-// trust) says so in its Shape: the Service refuses a scope or a switch the Shape hasn't before
+// trust; Deshi: user and project, a project's used once its trust card was
+// accepted) says so in its Shape: the Service refuses a scope or a switch the Shape hasn't before
 // the agent is asked, and its Config refuses the rest.
 package mcp
 
@@ -18,11 +19,13 @@ import (
 )
 
 // Config is the agent's MCP config (internal/claudemcp, internal/antemcp,
-// internal/pigmcp, internal/freehandmcp, internal/codexmcp).
+// internal/pigmcp, internal/freehandmcp, internal/codexmcp,
+// internal/deshimcp).
 type Config interface {
 	// Servers returns the servers the agent's config files give folder,
 	// with their config as stored (secrets in clear), each that another
-	// of its name wins over marked Shadowed by the agent's own rule.
+	// of its name wins over marked Shadowed by the agent's own rule. Those
+	// that could be read are there beside an error (Deshi reads two files).
 	Servers(folder string) ([]model.MCPServer, error)
 	// Check has the agent connect to every server it would use in folder
 	// and returns how each went, by name; one only the agent knows comes
@@ -79,13 +82,17 @@ func (s *Service) ChecksInFolder() bool { return s.config.ChecksInFolder() }
 
 // List returns folder's servers. With check, each gets its state, and a
 // server only the agent knows is added; when checking fails, the servers
-// come back unchecked with checkErr saying why. An error listing is
-// masked as a check's is: an agent's words can quote a value of its
+// come back unchecked with checkErr saying why. So it does, with or without
+// check, of a file that couldn't be read when others could. An error listing
+// is masked as a check's is: an agent's words can quote a value of its
 // config (Codex's on a key of the wrong type).
 func (s *Service) List(ctx context.Context, folder string, check bool) (servers []model.MCPServer, checkErr, err error) {
 	servers, err = s.config.Servers(folder)
+	var partly error
 	if err != nil {
-		return nil, nil, maskedErr(err)
+		if partly = maskedErr(err); len(servers) == 0 {
+			return nil, nil, partly
+		}
 	}
 	for i := range servers {
 		servers[i].Config = masked(servers[i].Config)
@@ -97,7 +104,7 @@ func (s *Service) List(ctx context.Context, folder string, check bool) (servers 
 		}
 	}
 	if !check {
-		return servers, nil, nil
+		return servers, partly, nil
 	}
 	checked, checkErr := s.config.Check(ctx, folder)
 	if checkErr != nil {
@@ -107,7 +114,7 @@ func (s *Service) List(ctx context.Context, folder string, check bool) (servers 
 		checked[i].Detail = maskText(checked[i].Detail)
 	}
 	if b, ok := s.config.(byScope); ok && b.ChecksByScope() {
-		return byScopeAndName(servers, checked), nil, nil
+		return byScopeAndName(servers, checked), partly, nil
 	}
 	for i := range servers {
 		if !servers[i].Shadowed {
@@ -125,7 +132,7 @@ func (s *Service) List(ctx context.Context, folder string, check bool) (servers 
 		c.Config = masked(c.Config)
 		servers = append(servers, c)
 	}
-	return servers, nil, nil
+	return servers, partly, nil
 }
 
 // folderTrust is a Config whose agent loads a folder's project servers

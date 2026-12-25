@@ -183,13 +183,13 @@ func (s *Service) Remove(ctx context.Context, folder, scope, name string) error 
 // stored is a server's config as the agent has it.
 func (s *Service) stored(folder, scope, name string) (string, error) {
 	servers, err := s.config.Servers(folder)
-	if err != nil {
-		return "", err
-	}
-	for _, sv := range servers {
+	for _, sv := range servers { // also beside an error, which is another file's
 		if sv.Scope == scope && sv.Name == name {
 			return sv.Config, nil
 		}
+	}
+	if err != nil {
+		return "", err
 	}
 	return "", fmt.Errorf("no %s server %q", scope, name)
 }
@@ -197,9 +197,13 @@ func (s *Service) stored(folder, scope, name string) (string, error) {
 // notify tells the chats the change reaches: every chat for user scope;
 // for project and local scope the chats in folder's project or below
 // folder (a .mcp.json counts for the folders under it), or in folder
-// alone for an agent that reads only its own (ownFolder).
+// alone for an agent that reads only its own (ownFolder). Chats that have
+// the change by themselves aren't told (live).
 func (s *Service) notify(folder, scope string) {
 	if s.changed == nil {
+		return
+	}
+	if l, ok := s.config.(live); ok && l.ChatsFollow() {
 		return
 	}
 	if scope == "user" {
@@ -221,6 +225,10 @@ func (s *Service) notify(folder, scope string) {
 // .pig/mcp.json, docs/facts/pig.md), so a change there tells only that
 // folder's chats.
 type ownFolder interface{ OwnFolderOnly() bool }
+
+// live is a Config whose agent's open chats use a change from their next
+// message on (Deshi's), so none is marked as needing a Reload.
+type live interface{ ChatsFollow() bool }
 
 // SetOn turns a server on or off: a project server for folder's project
 // (on approves it), a local one there, and one of yours where the shape's

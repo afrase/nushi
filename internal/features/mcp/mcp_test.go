@@ -566,3 +566,43 @@ func TestASignInErrorKeepsItsLoggedWords(t *testing.T) {
 		t.Errorf("Logout = %v", err)
 	}
 }
+
+// A file that can't be read doesn't hide the servers of another one: they
+// are listed, checked and edited, with the error beside them.
+func TestServersComeBesideAnError(t *testing.T) {
+	cfg := &fakeConfig{files: []model.MCPServer{{Name: "oven", Scope: "user", Config: `{"command":"x","env":{"K":"secret"}}`}},
+		checked: []model.MCPServer{{Name: "oven", State: "connected"}}, listErr: errors.New("shelf/.mcp.json isn't JSON: TOKEN=hunter2hunter2")}
+	svc := New("deshi", cfg, nil)
+	for _, check := range []bool{false, true} {
+		got, broken, err := svc.List(t.Context(), "/bakery", check)
+		if err != nil || len(got) != 1 || got[0].State == "connected" != check {
+			t.Errorf("check %v: %+v, %v", check, got, err)
+		}
+		if broken == nil || !strings.HasPrefix(broken.Error(), "shelf/.mcp.json isn't JSON") || strings.Contains(broken.Error(), "hunter2") {
+			t.Errorf("check %v: the page is told %v", check, broken)
+		}
+	}
+	if err := svc.Edit(t.Context(), "/bakery", "user", "oven", `{"command":"x","env":{"K":"••••"}}`); err != nil {
+		t.Error(err)
+	}
+	if err := svc.Edit(t.Context(), "/bakery", "project", "shelf", `{"command":"x"}`); err == nil || !strings.Contains(err.Error(), "isn't JSON") {
+		t.Errorf("a server of the broken file: %v", err)
+	}
+}
+
+// liveConfig is a Config whose chats have a change by themselves.
+type liveConfig struct{ fakeConfig }
+
+func (*liveConfig) ChatsFollow() bool { return true }
+
+// No chat is marked for a Reload where the agent's chats follow the config.
+func TestChatsThatFollowAreNotTold(t *testing.T) {
+	told := 0
+	svc := New("deshi", &liveConfig{}, func(string, func(string) bool) { told++ })
+	noErr(t, svc.Add(t.Context(), "/bakery", "user", "oven", `{"command":"x"}`))
+	noErr(t, svc.SetOn(t.Context(), "/bakery", "project", "oven", false))
+	noErr(t, svc.Login(t.Context(), "/bakery", "oven"))
+	if told != 0 {
+		t.Errorf("told %d times", told)
+	}
+}
