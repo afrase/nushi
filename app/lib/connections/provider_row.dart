@@ -122,10 +122,8 @@ class ProviderRow extends StatelessWidget {
     final t = theme.t;
     final muted = theme.ui(t.textMuted, size: 12);
     final c = provider;
-    final models = switch (found?.said) {
-      TestConnectionResponse(problem: '', :final models) => models,
-      _ => c.models,
-    };
+    // A server that gives no list now leaves the models it gave before.
+    final models = found?.said?.models ?? c.models;
     final words = found?.words ?? '';
     final advice = found?.adviceFor(c) ?? '';
     return Column(

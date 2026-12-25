@@ -100,7 +100,9 @@ class FakeConnections {
     if (c == null) {
       throw ConnectException(Code.failedPrecondition, 'There is no $name');
     }
-    if (said.models > 0) c.models = said.models;
+    // One that gives no list leaves the models from before.
+    if (said.problem.isNotEmpty) return said.deepCopy()..models = c.models;
+    c.models = said.models;
     return said;
   }
 }

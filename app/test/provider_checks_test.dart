@@ -81,6 +81,21 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a check that fails leaves the count of the models that chats '
+      'still offer', (tester) async {
+    // Listed before it was ever asked, so the list knows of none.
+    final c = FakeConnections([bakeryAndGarden().first..models = 0]);
+    final (_, d) = await providersPage(tester, c);
+    expect(find.text(', 12 models'), findsOne);
+    c.says['bakery'] = _fails;
+    await pickMore(tester, 'bakery', 'Check again');
+    await tester.pump(Waits.refreshShown);
+    await tester.pumpAndSettle();
+    expect(saying('bakery', .cantConnect), findsOne);
+    expect(find.text(', 12 models'), findsOne);
+    d.dispose();
+  });
+
   testWidgets('an answer after the page is gone is there when it opens again, '
       'and one still on its way is not asked for twice', (tester) async {
     final c = FakeConnections(bakeryAndGarden())..hold = true;
