@@ -1,6 +1,6 @@
 # The daemon, its socket and token
 
-Any client with the token can call these APIs. A paired phone has the same access.
+Any client with the token can call these APIs. A [paired phone](remote-and-phone.md#a-paired-phone) can run a shell as you, even though its channel rejects local-only calls.
 
 [Security notes](../security.md)
 

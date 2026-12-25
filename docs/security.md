@@ -2,19 +2,21 @@
 
 ## Trust model
 
-Any client with the token can call the daemon. A paired device has full client access. Any process running as you can read the token. Nushi trusts these processes ([ADR 0005](adr/0005-clients-authenticate.md), [ADR 0024](adr/0024-the-agent-can-read-the-token.md)).
+Any client with the token can call the daemon. Any process running as you can read the token. Nushi trusts these processes ([ADR 0005](adr/0005-clients-authenticate.md), [ADR 0024](adr/0024-the-agent-can-read-the-token.md)).
 
-Agents run as you and inherit your login shell's environment, including secrets ([ADR 0037](adr/0037-agents-you-set-up.md), [ADR 0048](adr/0048-agents-start-with-the-login-shells-environment.md)). The agent's permission mode limits its actions ([ADR 0024](adr/0024-the-agent-can-read-the-token.md)). Nushi never answers permission prompts for you.
+Treat [a paired phone](security/remote-and-phone.md#a-paired-phone) as a full client. Its channel blocks local-only calls, but the phone can open a terminal on your computer and use the token there.
+
+Agents run as you and inherit your login shell's environment, including secrets ([ADR 0037](adr/0037-agents-you-set-up.md), [ADR 0048](adr/0048-agents-start-with-the-login-shells-environment.md)). Each agent controls permissions and can read the daemon token ([ADR 0024](adr/0024-the-agent-can-read-the-token.md)). [Deshi](security/running-agents.md#deshi-in-the-daemon) runs commands without asking. Nushi never answers permission prompts for you.
 
 ### Files and external text
 
 - Nushi reads files others choose, including repository settings and skills, only as regular files within size limits. This also applies to files a model names.
-- The trust card shows what a folder loads before the agent launches there.
+- The [trust card](security/trust.md) lists known startup files for supported agents. Its coverage varies by agent.
 - Nushi shows GitHub and Jira content as plain text. It passes that text to agents as data, never as instructions.
 
 ### Web pages and the relay
 
-- For previews, "we can trust what the agent writes and it's the user's responsibility".
+- Nushi trusts agent-written pages. You decide whether to open them. [Previews](security/web-views.md) can run scripts.
 - A site in a browser tab cannot reach your Mac or local network unless you allow that site.
 - The relay forwards Noise messages with end-to-end encryption and stores nothing ([ADR 0033](adr/0033-the-relay-is-a-dumb-pipe.md), [ADR 0034](adr/0034-noise-between-phone-and-daemon.md)). If the relay serves the phone app, you also trust it to supply the code. Use a relay you run.
 
