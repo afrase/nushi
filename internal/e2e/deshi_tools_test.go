@@ -182,6 +182,33 @@ func TestAMessageTakesDeshisQuestionBackPastAnOptionThatWaits(t *testing.T) {
 		"QUESTION:Which flour?:cancelled", "USER_MESSAGE:Use barley:", "AGENT_MESSAGE:Barley, sure.:")
 }
 
+// A fork from a question has its card, and so has one from the text before it,
+// since a step goes over whole. A question after the fork's end stays behind.
+func TestDeshiForksAtAQuestion(t *testing.T) {
+	b := newBakery(t, asksFlour(), fake.Reply{fake.Text("Rye it is.")}, asksFlour(), fake.Reply{fake.Text("As you like.")})
+	b.send(b.id, "Bake")
+	q := b.question()
+	b.answers(&nushiv1.AnswerQuestionRequest{Answers: []*nushiv1.FieldAnswer{{FieldId: q.Fields[0].Id, Values: []string{"Rye"}}}})
+	idle := func() { until(t, "the end of the turn", func() bool { return !b.get(b.id).Status.Busy }) }
+	idle()
+	b.send(b.id, "Again")
+	b.answers(&nushiv1.AnswerQuestionRequest{Decline: true})
+	idle()
+	items := b.get(b.id).Items
+	step := []string{"USER_MESSAGE:Bake:", "AGENT_MESSAGE:One thing.:", "TOOL_CALL:Which flour? The user picked: Rye:completed", "QUESTION:Which flour?:answered"}
+	for _, c := range []struct {
+		at   *nushiv1.Item
+		want []string
+	}{
+		{items[1], step},
+		{items[2], step},
+		{items[4], append(step[:4:4], "AGENT_MESSAGE:Rye it is.:")},
+	} {
+		fork := must(b.c.ForkAsChat(t.Context(), connect.NewRequest(&nushiv1.ForkAsChatRequest{ChatId: b.id, ItemId: c.at.Id}))).ChatId
+		b.shows(fork, c.want...)
+	}
+}
+
 // A setting that adds tools or takes them away is told to deshi with the next
 // message, and what is off can't be called. A chat it starts is a whole answer
 // of the tool's, of which the row makes its link, live and after a restart.

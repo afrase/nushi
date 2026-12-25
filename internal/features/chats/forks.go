@@ -146,7 +146,17 @@ func (c *chat) forkLocked(at string) ([]model.Item, forkCut, error) {
 	case i == len(c.items)-1 && !c.started.IsZero():
 		return nil, forkCut{}, errors.New("the message isn't finished yet")
 	}
-	return kept(c.items[:i+1]), forkCut{at, nextOf(c.items[i+1:])}, nil
+	items := c.items[: i+1 : i+1]
+	if c.kind.inProcess() {
+		// Its fork takes at's whole step, with a question of that step. Which
+		// of those that follow it is, the fork's history says (historyLocked).
+		for _, it := range c.items[i+1:] {
+			if it.QuestionCall != "" {
+				items = append(items, it)
+			}
+		}
+	}
+	return kept(items), forkCut{at, nextOf(c.items[i+1:])}, nil
 }
 
 // finishedLocked is the chat's transcript without the running turn, if

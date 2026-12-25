@@ -58,6 +58,9 @@ func (c *chat) historyLocked(e model.HistoryTold) {
 	}
 	untaken := false // in a fork: a message that never got to the agent, and what came of it
 	have = slices.DeleteFunc(slices.Clone(have), func(it model.Item) bool {
+		if c.op == opFork && it.QuestionCall != "" && !told(model.Item{ID: it.QuestionCall}) {
+			return true // of a step that the fork hasn't (forkLocked)
+		}
 		untaken = c.op == opFork && !told(it) && (untaken || it.Kind == model.UserMessage)
 		return untaken || shownOnly(it)
 	})
@@ -135,9 +138,12 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 		case cut:
 		case chatsOwn(it) || earlier && before < 0:
 			it = left(it, sending != "")
-			follows := ""
-			if before >= 0 {
-				follows = e.Items[before].ID
+			follows, behind := "", before
+			if call, ok := told[it.QuestionCall]; ok {
+				behind = max(behind, call) // in a fork at the text before the call (forkLocked)
+			}
+			if behind >= 0 {
+				follows = e.Items[behind].ID
 			}
 			after[follows] = append(after[follows], it)
 		}
