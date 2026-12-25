@@ -135,6 +135,11 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  test('a program that has a url too is shown as a program', () {
+    final c = {'type': 'stdio', 'command': 'rake', 'url': 'https://a.example'};
+    expect((transport(c), target(c)), ('stdio', 'rake'));
+  });
+
   testWidgets('a folder that isn’t trusted: the project’s servers stay, '
       'marked, without a switch, and the group says what to do', (
     tester,

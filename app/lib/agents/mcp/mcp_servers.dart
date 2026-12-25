@@ -304,7 +304,7 @@ String transport(Map<String, dynamic> c) => switch (c['type']) {
 
 /// Its command line, or its URL, as text whatever their types.
 String target(Map<String, dynamic> c) => switch ((c['url'], c['args'])) {
-  (final Object url, _) => '$url',
+  (final Object url, _) when transport(c) != 'stdio' => '$url',
   (_, final List<Object?> args) => [c['command'], ...args].join(' '),
   (_, final Object args) => '${c['command']} $args',
   _ => '${c['command']}',

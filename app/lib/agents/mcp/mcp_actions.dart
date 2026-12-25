@@ -155,7 +155,7 @@ class _McpActionsState extends State<McpActions> {
     final project = server.scope == 'project';
     // A URL's server may have a sign-in to forget, unless the agent has
     // none (Freehand's send static headers).
-    final remote = config(server)['url'] != null && !list.shape.noSignIn;
+    final remote = transport(config(server)) != 'stdio' && !list.shape.noSignIn;
     // A project's server the agent signs in to only where Nushi doesn't
     // run it: signing in is held, saying why.
     final held = _signInHeld;
