@@ -114,10 +114,10 @@ class MenuEntry {
 
   /// A sentence about the rows near it (why they're off, what they
   /// do), set as a heading was before sections got their line: no line,
-  /// plain words.
-  const new note(this.label)
-    : detail = '',
-      checked = false,
+  /// plain words. [detail], a second sentence, goes under it, both wrapped
+  /// rather than widen the menu.
+  const new note(this.label, {this.detail = ''})
+    : checked = false,
       onPick = null,
       submenu = null,
       tooltip = '',
@@ -479,8 +479,9 @@ class _MenuState extends State<Menu> {
   );
 }
 
-/// Lists longer than this get a filter field.
-const _filterPast = 10;
+/// Lists longer than this get a filter field, which leaves their headings and
+/// notes out.
+const menuFilterPast = 10;
 
 /// The height of the line between a menu's groups.
 const _dividerHeight = 11.0;
@@ -511,7 +512,7 @@ List<Widget> _rows(
   bool keepFocus = false,
   bool largeIcons = false,
 }) {
-  if (filter && entries.where((e) => e._pickable).length > _filterPast) {
+  if (filter && entries.where((e) => e._pickable).length > menuFilterPast) {
     return [_Filtered(entries, close, pick)];
   }
   final theme = NushiTheme.of(context);
@@ -542,12 +543,18 @@ List<Widget> _rows(
         // of them.
         Padding(
           padding: EdgeInsets.fromLTRB(10, e.note ? 8 : 6, 10, 3),
-          child: Text(
-            e.label,
-            style: e.note
-                ? theme.ui(t.textMuted, size: 12)
-                : theme.ui(t.textMuted, size: 11, weight: FontWeight.w600),
-          ),
+          child: e.detail.isNotEmpty
+              ? _twoLines(theme, e)
+              : Text(
+                  e.label,
+                  style: e.note
+                      ? theme.ui(t.textMuted, size: 12)
+                      : theme.ui(
+                          t.textMuted,
+                          size: 11,
+                          weight: FontWeight.w600,
+                        ),
+                ),
         )
       else if (e.custom case final custom?)
         custom(close)
@@ -571,6 +578,21 @@ List<Widget> _rows(
         ),
     ],
   ];
+}
+
+/// A note's two sentences ([MenuEntry.note]), the first the heavier.
+Widget _twoLines(NushiTheme theme, MenuEntry e) {
+  final style = theme.ui(theme.t.textMuted, size: 12);
+  return ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 200),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(e.label, style: style.copyWith(fontWeight: FontWeight.w500)),
+        Text(e.detail, style: style),
+      ],
+    ),
+  );
 }
 
 /// A row of [e]'s [controls] after its label, as high as the others and
