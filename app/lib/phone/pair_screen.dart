@@ -109,14 +109,15 @@ class _PairScreenState extends State<PairScreen> {
               UpdateBar(widget.phone),
               if (notInstalled && platform.openedWith != null) ...[
                 Text(
-                  'Open Nushi from your Home Screen',
+                  'Pair from your Home Screen',
                   style: phoneText(context, weight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'and tap Scan or Paste there: Nushi on the Home Screen keeps '
-                  'its own storage, apart from Safari’s. Not there yet? Tap '
-                  'Share, then “Add to Home Screen”.',
+                  'Tap Copy link here. Open Nushi from your Home Screen and '
+                  'tap Scan QR code, or paste the link into Pairing link and '
+                  'tap Pair. Safari and Nushi store pairings separately. If '
+                  'Nushi is missing, tap Share › Add to Home Screen.',
                   style: muted,
                 ),
                 const SizedBox(height: 12),
@@ -134,15 +135,18 @@ class _PairScreenState extends State<PairScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Tap Share, then “Add to Home Screen”, and open Nushi from '
-                  'there. Pair inside that app: it keeps its own storage, '
-                  'apart from Safari’s, and only it gets notifications.',
+                  'Tap Share › Add to Home Screen. Open Nushi from your Home '
+                  'Screen to pair. It stores pairings separately from Safari '
+                  'and is the only version that receives notifications.',
                   style: muted,
                 ),
                 const SizedBox(height: 28),
               ],
               if (code != null) ...[
-                Text('Check your computer shows', style: muted),
+                Text(
+                  'Compare this code with the one on your computer.',
+                  style: muted,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   code,
@@ -154,7 +158,8 @@ class _PairScreenState extends State<PairScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'then Allow there. If it shows another code, Deny it.',
+                  'On your computer, choose Allow if the codes match. '
+                  'Otherwise, choose Deny.',
                   style: muted,
                 ),
               ] else if (!notInstalled) ...[
@@ -167,7 +172,7 @@ class _PairScreenState extends State<PairScreen> {
                   controller: _name,
                   style: phoneText(context),
                   decoration: const InputDecoration(
-                    labelText: 'This device’s name, as your computer shows it',
+                    labelText: 'Device name on your computer',
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -177,8 +182,6 @@ class _PairScreenState extends State<PairScreen> {
                   onTap: _pairing ? null : _scan,
                 ),
                 const SizedBox(height: 24),
-                Text('Or paste the link it copies:', style: muted),
-                const SizedBox(height: 8),
                 TextField(
                   controller: _link,
                   autocorrect: false,
@@ -188,7 +191,7 @@ class _PairScreenState extends State<PairScreen> {
                   style: phoneText(context, size: 14),
                   decoration: const InputDecoration(
                     labelText: 'Pairing link',
-                    hintText: 'https://…/#pair?…',
+                    hintText: 'Paste pairing link',
                   ),
                   onChanged: (_) => setState(() {}),
                 ),

@@ -232,9 +232,9 @@ class _RevokeDialogState extends State<RevokeDialog> {
             style: body,
           ),
           Text(
-            'If it was lost or stolen, or isn’t yours, use Revoke and '
-            'reset. That also replaces this $machine’s remote access keys, '
-            'which it could have copied.',
+            'If the device is lost, stolen or unfamiliar, choose Revoke and '
+            'reset. This replaces the remote access keys the device may have '
+            'copied from this $machine.',
             style: body,
           ),
           if (again.isNotEmpty)

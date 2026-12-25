@@ -121,9 +121,9 @@ void main() {
       );
       expect(
         find.text(
-          'If it was lost or stolen, or isn’t yours, use Revoke and reset. '
-          'That also replaces this Mac’s remote access keys, which it could '
-          'have copied.',
+          'If the device is lost, stolen or unfamiliar, choose Revoke and '
+          'reset. This replaces the remote access keys the device may have '
+          'copied from this Mac.',
         ),
         findsOne,
       );

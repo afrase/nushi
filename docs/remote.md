@@ -31,8 +31,8 @@ Your relay serves it (`-origin`, below), so it comes from a server you run.
 On an iPhone with iOS 16.4 or later:
 
 1. Open your relay's address in Safari (`https://<your relay>/`), tap Share › Add to Home Screen, and open Nushi from the Home Screen. Pair there, not in Safari: the Home Screen app keeps its own storage, and only it gets notifications.
-2. On the Mac: Settings › Remote access › Pair a phone. In Nushi on the iPhone, name the device, tap Scan QR code (allow the camera) and point it at the Mac's code: pairing starts. Or Copy link on the Mac and paste it (Universal Clipboard) into Pairing link, then Pair. The iPhone's own Camera opens the code in Safari, which can only say to open Nushi and scan there.
-3. Check that the iPhone's six-digit code is the one the Mac shows, and Allow on the Mac.
+2. On the Mac, open Settings › Remote access › Pair a phone. In Nushi on the iPhone, name the device. Tap Scan QR code, allow camera access and scan the Mac's code. Or choose Copy link on the Mac, paste it into Pairing link on the iPhone and tap Pair. If the iPhone's Camera opened Safari, tap Copy link there first, then paste the link in Nushi from the Home Screen.
+3. Compare the six-digit codes. On the Mac, choose Allow if they match. Otherwise, choose Deny.
 4. Turn on Settings › Notifications, and Allow when iOS asks.
 
 A notification says only what happened ("Claude finished", "Claude's turn failed", "Codex needs you", "Claude has a question", and for a Claude workflow "Claude's workflow finished", "…failed" or "…stopped", once, as it ends); tapping it opens that chat. A workflow's end and the turn's end after it take one place, the newer replacing the older, as two turns' ends do. None comes for the chat you have open, nor for a turn that was stopped (by you, or by Nushi putting the agent to sleep or archiving the chat). A turn whose agent quit or crashed mid-turn counts as failed.

@@ -216,7 +216,7 @@ void main() {
             ..installed = false
             ..openedWith = 'https://relay.example.com/#pair?r=x',
         );
-        expect(find.text('Open Nushi from your Home Screen'), findsOneWidget);
+        expect(find.text('Pair from your Home Screen'), findsOneWidget);
         expect(find.text('Copy link'), findsOneWidget);
         expect(find.text('Scan QR code'), findsNothing);
         await render(tester, find.byType(PhoneApp), 'phone_pair_safari_$name');
