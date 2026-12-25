@@ -11,13 +11,20 @@ const _apis = [
 ];
 
 /// Picks the API of a provider, or with [provider], the provider's own, of one
-/// of its models: [api], or '' to leave it open. It keeps the width of its
-/// widest name, so a pick moves nothing.
+/// of its models, called [of]: [api], or '' to leave it open. It keeps the
+/// width of its widest name, so a pick moves nothing.
 class ApiField extends StatelessWidget {
-  const new(this.api, {required this.onPick, super.key, this.provider});
+  const new(
+    this.api, {
+    required this.onPick,
+    super.key,
+    this.provider,
+    this.of = '',
+  });
 
   final String api;
   final String? provider;
+  final String of;
 
   /// Off without one, as while the form saves.
   final ValueChanged<String>? onPick;
@@ -37,7 +44,7 @@ class ApiField extends StatelessWidget {
     };
     final pick = onPick;
     return MenuField(
-      tooltip: 'API',
+      tooltip: of.isEmpty ? 'API' : 'API of $of',
       entries: [
         if (pick != null)
           for (final MapEntry(key: id, value: name) in names.entries)

@@ -178,7 +178,7 @@ void main() {
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.text('oat is there twice.'), findsOne);
     expect(c.asked.whereType<SaveConnectionRequest>(), isEmpty);
-    await tapInSight(tester, find.byTooltip('Remove').last);
+    await tapInSight(tester, find.byTooltip('Remove oat').last);
     expect(find.byType(ModelRow), findsOne);
     await tapInSight(tester, buttonLabeled('Add'));
     expect(_saved(c).connection.typed.single.id, 'oat');
@@ -268,6 +268,37 @@ void main() {
       ['oat', 'rye-large-2'],
     );
     d.dispose();
+  });
+
+  testWidgets('a screen reader hears what each field is and of which model', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final c = FakeConnections([
+      bakeryAndGarden().first
+        ..typed.addAll([
+          TypedModel(id: 'rye-large-2', api: 'messages'),
+          TypedModel(id: 'oat', window: Int64(200000), output: Int64(32000)),
+        ]),
+    ]);
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'bakery', 'Change…');
+    String label(Finder f) => tester
+        .getSemantics(
+          find.descendant(of: f, matching: find.byType(EditableText)),
+        )
+        .label;
+    expect(label(fieldHinted('https://gateway.example.com')), 'Address');
+    expect(label(fieldHinted('Model id')), 'Model id');
+    expect(label(fieldHinted('Window').last), 'Window of oat');
+    expect(label(fieldHinted('Longest reply').last), 'Longest reply of oat');
+    expect(find.byTooltip('API of Rye Large'), findsOne);
+    expect(find.byTooltip('API of oat'), findsOne);
+    await tester.enterText(fieldHinted('Model id'), 'oat-fine');
+    await tester.pump();
+    expect(label(fieldHinted('Window').last), 'Window of oat-fine');
+    d.dispose();
+    semantics.dispose();
   });
 
   for (final (sizeName, size) in const [

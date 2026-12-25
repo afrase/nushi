@@ -2,13 +2,15 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// A field of a provider's form, in code type: off when [enabled] isn't, or
-/// with no [text], where the [hint] says why. One that [takesFocus] has the
-/// caret as it comes, also from the control that brought it (a TextField's
+/// with no [text], where the [hint] says why. The hint goes once there is a
+/// text, so a screen reader reads the [label] too. One that [takesFocus] has
+/// the caret as it comes, also from the control that brought it (a TextField's
 /// own autofocus leaves the keyboard on that, then on nothing).
 class ProviderField extends StatefulWidget {
   const new(
     this.text,
     this.hint, {
+    required this.label,
     required this.onSubmitted,
     super.key,
     this.enabled = true,
@@ -18,6 +20,7 @@ class ProviderField extends StatefulWidget {
 
   final TextEditingController? text;
   final String hint;
+  final String label;
   final VoidCallback onSubmitted;
   final bool enabled;
   final bool secret;
@@ -49,14 +52,17 @@ class _ProviderFieldState extends State<ProviderField> {
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
-    return TextField(
-      controller: widget.text,
-      focusNode: _focus,
-      obscureText: widget.secret,
-      enabled: widget.enabled && widget.text != null,
-      style: theme.code(theme.t.text, size: 12),
-      decoration: InputDecoration(hintText: widget.hint, isDense: true),
-      onSubmitted: (_) => widget.onSubmitted(),
+    return Semantics(
+      label: widget.label,
+      child: TextField(
+        controller: widget.text,
+        focusNode: _focus,
+        obscureText: widget.secret,
+        enabled: widget.enabled && widget.text != null,
+        style: theme.code(theme.t.text, size: 12),
+        decoration: InputDecoration(hintText: widget.hint, isDense: true),
+        onSubmitted: (_) => widget.onSubmitted(),
+      ),
     );
   }
 }

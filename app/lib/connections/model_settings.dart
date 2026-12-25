@@ -265,76 +265,85 @@ class ModelRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      final theme = NushiTheme.of(context);
-      Widget field(TextEditingController text, String hint) => ProviderField(
-        text,
-        hint,
-        enabled: enabled,
-        takesFocus: text == model.id && text.text.isEmpty,
-        onSubmitted: onSubmitted,
-      );
-      final id = switch (name) {
-        final name? when !model.byHand => tooltip(
-          context,
-          model.id.text,
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.ui(theme.t.text),
-          ),
+    builder: (context, room) => ListenableBuilder(
+      listenable: model.id, // its name for a screen reader
+      builder: (context, _) => _row(context, room.maxWidth),
+    ),
+  );
+
+  Widget _row(BuildContext context, double width) {
+    final theme = NushiTheme.of(context);
+    final typed = model.id.text.trim();
+    final of = name ?? (typed.isEmpty ? 'this model' : typed);
+    Widget field(TextEditingController text, String hint) => ProviderField(
+      text,
+      hint,
+      label: text == model.id ? hint : '$hint of $of',
+      enabled: enabled,
+      takesFocus: text == model.id && text.text.isEmpty,
+      onSubmitted: onSubmitted,
+    );
+    final id = switch (name) {
+      final name? when !model.byHand => tooltip(
+        context,
+        model.id.text,
+        Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.ui(theme.t.text),
         ),
-        _ => field(model.id, 'Model id'),
-      };
-      final api = switch (provider) {
-        final provider? => ApiField(
-          model.api,
-          provider: provider,
-          onPick: enabled ? onApi : null,
-        ),
-        null => null,
-      };
-      final sizes = [
-        Expanded(child: field(model.window, 'Window')),
-        Expanded(child: field(model.reply, 'Longest reply')),
-      ];
-      final remove = IconTap(
-        Icons.close,
-        tooltip: 'Remove',
-        size: 14,
-        onTap: enabled ? onRemove : null,
-      );
-      bool fits(double width) =>
-          room.maxWidth >= MediaQuery.textScalerOf(context).scale(width);
-      if (fits(_oneLine)) {
-        return Row(
-          spacing: 6,
-          children: [
-            Expanded(flex: 2, child: id),
-            ?api,
-            ...sizes,
-            remove,
-          ],
-        );
-      }
-      final beside = fits(_twoLines);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+      _ => field(model.id, 'Model id'),
+    };
+    final api = switch (provider) {
+      final provider? => ApiField(
+        model.api,
+        provider: provider,
+        of: of,
+        onPick: enabled ? onApi : null,
+      ),
+      null => null,
+    };
+    final sizes = [
+      Expanded(child: field(model.window, 'Window')),
+      Expanded(child: field(model.reply, 'Longest reply')),
+    ];
+    final remove = IconTap(
+      Icons.close,
+      tooltip: 'Remove $of',
+      size: 14,
+      onTap: enabled ? onRemove : null,
+    );
+    bool fits(double least) =>
+        width >= MediaQuery.textScalerOf(context).scale(least);
+    if (fits(_oneLine)) {
+      return Row(
         spacing: 6,
         children: [
-          Row(
-            spacing: 6,
-            children: [
-              Expanded(child: id),
-              remove,
-            ],
-          ),
-          if (!beside) ?api,
-          Row(spacing: 6, children: [if (beside) ?api, ...sizes]),
-          const SizedBox.shrink(), // more room before the next model
+          Expanded(flex: 2, child: id),
+          ?api,
+          ...sizes,
+          remove,
         ],
       );
-    },
-  );
+    }
+    final beside = fits(_twoLines);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Row(
+          spacing: 6,
+          children: [
+            Expanded(child: id),
+            remove,
+          ],
+        ),
+        if (!beside) ?api,
+        Row(spacing: 6, children: [if (beside) ?api, ...sizes]),
+        const SizedBox.shrink(), // more room before the next model
+      ],
+    );
+  }
 }

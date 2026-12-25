@@ -197,11 +197,13 @@ class _ConnectionFormState extends State<ConnectionForm> {
     Widget field(
       TextEditingController? text,
       String hint, {
+      required String label,
       bool secret = false,
       bool takesFocus = false,
     }) => ProviderField(
       text,
       hint,
+      label: label,
       enabled: !_busy,
       secret: secret,
       takesFocus: takesFocus,
@@ -213,7 +215,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
       FormRow(
         'Key',
         _fromVariable
-            ? field(null, 'Read from $variable')
+            ? field(null, 'Read from $variable', label: 'Key')
             : field(
                 _key,
                 _keepsKey
@@ -221,6 +223,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
                     : _gateway
                     ? 'Paste your key, if it needs one'
                     : 'Paste your key',
+                label: 'Key',
                 secret: true,
                 takesFocus: !_gateway || from != null,
               ),
@@ -243,6 +246,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
         field(
           _address,
           'https://gateway.example.com',
+          label: 'Address',
           takesFocus: from == null,
         ),
       ),
@@ -266,6 +270,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
         field(
           _variable,
           widget.kind.variable,
+          label: 'Variable',
           takesFocus: _from?.keyEnv.isNotEmpty ?? false,
         ),
       ),
@@ -274,7 +279,10 @@ class _ConnectionFormState extends State<ConnectionForm> {
         'shell’s environment. Commands Deshi runs can access it too.',
       ),
       if (from == null)
-        FormRow('Name', field(_name, nameFor(_address.text, widget.taken))),
+        FormRow(
+          'Name',
+          field(_name, nameFor(_address.text, widget.taken), label: 'Name'),
+        ),
       if (widget.apis) ...[
         FormRow(
           'API',
