@@ -253,7 +253,7 @@ A page could send itself, or open tabs, somewhere else. The main frame stays on 
 
 ### The show tool: opening a file
 
-An agent can open a file in the preview with no click. So on the Mac a page runs on the harness's ask alone, or with none for Freehand and OpenCode.
+An agent can open a file in the preview with no click. So on the Mac a page runs on the harness's ask alone, or with none for Freehand, OpenCode and Deshi.
 
 - **Reads:** nothing: it looks whether the file is there and of a type the preview shows as an artifact, wherever it is (`filewatch.Place`, `filewatch.Artifact`, `filewatch.Check`).
 - **Limits:**
@@ -267,7 +267,7 @@ An agent can open a file in the preview with no click. So on the Mac a page runs
 - **Not covered:**
   - Nushi adds no allow rule and lists no annotations.
   - With Bypass permissions or "don't ask again", pages open unasked.
-  - Freehand and OpenCode never ask, so in their chats pages open unasked.
+  - Freehand, OpenCode and Deshi never ask, so in their chats pages open unasked.
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 
 ### The show tool: opening a local address (`url`)
