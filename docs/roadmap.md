@@ -1,20 +1,40 @@
 # Roadmap
 
-The plans, what isn't built yet, are [GitHub issues](https://github.com/afrase/nushi/issues), one each, labelled by area and by size (`size: small`, `size: medium`, `size: large`); they moved there from this page on 2026-11-19. A gap is checked against the code before an issue is opened, and the commit that ships the work closes it (`Closes #N`) ([AGENTS.md](../AGENTS.md)). This page keeps the decisions still open. What's built is in the user docs, why in [`docs/adr/`](adr/README.md), October's small decisions in [`history/decisions-2026-10.md`](history/decisions-2026-10.md).
+Track planned work in [GitHub issues](https://github.com/afrase/nushi/issues). Follow the [contribution rules](../AGENTS.md) and [issue conventions](agents/conventions.md#docs). For past decisions, see the [ADRs](adr/README.md) and [October 2026 archive](history/decisions-2026-10.md).
 
 ## Decisions to revisit
 
-- **Findings from review bots' Markdown** (PR redesign, 2026-10-29): opt-in, and a guess at the common shapes (the verdict: "really cool but it only works for our setup"). If bots start posting structured review comments (threads, or a check's annotations), read those instead.
-- **A review comment as a card while it's written**: left of the UX review's idea. Comments in Changes are kept apart (`reviews.json`) and become cards only on Send to agent; the idea was one store for both.
-- **A finding's path** is taken as relative to the chat's folder, though Claude's schema says relative to the repository: in a chat in a subfolder, one outside it says there's no such file, and an absolute path in the worktree but outside the chat's folder opens in Files, not in Changes at its line.
-- **Artifact pins on the phone**: pins are in the Mac's `app.json`, which the phone can't reach. Kept by the daemon, as a chat's pins are (ADR 0064), the phone could show them.
-- **Sessions the agent deleted** ([ADR 0015](adr/0015-delete-takes-the-agents-history.md)), what the check doesn't cover: another `CLAUDE_CONFIG_DIR` whose project folder for the path exists (it can't tell the configs apart), Ante and omp (their errors weren't looked at), a message typed into a chat that then goes (lost with it).
-- **Tried only on some agents**: the transcript merge ([ADR 0047](adr/0047-nushis-copy-of-transcripts.md)) was tried by hand only with Claude's and the fake agent's replays; Codex, Ante, omp, Pi, PiG and Freehand go through it untried, and opencode's was seen only in a reopen after a daemon restart. The real PiG, omp and Ante were run only for the facts, not against Nushi's skill switches. The real opencode was run under Nushi only on 2026-11-10 (a dev daemon, a throwaway `HOME`, a fake model), for what `docs/facts/opencode.md` says was seen through Nushi; the rest of Nushi's side was tried with the fake agent. Not reproduced there: the hang after a hand-typed command's permission, and opencode ignoring SIGTERM.
-- **opencode's commands**: only `compact` is offered (`opencode.Harness.HidesCommand`), since opencode 2.2.6 answers every other command at once over ACP and then runs it unseen (`docs/facts/opencode.md`). Once opencode runs a command inside its prompt, offer them all again, the user's own included.
-- **Antigravity's gate** ([ADR 0164](adr/0164-antigravity-chats-wait-before-agy-signs-in.md)): a second Antigravity chat waits while another's turn runs, since a new agy picks up other processes' unfinished turns (agy's issue 1872). Drop the gate once agy stops doing so; one agy for all chats is ruled out, as agy runs every folder's hooks in every session of a process. Also unbuilt for agy: Settings › MCP and its session search.
-- **Codex's Go agent became the default unchecked** ([ADR 0142](adr/0142-codex-through-nushis-go-agent.md)'s amendment of 2026-12-07): the owner's decision, not its conditions. codex-acp's runs against a fake model were never recorded and replayed through it, so what [`docs/facts/codex.md`](facts/codex.md) lists under the Go agent as not built or unverified (codex-acp's own commands, the fast-mode option, MCP approvals and forms on a real Codex, a ChatGPT login missing or expired, `thread/items/list` past one page, recovery after the app-server exits) is what to watch for; a gap found goes to codex-acp-go first.
-- **The phone after a reset** ([ADR 0159](adr/0159-revoke-and-reset-for-a-lost-phone.md)), for a stable relay: a tag of its own for a `paired` push (`paired:<id>`, with `renotify`), so a later push can't replace it on the lock screen; and a line after a reset ("This Mac was reset: Forget it and pair again") in place of "asleep or offline", which needs a sign at the old id the lost device can't forge.
-- **Devices stranded after a plain Revoke**: one past 30 days, or past the 8 ids waited at, stays listed but can't connect. Unpairing it then needs the daemon to know, across a restart, which id each device was told (`told` is memory only).
-- **Settings' Remote access** is the remote widget unchanged (its own heading under the page's) until it's redone in rows.
-- **Not reproduced, so not closed**: Reload's brief duplicate message (2026-10-31: `reload_test.go` holds each item once; if it's still seen, look at what the app draws), and ? boxes for Nerd Font icons in Settings' terminal preview (how to check is under `[controls]` in the archive).
-- **The assistant's home move** ([ADR 0168](adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14; beta 3): `MoveHome` moves `<data>/assistant/home` to `~/.nushi/assistant` once and leaves a link at the old place. Remove the move (`move.go`, `movestep.go`, `movecopy.go`), `homemove.json` and its lines, and the link (only where it leads to the home) once the next stable release has been out for a few weeks. Keep `HomeFolder`, `makeNushiFolder`, the lock and the record's check.
+### Reviews and findings
+
+- Keep Markdown parsing opt-in. If review bots publish threads or check annotations, read those directly.
+- Should drafts and cards share one store? Changes keeps comments in `reviews.json` until Send to agent creates cards.
+- Claude reports paths relative to the repository. Nushi resolves them from the chat folder. In a subfolder, a relative path can miss the file. An absolute worktree path outside the chat folder opens Files and loses the line in Changes.
+
+### Agents
+
+- [Sessions the agent removed](adr/0015-delete-takes-the-agents-history.md). A matching project folder can hide a change of `CLAUDE_CONFIG_DIR`. Check how Ante and omp report missing sessions. A message in the composer disappears with the chat.
+- [Transcript merge](adr/0047-nushis-copy-of-transcripts.md). Manual replay checks covered Claude and the fake agent. OpenCode coverage only included reopening after a daemon restart. Check Codex, Ante, omp, Pi, PiG and Freehand. Test skill switches with real PiG, omp and Ante sessions.
+- [OpenCode](facts/opencode.md). Version 2.2.6 runs commands other than `compact` unseen. Offer only `compact` through `opencode.Harness.HidesCommand` until commands run inside the prompt. Then restore all commands, including user commands.
+- [Antigravity](adr/0164-antigravity-chats-wait-before-agy-signs-in.md). Remove the wait when agy stops resuming other processes' turns (issue 1872). A shared process runs every folder's hooks in every session. Settings › MCP and session search remain open.
+- [Codex](adr/0142-codex-through-nushis-go-agent.md). The Go agent became the default without a replay comparison against codex-acp. Check the [known gaps](facts/codex.md), including expired logins and `thread/items/list` beyond page one. Address gaps in codex-acp-go first.
+
+### Remote access
+
+- Moving artifact pins from the Mac's `app.json` to the daemon would let the phone show them (ADR 0064).
+- [Reset](adr/0159-revoke-and-reset-for-a-lost-phone.md). Once the relay stabilizes, consider a separate `paired:<id>` tag with `renotify` for each `paired` push. Later pushes could then no longer replace the alert. To distinguish a reset from an offline Mac, the old ID needs a signal the lost device cannot forge.
+- After Revoke, a device beyond 30 days or the eight IDs the daemon monitors can remain listed without access. To unpair it after a restart, the daemon must remember which ID each device received. Today `told` lives only in memory.
+- Remote access repeats its heading in Settings. Remove the duplicate when the widget switches to rows.
+
+### Reports to reproduce
+
+- If Reload duplicates a message again, check the app rendering. `reload_test.go` found one copy of each item.
+- For missing Nerd Font icons in the Settings terminal preview, see `[controls]` in the archive.
+
+### Assistant home
+
+A few weeks after the next stable release, retire the [beta 3 migration](adr/0168-the-assistant-one-endless-chat.md). `MoveHome` moves `<data>/assistant/home` to `~/.nushi/assistant` once.
+
+- Remove the migration code in `move.go`, `movestep.go`, `movecopy.go` and `movesettle.go`.
+- Remove `homemove.json` and its references.
+- Remove the old link only if it points to the assistant home.
+- Keep `HomeFolder`, `makeNushiFolder`, the lock and the record check.
