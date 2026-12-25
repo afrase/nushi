@@ -163,117 +163,67 @@ A project server can run as anyone who trusts the repository in PiG.
 
 ### Skill and plugin text
 
-Skills' and plugins' text is its authors'. A plugin's text is a third party's. It could carry hidden characters, links or instructions.
+Third-party descriptions can contain hidden characters, links or instructions.
 
-- **Limits:**
-  - Shown as plain text, with control and bidi characters dropped.
-  - Never shown as Markdown or links.
-  - Never sent to an agent.
-  - Skill folders whose names have control or invisible characters are skipped.
-  - No agent runs to list skills.
+- **Limits:** Nushi shows plain text, strips control and bidi characters and renders no Markdown or links. It skips skill folders with control or invisible characters in their names. Listing starts no agent and sends no descriptions to one.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/skillfile`](../../internal/skillfile/).
 
 ### Paths the app sends for Delete and Link
 
-The app sends a path for Delete and Link. Each call checks the path itself, whatever the app sends.
-
-- **Limits:**
-  - A path must be a skill Nushi listed, right in a listed root.
-  - The list says of each skill whether its path is one file: `one_file`.
-  - It says whether Delete would refuse it: `no_trash`.
-  - It says whether Link for the listing's agent would refuse it: `no_link`.
-  - Those flags come from the checks the calls themselves refuse by: `skillfile.CanTrash` in each reader's own places, opencode's `Refuse`, Claude's `CanLink`.
-  - So the app offers neither action there, and reads nothing from a path's shape.
-  - The calls still check on their own.
-  - A project's linked roots are never listed.
+- **Limits:** Each call checks that the path points to a listed skill directly inside a listed root. Nushi excludes linked project roots.
+  - `one_file` identifies a single file. `no_trash` and `no_link` tell the app when to hide Delete or Link for that agent. The app never infers permissions from path names.
+  - The flags and calls use the same checks for each reader's roots, including `skillfile.CanTrash`, opencode's `Refuse` and Claude's `CanLink`.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/skillfile`](../../internal/skillfile/), [`internal/opencodeskills`](../../internal/opencodeskills/), [`internal/claudeskills`](../../internal/claudeskills/).
 
 ### Deleting and opening a skill
 
-Delete moves a skill folder to the Trash. It only acts on a real skill folder in a skills root, so it can't trash something else.
-
-- **Runs:** `/usr/bin/trash`. On Linux, `gio trash` from `PATH`; without it, Delete is refused naming gio.
-- **Runs:** Open uses `open -t`: as text, whatever the file is.
-- **Limits:**
-  - The folder must sit right in your skills folder, or in a project's `.claude/skills`.
-  - A project's `.claude/skills` must not be a link, nor its `.claude`.
-  - The folder must hold a `SKILL.md`.
-  - A shared skill goes to the Trash only when it and every link to it can. Nothing is moved before that is known.
-  - A skill folder that is a link is listed as one, and Delete moves the link.
+- **Runs:** Delete moves the skill to the Trash with `/usr/bin/trash` on Mac or `gio trash` from `PATH` on Linux. If Linux lacks gio, Nushi names the missing program and refuses. On Mac, Open uses `open -t` for any file type.
+- **Limits:** The folder must contain `SKILL.md` and sit directly in your skills folder or a project's `.claude/skills`. Neither the project's `.claude` nor its skills folder can be a link.
+  - For a shared skill, Nushi checks the skill and every link before moving anything. For a skill folder that appears as a link, Delete moves the link.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/skillfile`](../../internal/skillfile/).
 
 ### Link for Claude
 
-Link makes a shared skill some agent lists visible to Claude. It writes a link into `.claude/skills`, so it must not replace anything or write through a linked `.claude`.
-
-- **Writes:** a relative symlink in `.claude/skills`.
-- **Limits:**
-  - Never through a linked `.claude`.
-  - Nothing is replaced.
-  - Only to a shared skill some agent lists.
+- **Writes:** Link creates a relative symlink in `.claude/skills` so Claude can see a shared skill.
+- **Limits:** An agent must list the shared skill. Nushi never replaces an entry or writes through a linked `.claude`.
 - **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/claudeskills`](../../internal/claudeskills/).
 
 ### Project folders
 
-An agent could swap a folder for a link between Nushi's check and its act. Project writes go through an `os.Root`, so that can't lead outside.
-
-- **Limits:**
-  - A project's skill is trashed, linked and its settings written through an `os.Root` of its repository.
-  - Claude's skills and MCP servers run no git in the folder.
-  - The repository's top and the project are read from its files, as the trust card does: `skillfile.Top`, `git.TrustRoot`.
-  - `git.TrustRoot`'s one `git config --file` only reads the main checkout's config file.
+- **Limits:** Project skill deletion, linking and settings writes use the repository's `os.Root`. A folder swap after a check cannot redirect the operation outside the repository.
+  - Claude skill and MCP operations run no git in the folder. Like the trust card, `skillfile.Top` and `git.TrustRoot` find repository and project roots from files. The only `git config --file` call reads the main checkout's config.
 - **See:** [`internal/skillfile`](../../internal/skillfile/), [`internal/git/checkout.go`](../../internal/git/checkout.go).
 
 ### Claude's skill and plugin settings
 
-Nushi changes Claude's skill and plugin switches and runs `claude plugin`. Each write is one key.
-
-- **Runs:** `claude plugin`, only in Claude's config folder. Ids are checked and passed after `--`.
-- **Limits:** a failure's message is claude's own: its JSON message, else its stderr's first 64 KiB, marked with … when cut.
-- **Writes:** one key each: `skillOverrides`, `disableBundledSkills`, `enabledPlugins`.
-- **Writes:** in your `settings.json`, or the project's local settings.
-- **Limits:**
-  - In your `settings.json`, a link is followed.
-  - In the project's local settings, links are refused.
-  - The file is replaced at once, with every other byte kept, by `jsonsettings`.
+- **Runs:** Nushi runs `claude plugin` only in Claude's config folder and passes checked IDs after `--`. On failure it shows Claude's JSON message or the first 64 KiB of stderr with … for truncation.
+- **Writes:** Each switch changes one key (`skillOverrides`, `disableBundledSkills` or `enabledPlugins`) in your `settings.json` or the project's local settings.
+- **Limits:** `jsonsettings` follows links for your file and rejects them for local settings. It replaces the file atomically and keeps all other bytes.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/claudeskills`](../../internal/claudeskills/), [`internal/jsonsettings`](../../internal/jsonsettings/).
 
 ### Other agents' skill switches
 
-Other agents' settings are written only on a switch, one list each. A write that can't keep the rest of the file is refused.
-
-- **Writes:** one list per agent:
+- **Writes:** Each switch changes one list.
 
   | Agent | List | File |
   |---|---|---|
   | Codex | `[[skills.config]]` path entries | `config.toml` |
-  | Pi | `skills` | yours, or the folder's `.pi/settings.json` |
-  | PiG | `skills` | yours, or the folder's `.pig/settings.json` |
-  | Ante | `exclude_skills` | its settings |
-  | omp | `disabledExtensions` | its config |
-  | opencode | `policies`: one `skill.use` deny entry | your global `opencode.json`, or an `opencode.jsonc` there without one |
+  | Pi | `skills` | Your settings or the folder's `.pi/settings.json` |
+  | PiG | `skills` | Your settings or the folder's `.pig/settings.json` |
+  | Ante | `exclude_skills` | Ante settings |
+  | omp | `disabledExtensions` | omp config |
+  | opencode | One `skill.use` deny entry in `policies` | Global `opencode.json` or, if absent, `opencode.jsonc` |
 
-- **Limits:**
-  - Links to yours are followed.
-  - Pi and PiG: in a project's file, a link on the way (a linked `.pi` or `.pig`) is followed while it stays in the folder, as for PiG's `mcp.json` ([PiG: writing server config](#pig-writing-server-config)). One that leads out or to nothing is refused.
-  - Every file is written through [Settings writes](#settings-writes): a file you locked or a link to nothing is refused, and nothing is written when the switch is as asked already.
-  - A switch is refused, with the list's reason, when the agent's list says it has none (`no_switch`), such as while a file it reads doesn't read.
-  - Codex: written as text. The decoded result is checked to be the original with only that change.
-  - Pi and PiG: in the folder's file, entries are relative: `-skills/<folder>`.
-  - Pi and PiG: every other byte is kept, else refused.
-  - omp: written only in a file yaml.v3 writes back unchanged.
-  - opencode: the entry names the skill's id. It is put into or cut out of the file's text.
-  - opencode: every other byte and every comment is kept.
-  - opencode: the decoded result is checked to be the original with only that change.
-  - opencode: otherwise refused, naming the file and the entry to add by hand.
-  - opencode: a file that doesn't read is never written.
+- **Limits:** [Settings writes](#settings-writes) follow links to your files, reject locked files and broken links, and skip unchanged switches. If `no_switch` applies, Nushi gives the reason from the list, such as an unreadable file.
+  - Pi and PiG write relative project entries (`-skills/<folder>`) only if every other byte stays intact. Links through `.pi` or `.pig` must resolve inside the folder, as for [PiG's `mcp.json`](#pig-writing-server-config).
+  - Codex and opencode edits change text directly. Nushi checks that only the requested change affects the decoded result.
+  - opencode adds or removes the entry by skill ID, preserving all other bytes and comments. Nushi never writes unreadable files. If it cannot edit safely, it names the file and entry to add by hand.
+  - omp requires yaml.v3 to reproduce the file unchanged before editing.
 - **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/codexskills`](../../internal/codexskills/), [`internal/piskills`](../../internal/piskills/), [`internal/anteskills`](../../internal/anteskills/), [`internal/ompskills`](../../internal/ompskills/), [`internal/opencodeskills`](../../internal/opencodeskills/).
 
 ### New settings files
 
-A settings file of yours that Nushi makes is private to you. One that exists keeps its mode.
-
-- **Writes:** these files, when Nushi makes them:
+- **Writes:** Nushi creates these personal settings files as needed.
 
   ```
   Claude's, Ante's, Pi's or PiG's settings.json
@@ -282,17 +232,12 @@ A settings file of yours that Nushi makes is private to you. One that exists kee
   opencode's opencode.json
   ```
 
-- **Limits:**
-  - A new file is 0600, in a 0700 folder if that's new too (`atomicfile.Rewrite`).
-  - A file that exists keeps its mode.
-  - A project's local settings stay 0644, as git would make them.
+- **Limits:** `atomicfile.Rewrite` uses 0600 for new files and 0700 for new folders. Existing files keep their mode. Local project settings use 0644 as in git.
 - **See:** [`internal/atomicfile`](../../internal/atomicfile/).
 
 ### opencode's skill places
 
-Nushi reads opencode's skill places as opencode reads them, so the list matches what opencode loads.
-
-- **Reads:** these places, from the folder up to `/`, and yours:
+- **Reads:** Nushi searches your skill folders and these paths from the current folder up to `/`.
 
   ```
   .opencode/skills
@@ -300,22 +245,14 @@ Nushi reads opencode's skill places as opencode reads them, so the list matches 
   .claude/skills
   ```
 
-- **Reads:** its switch only from the policies of your global `opencode.json` and `opencode.jsonc`.
-- **Limits:**
-  - Groups of skills are read six folders deep.
-  - Links inside a place are followed, but not a linked group in a project's place.
-  - At most 2000 folders a place.
-  - A place that itself holds a `SKILL.md` is one skill to opencode. It is listed as that file, never as a folder.
-  - That holds also when it is found a second way: through a linked group of yours that leads to the folder it is in.
-  - So Delete and Link refuse it.
-  - And the place, with every skill in it, can't go to the Trash.
+  - Only policies in your global `opencode.json` and `opencode.jsonc` determine the switch.
+- **Limits:** Nushi scans groups six folders deep, up to 2000 folders per root. It follows internal links except linked groups in project roots.
+  - opencode treats a root with its own `SKILL.md` as one skill. Nushi lists the file even if a linked group of yours also reaches that folder. Delete and Link reject it, protecting the root and all its skills.
 - **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/opencodeskills`](../../internal/opencodeskills/).
 
 ### Antigravity's skill places
 
-Nushi reads agy's skill places for the list and writes no setting of agy's: it has no switch for one skill.
-
-- **Reads:** a project's places, from the folder up to the repository's root, and yours:
+- **Reads:** Nushi searches project paths from the current folder to the repository root and checks your personal paths.
 
   ```
   .agents/skills
@@ -329,6 +266,6 @@ Nushi reads agy's skill places for the list and writes no setting of agy's: it h
   ~/.gemini/antigravity-cli/builtin/skills
   ```
 
-- **Writes:** Delete moves one of its skill folders to the Trash, on the same checks as for the other agents: one of yours or a project's, `.agents/skills` as a shared skill.
-- **Limits:** never a built-in, which agy puts back.
+- **Writes:** Delete moves a personal or project skill folder to the Trash after the usual checks. Nushi treats `.agents/skills` as shared.
+- **Limits:** Nushi leaves built-ins alone because agy restores them. It writes no agy settings because agy has no individual skill switch.
 - **See:** [`internal/antigravityskills`](../../internal/antigravityskills/).
