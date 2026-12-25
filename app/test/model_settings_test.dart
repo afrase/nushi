@@ -1,0 +1,243 @@
+// Settings › Model providers, a provider's More options: the API it is asked
+// over, and what is set for single models: chosen from those it lists, or an
+// id typed by hand.
+
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/actions/palette.dart';
+import 'package:nushi/connections/api_field.dart';
+import 'package:nushi/connections/connection_form.dart';
+import 'package:nushi/connections/model_settings.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
+
+import 'connections_fixture.dart';
+import 'fake_daemon.dart' show loadFonts;
+import 'harness.dart';
+import 'settings_harness.dart';
+
+SaveConnectionRequest _saved(FakeConnections c) =>
+    c.asked.whereType<SaveConnectionRequest>().last;
+
+/// Picks [api] in the [n]th API field of the form.
+Future<void> _pickApi(WidgetTester tester, int n, String api) async {
+  await tapInSight(tester, find.byType(ApiField).at(n));
+  await tester.tap(
+    find.descendant(
+      of: find.byType(MenuItemButton),
+      matching: find.textContaining(api),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The name the [n]th API field shows.
+String _api(WidgetTester tester, int n) {
+  final names = tester.widget<IndexedStack>(
+    find.descendant(
+      of: find.byType(ApiField).at(n),
+      matching: find.byType(IndexedStack),
+    ),
+  );
+  return (names.children[names.index!] as Text).data!;
+}
+
+Future<void> _save(WidgetTester tester) =>
+    tapInSight(tester, inForm(buttonLabeled('Save')));
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('an API is chosen for a provider, and left open again', (
+    tester,
+  ) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    expect(_api(tester, 0), 'Automatic');
+    final field = tester.getSize(find.byType(ApiField));
+    await _pickApi(tester, 0, 'Messages');
+    expect(tester.getSize(find.byType(ApiField)), field);
+    await _save(tester);
+    expect(_saved(c).connection.api, 'messages');
+    expect(_saved(c).choosesApis, isTrue);
+    // Set, it stands in sight.
+    await pickMore(tester, 'bakery', 'Change…');
+    expect(_api(tester, 0), 'Messages');
+    await _pickApi(tester, 0, 'Automatic');
+    await _save(tester);
+    expect(_saved(c).connection.api, isEmpty);
+    d.dispose();
+  });
+
+  testWidgets('a model is chosen from those the provider lists, with search, '
+      'and gets an API of its own', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    await tapInSight(tester, buttonLabeled('Choose a model'));
+    final box = find.byType(PickBox<ListedModel>);
+    Finder row(String s) => find.descendant(of: box, matching: find.text(s));
+    expect(row('Rye Large'), findsOne);
+    expect(row('rye-large-2'), findsOne);
+    expect(row('spelt'), findsOne); // its id is its name: said once
+    await tester.enterText(
+      find.descendant(of: box, matching: find.byType(TextField)),
+      'small',
+    );
+    await tester.pump();
+    expect(row('Rye Large'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(box, findsNothing);
+    expect(inForm(find.text('Rye Small')), findsOne);
+    expect(fieldHinted('Model id'), findsNothing); // nothing to type
+    await _pickApi(tester, 1, 'Chat Completions');
+    await tester.enterText(fieldHinted('Window'), '64,000');
+    // One that has a row isn't offered again.
+    await tapInSight(tester, buttonLabeled('Choose a model'));
+    expect(row('Rye Small'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await _save(tester);
+    expect(_saved(c).connection.typed, [
+      TypedModel(
+        id: 'rye-small-2',
+        api: 'chat',
+        window: Int64(64000),
+        output: Int64.ZERO,
+      ),
+    ]);
+    d.dispose();
+  });
+
+  testWidgets("a model without an API of its own goes by its provider's, and "
+      'says so once one is chosen there', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'garden', 'Change…');
+    expect(_api(tester, 1), 'Automatic');
+    await _pickApi(tester, 0, 'Responses');
+    expect(_api(tester, 1), 'As the provider');
+    await _save(tester);
+    expect(_saved(c).connection.api, 'responses');
+    expect(_saved(c).connection.typed.single.api, isEmpty);
+    d.dispose();
+  });
+
+  testWidgets('why no model can be chosen is said, and those just listed are '
+      'offered in the form that is open', (tester) async {
+    final c = FakeConnections(bakeryAndGarden())..slow.add('garden');
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'garden', 'Change…');
+    Button choose() => tester.widget(buttonLabeled('Choose a model'));
+    expect(choose().onPressed, isNull);
+    expect(choose().tooltip, contains('being asked'));
+    c.all.last.listed.addAll([
+      ListedModel(id: 'tomato-large', name: 'Tomato Large'),
+      ListedModel(id: 'basil', name: 'Basil'),
+    ]);
+    c.held.single.complete(TestConnectionResponse(models: 2));
+    await tester.pumpAndSettle();
+    expect(choose().onPressed, isNotNull);
+    expect(inForm(find.text('Tomato Large')), findsOne);
+    // Another server has others.
+    await tester.enterText(
+      fieldHinted('https://gateway.example.com'),
+      'http://10.0.0.9:4000',
+    );
+    await tester.pump();
+    expect(choose().onPressed, isNull);
+    expect(choose().tooltip, contains('once it is saved'));
+    d.dispose();
+  });
+
+  testWidgets('a provider being added has no list yet, and says when it comes; '
+      'an id is typed once', (tester) async {
+    final c = FakeConnections();
+    final (_, d) = await providersPage(tester, c);
+    await tapInSight(tester, find.text('Gateway or other server'));
+    await tapInSight(tester, find.text('More options'));
+    expect(buttonLabeled('Choose a model'), findsNothing);
+    expect(find.textContaining('once it is added'), findsOne);
+    await tester.enterText(
+      fieldHinted('https://gateway.example.com'),
+      'https://mill.example.com',
+    );
+    for (var i = 0; i < 2; i++) {
+      await tapInSight(tester, buttonLabeled('Add an id'));
+      await tester.enterText(fieldHinted('Model id').last, 'oat');
+    }
+    await tapInSight(tester, buttonLabeled('Add'));
+    expect(find.text('oat is there twice.'), findsOne);
+    expect(c.asked.whereType<SaveConnectionRequest>(), isEmpty);
+    await tapInSight(tester, find.byTooltip('Remove').last);
+    expect(find.byType(ModelRow), findsOne);
+    await tapInSight(tester, buttonLabeled('Add'));
+    expect(_saved(c).connection.typed.single.id, 'oat');
+    d.dispose();
+  });
+
+  for (final (sizeName, size) in const [
+    ('wide', Size(1700, 1000)),
+    ('narrow', Size(720, 1000)),
+  ]) {
+    for (final b in Brightness.values) {
+      renderTest('looks: $sizeName, ${b.name}', (tester) async {
+        final fake = settingsFake();
+        final c = FakeConnections([
+          Connection(
+            name: 'openai',
+            baseUrl: 'https://api.openai.com',
+            modelsUrl: 'https://api.openai.com/v1/models',
+            hasKey: true,
+            models: 12,
+          ),
+          bakeryAndGarden().first
+            ..typed.addAll([
+              TypedModel(id: 'rye-large-2', api: 'messages'),
+              TypedModel(
+                id: 'oat-fine',
+                window: Int64(200000),
+                output: Int64(32000),
+              ),
+            ]),
+        ]);
+        fake.answer = c.over(fake.answer);
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.connections,
+          size: size,
+          brightness: b,
+        );
+        Future<void> look(String state) => render(
+          tester,
+          find.byType(NushiApp),
+          'providers_${state}_${sizeName}_${b.name}',
+        );
+        await look('two');
+        await pickMore(tester, 'bakery', 'Change…');
+        await tester.ensureVisible(find.byType(ConnectionForm));
+        await tester.pumpAndSettle();
+        expectTextInside(tester, size.width);
+        await look('models');
+        await tapInSight(tester, find.byType(ApiField).at(0));
+        await look('api_menu');
+        await tester.tap(find.textContaining('Finds the one that works'));
+        await tester.pumpAndSettle();
+        await tapInSight(tester, buttonLabeled('Choose a model'));
+        await look('model_picker');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+  }
+}

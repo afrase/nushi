@@ -3,18 +3,17 @@ import 'dart:async';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/connections/connection_form.dart';
 import 'package:nushi/connections/deshi_instructions.dart';
+import 'package:nushi/connections/page_parts.dart';
 import 'package:nushi/connections/provider_checks.dart';
 import 'package:nushi/connections/provider_choices.dart';
+import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/connections/provider_row.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
-import 'package:nushi/daemon/app_install.dart';
 import 'package:nushi/daemon/daemon.dart';
-import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart';
-import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings_file.dart'
     show deshiApisApi, deshiPromptApi;
 import 'package:nushi/settings/settings_rows.dart';
@@ -36,9 +35,10 @@ const providersAbout =
 /// models once as the page opens, side by side, so how they are is true
 /// without a press. Add asks what to add ([ProviderKind]), and with none yet
 /// the choices show at once. The daemon keeps them, as connections
-/// (docs/facts/deshi.md); no key ever comes back here. Under them are the
-/// instructions every new chat with Deshi begins with. A daemon from before
-/// either ([connectionsApi], [deshiPromptApi]) has to restart first.
+/// (docs/facts/deshi.md); no key ever comes back here. Under them are whether
+/// models are looked up in a public list, and the system prompt that every new
+/// chat with Deshi begins with. A daemon from before any of it
+/// ([connectionsApi], [deshiPromptApi], [deshiApisApi]) has to restart first.
 class ConnectionsPage extends StatelessWidget {
   const new(this.daemon, {super.key});
 
@@ -49,35 +49,11 @@ class ConnectionsPage extends StatelessWidget {
     listenable: daemon,
     builder: (context, _) =>
         daemon.daemonApi > 0 && daemon.daemonApi < connectionsApi
-        ? _Older(daemon, title: _title, to: 'set up model providers')
+        ? SettingsGroup(
+            title: _title,
+            children: [OlderDaemonRow(daemon, to: 'set up model providers')],
+          )
         : _Providers(daemon),
-  );
-}
-
-/// The group [title] with a daemon from before it: what it takes [to] use
-/// it.
-class _Older extends StatelessWidget {
-  const new(this.daemon, {required this.title, required this.to});
-
-  final Daemon daemon;
-  final String title;
-  final String to;
-
-  @override
-  Widget build(BuildContext context) => SettingsGroup(
-    title: title,
-    children: [
-      SettingsRow(
-        "Restart Nushi's daemon to $to.",
-        description: daemon.updatesWhenIdle
-            ? 'Nushi will update its daemon when the chats are idle.'
-            : 'The one running is older than the app.',
-        descriptionColor: NushiTheme.of(context).t.textMuted,
-        control: native.install.restartsDaemon
-            ? RestartDaemonButton(daemon, label: 'Restart now')
-            : null,
-      ),
-    ],
   );
 }
 
@@ -133,6 +109,11 @@ class _ProvidersState extends State<_Providers> {
 
   void _heard() => setState(() {});
 
+  /// Whether the daemon knows every API and what came with them; one not
+  /// asked yet is taken for this app's own.
+  bool get _apis =>
+      widget.daemon.daemonApi == 0 || widget.daemon.daemonApi >= deshiApisApi;
+
   void _open({bool choosing = false, ProviderKind? adding, String? changing}) {
     setState(() {
       _choosing = choosing;
@@ -187,8 +168,11 @@ class _ProvidersState extends State<_Providers> {
   }) async {
     _asked[c.name] = c.modelsUrl;
     final error = await _checks.check(c, all: all, pressed: pressed);
-    if (error == null || !mounted) return;
-    if (daemonGone(error)) {
+    if (!mounted) return;
+    if (error == null) {
+      // The form that stands open offers the models just listed.
+      if (_changing == c.name) await _load();
+    } else if (daemonGone(error)) {
       _asked.remove(c.name); // asked again once the daemon is back
       _again.failed(error);
     } else {
@@ -286,6 +270,20 @@ class _ProvidersState extends State<_Providers> {
               'mend it.',
           descriptionColor: t.needs,
         ),
+      if (all == null && _error == null) ...[
+        Semantics(
+          label: 'Loading the providers',
+          child: const ProviderSkeleton(width: 0.3),
+        ),
+        const ProviderSkeleton(width: 0.22),
+      ],
+      if (_apis)
+        LookUpRow(widget.daemon)
+      else
+        OlderDaemonRow(
+          widget.daemon,
+          to: "use OpenAI's APIs and change Deshi's system prompt",
+        ),
     ];
     final none = all?.isEmpty ?? false;
     final adding = all == null ? null : _adding;
@@ -306,7 +304,6 @@ class _ProvidersState extends State<_Providers> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (all == null && _error == null) const _Loading(),
         if (adding != null || choosing)
           SettingsGroup(
             title: _title,
@@ -317,29 +314,29 @@ class _ProvidersState extends State<_Providers> {
                 _form(adding)
               else
                 for (final k in ProviderKind.values)
-                  ProviderChoice(k, onPick: () => _open(adding: k)),
+                  if (_apis || k != .openai)
+                    ProviderChoice(k, onPick: () => _open(adding: k)),
             ],
           ),
-        if (rows.isNotEmpty)
-          SettingsGroup(
-            title: adding != null || choosing ? null : _title,
-            actions: actions,
-            children: rows,
-          ),
+        SettingsGroup(
+          title: adding != null || choosing ? null : _title,
+          actions: actions,
+          children: rows,
+        ),
         if (widget.daemon.daemonApi case > 0 && < deshiPromptApi)
-          _Older(
-            widget.daemon,
+          SettingsGroup(
             title: 'Instructions',
-            to: 'give Deshi instructions of your own',
+            children: [
+              OlderDaemonRow(
+                widget.daemon,
+                to: 'give Deshi instructions of your own',
+              ),
+            ],
           )
         else
           DeshiInstructions(
             widget.daemon,
-            // A daemon that doesn't tell Deshi's own text can't change it.
-            deshis: switch (widget.daemon.daemonApi) {
-              > 0 && < deshiApisApi => null,
-              _ => _checks.deshisPrompt,
-            },
+            deshis: _apis ? _checks.deshisPrompt : null,
             nushis: _checks.prompt,
           ),
       ],
@@ -353,6 +350,8 @@ class _ProvidersState extends State<_Providers> {
       key: ValueKey('connection-form-${from?.name ?? kind}'),
       kind: kind,
       client: widget.daemon.client,
+      apis: _apis,
+      listing: from != null && _checks.checking(from),
       from: from,
       taken: {for (final c in all) c.name},
       onSaving: _checks.changing,
@@ -379,7 +378,11 @@ class _ProvidersState extends State<_Providers> {
       MenuEntry(
         'Change…',
         icon: Icons.edit_outlined,
-        onPick: () => _open(changing: c.name),
+        onPick: () {
+          _open(changing: c.name);
+          // design: the form shows at once, its models with the answer
+          unawaited(_load());
+        },
       ),
       MenuEntry(
         'Delete…',
@@ -389,20 +392,5 @@ class _ProvidersState extends State<_Providers> {
         running: 'Deleting ${c.name}…',
       ),
     ],
-  );
-}
-
-/// The list on its way: two rows as skeletons.
-class _Loading extends StatelessWidget {
-  const new();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Loading the providers',
-    child: const SettingsGroup(
-      title: _title,
-      actions: [_room],
-      children: [ProviderSkeleton(width: 0.3), ProviderSkeleton(width: 0.22)],
-    ),
   );
 }

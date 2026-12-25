@@ -1,7 +1,9 @@
 import 'dart:convert';
 
-import 'package:nushi/connections/provider_choices.dart';
+import 'package:nushi/connections/api_field.dart';
+import 'package:nushi/connections/model_settings.dart';
 import 'package:nushi/connections/provider_fields.dart';
+import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
@@ -10,43 +12,12 @@ import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/settings/account_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The API's own vendor, where an empty address goes.
-const _vendor = 'https://api.anthropic.com';
-
-/// The address of [c]'s server, its vendor's own said in full.
-String serverOf(Connection c) => c.baseUrl.isEmpty ? _vendor : c.baseUrl;
-
-/// The scheme, host and port of [address], which a key is kept for; the
-/// vendor's for an empty one.
-String _origin(String address) {
-  final u = Uri.tryParse(address.trim().isEmpty ? _vendor : address.trim());
-  return u == null ? '' : '${u.scheme}://${u.host}:${u.port}';
-}
-
-/// A name for a connection to [address] that none of [taken] has: its host,
-/// or the vendor's name.
-String nameFor(String address, Set<String> taken) {
-  final host = (Uri.tryParse(address.trim())?.host ?? '')
-      .replaceAll(RegExp('[^A-Za-z0-9.-]'), '')
-      .replaceFirst(RegExp('^[^A-Za-z0-9]+'), '');
-  final cut = host.length > 60 ? host.substring(0, 60) : host;
-  final base = address.trim().isEmpty
-      ? 'anthropic'
-      : cut.isEmpty
-      ? 'server'
-      : cut;
-  var name = base;
-  for (var n = 2; taken.contains(name); n++) {
-    name = '$base-$n';
-  }
-  return name;
-}
-
 /// The form that adds a model provider of [kind], or changes [from], whose
 /// name stays. It asks only for what the kind needs: a key, and a gateway's
 /// address. What few need is folded under More options, open from the start
-/// when some of it is set: a variable that has the key, a name, the models
-/// the server leaves out.
+/// when some of it is set: a variable that has the key, a name, the API, and
+/// what single models need: an API of their own, sizes, or an id that the
+/// provider doesn't list.
 class ConnectionForm extends StatefulWidget {
   const new({
     required this.kind,
@@ -56,6 +27,8 @@ class ConnectionForm extends StatefulWidget {
     required this.onSaved,
     required this.onRefused,
     super.key,
+    this.apis = true,
+    this.listing = false,
     this.from,
     this.onBack,
     this.onCancel,
@@ -63,7 +36,15 @@ class ConnectionForm extends StatefulWidget {
 
   final ProviderKind kind;
   final NushiServiceClient client;
+
+  /// As last listed; its models may come while the form is open.
   final Connection? from;
+
+  /// Whether the daemon lets the user choose APIs (`deshiApisApi`).
+  final bool apis;
+
+  /// Whether [from] is being asked for its models.
+  final bool listing;
 
   /// The names there are.
   final Set<String> taken;
@@ -85,18 +66,21 @@ class ConnectionForm extends StatefulWidget {
 }
 
 class _ConnectionFormState extends State<ConnectionForm> {
-  /// As last listed, which a refused save may have changed.
+  /// Which a refused save may have changed.
   Connection? get _from => widget.from;
   final _key = TextEditingController();
   late final _variable = TextEditingController(text: _from?.keyEnv)
     ..addListener(_typed);
-  late final _address = TextEditingController(text: _from?.baseUrl)
-    ..addListener(_typed);
+  late final _address = TextEditingController(
+    text: _gateway ? _from?.baseUrl : widget.kind.address,
+  )..addListener(_typed);
   late final _name = TextEditingController(text: _from?.name);
-  late final List<TypedFields> _models = [
-    for (final m in _from?.typed ?? const <TypedModel>[]) TypedFields(m),
+  late String _api = _from?.api ?? '';
+  late final List<ModelFields> _models = [
+    for (final m in _from?.typed ?? const <TypedModel>[]) ModelFields(m),
   ];
-  late bool _more = _fromVariable || _models.isNotEmpty;
+  late bool _more =
+      _fromVariable || _models.isNotEmpty || widget.apis && _api.isNotEmpty;
   bool _busy = false;
   String? _error;
 
@@ -122,7 +106,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
 
   /// Whether the stored key and the headers were for another server.
   bool get _moved => switch (_from) {
-    final c? => _origin(c.baseUrl) != _origin(_address.text),
+    final c? => originOf(serverOf(c)) != originOf(_address.text),
     null => false,
   };
 
@@ -136,18 +120,9 @@ class _ConnectionFormState extends State<ConnectionForm> {
     if (!_gateway && !_fromVariable && !_keepsKey && _key.text.trim().isEmpty) {
       return 'Paste a key first';
     }
-    if (!_models.every((m) => m.readable)) {
-      _more = true; // where they are
-      return 'Use token counts such as 200000 for Window and Longest reply, '
-          'or leave them blank.';
-    }
-    return null;
-  }
-
-  void _remove(TypedFields m) {
-    setState(() => _models.remove(m));
-    // Its fields let go of them with this frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => m.dispose());
+    final wrong = wrongWith(_models);
+    if (wrong != null) _more = true; // where they are
+    return wrong;
   }
 
   Future<void> _save() async {
@@ -167,10 +142,11 @@ class _ConnectionFormState extends State<ConnectionForm> {
       final r = await widget.client.saveConnection(
         SaveConnectionRequest(
           add: _from == null,
+          choosesApis: widget.apis,
           key: _fromVariable ? null : utf8.encode(_key.text.trim()),
           connection: Connection(
             name: name,
-            api: _from?.api ?? 'messages',
+            api: widget.apis ? _api : 'messages', // all an older one knows
             baseUrl: _address.text.trim(),
             keyEnv: _variable.text.trim(),
             typed: [for (final m in _models) ?m.model],
@@ -194,22 +170,6 @@ class _ConnectionFormState extends State<ConnectionForm> {
     final muted = theme.ui(t.textMuted, size: 12);
     final from = _from;
 
-    Widget row(String label, Widget field) => Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 80,
-            child: Text(label, style: theme.ui(t.textSecondary)),
-          ),
-          Expanded(child: field),
-        ],
-      ),
-    );
-    Widget under(String words, {bool warns = false}) => Padding(
-      padding: const EdgeInsets.only(top: 4, left: 80),
-      child: Text(words, style: warns ? theme.ui(t.needs, size: 12) : muted),
-    );
     Widget field(
       TextEditingController? text,
       String hint, {
@@ -226,7 +186,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
 
     final variable = _variable.text.trim();
     final key = [
-      row(
+      FormRow(
         'Key',
         _fromVariable
             ? field(null, 'Read from $variable')
@@ -241,20 +201,20 @@ class _ConnectionFormState extends State<ConnectionForm> {
                 takesFocus: !_gateway || from != null,
               ),
       ),
-      under(
+      FormNote(
         _fromVariable
             ? 'To paste a key instead, clear the variable under More options.'
             : tokenKept,
       ),
       if (_moved && from!.hasKey && !_fromVariable)
-        under(
+        FormNote(
           'The stored key was for ${serverOf(from)}. Paste the one for '
           'this server.',
           warns: true,
         ),
     ];
     final address = [
-      row(
+      FormRow(
         'Address',
         field(
           _address,
@@ -262,69 +222,62 @@ class _ConnectionFormState extends State<ConnectionForm> {
           takesFocus: from == null,
         ),
       ),
-      under('The base URL the gateway gave you.'),
+      const FormNote('The base URL the gateway gave you.'),
       if (Uri.tryParse(_address.text.trim())?.scheme == 'http')
-        under(
+        const FormNote(
           'HTTP sends your chats and any key to this server without '
           'encryption.',
           warns: true,
         ),
       if (_moved && from!.headers)
-        under(
+        FormNote(
           'The extra headers in connections.json were for '
           '${serverOf(from)} and will be removed.',
           warns: true,
         ),
     ];
     final more = [
-      row(
+      FormRow(
         'Variable',
         field(
           _variable,
-          'ANTHROPIC_API_KEY',
+          widget.kind.variable,
           takesFocus: _from?.keyEnv.isNotEmpty ?? false,
         ),
       ),
-      under(
+      const FormNote(
         'Enter the variable name. Deshi reads the key from your login '
         'shell’s environment. Commands Deshi runs can access it too.',
       ),
       if (from == null)
-        row('Name', field(_name, nameFor(_address.text, widget.taken))),
-      row(
-        'Models',
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'The server lists them. Add the id of one it leaves out.',
-                style: muted,
-              ),
+        FormRow('Name', field(_name, nameFor(_address.text, widget.taken))),
+      if (widget.apis) ...[
+        FormRow(
+          'API',
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ApiField(
+              _api,
+              onPick: _busy ? null : (api) => setState(() => _api = api),
             ),
-            const SizedBox(width: 8),
-            Button(
-              label: 'Add an id',
-              icon: Icons.add,
-              onPressed: _busy
-                  ? null
-                  : () => setState(() => _models.add(TypedFields())),
-            ),
-          ],
-        ),
-      ),
-      for (final m in _models)
-        row(
-          '',
-          TypedModelRow(
-            m,
-            key: ObjectKey(m),
-            enabled: !_busy,
-            onRemove: () => _remove(m),
-            onSubmitted: _save,
           ),
         ),
-      if (_models.isNotEmpty)
-        under('Window and longest reply in tokens, if you know them.'),
+        const FormNote(
+          'Automatic finds the one that works. Choose one if replies lack '
+          'thinking or effort has no effect.',
+        ),
+      ],
+      ModelSettings(
+        _models,
+        of: from,
+        // A model without a choice of its own goes by this one.
+        api: widget.apis ? _api : null,
+        moved: _moved,
+        listing: widget.listing,
+        enabled: !_busy,
+        onChange: setState,
+        onSubmitted: _save,
+      ),
     ];
 
     return Padding(
@@ -337,13 +290,13 @@ class _ConnectionFormState extends State<ConnectionForm> {
                 ? 'Change ${from.name}'
                 : _gateway
                 ? 'Add a gateway or other server'
-                : 'Add Anthropic',
+                : 'Add ${widget.kind.title}',
             style: theme.ui(t.text, weight: FontWeight.w600),
           ),
           Text(
             _gateway
-                ? 'It must speak Anthropic’s Messages API.'
-                : 'Your key goes to $_vendor.',
+                ? widget.kind.takes
+                : 'Your key goes to ${widget.kind.address}.',
             style: muted,
           ),
           if (_gateway) ...address,

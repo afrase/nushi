@@ -107,9 +107,9 @@ class FakeConnections {
     final base = r.connection.baseUrl;
     final c = r.connection.deepCopy()
       ..hasKey = r.key.isNotEmpty || (had?.hasKey ?? false)
-      ..modelsUrl =
-          '${base.isEmpty ? 'https://api.anthropic.com' : base}/v1/models'
-      ..models = r.connection.typed.length;
+      ..modelsUrl = '$base/v1/models'
+      ..models = r.connection.typed.length
+      ..listed.addAll(had?.listed ?? const []);
     all = [
       for (final o in all)
         if (o.name == c.name) c else o,
@@ -131,20 +131,26 @@ class FakeConnections {
   }
 }
 
+/// What the bakery's gateway lists: two with a name, one without.
+List<ListedModel> bakeryModels() => [
+  ListedModel(id: 'rye-large-2', name: 'Rye Large'),
+  ListedModel(id: 'rye-small-2', name: 'Rye Small'),
+  ListedModel(id: 'spelt', name: 'spelt'),
+];
+
 /// A bakery's gateway with a stored key, and a garden's plain one whose key
 /// is in the environment.
 List<Connection> bakeryAndGarden() => [
   Connection(
     name: 'bakery',
-    api: 'messages',
     baseUrl: 'https://models.bakery.example',
     modelsUrl: 'https://models.bakery.example/v1/models',
     hasKey: true,
     models: 12,
+    listed: bakeryModels(),
   ),
   Connection(
     name: 'garden',
-    api: 'messages',
     baseUrl: 'http://10.0.0.4:4000',
     modelsUrl: 'http://10.0.0.4:4000/v1/models',
     keyEnv: 'GARDEN_KEY',
@@ -159,7 +165,6 @@ FakeConnections everyState() {
   Connection at(String name, {bool hasKey = true, String env = ''}) =>
       Connection(
         name: name,
-        api: 'messages',
         baseUrl: 'https://$name.example',
         modelsUrl: 'https://$name.example/v1/models',
         hasKey: hasKey,
@@ -169,7 +174,6 @@ FakeConnections everyState() {
   return FakeConnections([
       Connection(
         name: 'anthropic',
-        api: 'messages',
         modelsUrl: 'https://api.anthropic.com/v1/models',
         hasKey: true,
         models: 9,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -69,10 +70,10 @@ class Found {
     .busy => 'Wait a little, then choose Check again.',
     // Used-up credit, or a request the server doesn't take: its words say.
     .notWorking =>
-      c.baseUrl.isEmpty
+      ProviderKind.of(c) != .gateway
           ? 'Fix that, then choose Check again.'
           : 'Fix that, or its address if it is wrong, then choose Check again.',
-    .cantConnect when c.baseUrl.isEmpty =>
+    .cantConnect when ProviderKind.of(c) != .gateway =>
       'Check your network, then choose Check again.',
     .cantConnect =>
       'Check that the server runs and that its address is right, then '

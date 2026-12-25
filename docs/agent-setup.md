@@ -145,14 +145,18 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 #### Connect a model provider
 
 1. Open **Settings › Model providers**.
-2. Choose **Anthropic** or **Gateway or other server**. The server must support Responses, Messages or Chat Completions. Nushi finds out which with your first message, and the chat says so when a model moves to another API. Enter its base URL in **Address**. A trailing `/v1` works. **An `http` address sends your key and chats without encryption.**
+2. Choose **OpenAI**, **Anthropic** or **Gateway or other server**. A gateway or other server, local ones included, must support Responses, Messages or Chat Completions. Enter its base URL in **Address**. A trailing `/v1` works. **An `http` address sends your key and chats without encryption.**
 3. Paste your key for storage in the system key store. Alternatively, enter a login shell variable name under **More options › Variable**.
 4. Click **Add**. Nushi requests the model list and shows **Connected** or the server error.
 5. Pick a model before sending the first message. The menu groups models by connection.
 
-Opening the page checks each provider once at no charge. Use **⋯** to check again, edit or delete a connection. Changing the scheme, host or port clears the stored key. To replace an Anthropic entry with a gateway, add the gateway first, then delete the old entry.
+Opening the page checks each provider once at no charge. Use **⋯** to check again, edit or delete a connection. Changing the scheme, host or port clears the stored key. To replace an OpenAI or Anthropic entry with a gateway, add the gateway first, then delete the old entry.
 
-Under **More options**, use **Add an id** for an unlisted model. Context and reply limits in tokens are optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.
+Nushi finds the API of each model with your first message. The chat says so when a model moves to another API. If replies lack thinking or effort has no effect, choose one under **More options › API**.
+
+Under **More options › Models**, **Choose a model** sets the API, context and reply limits of a listed model. The choice appears once the provider has listed its models. Use **Add an id** for an unlisted model. The limits are in tokens and optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.
+
+**Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. It downloads a public list and sends nothing about you or your models. Turn it off under the list of providers.
 
 #### Gateway headers
 
@@ -170,7 +174,7 @@ Add up to 8,000 characters under **Settings › Model providers › Instructions
 
 #### During a chat
 
-- If the server goes offline, your model stays selected and its models remain available in the menu. The effort menu shows only levels that the server or you named. A rejected level is reported and removed.
+- If the server goes offline, your model stays selected and its models remain available in the menu. The effort menu says when its levels are not confirmed for the model. A rejected level is reported and removed.
 - For key, address or API errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
 - Messages sent during a turn join the next request. Long commands continue in the background with a **Stop** button.
 - Use `/compact` with optional instructions or **Compact** on the Context card to summarize the chat. Deshi also does this automatically when context runs low.

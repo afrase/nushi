@@ -1,5 +1,6 @@
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/connections/provider_checks.dart';
+import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -8,14 +9,6 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
-
-/// Where [c]'s server is, in short: its vendor's name, or its host.
-String placeOf(Connection c) => c.baseUrl.isEmpty
-    ? 'Anthropic'
-    : switch (Uri.tryParse(c.baseUrl)?.authority) {
-        final host? when host.isNotEmpty => host,
-        _ => c.baseUrl,
-      };
 
 /// The frame of every row on the Model providers page: a [mark] in a tile,
 /// a [title] with [under] it, a [status] and what sits at the [end]. Where
@@ -75,11 +68,11 @@ class ProviderFrame extends StatelessWidget {
 
 /// A provider's mark in its tile: its vendor's own, or a plain server's.
 class ProviderMark extends StatelessWidget {
-  const new({required this.anthropic, super.key});
+  const new(this.kind, {super.key});
 
   static const size = 30.0;
 
-  final bool anthropic;
+  final ProviderKind kind;
 
   @override
   Widget build(BuildContext context) {
@@ -92,9 +85,11 @@ class ProviderMark extends StatelessWidget {
         color: t.lifted,
         borderRadius: BorderRadius.circular(NushiTheme.control),
       ),
-      child: anthropic
-          ? const AgentMark('claude', size: 16)
-          : Icon(Icons.dns_outlined, size: 16, color: t.textSecondary),
+      child: switch (kind) {
+        .openai => const AgentMark('codex', size: 16),
+        .anthropic => const AgentMark('claude', size: 16),
+        .gateway => Icon(Icons.dns_outlined, size: 16, color: t.textSecondary),
+      },
     );
   }
 }
@@ -133,7 +128,7 @@ class ProviderRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ProviderFrame(
-            mark: ProviderMark(anthropic: c.baseUrl.isEmpty),
+            mark: ProviderMark(ProviderKind.of(c)),
             title: Text(
               c.name,
               maxLines: 1,

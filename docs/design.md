@@ -321,7 +321,7 @@ Use `AccountRow` (`account_rows.dart`) for GitHub and Jira. Show the icon, accou
 
 Use `ProviderRow` for model providers. Show the mark, name, address and model count. Pair status words with a dot (`done` with `textSecondary`, `needs` or `crashed`). Use a ring while status is unknown. Keep the previous label and height during automatic checks. Below 460, place status under the name. Include the server error and recovery action.
 
-Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Expand More options when an optional field has a value.
+Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Expand More options when an optional field has a value. Under Models, let the user pick a listed model and type only the id of an unlisted one. `ModelRow` (`model_settings.dart`) goes from one line to two and three as the room shrinks.
 
 Use `PromptBox` (`prompt_box.dart`) for text that agents read. Keep the box in place between Show and Edit so that the text doesn't move.
 

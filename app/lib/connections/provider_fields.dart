@@ -1,7 +1,4 @@
-import 'package:fixnum/fixnum.dart';
-import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// A field of a provider's form, in code type: off when [enabled] isn't, or
@@ -64,103 +61,51 @@ class _ProviderFieldState extends State<ProviderField> {
   }
 }
 
-/// A typed count of tokens: 200000, "200,000" or nothing (0); null for
-/// anything else.
-int? _tokens(String text) {
-  final digits = text.replaceAll(RegExp(r'[\s,_]'), '');
-  return digits.isEmpty ? 0 : int.tryParse(digits);
-}
+/// How wide the labels of a provider's form are.
+const _labels = 80.0;
 
-/// A model's id, window and longest reply, as typed.
-class TypedFields {
-  new([TypedModel? m])
-    : id = TextEditingController(text: m?.id),
-      window = TextEditingController(text: _shown(m?.window)),
-      reply = TextEditingController(text: _shown(m?.output));
+/// A line of a provider's form: its [label], and what it sets.
+class FormRow extends StatelessWidget {
+  const new(this.label, this.child, {super.key});
 
-  static String _shown(Int64? n) => n == null || n == 0 ? '' : '$n';
+  final String label;
+  final Widget child;
 
-  final TextEditingController id;
-  final TextEditingController window;
-  final TextEditingController reply;
-
-  /// Whether its sizes are numbers, or nothing.
-  bool get readable =>
-      _tokens(window.text) != null && _tokens(reply.text) != null;
-
-  /// The model they name, once [readable]; null without an id.
-  TypedModel? get model => id.text.trim().isEmpty
-      ? null
-      : TypedModel(
-          id: id.text.trim(),
-          window: Int64(_tokens(window.text)!),
-          output: Int64(_tokens(reply.text)!),
-        );
-
-  void dispose() {
-    id.dispose();
-    window.dispose();
-    reply.dispose();
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: _labels,
+            child: Text(label, style: theme.ui(theme.t.textSecondary)),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
   }
 }
 
-/// [fields] on one line, or where that is too narrow the id over its
-/// numbers.
-class TypedModelRow extends StatelessWidget {
-  const new(
-    this.fields, {
-    required this.enabled,
-    required this.onRemove,
-    required this.onSubmitted,
-    super.key,
-  });
+/// What a line of a provider's form is for, under it, or what it [warns] of.
+class FormNote extends StatelessWidget {
+  const new(this.words, {super.key, this.warns = false});
 
-  final TypedFields fields;
-  final bool enabled;
-  final VoidCallback onRemove;
-  final VoidCallback onSubmitted;
+  final String words;
+  final bool warns;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      Widget field(
-        TextEditingController text,
-        String hint, {
-        bool takesFocus = false,
-      }) => Expanded(
-        child: ProviderField(
-          text,
-          hint,
-          enabled: enabled,
-          takesFocus: takesFocus,
-          onSubmitted: onSubmitted,
-        ),
-      );
-      final id = field(
-        fields.id,
-        'Model id',
-        takesFocus: fields.id.text.isEmpty,
-      );
-      final numbers = [
-        field(fields.window, 'Window'),
-        field(fields.reply, 'Longest reply'),
-      ];
-      final remove = IconTap(
-        Icons.close,
-        tooltip: 'Remove',
-        size: 14,
-        onTap: enabled ? onRemove : null,
-      );
-      if (room.maxWidth >= 420) {
-        return Row(spacing: 6, children: [id, ...numbers, remove]);
-      }
-      return Column(
-        spacing: 6,
-        children: [
-          Row(spacing: 6, children: [id, remove]),
-          Row(spacing: 6, children: numbers),
-        ],
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, left: _labels),
+      child: Text(
+        words,
+        style: theme.ui(warns ? t.needs : t.textMuted, size: 12),
+      ),
+    );
+  }
 }
