@@ -1,190 +1,108 @@
 # Logs and what is kept
 
-The log's redaction, the daemon's and app's files on disk, drafts, window state, themes, fonts, usage and spell check.
-
-Entries run from the most exposed to the least.
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md)
 
 ### An agent's last stderr line in its quit notice
 
-When an agent quits, one line of its stderr goes into the chat. A secret of a shape the redaction pass does not know can ride along to the phone.
-
-- **Reads:** the last 50 lines of the agent's stderr.
-- **Sends:** one line, in the notice of an agent that quit, or in the error of a start it quit during.
-  - So the line is in the chat's kept copy and on the phone.
-- **Limits:**
-  - The line is the last error-like line among the last 50.
-  - If none is error-like, it is the last line.
-  - It is never a key's line.
-  - It is never a bridge's DEBUG line.
-  - It is masked the same way as the log, below.
-  - It is cut at 300 bytes.
-- **Not covered:** a prompt, or a key of another shape, echoed in that line reaches the chat's kept copy and the phone.
+- **Reads:** When an agent exits, Nushi checks its last 50 stderr lines for an error.
+- **Sends:** The quit notice or startup error includes the last error-like line, or the last eligible line if none looks like an error. The line reaches the saved chat and phone.
+- **Limits:** Nushi skips key lines and bridge DEBUG lines, applies the log masking rules below and limits the result to 300 bytes.
+- **Not covered:** Echoed prompts and unrecognized key formats can still reach both destinations.
 - **See:** [ADR 0038](../adr/0038-logs-you-can-debug-from.md), [`internal/secrets`](../../internal/secrets/).
 
 ### Agents' stderr in the log
 
-Agents' stderr is written to `nushid.log` after a redaction pass. A secret the pass does not recognize lands in the log as it is.
-
-- **Reads:** each agent's stderr.
-- **Writes:** `nushid.log`.
-  - 0644 when the launcher's `>>` made it.
-  - 0600 when the daemon made it.
-  - The folder is 0700.
+- **Reads:** Nushi collects stderr from each agent.
+- **Writes:** The launcher creates `nushid.log` with mode 0644 through `>>`. The daemon uses 0600 when it creates the file. The folder mode is 0700.
 - **Limits:**
-  - Known secret shapes are masked. These are the shapes in `internal/secrets`, the same ones tool calls' input loses.
-  - A value named like a secret is masked, whatever the name.
-  - Named forms masked: `NAME=value`, `NAME: value`, `"key": "value"`, and the same in single quotes.
-  - In Python's exact `KeyError: 'NAME'`, only the name shows.
-  - A private key's lines after its BEGIN line are left out, up to its END line.
-  - That cut covers 200 lines at most.
-  - The client token is masked by value.
-- **Not covered:** a prompt, or a key of another shape, echoed on stderr lands in `nushid.log`.
+  - `internal/secrets` masks the same known formats as tool inputs. It also masks the client token by value.
+  - Secret-like names trigger masking in `NAME=value`, `NAME: value`, `"key": "value"` and single-quoted equivalents. Python's exact `KeyError: 'NAME'` retains only the name.
+  - After a private key `BEGIN` line, Nushi omits up to 200 lines through `END`.
+- **Not covered:** Echoed prompts and secrets in other formats can remain in the log.
 - **See:** [ADR 0038](../adr/0038-logs-you-can-debug-from.md), [`internal/secrets`](../../internal/secrets/).
 
 ### Browser tab addresses in `app.json`
 
-The Files tree's browser tabs are kept per chat. An address can carry what a page put in it, such as a dev server's token in its query.
-
-- **Writes:** each browser tab's address, in clear, in `app.json` (0600).
-- **Limits:**
-  - 10 addresses a chat.
-  - 1,024 characters each.
-  - 50 chats.
-  - 64 KB in all.
-  - An address stays until its tab is closed or its chat goes.
-- **Not covered:** a token a page put in an address sits in clear in `app.json` until then.
+- **Writes:** `app.json` (0600) stores Files tree browser addresses in clear text until the tab closes or the chat disappears.
+- **Limits:** Up to 10 addresses per chat, 1,024 characters per address, 50 chats and 64 KB total.
+- **Not covered:** Addresses can contain secrets such as dev server tokens in query strings.
 - **See:** [ADR 0027](../adr/0027-what-lives-only-in-memory.md) (its amendment of 2026-12-02).
 
 ### Where the window was
 
-`app.json` keeps what the window last showed, so a relaunch opens in the same place. It holds paths, hashes, issue keys and typed JQL in clear.
+- **Writes:** To restore the window, `app.json` (0600) stores the following in clear text, including paths, hashes, issue keys and typed JQL.
 
-- **Writes:** `app.json` (0600). It keeps:
+| Scope | Saved state |
+| --- | --- |
+| Window | Last chat and view, last 50 places visited |
+| Settings › MCP servers and Skills | Folder paths |
+| Each chat | Open tab, panes and terminal tab |
+| Changes | File path, selected commit hashes and diff line per chat |
+| Related worktree | Key and path per chat after reading its diff |
+| Files | Open folder paths and browser addresses per chat (limits above) |
+| Files changed | Selected file path for the last 50 pull requests |
+| GitHub | Host, repository and number |
+| Jira | Site, issue keys, saved search name and up to 2,048 characters of typed JQL |
 
-  | What | Holds |
-  | --- | --- |
-  | The chat and view last shown | which chat, which view |
-  | Folders Settings › MCP servers and Skills showed | paths |
-  | Places visited | the last 50 |
-  | Per chat: its tab, panes, terminal tab | which ones were open |
-  | Per chat: the Changes view's file | a path |
-  | Per chat: commits picked | hashes |
-  | Per chat: related worktree shown, once its diff was read | its key, a path |
-  | Per chat: the line its diff was read at | a line |
-  | Each pull request's file under Files changed | a path, the last 50 |
-  | The GitHub view | host, repository and number |
-  | The Jira view | site, issue keys, saved search's name, the JQL typed |
-  | Per chat: the Files tree's open folders | paths |
-  | Per chat: the Files tree's browser tabs | addresses, see the entry above |
-
-- **Limits:**
-  - The JQL typed is 2,048 characters at most.
-- **Not covered:** the JQL is what the user typed, kept in clear.
 - **See:** [ADR 0027](../adr/0027-what-lives-only-in-memory.md) (its amendment of 2026-12-02).
 
 ### Drafts on the phone
 
-The phone keeps what you are writing in a chat. Script on the app's origin can read it.
-
-- **Writes:** draft text and reply cards, in IndexedDB, beside the phone's key.
-- **Not covered:** IndexedDB is readable by script on the app's origin.
+- **Writes:** The phone stores draft text and reply cards in IndexedDB beside the device key.
+- **Not covered:** Scripts on the app origin can read drafts.
 - **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md).
 
 ### Drafts on disk
 
-What you are writing in a chat is kept on disk until it is sent. It sits there in clear.
-
-- **Writes:** `drafts.json` and `drafts/`, 0600, in the 0700 data folder. They hold:
-  - text
-  - mentioned files
-  - attached files' paths
-  - reply cards with their quotes
-  - images
-  - for a focus chat's box, its To do item's note and its chat's id
-- **Limits:**
-  - A draft stays until it is sent, or the chat is deleted or archived.
+- **Writes:** Nushi stores drafts in clear text in `drafts.json` and `drafts/`. Files use mode 0600 inside the 0700 data folder.
+  - Drafts include text, file mentions, attachment paths, quoted reply cards and images.
+  - A focus chat draft also includes the To do note and chat ID.
+- **Limits:** Sending the message, removing the chat or archiving it clears the draft.
 - **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md).
 
 ### The app's log lines
 
-The app logs through the daemon when it can, else to its own file. Its lines get no redaction pass.
-
-- **Writes:** to the daemon's log while the daemon answers. Else to `app.log` in the data folder, written as the daemon would write them.
+- **Writes:** The app sends logs to the daemon when available. Otherwise it writes the same format to `app.log` in the data folder.
 - **Limits:**
-  - The home folder shows as `~` in every value.
-  - The message is cut at 2 KB.
-  - The stack is cut at 16 KB.
-  - Only the first 16 attributes by name are kept, at 256 bytes each.
-  - Never message text, or anything else you wrote.
-- **Not covered:** no redaction pass runs on these lines. The reason: the app holds no secret but its client token, and that goes only into a header.
+  - The app replaces the home path with `~` in every value and excludes messages and other user-written text.
+  - Messages have a 2 KB limit and stacks a 16 KB limit. The first 16 attributes by name get 256 bytes each.
+- **Not covered:** App lines bypass secret masking. The app uses its client token only in a header.
 - **See:** [ADR 0038](../adr/0038-logs-you-can-debug-from.md).
 
 ### Usage database
 
-As each turn ends, the daemon keeps a row for it. The row holds nothing the agent did not already report.
-
-- **Reads:** what the agent reports at the end of a turn.
-- **Writes:** a row in `nushi.db` in the data folder. SQLite, through `modernc.org/sqlite`.
-  - The file is made 0600 before SQLite opens it.
-  - Its `-wal` and `-shm` files take its permissions.
-  - The folder is 0700.
-  - A row holds:
-    - when the turn ended
-    - the chat's id and its agent
-    - the model the agent named
-    - its project folder
-    - the turn's four token counts
-    - its cost and currency, as the agent reported them
-  - For a worktree, the project folder is its repository's.
-- **Sends:** `GetUsage` serves it to this computer's app only.
-- **Limits:**
-  - Never a prompt, an answer or a tool's text.
-  - Nothing the daemon doesn't have from the agent already.
-  - `GetUsage` is macOnly: refused on every server but the local socket's. So a paired phone isn't given it.
-  - Nothing of it leaves the machine.
-  - Rows stay when a chat is deleted. A gone chat is shown without its title.
-  - Nothing is pruned.
-  - A database that won't open or write is logged: the error, never a row. Chats go on without usage.
+- **Reads:** The daemon uses the agent's end-of-turn report. It stores no prompts, answers or tool text.
+- **Writes:** Each turn adds one row to `nushi.db` through `modernc.org/sqlite`.
+  - The daemon creates the file with mode 0600 in the 0700 data folder before SQLite opens it. The `-wal` and `-shm` files inherit its permissions.
+  - Rows contain end time, chat ID, agent, model, project folder, four token counts, reported cost and currency. Worktrees use the repository folder.
+- **Sends:** `GetUsage` serves only the local app through the socket (macOnly). Usage stays on the machine. Paired phones cannot request it.
+- **Limits:** Nushi never prunes rows. Removing a chat leaves its usage without a title.
+  - If opening or writing fails, the daemon logs the error without row data. Chats continue without usage tracking.
 - **See:** [ADR 0136](../adr/0136-usage-in-the-daemons-sqlite-database.md), [`internal/database`](../../internal/database/).
 
 ### Account limits an agent reports
 
-An agent can report its own account limits, as Claude does. The daemon keeps the latest of each in the same database.
-
-- **Reads:** Claude's `rate_limit_event`, passed on as `_meta._claude/rateLimit`: its status, window, utilization and reset time.
-- **Writes:** the latest of each, in `nushi.db`, kept the same way as usage rows.
-- **Limits:**
-  - Nushi never asks a service for these limits.
-  - Nushi holds no login or token for that service.
-  - Served only through `GetUsage`, as above.
+- **Reads:** Agents can report account limits. Claude sends status, window, utilization and reset time in `rate_limit_event` through `_meta._claude/rateLimit`.
+- **Writes:** The daemon keeps the latest report per limit in `nushi.db` under the usage database rules.
+- **Limits:** Nushi neither queries the service nor holds login credentials or tokens for this purpose. Only `GetUsage` returns these limits.
 - **See:** [ADR 0136](../adr/0136-usage-in-the-daemons-sqlite-database.md), [`internal/api/usage.go`](../../internal/api/usage.go).
 
 ### Remote access files that can't be read
 
-The daemon sets aside a broken remote access file and starts remote access over. Every phone must pair again, and none paired before can reach the daemon.
+Malformed remote access data invalidates all pairings. Every phone must pair again.
 
-- **Reads:** `remote-key.json`, `devices.json`, `vapid.json`.
+- **Reads:** The daemon checks `remote-key.json`, `devices.json` and `vapid.json`.
 - **Writes:**
-  - A file that doesn't parse is set aside as `<name>.unreadable-<time>`, 0600, byte for byte.
-  - So is one whose whole value is of another shape.
-  - So is one with a value inside of another shape. The reason: a key missing a field would half work.
-  - Then: a new Noise key and rendezvous id.
-  - No paired devices: `devices.json` is written empty.
-  - A new VAPID key, only if `vapid.json` was the one set aside.
-  - A set-aside file is logged by name, never by what it holds.
-  - The set-aside names are kept in `remote-key.json` (`reset`) until a phone is next paired.
-- **Sends:** the set-aside names to clients in `Remote.was_reset`. Names only, never what the files held. The Mac shows them in Settings › Remote access.
-- **Limits:**
-  - One of these files that can't be read at all still stops the daemon. It is left as it is.
+  - Invalid JSON, a wrong top-level type or an invalid nested value triggers a byte-for-byte backup as `<name>.unreadable-<time>` (0600). Partial keys could otherwise remain usable.
+  - The daemon generates a Noise key and rendezvous ID and empties `devices.json`. It replaces the VAPID key only for a malformed `vapid.json`.
+  - Logs contain only file names. The `reset` field of `remote-key.json` retains those names until the next pairing.
+- **Sends:** Clients receive only names in `Remote.was_reset`. The Mac lists them in Settings › Remote access.
+- **Limits:** An actual read failure stops the daemon and leaves the file untouched.
 - **See:** [ADR 0010](../adr/0010-json-files-for-sessions.md) (its amendment), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md) (its 2026-11-22 amendment), [`internal/features/remote/reset.go`](../../internal/features/remote/reset.go).
 
 ### The daemon's JSON files
 
-A daemon file that doesn't parse is moved aside, not written over. So nothing writes over bytes Nushi couldn't read.
-
-- **Reads:** these files in the data folder:
+- **Reads:** The daemon checks these files in the data folder.
 
   ```
   settings.json
@@ -196,147 +114,128 @@ A daemon file that doesn't parse is moved aside, not written over. So nothing wr
   jira-writes.json
   ```
 
-- **Writes:**
-  - A file that doesn't parse is moved aside as it's read, beside it as `<name>.unreadable-<time>` (0600, byte for byte).
-  - So is one whose whole value is of another shape, such as an array where an object goes.
-  - The moved file is logged by name, never by what it holds.
-  - It is then read as empty.
-- **Limits:**
-  - A value of another shape inside a file reads as not set, its default. An example is a newer build's value, read after going back.
-  - The rest of that file is kept.
-  - The next write leaves that value out.
-  - A file that can't be read at all, from permissions or a disk error, is never written over.
-  - A change to such a file is refused, naming it.
+- **Writes:** For invalid JSON or a wrong top-level type, the daemon moves the original bytes to a sibling `<name>.unreadable-<time>` (0600). It logs only the name and treats the original as empty.
+- **Limits:** An incompatible nested value, for example after a downgrade, takes its default. The next write omits that value and preserves the rest.
+  - Permission or disk errors prevent writes. The refusal identifies the file.
 - **See:** [ADR 0010](../adr/0010-json-files-for-sessions.md) (its amendment), [`internal/atomicfile/aside.go`](../../internal/atomicfile/aside.go).
 
 ### The settings file
 
-`User/settings.json` in the data folder holds the settings the user changed, as VS Code's user settings file does. He may edit it by hand or link it from his dotfiles, so the daemon reads it as anyone's text.
+Review `User/settings.json` before copying it from another machine. Like VS Code, Nushi lets you edit this file or link it from dotfiles. It can change remote access and supply instructions to Deshi.
 
-- **Reads:** `User/settings.json`, at start and then every second, through a link too. A regular file of at most 1 MiB.
-- **Reads:** the old `settings.json`, to move its changed values in once, at the first start that finds no `settings-moved.json` beside it (only whether it is there, never its text). Until the move is made (a read-only file, a link to nothing, a broken file), it is tried again at each read of a changed text, and the old file is not written meanwhile. After it the old file is never read back into `User/settings.json`; it is read only while that file is broken from the start.
-- **Writes:** `User/settings.json`, only the daemon, one key at a time into its text (`jsonsettings.EditCommented`): comments, order and unknown keys stay.
-- **Writes:** a value equal to its default as no key. A new file is 0600, its folder 0700.
-- **Writes:** through a link, to the file it leads to. Never the link itself.
-- **Writes:** the daemon's five settings' copy into the old `settings.json`, when they change, for a release that reads only that file. It holds only those five values.
-- **Writes:** `settings-moved.json` (0600), the move's mark, once: the path the values moved to, nothing else.
-- **Writes:** remote access's switch and relay (`remote.enable`, `remote.relay`) into the file when Remote access's rows change them, before remote access does, and a switch on or a relay `remote.json` held before the settings file, at start, only where the file has no such key and it has read. Remote access keeps a copy in `remote.json`, written as the file's values change.
-- **Writes:** the assistant's switch and agent (`assistant.enable`, `assistant.agent`) into the file when Turn on, Turn off or the agent switch change them, before the assistant does, so a broken file refuses them; and at start, as the relay's move, an assistant on, or its agent, kept in `assistant.json` before the settings file. An agent the list doesn't name is left out. The daemon applies a value of the file on a goroutine of its own (a Turn on takes seconds), and a Turn on from the file that fails isn't tried again until the file changes or the daemon starts again.
-- **Writes:** the assistant's Offers switch (`assistant.offers`) into the file when a new value is read from its home's `options.json` (the switch, Restore, or the agent's own write; one a broken file refuses is written at its next change, once it reads), and at start, as the relay's move, a switch kept off before the settings file. The assistant writes the file's value into `options.json` while it is on ([The Offers switch](assistant.md#the-offers-switch)).
-- **Writes:** the whole text the JSON view in Settings saves (`SaveSettingsText`), as written, a text that doesn't read included (the last good values stay in force), atomically, through the same lock and writer as an edit. Only while the file is still the text the view opened (its sha256), else refused with nothing written; at most 1 MiB.
-- **Runs:** **Open in…** in Settings' settings.json view (the icon beside Save) runs `/usr/bin/open -t` (**Your editor**) or `open -R` (**Show in Finder**) on the file, as the toast's **Open file** runs `open -t`. On a click only. A missing file is first made empty, `{}`, by an `EditSettings` of no edits, as the JSON view makes it when it opens with no file (VS Code's way).
-- **Limits:**
-  - Nushi reads from it only the settings in `internal/usersettings/list.json`, and writes into it only those, by key. A key outside the list and a comment, which the user can save from the JSON view or another editor, are kept as written and never used. No secret, token, account, grant, trusted folder or allowed site is read from it or written to it.
-  - The GitHub inbox's filters (`github.inbox.hidden`, `github.inbox.owners`) hold GitHub hosts and the owners and repositories hidden or picked there, so a file shared from dotfiles shows those names; they're no secret, and none is written unless picked in the inbox's menus.
-  - The Jira lists' assignee filter (`jira.lists.assignee`) holds the Jira site's host and, for a person picked in its menu, that person's name and Jira account id; each project's own sort (`sidebar.projectSorts`) holds the project's folder path. A file shared from dotfiles shows them; neither is a secret, and none is written unless picked in its menu.
-  - `deshi.prompt` and `deshi.instructions` are text for the system prompt of new Deshi chats, which run commands unasked. A file copied from someone else can bring instructions, so read it first. They hold 32,000 and 8,000 characters at most.
-  - Each value is checked against its setting's type and bounds. One that fails is its default meanwhile, and the key is kept.
-  - The relay is only where the daemon waits for paired phones: a file copied from someone else can point remote access at another relay, but no phone pairs without Allow on the Mac, and a relay never reads the Noise channel. A relay that isn't a `ws://` or `wss://` URL is refused as a value, and remote access stays on with no link, saying why.
-  - `remote.enable: true` in a file copied from another computer turns remote access on here: the daemon waits at the relay and keeps the computer awake. It brings no key and no paired phone: `remote-key.json` and `devices.json` stay out of the file, so only a phone paired on this computer, with Allow, can reach it.
-  - A file that doesn't read keeps the last good values. A change to it is refused, naming the line.
-  - A read-only file, a link to nothing and a loop of links are refused, as for agents' files.
-  - Edits are made one at a time, under one lock, each on the file's current text.
-  - The app reads it through `WatchSettings` and `ReadSettingsText`, and changes it through `EditSettings` and `SaveSettingsText`. All four are in `macOnly`: a paired device's channel is refused, so the phone and the relay never see it.
-  - No setting goes on the shared event stream, which the phone gets.
-  - `EditSettings` takes only keys in the list, each value checked, 200 at most, all or none. A move's value that fails the check (`if_missing`) is left out and logged by key, not written.
-  - The app copies each value it takes into `app.json`, as before. Once, on its first link to a daemon with the file, it sends the settings `app.json` holds away from their defaults, each only where the file has no such key. A setting added to the file after that is sent once more the same way, at the first link that finds it not sent.
-- **Not covered:** an editor of his that saves stale text replaces Nushi's change, as with VS Code.
+- **Reads:** At startup and every second, the daemon reads the regular file in the data folder, following links. The limit is 1 MiB.
+- **Writes:** Only the daemon writes settings for the app. One lock serializes edits against the current text. Writes follow links to their targets.
+  - New files use 0600 and folders use 0700. The daemon refuses read-only files, dangling links and link loops.
+  - `jsonsettings.EditCommented` edits individual keys, preserving order, comments and unknown keys. Setting a default removes the key.
+- **Limits:** Only keys from `internal/usersettings/list.json` control behavior. Unknown keys and comments remain inert. Invalid types or out-of-range values retain their keys but use defaults.
+  - Nushi never uses this file to store credentials, tokens, accounts, grants, trusted folders or allowed sites.
+  - Only the local socket accepts `WatchSettings`, `ReadSettingsText`, `EditSettings` and `SaveSettingsText` (`macOnly`). Settings never enter the shared event stream or reach the phone or relay.
+
+#### Saving and opening the file
+
+- `EditSettings` checks up to 200 edits and applies all or none. For migrations, it skips invalid `if_missing` values and logs only their keys.
+- Broken JSON leaves the last valid settings active. Key edits fail with the line number.
+- The Settings JSON view uses `SaveSettingsText` to save up to 1 MiB atomically through the same writer and lock, including invalid JSON.
+- The daemon compares SHA-256 with the version the view opened. A mismatch prevents the whole save. An external editor can still overwrite newer edits with stale text.
+- Opening the JSON view or using Open in… creates a missing file containing `{}` through an empty `EditSettings` call.
+- Only a click runs these commands. Open in… beside Save offers Your editor (`/usr/bin/open -t`) and Show in Finder (`open -R`). The Open file toast action uses `open -t`.
+
+#### Migration and compatibility
+
+- At startup the daemon checks for `settings-moved.json` without reading its contents. If absent, it imports nondefault values for missing keys from the old `settings.json`.
+- If migration fails, the daemon retries at restart or when the text changes. It leaves the old file untouched meanwhile. The marker (0600) records only the destination path.
+- After migration the daemon never imports those values again. It reads the old file only if the new one is invalid at startup. It mirrors changes to six daemon settings there for older versions.
+- The app mirrors each setting in `app.json`. On first connection it sends only nondefault values for missing keys. Newly supported settings follow the same rule once each.
+
+#### Remote access and the assistant
+
+At startup, the daemon imports the legacy values below only when it can read the settings file and the corresponding key is absent.
+
+| Settings | Source and updates |
+| --- | --- |
+| `remote.enable` and `remote.relay` | Import an enabled switch and relay from `remote.json`. Remote access controls save changes before applying them. The daemon mirrors them in `remote.json`. |
+| `assistant.enable` and `assistant.agent` | Import an enabled switch and listed agent from `assistant.json`. Turn on, Turn off and agent changes require a successful save first. |
+| `assistant.offers` | Import a disabled switch from the assistant home's `options.json`. While active, the assistant copies the setting back there. See [The Offers switch](assistant.md#the-offers-switch). |
+
+- The daemon applies assistant changes on a separate goroutine because startup can take seconds. After a failed Turn on, it retries only on a file change or daemon restart.
+- The Offers switch, Restore and agent edits can change `options.json`. The daemon copies new values to settings. After a refusal, it retries on the next change it can read.
+- A copied `remote.enable: true` keeps the machine awake and listening at the configured relay. The file carries neither `remote-key.json` nor `devices.json`.
+- Only locally paired devices can connect. The Mac normally asks for Allow. [Token holders can bypass the prompt](remote-and-phone.md#approving-a-pairing-on-the-mac).
+- A copied relay address can redirect connections. The relay cannot read the Noise channel. An address outside `ws://` or `wss://` leaves remote access enabled but disconnected with an explanation.
+
+#### What shared settings reveal
+
+Menu choices can expose these values when you share dotfiles.
+
+| Key | Stored data |
+| --- | --- |
+| `github.inbox.hidden`, `github.inbox.owners` | GitHub hosts, owners and repositories you hide or select |
+| `jira.lists.assignee` | Jira host and the selected person's name and account ID |
+| `sidebar.projectSorts` | Project folder paths for custom sort orders |
+
+`deshi.prompt` (32,000 characters) and `deshi.instructions` (8,000 characters) supply system text for new Deshi chats. Deshi can run commands without asking.
+
 - **See:** [ADR 0166](../adr/0166-settings-in-one-json-file.md), [`internal/usersettings`](../../internal/usersettings/).
 
 ### Chat records that can't be read
 
-A chat's record that is broken stays where it is. The chat is hidden from the list, but nothing the app keeps for it is lost.
-
-- **Reads:** `sessions/<id>.json`.
-- **Limits:**
-  - A record that doesn't parse, or can't be read, is left where it is. It is not set aside.
-  - That chat isn't listed. ListChats names its id in `unreadable`.
-  - The app never forgets what it keeps for that chat: draft, review comments, prefs.
-  - A record of another shape as a whole is named in `unreadable` too.
-  - So is a record without the id its file is named for.
-  - A record with only values of another shape lists, with those values as not set.
+- **Reads:** The daemon checks `sessions/<id>.json`. It leaves unreadable records in place.
+- **Limits:** ListChats omits the chat and returns its ID in `unreadable` for read failures, malformed JSON, wrong top-level types or missing or mismatched IDs.
+  - The app retains drafts, review comments and preferences for these chats.
+  - Invalid nested values count as unset. The chat still appears.
 - **See:** [ADR 0010](../adr/0010-json-files-for-sessions.md) (its amendment).
 
 ### How the app writes its files
 
-Each file the app keeps is written whole, owner-only, in an owner-only folder.
+- **Writes:** `writeWhole` writes complete files with mode 0600. `privateDir` creates folders with mode 0700.
 
-- **Writes:** each of these through `writeWhole`, 0600, in folders made 0700 by `privateDir`:
-
-  | File | Holds |
-  | --- | --- |
-  | `app.json` | where the window was |
-  | `reviews.json` | review comments, with the lines they quote |
-  | `context.json` | what last filled each chat's context, never the agent's markdown |
-  | `drafts.json` and its images | drafts |
-  | `comment_drafts.json` | GitHub's and Jira's unposted text |
-  | `pulls/` | pull requests as read |
+| File | Contents |
+| --- | --- |
+| `app.json` | Window state |
+| `reviews.json` | Review comments and quoted lines |
+| `context.json` | Latest context breakdown per chat, excluding agent Markdown |
+| `drafts.json` and its images | Drafts |
+| `comment_drafts.json` | Unposted GitHub and Jira text |
+| `pulls/` | Pull requests as received |
 
 - **See:** [`file_mode.dart`](../../app/lib/native/file_mode.dart), chmod through FFI in [`file_mode_macos.dart`](../../app/lib/native/file_mode_macos.dart), [`context_cache.dart`](../../app/lib/chats/context_cache.dart).
 
 ### App files that can't be read
 
-The app follows the daemon's rule for a broken file: set it aside, never write over it. On the Mac and Linux, the window says so.
-
-- **Reads:** `app.json`, `reviews.json`, `drafts.json` and `comment_drafts.json`, through `readKept`.
-- **Writes:**
-  - One that doesn't parse is renamed beside it to `<name>.unreadable-<time>`. The app starts without it.
-  - One with a record that doesn't read, such as a review comment or a comment draft, is copied aside first.
-  - Then the rest is saved over it at once, so the next launch copies nothing.
+- **Reads:** `readKept` handles `app.json`, `reviews.json`, `drafts.json` and `comment_drafts.json`.
+- **Writes:** The app renames malformed files to `<name>.unreadable-<time>` in the same folder and continues without them.
+  - For individual invalid records, such as a review or draft, it copies the original first. It immediately saves the remaining records to avoid another backup at startup.
 - **Limits:**
-  - One that can't be read at all, from its permissions or a disk error, isn't written over.
-  - What changes meanwhile is kept in memory.
-  - Each save reads the file again first.
-  - Once it reads, what changed is saved beside what it held.
-  - The Mac's and Linux's window says once, in a toast, each file set aside, copied aside or not read.
-  - No draft image older than a `drafts.json` set aside beside them is removed while that file is there.
-  - A draft image made since is removed.
+  - Permission or disk errors leave files untouched. The app keeps changes in memory and retries reading before each save. Once readable, it merges pending changes with existing data.
+  - On Mac and Linux, a toast identifies each file once after a rename, backup or read failure.
+  - While a backup of `drafts.json` remains, cleanup preserves older draft images. It can still remove newer ones.
 - **See:** [`file_mode.dart`](../../app/lib/native/file_mode.dart), [`kept_trouble.dart`](../../app/lib/settings/kept_trouble.dart).
 
 ### Spell check
 
-On the Mac, words you write go to macOS's spell checker as you type. Nothing goes off the Mac from Nushi.
-
-- **Sends:** words of what you're writing in the composer, a comment, a review or a reply, to macOS's spell checker, in the app.
-- **Writes:** Add to dictionary writes the word to the macOS user dictionary, which every app shares. On your click only.
-- **Limits:**
-  - On the Mac, in Settings › General. On by default.
-  - Only distinct prose words go, never the prompt as a whole.
-  - Never what's in backticks, a path or a URL.
-  - Up to the first 20,000 characters.
-  - Ignore lasts until the app quits.
+- **Sends:** As you type in the composer, comments, reviews or replies, Nushi sends distinct prose words to the macOS spell checker. Nushi sends nothing off the Mac.
+- **Writes:** Selecting Add to dictionary saves the word in the macOS dictionary shared by all apps.
+- **Limits:** Settings › General enables spell check by default. Ignore lasts until the app quits.
+  - Nushi checks only the first 20,000 characters. It excludes paths, URLs and text in backticks. It never submits the entire prompt.
 - **See:** [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
 
 ### Theme files
 
-The app reads theme files from the data folder as colors only. Nothing in them is run, opened or sent.
-
-- **Reads:** every `*.json` in the data folder's `themes`, at launch and when the folder changes (a watch).
-- **Writes:** New from writes one there, through `writeWhole`, 0600. The folder is 0700.
-- **Runs:** Show folder and New from run `/usr/bin/open` on the folder or that file. On a click only.
-- **Limits:**
-  - Only regular files. No link is followed.
-  - 50 files at most.
-  - 64 KB each at most.
-  - Parsed as JSON into colors and nothing else.
-  - An unknown key or a bad value is ignored and noted.
-  - The phone keeps no theme. It shows Nushi's.
-  - A theme id an earlier version kept in IndexedDB is never read.
+- **Reads:** At startup and on folder changes, the app reads `*.json` in the data folder's `themes` directory.
+- **Writes:** New from uses `writeWhole` to create a file (0600) in that folder (0700).
+- **Runs:** Only clicking Show folder or New from runs `/usr/bin/open` on the folder or file.
+- **Limits:** The app accepts up to 50 regular files of 64 KB each without following links. It reads only colors and reports unknown keys or invalid values without using them.
+  - Theme contents cannot execute commands, open resources or send data.
+  - The phone uses Nushi's theme. It stores no theme and ignores older IndexedDB theme IDs.
 - **See:** [ADR 0086](../adr/0086-color-themes.md), [`theme_files.dart`](../../app/lib/settings/theme_files.dart).
 
 ### Font names
 
-The App font, the Code font and the terminal's font are family names. `app.json`, which any process of yours can write, can hold one, so a name is checked before use.
+Any process running as you can change `app.json`. Nushi checks family names for App font, Code font and the terminal before use.
 
-- **Reads:** the system's font list (NSFontManager on the Mac, `fc-list` on Linux), or `app.json`.
-- **Limits:**
-  - A name is used two ways only: shown in Settings, and given to the text engine as a family to look for among installed fonts.
-  - It is never a path. No font file is opened by it. It reaches no command.
-  - A name is one line of at most 100 printable characters (`isFamilyName`).
-  - No control or format characters. So no escape sequence.
-  - None of the direction overrides that make a row read as another name.
-  - No space at either end.
-  - A stored value that isn't a name reads as the bundled font.
-  - A listed one that isn't a name is left out of the menu, as the system's private families are.
-  - A name no installed font has draws in the bundled font.
+- **Reads:** The app reads stored names or lists system fonts through NSFontManager on Mac and `fc-list` on Linux.
+- **Limits:** Only Settings and the text engine use these names. A name never serves as a path, opens a font file or reaches a command.
+  - `isFamilyName` requires one line of at most 100 printable characters without leading or trailing spaces.
+  - It rejects control and format characters, including escapes and directional overrides that could disguise a name.
+  - Menus omit invalid names and private system families. Invalid stored names and missing fonts fall back to the bundled font.
 - **See:** [ADR 0114](../adr/0114-app-and-code-fonts.md), [`fonts.dart`](../../app/lib/settings/fonts.dart).
