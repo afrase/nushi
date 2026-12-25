@@ -39,6 +39,7 @@ func (s *session) options() []model.ConfigOption {
 		s.log.Warn("deshi's connections can't all be read", "err", err)
 	}
 	var efforts []string
+	var from harness.Source
 	for _, c := range connections {
 		listed, err := s.lib.Models(c.Name)
 		if err != nil {
@@ -47,7 +48,7 @@ func (s *session) options() []model.ConfigOption {
 		for _, m := range listed {
 			v := model.ConfigValue{Value: c.Name + "/" + m.ID, Name: cmp.Or(m.Name, m.ID), Group: c.Name}
 			if v.Value == models.Current {
-				efforts = m.Efforts
+				efforts, from = m.Efforts, m.EffortsFrom
 			}
 			models.Values = append(models.Values, v)
 		}
@@ -60,7 +61,7 @@ func (s *session) options() []model.ConfigOption {
 		efforts = append(slices.Clone(efforts), now.Effort)
 	}
 	if len(efforts) > 0 {
-		effort := model.ConfigOption{ID: effortOption, Name: "Effort", Category: "thought_level", Type: "select", Current: cmp.Or(now.Effort, noEffort),
+		effort := model.ConfigOption{ID: effortOption, Name: "Effort", Category: "thought_level", Type: "select", Current: cmp.Or(now.Effort, noEffort), Note: noteOn(from),
 			Values: []model.ConfigValue{{Value: noEffort, Name: "Server’s default"}}}
 		for _, e := range efforts {
 			if name := effortName(e); name != "" { // a server's list may hold anything
@@ -70,6 +71,18 @@ func (s *session) options() []model.ConfigOption {
 		out = append(out, effort)
 	}
 	return out
+}
+
+// fromOthers is who names efforts that only most models take: nobody has said it of
+// this one. The library is to name them so in its next version.
+const fromOthers harness.Source = "others"
+
+// noteOn is what the menu says of efforts that this source named.
+func noteOn(from harness.Source) model.OptionNote {
+	if from == fromOthers {
+		return model.OptionNote{Text: "Not confirmed for this model.", More: "If the server refuses one, the chat goes on without it."}
+	}
+	return model.OptionNote{}
 }
 
 // effortName is an effort as the user reads it, "" for one without a name.
@@ -128,7 +141,7 @@ func asACP(options []model.ConfigOption) []acp.SessionConfigOption {
 			last.Options = append(last.Options, value)
 			sel.Options.Grouped = groups
 		}
-		out[i] = acp.SessionConfigOption{ID: acp.SessionConfigID(o.ID), Name: o.Name, Category: acp.SessionConfigOptionCategory(o.Category), Type: o.Type, Select: sel}
+		out[i] = acp.SessionConfigOption{ID: acp.SessionConfigID(o.ID), Name: o.Name, Category: acp.SessionConfigOptionCategory(o.Category), Type: o.Type, Select: sel, Meta: model.OptionNoteMeta(o.Note)}
 	}
 	return out
 }

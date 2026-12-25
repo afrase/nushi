@@ -197,6 +197,14 @@ type ConfigOption struct {
 	ID, Name, Description, Category, Type, Current string
 	Pending                                        string
 	Values                                         []ConfigValue
+	Note                                           OptionNote
+}
+
+// OptionNote is a line for an option's menu on the values it has now, as that
+// nobody has confirmed them, and More about it. Empty for none.
+type OptionNote struct {
+	Text string `json:"text"`
+	More string `json:"more,omitempty"`
 }
 
 // ConfigValue is one value of a select option; Group names its group, if any.

@@ -90,6 +90,21 @@ func TestEffortsThatAreKnown(t *testing.T) {
 	}
 }
 
+// Only efforts that nobody has confirmed have a note, and it goes the way of the
+// options over ACP too.
+func TestTheNoteOnEfforts(t *testing.T) {
+	for _, from := range []harness.Source{harness.FromNobody, harness.FromUser, harness.FromServer, harness.FromRefusal, "catalog"} {
+		if n := noteOn(from); n != (model.OptionNote{}) {
+			t.Errorf("efforts from %q have the note %v", from, n)
+		}
+	}
+	want := noteOn(fromOthers)
+	got := asACP([]model.ConfigOption{{ID: effortOption, Type: "select", Note: want}})
+	if n := model.NoteOfOption(got[0].Meta); n != want || n.Text != "Not confirmed for this model." || n.More == "" {
+		t.Errorf("the note is %v", n)
+	}
+}
+
 // An effort that one chat finds refused goes from the choice in the others
 // that are open.
 func TestARefusedEffortGoesFromEveryChat(t *testing.T) {

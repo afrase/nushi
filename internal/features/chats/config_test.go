@@ -180,3 +180,11 @@ func TestUltracode(t *testing.T) {
 		t.Errorf("asleep: agent %v, stored %v", c.agent, c.record.Ultracode)
 	}
 }
+
+// A note on an option comes with it from an agent of Nushi's own.
+func TestAnOptionsNote(t *testing.T) {
+	want := model.OptionNote{Text: "Not proved.", More: "It may not rise."}
+	if got := configOption(acp.SessionConfigOption{ID: "heat", Meta: model.OptionNoteMeta(want)}).Note; got != want {
+		t.Errorf("the note is %v", got)
+	}
+}

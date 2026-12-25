@@ -15109,7 +15109,12 @@ type ConfigOption struct {
 	// the agent can't take while it works waits for its turn to end (or
 	// for Ultracode, no turn, background task or side chat), and applies
 	// before the next queued message. Empty when none waits (API 183).
-	Pending       string `protobuf:"bytes,8,opt,name=pending,proto3" json:"pending,omitempty"`
+	Pending string `protobuf:"bytes,8,opt,name=pending,proto3" json:"pending,omitempty"`
+	// A quiet line for the option's menu, on its values as they are now, as
+	// that nobody has confirmed them for this model, and one that says more.
+	// Both empty for none. API 190.
+	Note          string `protobuf:"bytes,9,opt,name=note,proto3" json:"note,omitempty"`
+	NoteMore      string `protobuf:"bytes,10,opt,name=note_more,json=noteMore,proto3" json:"note_more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15196,6 +15201,20 @@ func (x *ConfigOption) GetValues() []*ConfigValue {
 func (x *ConfigOption) GetPending() string {
 	if x != nil {
 		return x.Pending
+	}
+	return ""
+}
+
+func (x *ConfigOption) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *ConfigOption) GetNoteMore() string {
+	if x != nil {
+		return x.NoteMore
 	}
 	return ""
 }
@@ -35532,7 +35551,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x04kind\">\n" +
 	"\n" +
 	"ChatConfig\x120\n" +
-	"\aoptions\x18\x01 \x03(\v2\x16.nushi.v1.ConfigOptionR\aoptions\"\xe7\x01\n" +
+	"\aoptions\x18\x01 \x03(\v2\x16.nushi.v1.ConfigOptionR\aoptions\"\x98\x02\n" +
 	"\fConfigOption\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -35541,7 +35560,10 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x04type\x18\x05 \x01(\tR\x04type\x12\x18\n" +
 	"\acurrent\x18\x06 \x01(\tR\acurrent\x12-\n" +
 	"\x06values\x18\a \x03(\v2\x15.nushi.v1.ConfigValueR\x06values\x12\x18\n" +
-	"\apending\x18\b \x01(\tR\apending\"\x8e\x01\n" +
+	"\apending\x18\b \x01(\tR\apending\x12\x12\n" +
+	"\x04note\x18\t \x01(\tR\x04note\x12\x1b\n" +
+	"\tnote_more\x18\n" +
+	" \x01(\tR\bnoteMore\"\x8e\x01\n" +
 	"\vConfigValue\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +

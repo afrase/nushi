@@ -55,7 +55,8 @@ func (c *chat) configFrom(opts []acp.SessionConfigOption, modes *acp.SessionMode
 }
 
 func configOption(o acp.SessionConfigOption) model.ConfigOption {
-	co := model.ConfigOption{ID: string(o.ID), Name: o.Name, Description: o.Description, Category: string(o.Category), Type: o.Type}
+	co := model.ConfigOption{ID: string(o.ID), Name: o.Name, Description: o.Description, Category: string(o.Category), Type: o.Type,
+		Note: model.NoteOfOption(o.Meta)}
 	switch {
 	case o.Select != nil: // its values are a list, or groups of them
 		co.Current = string(o.Select.CurrentValue)

@@ -19300,6 +19300,8 @@ class ConfigOption extends $pb.GeneratedMessage {
     $core.String? current,
     $core.Iterable<ConfigValue>? values,
     $core.String? pending,
+    $core.String? note,
+    $core.String? noteMore,
   }) {
     final result = ConfigOption._();
     if (id != null) result.id = id;
@@ -19310,6 +19312,8 @@ class ConfigOption extends $pb.GeneratedMessage {
     if (current != null) result.current = current;
     if (values != null) result.values.addAll(values);
     if (pending != null) result.pending = pending;
+    if (note != null) result.note = note;
+    if (noteMore != null) result.noteMore = noteMore;
     return result;
   }
 
@@ -19335,6 +19339,8 @@ class ConfigOption extends $pb.GeneratedMessage {
     ..pPM<ConfigValue>(7, _omitFieldNames ? '' : 'values',
         subBuilder: ConfigValue.$_createMessage)
     ..aOS(8, _omitFieldNames ? '' : 'pending')
+    ..aOS(9, _omitFieldNames ? '' : 'note')
+    ..aOS(10, _omitFieldNames ? '' : 'noteMore')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19431,6 +19437,27 @@ class ConfigOption extends $pb.GeneratedMessage {
   $core.bool hasPending() => $_has(7);
   @$pb.TagNumber(8)
   void clearPending() => $_clearField(8);
+
+  /// A quiet line for the option's menu, on its values as they are now, as
+  /// that nobody has confirmed them for this model, and one that says more.
+  /// Both empty for none. API 190.
+  @$pb.TagNumber(9)
+  $core.String get note => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set note($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNote() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNote() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get noteMore => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set noteMore($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasNoteMore() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearNoteMore() => $_clearField(10);
 }
 
 class ConfigValue extends $pb.GeneratedMessage {

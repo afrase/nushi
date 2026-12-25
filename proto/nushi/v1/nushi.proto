@@ -3005,6 +3005,11 @@ message ConfigOption {
   // for Ultracode, no turn, background task or side chat), and applies
   // before the next queued message. Empty when none waits (API 183).
   string pending = 8;
+  // A quiet line for the option's menu, on its values as they are now, as
+  // that nobody has confirmed them for this model, and one that says more.
+  // Both empty for none. API 190.
+  string note = 9;
+  string note_more = 10;
 }
 
 message ConfigValue {
