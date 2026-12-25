@@ -67,6 +67,8 @@ func (v *view) answered(c *command, b harness.CommandResult) {
 	}
 	c.item.Status, c.item.Text = "completed", toolcall.Fence(b.Text)
 	switch {
+	case b.How == "stopped" && c.item.MCPTool == askTool.Name: // by a message or a Stop
+		c.item.Text = "The question was taken back."
 	case b.How != "ended":
 		c.item.Status = "failed"
 	case b.Failed:

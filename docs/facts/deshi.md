@@ -3,7 +3,7 @@
 What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `2641dff6ff6b` (2026-12-25, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
-- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. One tool, a shell command. No edit, search, todo or plan tools, no modes, no permission prompts, no skills, no MCP.
+- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts, no skills. It starts no MCP server yet.
 - Only the Messages API can be used so far. Responses and Chat Completions can be named in a connection but not asked.
 - `New` touches nothing. A chat can be open once in one harness, so the daemon has one (`deshi.Host`).
 - It never changes the program's folder, environment, signals or default logger.
@@ -39,6 +39,17 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - Notes beside a message reach the model as `<note kind="...">`. Nushi's own notes and attached files' paths go that way, apart from the user's words (seen).
 - An image has to be PNG, JPEG, GIF or WebP, at most 2,000 pixels on its long edge and 5 MB in base64. The library sends what it gets, so Nushi scales it first (`imagefit`).
 - The library reads each `AGENTS.md`, or else `CLAUDE.md`, from the repository's top down to the chat's folder, 32 KB a file and 64 KB in all, through no link that leads out of the repository.
+
+## Tool servers (read, seen)
+- `Session.Serve` gives an open chat servers of the program's own: a name, a list of tools and a call. They last until the chat is closed. A fork and a chat opened again have none, so Nushi serves its own at each New, Load and Fork.
+- The model has one tool for all of them, `mcp {server, tool, arguments}`. With a server alone it lists, with a tool too it explains, with `arguments` it calls. Nothing but the third reaches the server.
+- A note beside a message names the servers. The library asks for the lists before each message, and says what changed since. A server whose lines take up to 8 KB stands there whole, with every tool's arguments and description. Over that only the names do. With the assistant on and a Jira issue Nushi's take almost 8 KB, and a test fails before they take more (seen).
+- An argument that is itself an object is only `object` in that note, so `ask` has its shape in its description.
+- A call that lacks a required argument, or names a tool that isn't there, never reaches the server. The model gets the explanation, or the names there are.
+- A result ends with a line of the library's in brackets, for how the call ended (`[done in 1.2 s]`). Nushi takes it off, else a row whose text is JSON couldn't be read (seen).
+- Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. One that can't be read is left out, and the model is told (seen).
+- A tool with `Asks` waits for a person. A steered message ends it at once, and what the model called after it in the same reply isn't run (seen). A Stop ends every call.
+- A chat begun with an earlier version has no `mcp` tool, for good.
 
 ## Compact, rewind, fork, ask (read, seen)
 - `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. The note that stands for the chat ends with a sentence of the library's own, that says where the whole log is, and a plain one begins with one too. Nushi shows neither (seen).

@@ -12,7 +12,9 @@ type HarnessInfo struct {
 	// the session id.
 	Resume string
 	// ClientMCP says it takes the MCP servers a client names in session/new,
-	// so its chats get Nushi's tools (ADR 0043).
+	// so its chats get Nushi's tools (ADR 0043). One in the daemon's process
+	// takes only Nushi's own, by the key in its entry, and starts nothing
+	// (ADR 0173).
 	ClientMCP bool
 	// MCPInCode says it calls a client's MCP tools from code of its own,
 	// a shell command (Freehand's `freehand mcp call`) or a script

@@ -14,8 +14,8 @@ import (
 func openDeshi(host *deshi.Host) func(env func() []string) chats.Open {
 	return func(env func() []string) chats.Open {
 		host.UseEnv(env)
-		return func(tell func(session string, e model.AgentEvent), log *slog.Logger) (chats.Agent, error) {
-			agent, err := host.Open(env, tell, log)
+		return func(tell func(session string, e model.AgentEvent), ask chats.Ask, log *slog.Logger) (chats.Agent, error) {
+			agent, err := host.Open(env, tell, ask, log)
 			if err != nil {
 				return nil, err // not a nil *deshi.Agent in a chats.Agent
 			}

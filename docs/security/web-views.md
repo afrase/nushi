@@ -289,7 +289,8 @@ The ask for a show call or a server's start names the file or the command. One n
 - **Limits:**
   - Which call is a show call is read by the agent's harness, by its `ToolReader`.
   - A harness that reads no tool calls gets none of Nushi's tools, unless it calls them from code of its own (`MCPInCode`: Freehand's `bash` tool, opencode's Code Mode script), a call that is a plain command.
-  - A test holds every agent given them to reading its show calls (`knownagents`).
+  - Deshi runs in the daemon and tells each call with its server and tool, so it needs no reader.
+  - A test holds every other agent given them to reading its show calls (`knownagents`).
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 
 ### Pages on Windows: the folder served as a site

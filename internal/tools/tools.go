@@ -156,6 +156,13 @@ func (s *Service) List(key string) ([]Tool, string, error) {
 	return out, strings.Join(said, "\n\n"), nil
 }
 
+// Seen says that key is of a session that a person sees: one that isn't
+// Hidden.
+func (s *Service) Seen(key string) bool {
+	g, err := s.grant(key)
+	return err == nil && !g.Hidden
+}
+
 // Logged is a Set's error whose text the agent sees but the log
 // mustn't (it quotes the chat's folder's files): the log has what Logged
 // says instead, fixed words.

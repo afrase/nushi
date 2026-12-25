@@ -54,7 +54,7 @@ Every chat that gets Nushi's tools can set the title of any open chat, its own i
 
 ### Reading other chats (`chats_list`, `chat_read`)
 
-A beta. Every chat that gets Nushi's tools (Claude's, Codex's, Freehand's and OpenCode's) can list every chat open in Nushi, across projects, and read them. Another chat's text can carry planted instructions, and its secrets reach the reading agent's provider.
+A beta. Every chat that gets Nushi's tools (Claude's, Codex's, Freehand's, OpenCode's and Deshi's) can list every chat open in Nushi, across projects, and read them. Another chat's text can carry planted instructions, and its secrets reach the reading agent's provider.
 
 - **Reads:**
   - `chats_list` gives each chat's id, title, agent, model, folder, state and when it last changed.

@@ -11,6 +11,7 @@ package deshi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/tools"
 )
 
 // Harness is deshi as Nushi runs it, for the chats feature's interfaces.
@@ -27,8 +29,24 @@ type Harness struct{}
 // a terminal yet. A chat that moves is a fork whose commands run in the new
 // folder, which the library tells the model.
 func (Harness) Info() model.HarnessInfo {
-	return model.HarnessInfo{Name: "deshi", Title: "Deshi", Moves: true, SteerAtOnce: true, Continues: true, RewindsInPlace: true}
+	return model.HarnessInfo{Name: "deshi", Title: "Deshi", ClientMCP: true, Moves: true, SteerAtOnce: true, Continues: true, RewindsInPlace: true,
+		OtherSuffix: otherSuffix, OtherNotes: model.NotesOnOne}
 }
+
+// otherSuffix names the box for the user's own words in a question's form.
+const otherSuffix = "_custom"
+
+// Tools are Nushi's own, which a chat's sessions get by a key (tools.Service).
+type Tools interface {
+	List(key string) (granted []tools.Tool, about string, err error)
+	Call(ctx context.Context, key, tool string, arguments json.RawMessage) (string, error)
+	// Seen says that the key's session is one that a person sees, who can
+	// answer a question.
+	Seen(key string) bool
+}
+
+// Ask puts a form to the user and waits for the answer (chats.Ask).
+type Ask = func(context.Context, *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)
 
 // stopCommand is the one extension of an Agent's Call: it ends a command
 // that runs in the background, with all that it started.

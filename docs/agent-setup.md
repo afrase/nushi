@@ -133,7 +133,7 @@ What each agent can do (fork, rewind, steering, questions, the context breakdown
 
 ### Deshi
 
-[Deshi](https://github.com/afrase/deshi) is a small coding agent built into Nushi, on macOS and Linux: nothing to install. It has one tool, a shell command, and works with your own key for a model server.
+[Deshi](https://github.com/afrase/deshi) is a small coding agent built into Nushi, on macOS and Linux: nothing to install. It works through shell commands, with your own key for a model server.
 
 - **It needs a model provider first**: a server that speaks Anthropic's Messages API, and a key for it. Open Settings › Model providers, choose Anthropic, paste the key and press Add. The key goes to the system's key store. Nushi then asks the server for its models and says **Connected**, or what is wrong and what the server answered.
   - **For a gateway**, choose Gateway or other server and put its base URL in Address. With `/v1` at its end it works too. One that takes the key only as `Authorization: Bearer` works as well: Nushi sends it that way when the server refuses it as `X-Api-Key`. In a terminal, Deshi's own command needs that header in `connections.json`: `"headers": {"Authorization": "Bearer ${WORK_KEY}"}`, with the key in that variable. An `http` address works, and the page says that the key and the chats go there unencrypted.
@@ -150,7 +150,8 @@ What each agent can do (fork, rewind, steering, questions, the context breakdown
 - A message you send while it works goes in with its next request. A command that runs long goes on in the background, with a Stop.
 - When the server is busy or the connection breaks, it tries again by itself, and a chip counts down to it. A turn that failed or was cut off, by a restart of Nushi too, goes on with **Continue** or **Try again**.
 - Its chats and connections are in `~/.deshi` (or `$DESHI_HOME`), shared with its command: a chat goes on in a terminal with `deshi --resume <id> -p "…"`. Only one program works in a chat at a time. Nushi says which one does, and sends your message once it is done.
-- It reads a repository's `AGENTS.md`, or else `CLAUDE.md`. It has no skills and no MCP servers, and gets none of Nushi's own tools yet.
+- It gets [Nushi's own tools](mcp-and-skills.md) and uses them unasked: it opens a page beside the chat, runs dev servers, reads and messages other chats. When only you can decide something, it asks with a question card. A message to the chat instead takes the question back. A chat begun with an earlier Nushi stays without them: start a new one.
+- It reads a repository's `AGENTS.md`, or else `CLAUDE.md`. It has no skills and no MCP servers of yours.
 - `/compact`, with what to keep after it if you like, or **Compact** on the Context card sums the chat up to make room. It also does so by itself when the chat gets too full.
 - Rewind goes to any of your messages and to after any step of the agent's, and can be undone. Files are not changed back.
 

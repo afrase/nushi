@@ -63,7 +63,9 @@ func (a *Agent) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	return &acp.ForkSessionResponse{SessionID: acp.SessionID(s.chat.Info().ID), ConfigOptions: asACP(s.options())}, nil
+	forked := acp.SessionID(s.chat.Info().ID)
+	s.serve(forked, a.ask, req.MCPServers)
+	return &acp.ForkSessionResponse{SessionID: forked, ConfigOptions: asACP(s.options())}, nil
 }
 
 // Ask gives the model's answer to a question about the chat. Nothing of it

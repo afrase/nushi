@@ -25,6 +25,8 @@ type Host struct {
 	home string
 	lib  *harness.Harness
 	env  func() []string
+	// nushi has Nushi's own tools, nil for none.
+	nushi Tools
 	// open are the open chats with their ids: a fork is made from one of
 	// another Agent, and each hears when what a chat can pick
 	// changes.
@@ -85,8 +87,9 @@ func (h *Host) Ready() error {
 }
 
 // Open is an Agent for one chat: env is the environment its commands run
-// in, tell gets what happens in each of its sessions, in order.
-func (h *Host) Open(env func() []string, tell func(session string, e model.AgentEvent), log *slog.Logger) (*Agent, error) {
+// in, tell gets what happens in each of its sessions, in order, and ask puts
+// their questions to the user.
+func (h *Host) Open(env func() []string, tell func(session string, e model.AgentEvent), ask Ask, log *slog.Logger) (*Agent, error) {
 	h.UseEnv(env)
 	if err := h.Ready(); err != nil {
 		return nil, err
@@ -95,7 +98,7 @@ func (h *Host) Open(env func() []string, tell func(session string, e model.Agent
 	if err != nil {
 		return nil, err
 	}
-	return &Agent{host: h, lib: lib, home: h.folder(), tell: tell, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
+	return &Agent{host: h, lib: lib, home: h.folder(), tell: tell, ask: ask, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
 }
 
 // UseEnv gives the host the agents' environment (environ). A connection can
@@ -104,6 +107,20 @@ func (h *Host) UseEnv(env func() []string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.env = env
+}
+
+// UseNushi gives the host Nushi's own tools, for the chats that are opened from
+// then on.
+func (h *Host) UseNushi(t Tools) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.nushi = t
+}
+
+func (h *Host) nushisTools() Tools {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.nushi
 }
 
 func (h *Host) folder() string {

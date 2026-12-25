@@ -325,7 +325,7 @@ The assistant reads mail, calendars and the like through MCP servers its agent r
 
 ### A day's work across chats (`chats_activity`)
 
-While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's, Freehand's and OpenCode's) can read what each chat did in a window of time, archived chats included.
+While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's, Freehand's, OpenCode's and Deshi's) can read what each chat did in a window of time, archived chats included.
 
 - **Reads:**
   - Nushi's transcript copies only (`chats.Activity`): of each chat changed in the window, its prompts sent in it, each turn's last agent message and how it ended. Never a tool's input or output, thoughts, images or files.

@@ -22,6 +22,7 @@ type inside struct {
 
 	tell func(model.AgentEvent)
 	in   func(session string, e model.AgentEvent)
+	ask  Ask
 	// ends answers the turns, in order.
 	ends    chan error
 	refuse  chan error // when it has one, the next StartPrompt fails with it
@@ -97,14 +98,14 @@ func insideChatOf(t *testing.T, as func(*inside) Agent) (*Service, *inside, *cha
 	t.Helper()
 	f := &follower{}
 	a := &inside{ends: make(chan error, 4), refuse: make(chan error, 4), cancels: make(chan error, 1), went: make(chan []acp.ContentBlock, 4), goes: make(chan struct{}, 4), free: make(chan error)}
-	open := func(tell func(string, model.AgentEvent), _ *slog.Logger) (Agent, error) {
+	open := func(tell func(string, model.AgentEvent), ask Ask, _ *slog.Logger) (Agent, error) {
 		b := a
 		if a.last != nil { // the first may still be read from
 			b = &inside{ends: a.ends, refuse: a.refuse, cancels: a.cancels, went: a.went, goes: a.goes, free: a.free, history: a.history}
 		}
 		a.last = b
 		b.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
-		b.in = tell
+		b.in, b.ask = tell, ask
 		b.tell = func(e model.AgentEvent) { tell("s1", e) }
 		return as(b), nil
 	}
@@ -557,6 +558,38 @@ func TestAWaitingQuestionAndTheHistory(t *testing.T) {
 			t.Errorf("with %q under way: %+v", sending, got)
 		}
 	}
+}
+
+// An agent in the daemon asks the user with a question card, and has the
+// answer. One that belongs to no session of the chat's is refused.
+func TestAnAgentInTheDaemonAsks(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	form := func(session string) *acp.CreateElicitationRequest {
+		return &acp.CreateElicitationRequest{Message: "Which flour?", Form: &acp.ElicitationFormMode{SessionID: acp.SessionID(session),
+			RequestedSchema: acp.ElicitationSchema{Type: acp.ElicitationSchemaTypeObject, Properties: acp.ElicitationProperties{
+				{Name: "answer", Schema: acp.ElicitationPropertySchema{String: &acp.StringPropertySchema{Enum: []string{"Rye", "Spelt"}}}}}}}}
+	}
+	if _, err := a.ask(t.Context(), form("another")); err == nil {
+		t.Error("it asked in another session")
+	}
+	type answer struct {
+		*acp.CreateElicitationResponse
+
+		err error
+	}
+	came := make(chan answer, 1)
+	go func() {
+		r, err := a.ask(t.Context(), form("s1"))
+		came <- answer{r, err}
+	}()
+	wantShown(t, c, "U Bake|Q Which flour?")
+	testcheck.NoErr(t, svc.AnswerQuestion(c.id, c.items[1].ID, map[string][]string{"answer": {"Rye"}}))
+	if r := <-came; r.err != nil || r.Accept == nil || *r.Accept.Content["answer"].String != "Rye" {
+		t.Errorf("it got %+v, %v", r.CreateElicitationResponse, r.err)
+	}
+	a.ends <- nil
+	idle(t, c)
 }
 
 // Reopened, the chat shows the agent's history.
