@@ -332,16 +332,16 @@ void main() {
     check(
       stored,
       failing('Overloaded', failure: 'busy'),
-      .cantConnect,
+      .busy,
       'Wait a little, then choose Check again.',
     );
     // Waiting mends neither of these.
     final spent = failing('The credit is used up', failure: 'failed');
-    check(vendor, spent, .cantConnect, 'Fix that, then choose Check again.');
+    check(vendor, spent, .notWorking, 'Fix that, then choose Check again.');
     check(
       stored,
       failing('Something is wrong in the request', failure: 'failed'),
-      .cantConnect,
+      .notWorking,
       'Fix that, or its address if it is wrong, then choose Check again.',
     );
     check(

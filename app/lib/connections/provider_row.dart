@@ -209,8 +209,8 @@ class _Status extends StatelessWidget {
     final t = theme.t;
     final (dot, ink) = switch (state) {
       .connected => (t.done, t.textSecondary),
-      .keyRefused || .cantConnect => (t.crashed, t.crashed),
-      .noKey || .noModels => (t.needs, t.needs),
+      .keyRefused || .cantConnect || .notWorking => (t.crashed, t.crashed),
+      .noKey || .noModels || .busy => (t.needs, t.needs),
       .notChecked || null => (t.idle, t.textMuted),
     };
     final known = state != null && state != .notChecked;

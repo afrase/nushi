@@ -12,6 +12,10 @@ enum ProviderState {
   connected('Connected'),
   keyRefused('Key refused'),
   cantConnect("Can't connect"),
+
+  /// It answered, but with a refusal that isn't about the key.
+  notWorking('Not working'),
+  busy('Busy'),
   noKey('No key'),
   noModels('No models listed'),
 
@@ -41,6 +45,8 @@ class Found {
     TestConnectionResponse(failure: 'no_key') => .noKey,
     TestConnectionResponse(failure: 'key_refused') =>
       c.hasKey || c.keyEnv.isNotEmpty || c.headers ? .keyRefused : .noKey,
+    TestConnectionResponse(failure: 'busy') => .busy,
+    TestConnectionResponse(failure: 'failed') => .notWorking,
     _ => .cantConnect,
   };
 
@@ -60,10 +66,9 @@ class Found {
     .noKey when c.hasKey =>
       'Unlock your ${conventions.keyring}, then choose Check again.',
     .noKey => 'Choose Change… to paste a key.',
-    .cantConnect when said?.failure == 'busy' =>
-      'Wait a little, then choose Check again.',
+    .busy => 'Wait a little, then choose Check again.',
     // Used-up credit, or a request the server doesn't take: its words say.
-    .cantConnect when said?.failure == 'failed' =>
+    .notWorking =>
       c.baseUrl.isEmpty
           ? 'Fix that, then choose Check again.'
           : 'Fix that, or its address if it is wrong, then choose Check again.',
