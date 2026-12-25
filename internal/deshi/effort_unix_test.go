@@ -70,6 +70,25 @@ func TestEffortsOfAModelTheServerDoesNotDescribe(t *testing.T) {
 	}
 }
 
+// An effort that one chat finds refused goes from the choice in the others
+// that are open.
+func TestARefusedEffortGoesFromEveryChat(t *testing.T) {
+	g := newGarden(t, fake.Reply{fake.Text("Moss.")})
+	g.quiet()
+	asks, other := g.chat(), g.chat()
+	g.pick(asks, modelOption, "shed/moss-1")
+	g.pick(asks, effortOption, "xhigh")
+	g.pick(other, modelOption, "shed/moss-1")
+	g.follow(other)
+	if _, err := g.ask(asks, "m-1", "What grows here?"); err != nil {
+		t.Fatal(err)
+	}
+	g.until("the other chat's efforts", func(e model.AgentEvent) bool {
+		o, ok := e.(model.OptionsListed)
+		return ok && efforts(asACP(o.Options)) == "default: Server’s default Low Medium High Max"
+	})
+}
+
 // An effort that the server refuses goes back to its default and isn't
 // offered again until the connection is tested. A line below the reply says
 // so: live, read again and in a fork. A rewind takes it back with its turn.

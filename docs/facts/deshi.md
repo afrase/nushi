@@ -30,7 +30,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - When the server refuses such a request, the library sends it again without thinking, then without the effort, or without the field that the refusal names. A server that answers 404 or 500, or breaks off, is asked so once the tries have run out. A field that the model has answered with stays. Each of these is a void request, so the chat shows "Retried" (seen).
 - An effort that was refused goes from the chat's options with an `OptionsChanged` that has it as `Refused`, in the middle of the turn, before the `Reply`. Nushi's line about it waits for the reply's text (seen). `Refused` is empty when only thinking was left out, and then Nushi says nothing.
 - `History` keeps the last `OptionsChanged` also when its turn was rewound. So Nushi drops the line at the `Rewound` (seen). A fork's own `OptionsChanged` has no `Refused`.
-- What was refused isn't offered in any chat until the program ends or the connection is tested. It is in no file, so after a restart it is offered, and refused, once more (seen).
+- What was refused isn't offered in any chat until the program ends or the connection is tested. The library tells only the chat that found out, so Nushi lists the options of every open chat anew then (seen). It is in no file, so after a restart it is offered, and refused, once more (seen).
 
 ## Messages
 - `Send` is `ErrRunning` while a turn runs. `Steer` puts a message into that turn with the next request, and returns false when the turn ended first. Nushi then sends it, or, after a Stop, puts it back in the chat's queue (seen). A command that then runs 10 s more goes on in the background (read).

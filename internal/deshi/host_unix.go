@@ -26,7 +26,8 @@ type Host struct {
 	lib  *harness.Harness
 	env  func() []string
 	// open are the open chats with their ids: a fork is made from one of
-	// another Agent, and each hears of a change to the connections.
+	// another Agent, and each hears when what a chat can pick
+	// changes.
 	open  map[*session]string
 	tests map[*test]struct{} // of connections, that run
 

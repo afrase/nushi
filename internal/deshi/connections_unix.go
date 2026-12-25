@@ -236,7 +236,7 @@ func kindOf(e *harness.Error) model.ConnectionFailure {
 }
 
 // relist tells every open chat its options anew: the connections or their
-// models have changed.
+// models have changed, or a model has refused an effort.
 func (h *Host) relist() {
 	h.mu.Lock()
 	open := slices.Collect(maps.Keys(h.open))
