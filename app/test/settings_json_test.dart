@@ -122,8 +122,8 @@ void main() {
   }, variant: onMac);
 
   testWidgets('a change on disk is taken in while nothing is unsaved; with '
-      'unsaved edits a bar offers Compare, Overwrite with mine and Use '
-      'theirs', (tester) async {
+      'unsaved edits a bar offers Compare, Overwrite file and '
+      'Discard my edits', (tester) async {
     final fake = fakeWithSize();
     final d = await jsonApp(tester, fake);
     await openJson(tester);
@@ -150,7 +150,7 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Overwrite with mine'));
+    await tester.tap(find.text('Overwrite file'));
     await tester.pumpAndSettle();
     expect(fake.settingsText, mine, reason: 'saved over the change');
     expect(jsonChanged, findsNothing);
@@ -160,7 +160,7 @@ void main() {
       ..settingsText = '{\n  "terminal.fontSize": 16\n}\n'
       ..settingsChanged();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Use theirs'));
+    await tester.tap(find.text('Discard my edits'));
     await tester.pumpAndSettle();
     expect(jsonText(d), '{\n  "terminal.fontSize": 16\n}\n');
     expect(jsonUnsaved, findsNothing);

@@ -13,7 +13,7 @@ import 'package:nushi/transcript/tool_parts.dart' show plainPath;
 
 /// What an edited file's view says above its text (ADR 0096), one line
 /// each, while it applies: changed on disk over the edits (Compare,
-/// Overwrite with mine, Use theirs), deleted on disk (Save, Discard), a
+/// Overwrite file, Discard my edits), deleted on disk (Save, Discard), a
 /// change from disk merged in (Compare, dismissed), the last save's
 /// failure, and why it's read-only now. [onDiscard] drops the edits.
 /// It rebuilds only when one of those changes, not on each clean flip
@@ -77,10 +77,13 @@ class _EditBarsState extends State<EditBars> {
           EditBar(
             dot: t.needs,
             text: 'Changed on disk',
+            tooltips: const {
+              'Discard my edits': 'Load the disk version. You can’t undo this.',
+            },
             actions: [
               ('Compare', () => compareEdit(context, edit, theirs.text)),
-              ('Overwrite with mine', () => unawaited(edit.overwrite())),
-              ('Use theirs', edit.useTheirs),
+              ('Overwrite file', () => unawaited(edit.overwrite())),
+              ('Discard my edits', edit.useTheirs),
             ],
           )
         else if (edit.deleted)

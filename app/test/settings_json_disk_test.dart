@@ -105,8 +105,8 @@ void main() {
       ..settingsUnreadable = 'Nushi has no permission to read it'
       ..settingsChanged();
     await tester.pumpAndSettle();
-    // Use theirs can't read it: the edits stay, the view says why.
-    await tester.tap(find.text('Use theirs'));
+    // Discard my edits can't read it: the edits stay, the view says why.
+    await tester.tap(find.text('Discard my edits'));
     await tester.pumpAndSettle();
     expect(find.textContaining("can't be read"), findsOneWidget);
 
@@ -232,7 +232,7 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Overwrite with mine writes over what Compare showed, never '
+  testWidgets('Overwrite file writes over what Compare showed, never '
       'over a later change unseen', (tester) async {
     final fake = fakeWithSize();
     final d = await jsonApp(tester, fake);
@@ -253,7 +253,7 @@ void main() {
       ..settingsChanged();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Overwrite with mine'));
+    await tester.tap(find.text('Overwrite file'));
     await tester.pumpAndSettle();
     expect(fake.settingsText, '{\n  "terminal.fontSize": 16\n}\n');
     expect(find.textContaining('changed on disk again'), findsOneWidget);
@@ -263,7 +263,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Overwrite with mine'));
+    await tester.tap(find.text('Overwrite file'));
     await tester.pumpAndSettle();
     expect(fake.settingsText, mine);
     expect(jsonChanged, findsNothing);
@@ -271,7 +271,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('Save with the file changed on disk says what to do; leaving '
-      'offers Overwrite with mine, saving in the dialog', (tester) async {
+      'offers Overwrite file, saving in the dialog', (tester) async {
     final fake = fakeWithSize();
     final d = await jsonApp(tester, fake);
     await openJson(tester);
@@ -286,8 +286,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'settings.json changed on disk: Compare, Use theirs or Overwrite '
-        'with mine',
+        'settings.json changed on disk. Choose Compare, Overwrite file or '
+        'Discard my edits.',
       ),
       findsOneWidget,
     );
@@ -297,7 +297,7 @@ void main() {
     await tester.pumpAndSettle();
     final save = find.byKey(const ValueKey('settings-json-leave-save'));
     expect(
-      find.descendant(of: save, matching: find.text('Overwrite with mine')),
+      find.descendant(of: save, matching: find.text('Overwrite file')),
       findsOneWidget,
     );
     await tester.tap(save);

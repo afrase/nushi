@@ -57,7 +57,7 @@ abstract interface class EditBuffer {
     ExternalHistory history = ExternalHistory.keepMapped,
   });
 
-  /// A clean change from disk (C4), or Use theirs with
+  /// A clean change from disk (C4), or Discard my edits with
   /// `ExternalHistory.clear` (C7): [raw] in place of the text, the caret
   /// kept on its line and column, no undo back past it on re_editor's
   /// engine. The new engine throws `StateError` while composing (C8).

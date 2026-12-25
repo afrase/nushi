@@ -5,11 +5,9 @@ import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/settings_json.dart';
 import 'package:nushi/theme/theme.dart';
 
-// What the settings file's view asks or offers when its unsaved edits
-// meet a move away, a quit or a change on disk: neither the edits nor
-// the file's change is dropped until the user picks (ADR 0166), in the
-// Files pane editor's words (Changed on disk: Compare, Overwrite with
-// mine, Use theirs).
+// Leaving the JSON editor with unsaved edits prompts for a choice. When
+// the file also changed on disk, both editors use the same conflict actions
+// (ADR 0166).
 
 /// What the leave dialog was answered.
 enum _Leave { saved, discard }
@@ -20,7 +18,7 @@ enum _Leave { saved, discard }
 /// Save, Discard (the file as it is on disk taken back, unless quitting),
 /// or Cancel. Save runs in the dialog, its words saying so, and the dialog
 /// stays on a refusal, the toast saying why; with the file changed on
-/// disk it reads Overwrite with mine, as the bar's. True to go on: saved,
+/// disk it reads Overwrite file, as the bar's. True to go on: saved,
 /// or dropped. Asked once at a time: a quit while it asks (⌘Q over Esc's
 /// question) waits on the same answer, not a second question over it.
 Future<bool> askToLeave(
@@ -65,7 +63,7 @@ Future<bool> _ask(
         ),
         Button(
           key: const ValueKey('settings-json-leave-save'),
-          label: over ? 'Overwrite with mine' : 'Save',
+          label: over ? 'Overwrite file' : 'Save',
           runningLabel: 'Saving…',
           kind: ButtonKind.primary,
           autofocus: true,
@@ -92,8 +90,8 @@ Future<bool> _ask(
 
 /// Says the file changed on disk while the editor has unsaved edits (a
 /// row's change, another editor's save), as the Files pane's editor
-/// says it, with what to do: Compare the two, Overwrite with mine (saved
-/// over what Compare showed) or Use theirs (the edits dropped).
+/// says it, with what to do: Compare the two, Overwrite file (saved
+/// over what Compare showed) or Discard my edits (the edits dropped).
 class ChangedOnDiskBar extends StatelessWidget {
   const new({required this.json, super.key});
 
@@ -106,15 +104,15 @@ class ChangedOnDiskBar extends StatelessWidget {
     text: 'Changed on disk',
     actions: [
       ('Compare', () => compareWithDisk(context, json)),
-      ('Overwrite with mine', json.overwrite),
-      ('Use theirs', json.useTheirs),
+      ('Overwrite file', json.overwrite),
+      ('Discard my edits', json.useTheirs),
     ],
   );
 }
 
 /// Shows the file as it is on disk beside the editor's text, as a diff:
 /// the disk's on the left, the unsaved text on the right. What it shows
-/// is what Overwrite with mine then writes over.
+/// is what Overwrite file then writes over.
 Future<void> compareWithDisk(BuildContext context, SettingsJson json) async {
   final disk = await json.diskText();
   if (!context.mounted) return;

@@ -100,7 +100,7 @@ final class SettingsJson extends ChangeNotifier {
   bool _changedOnDisk = false;
 
   /// The sum of the disk's text Compare last showed, while the file is
-  /// changed on disk: Overwrite with mine writes over that text only.
+  /// changed on disk: Overwrite file writes over that text only.
   String? _compared;
 
   /// Whether the editor's text differs from the file it was read from.
@@ -179,7 +179,7 @@ final class SettingsJson extends ChangeNotifier {
       if (c != null && c.isComposing) c.commitComposing();
       if (c != null && !c.isClean && !force) {
         // Typed into meanwhile, or kept through a time the file couldn't
-        // be read (Use theirs then failed): shown again, the user picks.
+        // be read (Discard my edits then failed): shown again, the user picks.
         changedOnDisk = r.sha256 != _base;
         _state = SettingsJsonState.ready;
         return;
@@ -242,15 +242,15 @@ final class SettingsJson extends ChangeNotifier {
   /// thrown, for the press to show.
   Future<void> save() async {
     const changed = SettingsJsonConflict(
-      'settings.json changed on disk: Compare, Use theirs or Overwrite '
-      'with mine',
+      'settings.json changed on disk. Choose Compare, Overwrite file or '
+      'Discard my edits.',
     );
     if (changedOnDisk && unsaved) throw changed;
     if (!await _save(over: null)) throw changed;
   }
 
   /// Saves the editor's text whole over the file as it is on disk
-  /// (Overwrite with mine): over the text Compare showed, once compared,
+  /// (Overwrite file): over the text Compare showed, once compared,
   /// else over the newest the watch said. The file changed again since
   /// it was compared: refused ([SettingsJsonConflict]), the bar staying.
   Future<void> overwrite() async {
@@ -258,7 +258,7 @@ final class SettingsJson extends ChangeNotifier {
     if (!await _save(over: over)) {
       throw const SettingsJsonConflict(
         'settings.json changed on disk again: Compare it again, then '
-        'Overwrite with mine or Use theirs',
+        'Overwrite file or Discard my edits',
       );
     }
   }
@@ -322,7 +322,7 @@ final class SettingsJson extends ChangeNotifier {
   }
 
   /// The file's text as it is on disk now, for Compare: what Overwrite
-  /// with mine then writes over.
+  /// file then writes over.
   Future<String> diskText() async {
     final r = await daemon.client.readSettingsText(ReadSettingsTextRequest());
     if (changedOnDisk) _compared = r.sha256;
@@ -330,7 +330,7 @@ final class SettingsJson extends ChangeNotifier {
   }
 
   /// Takes the file as it is on disk, the unsaved edits dropped (Discard,
-  /// Use theirs).
+  /// Discard my edits).
   Future<void> useTheirs() => _read(into: _controller, force: true);
 
   /// The file changed (the link's watch): taken in when the editor has

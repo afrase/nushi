@@ -285,7 +285,7 @@ class FileEdit extends ChangeNotifier {
     return await _write(_baseSha, codec);
   }
 
-  /// Overwrite with mine: saves the edits over the disk's version shown
+  /// Overwrite file: saves the edits over the disk's version shown
   /// in the conflict, and only that one.
   Future<bool> overwrite() async {
     final t = theirs;
@@ -302,7 +302,7 @@ class FileEdit extends ChangeNotifier {
     return await _write('', codec, gone: true);
   }
 
-  /// Use theirs: the disk's version in place of the edits, with no undo
+  /// Discard my edits: the disk's version in place of the edits, with no undo
   /// back (C7). An open composition is committed first (C8, C-D19), which
   /// may land a change from disk held for it; the base moves only once
   /// the buffer took the text.

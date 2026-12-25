@@ -248,7 +248,10 @@ void main() {
       // The toast closed, then Settings.
       await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
-      expect(find.textContaining('changed on disk: Compare'), findsNothing);
+      expect(
+        find.textContaining('changed on disk. Choose Compare'),
+        findsNothing,
+      );
 
       await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
