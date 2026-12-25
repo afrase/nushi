@@ -1,54 +1,124 @@
 # oh-my-pi facts
 
-What Nushi depends on, as seen when it was built against the versions named below. Read it before changing the code that talks to it.
+`internal/omp*` uses the installed `omp`. Nushi offers the agent only when it finds the program. The notes below distinguish source readings from observations over ACP.
 
 ## Agent facts (oh-my-pi 18.12.6)
 
-What the code depends on (`internal/omp*`), from driving `omp --mode acp` and its source.
-- `initialize`: `agentInfo` `omp`, `loadSession`, `sessionCapabilities` list, fork, resume, close (no delete: `session/delete` fails "Unknown ACP ext method"), `promptCapabilities.image`, `_meta.steering.supported`; extensions `_omp/usage`, `_omp/extensions` and more.
-- `session/new` returns legacy modes and config options `mode` (default, plan; not permissions), `model` (`<provider>/<id>`, the models of providers with a key: with `FIREWORKS_API_KEY`, 35 Fireworks ones; Kimi K3 by default) and `thinking` (category `thought_level`: off, auto, then the model's levels). A model picked stays with the session.
-- Permissions: only bash, delete and move ask (Allow once, Always allow, Reject, Always reject); writes and edits never do. The request comes before the call's `tool_call`. A command's title starts with `$ ` (the harness drops it).
-- Questions: its ask tool exists only for a client with form elicitation; each question is `qN` with `oneOf`, then `qN__other`, "Other (type your own)". Its text, when not blank, is the question's `customInput` and empties a one-choice question's `selectedOptions`: the pick is dropped; a multi-select keeps its picks beside it (2026-11-25, read in oh-my-pi 18.20.0's bundled code). An empty answer ends the turn as cancelled.
-- `usage_update` carries used, size and cost; the prompt result carries usage. A prompt during a turn cancels the turn; `_session/steering` injects ("injected").
-- `session/load` replays user messages, tool calls and agent messages (fresh message ids each time); `session/fork` copies the whole session.
-- Sessions are `~/.omp/agent/sessions/<folder name>/<time>_<id>.jsonl`; all of omp's state is under `~/.omp` (`PI_CODING_AGENT_DIR` moves only `agent/`), so a test points `HOME` at a temp folder.
-- A project's code (18.12.6, read in its source): extensions, hooks, custom tools, command modules and LSP servers load without asking, from `.omp` and from `.claude`, `.codex`, `.gemini` and `.opencode`; settings, which can name more extensions and the shell, from those and `.cursor`. MCP configs it ignores in ACP mode. omp keeps no record of trusted folders.
-- It's a Bun program (≥ 1.3.14), released also as one binary with Bun inside (`omp-darwin-arm64` and the like, which Homebrew's `can1357/tap/omp` installs). Since milestone Z Nushi runs your `omp`; with no `omp` it isn't offered. Until 0.27.1 it also wanted `bun` on PATH ("Needs Bun"), which the binary doesn't: 18.12.6's `omp-darwin-arm64`, with `PATH=/usr/bin:/bin` and a throwaway `HOME`, answered `--version`, `initialize` and `session/new` (2026-11-10).
+The initial checks used `omp --mode acp` and the bundled source.
 
-- Listing (milestone X): `session/list` gives `{sessionId, cwd, title, updatedAt, _meta: {messageCount, size}}`, 50 a page (cursor an offset), the cwd matched either way (`/tmp` or `/private/tmp`); a `-p` run has an empty title. Session files start with a title record, then `{"type":"session", id, cwd, parentSession?}` (a fork names its parent). One process owns a session: a flock on `~/.omp/run/session-owners/<id>.lock`; another that writes to it saves to a new session instead, with `parentSession` ("Session … is open for writing in another omp process, so this session now saves to …").
+### Startup and sessions
 
-**oh-my-pi 19.4.1 (2026-12-02; the real 19.4.1 beside 18.20.0's release binary over ACP under `env -i`, a throwaway `HOME`, a dummy key and a loopback fake model, and 19's changelog)**
-- ACP is the same as on 18.20.0: `initialize`, `session/new`'s options, prompts, permissions, questions, usage, load, fork and list carried the same fields (seen); a command's `tool_call_update` can carry more in `rawOutput.details` (`access`, `trace`, `timeoutSeconds`, `wallTimeMs`), which Nushi doesn't read.
-- Questions: the form's `message` is now "Fill in the form" and the question's text only its field's `title` (seen with one question; 18.20.0 sent the question's text as both). Nushi shows `message` as the card's heading, so the card reads "Fill in the form" above the question. Left as it is: dropping that heading would leave the answered card, whose title is `message` alone, with none.
-- Models: `apple/on-device` ("Apple AFM 3 Core Advanced") is new in the model option, offered with no key (seen on this Mac).
-- Commands: `commit` and `ultrafast` are new (54 against 18.20.0's 52; 19.3.0 made `/fast`, `/ultrafast` and `/computer` toggles).
-- The session lock: 19 holds `~/.omp/run/session-owners/<id>.lock` as soon as `session/load` has answered (seen); 18.20.0 didn't yet. A Nushi chat's own sessions are left out of "open elsewhere", so the list doesn't change; a terminal's `omp --resume` of a session a chat has loaded moves to a new session sooner.
-- A project's code: from invented modules in a repository's `.omp`, `.claude`, `.codex`, `.gemini`, `.opencode` and `.cursor` (extensions, hooks, tools, command modules), only `.omp`'s ran on 19 (seen); 19.3.0's changelog: "Project discovery is limited to supported MCP servers, skills, commands, and `.claude/CLAUDE.md`; Gemini CLI, Copilot, Cursor, Windsurf, VS Code, and Cline configuration discovery was removed." The trust card still shows the other folders' files: it can't tell 18 from 19 when it reads a folder, and showing too much is the safe side.
-- What else a project brings 19 (seen over ACP, `session/new` then turns with a bash command, a write and an edit, every marker an invented file a planted program would touch). Ran: `.omp`'s extension, `hooks/pre`, tool and command modules; the language servers of the folder's `lsp.json` and `.omp/lsp.json` on a write (not `.claude`'s, `.agents`', `.vscode`'s or `.pi`'s); and **debug adapters**: omp mounts its discoverable tools as bash commands (`tools.commands`, on by default), so `debug --action launch --adapter <name> --program <file>` in bash (asked as any command) launched the adapter that the folder's `dap.json`, `.dap.json` or `.omp/dap.json` names (`.agents/dap.json` wasn't read). omp reads `dap` configs as it reads `lsp` ones: `dap` or `.dap` plus `.json`, `.yaml` or `.yml`, in the folder and its `.omp` (18.20.0's code: also its `.claude`, `.codex` and `.gemini`), then yours. The trust card missed the `dap` ones until 2026-12-02. Not run: no project MCP server over ACP (`.mcp.json` and `mcp.json`, `.omp/mcp.json` and `.omp/.mcp.json`, `.claude/.mcp.json` and `.claude/mcp.json`, `.claude.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.gemini/settings.json`, `.windsurf/mcp_config.json`, `.roo/mcp.json`, `.codex/config.toml`, `opencode.json`, `.opencode/opencode.json`), though `/mcp list` there names `.omp/mcp.json`'s and `/mcp test` would start it; `omp -p` in the same folder started those of `.mcp.json`, `mcp.json`, `.omp`, `.claude/.mcp.json`, `.codex/config.toml` and both `opencode.json`. Not run either: `.claude/settings.json`'s and `settings.local.json`'s hooks and status line, `.envrc` (19's built-in direnv honours direnv's own allow list, empty here), `package.json`'s `omp` and `pi` extensions, and the modules of `.claude`, `.codex`, `.gemini`, `.opencode`, `.cursor`, `.agents`, `.agent`, `.pi` and `.vscode`.
-- Skills: below.
+omp requires Bun ≥ 1.3.14. Release binaries such as `omp-darwin-arm64` include Bun. Homebrew’s `can1357/tap/omp` installs a binary. Before 0.27.1 Nushi also checked for `bun` on PATH ("Needs Bun"). On 2026-11-10, 18.12.6 answered `--version`, `initialize` and `session/new` with `PATH=/usr/bin:/bin` and a temporary `HOME`.
 
-**Skills (oh-my-pi 18.12.6, 2026-10-27; `omp skill list --json` and ACP `available_commands_update` in a throwaway `HOME`, Bun 1.4.4, and its source `src/discovery/*.ts`, `src/extensibility/skills.ts`)**
-- Where (providers by priority; the first of a name keeps it): `.omp/skills` in the cwd and each folder above it, then `~/.omp/agent/skills` (`PI_CODING_AGENT_DIR` moves `agent/`; no description: not loaded; `skills.enablePiProject`/`enablePiUser`, both on); skillshare installs (`omp skill install`, `skills.lock.json`); `.claude/skills` from the cwd up (on by default, `skills.enableClaudeProject`), `~/.claude/skills` only with `skills.enableClaudeUser: true`; Claude plugins' and omp plugins'; **`.agents/skills` and `.agent/skills` from the cwd up**, then `~/.agents/skills` and `~/.agent/skills` (`skills.enableAgentsProject`/`enableAgentsUser`, both on); `.codex/skills` (the nearest `.codex`; `~/.codex/skills` only with `skills.enableCodexUser`); `.github/skills` in the cwd only. Every walk goes up to the repository's root (seen: not above it), outside git to your home folder (or `/`), and skips the home folder itself. No built-in skills.
-- **Checked again on 18.20.0 and 19.4.1** (2026-12-02; the release binary of each, `omp skill list <dir> --json` and ACP `session/new`'s `skill:` commands, which agreed, under `env -i` with a throwaway `HOME`; invented skills in every root above, in a repository's root and in a folder in it, and in yours; each `skills.enable*` on and off). The same on both: the `.omp`, `.claude`, `.agents` and `.agent` walks, yours, and each setting turning its group off (`enablePiProject`, `enablePiUser` too). **`.codex/skills` is read only in the cwd** on both: from a folder in the repository, the root's wasn't read, whether the folder had a `.codex` of its own or not (18.12.6's source read as "the nearest `.codex`"). **19 reads no other agent's user folders and no `.github/skills`**: `~/.claude/skills` and `~/.codex/skills` weren't read whatever the setting, and `.github/skills` not in the cwd either; 18.20.0 read the first two with their setting on and the cwd's `.github/skills`. 19.3.0's changelog: "omp no longer imports other agents' user configuration automatically. The first launch offers to migrate previously inherited settings to `~/.omp/agent`"; `skills.enableClaudeUser` and `enableCodexUser` are gone from its settings. Nushi's list follows 19 (`internal/ompskills`): it doesn't know the installed omp's version there.
-- Collisions: a same-name skill with different text isn't dropped but renamed `<namespace>/<name>` with a warning (seen: `~/.agents/skills/dup` beside the repository's `dup` became `agents/dup`); an identical one is dropped.
-- **No trust**: a project's skills (any of the folders above) load without asking (seen).
-- Format: `<root>/<name>/SKILL.md`, one level only (`skills/group/x/SKILL.md` isn't found, seen); dot-folders skipped. Name: front matter `name`, else the folder's; `/` or `\` in it skips the skill. `.agents`, `.claude` and `.codex` skills need no description (a SKILL.md of plain text loads, seen); `.omp` and `.github` ones do. Front matter `enabled: false` hides it; `hide: true` or `disable-model-invocation: true` keeps it but out of the prompt's list. Symlinks followed: a linked root, skill folder and `SKILL.md` all load (seen); one real file reached twice loads once.
-- **Off, by name, not by path**: `disabledExtensions: ["skill:<name>"]` or `skills.ignoredSkills: ["<glob>"]` (`skills.includeSkills` the opposite) in `~/.omp/agent/config.yml` (YAML) turns that name off for every source and folder (seen); the nearest `.omp/config.yml` between the cwd and the repository's root does it for the project (seen: the cwd's works; one in the repository's root doesn't once a nearer `.omp` exists). The project layer also merges `.omp/settings.json` and the cwd's `.claude/settings.json`. `skills.enabled: false` turns all off. A skill off is left out of the list.
-- Listing: `omp skill list [dir] --json` resolves what a session in `dir` would (it can run elsewhere: run from the home folder with the folder as argument, seen the same): `{skills: [{name, description, filePath, baseDir, source: "<provider>:<level>" (native, agents, claude, codex, github, skillshare…; user | project), hide}], warnings: [{skillPath, message}]}`. In ACP each skill is an available command `skill:<name>` (input hint "arguments"), after `session/new` (no key needed); `/skillful` toggles the prompt's listing.
+- `initialize` reports `agentInfo` as `omp`, `loadSession`, `promptCapabilities.image` and `_meta.steering.supported`. Extensions include `_omp/usage` and `_omp/extensions`. `sessionCapabilities` supports list, fork, resume and close. `session/delete` fails with "Unknown ACP ext method".
+- `session/new` supplies legacy modes and config options. `mode` selects default or plan, independent of permissions. `model` uses `<provider>/<id>` and persists per session. With `FIREWORKS_API_KEY` the test listed 35 Fireworks models and defaulted to Kimi K3. `thinking` (category `thought_level`) offers off, auto and model-specific levels.
+- `session/load` replays user messages, tool calls and replies with fresh message IDs. `session/fork` copies the whole session.
+- `session/list` returns `{sessionId, cwd, title, updatedAt, _meta: {messageCount, size}}` in pages of 50 with an offset cursor. Both `/tmp` and `/private/tmp` matched. A `-p` run had an empty title.
+- `PI_CODING_AGENT_DIR` relocates only `agent/`. Isolate all of `~/.omp` with a temporary `HOME`. Files in `~/.omp/agent/sessions/<folder name>/<time>_<id>.jsonl` start with a title, then `{"type":"session", id, cwd, parentSession?}`.
+- A writer holds a flock on `~/.omp/run/session-owners/<id>.lock`. Another writer saves a new session with `parentSession` and reports "Session … is open for writing in another omp process, so this session now saves to …".
 
-**Background commands (2026-10-29; read in oh-my-pi 18.12.6's source, not run)**
-- Bash with `async: true`, or any after 60 s, runs on as a job; omp stops one through `proc://<id>/kill`. Its shell is built into the omp process, so the programs are omp's direct children with no shell between, and their process group isn't known: a group kill could be omp's own. The call stays `in_progress` until the job ends. Nushi has no background row or Stop for omp.
-- Seen with omp 19.4.1 over ACP on 2026-12-11 (raw ACP, throwaway `HOME`, `tools/fakemodel`; `CALL bash {"command":"sleep 40; …","async":true}`): the call goes `completed` with `[backgrounded as bg_1, killed at 300s total; result arrives as follow-up; never poll]` and `details.async.state: "running"`, then back to `in_progress` with the job's output, and `completed` once it ends. **`session/prompt` doesn't answer until the job has ended and the model has answered its result** (40 s here), so the turn stays open, and a chat's Move, rewind and sleep wait as for any turn. A `session/cancel` while the job runs ends the turn at once (`cancelled`) and the job runs on: its file was written 12 s later, with no update after the cancel, not even the call's end, and no turn of omp's own. omp ending (its input closed) ends the job with it. So a job left by a Stop is seen by nothing in Nushi, and whatever stops the chat's agent (a Move, sleep, the update restart) ends it.
+### Turns and questions
+
+Only bash, delete and move requested permission. The choices were Allow once, Always allow, Reject and Always reject. The request preceded `tool_call`. Writes and edits did not ask. The harness removes the `$ ` prefix from command titles.
+
+The ask tool requires form elicitation. Each `qN` uses `oneOf` followed by `qN__other`, "Other (type your own)". In the 18.20.0 source (2026-11-25), nonblank `customInput` clears `selectedOptions` for single choice. Multiple choice keeps both. An empty answer cancels the turn.
+
+`usage_update` includes usage, size and cost. The final result includes usage. Another prompt cancels the turn. `_session/steering` inserts text into it ("injected").
+
+### Changes in 19.4.1
+
+The 2026-12-02 comparison used release binaries for 18.20.0 and 19.4.1, `env -i`, temporary `HOME`, a dummy key and a loopback fake model. Sources also included the version 19 changelog.
+
+- The tested ACP fields matched across initialization, options, turns, approvals, questions, usage and session operations. A command’s `tool_call_update` can add `access`, `trace`, `timeoutSeconds` and `wallTimeMs` in `rawOutput.details`. Nushi ignores them.
+- In a single-question test, `message` became "Fill in the form". Only the field’s `title` contained the question. Version 18.20.0 repeated the question in both places. Nushi keeps `message` because it supplies the answered card’s only heading.
+- This Mac offered `apple/on-device` ("Apple AFM 3 Core Advanced") without a key. The command count rose from 52 to 54 with `commit` and `ultrafast`. Version 19.3.0 made `/fast`, `/ultrafast` and `/computer` toggles.
+- Version 19 held the writer lock immediately after `session/load`. Version 18.20.0 acquired it later. A terminal `omp --resume` can therefore create a separate session sooner. Nushi excludes its own sessions from "open elsewhere".
+
+### Project code
+
+The 18.12.6 source loads extensions, hooks, custom tools, command modules and LSP servers without asking. It searches `.omp`, `.claude`, `.codex`, `.gemini` and `.opencode`. Settings can name more extensions or a shell and also come from `.cursor`. ACP ignores MCP configuration. omp keeps no trusted-folder record.
+
+The 19.3.0 changelog says "Project discovery is limited to supported MCP servers, skills, commands, and `.claude/CLAUDE.md`; Gemini CLI, Copilot, Cursor, Windsurf, VS Code, and Cline configuration discovery was removed."
+
+In 19.4.1, tests used invented project modules and marker files. They covered `session/new`, bash, a write and an edit. The trust card still lists older locations because it cannot distinguish 18 from 19 during inspection.
+
+- Only `.omp` ran the extension, `hooks/pre`, tools and command modules. Modules in `.claude`, `.codex`, `.gemini`, `.opencode`, `.cursor`, `.agents`, `.agent`, `.pi` and `.vscode` did not run.
+- A write started language servers from `lsp.json` and `.omp/lsp.json`. It skipped configurations under `.claude`, `.agents`, `.vscode` and `.pi`.
+- With `tools.commands` on by default, bash exposed `debug --action launch --adapter <name> --program <file>`. The normal command prompt preceded launch. Adapters ran from `dap.json`, `.dap.json` and `.omp/dap.json`. omp skipped `.agents/dap.json`. The trust card missed these files until 2026-12-02.
+- Like `lsp`, `dap` accepts `dap` or `.dap` with `.json`, `.yaml` or `.yml`. Search order starts with the folder and `.omp`, then user settings. The 18.20.0 source also checks `.claude`, `.codex` and `.gemini`.
+- Hooks and status lines in `.claude/settings.json` and `settings.local.json` did not run. Neither did `package.json` extensions for `omp` or `pi`. The direnv allow list was empty, so `.envrc` did not run.
+
+No project MCP server started automatically over ACP. The test covered these paths.
+
+- `.mcp.json`, `mcp.json`, `.omp/mcp.json`, `.omp/.mcp.json`
+- `.claude/.mcp.json`, `.claude/mcp.json`, `.claude.json`, `.cursor/mcp.json`, `.vscode/mcp.json`
+- `.gemini/settings.json`, `.windsurf/mcp_config.json`, `.roo/mcp.json`, `.codex/config.toml`, `opencode.json`, `.opencode/opencode.json`
+
+`/mcp list` included the server in `.omp/mcp.json`. `/mcp test` would start it. In the same folder, `omp -p` started servers from `.mcp.json`, `mcp.json`, `.omp`, `.claude/.mcp.json`, `.codex/config.toml` and both OpenCode files.
+
+### Skills
+
+`internal/ompskills` follows version 19 because it cannot see the installed version here. Project skills load without a trust prompt.
+
+The 18.12.6 checks (2026-10-27) used Bun 1.4.4, temporary `HOME`, `omp skill list --json`, ACP `available_commands_update`, `src/discovery/*.ts` and `src/extensibility/skills.ts`. The 2026-12-02 tests compared `omp skill list <dir> --json` with ACP `skill:` commands after `session/new`. They agreed on both 18.20.0 and 19.4.1 with each `skills.enable*` setting on and off.
+
+In 18.12.6 the first provider kept the name. Directory searches stopped at the repository root or, outside Git, the home folder or `/`. They skipped the home folder itself. There were no built-in skills.
+
+1. `.omp/skills` from the working folder upward, then `~/.omp/agent/skills`. `skills.enablePiProject` and `enablePiUser` default on.
+2. Skillshare installs (`omp skill install`, `skills.lock.json`).
+3. `.claude/skills` upward by default (`skills.enableClaudeProject`), then `~/.claude/skills` with `skills.enableClaudeUser: true`.
+4. Claude and omp plugins.
+5. `.agents/skills` and `.agent/skills` upward, then `~/.agents/skills` and `~/.agent/skills`. `skills.enableAgentsProject` and `enableAgentsUser` default on.
+6. `.codex/skills`, then `~/.codex/skills` with `skills.enableCodexUser`.
+7. `.github/skills` in the working folder.
+
+The 18.12.6 source suggested "the nearest `.codex`". Both later binaries read `.codex/skills` only in the working folder. Both versions retained the `.omp`, `.claude`, `.agents` and `.agent` project searches. The switches included `enablePiProject` and `enablePiUser` for omp.
+
+Version 18.20.0 read Claude and Codex user skills when enabled and local `.github/skills`. Version 19.4.1 skipped all three. It removed `skills.enableClaudeUser` and `enableCodexUser`. The 19.3.0 changelog says "omp no longer imports other agents' user configuration automatically. The first launch offers to migrate previously inherited settings to `~/.omp/agent`".
+
+#### Loading and disabling skills
+
+- Use `<root>/<name>/SKILL.md`. Discovery skips hidden folders and nested files such as `skills/group/x/SKILL.md`. The front matter `name` defaults to the folder name. A `/` or `\` in the name excludes the skill.
+- `.omp` and `.github` require descriptions. `.agents`, `.claude` and `.codex` accept plain text. `enabled: false` hides a skill. `hide: true` or `disable-model-invocation: true` excludes it from the prompt only.
+- Linked roots, folders and `SKILL.md` files load. Identical files load once. Different content under the same name produces a warning and `<namespace>/<name>`. For example, `~/.agents/skills/dup` became `agents/dup` beside a project’s `dup`.
+- `disabledExtensions: ["skill:<name>"]` or `skills.ignoredSkills: ["<glob>"]` in `~/.omp/agent/config.yml` disables matching names across sources. `skills.includeSkills` selects names. `skills.enabled: false` disables all skills.
+- The nearest `.omp/config.yml` up to the repository root controls project settings. A nearer `.omp` can mask the root configuration. Project settings also merge `.omp/settings.json` and the working folder’s `.claude/settings.json`.
+
+`omp skill list [dir] --json` excludes disabled skills. Running from home with `dir` as an argument produced the same result. The response was `{skills: [{name, description, filePath, baseDir, source: "<provider>:<level>" (native, agents, claude, codex, github, skillshare…; user | project), hide}], warnings: [{skillPath, message}]}`. ACP offers `skill:<name>` with the hint "arguments" without a key. `/skillful` toggles the prompt listing.
+
+### Background commands
+
+In the 18.12.6 source (2026-10-29, no live run), `async: true` or 60 seconds of execution turns bash into a job. The call stays `in_progress` until completion. omp stops jobs through `proc://<id>/kill`. Its built-in shell starts children directly. Their process group may include omp. Nushi provides no background row or Stop for these jobs.
+
+On 2026-12-11, 19.4.1 ran `CALL bash {"command":"sleep 40; …","async":true}` over raw ACP with temporary `HOME` and `tools/fakemodel`.
+
+1. The call reported `completed` with `[backgrounded as bg_1, killed at 300s total; result arrives as follow-up; never poll]` and `details.async.state: "running"`.
+2. Output returned the call to `in_progress`. It reported `completed` again at the end.
+3. `session/prompt` waited for the job and the model’s reply to its result (40 seconds here). Move, rewind and sleep waited for the turn.
+
+**Cancellation can leave the job running.** `session/cancel` returned `cancelled` immediately. The job wrote its file 12 seconds later without another update or turn. Closing omp’s input ended the job. Moving the chat, sleeping or restarting for an update also stops the agent.
 
 ## Moving a session
 
-`--fork`, seen with omp 19.4.1 (the Homebrew binary) on 2026-12-11: by hand under `env -i` with a throwaway `HOME`, and through a dev daemon's move with its data folder in a throwaway folder, against `tools/fakemodel` on loopback with a dummy key (a `mock` provider in `~/.omp/agent/models.yml`, `modelRoles.default: mock/fake-1` and `tools.approvalMode: yolo` in `config.yml`). A chat's move (ADR 0014) runs it.
+Nushi uses `--fork` for moves (ADR 0014). Tests on 2026-12-11 used the 19.4.1 Homebrew binary under `env -i` and through a dev daemon. Both used temporary storage and `tools/fakemodel` on loopback with a dummy key. The setup used `mock` in `~/.omp/agent/models.yml` with `modelRoles.default: mock/fake-1` and `tools.approvalMode: yolo` in `config.yml`.
 
-- ACP can't move a session: `session/fork {cwd: <another folder>}` answers `-32603 "ACP session fork was cancelled: <id>"` and writes nothing, and `session/load` of a session in another folder than its recorded one is refused the same way ("ACP session load was cancelled"); both compare the folder strings (after `path.resolve`), not real paths.
-- **`--fork` isn't in `omp --help`**, but it is in omp's flag table and omp's own Tern feature runs `omp … --fork <file>`. `omp --mode rpc --fork <id or file>` started in a folder copies the session there: a new id (`<time>_<id>.jsonl` under the folder's name in the sessions folder), a header `{type: "session", version: 3, id, timestamp, cwd, parentSession: <the original's id>, providerPromptCacheKey}` (omp's `parentSession` is an id; Pi's is a path) after a title record, every entry, a `.<file name>.lock.os` beside it, and (read in the binary, not seen: no subagent ran) the artifacts folder copied (`<file without .jsonl>/`). The original's file isn't written by the fork (checksum and `cmp`). It works while another omp holds the original over ACP.
-- The copy is written early: a run that failed on a flag it didn't know (exit 2) had written it already.
-- **The header's `cwd` is the folder's real path, with macOS's `/private` dropped** where the rest names the same folder: a run in `/private/tmp/x` writes `/tmp/x`, one in a folder reached through a link writes the link's target. ACP's `session/new` records the cwd as given (`/private/tmp/x` stays so). So a copy is reopened only with its header's spelling.
-- RPC mode answers `{"type":"ready",…}`, `available_commands_update` (a line of tens of KB) and more before it reads its input; `{"type":"get_state","id":…}` answers `{"type":"response","id","command":"get_state","success":true,"data":{sessionId, sessionFile, thinkingLevel ("high"), model, systemPrompt, …}}`. With its input closed it ends (exit 0) and calls no model.
-- What a project brings the one-shot: with `--no-tools --no-extensions --no-skills --no-rules --no-context-files --no-lsp --no-title`, none of a folder's `.omp` extension, hook, tool and command modules, `.omp/mcp.json` server, an extension named by its `.omp/config.yml`, `AGENTS.md`, a rule or a skill loaded (no marker written, `get_state`'s `systemPrompt` without their text, no tools); without those flags the same run loaded the extension, hook and tool modules, the settings' extension and `.omp/mcp.json`'s server (started under omp's `__omp_worker_daemon`), and put `AGENTS.md`, the rule and the skill in its system prompt. The flags don't stop it reading `.omp/config.yml`. `CLAUDE.md` in the folder wasn't read either way.
-- Then `session/load {copy's id, cwd: the header's spelling}` over ACP: the replay is the whole conversation, the next prompt reaches the model with a new `<system-reminder>` naming the new folder as a message of its own, `bash pwd` prints the new folder, and the session's tools are back though the copy was made with `--no-tools`. After a restart the copy loads there again. The original loads in its own folder without the turns made after the move.
-- Stopping an ACP omp that has a session open appends a `custom` entry `session_exit` to that session's file: after a move, the original's file has one more line, from the chat's old agent ending.
+### Folder and identity
+
+ACP compares folder strings after `path.resolve`. `session/fork {cwd: <another folder>}` returned `-32603 "ACP session fork was cancelled: <id>"` and wrote nothing. `session/load` also refused a different folder ("ACP session load was cancelled").
+
+`omp --help` omits `--fork`. The flag table includes it and Tern uses `omp … --fork <file>`. Starting `omp --mode rpc --fork <id or file>` in the destination copies all entries, even with an active ACP writer.
+
+- The copy gets a new ID and uses `<time>_<id>.jsonl` and a neighbouring `.<file name>.lock.os`. A title record precedes `{type: "session", version: 3, id, timestamp, cwd, parentSession: <the original's id>, providerPromptCacheKey}`. `parentSession` stores an ID. [Pi stores a path](pi.md#moving-a-session).
+- The binary indicates that omp copies `<file without .jsonl>/` for artifacts. The test had no subagent to confirm this.
+- Even a run that exited 2 on an unknown flag had already written the copy. The fork left the original unchanged (checksum and `cmp`). Stopping the original ACP process later appended a `custom` entry named `session_exit`.
+- Reopen the copy with the header’s exact `cwd`. omp resolves symlinks and drops macOS’s `/private` when both paths identify the same folder. For example, `/private/tmp/x` becomes `/tmp/x`. ACP `session/new` preserves the supplied spelling.
+
+### One-shot RPC process
+
+RPC emits `{"type":"ready",…}`, `available_commands_update` (tens of KB) and other messages before reading input. `{"type":"get_state","id":…}` returns `{"type":"response","id","command":"get_state","success":true,"data":{sessionId, sessionFile, thinkingLevel ("high"), model, systemPrompt, …}}`. Closing input ends the process with exit 0 without calling a model.
+
+With `--no-tools --no-extensions --no-skills --no-rules --no-context-files --no-lsp --no-title`, no project module or server ran. No marker appeared. `get_state` showed no tools or project instructions in `systemPrompt`. The process still read `.omp/config.yml`.
+
+Without those flags, omp loaded extension, hook and tool modules, the configured extension and the `.omp/mcp.json` server under `__omp_worker_daemon`. It included `AGENTS.md`, rules and skills in the prompt. Neither run read `CLAUDE.md`.
+
+ACP `session/load {copy's id, cwd: the header's spelling}` replayed the full conversation. Tools returned despite `--no-tools` during copying. The next prompt included a separate `<system-reminder>` naming the destination. `bash pwd` confirmed it. The copy reopened after restart. The original resumed in its own folder without later turns.
