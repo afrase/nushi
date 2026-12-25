@@ -234,10 +234,10 @@ lint: lint-go lint-dart lint-linux lint-windows
 # no map[string]any, by any name, outside tools/go-rules/open-maps.txt, no
 # Main or os.Exit outside package main (docs/agents/conventions.md's Go).
 lint-go: $(GOLANGCI) $(GOVULNCHECK)
-	go run ./tools/go-rules
-	$(GOLANGCI) run ./...
-	$(GOVULNCHECK) ./...
-	GOWORK=off $(GOVULNCHECK) -C tools/lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint golang.org/x/vuln/cmd/govulncheck
+	$(CI_TIMER) go run ./tools/go-rules
+	$(CI_TIMER) $(GOLANGCI) run ./...
+	$(CI_TIMER) $(GOVULNCHECK) ./...
+	GOWORK=off $(CI_TIMER) $(GOVULNCHECK) -C tools/lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint golang.org/x/vuln/cmd/govulncheck
 
 # The daemon and the tools linted for Linux without cgo (golangci-lint
 # type-checks every package, tests included, and its govet is a superset

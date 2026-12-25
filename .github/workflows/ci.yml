@@ -166,14 +166,22 @@ jobs:
       # The lint beside the tests (they wait on processes and timers much of their time), its output after theirs
       # (macOS's make 3.81 can't keep two jobs' output apart); then the window's placement maths. Each runs whatever
       # the others did, to see every failure.
-      - run: |
-          make lint-go > "$RUNNER_TEMP/lint-go.log" 2>&1 &
+      - name: Time Go lint, race tests and Swift tests
+        run: |
+          {
+            echo '### macOS checks'
+            echo 'Lint and tests overlap. The lint total includes tool builds and the four lint commands.'
+            echo
+            echo '| Check | Wall time | Exit |'
+            echo '| --- | ---: | ---: |'
+          } >> "$GITHUB_STEP_SUMMARY"
+          tools/ci-time.sh make lint-go CI_TIMER=tools/ci-time.sh > "$RUNNER_TEMP/lint-go.log" 2>&1 &
           lint=$!
-          make test-go && tests=0 || tests=$?
+          tools/ci-time.sh make test-go && tests=0 || tests=$?
           wait "$lint" && lint=0 || lint=$?
           echo "make lint-go, beside the tests (exit $lint):"
           cat "$RUNNER_TEMP/lint-go.log"
-          make test-window && window=0 || window=$?
+          tools/ci-time.sh make test-window && window=0 || window=$?
           [ "$tests$lint$window" = 000 ]
       - if: ${{ !cancelled() && github.event_name == 'push' && steps.lint-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
