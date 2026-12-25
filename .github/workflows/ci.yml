@@ -54,6 +54,9 @@ concurrency:
 env:
   # The Flutter every job builds with; release.yml names the same one (the release builds with CI's, ADR 0055).
   NUSHI_FLUTTER_VERSION: 3.50.1
+  # PR caches are private to the merge ref but consume the same quota as main.
+  # Only a push to main may register cache saves, including setup actions' post steps.
+  WRITE_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
   # What the change can affect (tools/ci-changes.sh, ADR 0129): the other jobs run only for it. A pull request's whole
@@ -102,7 +105,9 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - &setup-go
+        id: go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
@@ -129,17 +134,33 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - id: go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            tools/lint/go.sum
+      - *setup-go
+      # Match setup-go v7's platform prefix and path order so CI can reuse
+      # existing caches and share them with stress and release builds.
+      - &go-platform
+        id: platform
+        shell: bash
+        run: |
+          arch=$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
+          image=
+          if [ "$RUNNER_OS" = Linux ]; then image="$ImageOS-"; fi
+          echo "prefix=setup-go-$RUNNER_OS-$arch-${image}go-${{ steps.go.outputs.go-version }}-" >> "$GITHUB_OUTPUT"
+      - &restore-go-lint
+        if: env.WRITE_CACHE != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &go-lint
+          path: &go-paths |
+            ${{ steps.go.outputs.GOMODCACHE }}
+            ${{ steps.go.outputs.GOCACHE }}
+          key: ${{ steps.platform.outputs.prefix }}${{ hashFiles('go.sum', 'tools/lint/go.sum') }}
+      - &cache-go-lint
+        if: env.WRITE_CACHE == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *go-lint
       # golangci-lint and govulncheck as built: they change with their module and Go.
       - id: lint-tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &mac-tools
           path: |
             bin/golangci-lint
             bin/govulncheck
@@ -187,7 +208,10 @@ jobs:
           path: ${{ runner.temp }}/go-test-times.tsv
           retention-days: 14
           if-no-files-found: warn
-      - if: ${{ !cancelled() && github.event_name == 'push' && steps.lint-cache.outputs.cache-hit != 'true' }}
+      - if: env.WRITE_CACHE == 'true' && steps.lint-tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *mac-tools
+      - if: ${{ !cancelled() && env.WRITE_CACHE == 'true' && steps.lint-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/golangci-lint
@@ -204,18 +228,54 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # buf is go run at the version the Makefile names.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            Makefile
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - *setup-go
+      - *go-platform
+      # Only changes to the Buf and Go generator pins need a new proto cache.
+      - id: proto-tools
+        run: |
+          {
+            grep '^BUF :=' Makefile
+            grep -E '^[[:space:]]+(connectrpc[.]com/connect|google[.]golang[.]org/protobuf) v' go.mod
+          } > "$RUNNER_TEMP/proto-tools"
+          echo "hash=$(sha256sum "$RUNNER_TEMP/proto-tools" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - if: env.WRITE_CACHE != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &go-proto
+          path: *go-paths
+          key: ${{ steps.platform.outputs.prefix }}proto-${{ steps.proto-tools.outputs.hash }}
+      - if: env.WRITE_CACHE == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *go-proto
+      # The action reports the same paths and keys it uses on main. On a
+      # miss, installation and pub still fetch whatever the runner needs.
+      # Linux arm64 uses a git checkout instead of a Flutter archive.
+      - &flutter-info
+        id: flutter-info
+        if: env.WRITE_CACHE != 'true' && (runner.os != 'Linux' || runner.arch != 'ARM64')
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+          dry-run: true
+      - &restore-flutter
+        if: steps.flutter-info.outcome == 'success'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.flutter-info.outputs.CACHE-PATH }}
+          key: ${{ steps.flutter-info.outputs.CACHE-KEY }}
+      - &restore-pub
+        if: steps.flutter-info.outcome == 'success'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.flutter-info.outputs.PUB-CACHE-PATH }}
+          key: ${{ steps.flutter-info.outputs.PUB-CACHE-KEY }}-${{ hashFiles('pubspec.lock') }}
+      - &flutter
+        if: runner.os != 'Linux' || runner.arch != 'ARM64'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
+          cache: ${{ env.WRITE_CACHE == 'true' }}
       # buf breaking compares the protos with the change's base (a pull request's base, a push's before), fetched
       # alone; with none (the release's call, a new branch) it is skipped.
       - env:
@@ -252,15 +312,11 @@ jobs:
           persist-credentials: false
       # daemon_transport's interop test builds a Go peer, one small program: no cache, so this short job never saves
       # the Linux key the web and app jobs share with its few packages in it.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+      - *setup-go
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       - run: make test-packages PARTS=${{ matrix.part }}
 
   goldens:
@@ -281,18 +337,12 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       # Go only for tools/test-shards, so no cache to fetch: no file of this set builds Go (test-shards -check).
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      # The SDK cached without what the tests never use (below): 0.9 GB to fetch, not 2.1.
-      - id: flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
-          cache-key: flutter-:os:-:channel:-:version:-:arch:-:hash:-lean
+      - *setup-go
+      # Goldens and the Mac build share the complete SDK, including release engines.
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       - run: make test-app
       # Each file's times, for make test-timings RUN=<this run> (app/test/timings.tsv).
       - if: ${{ !cancelled() }}
@@ -310,16 +360,6 @@ jobs:
           path: app/test/failures/
           if-no-files-found: ignore
           retention-days: 7
-      # Before the cache is saved (a miss only): iOS's, Android's and macOS's release engines go, which only
-      # builds use; flutter test needs the host's engine and the web SDK. Their stamps go too, so a build would
-      # fetch them again.
-      - if: always() && steps.flutter.outcome == 'success' && steps.flutter.outputs.CACHE-HIT != 'true'
-        run: |
-          du -sh "$FLUTTER_ROOT"
-          cd "$FLUTTER_ROOT/bin/cache"
-          rm -rf artifacts/engine/ios* artifacts/engine/android-* artifacts/engine/darwin-x64-profile \
-            artifacts/engine/darwin-x64-release ios-sdk.stamp macos-sdk.stamp android-*.stamp
-          du -sh "$FLUTTER_ROOT"
 
   # On Linux: nushid runs there (ADR 0101) and the image has Chrome, which frees a macOS runner. Then the relays with
   # the web app built in, as the release's relay job builds them (tools/release.sh's relay part, into dist/, published
@@ -338,30 +378,44 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       # Its test builds nushid, nushi-relay and the fake agent.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      - *setup-go
+      - *go-platform
+      - &restore-go-build
+        if: env.WRITE_CACHE != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &go-build
+          path: *go-paths
+          key: ${{ steps.platform.outputs.prefix }}${{ hashFiles('go.mod') }}
+      - &cache-go-build
+        if: env.WRITE_CACHE == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *go-build
       # As the app's tests do.
       - run: go build ./cmd/nushid ./cmd/nushi-relay ./internal/acptest/fakeagent
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       - run: make test-web
       # make web's fallback fonts, under the release's relay job's key (21 MB from Google's font host, each checked
       # against fonts.lock's sha256): main's runs fill what the release reads.
-      - if: ${{ !cancelled() }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+      - if: ${{ !cancelled() && env.WRITE_CACHE != 'true' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &fonts
           path: ~/.cache/nushi/fallback-fonts
           key: fallback-fonts-${{ runner.os }}-${{ hashFiles('tools/webbuild/fonts.lock') }}
-      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && env.WRITE_CACHE == 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+        with: *fonts
+      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
+      - if: ${{ !cancelled() && env.WRITE_CACHE != 'true' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &mermaid-linux
           path: ~/.cache/nushi/mermaid
           key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
+      - if: ${{ !cancelled() && env.WRITE_CACHE == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *mermaid-linux
       - if: ${{ !cancelled() }}
         run: tools/release.sh 0.0.0-ci relay
 
@@ -376,14 +430,17 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # A cache key of its own (go.mod beside go.sum, which no other job keys on): its -race build of every package
-      # isn't what the web and app jobs build, and whichever job saves a shared key first decides what it holds.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            go.mod
+      # Keep the race build separate from ordinary app builds. Stress reads this key.
+      - *setup-go
+      - *go-platform
+      - if: env.WRITE_CACHE != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &go-race
+          path: *go-paths
+          key: ${{ steps.platform.outputs.prefix }}${{ hashFiles('go.sum', 'go.mod') }}
+      - if: env.WRITE_CACHE == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *go-race
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends dbus-daemon libglib2.0-bin gnupg openssh-client procps util-linux
@@ -423,22 +480,14 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      # The Linux tests job's cache, restored only (its -race build of every package), under the key setup-go gives
-      # it: a key of this job's own would add a few hundred MB to the repository's full 10 GB. A miss builds cold.
-      - id: cache-key
-        run: echo "prefix=setup-go-${RUNNER_OS}-x64-${ImageOS}-go-${{ steps.go.outputs.go-version }}-" >> "$GITHUB_OUTPUT"
+      - *setup-go
+      # Stress can restore the race build but never owns a cache.
+      - *go-platform
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            /home/runner/go/pkg/mod
-            /home/runner/.cache/go-build
-          key: ${{ steps.cache-key.outputs.prefix }}${{ hashFiles('go.sum', 'go.mod') }}
-          restore-keys: ${{ steps.cache-key.outputs.prefix }}
+          path: *go-paths
+          key: ${{ steps.platform.outputs.prefix }}${{ hashFiles('go.sum', 'go.mod') }}
+          restore-keys: ${{ steps.platform.outputs.prefix }}
       # What the Linux tests job installs: without them a test fails in CI (testcheck.Lacks).
       - run: |
           sudo apt-get update -q
@@ -472,17 +521,14 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - id: go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            tools/lint/go.sum
+      - *setup-go
+      - *go-platform
+      - *restore-go-lint
+      - *cache-go-lint
       # golangci-lint as built, as in the macOS job (make lint-linux runs it for Linux).
       - id: lint-tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &linux-tools
           path: bin/golangci-lint
           key: lint-tools-${{ runner.os }}-${{ runner.arch }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('tools/lint/go.mod', 'tools/lint/go.sum') }}
       - if: steps.lint-tools.outputs.cache-hit == 'true'
@@ -501,7 +547,10 @@ jobs:
       # Everything type-checks, vets and lints for Windows, tests included: what macOS and Linux share stays in _unix.go files (ADR 0124).
       - if: ${{ !cancelled() }}
         run: make lint-windows
-      - if: ${{ !cancelled() && github.event_name == 'push' && steps.lint-cache.outputs.cache-hit != 'true' }}
+      - if: env.WRITE_CACHE == 'true' && steps.lint-tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *linux-tools
+      - if: ${{ !cancelled() && env.WRITE_CACHE == 'true' && steps.lint-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/golangci-lint
@@ -525,9 +574,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      - *setup-go
+      - *go-platform
+      - *restore-go-build
+      - *cache-go-build
       - env:
           CGO_ENABLED: "0"
         run: go build -o bin/nushid.exe ./cmd/nushid
@@ -566,11 +616,10 @@ jobs:
       - name: unzip for the Flutter action
         shell: bash
         run: command -v unzip || choco install unzip -y --no-progress
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       - working-directory: app
         run: flutter build windows
 
@@ -591,19 +640,23 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+      - *setup-go
+      - *go-platform
+      - *restore-go-build
+      - *cache-go-build
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+      - if: ${{ env.WRITE_CACHE != 'true' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &mermaid-mac
           path: ~/Library/Caches/nushi/mermaid
           key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
+      - if: ${{ env.WRITE_CACHE == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *mermaid-mac
       - run: tools/release.sh 0.0.0-ci app
       # Exercise the release scripts here with a disposable identity. Only the release needs a fresh
       # runner for signing, because its certificate must stay out of reach of the build.
@@ -660,15 +713,15 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       # The end-to-end tests build nushid, nushi-relay and the fake agent.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      - *setup-go
+      - *go-platform
+      - *restore-go-build
+      - *cache-go-build
       - run: go build ./cmd/nushid ./cmd/nushi-relay ./internal/acptest/fakeagent
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       - run: make test-app
       # Each file's times, for make test-timings RUN=<this run> (app/test/timings.tsv).
       - if: ${{ !cancelled() }}
@@ -702,23 +755,24 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - if: matrix.arch == 'amd64'
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+      - *setup-go
+      - *go-platform
+      - *restore-go-build
+      - *cache-go-build
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       # Flutter publishes no SDK archive for arm64 Linux: its repository at the tag, which fetches its own Dart and
       # engine on first use (the same steps as release.yml's).
-      - if: matrix.arch == 'arm64'
-        id: flutter-arm64
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+      - if: ${{ matrix.arch == 'arm64' && env.WRITE_CACHE != 'true' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &flutter-arm64
           path: ~/flutter
           key: flutter-linux-arm64-${{ env.NUSHI_FLUTTER_VERSION }}
+      - if: ${{ matrix.arch == 'arm64' && env.WRITE_CACHE == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *flutter-arm64
       - if: matrix.arch == 'arm64'
         run: |
           [ -d ~/flutter ] || git clone --depth 1 -b "$NUSHI_FLUTTER_VERSION" https://github.com/flutter/flutter.git ~/flutter
