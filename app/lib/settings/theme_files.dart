@@ -150,11 +150,13 @@ class ThemeFiles extends ValueNotifier<List<ThemeFile>> {
     _watching = null;
   }
 
-  /// Stops [watch]ing.
+  /// Stops [watch]ing. The watch is let go at once, its end awaited: a
+  /// [watch] meanwhile begins another, which stays.
   Future<void> stop() async {
     _soon?.cancel();
-    await _watching?.cancel();
+    final was = _watching;
     _watching = null;
+    await was?.cancel();
   }
 
   /// Writes a new theme file with every token of [from], named after it
@@ -213,9 +215,9 @@ class ThemeFiles extends ValueNotifier<List<ThemeFile>> {
   @visibleForTesting
   Future<void> forget() async {
     changes = _systemWatch;
-    await stop();
     _readAs = const [];
     value = const [];
+    await stop();
   }
 }
 
