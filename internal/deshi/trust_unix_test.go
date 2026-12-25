@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	harness "github.com/afrase/deshi"
 
@@ -188,6 +189,28 @@ func TestAChangeByTheUserKeepsTheTrust(t *testing.T) {
 		return nil
 	}))
 	asked.allowed(false, "with another server changed meanwhile")
+}
+
+// Open chats look at a project the moment its file has changed. They hear of the
+// trust that the change keeps, never of the time before it is kept.
+func TestALookWaitsForTheTrustOfAChange(t *testing.T) {
+	m := newMeadow(t, bees)
+	m.accept(m.folder)
+	looked := make(chan bool, 1)
+	testcheck.NoErr(t, m.host.ChangeProject(m.folder, "mine", func(lib *harness.Harness) error {
+		err := lib.SaveProjectMCPEntry(m.folder, "mine", []byte(`{"command":"mine"}`))
+		go func() { looked <- m.host.projectServers(m.folder) }()
+		select {
+		case yes := <-looked:
+			t.Errorf("it was told %v in the middle of the change", yes)
+			looked <- yes
+		case <-time.After(50 * time.Millisecond): // it waits
+		}
+		return err
+	}))
+	if !<-looked {
+		t.Error("the project's servers were taken from an open chat")
+	}
 }
 
 // Without a trust card nothing of a project's is used.

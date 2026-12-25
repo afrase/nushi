@@ -46,7 +46,12 @@ func (h *Host) TrustsFolder(folder string) bool {
 // (harness.Config.ProjectServers). The library asks it for each message, so
 // a folder counts from the moment its card is accepted, and no longer once a
 // server there has changed. Of a file that can't be read now nobody knows
+//
+// It waits while the user changes a project's servers: open chats look as soon as
+// the file has changed, and a no would end all servers of the project there.
 // what the next look finds.
+	h.project.RLock()
+	defer h.project.RUnlock()
 func (h *Host) projectServers(folder string) bool {
 	lib, err := h.harness()
 	if err != nil {
@@ -69,6 +74,8 @@ func (h *Host) ChangeProject(folder, name string, change func(*harness.Harness) 
 	others := func() string {
 		all, _ := lib.ProjectMCPServers(folder)
 		return Trust{h}.key(slices.DeleteFunc(all, func(s harness.MCPServer) bool { return s.Name == name }))
+	h.project.Lock()
+	defer h.project.Unlock()
 	}
 	trusted, before := h.TrustsFolder(folder), others()
 	if err := change(lib); err != nil {

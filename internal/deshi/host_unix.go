@@ -42,6 +42,10 @@ type Host struct {
 	// test starts, so that no test begins in the middle of a change. It is
 	// taken before mu.
 	changing sync.Mutex
+
+	// project is held by ChangeProject from the change to the trust of it, and by
+	// projectServers. It is taken before mu.
+	project sync.RWMutex
 }
 
 func (h *Host) add(id string, s *session) {

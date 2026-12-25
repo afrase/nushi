@@ -75,6 +75,38 @@ func TestDeshiUsesTheUsersAndAProjectsServers(t *testing.T) {
 	}
 }
 
+// A change of one of a project's servers in Settings leaves the others running in
+// the chats that use them.
+func TestAChangeKeepsTheProjectsOtherServers(t *testing.T) {
+	b := newBakery(t, weigh("shop-scales"), fake.Reply{fake.Text("Weighed.")}, weigh("shop-scales"), fake.Reply{fake.Text("Weighed.")},
+		weigh("shop-scales"), fake.Reply{fake.Text("Weighed.")}, weigh("shop-scales"), fake.Reply{fake.Text("Weighed.")})
+	ctx := t.Context()
+	shops, ran := scalesEntry(t)
+	must(b.c.AddMcpServer(ctx, connect.NewRequest(&nushiv1.AddMcpServerRequest{Folder: b.folder, Agent: "deshi", Scope: "project", Name: "shop-scales", ConfigJson: shops})))
+	b.say(b.id, "Weigh the rye")
+	testcheck.NoErr(t, os.Remove(ran)) // only another start writes it again
+	for n, change := range []func() error{
+		func() error {
+			_, err := b.c.AddMcpServer(ctx, connect.NewRequest(&nushiv1.AddMcpServerRequest{Folder: b.folder, Agent: "deshi", Scope: "project", Name: "oven", ConfigJson: `{"command":"oven"}`}))
+			return err
+		},
+		func() error {
+			_, err := b.c.EditMcpServer(ctx, connect.NewRequest(&nushiv1.EditMcpServerRequest{Folder: b.folder, Agent: "deshi", Scope: "project", Name: "oven", ConfigJson: `{"command":"mill"}`}))
+			return err
+		},
+		func() error {
+			_, err := b.c.RemoveMcpServer(ctx, connect.NewRequest(&nushiv1.RemoveMcpServerRequest{Folder: b.folder, Agent: "deshi", Scope: "project", Name: "oven"}))
+			return err
+		},
+	} {
+		testcheck.NoErr(t, change())
+		b.say(b.id, "Again")
+		if _, err := os.Stat(ran); err == nil || strings.Count(transcript(b.get(b.id).Items), "750 grams") != n+2 {
+			t.Fatalf("after change %d the server was started anew:\n%s", n, transcript(b.get(b.id).Items))
+		}
+	}
+}
+
 // Another chat's agent can start a chat of deshi's in a folder nobody trusted, as
 // the project's servers just stay out of it.
 func TestAChatStartsDeshiInAnUntrustedFolder(t *testing.T) {
