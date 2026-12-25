@@ -34,15 +34,21 @@ bool shownItem(Item it, {bool assistant = false}) =>
 /// The items, with each run of tool calls as one list, and each subagent
 /// as one [SubagentRun] with what it did; the call [alone] names (the
 /// Mac's [moveOffer]) never joins a run. Items not [shownItem] are left
-/// out, in the [assistant]'s chat by its rules.
+/// out, in the [assistant]'s chat by its rules, and so is a call whose
+/// question shows ([Item.questionCall]): the card is all there is to see
+/// of it. The daemon's find leaves it out too.
 List<Object> transcriptEntries(
   List<Item> items, {
   String? alone,
   bool assistant = false,
 }) {
+  final asked = {
+    for (final it in items)
+      if (it.questionCall.isNotEmpty) it.questionCall,
+  };
   final shown = [
     for (final it in items)
-      if (shownItem(it, assistant: assistant)) it,
+      if (shownItem(it, assistant: assistant) && !asked.contains(it.id)) it,
   ];
   final subs = {for (final s in subagentsOf(shown)) s.call.id: s};
   final out = <Object>[];

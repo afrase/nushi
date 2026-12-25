@@ -1,0 +1,143 @@
+// Nushi's tools in a Deshi chat (docs/facts/deshi.md): their rows, and one
+// thing in the transcript for each question.
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/main.dart';
+import 'package:nushi/transcript/questions/question_card.dart';
+import 'package:nushi/transcript/tool_calls.dart';
+import 'package:nushi/transcript/transcript_entries.dart';
+
+import 'deshi_tools_fixture.dart';
+import 'fake_daemon.dart';
+import 'harness.dart';
+
+const _bakery = '/Users/me/bakery-site';
+
+/// The window on a Deshi chat with [items], beside the chat it started.
+Future<(FakeDaemon, Daemon)> _window(
+  WidgetTester tester,
+  List<Item> items, {
+  Size size = const Size(1700, 900),
+  Brightness brightness = Brightness.dark,
+}) async {
+  final status = ChatStatus(canRewind: true, canFork: true);
+  final fake = FakeDaemon([
+    chat('c', 'deshi', 'The front page', folder: _bakery, status: status),
+    chat('p', 'deshi', 'Price labels', folder: _bakery, age: 5),
+  ]);
+  fake
+    ..chatItems['c'] = items
+    ..answer = (input) =>
+        input is RewindChatRequest ? RewindChatResponse() : null;
+  final d = await openApp(tester, fake, size: size, brightness: brightness);
+  return (fake, d);
+}
+
+final List<Field> _loaves = question(0, [option('Rye'), option('Spelt')]);
+
+void main() {
+  setUpAll(loadFonts);
+
+  test('a call goes from the transcript once its question shows', () {
+    final call = asks('t1', status: 'in_progress');
+    final said = [agentSays('m', 'One thing first:'), call];
+    List<String> ids(List<Item> items) => [
+      for (final e in transcriptEntries(items)) entryKey(e),
+    ];
+    expect(ids(said), ['m', 't1']);
+    expect(ids([...said, asked('q', 'Which loaf?', _loaves, call: 't1')]), [
+      'm',
+      'q',
+    ]);
+    // A form that names no call hides none.
+    expect(ids([...said, asked('q', 'Which loaf?', _loaves)]), [
+      'm',
+      't1',
+      'q',
+    ]);
+    // Nor does it stand in the way of a run.
+    expect(
+      ids([
+        lookedUp('l1', 'ask', 'Asks the user.'),
+        call,
+        asked('q', 'Which loaf?', _loaves, call: 't1'),
+      ]),
+      ['l1', 'q'],
+    );
+  });
+
+  test('the row of a question without a card', () {
+    expect(callTitle(asks('a')), 'Asked a question');
+    expect(callTitle(asks('a', status: 'in_progress')), 'Asking a question');
+    expect(callTitle(asks('a', status: 'failed')), 'Ask a question');
+    expect(groupLabel([asks('a')]), 'Asked 1 question');
+  });
+
+  testWidgets('a question offers what its call would, to go back to it', (
+    tester,
+  ) async {
+    final (fake, d) = await _window(tester, [
+      userSays('u1', 'Set up the front page.'),
+      asks('t1', answers: 'The user picked: Rye'),
+      asked(
+        'q',
+        'Which loaf goes on the front page?',
+        question(0, [option('Rye'), option('Spelt')], values: ['Rye']),
+        call: 't1',
+        status: 'answered',
+      ),
+      agentSays('m1', 'Rye it is.'),
+    ]);
+    expect(find.byType(ToolCallView), findsNothing);
+    await tester.tap(find.byType(QuestionCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Fork from here'), findsOne);
+    await tester.tap(find.text('Rewind to here'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<RewindChatRequest>().single.itemId, 't1');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("the rows of Nushi's tools, and the chat it started a link", (
+    tester,
+  ) async {
+    final (_, d) = await _window(tester, toolRows());
+    expect(find.text('Ran 1 search, showed 1 file'), findsOne);
+    expect(find.textContaining('(nushi)', findRichText: true), findsNothing);
+    expect(find.textContaining('Started site', findRichText: true), findsOne);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ToolCallView),
+        matching: find.text('Price labels'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(d.selected?.id, 'p');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  for (final b in Brightness.values) {
+    for (final width in [1700.0, 720.0]) {
+      renderTest('the rows, ${width.toInt()} (${b.name})', (tester) async {
+        final (_, d) = await _window(
+          tester,
+          toolRows(),
+          size: Size(width, 900),
+          brightness: b,
+        );
+        await tester.tap(find.text('Ran 1 search, showed 1 file'));
+        await tester.pumpAndSettle();
+        expectTextInside(tester, width);
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'deshi_rows_${width.toInt()}_${b.name}',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+    }
+  }
+}

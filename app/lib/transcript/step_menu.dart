@@ -10,8 +10,8 @@ typedef StepActions = ({
   VoidCallback? Function(Item call) fork,
 });
 
-/// [child], the row of [call], with what [actions] offers on its step in a
-/// context menu.
+/// [child], the row of [call] or the card of the question it asks, with
+/// what [actions] offers on its step in a context menu.
 class StepMenu extends StatelessWidget {
   const new(this.call, this.actions, {required this.child, super.key});
 

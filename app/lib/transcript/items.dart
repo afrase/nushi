@@ -58,6 +58,7 @@ class ItemView extends StatelessWidget {
     this.onRewind,
     this.onFork,
     this.steps,
+    this.asks,
     this.pinned = false,
     this.onPin,
     this.moveHere = false,
@@ -82,6 +83,9 @@ class ItemView extends StatelessWidget {
 
   /// What a tool call's context menu offers on its step.
   final StepActions? steps;
+
+  /// The call a question stands for, whose step [steps] are of.
+  final Item? asks;
 
   /// The message is pinned (ADR 0085): its pin action shows held down.
   final bool pinned;
@@ -144,7 +148,7 @@ class ItemView extends StatelessWidget {
           steps: steps,
         );
       case ItemKind.ITEM_KIND_QUESTION:
-        return QuestionCard(
+        final card = QuestionCard(
           item,
           agent: chat.agentName,
           // The chat keeps what's written in one that waits; a settled
@@ -165,6 +169,10 @@ class ItemView extends StatelessWidget {
             chat.answers.remove(item.id); // sent: nothing to keep
           },
         );
+        return switch (asks) {
+          final call? => StepMenu(call, steps, child: card),
+          null => card,
+        };
       case ItemKind.ITEM_KIND_THOUGHT:
         return ThoughtView(item, live: live);
       case ItemKind.ITEM_KIND_PLAN:
