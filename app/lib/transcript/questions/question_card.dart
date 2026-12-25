@@ -354,7 +354,14 @@ class _QuestionCardState extends State<QuestionCard> {
         )
       else
         ...options,
-      if (f.options.isEmpty) field(f, f.title),
+      // Its title, where no line above says it (a server's form).
+      if (f.options.isEmpty)
+        field(
+          f,
+          _many || f.title.isEmpty || f.description.isEmpty
+              ? 'Type your answer…'
+              : f.title,
+        ),
       if (q.other case final other?)
         field(other, switch ((_form.replaces(q), picked.length)) {
           (true, > 0) => 'Type your own answer in place of your pick…',

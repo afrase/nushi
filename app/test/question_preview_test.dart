@@ -1,14 +1,16 @@
 // The previews of a question's options (Option.preview), Claude's and
-// Deshi's.
+// Deshi's, and a question without options.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/draft.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/images/images.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/transcript/questions/question_card.dart';
 import 'package:nushi/transcript/questions/question_parts.dart';
+import 'package:nushi/transcript/questions/question_pick_bar.dart';
 import 'package:nushi/transcript/questions/question_preview.dart';
 
 import 'deshi_tools_fixture.dart';
@@ -176,5 +178,71 @@ void main() {
     ]) {
       expect(writtenByLine(markdown), isFalse, reason: markdown);
     }
+  });
+
+  testWidgets(
+    'a question without options is answered in its box, with Return',
+    (tester) async {
+      final sent = <List<FieldAnswer>?>[];
+      await _card(tester, openQuestion(), sent: sent);
+      expect(find.text('Type your answer…'), findsOne);
+      await tester.enterText(find.byType(TextField), 'The Meadow Bakery');
+      await tester.pumpAndSettle();
+      expect(find.byType(PickBar), findsNothing); // no note on anything
+      expect(find.text('With note'), findsNothing);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(sent.single!.single.fieldId, 'question_0');
+      expect(sent.single!.single.values, ['The Meadow Bakery']);
+    },
+  );
+
+  testWidgets('typing on its card goes into the box', (tester) async {
+    await _card(tester, openQuestion());
+    await _key(tester, LogicalKeyboardKey.keyR);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'r',
+    );
+  });
+
+  testWidgets('answered, it says the answer alone', (tester) async {
+    await _card(tester, openQuestion(own: 'The Meadow Bakery'));
+    expect(find.text('The Meadow Bakery', findRichText: true), findsOne);
+  });
+
+  testWidgets('four questions, answered one by one', (tester) async {
+    final sent = <List<FieldAnswer>?>[];
+    await _card(tester, fourQuestions(), sent: sent);
+    await _key(tester, LogicalKeyboardKey.digit1); // on to the next
+    expect(find.text('Which loaves can be ordered?'), findsOne);
+    await _key(tester, LogicalKeyboardKey.digit1);
+    await _key(tester, LogicalKeyboardKey.digit2);
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(find.text('What is the shop called?'), findsOne);
+    expect(find.text('Type your answer…'), findsOne);
+    await tester.enterText(find.byType(TextField), 'The Meadow Bakery');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('When does it go live?'), findsOne);
+    await _key(tester, LogicalKeyboardKey.digit2);
+    expect(find.widgetWithText(Button, 'Submit'), findsOne);
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(
+      {for (final a in sent.single!) a.fieldId: a.values.join(', ')},
+      {
+        'question_0': 'One loaf',
+        'question_1': 'Rye, Spelt',
+        'question_2': 'The Meadow Bakery',
+        'question_3': 'Tonight',
+      },
+    );
+  });
+
+  testWidgets('answered, an open question is known by what it asks', (
+    tester,
+  ) async {
+    await _card(tester, fourQuestions(status: 'answered'));
+    expect(_said('What is the shop called?  The Meadow Bakery'), findsOne);
   });
 }
