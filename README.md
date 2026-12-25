@@ -59,7 +59,7 @@ Use a Mac with Apple silicon and macOS 13 or later. On Linux, you need x86_64 or
 
 Choose how to run an agent.
 
-- For Deshi, use a key for Anthropic's API or a compatible gateway.
+- For Deshi, use a key for OpenAI's or Anthropic's API, or a server that takes the same requests.
 - For other agents, install the agent's command-line tool (CLI). Nushi supports `claude`, `codex`, `ante`, `omp`, `opencode`, `pi`, `pig`, `freehand` and `agy` (Antigravity). Pi needs Node. Nushi runs Claude and Codex through built-in agents, so neither needs Node.
 
 ## Docs

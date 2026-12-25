@@ -145,7 +145,7 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 #### Connect a model provider
 
 1. Open **Settings › Model providers**.
-2. Choose **Anthropic** or **Gateway or other server**. A gateway must support Anthropic's Messages API. Enter its base URL in **Address**. A trailing `/v1` works. **An `http` address sends your key and chats without encryption.**
+2. Choose **Anthropic** or **Gateway or other server**. The server must support Responses, Messages or Chat Completions. Nushi finds out which with your first message, and the chat says so when a model moves to another API. Enter its base URL in **Address**. A trailing `/v1` works. **An `http` address sends your key and chats without encryption.**
 3. Paste your key for storage in the system key store. Alternatively, enter a login shell variable name under **More options › Variable**.
 4. Click **Add**. Nushi requests the model list and shows **Connected** or the server error.
 5. Pick a model before sending the first message. The menu groups models by connection.
@@ -171,7 +171,7 @@ Add up to 8,000 characters under **Settings › Model providers › Instructions
 #### During a chat
 
 - If the server goes offline, your model stays selected and its models remain available in the menu. The effort menu shows only levels that the server or you named. A rejected level is reported and removed.
-- For key or address errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
+- For key, address or API errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
 - Messages sent during a turn join the next request. Long commands continue in the background with a **Stop** button.
 - Use `/compact` with optional instructions or **Compact** on the Context card to summarize the chat. Deshi also does this automatically when context runs low.
 - When Deshi asks a question, answer on its card. A message takes the question back.
