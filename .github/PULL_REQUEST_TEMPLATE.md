@@ -4,7 +4,7 @@
 
 ## How it was checked
 
-<!-- make check, plus any test or by-hand check that shows it works. -->
+<!-- List focused checks or link the GitHub Actions run. Mention any checks still pending. -->
 
 ## Renders
 

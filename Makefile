@@ -314,9 +314,8 @@ test-go:
 # shuffled order, uncached, as test-go runs them. The change is from the
 # merge base with BASE (origin/main unless given) to the working tree;
 # it's planned to about 5 minutes, and what that cuts is said. A failure
-# prints its seed and the go test line that runs it again. Before pushing a
-# change that adds or changes a test or touches concurrency; CI's stress
-# job runs it on every pull request and push. STRESSFLAGS adds flags
+# prints its seed and the go test line that runs it again. CI runs it
+# for Go changes on pull requests and pushes. STRESSFLAGS adds flags
 # (-plan prints the plan only; -budget 0 cuts nothing).
 STRESS_BASE = $(if $(filter command line environment,$(origin BASE)),$(BASE),origin/main)
 stress:
@@ -461,7 +460,7 @@ gallery:
 	cd app && NUSHI_RENDERS='$(GALLERY)' flutter test test/screenshots/gallery.dart
 	@echo "gallery in $(GALLERY)"
 
-# The one check before a push (tools/check): make lint, make twins and
+# The optional full local check (tools/check): make lint, make twins and
 # every test target (the app's suite once), then flutter build macos (on Linux,
 # flutter build linux; build only). The app's suite and the web's tests
 # run beside the lints and the other tests; a failure stops nothing. A line

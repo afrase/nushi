@@ -13,7 +13,7 @@ How to build, run and test Nushi from source. The rules for working in this repo
 make run         # starts nushid in the background (if it isn't running), then the app
 make stop        # stops nushid
 make lint        # the linters and format checks, below (lint-go, lint-dart, lint-linux, lint-windows, ci-changes.sh's self-test)
-make check       # lint, make twins, every test and the desktop build: the one check before a push
+make check       # optional full local run of lint, twins, every test and the desktop build
 make test-go     # Go's tests (also test-packages, test-app, test-web without Chrome a skip, test-window)
 make stress      # the Go tests the change touches (from BASE, origin/main by default), many times (agents/testing.md)
 make twins       # a change that touches some copies of a twin group names the others (from BASE, origin/main by default; agents/conventions.md's Twins)
@@ -59,7 +59,7 @@ tools/linux-smoke.sh dist/nushi-1.2.0-linux-amd64.tar.gz  # install and start it
 - `buf lint`, `buf breaking` (WIRE, ADR 0004: a field removed or renumbered without its number reserved fails) against the commit the branch grew from (`git merge-base HEAD origin/main`; `BREAKING_BASE=<ref>` for another, CI's change's base), and `buf format`;
 - `flutter analyze` and `dart format`, each run once over the pub workspace (the app and each package; every folder's own `analysis_options.yaml` still applies).
 
-`make check`, before every push, runs it, the tests and the desktop app's build (`tools/check`): the app's suite (`--concurrency 3`, once) and then the web's tests in one lane, the lints and the other tests in another beside it, then `flutter build macos` (`linux` on Linux; build only). A failure stops nothing, so one run shows every failure; each step's log is in `bin/check-logs`. Its output is short, a line per step, then each failure's tests and reasons and its full log's path, and the verdict last, so don't pipe it.
+Run focused checks locally or push and use GitHub Actions. The optional `make check` runs lint, Twins, the tests and the desktop build (`tools/check`): the app's suite (`--concurrency 3`, once) and then the web's tests in one lane, the lints and the other tests in another beside it, then `flutter build macos` (`linux` on Linux; build only). A failure stops nothing, so one run shows every failure; each step's log is in `bin/check-logs`. Its output is short, a line per step, then each failure's tests and reasons and its full log's path, and the verdict last, so don't pipe it.
 
 **Go.** golangci-lint and govulncheck are pinned in their own module, `tools/lint/go.mod`. `make lint` builds them into `bin/` and runs them: nothing to install, and the daemon's `go.mod` doesn't take their dependencies.
 
@@ -84,7 +84,7 @@ To change it and Nushi at once:
 2. Remove it to build with the tagged version again.
 3. Run `go get github.com/afrase/acp-go@vX.Y.Z` once the library has the release you need.
 
-With a `go.work`, `make lint` builds golangci-lint into `bin/` because `go tool -modfile` refuses a workspace; before committing a version change, `GOWORK=off make check` against the tag in `go.mod`. A library fix is its own release there, then `go get` here.
+With a `go.work`, `make lint` builds golangci-lint into `bin/` because `go tool -modfile` refuses a workspace; for a version change, run focused tests with `GOWORK=off` to use the tag in `go.mod`. A library fix is its own release there, then `go get` here.
 
 The same goes for Claude's library, `github.com/afrase/claude-acp-go` (`go work init . ../claude-acp-go`), and Codex's, `github.com/afrase/codex-acp-go` (`go work init . ../codex-acp-go`).
 

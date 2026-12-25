@@ -395,7 +395,7 @@ jobs:
   # test fails on the change that brings it, not later on someone else's push (nushi-review's 2026-12-08 study: 21 of
   # 44 flakes failed within a week of landing). A pull request's whole branch, a push's own commits, as the changes
   # job reads them; not in the release's call. Linux only: its runners are free, and macOS's are the account's five
-  # (14 runs cancelled for want of one in a week); make stress runs the Mac's files before a push. Planned to 5
+  # (14 runs cancelled for want of one in a week). A local make stress on a Mac includes its files. Planned to 5
   # minutes beside the other jobs (Go's macOS job takes 7 to 10), each cut said in the summary; a failure prints its
   # seed and the go test line that runs it again. 20: setup and a cold build, the 5 minutes with half again before
   # the last round starts, and that round's own 5 minute timeout.

@@ -30,11 +30,11 @@ NUSHI_DATA=/tmp/nd1 make stop
 
 Keep the path short: the daemon's socket path has a length limit. Stop what you start, and remove its folder when you're done.
 
-## Check before you push
+## Testing
 
-`make check` runs the lint, every test and the desktop build. A failure stops nothing, so one run shows every failure, with the verdict last; don't pipe its output. Run it before every push.
+Run focused tests for the code you changed or push and let GitHub Actions check it. A full local `make check` is optional.
 
-CI (`.github/workflows/ci.yml`) runs the same parts as parallel jobs on macOS, Linux and Windows, choosing the jobs a change can affect; a docs-only change runs none. Details: [docs/development.md](docs/development.md)'s Lint and CI.
+CI (`.github/workflows/ci.yml`) runs checks in parallel on macOS, Linux and Windows. It selects jobs by changed path. Docs-only changes still run Changes and Twins. Details: [docs/development.md](docs/development.md)'s Lint and CI.
 
 ## How a change is shaped
 

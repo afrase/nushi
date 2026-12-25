@@ -1,6 +1,6 @@
 // Command check is make check: the lint, the twins check, every test
 // (the app's suite once) and the desktop app's build (flutter build
-// macos, or linux on Linux, which it never runs), before a push. Two
+// macos, or linux on Linux, which it never runs). Two
 // lanes run side by side: the app's suite, then the web app's tests (both
 // flutter test in app/); and the lints, the twins check, then the other
 // tests. The build comes after both. A failed
