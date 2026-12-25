@@ -55,6 +55,36 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a screen reader has each provider as one thing, with its own '
+      'button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final c = FakeConnections(bakeryAndGarden())
+      ..says['garden'] = failing('The oven is cold');
+    final (_, d) = await providersPage(tester, c);
+    (String, String) heard(String provider) {
+      final node = tester.getSemantics(find.text(provider));
+      final inside = <String>[];
+      node.visitChildren((n) {
+        inside.add(n.tooltip);
+        return true;
+      });
+      return (node.label.replaceAll('\n', ' '), inside.join(' '));
+    }
+
+    expect(heard('bakery'), (
+      'bakery models.bakery.example , 12 models Connected',
+      'More',
+    ));
+    expect(heard('garden'), (
+      "garden 10.0.0.4:4000 , 1 model Can't connect The oven is cold "
+          'Check that the server runs and that its address is right, then '
+          'choose Check again.',
+      'More',
+    ));
+    d.dispose();
+    semantics.dispose();
+  });
+
   testWidgets('Check again shows its press, and the server’s words stay until '
       'it has answered', (tester) async {
     final c = FakeConnections(bakeryAndGarden())

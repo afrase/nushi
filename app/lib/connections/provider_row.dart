@@ -126,20 +126,22 @@ class ProviderRow extends StatelessWidget {
     final models = found?.said?.models ?? c.models;
     final words = found?.words ?? '';
     final advice = found?.adviceFor(c) ?? '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ProviderFrame(
-          mark: ProviderMark(anthropic: c.baseUrl.isEmpty),
-          title: Text(
-            c.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.ui(t.text, weight: FontWeight.w500),
-          ),
-          // A long host gives way before the count.
-          under: MergeSemantics(
-            child: Row(
+    // One thing to a screen reader, with its button in it.
+    return Semantics(
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ProviderFrame(
+            mark: ProviderMark(anthropic: c.baseUrl.isEmpty),
+            title: Text(
+              c.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.ui(t.text, weight: FontWeight.w500),
+            ),
+            // A long host gives way before the count.
+            under: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
@@ -154,38 +156,41 @@ class ProviderRow extends StatelessWidget {
                   Text(', ${counted(models, 'model')}', style: muted),
               ],
             ),
+            status: _Status(
+              key: ValueKey('provider-state-${c.name}'),
+              checking ? null : found?.stateOf(c) ?? .notChecked,
+            ),
+            end: MenuIcon(
+              Icons.more_horiz,
+              key: ValueKey('provider-more-${c.name}'),
+              tooltip: 'More',
+              entries: more,
+            ),
           ),
-          status: _Status(
-            key: ValueKey('provider-state-${c.name}'),
-            checking ? null : found?.stateOf(c) ?? .notChecked,
-          ),
-          end: MenuIcon(
-            Icons.more_horiz,
-            key: ValueKey('provider-more-${c.name}'),
-            tooltip: 'More',
-            entries: more,
-          ),
-        ),
-        EaseSize(
-          child: words.isEmpty && advice.isEmpty
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(
-                    left: ProviderFrame.indent,
-                    right: 14,
-                    bottom: 10,
+          EaseSize(
+            child: words.isEmpty && advice.isEmpty
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(
+                      left: ProviderFrame.indent,
+                      right: 14,
+                      bottom: 10,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (words.isNotEmpty)
+                          Text(
+                            words,
+                            style: theme.ui(t.textSecondary, size: 12),
+                          ),
+                        if (advice.isNotEmpty) Text(advice, style: muted),
+                      ],
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (words.isNotEmpty)
-                        Text(words, style: theme.ui(t.textSecondary, size: 12)),
-                      if (advice.isNotEmpty) Text(advice, style: muted),
-                    ],
-                  ),
-                ),
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
