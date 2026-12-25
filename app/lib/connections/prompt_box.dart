@@ -115,8 +115,10 @@ class _PromptBoxState extends State<PromptBox> {
     super.dispose();
   }
 
-  /// Puts the caret at the text's start, which is in sight.
+  /// Puts the caret at the text's start, which is in sight. What was saved
+  /// before is no news any more.
   void _begin() {
+    _saved = false;
     _text.selection = const TextSelection.collapsed(offset: 0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();

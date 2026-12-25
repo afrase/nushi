@@ -138,6 +138,13 @@ void main() {
     expect(tester.widget<TextField>(find.byKey(_prompt)).readOnly, isTrue);
     const mark = ValueKey('setting-changed $_promptId');
     expect(find.byKey(mark), findsOne);
+    // Edited again, the advice is there and nothing is said to be saved.
+    await tester.tap(buttonLabeled('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsNothing);
+    expect(find.textContaining('Keep the line about <note>'), findsOne);
+    await tester.tap(_inPrompt('Cancel'));
+    await tester.pumpAndSettle();
     expect(find.textContaining("in place of Deshi's own"), findsOne);
 
     await tester.tap(buttonLabeled('Reset'));
@@ -365,6 +372,9 @@ void main() {
         await tester.pumpAndSettle();
         await tapInSight(tester, _inPrompt('Save'));
         await look('prompt_changed');
+        await tapInSight(tester, buttonLabeled('Edit'));
+        await look('prompt_edited_again');
+        await tapInSight(tester, _inPrompt('Cancel'));
         await tapInSight(tester, find.byKey(_promptFold));
         await look('prompt_changed_folded');
         await closeView(tester, d);
@@ -400,6 +410,12 @@ void main() {
           tester,
           find.byType(NushiApp),
           'instructions_older_${sizeName}_${b.name}',
+        );
+        await tapInSight(tester, buttonLabeled('Add'));
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'instructions_older_choice_${sizeName}_${b.name}',
         );
         await closeView(tester, d);
       }, variant: onMac);
