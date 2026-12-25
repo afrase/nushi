@@ -136,6 +136,12 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. App changes also trigger `flutter build windows` in `app/`. This compiles the C++ runner with the pinned WebView2 SDK without launching it (ADR 0125).
 
+### CI caches
+
+Only pushes to `main` save caches in `ci.yml`. PRs restore shared entries and build or download missing dependencies on the runner. This keeps private PR copies from displacing shared caches.
+
+Mac goldens and packaging share one complete Flutter SDK. Keep the Dart package cache tied to the workspace lockfile. The proto job keys its Go cache on the Buf and Go generator pins. Ordinary Go builds, lint and race tests use separate keys. Keep the race key in sync with `stress.yml`.
+
 ### Test distribution and replay
 
 Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List shared packages with runtime-only Mac behavior in `tools/ci-go.sh`.
