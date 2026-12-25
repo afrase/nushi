@@ -21957,12 +21957,14 @@ class Option extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? kind,
     $core.String? description,
+    $core.String? preview,
   }) {
     final result = Option._();
     if (id != null) result.id = id;
     if (name != null) result.name = name;
     if (kind != null) result.kind = kind;
     if (description != null) result.description = description;
+    if (preview != null) result.preview = preview;
     return result;
   }
 
@@ -21983,6 +21985,7 @@ class Option extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aOS(3, _omitFieldNames ? '' : 'kind')
     ..aOS(4, _omitFieldNames ? '' : 'description')
+    ..aOS(5, _omitFieldNames ? '' : 'preview')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -22042,6 +22045,17 @@ class Option extends $pb.GeneratedMessage {
   $core.bool hasDescription() => $_has(3);
   @$pb.TagNumber(4)
   void clearDescription() => $_clearField(4);
+
+  /// For a question's option: Markdown that shows what it means, such as
+  /// code, a layout or a picture by its path (Claude's and Deshi's). API 189.
+  @$pb.TagNumber(5)
+  $core.String get preview => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set preview($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPreview() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPreview() => $_clearField(5);
 }
 
 /// One entry of a question's form.

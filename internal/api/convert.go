@@ -208,7 +208,7 @@ func unixMs(t time.Time) int64 {
 func optionsProto(opts []model.Option) []*nushiv1.Option {
 	var out []*nushiv1.Option
 	for _, o := range opts {
-		out = append(out, &nushiv1.Option{Id: o.ID, Name: o.Name, Kind: o.Kind, Description: o.Description})
+		out = append(out, &nushiv1.Option{Id: o.ID, Name: o.Name, Kind: o.Kind, Description: o.Description, Preview: o.Preview})
 	}
 	return out
 }

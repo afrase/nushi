@@ -162,6 +162,21 @@ func NextOfFork(m Meta) ForkNext {
 	return NextUnknown
 }
 
+// previewKey is the _meta key of a question's option that has a preview, as
+// Claude's Go agent writes it (claude-acp-go's questionForm); Deshi's adapter
+// writes the same (PreviewMeta, OptionPreview).
+const previewKey = "_claude/askUserQuestionOption"
+
+type optionPreview struct {
+	Preview string `json:"preview"`
+}
+
+// PreviewMeta is that _meta: Markdown that shows what the option means.
+func PreviewMeta(markdown string) Meta { return Keyed(previewKey, optionPreview{markdown}) }
+
+// OptionPreview is the preview an option's _meta has; "" for none.
+func OptionPreview(m Meta) string { return ReadKeyed[optionPreview](m, previewKey).Preview }
+
 // Decoded is v as a _meta of nested maps, as JSON decodes it: what an
 // agent across the pipe reads, so a reader in the same process (a test's
 // fake agent) sees the same, and chats can merge two harness _meta

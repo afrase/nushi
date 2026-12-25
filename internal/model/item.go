@@ -373,6 +373,8 @@ func (img Image) Ref() bool { return img.Data == nil && img.Size > 0 }
 // option, such as "allow_once" or "reject_always".
 type Option struct {
 	ID, Name, Kind, Description string
+	// Preview is Markdown that shows what a question's option means.
+	Preview string `json:",omitempty"`
 }
 
 // ToConnections is the one option of a NoticeTurnFailed, or of a NoticeError

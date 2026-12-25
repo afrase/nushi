@@ -262,3 +262,13 @@ func TestOtherIsANoteWhereTheAgentTakesOne(t *testing.T) {
 		}
 	}
 }
+
+// An option's preview, which an agent has in the option's _meta, is kept with
+// the option.
+func TestAnOptionsPreview(t *testing.T) {
+	fields, err := formFields(&acp.ElicitationSchema{Properties: acp.ElicitationProperties{{Name: "flour", Schema: acp.ElicitationPropertySchema{
+		String: &acp.StringPropertySchema{OneOf: []acp.EnumOption{{Const: "Rye", Title: "Rye", Meta: model.PreviewMeta("a **dark** loaf")}, {Const: "Spelt", Title: "Spelt"}}}}}}})
+	if err != nil || len(fields) != 1 || len(fields[0].Options) != 2 || fields[0].Options[0].Preview != "a **dark** loaf" || fields[0].Options[1].Preview != "" {
+		t.Errorf("got %+v, %v", fields, err)
+	}
+}

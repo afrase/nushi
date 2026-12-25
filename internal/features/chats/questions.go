@@ -156,7 +156,7 @@ func formFields(schema *acp.ElicitationSchema) ([]model.Field, error) {
 func enumOptions(titled []acp.EnumOption, plain []string) []model.Option {
 	var out []model.Option
 	for _, o := range titled {
-		out = append(out, model.Option{ID: o.Const, Name: o.Title, Description: o.Description})
+		out = append(out, model.Option{ID: o.Const, Name: o.Title, Description: o.Description, Preview: model.OptionPreview(o.Meta)})
 	}
 	for _, v := range plain {
 		out = append(out, model.Option{ID: v, Name: v})

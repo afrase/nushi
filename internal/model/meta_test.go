@@ -54,6 +54,11 @@ func TestMetaKeys(t *testing.T) {
 		t.Error("another key's _meta names a message")
 	}
 
+	b, wire = overWire(t, PreviewMeta("a loaf"))
+	if b != `{"_claude/askUserQuestionOption":{"preview":"a loaf"}}` || OptionPreview(wire) != "a loaf" || OptionPreview(PreviewMeta("a loaf")) != "a loaf" || OptionPreview(nil) != "" {
+		t.Errorf("a preview: %s", b)
+	}
+
 	b, _ = overWire(t, ForkAfterMeta("m1"))
 	if b != `{"jetbrains":{"air":{"fork":{"messageId":"m1","version":1}}}}` {
 		t.Errorf("fork: %s", b)
