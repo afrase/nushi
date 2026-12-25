@@ -240,7 +240,7 @@ func (s *Service) Delete(ctx context.Context, chatID string, opts DeleteOptions)
 	// that's gone. One that can't go is left for Settings to list and clear.
 	if s.copies != nil {
 		if err := s.copies.Delete(c.id); err != nil {
-			return fmt.Errorf("the chat is deleted, but not its transcript's copy (Settings › Chat history lists it): %w", err)
+			return fmt.Errorf("the chat was deleted. You can still clear its saved transcript in Settings › Chat history: %w", err)
 		}
 	}
 	return nil
@@ -262,7 +262,7 @@ func (k *kind) deleted(sessions []model.AgentSession) {
 func othersInWorktrees(wts []WorktreePlan, opts DeleteOptions) error {
 	for _, wt := range wts {
 		if opts[wt.Worktree.Path].RemoveWorktree && len(wt.Others) > 0 {
-			return fmt.Errorf("“%s” works in %s too: delete the chat without removing the worktree", strings.Join(wt.Others, "”, “"), wt.Worktree.Path)
+			return fmt.Errorf("keep the worktree when deleting this chat. %s is also used by “%s”", wt.Worktree.Path, strings.Join(wt.Others, "”, “"))
 		}
 	}
 	return nil
@@ -278,7 +278,7 @@ func (s *Service) deleteHistory(ctx context.Context, c *chat, sessions []string)
 		c.kind.deletes = nil
 		s.mu.Unlock()
 		name := cmp.Or(c.kind.Title, c.kind.Name)
-		return fmt.Errorf("%s didn't start to delete its history, so the chat stays (Delete again deletes it, leaving the history if %s still won't start): %w", name, name, err)
+		return fmt.Errorf("%s couldn't start, so Nushi kept the chat. If the agent still can't start, choosing Delete again removes the chat but leaves the agent's history: %w", name, err)
 	}
 	defer agent.Close() //nolint:errcheck // a deleter, stopped when done
 	if !deletes {

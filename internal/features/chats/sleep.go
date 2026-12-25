@@ -107,7 +107,7 @@ func (c *chat) retire(ctx context.Context, old Agent) error {
 	select {
 	case <-old.Done():
 	case <-ctx.Done():
-		return fmt.Errorf("the chat's last agent is still running (process %d), so its session can't reopen until it ends", old.Pid())
+		return fmt.Errorf("the previous agent process (%d) is still running. Try again when it exits", old.Pid())
 	}
 	c.mu.Lock()
 	if c.retiring == old {

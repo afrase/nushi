@@ -130,7 +130,7 @@ func (s *Service) addWorktree(ctx context.Context, folder, branch, from string) 
 		}
 		wt, in, err := s.worktrees.Add(ctx, folder, name, named, from, s.onRecord)
 		if errors.Is(err, git.ErrNotCommitted) {
-			return nil, "", fmt.Errorf("a worktree has only what is committed, and %s isn't: commit it, or use the repository's own folder", filepath.Base(folder))
+			return nil, "", fmt.Errorf("%s isn't committed. Commit the folder before creating a worktree, or use the repository folder", filepath.Base(folder))
 		}
 		if err == nil {
 			wt.AutoName = branch == "" // named after the chat once it has a title (branch.go)

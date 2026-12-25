@@ -96,11 +96,11 @@ func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(co
 	switch {
 	case run.toolCalled:
 		_ = cancelTurn(agent, &acp.CancelNotification{SessionID: acp.SessionID(fork)}, c.svc.timing.stopGrace())
-		return "", errors.New("the agent reached for a tool instead of answering; try again")
+		return "", errors.New("the agent tried to use a tool. Try generating the commit message again")
 	case err != nil:
 		return "", err
 	case len(run.ids) == 0:
-		return "", errors.New("the agent answered nothing")
+		return "", errors.New("the agent returned no commit message")
 	}
 	return commitAnswer(run.text[run.ids[len(run.ids)-1]])
 }
@@ -109,7 +109,7 @@ func (s *Service) CommitMessage(ctx context.Context, chatID string, diff func(co
 func commitAnswer(reply string) (string, error) {
 	message := commitText(reply)
 	if message == "" {
-		return "", errors.New("the agent answered nothing")
+		return "", errors.New("the agent returned no commit message")
 	}
 	return message, nil
 }
