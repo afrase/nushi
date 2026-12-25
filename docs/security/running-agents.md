@@ -346,187 +346,104 @@ Nushi finds `agy acp` 1.5.25 or newer through normal discovery or the installer'
 
 ### Deshi in the daemon
 
-Deshi is a Go library that runs in the daemon's own process, on macOS and Linux ([ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md)). It asks nothing before a command, so what its model says runs with your rights. What goes wrong in it goes wrong in the daemon.
+On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md)). A library failure can affect the daemon itself.
 
-- **Runs:** every shell command the model asks for, with no prompt, no mode and no sandbox, in the chat's folder and the agents' environment (your login shell's, secrets included). Each leads a process group of its own. Nushi's trust card has nothing to show for it ([Deshi](trust.md#deshi)).
-- **Runs:** `/usr/bin/security` on the Mac, to read a connection's key. Never when the connection names a variable for its key.
-- **Runs:** Nushi's own tools, with no prompt: a page opens beside the chat, a dev server of the folder starts, another chat gets a message, a Jira issue a comment. They are Go calls in the daemon, with the key the chat has for them ([ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). No program is started, and the key is in no environment.
-- **Reads:** `$DESHI_HOME`, else `~/.deshi`: connections, model lists and chats. The images of its history through an `os.Root` of that chat's folder, regular files only, 8 MiB each and 32 a message at most.
-- **Writes:** the same folder (0700, files 0600). A chat's log holds all that was said and printed, secrets included.
-- **Sends:** the chat to the server of the connection you picked: your messages, attached images, the commands and their output, the repository's `AGENTS.md`. Attached files go as their paths.
-- **Sends:** to the address a connection names, plain `http` too, for a server on your own machine or network. The key and the chat then go unencrypted.
-- **Sends:** what Nushi's tools give: another chat's transcript when the model reads one, a dev server's output, an issue's text. The list of these tools and the text of `deshi.prompt` and `deshi.instructions` go with every chat.
-- **Sends:** a compaction and a drafted commit message send the whole chat there once more, the second with the diff that Draft with the agent shows it.
-- **Limits:**
-  - The library reads the key for a request itself. Nushi's own code never gets it, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
-  - A session that nobody sees has a key without `chat_send`, `chat_new` and `chat_rename`, and no `ask`. A question reaches only a chat or side chat that is open in Nushi.
-  - Text in a question, its previews too, is the model's. The answer goes only to that chat.
-  - A tool's picture is decoded and made small as an attached one is, or left out.
-  - A running command's output shows its last 64 KiB. The library keeps 1 GiB of it at most.
-  - Rewind, compact, fork and move take only a point or a chat that the library knows. Rewind changes no file. What was rewound or summed up stays in the chat's log until Delete. Nushi's record of the chat keeps the file paths and the sender of the last 100 messages that were rewound, for Undo, also until Delete.
-  - A development daemon (`NUSHI_DATA`, `make run`) keeps to `deshi` in its data folder unless `DESHI_HOME` is set.
-  - Delete removes the chat's folder, after its commands were stopped.
-  - Stop ends the turn and its command. A command in the background has a Stop of its own.
-- **Not covered:**
-  - Any program that runs as you can read the stored keys without a prompt, a command of the agent's too. A key taken from a variable is in the environment of every command.
-  - A command left behind by a crash of the daemon runs on until its chat is next opened.
-  - A command can reach the daemon's own socket and token file, as any agent's can ([ADR 0024](../adr/0024-the-agent-can-read-the-token.md)).
+- **Runs:** Every model-requested command runs as you without a prompt, mode or sandbox. Each starts a process group in the chat folder with your login environment, including secrets. The trust card shows nothing for [Deshi](trust.md#deshi).
+  - On Mac the library reads a connection key through `/usr/bin/security` unless the connection specifies an environment variable.
+  - Deshi can open pages, start development servers, message chats and comment on Jira issues without asking. It calls Nushi tools directly in Go with the chat's key ([ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). No separate tools process or environment variable carries that key.
+- **Reads:** Connections, models and chats under `$DESHI_HOME` or `~/.deshi`. History images must be regular files within the chat folder's `os.Root`, up to 8 MiB each and 32 per message.
+- **Writes:** The same folder (0700, files 0600). Chat logs include all messages and output, even secrets. Development daemons (`NUSHI_DATA`, `make run`) use `deshi` inside the data folder unless `DESHI_HOME` overrides it.
+- **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md`, the tools list, `deshi.prompt` and `deshi.instructions`.
+  - Tool results can include other transcripts, server output and issue text. Nushi decodes and shrinks tool images like attachments or omits them. Compaction and commit drafting resend the whole chat. Draft with the agent also sends the diff you see.
+  - Local and network servers can use plain `http`. That sends both key and chat without encryption.
+- **Limits:** The library reads the key itself and removes it from server errors before Nushi strips hidden characters and limits text to 500 bytes. Nushi's own code, files, errors, logs and events never receive that connection key through this lookup.
+  - Hidden sessions lack `chat_send`, `chat_new`, `chat_rename` and `ask`. Only open chats and side chats receive questions. The model supplies question text and previews. Only that chat gets the answer.
+  - Live output shows the last 64 KiB. The library retains up to 1 GiB. Stop ends the turn and command. Background commands have separate Stop controls. Delete stops commands before removing the chat folder.
+  - Rewind, compact, fork and move require a known chat or point. Rewind leaves files unchanged. The log retains earlier content through rewind and compaction until Delete. Until then Nushi also keeps paths and senders for the last 100 rewound messages for Undo.
+- **Not covered:** Any process running as you, including agent commands, can read stored keys without asking. Every command inherits keys from environment variables. A crash can leave commands running until the next chat open. Commands can reach the daemon socket and token file ([ADR 0024](../adr/0024-the-agent-can-read-the-token.md)).
 - **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), `internal/deshi`, [Deshi facts](../facts/deshi.md).
 
 ### Deshi's connections
 
-Settings › Model providers sets up the model servers Deshi works with: an address and a key each. A wrong address would send the key and the chats to somebody else. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` are macOnly.
+Settings › Model providers pairs each server address with a key. A wrong address can expose both the key and chats. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` require the local socket (macOnly).
 
-- **Reads:** `connections.json` and `models.json` in Deshi's folder, through the library. The login shell's environment again, when the page opens and its last reading is older than a minute, and at each check of a provider that names a variable or has headers (the page's own checks take a reading less than a minute old).
-- **Writes:** the same two files, and `catalog-<hash>.json`, the copy of the public list. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.
-- **Runs:** `/usr/bin/security` on the Mac, to keep and to delete a key.
-- **Sends:** opening the page asks every provider's list of models once (`<address>/v1/models`, or `<address>/models`), with its key and its headers, and each Add, Save and Check again asks that one's. The key goes only where the chats on that provider go. Nothing asks while the page is closed, but for a check already on its way.
-- **Sends:** the key as `Authorization: Bearer` or as `X-Api-Key`. A server that refuses it gets the same request once more with the key in the other header. It is the same scheme, host and port. A header of the connection's own goes in place of one of that name.
-- **Sends:** each chat's id as `X-Session-Id` with its requests, by which a gateway can group what it records, and the key once more to `/v1/model/info` and `/model_group/info` of a server whose list leaves out a window or the efforts. The same scheme, host and port.
-- **Sends:** a request to `https://models.dev/api.json` for the public list of models, unless `deshi.modelsDev` is off. At most once a day, as a Deshi chat opens, a provider is checked or the setting is turned on. It says `deshi` as its User-Agent and the etag of the copy, with no key, cookie, provider, model or name. models.dev sees the computer's address.
-- **Limits:**
-  - The public list only fills in effort levels, sizes and which API to try first. It never names an address or a key's place. It is https with its redirects, 32 MiB and 50,000 models at most, and an effort is a short plain word. A wrong entry costs a refused request.
-  - No answer has a key. The page only learns that one is stored.
-  - A stored key belongs to its scheme, host and port. With another one the library deletes it, and Nushi removes the connection's headers, which may hold a secret too.
-  - What is refused is refused without its words, as a key may be pasted into any field. The library takes the key out of a server's words.
-  - An address is `http` or `https`, with no user, password, `?` or `#`. Redirects to another host are refused.
-  - A name has 64 characters at most, an address and a variable 2 KiB, a key 16 KiB. A connection has 200 typed models at most, an id of 256 bytes each. A check ends after 30 s.
-- **Not covered:**
-  - Plain `http` sends the key unencrypted. The page says so.
-  - Any program that runs as you can change `connections.json`, and read a stored key ([Deshi in the daemon](#deshi-in-the-daemon)). The page says that of the key.
-  - Deleting a connection doesn't revoke its key at the vendor.
+- **Reads:** Through Deshi, `connections.json` and `models.json`. Opening the page refreshes login environment data older than a minute. Checks for providers with variables or headers reread it. Page checks can reuse a reading less than a minute old.
+- **Writes:** Both files and the public list cache `catalog-<hash>.json`. Pasted keys go under `deshi` in the Mac login keychain or Linux Secret Service. Deshi writes no key file.
+- **Runs:** Mac `/usr/bin/security` stores and removes keys.
+- **Sends:** Opening the page requests each provider's models once (`<address>/v1/models` or `<address>/models`) with its key and headers. Add, Save and Check again repeat that provider's request. Only pending checks continue after closing.
+  - The key goes to the chat destination as `Authorization: Bearer` or `X-Api-Key`. After rejection, Deshi retries once with the other header at the same scheme, host and port. Custom headers replace matching names.
+  - Each chat request includes `X-Session-Id` so gateways can group records. For missing context windows or effort levels, Deshi sends the key to `/v1/model/info` and `/model_group/info` at the same origin.
+  - Unless `deshi.modelsDev` is off, opening a chat, checking a provider or enabling the setting can request `https://models.dev/api.json` once daily. The request includes User-Agent `deshi` and the cached etag. models.dev sees the computer's address but receives no key, cookie, provider, model or name.
+- **Limits:** The public list supplies only efforts, sizes and API preference. It cannot choose destinations or key storage. A wrong entry can cause a refused request. Deshi requires HTTPS including redirects, short plain effort names, at most 32 MiB and 50,000 models.
+  - Responses reveal only whether a key exists. Deshi strips it from server messages and omits rejected input because any field could contain a key.
+  - Changing scheme, host or port removes the stored key and headers. Addresses require `http` or `https` without credentials, `?` or `#`. Deshi rejects cross-host redirects.
+  - Names allow 64 characters, addresses and variables 2 KiB each, keys 16 KiB. Each connection allows 200 manually entered models with IDs up to 256 bytes. Checks stop after 30 s.
+- **Not covered:** The page warns that plain `http` exposes keys and that programs running as you can read stored keys ([Deshi in the daemon](#deshi-in-the-daemon)). They can also change `connections.json`. Removing a connection leaves the vendor key valid.
 - **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `app/lib/connections/`.
 
 ## Sign-in and stopping
 
 ### Agents' sign-in
 
-On the Mac only, Nushi can start an agent's own sign-in. `SignInAgent` is macOnly.
-
-- **Runs:** only on a click. The daemon starts a process of the agent as a chat's starts, and asks it to `authenticate` with a method it listed.
-  - Only a method the agent runs itself: ACP's agent kind.
-  - None with `_meta` asking for a key or a gateway.
-  - None its row leaves out.
-  - The agent's own login does the rest. Codex opens the browser.
-- **Sends:** no credential. Nushi sees none.
-- **Writes:** none of the agent's config. What the agent stores is its own.
-- **Writes:** to the log, the agent and the method's id. For a sign-in that failed, also the error the agent gave.
-- **Limits:**
-  - The process and its group are stopped once it answers, the call ends, or 10 minutes pass.
-  - One at a time per agent.
-- **Not covered:** on Linux, Codex's Go agent opens its sign-in page through Nushi's opener, `xdg-open` in a session of its own.
-  - So a browser it starts isn't in that group, and outlives the stop.
-  - On the Mac, `open` hands the page to LaunchServices.
+- **Runs:** Only a click starts `SignInAgent` through the local daemon socket (macOnly). The daemon starts the agent as for a chat and requests `authenticate` using a listed ACP agent method. It excludes methods hidden from the row and `_meta` requests for keys or gateways. The agent handles login. Codex opens the browser.
+- **Sends:** Nushi neither sees nor sends credentials.
+- **Writes:** The agent manages its own config. Nushi logs the agent, method ID and any error the agent returns.
+- **Limits:** One sign-in per agent at a time. The daemon stops the process group on reply, call end or after 10 minutes.
+- **Not covered:** Linux Codex login runs Nushi's `xdg-open` in a separate session. Its browser can outlive the group. Mac `open` hands the page to LaunchServices.
 - **See:** [ADR 0145](../adr/0145-agents-sign-in-through-their-own-login.md).
 
 ### Stopping a background command or a workflow
 
-Stop asks the agent to end the task. Nushi signals no process of the agent's for it.
-
-- **Sends:**
-  - To Claude's Go agent, a stop for the task by its id (`_session/stopTask`, claude's `stop_task`).
-  - An agent without that call is asked in a prompt to call its `TaskStop`.
-- **Reads:** whether a command runs, and how it ended, from Claude's task status, where Claude sent it.
-  - That is `_meta.claudeCode.task` on the command's call, from claude-acp-go v0.5.0 on.
-  - It is read from the agent's own updates, nothing more on disk.
-- **Reads:** only where no status was heard, the command lines of the processes below a chat's agent.
-  - Through `kern.procargs2`, or `/proc` on Linux.
-  - The user's own processes only. Never logged.
-  - This tells whether a command whose output file shows Claude's end line still runs.
-  - It is checked once the file has stopped growing after the line.
-  - The command's shell, the leader of a process group below the agent, runs exactly the call's command.
-- **Not covered:**
-  - An agent could start a process whose command line mimics its command. It can only keep its own command's row running that way.
-  - An agent's status could as well call its own command ended, or keep it running. The row is the agent's to tell either way.
+- **Sends:** Stop asks Claude's Go agent to stop a task by ID (`_session/stopTask`, Claude's `stop_task`). Without that call Nushi prompts the agent to use `TaskStop`. It sends no process signal for this request.
+- **Reads:** Since claude-acp-go v0.5.0, `_meta.claudeCode.task` on the command call supplies running status and outcome directly from agent updates without extra disk reads.
+  - Without status, Nushi waits for Claude's end line and for the output file to stop growing. It checks command lines under the agent through `kern.procargs2` or Linux `/proc` for your own processes only. It never logs them. The shell must lead a process group and match the exact command.
+- **Not covered:** A matching process can keep the agent's own row running. The agent can also report either state itself.
 - **See:** [ADR 0065](../adr/0065-nushi-stops-background-commands-itself.md)'s amendment of 2026-11-25, [ADR 0130](../adr/0130-claudes-task-status-ends-a-background-command.md).
 
 ## Prompts and titles
 
 ### Words Nushi puts in a prompt
 
-Nushi adds none of its own words to a prompt. The daemon's notes go in as bare tags, with checked values.
-
-- **Sends:** the daemon's notes as bare tags, `<nushi-NAME k="v"/>`.
-  - Each is its own text block before the user's, never merged into it.
-  - A note says a branch was renamed or switched, the chat moved, the user stopped a background command, or the user edited a file in the preview.
-- **Limits:** each value is one of these:
+- **Sends:** Each daemon note occupies a separate text block before your message. Nushi adds only tags like `<nushi-NAME k="v"/>` for branch renames or switches, chat moves, stopped background commands and preview edits.
+- **Limits:** Nushi checks each value.
 
   | Value | Allowed |
   | --- | --- |
-  | Branch name | what git accepts (`check-ref-format --branch`), after Nushi's own rules: no spaces, control characters or `..` |
-  | Task id | letters, digits, `_` and `-` |
-  | Path | no control or format character |
-  | Folder | no line break; a folder's name may hold an emoji's joiner or a tab |
+  | Branch name | No spaces, control characters or `..`, then git must accept it (`check-ref-format --branch`) |
+  | Task ID | Letters, digits, `_` and `-` |
+  | Path | No control or format characters |
+  | Folder | No line breaks. Tabs and emoji joiners can remain. |
 
-- **Limits:** `&` `"` `<` `>` in each value are written as entities, so none ends the tag early.
-- **Limits:** a user's message the agent replays loses a leading run of such tags.
-  - It also loses a leading run of the sentences Nushi sent as notes until 2026-11-23.
-  - So sessions stay resumable.
+  - Nushi escapes `&`, `"`, `<` and `>` as entities to prevent early tag closure.
+  - On replay Nushi strips leading tags and the older note sentences it used until 2026-11-23 so sessions can resume.
 - **See:** [ADR 0016](../adr/0016-a-worktree-per-chat.md)'s second amendment, [ADR 0084](../adr/0084-a-code-block-runs-in-your-terminal.md)'s amendment of 2026-11-23.
 
 ### Pinned messages' titles
 
-Pinning one of the agent's messages in a Claude chat asks the chat's own claude for a short title. The title is model text.
-
-- **Sends:** the message's first 2,000 characters to the chat's own claude.
-  - Through the Go agent's `_session/generateTitle`.
-  - That is claude's `generate_session_title` with `persist: false`.
-  - It calls claude's fast model, on the user's own login.
-  - It keeps nothing in the transcript and renames nothing.
-- **Limits:**
-  - It runs in the background while the chat's agent runs. Never when it doesn't.
-  - Never another chat's text.
-  - Never with another agent. Those get the title made from the message alone.
-  - The title is kept one line, printable, about 40 characters (`agentTitle`).
-- **Writes:** the title, to the chat's record. It is shown as plain text only.
-- **Writes:** nothing of the title or the message to the log. A failure logs its error.
+- **Sends:** Pinning a Claude reply sends its first 2,000 characters to that chat's running Claude in the background. The Go agent calls `_session/generateTitle` using `generate_session_title` with `persist: false`. Claude's fast model uses your login. It saves nothing in the transcript and renames nothing.
+- **Limits:** No other chat contributes text. Other agents use a title from the message alone without a model call. `agentTitle` keeps one printable line of about 40 characters.
+- **Writes:** Nushi saves the title in the chat record and shows plain text. It logs failures without logging the title or message.
 - **See:** [ADR 0085](../adr/0085-pinned-messages-kept-by-the-daemon.md).
 
 ## Side chats
 
 ### A side chat's mode
 
-The mode is the agent's permission control, and a side chat runs tools in its chat's folder as the chat does.
-
-- It starts in its chat's mode, and on its picks.
-  - The mode is set on its session as on any open of a chat's, as Fork chat does.
-  - It is read once its session has forked.
-- **Limits:**
-  - None opens while the chat reopens, moves or rewinds. Meanwhile the agent reports the new session's defaults until the chat's mode is back on it.
-  - If the agent refuses the mode, the side chat shows the mode the agent reports, never the chat's.
-  - A mode picked in it changes only its session.
-  - It changes neither its chat's mode nor the mode new chats start in (`agents.json`).
-  - Keep as chat keeps it.
+- **Runs:** A side chat uses tools in the main chat's folder. After the fork Nushi reads the main chat's mode and applies it with the chat's picks as for Fork chat.
+- **Limits:** Reopen, move and rewind block side chats while the agent temporarily reports session defaults. If the agent refuses the requested mode, the side chat shows the actual mode it reports.
+  - Changing the side chat mode affects only its session. The main chat and new chat defaults in `agents.json` stay intact. Keep as chat preserves the side chat mode.
 - **See:** [ADR 0060](../adr/0060-a-chat-keeps-its-picks.md)'s amendment, 2026-11-05.
 
 ## Developer tools
 
 ### Recording claude for the parity tests
 
-`make claude-record` is a developer's tool. Nothing of it is in the daemon.
+`make claude-record` runs only in development. The daemon contains no recorder.
 
-- **Runs:**
-  - The `claude` named by `CLAUDE_TEE_REAL`, never one found by itself.
-  - Under Nushi's Go agent, `bin/nushid claude-acp`, built by the target.
-  - The scenarios recorded until 2026-11-03 ran the Node adapter.
-- **Runs:** with none of the caller's environment but `PATH`, so no login, settings or account of the caller's takes part:
-  - a throwaway `HOME`, `CLAUDE_CONFIG_DIR` and `TMPDIR`
-  - a dummy `ANTHROPIC_API_KEY`
-  - `ANTHROPIC_BASE_URL` at `fakeapi`
-  - the CLI's nonessential traffic, telemetry, error reports and updates off
-- **Limits:** `fakeapi`:
-  - listens on loopback only
-  - refuses a key shaped like a real one (`sk-ant-…`), never logged
-  - logs each call's path, model and answer, not its content
-- **Writes:** `claude-tee` writes a cassette, 0600.
-  - It holds the environment's names, never values.
-  - It holds no values of any `env` or `headers` object in claude's arguments or frames, only their names. That covers MCP servers' tokens and the settings' env.
-  - The recorder copies the good ones into testdata.
-- **Writes:** the recordings keep claude's transcripts of the run (`history/`, from the throwaway config folder).
-  - Never its `memory/`.
-  - They hold only what the scripts and the fake API said, and the run's throwaway paths.
-- **Limits:**
-  - The agent's process group is stopped at the end of each run, so no `claude` outlives it.
-  - A failed run's throwaway folder is kept in the temp folder for a look.
-  - A scenario's `kill` step stops a process group only below the agent the run started (`proctree`). Never one found elsewhere.
-- **Not covered:** what claude and the agent say is recorded as is. So a scenario's scripts must hold nothing secret.
+- **Runs:** The target builds `bin/nushid claude-acp` and runs only the `claude` named by `CLAUDE_TEE_REAL`. Recordings through 2026-11-03 used the Node adapter.
+  - Only `PATH` survives from the caller. The run uses temporary `HOME`, `CLAUDE_CONFIG_DIR` and `TMPDIR`, a dummy `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` pointing to `fakeapi`. It disables nonessential traffic, telemetry, error reports and updates. Your login, settings and account stay outside the run.
+- **Writes:** `claude-tee` creates a 0600 cassette. It records environment names only and omits values from `env` and `headers` objects in Claude arguments and frames, including MCP tokens and settings variables.
+  - The recorder copies successful recordings into testdata with temporary config `history/` transcripts, excluding `memory/`. Transcripts contain script and fake API text and temporary paths.
+- **Limits:** `fakeapi` listens only on loopback and rejects real-looking keys (`sk-ant-…`) without logging them. Logs contain request path, model and answer without request content.
+  - Each run stops its agent process group at the end. Failures leave the temporary folder for inspection. Scenario `kill` steps use `proctree` to target only groups below the agent this run started.
+- **Not covered:** Recordings keep Claude and agent messages verbatim. Keep secrets out of scenario scripts.
