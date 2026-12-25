@@ -2,49 +2,88 @@
 
 ## Adding a site
 
-Settings › Jira adds a Jira Cloud site: its address, your email, and an API token from id.atlassian.com (classic or scoped). Give the token's expiry date if you want a warning before it ends.
+1. Open **Settings › Jira**.
+2. Enter your Jira Cloud site address and email.
+3. Add a classic or scoped API token from id.atlassian.com.
+4. For a reminder before the token expires, enter its expiry date.
 
-- Nushi checks the token with Jira, then keeps it in your login keychain, never in a file ([ADR 0042](adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md)). On the Mac it goes through macOS's own `security` tool, so updates of Nushi don't need your OK to read it, and any program running as you, an agent included, can read it too, as on Linux and Windows ([ADR 0172](adr/0172-the-macs-tokens-through-the-security-tool.md)).
-- A token kept by an earlier version may need your OK one last time, and a locked keychain needs you to unlock it: Allow… asks.
-- A daemon started before the update (or outside your login session) can't be given that OK. Nushi says so and offers Restart daemon instead.
+Nushi checks the token with Jira. It stores the token in your login keychain and never writes it to a file ([ADR 0042](adr/0042-jira-cloud-through-our-own-client-tokens-in-the-keychain.md)).
+
+On Mac, Nushi uses the macOS `security` tool. This lets Nushi read the token after updates without asking you again. **Any program running as you, including an agent, can also read the token.** This applies on Linux and Windows too ([ADR 0172](adr/0172-the-macs-tokens-through-the-security-tool.md)).
+
+A token from an earlier version may need your permission once more. A locked keychain needs you to unlock it. Select **Allow…** for either prompt.
+
+If the daemon started before the update or outside your login session, it can't accept that permission. Nushi offers **Restart daemon** instead.
 
 ## The task list
 
-⌘J (View › Jira, or Jira at the sidebar's foot) shows Jira in the chat's place, as a task list. The sidebar's Jira shows once a site is set up: it comes as you add the first one in Settings and goes as you remove the last. Without one, ⌘J, View › Jira and ⌘K still open Jira, which links to Settings › Jira.
+Press **⌘J** or choose **View › Jira** to replace the chat with the task list. You can also open Jira from the command palette (**⌘K**). Without a site, the view links to **Settings › Jira**.
 
-**Lists:** your open issues, in a card for each status; or the active sprint of a board you pick, a saved search, or JQL that completes fields, operators and values as you type. With several sites, "All sites" lists your open issues from each; a site that fails is named in the error line with why, and the others still show (a site that fails on a refresh keeps its last rows, and the bar says "Couldn't refresh, as of" the last time every site answered).
+**Jira** appears at the bottom of the sidebar when you add your first site. It disappears when you remove the last one.
 
-- Drag a card by its title to reorder it, and click its title to collapse it. Both are kept per site.
-- The sprint, a saved search and JQL have "Everyone ▾" at the bar's end: Me, Unassigned, or anyone the list has, remembered per site and list.
+### Choose a list
 
-**Each row** shows the issue's key, its summary and the chats on it (a click opens the newest), then in columns:
+**Mine** groups your open issues by status. Drag a card by its title to change the order. Click the title to collapse the card. Nushi remembers both choices for each site.
 
-- its priority;
-- its status: a click lists the moves its workflow allows;
-- outside Mine, who it's assigned to: a round avatar with initials, the name on hover, a dashed circle when nobody.
+You can also choose a board's active sprint, a saved search or a Jira Query Language (JQL) query. As you type JQL, Nushi suggests fields, operators and values.
 
-Start work shows on the row under the pointer and the selected one (⌘⏎), and in its right-click menu.
+For these three lists, use "Everyone ▾" to filter by **Me**, **Unassigned** or a person on the list. Nushi remembers the assignee filter for each site and list.
 
-**Details.** ⏎ or a click shows an issue's details in the list's place: description and comments, subtasks, parent, links, attachments, remote links, and a box to comment in (Markdown). A description or comment whose document Nushi can't read says so in its place, and the rest still shows. Esc goes back, as do a swipe back and the mouse's back button ([GitHub](github.md#the-inbox)).
+"All sites" combines your open issues across sites. If one site fails, the error names the site and gives the reason. The other sites still show their issues. On a failed refresh, Nushi keeps the site's previous rows. The bar shows "Couldn't refresh, as of" with the last time all sites answered.
 
-**Keys:** ↑↓ or j k pick, ⌘⏎ starts work, ⌘R refreshes, ⌥⌘1–9 (Alt+1–9 on Linux) switch lists, / goes to the JQL, Esc closes.
+### Read or move an issue
 
-**Freshness.** What a list or an issue showed last shows at once while Jira is asked again ("Updated 5m ago, refreshing"); the daemon keeps it per site in its data folder. Lists and the issue are asked for again each minute while the view shows: the list not while an issue covers it, and nothing while Nushi's window is in the background, then once as it comes back. A refresh that fails keeps what shows and says so: "Couldn't refresh, as of 3m ago". Nothing reaches Jira otherwise, and Nushi never writes to it unless you (or an agent, through its tools) do.
+Each row shows the issue key, summary, linked chats, priority and status. Click the chat indicator to open the newest chat. Click the status to see which moves the workflow allows.
+
+Outside **Mine**, a circle shows the assignee's initials. Hover over it for the name. A dashed circle means the issue has no assignee.
+
+Click a row or press **⏎** to open the issue. The details include the description, comments, subtasks, parent, links, attachments and remote links. You can write comments in Markdown. If Nushi can't read a description or comment, a notice replaces just that item.
+
+Press **Esc** to return to the list. You can also [swipe back or use the mouse's back button](github.md#the-inbox).
+
+| Action | Shortcut |
+| --- | --- |
+| Select an issue | ↑ or ↓, or j or k |
+| Open details | ⏎ |
+| Start work | ⌘⏎ |
+| Refresh | ⌘R |
+| Switch lists | ⌥⌘1–9 on Mac, Alt+1–9 on Linux |
+| Focus the JQL field | / |
+| Return to the list or close Jira | Esc |
+
+### When Jira refreshes
+
+The daemon keeps a copy of each site's lists and issues in its data folder. Nushi shows the last copy immediately while it requests an update ("Updated 5m ago, refreshing").
+
+Nushi refreshes the visible list or issue once a minute. Opening an issue pauses refreshes for the list. Both pause while the Nushi window is in the background. Nushi refreshes once when you return.
+
+If a refresh fails, the previous results stay visible with a notice such as "Couldn't refresh, as of 3m ago". Otherwise, Nushi contacts Jira only on request. It writes to Jira only when you or an agent takes action.
 
 ## Starting work on an issue
 
-Start work on an issue (its row, or Start a chat in its details) picks the folder, then opens the New chat dialog with the issue picked. Or, in the New chat dialog, press I (or ⌘V with an issue's link) and paste a link (`https://<site>/browse/ABC-12`), type a key, or search by words across your sites.
+1. Choose **Start work** in the issue details or on its row. The button appears on hover and on the selected row. You can also right-click the row or press **⌘⏎**.
+2. Choose a folder. **New chat** opens with the issue selected.
+3. Check the proposed worktree and branch before you choose an agent.
 
-- A picked issue turns on a new worktree, on a branch named after it (`ABC-12-fix-the-login`). W turns it off, B changes the branch, ⌫ clears the issue.
-- The chat opens with the issue's link (`https://<site>/browse/ABC-12`) in its box, the caret on the line under it, and nothing sent: add what you want and send it when you're ready. Only the link goes in, only once, as the chat starts (a sign-in asked for first included): never again on a reopen or a relaunch, never for a session opened from the sessions list, and never over text already in the box. GitHub's Start work puts nothing in. The chat shows the key, and the issue's details list its chats.
+Nushi proposes a new worktree on a branch named after the issue, such as `ABC-12-fix-the-login`. Press **W** to use the current folder instead. Press **B** to change the branch name or **⌫** to clear the issue.
+
+You can also start in **New chat**. Press **I** to paste a link (`https://<site>/browse/ABC-12`), enter a key or search across sites by keyword. If you already copied the link, press **⌘V** directly in **New chat**.
+
+### What goes into the chat
+
+Nushi puts only the issue link (`https://<site>/browse/ABC-12`) in the message box. The cursor starts on the next line. Add your instructions before you send the message. GitHub's **Start work** leaves the box empty.
+
+Nushi inserts the link once when the chat starts, even if you need to sign in first. It never replaces existing text. Reopening a chat, restarting Nushi or opening a session from the sessions list won't insert the link.
+
+The chat shows the issue key. The issue details list its chats.
 
 ## The agent's tools
 
-Claude, Codex, Freehand and OpenCode chats on an issue get four tools for it, through an MCP server of Nushi's own, which also tells the agent which issue its chat is for ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)):
+Nushi's MCP server tells Claude, Codex, Freehand and OpenCode which issue belongs to the chat ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). It gives the agent four tools for that issue alone.
 
-- read it;
-- comment on it;
-- list its moves;
-- move it.
+- Read the issue.
+- Add a comment.
+- List the moves the workflow allows.
+- Move the issue.
 
-Never another issue, and never the token. Claude's and Codex's own permission prompts ask before the tools run. Freehand and OpenCode ask nothing, so their chats read, comment on and move the issue unasked. The issue view says which comments and moves were an agent's.
+These tools never give the agent your token or access to another issue. Claude and Codex use their own permission prompts before the tools run. **Freehand and OpenCode can read, comment on and move the issue without asking.** The issue view identifies comments and moves from an agent.
