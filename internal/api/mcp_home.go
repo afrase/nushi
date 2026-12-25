@@ -42,16 +42,17 @@ func (s *server) homeChecked(agent, folder string) bool {
 
 // The refusals, sentences shown to the user as they are.
 var (
-	errLocalInHome          = errors.New("Local servers aren't offered in the assistant's home: one would go into the agent's own settings. Add it for this assistant only, or for you.")                                       //nolint:revive // shown as it is
-	errTrustedProjectInHome = errors.New("This agent's project servers aren't offered in the assistant's home: it loads them only in a folder it trusts, and trusting the home would change its own settings. Add it for you.") //nolint:revive // shown as it is
-	errSwitchInHome         = errors.New("In the assistant's home this would change the agent's own settings. Remove it, or keep it on.")                                                                                       //nolint:revive // shown as it is
+	errLocalInHome          = errors.New("Local servers aren't offered in the assistant's home: one would go into the agent's own settings. Add it for this assistant only, or for you.")      //nolint:revive // shown as it is
+	errTrustedProjectInHome = errors.New("This agent's project servers aren't offered in the assistant's home: it loads them only in a trusted folder, which the home isn't. Add it for you.") //nolint:revive // shown as it is
+	errSwitchInHome         = errors.New("In the assistant's home this would change the agent's own settings. Remove it, or keep it on.")                                                      //nolint:revive // shown as it is
 )
 
 // homeAddRefused is why a server can't be added in scope from the home:
 // a local one is kept in the agent's own config under the home (Claude's
 // projects in ~/.claude.json), and a project one of an agent that loads
 // them only with the folder's trust (PiG's .pig/mcp.json, no Approval)
-// would need that trust, kept in the agent's own config. nil elsewhere.
+// would need that trust, kept in the agent's own config, or by a card that
+// nobody is shown for the home (Deshi's). nil elsewhere.
 func (s *server) homeAddRefused(svc *mcp.Service, folder, scope string) error {
 	switch {
 	case !s.isAssistantHome(folder):

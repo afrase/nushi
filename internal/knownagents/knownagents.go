@@ -1,9 +1,9 @@
 // Package knownagents is the one table of the agents Nushi runs: each
 // agent's harness (capabilities.go lists what each has) and its facts, as
 // every feature takes them (finding and setting it up, its skills, its
-// trust, its MCP servers: Claude's, Codex's, Ante's, PiG's and Freehand's). It is wiring, as cmd/nushid is: main builds the
-// features from it, and the e2e tests run its harnesses on fake agents. What
-// each agent does is in its own packages: internal/claude*, internal/codex*,
+// trust, its MCP servers: Claude's, Codex's, Ante's, PiG's, Freehand's and
+// Deshi's). It is wiring, as cmd/nushid is: main builds the features from it,
+// and the e2e tests run its harnesses on fake agents. What each agent does is in its own packages: internal/claude*, internal/codex*,
 // internal/ante* (Ante's bridge too, ADR 0030), internal/omp*,
 // internal/opencode*, internal/pi (Pi's and PiG's bridge, ADR 0039, 0078),
 // internal/freehand*, internal/antigravity* and internal/deshi (a library in
@@ -23,6 +23,7 @@ import (
 	"github.com/afrase/nushi/internal/antigravity"
 	"github.com/afrase/nushi/internal/antigravityskills"
 	"github.com/afrase/nushi/internal/antigravitytrust"
+	"github.com/afrase/nushi/internal/browser"
 	"github.com/afrase/nushi/internal/claude"
 	"github.com/afrase/nushi/internal/claudehistory"
 	"github.com/afrase/nushi/internal/claudemcp"
@@ -33,6 +34,7 @@ import (
 	"github.com/afrase/nushi/internal/codexskills"
 	"github.com/afrase/nushi/internal/codextrust"
 	"github.com/afrase/nushi/internal/deshi"
+	"github.com/afrase/nushi/internal/deshimcp"
 	"github.com/afrase/nushi/internal/features/agents"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/mcp"
@@ -171,6 +173,11 @@ func All(projects string) []Agent {
 			Harness: deshi.Harness{}, Local: deshi.Harness{}, Open: openDeshi(host), Connections: host,
 			Agent:  agents.Agent{BuiltIn: host.Ready},
 			Skills: deshi.Skills{}, Trust: deshi.Trust{Host: host},
+			// Its MCP servers are read, changed, checked and signed in to
+			// by the same one harness.
+			MCP: func(func() (model.AgentRun, error)) mcp.Config {
+				return deshimcp.Deshi{Host: host, Open: browser.Open}
+			},
 		},
 	}
 	for i := range all {

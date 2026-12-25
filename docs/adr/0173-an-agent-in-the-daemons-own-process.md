@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -58,3 +58,18 @@ The library now speaks Responses and Chat Completions beside Messages, and finds
 - **The user can replace the first part of the system prompt**, Deshi's own text (the setting `deshi.prompt`). Nushi's part and the user's instructions follow it all the same. `ListConnections` tells Deshi's text and Nushi's, so the whole prompt can be shown.
 
 Turned down: asking each API once when a provider is added. That costs a request to a model for something the first message finds out anyway.
+
+## Amended 2026-12-25: MCP servers
+The library now starts the user's MCP servers and a project's. Settings › MCP servers shows and changes them.
+
+- **`internal/deshimcp` works on the one harness of the `Host`.** Sign-ins, tool lists and open chats live there, so a second harness would show and change something else.
+- **A project's servers wait for the trust card.** `.mcp.json` names programs that somebody else chose, and Deshi has no prompt of its own. The card shows them, and `Config.ProjectServers` says yes only while they are as they were accepted. For the other agents the card is a warning before they do what they do. Here the daemon holds the servers back.
+- **So a chat can start with nobody at the card**: from `chat_new`, a schedule, a fork, or reopened after the file changed. The project's servers are left out and the page says why. `chat_new` therefore isn't refused, as it is for agents that would run the folder's code (`trust.Service.HoldsBack`).
+- **Trust covers the entries, for the repository.** A new worktree with the same entries is trusted, or each chat in one would silently lack its servers. The user's switch isn't part of it.
+- **A change the user makes in Settings keeps the trust there was**, if no other entry changed meanwhile. An untrusted folder stays untrusted.
+- **A project server's switch is the user's own**, kept in Deshi's file. The shared `.mcp.json` is only written by an add, an edit or a removal.
+- **No chat is marked for a Reload.** Open chats read both files again with each message, and `features/mcp` asks a `Config` whether that is so.
+- **A broken file is told beside the servers of the other one.** `mcp.Config.Servers` may give both, for every agent.
+- **Sign-in pages open from the daemon** through `internal/browser`, which Codex's sign-in on Linux uses too.
+
+Turned down: refusing to start a chat in an untrusted folder, since the servers are all that needs the trust; `"enabled": false` in `.mcp.json`, which would turn a server off for everybody.

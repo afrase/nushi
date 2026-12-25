@@ -84,7 +84,7 @@ Nushi edits only `mcp_servers` under Freehand's lock. It avoids `freehand mcp ad
 
 Deshi reads the nearest `.mcp.json` from the chat's folder up to the repository root. Outside a repository, it reads only the folder's own file. Claude and other tools read this file too, so additions, edits and removals affect them. If there is no file, Nushi creates one at the repository root. A project server replaces a user server with the same name.
 
-For "Folder not trusted", start a new Deshi chat in the folder. Check the servers on the trust card, then choose **Start anyway**. Deshi loads no project servers until then. If the file changes, the card asks again. In the assistant's home, Deshi loads only your own servers.
+For "Folder not trusted", start a new Deshi chat in the folder. Check the servers on the trust card, then choose **Start anyway**. Deshi loads no project servers until then. This also covers the repository's worktrees with the same servers. If the file changes, the card asks again. Changes you make in Nushi keep the folder trusted. In the assistant's home, Deshi loads only your own servers.
 
 **Keep tokens out of `.mcp.json`.** Write `${NAME}` to take a value from your environment, or `${NAME:-default}` to add a fallback. Both files accept this. **Edit as JSON** exposes extra fields such as `timeout` and `oauth`. `timeout` is in seconds in your own file and in milliseconds in `.mcp.json`. Reserve the name `nushi` for Nushi's own tools.
 
