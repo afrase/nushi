@@ -567,8 +567,8 @@ jobs:
         run: flutter build windows
 
   # The Mac app packaged as a release packages it (tools/release.sh's app part, make package: every Runner Swift file,
-  # the plugins, the bundle, signed ad hoc and checked by tools/check-bundle.sh), build only: otherwise first built
-  # once a release is public; macos-sign then signs it as a release does. Only when the change touches what that build reads beyond the Dart and Go the other
+  # the plugins, the bundle, signed ad hoc and checked by tools/check-bundle.sh), then signed again with a test identity.
+  # Only when the change touches what that build reads beyond the Dart and Go the other
   # jobs compile (app/macos, the app's plugins, cmd/, the Makefile, tools/, packaging/; tools/ci-changes.sh), and not
   # in the release's call, whose own app job builds it the same way. As long as the release's app job (20): about 5
   # minutes warm.
@@ -597,26 +597,38 @@ jobs:
           path: ~/Library/Caches/nushi/mermaid
           key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
       - run: tools/release.sh 0.0.0-ci app
-      # For macos-sign, as the release's app job hands its zip to its sign job.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: unsigned-app
-          path: dist/
-          if-no-files-found: error
-          retention-days: 1
-
-  # The release's sign job (sign.yml, ADR 0055's 2026-12-02 amendment) on macos-app's zip, with a certificate made for
-  # the run in place of the NUSHI_SIGN_P12 secret, which CI never has: so the first release with the secret isn't that
-  # job's first run. Its name starts "App signing (macOS)", which the release's check counts as skippable with the build.
-  macos-sign:
-    name: App signing (macOS)
-    needs: macos-app
-    permissions:
-      contents: read
-    uses: ./.github/workflows/sign.yml
-    with:
-      version: 0.0.0-ci
-      test-certificate: true
+      # Exercise the release scripts here with a disposable identity. Only the release needs a fresh
+      # runner for signing, because its certificate must stay out of reach of the build.
+      - name: Make a certificate for this run
+        id: cert
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/test-cert"
+          openssl rand -hex 24 > "$RUNNER_TEMP/test-cert/password"
+          tools/make-signing-cert.sh "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/sha256" \
+            < "$RUNNER_TEMP/test-cert/password"
+      - name: Import the test certificate
+        id: import
+        run: |
+          NUSHI_SIGN_P12=$(base64 -i "$RUNNER_TEMP/test-cert/sign.p12")
+          NUSHI_SIGN_P12_PASSWORD=$(cat "$RUNNER_TEMP/test-cert/password")
+          export NUSHI_SIGN_P12 NUSHI_SIGN_P12_PASSWORD
+          rm "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/password"
+          tools/sign-keychain.sh import "$RUNNER_TEMP/nushi-signing.keychain-db" >> "$GITHUB_OUTPUT"
+      - name: Sign with the certificate
+        env:
+          NUSHI_SIGN: ${{ steps.import.outputs.sha1 }}
+          NUSHI_SIGN_SHA256: ${{ steps.import.outputs.sha256 }}
+        run: |
+          export NUSHI_SIGN_KEYCHAIN="$RUNNER_TEMP/nushi-signing.keychain-db"
+          export NUSHI_SIGN_FINGERPRINT="$RUNNER_TEMP/test-cert/sha256"
+          tools/sign-release.sh 0.0.0-ci dist
+      # Right after signing, and whatever happened: locked and deleted.
+      - name: Delete the signing keychain
+        if: always() && steps.cert.outcome != 'skipped'
+        run: |
+          tools/sign-keychain.sh delete "$RUNNER_TEMP/nushi-signing.keychain-db"
+          rm -rf "$RUNNER_TEMP/test-cert"
 
   linux-app:
     name: App tests (Linux, ${{ matrix.shard }}/${{ strategy.job-total }})

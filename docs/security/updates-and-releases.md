@@ -121,7 +121,8 @@ The signing key is used only in the release's `sign` job. A leak there would let
   - Each hash is checked to be 40 or 64 hex digits.
   - The secrets reach no other job.
   - GitHub gives none to a fork's pull request.
-  - `ci.yml` names none, and the release's call to it passes none.
+  - CI signs the local build with a disposable certificate on the build runner. Build processes could reach that test key.
+  - The release passes no secrets to CI. Only the release transfers the zip to a fresh runner.
   - `release.yml` passes them to `sign.yml`.
   - `release.yml` runs only for a release published in this repository or a run by hand. Both need write access.
 - **Not covered:**
