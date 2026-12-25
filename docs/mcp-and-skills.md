@@ -88,7 +88,7 @@ For "Folder not trusted", start a new Deshi chat in the folder. Check the server
 
 **Keep tokens out of `.mcp.json`.** Write `${NAME}` to take a value from your environment, or `${NAME:-default}` to add a fallback. Both files accept this. **Edit as JSON** exposes extra fields such as `timeout` and `oauth`. `timeout` is in seconds in your own file and in milliseconds in `.mcp.json`. Reserve the name `nushi` for Nushi's own tools.
 
-**Log in** opens the server's sign-in page in your browser. Deshi keeps the sign-in in the system key store until you choose **⋯ › Log out**. A server with an `Authorization` header uses that header and offers no sign-in.
+**Log in** opens the server's sign-in page in your browser. Deshi keeps the sign-in in the system key store until you choose **⋯ › Log out** or remove the server. A sign-in belongs to a name and an address, so both also sign out other projects that have the same server. A server with an `Authorization` header uses that header and offers no sign-in.
 
 ### Nushi's tools
 

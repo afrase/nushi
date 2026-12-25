@@ -10,7 +10,8 @@
 /// when Nushi's chats load them anyway, how the user trusts a folder where
 /// that isn't in its own program, how a token stays out of a project's
 /// file, when a chat takes a change of its servers where that isn't as it
-/// restarts, and its program as typed in a terminal. Wording
+/// restarts, what becomes of the sign-in to a server that is removed, and
+/// its program as typed in a terminal. Wording
 /// only, keyed by name as per-agent words may be (ADR 0077): nothing is
 /// shown or offered by it. Null where Nushi doesn't know the agent's, and
 /// the words then go without.
@@ -26,6 +27,7 @@ typedef AgentWords = ({
   String? mcpTrust,
   String? mcpTokenFromEnv,
   String? mcpApplies,
+  String? mcpRemoved,
   String? command,
 });
 
@@ -43,6 +45,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTrust: null,
     mcpTokenFromEnv: null,
     mcpApplies: null,
+    mcpRemoved: null,
     command: 'claude',
   ),
   'pig' => (
@@ -57,6 +60,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTrust: null,
     mcpTokenFromEnv: null,
     mcpApplies: null,
+    mcpRemoved: null,
     command: 'pig',
   ),
   'codex' => (
@@ -80,6 +84,7 @@ AgentWords agentWords(String agent) => switch (agent) {
         'Codex can take one from your environment by its name: '
         'env_vars or bearer_token_env_var, in Edit as JSON.',
     mcpApplies: null,
+    mcpRemoved: null,
     command: 'codex',
   ),
   // Its MCP servers aren't listed (docs/facts/antigravity.md), so only
@@ -96,6 +101,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTrust: null,
     mcpTokenFromEnv: null,
     mcpApplies: null,
+    mcpRemoved: null,
     command: 'agy',
   ),
   // From Ante 0.4.1 (docs/facts/ante.md): the nearest .ante/settings.json,
@@ -114,6 +120,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTrust: null,
     mcpTokenFromEnv: null,
     mcpApplies: null,
+    mcpRemoved: null,
     command: 'ante',
   ),
   'freehand' => (
@@ -129,6 +136,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTrust: null,
     mcpTokenFromEnv: null,
     mcpApplies: null,
+    mcpRemoved: null,
     command: 'freehand',
   ),
   // docs/facts/deshi.md: it runs in the daemon, so Nushi's own trust card
@@ -149,6 +157,8 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTokenFromEnv:
         r'Deshi can take one from your environment: write ${NAME} for it.',
     mcpApplies: 'A chat picks up a change with its next message.',
+    // A sign-in is for a name and an address, whichever file has them.
+    mcpRemoved: 'A sign-in to it is forgotten, in other projects too.',
     command: 'deshi',
   ),
   _ => (
@@ -163,6 +173,7 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTrust: null,
     mcpTokenFromEnv: null,
     mcpApplies: null,
+    mcpRemoved: null,
     command: null,
   ),
 };

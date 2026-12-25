@@ -130,6 +130,23 @@ class _McpActionsState extends State<McpActions> {
         'same name, which is in use here.';
   }
 
+  /// What a removal says of the sign-in to it, or '': nothing where a
+  /// server of the other scope has the same name and address, which keeps
+  /// it.
+  String get _signInGoes {
+    final said = agentWords(list.agent).mcpRemoved;
+    final url = config(server)['url'];
+    if (said == null || transport(config(server)) == 'stdio') return '';
+    final kept = list.servers.any(
+      (s) =>
+          s.name == server.name &&
+          s.scope != server.scope &&
+          !s.untrusted &&
+          config(s)['url'] == url,
+    );
+    return kept ? '' : ' $said';
+  }
+
   Future<void> _login() => _do(
     () => list.daemon.client.loginMcpServer(
       LoginMcpServerRequest(
@@ -142,21 +159,22 @@ class _McpActionsState extends State<McpActions> {
 
   Future<void> _remove() async {
     final (scope, about) = list.groupOf(server.scope);
+    final words = list.userOnly
+        ? 'It goes from your ${agentTitle(list.agent)} settings '
+              '(${tildePath(server.source)}).'
+        // A project's file named: an agent may read more than one
+        // (Ante's .ante/settings.json and Claude's .mcp.json).
+        : server.scope == 'project' &&
+              !list.inHome &&
+              server.source.startsWith('/')
+        ? 'It goes from ${tildePath(server.source)}, shared with everyone '
+              'on the project.${claudesToo(list.agent, server.source)}'
+        : 'It goes from the $scope scope: ${about[0].toLowerCase()}'
+              '${about.substring(1)}';
     final ok = await confirm(
       context,
       'Remove ${server.name}?',
-      list.userOnly
-          ? 'It goes from your ${agentTitle(list.agent)} settings '
-                '(${tildePath(server.source)}).'
-          // A project's file named: an agent may read more than one
-          // (Ante's .ante/settings.json and Claude's .mcp.json).
-          : server.scope == 'project' &&
-                !list.inHome &&
-                server.source.startsWith('/')
-          ? 'It goes from ${tildePath(server.source)}, shared with everyone '
-                'on the project.${claudesToo(list.agent, server.source)}'
-          : 'It goes from the $scope scope: ${about[0].toLowerCase()}'
-                '${about.substring(1)}',
+      '$words$_signInGoes',
       'Remove',
       destructive: true,
     );

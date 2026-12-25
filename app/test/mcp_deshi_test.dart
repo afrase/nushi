@@ -182,6 +182,32 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('removing an address says that its sign-in goes, unless the '
+      'other scope keeps it', (tester) async {
+    McpServer shed(String scope) => McpServer(
+      name: 'shed',
+      scope: scope,
+      source: scope == 'user' ? deshiYours : deshiProject,
+      configJson: '{"type":"http","url":"https://shed.example/mcp"}',
+      state: 'connected',
+    );
+    var servers = [shed('project')];
+    final d = await deshiPage(tester, deshiFake(servers: () => servers));
+    const goes = 'A sign-in to it is forgotten, in other projects too.';
+    for (final said in [true, false]) {
+      await _more(tester, 'Project', 0);
+      await tester.tap(find.text('Remove…'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(goes), said ? findsOne : findsNothing);
+      await tester.tap(buttonLabeled('Cancel'));
+      await tester.pumpAndSettle();
+      servers = [shed('user')..shadowed = true, shed('project')];
+      await tester.tap(buttonLabeled('Check again'));
+      await tester.pumpAndSettle();
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
+
   test('a program that has a url too is shown as a program', () {
     final c = {'type': 'stdio', 'command': 'rake', 'url': 'https://a.example'};
     expect((transport(c), target(c)), ('stdio', 'rake'));
