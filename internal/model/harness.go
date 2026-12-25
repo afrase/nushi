@@ -109,6 +109,11 @@ type HarnessInfo struct {
 	// itself, outside ACP, and the chat opens the moved session as the
 	// harness says (chats.SessionMover: omp's one-shot `omp --fork`).
 	Moves bool
+	// QuestionTool is the tool the agent puts its questions to the user with,
+	// as its calls name it ("AskUserQuestion"): a form that names such a call
+	// is shown in its place (Item.QuestionCall). A form of any other call, such
+	// as an MCP server's, stands beside it.
+	QuestionTool string
 	// OtherSuffix names the free-text "Other" answer the agent's forms put
 	// after a question with choices: the field `<question's id><suffix>`,
 	// with no choices of its own ("_custom": Claude's `color_custom`). ""

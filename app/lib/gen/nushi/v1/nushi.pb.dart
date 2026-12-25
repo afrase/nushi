@@ -19594,6 +19594,7 @@ class Item extends $pb.GeneratedMessage {
     $fixnum.Int64? again,
     $core.bool? tooLong,
     $core.bool? unfinished,
+    $core.String? questionCall,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19646,6 +19647,7 @@ class Item extends $pb.GeneratedMessage {
     if (again != null) result.again = again;
     if (tooLong != null) result.tooLong = tooLong;
     if (unfinished != null) result.unfinished = unfinished;
+    if (questionCall != null) result.questionCall = questionCall;
     return result;
   }
 
@@ -19724,6 +19726,7 @@ class Item extends $pb.GeneratedMessage {
     ..aInt64(51, _omitFieldNames ? '' : 'again')
     ..aOB(52, _omitFieldNames ? '' : 'tooLong')
     ..aOB(53, _omitFieldNames ? '' : 'unfinished')
+    ..aOS(54, _omitFieldNames ? '' : 'questionCall')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -20264,6 +20267,19 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasUnfinished() => $_has(49);
   @$pb.TagNumber(53)
   void clearUnfinished() => $_clearField(53);
+
+  /// For a question: the id of the tool call that asks it ("" when the agent
+  /// names none). The transcript shows the question and not that call, which
+  /// still comes as an item: a chat can be forked or gone back to after it.
+  /// API 189.
+  @$pb.TagNumber(54)
+  $core.String get questionCall => $_getSZ(50);
+  @$pb.TagNumber(54)
+  set questionCall($core.String value) => $_setString(50, value);
+  @$pb.TagNumber(54)
+  $core.bool hasQuestionCall() => $_has(50);
+  @$pb.TagNumber(54)
+  void clearQuestionCall() => $_clearField(54);
 }
 
 /// The chat a message came from (ADR 0170). API 180.

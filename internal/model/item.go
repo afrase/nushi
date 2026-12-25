@@ -143,6 +143,9 @@ type Item struct {
 	Answer  string
 	// Fields are a question's form, in the agent's order.
 	Fields []Field
+	// QuestionCall is, for a question, the tool call that asks it: the
+	// transcript shows the question and not that call.
+	QuestionCall string `json:",omitempty"`
 	// Images are a message's or a tool call's images.
 	Images []Image
 	// Parent is the subagent tool call whose subagent made it, if one did.

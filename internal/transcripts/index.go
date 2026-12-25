@@ -112,7 +112,7 @@ func (s *Store) forgetIndexMu(chat string) {
 }
 
 // Heads returns chat's copy as it stands with only each item's ID, Kind,
-// Status, Parent, WorktreePath, ToolKind, MCPServer, MCPTool and Paths,
+// Status, Parent, WorktreePath, QuestionCall, ToolKind, MCPServer, MCPTool and Paths,
 // its diffs' Path (no text), its images' MimeType and Hash (no Data), and
 // its Input and LongInput only where each has worktree in it (a chat's own
 // agent's commands, for its related worktrees); none (nil) when it has no

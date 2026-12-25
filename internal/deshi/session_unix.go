@@ -30,7 +30,7 @@ type session struct {
 	dir  string // its folder of the library's
 	log  *slog.Logger
 	tell func(model.AgentEvent)
-	asks chan struct{} // has a value while a call to ask is shown that no question came of yet
+	asks chan string // has the id of a call to ask's row while it is shown and no question came of it yet
 
 	// view is what is shown, under show: its timers show output too. It is
 	// never taken while mu is held, nor by what the chat calls with its own
@@ -212,8 +212,11 @@ func (s *session) took(e harness.Event) {
 		s.listOptions()
 	case harness.CommandStarted:
 		if b.Server != "" && b.Tool == askTool.Name {
+			s.show.Lock()
+			row := b.Call + s.view.mark
+			s.show.Unlock()
 			select {
-			case s.asks <- struct{}{}:
+			case s.asks <- row:
 			default:
 			}
 		}

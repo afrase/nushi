@@ -160,8 +160,10 @@ func TestQuestionsAndTheirAnswers(t *testing.T) {
 				if want := "Which flour?"; !strings.Contains(c.ask, "How long?") && r.Message != want {
 					t.Errorf("the card says %q", r.Message)
 				}
-				if !slices.ContainsFunc(g.items(), func(it model.Item) bool { return it.MCPTool == "ask" && it.Status == "in_progress" }) {
-					t.Errorf("the row wasn't there yet: %+v", g.items())
+				if !slices.ContainsFunc(g.items(), func(it model.Item) bool {
+					return it.MCPTool == "ask" && it.Status == "in_progress" && it.ID == string(r.Form.ToolCallID)
+				}) {
+					t.Errorf("the card is for %q, and the rows are %+v", r.Form.ToolCallID, g.items())
 				}
 				return &acp.CreateElicitationResponse{Accept: &acp.ElicitationAcceptAction{Content: c.content}}, nil
 			}

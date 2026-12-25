@@ -118,7 +118,7 @@ func (a *Agent) notOpened(id string, err error) error {
 func (a *Agent) adopt(chat *harness.Session, ready func(*session) error) (*session, error) {
 	id := chat.Info().ID
 	s := &session{host: a.host, lib: a.lib, chat: chat, dir: filepath.Join(a.home, "sessions", id), log: a.log.With("session", id),
-		tell: func(e model.AgentEvent) { a.tell(id, e) }, asks: make(chan struct{}, 1)}
+		tell: func(e model.AgentEvent) { a.tell(id, e) }, asks: make(chan string, 1)}
 	s.show.Lock()
 	err := ready(s)
 	from := s.last

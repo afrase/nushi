@@ -68,6 +68,7 @@ type itemHead struct {
 	Status       string
 	Parent       string
 	WorktreePath string
+	QuestionCall string
 	Pictures     []picture `json:"pictures"`
 	// A tool call's kind, its MCP tool and the files it names, without its
 	// diffs' text: what the chats' writtenBy reads of the items a client
@@ -111,7 +112,7 @@ func (w *worktreeInput) UnmarshalJSON(b []byte) error {
 // item is h as a model.Item of only what it has: its images are their
 // MimeType and Hash (and size, when the record has it), without Data.
 func (h *itemHead) item() model.Item {
-	it := model.Item{ID: h.ID, Kind: h.Kind, Status: h.Status, Parent: h.Parent, WorktreePath: h.WorktreePath,
+	it := model.Item{ID: h.ID, Kind: h.Kind, Status: h.Status, Parent: h.Parent, WorktreePath: h.WorktreePath, QuestionCall: h.QuestionCall,
 		ToolKind: h.ToolKind, MCPServer: h.MCPServer, MCPTool: h.MCPTool, Paths: h.Paths, Sent: h.Sent, Started: h.Started, Ended: h.Ended,
 		Input: string(h.Input), LongInput: string(h.LongInput)}
 	if w := h.Workflow; w != nil && (len(w.Written) > 0 || len(w.Worktrees) > 0) {

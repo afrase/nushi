@@ -55,8 +55,12 @@ func (s *Service) FindText(ctx context.Context, chatID, query, before string) ([
 		heads, err = c.headsLocked()
 	} else {
 		texts = make([]itemText, len(c.items))
+		asked := askedByCards(c.items)
 		for i := range c.items {
 			texts[i] = itemText{c.items[i].ID, findText(c.items[i])}
+			if asked[c.items[i].ID] {
+				texts[i].texts = nil
+			}
 		}
 	}
 	c.mu.Unlock()
@@ -113,6 +117,7 @@ func findInCopy(ctx context.Context, q textfind.Query, c *chat, heads []model.It
 	if err != nil {
 		return nil, false, err
 	}
+	asked := askedByCards(heads)
 	var out backwards
 	for to := end; to > 0; to -= copyChunk {
 		if ctx.Err() != nil {
@@ -121,7 +126,7 @@ func findInCopy(ctx context.Context, q textfind.Query, c *chat, heads []model.It
 		part := heads[max(0, to-copyChunk):to]
 		var ids []string
 		for _, h := range part {
-			if !shownOnly(h) {
+			if !shownOnly(h) && !asked[h.ID] {
 				ids = append(ids, h.ID)
 			}
 		}
@@ -138,6 +143,9 @@ func findInCopy(ctx context.Context, q textfind.Query, c *chat, heads []model.It
 		}
 		for i := len(part) - 1; i >= 0; i-- {
 			it := &part[i]
+			if asked[it.ID] {
+				continue
+			}
 			if w, ok := whole[it.ID]; ok {
 				it = w
 			} else if !shownOnly(*it) {
@@ -149,6 +157,18 @@ func findInCopy(ctx context.Context, q textfind.Query, c *chat, heads []model.It
 		}
 	}
 	return out.done(false)
+}
+
+// askedByCards is the calls that show as their questions
+// (Item.QuestionCall), so not themselves.
+func askedByCards(items []model.Item) map[string]bool {
+	out := map[string]bool{}
+	for i := range items {
+		if call := items[i].QuestionCall; call != "" {
+			out[call] = true
+		}
+	}
+	return out
 }
 
 // endBefore is the place of the item of id before among n (all of them

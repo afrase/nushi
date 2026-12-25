@@ -97,6 +97,9 @@ func TestDeshiAsks(t *testing.T) {
 		"QUESTION:Which flour?:answered", "AGENT_MESSAGE:Rye it is.:"}
 	b.sees("Rye it is.")
 	b.shows(b.id, first...)
+	if items := b.get(b.id).Items; items[3].QuestionCall != items[2].Id {
+		t.Errorf("the question is for %q, not for %q", items[3].QuestionCall, items[2].Id)
+	}
 
 	b.send(b.id, "Again")
 	b.answers(&nushiv1.AnswerQuestionRequest{Decline: true})

@@ -3263,6 +3263,11 @@ message Item {
   // ends, as after a rewind to a step, so ContinueTurn goes on with it. API
   // 187.
   bool unfinished = 53;
+  // For a question: the id of the tool call that asks it ("" when the agent
+  // names none). The transcript shows the question and not that call, which
+  // still comes as an item: a chat can be forked or gone back to after it.
+  // API 189.
+  string question_call = 54;
 }
 
 // The chat a message came from (ADR 0170). API 180.

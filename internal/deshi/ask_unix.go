@@ -21,7 +21,7 @@ import (
 // The note on Nushi's tools says of an argument with fields of its own only
 // that it is an object, so the description has its shape.
 var askTool = harness.Tool{
-	Name: "ask",
+	Name: questionTool,
 	Description: "Asks the user one to four questions on one card and waits for the answers. Each question is {question, title?, several?, options?: {label, description?, preview?}[]}. " +
 		"title names it in a word or two among several. several lets the user pick more than one. preview is Markdown that shows what a choice means: code, a layout, a picture by its path. " +
 		"The user can always answer in their own words, and without options does. Put the option you recommend first and say why in its description. " +
@@ -85,8 +85,9 @@ func strictly(b []byte, v any) error {
 
 // question shows the card, waits, and gives the answers in words.
 func (n nushi) question(ctx context.Context, _, _ string, arguments json.RawMessage) (string, error) {
+	var call string
 	select {
-	case <-n.shown: // so that the card comes after what the model said before it
+	case call = <-n.shown: // so that the card comes after what the model said before it
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
@@ -94,7 +95,7 @@ func (n nushi) question(ctx context.Context, _, _ string, arguments json.RawMess
 	if err != nil {
 		return "", err
 	}
-	a, err := n.ask(ctx, form(n.id, qs))
+	a, err := n.ask(ctx, form(n.id, call, qs))
 	switch {
 	case err != nil:
 		return "", err
@@ -143,8 +144,8 @@ func questions(arguments json.RawMessage) ([]question, error) {
 func field(i int) string { return "question_" + strconv.Itoa(i) }
 
 // form is the card's, of the shape that Claude's questions have
-// (claude-acp-go's questionForm).
-func form(id acp.SessionID, qs []question) *acp.CreateElicitationRequest {
+// (claude-acp-go's questionForm). It names the row of the call it is for.
+func form(id acp.SessionID, call string, qs []question) *acp.CreateElicitationRequest {
 	message := "Please answer the following questions."
 	if len(qs) == 1 {
 		message = qs[0].Question
@@ -174,7 +175,7 @@ func form(id acp.SessionID, qs []question) *acp.CreateElicitationRequest {
 				Schema: acp.ElicitationPropertySchema{String: &acp.StringPropertySchema{Title: "Other"}}})
 		}
 	}
-	return &acp.CreateElicitationRequest{Message: message, Form: &acp.ElicitationFormMode{SessionID: id,
+	return &acp.CreateElicitationRequest{Message: message, Form: &acp.ElicitationFormMode{SessionID: id, ToolCallID: acp.ToolCallID(call),
 		RequestedSchema: acp.ElicitationSchema{Type: acp.ElicitationSchemaTypeObject, Properties: fields}}}
 }
 

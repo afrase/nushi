@@ -21,8 +21,8 @@ type nushi struct {
 	tools Tools
 	id    acp.SessionID
 	ask   Ask
-	// shown gets a value once the chat shows the row of a call to ask.
-	shown <-chan struct{}
+	// shown gets the id of a call to ask's row once the chat shows it.
+	shown <-chan string
 }
 
 // serve gives the session Nushi's tools, by the key in the entry of the MCP

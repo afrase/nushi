@@ -162,7 +162,9 @@ func TestFindTextInAnOldCopy(t *testing.T) {
 	testcheck.NoErr(t, err)
 	show := model.Item{ID: "show", Kind: model.ToolCall, Status: "completed", Title: "mcp__nushi__show", ToolKind: "other",
 		Text: "The preview pane beside the chat has the file.", Input: `{"path":"/p/widget.md"}`}
-	testcheck.NoErr(t, copies.Append(c.id, []model.Item{show}, []string{heads[len(heads)-1].ID}))
+	ask := model.Item{ID: "ask", Kind: model.ToolCall, Status: "completed", Title: "ask (nushi)", ToolKind: "other", Text: "The user picked: widget"}
+	card := model.Item{ID: "card", Kind: model.Question, Status: "answered", Text: "Which one?", QuestionCall: "ask"} // stands for ask
+	testcheck.NoErr(t, copies.Append(c.id, []model.Item{show, ask, card}, []string{heads[len(heads)-1].ID, "show", "ask"}))
 	got, _, err := svc.FindText(t.Context(), c.id, "widget", "")
 	testcheck.NoErr(t, err)
 	if want := []TextMatch{{"m1", 1}}; !slices.Equal(got, want) {

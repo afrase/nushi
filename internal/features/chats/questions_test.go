@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -93,6 +94,54 @@ func TestMalformedFormIsAnError(t *testing.T) {
 	testcheck.NoErr(t, json.Unmarshal([]byte(`{"type":"object","properties":{"a":{"type":"hologram"}}}`), &s))
 	if _, err := formFields(&s); err == nil {
 		t.Error("a field of a type Nushi doesn't show: no error")
+	}
+}
+
+// A question names the call that asks it, which the transcript then leaves to
+// it. A form that comes in the middle of any other call doesn't.
+func TestAQuestionStandsForItsCall(t *testing.T) {
+	for name, c := range map[string]struct {
+		call model.Item
+		want string
+	}{
+		"Claude's tool":     {model.Item{Tool: "AskUserQuestion"}, "t1"},
+		"a tool of Nushi's": {model.Item{Tool: "mcp", MCPServer: "nushi", MCPTool: "AskUserQuestion"}, "t1"},
+		"a server's form":   {model.Item{Tool: "mcp__shed__order", MCPServer: "shed", MCPTool: "order"}, ""},
+		"no such call":      {model.Item{ID: "t2", Tool: "AskUserQuestion"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, _, c2 := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+			c2.kind.QuestionTool = "AskUserQuestion"
+			c.call.Kind, c.call.ID = model.ToolCall, cmp.Or(c.call.ID, "t1")
+			c.call.Text = "a loaf"
+			setItems(c2, []model.Item{c.call})
+			var req acp.CreateElicitationRequest
+			testcheck.NoErr(t, json.Unmarshal([]byte(claudeForm), &req))
+			req.Message = "Which loaf?"
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				_, _ = c2.CreateElicitation(context.Background(), &req)
+			}()
+			eventually(t, c2, func() bool { return len(c2.questions) == 1 })
+			c2.mu.Lock()
+			card := c2.items[1]
+			c2.mu.Unlock()
+			if card.QuestionCall != c.want {
+				t.Errorf("the question is for %q, want %q", card.QuestionCall, c.want)
+			}
+			found := []TextMatch{{c.call.ID, 1}, {card.ID, 1}}
+			if c.want != "" {
+				found = found[1:]
+			}
+			got, _, err := svc.FindText(t.Context(), c2.id, "loaf", "")
+			testcheck.NoErr(t, err)
+			if !slices.Equal(got, found) {
+				t.Errorf("found %v, want %v", got, found)
+			}
+			testcheck.NoErr(t, svc.AnswerQuestion(c2.id, card.ID, nil))
+			<-done
+		})
 	}
 }
 

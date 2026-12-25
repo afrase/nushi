@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -31,7 +32,11 @@ func (c *chat) createElicitation(ctx context.Context, req *acp.CreateElicitation
 	}
 	answer := make(chan []model.Field, 1)
 	c.mu.Lock()
-	id := c.addLocked(model.Item{Kind: model.Question, Status: "pending", Text: req.Message, Fields: fields})
+	question := model.Item{Kind: model.Question, Status: "pending", Text: req.Message, Fields: fields}
+	if call := c.itemLocked(string(req.Form.ToolCallID)); call != nil && cmp.Or(call.MCPTool, call.Tool) == c.kind.QuestionTool {
+		question.QuestionCall = call.ID
+	}
+	id := c.addLocked(question)
 	c.questions[id] = answer
 	c.statusChangedLocked()
 	c.mu.Unlock()

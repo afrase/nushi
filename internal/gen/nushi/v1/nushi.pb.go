@@ -15430,7 +15430,12 @@ type Item struct {
 	// For a "rewound" notice: the agent's turn isn't done where the chat now
 	// ends, as after a rewind to a step, so ContinueTurn goes on with it. API
 	// 187.
-	Unfinished    bool `protobuf:"varint,53,opt,name=unfinished,proto3" json:"unfinished,omitempty"`
+	Unfinished bool `protobuf:"varint,53,opt,name=unfinished,proto3" json:"unfinished,omitempty"`
+	// For a question: the id of the tool call that asks it ("" when the agent
+	// names none). The transcript shows the question and not that call, which
+	// still comes as an item: a chat can be forked or gone back to after it.
+	// API 189.
+	QuestionCall  string `protobuf:"bytes,54,opt,name=question_call,json=questionCall,proto3" json:"question_call,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15813,6 +15818,13 @@ func (x *Item) GetUnfinished() bool {
 		return x.Unfinished
 	}
 	return false
+}
+
+func (x *Item) GetQuestionCall() string {
+	if x != nil {
+		return x.QuestionCall
+	}
+	return ""
 }
 
 // The chat a message came from (ADR 0170). API 180.
@@ -35449,7 +35461,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
 	"\x05group\x18\x04 \x01(\tR\x05group\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\xf0\f\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\"\x95\r\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x12.nushi.v1.ItemKindR\x04kind\x12\x12\n" +
@@ -35510,7 +35522,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\btoo_long\x184 \x01(\bR\atooLong\x12\x1e\n" +
 	"\n" +
 	"unfinished\x185 \x01(\bR\n" +
-	"unfinishedJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
+	"unfinished\x12#\n" +
+	"\rquestion_call\x186 \x01(\tR\fquestionCallJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
 	"\bFromChat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
