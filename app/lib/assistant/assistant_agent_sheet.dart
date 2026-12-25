@@ -122,8 +122,7 @@ String? assistantAgentNote(String agent) => switch (agent) {
   'omp' =>
     "Each consolidation leaves one session in ${agentTitle(agent)}'s "
         'session list.',
-  'deshi' =>
-    "Deshi can't use your MCP servers, so it has no mail or calendar.",
+  'deshi' => "Deshi can't use your MCP servers, so it has no mail or calendar.",
   _ => null,
 };
 
