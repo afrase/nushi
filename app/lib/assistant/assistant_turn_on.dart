@@ -12,10 +12,17 @@ import 'package:nushi/settings/setting_info.dart' show jsonOrNull;
 import 'package:nushi/theme/theme.dart';
 
 /// The plain note of what the assistant can do on [agent] (spec 2.1), in the
-/// app's own word for this machine ("this Mac", "this computer").
+/// app's own word for this machine ("this Mac", "this computer"). The agent
+/// built into Nushi has no account to bring mail and calendar: only the MCP
+/// servers that the user gives it.
 String assistantReachNote(String agent) {
-  final mail = agentHasModesAndMcp(agent) ? ', mail and calendar included' : '';
-  return 'The assistant has the same access as its agent’s tools$mail. '
+  final title = agentTitle(agent);
+  final mail = agentHasModes(agent)
+      ? ', mail and calendar included.'
+      : agentHasMcp(agent)
+      ? '. Mail and calendar work only if you give $title MCP servers for them.'
+      : '.';
+  return 'The assistant has the same access as its agent’s tools$mail '
       'Schedules run automatically only while this ${conventions.machine} is '
       'awake and Nushi is running.';
 }
@@ -210,7 +217,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
                 padding: const EdgeInsets.only(top: 6),
                 child: AssistantAgentNote(agent, home: home),
               ),
-            if (!none && agentHasModesAndMcp(agent))
+            if (!none && agentHasModes(agent))
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
