@@ -26,7 +26,8 @@ type Host struct {
 	lib  *harness.Harness
 	env  func() []string
 	// open are the open chats with their ids: a fork is made from one of
-	// another Agent, and each hears of a change to the connections.
+	// another Agent, and each hears when what a chat can pick
+	// changes.
 	open  map[*session]string
 	tests map[*test]struct{} // of connections, that run
 
@@ -64,7 +65,7 @@ func (h *Host) opened(id string) *session {
 }
 
 // errNoConnection is why no chat can start before there is a connection.
-var errNoConnection = errors.New("No connection to a model server. Add one in Settings › Connections")
+var errNoConnection = errors.New("No model provider yet. Add one in Settings › Model providers")
 
 // Ready says why no chat can start, in a few words; nil when one can. It
 // reads the list of connections, never a key, and asks no server.

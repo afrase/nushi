@@ -1,8 +1,18 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/connections/provider_checks.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/theme/theme.dart';
+
+import 'fake_daemon.dart';
+import 'settings_harness.dart';
 
 /// Deshi's connections as the daemon keeps them (internal/api/
-/// connections.go), in memory: what Settings › Connections asks, in
+/// connections.go), in memory: what Settings › Model providers asks, in
 /// [asked], and each server's [says]. Put before a fake's own answer
 /// ([over]).
 class FakeConnections {
@@ -14,6 +24,18 @@ class FakeConnections {
 
   /// What a test of each connection finds; 12 models if it isn't here.
   final says = <String, TestConnectionResponse>{};
+
+  /// Whether a test waits for its answer, the test's to give: each is then
+  /// in [held], in the order asked. One of [slow] always does.
+  bool hold = false;
+  final slow = <String>{};
+  final held = <Completer<TestConnectionResponse>>[];
+
+  /// The names of those tested, in order.
+  List<String> get tested => [
+    for (final a in asked)
+      if (a case TestConnectionRequest(:final name)) name,
+  ];
 
   /// Why the next save is refused, once.
   ConnectException? refuses;
@@ -28,7 +50,7 @@ class FakeConnections {
     }
     return switch (input) {
       ListConnectionsRequest() => ListConnectionsResponse(
-        connections: all.map((c) => c.deepCopy()),
+        connections: [for (final c in all) c.deepCopy()],
         problem: problem,
       ),
       final SaveConnectionRequest r => SaveConnectionResponse(
@@ -41,6 +63,8 @@ class FakeConnections {
         ];
         return DeleteConnectionResponse();
       }(),
+      TestConnectionRequest(:final name) when hold || slow.contains(name) =>
+        (held..add(Completer())).last.future,
       TestConnectionRequest(:final name) => _test(name),
       _ => null,
     };
@@ -72,8 +96,13 @@ class FakeConnections {
 
   TestConnectionResponse _test(String name) {
     final said = says[name] ?? TestConnectionResponse(models: 12);
-    final c = all.firstWhere((c) => c.name == name);
-    if (said.models > 0) c.models = said.models;
+    final c = all.where((c) => c.name == name).firstOrNull;
+    if (c == null) {
+      throw ConnectException(Code.failedPrecondition, 'There is no $name');
+    }
+    // One that gives no list leaves the models from before.
+    if (said.problem.isNotEmpty) return said.deepCopy()..models = c.models;
+    c.models = said.models;
     return said;
   }
 }
@@ -99,3 +128,99 @@ List<Connection> bakeryAndGarden() => [
     typed: [TypedModel(id: 'tomato-large')],
   ),
 ];
+
+/// A provider for every way a row can be: well, being asked, a refused
+/// key, nobody there, no key and no models.
+FakeConnections everyState() {
+  Connection at(String name, {bool hasKey = true, String env = ''}) =>
+      Connection(
+        name: name,
+        api: 'messages',
+        baseUrl: 'https://$name.example',
+        modelsUrl: 'https://$name.example/v1/models',
+        hasKey: hasKey,
+        keyEnv: env,
+      );
+  final [bakery, garden] = bakeryAndGarden();
+  return FakeConnections([
+      Connection(
+        name: 'anthropic',
+        api: 'messages',
+        modelsUrl: 'https://api.anthropic.com/v1/models',
+        hasKey: true,
+        models: 9,
+      ),
+      bakery,
+      at('orchard-behind-the-old-mill-with-a-long-name'),
+      garden,
+      at('meadow', hasKey: false, env: 'MEADOW_KEY'),
+      at('pond'),
+    ])
+    ..slow.add('bakery')
+    ..says.addAll({
+      'anthropic': TestConnectionResponse(models: 9),
+      'orchard-behind-the-old-mill-with-a-long-name': failing(
+        'The server refused the key: this key was revoked in spring',
+        failure: 'key_refused',
+      ),
+      'garden': failing(
+        "Couldn't reach the server: http://10.0.0.4:4000/v1/models: "
+        'connection refused',
+      ),
+      'meadow': failing(
+        'The variable MEADOW_KEY is not set',
+        failure: 'no_key',
+      ),
+      'pond': failing(
+        'The server has no such model or address: '
+        'https://pond.example/v1/models: not found',
+        failure: 'failed',
+      )..noList = true,
+    });
+}
+
+/// A test's answer that a server gave no list, for [problem].
+TestConnectionResponse failing(
+  String problem, {
+  String failure = 'unreachable',
+}) => TestConnectionResponse(problem: problem, failure: failure);
+
+/// Settings › Model providers on [connections], alone in a window.
+Future<(FakeDaemon, Daemon)> providersPage(
+  WidgetTester tester,
+  FakeConnections connections, {
+  Tokens tokens = Tokens.dark,
+}) async {
+  final fake = FakeDaemon([])..answer = connections.answer;
+  final d = await fake.connect(tester);
+  await pumpSettings(tester, d, SettingsSection.connections, tokens: tokens);
+  return (fake, d);
+}
+
+/// A form's field, by its hint.
+Finder fieldHinted(String hint) => find.byWidgetPredicate(
+  (w) => w is TextField && w.decoration?.hintText == hint,
+);
+
+/// Taps [f], scrolled into sight, and settles.
+Future<void> tapInSight(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+/// Picks [label] in the ⋯ of [provider]'s row.
+Future<void> pickMore(
+  WidgetTester tester,
+  String provider,
+  String label,
+) async {
+  await tapInSight(tester, find.byKey(ValueKey('provider-more-$provider')));
+  await tapInSight(tester, find.text(label));
+}
+
+/// Finds [provider]'s row saying it is in [state], or being checked.
+Finder saying(String provider, ProviderState? state) => find.descendant(
+  of: find.byKey(ValueKey('provider-state-$provider')),
+  matching: find.text(state?.words ?? 'Checking'),
+);

@@ -29,4 +29,17 @@ type ConnectionTest struct {
 	Models  int    // that a chat can pick from now, the typed ones too
 	Problem string // why the server gave none, in plain words; "": it worked
 	NoList  bool   // the server answered, but has nothing at the list's address
+	Failure ConnectionFailure
 }
+
+// ConnectionFailure is what kind of Problem a ConnectionTest found; "": none.
+type ConnectionFailure string
+
+// The kinds of ConnectionFailure.
+const (
+	FailedNoKey       ConnectionFailure = "no_key"      // there is none to send, so nothing was sent
+	FailedKeyRefused  ConnectionFailure = "key_refused" // the server doesn't take it
+	FailedUnreachable ConnectionFailure = "unreachable" // no answer, or a certificate that is no good
+	FailedBusy        ConnectionFailure = "busy"        // too many requests, or the server is overloaded or failed: it may pass
+	FailedOtherwise   ConnectionFailure = "failed"      // waiting doesn't mend it
+)

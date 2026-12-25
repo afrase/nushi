@@ -133,8 +133,8 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('the built-in agent without a connection goes to Settings › '
-      'Connections', (tester) async {
+  testWidgets('the built-in agent without a provider goes to Settings › '
+      'Model providers', (tester) async {
     final (fake, d) = await _sidebar(tester);
     fake.agents = [
       for (final a in readyAgents())
@@ -142,8 +142,8 @@ void main() {
           a
             ..ready = false
             ..problem =
-                'No connection to a model server. '
-                'Add one in Settings › Connections'
+                'No model provider yet. '
+                'Add one in Settings › Model providers'
         else
           a,
     ];

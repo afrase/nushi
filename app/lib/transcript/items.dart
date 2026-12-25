@@ -285,7 +285,7 @@ class ItemView extends StatelessWidget {
           // can't change.
           if (item.options.any((o) => o.id == 'connections') && !daemon.remote)
             Button(
-              label: 'Connections…',
+              label: 'Model providers…',
               onPressed: () => daemon.openSettings(section: .connections),
             ),
           if (fix case (final label, final onPressed))

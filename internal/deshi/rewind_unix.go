@@ -20,6 +20,7 @@ var errPoint = errors.New("the chat can't go back there any more. It is shown as
 // that was open there is over, and nothing says how.
 func (v *view) rewound(n int64, b harness.Rewound) {
 	v.waited(false)
+	v.lines = nil // the history keeps the last options, also of a turn that was taken back
 	if !v.over {
 		v.over, v.how, v.why = true, "", nil
 	}

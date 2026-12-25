@@ -377,8 +377,8 @@ type Option struct {
 
 // ToConnections is the one option of a NoticeTurnFailed, or of a NoticeError
 // for a /compact that didn't begin, that is over a key or an address:
-// Settings › Connections, where that is mended.
-func ToConnections() []Option { return []Option{{ID: "connections", Name: "Connections"}} }
+// Settings › Model providers, where that is mended.
+func ToConnections() []Option { return []Option{{ID: "connections", Name: "Model providers"}} }
 
 // FieldType is how a question's field is answered.
 type FieldType int

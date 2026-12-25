@@ -305,24 +305,44 @@ func TestAConnectionThatDoesNotWork(t *testing.T) {
 		}
 		return r
 	}
-	if r := tested(); !r.NoList || r.Models != 1 || r.Problem != "The server has no such model or address: "+web.URL+"/v1/models: The gate is shut for [key]" {
+	if r := tested(); !r.NoList || r.Failure != model.FailedOtherwise || r.Models != 1 || r.Problem != "The server has no such model or address: "+web.URL+"/v1/models: The gate is shut for [key]" {
 		t.Errorf("with no list: %+v", r)
 	}
 	answer = http.StatusUnauthorized
-	if r := tested(); r.NoList || !strings.HasPrefix(r.Problem, "The server refused the key: The gate is shut") {
+	if r := tested(); r.NoList || r.Failure != model.FailedKeyRefused || !strings.HasPrefix(r.Problem, "The server refused the key: The gate is shut") {
 		t.Errorf("with a wrong key: %+v", r)
+	}
+	for status, want := range map[int]model.ConnectionFailure{
+		http.StatusTooManyRequests:     model.FailedBusy,
+		http.StatusServiceUnavailable:  model.FailedBusy,
+		http.StatusInternalServerError: model.FailedBusy,
+		http.StatusPaymentRequired:     model.FailedOtherwise,
+		http.StatusBadRequest:          model.FailedOtherwise,
+		http.StatusMethodNotAllowed:    model.FailedOtherwise,
+	} {
+		answer = status
+		if r := tested(); r.Failure != want {
+			t.Errorf("with a %d: %+v", status, r)
+		}
 	}
 	c.KeyEnv = "NO_SUCH_KEY"
 	_, err = g.host.SaveConnection(c, nil, false)
 	testcheck.NoErr(t, err)
-	if r := tested(); r.Problem != "The variable NO_SUCH_KEY is not set" {
+	if r := tested(); r.Problem != "The variable NO_SUCH_KEY is not set" || r.Failure != model.FailedNoKey {
 		t.Errorf("without the variable: %+v", r)
 	}
 	c.KeyEnv, c.BaseURL = "", ""
 	_, err = g.host.SaveConnection(c, nil, false)
 	testcheck.NoErr(t, err)
-	if r := tested(); r.Problem != `The connection "gate" has no key` {
+	if r := tested(); r.Problem != `The connection "gate" has no key` || r.Failure != model.FailedNoKey {
 		t.Errorf("without a key: %+v", r)
+	}
+	web.Close()
+	c.BaseURL = web.URL
+	_, err = g.host.SaveConnection(c, nil, false)
+	testcheck.NoErr(t, err)
+	if r := tested(); r.Problem == "" || r.Failure != model.FailedUnreachable {
+		t.Errorf("with nobody there: %+v", r)
 	}
 	if _, err := g.host.TestConnection(t.Context(), "attic"); err == nil {
 		t.Error("a connection that isn't there was tested")

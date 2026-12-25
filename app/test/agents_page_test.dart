@@ -52,7 +52,7 @@ final _found = [
 ];
 
 const _noConnection =
-    'No connection to a model server. Add one in Settings › Connections';
+    'No model provider yet. Add one in Settings › Model providers';
 
 Future<(FakeDaemon, Daemon)> _settings(
   WidgetTester tester, {
@@ -98,7 +98,7 @@ void main() {
     expect(find.text('Built into Nushi'), findsOneWidget);
     expect(find.text(_noConnection), findsOneWidget);
     // The one agent whose models come from connections leads there.
-    await tester.tap(find.widgetWithText(Button, 'Connections'));
+    await tester.tap(find.widgetWithText(Button, 'Model providers'));
     expect(d.settingsOpen?.section, SettingsSection.connections);
     d.dispose();
   });

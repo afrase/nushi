@@ -44550,9 +44550,11 @@ class DeleteConnectionResponse extends $pb.GeneratedMessage {
 class TestConnectionRequest extends $pb.GeneratedMessage {
   factory TestConnectionRequest({
     $core.String? name,
+    $core.bool? recentEnvironment,
   }) {
     final result = TestConnectionRequest._();
     if (name != null) result.name = name;
+    if (recentEnvironment != null) result.recentEnvironment = recentEnvironment;
     return result;
   }
 
@@ -44570,6 +44572,7 @@ class TestConnectionRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
       createEmptyInstance: TestConnectionRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOB(2, _omitFieldNames ? '' : 'recentEnvironment')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44604,6 +44607,19 @@ class TestConnectionRequest extends $pb.GeneratedMessage {
   $core.bool hasName() => $_has(0);
   @$pb.TagNumber(1)
   void clearName() => $_clearField(1);
+
+  /// Takes the login shell's environment as last read when that was less
+  /// than a minute ago, so that asking every server at once reads it once;
+  /// else it is read again first, as a variable may just have been set. API
+  /// 188.
+  @$pb.TagNumber(2)
+  $core.bool get recentEnvironment => $_getBF(1);
+  @$pb.TagNumber(2)
+  set recentEnvironment($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRecentEnvironment() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRecentEnvironment() => $_clearField(2);
 }
 
 class TestConnectionResponse extends $pb.GeneratedMessage {
@@ -44611,11 +44627,13 @@ class TestConnectionResponse extends $pb.GeneratedMessage {
     $core.int? models,
     $core.String? problem,
     $core.bool? noList,
+    $core.String? failure,
   }) {
     final result = TestConnectionResponse._();
     if (models != null) result.models = models;
     if (problem != null) result.problem = problem;
     if (noList != null) result.noList = noList;
+    if (failure != null) result.failure = failure;
     return result;
   }
 
@@ -44635,6 +44653,7 @@ class TestConnectionResponse extends $pb.GeneratedMessage {
     ..aI(1, _omitFieldNames ? '' : 'models')
     ..aOS(2, _omitFieldNames ? '' : 'problem')
     ..aOB(3, _omitFieldNames ? '' : 'noList')
+    ..aOS(4, _omitFieldNames ? '' : 'failure')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44691,6 +44710,20 @@ class TestConnectionResponse extends $pb.GeneratedMessage {
   $core.bool hasNoList() => $_has(2);
   @$pb.TagNumber(3)
   void clearNoList() => $_clearField(3);
+
+  /// What kind of problem it is: "no_key" (there is none to send, so nothing
+  /// was sent), "key_refused", "unreachable" (no answer, or a certificate
+  /// that is no good), "busy" (too many requests, or the server is overloaded
+  /// or failed, which may pass) or "failed" (any other, which waiting doesn't
+  /// mend). Empty without a problem. API 188.
+  @$pb.TagNumber(4)
+  $core.String get failure => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set failure($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFailure() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFailure() => $_clearField(4);
 }
 
 class NushiServiceApi {

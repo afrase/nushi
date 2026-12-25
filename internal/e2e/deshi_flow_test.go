@@ -41,7 +41,7 @@ func TestDeshiFromNoConnectionToNone(t *testing.T) {
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
 	b := &bakery{app: open(t, d), d: d, server: server, folder: t.TempDir()}
 	ctx := t.Context()
-	const add = "Settings › Connections"
+	const add = "Settings › Model providers"
 
 	if _, err := b.c.StartChat(ctx, connect.NewRequest(&nushiv1.StartChatRequest{Agent: "deshi", Folder: b.folder})); err == nil || !strings.Contains(err.Error(), add) {
 		t.Errorf("without a connection: %v", err)
