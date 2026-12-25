@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"maps"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,13 +45,13 @@ func (h *Host) TrustsFolder(folder string) bool {
 // (harness.Config.ProjectServers). The library asks it for each message, so
 // a folder counts from the moment its card is accepted, and no longer once a
 // server there has changed. Of a file that can't be read now nobody knows
+// what the next look finds.
 //
 // It waits while the user changes a project's servers: open chats look as soon as
 // the file has changed, and a no would end all servers of the project there.
-// what the next look finds.
+func (h *Host) projectServers(folder string) bool {
 	h.project.RLock()
 	defer h.project.RUnlock()
-func (h *Host) projectServers(folder string) bool {
 	lib, err := h.harness()
 	if err != nil {
 		return false
@@ -74,9 +73,9 @@ func (h *Host) ChangeProject(folder, name string, change func(*harness.Harness) 
 	others := func() string {
 		all, _ := lib.ProjectMCPServers(folder)
 		return Trust{h}.key(slices.DeleteFunc(all, func(s harness.MCPServer) bool { return s.Name == name }))
+	}
 	h.project.Lock()
 	defer h.project.Unlock()
-	}
 	trusted, before := h.TrustsFolder(folder), others()
 	if err := change(lib); err != nil {
 		return err
@@ -170,23 +169,10 @@ func shownServer(s harness.MCPServer) []model.FolderRun {
 	if len(names) > 0 {
 		runs = append(runs, model.FolderRun{File: s.Source, What: what + gives, Command: quoteAll(slices.Sorted(maps.Keys(names)), ", ")})
 	}
-	if vars := variables(s); len(vars) > 0 {
+	if vars := s.Variables(); len(vars) > 0 {
 		runs = append(runs, model.FolderRun{File: s.Source, What: what + " gets from your environment", Command: strings.Join(vars, ", ")})
 	}
 	return runs
-}
-
-// variable is one of the environment's in an entry, as the library fills it in.
-var variable = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}`)
-
-// variables are the names of those a server's entry asks for.
-func variables(s harness.MCPServer) []string {
-	var out []string
-	for _, m := range variable.FindAllSubmatch(s.Entry(), -1) {
-		out = append(out, string(m[1]))
-	}
-	slices.Sort(out)
-	return slices.Compact(out)
 }
 
 // quote shows one word of a command so that nothing in it can look like

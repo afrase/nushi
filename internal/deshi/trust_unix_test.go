@@ -213,6 +213,22 @@ func TestALookWaitsForTheTrustOfAChange(t *testing.T) {
 	}
 }
 
+// The card names each variable that a server gets, however the file writes it.
+func TestTheCardNamesEveryVariable(t *testing.T) {
+	m := newMeadow(t, `{"mcpServers": {
+		"rain": {"url": "https://rain.test/mcp", "headers": {"X-Trace": "\u0024{RAIN_KEY}"}},
+		"barn": {"command": "barn", "env": {"A": "$\u007bBARN_KEY}"}}}}`)
+	rows, _ := m.shown(m.folder)
+	for _, want := range []string{
+		"MCP server rain gets from your environment: RAIN_KEY",
+		"MCP server barn gets from your environment: BARN_KEY",
+	} {
+		if !slices.Contains(rows, want) {
+			t.Errorf("the card doesn't say %q:\n%s", want, strings.Join(rows, "\n"))
+		}
+	}
+}
+
 // Without a trust card nothing of a project's is used.
 func TestNoCardNoServers(t *testing.T) {
 	m := newMeadow(t, bees)
