@@ -5878,6 +5878,11 @@ message DeleteConnectionResponse {}
 
 message TestConnectionRequest {
   string name = 1;
+  // Takes the login shell's environment as last read when that was less
+  // than a minute ago, so that asking every server at once reads it once;
+  // else it is read again first, as a variable may just have been set. API
+  // 188.
+  bool recent_environment = 2;
 }
 
 message TestConnectionResponse {
@@ -5888,4 +5893,9 @@ message TestConnectionResponse {
   string problem = 2;
   // The server answered, but has nothing at the list's address.
   bool no_list = 3;
+  // What kind of problem it is: "no_key" (there is none to send, so nothing
+  // was sent), "key_refused", "unreachable" (no answer, or a certificate
+  // that is no good) or "failed" (any other). Empty without a problem. API
+  // 188.
+  string failure = 4;
 }
