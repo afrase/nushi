@@ -51,7 +51,7 @@ tar -xzf nushi-X.Y.Z-linux-amd64.tar.gz
 nushi/install.sh
 ```
 
-Open Nushi from your applications menu. The `install.sh` script puts Nushi in `~/.local/opt/nushi` and its menu entry and icon in `~/.local/share`. It writes only to your home folder and needs no root access.
+Open Nushi from your applications menu. The `install.sh` script installs Nushi in `~/.local/opt/nushi` without root access. The menu entry and icons go under `$XDG_DATA_HOME` if it names an absolute path. Otherwise they go under `~/.local/share`.
 
 To upgrade, install the newer release over the old one with the same steps. To uninstall, run `~/.local/opt/nushi/install.sh --uninstall`. This also deletes the Start at login entry. You keep the data folder and the assistant's home, `~/.nushi/assistant`.
 
@@ -87,7 +87,7 @@ When an update arrives, a card appears in the bottom right corner above other co
 
 ### Homebrew updates
 
-The daemon runs `brew update && brew upgrade --cask nushi` ([ADR 0109](adr/0109-update-runs-homebrew.md)). The update continues even if `brew update` can't fetch another tap.
+The daemon runs `brew update`, then `brew upgrade --cask nushi` ([ADR 0109](adr/0109-update-runs-homebrew.md)). The update continues even if `brew update` can't fetch another tap.
 
 The button shows a spinner followed by "Updating…". The card says "Installing Nushi 0.1.17." until Homebrew closes the app and opens the new version.
 
@@ -118,7 +118,7 @@ brew uninstall --cask nushi && brew install --cask afrase/tap/nushi@beta   # fol
 brew uninstall --cask nushi@beta && brew install --cask afrase/tap/nushi   # back to releases only
 ```
 
-With the beta cask, Nushi announces newer betas like other updates. **Update** runs `brew update && brew upgrade --cask nushi@beta`.
+With the beta cask, Nushi announces newer betas like other updates. **Update** runs `brew update`, then `brew upgrade --cask nushi@beta`.
 
 Without Homebrew, including on Linux, install a beta from its [release page](https://github.com/afrase/nushi/releases). Nushi offers **Download** for newer betas too. The latest release can still read your chats and settings after you use a beta.
 
@@ -134,10 +134,13 @@ The daemon restarts automatically when all of these conditions hold.
 - No agent is about to answer a background task that just finished on its own. The answer starts a few seconds later. The daemon waits up to 30 seconds for it to start.
 - The queue is empty.
 - No terminal is running a command.
+- No dev server is running.
 
 Until then, a separate row below the header says "Nushi will update its daemon when the chats are idle". It lists what prevents the restart and links to the chats. It names the first background task, for example "in background: Watch the build". The row covers no other controls. To restart sooner, click **Restart now**.
 
 ### After the daemon restarts
+
+If you restart during an update, Nushi can [restart eligible dev servers](security/terminals-and-servers.md#dev-servers-started-again-after-an-updates-restart) without asking again.
 
 Each chat resumes with your next message. Until then, the chat shows its previous context, cost and last turn time. When you reopen a chat, any open side chat returns beside it.
 
