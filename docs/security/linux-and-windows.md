@@ -78,7 +78,7 @@ Nushi ships the Linux app and daemon. The [Windows daemon](../adr/0124-the-daemo
 ### The daemon's data folder on Linux
 
 - **Writes:** The daemon creates the data folder with mode 0700. An absolute `XDG_DATA_HOME` selects `$XDG_DATA_HOME/nushi`. Otherwise it uses `~/.local/share/nushi`.
-- **Limits:** The daemon reads and clears the `NUSHID_DATA` from the launcher before loading the login shell environment. A profile change to `XDG_DATA_HOME` cannot redirect it.
+- **Limits:** The daemon reads and clears `NUSHID_DATA` from the launcher before loading the login shell environment. A profile change to `XDG_DATA_HOME` cannot redirect it.
   - Agents and terminals inherit no `NUSHI_*` or `NUSHID_*` variables. Development runs must supply their own data path.
   - Changing `XDG_DATA_HOME` leaves the assistant's home at `~/.nushi/assistant`. When two default data folders share it, `~/.nushi/assistant.lock` keeps the second assistant in its old home or paused.
 - **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14.
@@ -144,342 +144,184 @@ Linux exposes kernel process data through `/proc` where Mac uses sysctl. The dae
 
 ### The daemon's data folder and its DACL (`ownDataFolder`)
 
-Windows has no mode bits for the 0700 the Mac sets. So at each start the daemon gives the folder a protected DACL.
+Windows uses a protected discretionary access control list (DACL) in place of Unix mode 0700. Otherwise a folder such as `C:\nd` could inherit Authenticated Users' Modify access and expose the daemon token.
 
-- **Writes:** the data folder: `%LOCALAPPDATA%\Nushi`, else under the home's `AppData\Local`, or `NUSHI_DATA`.
-  - Its DACL gives full access to you and SYSTEM.
-  - Nothing is inherited from the folder above.
-  - The files in it inherit it, the token's and the socket's included.
-- **Limits:**
-  - Without this, a `NUSHI_DATA` such as `C:\nd` would inherit Authenticated Users' Modify.
-  - Then any account could read or plant the token and so reach the socket.
-  - The daemon refuses to start when the folder is a link or junction.
-  - It refuses when the folder belongs to another account. An elevated administrator's Administrators counts as yours.
-  - It refuses when the folder's security names no owner, as on a volume without access lists, since whose it is can't be told. So does an entry's check below.
-  - It refuses when the DACL can't be set.
-  - The link check is on the folder opened as itself.
-  - That handle stays open, not shared for delete, until its DACL is set. So the folder can't be swapped in between.
-  - A junction's DACL would land on its target. Whoever made the junction could point it elsewhere.
+- **Writes:** The daemon uses `%LOCALAPPDATA%\Nushi`, falls back to `AppData\Local` under home or accepts `NUSHI_DATA`. Only you and SYSTEM receive full access. The folder inherits nothing. Files, including the token and socket, inherit its DACL.
+- **Limits:** At startup the daemon opens the folder itself, rejecting links and junctions to avoid changing a target's permissions. It prevents replacement by holding the handle without delete sharing through the DACL update.
+  - Startup fails for another account's folder, an unknown owner or a failed DACL update. An elevated administrator can use a folder that belongs to Administrators.
+  - Volumes without access lists can lack owner information. The same owner check applies to entries.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
 ### Entries planted in the Windows data folder
 
-What another account put in the folder while it was open would stay that account's. A planted `agents` folder would run its code as you. A planted `nushid.sock` would get the app's token.
+A planted `agents` folder could run code as you. A planted `nushid.sock` could receive the app token. A parent DACL cannot override every explicit or protected entry, and owners can change permissions.
 
-- **Reads:** every entry in the folder, once the DACL is set, when the folder wasn't already yours alone.
-- **Limits:**
-  - An entry's owner can always change its DACL.
-  - The folder's DACL reaches neither an entry's own ACEs nor one whose DACL is protected. Hence the check.
-  - Links and junctions are checked as themselves.
-  - The daemon won't start, and names the entry, while one belongs to another account.
-  - Or while one has a protected DACL.
-  - Or while one has an ACE letting in anyone but you and SYSTEM.
-  - Remove the entry and the daemon starts.
-- **Writes:** `entries-checked` in the folder, after a clean check.
-  - A folder already yours alone with that file in it isn't walked again.
-  - No other account could have added anything since.
+- **Reads:** After securing the folder, the daemon checks every entry, including links and junctions themselves.
+- **Limits:** A foreign owner, protected DACL or access control entry (ACE) granting access beyond you and SYSTEM stops startup. The error names the entry. Removing it clears that obstacle.
+- **Writes:** A successful scan creates `entries-checked`. If the folder remains private and the marker passes ownership checks, startup skips rescanning because other accounts could not add entries.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
 ### The assistant's home on Windows (`%USERPROFILE%\.nushi`)
 
-The assistant's home is `%USERPROFILE%\.nushi\assistant`, beside the agents' own dot folders there, not under `%LOCALAPPDATA%` with the data folder.
+The assistant lives in `%USERPROFILE%\.nushi\assistant` alongside agent folders, separate from `%LOCALAPPDATA%`.
 
-- **Writes:** `%USERPROFILE%\.nushi`, given the data folder's DACL and checks (`ownDataFolder`): you and SYSTEM only, nothing inherited, `entries-checked` in it after a clean check.
-- **Limits:**
-  - A `.nushi` that is a link or junction, or another account's, is refused: the home stays where it was, and the chat says why.
-  - A rename that fails because a program holds a file open (an antivirus, the indexer) is tried three times over about a second, then left for the next start.
-  - No link is left at the old place: beta 2 never ran on Windows.
-- **Not covered:** a roaming profile carries `.nushi`, and the home with it, to other machines; the data folder doesn't roam. Untested, as the rest of the port.
+- **Writes:** `ownDataFolder` applies the same checks to `%USERPROFILE%\.nushi`. Only you and SYSTEM have access. The folder inherits nothing and receives `entries-checked` after a successful scan.
+- **Limits:** A foreign owner, link or junction at `.nushi` leaves the home in place. The chat explains why.
+  - If an antivirus or indexer holds a file open, Nushi tries the rename three times over about a second. It retries at the next startup.
+  - No link remains at the old location because beta 2 never ran on Windows.
+- **Not covered:** A roaming profile can carry `.nushi` and the assistant home to other machines while the data folder stays local. This Windows behavior remains untested.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/where_windows.go`, `cmd/nushid/dataaccess_windows.go`.
 
 ### Windows Terminal fragments under `%ProgramData%` (`readMachineFragment`)
 
-A terminal's program can come from a fragment under `%ProgramData%`. Any account may add a file there: Users may create files and folders in `C:\ProgramData`. Windows Terminal itself checks none.
+Windows Terminal accepts profiles from machine fragments without these checks. Users can create files and folders in `C:\ProgramData`, so another account could influence your shell.
 
-- **Reads:** a fragment under `%ProgramData%` only when all of the checks below hold.
-  - Every check is read from handles Nushi holds until the file is read.
-- **Limits, on each folder:** `%ProgramData%` and each folder below it down to the fragment's: `Microsoft`, `Windows Terminal`, `Fragments`, its source's.
-  - It is a real folder, not a link or junction.
-  - It is opened as itself and not shared for delete. So none can be renamed or swapped meanwhile.
-  - It is owned by SYSTEM, Administrators or TrustedInstaller.
-  - Not by you: a file of yours there proves nothing about who else could have written its folder.
-  - On a folder below `%ProgramData%`, no ACE lets anyone else add a file or folder, write, delete, rename or re-own what's in it, or change its access.
-  - On `%ProgramData%` itself only the deleting, renaming and changing count.
-  - Adding to `%ProgramData%` can't touch a folder already there.
-- **Limits, on the file:**
-  - It is opened once, not followed if it's a link.
-  - On that handle it has one hard link only. A second could be another account's link to some other administrator's file.
-  - Its owner is one of the three.
-  - No ACE lets anyone else write, delete, re-own or change it.
-  - Its resolved path (`GetFinalPathNameByHandle`) is the one looked for under `%ProgramData%`'s own.
-- **Limits, on ACLs:** an ACE of a kind Nushi doesn't read counts as letting anyone in. So does a NULL DACL.
-- **Not covered:**
-  - Whether installers' fragments pass depends on the folders' ACLs on a real machine. That is unverified so far.
-  - One under a folder that lets Users create files is refused.
+- **Reads:** Nushi holds handles through the entire read. It checks `%ProgramData%`, `Microsoft`, `Windows Terminal`, `Fragments`, the source folder and the file.
+- **Limits:** Every owner must be SYSTEM, Administrators or TrustedInstaller. Your own ownership cannot establish who else could write the parent folder.
+  - Nushi opens directories directly without delete sharing to prevent replacement. It rejects links and junctions.
+  - Below `%ProgramData%`, no other account may add files or folders, write, remove, rename, take ownership or change access.
+  - At `%ProgramData%` itself, checks cover removal, renaming and changes to existing entries. Creation alone cannot replace an existing folder.
+  - Nushi opens the fragment once without following links. It requires a single hard link so another account cannot substitute a link to an administrator's file.
+  - No other account may write, remove, take ownership or change file access. `GetFinalPathNameByHandle` must match the expected path under the resolved `%ProgramData%`.
+  - Unknown ACE types and NULL DACLs count as unrestricted access.
+- **Not covered:** Real installer ACLs remain unverified. A subfolder that lets Users create files fails these checks.
 - **See:** [ADR 0132](../adr/0132-terminals-on-windows-run-on-conpty.md).
 
 ### Terminals on Windows (ConPTY)
 
-A terminal runs as you on a ConPTY pseudo-console. Its program is the one Windows Terminal's default profile opens.
-
-- **Runs:** the program on a ConPTY pseudo-console, as you.
-  - It gets the agents' environment, the registry's, not the daemon's.
-- **Reads:** for each new terminal, Windows Terminal's `settings.json`: the installed app's, its preview's or an unpackaged one's.
-  - Also the fragments other apps put in `Microsoft\Windows Terminal\Fragments`.
-  - Fragments are regular files only, 4 MiB each at most.
-  - Yours under `%LOCALAPPDATA%` are read first, then everyone's under `%ProgramData%`. That is the order Windows Terminal reads them in.
-  - The first that names the profile wins.
-  - A command line in the profile's own entry in `settings.json` is above both.
-- **Limits:**
-  - A fragment that fails is logged and skipped.
-  - The profile then falls back as if it had none: PowerShell 7, else Windows PowerShell.
-  - Closing the terminal closes its pseudo-console, which ends what is attached to it.
-  - It kills the program should it outlast a grace.
-  - The daemon turns Ctrl+C on in itself, under a lock, for that start alone.
-  - So the program takes Ctrl+C while the daemon still ignores it.
-- **Not covered:**
-  - Whatever can write those files chooses your shell, as it chooses Windows Terminal's.
-  - What left the console, a window of its own or a detached program, lives on, as on Unix.
+- **Runs:** ConPTY starts Windows Terminal's default profile as you with the same registry environment as agents, independent of the daemon environment.
+- **Reads:** Each terminal reads `settings.json` from the installed, preview or unpackaged Windows Terminal. A profile's explicit command there takes precedence over fragments.
+  - Under `Microsoft\Windows Terminal\Fragments`, Nushi checks `%LOCALAPPDATA%` before `%ProgramData%`. The first matching profile wins. Only regular files up to 4 MiB qualify.
+- **Limits:** Nushi logs and skips failed fragments. Without a usable command it tries PowerShell 7, then Windows PowerShell.
+  - Under a lock, the daemon temporarily enables Ctrl+C during startup so the child accepts it while the daemon continues to ignore it afterward.
+  - Closing the pseudo-console ends attached processes. Nushi kills the program if it survives the grace period.
+- **Not covered:** Writers of accepted profiles and fragments choose your shell. Detached programs and processes with separate windows can survive closure, as on Unix.
 - **See:** [ADR 0132](../adr/0132-terminals-on-windows-run-on-conpty.md).
 
 ### A terminal's command line on Windows
 
-The command line a profile names isn't run as written. Nushi parses and rebuilds it.
-
-- **Runs:** the profile's command line, after these steps:
-  - Its `%NAME%`s are expanded from the daemon's own environment, not the terminal's.
-  - It is split into arguments by the C runtime's rules (`DecomposeCommandLine`).
-  - Its program is found on the terminal's Path.
-  - It is started on a line joined again with Go's quoting (`ComposeCommandLine`).
-  - It goes through `batchfile` as any other command does.
-- **Not covered:**
-  - A program that reads its own command line by other rules may be given a line that means something else than Windows Terminal would give it.
-  - For example cmd.exe's `/c` with quotes inside quotes.
-  - Windows Terminal passes the line on whole.
+- **Runs:** Nushi expands `%NAME%` using the daemon environment. It splits arguments under C runtime rules (`DecomposeCommandLine`) and finds the executable on the terminal's Path.
+  - Go rebuilds the command with `ComposeCommandLine`. The usual `batchfile` checks apply.
+- **Not covered:** Windows Terminal passes the original line intact. Programs with different quoting rules can interpret the rebuilt line differently, especially cmd.exe `/c` with nested quotes.
 - **See:** [ADR 0132](../adr/0132-terminals-on-windows-run-on-conpty.md).
 
 ### Batch files on Windows (`batchfile`)
 
-cmd.exe reads a batch file's command line again by rules of its own. A `"`, `&` or `%` in an argument would end it, start another command or expand a variable.
+cmd.exe parses batch arguments again. A `"`, `&` or `%` could end a quoted argument, start another command or expand a variable.
 
-- **Runs:** no batch file (`.cmd`, `.bat`) with Go's quoting. This holds for:
-  - every command through `procgroup.Own`
-  - every agent through `agentproc.Start`
-  - each claude Claude's agent starts
-- **Limits:**
-  - An npm shim is one where each line that passes on `%*` runs node on one script under the shim's folder.
-  - It runs as `node.exe` and that script, with no cmd.exe.
-  - That `node.exe` is the one beside the shim, else the first in an absolute Path folder.
-  - A pnpm shim's `NODE_PATH` is set too: its folders as the shim names them, before any already set.
-  - Any other batch file runs only when its path and every argument have none of `"%!^&|<>()` and no control character.
-  - Otherwise it is refused, saying why.
+- **Runs:** Nushi avoids Go quoting for `.cmd` and `.bat` files in `procgroup.Own`, `agentproc.Start` and each Claude process its agent starts.
+- **Limits:** A recognized npm shim must route every line forwarding `%*` to Node and one script under the shim folder.
+  - Nushi runs that script directly with `node.exe` beside the shim or the first one on an absolute Path entry. It skips cmd.exe.
+  - For pnpm, shim directories precede existing `NODE_PATH` entries.
+  - Other batch files require paths and arguments free of control characters and `"%!^&|<>()`. Nushi explains any refusal.
 - **See:** [ADR 0126](../adr/0126-agents-on-windows-start-with-the-registrys-environment.md).
 
 ### No programs from the current folder (`NoDefaultCurrentDirectoryInExePath`)
 
-Windows can run a program by a bare name from the current folder. For an agent that folder is a chat's project.
-
-- **Writes:** `NoDefaultCurrentDirectoryInExePath=1` in the daemon's own environment, first thing.
-- **Limits:**
-  - Every command and agent it starts gets it (`batchfile.Environ`).
-  - So neither CreateProcess nor cmd.exe runs a program by a bare name from the current folder.
+- **Writes:** The daemon sets `NoDefaultCurrentDirectoryInExePath=1` at startup. `batchfile.Environ` passes it to every command and agent.
+- **Limits:** This prevents CreateProcess and cmd.exe from searching the current folder for bare program names. For agents, that folder can be an untrusted project.
 - **See:** [ADR 0126](../adr/0126-agents-on-windows-start-with-the-registrys-environment.md).
 
 ### Agents' environment on Windows
 
-Agents start with the registry's environment, as they start with the login shell's on Unix.
-
-- **Reads:** the system's and your `Environment` keys, with query rights only.
-- **Limits:**
-  - Their values are kept in memory and never logged, as the login shell's are on Unix.
-  - An agent's program is found on that Path with `PATHEXT`'s extensions.
-  - It is never found in a folder that isn't absolute.
+- **Reads:** Nushi queries system and user `Environment` registry keys with query rights only. These supply the environment that a login shell provides on Unix.
+- **Limits:** Values stay in memory and never enter logs. Program lookup uses `PATHEXT` extensions and only absolute Path directories.
 - **See:** [ADR 0126](../adr/0126-agents-on-windows-start-with-the-registrys-environment.md).
 
 ### Commands bound to a job object
 
-The daemon puts itself in a job object so a cancel can end what a command started. Tracking is best-effort.
+The daemon tracks descendants so cancellation can stop an entire command group. Tracking is best effort.
 
-- **Runs:** at the first command bound to its context (`procgroup.Bound`), the daemon puts itself in a job object.
-  - The job's one limit is `JOB_OBJECT_LIMIT_BREAKAWAY_OK`.
-  - It lets a process started with `CREATE_BREAKAWAY_FROM_JOB` leave the job.
-  - Without it such a start would fail with access denied.
-  - The job limits nothing else. Every process the daemon starts is in it.
-- **Reads:** the job's completion port, which tells it of each process created below it and each exit.
-  - It opens each new one with `SYNCHRONIZE`, `PROCESS_TERMINATE` and `PROCESS_QUERY_LIMITED_INFORMATION`.
-  - It holds that handle while the process lives, so its pid can't name another process.
-  - It reads its parent's pid and its start, and groups it with its parent.
-  - Each child of the daemon starts a group.
-- **Limits:**
-  - A cancel ends the command's group: what it started, even a process whose parent ended first.
-  - It also ends what the port tells of after.
-  - On Unix, a helper meant to outlive the command leaves its group with `setsid`.
-  - Here a cancel also ends such a helper, unless it was started with `CREATE_BREAKAWAY_FROM_JOB`.
-  - Nothing is killed by the command's exit or the daemon's, as on Unix.
-  - A lost exit is caught by a check of the held handles at each exit and kill.
-  - That check closes the handles of processes that have exited.
-- **Not covered:**
-  - The job's messages aren't guaranteed to arrive.
-  - A process whose new-process message is lost, and what it starts, isn't tracked or killed by a cancel.
-  - A process that asks to break away leaves the job. It is then neither tracked nor killed by a cancel.
+- **Runs:** The first `procgroup.Bound` command puts the daemon in a job object. The job includes subsequent children by default.
+  - Its only limit, `JOB_OBJECT_LIMIT_BREAKAWAY_OK`, permits `CREATE_BREAKAWAY_FROM_JOB`. Otherwise Windows would deny those starts.
+- **Reads:** The completion port reports process creation and exit. Each new process handle uses `SYNCHRONIZE`, `PROCESS_TERMINATE` and `PROCESS_QUERY_LIMITED_INFORMATION`.
+  - Holding the handle prevents PID reuse. Parent PID and start time identify the group. Each direct child of the daemon starts a group.
+  - On each exit or kill, Nushi checks held handles for missed exits and closes handles for finished processes.
+- **Limits:** Cancellation stops the group, including descendants whose parents exited first and processes the port reports later. Normal command or daemon exit alone kills nothing.
+  - Unix helpers can escape with `setsid`. On Windows they need `CREATE_BREAKAWAY_FROM_JOB`.
+- **Not covered:** The port can lose creation messages. Nushi cannot track or cancel those processes and their descendants, or processes that break away.
 - **See:** [ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md).
 
 ### A cancel without a job
 
-When the system refused the job object, a cancel ends the command's process tree with taskkill.
-
-- **Runs:** `taskkill /T /F /PID <pid>`, as `%SystemRoot%\System32\taskkill.exe` by its full path, never one from `PATH`.
-- **Limits:**
-  - It ends that process and every process whose parent chain leads to it.
-  - The process's own handle is held through the kill, so its pid can't name another process meanwhile.
-  - Once it has exited nothing is killed.
-  - So a stop after the exit never reaches a process that has since been given its pid.
-- **Not covered:** a process whose parent ended first isn't found and lives on.
+- **Runs:** If Windows refuses the job object, cancellation uses `taskkill /T /F /PID <pid>` through `%SystemRoot%\System32\taskkill.exe` without searching `PATH`.
+- **Limits:** This ends the command and descendants with intact parent chains. The daemon holds the command handle throughout to prevent PID reuse. After command exit it kills nothing.
+- **Not covered:** Descendants whose parents exited earlier can survive.
 - **See:** [ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md).
 
 ### Programs a bridge pipes, and the Ante MCP check
 
-A program a bridge pipes, such as pi or Ante's host (`agentproc.Pipe`), stays in the bridge's job object.
-
-- **Limits:**
-  - acp-go puts every agent in a job object, killed on close.
-  - A process started with `CREATE_BREAKAWAY_FROM_JOB` may leave it.
-  - The daemon's stop of the bridge ends the program and what it started.
-  - The bridge's own stop of the program ends the program alone.
-  - The Ante MCP check's host, which the daemon pipes itself, gets a job of its own the same way. The job is ended with it.
-  - The host's exit ends what it left running.
-  - With no job (the system refused one), stopping the host ends the program alone.
+- **Runs:** acp-go assigns each agent a job that ends its processes on close. Programs connected through `agentproc.Pipe`, such as Pi and Ante's host, share the bridge job.
+- **Limits:** Stopping the bridge ends its program and descendants. If the bridge stops the program itself, only that program ends. `CREATE_BREAKAWAY_FROM_JOB` permits escape.
+  - The daemon assigns a separate job to the Ante MCP check host. Host exit ends remaining children. Without a job, stopping the host ends only that process.
 - **See:** [ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md).
 
 ### A terminal's program and a dev server's stop on Windows
 
-The daemon reads which program runs on a terminal, and stops a dev server without hitting a reused pid.
-
-- **Reads:**
-  - The system's process list (`NtQuerySystemInformation`), which opens no process.
-  - A process's command line, with query rights only (`NtQueryInformationProcess`, `proctree`).
-- **Limits:**
-  - A dev server's stop is Ctrl+C typed on its terminal.
-  - Then `TerminateProcess` for what's left under it whose start time still matches.
-  - The start time is read (`GetProcessTimes`) on the one handle the process is then ended through.
-  - So a pid given to another process meanwhile is never ended.
+- **Reads:** `NtQuerySystemInformation` lists processes without opening them. `proctree` reads command lines with query rights only through `NtQueryInformationProcess`.
+- **Runs:** To stop a dev server, the daemon sends Ctrl+C in its terminal. It uses `TerminateProcess` on remaining descendants only if their start times still match.
+- **Limits:** `GetProcessTimes` and termination use the same handle to protect processes that reuse a PID.
 - **See:** [ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md).
 
 ### The memory card on Windows
 
-The memory card reads other processes with the least rights Windows offers.
-
-- **Reads:**
-  - Each process's private bytes (`GetProcessMemoryInfo`).
-  - The process list from `proctree`'s one `NtQuerySystemInformation` call: pids, parents' pids and starts, with no process opened.
-  - Each process is opened with `PROCESS_QUERY_LIMITED_INFORMATION` alone, to read its memory.
-- **Limits:** a process that can't be opened so, such as a service's or a protected one, counts 0.
+- **Reads:** One `NtQuerySystemInformation` call in `proctree` returns PIDs, parent PIDs and start times without opening processes.
+  - `GetProcessMemoryInfo` reads each process's private bytes with `PROCESS_QUERY_LIMITED_INFORMATION` alone.
+- **Limits:** Inaccessible processes, including protected processes and some services, count as 0.
 - **See:** [ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md).
 
 ### The daemon's log and console on Windows
 
-The daemon's log is open to renames while it runs, and a daemon with no console restarts itself so nothing opens a window.
-
-- **Writes:** `nushid.log`, opened shared for read, write and delete, so it can be renamed to rotate while open.
-  - Its access is the data folder's inherited ACL, as Windows has no mode bits.
-  - The process's standard output and error are a duplicate of its handle.
-- **Runs:** a daemon started with no console, as the app starts it, starts its own program again and exits.
-  - The new one gets the same arguments and environment, with `NUSHID_NO_WINDOW` set. It then clears that variable.
-  - It is started with `CREATE_NO_WINDOW`.
-  - What it starts shares that console, which has no window, rather than opening a window of its own.
-- **Limits:**
-  - That daemon's stderr is `nushid.log`.
-  - The first opens it only after it has made the data folder and given it its DACL (`ownDataFolder`).
-  - So why it couldn't start is in the log the app points at.
-  - When `ownDataFolder` refuses the folder, the first starts nothing and stops on the same check itself.
-  - It says why on its own stderr. The app reads that, at most about 4 KB, into `app.log`.
-- **Not covered:** any process of yours may rename or delete `nushid.log` while it is open. On Unix any may anyway.
+- **Writes:** The daemon opens `nushid.log` with read, write and delete sharing so it can rotate the open log. The file inherits the data folder ACL. Windows has no mode bits. Standard output and error use duplicate handles.
+- **Runs:** Without a console (as when the app starts it), the daemon restarts itself with `CREATE_NO_WINDOW` and exits. The new process keeps the arguments and environment, then clears the added `NUSHID_NO_WINDOW` flag. Children share its windowless console.
+- **Limits:** The first process calls `ownDataFolder` to create and secure the folder with a DACL before opening the log for the next process's stderr. If the check fails, it starts nothing and reports the error on its own stderr. The app copies up to about 4 KB into `app.log`.
+- **Not covered:** Any process of yours can rename or delete the open log, as on Unix.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
 ### Sessions open elsewhere, and Ante's lock, on Windows
 
-To match a Claude record, the daemon asks only whether its process is alive and when it started.
-
-- **Reads:**
-  - Whether a Claude record's process is alive, with `OpenProcess` and query rights only.
-  - When it started (`GetProcessTimes`), to match the record's `procStartFt`.
-  - Nothing else of the process.
-  - The host's name (`os.Hostname`), matched against the record's `pidDomain`.
-  - Whether Codex's or omp's session is held (open in another app): the first byte of its `.lock` file, read through a handle opened sharing read, write and delete. Another handle's exclusive `LockFileEx` lock refuses the read.
-- **Limits:**
-  - An open refused for access counts as alive, with no start time.
-  - Ante's settings lock is `LockFileEx` on its `.lock` file.
-  - Looking never takes the lock. The agent can still lock, write or remove the file meanwhile.
-  - A shared lock isn't seen. A file another process holds open without sharing counts as held.
-  - Nothing else of those processes is read.
+- **Reads:** For Claude, the daemon checks only process liveness (`OpenProcess` with query rights) and start time (`GetProcessTimes` against `procStartFt`). It compares `os.Hostname` with `pidDomain`.
+  - For Codex and omp, it reads the first byte of the session's `.lock` file with read, write and delete sharing. An exclusive `LockFileEx` lock blocks the read.
+- **Limits:** Access denial counts as a live process with unknown start time. A file open without sharing counts as held. The probe misses shared locks and takes no lock itself. The agent can still lock, write or remove the file.
+  - Ante uses `LockFileEx` on its settings `.lock` file.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md), [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), [docs/facts/claude.md](../facts/claude.md).
 
 ### Opening files without following links on Windows
 
-A file opened without following a link must not reach the link's target.
-
-- **Limits:**
-  - `openflag.NoFollow` is CreateFile's `FILE_FLAG_OPEN_REPARSE_POINT`.
-  - It opens the link or junction itself.
-  - The file is refused by the stat after the open rather than by the open, as on Unix.
+- **Limits:** `openflag.NoFollow` uses CreateFile's `FILE_FLAG_OPEN_REPARSE_POINT` to open the link or junction itself. On Windows the subsequent stat rejects it. On Unix the open fails.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
 ### Proxies on Windows
 
-The daemon's own connections take the environment's proxies when it names one, else your proxy settings (Settings › Network › Proxy). With auto-detect on, whoever answers `wpad` on your network can name the daemon's proxy.
+With auto-detect on, anyone who answers `wpad` on your network can choose the daemon's proxy.
 
-- **Reads:**
-  - The environment's HTTPS_PROXY, HTTP_PROXY and NO_PROXY. ALL_PROXY isn't read.
-  - Else your settings, through WinHTTP's `WinHttpGetIEProxyConfigForCurrentUser`.
-- **Runs:** a setup script, or one auto-detect finds (WPAD, by DHCP then DNS, as Windows' "Automatically detect settings" does). WinHTTP fetches it directly and runs it in its own service.
-  - It is asked only `scheme://host:port/`.
-  - Your Windows logon is never offered to the server the script comes from.
-- **Sends:**
-  - A GET for the setup script's URL.
-  - With auto-detect on, DHCP and DNS queries for `wpad`, again at most every 5 minutes while none answers, and a GET for the script they name.
-  - Each `scheme://host:port/` the daemon connects to, to the script, which can pass it on (a `dnsResolve` of the host, say).
-- **Limits:**
-  - WinHTTP gives the script's PROXY and HTTPS entries. A DIRECT after them is dropped, and SOCKS isn't read.
-  - When auto-detect finds no script, the static list stands for 5 minutes, for every host.
-  - A script that fails falls back to the static list for 30 seconds. So does a lookup still running after 30 seconds, and no other lookup starts until it ends.
-  - The static list applies with its exceptions. Its `socks=` entry is used as SOCKS5.
-  - A loopback host goes direct unless the exceptions hold `<-loopback>`, as Windows does.
-- **Not covered:** a proxy named through WPAD sees only the hosts. The daemon's traffic to GitHub, Jira and the relay is TLS.
+- **Reads:** HTTPS_PROXY, HTTP_PROXY and NO_PROXY from the environment. The daemon ignores ALL_PROXY. Without an environment proxy, it reads Settings › Network › Proxy through WinHTTP's `WinHttpGetIEProxyConfigForCurrentUser`.
+- **Runs:** WinHTTP downloads the setup script directly and runs it in its service. It never offers your Windows logon to the script server.
+- **Sends:** A GET for the configured script or the one WPAD finds. “Automatically detect settings” queries DHCP then DNS for `wpad`, at most every 5 minutes while neither answers.
+  - The script gets only `scheme://host:port/` for each destination. It can relay that information through calls such as `dnsResolve`.
+- **Limits:** WinHTTP returns PROXY and HTTPS entries. The daemon ignores subsequent DIRECT entries and script SOCKS entries.
+  - If detection finds no script, all hosts use the static list for 5 minutes. Script failure or a lookup over 30 seconds triggers a 30-second fallback. No new lookup starts until the previous one ends.
+  - The static list honors exceptions and treats `socks=` as SOCKS5. Loopback bypasses the proxy unless exceptions include `<-loopback>`.
+- **Not covered:** A WPAD proxy sees destination hosts. TLS protects traffic to GitHub, Jira and the relay.
 - **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `internal/sysproxy`.
 
 ### Keeping the machine awake on Windows
 
-While remote access is on, a thread of the daemon keeps Windows from idle sleep. It ends with the daemon.
-
-- **Runs:** no program. A thread of the daemon's own holds `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` until remote access is off.
-- **Not covered:** closing the lid or choosing Sleep still sleeps.
+- **Runs:** A daemon thread holds `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` to prevent idle sleep until remote access or the daemon stops. It starts no program.
+- **Not covered:** Closing the lid or choosing Sleep can still put Windows to sleep.
 - **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `cmd/nushid/keepawake_windows.go`.
 
 ### How the Windows app starts and stops the daemon
 
-The app starts the daemon from beside itself, and stops it only through an event the daemon made.
-
-- **Writes:** the app's own files, `app.json`, `app.log` and `themes/`, in the daemon's data folder: `%LOCALAPPDATA%\Nushi`, or `NUSHI_DATA`.
-- **Runs:** `nushid.exe` from beside `nushi.exe` when no daemon answers, never one from `PATH`.
-  - It is detached. Its stderr, why it won't start, is read into `app.log`.
-  - It gets the app's environment less every `NUSHI_*`/`NUSHID_*` variable, plus `NUSHID_DATA`.
-- **Limits:**
-  - The app stops a daemon only by its stop event.
-  - The daemon makes an event named `Local\nushid-<pid>-stop` in the session's namespace.
-  - The event has the default DACL: your processes only.
-  - One that exists already, made by another process, isn't watched.
-  - The daemon stops as on SIGTERM when the event is set.
-  - The app sets the one named by the pid the daemon's Ping gave over the socket, with only the right to set it.
-  - A paired device isn't told the pid.
+- **Writes:** The app stores `app.json`, `app.log` and `themes/` in the daemon's data folder (`%LOCALAPPDATA%\Nushi` or `NUSHI_DATA`).
+- **Runs:** If no daemon answers, the app starts a detached `nushid.exe` beside `nushi.exe`, never from `PATH`. It copies startup errors from stderr into `app.log`. It removes all `NUSHI_*` and `NUSHID_*` variables from the inherited environment, then adds `NUSHID_DATA`.
+- **Limits:** The app stops the daemon only through its stop event. The daemon creates `Local\nushid-<pid>-stop` in the session namespace with the default DACL (your processes only). It ignores a preexisting event.
+  - The app gets the PID from Ping over the socket and requests only permission to set the event. The daemon handles it like SIGTERM. Paired devices get no PID.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
 ### Programs and pages the Windows app opens
 
-The app hands pages, mail, files and folders to other programs. A file address could otherwise be run by the app its type has.
-
-- **Runs:**
-  - Every program on its own, with the same environment less Nushi's variables.
-  - A system program by its full path under `%SystemRoot%`, never one from `PATH`:
+- **Runs:** The app starts each program separately with its own environment minus Nushi variables. It uses full paths under `%SystemRoot%` for these system programs and never searches `PATH` for them.
 
     ```
     explorer.exe
@@ -487,55 +329,37 @@ The app hands pages, mail, files and folders to other programs. A file address c
     System32\reg.exe
     ```
 
-- **Limits:**
-  - A page opens only when its address is http, https or file.
-  - It opens in the program Windows associates with `https`, your choice, read with `AssocQueryStringW`.
-  - That program gets the address as one argument.
-  - So a file is shown by the browser, never run by the app its type has.
-  - A `mailto:` address only goes to Explorer, which hands it to your mail app.
-  - Open as text gives a path to what `.txt` opens, else Notepad, whatever the file is.
-  - Show in Explorer asks the shell to show the file selected: shell32's `SHOpenFolderAndSelectItems`, in-process, the path whole.
-  - Open folder gives a folder's path to Explorer.
+- **Limits:** The app accepts only http, https and file page addresses. It looks up your `https` browser through `AssocQueryStringW` and passes the address as one argument. This keeps a file URL from starting the file type's handler.
+  - Explorer passes `mailto:` addresses to your mail app and opens folders by path.
+  - Open as text uses the `.txt` handler or Notepad for any file.
+  - Show in Explorer selects the file through shell32's `SHOpenFolderAndSelectItems` in-process with the full path.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
 ### Pasting on Windows
 
-Ctrl+V reads the clipboard in-process, through user32.
-
-- **Reads:**
-  - Explorer's copied files, as their paths (`CF_HDROP`).
-  - When it holds no text, a picture: an app's PNG, or its bitmap (`CF_DIB`) drawn as PNG by the app.
-- **Writes:** nothing to the clipboard.
+- **Reads:** Ctrl+V uses user32 in-process to read file paths from Explorer (`CF_HDROP`). If the clipboard lacks text, Nushi reads a PNG or converts a bitmap (`CF_DIB`) to PNG.
+- **Writes:** Nothing to the clipboard.
 - **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
 ### Spell check on Windows
 
-Spell check is Windows's own checker, so the words checked go only to it.
-
-- **Runs:** `ISpellChecker` through COM, in-process. Its providers read your dictionaries.
-- **Writes:** Add to dictionary writes the word to Windows's user dictionary for your language:
+- **Runs:** Only Windows `ISpellChecker` receives the words through COM in-process. Its providers read your dictionaries.
+- **Writes:** Add to dictionary saves the word in the Windows user dictionary for your language. All apps that use Windows spell check read it.
 
   ```
   %APPDATA%\Microsoft\Spelling\<language>\default.dic
   ```
 
-  - Every app that checks with Windows's checker reads it.
-- **Limits:** Ignore lasts the session.
+- **Limits:** Ignore lasts for the session.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
 ### Font menus on Windows
 
-The font menus list installed fonts from the registry.
-
-- **Runs:** `reg query` on the registry's font lists, names only.
-- **Limits:** each name is kept only if it can be a family's name.
+- **Runs:** `reg query` reads only names from the registry lists of installed fonts.
+- **Limits:** Menus keep only possible font family names.
 - **See:** [ADR 0114](../adr/0114-app-and-code-fonts.md), [ADR 0125](../adr/0125-the-app-runs-on-windows.md).
 
 ### Not on Windows yet
 
-Some of the app's features do nothing on Windows yet.
-
-- **Limits:**
-  - Notifications and Start at login do nothing there yet.
-  - Pages have their own entries, in [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
+- **Limits:** Notifications and Start at login have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
