@@ -107,7 +107,27 @@ func (d Deshi) Check(ctx context.Context, folder string) ([]model.MCPServer, err
 		}
 		out = append(out, sv)
 	}
-	return out, nil
+	return append(out, unusable(lib, folder, states)...), nil
+}
+
+// unusable are the servers of folder's project that can't be used and whose names
+// yours have. Yours is used, so the library checks that one alone, and the page has
+// to say why the project's isn't.
+func unusable(lib *harness.Harness, folder string, states []harness.MCPState) []model.MCPServer {
+	projects, _ := lib.ProjectMCPServers(folder)
+	var out []model.MCPServer
+	for _, s := range projects {
+		if s.Err == nil || slices.ContainsFunc(states, func(st harness.MCPState) bool { return st.Project && st.Server.Name == s.Name }) {
+			continue
+		}
+		sv := entry(s, "project")
+		sv.State, sv.Detail = "failed", "Can't be used: "+s.Err.Error()
+		if s.Off {
+			sv.State, sv.Detail = "disabled", ""
+		}
+		out = append(out, sv)
+	}
+	return out
 }
 
 var errSlow = errors.New("The check took too long")

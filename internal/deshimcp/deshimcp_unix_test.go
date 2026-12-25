@@ -159,6 +159,32 @@ func TestTheStatesOfServers(t *testing.T) {
 	}
 }
 
+// A project's server that can't be used says why, also if yours of its name is used
+// in its place.
+func TestABrokenServerBesideYours(t *testing.T) {
+	g := newGarden(t)
+	testcheck.Write(t, g.yours(), `{"mcpServers": {"rake": `+program(t, "serves")+`, "hoe": {"command": "hoe", "enabled": false}}}`)
+	testcheck.Write(t, g.projects(), `{"mcpServers": {"rake": {"type": "sse", "url": "https://rake.test"}, "oak": `+program(t, "serves")+`, "elm": {"type": "sse", "url": "https://elm.test"},
+		"hoe": {"type": "sse", "url": "https://hoe.test", "enabled": false}}}`)
+	all, _ := g.list(true)
+	if s := all["project rake"]; s.State != "" || !s.Untrusted {
+		t.Errorf("before the project is trusted: %+v", s)
+	}
+	g.accept()
+	all, _ = g.list(true)
+	for _, name := range []string{"rake", "elm"} {
+		if s := all["project "+name]; s.State != "failed" || !strings.HasPrefix(s.Detail, `Can't be used: it is of the type "sse"`) {
+			t.Errorf("%s: %+v", name, s)
+		}
+	}
+	if s := all["user rake"]; s.State != "connected" || s.Shadowed {
+		t.Errorf("yours: %+v", s)
+	}
+	if s := all["project hoe"]; s.State != "disabled" {
+		t.Errorf("one that is off: %+v", s)
+	}
+}
+
 // The page is told the kind that the library takes an entry for, so an edit that
 // changes nothing of it can be saved.
 func TestTheKindOfAnEntry(t *testing.T) {
