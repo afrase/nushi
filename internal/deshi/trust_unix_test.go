@@ -85,6 +85,7 @@ func (m meadow) allowed(want bool, when string) {
 const bees = `{"mcpServers": {
 	"hive": {"command": "bees", "args": ["--say", "a \"b\u202e\"", "sh -c x"], "env": {"HONEY_KEY": "sweet-1234", "PATH": "${HOME}/bin:${BEES:-none}"}},
 	"rain": {"url": "https://rain.test/mcp", "headers": {"Authorization": "Bearer ${RAIN_KEY}"}, "enabled": false},
+	"well": {"url": "https://well.test/mcp", "oauth": {"clientId": "bucket", "authServerMetadataUrl": "https://ditch.test/meta"}},
 	"odd": {"command": 7}}}`
 
 // The card shows exactly what a project's servers run and where they are, the
@@ -99,6 +100,8 @@ func TestTheCardShowsAProjectsServers(t *testing.T) {
 		"MCP server rain (off): https://rain.test/mcp",
 		"MCP server rain sends: Authorization",
 		"MCP server rain gets from your environment: RAIN_KEY",
+		"MCP server well: https://well.test/mcp",
+		"MCP server well signs you in through: https://ditch.test/meta",
 	}
 	if !slices.Equal(rows, want) || key == "" {
 		t.Errorf("the card, with key %q:\n%s", key, strings.Join(rows, "\n"))

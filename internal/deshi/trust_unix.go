@@ -169,6 +169,9 @@ func shownServer(s harness.MCPServer) []model.FolderRun {
 	if len(names) > 0 {
 		runs = append(runs, model.FolderRun{File: s.Source, What: what + gives, Command: quoteAll(slices.Sorted(maps.Keys(names)), ", ")})
 	}
+	if at := s.OAuth.MetadataURL; at != "" { // what it names gets the sign-in's code, so it may be another's than the server
+		runs = append(runs, model.FolderRun{File: s.Source, What: what + " signs you in through", Command: quote(at)})
+	}
 	if vars := s.Variables(); len(vars) > 0 {
 		runs = append(runs, model.FolderRun{File: s.Source, What: what + " gets from your environment", Command: strings.Join(vars, ", ")})
 	}
