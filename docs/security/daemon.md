@@ -1,165 +1,129 @@
 # The daemon, its socket and token
 
-The client token, what any holder of it can call, uploads, the launch helper, and bytes that aren't UTF-8.
+Any client with the token can call these APIs. A paired phone has the same access.
 
-Any client with the token can make the API calls on this page.
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md)
 
 ### The client token
 
-The token lets a client call the daemon. Whatever reads it can call the daemon too.
-
-- **Writes:** the token file, mode 0600, beside the socket in a 0700 folder.
-- **Limits:**
-  - The token is remade if it is empty or short.
-- **Not covered:** anything running as you, the agent included, can read the token.
+- **Writes:** The daemon stores the token beside the socket. The file mode is 0600 and the folder mode is 0700.
+- **Limits:** The daemon replaces empty or short tokens.
+- **Not covered:** Any process running as you can read the token, including an agent.
 - **See:** [ADR 0024](../adr/0024-the-agent-can-read-the-token.md).
 
 ### The data folder lock
 
-The daemon locks its folder so only one daemon uses it. Any process of yours can take the lock first.
+Only one daemon can use a data folder at a time.
 
-- **Writes:** an exclusive lock on the folder's `nushid.lock`. It uses flock, and `LockFileEx` on Windows.
+- **Writes:** The daemon locks `nushid.lock` exclusively with flock or, on Windows, `LockFileEx`.
 - **Limits:**
-  - The lock is held from the folder's check to the daemon's exit.
-  - It is taken before the daemon reads or makes the token.
-  - A second daemon on the folder waits 5 s and stops.
-  - So it never writes a token of its own or takes the socket.
-- **Not covered:** any process of yours could take that lock first and keep the daemon from starting.
+  - The daemon takes the lock after checking the folder, before it reads or creates the token. It holds the lock until exit.
+  - A second daemon waits 5 s and stops without writing a token or taking the socket.
+- **Not covered:** Another process running as you can take the lock first and block startup.
 - **See:** `cmd/nushid/main.go` (`lockDataFolder`), `internal/filelock/`.
 
 ### Terminals
 
-Any client with the token can open a shell as you, in any folder. A paired device can too, as a full client.
-
-- **Runs:** a shell as you, anywhere.
-- **Writes:** the data folder's `terminals.json`, whole and 0600. It holds only each tab's chat, id, name given by hand and folder.
-  - One that doesn't parse is set aside as `terminals.json.unreadable-<time>`, and one that can't be read is left as it is until the next start: neither is written over (ADR 0010's 2026-11-22 amendment).
-  - The folders are paths the chat records hold already.
-  - The tab comes back after a daemon restart as a new shell.
-  - That shell starts only when a client attaches or types to it.
-  - On Linux the folder is the shell's `/proc/<pid>/cwd` as the daemon stops.
+- **Runs:** Any client can open a shell as you in any folder.
+- **Writes:** The daemon writes the entire `terminals.json` file in the data folder with mode 0600.
+  - Each tab stores only its chat, ID, user-supplied name and folder. Chat records already contain the paths.
+  - On Linux the daemon reads the shell's `/proc/<pid>/cwd` at shutdown.
+  - The daemon moves malformed files to `terminals.json.unreadable-<time>`. It leaves unreadable files untouched until restart. It overwrites neither (ADR 0010, 2026-11-22 amendment).
 - **Limits:**
-  - Closing a terminal kills what has it as its controlling terminal.
-  - The terminal's last 1 MB of output is kept in the daemon's memory only, never written.
-  - The place of its latest clear is kept the same way: memory only, never written.
-  - That place is set by `ClearTerminal` (API 159). It is one number.
-  - Any client that may write to the terminal may set it.
-  - Both go with the terminal.
+  - After restart, a restored tab launches a fresh shell only when a client attaches or types.
+  - Closing a terminal kills processes that use it as their controlling terminal.
+  - The daemon keeps the last 1 MB of output and the latest clear position only in memory until the terminal closes.
+  - Any client with write access can set that position, a single number, with `ClearTerminal` (API 159).
 - **See:** [ADR 0022](../adr/0022-the-daemon-owns-terminals.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md) for paired devices, [ADR 0027](../adr/0027-what-lives-only-in-memory.md)'s amendment, `internal/api/terminals.go`.
 
 ### Listing and reading any folder (`ListFiles`, `GetFile`)
 
-Any client can list any absolute folder and read a regular file inside one.
-
-- **Reads:** the names in any absolute folder (`ListFiles`). A regular file inside one (`GetFile`).
+- **Reads:** Clients can list any folder by absolute path and read regular files inside it.
 - **Limits:**
-  - `ListFiles`: 20,000 names at most.
-  - `GetFile`: 1 MB at most.
-  - `GetFile` follows no link out of the folder.
+  - `ListFiles` returns up to 20,000 names.
+  - `GetFile` reads up to 1 MB. It never follows links outside the folder.
 
 ### Uploads (`SendPrompt`'s `uploads`)
 
-A device can send files whole with a message. Nushi saves them in the data folder and never opens or runs them.
+A device can send whole files with a message. Nushi never runs uploads.
 
-- **Writes:** each file, 0600, in the data folder's `uploads/<chat>/<random>/`, under its name's last part.
-- **Sends:** a refused or failed file's name reaches the app, never the log.
-  - The log gets only `api.loggable`'s reason: too large, or the system's reason.
+- **Writes:** After the chat accepts the message, Nushi saves each file in `uploads/<chat>/<random>/` under the data folder with mode 0600.
+  - Nushi keeps the last path component and strips control characters and bidi marks. The app makes bidi marks visible in file names.
+  - A refused message leaves no files.
+- **Sends:** The app receives the file name on refusal or failure. The log receives only the `api.loggable` reason (size limit or system error).
 - **Limits:**
-  - 8 MB each.
-  - 10 a message.
-  - 100 MB a chat. The oldest go first.
-  - A file a queued message still links is never removed for space.
-  - Control characters and bidi marks are dropped from the saved name.
-  - The app shows any file's name with its bidi marks visible.
-  - Files are saved only once the chat takes the message. A refused message leaves none.
-  - Files are removed with the chat.
-  - A fork, or a kept side chat, first hard-links the files it links into its own folder.
-  - Where it can't hard-link, it copies.
-  - Nushi never opens or runs them.
+  - Each file can contain up to 8 MB.
+  - Each message can include up to 10 files.
+  - Above 100 MB per chat, Nushi removes the oldest eligible files first.
+  - Nushi protects files in queued messages and the current upload batch, even if they exceed the limit.
+  - A fork or retained side chat first creates hard links to referenced files in its own folder. If hard links fail, Nushi reads and copies the files.
+  - Removing a chat removes its uploads.
 - **See:** `internal/features/chats/uploads.go`, `internal/api/logs.go` (`loggable`).
 
 ### Watching a chat's file (`WatchChatFile`)
 
-Any client can read and watch any file the daemon's user can, links followed. A paired phone can too: it already runs anything as that user, through a terminal or an agent, so a folder limit here closed nothing.
+Clients can watch regular files anywhere the daemon user can read them. This call follows links.
 
-- **Reads:** one file, by an absolute path, one relative to the chat's folder (`..` included) or one from `~/`: `filewatch.Place`.
+- **Reads:** `filewatch.Place` accepts absolute paths, paths relative to the chat folder (including `..`) and paths from `~/`.
 - **Limits:**
-  - 5 MB at most.
-  - Only a regular file: a fifo or a device is never opened.
-  - `FindChatFiles` looks, with no click, for the paths a message names. It only stats them: it opens no file or folder.
-  - On Windows, only a path on a drive's letter or on the share the chat's folder is on is looked for, however the share is spelled, since looking for one signs in to its machine.
-  - Polled each second while open.
-  - On the desktop (Mac, Linux), polled only while its window shows.
-- **Not covered:** on Windows, a link on a drive that leads to another machine's share is followed. A repository holding one, checked out with links on (Git for Windows leaves them off), and a message naming it would have Windows sign in there.
+  - The daemon reads at most 5 MB. It never opens a FIFO or device.
+  - `FindChatFiles` automatically checks paths in messages with stat. It opens no files or folders.
+  - On Windows, that check accepts only drive-letter paths or the chat folder's own share, regardless of spelling. Checking another share can trigger authentication.
+  - The daemon polls once per second while the file is open. On Mac and Linux, polling also requires a visible window.
+- **Not covered:** Windows follows links from local drives to other machines' shares. Naming such a repository link in a message can trigger authentication if checkout enabled links. Git for Windows disables links by default.
 
 ### The Files pane (`WatchChatFolder`)
 
-Any client can list a folder inside a chat's folder or worktree. A paired phone can too.
+Clients can list folders within a chat folder or worktree.
 
-- **Reads:** names, kinds, sizes and times of one folder, through `os.Root`.
-- **Runs:** `git check-ignore` on the names, with hooks and fsmonitor off.
-- **Sends:** a stat of each folder and entry. Git runs again only on a change.
+- **Reads:** `os.Root` gives access to entry names, types, sizes and times in one folder.
+- **Runs:** `git check-ignore` on entry names with hooks and fsmonitor disabled. Git runs again only after a change.
+- **Sends:** The daemon sends stat results for the folder and each entry.
 - **Limits:**
-  - 500 entries of one folder a call.
-  - The path is relative and checked by `folderlist.Clean`.
-  - `folderlist.Clean` allows no `..`, no `.git`, at most 4096 bytes, and no NUL.
-  - A link out, a loop or a dangling link is shown as a link and never followed.
-  - `.git` is never listed, nor entered through a link.
-  - Polled each second while open.
-  - On the desktop (Mac and Linux), polled only while its window shows.
+  - Each call returns at most 500 entries.
+  - `folderlist.Clean` requires a relative path of at most 4096 bytes. It rejects `..`, `.git` and NUL.
+  - The pane shows external, looping and dangling links without following them.
+  - The daemon never lists `.git` or enters it through a link.
+  - The daemon polls once per second while the folder is open. On Mac and Linux, polling also requires a visible window.
 - **See:** `internal/folderlist/folderlist.go`.
 
 ### Process memory (`GetMemory`)
 
-Any client can read the memory use of any process tree it names.
-
-- **Reads:** sizes only, for the process tree named.
+- **Reads:** Clients can request memory sizes only, for any process tree.
 - **See:** `internal/api/memory.go`.
 
 ### Log lines (`Log`)
 
-Any client can add lines to the daemon's log.
-
-- **Writes:** log lines, escaped so one can't pose as another.
+- **Writes:** The daemon escapes client text so one log entry cannot imitate another.
 - **Limits:**
-  - 2 KB a message.
-  - 16 KB a stack.
-  - 16 attributes.
+  - Messages can contain up to 2 KB.
+  - Stacks can contain up to 16 KB.
+  - Each call accepts up to 16 attributes.
 - **See:** `internal/api/logs.go`.
 
 ### Mentioned and attached files
 
-Files the user mentions or attaches go to the agent as links, not contents. The agent reads them under its own rules.
-
-- **Sends:** a `file://` link for each, outside the folder too.
+- **Sends:** Nushi sends the agent a `file://` link for each mention or attachment, including paths outside the folder. The agent's own rules govern file reads.
 - **See:** [ADR 0091](../adr/0091-attached-files-go-as-links.md).
 
 ### Bytes that aren't valid UTF-8
 
-Git takes any bytes for a path, a branch or a subject, and a file's text is whatever it is. An agent chooses all of them, but a proto3 string can't hold them. One in an event would end the client's `Events` stream.
+Git paths, branches, subjects and file contents can contain arbitrary bytes. An agent can choose these bytes. Invalid UTF-8 in a proto3 string would end the client's `Events` stream.
 
-- **Sends:** every answer and stream message through `api.mended`. It replaces such bytes in its strings, so nothing shown can fail a call.
-- **Limits:**
-  - A path or branch a client reads something by is left out instead of mended.
-  - Mended, it would name nothing, or something else.
-  - Such a path or branch is left out of:
-    - `GetDiff`
-    - `ListFiles`
-    - `ListBranches`
-    - an item's paths and diffs
-    - a chat's `Worktree`, which `git.Worktrees.Found` doesn't record
+- **Sends:** `api.mended` replaces invalid bytes in strings in every response and stream message.
+- **Limits:** Replacement could identify the wrong file or branch. The daemon omits invalid paths and branches that clients use for reads from these results.
+  - `GetDiff`, `ListFiles` and `ListBranches`
+  - Item paths and diffs
+  - A chat's `Worktree` (`git.Worktrees.Found` skips it)
 - **See:** `internal/api/utf8.go`, `internal/git/branches.go` (`Worktrees.Found`).
 
 ### The launch helper (`start-daemon`)
 
-`start-daemon` is the launch agent's program. It is a script that only `open`s the helper.
-
-- **Runs:** `open` on the helper, and nothing else.
+- **Runs:** The launch agent's `start-daemon` script calls only `open` on the helper.
+- **Writes:** `Start at login` controls the Login Items entry.
+  - At launch and on settings changes, the installed app registers or unregisters the item according to `startup.startAtLogin`. A manual edit or a copied file with `true` can add the item.
+  - A newer change in Login Items takes precedence. The app updates the file at launch or when Settings › General appears.
 - **Limits:**
-  - The script is sealed as a resource of the app's signature.
-  - launchd doesn't pin it to a hash.
-- **Writes:** Start at login adds an item under Login Items.
-- **Writes:** the app registers or unregisters that item to match the settings file's `startup.startAtLogin`, at launch and when the setting changes, a hand edit of the file included; a copied file that says `true` adds it. A change made in Login Items since the app last looked goes into the file instead, when the app starts or Settings › General shows. Only the installed app does either; a build or a run on its own data folder (`NUSHI_DATA`) leaves the item alone.
+  - The app signature seals the script as a resource. launchd does not pin its hash.
+  - Development builds and runs with a separate data folder (`NUSHI_DATA`) leave the item alone.
 - **See:** [ADR 0036](../adr/0036-the-daemon-is-a-background-helper-app.md), `app/macos/Daemon/start-daemon`.
