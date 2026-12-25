@@ -33,10 +33,10 @@ type view struct {
 	summing  string // the notice that it is for a summary; "": it isn't
 	summed   bool   // the last one was for a summary, which hasn't come
 
-	// smaller is the line of a request that was made smaller. The log has it
-	// before the reply, whose text is live there by then, so it is told after
-	// that. nil: none waits.
-	smaller *model.Item
+	// lines are of a request that was made smaller, or without the effort. The
+	// log has them before the reply, whose text is live there by then, so they
+	// are told after that.
+	lines []model.Item
 
 	// at is the event to go back to for each item that Rewind takes.
 	at map[string]int64
@@ -83,6 +83,9 @@ func (v *view) take(e harness.Event) {
 	switch b := e.Body.(type) {
 	case harness.OptionsChanged:
 		v.window = b.Limits.Window
+		if b.Refused != "" {
+			v.line(v.id("o", e.N), "This model doesn't take the effort "+effortName(b.Refused)+". It goes on with the server's default.")
+		}
 	case harness.TurnStarted:
 		v.turn, v.program, v.compact, v.over = b.Turn, b.Program, b.Cause == causeCompact, false
 	case harness.Input:
@@ -117,14 +120,14 @@ func (v *view) take(e harness.Event) {
 	case harness.Compacted:
 		v.compacted(e.N, b)
 	case harness.Shrunk:
-		v.smaller = &model.Item{ID: v.id("s", e.N), Kind: model.Notice, Status: model.NoticeAgent, Text: shrunk(b)}
+		v.line(v.id("s", e.N), shrunk(b))
 	case harness.Rewound:
 		v.rewound(e.N, b)
 	case harness.TurnEnded:
 		if b.Turn == v.turn && !v.over {
 			v.over, v.how, v.why, v.end = true, b.How, b.Error, e.N
 			v.waited(false)
-			v.madeSmaller()
+			v.tellLines()
 		}
 	default:
 	}
@@ -196,7 +199,7 @@ func (v *view) reply(b harness.Reply, at time.Time) {
 	}
 	v.think(b.Thinking[len(v.thinking):], at)
 	v.say(b.Text[len(v.text):], at)
-	v.madeSmaller()
+	v.tellLines()
 	for _, c := range b.Calls {
 		v.called(c, at)
 	}
@@ -207,12 +210,17 @@ func (v *view) reply(b harness.Reply, at time.Time) {
 	}
 }
 
-// madeSmaller tells the line of a request that was made smaller, if one waits.
-func (v *view) madeSmaller() {
-	if v.smaller != nil {
-		v.tell(model.NoticeTold{Item: *v.smaller})
-		v.smaller = nil
+// line keeps a line for after the reply.
+func (v *view) line(id, text string) {
+	v.lines = append(v.lines, model.Item{ID: id, Kind: model.Notice, Status: model.NoticeAgent, Text: text})
+}
+
+// tellLines tells the lines that waited for the reply.
+func (v *view) tellLines() {
+	for _, it := range v.lines {
+		v.tell(model.NoticeTold{Item: it})
 	}
+	v.lines = nil
 }
 
 // meter tells how many tokens the chat has now.

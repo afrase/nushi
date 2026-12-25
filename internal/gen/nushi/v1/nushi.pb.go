@@ -103,7 +103,7 @@ const (
 	//   Continue, which sends "Continue.", when the turn got somewhere,
 	//   else Try again, which sends the last user message again) or "error"
 	//   (anything else that went wrong). The one option of either,
-	//   "connections" from API 187, leads to Settings › Connections, where a
+	//   "connections" from API 187, leads to Settings › Model providers, where a
 	//   key or an address is mended.
 	// - A reopen that failed has one notice, which goes once the chat runs
 	//   again: "not_ready" (its agent isn't installed, or is too old:
@@ -34175,10 +34175,15 @@ func (*DeleteConnectionResponse) Descriptor() ([]byte, []int) {
 }
 
 type TestConnectionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Takes the login shell's environment as last read when that was less
+	// than a minute ago, so that asking every server at once reads it once;
+	// else it is read again first, as a variable may just have been set. API
+	// 188.
+	RecentEnvironment bool `protobuf:"varint,2,opt,name=recent_environment,json=recentEnvironment,proto3" json:"recent_environment,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *TestConnectionRequest) Reset() {
@@ -34218,6 +34223,13 @@ func (x *TestConnectionRequest) GetName() string {
 	return ""
 }
 
+func (x *TestConnectionRequest) GetRecentEnvironment() bool {
+	if x != nil {
+		return x.RecentEnvironment
+	}
+	return false
+}
+
 type TestConnectionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// How many models a chat can pick from now, the typed ones too.
@@ -34226,7 +34238,13 @@ type TestConnectionResponse struct {
 	// it gave one.
 	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
 	// The server answered, but has nothing at the list's address.
-	NoList        bool `protobuf:"varint,3,opt,name=no_list,json=noList,proto3" json:"no_list,omitempty"`
+	NoList bool `protobuf:"varint,3,opt,name=no_list,json=noList,proto3" json:"no_list,omitempty"`
+	// What kind of problem it is: "no_key" (there is none to send, so nothing
+	// was sent), "key_refused", "unreachable" (no answer, or a certificate
+	// that is no good), "busy" (too many requests, or the server is overloaded
+	// or failed, which may pass) or "failed" (any other, which waiting doesn't
+	// mend). Empty without a problem. API 188.
+	Failure       string `protobuf:"bytes,4,opt,name=failure,proto3" json:"failure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -34280,6 +34298,13 @@ func (x *TestConnectionResponse) GetNoList() bool {
 		return x.NoList
 	}
 	return false
+}
+
+func (x *TestConnectionResponse) GetFailure() string {
+	if x != nil {
+		return x.Failure
+	}
+	return ""
 }
 
 // Written, or already holding data.
@@ -36778,13 +36803,15 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"connection\"-\n" +
 	"\x17DeleteConnectionRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x1a\n" +
-	"\x18DeleteConnectionResponse\"+\n" +
+	"\x18DeleteConnectionResponse\"Z\n" +
 	"\x15TestConnectionRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"c\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
+	"\x12recent_environment\x18\x02 \x01(\bR\x11recentEnvironment\"}\n" +
 	"\x16TestConnectionResponse\x12\x16\n" +
 	"\x06models\x18\x01 \x01(\x05R\x06models\x12\x18\n" +
 	"\aproblem\x18\x02 \x01(\tR\aproblem\x12\x17\n" +
-	"\ano_list\x18\x03 \x01(\bR\x06noList*m\n" +
+	"\ano_list\x18\x03 \x01(\bR\x06noList\x12\x18\n" +
+	"\afailure\x18\x04 \x01(\tR\afailure*m\n" +
 	"\rMcpUserSwitch\x12\x1f\n" +
 	"\x1bMCP_USER_SWITCH_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17MCP_USER_SWITCH_PROJECT\x10\x01\x12\x1e\n" +

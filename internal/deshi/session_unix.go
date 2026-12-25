@@ -24,6 +24,7 @@ const stopLimit = 30 * time.Second
 // session is one open chat of the library's. One goroutine (follow) reads
 // its events, in order, and tells the chat of them.
 type session struct {
+	host *Host
 	lib  *harness.Harness
 	chat *harness.Session
 	dir  string // its folder of the library's
@@ -194,6 +195,10 @@ func (s *session) took(e harness.Event) {
 		s.show.Unlock()
 		s.endTurn(b, long)
 	case harness.OptionsChanged:
+		if b.Refused != "" { // no chat is offered it now
+			s.host.relist()
+			return
+		}
 		s.listOptions()
 	default:
 	}

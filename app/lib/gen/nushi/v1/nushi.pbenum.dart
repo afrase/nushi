@@ -82,7 +82,7 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   Continue, which sends "Continue.", when the turn got somewhere,
   ///   else Try again, which sends the last user message again) or "error"
   ///   (anything else that went wrong). The one option of either,
-  ///   "connections" from API 187, leads to Settings › Connections, where a
+  ///   "connections" from API 187, leads to Settings › Model providers, where a
   ///   key or an address is mended.
   /// - A reopen that failed has one notice, which goes once the chat runs
   ///   again: "not_ready" (its agent isn't installed, or is too old:

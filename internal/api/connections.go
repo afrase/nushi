@@ -68,17 +68,22 @@ func (s *server) TestConnection(ctx context.Context, req *connect.Request[nushiv
 	if s.Connections == nil {
 		return nil, errNoConnections
 	}
+	var age time.Duration // the variable may have been set a moment ago
+	if req.Msg.RecentEnvironment {
+		age = time.Minute
+	}
 	all, _ := s.Connections.Connections() // the test says what is wrong with it
 	for _, c := range all {
 		if c.Name == req.Msg.Name && (c.KeyEnv != "" || c.Headers) {
-			s.Agents.Environment(ctx, 0) // the variable may have been set a moment ago
+			s.Agents.Environment(ctx, age)
 		}
 	}
 	t, err := s.Connections.TestConnection(ctx, req.Msg.Name)
 	if err != nil {
 		return nil, waitErr(ctx, err)
 	}
-	return connect.NewResponse(&nushiv1.TestConnectionResponse{Models: int32(t.Models), Problem: t.Problem, NoList: t.NoList}), nil
+	return connect.NewResponse(&nushiv1.TestConnectionResponse{Models: int32(t.Models), Problem: t.Problem, NoList: t.NoList,
+		Failure: string(t.Failure)}), nil
 }
 
 func connectionProto(c model.Connection) *nushiv1.Connection {

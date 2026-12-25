@@ -167,7 +167,7 @@ func TestDeshiWithoutAConnection(t *testing.T) {
 	t.Setenv("DESHI_HOME", t.TempDir())
 	a := open(t, startDaemon(t, t.TempDir(), &acptest.History{}))
 	_, err := a.c.StartChat(t.Context(), connect.NewRequest(&nushiv1.StartChatRequest{Agent: "deshi", Folder: t.TempDir()}))
-	if err == nil || !strings.Contains(err.Error(), "Settings › Connections") {
+	if err == nil || !strings.Contains(err.Error(), "Settings › Model providers") {
 		t.Errorf("got %v", err)
 	}
 }

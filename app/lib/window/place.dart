@@ -12,7 +12,7 @@ enum SettingsSection {
   assistant('Assistant'),
   remote('Remote access'),
   agents('Agents'),
-  connections('Connections'),
+  connections('Model providers'),
   mcp('MCP servers'),
   skills('Skills'),
   jira('Jira'),

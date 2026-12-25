@@ -215,11 +215,28 @@ func (h *Host) TestConnection(ctx context.Context, name string) (model.Connectio
 	kept, _ := lib.Models(name)
 	words := failure(e)
 	first, n := utf8.DecodeRuneInString(words)
-	return model.ConnectionTest{Models: len(kept), Problem: string(unicode.ToUpper(first)) + words[n:], NoList: e.Kind == harness.KindNotFound}, nil
+	return model.ConnectionTest{Models: len(kept), Problem: string(unicode.ToUpper(first)) + words[n:], NoList: e.Kind == harness.KindNotFound,
+		Failure: kindOf(e)}, nil
+}
+
+// kindOf is the kind of a test's failure, as the app marks it.
+func kindOf(e *harness.Error) model.ConnectionFailure {
+	switch e.Kind {
+	case harness.KindNoKey, harness.KindKeyStore:
+		return model.FailedNoKey
+	case harness.KindKeyRefused, harness.KindNotAllowed:
+		return model.FailedKeyRefused
+	case harness.KindUnreachable, harness.KindBroken, harness.KindCertificate:
+		return model.FailedUnreachable
+	case harness.KindRateLimit, harness.KindOverloaded, harness.KindServerError:
+		return model.FailedBusy
+	default:
+		return model.FailedOtherwise
+	}
 }
 
 // relist tells every open chat its options anew: the connections or their
-// models have changed.
+// models have changed, or a model has refused an effort.
 func (h *Host) relist() {
 	h.mu.Lock()
 	open := slices.Collect(maps.Keys(h.open))

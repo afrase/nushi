@@ -547,7 +547,7 @@ func TestCloseEndsATurn(t *testing.T) {
 func TestReady(t *testing.T) {
 	t.Setenv("DESHI_HOME", t.TempDir())
 	h := &Host{}
-	if err := h.Ready(); err == nil || !strings.Contains(err.Error(), "Settings › Connections") {
+	if err := h.Ready(); err == nil || !strings.Contains(err.Error(), "Settings › Model providers") {
 		t.Errorf("without a connection: %v", err)
 	}
 	if a, err := h.Open(environ, nil, slog.New(slog.DiscardHandler)); err == nil {
