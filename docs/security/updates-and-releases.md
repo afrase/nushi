@@ -1,331 +1,184 @@
 # Updates, releases and signing
 
-The update check, Homebrew updates, the relay's self-update, the release workflow's tokens, the nightly stress workflow's issue token, release signing, and known advisories.
-
-Most entries here come back to one fact: whoever can publish a release on `afrase/nushi` or push to `afrase/homebrew-tap` decides what users run.
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md)
 
 ### Releases and the Homebrew tap
 
-The Mac app is signed with Nushi's own certificate and is not notarized. The cask clears the quarantine, so the tap stands in for Gatekeeper.
-
-- **Limits:**
-  - The app is signed with Nushi's own certificate. See [The release signing key](#the-release-signing-key).
-  - It is not notarized.
-- **Not covered:**
-  - The cask clears the quarantine, so Gatekeeper does not check the app.
-  - Whoever can push to `afrase/homebrew-tap` or publish a release here decides what `brew install` runs.
+- **Limits:** Nushi signs the Mac app with [its own certificate](#the-release-signing-key). The app lacks Apple notarization.
+- **Not covered:** The cask clears quarantine, bypassing Gatekeeper. Anyone who can publish an `afrase/nushi` release or push to `afrase/homebrew-tap` controls what `brew install` runs.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), `.github/workflows/release.yml`.
 
 ### The release workflow
 
-`.github/workflows/release.yml` builds and publishes a release. The tag's own commit decides the jobs, so whoever writes that commit controls the release.
+Publishing a release runs the tagged commit's `.github/workflows/release.yml`. The tag author controls job steps and permissions, including on a [beta branch](../adr/0108-beta-versions.md). A manual run from `main` uses that branch's workflow against the selected tag.
 
 - **Runs:**
-  - On a published release, GitHub runs the workflow file of the tag itself.
-  - So whoever writes a tag's commit writes the jobs, their steps and their permissions. A beta's branch counts too, see [ADR 0108](../adr/0108-beta-versions.md).
-  - A run by hand runs `main`'s file against the tag.
-  - `tag` reads the tag's commit and CI's runs.
-  - The check and build jobs, `ci`, `app`, `linux` and `relay`, run the tag's code: `make check` and `tools/release.sh`.
-  - `draft` reads the latest release and newest beta.
-  - `draft` then makes the release a draft while it builds, unless it is public with its files already.
-  - `publish` attaches the files.
-  - `undraft` publishes the release again once its casks are written.
-  - `withdraw` makes sure a release whose run failed stays a draft, unless `draft` left it public.
-  - `draft`, `undraft` and `withdraw` run on a published release's run only. `publish` does not have that limit.
-- **Limits:**
-  - `ci`, `app`, `linux` and `relay` each have a read-only token.
-  - `draft`, `publish`, `undraft` and `withdraw` are the only jobs with `contents: write` here.
-  - Those four check nothing out. They run only the file's own steps and pinned actions.
-  - `undraft` uses the run's own token. That token's events start no workflow.
-- **Not covered:** whoever writes a tag's commit writes the jobs, their steps and their permissions.
+  - `tag` reads the commit and CI results. If no complete passing run exists, `ci` calls the CI workflow on that commit for the checks in `make check`.
+  - `app`, `linux` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
+  - Only release events run `draft`, `undraft` and `withdraw`. `draft` checks the latest release and newest beta before hiding the release during builds. It leaves existing public releases with files visible.
+  - After cask generation, `undraft` republishes before the tap update. Its workflow token prevents another release run.
+  - On failure or cancellation before publication completes, `withdraw` keeps the release in draft unless `draft` left it public.
+- **Limits:** Checks and builds use read-only tokens. Only `draft`, `publish`, `undraft` and `withdraw` have `contents: write`. They run workflow steps and pinned actions without a repository checkout.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), [ADR 0108](../adr/0108-beta-versions.md), `.github/workflows/release.yml`.
 
 ### Casks and the tap token (`casks`, `tap`)
 
-The `casks` job writes the casks from the tag's code. The `tap` job pushes them to the tap with the only token that can write there.
-
-- **Runs:**
-  - `casks` checks out the tag and runs its `tools/cask.sh`, with no token in its environment.
-  - The tag's `tools/cask.sh` decides which casks.
-  - Their text comes from the tag's `packaging/homebrew/nushi.rb`.
-  - `casks` hands the casks on as an artifact.
-  - `tap` takes only `nushi` and `nushi@beta`, each a plain file, and pushes them to the tap.
-- **Limits:**
-  - `casks` has a read-only token, given to its first step alone.
-  - That step reads the latest release and newest beta.
-  - This release counts as either only if `draft` found it so and nothing newer went public since.
-  - `tap` is the only job given `HOMEBREW_TAP_TOKEN`, a fine-grained token for that one repository.
-  - `tap` has no repository token, checks nothing out and runs none of the tag's code.
-  - Tag code and the tap's token never share a job.
-  - Reason: a step's code could outlast it on the runner, which has sudo, and read a later step's environment.
-- **Not covered:** the tag still decides the casks' text, as it decides the app.
+- **Runs:** The first `casks` step uses a read-only token to check the latest release and newest beta. The current release must qualify at `draft` and remain current.
+  - `casks` retrieves the tag and runs `tools/cask.sh` without a token in its environment. The script selects casks, generates their text from `packaging/homebrew/nushi.rb` and uploads an artifact.
+  - `tap` accepts only regular files for `nushi` and `nushi@beta` and pushes them to the tap.
+- **Limits:** Only `tap` receives `HOMEBREW_TAP_TOKEN`, a fine-grained token scoped to that repository. It has no repository token, checkout or tagged build code.
+  - Separate jobs prevent code on a runner with sudo from surviving into a later step and reading its environment.
+- **Not covered:** The tag still controls the cask text and the app.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), `.github/workflows/release.yml`, `tools/cask.sh`, `packaging/homebrew/nushi.rb`.
 
 ### The nightly stress workflow's issues (`stress.yml`)
 
-`.github/workflows/stress.yml` runs every Go package's tests each night and files an issue for each test that fails. Only the job that files them may write issues.
-
-- **Runs:** `stress` checks out `main` and runs `make stress-all`, with a read-only token, never on a fork.
-- **Writes:** `issues` opens an issue per failing test, or comments on the open one of that title, ten at most a run.
-- **Limits:**
-  - `issues` is the only job with `issues: write`, and has no other permission.
-  - It checks nothing out and runs none of the repository's code: `gh`, `jq` and the report artifact only.
-  - Titles keep only letters, digits, spaces and `_/.()-` from the report; bodies go through a file, never the command line.
-- **Not covered:** the report's output is the tests' own output, shown in the issue as it is.
+- **Runs:** Every night, `.github/workflows/stress.yml` tests all Go packages. The `stress` job runs `make stress-all` on `main` with a read-only token, never on a fork.
+- **Writes:** For up to ten failing tests per run, `issues` opens an issue or comments on the matching open title.
+- **Limits:** Only `issues` has `issues: write`. It has no other permissions. It uses `gh`, `jq` and the report artifact without retrieving or running repository code.
+  - Report text in titles allows only letters, digits, spaces and `_/.()-`. Bodies pass through a file, never the command line.
+- **Not covered:** Issues reproduce raw test output.
 - **See:** `.github/workflows/stress.yml`, `tools/stress`.
 
 ### The release signing key
 
-The Mac app, its frameworks and the daemon's helper app are signed with one self-signed code-signing certificate. Anyone with the key can sign a program macOS takes for Nushi.
+The Mac app, its frameworks and the daemon helper share a self-signed certificate. Anyone with the key can sign software that macOS recognizes as Nushi.
 
-- **Limits:**
-  - The certificate is RSA 3072 and lasts ten years.
-  - It is made by `tools/make-signing-cert.sh`.
-  - The app's and the helper's designated requirement is the same in every release:
+- **Limits:** `tools/make-signing-cert.sh` creates a ten-year RSA 3072 certificate. These designated requirements stay constant across releases.
 
     ```
     identifier "com.nushihq.Nushi" and certificate leaf = H"<the certificate's SHA-1>"
     identifier "com.nushihq.Nushi.daemon" and certificate leaf = H"<the certificate's SHA-1>"
     ```
 
-  - macOS's privacy settings hold that requirement: Downloads, Documents, Desktop, App Management.
-  - So what the user allowed stays through updates.
-  - Whoever made the certificate keeps the `.p12` and its password outside GitHub, in a password manager.
-  - The repository has them as the secrets `NUSHI_SIGN_P12` (base64) and `NUSHI_SIGN_P12_PASSWORD`.
-- **Not covered:** the key is as sensitive as those permissions. See [A lost or leaked signing key](#a-lost-or-leaked-signing-key).
+  - macOS uses these requirements to preserve Downloads, Documents, Desktop and App Management permissions across updates.
+  - The creator keeps the `.p12` and password in a password manager outside GitHub. Repository secrets hold `NUSHI_SIGN_P12` (base64) and `NUSHI_SIGN_P12_PASSWORD`.
+- **Not covered:** [A leaked key](#a-lost-or-leaked-signing-key) puts those permissions at risk.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment, `tools/make-signing-cert.sh`.
 
 ### The `sign` job
 
-The signing key is used only in the release's `sign` job. A leak there would let someone sign anything as Nushi.
+Only the release `sign` job uses the signing key. Publishing a release here or requesting a manual run requires write access.
 
-- **Runs:**
-  - The job is in `.github/workflows/sign.yml`, on a fresh macOS runner that builds nothing.
-  - The `app` job runs the build: Flutter, the plugins' builds, Go and their dependencies.
-  - The `app` job never has the secrets. It hands over only its ad hoc zip as an artifact.
-  - The sign job checks out only the signing scripts and `packaging/signing-cert.sha256` at the tag, sparse.
-  - It installs nothing.
-  - `tools/sign-keychain.sh` puts the key in a keychain file of its own.
-  - The `.p12` is opened with the system's `/usr/bin/openssl`, not one from PATH.
-  - The next step signs with `tools/sign-release.sh`.
-  - The keychain is locked and deleted right after, in an `always()` step.
+- **Runs:** `release.yml` passes the secrets to `.github/workflows/sign.yml`. A fresh macOS runner handles signing without installing dependencies or compiling code.
+  - The `app` job builds Flutter, plugins, Go and dependencies without those secrets. It transfers only an ad hoc signed zip.
+  - A sparse checkout retrieves the tag's signing scripts and `packaging/signing-cert.sha256`.
+  - `tools/sign-keychain.sh` imports the key into a dedicated keychain. `tools/sign-release.sh` signs the bundle. An `always()` step immediately locks and removes the keychain.
 - **Limits:**
-  - The secrets go to the import step's environment alone.
-  - The keychain's key is not exportable.
-  - The keychain is on the runner's keychain list only from import to delete. Reason: codesign finds an identity only in a listed keychain.
-  - The keychain's partition list is `apple-tool:`.
-  - Its access list is codesign only.
-  - The signing step takes the identity's two hashes from the import step's outputs.
-  - Each hash is checked to be 40 or 64 hex digits.
-  - The secrets reach no other job.
-  - GitHub gives none to a fork's pull request.
-  - CI signs the local build with a disposable certificate on the build runner. Build processes could reach that test key.
-  - The release passes no secrets to CI. Only the release transfers the zip to a fresh runner.
-  - `release.yml` passes them to `sign.yml`.
-  - `release.yml` runs only for a release published in this repository or a run by hand. Both need write access.
+  - Only the import step receives secrets in its environment. Fork pull requests and CI receive none.
+  - The keychain disallows key export. Its partition list is `apple-tool:` and its access list allows only codesign.
+  - The runner lists the keychain only between import and removal because codesign needs a listed identity.
+  - The signing step checks both identity hashes from the import step for 40 or 64 hexadecimal digits.
+  - `security import` requires a password argument. The system's `/usr/bin/openssl` reads the original password from the environment and opens the `.p12`.
+  - A pipe carries the key between openssl processes without writing plaintext to disk. Only a temporary password for the repackaged key appears in the process list.
+  - CI tests signing with a disposable certificate on its build runner. Build processes can reach that test key.
 - **Not covered:**
-  - `security import` takes a `.p12`'s password only as an argument.
-  - So openssl opens the `.p12`, reading the password from its environment.
-  - It wraps the key again under a password made for the run. That password is the argument the process list shows.
-  - The key passes between the two openssl processes through a pipe, never unencrypted on disk.
-  - On the runner, a process of the same user could still read that environment or the keychain while the job runs.
-  - None but the job's own processes run there.
-  - Whoever can push a tag here runs the tag's scripts and workflow file in that job. So they can use the key, as they decide the app anyway.
-  - A tampered build can only hand over a tampered zip, which is then signed.
-  - There is no protected GitHub Environment with required reviewers. That would make each release wait for an approval.
-  - It is a setting to add later: an environment `release-signing` holding the two secrets.
-  - Plus `environment: release-signing` on `sign.yml`'s job, with CI's test run kept out of it.
+  - Only job processes run on the signing runner. A process under the same account could read the environment or access the keychain during signing.
+  - Tag authors control scripts and workflow code that can use the key. A compromised build can supply a malicious zip for signing.
+  - No protected GitHub Environment requires approval. A future `release-signing` environment could hold both secrets and require reviewers for each release.
+  - That change would add `environment: release-signing` to the `sign.yml` job and exclude CI tests.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment, `.github/workflows/sign.yml`, `tools/sign-keychain.sh`, `tools/sign-release.sh`.
 
 ### What release signing proves and checks
 
-Signing proves a release came from the holder of the same key. A release fails rather than ship with the wrong signature.
+A valid signature establishes continuity with earlier releases using the same key.
 
-- **Limits:**
-  - When the secret is set, a release fails unless every part of the app is signed with that certificate.
-  - The same goes for every part of the new zip, unpacked.
-  - The check is `tools/check-bundle.sh` with `NUSHI_SIGN_SHA256`.
-  - When `packaging/signing-cert.sha256` is there, the release also fails unless the certificate is the one that file names.
-  - With that file there and no secret, a release fails rather than ship ad hoc.
-  - The `.sha256` the casks take is the signed zip's.
-  - Without the secret and the file, as in a fork, the app is signed ad hoc.
-  - CI runs the same sign job with a certificate made for the run.
-- **Not covered:**
-  - Signing proves only that a release was signed by the holder of the same key as the releases before.
-  - It does not prove the code is sound.
-  - It is not Apple's word. Gatekeeper still doesn't trust it.
-  - There is no timestamp. That needs Apple's service.
+- **Limits:** With the secret present, `tools/check-bundle.sh` uses `NUSHI_SIGN_SHA256` to check every component before packaging and again after extracting the new zip. Any mismatch fails the release.
+  - If `packaging/signing-cert.sha256` exists, the certificate must match it. A missing secret then fails the release.
+  - With neither file nor secret, as in a fork, the app retains its ad hoc signature.
+  - Casks use the final signed zip's `.sha256`. CI exercises the signing scripts with a disposable certificate.
+- **Not covered:** A signature cannot establish code quality or Apple approval. Gatekeeper still distrusts the app. Signing omits timestamps because they require Apple's service.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment, `tools/check-bundle.sh`, `packaging/signing-cert.sha256`.
 
 ### A lost or leaked signing key
 
-A leaked key lets its holder sign a program macOS takes for Nushi. That program would have Nushi's privacy permissions.
+A leaked key can give another program Nushi's privacy permissions.
 
-- **Limits:**
-  - A lost or leaked key is replaced with a new certificate and new secrets.
-  - Its fingerprint is committed in `packaging/signing-cert.sha256`.
-  - So a changed certificate shows as a change to that file in a commit.
-  - The next release asks every user once more for each permission.
-  - After a leak, users drop the old grants: `tccutil reset All com.nushihq.Nushi.daemon`, and the same for `com.nushihq.Nushi`.
-- **Not covered:**
-  - A program signed with a leaked key would have Nushi's privacy permissions.
-  - The key guards no token: any program of the user's can read those already ([The keychain on the Mac](github-and-jira.md#the-keychain-on-the-mac)).
+- **Limits:** After loss or disclosure, replace the certificate and secrets. Commit the new fingerprint in `packaging/signing-cert.sha256` so reviewers can see the change.
+  - The next release requests each permission again.
+  - After disclosure, users can remove old grants with `tccutil reset All com.nushihq.Nushi.daemon`. Repeat for `com.nushihq.Nushi`.
+- **Not covered:** Signing does not protect tokens. Processes running as you can already read them ([The keychain on the Mac](github-and-jira.md#the-keychain-on-the-mac)).
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment.
 
 ### The relay's self-update (`nushi-relay -update`)
 
-The relay can replace its own binary from a GitHub release. The next `sudo nushi-relay -update` runs that binary as root, so whoever can publish a release can get code run as root on the relay's machine.
+Only an explicit `nushi-relay -update` replaces the root-owned binary. The serving relay never checks for updates. The documented setup includes no timer.
 
-- **Runs:**
-  - Only when a person runs `nushi-relay -update`.
-  - Nothing in the serving relay checks for releases. The docs give no timer for it.
-  - It runs as root, since the binary is root's.
-  - `-restart-unit` runs `systemctl restart <unit>`, with no shell, only after an install.
-  - When that restart fails, it exits 1 with the new binary already installed, and says so.
-  - The update never runs what it downloaded.
-  - The installed relay runs as its service's limited user.
-- **Sends:**
-  - A request to `https://api.github.com/repos/afrase/nushi/releases/latest`.
-  - Downloads of `nushi-relay-X.Y.Z-linux-<arch>.tar.gz` and its `.sha256`.
-  - These come from the `browser_download_url`s GitHub gave for those exact names.
-  - Every request carries a `nushi-relay/<version>` User-Agent and uses the environment's proxy.
-  - Nothing else is sent: no token, no cookie.
-- **Writes:** the new binary, beside the running binary under a fresh name. It is then renamed over the running one.
+- **Runs:** The updater runs as root but never executes the download directly. The relay service runs under its restricted account.
+  - After installation, `-restart-unit` invokes `systemctl restart <unit>` without a shell. A restart failure reports the installed update and exits 1.
+  - Unit names allow letters, digits and `:_.@-` but cannot begin with `-`.
+- **Sends:** The updater requests `https://api.github.com/repos/afrase/nushi/releases/latest`. It downloads `nushi-relay-X.Y.Z-linux-<arch>.tar.gz` and its `.sha256` from GitHub's `browser_download_url` for each exact name.
+  - Requests use the environment proxy and `nushi-relay/<version>` User-Agent without tokens or cookies.
+- **Writes:** The updater creates a sibling file with the original mode and, as root, owner. It renames the file over the old binary only after validation.
 - **Limits:**
-  - It refuses a draft, a pre-release, a tag that isn't `vX.Y.Z` and a version not newer than its own.
-  - Every request is https, redirects too.
-  - Five redirect hops at most.
-  - Five minutes in all.
-  - The JSON body: 1 MB at most.
-  - The `.sha256`: 512 bytes at most.
-  - The tarball: 256 MB at most.
-  - The tarball's SHA-256 must match the `.sha256`.
-  - The tarball must hold exactly one regular file named `nushi-relay`, 256 MB at most.
-  - The new file is given the running binary's mode and, as root, the running binary's owner.
-  - Its header is read, never run. It must be a 64-bit ELF executable (`ET_EXEC` or `ET_DYN`) for this machine.
-  - Anything else leaves the binary untouched and the new file removed.
-  - The unit name: letters, digits and `:_.@-` only, not starting with `-`.
-- **Not covered:**
-  - It trusts GitHub's answer over TLS.
-  - The `.sha256` is from the same release. So it checks the transfer, not the publisher. Releases aren't signed.
-  - The installed binary is itself run as root the next time someone runs `sudo nushi-relay -update`.
-  - So whoever can publish a release on `afrase/nushi` gets code run as root on that machine.
-  - Through the relay, they also reach the phone's app and its key. See [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md).
+  - Only newer stable releases with a `vX.Y.Z` tag qualify. Drafts and prereleases fail.
+  - HTTPS applies throughout, including up to five redirects. The total timeout is five minutes.
+  - Limits are 1 MB for JSON, 512 bytes for the checksum and 256 MB for the archive.
+  - The archive must match the SHA-256 and contain exactly one regular file named `nushi-relay`, at most 256 MB.
+  - The header must identify a 64-bit ELF executable (`ET_EXEC` or `ET_DYN`) for this machine. Failed checks remove the temporary file and preserve the installed binary.
+- **Not covered:** The updater trusts GitHub over TLS. The unsigned archive and checksum share a release, so the checksum checks transfer integrity only.
+  - Whoever publishes releases on `afrase/nushi` controls the binary that runs as root on the next `sudo nushi-relay -update`.
+  - Publishers can also change the phone app and access its key ([ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md)).
 - **See:** [ADR 0149](../adr/0149-the-relay-updates-itself-when-asked.md), [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md).
 
 ### Update through Homebrew (`InstallUpdate`)
 
-The daemon runs Homebrew to replace the app. What it installs is whatever the tap and the release say.
+The Mac app sends an empty `InstallUpdate` request when you select Update or Retry.
 
-- **Runs:**
-  - Only when the Mac's app calls `InstallUpdate`: the card's Update or Retry.
-  - The request is empty.
-  - The command is fixed. First `<prefix>/bin/brew update`.
-  - Then `<prefix>/bin/brew upgrade --cask nushi@beta` or `nushi`.
-  - The cask is whichever has a folder in `/opt/homebrew/Caskroom` or `/usr/local/Caskroom`. The prefix is that one.
-  - No shell.
-  - brew runs as the daemon's child, in a session of its own.
-  - It gets the login shell's environment: your proxy and Homebrew settings.
-  - It also gets `NONINTERACTIVE=1` and `HOMEBREW_NO_ASK=1`, and no terminal. So nothing can ask for a password there.
-- **Writes:**
-  - When brew fails, the end of its output goes to `nushid.log`: 4 KB of the 64 KB kept.
-  - One line of it goes to the card.
-- **Limits:**
-  - `InstallUpdate` is in `macOnly`. It is refused on every server but the local socket's, so a paired device's channel can't call it.
-  - It runs only when the daemon's own executable is under `/Applications/Nushi.app` or `~/Applications/Nushi.app`.
-  - So a development daemon never upgrades the installed app.
-  - Nothing from the network reaches the command line.
-  - The version GitHub's answer named has only these three uses.
-  - First, it refuses the install when it is a pre-release and the cask is `nushi`. That cask can't bring one.
-  - `UpdateCheck.cask` is then empty (ADR 0109's 2026-11-24 amendment).
-  - Second, it is used once, afterwards, to look for `Caskroom/<cask>/<version>`.
-  - That version may hold letters, digits, `.`, `-` and `+` only, so it can't lead to another folder.
-  - Third, it is shown in the card.
-  - A brew run: 15 minutes at most.
-  - brew runs one at a time.
-- **Not covered:**
-  - `macOnly` is a guard, as with the other Mac-only calls. A device runs anything through a terminal.
-  - What gets installed is what `brew upgrade` would install from a terminal.
-  - Whoever can push to `afrase/homebrew-tap` or publish a release decides it. See [Releases and the Homebrew tap](#releases-and-the-homebrew-tap).
-  - The button adds no check of its own.
-  - macOS may ask whether Nushi Daemon may manage apps (App Management) or control Nushi (Automation).
-  - Neither got in the way the one time this was watched.
+- **Runs:** The daemon selects the installed cask and prefix from `/opt/homebrew/Caskroom` or `/usr/local/Caskroom`.
+  - It runs `<prefix>/bin/brew update`, then `<prefix>/bin/brew upgrade --cask nushi@beta` or the same command for `nushi`. An update failure alone does not prevent the upgrade.
+  - Homebrew runs directly as a child in its own session. It inherits the login shell environment, including proxy and Homebrew settings.
+  - `NONINTERACTIVE=1`, `HOMEBREW_NO_ASK=1` and the absence of a terminal prevent password prompts.
+- **Writes:** On failure, the final 4 KB of 64 KB retained output goes to `nushid.log`. The card shows one line.
+- **Limits:** Only the local socket accepts `InstallUpdate` (`macOnly`). The daemon executable must reside under `/Applications/Nushi.app` or `~/Applications/Nushi.app`. Development daemons cannot upgrade the installed app.
+  - Homebrew runs one job at a time for up to 15 minutes. No network data enters the command line.
+  - The GitHub version appears on the card and prevents `nushi` from installing a prerelease. In that case `UpdateCheck.cask` stays empty (ADR 0109, 2026-11-24 amendment).
+  - After installation the daemon checks `Caskroom/<cask>/<version>` once. Versions permit only letters, digits, `.`, `-` and `+` to prevent path traversal.
+- **Not covered:** A paired device can still run commands in a terminal. The button adds no checks beyond `brew upgrade`. [Tap writers and release publishers](#releases-and-the-homebrew-tap) control the result.
+  - macOS may ask Nushi Daemon for App Management or Automation access to control Nushi. Neither blocked the one observed update.
 - **See:** [ADR 0109](../adr/0109-update-runs-homebrew.md).
 
 ### The update check
 
-The daemon asks GitHub for the newest release. The link the app opens is built from the release's tag, not taken from GitHub's answer.
-
-- **Sends:**
-  - A request to `api.github.com` for the latest release of `afrase/nushi`.
-  - It runs every 2 hours, and when the user asks (Check for updates).
-  - A check the user asks for goes without the last answer's ETag, and with a query of the time, `_=<ns>`.
-  - Reason: so no cache answers from before a release.
-  - It goes through the system proxy.
-  - GitHub sees the Mac's address, nothing else: no token, no header of the user's.
-  - A Nushi that follows beta versions asks for its ten newest releases instead, pre-releases too. The request is otherwise the same.
-- **Reads:**
-  - Only whether `/opt/homebrew/Caskroom/nushi@beta` or `/usr/local/Caskroom/nushi@beta` exists. Nothing in them is read.
-  - Nushi follows beta versions when one exists, or when its own version is a beta.
-- **Limits:**
-  - The tag must parse as a version.
-  - The link the app opens is built from the tag, not taken from the answer.
-  - The app opens it only through `webLink` (http/https).
+- **Sends:** Every 2 hours and on Check for updates, the daemon requests the latest `afrase/nushi` release from `api.github.com` through the system proxy.
+  - Manual checks omit the previous ETag and add `_=<ns>` to avoid cached results.
+  - GitHub sees the source address. Requests carry no token or user headers.
+  - Beta checks request the ten newest releases, including prereleases.
+- **Reads:** Beta versions follow the beta channel. Other versions check only for the existence of `/opt/homebrew/Caskroom/nushi@beta` or `/usr/local/Caskroom/nushi@beta`. Either directory enables beta checks.
+- **Limits:** The tag must parse as a version. The app constructs the link from the tag and opens it only through `webLink` (HTTP or HTTPS).
 - **See:** [ADR 0061](../adr/0061-the-daemon-checks-for-a-newer-release.md), [ADR 0108](../adr/0108-beta-versions.md).
 
 ### The update check's second host (`github.com`)
 
-When the API refuses for its rate, the daemon reads GitHub's public release page or feed instead. A tag from there is checked as the API's is, plus limits of its own.
+Unauthenticated GitHub API requests share a limit of 60 per hour per address. An office or VPN can share that address.
 
-- **Sends:**
-  - Only when `api.github.com` refuses for its rate: a 403 or 429 that says so.
-  - Reason: without a token GitHub allows an address 60 requests an hour, and an office or a VPN shares one.
-  - The daemon then asks `github.com` for the repository's public page `/afrase/nushi/releases/latest`.
-  - A Nushi that follows beta versions asks for `/afrase/nushi/releases.atom` instead.
-  - No token, no cookie, no header of the user's.
-  - No cookie is sent, and the ones GitHub sets are dropped.
-  - It goes through the system proxy.
+- **Sends:** Only an explicit rate limit response (403 or 429) from `api.github.com` triggers a request to `github.com` through the system proxy.
+  - Stable checks request `/afrase/nushi/releases/latest` and beta checks request `/afrase/nushi/releases.atom`.
+  - Requests omit tokens, cookies and user headers. The daemon discards response cookies.
 - **Limits:**
-  - No redirect is followed.
-  - The latest release's tag is read from the redirect's `Location`.
-  - That `Location`, or a feed entry's link, counts only as `https://github.com/afrase/nushi/releases/tag/<tag>`.
-  - That means that scheme, host and repository, and no user name.
-  - The tag is at most 128 characters, without a slash or control character.
-  - The feed is read as XML with no external or declared entities.
-  - The feed: 4 MB and ten entries at most.
-  - A tag from there is checked as the API's is.
-- **Not covered:**
-  - The feed also lists a tag whose release isn't published yet.
-  - So a Nushi that follows beta versions may say a version is available minutes before Homebrew has it.
+  - The daemon reads the stable tag from the redirect's `Location` without following it.
+  - Only `https://github.com/afrase/nushi/releases/tag/<tag>` qualifies as a redirect or feed link. Scheme, host and repository must match exactly. Usernames fail validation.
+  - Tags must pass the API version check and contain at most 128 characters without slashes or control characters.
+  - The XML reader accepts at most 4 MB and ten entries. It rejects declared and external entities.
+- **Not covered:** The feed can include unpublished release tags. Beta users may see an update minutes before Homebrew offers it.
 - **See:** [ADR 0061](../adr/0061-the-daemon-checks-for-a-newer-release.md), [ADR 0108](../adr/0108-beta-versions.md).
 
 ### The Linux tarballs
 
-The Linux tarballs aren't signed. Their install script writes only under the home, as the user.
-
-- **Writes:**
-  - The package's `install.sh` writes only under the home, as the user, without root.
-  - It writes `~/.local/opt/nushi`.
-  - It writes the `.desktop` file and icons under `$XDG_DATA_HOME`.
-- **Limits:** their build jobs read only, like the others.
-- **Not covered:** the tarballs aren't signed. The `.sha256` beside each comes from the same release, so it checks the download, not who made it.
+- **Writes:** `install.sh` runs as the current user without root. It installs the package in `~/.local/opt/nushi` and writes the `.desktop` file and icons under `$XDG_DATA_HOME`.
+  - An absolute data path can point outside the home folder. Otherwise the script uses `~/.local/share`.
+- **Limits:** Linux build jobs use read-only tokens.
+- **Not covered:** The archives lack signatures. Each `.sha256` comes from the same release and checks only download integrity.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
 ### A daemon whose executable is gone
 
-A daemon stops itself when its executable is gone.
-
-- **Limits:** it stops when its executable is gone at two checks 30 s apart.
+- **Limits:** The daemon stops if two checks 30 s apart both find its executable missing.
 - **See:** `cmd/nushid/deleted.go`.
 
 ### Known advisory: GO-2026-5932
 
-govulncheck reports GO-2026-5932 with no fix. It is in `golang.org/x/crypto/openpgp`, which is unmaintained.
+The recorded govulncheck result for GO-2026-5932 had no fix. It concerned the unmaintained `golang.org/x/crypto/openpgp` package.
 
-- **Limits:**
-  - The report is module-level only. Nushi never imports `openpgp`.
-  - Nushi needs x/crypto for autocert and Noise.
-  - `make lint` passes.
-- **Not covered:** the report stays until x/crypto drops the package.
+- **Limits:** Nushi requires x/crypto for autocert and Noise but never imports `openpgp`. The finding applied only at module level, so `make lint` passed.
+- **Not covered:** The report can persist until x/crypto removes the package.
