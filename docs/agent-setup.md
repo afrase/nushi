@@ -140,7 +140,7 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 
 ### Deshi
 
-[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md) and ask you questions. It has no skills and can't use your MCP servers. Chats started before Nushi added these tools don't get them.
+[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. It has no skills. Chats started before Nushi added these tools don't get them.
 
 #### Connect a model provider
 
