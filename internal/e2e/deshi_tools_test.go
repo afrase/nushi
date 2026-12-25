@@ -143,6 +143,45 @@ func TestDeshisQuestionIsTakenBack(t *testing.T) {
 	}
 }
 
+// An effort picked while deshi works waits for the turn's end. A message
+// doesn't wait with it once deshi asks something: the turn waits for the user
+// then, so it would never end. One queued before the question is such a
+// message too.
+func TestAMessageTakesDeshisQuestionBackPastAnOptionThatWaits(t *testing.T) {
+	hold := make(chan struct{})
+	b := newBakery(t, asksFlour(), fake.Reply{fake.Text("Oats, sure.")},
+		append(fake.Reply{fake.Silence(hold)}, asksFlour()...), fake.Reply{fake.Text("Barley, sure.")})
+	b.pick(b.id, "effort", "low")
+	effort := func(value string) {
+		t.Helper()
+		must(b.c.SetConfigOption(t.Context(), connect.NewRequest(&nushiv1.SetConfigOptionRequest{ChatId: b.id, ConfigId: "effort", Value: value})))
+		if got := b.effort(); !strings.Contains(got, ">"+value+":") {
+			t.Fatalf("the effort is %q: %s doesn't wait", got, value)
+		}
+	}
+	b.send(b.id, "Bake")
+	b.question()
+	effort("high")
+	b.steer("Use oats")
+	b.sees("Oats, sure.")
+	until(t, "the effort that waited", func() bool { return strings.HasPrefix(b.effort(), "high>:") })
+
+	b.send(b.id, "Another")
+	until(t, "the request", func() bool { return len(modelRequests(b.server)) == 3 })
+	effort("low")
+	must(b.c.SendPrompt(t.Context(), connect.NewRequest(&nushiv1.SendPromptRequest{ChatId: b.id, Text: "Use barley", Queue: true})))
+	if q := b.get(b.id).Queue.GetMessages(); len(q) != 1 {
+		t.Errorf("before the question the queue is %v", q)
+	}
+	close(hold)
+	b.sees("Barley, sure.")
+	until(t, "the effort that waited", func() bool { return strings.HasPrefix(b.effort(), "low>:") })
+	b.shows(b.id, "USER_MESSAGE:Bake:", "AGENT_MESSAGE:One thing.:", "TOOL_CALL:The question was taken back.:completed",
+		"QUESTION:Which flour?:cancelled", "USER_MESSAGE:Use oats:", "AGENT_MESSAGE:Oats, sure.:",
+		"USER_MESSAGE:Another:", "AGENT_MESSAGE:One thing.:", "TOOL_CALL:The question was taken back.:completed",
+		"QUESTION:Which flour?:cancelled", "USER_MESSAGE:Use barley:", "AGENT_MESSAGE:Barley, sure.:")
+}
+
 // A setting that adds tools or takes them away is told to deshi with the next
 // message, and what is off can't be called. A chat it starts is a whole answer
 // of the tool's, of which the row makes its link, live and after a restart.

@@ -39,6 +39,9 @@ func (c *chat) createElicitation(ctx context.Context, req *acp.CreateElicitation
 	id := c.addLocked(question)
 	c.questions[id] = answer
 	c.statusChangedLocked()
+	if c.kind.SteerAtOnce {
+		c.deliverLocked() // a message that waits with an option change says something already
+	}
 	c.mu.Unlock()
 
 	var answered []model.Field

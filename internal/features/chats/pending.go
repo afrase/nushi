@@ -119,8 +119,13 @@ func (c *chat) restartFreeLocked() bool {
 // ends, so the queue isn't steered into the turn: a message queued after
 // it runs with it. An Ultracode that waits for more than the turn (a
 // background task, a side chat, a hidden prompt) leaves the queue to
-// steer, as it would go after the turn on the old setting anyway.
+// steer, as it would go after the turn on the old setting anyway. So does
+// a question of an agent that takes a message at once: the turn waits for
+// the user, and a message of theirs is what ends the wait.
 func (c *chat) pendingAtTurnEndLocked() bool {
+	if c.kind.SteerAtOnce && len(c.questions) > 0 {
+		return false
+	}
 	for id := range c.pending {
 		if id != ultracodeID {
 			return true
