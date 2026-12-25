@@ -574,17 +574,17 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 
 Settings › Model providers sets up the model servers Deshi works with: an address and a key each. A wrong address would send the key and the chats to somebody else. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` are macOnly.
 
-- **Reads:** `connections.json` and `models.json` in Deshi's folder, through the library. The login shell's environment again, when the page opens and its last reading is older than a minute, and at each test of a connection that names a variable or has headers.
+- **Reads:** `connections.json` and `models.json` in Deshi's folder, through the library. The login shell's environment again, when the page opens and its last reading is older than a minute, and at each check of a provider that names a variable or has headers (the page's own checks take a reading less than a minute old).
 - **Writes:** the same two files. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.
 - **Runs:** `/usr/bin/security` on the Mac, to keep and to delete a key.
-- **Sends:** a test, and each Add and Save, asks `<address>/v1/models` with the key and the connection's headers. Nothing else is asked on its own.
+- **Sends:** opening the page asks every provider's `<address>/v1/models` once, with its key and its headers, and each Add, Save and Check again asks that one's. The key goes only where the chats on that provider go. Nothing asks while the page is closed, but for a check already on its way.
 - **Sends:** the key as `X-Api-Key`. A server that answers that with 401 or 403 gets the same request once more with the key as `Authorization: Bearer` too: some gateways take only that. It is the same scheme, host and port. Never to the vendor's own address, or over an `Authorization` header the connection has.
 - **Limits:**
   - No answer has a key. The page only learns that one is stored.
   - A stored key belongs to its scheme, host and port. With another one the library deletes it, and Nushi removes the connection's headers, which may hold a secret too.
   - What is refused is refused without its words, as a key may be pasted into any field. The library takes the key out of a server's words.
   - An address is `http` or `https`, with no user, password, `?` or `#`. Redirects to another host are refused.
-  - A name has 64 characters at most, an address and a variable 2 KiB, a key 16 KiB. A connection has 200 typed models at most, an id of 256 bytes each. A test ends after 30 s.
+  - A name has 64 characters at most, an address and a variable 2 KiB, a key 16 KiB. A connection has 200 typed models at most, an id of 256 bytes each. A check ends after 30 s.
 - **Not covered:**
   - Plain `http` sends the key unencrypted. The page says so.
   - Any program that runs as you can change `connections.json`, and read a stored key ([Deshi in the daemon](#deshi-in-the-daemon)). The page says that of the key.

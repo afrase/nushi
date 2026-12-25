@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/connections/connection_form.dart';
+import 'package:nushi/connections/provider_checks.dart';
+import 'package:nushi/connections/provider_row.dart';
 import 'package:nushi/controls/menu.dart';
-import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/app_install.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -12,19 +13,22 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
-import 'package:nushi/settings/account_rows.dart';
 import 'package:nushi/settings/settings_rows.dart';
-import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 
-const _title = 'Model servers';
-const _about = 'Where Deshi, the agent built into Nushi, gets its models.';
+const _title = 'Provider and gateway';
 
-/// Settings › Model providers: the model servers that Deshi, the agent built
-/// into Nushi, works with. With none the form to add one shows at once, and
-/// one just saved is tested, so a pasted key and Add are all it takes. The
-/// daemon keeps them (docs/facts/deshi.md); no key ever comes back here. A
-/// daemon from before them ([connectionsApi]) has to restart first.
+/// The page's line under its title.
+const providersAbout =
+    'Deshi, the agent built into Nushi, gets its models here. The other '
+    'agents use their own.';
+
+/// Settings › Model providers: the servers that Deshi, the agent built into
+/// Nushi, gets its models from, and how each is. Every one is asked for its
+/// models once as the page opens, side by side, so how they are is true
+/// without a press. With none the form to add one shows at once. The daemon
+/// keeps them, as connections (docs/facts/deshi.md); no key ever comes back
+/// here. A daemon from before them ([connectionsApi]) has to restart first.
 class ConnectionsPage extends StatelessWidget {
   const new(this.daemon, {super.key});
 
@@ -37,10 +41,9 @@ class ConnectionsPage extends StatelessWidget {
         daemon.daemonApi > 0 && daemon.daemonApi < connectionsApi
         ? SettingsGroup(
             title: _title,
-            about: _about,
             children: [
               SettingsRow(
-                "Restart Nushi's daemon to set up connections.",
+                "Restart Nushi's daemon to set up model providers.",
                 description: daemon.updatesWhenIdle
                     ? 'Nushi will update its daemon when the chats are idle.'
                     : 'The one running is older than the app.',
@@ -51,33 +54,39 @@ class ConnectionsPage extends StatelessWidget {
               ),
             ],
           )
-        : _Connections(daemon),
+        : _Providers(daemon),
   );
 }
 
-class _Connections extends StatefulWidget {
+class _Providers extends StatefulWidget {
   const new(this.daemon);
 
   final Daemon daemon;
 
   @override
-  State<_Connections> createState() => _ConnectionsState();
+  State<_Providers> createState() => _ProvidersState();
 }
 
-class _ConnectionsState extends State<_Connections> {
-  /// As last listed; null until then.
-  List<Connection>? _all;
+class _ProvidersState extends State<_Providers> {
+  late final _checks = ProviderChecks.of(widget.daemon);
+
+  /// As last listed, by an earlier visit until this one has its own; null
+  /// before any.
+  late List<Connection>? _all = _checks.listed;
+
+  /// Whether this visit's list, or why there is none, is here.
+  bool _listed = false;
 
   /// What is wrong with those that can't be used, and with the listing.
   String _broken = '';
   String? _error;
 
-  /// The form: the name of the connection it changes, '' to add one, null
-  /// for none.
+  /// The form: the name of the provider it changes, '' to add one, null for
+  /// none.
   String? _form;
 
-  /// Each connection's last test.
-  final _tests = <String, _Test>{};
+  /// The address each provider was asked at during this visit.
+  final _asked = <String, String>{};
 
   late final _again = LoadAgain(widget.daemon, () {
     if (mounted) unawaited(_load());
@@ -86,17 +95,22 @@ class _ConnectionsState extends State<_Connections> {
   @override
   void initState() {
     super.initState();
+    _checks.addListener(_heard);
     unawaited(_load(refresh: true));
   }
 
   @override
   void dispose() {
+    _checks.removeListener(_heard);
     _again.cancel();
     super.dispose();
   }
 
+  void _heard() => setState(() {});
+
   /// Lists them, with [refresh] in the login shell's environment as it is
-  /// now, as Settings › Agents does.
+  /// now, as Settings › Agents does, and asks those that this visit hasn't
+  /// asked where they are now.
   Future<void> _load({bool refresh = false}) async {
     _again.cancel();
     try {
@@ -105,15 +119,40 @@ class _ConnectionsState extends State<_Connections> {
       );
       if (!mounted) return;
       setState(() {
-        _all = r.connections;
+        _all = _checks.listed = r.connections;
+        _listed = true;
         _broken = r.problem;
         _error = null;
         if (r.connections.isEmpty) _form = '';
       });
+      for (final c in r.connections) {
+        if (_asked[c.name] != c.modelsUrl) unawaited(_check(c, all: true));
+      }
     } on Object catch (e) {
       if (!mounted) return;
-      setState(() => _error = errorText(e));
+      setState(() {
+        _error = errorText(e);
+        _listed = true;
+      });
       _again.failed(e);
+    }
+  }
+
+  /// Asks [c]'s server: with [all] the others', else after a change or, as
+  /// [pressed], from its menu.
+  Future<void> _check(
+    Connection c, {
+    bool all = false,
+    bool pressed = false,
+  }) async {
+    _asked[c.name] = c.modelsUrl;
+    final error = await _checks.check(c, all: all, pressed: pressed);
+    if (error == null || !mounted) return;
+    if (daemonGone(error)) {
+      _asked.remove(c.name); // asked again once the daemon is back
+      _again.failed(error);
+    } else {
+      await _load(); // it may be gone, or another by now
     }
   }
 
@@ -121,34 +160,23 @@ class _ConnectionsState extends State<_Connections> {
   /// start may now.
   Future<void> _changed() async {
     listAgents(widget.daemon.client, remembered: true).ignore();
-    await _load();
+    if (mounted) await _load();
   }
 
   Future<void> _saved(Connection c) async {
-    setState(() {
-      _form = null;
-      _tests.remove(c.name);
-    });
+    _checks.forget(c.name);
+    if (mounted) {
+      setState(() => _form = null);
+      unawaited(_check(c));
+    }
     await _changed();
-    if (mounted) unawaited(_test(c));
   }
 
-  /// Tests [c]. A test of it that still runs is of no more interest: its
-  /// answer may be of the server [c] had before a change.
-  Future<void> _test(Connection c) async {
-    final test = _Test(c.modelsUrl);
-    setState(() => _tests[c.name] = test);
-    TestConnectionResponse said;
-    try {
-      said = await widget.daemon.client.testConnection(
-        TestConnectionRequest(name: c.name),
-      );
-    } on Object catch (e) {
-      said = TestConnectionResponse(problem: errorText(e));
-    }
-    if (!mounted || _tests[c.name] != test) return;
-    setState(() => test.said = said);
-    await _load();
+  /// After a change of [name] that was refused: some of it may be made all
+  /// the same, and a check it cut off gave no answer.
+  Future<void> _refused(String name) async {
+    _asked.remove(name);
+    if (mounted) await _load();
   }
 
   Future<void> _delete(Connection c) async {
@@ -167,10 +195,17 @@ class _ConnectionsState extends State<_Connections> {
       return;
     }
     await tryOrShow(context, () async {
-      await widget.daemon.client.deleteConnection(
-        DeleteConnectionRequest(name: c.name),
-      );
-      _tests.remove(c.name);
+      _checks.changing(c.name);
+      try {
+        await widget.daemon.client.deleteConnection(
+          DeleteConnectionRequest(name: c.name),
+        );
+      } on Object {
+        unawaited(_refused(c.name));
+        rethrow;
+      }
+      _checks.forget(c.name);
+      _asked.remove(c.name);
       if (_form == c.name) _form = null;
       await _changed();
     });
@@ -189,11 +224,10 @@ class _ConnectionsState extends State<_Connections> {
         if (_error != null || _broken.isNotEmpty || (all?.isNotEmpty ?? false))
           SettingsGroup(
             title: _title,
-            about: _about,
             actions: [
               if (form != '' && all != null)
                 Button(
-                  label: 'Add a connection',
+                  label: 'Add',
                   icon: Icons.add,
                   onPressed: () => setState(() => _form = ''),
                 ),
@@ -201,15 +235,15 @@ class _ConnectionsState extends State<_Connections> {
             children: [
               if (_error case final e?)
                 SettingsRow(
-                  "Couldn't list the connections",
+                  "Couldn't list the providers",
                   description: e,
                   descriptionColor: t.crashed,
                   control: Button(label: 'Try again', onPressed: _load),
                 ),
-              for (final c in all ?? const <Connection>[]) _row(t, c),
+              for (final c in all ?? const <Connection>[]) _row(c),
               if (_broken.isNotEmpty)
                 SettingsRow(
-                  'Some connections can’t be used',
+                  'Some providers can’t be used',
                   description:
                       '$_broken\nAdd one again under its name to mend it.',
                   descriptionColor: t.needs,
@@ -222,80 +256,42 @@ class _ConnectionsState extends State<_Connections> {
             client: widget.daemon.client,
             from: all.where((c) => c.name == form).firstOrNull,
             taken: {for (final c in all) c.name},
+            onSaving: _checks.changing,
             onSaved: _saved,
-            onRefused: _load,
+            onRefused: _refused,
             onCancel: all.isEmpty ? null : () => setState(() => _form = null),
           ),
       ],
     );
   }
 
-  Widget _row(Tokens t, Connection c) {
-    final last = _tests[c.name];
-    // One of another address says nothing of this one.
-    final test = last?.asked == c.modelsUrl ? last : null;
-    final said = test?.said;
-    final running = test != null && said == null;
-    final key = c.keyEnv.isNotEmpty
-        ? 'key from ${c.keyEnv}'
-        : c.hasKey
-        ? 'key in your ${conventions.keyring}'
-        : 'no key';
-    return AccountRow(
-      key: ValueKey('connection-${c.name}'),
-      icon: Icons.dns_outlined,
-      title: c.name,
-      lines: [
-        (serverOf(c), t.textMuted),
-        ('${counted(c.models, 'model')}, $key', t.textMuted),
-        if (running) ('Asking ${c.modelsUrl}', t.textMuted),
-        if (said != null) ...[
-          // A refusal's words may name the address already.
-          if (!said.problem.contains(c.modelsUrl))
-            ('Asked ${c.modelsUrl}', t.textMuted),
-          if (said.problem.isNotEmpty)
-            (said.problem, t.crashed)
-          else if (said.models > 0)
-            ('Works, ${counted(said.models, 'model')}', t.done)
-          else
-            ('Works, but it lists no models. Add their ids', t.needs),
-          if (said.noList && c.typed.isEmpty)
-            ('If it keeps no list, add its model ids', t.textMuted)
-          else if (said.noList)
-            ('You can still pick the ids you added', t.textMuted),
-        ],
-      ],
-      action: Button(
-        label: 'Test',
-        runningLabel: 'Testing…',
-        running: running,
-        onPressed: running ? null : () => _test(c),
+  Widget _row(Connection c) => ProviderRow(
+    c,
+    key: ValueKey('connection-${c.name}'),
+    found: _checks.found(c),
+    // Before this visit's list is here none is asked yet, but all will be.
+    checking: !_listed || _checks.checking(c),
+    more: [
+      MenuEntry(
+        'Check again',
+        icon: Icons.refresh,
+        // design: the row itself says Checking
+        onPick: () => unawaited(_check(c, pressed: true)),
       ),
-      more: [
-        MenuEntry(
-          'Change…',
-          icon: Icons.edit_outlined,
-          onPick: () => setState(() => _form = c.name),
-        ),
-        MenuEntry(
-          'Delete…',
-          icon: Icons.delete_outline,
-          danger: true,
-          onPick: () => _delete(c),
-          running: 'Deleting ${c.name}…',
-        ),
-      ],
-    );
-  }
-}
-
-/// A test of a connection: the address it asks, and what came of it, null
-/// while it runs.
-class _Test {
-  new(this.asked);
-
-  final String asked;
-  TestConnectionResponse? said;
+      MenuEntry(
+        'Change…',
+        icon: Icons.edit_outlined,
+        onPick: () => setState(() => _form = c.name),
+      ),
+      MenuEntry(
+        'Delete…',
+        icon: Icons.delete_outline,
+        danger: true,
+        onPick: () => _delete(c),
+        running: 'Deleting ${c.name}…',
+      ),
+    ],
+  );
 }
 
 /// The list on its way: two rows as skeletons.
@@ -304,38 +300,10 @@ class _Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Loading the connections',
-    child: SettingsGroup(
+    label: 'Loading the providers',
+    child: const SettingsGroup(
       title: _title,
-      about: _about,
-      children: [
-        for (final width in [0.3, 0.22])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 14),
-            child: Shimmer(
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Skeleton.block(
-                    width: 30,
-                    height: 30,
-                    radius: NushiTheme.control,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Skeleton.line(widthFactor: width),
-                        Skeleton.line(widthFactor: width + 0.2, size: 12),
-                        Skeleton.line(widthFactor: width + 0.1, size: 12),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
+      children: [ProviderSkeleton(width: 0.3), ProviderSkeleton(width: 0.22)],
     ),
   );
 }

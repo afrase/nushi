@@ -135,11 +135,11 @@ What each agent can do (fork, rewind, steering, questions, the context breakdown
 
 [Deshi](https://github.com/afrase/deshi) is a small coding agent built into Nushi, on macOS and Linux: nothing to install. It has one tool, a shell command, and works with your own key for a model server.
 
-- **It needs a connection first**: a server that speaks Anthropic's Messages API, and a key for it. Open Settings › Model providers, paste the key and press Add. The key goes to the system's key store. Nushi then asks the server for its models and says "Works, 12 models", or what the server answered.
+- **It needs a connection first**: a server that speaks Anthropic's Messages API, and a key for it. Open Settings › Model providers, paste the key and press Add. The key goes to the system's key store. Nushi then asks the server for its models and says **Connected**, or what is wrong and what the server answered.
   - **For a gateway**, put its base URL in Address. With `/v1` at its end it works too. One that takes the key only as `Authorization: Bearer` works as well: Nushi sends it that way when the server refuses it as `X-Api-Key`. In a terminal, Deshi's own command needs that header in `connections.json`: `"headers": {"Authorization": "Bearer ${WORK_KEY}"}`, with the key in that variable. An `http` address works, and the page says that the key and the chats go there unencrypted.
   - **For a key in a variable**, pick Environment variable and name it. It is read from your login shell's environment.
   - **For a model the server doesn't list**, press Add an id. Its window and its longest reply, in tokens, can stay empty.
-  - **Test** asks the server again. **⋯** has Change… and Delete…. Another scheme, host or port in Address drops the stored key: paste the one for that server.
+  - **The page asks every provider once** as it opens: Connected, Key refused, Can't connect, No key or No models listed. It asks for the list of models, which costs nothing. **⋯** has Check again, Change… and Delete…. Another scheme, host or port in Address drops the stored key: paste the one for that server.
   - Deshi's own command adds the same connections in a terminal (`deshi connect add`).
 - **Pick a model** in the chat before the first message. The menu groups the models by connection, and nothing is sent before one is picked. When a server is down, its models stay in the menu and a chat keeps its pick. The effort shows when the server lists efforts for the model.
 - When a turn fails over a key or an address, **Model providers…** beside the message opens the page.

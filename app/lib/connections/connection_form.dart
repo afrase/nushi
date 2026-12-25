@@ -74,6 +74,7 @@ class ConnectionForm extends StatefulWidget {
   const new({
     required this.client,
     required this.taken,
+    required this.onSaving,
     required this.onSaved,
     required this.onRefused,
     super.key,
@@ -86,11 +87,14 @@ class ConnectionForm extends StatefulWidget {
 
   /// The names there are.
   final Set<String> taken;
+
+  /// Before a save, with the name it is of.
+  final void Function(String name) onSaving;
   final Future<void> Function(Connection) onSaved;
 
   /// After a save that was refused: some of it may be saved all the same,
   /// as the key store is asked last.
-  final Future<void> Function() onRefused;
+  final Future<void> Function(String name) onRefused;
   final VoidCallback? onCancel;
 
   @override
@@ -170,14 +174,16 @@ class _ConnectionFormState extends State<ConnectionForm> {
       _busy = true;
       _error = null;
     });
-    final name = _name.text.trim();
+    final typed = _name.text.trim();
+    final name = typed.isEmpty ? nameFor(_address.text, widget.taken) : typed;
+    widget.onSaving(name);
     try {
       final r = await widget.client.saveConnection(
         SaveConnectionRequest(
           add: _from == null,
           key: _fromVariable ? null : utf8.encode(_key.text.trim()),
           connection: Connection(
-            name: name.isEmpty ? nameFor(_address.text, widget.taken) : name,
+            name: name,
             api: _from?.api ?? 'messages',
             baseUrl: _address.text.trim(),
             keyEnv: _fromVariable ? _variable.text.trim() : '',
@@ -197,7 +203,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
       await widget.onSaved(r.connection);
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(e));
-      await widget.onRefused();
+      await widget.onRefused(name);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

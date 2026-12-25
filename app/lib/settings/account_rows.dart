@@ -42,9 +42,8 @@ void sayTokenKept(Toasts? toasts, String kept) {
 /// their color: who, or what's wrong; the one at [busyLine] after a
 /// spinner, what's still being asked), then its [state] in a pill
 /// ("Signed in", "Connected"), Allow… while the keychain needs the user's
-/// OK ([needsOk]), its [action] (a connection's Test), and a ⋯ of [more]:
-/// the details that are jargon in the main view (a token's kind and
-/// scopes), and Remove. A connection's row (Settings › Model providers) too.
+/// OK ([needsOk]), and a ⋯ of [more]: the details that are jargon in the
+/// main view (a token's kind and scopes), and Remove.
 class AccountRow extends StatelessWidget {
   const new({
     required this.icon,
@@ -53,7 +52,6 @@ class AccountRow extends StatelessWidget {
     this.onAllow,
     super.key,
     this.state,
-    this.action,
     this.busyLine,
     this.needsOk = false,
     this.more = const [],
@@ -69,7 +67,6 @@ class AccountRow extends StatelessWidget {
   final int? busyLine;
   final bool needsOk;
   final FutureOr<void> Function()? onAllow;
-  final Widget? action;
   final List<MenuEntry> more;
 
   @override
@@ -113,7 +110,6 @@ class AccountRow extends StatelessWidget {
             ),
           if (state case (final words, final tone))
             NotePill(words, key: ValueKey('account-state-$title'), tone: tone),
-          ?action,
           if (more.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 6),
