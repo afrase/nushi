@@ -4,18 +4,13 @@ Thanks for taking a look. This is the short version; each section links to the p
 
 ## Read this first
 
-[AGENTS.md](AGENTS.md) is the rule page for people and coding agents alike. If an agent does the typing, point it there before it writes anything (Claude Code reads it through `CLAUDE.md`). Its table, "Read this before you…", says which page to read for each kind of change.
+See [AGENTS.md](AGENTS.md) for the project rules and [task references](AGENTS.md#references). Claude Code reads the same instructions through `CLAUDE.md`.
 
-Some existing code predates the rules below. Copy the rules, not the nearest file: where code and docs disagree, the docs win.
+Some existing code predates these conventions. Follow the current guidance when working in older files.
 
 ## Set up and build
 
 You need Go (the version on the `go` line of `go.mod`; the go command fetches it if yours is older) and Flutter 3.50.1 on `PATH`. On a Mac, Xcode's command-line tools too, since the daemon builds with cgo there. The linters and generators are pinned and built into `bin/` by `make`.
-
-```sh
-make run    # build and start the daemon, then the app
-make stop   # stop the daemon
-```
 
 Every target, and Linux and Windows notes: [docs/development.md](docs/development.md)'s What you need and Make targets.
 
@@ -24,37 +19,42 @@ Every target, and Linux and Windows notes: [docs/development.md](docs/developmen
 Without `NUSHI_DATA`, `make run` and `make stop` use your real data folder (`~/Library/Application Support/Nushi` on a Mac). Give a dev build its own:
 
 ```sh
-NUSHI_DATA=/tmp/nd1 make run
-NUSHI_DATA=/tmp/nd1 make stop
+(
+  NUSHI_DATA=$(mktemp -d /tmp/nushi.XXXXXXXX) || exit 1
+  export NUSHI_DATA
+  echo "Dev data folder: $NUSHI_DATA"
+  make run
+  make stop
+)
 ```
 
 Keep the path short: the daemon's socket path has a length limit. Stop what you start, and remove its folder when you're done.
 
 ## Testing
 
-Run focused tests for the code you changed or push and let GitHub Actions check it. A full local `make check` is optional.
+Run focused tests for the code you changed or push your branch and let GitHub Actions check it. Agents run the full local `make check` only when the user explicitly requests it.
 
 CI (`.github/workflows/ci.yml`) runs checks in parallel on macOS, Linux and Windows. It selects jobs by changed path. Docs-only changes still run Changes and Twins. Details: [docs/development.md](docs/development.md)'s Lint and CI.
 
 ## How a change is shaped
 
 - **One change a commit.** The subject is at most 72 characters and says what changed, starting with its area as in `git log` (`docs: …`, `composer: …`). The body says why. No line counts.
-- **Size tripwires**: about 500 changed lines a commit (tests included, generated code not) and about 400 lines a source file. Crossing one is allowed: say what pushed it in the commit's body, and split a big file along its seams. `make lines` counts.
+- [AGENTS.md](AGENTS.md#code-and-documentation) gives size guidelines and exceptions for generated code, fixtures and mechanical migrations.
 
 ## Pull requests
 
-- Open them against `main`, and keep each one small: one feature or one fix.
-- The description says what changed and why, how you checked it, renders for UI changes, and the security notes entry if one applies. The template asks for these.
+- Open a PR against `main` by default. Keep it focused on one change. [AGENTS.md](AGENTS.md#git-and-pull-requests) covers direct pushes and when an agent may merge its own PR.
+- The description says what changed and why, how you checked it, renders for material visual changes, and the security notes entry if one applies. The template asks for these.
 - The maintainer may ask you to rebase on `main`.
 - No AI attribution lines or session links in titles or descriptions. In commits, a `Co-Authored-By` line is fine; a `Claude-Session:` trailer or a session URL is not.
 
 ## Rules that trip first contributions
 
 - **Invented sample data only.** Tests, fixtures, goldens and docs never copy a real name, path, title or ticket key, yours included: the repository is public.
-- **No real credentials or tokens in tests.** Use the fakes ([docs/agents/testing.md](docs/agents/testing.md)); a test that needs a real login can't run in CI and would leak it.
+- **Use fake credentials in tests.** Agents need explicit user authorization for [live tests](docs/agents/testing.md#live-tests) with real credentials. Keep tokens out of logs and fixtures.
 - **A made-up vendor-shaped key is written as two joined parts** (`"sk_" + "live_…"`), never one literal: GitHub's push protection refuses a push that holds one whole, made up or not.
 - **A security-sensitive change adds its entry to the right page of the [security notes](docs/security.md) in the same commit**: anything that reads, writes, runs or sends on the user's behalf. That page is how users and reviewers know what Nushi does.
-- **UI changes follow [docs/design.md](docs/design.md) and come with renders** (`make renders TEST=…`), at full width and narrow. The shared controls and tokens keep the app consistent, and renders are how a reviewer sees the change.
+- **UI changes follow [the design guide](docs/design.md).** For a new view or a material change to layout or appearance, inspect renders at the affected sizes with `make renders TEST=…`.
 - **Generated code is regenerated, never edited.** Change `proto/` and run `make gen`; CI checks the output is current.
 
 ### Go house rules

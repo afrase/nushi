@@ -1,6 +1,6 @@
 # Architecture
 
-Read this to find your way in the code, and before you add a package or a file, move code, or make a feature, an agent or the app reach something new (another package, the platform, a process). It holds the parts of Nushi, the layering the code keeps, and the repository map. Nushi's principles are in [`AGENTS.md`](../../AGENTS.md).
+Use the repository map and layering guide when adding files or packages, moving code or crossing layers. Nushi's principles are in [`AGENTS.md`](../../AGENTS.md).
 
 ## The parts
 

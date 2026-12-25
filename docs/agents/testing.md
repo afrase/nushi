@@ -1,6 +1,6 @@
 # Testing
 
-Read this before you write or change a test, a golden or a render, and before you run a suite: what tests run against, the helpers to use, how to run them, and how UI is checked. The test rules every task obeys (invented sample data, a made-up vendor key joined from two parts, real data) are in [`AGENTS.md`](../../AGENTS.md); goldens' list, renders' details and CI's shards are in [`docs/development.md`](../development.md).
+Use the relevant sections for what tests run against, the helpers to use, how to run them, and how UI is checked. The test rules every task obeys (invented sample data, a made-up vendor key joined from two parts, real data) are in [`AGENTS.md`](../../AGENTS.md); goldens' list, renders' details and CI's shards are in [`docs/development.md`](../development.md).
 
 ## Fakes, never the real thing
 
@@ -63,7 +63,7 @@ Run only the tests relevant to the change locally, or push and use GitHub Action
 
 ## Renders: UI is looked at, full size
 
-- Render every view you build or change at real sizes (Mac: ~1700 and ~720 wide; phone: 390×844, 430×932, landscape) with `render` and `make renders TEST=test/<file>_test.dart` (PNGs in `app/build/renders`, never committed), and read the PNGs.
+- For new views and material changes to layout or appearance, render the affected sizes (desktop around 1700 and 720 wide, phone at 390×844, 430×932 or landscape) with `render` and `make renders TEST=test/<file>_test.dart` (PNGs in `app/build/renders`, never committed), and read the PNGs.
 - A render is not a test: checks run once, in dark, and a light copy or a picture-only test runs only when rendering (`renderThemes`, `lightCopy`, `renderTest`; [`docs/development.md`](../development.md)'s Goldens and renders); assert key positions (a bar's trailing buttons at its edge, nothing clipped).
 - In a `Row`, never a `Flexible` beside a `Spacer` (it takes half the free width): put the flexible part in an `Expanded` row of its own (`github_wide_test.dart`).
 
