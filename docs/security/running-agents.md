@@ -149,119 +149,61 @@ ACP `session/fork` forks in place and could leave a move between worktrees runni
 
 ### Claude's ACP agent and its process
 
-The daemon runs Nushi's own Go agent, `claudeacp`, for every Claude chat. It runs your `claude` with your environment, so a mistake here runs as you.
-
-- **Reads:** no credentials itself.
-- **Runs:**
-  - Itself as the agent: `nushid claude-acp`, through `os.Executable`, in the data folder.
-  - With the chat's environment, the login shell's ([ADR 0048](../adr/0048-agents-start-with-the-login-shells-environment.md)).
-  - With `CLAUDE_CODE_EXECUTABLE` naming the `claude` found on `PATH`.
-  - The user's `claude` once per session, in the session's folder.
-  - It passes `--allow-dangerously-skip-permissions`, so the client may switch to bypass later. Claude's own settings can still forbid it.
-- **Sends:** to `claude`:
-  - the agent's environment plus `_meta.claudeCode.options.env`
-  - the client's MCP servers, through a file (see below)
-  - settings; a JSON `settings` still goes on the command line
-- **Sends:** its stderr, claude's included, to the log through the agents' redaction, at INFO.
-- **Limits:**
-  - The session's folder must be absolute and a folder, else it is refused.
-  - No `--allow-dangerously-skip-permissions` as root without `IS_SANDBOX`.
-  - The log takes a session's stderr at most 20 lines at once, then 2 a second.
-  - Each line is cut at 1 KiB, and the rest counted.
-  - It logs no prompt or text.
-- `settings.json`'s old `claudeGoAgent` is ignored.
+- **Runs:** For each Claude chat the daemon starts `claudeacp` as `nushid claude-acp` through `os.Executable` in the data folder. It uses your login environment ([ADR 0048](../adr/0048-agents-start-with-the-login-shells-environment.md)). `CLAUDE_CODE_EXECUTABLE` points to `claude` from `PATH`. One CLI runs as you per session in its folder.
+- **Reads:** The Go agent reads no credentials itself. It ignores the old `claudeGoAgent` in `settings.json`.
+- **Sends:** Claude gets the environment plus `_meta.claudeCode.options.env`, client MCP servers via a file and JSON `settings` on the command line. Both processes' stderr pass through agent redaction to INFO logs.
+- **Limits:** Sessions require an absolute directory path. `--allow-dangerously-skip-permissions` permits later switching to bypass unless Claude settings forbid it. Nushi omits the flag for root without `IS_SANDBOX`.
+  - Logs accept 20 session stderr lines at once, then 2 per second. Nushi cuts lines at 1 KiB, counts excess output and logs no prompt or chat text.
 - **See:** [ADR 0066](../adr/0066-claude-through-nushis-go-agent.md).
 
 ### Claude's MCP servers
 
-Stdio MCP servers are commands claude runs as you, as with claude-agent-acp. Their env values and headers can hold tokens.
+Claude runs stdio MCP commands as you, as with claude-agent-acp.
 
-- **Writes:** the client's MCP servers to a 0600 file, in a 0700 temp folder of its own. `--mcp-config` names it.
-- The file is removed once claude has answered initialize.
-- This keeps env values and headers, tokens included, off claude's command line. There `ps` would show them to any local user.
+- **Writes:** `--mcp-config` names a 0600 file in a dedicated 0700 temporary folder. The agent removes it after Claude answers initialize. This keeps client environment values and headers, including tokens, out of command lines visible to other users through `ps`.
 - **See:** claude-acp-go v0.4.0, which brought the file.
 
 ### Stopping claude
 
-The daemon stops claude by killing the agent's process group. What is outside that group outlives the kill.
-
-- **Runs:** every claude in the agent's own process group.
-- The daemon kills that group when an agent overstays `stopGrace`. This ends every claude, its stdio MCP servers and its hooks.
-- SIGTERM closes the sessions as stdin's end does.
-- **Not covered:** claude's Bash commands, background ones included. Each leads a group of its own, out of the kill's reach.
-- Claude Code 2.1.334 kills them itself as it stops.
+- **Runs:** Claude instances share the agent's process group. SIGTERM closes sessions like end of input. After `stopGrace` the daemon kills the group, including Claude, stdio MCP servers and hooks.
+- **Not covered:** Claude's Bash commands, including background commands, lead separate groups. The daemon's group kill misses them. Claude Code 2.1.334 stops them itself.
 - **See:** [Claude facts](../facts/claude.md).
 
 ### Claude's requests to the client
 
-Claude can send requests back to Nushi's agent through `claudeagent`'s control protocol. Only `claudeacp` calls it. Some ask for credentials or permission.
+Only `claudeacp` calls the `claudeagent` control protocol.
 
-- **Sends:** never a credential.
-  - Requests for credentials are always answered "unsupported", never passed to the caller's callback.
-  - These are `oauth_token_refresh`, `host_auth_token_refresh` and `remote_control_work_secret`.
-  - The environment that would invite them is never set.
-- **Limits:**
-  - A permission request with no `CanUseTool` gets an error, never an allow.
-  - A user dialog gets no answer. None is declared.
-  - A request claude withdraws gets no answer either, whatever its callback returns.
-  - A hook callback runs only a function the caller registered in `initialize`. An unknown id gets an error.
-  - An MCP elicitation with no `OnElicitation` is declined.
-  - An answer that isn't accept, decline or cancel is an error, never an accept.
+- **Sends:** No credentials. The agent answers `oauth_token_refresh`, `host_auth_token_refresh` and `remote_control_work_secret` with “unsupported” without calling client callbacks. It omits the environment settings that invite those requests.
+- **Limits:** Without `CanUseTool` a permission request gets an error. The agent declares no user dialog and answers none. It ignores withdrawn requests regardless of callback results.
+  - Hook callbacks run only functions the caller registered at `initialize`. Unknown IDs return errors. Without `OnElicitation` the agent declines MCP elicitation. Only accept, decline and cancel qualify as valid answers.
 
 ### Claude's permission requests
 
-Every permission claude asks for goes to the client. The agent never allows anything itself.
-
-- **Limits:**
-  - No answer is a deny that stops the turn. That covers a withdrawn request, a cancelled turn, and an option it didn't offer.
-  - A request from work a cancel stopped is denied at once.
-  - AskUserQuestion's answers go back as the tool's input.
+- **Sends:** The agent forwards each permission request to the client and returns AskUserQuestion answers as tool input.
+- **Limits:** It never grants permission itself. Missing answers, withdrawals, cancelled turns and options outside the offered set mean denial and stop the turn. It immediately denies requests from cancelled work.
 
 ### "Don't ask again" in Claude chats
 
-Picking "don't ask again" writes a rule that allows future calls. A rule that says more than it shows would allow more than the user meant.
-
-- **Writes:** one of these, worded per tool as claude-agent-acp words it:
-  - the rules claude itself suggested, sent back to claude
-  - or, as claude-agent-acp does, a rule of its own, kept in the project's local settings
-- **Limits:** claude's suggested rules are offered only where their words say no less than they allow.
-  - A file rule for any file only for a call in the session's folder.
-  - Folder rules only when they reach one folder, named.
-- **Limits:** Nushi's own rule is one of these:
-  - a fetch's domain
-  - a skill, or its prefix
-  - any use of a tool with no rules of its own (WebSearch, Agent…)
-- **Limits:**
-  - None when an ask rule of the user's matched, or claude said not to.
-  - Never one that would change the session's mode.
+- **Writes:** “Don't ask again” authorizes future calls. The agent returns Claude's suggested rules or saves its own rule in local project settings. It uses claude-agent-acp wording for each tool.
+- **Limits:** Suggested rules must describe their full scope. An any-file rule requires a call inside the session folder. Folder rules must cover exactly one named folder.
+  - The agent's own rule can cover a web request's domain, a skill or skill prefix, or all uses of a tool without rules (WebSearch, Agent).
+  - The agent offers no rule if your ask rule matched, Claude forbade it or the rule would change session mode.
 - **See:** `claudeacp/always.go`.
 
 ### MCP forms and pages in Claude chats
 
-An MCP server can ask the user to fill a form or open a page. A page link could point anywhere.
-
-- **Sends:** a form or page to the client only if the client declares that kind. Else it is declined.
-- **Limits:**
-  - A page only when it is https, or http on a loopback host.
-  - The loopback hosts are localhost, 127.0.0.0/8 and ::1.
-  - It must have a host and no user name in it.
-  - Else it is declined and logged with the server's name.
-  - Forms and pages both carry the server's name in `_meta.mcpServer`.
+- **Sends:** Only forms and pages the client declares it supports. Both identify the server in `_meta.mcpServer`. The agent declines unsupported requests.
+- **Limits:** Pages need a host, no username and HTTPS except for HTTP on loopback (localhost, 127.0.0.0/8 or ::1). The agent declines invalid links and logs the server name.
 
 ### Claude's mode, model and settings
 
-The agent sets claude's mode, model and settings. The mode is the agent's permission control.
-
-- It changes claude's mode, model and settings only as the client sets them. The settings are effort, fast mode and main agent.
-- It sends an effort with `ultracode: true` when the session's settings turned ultracode on. Else claude would turn it off.
-- Leaving plan mode (ExitPlanMode) switches claude, for the session, to the mode the user picked.
-- The user picks from Auto (on a model that has it), Accept edits and Manual.
+- **Sends:** Only client choices for permission mode, model, effort, fast mode and main agent. If the session enables ultracode, effort updates include `ultracode: true` so Claude keeps it on.
+- **Limits:** ExitPlanMode changes the session to your choice of Auto (supported models only), Accept edits or Manual.
 
 ### Claude's settings files
 
-The agent reads claude's settings as data, to show the options it follows. A repository can hold one of these files.
+- **Reads:** Since claude-acp-go v0.4.0 the agent reads these keys from the files Claude merges, as claude-agent-acp does.
 
-- **Reads:** only these keys:
   ```
   effortLevel
   a model's own, under modelSettings
@@ -269,124 +211,70 @@ The agent reads claude's settings as data, to show the options it follows. A rep
   fastMode
   agent
   ```
-- **Reads:** from the files claude merges, as claude-agent-acp reads them (since claude-acp-go v0.4.0):
 
-  | File | Where |
+  | File | Location |
   | --- | --- |
-  | The user's `settings.json` | `$CLAUDE_CONFIG_DIR`, else `~/.claude` |
-  | The session folder's `.claude/settings.json` | the repository's text, which claude reads too |
-  | The session folder's `.claude/settings.local.json` | the repository's text, which claude reads too |
-  | Managed settings, Mac | `/Library/Application Support/ClaudeCode/managed-settings.json` |
-  | Managed settings, Linux | `/etc/claude-code/managed-settings.json` |
-  | A settings file the session's `settings` names | from its folder |
+  | Personal `settings.json` | `$CLAUDE_CONFIG_DIR` or `~/.claude` |
+  | `.claude/settings.json` | Session folder, potentially from the repository |
+  | `.claude/settings.local.json` | Session folder, potentially from the repository |
+  | Managed settings on Mac | `/Library/Application Support/ClaudeCode/managed-settings.json` |
+  | Managed settings on Linux | `/etc/claude-code/managed-settings.json` |
+  | File in session `settings` | Relative to the session folder |
 
-- **Limits:**
-  - A regular file only.
-  - At most 1 MiB.
-  - Its link is followed.
-  - So a settings file can make an option show another value, but it runs nothing.
-- **Not covered:** it opens each file before checking it is a regular file. So a FIFO in a folder's `.claude/` holds the session's start, as it would claude's own read.
+- **Limits:** The agent follows links to regular files up to 1 MiB. Values can change the options you see. Reading them runs no code.
+- **Not covered:** The agent opens files before checking their type. A FIFO in `.claude/` can stall startup just as it can stall Claude's own read.
 
 ### Claude's auto-compact window
 
-The Context widget's "Auto-compact at" row sets when Claude summarizes on its own. It does it the way a user would in a terminal, through Claude's own `/autocompact`. That command changes a setting of Claude's that outlives the chat.
-
-- **Reads:** the window from claude's `get_context_usage` answer, which the widget already asks: `maxTokens`, `isAutoCompactEnabled`, `autocompactSource`, `autoWindow` and `autoWindowAhead`. Nushi keeps none of it on disk.
-- **Writes:** nothing. Claude writes the pick into the user's `settings.json` (`modelSettings.<model>.autoCompactWindow`), as for the same command typed.
-- **Sends:** `/autocompact <value>` as an ordinary prompt on a pick, the value one of Claude's own: `auto`, `1m`, `500k`, `400k` or `300k`. The command and Claude's reply stay in the transcript.
-- **Limits:**
-  - A pick only while the chat is idle.
-  - None while `CLAUDE_CODE_AUTO_COMPACT_WINDOW` holds the window, or while auto-compact is off: the button is disabled and says why.
-  - A size above the model's whole window is not offered when Claude's answer shows that window.
-- **Not covered:** a project's or a local settings file can hold a size that outranks the pick. Claude's answer doesn't say which file holds it, so the pick still goes, Claude still saves it for every other project, and a toast shows Claude's reply naming the override.
+- **Reads:** The Context widget's “Auto-compact at” row uses `maxTokens`, `isAutoCompactEnabled`, `autocompactSource`, `autoWindow` and `autoWindowAhead` from `get_context_usage`. Nushi saves none of this to disk.
+- **Sends:** A selection sends `/autocompact <value>` as a regular prompt (`auto`, `1m`, `500k`, `400k` or `300k`). The transcript keeps the command and reply.
+- **Writes:** Claude's `/autocompact` writes `modelSettings.<model>.autoCompactWindow` in your `settings.json`, just like the terminal command. The setting outlasts the chat.
+- **Limits:** Changes require an idle chat. The button explains when auto-compact is off or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` controls the size. Choices exclude sizes above the model window when Claude reports it.
+- **Not covered:** Local or project settings can override your choice. Claude omits the source file from the usage answer, so the command still saves the choice for other projects. A toast shows Claude's override message.
 - **See:** [ADR 0092](../adr/0092-the-details-panel-is-claude-codes-rail.md), `internal/claude/contextusage.go`, `app/lib/chats/auto_compact.dart`.
 
 ### Claude's transcripts
 
-The agent reads, forks and deletes claude's transcripts. A request names a session by its id.
-
-- **Reads:** in `$CLAUDE_CONFIG_DIR`, else `~/.claude`:
-  - a session's own transcript, and its subagents', to replay a load to the client
-  - the start and end of the folder's sessions, to list them; every folder's when the client names none
-  - the session's own, for its title
-- **Writes:** only a fork: the session's copy, into the request's folder's history.
-- **Writes:** deletes only on `session/delete`. It deletes that session's transcript and folder, after its claude has exited, wherever claude keeps them.
-- **Limits:** a session id must be a UUID to name a file. So a request can't name a path.
+- **Reads:** Under `$CLAUDE_CONFIG_DIR` or `~/.claude` the agent reads session and subagent transcripts for replay and the main transcript for its title. Listings use the start and end of each session in the requested folder or all folders if unspecified.
+- **Writes:** A fork copies the session into the requested folder's history. Only `session/delete` removes the session transcript and folder wherever Claude stores them, after Claude exits.
+- **Limits:** File access requires a UUID session ID to prevent path input.
 
 ### Claude session titles
 
-The agent shows the title claude keeps, or has claude make one. Making one sends part of the chat to a model call.
-
-- **Reads:** the title claude keeps.
-- **Runs:** when there is none, it asks claude once a session to make one (`generate_session_title`). That is a model call of claude's, kept in the transcript.
-- **Sends:** the last 1,000 characters of the prompts and answers, to that call.
+- **Reads:** Claude's saved title.
+- **Runs:** If missing, the agent requests `generate_session_title` once per session. The transcript records Claude's model call.
+- **Sends:** The last 1,000 characters of prompts and answers to that call.
 
 ## Codex's Go agent
 
 ### Codex's ACP agent and its process
 
-The daemon runs `codexacp`, of the module `github.com/afrase/codex-acp-go`, for every Codex chat. Its version is pinned by `go.sum`.
-
-- **Runs:**
-  - Itself as the agent: `nushid codex-acp`, through `os.Executable`, in the data folder.
-  - With the chat's environment, the login shell's ([ADR 0048](../adr/0048-agents-start-with-the-login-shells-environment.md)).
-  - With `CODEX_PATH` naming the user's `codex`.
-  - When npm installed `codex`, that is its native binary, found beside it in the same install (`codex.Native`).
-  - Then it also passes the launcher's `CODEX_MANAGED_PACKAGE_ROOT` and `CODEX_MANAGED_BY_NPM`.
-  - One `codex app-server` per agent, as the agent's plain child (the library's `appserver.Exec`).
-  - On Unix, in the agent's own process group. So the daemon's kill of the agent's group takes the app-server and what Codex started in it.
-  - On Windows, below the agent in its process tree.
-  - On Windows an npm shim runs as node and its script (`batchfile`, Nushi's Spawn).
-  - `codex debug models`, when a compaction was refused as too large (codex-acp-go v0.6.0).
-- **Writes:** then a temp file only the user can read, with that list of models set to take text alone. It holds no secret and is removed; Codex opens the chat's thread with it for one compaction, then as before.
-- **Reads:** no file of Codex's.
-- **Sends:** the app-server's stderr is dropped but for its last line. It logs no prompt or text.
-- **Limits:** the app-server exits once its stdin closes. It alone is killed 2 s after.
-- `settings.json`'s old `goAgents` and `codexGoAgent` are ignored, and gone at its next write. Until v0.67.0 each write set `goAgents` on, so v0.66.0 ran Codex the same way if a beta's user went back to it.
+- **Runs:** Each Codex chat uses `codexacp` from `github.com/afrase/codex-acp-go` (`go.mod` specifies the version and `go.sum` records checksums). The daemon starts `nushid codex-acp` via `os.Executable` in the data folder with the login environment ([ADR 0048](../adr/0048-agents-start-with-the-login-shells-environment.md)).
+  - `CODEX_PATH` names your `codex`. For npm installs, `codex.Native` finds the adjacent native binary. Nushi also passes `CODEX_MANAGED_PACKAGE_ROOT` and `CODEX_MANAGED_BY_NPM` from the launcher. On Windows Spawn handles an npm shim through Node and its script (`batchfile`).
+  - `appserver.Exec` starts one `codex app-server` per agent as a direct child. On Unix, killing the agent's group also stops the server and children in that group. On Windows it sits below the agent in the process tree.
+  - Since codex-acp-go v0.6.0 a size refusal during compaction triggers `codex debug models`.
+- **Writes:** A temporary user-only file lists those models with text-only inputs for one compaction. It contains no secrets. The agent removes it and resumes normal thread settings.
+- **Reads:** No Codex files directly. Nushi ignores `goAgents` and `codexGoAgent` in `settings.json` and drops them on the next write. Before v0.67.0 writes enabled `goAgents` for downgrades to v0.66.0.
+- **Sends:** The agent discards app-server stderr except the last line and logs no prompt or chat text.
+- **Limits:** Closing stdin prompts exit. After 2 s the agent kills only the app-server.
 - **See:** [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md).
 
 ### Codex sign-in through its Go agent
 
-Since codex-acp-go v0.3.0 the agent signs Codex in on `authenticate`, as codex-acp does. A key or a login page passes through it.
-
-- **Runs:** it asks the app-server whether Codex has a login (`account/read`).
-- **Sends:** for `api-key`, a key from the request's `_meta`, or the agent's `CODEX_API_KEY` or `OPENAI_API_KEY`.
-  - The key goes to the app-server over its stdin (`account/login/start`).
-  - Nushi never asks for this method ([ADR 0145](../adr/0145-agents-sign-in-through-their-own-login.md)'s filter).
-- **Runs:** for `chat-gpt`, Codex starts its login. The agent opens the page Codex gives in the browser.
-  - `open` on the Mac.
-  - Nushi's own `xdg-open`, in a session of its own, on Linux.
-  - The URL handler on Windows.
-- **Limits:**
-  - Only an http(s) URL with a host is opened.
-  - It waits for Codex to say the login ended, and cancels it when the request ends.
-- What Codex stores is its own.
+- **Runs:** Since codex-acp-go v0.3.0, `authenticate` checks login through `account/read` as codex-acp does. For `chat-gpt`, Codex starts login and the agent opens the supplied page via Mac `open`, Linux `xdg-open` in a separate session or the Windows URL handler.
+- **Sends:** For `api-key` the agent can pass a key from request `_meta`, `CODEX_API_KEY` or `OPENAI_API_KEY` over app-server stdin (`account/login/start`). Nushi filters out this method ([ADR 0145](../adr/0145-agents-sign-in-through-their-own-login.md)).
+- **Limits:** URLs require HTTP or HTTPS and a host. The agent waits for Codex to finish login and cancels when the request ends. Codex manages storage.
 
 ### Codex threads and MCP servers
 
-Each Codex thread opens with the agent's config. It can load the folder's own Codex config and run MCP servers as you.
-
-- **Runs:** each thread opens with codex-acp's config.
-  - The session's folder is trusted, so its `.codex/config.toml` loads ([ADR 0029](../adr/0029-warn-before-a-folder-runs-code-for-codex.md)).
-  - The client's MCP servers are passed. Stdio ones are commands Codex runs as you.
-- **Sends:** MCP servers' env values and headers go to Codex in the thread's config, over the app-server's stdin. Never on a command line.
-- **Limits:** Nushi's own tools server is `mcp_servers.nushi` in the thread's config. Codex merges a server of yours of that name into it, so Settings refuses to add one ([Codex's MCP servers](mcp-and-skills.md#codexs-mcp-servers)).
+- **Runs:** Each thread uses codex-acp config and trusts the session folder, loading `.codex/config.toml` ([ADR 0029](../adr/0029-warn-before-a-folder-runs-code-for-codex.md)). Codex runs client stdio MCP commands as you.
+- **Sends:** Thread config carries server environment values and headers over app-server stdin, keeping them off the command line.
+- **Limits:** Codex merges same-name servers into `mcp_servers.nushi`. Settings blocks additions under that name to protect Nushi tools ([Codex's MCP servers](mcp-and-skills.md#codexs-mcp-servers)).
 
 ### Codex's approvals, questions and forms
 
-Every approval Codex asks for goes to the client. The agent answers none itself.
-
-- **Sends:** to the client:
-  - An approval, as a permission request, with Codex's own decisions as the options.
-  - Plan mode's questions, as a form.
-  - An MCP server's form with fields, as a form.
-  - A tool's approval or a page to open, as a permission request with only the options the server lets it keep.
-- **Limits:**
-  - A withdrawn request, as when the turn is cancelled, is Codex's `cancel`.
-  - So is a request the client can't answer.
-  - A request of a thread with no session is refused the same way.
-  - A client without forms gets no plan mode question. Codex hears no answer.
-  - The agent opens none of their pages.
+- **Sends:** The agent forwards approvals with Codex's choices to the client. Plan questions and MCP forms with fields use forms. Tool approvals and page requests use permission prompts with only server-allowed choices.
+- **Limits:** The agent grants no approval and opens no pages. Withdrawn requests, unsupported answers and threads without a session return `cancel`. Clients without forms receive no plan question and Codex gets no answer.
 
 ## Other agents
 
