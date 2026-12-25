@@ -1,72 +1,114 @@
 # Testing
 
-Use the relevant sections for what tests run against, the helpers to use, how to run them, and how UI is checked. The test rules every task obeys (invented sample data, a made-up vendor key joined from two parts, real data) are in [`AGENTS.md`](../../AGENTS.md); goldens' list, renders' details and CI's shards are in [`docs/development.md`](../development.md).
+Follow [`AGENTS.md`](../../AGENTS.md) for invented data, fake keys and machine safety. See [development](../development.md) for CI, builds and platform setup.
 
 ## Fakes, never the real thing
 
-Go features are tested against fakes of their interfaces (`internal/features/chats/fake_test.go`; chats' real-git tests are `TestRelatedRefusesAForgedList`, what git lists from a gitdir an agent rewrote, and `related_gone_test.go`'s, what it lists once a worktree is gone), the API end to end against the fake agent (`internal/acptest`, `internal/e2e`), HTTP clients against recorded `testdata/`.
+| Test | Fixture |
+|---|---|
+| Go features | Fake the feature’s interfaces, as in `internal/features/chats/fake_test.go`. `TestRelatedRefusesAForgedList` and `related_gone_test.go` use real Git for altered or missing worktrees. |
+| End-to-end API | Use `internal/acptest` with `internal/e2e`. |
+| HTTP clients | Replay recorded `testdata/`. |
+| Flutter | Use `FakeDaemon` from `app/test/fake_daemon.dart`. For goldens, call `loadFonts` in `setUpAll`. |
 
-What a chat makes of an agent's updates is pinned in `internal/features/chats/testdata/updates`: a script of updates for each agent, and under each line every event, copy, save and meter call that came of it (`TestUpdateScripts`; `go test ./internal/features/chats -run TestUpdateScripts -update` rewrites them, and the diff is what changed). A new kind of update gets a line there.
+For a new agent update, add a line to its script in `internal/features/chats/testdata/updates`. `TestUpdateScripts` records events, copies, saves and meter calls. Regenerate expectations with `go test ./internal/features/chats -run TestUpdateScripts -update`. Review the diff.
 
-The app's tests use `FakeDaemon` (`app/test/fake_daemon.dart`: chats, agents, recorded requests, `chatItems`, what GetChat answers for each chat, `answer` for the rest, and `on` to put an answer in front of the one before; `agentSays`, `userSays`, `wrote` and `mcpCall` build a transcript's items; `fake_shells.dart` adds a chat's terminals); call `loadFonts` in `setUpAll` for goldens.
+`FakeDaemon` records requests. Use `chatItems` for GetChat and `answer` for other responses. `on` gives a response priority over an earlier one. Build transcript items with `agentSays`, `userSays`, `wrote` and `mcpCall`. Add terminals with `fake_shells.dart`.
 
 ## Temp data only
 
-Go tests use `t.TempDir()`; an app test process makes its own data folder (`nushi-test-…` in the temp folder, even with `NUSHI_DATA` set) and deletes it when its tests end. The assistant's `~/.nushi` is named only in `internal/features/assistant/where.go` (`testcheck`'s `TestOnlyTheAssistantNamesNushisFolder` checks it); that package's TestMain refuses a `~/.nushi` outside the temp folder, and a test daemon keeps the home in its data folder unless the test gives `daemontest.Leaves.UserHome`, which must be a temp folder.
-
-**Nothing a test checks may lean on the temp folder's path**: its length and its words differ by system and by run (`/tmp/…` on Linux, `/var/folders/…` on the Mac), so a size, a cut or a sort order that counts the path's bytes passes on one and fails on the other. Make the test's own data carry the size.
+- Use `t.TempDir()` in Go. Each app test process creates and removes `nushi-test-…` even if you set `NUSHI_DATA`.
+- Keep the assistant home inside the test daemon’s data folder or supply a temporary `daemontest.Leaves.UserHome`. Only `internal/features/assistant/where.go` names `~/.nushi`. `testcheck` checks this with `TestOnlyTheAssistantNamesNushisFolder`. The assistant package’s TestMain rejects homes outside temporary storage.
+- Make fixture data determine sizes, truncation and sort order. Temporary paths vary by run and platform (`/tmp/…` on Linux, `/var/folders/…` on Mac).
 
 ## The app's test helpers
 
-They are `app/test/harness.dart`'s, with `renders.dart`'s, which it exports:
+CI shuffles tests. Restore shared state in `startAfresh` in `flutter_test_config.dart`. It clears the data folder except `app.json`. A tap that misses its widget fails the test.
 
-- `openApp` (the app on a fake's chat `c`, at a size and brightness, settled), `viewport` (the window's size, pixel ratio and brightness, put back after the test), `themed` (a widget on its own in a plain app of the theme).
-- `startPhone` (a paired phone on a fake daemon, started, with no native edge: `PhoneNative` throws where the phone reaches one; its window 390×844 at 2× unless given a `size`, `ratio`, `brightness` or safe area `insets`, Reduce Motion on with `still: true`, unpaired with `paired: false`), `iPhones` (the iPhones phone tests run on, each screen with its safe area), `closeView` and `endPhone` (the app gone and its timers ended), `pairedRecord` (a paired phone's record).
-- `untilReal` (a poll on the real clock for an isolate's work, never a fixed wait), `narrowing` (the window narrowed as a point at a time would check it: every 8th width, then every width where the widget tree changes, walked again from the start).
-- `render` (a PNG to look at, below), `rendering`, `renderThemes`, `lightCopy` and `renderTest` (what runs only when it writes them; `rendersOnly` in a file of only `renderTest`s, one skipped test saying so, so `flutter test` on it passes), `withRealShadows` (shadows as the app draws them, for a picture that's looked at), `expectTextInside` (no text past the window's edge).
-- `onMac`, `onLinux`, `onPhone` and `macAndLinux` (a test's platforms), `frames` (a path frame by frame, or a loop a test turns on: a spinner stands still in tests, so `pumpAndSettle` settles a busy chat), `press` (a key with modifiers held: `cmd` the app's command key as `conventions` has it, or `ctrl`, `shift`, `alt`), `pressEnter` (Enter with keys held, one frame), `addMouse` (a mouse pointer for hovers and cursors, gone when the test ends), `tempDir` (a temp folder of the test's own, deleted when it ends), `buttonLabeled` (a `Button` by the label it shows: its running words while its call runs) and `shownLabel` (what one shows), `clipboardCopies` (what the app copied, in order, and what a paste reads), `viewItems` and `viewMenuLabels` (the View menu's items, and their labels after a pick), `decodeImages` (every image in the tree decoded, on the real clock) and `msAgo` (a time before `fixtureNow`, as the daemon sends it); `readSaved()` reads `app.json`.
+Build timestamps relative to `fixtureNow`. Read `clock` in `app/lib/text/clock.dart` for displayed times and ages. `DateTime.now()` bypasses the test clock.
 
-The transcript's scroll has `app/test/transcript_scroll_fixture.dart`'s `transcriptScroll`, `firstShownItem` and `topOf` (the transcript's scroll, the first item whose top shows, and where an item's top is); the composer has `app/test/composer_fixture.dart`'s `composerBox` (the card around its text and controls) and `typingInComposer` (the app on a chat of its own, its composer's field tapped).
+### Widget harness
 
-A read-only file's view has `app/test/shown_source.dart`'s helpers: `CodeViews` (`codeViews`, `macCodeViews`) runs a test in sumi's code view and in `SourceView`, as `codeTextReadOnly` picks until re_editor goes (ADR 0156); `shownView`, `readOnlyView`, `lineOf`, `pointAt`, `tapSource` and `shownSource` find, build, tap and read either view (the code view paints its text, so `find.text` can't see it); `settleSpans` and `flushWork` run its queued work (the test's `SyncExecutor`) before a golden or a render; `cjkFallback` loads sumi's CJK test subset so Japanese code draws in a golden or render; `menuItem` and `menuItemOn` read the rows of a source's right-click menu.
+`app/test/harness.dart` exports `renders.dart`. Use the input helpers only in widget tests. Never send synthetic input to a running app.
 
-A file being edited has `app/test/file_edit_helpers.dart`'s driver of both editing engines while the New code editor switch lives (ADR 0156, until S6): `onMacEngines` and `onLinuxEngines` run a test on re_editor and again on sumi's editor (`onNewEngine` says which), and `typeIn`, `composeIn`, `commitIn`, `placeCaret`, `selectionOf`, `tapEditor` and `highlightedIn` work on either. Text reaches sumi's editor only through the text input channel, as an input method sends it (`app/test/ime_helpers.dart`: `typeDeltas`, `compose`, `commit`), never as keys sent to a running app.
+| Task | Helpers |
+|---|---|
+| Open a view | `openApp` settles on fake chat `c`. `viewport` sets and restores size, pixel ratio and brightness. `themed` isolates a widget. |
+| Start a phone | `startPhone` defaults to a paired 390×844 phone at 2×. Override `size`, `ratio`, `brightness` or `insets`. Use `still: true` for Reduce Motion or `paired: false` before pairing. `PhoneNative` throws on native access. |
+| Phone fixtures | `iPhones` includes safe areas. `pairedRecord` supplies pairing data. `closeView` and `endPhone` stop timers. |
+| Wait or resize | Poll isolate work with `untilReal`. `narrowing` checks every eighth width and revisits individual widths around tree changes. |
+| Choose platforms | `onMac`, `onLinux`, `onPhone`, `macAndLinux` |
+| Advance animation | `frames` steps through motion. Spinners normally stand still so `pumpAndSettle` can finish. |
+| Input | `press` takes `cmd` (from `conventions`), `ctrl`, `shift` or `alt`. `pressEnter` advances one frame. `addMouse` supplies a temporary pointer. |
+| Inspect controls | `buttonLabeled` finds a `Button` by its current `shownLabel`, including running text. `viewItems` and `viewMenuLabels` inspect View after a choice. |
+| Files and clipboard | `tempDir` cleans up after the test. `readSaved()` reads `app.json`. `clipboardCopies` records copies in order and supplies paste data. |
+| Images and time | `decodeImages` waits on the real clock. `msAgo` counts back from `fixtureNow`. |
+| Render | Use `render`, `rendering`, `withRealShadows` and `expectTextInside`. Use `rendersOnly` for a file of picture-only tests so `flutter test` reports one skip. |
 
-**Any order**: a test passes in any order (CI shuffles each file's): what one leaves that the next could see (a top-level value, a file in the test's data folder) is put back for every test in `flutter_test_config.dart`'s `startAfresh` (which empties the data folder but `app.json`, so a file needs no line there), not by the test after it, and a tap that misses its widget fails the test.
+### Transcript and editor
 
-**The clock**: the app's `clock` (`app/lib/text/clock.dart`) stands at `fixtureNow` in every test: what shows an age or a time reads it, not `DateTime.now()`, and a test's data counts from `fixtureNow`.
+- `app/test/transcript_scroll_fixture.dart` exposes `transcriptScroll`, `firstShownItem` and `topOf`. The first shown item must have its top edge in view.
+- `app/test/composer_fixture.dart` provides `composerBox` for the card and `typingInComposer` for a focused field.
+- In `app/test/shown_source.dart`, `CodeViews` (`codeViews`, `macCodeViews`) exercises sumi and `SourceView` under `codeTextReadOnly` (ADR 0156). Use `shownView`, `readOnlyView`, `lineOf`, `pointAt`, `tapSource` and `shownSource`. `find.text` cannot see painted text.
+- Before a golden or render, drain `SyncExecutor` work with `settleSpans` and `flushWork`. Load `cjkFallback` for Japanese text. Use `menuItem` and `menuItemOn` for context menus.
+- `app/test/file_edit_helpers.dart` runs re_editor and sumi with `onMacEngines` and `onLinuxEngines`. `onNewEngine` identifies the engine. Both support `typeIn`, `composeIn`, `commitIn`, `placeCaret`, `selectionOf`, `tapEditor` and `highlightedIn`.
+- Send sumi input through the text input channel. Use `typeDeltas`, `compose` and `commit` in `app/test/ime_helpers.dart`.
 
 ## Go's test helpers
 
-They are `internal/testcheck`'s: `NoErr`, `JSON` (a value marshalled, or the test fails), `Write` (0600, folders 0700), `Eventually` (every 10 ms, 5 s at most), `Wait` (`Eventually`, failing the test with what it waited for), `Lacks` (a missing program or capability: a skip, a failure in CI), `Git` (without the user's git config), `PutBranch` (a worktree on a branch git can't make), `Fifo`, `NamesRoots` (a skills reader's `About` names each of its roots, and only those), `Link` (a symlink, its folders made) and `RunInTempHome` (a TestMain with HOME and XDG_CONFIG_HOME temp folders, XDG_DATA_HOME, XDG_CACHE_HOME and each agent's home variable unset, and no global or system git config): the TestMain of every package whose tests read a home, an agent's folders or through git or a login shell, and of a new one that does).
+Use `internal/testcheck`. Call `RunInTempHome` from TestMain for packages that read home directories, agent files, Git settings or login shells. It isolates HOME and XDG_CONFIG_HOME, clears XDG_DATA_HOME, XDG_CACHE_HOME and agent home variables, and disables global and system Git configuration.
 
-- A package keeps at most a wrapper of one, on `Wait` (chats' `eventually`, under the chat's lock, and `idle`; e2e's `until`).
-- A chats test makes its service with `newService` (`fake_test.go`), whose work ends with the test; its agent is a `model.HarnessInfo`, a plain ACP agent, or `testHarness`, Claude's, and it opts into a capability by embedding that capability's fake.
-- Tests never run a `Local`, but for `internal/e2e`'s Claude kinds, which read Claude's transcripts (search) and workflows' files with `claudehistory.Local` in the test daemon's own Claude config folder: those readers look at files only, not this machine's processes.
+| Task | Helpers |
+|---|---|
+| Errors and data | `NoErr` checks errors. `JSON` fails on marshal errors. `Write` creates files with mode 0600 and directories with 0700. |
+| Files | `Fifo`, `Link` for symlinks and parent directories, `NamesRoots` for exact skills roots in `About` |
+| Timing | `Eventually` polls every 10 ms for up to 5 seconds. `Wait` reports what timed out. Wrap only for local needs, such as `eventually` under a chat lock, `idle` or `until`. |
+| Missing tools | `Lacks` skips locally and fails in CI. |
+| Git | `Git` ignores user config. `PutBranch` supplies a worktree on a branch Git cannot create. |
+
+Create chat services with `newService` in `fake_test.go`. The service stops when the test ends. Use `model.HarnessInfo` for plain ACP or `testHarness` for Claude. Embed a fake for each capability you need.
+
+Avoid `Local` in tests. Claude tests in `internal/e2e` use `claudehistory.Local` only to read transcripts and workflow files in the test daemon’s Claude folder.
 
 ## Running the tests
 
-Run only the tests relevant to the change locally, or push and use GitHub Actions. For example, run `go test ./tools/test-shards` for the shard tool or `cd app && flutter test test/controls_test.dart` for control behavior. Run the complete local suite (`make check`) only when the user asks for it.
+Run focused tests such as `go test ./tools/test-shards` or `cd app && flutter test test/controls_test.dart`. Leave full suites to [CI](../development.md#ci). Run `make check` locally only on explicit request.
 
-- `make test-go`: Go with `-race` and `-timeout 5m` (CI adds `GOTESTFLAGS=-shuffle=on`; a failure's log has the seed for `-shuffle=<seed>`). CI runs `make test-go` on Linux too; how to run it on a Linux machine: [`docs/development.md`](../development.md)'s CI.
-- `make stress`: the Go tests the change touches (from `BASE`, `origin/main` by default, to the working tree), many times, with `-race`, uncached, in rounds: each a `go test` in its own shuffled order, handed to the next free worker, so a package's rounds run side by side and under load. A package whose code, tests or `testdata` the change touches runs whole, 6 to 10 times by its time in `tools/stress/times.tsv`, and each test the change adds or changes (a test function git's diff adds or has a hunk in) runs by name too, 20 times at `-cpu 1,4`; a package with no tests of its own (`internal/acptest`, a test kit, generated code) runs the suites of the packages that import it; `internal/e2e` runs too when a package it imports changed its code. Use it locally to investigate a race or a flaky test in the change. It's planned to about 5 minutes and prints what that cut; a failure prints its seed and the `go test` line that runs it again. `STRESSFLAGS=-plan` prints the plan only. CI's stress job runs it on Linux on every pull request and push; `make stress-all N=<runs>` runs every package, as the nightly Stress workflow does, which opens or updates an issue for each failing test.
-- `make test-packages`: each Dart package, in random order within each file for `sumi`; where Chrome is found, `noise`, `daemon_transport` and `sumi` also run in it (`sumi`'s core tests compiled once with dart2js through the generated `test/core_web.dart`, and its widget test folders by path; `test/vm` never). `PARTS=other`, `sumi-vm` or `sumi-web` runs one part, as CI's three jobs do. `make test-web`: the web app in Chrome (skipped without one).
-- The app: `make test-app SET=macos` runs the golden and Mac font tests, `SET=linux` the rest, split by `app/test/timings.tsv`, slowest first; `make test-timings RUN=<id>` rewrites the table from a CI run's app shards; `FLUTTER_TEST_FLAGS=--concurrency 3`; CI adds `--test-randomize-ordering-seed=random`, each file's tests in a random order, and a failure's log has the seed to pass in its place.
-- `make test-window`: the Mac window's placement maths (swiftc, no window).
+| Target | Coverage |
+|---|---|
+| `make test-go` | `-race` and `-timeout 5m`. CI adds `GOTESTFLAGS=-shuffle=on`. Replay a failure with `-shuffle=<seed>` from the log. |
+| `make test-packages` | Dart packages. Select `PARTS=other`, `sumi-vm` or `sumi-web`. Chrome also runs `noise`, `daemon_transport` and `sumi` when available. sumi shuffles tests within files. Its web suite uses `test/core_web.dart` and widget folders, excluding `test/vm`. |
+| `make test-web` | Web app in Chrome. Skips without Chrome. |
+| `make test-app SET=macos` | Goldens and Mac fonts. `SET=linux` runs the rest. See [test distribution](../development.md#test-distribution-and-replay) for `app/test/timings.tsv`, `make test-timings RUN=<id>` and `--test-randomize-ordering-seed=random`. The default is `FLUTTER_TEST_FLAGS=--concurrency 3`. |
+| `make test-window` | Window placement with swiftc, without opening a window. |
+
+Use `make stress` for races and intermittent failures. It compares the working tree with `BASE` (default `origin/main`). `STRESSFLAGS=-plan` previews the roughly five-minute plan and its omissions.
+
+- Changes to code, tests or `testdata` trigger 6–10 shuffled, uncached `go test` rounds with `-race`. `tools/stress/times.tsv` determines the count. Rounds can overlap.
+- New or changed tests also run 20 times by name at `-cpu 1,4`.
+- For packages without tests, such as `internal/acptest`, the tool runs importing suites. Changes to code imported by `internal/e2e` also trigger that suite.
+- Failures include a seed and replay command. Nightly Stress runs `make stress-all N=<runs>` and opens or updates an issue for each failure.
 
 ## Goldens
 
-- **Where they run**: one macOS job compares `app/test/goldens` and tests the Mac's emoji font. Put pixel comparisons in dedicated test files so the same view's interactions and layout run on Linux. `onMac` selects the platform Flutter simulates, regardless of host.
-- **What to commit**: the main paths and shared controls in both themes ([the list](../development.md#goldens-and-renders)). For feature states use assertions and optional renders. `cd app && flutter test --update-goldens test/<file>` rewrites a file's images.
-- **`make golden-diff`**: each golden changed against `BASE=<ref>` (default `HEAD`; `TO=<ref>` instead of the working tree): size, changed box and pixel count, identical boxes grouped, outliers listed. `ROWS=0-44` fails on a change outside those rows; a changed size always fails.
-- **Before committing**, run `make golden-diff`: every change must be inside the area you meant to change. Open every changed window golden, one in each group of identical changes plus every outlier, and say in the commit or report how many you opened.
+Keep pixel comparisons in dedicated files under the macOS test set. Linux runs the interaction and layout tests. `onMac` selects Flutter’s simulated platform independently of the host.
+
+1. Commit only [main paths and shared controls](../development.md#goldens-and-renders) in both themes under `app/test/goldens`.
+2. Update a file with `cd app && flutter test --update-goldens test/<file>`.
+3. Run `make golden-diff` before committing. Compare `BASE=<ref>` (default `HEAD`) with the working tree or `TO=<ref>`. `ROWS=0-44` rejects changes outside those rows and any size change.
+4. Check each changed area and pixel count against the intended change. Inspect every changed window golden, one image per identical group and every outlier. Report how many you opened in the commit or handoff.
 
 ## Renders: UI is looked at, full size
 
-- For new views and material changes to layout or appearance, render the affected sizes (desktop around 1700 and 720 wide, phone at 390×844, 430×932 or landscape) with `render` and `make renders TEST=test/<file>_test.dart` (PNGs in `app/build/renders`, never committed), and read the PNGs.
-- A render is not a test: checks run once, in dark, and a light copy or a picture-only test runs only when rendering (`renderThemes`, `lightCopy`, `renderTest`; [`docs/development.md`](../development.md)'s Goldens and renders); assert key positions (a bar's trailing buttons at its edge, nothing clipped).
-- In a `Row`, never a `Flexible` beside a `Spacer` (it takes half the free width): put the flexible part in an `Expanded` row of its own (`github_wide_test.dart`).
+For new views or material visual changes, use `render` and `make renders TEST=test/<file>_test.dart`. Inspect the affected sizes at full resolution. Desktop widths are about 1700 and 720. Phone sizes include 390×844, 430×932 and landscape. Never commit PNGs from `app/build/renders`.
+
+Assert positions and clipping in tests. Use `renderThemes`, `lightCopy` and `renderTest` for [additional images](../development.md#goldens-and-renders). In a `Row`, a `Spacer` beside a `Flexible` takes half the free width. Give the flexible content its own `Expanded` row (`github_wide_test.dart`).
 
 ## Live tests
 
-They run only with their variables set: `NUSHI_GITHUB_LIVE` (the throwaway repository `afrase/nushi-gh-test`), `NUSHI_JIRA_TEST_SITE`/`_EMAIL`/`_TOKEN`, `NUSHI_KEYCHAIN_TEST` (on the Mac a keychain the tests make in a throwaway `HOME`, never the login keychain), `NUSHI_CODEX_LIVE=1` (`internal/codexmcp`: the `codex` on `PATH` on a throwaway `HOME` and `CODEX_HOME`, sign-in tokens in a file there, never the Keychain; its stdio server is the test binary serving `internal/mcpserver`).
+Use fake credentials unless the user explicitly authorizes real ones. These variables enable live tests.
+
+- GitHub uses `NUSHI_GITHUB_LIVE` with the disposable repository `afrase/nushi-gh-test`.
+- Jira uses `NUSHI_JIRA_TEST_SITE` and the matching `_EMAIL` and `_TOKEN` variables.
+- `NUSHI_KEYCHAIN_TEST` uses a temporary keychain in a temporary `HOME` on Mac. Never use the login keychain.
+- `NUSHI_CODEX_LIVE=1` in `internal/codexmcp` runs `codex` from `PATH` with temporary `HOME` and `CODEX_HOME`. Sign-in tokens stay in a file there, outside Keychain. The test binary serves `internal/mcpserver` over stdio.

@@ -1,40 +1,105 @@
 # Architecture
 
-Use the repository map and layering guide when adding files or packages, moving code or crossing layers. Nushi's principles are in [`AGENTS.md`](../../AGENTS.md).
+See [`AGENTS.md`](../../AGENTS.md) for project rules.
 
 ## The parts
 
-- **The daemon**, `nushid` (Go, `cmd/nushid`; it runs on Linux too, ADR 0101), runs each agent as the user's own CLI over the Agent Client Protocol (`github.com/afrase/acp-go`), keeps chats, worktrees and terminals, and outlives the app.
-- **The app** (Flutter, `app/`) is the window. It talks to the daemon over Connect RPC on a Unix socket with a client token; the API is `proto/nushi/v1/nushi.proto`.
-- **The phone** is the same Flutter app built for the web (`app/lib/phone_main.dart`, `app/lib/phone/`). It reaches the daemon through **the relay** (`cmd/nushi-relay`, `relay/`), which pairs the two over a Noise channel (`noiseconn/`) and serves the web app; the daemon sends it Web Push.
+- The Go daemon `nushid` (`cmd/nushid`) owns chats, worktrees and terminals. It survives app restarts. External agents use the Agent Client Protocol (`github.com/afrase/acp-go`). Deshi runs inside the daemon (ADR 0173).
+- The Flutter desktop app (`app/`) uses Connect RPC over a Unix socket with a client token. See `proto/nushi/v1/nushi.proto`.
+- The phone runs the Flutter web build (`app/lib/phone_main.dart`, `app/lib/phone/`). The relay (`cmd/nushi-relay`, `relay/`) serves it and carries Noise traffic (`noiseconn/`). The daemon sends Web Push notifications.
 
 ## Layering
 
-- **Features declare what they need**: features (`internal/features/<name>`) declare the interfaces they need, in their own package; `internal/daemon`'s `Start` builds the concrete packages and wires them in at startup, from the leaves its caller builds (what reaches outside the daemon: the login shell and agents' CLIs, the keychain, the network, the relay, processes): main's real ones in `cmd/nushid/leaves.go`, the e2e tests' fakes (`daemon/daemontest`), so the tests run the daemon that ships.
-- **Agents**: an agent is a concrete `Harness` type in its own package, behind the small interfaces of `features/chats/harness.go`, which it meets without importing chats (ADR 0077). What an agent says and does reaches a chat's transcript as `model.AgentEvent`s, which `applyLocked` (`apply.go`) takes; ACP's updates are translated to them in `updates.go`, with what a harness reads beyond ACP.
-- **What depguard holds**: depguard (`.golangci.yml`, test files left out) holds two of these: a feature imports no agent's package, `knownagents`, `*trust` or `*skills`, and only `internal/api`, `knownagents`, `internal/daemon`, `internal/e2e`, `cmd/nushid` and `tools/claude-record` import a feature.
-- **Names**: packages are named for what they are (`store`, `git`, `githubapi`, `keychain`): no `adapters/`, `lib/`, `ports/` or `utils` folders. Generic code (the relay, Noise, the Dart packages) lives outside `internal/`.
-- **The app's native edge** (ADR 0097): in the app, each native capability is an interface declared beside its user, in a file named for it (`speller.dart`, `alerts.dart`, `web_views.dart`…), each platform's implementation in `<capability>_macos.dart` or `<capability>_linux.dart` (ADR 0104), the only files that may hold a platform channel or `dart:ffi` (`webview_flutter_wkwebview` only the Mac's, `dbus` only Linux's, `url_launcher` only the Mac's and `web_views.dart`'s web path), named by no file but the same platform's and `main.dart` (`tools/native-edge` checks); `native.dart`'s `Native` holds one of each, set once in `main.dart` (`linuxNative()` on Linux, `windowsNative()` on Windows, else `macosNative()`), and a test puts a fake in its place.
-- **The daemon's platform files**: in the daemon, macOS-only code (cgo, darwin's sysctl, the Mac's commands) is in `foo_darwin.go` behind the package's API, Linux's in `foo_linux.go` (no cgo; ADR 0101), what macOS and Linux share (Unix's calls) in `foo_unix.go` (`//go:build unix`) and Windows's in `foo_windows.go` (no cgo; ADR 0124), and a `foo_other.go` for the rest that builds and answers `errors.ErrUnsupported` or a safe empty result (`make lint-linux` lints for Linux without cgo, golangci-lint type-checking and vetting; `make lint-windows` the same for Windows).
+Declare interfaces in the feature that uses them (`internal/features/<name>`). `Start` in `internal/daemon` connects implementations using the caller’s `Leaves`. These cover shell and CLI access, processes, network, relay and keychain. Production uses `cmd/nushid/leaves.go`. End-to-end tests use `daemon/daemontest` fakes with the same startup path.
+
+Each `Harness` implements the interfaces it needs from `features/chats/harness.go` without importing chats (ADR 0077). `updates.go` translates ACP updates and harness data into `model.AgentEvent` values. `applyLocked` in `apply.go` applies them to the chat.
+
+depguard in `.golangci.yml` enforces two boundaries outside tests.
+
+- Features cannot import agent packages, `knownagents`, `*trust` or `*skills`.
+- Only `internal/api`, `knownagents`, `internal/daemon`, `internal/e2e`, `cmd/nushid` and `tools/claude-record` can import features.
+
+Name packages for their purpose, such as `store`, `git`, `githubapi` or `keychain`. Avoid `adapters/`, `lib/`, `ports/` and `utils`. Keep reusable libraries outside `internal/`.
+
+### Platform code
+
+Declare native interfaces beside their callers, for example `speller.dart`, `alerts.dart` and `web_views.dart`. Keep platform channels and `dart:ffi` in `<capability>_macos.dart`, `<capability>_linux.dart` or `<capability>_windows.dart`. See [native import rules](../development.md#dart-and-protocol-checks) for `tools/native-edge`, `webview_flutter_wkwebview`, `dbus` and `url_launcher` (ADRs 0097 and 0104).
+
+`main.dart` sets `Native` once with `linuxNative()`, `windowsNative()` or `macosNative()`. Tests substitute fakes.
+
+| Daemon file | Scope |
+|---|---|
+| `foo_darwin.go` | macOS commands, sysctl and cgo |
+| `foo_linux.go` | Linux without cgo (ADR 0101, `make lint-linux`) |
+| `foo_unix.go` | Shared Unix calls with `//go:build unix` |
+| `foo_windows.go` | Windows without cgo (ADR 0124, `make lint-windows`) |
+| `foo_other.go` | Other platforms. Return `errors.ErrUnsupported` or a safe empty result. |
 
 ## Repository map
 
-- `cmd/nushid`: main and the daemon's real leaves (`leaves.go`); the subcommands (`subcommands.go`) `ante-acp`, `pi-acp`, `pig-acp`, `freehand-acp` (Nushi's bridges), `claude-acp` (Claude's Go agent), `codex-acp` (Codex's Go agent; ADR 0142), `tools-mcp` (a chat's tools), `-login`, `-version`.
-- `internal/features/`: `chats` (sessions, turns, queue, rewind, move, sleep, worktrees, side chats, subagents), `agents` (finding, setting up, removing), `trust` (the trust card), `mcp`, `skills`, `terminals`, `memory`, `remote` (pairing, devices, `push.go`), `jira`, `github`, `preview` (the agent's `show` tool, ADR 0068), `otherchats` (the agent's `chats_list` and `chat_read`, ADR 0158), `servers` (a folder's dev servers, ADR 0098), `restart` (the daemon stopped for a newer build once idle, ADR 0056), `updates`, `usage` (what each turn used, its cost per turn from the agents' running totals, and the limits agents report; ADR 0136), `assistant` (the assistant: on and off, its home and instructions, its chat's day files, rolls and memory consolidation (`dream.go`); ADR 0168), `schedule` (the assistant's scheduler: its schedules' slots, runs and their record).
-- `internal/api`: the Connect handlers (`api.Version`); generated code in `internal/gen` and `app/lib/gen`.
-- `internal/daemon`: the daemon's one composition (`Start`, from its `Leaves`), which main and `internal/e2e` share; `daemontest` the leaves as fakes.
-- Agents: `internal/claude`, `codex`, `omp`, `opencode`, `freehand`, `antigravity` (what each agent's CLI and ACP side do), `ante`, `pi` (the bridges; `pi.Flavor` is Pi or PiG, one bridge for both), `deshi` (the library `github.com/afrase/deshi` in the daemon's own process, its events mapped to `model.AgentEvent`; no CLI, no ACP; ADR 0173), `*trust` (what a folder brings each agent), `*skills` (`skillfile` reads a skills folder), `claudemcp`, `antemcp`, `claudehistory`, `agentproc` (an agent's process and ACP connection), `toolcall`, `acptest` (the fake agent), `knownagents` (the one table of the agents, each feature's facts of each; `capabilities.go`, what each harness has).
-- Claude's Go library is its own module, `github.com/afrase/claude-acp-go` (ADR 0066; a fix goes there, [`docs/development.md`](../development.md)'s Dependencies): `claudeagent` (a Go client for claude's stream-JSON protocol; `sessions`, its transcripts; `claudetest`, a fake claude and cassettes, with `fakeapi`, a fake Messages API, `cmd/claude-tee`, which records the real claude, and `cmd/mcp-echo`, a stdio MCP server for its recordings) and `claudeacp` (an ACP agent on it).
-- Codex's Go agent is one too, `github.com/afrase/codex-acp-go` (ADR 0142; a fix goes there): `codexacp` (an ACP agent on Codex's app-server), `appserver` (the protocol's client and messages) and `appserver/appservertest` (a scripted fake app-server); its live tests on a real Codex are the library's.
-- Integrations: `jiracloud`, `adf` (Jira's documents to Markdown), `githubapi`, `mdwrite` (Markdown for anyone's text), `mcpserver`, `tools` (the keys and tool sets behind a chat's `tools-mcp`, which jira, preview and servers plug into; ADR 0043), `keychain`, `webpush`, `filewatch`, `launchwatch` (a folder's launch files watched through kqueue or inotify, for the Servers menu), `homebrew` (the tap's casks of Nushi and their upgrade, ADR 0109), `relayupdate` (the relay's `-update`: the latest stable release's relay checked and installed over itself, ADR 0149).
-- Plumbing: `model` (plain shared types), `store` (JSON state, `settings.json`), `database` (the daemon's SQLite database, `nushi.db`, through pure-Go `modernc.org/sqlite`: its tables' migrations and queries; ADR 0136), `transcripts`, `git`, `terminal`, `events`, `logs`, `npm`, `shellenv` (the login shell's environment; the registry's on Windows), `procgroup`, `batchfile` (a Windows batch file started without cmd.exe reading its arguments: an npm shim as node and its script), `procfs` (Linux's `/proc`, read without cgo), `proctree` (the processes below an agent's, their command lines, stopping a group; sysctl, `/proc` on Linux; `Record`, the record in `processes.json` of what a clean stop of each agent and dev server ends, swept as the daemon starts after a crash), `secrets` (secret shapes to mask), `ansi` (a program's output without its terminal escapes), `tty` (a CLI that needs a terminal run under script(1), and its last line), `capped` (the first so many bytes a program prints, and whether more came, never cutting the program off), `regularfile` (a file someone else chose: only a regular one, at most so much of it), `realpath` (a path with its links resolved, and whether one folder is in another by either spelling), `openflag` (open(2)'s flags, or what Windows has for them), `imagesize` (an image's pixels from its header), `imagefit` (an image scaled down to a file size), `projecticon` (a project's own icon, found in its folder), `textfind` (plain text in transcripts' lines, case aside), `chattext` (a transcript's items as text, for `chat_read` and the assistant's day files), `schedulefile` (a schedule file of the assistant's and its `when`: bytes in and out, its slots from a clock passed in), `localzone` (the system's time zone read again on each call, from `/etc/localtime`'s link; `time.Local` on Windows), `gitstore` (a folder's history in a git store outside it, without the user's git setup: the assistant's home), `plaintext` (someone else's words for a field of their own: no control or format characters, bounded), `jsonsettings`, `atomicfile`, `folderfiles`, `filelock`, `footprint`, `sysproxy`. `internal/e2e` runs the API against the fake agent.
-- `packages/`: `markdown` (streaming Markdown), `noise`, `daemon_transport` (the daemon's API: `remote_transport.dart` through the relay, `uds_transport.dart` over its Unix socket), `find` (one matcher and one sliced search for every find, on plain text: `Query`, `Search` over a `Haystack`, the count's words; ADR 0152), `sumi` (the code view and editor: `package:sumi/core.dart`, its pure-Dart core of document, changes, history, folds and rows, which compiles for the web; `package:sumi/sumi.dart`, the widget; `package:sumi/testing.dart`, its test kit). `diff_view` is a sibling pub package.
-- `tools/`: `lint` (pinned lint tools), `webbuild`, `mermaid`, `icongen`, `claude-record` (the Claude parity scenarios' recorder), `fakemodel` (a model on loopback for the harness update check, `docs/development.md`'s Working notes), `golden-diff`, `check` (`make check`), `ci-changes.sh` (which of CI's jobs a change can affect), `test-shards` (which app test files a run takes: the macOS set, those with goldens, or Linux's, split into shards by `app/test/timings.tsv`), `stress` (the Go tests a change touches, run many times: `make stress`, CI's stress job and the nightly `stress.yml`; `times.tsv` sizes its plan), `twins` (copies of logic kept on purpose, in groups in `twins.txt`: a change that touches some siblings says what was done for the others; `make twins` and CI's Twins job), `design-check` (the app's views built from the shared controls and tokens, `docs/design.md`), `native-edge` (the app's and its packages' native code only in a platform's `*_macos.dart`, `*_linux.dart` or `*_windows.dart` files), `flutter-ui` (Flutter's deprecated Material and Cupertino libraries imported only through each package's `flutter_ui.dart`, and the rewrite that points them there), `dartcheck` (what those two share: the Dart files walked and the verdict printed), `go-rules` (no `map[string]any`, by any name, built or read in the daemon's and tools' Go outside `open-maps.txt`'s declarations, no `Main`, `os.Exit` or `os.Args` outside package `main`; `make lint-go`), `check-bundle.sh` (a Mac's or Linux's package), `linux-channels.sh` (the Linux runner's channels under Xvfb), `package-linux.sh` (Linux's package, `make package-linux`; `app/linux/packaging` its `.desktop` file, icons and `install.sh`), `linux-smoke.sh` (a Linux tarball installed and started, as CI does), `release.sh`, `cask.sh` (which of the tap's casks a release updates, and each one's text).
-- `docs/`: `adr/` (every decision and why; `README.md` indexes them), `agents/` (these pages: how to work in the code, beside `AGENTS.md`), `glossary.md`, `facts/` (what each vendor does, as seen), `roadmap.md` (decisions to revisit; what isn't built is in GitHub issues), `security.md` and `security/` (what Nushi reads, writes, runs and sends, and what limits it: the trust model and one page per area), the user docs the README links (`install.md`, `chats.md`, `agent-setup.md`, `mcp-and-skills.md`, `jira.md`, `github.md`, `remote.md`, `development.md`, which also holds install, releases, dependencies and working notes), `wiki/` (tips for features that are easy to miss, published to the GitHub wiki by `.github/workflows/wiki.yml` on each push to `main`; edit it here, never on the wiki), `images/` (the README's screenshots, `make screenshots` from `app/test/screenshots/`'s made-up data), which the promo site in `site/` shows too (plain HTML and CSS, published to GitHub Pages by `.github/workflows/site.yml` with `docs/images` and `docs/brand` copied in), `user/`, `history/` (`steps.md`, `summaries.md`, `demos.md`: the work until 2026-10-29; `decisions-2026-10.md`: the small decisions until 2026-10-31; a frozen archive).
+`cmd/nushid` contains startup (`leaves.go`) and dispatch (`subcommands.go`). Bridges use `ante-acp`, `pi-acp`, `pig-acp` and `freehand-acp`. Go agents use `claude-acp` and `codex-acp`. Chat tools use `tools-mcp`. The daemon also accepts `-login` and `-version`.
+
+`internal/api` holds Connect handlers and `api.Version`. Generated clients and types live in `internal/gen` and `app/lib/gen`. `internal/e2e` tests the API with `daemontest`.
+
+### Features in `internal/features/`
+
+| Area | Packages |
+|---|---|
+| Sessions, turns, queue, worktrees and subagents | `chats` |
+| Discovery, folder trust and extensions | `agents`, `trust`, `mcp`, `skills` |
+| Assistant home, session rolls and consolidation (`dream.go`) | `assistant` (ADR 0168) |
+| Schedule slots and run records | `schedule` |
+| Pairing, devices and notifications | `remote`, including `push.go` |
+| Integrations and chat tools | `jira`, `github`, `preview` (`show`, ADR 0068), `otherchats` (`chats_list`, `chat_read`, ADR 0158) |
+| Local services | `terminals`, `memory`, `servers` (ADR 0098) |
+| Idle restart and releases | `restart` (ADR 0056), `updates` |
+| Turn cost and account limits | `usage` (ADR 0136) |
+
+### Agents and libraries
+
+- `internal/knownagents` registers agents, feature implementations and capabilities (`capabilities.go`). `agentproc` handles processes and ACP connections. `toolcall` handles tools. `acptest` supplies fakes.
+- Agent packages include `internal/claude`, `codex`, `omp`, `opencode`, `freehand`, `antigravity` and `ante`. The `pi` bridge uses `pi.Flavor` for Pi and PiG. `deshi` maps `github.com/afrase/deshi` events directly to chat events.
+- Folder and skill support lives in `*trust`, `*skills` and `skillfile`. MCP integrations include `claudemcp`, `antemcp`, `codexmcp`, `freehandmcp` and `pigmcp`. `claudehistory` reads Claude sessions.
+- Fix the Claude and Codex Go agents in their [library repositories](../development.md). `github.com/afrase/claude-acp-go` contains `claudeagent`, `claudeacp`, `sessions` and `claudetest` (`fakeapi`, `cmd/claude-tee`, `cmd/mcp-echo`, ADR 0066). `github.com/afrase/codex-acp-go` contains `codexacp`, `appserver`, `appserver/appservertest` and live tests (ADR 0142).
+
+### Shared packages in `internal/`
+
+| Task | Packages |
+|---|---|
+| State, preferences and events | `model`, `store` (legacy `settings.json`), `usersettings` (`User/settings.json`), `events`, `logs` |
+| SQLite queries and migrations | `database` (`nushi.db` via `modernc.org/sqlite`, ADR 0136) |
+| Transcripts, search and text export | `transcripts`, `textfind`, `chattext` (`chat_read` and assistant day files) |
+| Assistant history, schedules and time | `gitstore`, `schedulefile` (`when`), `localzone` (`/etc/localtime` or Windows `time.Local`) |
+| Integrations and formatting | `jiracloud`, `adf`, `githubapi`, `mdwrite`, `mcpserver`, `tools` (ADR 0043), `webpush` |
+| File and launch configuration | `filewatch`, `launchwatch`, `launchfile`, `jsonsettings`, `folderfiles`, `folderlist` |
+| File safety and paths | `atomicfile`, `filelock`, `filesave`, `regularfile`, `realpath`, `openflag` |
+| Processes and resources | `procgroup`, `batchfile`, `procfs` (Linux `/proc`), `footprint`, `sysproxy` |
+| Crash recovery | `proctree` tracks child processes and reads `Record` entries in `processes.json` at startup |
+| Commands and output | `git`, `terminal`, `shellenv`, `ansi`, `tty`, `capped` |
+| Credentials, masking and text limits | `keychain`, `secrets`, `plaintext` |
+| Images | `imagesize`, `imagefit`, `projecticon` |
+| Updates | `homebrew` (ADR 0109), `relayupdate` (`-update`, ADR 0149) |
+
+### Dart packages
+
+`packages/` contains streaming `markdown`, `noise` and `daemon_transport` (`remote_transport.dart` for the relay, `uds_transport.dart` for local sockets). `find` provides `Query` and incremental `Search` over a `Haystack` (ADR 0152). `diff_view` is a sibling pub package.
+
+`sumi` separates the web-compatible document model (`package:sumi/core.dart`), widget (`package:sumi/sumi.dart`) and test kit (`package:sumi/testing.dart`).
+
+### Tools and docs
+
+| Area in `tools/` | Entry points |
+|---|---|
+| [Lint](../development.md#lint) | `lint`, `design-check`, `native-edge`, `flutter-ui`, `dartcheck`, `go-rules` |
+| [CI](../development.md#ci) | `check`, `ci-changes.sh`, `test-shards`, `stress`, `twins` |
+| Fixtures and comparisons | `claude-record`, `fakemodel`, `golden-diff` |
+| Packaging | `webbuild`, `mermaid`, `icongen`, `check-bundle.sh`, `package-linux.sh`, `linux-channels.sh`, `linux-smoke.sh`, `release.sh`, `cask.sh` |
+
+See [documentation conventions](conventions.md#docs) for `docs/`. Edit `wiki/` here. `.github/workflows/wiki.yml` publishes it from `main`. `make screenshots` uses invented data in `app/test/screenshots/` to generate `images/`. `.github/workflows/site.yml` publishes `site/` with `docs/images` and `docs/brand`. Leave `history/` frozen.
 
 ## The app's files
 
-`app/lib/` has one file per view or part, sorted into a folder per feature, with a few shared folders that are named for what they hold:
+Put each view, part and state model in its feature folder under `app/lib/`. Examples include `chat.dart` in `chats/` and `dev_servers.dart` in `browser/`. Keep each `part` beside its library. Filenames must be unique across `app/lib/`. Avoid generic `widgets`, `state` and `common` folders. `app/test/` uses its own layout.
 
 | Folder | Holds |
 |---|---|
@@ -65,7 +130,7 @@ Use the repository map and layering guide when adding files or packages, moving 
 | `web` | `web_views*`, `web_page*`, `web_find*`, `outside_page`, `diagram_page*` |
 | `browser` | the browser pane and tabs, allowed sites, dev servers, server logs |
 | `terminals` | the terminal panel, screen, tabs, select, find |
-| `sidebar` | the sidebar, arrangement, pins, sort, the status bar, the sidebar button |
+| `sidebar` | the sidebar, arrangement, pins, sort, the status card, the sidebar button |
 | `projects` | project tiles, the rail, icons |
 | `github` | the view, inbox, issues, comments, settings, Send to agent, `comment_box` |
 | `github/pulls` | every `pull_*`, `github_pull`, `chat_pull`, `checks_watch`, `pulls_chip` |
@@ -81,12 +146,22 @@ Use the repository map and layering guide when adding files or packages, moving 
 | `assistant` | the assistant (ADR 0168): its state and schedules (`assistant.dart`), its place (`assistant_area.dart`) and pages |
 | `phone` | the phone's web app |
 
-A new file goes in its feature's folder, the feature's state model too (`chat.dart` in `chats/`, `dev_servers.dart` in `browser/`). A native capability's interface and its `_macos`, `_linux` and `_windows` files sit beside the feature that uses it (ADR 0097); `native/` holds only `Native`, the sets, `conventions` and the capabilities with no single user. A file's prefix settles a tie: `pull_*` in `github/pulls`, `github_*` in `github`, `settings_*` in `settings`, `transcript_vim_*` in `transcript/vim`. A shared folder is named for what it holds; there are no `widgets`, `state` or `common` folders. A `part` sits beside its library, and no two files in `app/lib/` share a name. `app/test/` doesn't follow these folders. The ones to know:
+When two folders fit, use the prefix. Put `pull_*` in `github/pulls`, `github_*` in `github`, `settings_*` in `settings` and `transcript_vim_*` in `transcript/vim`.
 
-- **The daemon's state**: `daemon.dart` holds `Daemon`'s state, its `part`s (`daemon_link`, `_events`, `_open`, `_pages`, `_places`, `_start`, `_sides`, `_assistant`) what it does, each an extension on it. `chats` never holds the assistant's chat (`assistantChat`): a list of chats is made from `chats`, a lookup by id goes through `chatOf`.
-- **Theme and controls**: `theme/tokens.dart` holds every color; `controls.dart` and its `part`s (`controls_press`, `_busy` (a press that waits on its call, ADR 0153), `_tap`, `_buttons`, `_split`, `_gives_way`, `_menus`, `_small`, `_segmented`, `_pills`, `_slider`) every button, menu field, link, pill, icon button, a card's pill and round buttons and grip, and `Tap` and `Segmented` (ADR 0049), `theme/sizes.dart` a control's size by its place (`ControlSize`, `ControlScale`; ADR 0122), `line_icons.dart` the header's drawn icons (ADR 0072), `plain_tabs.dart` tabs (ADR 0071), `widgets.dart` `Runner`, `revealRow` (and `errors.dart`'s `errorText` and `toast.dart`'s `showToast`, the one toast, which it exports).
-- **Actions and keys**: `app_actions.dart` every action (the ⌘K palette, keys, menu bar), `acts.dart` the actions themselves (`Act`, its keys and menus, the keys bound at the app's root), `keys.dart` how a shortcut is held and written on each platform (`Cmd`: ⌘ on the Mac, Control on Linux), the terminal's own keys and which keys a focused terminal passes on; `key_choice.dart` the chosen keys, read from settings.json's `keyboard.shortcuts` (`app.json` with an older daemon) and settled; `keys_in_file.dart` what settings.json's view tells of the keys, Default settings' lines and Problems (what `Cmd.single` returns); `key_rules.dart` which keys Settings › Keyboard shortcuts refuses and why, and which a shell reads; `settings_shortcuts.dart` Settings › Keyboard shortcuts, with `shortcut_list.dart` its groups and rows, `shortcut_row.dart` a row, `shortcut_field.dart` the key's cap that records a key and `shortcut_search.dart` its search; `chat_keys.dart` the chat keys.
-- **The sidebar**: `sidebar_view.dart` the sidebar's chats as arranged, `project_tile.dart` a project's tile there (`tile_images.dart` its own image's copy, `tile_picture.dart` drawing it, `tile_mark.dart` its mark) and `project_rail.dart` the optional rail of them (ADR 0112).
-- **Motion**: `motion.dart` motion and Reduce Motion (what loops is on its `pulseClock`), `spinner.dart` the spinner (on `pulseClock`, not a ticker, so it stands still in tests), `slides.dart` what slides in and out (bars, panes, the text's glide).
-- **Preferences**: `settings.dart` the app's `app.json`.
-- **The native edge**: `native.dart` the native edge (`Native`, `native`), `native_macos.dart` the Mac's set and `native_linux.dart` Linux's (each capability's `*_linux.dart`; `app/linux/runner` its GTK runner and channels) and `native_windows.dart` Windows's (each capability's `*_windows.dart`, through FFI and system programs; `app/windows` its runner, as generated but for its WebView2 host, `runner/web_views.cpp`; ADR 0125, 0134), each capability's interface beside its user and its `*_macos.dart` (`app_install` (the data folder, the packaged daemon, its start and stop, the app's version), `speller`, `alerts`, `login_item`, `window_drag`, `back_swipe`, `fonts`, `clipboard_files`, `mermaid`, `desktop`, `file_mode` (chmod through FFI), `web_views`; `web_page`, `browser_page` and `diagram_page` each a host interface and its WKWebView; `outside_page` the placeholder that opens a page in the default browser where there's no web view); `conventions.dart` what a platform names differently and its shortcuts' modifier, on `Native` (a widget the phone shares reads the platform only through top-level getters that answer for the phone too: `conventions`, `webEmbedded`, `headersMoveWindow`, `speller`).
+### Shared state and controls
+
+- `daemon.dart` holds `Daemon` state. Its parts implement operations as extensions. Use `chats` for lists and `chatOf` for ID lookups. Only the latter includes `assistantChat`.
+- `theme/tokens.dart` defines colours. `theme/sizes.dart` supplies `ControlSize` and `ControlScale`. See [design](../design.md) for `controls.dart`, `Tap`, `Segmented`, `plain_tabs.dart` and `line_icons.dart`. `widgets.dart` exports `Runner`, `revealRow`, `errorText` and `showToast`.
+- `app_actions.dart` registers actions. `acts.dart` defines `Act` and root bindings. `keys.dart` handles platform shortcuts (`Cmd`) and terminal routing. `chat_keys.dart` handles chats.
+- `key_choice.dart` resolves `keyboard.shortcuts` or legacy `app.json` values. `keys_in_file.dart` supplies defaults and problems. `key_rules.dart` validates shortcuts. Start at `settings_shortcuts.dart` for the UI.
+- `sidebar_view.dart` arranges chats. `project_tile.dart` and `project_rail.dart` draw project navigation (ADR 0112).
+- `motion.dart` handles Reduce Motion. `spinner.dart` uses `pulseClock` and stays still in tests. `slides.dart` animates bars and panes.
+
+### Native code
+
+Keep capabilities beside their feature. Reserve `native/` for shared capabilities, `conventions.dart`, `native.dart` and platform sets.
+
+- `native_macos.dart` selects Mac implementations, including WKWebView hosts.
+- `native_linux.dart` uses the GTK runner and channels in `app/linux/runner`.
+- `native_windows.dart` uses FFI and system programs. The WebView2 host lives in `app/windows` under `runner/web_views.cpp` (ADRs 0125 and 0134).
+- Widgets shared with the phone must use the top-level getters `conventions`, `webEmbedded`, `headersMoveWindow` and `speller` for platform differences.
