@@ -579,6 +579,7 @@ Settings › Model providers sets up the model servers Deshi works with: an addr
 - **Runs:** `/usr/bin/security` on the Mac, to keep and to delete a key.
 - **Sends:** opening the page asks every provider's `<address>/v1/models` once, with its key and its headers, and each Add, Save and Check again asks that one's. The key goes only where the chats on that provider go. Nothing asks while the page is closed, but for a check already on its way.
 - **Sends:** the key as `X-Api-Key`. A server that answers that with 401 or 403 gets the same request once more with the key as `Authorization: Bearer` too: some gateways take only that. It is the same scheme, host and port. Never to the vendor's own address, or over an `Authorization` header the connection has.
+- **Sends:** each chat's id as `X-Session-Id` with its requests, by which a gateway can group what it records, and the key once more to `/v1/model/info` and `/model_group/info` of a server whose list leaves out a window. The same scheme, host and port, and neither to the vendor's own address.
 - **Limits:**
   - No answer has a key. The page only learns that one is stored.
   - A stored key belongs to its scheme, host and port. With another one the library deletes it, and Nushi removes the connection's headers, which may hold a secret too.

@@ -140,6 +140,8 @@ What each agent can do (fork, rewind, steering, questions, the context breakdown
   - **For a key in a variable**, open More options and name it in Variable. It is read from your login shell's environment.
   - **For a model the server doesn't list**, press Add an id in More options. Its window and its longest reply, in tokens, can stay empty.
   - **The page asks every provider once** as it opens: Connected, Key refused, Can't connect, Not working, Busy, No key or No models listed. It asks for the list of models, which costs nothing. **⋯** has Check again, Change… and Delete…. Another scheme, host or port in Address drops the stored key: paste the one for that server.
+  - **A gateway that records chats** can group them: each request carries the chat's id as `X-Session-Id`. For another header name, add it to the entry's `headers` in `~/.deshi/connections.json`: `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
+  - **When a gateway's list has no context sizes**, Nushi looks for them where LiteLLM's proxy has them. Without a size a chat has no context meter. You can type one under More options.
   - An Anthropic entry can't become a gateway: add the gateway, then delete the other.
   - Deshi's own command adds the same ones in a terminal (`deshi connect add`).
 - **Pick a model** in the chat before the first message. The menu groups the models by connection, and nothing is sent before one is picked. When a server is down, its models stay in the menu and a chat keeps its pick. When the server doesn't say which efforts a model takes, all of the API's are offered, and the chat says so if one isn't taken.

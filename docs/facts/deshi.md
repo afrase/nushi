@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `a0f6be98a5f3` (2026-12-25, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `ce36e6d6fbe7` (2026-12-25, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. One tool, a shell command. No edit, search, todo or plan tools, no modes, no permission prompts, no skills, no MCP.
@@ -25,6 +25,8 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - A failed try is `RequestVoid`, with the time of the next try, or none for the last. Tries: 8 a request, 3 when the connection breaks in the middle or is silent for 5 minutes, after 1, 2, 4, 8, 16 and then 30 s, less up to a quarter, or as long as the server's `Retry-After` says.
 - Every reply and every void try may carry its tokens. Nushi adds them up for the turn, and takes the last reply's for the context meter.
 - A model's window and output limit come from the server's list, or from the connection's `Limits`. Unknown is 0, and then Nushi shows no meter.
+- When a list leaves out a window, `Refresh` also asks `/v1/model/info` and `/model_group/info`, where LiteLLM's proxy has it (seen). Never the vendor's own address, for 5 s at most, and no failure there is an error. A chat keeps the limits its model had when it was picked, so an older chat gets a meter only once its model is picked again.
+- Each request for a chat carries the chat's id as `X-Session-Id`, but not to the vendor's own address, and not when the server is asked for its models. A fork and a side chat have ids of their own (seen). The connection's `Headers` replace it, or remove it with an empty value, and `${DESHI_SESSION}` in one stands for the id.
 - Its efforts come from the list too. Of a model that the list says nothing about, `Models` gives all that the API has (low, medium, high, xhigh, max), so Nushi offers them. `Listed` says which of the two it is. A list that says there are none gives none, and then Nushi shows no effort choice (seen).
 - Such a model is also asked for its own (adaptive) thinking, but not at the vendor's own address, nor when the connection's `Extra` has a field `thinking`. A list saved by an older version that has efforts and no word on thinking counts as a no.
 - When the server refuses such a request, the library sends it again without thinking, then without the effort, or without the field that the refusal names. A "thinking level" counts as the effort's name. A server that answers 404 or 500, or breaks off, is asked so once the tries have run out. A field that the model has answered with stays. A newly picked effort has to show itself again, thinking only with another model. Each of these is a void request, so the chat shows "Retried" (seen).
