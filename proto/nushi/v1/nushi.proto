@@ -5859,6 +5859,9 @@ message ListConnectionsResponse {
   repeated Connection connections = 1;
   // What is wrong with those that can't be used, in words; empty for none.
   string problem = 2;
+  // What Nushi itself adds to the system prompt of every new Deshi chat,
+  // before the user's own (the setting deshi.instructions). API 189.
+  string prompt = 3;
 }
 
 message SaveConnectionRequest {

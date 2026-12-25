@@ -203,7 +203,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	for _, a := range known {
 		if a.Connections != nil {
 			sv.Connections = a.Connections
-			a.Connections.UseNushi(toolSvc)
+			a.Connections.UseNushi(toolSvc, set.DeshiInstructions)
 		}
 	}
 	toolDeps := otherchats.Deps{Untrusted: untrusted(trustSvc), MessageChats: set.AgentsMessageChats}

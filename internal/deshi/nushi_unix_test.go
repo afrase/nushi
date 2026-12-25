@@ -53,7 +53,7 @@ func rake(arguments string) fake.Reply {
 func tooled(t *testing.T, script ...fake.Step) (*garden, acp.SessionID) {
 	t.Helper()
 	g := newGarden(t, script...)
-	g.host.UseNushi(shed{})
+	g.host.UseNushi(shed{}, nil)
 	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("own")})
 	testcheck.NoErr(t, err)
 	g.pick(s.SessionID, modelOption, "shed/rose-1")
@@ -237,6 +237,33 @@ func TestAWrongQuestion(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if row := g.items()[0]; row.Status != "failed" || !strings.Contains(row.Text, "question 1 has no text") {
 		t.Errorf("the row is %+v", row)
+	}
+}
+
+// A new chat's system prompt has Nushi's part and then the user's, as the
+// setting was when it was made.
+func TestTheSystemPrompt(t *testing.T) {
+	g := newGarden(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
+	own := " Water at dusk.\nNever at noon.\n"
+	g.host.UseNushi(shed{}, func() string { return own })
+	system := func(sid acp.SessionID, id string) string {
+		t.Helper()
+		_, err := g.ask(sid, id, "Ready?")
+		testcheck.NoErr(t, err)
+		var sent struct{ System string }
+		testcheck.NoErr(t, json.Unmarshal([]byte(g.sent()), &sent))
+		return sent.System
+	}
+	first := g.chat()
+	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+g.host.Prompt()+"\n\nFrom the user, for every chat:\nWater at dusk.\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
+		t.Errorf("the system prompt is %q", got)
+	}
+	own = " \n"
+	if got := system(first, "m-2"); !strings.HasSuffix(got, "Never at noon.") {
+		t.Errorf("the chat's changed to %q", got)
+	}
+	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, "\n\n"+g.host.Prompt()) {
+		t.Errorf("without instructions it is %q", got)
 	}
 }
 

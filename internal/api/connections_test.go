@@ -40,6 +40,8 @@ func (f *fakeConnections) SaveConnection(c model.Connection, key []byte, add boo
 	return c, nil
 }
 
+func (f *fakeConnections) Prompt() string { return "This chat runs in a bakery." }
+
 func (f *fakeConnections) DeleteConnection(string) error { return f.err }
 
 func (f *fakeConnections) TestConnection(context.Context, string) (model.ConnectionTest, error) {
@@ -65,7 +67,7 @@ func TestAConnectionsKeyIsNeverTold(t *testing.T) {
 	}
 	listed, err := c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{}))
 	testcheck.NoErr(t, err)
-	if got := listed.Msg.Connections; len(got) != 1 || !got[0].HasKey || got[0].Typed[0].Output != 2 {
+	if got := listed.Msg.Connections; len(got) != 1 || !got[0].HasKey || got[0].Typed[0].Output != 2 || listed.Msg.Prompt != f.Prompt() {
 		t.Errorf("listed %v", got)
 	}
 	tested, err := c.TestConnection(t.Context(), connect.NewRequest(&nushiv1.TestConnectionRequest{Name: "greenhouse"}))

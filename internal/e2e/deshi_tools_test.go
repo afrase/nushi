@@ -199,6 +199,28 @@ func TestDeshisHiddenSessionAsksNobody(t *testing.T) {
 	}
 }
 
+// The user's instructions in the settings file are in the system prompt of a
+// chat that begins after them, and Nushi's part before them, as the app hears
+// it. A chat that began before keeps what it had.
+func TestDeshisInstructions(t *testing.T) {
+	b := newBakery(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
+	testcheck.Write(t, filepath.Join(b.d.dataDir, "User", "settings.json"), `{"deshi.instructions": "Weigh the flour.\nTwice."}`+"\n")
+	b.d.settings.Look()
+	system := func(id string) string {
+		b.say(id, "Ready?")
+		var sent struct{ System string }
+		testcheck.NoErr(t, json.Unmarshal([]byte(b.model()), &sent))
+		return sent.System
+	}
+	nushis := must(b.c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{}))).Prompt
+	if got := system(b.id); nushis == "" || !strings.HasSuffix(got, "\n\n"+nushis) {
+		t.Errorf("the chat from before has %q", got)
+	}
+	if got := system(deshiChat(b.app, b.folder)); !strings.HasSuffix(got, "\n\n"+nushis+"\n\nFrom the user, for every chat:\nWeigh the flour.\nTwice.") {
+		t.Errorf("a new one has %q", got)
+	}
+}
+
 // A message of another chat's stands beside its note, which deshi reads as
 // Nushi's word and not as the user's.
 func TestAnotherChatWritesToDeshi(t *testing.T) {

@@ -44244,10 +44244,12 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   factory ListConnectionsResponse({
     $core.Iterable<Connection>? connections,
     $core.String? problem,
+    $core.String? prompt,
   }) {
     final result = ListConnectionsResponse._();
     if (connections != null) result.connections.addAll(connections);
     if (problem != null) result.problem = problem;
+    if (prompt != null) result.prompt = prompt;
     return result;
   }
 
@@ -44267,6 +44269,7 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
     ..pPM<Connection>(1, _omitFieldNames ? '' : 'connections',
         subBuilder: Connection.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'problem')
+    ..aOS(3, _omitFieldNames ? '' : 'prompt')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44305,6 +44308,17 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   $core.bool hasProblem() => $_has(1);
   @$pb.TagNumber(2)
   void clearProblem() => $_clearField(2);
+
+  /// What Nushi itself adds to the system prompt of every new Deshi chat,
+  /// before the user's own (the setting deshi.instructions). API 189.
+  @$pb.TagNumber(3)
+  $core.String get prompt => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set prompt($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPrompt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPrompt() => $_clearField(3);
 }
 
 class SaveConnectionRequest extends $pb.GeneratedMessage {

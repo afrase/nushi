@@ -279,6 +279,9 @@ const Set<String> settingsOfAllApi = {
 /// (ADR 0170): with an older one the row shows nothing to change.
 const Set<String> settingsOfAgentChatsApi = {'chats.agentsMessageChats'};
 
+/// The settings of the file a daemon knows only from `deshiPromptApi` on.
+const Set<String> settingsOfDeshiPromptApi = {'deshi.instructions'};
+
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
 List<String> commaList(String text) => [
@@ -296,7 +299,7 @@ String _commaText(Object? v, String or) =>
 /// value; or, null, a setting whose row changes it through its own call
 /// (Remote access's SetRemote, the assistant's SetAssistant,
 /// SetAssistantAgent and SetAssistantOffers), which the daemon writes into
-/// the file.
+/// the file, or one that only the file has (`deshi.instructions`).
 typedef DaemonFileSetting = ({String id, Object? Function(Settings s)? value});
 
 /// The settings of the file the daemon applies, in the list's order.
@@ -315,4 +318,5 @@ final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'assistant.enable', value: null),
   (id: 'assistant.agent', value: null),
   (id: 'assistant.offers', value: null),
+  (id: 'deshi.instructions', value: null),
 ];
