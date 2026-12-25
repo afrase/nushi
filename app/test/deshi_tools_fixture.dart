@@ -132,6 +132,17 @@ const drawnLayout =
     '│ Bake │ Order │\n'
     '└──────┴───────┘';
 
+/// A preview that only says something, in two paragraphs.
+const paragraphs =
+    'Everything stays on the page that is already there, so nothing changes '
+    'for those who know the bakery.\n\n'
+    'It costs nothing more, and the opening hours stand under the loaves as '
+    'they do now.';
+
+/// A question written where its short title goes.
+const longTitle =
+    'Which of the loaves should stand on the front page of the bakery';
+
 /// A preview longer than any place for it.
 final String longPreview =
     'The whole list, **one loaf a line**:\n\n'

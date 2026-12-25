@@ -163,6 +163,7 @@ void main() {
       drawnLayout,
       '+------+\n| Rye  |\n+------+',
       'def bake():\n    return rye',
+      '# The loaf of the day\ndef bake(**loaf):\n    return loaf',
       'Rye\nSpelt',
     ]) {
       expect(writtenByLine(kept), isTrue, reason: kept);
@@ -175,8 +176,26 @@ void main() {
       '1. Mix\n2. Bake',
       '```\n┌─┐\n```',
       '![The page](page.png)',
+      paragraphs,
+      '**Order** first:\n\n- Rye, baked\n  every morning\n- Spelt',
+      '1. Mix the **flour**\n\n   Let it rest.\n2. Bake',
     ]) {
       expect(writtenByLine(markdown), isFalse, reason: markdown);
+    }
+  });
+
+  testWidgets('only what is drawn, or code, scrolls sideways', (tester) async {
+    final line = 'Rye and spelt, ' * 12;
+    for (final (text, wraps) in [
+      ('$line\nand oats', true),
+      ('$drawnLayout\n$line', false),
+      ('bake:\n    $line', false),
+    ]) {
+      await tester.pumpWidget(
+        themed(Center(child: SizedBox(width: 400, child: PreviewText(text)))),
+      );
+      final width = tester.getSize(_said('Rye and spelt')).width;
+      expect(width, wraps ? lessThanOrEqualTo(400) : greaterThan(400));
     }
   });
 

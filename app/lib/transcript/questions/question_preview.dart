@@ -152,33 +152,36 @@ class PreviewText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
+    Widget lines({required bool wrap}) => Text(
+      preview.trimRight(),
+      softWrap: wrap,
+      style: theme.code(theme.t.text, size: 12),
+    );
     return SingleChildScrollView(
       primary: false,
       padding: const EdgeInsets.only(right: 8),
-      child: writtenByLine(preview)
-          // No line of it wraps: a wide one scrolls sideways.
+      child: !writtenByLine(preview)
+          ? AgentMarkdown(preview)
+          // No line of a drawing or of code wraps: a wide one scrolls
+          // sideways.
+          : _drawn.hasMatch(preview) || _isCode(preview)
           ? SingleChildScrollView(
               primary: false,
               scrollDirection: Axis.horizontal,
-              child: Text(
-                preview.trimRight(),
-                softWrap: false,
-                style: theme.code(theme.t.text, size: 12),
-              ),
+              child: lines(wrap: false),
             )
-          : AgentMarkdown(preview),
+          : lines(wrap: true),
     );
   }
 }
 
 final _picture = RegExp(r'!\[[^\]]*\]\(');
 
-/// Lines drawn with characters, or code: a box, a rule of `+--`, or a line
-/// set in from the left that isn't a list's.
-final _drawn = RegExp(
-  r'[\u2500-\u259f]|^\s*\+[-=]{2}|^(?: {2,}|\t)(?![-*+>]|\d+[.)])\S',
-  multiLine: true,
-);
+/// Lines drawn with characters: a box, or a rule of `+--`.
+final _drawn = RegExp(r'[\u2500-\u259f]|^\s*\+[-=]{2}', multiLine: true);
+
+/// A list's item, whose further lines are set in too.
+final _item = RegExp(r'^\s*(?:[-*+]|\d+[.)])\s');
 
 /// What only Markdown has: a heading, a list, a quote, a table, bold, code
 /// in a line, a link.
@@ -186,6 +189,26 @@ final _marked = RegExp(
   r'^\s*(?:#{1,6} |[-*+] |\d+[.)] |> |\|.*\|\s*$)|\*\*|`|\]\(',
   multiLine: true,
 );
+
+/// A line right under another, which Markdown would join to it.
+final _under = RegExp(r'\S[^\n]*\n[^\n]*\S');
+
+/// Whether [text] has a line set in from the left that is no part of a
+/// list: code without a fence.
+bool _isCode(String text) {
+  var inList = false;
+  for (final line in text.split('\n')) {
+    if (line.trim().isEmpty) continue;
+    if (_item.hasMatch(line)) {
+      inList = true;
+    } else if (!line.startsWith('  ') && !line.startsWith('\t')) {
+      inList = false;
+    } else if (!inList) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /// Whether [preview] is to stand as it was written. Claude Code shows a
 /// preview in a terminal, so what models write for it leans on every
@@ -195,5 +218,6 @@ bool writtenByLine(String preview) {
   final text = preview.trimRight();
   if (text.contains('```') || _picture.hasMatch(text)) return false;
   return _drawn.hasMatch(text) ||
-      text.trim().contains('\n') && !_marked.hasMatch(text);
+      _isCode(text) ||
+      _under.hasMatch(text) && !_marked.hasMatch(text);
 }
