@@ -159,6 +159,33 @@ func TestTheStatesOfServers(t *testing.T) {
 	}
 }
 
+// The page is told the kind that the library takes an entry for, so an edit that
+// changes nothing of it can be saved.
+func TestTheKindOfAnEntry(t *testing.T) {
+	g := newGarden(t)
+	for config, kind := range map[string]string{
+		`{"command":"rake","url":null}`:                              "",
+		`{"command":"rake","type":null,"url":""}`:                    "",
+		`{"command":"rake","url":"https://rake.test/mcp"}`:           "stdio",
+		`{"command":null,"type":null,"url":"https://rake.test/mcp"}`: "http",
+		`{"type":"streamable-http","url":"https://rake.test/mcp"}`:   "streamable-http",
+	} {
+		for scope, path := range map[string]string{"user": g.yours(), "project": g.projects()} {
+			testcheck.Write(t, path, `{"mcpServers":{"rake":`+config+`}}`)
+			all, _ := g.list(false)
+			shown := all[scope+" rake"].Config
+			var is struct{ Type string }
+			testcheck.NoErr(t, json.Unmarshal([]byte(shown), &is))
+			if is.Type != kind {
+				t.Errorf("%s, %s: the page sees %s", scope, config, shown)
+			}
+			if err := g.Edit(t.Context(), g.folder, scope, "rake", shown); err != nil {
+				t.Errorf("%s, %s: %v", scope, config, err)
+			}
+		}
+	}
+}
+
 // What a person wrote in the project's file stays readable for the next one.
 func TestAnEditKeepsTheSignsOfACommand(t *testing.T) {
 	g := newGarden(t)

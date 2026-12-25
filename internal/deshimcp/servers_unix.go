@@ -55,7 +55,7 @@ func (d Deshi) Servers(folder string) ([]model.MCPServer, error) {
 
 // entry is a server as its file has it.
 func entry(s harness.MCPServer, scope string) model.MCPServer {
-	return model.MCPServer{Name: s.Name, Scope: scope, Source: s.Source, Config: shown(s.Entry()), Off: s.Off}
+	return model.MCPServer{Name: s.Name, Scope: scope, Source: s.Source, Config: shown(s.Entry(), s.Kind == harness.MCPRemote), Off: s.Off}
 }
 
 // checkFor is how long a check may take in all. The library gives each server a

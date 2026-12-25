@@ -57,21 +57,29 @@ func (Deshi) NameError(string) error { return nil }
 // were trusted as they are, or there are none.
 func (d Deshi) TrustsFolder(folder string) bool { return d.Host.TrustsFolder(folder) }
 
-// shown is a server's entry as Nushi's form writes one: with "type" "http" for
-// an address, which the file may leave out. All else is as it was.
-func shown(raw json.RawMessage) string {
+// shown is a server's entry as Nushi's form writes one, by the kind that the library
+// takes it for: with "type" "http" for an address, which the file may leave out,
+// and "stdio" for a program that has a url too, which the page would else take for
+// an address. All else is as it was.
+func shown(raw json.RawMessage, remote bool) string {
 	var entry map[string]json.RawMessage
 	if json.Unmarshal(raw, &entry) != nil || entry == nil {
 		return string(raw)
 	}
-	if entry["url"] != nil && entry["type"] == nil {
-		entry["type"] = json.RawMessage(`"http"`)
+	if none(entry["type"]) {
+		switch {
+		case remote:
+			entry["type"] = json.RawMessage(`"http"`)
+		case !none(entry["url"]):
+			entry["type"] = json.RawMessage(`"stdio"`)
+		}
 	}
-	b, err := json.Marshal(entry)
-	if err != nil {
-		return string(raw)
-	}
-	return string(b)
+	return string(asJSON(entry))
+}
+
+// none says whether a field isn't there, or is there with nothing in it.
+func none(value json.RawMessage) bool {
+	return value == nil || slices.Contains([]string{"null", `""`}, string(value))
 }
 
 // inOrderOf gives the JSON of to with its keys in the order that from has them,
