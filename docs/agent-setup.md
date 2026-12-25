@@ -1,163 +1,200 @@
 # Agents
 
-Nushi runs ten coding agents. Nine speak the [Agent Client Protocol](https://agentclientprotocol.com): Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity. Each is your own CLI, with its own login, settings and history: Nushi offers the ones you have installed, and never brings a copy of one ([ADR 0037](adr/0037-agents-you-set-up.md)). The tenth, Deshi, is built into Nushi ([ADR 0173](adr/0173-an-agent-in-the-daemons-own-process.md)).
+Nushi runs your installed command-line tools (CLIs) through the [Agent Client Protocol](https://agentclientprotocol.com). Each uses its own login, settings and history ([ADR 0037](adr/0037-agents-you-set-up.md)). Only [Deshi](#deshi) comes with Nushi ([ADR 0173](adr/0173-an-agent-in-the-daemons-own-process.md)).
 
 ## Finding them
 
-Settings › Agents shows each agent as Nushi finds it on your login shell's `PATH`: its version and path, or "Not installed". Finding them asks each CLI its version (and Claude whether it's signed in, Freehand whether it has `freehand acp`), run as you with nothing denied, as a chat runs it, for 10 s at most ([ADR 0037](adr/0037-agents-you-set-up.md)'s note of 2026-11-08). Nushi changes nothing itself; a CLI may write what it writes whenever it starts.
+Open **Settings › Agents** to check the version and path of each CLI. If you see "Not installed", check your login shell's `PATH`. After you change it, click **Reload**.
+
+| Agent | Command | Version or fallback |
+| --- | --- | --- |
+| [Claude](#claude) | `claude` | No Node required |
+| [Codex](#codex) | `codex` | No Node required, even for an npm install |
+| [Ante](#ante) | `ante` | 0.2.14 or later. Also checks `~/.ante/bin/ante`. |
+| [oh-my-pi](#oh-my-pi) | `omp` | Tested with 18.12.6 |
+| [OpenCode](#opencode) | `opencode` | 2.0.0 or later. Version 1 (`opencode-ai`) won't work. |
+| [Pi](#pi) | `pi` | 0.80.4 or later |
+| [PiG](#pig) | `pig` | Supports 0.8.0 and 0.5.3 |
+| [Freehand](#freehand) | `freehand` | 0.1.6 or later |
+| [Antigravity](#antigravity) | `agy` | 1.5.25 or later. Also checks `~/.local/bin`. |
+
+Nushi runs each CLI for up to 10 seconds to check its version. It also checks Claude's login and whether Freehand supports `freehand acp`. These checks run with your full permissions. A CLI can write files just as it can when you start it yourself.
 
 ## Their environment
 
-Agents start with your login shell's environment, as a new terminal has it, however the daemon was started ([ADR 0048](adr/0048-agents-start-with-the-login-shells-environment.md)).
+The daemon reads your interactive login shell's exported variables, including fish universal variables ([ADR 0048](adr/0048-agents-start-with-the-login-shells-environment.md)). Agents and commands such as `claude mcp` and `gh` use that environment regardless of how the daemon started. Nushi doesn't save or log the values.
 
-- The daemon runs your shell (fish, zsh, bash…) as a login, interactive shell and reads what it exports, fish's universal variables included. The daemon takes it as its own too, so what it runs itself (`claude mcp`, `gh`) finds the same programs and folders as the agents. Agents' own folders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `ANTE_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `FREEHAND_HOME` and the like) are looked up in it each time Nushi reads their history, skills, trust or MCP servers, never kept from the start.
-- It reads it again when you open Settings › Agents (if it's over a minute old) or press Reload there. A variable you add reaches the agents started after that, with no restart; a chat whose agent runs keeps what it started with.
-- The last line of Settings › Agents says when it was read, or why it couldn't be ("Couldn't read your shell's environment: fish took over 5s"). Agents then get the last one read, else what your shell exports as a plain login shell (`-l -c`, without `.zshrc` or fish's interactive blocks), else what the daemon was started with.
-- While it's read, `NUSHI_RESOLVING_ENVIRONMENT=1` is set, so your config can skip what only a terminal wants: `if not set -q NUSHI_RESOLVING_ENVIRONMENT; …`.
-- Nushi never logs or writes down the values, and gives them only to the agents' processes.
+**Settings › Agents** refreshes the environment if it's over a minute old. **Reload** refreshes it immediately. New agent processes inherit the changes. Running agents keep their original environment.
+
+Nushi checks folder overrides each time it reads history, skills, trust settings or MCP servers. Examples include `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `ANTE_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR` and `FREEHAND_HOME`.
+
+If a refresh fails, the bottom of the page explains why. Nushi uses the first available environment below.
+
+1. The last successful read.
+2. A plain login shell (`-l -c`), which skips `.zshrc` and interactive fish blocks.
+3. The daemon's original environment.
+
+Nushi sets `NUSHI_RESOLVING_ENVIRONMENT=1` during the read. Use it to skip terminal-only setup, for example `if not set -q NUSHI_RESOLVING_ENVIRONMENT; …` in fish.
 
 ## Each agent
 
+Nushi shows only the controls each agent supports. See [MCP servers and skills](mcp-and-skills.md) for configuration. For terminal commands and limits on simultaneous sessions, see [Sessions started elsewhere](#sessions-started-elsewhere).
+
 ### Claude
 
-Nushi runs your `claude` through its own ACP agent, `nushid claude-acp` ([ADR 0066](adr/0066-claude-through-nushis-go-agent.md)): no Node and nothing to set up once `claude` is on your login shell's `PATH`. It uses Claude Code's own login and settings. Until 2026-11-04 Claude ran through the Node adapter, claude-agent-acp; chats from then reopen and resume as they were, and the adapter Set up installed is removed.
+Nushi runs Claude Code through `nushid claude-acp` ([ADR 0066](adr/0066-claude-through-nushis-go-agent.md)). Chats from the previous Node adapter still resume.
 
-- **Code review.** Claude's `/code-review` reports its findings as a card in the transcript (Nushi sets `CLAUDE_CODE_REPORT_FINDINGS` for Claude Code). A review that writes them as JSON gets the same card, with Show JSON. A row opens to how the finding fails; its `file:line` opens the chat's Changes at that line, or the file as it is when it isn't changed.
-- **Ultracode**, in the ⋯ menu under the box, turns on Claude Code's standing multi-agent workflows for the chat. It's off by default; "Ultracode" shows beside the model while it's on. Changing it reopens the chat's session (a second or so), so while a turn, a background task or a side chat runs the change waits for them, shown with a clock after ⋯, and is made before your next queued message. The word "ultracode" in a message opts just that turn in, as in the terminal.
+**Code review.** Nushi sets `CLAUDE_CODE_REPORT_FINDINGS` so `/code-review` findings appear in a card. JSON reviews also offer **Show JSON**. Expand a finding for details. Click `file:line` to open **Changes** at that line or the current file if it hasn't changed.
+
+**Ultracode.** Include "ultracode" in a message for one turn of multi-agent workflows. To enable it for the chat, choose **⋯ › Ultracode** below the message box. It's off by default. When active, "Ultracode" appears beside the model.
+
+Changing this setting reopens the session. A clock beside **⋯** means Nushi is waiting for a turn, background task or side chat to finish. The change takes effect before the next queued message.
 
 ### Codex
 
-Nushi runs your `codex` through its own ACP agent, `nushid codex-acp` (the library [codex-acp-go](https://github.com/afrase/codex-acp-go), [ADR 0142](adr/0142-codex-through-nushis-go-agent.md)), which talks to Codex's app-server directly: no Node and nothing to set up once `codex` is on your login shell's `PATH`. When npm installed your `codex`, it runs the native program inside it, not npm's Node launcher. Until 2026-12-07 Codex ran through the Node adapter, `@agentclientprotocol/codex-acp`, unless **Run Codex without Node** was on; chats from then reopen on the Go agent by the same Codex thread id, which both use (read in the code, not yet tried on a real chat codex-acp ran). The folder Set up installed codex-acp in is left in Nushi's data folder for now (about 18 MB) and removed in a later release. What the Go agent doesn't do yet, or hasn't been seen to do on a real Codex, is in [Codex facts](facts/codex.md#the-go-agent-codex-acp-gos-codexacp).
+Nushi runs `nushid codex-acp` through [codex-acp-go](https://github.com/afrase/codex-acp-go), which connects directly to Codex's app-server. For npm installs, Nushi runs the native binary. See [ADR 0142](adr/0142-codex-through-nushis-go-agent.md) for the switch from `@agentclientprotocol/codex-acp` and [Codex facts](facts/codex.md#the-go-agent-codex-acp-gos-codexacp) for compatibility limits.
 
-- It uses Codex's own login or config (`$CODEX_HOME`, else `~/.codex`): sign in with `codex login`, or name a provider in `config.toml`. [Codex config](user/codex-config.md) has one for Fireworks.
-- **Sign in from Nushi.** When Codex isn't signed in, starting or reopening a chat shows **Codex isn't signed in** with **Sign in with ChatGPT**: Codex opens your browser for its own ChatGPT login, and once you've finished there the chat starts. **Cancel** stops the login. Nushi offers only the ways an agent signs itself in, never an API key, and never sees your password ([ADR 0145](adr/0145-agents-sign-in-through-their-own-login.md)). Any ACP agent that lists such a way gets the same.
-- A provider's key comes from the environment, which agents get from your login shell (above).
-- A Codex chat resumes in a terminal with `codex resume <session id>`.
+- In a terminal, run `codex login`.
+- In a chat, choose **Sign in with ChatGPT** when you see **Codex isn't signed in**. Complete the login in your browser. The chat starts automatically. **Cancel** stops the login.
+- For another provider, edit `config.toml` in `$CODEX_HOME` or `~/.codex`. Supply the key through your shell. See the [Fireworks example](user/codex-config.md).
+
+For any ACP agent that offers browser login, Nushi uses the agent's own sign-in flow. Nushi never sees your password or prompts for an API key there ([ADR 0145](adr/0145-agents-sign-in-through-their-own-login.md)).
 
 ### Ante
 
-Through Nushi's own bridge, `nushid ante-acp`, which runs an `ante serve --stdio` per session ([ADR 0030](adr/0030-our-own-bridge-for-ante.md)). Nothing to set up.
+The `nushid ante-acp` bridge runs `ante serve --stdio` per session ([ADR 0030](adr/0030-our-own-bridge-for-ante.md)). Ante uses `~/.ante` or `$ANTE_HOME` and your default model. For Ante 0.4, use Nushi 0.60 or later to avoid stalled MCP checks, blank errors and stalled `/compact` requests.
 
-- It needs Ante 0.2.14 or newer: the `ante` on `PATH`, else `~/.ante/bin/ante`. The bridge follows 0.2.14 and was run on 0.3.2 and 0.4.1 too. 0.4 changed how Ante reports its MCP servers and words its errors, which Nushi reads from 0.59 on: with an older Nushi the MCP servers' check never ends on Ante 0.4, an error of Ante's shows empty, and `/compact` never ends (fixed in 0.60).
-- It uses Ante's own settings, providers and sign-in (`~/.ante`, or `$ANTE_HOME`), so your default model until you pick another in the chat. A provider's key, such as `FIREWORKS_API_KEY`, comes from the environment.
-- With more than one provider set up, the chat's model menu lists each one's models under its name, and picking a model of another provider moves the chat to it from the next message. A provider is listed when it needs no key, its key is in the environment, or you've stored a key or signed in for it (`ante auth add <provider>`, `ante auth login <provider>`); it shows when you next open a chat or pick a model. A provider you add to Ante's catalog shows after Nushi restarts. Needs Ante 0.3 or newer.
-- An Ante chat resumes in a terminal with `ante --resume <session id>`.
-- An Ante chat with messages moves to another folder as a Claude chat does: Ante forks its session, Nushi points the fork at the new folder, and the original stays in the old folder. When the chat's folder is gone (a removed worktree), Ante won't open the session to fork it, so Nushi copies it into the new folder as Ante's fork would.
-- Ante leaves out a prompt's images when they don't fit what's left of the chat's context, and says nothing. So the bridge scales a big image down first (usually a JPEG of 1568 px at most), smaller as the chat fills. When even that won't fit, a note in the chat says so; `/compact` or a new chat makes room.
+With Ante 0.3 or later, the model menu groups models by provider. Choosing another provider's model switches providers on your next message. Providers that need no key appear automatically. For others, use one of these methods.
+
+- Export the key, such as `FIREWORKS_API_KEY`.
+- Store it with `ante auth add <provider>`.
+- Sign in with `ante auth login <provider>`.
+
+The provider appears the next time you open a chat or choose a model. Restart Nushi after adding a provider to Ante's catalog.
+
+Ante silently omits images that exceed the remaining context. Nushi reduces large images first, usually to JPEG at 1568 px or less. If the image still won't fit, Nushi warns you. Use `/compact` or start a new chat.
 
 ### oh-my-pi
 
-Nushi runs your `omp --mode acp`. Nothing to set up once `omp` is on your login shell's `PATH`. Nushi was tried with 18.12.6.
-
-- It uses omp's own config and keys: `~/.omp`, and the environment (`FIREWORKS_API_KEY` for Fireworks, whose models it then lists).
-- To pick the model it starts on, set `modelRoles` in `~/.omp/agent/config.yml`:
+Nushi runs `omp --mode acp`. The agent reads `~/.omp` and environment variables such as `FIREWORKS_API_KEY`. To choose the initial model, set `modelRoles` in `~/.omp/agent/config.yml`.
 
   ```yaml
   modelRoles:
     default: fireworks/deepseek-v4.1-flash
   ```
 
-- An omp chat resumes in a terminal with `omp --resume <session id>`. Nushi can't delete an omp session's history.
-- An omp chat with messages moves to another folder as a Claude chat does: `omp --fork`, run once in the new folder with nothing of the project loaded, copies its session there under a new id, and the original stays in the old folder. The folder must be spelled as omp names it: its real path, `/tmp/x` rather than `/private/tmp/x`, not through a link.
-
 ### OpenCode
 
-Nushi runs your `opencode acp`. Nothing to set up once `opencode` is on your login shell's `PATH`. Nushi follows opencode 2.2.6 and needs 2.0.0 or newer: opencode 1 (npm's `opencode-ai`) isn't supported.
+Nushi runs `opencode acp`. OpenCode uses `~/.config/opencode` and `~/.local/share/opencode`. Run `opencode auth login` to sign in. **Settings › Agents** omits login status because OpenCode also starts with free models.
 
-- It uses opencode's own config, providers and sign-in (`~/.config/opencode`, `~/.local/share/opencode`): sign in with `opencode auth login` in a terminal. Settings › Agents doesn't say whether you're signed in: opencode starts either way, with free models of its own.
-- Model, effort and mode are opencode's. So are its permission prompts (`permissions` in its config): as installed it asks almost nothing, and its `plan` mode still runs shell commands.
-- opencode loads a folder's config, plugins and MCP servers without asking, the folder's own and those of every folder above it. Nushi's trust card lists them before a chat starts there ([ADR 0031](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md)).
-- **Only `/compact` is offered.** opencode 2.2.6 answers its other commands (`/init`, `/review`, `/goal`, your own) at once over ACP and then runs them where Nushi can't see, so the menu leaves them out. One typed by hand still goes out, and the next message waits behind it. If it needs a permission, opencode never asks, and the next message hangs until you press Stop. After the daemon restarts, the chat also shows what the command sent the model and what it answered.
-- A subagent shows as a subagent row named by its description, with its steps under it and its last words as its result, running on after the turn as opencode 2.4 runs every subagent in the background. Nushi can't stop one or send it a message: nothing opencode offers a client does that.
-- Background commands aren't listed, and they end when the chat goes to sleep ([ADR 0032](adr/0032-idle-chats-sleep.md)) or its agent stops.
-- An opencode chat gets Nushi's tools (`show`, the previews, Jira's, reading other chats) and calls them from a script in its `execute` tool, asking nothing: a page it shows opens, and another chat it reads goes to its model's provider, unasked ([MCP servers and skills](mcp-and-skills.md)).
-- An opencode chat resumes in a terminal with `opencode --session <session id>`. Delete deletes its session, as opencode does. New chat's Sessions list also holds its subagents' sessions, which opencode doesn't mark.
-- An opencode chat with messages moves to another folder, a worktree of the same repository included, with opencode 2.4.5 or newer: your opencode forks its session and moves the fork there, and the original stays in the old folder with its subagents' sessions. The moved chat's cost in opencode starts again at 0.
+**Check the folder before you start.** OpenCode loads configuration, plugins and MCP servers from the folder and its parents without asking. Nushi lists them on the [trust card](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md). OpenCode controls the model, effort, mode and `permissions`. The defaults rarely prompt you. Even `plan` mode runs shell commands. OpenCode can [read other chats](mcp-and-skills.md#nushis-tools) without asking.
+
+The menu offers only `/compact`. OpenCode 2.2.6 runs other commands such as `/init`, `/review`, `/goal` and custom commands outside Nushi's view. You can type them manually, but the next message waits. If a command needs permission, no prompt appears. Press **Stop** to unblock the chat. After a daemon restart, the chat shows the model request and response.
+
+OpenCode 2.4 runs subagents in the background. Expand a subagent's description for its steps and final reply. Nushi can't stop or message individual subagents. Background commands have no list and end when the agent stops or [the chat sleeps](adr/0032-idle-chats-sleep.md).
 
 ### Pi
 
-[Pi](https://pi.dev) runs through the same bridge as PiG, `nushid pi-acp`, which runs your `pi --mode rpc` per session ([ADR 0078](adr/0078-pi-and-pig-share-a-bridge.md)). Nothing to set up once `pi` is on your login shell's `PATH`. Nushi follows Pi 1.4.0 and needs 0.80.4 or newer; Settings › Agents then says Ready.
+[Pi](https://pi.dev) and PiG share a [bridge](adr/0078-pi-and-pig-share-a-bridge.md). **Pi runs tools without permission prompts.** Run `/trust` in a terminal Pi session before loading project settings, extensions and MCP servers.
 
-- It uses Pi's own settings, providers and keys in `~/.pi/agent` (or `$PI_CODING_AGENT_DIR`).
-- **Pi has no permission prompts**: its tools run without asking.
-- A folder's `.pi` settings, extensions and MCP servers load only once you've trusted the folder in Pi (`/trust` in a terminal `pi`).
-- A Pi chat resumes in a terminal with `pi --session <session id>`. Delete moves its session file to the Trash, as Pi does.
-- A Pi chat with messages moves to another folder as a Claude chat does: `pi --fork` copies its session there under a new id, and the original stays in the old folder.
+Nushi runs `pi --mode rpc` through `nushid pi-acp`. Pi reads `~/.pi/agent` or `$PI_CODING_AGENT_DIR` and the trusted folder's `.pi` settings.
 
 ### PiG
 
-[PiG](https://pi-in-go.dev) runs through Nushi's own bridge, `nushid pig-acp`, which runs your `pig --mode rpc` per session ([ADR 0039](adr/0039-our-own-bridge-for-pig.md)). Nothing to set up once `pig` is on your login shell's `PATH`. Nushi follows PiG 0.8.0 and still runs 0.5.3; Settings › Agents then says Ready, with PiG's own version (from `pig version`, as 0.8.0's `pig --version` prints the Pi it ports).
+Nushi runs [PiG](https://pi-in-go.dev) through `nushid pig-acp` using `pig --mode rpc` ([ADR 0039](adr/0039-our-own-bridge-for-pig.md)). It checks `pig version` because `pig --version` reports the upstream Pi version in 0.8.0.
 
-- It uses PiG's own settings, providers and keys: `~/.pig` (or `$PIG_HOME`), and the environment (`FIREWORKS_API_KEY` for Fireworks).
-- To pick what new chats start on, set it in `~/.pig/agent/settings.json`:
+**PiG runs tools without asking.** Run `/trust` in a terminal session to load the folder's `.pig` settings, extensions and MCP servers.
+
+PiG reads `~/.pig` or `$PIG_HOME` and environment variables such as `FIREWORKS_API_KEY`. For new chats, set defaults in `~/.pig/agent/settings.json`.
 
   ```json
   { "defaultProvider": "fireworks", "defaultModel": "accounts/fireworks/models/deepseek-v4p1-flash", "defaultThinkingLevel": "low" }
   ```
 
-- **PiG has no permission prompts**: its tools run without asking.
-- A folder's `.pig` settings, extensions and MCP servers load only once you've trusted the folder in PiG (`/trust` in a terminal `pig`).
-- Settings › MCP servers lists and changes PiG's servers, yours and the folder's ([MCP servers and skills](mcp-and-skills.md)).
-- A PiG chat resumes in a terminal with `pig --session <session id>`. Delete moves its session file to the Trash, as PiG does.
-- A PiG chat with messages moves to another folder as a Claude chat does: `pig --fork` copies its session there under a new id, and the original stays in the old folder.
-
 ### Freehand
 
-[Freehand](https://github.com/microsoft/FreeHand) runs through Nushi's thin wrapper `nushid freehand-acp` over your `freehand acp`. Nothing to set up once `freehand` is on your login shell's `PATH`. Nushi needs Freehand 0.1.6 or newer (`freehand update`, or `uv tool upgrade freehand-ai`); Settings › Agents says so for an older one.
+Nushi runs [Freehand](https://github.com/microsoft/FreeHand) through `nushid freehand-acp`. Update with `freehand update` or `uv tool upgrade freehand-ai`. Sign in with `freehand login`. Freehand uses `~/.freehand` or `$FREEHAND_HOME`.
 
-- It uses Freehand's own config and login in `~/.freehand` (or `$FREEHAND_HOME`): sign in with `freehand login` in a terminal.
-- **Freehand has no permission prompts and no sandbox**: every command runs with your permissions without asking.
-- Freehand has no project configuration. A folder's `AGENTS.md`, `CLAUDE.md` and project skills load only once you've trusted the folder in a terminal `freehand`.
-- Model and reasoning effort come from Freehand's configured provider (`freehand models`, or the active connection's saved model list) and apply to the chat's session without changing your global Freehand config. Freehand doesn't list, fork or delete sessions over ACP; the wrapper forks one itself, by copying its folder.
-- A Freehand chat gets Nushi's tools (`show`, the previews, Jira's, reading other chats) and calls them from its `bash` tool, unasked like every command: a page it shows opens, and another chat it reads goes to its model's provider, with nothing asked ([MCP servers and skills](mcp-and-skills.md)).
-- **`/compact`** summarizes the conversation to free context, with what to keep after it if you like. Freehand has no such command: Nushi runs Freehand's own compaction, which keeps your recent messages as Freehand's settings say. After a failed turn it keeps only the last message, so a chat whose requests grew too big for its service can go on.
-- A Freehand chat resumes in a terminal with `freehand --resume <session id>`.
-- A Freehand chat with messages moves to another folder as a Claude chat does, and forks whole (Fork chat, a side chat), not at a message: Nushi copies its session under a new id for the new folder, and the original stays in the old one. The copy keeps the conversation, not the undo checkpoints of earlier turns, and its first message still names the old folder, whose `AGENTS.md` it loaded then.
+**Freehand has no sandbox or permission prompts.** Commands run with your permissions, including [calls that read other chats](mcp-and-skills.md#nushis-tools). Freehand has no project configuration. Trust the folder in a terminal session before Freehand loads project skills, `AGENTS.md` or `CLAUDE.md`.
+
+Model and effort choices apply only to the session. They use the configured provider's `freehand models` output or the active connection's saved list.
+
+Use `/compact` to summarize the chat. After the command, type what you want to keep. Nushi invokes Freehand's compaction, which keeps recent messages according to your settings. After a failed turn, it keeps only the last message so you can recover from an oversized request.
 
 ### Antigravity
 
-Nushi runs your `agy acp`, Google's Antigravity CLI. Nothing to set up once `agy` is on your login shell's `PATH`, or in `~/.local/bin`, where its installer puts it. Nushi needs agy 1.5.25 or newer. It was built and tried against 1.5.25 on a stand-in model on this computer, with a made-up key: no Google account was used, so neither Google's own models nor its sign-in have been tried through Nushi ([Antigravity facts](facts/antigravity.md)).
+Nushi runs Google's `agy acp` with `--disable-telemetry`. It sets `AGY_CLI_DISABLE_AUTO_UPDATE=true` unless you set that variable yourself. These options affect only that process. Nushi leaves settings in `~/.gemini` unchanged. See [Antigravity facts](facts/antigravity.md) for the tested versions and accounts.
 
-- It uses agy's own sign-in, settings and conversations (`~/.gemini`). Nushi starts it with its telemetry off (`--disable-telemetry`) and its self-update off (`AGY_CLI_DISABLE_AUTO_UPDATE=true`, unless your environment sets that variable), for that process only, and never writes agy's settings.
-- **Signing in.** When agy isn't signed in, starting a chat shows **Antigravity isn't signed in** with **Sign in with Google** and **Sign in with Gemini Enterprise**: agy opens your browser for its own login. Or run `agy` in a terminal and sign in there. Not yet tried with a real account.
-- **With a Gemini API key**, agy signs itself in as each chat starts when your login shell's environment has `GEMINI_API_KEY` and agy's `~/.gemini/antigravity-cli/settings.json` has `"modelProvider": "gemini"` (seen on 1.5.25, with a made-up key). The key alone isn't enough, and Nushi doesn't offer it as a sign-in button: that would sign in a process of Nushi's own, not the chat's.
-- Model, thinking level and mode (Default, Accept edits, Plan) are agy's. agy forgets them when a chat reopens; Nushi sets the chat's picks again.
-- agy asks with Allow and Deny only, and a Deny ends the turn, as agy ends it. Its questions are cards; the Other box is a note on your pick.
-- Plan mode writes the plan as a file in agy's own folder, so no plan card shows. A subagent shows as a plain call: its own steps don't reach Nushi, and the turn stays open until it's done.
-- **Antigravity chats wait for each other's turns.** Each chat runs its own `agy acp`, and a new one, as it signs in, picks up every conversation it takes as unfinished, another chat's running turn included, and runs it with that chat's folder's hooks (agy's issue 1872). So a chat that starts, reopens or signs in while another Antigravity chat's turn runs waits until that turn has ended (and 10 s more), up to 2 minutes; stopping a chat that has just answered takes up to 10 s. An `agy` you run in a terminal meanwhile can still pick up a chat's turn ([ADR 0164](adr/0164-antigravity-chats-wait-before-agy-signs-in.md)).
-- agy runs a folder's `hooks.json` commands and starts its `mcp_config.json` servers at the first prompt, asking nothing, from `.agents`, `.agent`, `_agents` or `_agent`, and from plugins (in `plugins`, or named by `plugins.json`). Nushi's trust card lists them all before a chat starts there ([ADR 0031](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md)).
-- Settings › Skills lists its skills, with no switch: agy has none for one skill. Its MCP servers aren't listed (change them with `agy mcp`), and its chats get none of Nushi's tools.
-- An Antigravity chat resumes in a terminal with `agy --resume <session id>`.
+When **Antigravity isn't signed in** appears, choose **Sign in with Google** or **Sign in with Gemini Enterprise**. Complete the login in your browser. You can also sign in through `agy` in a terminal.
 
-What each agent can do (fork, rewind, steering, questions, the context breakdown, MCP) follows what it reports. A control it lacks isn't shown.
+For Gemini API access, set both values below. The key alone won't sign the chat in. Nushi offers no key button for this flow.
+
+- Export `GEMINI_API_KEY` in your login shell.
+- Set `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json`.
+
+**Check the trust card before the first prompt.** Antigravity runs `hooks.json` commands and starts `mcp_config.json` servers without asking. Sources include `.agents`, `.agent`, `_agents`, `_agent` and plugins in `plugins` or `plugins.json` ([ADR 0031](adr/0031-warn-before-a-folder-runs-code-for-ante-and-omp.md)).
+
+A new `agy acp` process can resume another chat's unfinished turn and run its folder hooks (agy issue 1872). Nushi delays startup, reopening and sign-in until 10 seconds after the active turn ends, up to 2 minutes. Stopping a chat just after a reply can take 10 seconds. A terminal `agy` can still resume a running turn ([ADR 0164](adr/0164-antigravity-chats-wait-before-agy-signs-in.md)).
+
+Nushi restores your model, thinking level and mode (Default, Accept edits or Plan) when you reopen a chat. Permission prompts offer **Allow** and **Deny**. **Deny** ends the turn. **Other** adds a note to a question choice. Plan mode saves a file in Antigravity's folder. Subagents appear as single calls without individual steps and keep the turn open until they finish.
 
 ### Deshi
 
-[Deshi](https://github.com/afrase/deshi) is a small coding agent built into Nushi, on macOS and Linux: nothing to install. It has one tool, a shell command, and works with your own key for a model server.
+[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **Its only tool runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It has no skills, MCP servers or Nushi tools.
 
-- **It needs a model provider first**: a server that speaks Anthropic's Messages API, and a key for it. Open Settings › Model providers, choose Anthropic, paste the key and press Add. The key goes to the system's key store. Nushi then asks the server for its models and says **Connected**, or what is wrong and what the server answered.
-  - **For a gateway**, choose Gateway or other server and put its base URL in Address. With `/v1` at its end it works too. One that takes the key only as `Authorization: Bearer` works as well: Nushi sends it that way when the server refuses it as `X-Api-Key`. In a terminal, Deshi's own command needs that header in `connections.json`: `"headers": {"Authorization": "Bearer ${WORK_KEY}"}`, with the key in that variable. An `http` address works, and the page says that the key and the chats go there unencrypted.
-  - **For a key in a variable**, open More options and name it in Variable. It is read from your login shell's environment.
-  - **For a model the server doesn't list**, press Add an id in More options. Its window and its longest reply, in tokens, can stay empty.
-  - **The page asks every provider once** as it opens: Connected, Key refused, Can't connect, Not working, Busy, No key or No models listed. It asks for the list of models, which costs nothing. **⋯** has Check again, Change… and Delete…. Another scheme, host or port in Address drops the stored key: paste the one for that server.
-  - **A gateway that records chats** can group them: each request carries the chat's id as `X-Session-Id`. For another header name, add it to the entry's `headers` in `~/.deshi/connections.json`: `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
-  - **When a gateway's list has no context sizes**, Nushi looks for them where LiteLLM's proxy has them. Without a size a chat has no context meter. You can type one under More options.
-  - An Anthropic entry can't become a gateway: add the gateway, then delete the other.
-  - Deshi's own command adds the same ones in a terminal (`deshi connect add`).
-- **Pick a model** in the chat before the first message. The menu groups the models by connection, and nothing is sent before one is picked. When a server is down, its models stay in the menu and a chat keeps its pick. When the server doesn't say which efforts a model takes, all of the API's are offered, and the chat says so if one isn't taken.
-- When a turn fails over a key or an address, **Model providers…** beside the message opens the page.
-- **Deshi has no permission prompts and no sandbox**: every command runs with your permissions, without asking.
-- A message you send while it works goes in with its next request. A command that runs long goes on in the background, with a Stop.
-- When the server is busy or the connection breaks, it tries again by itself, and a chip counts down to it. A turn that failed or was cut off, by a restart of Nushi too, goes on with **Continue** or **Try again**.
-- Its chats and connections are in `~/.deshi` (or `$DESHI_HOME`), shared with its command: a chat goes on in a terminal with `deshi --resume <id> -p "…"`. Only one program works in a chat at a time. Nushi says which one does, and sends your message once it is done.
-- It reads a repository's `AGENTS.md`, or else `CLAUDE.md`. It has no skills and no MCP servers, and gets none of Nushi's own tools yet.
-- `/compact`, with what to keep after it if you like, or **Compact** on the Context card sums the chat up to make room. It also does so by itself when the chat gets too full.
-- Rewind goes to any of your messages and to after any step of the agent's, and can be undone. Files are not changed back.
+#### Connect a model provider
+
+1. Open **Settings › Model providers**.
+2. Choose **Anthropic** or **Gateway or other server**. A gateway must support Anthropic's Messages API. Enter its base URL in **Address**. A trailing `/v1` works. **An `http` address sends your key and chats without encryption.**
+3. Paste your key for storage in the system key store. Alternatively, enter a login shell variable name under **More options › Variable**.
+4. Click **Add**. Nushi requests the model list and shows **Connected** or the server error.
+5. Pick a model before sending the first message. The menu groups models by connection.
+
+Opening the page checks each provider once at no charge. Use **⋯** to check again, edit or delete a connection. Changing the scheme, host or port clears the stored key. To replace an Anthropic entry with a gateway, add the gateway first, then delete the old entry.
+
+Under **More options**, use **Add an id** for an unlisted model. Context and reply limits in tokens are optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.
+
+#### Gateway headers
+
+If the gateway rejects `X-Api-Key`, Nushi tries `Authorization: Bearer`. For the Deshi CLI, set the key variable and add `"headers": {"Authorization": "Bearer ${WORK_KEY}"}` in `connections.json`.
+
+Gateways can group requests by the chat ID in `X-Session-Id`. To use another header, edit the entry's `headers` in `~/.deshi/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
+
+#### During a chat
+
+- If the server goes offline, your model stays selected and its models remain available in the menu. If effort levels are unknown, Nushi offers all API levels and reports any rejection.
+- For key or address errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
+- Messages sent during a turn join the next request. Long commands continue in the background with a **Stop** button.
+- Use `/compact` with optional instructions or **Compact** on the Context card to summarize the chat. Deshi also does this automatically when context runs low.
+- Rewind to any of your messages or just after an agent step. You can undo a rewind. **Files stay as they are.**
 
 ## Sessions started elsewhere
 
-New chat also opens a session started elsewhere, such as `claude` or `codex` in a terminal ([ADR 0035](adr/0035-open-sessions-started-elsewhere.md)).
+In **New chat**, select an agent and press **→** ("Sessions →"). Choose a session and press **Enter**. **No folder** lists sessions across folders. Otherwise, the list covers the selected folder ([ADR 0035](adr/0035-open-sessions-started-elsewhere.md)).
 
-- Press → (or "Sessions →" on the highlighted agent's row) to list the agent's sessions in the folder; from No folder, every folder's. Enter opens one as a chat.
-- The agent replays it, and Nushi keeps its own copy of what shows from then on, as for every chat. It goes on in the same history the terminal resumes.
-- A session still open elsewhere is marked. Claude and Ante let both write (Nushi asks first); Codex and oh-my-pi only one. Pi and PiG leave no mark, and both write. OpenCode and Antigravity leave none either: neither locks anything. Freehand lists no sessions here, and lets only one process write: a chat whose session is open in another Freehand process can't load it while that one runs (Freehand answers "Session is running in another Freehand process.").
+The agent replays the session and continues its original history. Nushi keeps a copy of what you see from then on.
+
+| Agent | Resume in a terminal | Concurrent use |
+| --- | --- | --- |
+| Claude | `claude --resume <session id>` | Nushi asks before both write. |
+| Codex | `codex resume <session id>` | One writer |
+| Ante | `ante --resume <session id>` | Nushi asks before both write. |
+| oh-my-pi | `omp --resume <session id>` | One writer |
+| OpenCode | `opencode --session <session id>` | No lock or warning. The list includes unmarked subagent sessions. |
+| Pi | `pi --session <session id>` | Both can write without warning. |
+| PiG | `pig --session <session id>` | Both can write without warning. |
+| Freehand | `freehand --resume <session id>` | No session list in Nushi. Another process blocks access. |
+| Antigravity | `agy --resume <session id>` | No lock or warning |
+| Deshi | `deshi --resume <id> -p "…"` | Nushi identifies the active writer and waits to send your message. |
+
+The Deshi command sends one prompt. Nushi offers no interactive terminal session for Deshi. Deshi shares chats and connections with its CLI in `~/.deshi` or `$DESHI_HOME`. You can also add providers with `deshi connect add`.
+
+### Moving and deleting sessions
+
+For the agents below, moving a chat with messages creates a separate session in the new folder. The original stays in place when its folder still exists.
+
+- **Ante** copies the session if the original folder no longer exists, for example after worktree removal.
+- **oh-my-pi** runs `omp --fork` without loading the project. Use the path omp expects, such as `/tmp/x` instead of `/private/tmp/x`. Avoid symlinks. Nushi can't delete omp history.
+- **OpenCode** needs 2.4.5 or later to move a chat, even within one repository. Subagent sessions stay behind and the new cost starts at zero. **Delete** deletes the session.
+- **Pi and PiG** use `pi --fork` and `pig --fork`. **Delete** moves the session file to the Trash.
+- **Freehand** copies the whole session folder for moves, forks and side chats. You can't fork at a message. The copy keeps the conversation and original folder reference, including earlier `AGENTS.md` context. It loses earlier undo checkpoints.
