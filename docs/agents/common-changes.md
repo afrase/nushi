@@ -1,54 +1,102 @@
 # Common changes
 
-Read the section for your change before you start it: each one lists every place the change touches, so none is missed. Where the code goes is in [`architecture.md`](architecture.md); how it's written in [`conventions.md`](conventions.md); how it's tested in [`testing.md`](testing.md).
+See [architecture](architecture.md) for file placement, [conventions](conventions.md) for code rules and [testing](testing.md) for fixtures.
 
 ## An API call
 
-Add the rpc and its messages to `proto/nushi/v1/nushi.proto` (additive only, ADR 0004: new fields and calls, never a changed meaning), `make gen`, write the handler in `internal/api/<area>.go` against an interface the feature satisfies, and call it from the `daemon_*.dart` part it belongs to.
-
-- Bump `api.Version` in `internal/api/api.go` and `apiVersion` in `app/lib/daemon/daemon.dart` together (`remote_e2e_test` fails when they differ).
-- A call only the Mac may make goes in `macOnly` in `api.go`.
-- Teach `FakeDaemon` (`app/test/fake_daemon.dart`) its answer when tests need it.
+1. Add the RPC and messages to `proto/nushi/v1/nushi.proto`. Preserve existing field and call semantics (ADR 0004).
+2. Run `make gen`.
+3. Update `api.Version` in `internal/api/api.go` and `apiVersion` in `app/lib/daemon/daemon.dart` together. `remote_e2e_test` checks agreement.
+4. Implement the handler in `internal/api/<area>.go` against a feature interface. Register Mac-only calls in `macOnly` in `api.go`.
+5. Call the handler from the matching `daemon_*.dart` part.
+6. Add any required test responses to `FakeDaemon` (`app/test/fake_daemon.dart`).
 
 ## A setting
 
-Every preference is a setting of the settings file, `User/settings.json` (ADR 0166 and its 2026-12-16 amendment), whether a row in Settings, a menu item or a pane's option changes it; only kept state, secrets, grants, the agents' own config and the assistant's own files stay out. One entry in `internal/usersettings/list.json` (its dotted id in lower camel case, grouped by its page, group or part of the window, its type, default, bounds, a line of what it does in the glossary's words, where its control is in `row`, with `noRow` for a menu's or a pane's option, the program that applies it and its key in that program's old file), plus its row where it has one, then `make gen`, which writes the list as Dart for the app (`app/lib/gen/settings_list.dart`: Default settings and the rows' Changed mark read it). The Go and Dart tests check the list against both sides, so either alone fails.
+Store user choices in `User/settings.json`, including menu, pane, folder and site preferences (ADR 0166, amended 2026-12-16). Exclude saved state, secrets, grants, agent configuration and the assistant’s own files.
 
-- **One the app applies**: a `Pref` in `app/lib/settings/settings.dart` (as an app preference, below), named in `appFileSettings` (`file_settings.dart`), with converters only when the file's shape isn't `app.json`'s. Its row, menu or pane changes the pref; the link writes it into the file and the file's changes come back to it, so every view that uses it follows the pref (a listener, not a read only when it asks). One that joins after the first move goes in `settingsAddedLater`, and in the set of the API gate whose daemon first knows it (`settingsOfAllApi`). Where only the app can tell what is wrong with a value the daemon takes (a key it can't read, by binding), the app adds it to the file's Problems on its line and lists what it takes in Default settings, as `keys_in_file.dart` does for the keys.
-- **One the daemon applies** (it needs it while the app is quit): its id's constant and getter in `internal/usersettings/daemon.go`, for one an earlier release kept (one that begins in the file, as `deshi.instructions`, has no `old`, `value: null`, an API gate, and a row that reads and writes it through `SettingsFileLink`): its key in the `settings` struct of `internal/store/settings.go` (the old file's copy), its field in the proto's `Settings` (`optional`), carried through `GetSettings`/`SetSettings` for an older app, its entry in `daemonFileSettings`, and its row in the matching `app/lib/settings/settings_*.dart` page, which reads the `DaemonSettings` Settings hands it. What a change calls for goes in `internal/daemon/wiring.go`'s `settingsChanged`.
-- **One a service of the daemon keeps in a file of its own** (remote access's switch and relay in `remote.json`, the assistant's switch and agent in its `assistant.json`, its Offers switch in its home's `options.json`): its id's constant in `internal/usersettings/daemon.go`, an `owned` in `internal/daemon/owned.go` (the service's value, and what gives it the file's, under the file's lock: one whose change takes long, as a Turn on, only keeps the value there for a goroutine of the service's own), the service writing its own change into the file (a row's call first, so a broken file refuses it; the Offers switch's after, from a goroutine that waits out a broken file), and `value: null` in `daemonFileSettings`: its row keeps its own call, and its id goes in the API gate's set (`settingsOfAllApi`).
-- **One the system keeps** (Start at login, the system's login item): a `Pref` the app applies as above, and what gives the system its value and takes back a change made in the system's own settings (`login_item_sync.dart`), with what it last saw kept in `app.json` as state.
+1. Add an entry to `internal/usersettings/list.json`. Group its dotted lower camel case ID by page, group or window area.
+2. Specify type, default, bounds, owner, legacy key and a short [glossary](../glossary.md) description.
+3. Give the control location in `row`. Use `noRow` for menu or pane options.
+4. Follow the relevant ownership rules below.
+5. Run `make gen`. Default settings and Changed marks read `app/lib/gen/settings_list.dart`. Go and Dart tests check both sides.
+
+### App
+
+Register a [preference](#an-app-preference) in `appFileSettings` (`file_settings.dart`). Add converters only if the representation differs from `app.json`. Controls update the preference. Views must listen for changes from both controls and the file.
+
+For later additions, update `settingsAddedLater` and the API set for the first supporting daemon, such as `settingsOfAllApi`. For app-only validation, report Problems on the affected line. List accepted values in Default settings as `keys_in_file.dart` does.
+
+### Daemon
+
+Use this path for settings that apply after the app quits.
+
+1. Define the ID and getter in `internal/usersettings/daemon.go`.
+2. Keep the legacy key in `settings` in `internal/store/settings.go`.
+3. Add an `optional` field to proto `Settings`. Support older clients through `GetSettings` and `SetSettings`.
+4. Register the setting in `daemonFileSettings`. Read `DaemonSettings` in the matching `app/lib/settings/settings_*.dart` row.
+5. Apply changes in `settingsChanged` in `internal/daemon/wiring.go`.
+
+A setting that no earlier release kept, such as `deshi.instructions`, skips steps 2 to 4. Use `value: null`, add an API gate and let its row read and write through `SettingsFileLink`.
+
+### Service or operating system
+
+For `remote.json`, `assistant.json` or `options.json`, keep the service’s own API call.
+
+- Define the ID in `internal/usersettings/daemon.go`. Register an `owned` entry in `internal/daemon/owned.go`.
+- Synchronize values under the file lock. For slow operations, save the value there and delegate work to a service goroutine.
+- Write row changes to the file first so a broken file blocks them. Offers writes afterward in a goroutine that waits for a readable file.
+- Use `value: null` in `daemonFileSettings`. Add the ID to the appropriate API set (`settingsOfAllApi`).
+
+For system settings, follow the app path. Synchronize changes in both directions and keep the last observed value as state in `app.json`. See `login_item_sync.dart` for Start at login.
 
 ## An app preference
 
-What the app remembers that is no setting (kept state: what was open, where, how wide, in what order, last picks, seen marks, anything by chat; a choice the user makes is a setting, above, even one kept by folder or by site): a `Pref` in `app/lib/settings/settings.dart` from one of its makers (`_plain`, `_set`, `_list`, `_places`, `_enum`, `_jsonMap`, `_byChat`) or its own read (one that never throws on a wrong type), with a doc comment of its own; it saves itself in `app.json`.
+Use `Pref` in `app/lib/settings/settings.dart` for settings and saved state such as open tabs, widths, order or read marks.
 
-- Every pref goes in `allPrefs` (a test counts them), which only tests read (the wrong-type test goes through it), and in `file_settings_test.dart`'s `_notInTheFile` with its reason, or in `appFileSettings`.
-- One kept by chat also goes in `chatPrefs`, so a deleted chat is forgotten there (a test checks the two agree).
-- Tests start each with the prefs as at launch (`resetAppSettings` in `flutter_test_config.dart`).
+- Document the preference. Use `_plain`, `_set`, `_list`, `_places`, `_enum`, `_jsonMap` or `_byChat`. A custom reader must tolerate incorrect types.
+- Add every preference to `allPrefs` for tests. Register settings in `appFileSettings`. For state, explain the exclusion in `_notInTheFile` in `file_settings_test.dart`.
+- Add per-chat values to `chatPrefs` so deleting a chat clears them.
+- `Pref` saves to `app.json`. `resetAppSettings` in `flutter_test_config.dart` restores launch defaults for each test.
 
 ## An agent kind
 
-- Its package in `internal/<agent>` (CLI, page, a `Harness` type: `Info`, `Start` and the methods of each interface in `features/chats/harness.go` it can meet, and a `Local` around it for what reads its files on the Mac).
-- If Nushi brings it a bridge or runs it in `nushid` (`agentproc.SelfCommand`), its subcommand's row in `cmd/nushid/subcommands.go` and `TestSubcommands`, calling the package's `ServeBridge`-like function: no `Main` in the package, no new `os.Args` check in `main`, and its protocol's messages as structs, not `map[string]any` ([`conventions.md`](conventions.md)'s Go).
-- If it is a Go library that runs in the daemon's own process, as deshi is (ADR 0173): no `Start` and no bridge. Its `Agent` meets `chats.Agent`, its row has `Open` (`knownagents.Agent.Open`) and its `agents.Agent` has `BuiltIn`, and it tells the chat what happens as `model.AgentEvent`s. The e2e tests run it as it is, on a fake server of its library's.
-- Its trust (`internal/<agent>trust`) and skills (`internal/<agent>skills`), whose reader fills `model.Skills.About` from its `places()` (its `roots()` and a project's linked folder, which the agent reads and Nushi doesn't list): each place carries the words that name it, and `testcheck.NamesRoots` holds the lines to them (the line under each group of the Skills page).
-- Its packages' prefix in `.golangci.yml`'s `features-name-no-agent` rule, unless an entry there already starts it (`internal/ante` doesn't start `internal/antigravity`), so no feature imports them.
-- Its row in `internal/knownagents` (`Harness`, `Local`, its `agents.Agent`, skills, trust, MCP) and its lines in `capabilities.go` and its test, which main and the e2e tests build from (main runs `Local`, the e2e tests `Harness`).
-- A fake: a native ACP agent's is a flavour of `internal/acptest`'s agent; a bridged one's is a `<agent>test` fake of its CLI (as `antetest` and `pitest` are), which its bridge's tests and its e2e share, the e2e's row running the real bridge on it (`ante.Serve` on `antetest` in `internal/e2e/e2e_test.go`). Freehand's e2e still runs a hand copy of its bridge in `acptest/freehand.go`.
-- A bridge of Nushi's own (as Ante's, Pi's and Freehand's) writes its stderr through `agentproc.Log` (`NewLog` on its `Config.ErrOut`, closed when `Serve` returns; `Last` for the line that says why it ends), gives its program `agentproc.StopGrace` to end before it kills it, and runs `acptest.BridgeLifecycle` on its fake from its tests (a few lines: `Serve`, the fake's waiting prompt, what counts a Stop that reached the program, `Die`, which ends its programs as a crash would, its packages), and its own tests on `acptest.Connect`'s client, and on a program of its own with its pids where it starts one, as `internal/ante/lifecycle_unix_test.go` does.
-- Its mark in `app/lib/agents/agent_mark.dart`, its words in `app/lib/agents/agent_words.dart` and `skills_list.dart` (where its switch acts).
-- Its facts in `internal/e2e/testdata/agents.json` (which the app's `FakeDaemon` lists and `agent_facts_test.go` checks against the daemon's list).
-- Its behaviour in `docs/facts/<agent>.md`.
-- Its copies in every twin group of `tools/twins/twins.txt` that lists another agent's packages (`internal/<agent>`, `<agent>skills`, `<agent>mcp`; today `bridge-cancel`, `bridge-end`, `bridge-reopen`, `settings-links`, `mcp-write` and `skill-files`), in the same commit ([`conventions.md`](conventions.md)'s Twins). Nothing notices a new copy left out, so this step is the only place it joins.
+### Choose the execution model
+
+Create `internal/<agent>`. Implement `Harness` with `Info` and the supported interfaces in `features/chats/harness.go`. Put local file access in `Local`.
+
+| Model | Implementation | Tests |
+|---|---|---|
+| External ACP | Implement `Start` for the CLI. | Add a variant to `internal/acptest`. |
+| Bridge or daemon subcommand | Use `agentproc.SelfCommand`. Register `ServeBridge` or its equivalent in `cmd/nushid/subcommands.go` and `TestSubcommands`. | Share a `<agent>test` fake CLI between bridge and end-to-end tests. |
+| In-process library | Implement `chats.Agent`. Set `knownagents.Agent.Open` and `BuiltIn` on `agents.Agent`. Emit `model.AgentEvent` values. Skip `Start` and the bridge. | Run the library against a fake server, as Deshi does (ADR 0173). |
+
+Keep `Main` and `os.Args` handling in `main`. Use protocol structs instead of `map[string]any`. See [Go conventions](conventions.md#go).
+
+### Register the agent
+
+1. Register `Harness`, `Local`, `agents.Agent`, skills, trust and MCP in `internal/knownagents`. Update `capabilities.go` and its test.
+2. Check `features-name-no-agent` in `.golangci.yml`. Add the package prefix if necessary. `internal/ante` does not cover `internal/antigravity`.
+3. Implement `internal/<agent>trust` and `internal/<agent>skills`. Derive `model.Skills.About` from `places()`, including `roots()` and any linked project folder the agent reads. Check the names with `testcheck.NamesRoots`.
+4. Add the mark to `app/lib/agents/agent_mark.dart` and labels to `app/lib/agents/agent_words.dart`. Explain switch scope in `skills_list.dart`.
+5. Update `internal/e2e/testdata/agents.json` for `FakeDaemon`. `agent_facts_test.go` compares it with the daemon. Record observations in `docs/facts/<agent>.md`.
+6. Register copies in `tools/twins/twins.txt` in the same commit. Check [Twins](conventions.md#twins) for `internal/<agent>`, `<agent>skills` and `<agent>mcp`. Relevant groups include `bridge-cancel`, `bridge-end`, `bridge-reopen`, `move-copy`, `settings-links`, `mcp-write` and `skill-files`. The checker cannot discover missing copies.
+
+### Test a bridge
+
+- Run the real bridge against its fake CLI. See `ante.Serve` with `antetest` in `internal/e2e/e2e_test.go` and Pi’s `pitest`. Freehand uses `fhbridge` for the real bridge and `acptest/freehand.go` for simulated responses.
+- Route stderr through `agentproc.Log`. Use `NewLog` on `Config.ErrOut`, close it when `Serve` returns and read `Last` for the exit reason.
+- Allow `agentproc.StopGrace` before killing a program. Exercise Stop and `Die` with `acptest.BridgeLifecycle`. Use `acptest.Connect` for protocol tests. Check child PIDs as in `internal/ante/lifecycle_unix_test.go`.
 
 ## A system's file, a config format or a service
 
-A copy of logic that already exists for another system, format or service goes into its twin groups in `tools/twins/twins.txt` in the same commit ([`conventions.md`](conventions.md)'s Twins): a service's client beside GitHub's and Jira's joins `outside-errors`. A system's file joins a group only for logic seen drifting between systems, as `lint-os` does. Shared code needs no group: a config format's file is written through `jsonsettings.EditText`, a program's output kept in `capped.Head`, others' words cleaned by `plaintext`.
+Register duplicated logic in its twin groups in the same commit. Service clients join `outside-errors` alongside GitHub and Jira. Group platform files when implementations diverge, as in `lint-os`.
+
+Shared code needs no group. Use `jsonsettings.EditText` for config edits, `capped.Head` for bounded output and `plaintext` for external text.
 
 ## A view
 
-A widget file in its feature's folder of `app/lib/` ([`architecture.md`](architecture.md)'s The app's files), built from `controls.dart` and the theme's tokens (no raw colors, corner radii or ad hoc buttons); read the relevant sections of [the design guide](../design.md) first.
-
-- If it takes the chat's place: a `Place` (`place.dart`; `Daemon.go` and `back`) and a branch in `main.dart`'s main area, and an `Act` in `app_actions.dart` for its key and menu item.
-- Widget tests and full-size renders, with goldens only for a main path or shared control ([`testing.md`](testing.md)'s Goldens and Renders).
+1. Read the [design guide](../design.md). Put the widget in its [feature folder](architecture.md#the-apps-files) under `app/lib/`.
+2. Use `controls.dart` and theme tokens.
+3. For a view that replaces the chat, add a `Place` in `place.dart` with `Daemon.go` and `back`. Update the main area in `main.dart`. Register an `Act` in `app_actions.dart` for its shortcut and menu.
+4. Add widget tests and inspect full-size renders. Reserve [goldens](testing.md#goldens) for main paths and shared controls.
