@@ -44713,8 +44713,9 @@ class TestConnectionResponse extends $pb.GeneratedMessage {
 
   /// What kind of problem it is: "no_key" (there is none to send, so nothing
   /// was sent), "key_refused", "unreachable" (no answer, or a certificate
-  /// that is no good) or "failed" (any other). Empty without a problem. API
-  /// 188.
+  /// that is no good), "busy" (too many requests, or the server is overloaded
+  /// or failed, which may pass) or "failed" (any other, which waiting doesn't
+  /// mend). Empty without a problem. API 188.
   @$pb.TagNumber(4)
   $core.String get failure => $_getSZ(3);
   @$pb.TagNumber(4)

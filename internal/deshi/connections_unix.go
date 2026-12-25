@@ -228,6 +228,8 @@ func kindOf(e *harness.Error) model.ConnectionFailure {
 		return model.FailedKeyRefused
 	case harness.KindUnreachable, harness.KindBroken, harness.KindCertificate:
 		return model.FailedUnreachable
+	case harness.KindRateLimit, harness.KindOverloaded, harness.KindServerError:
+		return model.FailedBusy
 	default:
 		return model.FailedOtherwise
 	}

@@ -312,6 +312,19 @@ func TestAConnectionThatDoesNotWork(t *testing.T) {
 	if r := tested(); r.NoList || r.Failure != model.FailedKeyRefused || !strings.HasPrefix(r.Problem, "The server refused the key: The gate is shut") {
 		t.Errorf("with a wrong key: %+v", r)
 	}
+	for status, want := range map[int]model.ConnectionFailure{
+		http.StatusTooManyRequests:     model.FailedBusy,
+		http.StatusServiceUnavailable:  model.FailedBusy,
+		http.StatusInternalServerError: model.FailedBusy,
+		http.StatusPaymentRequired:     model.FailedOtherwise,
+		http.StatusBadRequest:          model.FailedOtherwise,
+		http.StatusMethodNotAllowed:    model.FailedOtherwise,
+	} {
+		answer = status
+		if r := tested(); r.Failure != want {
+			t.Errorf("with a %d: %+v", status, r)
+		}
+	}
 	c.KeyEnv = "NO_SUCH_KEY"
 	_, err = g.host.SaveConnection(c, nil, false)
 	testcheck.NoErr(t, err)

@@ -34241,8 +34241,9 @@ type TestConnectionResponse struct {
 	NoList bool `protobuf:"varint,3,opt,name=no_list,json=noList,proto3" json:"no_list,omitempty"`
 	// What kind of problem it is: "no_key" (there is none to send, so nothing
 	// was sent), "key_refused", "unreachable" (no answer, or a certificate
-	// that is no good) or "failed" (any other). Empty without a problem. API
-	// 188.
+	// that is no good), "busy" (too many requests, or the server is overloaded
+	// or failed, which may pass) or "failed" (any other, which waiting doesn't
+	// mend). Empty without a problem. API 188.
 	Failure       string `protobuf:"bytes,4,opt,name=failure,proto3" json:"failure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

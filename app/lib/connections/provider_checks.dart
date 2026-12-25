@@ -60,8 +60,13 @@ class Found {
     .noKey when c.hasKey =>
       'Unlock your ${conventions.keyring}, then choose Check again.',
     .noKey => 'Choose Change… to paste a key.',
-    .cantConnect when said?.failure == 'failed' =>
+    .cantConnect when said?.failure == 'busy' =>
       'Wait a little, then choose Check again.',
+    // Used-up credit, or a request the server doesn't take: its words say.
+    .cantConnect when said?.failure == 'failed' =>
+      c.baseUrl.isEmpty
+          ? 'Fix that, then choose Check again.'
+          : 'Fix that, or its address if it is wrong, then choose Check again.',
     .cantConnect when c.baseUrl.isEmpty =>
       'Check your network, then choose Check again.',
     .cantConnect =>

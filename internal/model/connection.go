@@ -40,5 +40,6 @@ const (
 	FailedNoKey       ConnectionFailure = "no_key"      // there is none to send, so nothing was sent
 	FailedKeyRefused  ConnectionFailure = "key_refused" // the server doesn't take it
 	FailedUnreachable ConnectionFailure = "unreachable" // no answer, or a certificate that is no good
-	FailedOtherwise   ConnectionFailure = "failed"
+	FailedBusy        ConnectionFailure = "busy"        // too many requests, or the server is overloaded or failed: it may pass
+	FailedOtherwise   ConnectionFailure = "failed"      // waiting doesn't mend it
 )
