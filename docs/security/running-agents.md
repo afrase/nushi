@@ -1,207 +1,148 @@
 # Agents and how they run
 
-Agents run as you with your shell's environment; the Go ACP agents for Claude and Codex, sign-in, stopping, and what agents send.
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md)
 
 ## Starting agents
 
 ### Agents run as you
 
-Nushi runs your own agent CLIs as you, with your login shell's environment, secrets included. Whatever an agent does, it does with your rights and your secrets.
+Agent CLIs run with your rights and login environment, including secrets. Deshi runs inside the daemon and uses that environment for commands.
 
-- **Reads:**
-  - Your CLIs, from the login shell's `PATH`.
-  - The login shell's environment, secrets included.
-  - The daemon reads it once as it starts, before it serves.
-- **Runs:**
-  - Your shell, once, as `-l -i -c`, so its config runs.
-  - Until a reading has worked, also `-l -c` the same way alongside it. That one stands in when the first fails.
-  - Finding agents runs `--version`, `claude auth status` and `freehand acp --help`, as you, as a chat would. The MCP servers and Skills pages open on what those said last, while the program is the same file (path, links followed, time and size); it decides only which agents the pages show, never what a chat starts.
-- **Writes:**
-  - Nothing to your shell's config or variables.
-  - The daemon applies the environment to its own, as a terminal would. Variables are set, and one your profile or rc unsets is unset.
-  - So what the daemon runs itself gets that environment too.
-  - On Mac and Linux it also applies the shell's `umask` and soft open-files limit. The agents inherit them.
-- **Sends:**
-  - The values stay in the daemon's memory and the agents' processes.
-  - The log gets names only, at DEBUG.
-  - The API carries the shell, when the reading ended, and why it failed.
-  - `NUSHI_*` and `NUSHID_*` variables never reach an agent. A chat's tools key is among them.
-  - A chat's folder reaches the agent only as `cwd`.
-- **Limits:**
-  - Reading the shell: 5 s, then it is killed with what it started.
-  - Finding agents: 10 s at most.
+- **Reads:** At startup before serving requests, the daemon reads the login environment and finds CLIs on `PATH`.
+- **Runs:** Your shell runs its configuration with `-l -i -c`. Until the first successful read, a parallel `-l -c` supplies a fallback.
+  - Discovery runs `--version`, `claude auth status` and `freehand acp --help` as you. MCP servers and Skills reuse results while the resolved path, modification time and size match. The cache controls page listings only. Chat startup checks independently.
+- **Writes:** The daemon applies profile and rc variable additions and removals to its own environment and child processes. It leaves your shell config and variables alone. On Mac and Linux it also adopts the shell's `umask` and soft open-files limit.
+- **Sends:** Values stay in daemon and agent memory. DEBUG logs include variable names only. The API reports the shell, completion time and any failure reason.
+  - The inherited agent environment excludes `NUSHI_*` and `NUSHID_*`, including tools keys. The chat folder passes as `cwd`.
+- **Limits:** After 5 s Nushi kills the shell and its children. Agent discovery gets 10 s.
 - **See:** [ADR 0037](../adr/0037-agents-you-set-up.md), [ADR 0048](../adr/0048-agents-start-with-the-login-shells-environment.md).
 
 ### Agents messaging other chats
 
-An agent with Nushi's tools can send another chat a message, or start a chat, which that chat's agent runs as a turn in its own mode (`chat_send`, `chat_new`; [chats and transcripts](chats-and-transcripts.md#messaging-other-chats-chat_send-chat_new)).
-
-- **Runs:**
-  - The other chat's agent, with its mode: a mode that asks before tools in the sending chat doesn't carry over.
-  - So a Codex chat in a sandboxed mode can have a chat in Bypass permissions, or Codex's Full access, run what it writes. The sender's harness asking before the call is the one gate; the tools' annotations ask for that.
-  - A new chat runs in the agent's remembered mode, never one the caller picks.
-- **Not covered:**
-  - Freehand and OpenCode call Nushi's tools from code and ask nothing, so their models message chats unasked. Deshi has no permission prompts, so its model does too.
-  - Codex asks you before each call in Read-only and Workspace access. In Auto review, its default mode, Codex's own reviewer model decides instead of you, and in Full access nothing asks (Codex 0.172.0, checked on a fake model on 2026-12-17).
-  - Claude asks you in Manual and Accept edits. In Auto its classifier decides, and in Bypass permissions nothing asks (Claude Code 2.1.347, the same check).
-  - A new chat's remembered mode is the one last picked for that agent in any chat, so a chat a sandboxed chat starts can run in Full access or Bypass permissions.
+- **Runs:** [Messaging other chats](chats-and-transcripts.md#messaging-other-chats-chat_send-chat_new) through `chat_send` or `chat_new` starts a turn under the recipient's mode. A sandboxed sender can reach a chat with Full access or Bypass permissions.
+  - The caller cannot pick a new chat's mode. It inherits the last mode you chose for that agent in any chat. Tool annotations request approval from the sender's harness, the only gate before sending.
+- **Not covered:** Freehand and OpenCode call tools from code without individual prompts. Deshi has no permission prompts.
+  - Tests with a fake model on 2026-12-17 found Codex 0.172.0 asks per call in Read-only and Workspace access. Its reviewer decides in Auto review (default). Full access asks nothing.
+  - In the same check, Claude Code 2.1.347 asked in Manual and Accept edits. Its classifier decides in Auto. Bypass permissions asks nothing.
 - **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md).
 
 ### Claude's task tools
 
-Claude's agent gets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your environment sets it. This gives the model Claude Code's task tools.
-
-- **Writes:** the session's to-do list, as files in Claude's config folder (`tasks/`).
-- **Runs:** nothing.
+- **Writes:** Claude Code's task tools store session tasks under `tasks/` in Claude's config folder. Nushi supplies `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your environment sets it.
+- **Runs:** Enabling the tools starts no program.
 
 ### No agent installed by Nushi
 
-Nushi installs no agent. The Node adapters it once set up with `npm ci` are gone.
+Nushi no longer uses `npm ci` to install Node adapters.
 
-- **Writes:** nothing to `<data>/agents`, the folder the adapters were set up in, and never removes it.
-- **Runs:** nothing from `<data>/agents`.
-- The folder stays: going back to v0.66.0 still finds codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)), and a data folder `NUSHI_DATA` names may hold an `agents` folder that isn't Nushi's. Deleting it by hand is safe once no release before v0.67.0 will run.
+- **Writes:** Nothing to `<data>/agents`. Nushi leaves that folder intact.
+- **Runs:** Nothing from that folder.
+- **Limits:** v0.66.0 still expects codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)). You can remove the old adapters once you stop using releases before v0.67.0. A custom `NUSHI_DATA` may contain an unrelated `agents` folder.
 - **See:** [ADR 0066](../adr/0066-claude-through-nushis-go-agent.md) for Claude's adapter, used until 2026-11-04. [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md) for Codex's, used until 2026-12-07.
 
 ## What agents send
 
 ### Messages from an agent
 
-An agent's ACP messages are input Nushi doesn't control. A bad one must not crash the daemon or stall the connection.
-
-- **Limits:**
-  - A panic while handling one becomes a JSON-RPC error.
-  - A malformed form is refused.
-  - A message over 256 MB is read to its end and skipped, and the connection goes on (`agentproc.MaxRead`).
-  - acp-go answers such a request with an error, fails the call such a response answers, and drops and logs such a notification.
-  - The bridges end a CLI that sends a line that long.
-  - A message missing a property the ACP schema requires, at any depth, is refused the same way (acp-go v0.4.0).
-  - So a request is answered Invalid params, a response becomes its call's error, and a notification is dropped and logged.
-  - A request to the API over 32 MB unzipped is refused before it is decoded (`api.MaxRequest`).
+- **Limits:** A panic during ACP message handling returns a JSON-RPC error. Nushi rejects malformed forms.
+  - Above 256 MB (`agentproc.MaxRead`), the reader drains the message and continues. acp-go rejects requests, fails calls for invalid responses and logs and drops notifications. Bridges stop a CLI that sends a line that large.
+  - Since acp-go v0.4.0, missing required properties at any depth trigger the same handling. Requests get Invalid params.
+  - The API rejects requests over 32 MB after decompression and before decoding (`api.MaxRequest`).
 
 ### Images and links in an agent's Markdown
 
-An agent's Markdown could point at any local file or any web address. Nushi limits what it loads and opens.
-
-- **Reads:**
-  - Local images only from regular files of 20 MB at most, wherever they are. A relative path is taken from the chat's folder, and `..` may lead out of it: an absolute path already names any file. A path that starts with two slashes, or whose escapes decode to a slash at its start, is refused before any look: on Windows it names another machine's share, and a look signs in to that machine.
-  - In a preview's Markdown, only the chat's files, through `WatchChatFile`.
-- **Sends:**
-  - Remote images are fetched only after a click.
-  - In a preview's Markdown, remote images show as text.
-- **Limits:**
-  - Links open http(s) only.
-  - An HTML `<img>` in Markdown is the same image as `![]()` would be, through the same builder.
-  - Only its `src`, `alt`, `width` and `height` are read. So it fetches nothing `![]()` doesn't.
-  - The rest of the HTML stays text.
+- **Reads:** Chat Markdown can load any regular local image up to 20 MB. Relative paths start in the chat folder and `..` can leave it. Absolute paths can reach any file.
+  - Before lookup Nushi rejects double leading slashes and escapes that decode to a leading slash. Windows could otherwise authenticate to a network share.
+  - Preview Markdown reads only chat files through `WatchChatFile`.
+- **Sends:** In chat, a click loads a remote image. Previews show remote images as text.
+- **Limits:** Links open only over HTTP or HTTPS. HTML `<img>` uses the same builder as `![]()` and reads only `src`, `alt`, `width` and `height`. Other HTML stays plain text.
 
 ### SVG images
 
-An SVG is a document that can hold scripts, links and other files. Nushi draws one only after a strict check.
+These checks cover local `.svg` files, SVG content at the start of `WatchChatFile` data and `data:image/svg+xml` URLs.
 
-This covers a local `.svg`, one through `WatchChatFile` whose bytes start as one, and a `data:image/svg+xml` URL.
+- **Runs:** `flutter_svg` draws images without running scripts after `svgRefusal` in `svg_image.dart` accepts them.
+- **Limits:** At most 1 MB and 20,000 elements. Nushi requires well-formed UTF-8 XML with an `svg` root and only SVG namespace elements. It rejects DOCTYPE and processing instructions other than the XML declaration.
+  - Nushi rejects these elements, including media and animation.
 
-- **Runs:** `flutter_svg` draws it. It runs no script.
-- **Limits:** `svg_image.dart`'s `svgRefusal` must pass it first:
-  - 1 MB at most.
-  - 20,000 elements at most.
-  - Well-formed UTF-8 XML with an `svg` root.
-  - No DOCTYPE, so no entities.
-  - No processing instruction but the XML declaration.
-  - No element outside SVG's namespace.
-  - None of these elements, media and animation included:
     ```
     script  foreignObject  iframe  object  embed  canvas
     media elements
     animate…  set  discard
     ```
-  - No event handler attribute (`on…`).
-  - No `href`, `xlink:href`, `src` or `xml:base` but `#id`. So no other file, no `data:` image inside it, and no link.
-  - No `url(…)` but `url(#id)` in a style sheet or an attribute.
-  - No `@import` or CSS escape in a style sheet or an attribute.
-  - A refused SVG shows as its alt text and why.
-  - A remote SVG behind "Load image" isn't drawn. Flutter's decoders take none.
+
+  - No event attributes (`on…`). Only `#id` references can appear in `href`, `xlink:href`, `src` or `xml:base`. This excludes external links, other files and embedded `data:` images.
+  - Style sheets and attributes allow only `url(#id)` for `url(…)` references. They cannot contain `@import` or CSS escapes.
+  - Rejections show alt text and the reason. Flutter's decoders cannot draw remote SVGs behind “Load image”.
 - **See:** `app/lib/images/svg_image.dart`, issue #69.
 
 ### Background shells' output
 
-The daemon shows a background shell's output by reading its output file.
-
-- **Reads:** only a regular `<task id>.output` in a `tasks` folder, no link, its last 64 KB.
+- **Reads:** The daemon shows only the last 64 KB of a regular `<task id>.output` file in a `tasks` folder. It rejects links.
 
 ### Finding a chat's session gone
 
-Nushi checks whether the agent still has a chat's session. It only reads, and it never deletes the chat for it.
-
-- **Reads:** only Claude's project folder for the chat's folder. It opens it and `lstat`s `<id>.jsonl`.
-- **Writes:** nothing, and it removes nothing. The chat is marked and kept, with its record, worktrees and scratch folder as they are.
-- **Limits:** ids with `/` or a leading `.` are refused.
+- **Reads:** Nushi opens only the Claude project directory for the chat folder and calls `lstat` on `<id>.jsonl`.
+- **Writes:** Nothing. Nushi flags the missing session and keeps the chat, record, worktrees and scratch folder intact.
+- **Limits:** IDs cannot contain `/` or start with `.`.
 - **See:** [ADR 0015](../adr/0015-delete-takes-the-agents-history.md) and its amendment of 2026-11-25.
 
 ### Listing sessions started elsewhere
 
-Nushi lists agent sessions you started outside it. It only reads.
+- **Reads:** Nushi lists external sessions without changing them.
 
-- **Reads:**
-
-  | Agent | What is read |
+  | Agent | Session and lock data |
   | --- | --- |
-  | Claude | `sessions/*.json`, and transcripts' first records |
-  | Codex | rollouts and lock files |
-  | omp | headers, and locks via F_GETLK |
-  | omp, on Linux also | `/proc/locks`, and the `/proc/<pid>/fd` links of a lock's holder, to tell its file on btrfs |
-  | Ante | `meta.json`, and `lsof` on its `events.jsonl` |
-  | Ante, on Linux | the `/proc/<pid>/fd` links of your processes, instead of `lsof` |
-
+  | Claude | `sessions/*.json` and initial transcript records |
+  | Codex | Rollouts and lock files |
+  | omp | Headers and locks via F_GETLK |
+  | omp on Linux | Also `/proc/locks` and the lock holder's `/proc/<pid>/fd` links to identify files on btrfs |
+  | Ante | `meta.json` and `lsof` on `events.jsonl` |
+  | Ante on Linux | Your processes' `/proc/<pid>/fd` links replace `lsof` |
 - **See:** [ADR 0035](../adr/0035-open-sessions-started-elsewhere.md).
 
 ### Moving a Pi or PiG chat
 
-A Pi or PiG chat with messages moves by forking its session into the new folder. The bridge runs your own `pi` or `pig` there to make the copy, and never writes the original.
-
-- **Reads:** the session's file in the agent's sessions folder, to find it and its last entry; then the copy's file, to check it.
-- **Writes:** `pi --fork` writes the copy into the agent's sessions folder, under the new folder's name, before it answers anything. When the move fails after that (the copy fails its check, or pi ends or doesn't answer, say the new folder's extensions fail at start), the bridge deletes the copy: a session file in the sessions folder that wasn't there when the move began and names the original as its parent. Never the original, and nothing outside the sessions folder. The original is known as a file, not by how its path is spelled (a link to the sessions folder, macOS's `/tmp`), both when the bridge checks that pi copied it and when it deletes a copy.
-- **Runs:** `pi --mode rpc --fork <session file>` or `pig --mode rpc --fork <session file>`, in the new folder, with the chat's environment. It loads that folder's settings and extensions as a new chat there would, once you trust the folder.
-- **Limits:** the copy must name the new folder (compared by real path) and hold the entry that was last when the move began; else the move fails and the chat stays where it was.
-- **Limits:** a move takes the whole session; a fork at a message into another folder is refused.
-- **Not covered:** Pi 1.9.1 itself appends a newline to a session file whose last line was torn, as it does whenever it reads one, the original's included.
+- **Reads:** The bridge finds the session file and last entry in the agent's sessions folder, then checks the copy. It identifies the original by file identity across links and aliases such as macOS `/tmp`.
+- **Runs:** After you trust the folder, your own `pi` or `pig` forks the session. `pi --mode rpc --fork <session file>` or `pig --mode rpc --fork <session file>` runs in the destination with the chat environment. It loads that folder's settings and extensions like a new chat.
+- **Writes:** `pi --fork` creates the copy under the destination's name in session storage before replying. If validation, startup or the reply fails, the bridge removes only new session files there that identify the original as parent. It never writes the original.
+- **Limits:** The copy must match the real destination path and contain the last entry at move time. Otherwise the chat stays put. Moves take the whole session. Cross-folder forks at a message fail.
+- **Not covered:** Pi 1.9.1 itself appends a newline when reading a torn final line, even in the original.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11, `internal/pi/move.go`, [Pi facts](../facts/pi.md#moving-a-session).
 
 ### Moving an oh-my-pi chat
 
-An oh-my-pi chat with messages moves by forking its session into the new folder. Nushi runs your own `omp` once there to make the copy, then opens the copy with `session/load` as any reopen does.
-
-- **Runs:** `omp --mode rpc --fork <session id> --no-tools --no-extensions --no-skills --no-rules --no-context-files --no-lsp --no-title`, in the new folder, with the chat's environment, in a process group of its own, killed with what it started when it ends or after a minute. Nushi sends it one `get_state` and closes its input. It calls no model. Seen with omp 19.4.1: with those flags none of the folder's extensions, hooks, tools, MCP servers, skills, rules or context files loaded, though the same run without them loaded each; it still reads the folder's `.omp/config.yml`, whose extensions it then doesn't load. The session id is checked to be one before it goes on the command line.
-- **Reads:** the copy's file that omp names in its answer, its first lines only, to check it; the names of the files in omp's sessions folder before the run; and, when the move fails, the first lines of each session file that wasn't there before.
-- **Writes:** omp writes the copy into its own sessions folder, under the new folder's name; Nushi never writes the original (omp appends its own end-of-session entry when the chat's old agent stops, as at any stop). When the move fails after omp named the copy (the copy names another folder, or another spelling of it, or the copy won't open), Nushi deletes the copy's file, the lock file omp keeps beside it and its artifacts folder, all named from that file, and only when the file's header has the id omp gave and names the original as its parent. omp writes the copy before it answers, so when it ends or hangs before answering, Nushi deletes each session file in the sessions folder that wasn't there before the run and passes the same check (its header has the id the file's name gives and names the original as its parent), with its lock file and artifacts folder. Never the original or an earlier fork of it, and nothing outside the sessions folder.
-- **Limits:** the copy's header must name the new folder exactly as the chat names it; else the move fails, saying which spelling to use, and the chat stays where it was.
-- **Not covered:** a fork of the same session that another omp (a terminal's) writes while the move's one-shot runs, and the move then fails, is deleted with the move's own; the window is the one-shot's second or two. The sessions folder looked in is the agent folder's (`PI_CODING_AGENT_DIR`, else `~/.omp/agent`), as Nushi reads it elsewhere; one omp keeps somewhere else isn't.
+- **Runs:** Nushi checks the session ID, then runs `omp --mode rpc --fork <session id> --no-tools --no-extensions --no-skills --no-rules --no-context-files --no-lsp --no-title` in the destination with the chat environment. It sends one `get_state`, closes input and kills the process group on exit or after a minute. No model call occurs. Nushi opens the copy through `session/load`.
+  - With these flags omp 19.4.1 read `.omp/config.yml` but skipped extensions, hooks, tools, MCP servers, skills, rules and context files. Without them it loaded all of those.
+- **Reads:** Session filenames before the run, the reported copy's header and, on failure before a reply, headers of new files.
+- **Writes:** `omp` forks into its sessions folder under the destination name before replying. Only omp adds its usual end entry when the original agent stops.
+  - On failure, including a failed load, Nushi removes the copy, adjacent lock and artifacts folder only within session storage. The header must match the reported ID and name the original as parent. Without a reply it checks new files against their filename IDs and parent. It leaves the original and earlier forks alone.
+- **Limits:** The header must match the exact destination spelling. Otherwise Nushi explains which spelling to use and leaves the chat in place.
+- **Not covered:** Failure cleanup can also remove a concurrent fork of the same session during the second or two the command runs. Nushi checks only the sessions folder under `PI_CODING_AGENT_DIR` or `~/.omp/agent`.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 (oh-my-pi), `internal/omp/move.go`, [oh-my-pi facts](../facts/omp.md#moving-a-session).
 
 ### Moving an OpenCode chat
 
-An OpenCode chat with messages moves by a fork of its session that opencode itself moves to the new folder. Nushi runs your own `opencode` CLI for it, then opens the fork with `session/resume` from the new folder. It never uses opencode's ACP `session/fork` for a move: that forks in place, and from another worktree of the same repository the fork would run in the old checkout.
+ACP `session/fork` forks in place and could leave a move between worktrees running in the old checkout.
 
-- **Runs:** `opencode --version`, then `opencode --standalone api` with `session.get` (the original, for its title), `session.fork`, `session.move` (`{"directory": "<new folder>"}`, JSON-encoded), `session.get` (the fork) and `session.update` (the original's title on the fork), each in the daemon's folder with the chat's environment, in a process group of its own killed when the call ends or after a minute. `--standalone` gives each call a private server on 127.0.0.1 that ends with it; opencode's background service is never used. The session id is checked to be opencode's (`ses_` and letters and digits) before it goes on a command line. No model is called.
-- **Reads:** only what those calls print: the version, and each session's id, title and folder. Never `opencode.db`.
-- **Writes:** opencode adds the fork to its own store and moves it there; the original isn't touched. `session.move` loads the new folder's opencode config and plugins, as a new chat there would. When a step after the fork fails, or the fork isn't in the new folder after the move, or it won't resume, Nushi removes the fork with `session.remove`, by the id opencode gave it and never another; a removal that fails is logged and said in the move's error.
-- **Limits:** below opencode 2.4.5 the move is refused before anything is made, saying the version it needs: 2.4.3 and 2.4.4 only queue a move, which would take the fork to the new folder whenever it next ran, from any folder. A version that can't be read goes on, and the check of the fork's folder refuses such a move.
-- **Not covered:** a fork whose removal failed stays in opencode's list; on 2.4.3 or 2.4.4 with its move pending.
+- **Runs:** Nushi checks the ID (`ses_` plus letters and digits), runs `opencode --version` and uses `opencode --standalone api`. Each call runs in the daemon folder with the chat environment. Nushi kills its group on completion or after a minute. Each `--standalone` call uses a temporary private server on 127.0.0.1 without the background service or a model call.
+  - `session.get` reads the original title. `session.fork` creates the copy. `session.move` takes `{"directory": "<new folder>"}` as JSON and loads destination config and plugins. Nushi checks the fork with `session.get`, restores its title with `session.update` and calls `session/resume` from the destination.
+- **Reads:** Only CLI results (version, IDs, titles and folders). Nushi never opens `opencode.db`.
+- **Writes:** `opencode` moves only the fork in its store. On failure after forking, wrong destination or failed resume, `session.remove` targets only the returned fork ID. Cleanup failures appear in logs and the move error.
+- **Limits:** Nushi requires at least 2.4.5 before forking. Versions 2.4.3 and 2.4.4 queue moves until the next run from any folder. An unreadable version proceeds to destination verification, which rejects a pending move.
+- **Not covered:** Failed cleanup leaves the fork in the list, possibly with a move pending on those older versions.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 (OpenCode), `internal/opencode/move.go`, [OpenCode facts](../facts/opencode.md#moving-a-session-opencode-251-and-243-seen-2026-12-11).
 
 ### Moving an Ante chat
 
-An Ante chat with messages moves by forking its session with Ante's own fork, then pointing the fork at the new folder; when the chat's folder is gone, by the bridge's own copy of the session. The bridge writes one key of the fork's `meta.json`, or the copy, and never writes the original.
-
-- **Reads:** the fork's `$ANTE_HOME/sessions/<fork id>/meta.json` (1 MiB at most), inside an `os.Root` of the sessions folder: a regular file only, neither it nor the session's folder a link.
-- **Writes:** that `meta.json`, with only `"dir"` set to the new folder and every other key kept as Ante wrote it, through a temporary file renamed over it in the same folder, with the file's own mode. Before anything resumes the fork, so nothing else writes it meanwhile. The fork's id must be one of Ante's (`ses_` and a ULID) and the new folder an absolute path.
-- **Writes:** when the rewrite fails, or Ante then opens the fork anywhere but the new folder (by real path), the bridge stops the fork's host and removes the fork's session folder; the move fails, saying so, and the chat stays where it was.
-- **Reads:** when the chat's folder is gone (Ante won't resume such a session to fork it), the original's `meta.json` (1 MiB at most), `dialog.json` and `events.jsonl`, each a regular file inside an `os.Root` of the sessions folder, neither it nor the session's folder a link.
-- **Writes:** then a copy of the session as Ante's fork makes one, under a new id (`ses_` and a ULID): `dialog.json` as it is, `events.jsonl` without its `SessionEnd` lines, `meta.json` with `"id"`, `"dir"` (the new folder, an absolute path) and `"forked_from"` set; each file new (never over one), synced, with the original's file's mode, in a folder `.nushi-move-<id>` with the original folder's mode, renamed to the id once whole. A failure removes that folder. When Ante then opens the copy anywhere but the new folder, or without every turn it was copied with, the copy's folder is removed and the move fails, saying so.
-- **Runs:** `ante serve --stdio` in the new folder, as for any fork, which resumes the fork there and loads that folder's `AGENTS.md` and project settings as a new chat there would. When the bridge doesn't have the original open, another `ante serve --stdio` resumes it first to fork it.
-- **Not covered:** resuming the original to fork it is Ante's own resume: it rewrites the original's `meta.json` with zero usage and a new last-active time, as a Fork chat in the same folder always has. A bridge killed while it copies a session leaves the `.nushi-move-<id>` folder behind; the bridge's list skips it, Ante's own `--resume` list wasn't checked.
+- **Runs:** Ante forks the session. If necessary, `ante serve --stdio` first resumes the original. Another instance resumes the fork in the destination and loads its `AGENTS.md` and project settings.
+- **Reads:** The bridge reads `$ANTE_HOME/sessions/<fork id>/meta.json` (up to 1 MiB) through an `os.Root` on session storage. It requires regular files and rejects links at the session folder and file.
+- **Writes:** Before resume, the bridge changes only `"dir"` in the fork's `meta.json` via a sibling temporary file and rename with the same mode. IDs require `ses_` and a ULID. The destination must be absolute.
+  - If writing fails or Ante opens a different real path, the bridge stops the fork host, removes its folder and reports failure. The original chat stays in place.
+  - Ante cannot resume a session whose folder disappeared. The bridge then reads the original `meta.json` (1 MiB maximum), `dialog.json` and `events.jsonl` under the same root and link checks.
+  - It copies the dialog unchanged, omits `SessionEnd` lines and sets `"id"`, `"dir"` and `"forked_from"` in metadata. It creates and syncs new files only, preserving file and directory modes. It renames `.nushi-move-<id>` to the new ID once complete.
+  - Failure, a wrong destination or missing turns on load trigger cleanup and an error.
+- **Not covered:** The bridge leaves the original alone. Ante's own resume resets usage and updates last-active time in the original metadata, as for Fork chat. A killed bridge can leave its temporary folder. The bridge skips it in listings. Ante's `--resume` listing remains unverified.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 for Ante, `internal/ante/move.go`, `internal/ante/movegone.go`, [Ante facts](../facts/ante.md#moving-a-session).
 
 ## Claude's Go agent
