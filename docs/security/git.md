@@ -199,12 +199,14 @@ On the Mac, selecting Push invokes `PushBranch` for the branch the app showed. T
 
 ### A commit message written by the agent
 
-On the Mac, requesting a message with Claude or Codex calls `WriteCommitMessage`.
+On the Mac, Draft with the agent calls `WriteCommitMessage`. The reply fills the message field without committing.
 
-- **Sends:** A temporary read-only session fork sends the staged diff to the agent's provider. Nushi masks known secret formats, limits the diff to 64 KiB and encloses it in random delimiters.
-- **Writes:** Since 2026-11-25 the chat record tracks the fork from creation through removal. If Nushi crashes, reopening the chat removes the abandoned fork.
-- **Limits:** The fork refuses permission requests and ends at the first tool call. A tool your rules already allow can still start. The reply only fills the message field.
-- **See:** [ADR 0079](../adr/0079-stage-and-commit-from-changes.md), `internal/features/chats/commit_message.go`.
+- **Sends:** The agent's provider receives the staged diff. Nushi masks known secret formats, limits the diff to 64 KiB and encloses it in random delimiters.
+  - Deshi sends the chat and diff in one question without a fork, a command or a new history entry.
+  - Claude and Codex use a temporary read-only fork.
+- **Writes:** Since 2026-11-25 the chat record tracks each temporary fork from creation through removal. If Nushi crashes, reopening the chat removes the abandoned fork.
+- **Limits:** The fork refuses permission requests and ends at the first tool call. A tool your rules already allow can still start. The request times out after 2 minutes.
+- **See:** [ADR 0079](../adr/0079-stage-and-commit-from-changes.md), `internal/features/chats/commit_message.go`, `internal/deshi/fork_unix.go`, [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ### Stage files
 
