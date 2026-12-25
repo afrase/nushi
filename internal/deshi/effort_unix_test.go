@@ -89,6 +89,22 @@ func TestARefusedEffortGoesFromEveryChat(t *testing.T) {
 	})
 }
 
+// Thinking that goes since the connection breaks with it was refused in no
+// words, so the line gives none.
+func TestThinkingThatBreaksTheConnection(t *testing.T) {
+	g := newGarden(t, fake.Reply{fake.Thinking("Look at the beds."), fake.Text("Moss.")},
+		fake.Reply{fake.Break{}}, fake.Reply{fake.Break{}}, fake.Reply{fake.Break{}}, fake.Reply{fake.Text("Two.")})
+	g.quiet()
+	sid := g.chat()
+	g.pick(sid, modelOption, "shed/moss-1")
+	for _, id := range []string{"m-1", "m-2"} {
+		if _, err := g.ask(sid, id, "What grows here?"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.want("Look at the beds.|A Moss.|A Two.|N " + withoutThinking)
+}
+
 // An effort that the server refuses goes back to its default and isn't
 // offered again until the connection is tested. A line below the reply says
 // so: live, read again and in a fork. A rewind takes it back with its turn.
