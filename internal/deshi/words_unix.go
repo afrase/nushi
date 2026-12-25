@@ -6,6 +6,8 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"regexp"
+	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
 	harness "github.com/afrase/deshi"
@@ -57,7 +59,7 @@ var failures = map[harness.ErrorKind]string{
 }
 
 // atConnection says that a failure is mended where the connection is set up:
-// it is over the key or the address.
+// it is over the key, the address or the API.
 func atConnection(e *harness.Error) bool {
 	if e == nil {
 		return false
@@ -67,8 +69,41 @@ func atConnection(e *harness.Error) bool {
 		harness.KindUnreachable, harness.KindCertificate:
 		return true
 	default:
-		return false
+		return refusedAPI(e)
 	}
+}
+
+// apiNames are the APIs as the user reads them.
+var apiNames = map[harness.API]string{harness.APIResponses: "Responses", harness.APIMessages: "Messages", harness.APIChat: "Chat Completions"}
+
+func apiName(name string) string { return cmp.Or(apiNames[harness.API(name)], name) }
+
+// refusals are how the library ends the server's words when that didn't take the
+// model over any API that it could try: each that was tried, or the one that the
+// user chose. An Error has no field for it.
+var refusals = regexp.MustCompile(` ?\((?:it was asked over ([a-z, ]+), and the API can be chosen for the model or the connection|the API ([a-z]+) is chosen for it)\)$`)
+
+func refusedAPI(e *harness.Error) bool { return refusals.MatchString(e.Message) }
+
+// aboutAPI takes that end off the words of a server, and says it as Nushi does.
+func aboutAPI(message string) (said, hint string) {
+	m := refusals.FindStringSubmatch(message)
+	if m == nil {
+		return message, ""
+	}
+	said = strings.TrimSuffix(message, m[0])
+	if m[2] != "" {
+		return said, "You chose " + apiName(m[2]) + " for it. Choose another API or Automatic under Model providers."
+	}
+	tried := strings.Split(m[1], ", ")
+	for i, name := range tried {
+		tried[i] = apiName(name)
+	}
+	all := tried[len(tried)-1]
+	if first := tried[:len(tried)-1]; len(first) > 0 {
+		all = strings.Join(first, ", ") + " and " + all
+	}
+	return said, "Tried " + all + ". If you know which API the server has for this model, choose it under Model providers."
 }
 
 // connectionError is such a failure as a chat reads one
@@ -92,8 +127,12 @@ func failure(e *harness.Error) string {
 	if e.Kind == harness.KindNoKey { // the library's own words, which name the connection or the variable
 		return cmp.Or(plaintext.Line(e.Message, maxWords), words)
 	}
-	if said := plaintext.Line(e.Message, maxWords); said != "" {
+	message, hint := aboutAPI(e.Message)
+	if said := plaintext.Line(message, maxWords); said != "" {
 		words += ": " + said
+	}
+	if hint != "" {
+		words = strings.TrimSuffix(words, ".") + ". " + hint
 	}
 	return words
 }

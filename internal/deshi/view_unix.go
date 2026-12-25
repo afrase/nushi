@@ -35,8 +35,8 @@ type view struct {
 	summing  string // the notice that it is for a summary; "": it isn't
 	summed   bool   // the last one was for a summary, which hasn't come
 
-	// lines are of a request that was made smaller, or without the effort. The
-	// log has them before the reply, whose text is live there by then, so they
+	// lines are of a request that was made smaller, without the effort or over
+	// another API. The log has them before the reply, whose text is live there by then, so they
 	// are told after that.
 	lines []model.Item
 
@@ -85,6 +85,10 @@ func (v *view) take(e harness.Event) {
 	switch b := e.Body.(type) {
 	case harness.OptionsChanged:
 		v.window = b.Limits.Window
+		if b.Moved != "" {
+			from, _, _ := strings.Cut(b.Moved, ":")
+			v.line(v.id("m", e.N), "The server doesn't take "+b.Model+" over "+apiName(from)+". The model is asked over "+apiName(string(b.API))+" from now on.")
+		}
 		if b.Refused != "" {
 			v.line(v.id("o", e.N), "This model doesn't take the effort "+effortName(b.Refused)+". It goes on with the server's default.")
 		}
