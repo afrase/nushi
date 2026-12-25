@@ -578,6 +578,16 @@ const settingsList = <SettingInfo>[
     program: 'daemon',
   ),
   SettingInfo(
+    id: 'deshi.prompt',
+    type: 'string',
+    defaultJson: 'null',
+    maxLength: 32000,
+    nullable: true,
+    description: 'Your own text in place of Deshi’s system prompt, for new chats. {folder}, {system} and {date} are filled in when a chat begins.',
+    row: 'Model providers › System prompt',
+    program: 'daemon',
+  ),
+  SettingInfo(
     id: 'deshi.instructions',
     type: 'string',
     defaultJson: '""',

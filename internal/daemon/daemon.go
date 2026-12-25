@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/afrase/nushi/internal/api"
+	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/events"
 	"github.com/afrase/nushi/internal/features/agents"
 	"github.com/afrase/nushi/internal/features/assistant"
@@ -203,7 +204,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	for _, a := range known {
 		if a.Connections != nil {
 			sv.Connections = a.Connections
-			a.Connections.UseNushi(toolSvc, set.DeshiInstructions)
+			a.Connections.UseNushi(toolSvc, deshi.Wishes{Prompt: set.DeshiPrompt, Instructions: set.DeshiInstructions})
 		}
 	}
 	toolDeps := otherchats.Deps{Untrusted: untrusted(trustSvc), MessageChats: set.AgentsMessageChats}

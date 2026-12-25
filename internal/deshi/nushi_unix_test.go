@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func rake(arguments string) fake.Reply {
 func tooled(t *testing.T, script ...fake.Step) (*garden, acp.SessionID) {
 	t.Helper()
 	g := newGarden(t, script...)
-	g.host.UseNushi(shed{}, nil)
+	g.host.UseNushi(shed{}, Wishes{})
 	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("own")})
 	testcheck.NoErr(t, err)
 	g.pick(s.SessionID, modelOption, "shed/rose-1")
@@ -247,7 +248,8 @@ func TestAWrongQuestion(t *testing.T) {
 func TestTheSystemPrompt(t *testing.T) {
 	g := newGarden(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
 	own := " Water at dusk.\nNever at noon.\n"
-	g.host.UseNushi(shed{}, func() string { return own })
+	_, nushis := g.host.Prompts()
+	g.host.UseNushi(shed{}, Wishes{Instructions: func() string { return own }})
 	system := func(sid acp.SessionID, id string) string {
 		t.Helper()
 		_, err := g.ask(sid, id, "Ready?")
@@ -257,15 +259,59 @@ func TestTheSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	first := g.chat()
-	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+g.host.Prompt()+"\n\nFrom the user, for every chat:\nWater at dusk.\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
+	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+nushis+"\n\nFrom the user, for every chat:\nWater at dusk.\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
 		t.Errorf("the system prompt is %q", got)
 	}
 	own = " \n"
 	if got := system(first, "m-2"); !strings.HasSuffix(got, "Never at noon.") {
 		t.Errorf("the chat's changed to %q", got)
 	}
-	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, "\n\n"+g.host.Prompt()) {
+	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, "\n\n"+nushis) {
 		t.Errorf("without instructions it is %q", got)
+	}
+}
+
+// A text in place of Deshi's own is a new chat's from then on, its places filled in.
+// The folder's AGENTS.md, Nushi's part, the user's instructions and Nushi's tools
+// stay as they are. A blank one is Deshi's own again, and no chat's changes.
+func TestAReplacedPrompt(t *testing.T) {
+	yes := fake.Reply{fake.Text("Yes.")}
+	g, first := tooled(t, yes, rake(`{}`), yes, yes, yes)
+	testcheck.Write(t, filepath.Join(g.folder, "AGENTS.md"), "Never step on the moss.")
+	own := "\nYou garden in {folder}. {Mulch} stays.\n"
+	g.host.UseNushi(shed{}, Wishes{Prompt: func() string { return own }, Instructions: func() string { return "Water at dusk." }})
+	system := func(sid acp.SessionID, id string) string {
+		t.Helper()
+		_, err := g.ask(sid, id, "Ready?")
+		testcheck.NoErr(t, err)
+		var sent struct{ System string }
+		testcheck.NoErr(t, json.Unmarshal([]byte(g.sent()), &sent))
+		return sent.System
+	}
+	if got := system(first, "m-1"); !strings.HasPrefix(got, "You are a coding agent") {
+		t.Errorf("the chat from before has %q", got)
+	}
+	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("own")})
+	testcheck.NoErr(t, err)
+	g.pick(s.SessionID, modelOption, "shed/rose-1")
+	g.follow(s.SessionID)
+	_, nushis := g.host.Prompts()
+	want := "You garden in " + g.folder + ". {Mulch} stays.\n\n" + nushis + "\n\nFrom the user, for every chat:\nWater at dusk."
+	if got := system(s.SessionID, "m-2"); got != want {
+		t.Errorf("the system prompt is %q, not %q", got, want)
+	}
+	if sent := g.sent(); !strings.Contains(sent, "Never step on the moss.") || !strings.Contains(sent, "- rake(") {
+		t.Errorf("AGENTS.md or the tools are missing in %s", sent)
+	}
+	if row := g.items()[0]; row.Status != "completed" || row.MCPTool != "rake" {
+		t.Errorf("the tool's row is %+v", row)
+	}
+	own = " \n"
+	if got := system(s.SessionID, "m-3"); got != want {
+		t.Errorf("the chat's changed to %q", got)
+	}
+	if got := system(g.chat(), "m-4"); !strings.HasPrefix(got, "You are a coding agent working with a user in "+g.folder) {
+		t.Errorf("without one it is %q", got)
 	}
 }
 

@@ -14,10 +14,10 @@ type Host struct{}
 func (*Host) Ready() error { return errors.New("Runs on macOS and Linux only so far") }
 
 // UseNushi does nothing, as no chat starts.
-func (*Host) UseNushi(Tools, func() string) {}
+func (*Host) UseNushi(Tools, Wishes) {}
 
-// Prompt is nothing for the same reason.
-func (*Host) Prompt() string { return "" }
+// Prompts are nothing for the same reason.
+func (*Host) Prompts() (deshis, nushis string) { return "", "" }
 
 // Its connections can't be used either.
 

@@ -268,12 +268,12 @@ func TestDeshisHiddenSessionAsksNobody(t *testing.T) {
 	}
 }
 
-// The user's instructions in the settings file are in the system prompt of a
-// chat that begins after them, and Nushi's part before them, as the app hears
-// it. A chat that began before keeps what it had.
-func TestDeshisInstructions(t *testing.T) {
+// The system prompt of a chat has what the settings file says as it begins: the
+// user's text or Deshi's own, Nushi's part and the user's instructions. The app
+// hears the two that aren't the user's. A chat that began before keeps what it had.
+func TestDeshisSystemPrompt(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
-	testcheck.Write(t, filepath.Join(b.d.dataDir, "User", "settings.json"), `{"deshi.instructions": "Weigh the flour.\nTwice."}`+"\n")
+	testcheck.Write(t, filepath.Join(b.d.dataDir, "User", "settings.json"), `{"deshi.prompt": "You bake.", "deshi.instructions": "Weigh the flour.\nTwice."}`+"\n")
 	b.d.settings.Look()
 	system := func(id string) string {
 		b.say(id, "Ready?")
@@ -281,11 +281,12 @@ func TestDeshisInstructions(t *testing.T) {
 		testcheck.NoErr(t, json.Unmarshal([]byte(b.model()), &sent))
 		return sent.System
 	}
-	nushis := must(b.c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{}))).Prompt
-	if got := system(b.id); nushis == "" || !strings.HasSuffix(got, "\n\n"+nushis) {
+	told := must(b.c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{})))
+	deshis, _, _ := strings.Cut(told.DeshisPrompt, "{folder}")
+	if got := system(b.id); told.Prompt == "" || deshis == "" || !strings.HasPrefix(got, deshis) || !strings.HasSuffix(got, "\n\n"+told.Prompt) {
 		t.Errorf("the chat from before has %q", got)
 	}
-	if got := system(deshiChat(b.app, b.folder)); !strings.HasSuffix(got, "\n\n"+nushis+"\n\nFrom the user, for every chat:\nWeigh the flour.\nTwice.") {
+	if got := system(deshiChat(b.app, b.folder)); got != "You bake.\n\n"+told.Prompt+"\n\nFrom the user, for every chat:\nWeigh the flour.\nTwice." {
 		t.Errorf("a new one has %q", got)
 	}
 }

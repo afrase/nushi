@@ -22,8 +22,9 @@ type Connections interface {
 	SaveConnection(c model.Connection, key []byte, add bool) (model.Connection, error)
 	DeleteConnection(name string) error
 	TestConnection(ctx context.Context, name string) (model.ConnectionTest, error)
-	// Prompt is what Nushi adds to every new chat's system prompt.
-	Prompt() string
+	// Prompts are the agent's own system prompt, with places to fill in, and
+	// what Nushi adds to it in every new chat.
+	Prompts() (deshis, nushis string)
 }
 
 var errNoConnections = connect.NewError(connect.CodeUnimplemented, errors.New("this Nushi has no connections"))
@@ -36,7 +37,8 @@ func (s *server) ListConnections(ctx context.Context, req *connect.Request[nushi
 		s.Agents.Environment(ctx, time.Minute)
 	}
 	all, err := s.Connections.Connections()
-	out := &nushiv1.ListConnectionsResponse{Prompt: s.Connections.Prompt()}
+	deshis, nushis := s.Connections.Prompts()
+	out := &nushiv1.ListConnectionsResponse{DeshisPrompt: deshis, Prompt: nushis}
 	for _, c := range all {
 		out.Connections = append(out.Connections, connectionProto(c))
 	}

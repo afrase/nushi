@@ -48,6 +48,13 @@ type Tools interface {
 	Seen(key string) bool
 }
 
+// Wishes read what the user set for Deshi, each time it is needed. One that is
+// nil is as nothing set.
+type Wishes struct {
+	Prompt       func() string // in place of Deshi's own text; blank is Deshi's
+	Instructions func() string // after it and Nushi's part
+}
+
 // Ask puts a form to the user and waits for the answer (chats.Ask).
 type Ask = func(context.Context, *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)
 

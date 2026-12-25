@@ -35,6 +35,12 @@ const agentChatsApi = 180;
 /// (`ListConnectionsResponse.prompt`, [settingsOfDeshiPromptApi]).
 const deshiPromptApi = 189;
 
+/// The daemon's API that knows `deshi.prompt`, the user's text in place of
+/// Deshi's own (`ListConnectionsResponse.deshisPrompt`), and lets the user
+/// choose the API of a provider or a model (`Connection.api`,
+/// [settingsOfDeshiApisApi]).
+const deshiApisApi = 190;
+
 /// How long after a row's last change it is written into the file, as
 /// VS Code's Settings editor waits for a simple value
 /// (`SETTING_UPDATE_FAST_DEBOUNCE`): a burst of changes is one edit.
@@ -116,9 +122,11 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// [settingsOfMoreApi] needs [settingsMoreApi], one of
   /// [settingsOfAllApi] [settingsAllApi], one of
   /// [settingsOfAgentChatsApi] [agentChatsApi], one of
-  /// [settingsOfDeshiPromptApi] [deshiPromptApi].
+  /// [settingsOfDeshiPromptApi] [deshiPromptApi], one of
+  /// [settingsOfDeshiApisApi] [deshiApisApi].
   bool knows(String id) {
     final api = daemon.daemonApi;
+    if (settingsOfDeshiApisApi.contains(id)) return api >= deshiApisApi;
     if (settingsOfDeshiPromptApi.contains(id)) return api >= deshiPromptApi;
     if (settingsOfAgentChatsApi.contains(id)) return api >= agentChatsApi;
     if (settingsOfAllApi.contains(id)) return api >= settingsAllApi;

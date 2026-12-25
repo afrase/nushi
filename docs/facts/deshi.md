@@ -53,6 +53,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - A result ends with a line of the library's in brackets, for how the call ended (`[done in 1.2 s]`). Nushi takes it off, else a row whose text is JSON couldn't be read (seen).
 - Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. One that can't be read is left out, and the model is told (seen).
 - A tool with `Asks` waits for a person. A steered message ends it at once, and what the model called after it in the same reply isn't run (seen). A Stop ends every call.
+- `Config.Prompt` is asked for a new chat's first text, in place of `DefaultPrompt()`. `{folder}`, `{system}` and `{date}` are filled in then, other braces stay. `AGENTS.md` and the tools come in notes, so another text leaves them alone (seen). Deshi's own says what `<note>` tags are, which another one should say too.
 - `Config.System` is asked for a new chat's text of the program's, after the library's own. It stands in the chat's first line and stays, in a fork too. It is asked for a hidden session as for any other.
 - A chat begun with an earlier version has no `mcp` tool, for good.
 

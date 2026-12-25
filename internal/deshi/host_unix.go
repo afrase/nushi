@@ -25,10 +25,10 @@ type Host struct {
 	home string
 	lib  *harness.Harness
 	env  func() []string
-	// nushi has Nushi's own tools, and instructions the user's for every new
-	// chat, both nil for none (UseNushi).
-	nushi        Tools
-	instructions func() string
+	// nushi has Nushi's own tools, nil for none, and wishes what the user set
+	// (UseNushi).
+	nushi  Tools
+	wishes Wishes
 	// open are the open chats with their ids: a fork is made from one of
 	// another Agent, and each hears when what a chat can pick
 	// changes.
@@ -112,11 +112,17 @@ func (h *Host) UseEnv(env func() []string) {
 }
 
 // UseNushi gives the host Nushi's own tools, for the chats that are opened from
-// then on, and what reads the user's instructions for a new one.
-func (h *Host) UseNushi(t Tools, instructions func() string) {
+// then on, and what reads the user's settings.
+func (h *Host) UseNushi(t Tools, w Wishes) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.nushi, h.instructions = t, instructions
+	h.nushi, h.wishes = t, w
+}
+
+func (h *Host) wished() Wishes {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.wishes
 }
 
 func (h *Host) nushisTools() Tools {
@@ -145,7 +151,7 @@ func (h *Host) harness() (*harness.Harness, error) {
 		return h.lib, nil
 	}
 	lib, err := harness.New(harness.Config{Home: home, Env: h.environ, Log: slog.With("agent", "deshi"), Program: program,
-		System: h.system, Fit: fit})
+		Prompt: h.prompt, System: h.system, Fit: fit})
 	if err != nil {
 		return nil, err
 	}

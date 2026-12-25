@@ -160,6 +160,10 @@ Deshi sends the key as `Authorization: Bearer` or `X-Api-Key`, whichever the gat
 
 Gateways can group requests by the chat ID in `X-Session-Id`. To use another header, edit the entry's `headers` in `~/.deshi/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
 
+#### System prompt
+
+A new chat's system prompt has three parts: Deshi's own text, Nushi's instructions and yours. The [settings file](chats.md) can replace the first with `deshi.prompt`, up to 32,000 characters. `{folder}`, `{system}` and `{date}` are filled in when a chat begins. Keep Deshi's sentence about `<note>` tags. `null` or an empty text brings Deshi's own back. Existing chats keep the text they started with.
+
 #### Your instructions
 
 Add up to 8,000 characters under **Settings › Model providers › Instructions**. New chats read them after Nushi's own instructions, which **Show** displays. Existing chats keep the text they started with. The [settings file](chats.md) stores them as `deshi.instructions`.

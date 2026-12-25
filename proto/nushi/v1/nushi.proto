@@ -5887,6 +5887,10 @@ message ListConnectionsResponse {
   // What Nushi itself adds to the system prompt of every new Deshi chat,
   // before the user's own (the setting deshi.instructions). API 189.
   string prompt = 3;
+  // Deshi's own text, which comes first and which the user can replace (the
+  // setting deshi.prompt). {folder}, {system} and {date} in it are filled in
+  // when a chat begins. API 190.
+  string deshis_prompt = 4;
 }
 
 message SaveConnectionRequest {

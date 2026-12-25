@@ -44384,11 +44384,13 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
     $core.Iterable<Connection>? connections,
     $core.String? problem,
     $core.String? prompt,
+    $core.String? deshisPrompt,
   }) {
     final result = ListConnectionsResponse._();
     if (connections != null) result.connections.addAll(connections);
     if (problem != null) result.problem = problem;
     if (prompt != null) result.prompt = prompt;
+    if (deshisPrompt != null) result.deshisPrompt = deshisPrompt;
     return result;
   }
 
@@ -44409,6 +44411,7 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
         subBuilder: Connection.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'problem')
     ..aOS(3, _omitFieldNames ? '' : 'prompt')
+    ..aOS(4, _omitFieldNames ? '' : 'deshisPrompt')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44458,6 +44461,18 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   $core.bool hasPrompt() => $_has(2);
   @$pb.TagNumber(3)
   void clearPrompt() => $_clearField(3);
+
+  /// Deshi's own text, which comes first and which the user can replace (the
+  /// setting deshi.prompt). {folder}, {system} and {date} in it are filled in
+  /// when a chat begins. API 190.
+  @$pb.TagNumber(4)
+  $core.String get deshisPrompt => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set deshisPrompt($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDeshisPrompt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDeshisPrompt() => $_clearField(4);
 }
 
 class SaveConnectionRequest extends $pb.GeneratedMessage {

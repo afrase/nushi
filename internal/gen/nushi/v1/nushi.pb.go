@@ -34059,7 +34059,11 @@ type ListConnectionsResponse struct {
 	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
 	// What Nushi itself adds to the system prompt of every new Deshi chat,
 	// before the user's own (the setting deshi.instructions). API 189.
-	Prompt        string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	Prompt string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	// Deshi's own text, which comes first and which the user can replace (the
+	// setting deshi.prompt). {folder}, {system} and {date} in it are filled in
+	// when a chat begins. API 190.
+	DeshisPrompt  string `protobuf:"bytes,4,opt,name=deshis_prompt,json=deshisPrompt,proto3" json:"deshis_prompt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -34111,6 +34115,13 @@ func (x *ListConnectionsResponse) GetProblem() string {
 func (x *ListConnectionsResponse) GetPrompt() string {
 	if x != nil {
 		return x.Prompt
+	}
+	return ""
+}
+
+func (x *ListConnectionsResponse) GetDeshisPrompt() string {
+	if x != nil {
+		return x.DeshisPrompt
 	}
 	return ""
 }
@@ -36936,11 +36947,12 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06output\x18\x03 \x01(\x03R\x06output\x12\x10\n" +
 	"\x03api\x18\x04 \x01(\tR\x03api\"I\n" +
 	"\x16ListConnectionsRequest\x12/\n" +
-	"\x13refresh_environment\x18\x01 \x01(\bR\x12refreshEnvironment\"\x83\x01\n" +
+	"\x13refresh_environment\x18\x01 \x01(\bR\x12refreshEnvironment\"\xa8\x01\n" +
 	"\x17ListConnectionsResponse\x126\n" +
 	"\vconnections\x18\x01 \x03(\v2\x14.nushi.v1.ConnectionR\vconnections\x12\x18\n" +
 	"\aproblem\x18\x02 \x01(\tR\aproblem\x12\x16\n" +
-	"\x06prompt\x18\x03 \x01(\tR\x06prompt\"\x94\x01\n" +
+	"\x06prompt\x18\x03 \x01(\tR\x06prompt\x12#\n" +
+	"\rdeshis_prompt\x18\x04 \x01(\tR\fdeshisPrompt\"\x94\x01\n" +
 	"\x15SaveConnectionRequest\x124\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x14.nushi.v1.ConnectionR\n" +
