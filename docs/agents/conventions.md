@@ -1,60 +1,109 @@
 # Conventions
 
-Use the relevant sections when writing Go, Dart, comments or docs in Nushi. They cover how code is written here, what words it uses, and where each kind of writing goes. The rules every task obeys (commits, pushing, real data) are in [`AGENTS.md`](../../AGENTS.md).
+See [`AGENTS.md`](../../AGENTS.md) for commits, pull requests and data protection.
 
 ## Go
 
-- **Style**: plain functions and small interfaces declared by their user; errors wrapped with `%w` and context, returned as `connect.NewError` with a fitting code at the API; `log/slog` with key-value attributes (never a token, a prompt or a user's text); contexts passed down, processes started under one (`procgroup`); files written whole (`atomicfile`).
-- **Locks hold memory**: a mutex covers memory only: copy under it, run I/O (a file write, an fsync, a process, a PATH or keychain lookup, the network) outside it, and write back under it only if what was copied is still current (the same pointer or generation), else drop it. Writes whose order matters take a writer-only mutex, before the memory lock and never inside it (servers' `recordMu`); a lock held across I/O on purpose says why beside it.
-- **Typed messages, not maps**: a message the code builds or reads (JSON-RPC, an agent's protocol, a file Nushi owns) gets a struct with json tags, and a one-of message (one key naming the variant) a small type per variant. A `map[string]any` hides the shape from the compiler and the reader, and the next change copies it. It stays only behind a named type, with a comment saying why, where unknown keys must survive a round trip (another tool's config file Nushi edits, an agent's `_meta` passed through) or the library's own type is a map (acp's `Meta`), built and read only in small typed functions named in `tools/go-rules/open-maps.txt` with why (Nushi's own `_meta` keys in `model`'s `meta.go`), and passed on by its name elsewhere (`make lint-go` fails on a literal, an index or a range of one anywhere else, under any name). Tests may use maps.
-- **Subcommands live in one table**: `nushid`'s subcommands (the bridges, the Go agents, `tools-mcp`) are rows in `cmd/nushid/subcommands.go`'s `subcommands`, looked up once from `os.Args`; a new one is a row there and in `TestSubcommands`, never another `os.Args` check in `main`, so the daemon's own arguments are read in one place.
-- **No `Main` outside `package main`**: a package run as a subcommand exports a function named for what it does (`ante.ServeBridge`, `mcpserver.ServeDaemon`) that takes its streams and inputs and returns an error or an exit code if it can fail; `os.Exit`, `os.Args`, `os.Stdin` and `log.Fatal` stay in package `main` (`cmd/`'s commands, and test programs such as `acptest/fakeagent` and `e2e/noisepeer`). So the package is testable on pipes and buffers, and one place decides how the process ends. `tools/go-rules` fails on a `Main`, or one of those four, outside package `main`.
-- **Ports are rewrites**: code taken from another language (claude-agent-acp's JS, the Python SDK, a vendor's CLI) is written as idiomatic Go, not translated line by line: typed structs over maps (above), small types with methods over closure chains, errors as values, `switch` where it reads better than tables of funcs, no getters, option bags or utils packages. Keep the behaviour, not the source's shape.
+Use plain functions and small interfaces. Declare each interface in the package that consumes it. When porting code, preserve behaviour with Go types, methods, errors and `switch` statements. Avoid closure chains, option bags, getters and utility packages.
+
+- Wrap errors with context and `%w`. At the API boundary, return `connect.NewError` with the appropriate code.
+- Use `log/slog` with key-value attributes. Never log tokens, prompts or user text.
+- Pass contexts to callees. Start processes under a context with `procgroup`.
+- Write whole files with `atomicfile`.
+
+### Locks
+
+1. Copy state under the memory mutex.
+2. Release it before file operations, fsync, process calls, PATH or keychain lookups and network requests.
+3. Reacquire it before applying results. Discard results if the pointer or generation changed.
+
+For ordered writes, acquire a separate writer mutex **before** the memory mutex. See `recordMu` in servers. Document any deliberate lock across I/O beside the lock.
+
+### Messages
+
+Use structs with JSON tags for RPC, agent messages and Nushi files. Give each variant its own type.
+
+Reserve `map[string]any` for tests, library types such as ACP `Meta` and data that must retain unknown keys. Examples include external configuration and agent `_meta`.
+
+- Outside tests, use a named type. Document why it must remain open.
+- Limit construction and access to small typed functions. List each declaration and reason in `tools/go-rules/open-maps.txt`.
+- Pass the named type elsewhere. `make lint-go` detects literals, indexing and ranges through aliases too. See `model`’s `meta.go` for Nushi’s own keys.
+
+### Subcommands
+
+Register each `nushid` subcommand in `subcommands` in `cmd/nushid/subcommands.go` and in `TestSubcommands`. This includes bridges, Go agents and `tools-mcp`.
+
+Keep `Main`, `os.Exit`, `os.Args`, `os.Stdin` and `log.Fatal` in `package main`. `tools/go-rules` checks production code. The same convention applies to `cmd/` and test programs such as `acptest/fakeagent` and `e2e/noisepeer`. Export a function such as `ante.ServeBridge` or `mcpserver.ServeDaemon`. Accept streams and inputs as arguments. Return an error or exit code on failure.
 
 ## Dart and the UI
 
-- **UI**: read the relevant parts of [the design guide](../design.md) and update it in the same commit when a UI rule changes. `tools/design-check` (in `make lint-dart`) and `make gallery` hold it.
-- **Dart**: `very_good_analysis`; state in `ValueNotifier`s and the `Daemon` `ChangeNotifier`; colors only from `theme/tokens.dart`, corners only from `NushiTheme`'s radius tokens (`tag`, `control`, `card`, `panel`, `pill`, `inner`; ADR 0110, `tools/design-check` checks), text only at the type scale's sizes (`docs/design.md`'s Type), surfaces told apart by fill (`window`, `base` a pane, `raised` a card, `lifted`, `codeBlock` code's sunk surface), a hairline (`line`) only as a divider and never a colored stripe down a side (ADR 0111), controls only from `controls.dart`; one file per view or part.
-- **What's kept across a relaunch or a daemon restart lives in its own file**, one per kind: where the window was (`where_you_were.dart`), a chat's look (`chat_looks.dart`), the transcript's scroll anchor (`scroll_anchor.dart`, `transcript_anchor.dart`), the Changes view's place (`changes_place.dart`) and a diff's (`diff_places.dart`), the transcript's folds (`folds.dart`), a Files pane file's place (`file_places.dart`) and folds (`file_folds.dart`), a pull request's tab, file and folds (`pull_tabs_kept.dart`), the GitHub and Jira views' pages (`github_place.dart`, `jira_place.dart`), where plain lists and pages were scrolled (`kept_scrolls.dart`), kept drafts (`drafts.dart`), each with its pref in `settings.dart`; in the daemon, one file per kept thing. A view or a feature path calls it with one line where it opens, is left or changes: no restore-specific fields, flags or branches in views, nor in a chat's resume, sleep and close paths.
-- **A key handler over a text field leaves an input method's keys alone while it composes**: one that acts on ⏎, Esc, Tab, Space, Backspace or an arrow starts with `composingKey(e)` (`composing.dart`), or has `ComposingKeys` (or `leaveComposingKeys` on its `Focus`) between it and the fields; else ⏎ that confirms a Japanese candidate sends (ADR 0147).
-- **A press's handler returns its Future** (`onPressed: () => cleanUp(…)`, never wrapped in `unawaited`), so its control guards it, shows it busy and shows its error (ADR 0153); one that has nothing to wait on returns nothing, and one that waits on the user, not on work (the system's file panel), drops it (`() => unawaited(…)`, marked `// design: <why>`: `tools/design-check` fails on `unawaited(` or `.ignore()` in a press's argument). The Future must end: a control waits on it.
+Follow `very_good_analysis`. Keep state in `ValueNotifier` instances and the `Daemon` `ChangeNotifier`. Give each view or part its own file.
+
+Use [shared controls and tokens](../design.md) from `controls.dart` and `theme/tokens.dart`. Follow the type scale and `NushiTheme` radii (`tag`, `control`, `card`, `panel`, `pill`, `inner`, ADR 0110). Distinguish surfaces by fill (`window`, `base`, `raised`, `lifted`, `codeBlock`). Use `line` for dividers and avoid coloured stripes (ADR 0111). Update `docs/design.md` with any rule change. `make lint-dart` runs `tools/design-check`. Inspect controls with `make gallery`.
+
+### Restoring state
+
+Keep each kind of saved state in its own file, including in the daemon. Register its app preference in `settings.dart`. Call the helper when a view opens, changes or closes. Keep restore flags and branches out of views and chat lifecycle paths.
+
+| State | Files |
+|---|---|
+| Window and chat appearance | `where_you_were.dart`, `chat_looks.dart` |
+| Transcript position and folds | `scroll_anchor.dart`, `transcript_anchor.dart`, `folds.dart` |
+| Changes and diffs | `changes_place.dart`, `diff_places.dart` |
+| Files | `file_places.dart`, `file_folds.dart` |
+| Pull requests, GitHub and Jira | `pull_tabs_kept.dart`, `github_place.dart`, `jira_place.dart` |
+| Scrolling and drafts | `kept_scrolls.dart`, `drafts.dart` |
+
+### Input
+
+During text composition, leave Enter, Esc, Tab, Space, Backspace and arrows to the input method. Otherwise, confirming a Japanese candidate can send the message (ADR 0147). Check `composingKey(e)` from `composing.dart` first. Alternatively, insert `ComposingKeys` between the handler and fields or use `leaveComposingKeys` on `Focus`.
+
+Return a Future that completes, for example `onPressed: () => cleanUp(…)`. The control prevents repeated presses and shows progress and errors (ADR 0153). Synchronous handlers return nothing. For user input such as a file picker, explain `() => unawaited(…)` with `// design: <why>`. Otherwise the checker rejects `unawaited(` and `.ignore()` in press arguments.
 
 ## Comments and words
 
-- **Comments** are plain sentences that say what a thing is and why, not what the next line does; they name the ADR or `docs/facts` page behind a choice (a commit's short sha only when a pointer to the change itself is needed; never a step number). Types, functions and settings carry a doc comment saying so (lint requires them only in `noiseconn` and `relay`, which could be published).
-- **Words**: [`docs/glossary.md`](../glossary.md) names Nushi's parts and ideas for the UI, the code and the docs (the details panel is made of widgets, a side pane isn't a side chat). A new user-facing term goes there first, and everything uses its word; an old word goes under its Synonyms, and code that still says it under Renames to do.
+Document types, functions and settings. Explain purpose and rationale. Cite the ADR or `docs/facts` page. Use a short commit hash only to identify a specific change. Omit step numbers. Lint requires doc comments only in `noiseconn` and `relay`.
+
+Add new UI terms to the [glossary](../glossary.md) first. Use those names in code and docs. Record old terms under Synonyms and remaining code references under Renames to do.
 
 ## Twins
 
-Some logic is copied on purpose and stays copied: each agent's bridge, each config format's writer, GitHub's and Jira's clients, a system's file, a rule the app and the daemon both keep. Before fixing one, look for the same logic in its siblings and say in the commit what was done for each (why, and the measured cost: [ADR 0165](../adr/0165-a-fix-names-its-twins.md)). `tools/twins/twins.txt` lists the known groups. `make twins` (in `make check`, and CI's Twins job on every pull request and push) fails a change that touches some siblings of a group and not the others, until one of its commits carries a line:
+Before fixing a bug, check sibling agents, formats, platforms and services. Describe the result for each in the commit ([ADR 0165](../adr/0165-a-fix-names-its-twins.md)).
+
+`make twins` checks `tools/twins/twins.txt` in `make check` and on every push and pull request. If you change only some members of a group, include this line in any commit in the range.
 
 ```
 Twins: <group>: <what was done for the others, in a few words>
 ```
 
-For example `Twins: bridge-cancel: pi fixed in the next commit`, or `Twins: skill-files: opencode checked, it already refuses it`. The line may sit in any commit of a pull request or of a push. A change that touches every sibling needs none. Comments, spacing, line breaks, tests and a rename that keeps the code are no change; merges are never judged. A change that takes a group, a sibling, a file or a declaration out of the list needs a line for that group too, so a list edit can't switch the check off for the code beside it; a file the change renames may move in the list freely. A line naming no group, or saying fewer than three words, fails.
+Name a valid group and give at least three words of explanation. Examples include `Twins: bridge-cancel: pi fixed in the next commit` and `Twins: skill-files: opencode checked, it already refuses it`.
 
-The check reaches only copies the list names by file and declaration: the daemon's bridges, MCP writers, settings links and skill readers, GitHub's and Jira's refusals, the lint rules per system and the rules kept in both Go and Dart. Drift between app views (a reload one pane has and its sibling lacks, the accounts pages, a double click left in one tab bar) and a helper copied by hand (a path check beside `realpath.Under`, a rule only one agent enforces) is out of its reach; those are fixed by sharing the code.
+- Changing every sibling requires no line. The check ignores comments, formatting, tests, merges and renames that preserve code.
+- Removing a group, sibling, file or declaration from the list requires a line for that group. A renamed file can move with its entry.
+- Add new copies and move entries in the same commit as the code. The list test rejects missing files and declarations.
+- Create a group for observed drift or a documented shared rule. Include `name: what the siblings share` and a `seen:` line with the commit or review. List files with Go names, `Type.method`, Dart top-level names or Makefile targets.
+- When you consolidate copies, remove their group in the same commit.
 
-- **A new copy** (an agent kind, a config format, a system's file) goes into its groups in the commit that adds it.
-- **A group** is added where a fix was seen landing in one copy only, or a rule is written down as shared: `name: what the siblings share`, a `seen:` line with the commit or review item, and each sibling's files with the declarations that hold the copy (a Go name, a method as `Type.method`, a Dart top-level name, a Makefile target). The list's test fails when a named file or declaration is gone, so code that moves takes its entry along in the same commit.
-- **Copies merged into one shared piece of code** leave their group in the same commit.
+The check sees only listed declarations. Share code to prevent drift between views or duplicate checks such as `realpath.Under`.
 
 ## Lint exclusions
 
-ADR 0040: a report wrong for one line takes `//nolint:<linter> // <why>` on it (or on the function's line), a Dart one `// ignore: <rule>` under a comment saying why; a path exclusion in `.golangci.yml` or a rule off in `analysis_options.yaml` only with the reason beside it. The whole rule: [`docs/development.md`](../development.md)'s Lint exclusions.
+Follow [Lint exclusions](../development.md#lint-exclusions) in [the development guide](../development.md) (ADR 0040). Explain each `//nolint:<linter> // <why>` or `// ignore: <rule>`. Document broader exceptions in `.golangci.yml` or `analysis_options.yaml`.
 
-**Flutter's Material and Cupertino libraries** come only through the package's own `flutter_ui.dart` (`package:nushi/flutter_ui.dart` in the app, `package:markdown_view/flutter_ui.dart` in `packages/markdown`), never `package:flutter/material.dart` or `cupertino.dart` directly. Flutter 3.50 deprecates both for the `material_ui` and `cupertino_ui` packages, whose classes are copies, not the same ones, so Nushi can't move before re_editor, xterm2, flutter_markdown_plus and diff_view do; `flutter_ui.dart`'s exports hold the only ignores of that deprecation. `go run ./tools/flutter-ui` rewrites direct imports (safe to run again, as after a rebase brings new files), and its `-check`, in `make lint-dart`, fails on one, naming the file to import. Once all four have moved to `material_ui`, the two files export the new packages, the imports go to them directly, and the files and `tools/flutter-ui` go.
+Import Flutter controls through the package’s `flutter_ui.dart`. The app uses `package:nushi/flutter_ui.dart` and `packages/markdown` uses `package:markdown_view/flutter_ui.dart`. Only these exports can suppress Flutter 3.50 deprecations for `package:flutter/material.dart` and `cupertino.dart`.
+
+`go run ./tools/flutter-ui` rewrites direct imports. Its `-check` mode runs in `make lint-dart`. The replacement packages `material_ui` and `cupertino_ui` define distinct types. Wait for re_editor, xterm2, flutter_markdown_plus and diff_view to migrate. Then update the exports, switch to direct imports and remove the wrappers and `tools/flutter-ui`.
 
 ## Docs
 
-Where each kind of writing goes:
+Update the relevant page in the same commit as the change.
 
-- **A change in behavior or usage** belongs in the relevant reference page, such as `docs/chats.md`. Update that page in the same commit. Reserve `docs/wiki/Home.md` for features people might miss. Use the app's exact labels and keep each tip short. If a change affects an existing tip, update it in the same commit.
-- **A significant architectural decision** gets an ADR (`docs/adr/`, a page at most, one line in its README), never restated elsewhere.
-- **A vendor's behaviour** goes in `docs/facts/`.
-- **A security-sensitive change** adds or updates its entry in the right page under [`docs/security/`](../security/), in the entry format, in the same commit ([How to add an entry](../security.md#how-to-add-an-entry); the rule is in `AGENTS.md`).
-- **A new dependency** goes under [`docs/development.md`](../development.md)'s Dependencies.
-- **A plan** is a [GitHub issue](https://github.com/afrase/nushi/issues) with its area and size labels, an open decision goes in [`docs/roadmap.md`](../roadmap.md), nowhere else.
-
-A gap is checked against the code before it's written down, the commit that ships a plan's work closes its issue (`Closes #N`), and a decision's entry goes in the same commit as its work.
+| Change | Destination |
+|---|---|
+| Behaviour or usage | Reference guide such as `docs/chats.md`. Keep `docs/wiki/Home.md` for short tips about features people might miss. Use exact UI labels. |
+| Architectural decision | One page in `docs/adr/` and one line in its README. Link to the decision elsewhere. |
+| Vendor behaviour | `docs/facts/` |
+| Security impact | [Security page](../security/) in the [entry format](../security.md#how-to-add-an-entry) required by `AGENTS.md` |
+| Dependency | [Dependencies](../development.md#dependencies) |
+| Plan | [GitHub issue](https://github.com/afrase/nushi/issues) with area and size labels. Check the gap against code first. Close it with `Closes #N` in the shipping commit. |
+| Open decision | [Roadmap](../roadmap.md) |
