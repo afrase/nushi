@@ -126,3 +126,12 @@ func TestAChatStartsDeshiInAnUntrustedFolder(t *testing.T) {
 		t.Error("the project's server ran, and nobody trusted it")
 	}
 }
+
+// scalesEntry is that server's entry, and the file it writes when it runs.
+func scalesEntry(t *testing.T) (entry, ran string) {
+	t.Helper()
+	path, err := os.Executable()
+	testcheck.NoErr(t, err)
+	ran = filepath.Join(t.TempDir(), "ran")
+	return `{"command":"` + path + `","env":{"` + scalesRan + `":"` + ran + `"}}`, ran
+}

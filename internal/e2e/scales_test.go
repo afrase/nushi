@@ -4,11 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"path/filepath"
-	"testing"
 
 	"github.com/afrase/nushi/internal/mcpserver"
-	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // scalesRan has the test binary be an MCP server on its stdin and stdout,
@@ -32,13 +29,4 @@ func (scales) List(context.Context) (json.RawMessage, string, error) {
 
 func (scales) Call(context.Context, string, json.RawMessage) (string, bool, error) {
 	return "750 grams", false, nil
-}
-
-// scalesEntry is that server's entry, and the file it writes when it runs.
-func scalesEntry(t *testing.T) (entry, ran string) {
-	t.Helper()
-	path, err := os.Executable()
-	testcheck.NoErr(t, err)
-	ran = filepath.Join(t.TempDir(), "ran")
-	return `{"command":"` + path + `","env":{"` + scalesRan + `":"` + ran + `"}}`, ran
 }
